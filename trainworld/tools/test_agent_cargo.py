@@ -166,6 +166,17 @@ class TestPlanTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "--save"):
                 agent_cargo.parse_test_opts(["--save"])
 
+    def test_only_explicit_full_suite_with_sim_changes_waits_for_review(self):
+        changed = ["trainworld/sim/src/lib.rs"]
+        with mock.patch.dict(os.environ, {agent_cargo.twpaths.WORKER_REVIEW: "1"}):
+            with mock.patch.object(agent_cargo, "sim_changed_files", return_value=changed), \
+                    mock.patch("builtins.print") as printed, self.assertRaises(SystemExit) as stopped:
+                agent_cargo._run("test", ["--full"])
+            self.assertEqual(stopped.exception.code, 2)
+            self.assertIn("Code written", str(printed.call_args))
+            self._run_main(["test", "my_case"], changed)
+            self._run_main(["test", "--full"], (), checks=3)
+
     def test_main_full_run_stamps_tested(self):
         full = [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]]
         for argv, changed in ((["test", "--full"], ()), (["test"], ["trainworld/sim/src/lib.rs"]),

@@ -12,7 +12,8 @@ import { aggregate, applyFold, biggestFirst, discs, foldSmall, recolour, reorder
 import { toLocal, type Anchor } from "../map/geo";
 import { BUBBLE_DENSITY, BUBBLE_RES, type BubbleLevel, type FromCommuters, type Grouping, type ToCommuters } from "./commutersProtocol";
 
-import { M_PER_DEG, M_PER_DEG_LAT, makeFrame, type FrameSpec } from "../game/frame";
+import { getWorldFrame } from "../game/cities";
+import { M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
 
 let cellX = new Float32Array(0), cellY = new Float32Array(0);
 /** each cell's longitude and latitude, for placing it from any draw anchor (T-317) */
@@ -34,8 +35,8 @@ function place(a: Anchor) {
   }
 }
 
-function setCells(xy: Float32Array, h3: BigUint64Array, spec: FrameSpec, a: Anchor) {
-  const frame = makeFrame(spec);
+function setCells(xy: Float32Array, h3: BigUint64Array, a: Anchor) {
+  const frame = getWorldFrame();
   const n = xy.length / 2;
   cellLng = new Float64Array(n);
   cellLat = new Float64Array(n);
@@ -172,7 +173,7 @@ self.onmessage = (e: MessageEvent<ToCommuters>) => {
   const t0 = performance.now();
   const post = (m: FromCommuters, transfer: Transferable[]) => (self as unknown as Worker).postMessage(m, transfer);
   if (msg.kind === "cells") {
-    setCells(msg.xy, msg.h3, msg.frame, msg.anchor);
+    setCells(msg.xy, msg.h3, msg.anchor);
     // copies: the worker keeps its own for every build
     const ready: FromCommuters = { kind: "ready", ms: performance.now() - t0, cellX: cellX.slice(), cellY: cellY.slice(), anchor: cur!, levels: levels.map((l) => ({ ...l, groupOf: l.groupOf.slice(), off: l.off.slice(), members: l.members.slice() })) };
     post(ready, [ready.cellX.buffer, ready.cellY.buffer, ...ready.levels.flatMap((l) => [l.groupOf.buffer, l.off.buffer, l.members.buffer])]);

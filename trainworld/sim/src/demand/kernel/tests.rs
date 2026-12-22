@@ -821,13 +821,13 @@ fn a_lines_own_multiplier_scales_the_base_by_the_largest_on_the_trip() {
     let fones = vec![1.0; fg0.rn_ride.len()];
     set_crowding(&mut fg0, &fones);
     let fsk0 = skims(&fg0, &p);
-    let fc0 = FanCosts::new(&fg0, &p, &fsk0, &[true, false]).unwrap();
+    let fc0 = FanCosts::new(&fg0, &p, &fsk0, &[true, false], |_| true).unwrap();
     let mut fg = build_graph(&ferry_net, &p);
     fg.st_base_at = vec![19.9, 1.0, 1.0, 1.0].into();
     fg.base_min = base;
     set_crowding(&mut fg, &fones);
     let fsk = skims(&fg, &p);
-    let fc = FanCosts::new(&fg, &p, &fsk, &[true, false]).unwrap();
+    let fc = FanCosts::new(&fg, &p, &fsk, &[true, false], |_| true).unwrap();
     let want_delta = base * (0.5 * (19.9 + 1.0) - 1.0);
     for (a, b) in [(0usize, 1usize), (0, 2), (2, 0)] {
         assert_ne!(fc.via[a * 4 + b], NO_FAN, "ferry fan should use ferry for {a}->{b}");
@@ -1726,6 +1726,27 @@ fn a_change_off_a_line_takes_the_stations_other_lines() {
     assert!((via_m.1[1].wait_min - 7.5).abs() < 1e-4, "M's own headway: {}", via_m.1[1].wait_min);
 }
 
+/// T-7442 (docs/demand-kernel.md "Access and station-to-station times"): a change node whose arrivals
+/// have all settled another way takes no more lines and is never settled. Line L 0-3-1-2 (12 tph, 3 minutes a stop), P 2-0 (12 tph, 12 minutes), M and N 1-0 (3 tph;
+/// M 14 minutes); trips to 0. A rider out on L at 1 is barred L back, and rides on to P at 2 for 19.5,
+/// below what M costs there. N is offered at 22, after that rider settled, or at 17, before.
+#[test]
+fn a_change_whose_riders_all_went_another_way_is_not_priced() {
+    let p = common_test_params();
+    for (n_ride, lines) in [(22.0, 1), (17.0, 2)] {
+        let g = build_graph(&common_test_net(&[&[0, 3, 1, 2], &[2, 0], &[1, 0], &[1, 0]], &[12.0, 12.0, 3.0, 3.0], &[3.0, 12.0, 14.0, n_ride]), &p);
+        let mut d = DestSearch::new(&g, &p);
+        d.run(0, None);
+        let (q, s, l_out_at_1) = (&d.q, g.n_st, 2);
+        let at_1: Vec<usize> = (0..q.cn.len()).filter(|&k| q.cn[k].st == 1).collect();
+        assert_eq!(at_1.len(), 1, "one change node at 1, off L");
+        assert_eq!(q.cn[at_1[0]].n, lines, "N at {n_ride}");
+        assert!(!q.order.contains(&((q.n + at_1[0]) as u32)), "N at {n_ride}: never settled");
+        assert_eq!(q.next[s + l_out_at_1], (s + l_out_at_1 + 1) as u32, "riders on L out stay on at 1");
+        assert!((q.dist[s + l_out_at_1] - 19.5).abs() < 1e-4, "{}", q.dist[s + l_out_at_1]);
+    }
+}
+
 /// T-1268: a lollipop line, out along a trunk T0-T1-J, round a loop of eight stops L1..L8 and back
 /// to J (and, as a balloon, back down the trunk to T0), 12 tph, 2 minutes a stop. A rider may
 /// change onto the same line at J where it leaves for a stop that is neither the one they came
@@ -2385,14 +2406,20 @@ fn the_walking_rule_reads_the_real_minutes_between_stations() {
         // a trip's share kept, over two access and one egress entry: the pair from 0 (2 of 3
         // parts) just kept, the one from 2 kept where it is the quicker
         let direct = 200.0 + m(0, 1) as f32;
-        let acc = [(2u32, 1.0f32, 150.0f32, 0u32), (0, 2.0, 100.0, 1)];
-        let eg = [(1u32, 1.0f32, 100.0f32, 2u32)];
-        let kept = walk_kept(&acc, &eg, |_, _| 1.0, &sk.walk, s, direct);
+        let kept = |weights: [f32; 2]| {
+            // (weights set so each pair's times its exp is the part named)
+            let (th, off) = p.band(0);
+            let e = |a: usize| fast_exp(-th * (sk.r[a * s + 1] - off));
+            let start = ChoiceEnd { st: &[2, 0], w: &[weights[0] / e(2), weights[1] / e(0)], min: 0.0, walk: &[150.0, 100.0], most: f32::INFINITY };
+            let end = ChoiceEnd { st: &[1], w: &[1.0], min: 0.0, walk: &[100.0], most: f32::INFINITY };
+            let c = ChoiceIn { p: &p, sk: &sk, band: (th, off), start, end, walk_on: direct, walk_cost: 20.0, apart: false, road: 30.0, paid: 0.0, free: 1.0, fans: None, fan_share: 0.0, fans_as_all: false };
+            let out = in_zone_choice(&c, &mut ChoiceBuf::default());
+            out.sum / out.all
+        };
         let want = if 250.0 + w <= direct { 1.0 } else { 2.0 / 3.0 };
-        assert!((kept - want).abs() < 1e-6, "y {y}: {kept}");
+        assert!((kept([1.0, 2.0]) - want).abs() < 1e-6, "y {y}: {}", kept([1.0, 2.0]));
         // T-2307: the same pair from 2 refused at a thousandth of the weight is a sliver, let be
-        let acc = [(2u32, 0.002f32, 150.0f32, 0u32), (0, 2.0, 100.0, 1)];
-        assert_eq!(walk_kept(&acc, &eg, |_, _| 1.0, &sk.walk, s, direct), 1.0, "y {y}");
+        assert_eq!(kept([0.002, 2.0]), 1.0, "y {y}");
     }
     // platforms: a change at station 3 walks from line 0's platform to line 1's
     let mut net = common_test_net(&[&[2, 0, 3], &[3, 1]], &[12.0, 12.0], &[2.0, 2.0]);
@@ -3008,4 +3035,69 @@ fn t6545_end_loop_stem_wait_is_half_headway_loop_is_own() {
     // Loop L1 -> L2: only run 0 serves L1->L2 directly (own lap 5.0 min wait + 2 min ride, plus T-4041 first-arrival detour via J).
     let loop_want = first_two(2.0, 9.0, 10.0).0;
     assert!((sk.r[3 * s + 4] - loop_want).abs() < 1e-4, "loop wait: {} vs {loop_want}", sk.r[3 * s + 4]);
+}
+
+// docs/track-and-service.md "Fares and the ledgers"
+#[test]
+fn trip_limit_agrees_in_choice_income_and_routes() {
+    let p = common_test_params();
+    let net = common_test_net(&[&[0, 1], &[1, 2, 3]], &[12.0, 12.0], &[2.0, 6.0]);
+    let km = [5., 0., 5., 0., 20., 20., 0., 20., 20., 0.];
+    let mut free = build_graph(&net, &p);
+    set_crowding(&mut free, &[1.; 10]);
+    let plain = skims(&free, &p);
+    let w = p.fare_w;
+    for zoned in [false, true] {
+        for base in [2.5, 800.] {
+            let mut g = build_graph(&net, &p);
+            let mul: Vec<f32> = g.rn_line.iter().map(|&l| if l == 0 { 1. } else { 10. }).collect();
+            let zones = if zoned {
+                FareZones { st: vec![257, 258, 257, 258], off: vec![0, 2], min: vec![base + 1., base + 3.], ..Default::default() }
+            } else { FareZones::default() };
+            crate::demand::api::put_fares(&mut g, &[0., base, 5., base + 1., 45., base + 4.], &zones,
+                &km, &mul, &mul, &[1., 2., 2., 1.], base * w, 0.2 * w, w, None);
+            set_crowding(&mut g, &[1.; 10]);
+            let off = skims(&g, &p);
+            g.fare_curve.limit = Some((500. * w, 5. * w));
+            let sk = skims(&g, &p);
+            for (i, a) in [0_f32, 5., 25., 45.].into_iter().enumerate() {
+                for (j, b) in [0_f32, 5., 25., 45.].into_iter().enumerate() {
+                    if i == j { continue; }
+                    let pair = i * 4 + j;
+                    let mut od = [0.; 16];
+                    od[pair] = 2.;
+                    let l = assign(&g, &sk, &od);
+                    if base < 500. {
+                        let before = assign(&g, &off, &od);
+                        for (x, y) in [(&sk.r, &off.r), (&l.rn_base_x, &before.rn_base_x), (&l.rn_fare_x, &before.rn_fare_x)] {
+                            assert!(x.iter().zip(y.iter()).all(|(a,b)| a.to_bits() == b.to_bits()));
+                        }
+                        continue;
+                    }
+                    let limit = (500. + 5. * (a - b).abs()) * w;
+                    let choice = sk.r[pair] - plain.r[pair] + base * w;
+                    assert!((choice - limit).abs() < 0.02, "{i}->{j} {choice} vs {limit}");
+                    let mut paid = 2. * base * w * g.base_pair(i, j);
+                    for r in 0..km.len() {
+                        let share = l.seg[r] * g.rn_fare[r] + l.rn_fare_x[r];
+                        assert!(share >= -0.001);
+                        paid += share + l.rn_base_x[r];
+                    }
+                    assert!((paid - 2. * limit).abs() < 0.05, "{i}->{j} {paid} vs {}", 2. * limit);
+                    let routes = crate::demand::trip::routes(&g, &sk, &p, i, j, 0.01);
+                    assert!(!routes.is_empty());
+                    for (_, legs) in routes {
+                        let fare = base * w * legs[0].base_mul + legs.iter().map(|l| l.fare).sum::<f32>();
+                        assert!((fare - limit).abs() < 0.02);
+                    }
+                }
+            }
+        }
+    }
+    let mut g = build_graph(&net, &p);
+    let mul: Vec<f32> = g.rn_line.iter().map(|&l| l as f32).collect();
+    crate::demand::api::put_fares(&mut g, &[], &FareZones::default(), &km, &mul, &mul, &[], 800. * w, w, w, Some((500., 5.)));
+    set_crowding(&mut g, &[1.; 10]);
+    let l = assign(&g, &skims(&g, &p), &[1.; 16]);
+    assert!(l.rn_fare_x.iter().all(|x| x.is_finite()));
 }

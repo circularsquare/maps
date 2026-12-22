@@ -9,7 +9,7 @@
 //
 // The key: a SHA-256 of the network demand reads (the canonical form below), the SHA-256 of every
 // pack the solve covered and the market's, the demand code's version (DEMAND_KEY, T-3926), the worker
-// count (sums are added in worker order) and the perfOff flags. Any other difference means no cache, never a
+// count (sums are added in worker order), the split mode (when not default) and the perfOff flags. Any other difference means no cache, never a
 // wrong one. T-4202, T-4586, T-5453: a result of the same network whose key differs otherwise than in its layout or
 // flags (an update, a country run, a city pack rebuilt, other zones or levels) stands in while this build solves:
 // shown as the cache is, without bubbles whose pack changed, its figures replaced by the fresh final (`noStandIn`).
@@ -117,7 +117,6 @@ function withoutEras(track: Uint8Array): Uint8Array {
 
 /** The service demand reads, as demandClient's `Service`. */
 interface Svc {
-  frame: unknown;
   fare: unknown;
   stations: { id: string; x: number; y: number; level?: number; complex?: number; upgrades?: number; fare?: number; street?: boolean; zone?: string }[];
   lines: { id: string; stops: string[]; back?: string[]; backRun?: { stops: string[] }; tph: unknown; hopS: unknown; hopKm?: unknown; fast?: boolean; ferry?: boolean; boat?: number; brt?: boolean; catches?: unknown; tram?: boolean; fareDist?: boolean; passFares?: unknown; dwellS: unknown; runsOn?: [number, number]; onS?: number; cars: number; span?: unknown; gaps?: unknown; islands?: number[] }[];
@@ -172,7 +171,7 @@ export function canonical(svc: Svc): Ids & { text: string } {
       zones = { zones: svc.stations.map((s) => s.zone ?? "") };
     }
   }
-  return { text: JSON.stringify({ frame: svc.frame, fare: svc.fare, stations, lines, ...passages, ...apart, ...borders, ...zones }), stationIds: svc.stations.map((s) => s.id), lineIds: svc.lines.map((l) => l.id) };
+  return { text: JSON.stringify({ fare: svc.fare, stations, lines, ...passages, ...apart, ...borders, ...zones }), stationIds: svc.stations.map((s) => s.id), lineIds: svc.lines.map((l) => l.id) };
 }
 
 /** The ids of each place in a network now. T-5453: `lineStops`, each line's stop count, for figures that may be of an

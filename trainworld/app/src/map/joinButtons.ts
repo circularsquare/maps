@@ -41,7 +41,7 @@ export class JoinButtons {
   private pool: HTMLButtonElement[] = [];
   private shown: Join[] = [];
   private joins: Join[] = [];
-  /** every join drawn, those of hidden stations (levels, blueprints) too: the sides of a cut (`cutPairs`) */
+  /** every join drawn, those of hidden stations (levels, blueprints) too: the sides of a cut */
   private all: [StationId, StationId][] = [];
   private seen: unknown[] = [];
   private scratch = [0, 0, 0, 0];

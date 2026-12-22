@@ -10,7 +10,7 @@
 // --strict a failure is a warning and exit 0, so a build goes on (its loads work the corridors out as before). With
 // --strict a stale fareBits.json is a failure too (browsers would refuse the file), and --need-drives fails when
 // there are no drives (a publish's file must carry the drives it ships with).
-import { readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
@@ -43,9 +43,19 @@ try {
   // as the worker: drives that do not read leave every drive the rule's
   if (drives) try { packs.set_drives(drives); } catch (err) { console.warn('corridor file: the drives would not read, so the rule\'s:', String(err)); }
   const bytes = packs.corridor_file();
-  writeFileSync(OUT + '.part', bytes);
-  renameSync(OUT + '.part', OUT);
-  console.log(`corridor file: ${OUT}, ${(bytes.length / 1024).toFixed(0)} KB, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  const part = OUT + '.part';
+  writeFileSync(part, bytes);
+  let note = '';
+  try {
+    renameSync(part, OUT);
+  } catch (err) {
+    if (err?.code !== 'EPERM' && err?.code !== 'EBUSY' && err?.code !== 'EACCES') throw err;
+    // Windows refuses renaming over a file a server holds open; corridor_file.rs checks length, body_sum, keys and samples.
+    writeFileSync(OUT, bytes);
+    rmSync(part, { force: true });
+    note = ` (written in place after ${err.code} on rename)`;
+  }
+  console.log(`corridor file: ${OUT}, ${(bytes.length / 1024).toFixed(0)} KB, ${((performance.now() - t0) / 1000).toFixed(1)} s${note}`);
 } catch (err) {
   console.warn(`corridor file not made (loads work the corridors out themselves): ${err?.stack ?? err}`);
   process.exit(strict ? 1 : 0);

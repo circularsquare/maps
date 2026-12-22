@@ -117,9 +117,9 @@ fn t6492_room_names_the_branch_short_by_more() {
     crate::track::tests::station(&mut a.w, terminal, 60);
     let net = &a.w.net;
     let keys: Vec<_> = net.edge_recs[home as usize].recs().iter().map(|t| t.key).collect();
-    let sides = net.platform_walk_from(home, 1940.0, &keys, 101.0).unwrap();
+    let sides = net.platform_walk_from(home, 1940.0, &keys, 101.0, false).unwrap();
     assert_eq!(sides[1].stops.len(), 2);
-    let issue = net.room_issue(u32::MAX, home, 1940.0, &keys, &sides, 101.0);
+    let issue = net.room_issue(u32::MAX, home, 1940.0, &keys, &sides, 101.0, false);
     assert!(matches!(issue, Some(Issue::PlatformRoom { meets: crate::track::net::Meets::Station, at, .. }) if at == terminal), "{issue:?}");
 }
 
@@ -358,7 +358,6 @@ fn t6945_an_old_crossing_under_a_platform_blocks_nothing() {
             pis: vec![],
             built: false,
             off: false,
-            thru: vec![],
             kind: TrackKind::Regular,
             sep: false,
             day: 0,

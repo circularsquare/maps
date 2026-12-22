@@ -5,9 +5,10 @@
 // adds up past the bound (trains an hour 0.2%, run times 0.5 s, against the values Boston last
 // solved on), +1% trains, +1 s run time, a span step, a car more and a moved stop must each re-solve
 // Boston, its figures then equal to the bit to a fresh worker's on the same network. A zone opened
-// again at another level beside Boston's noise is still solved; `exactKeep` (`?perfOff=noise`)
+// again at another level beside Boston's noise is still solved; `exactKeep`
 // re-solves on noise. Run from the maps root: node trainworld/checks/t1862-noise-keep.mjs
 import assert from 'node:assert/strict';
+import { mercK } from '../app/src/game/frame.ts';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ARTIFACTS, bundleDemandWorker, startWorker, network, workerPack as pack, marketPacks, marketRows, lineService } from './lib.mjs';
@@ -66,7 +67,7 @@ const EDITS = {
   // one train less in period 0's day on Boston's route nodes (T-842, T-1764: steps of 0.05)
   'a span step': (n) => { const s = new Float32Array(PERIODS * 2 * 8).fill(1); for (let r = 0; r < NB; r++) s[r] = 0.95; n.span = s; },
   'a car more': (n) => { n.cars[0] += 1; },
-  'a stop moved 100 m': (n) => { n.stXY[2] += 100; },
+  'a stop moved 100 m': (n) => { n.stXY[2] += 100 * mercK(n.stXY[3]); },
 };
 
 const log = [], fail = [];
@@ -118,9 +119,9 @@ for (const [what, edit] of Object.entries(EDITS)) {
 }
 const NB0 = { ...N0, edit: (x) => applied.forEach((e) => e(x)) };
 
-// (e) `?perfOff=noise`: noise re-solves
+// (e) `exactKeep`: noise re-solves
 const e0 = await solve(k, ++v, net({ ...NB0, dt: N0.dt + 0.05 }), { exactKeep: true });
-check(!keptBos(e0), `exactKeep (?perfOff=noise): noise of 0.05 s re-solves Boston (${e0.ms} ms)`);
+check(!keptBos(e0), `exactKeep: noise of 0.05 s re-solves Boston (${e0.ms} ms)`);
 
 // (d) Philadelphia opened again at the coarse level beside Boston's noise: Philadelphia solved, Boston kept
 const from = k.messages.length;

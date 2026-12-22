@@ -15,17 +15,17 @@ import { useThumbIn } from "./thumbShade";
 import { lastSaved } from "../game/money";
 import { storageKept } from "../game/saveSafety";
 import { choosing } from "../game/loading";
-import { exportGame, exportSlot, importGame, leaveToMenu, newGame, manageSaveSlot, openBackup, savedByHand, saveSlotsState, saveThen } from "../workers/clockClient";
-import { deleteClipsOf, listBackups, listOtherDbCloudIds, listOtherDbSlots, readOtherDbSlot, slotName, WHOLE_PANEL, writeClonedSlot, type SaveSlot, type SlotBackup } from "../workers/saveFile";
+import { exportGame, leaveToMenu, newGame, manageSaveSlot, savedByHand, saveSlotsState } from "../workers/clockClient";
+import { deleteClipsOf, listBackups, listOtherDbCloudIds, listOtherDbSlots, WHOLE_PANEL, type SaveSlot, type SlotBackup } from "../workers/saveFile";
 import { BETA_BUILD, OTHER_SAVE_DB, otherChannelHref } from "../game/trackBuild";
 import { copying, copyPickTo } from "../game/clips";
 import { describeIssues } from "../game/issues";
 import { accountConfig, accountOpen, accountState, cloudContext, session } from "../game/account";
-import { compareRelease, releaseOf, runningRelease } from "../game/release";
-import { accountList, accountOnly, accountOtherOnly, addToAccount, cardOf, damagedAccount, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, elsewhereAt, fetchAccountGame, refreshAccountGames, restoreAccountBackup, restorePinned } from "../game/accountGames";
-import { saveRefusal } from "../game/memoryCheck";
+import { releaseOf } from "../game/release";
+import { ReleaseTag } from "./ReleaseTag";
+import { accountList, accountOnly, accountOtherOnly, addToAccount, cardOf, damagedAccount, deleteVersions, elsewhereAt, refreshAccountGames } from "../game/accountGames";
+import { download, endSaveRun, loadingSave, prepareOpen, runSave, saveAndReturn, SaveSays, type Source } from "./saveRun";
 import { estimateGB, gbText, overBudget } from "../game/memoryEstimate";
-import { useMemoryGuard } from "./MemoryWarn";
 import { tiedTo, whyText, WHY_DAMAGED, WHY_NEWER, type AccountGame, type CloudContext } from "../workers/cloud";
 import { groupHeads, groupVersions, isLastGood, type GameGroup, type Version } from "../workers/versions";
 import { Icon } from "./widgets";
@@ -102,7 +102,7 @@ export function SlotFacts({ slot, now, autosaved, mark, unsaved }: { slot: SaveS
   // T-3610: a record the browser could not read has no time or day, only the damaged line below
   if (slot.unreadable) return <div class="small bad save-damaged">{t("clockWorker.saveDamaged")}</div>;
   return <>
-    <div class="small muted save-when">{unsaved ? <span>{t("savesPanel.notSaved")}</span> : <><span data-tip={t("savesPanel.lastSaved", { date: fullDate(slot.at) })}>{when}</span><ReleaseTag release={slot.release} at={slot.at} /></>}{mark}</div>
+    <div class="small muted save-when">{unsaved ? <span>{t("savesPanel.notSaved")}</span> : <><span data-tip={t("savesPanel.lastSaved", { date: fullDate(slot.at) })}>{when}</span><ReleaseTag release={releaseOf(slot.release, slot.at)} /></>}{mark}</div>
     <div class="small muted num">
       <span data-tip={t("savesPanel.gameDay", { day: slot.day })}>{t("savesPanel.day", { day: slot.day })}</span>
       {cities ? <> · {cities}</> : null}
@@ -124,15 +124,6 @@ export function SlotFacts({ slot, now, autosaved, mark, unsaved }: { slot: SaveS
       : slot.damaged ? <div class="small bad save-damaged">{t("clockWorker.saveDamaged")}</div>
       : failed ? <div class="small bad save-damaged save-open-failed">{failed}</div> : null}
   </>;
-}
-
-/** T-5799: " · v0.4.7.2", the release a save was made in; slightly red when older than this build's, blue when newer. */
-function ReleaseTag({ release, at }: { release: unknown; at: number }) {
-  const r = releaseOf(release, at);
-  if (!r) return null;
-  const c = compareRelease(r, runningRelease());
-  const [cls, tip] = !c ? [undefined, undefined] : c < 0 ? ["save-release-older", t("savesPanel.releaseOlder")] : ["save-release-newer", t("savesPanel.releaseNewer")];
-  return <span class="save-release"> · <span class={cls} data-tip={tip}>{r}</span></span>;
 }
 
 /** A saved game's name, with a mark when it is a sandbox (T-728) or a copy of a shared network (T-3115); also the
@@ -206,16 +197,17 @@ function NameField({ slot, onDone }: { slot: SaveSlot; onDone: () => void }) {
     onBlur={() => finish(true)} />;
 }
 
+function panelOpen(id: string, source: Source, stations?: number) {
+  return runSave(id, () => prepareOpen(source, { close: () => { savesOpen.value = false; } }), { stations });
+}
+
 const openTip = () => t("savesPanel.openTip");
 
 /** A saved game's buttons, the foot of its card at the right (in line with its other versions). */
 function SlotActions({ slot, playing, writable, copying, onCopy, onDelete }: { slot: SaveSlot; playing: boolean; writable: boolean; copying: boolean; onCopy: () => void; onDelete: () => void }) {
-  const [msg, setMsg] = useState("");
-  const guard = useMemoryGuard(slot.stations);
   const saveTip = writable ? t("savesPanel.saveTip") : /another device/.test(saveSlotsState.value.reason ?? "") ? t("savesPanel.saveOtherDevice") : t("savesPanel.saveOtherTab");
-  return (<>
+  return (
     <div class="save-actions">
-      {msg && <span class="small bad">{msg}</span>}
       {playing ? <>
         <ShareButton />
         <button class="btn icon save-copy" data-tip={t("savesPanel.copyTip")} aria-label={t("savesPanel.copy")} disabled={copying} onClick={onCopy}><Icon.copy /></button>
@@ -224,13 +216,12 @@ function SlotActions({ slot, playing, writable, copying, onCopy, onDelete }: { s
         <button class="btn text save-now" data-tip={tipKeys(saveTip)} onClick={() => manageSaveSlot("save")}>{t("savesPanel.save")}</button>
       </> : <>
         <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")}
-          onClick={async () => { setMsg(""); if (!await exportSlot(slot)) setMsg(t("savesPanel.readFailed")); }}><Icon.download /></button>
+          disabled={loadingSave(slot.key)} onClick={() => void download(slot.key, slot)}><Icon.download /></button>
         <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.delete")} onClick={onDelete}><Icon.bin /></button>
-        <button class="btn text save-open" data-tip={openTip()} onClick={() => guard.ask(() => { manageSaveSlot("open", slot.key); savesOpen.value = false; })}>{t("savesPanel.open")}</button>
+        <button class="btn text save-open" data-tip={openTip()} disabled={loadingSave(slot.key)} onClick={() => void panelOpen(slot.key, { slot }, slot.stations)}>{t("savesPanel.open")}</button>
       </>}
     </div>
-    {guard.warning}
-  </>);
+  );
 }
 
 /** One saved game in this browser. */
@@ -311,9 +302,7 @@ const versionId = (v: Version) => v.kind === "slot" ? v.slot.key : v.kind === "a
 /** "1 other version", "11 other versions". */
 export const otherVersions = (n: number) => t("savesPanel.otherVersions", { count: n });
 
-/** What opening and deleting a version does where the card is (the saves panel, the start menu);
- * each answers a reason to show, or "" when done. */
-export interface VersionActions { open: (v: Version) => Promise<string>; remove: (v: Version) => Promise<string> }
+export interface VersionActions { open: (id: string, v: Version) => void; remove: (v: Version) => Promise<string> }
 
 /** The line at the bottom of a game's card, "11 other versions", and under it, opened, each other
  * version: when it was saved, its day and stations, Open, and for a slot or account game a delete. */
@@ -347,12 +336,13 @@ export function VersionsLine({ group, now, act, children }: { group: GameGroup; 
           <div class="save-version">
             <span class="small muted num" data-tip={f.tip}>
               {lastGood && t("savesPanel.lastGood") + " · "}
-              {savedWhen(v.at, now)}{f.day !== undefined && <> · {t("savesPanel.day", { day: f.day })}</>}{f.stations !== undefined && <> · {stationsText(f.stations)}</>}<ReleaseTag release={f.release} at={v.at} />
+              {savedWhen(v.at, now)}{f.day !== undefined && <> · {t("savesPanel.day", { day: f.day })}</>}{f.stations !== undefined && <> · {stationsText(f.stations)}</>}<ReleaseTag release={releaseOf(f.release, v.at)} />
               {f.cloud && <span class="save-cloud" data-tip={f.cloud}><Icon.cloud /></span>}
             </span>
             {deletable && <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.deleteVersionLabel")} onClick={() => setAsking(id)}><Icon.bin /></button>}
-            <button class="btn text save-version-open" onClick={() => void run(act.open(v))}>{lastGood ? t("savesPanel.openCopy") : t("savesPanel.open")}</button>
+            <button class="btn text save-version-open" disabled={loadingSave(id)} onClick={() => act.open(id, v)}>{lastGood ? t("savesPanel.openCopy") : t("savesPanel.open")}</button>
           </div>
+          <SaveSays id={id} />
           {asking === id && <VersionDeleteAsk v={v} where={where} onYes={() => { setAsking(null); void run(act.remove(v)); }} onKeep={() => setAsking(null)} />}
         </li>;
       })}
@@ -456,7 +446,7 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
   const at = lastSaved.value ?? 0;
   const ctx = useGamesOn();
   void accountList.value;
-  const pick = () => pickSaveFile((file) => { void importGame(file); savesOpen.value = false; });
+  const pick = () => pickSaveFile((file) => void panelOpen("file", file));
   const copy = () => {
     setCopyFrom(saves.active);
     manageSaveSlot("create", undefined, copyName(saves.slots.find((s) => s.key === saves.active)?.name));
@@ -478,29 +468,18 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
   // T-2037: one card per game
   const backups = useBackups(saves.slots.map((s) => s.key), Math.floor(Math.max(0, ...saves.slots.map((s) => s.at)) / 60_000));
   const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots, otherIds) : [], backups, saves.active, ctx ? accountList.value?.games ?? [] : [], damagedAccount.value);
-  const shut = () => { savesOpen.value = false; return ""; };
-  const actions = (g: GameGroup): VersionActions => ({
-    open: async (v) => {
-      const name = g.top.kind === "slot" ? g.top.slot.name : g.top.game.name;
-      if (v.kind === "slot") { manageSaveSlot("open", v.slot.key); return shut(); }
-      if (v.kind === "backup") { openBackup(v.backup.key, name, g.origin); return shut(); }
-      if (v.kind === "account") {
-        const key = await downloadAccountGame(v.game);
-        if (!key) return downloadFailure(v.game.id, t("savesPanel.downloadFailed"));
-        manageSaveSlot("open", key);
-        return shut();
-      }
-      if (v.kind === "pinned") return await restorePinned(v.game.id, name, g.origin, v.game.pinned!.savedAt) ? shut() : t("savesPanel.backupDownloadFailed");
-      return await restoreAccountBackup(v.game.id, name, g.origin, v.backup) ? shut() : t("savesPanel.backupDownloadFailed");
-    },
+  const actions = (group: GameGroup): VersionActions => ({
+    open: (id, version) => panelOpen(id, { group, version }),
     remove: (v) => removeVersions([v]),
   });
   // T-2738: every slot and account game of the game, the one being played last (the page then leaves it)
   const [removed, setRemoved] = useState("");
   const removeVersions = async (versions: Version[]) => {
     setRemoved("");
+    const playing = versions.some((v) => v.kind === "slot" && v.slot.key === saves.active);
+    if (playing) endSaveRun();
     const why = await deleteVersions(versions, saves.active);
-    if (versions.some((v) => v.kind === "slot" && v.slot.key === saves.active)) manageSaveSlot("delete", saves.active);
+    if (playing) manageSaveSlot("delete", saves.active);
     return why;
   };
   const removeGroup = async (g: GameGroup) => { setRemoved(await removeVersions(groupHeads(g))); void deleteClipsOf(g.origin); };
@@ -512,7 +491,7 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
         <a class="start-link beta-back" href={otherChannelHref()} onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
           e.preventDefault();
-          saveThen(() => location.assign(otherChannelHref()));
+          saveAndReturn();
         }}>{t("beta.saveAndReturnTo04")}</a>
       </div>}
       {!saves.writable && saves.reason && !saves.viewing && <p class="callout bad">{saves.reason}</p>}
@@ -520,12 +499,13 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
       {removed && <p class="callout bad save-delete-failed">{removed}</p>}
       <div class="save-files">
         <button class="btn text save-new" onClick={onNewGame}>{t("savesPanel.newGame")}</button>
-        <button class="btn text" data-tip={t("savesPanel.openFileTip")} onClick={pick}>{t("savesPanel.openFile")}</button>
+        <button class="btn text" data-tip={t("savesPanel.openFileTip")} disabled={loadingSave("file")} onClick={pick}>{t("savesPanel.openFile")}</button>
         {/* a test page's game has no card to copy it from */}
         {!saves.viewing && !saves.slots.some((s) => s.key === saves.active) && <button class="btn icon save-copy" data-tip={t("savesPanel.copy")} aria-label={t("savesPanel.copy")} disabled={copyFrom !== null} onClick={copy}><Icon.copy /></button>}
         {/* T-3722: from the moment a game is picked, its load included (a big save's first trips take a minute or more) */}
         {!choosing.value && <MainMenuButton />}
       </div>
+      <SaveSays id="file" />
       <ul class="save-slots">
         {saves.viewing && <ViewCard slot={saves.viewing} now={shownNow} />}
         {groups.map((g) => {
@@ -538,8 +518,9 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
             <VersionsLine group={g} now={shownNow} act={actions(g)}>
               {top.kind === "slot"
                 ? <SlotActions slot={slot} playing={playing} writable={saves.writable} copying={copyFrom !== null} onCopy={copy} onDelete={() => setRemoving(g.origin)} />
-                : <AccountActions slot={slot} onDelete={() => setRemoving(g.origin)} />}
+                : <AccountActions game={top.game} slot={slot} onDelete={() => setRemoving(g.origin)} />}
             </VersionsLine>
+            <SaveSays id={slot.key} />
             {removing === g.origin && <div class="callout bad">
               <DeleteAsk group={g} playing={playing} yesLabel={t("savesPanel.deleteGame")} keepLabel={t("savesPanel.keepIt")} onYes={() => { void removeGroup(g); setRemoving(null); }} onKeep={() => setRemoving(null)} />
             </div>}
@@ -549,34 +530,18 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
       {(otherSlots.length > 0 || otherAccount.length > 0) && <>
         <h3 class="save-other-head">{t(BETA_BUILD ? "beta.copyFrom04" : "beta.copyFromBeta")}</h3>
         <ul class="save-slots save-other-slots">
-          {otherSlots.map((s) => <OtherSlotItem key={"other:" + s.key} slot={s} now={shownNow} />)}
-          {otherAccount.map((g) => <OtherAccountItem key={"other-acct:" + g.id} game={g} now={shownNow} />)}
+          {otherSlots.map((slot) => <OtherItem key={slot.key} slot={slot} now={shownNow} />)}
+          {otherAccount.map((game) => <OtherItem key={game.id} slot={cardOf(game)} game={game} now={shownNow} />)}
         </ul>
       </>}
     </>
   );
 }
 
-/** T-5215: a save from the other channel's DB, checked for memory then cloned on demand into the current channel. */
-function OtherSlotItem({ slot, now }: { slot: SaveSlot; now: number }) {
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-  const guard = useMemoryGuard(slot.stations);
-  const open = () => guard.ask(async () => {
-    if (!OTHER_SAVE_DB || busy) return;
-    setBusy(true);
-    setMsg("");
-    try {
-      const stored = await readOtherDbSlot(OTHER_SAVE_DB, slot.key);
-      if (!stored) { setMsg(t("savesPanel.readFailed")); return; }
-      const why = await saveRefusal({ bytes: stored.bytes, cities: stored.cities }, false);
-      if (why) { setMsg(why.text); return; }
-      const key = await writeClonedSlot(slotName(slot.key, stored), stored, session.peek()?.account.id);
-      manageSaveSlot("open", key);
-      savesOpen.value = false;
-    } finally { setBusy(false); }
-  });
-  return <li data-other-slot={slot.key}>
+function OtherItem({ slot, game, now }: { slot: SaveSlot; game?: AccountGame; now: number }) {
+  const id = game ? "other-acct:" + game.id : "other:" + slot.key;
+  const open = () => void panelOpen(id, game ? { game } : { slot, other: true }, slot.stations);
+  return <li data-other-slot={game ? undefined : slot.key} data-other-account={game?.id}>
     <div class="save-card">
       <SlotThumb slot={slot} />
       <div class="save-info">
@@ -586,49 +551,10 @@ function OtherSlotItem({ slot, now }: { slot: SaveSlot; now: number }) {
     </div>
     <div class="save-versions"><div class="save-foot">
       <div class="save-actions">
-        {msg && <span class="small bad">{msg}</span>}
-        <button class="btn text save-open" disabled={busy} data-tip={t(BETA_BUILD ? "beta.copyFrom04Tip" : "beta.copyFromBetaTip")} onClick={open}>{t("beta.copyOpen")}</button>
+        <button class="btn text save-open" disabled={loadingSave(id)} data-tip={t(BETA_BUILD ? "beta.copyFrom04Tip" : "beta.copyFromBetaTip")} onClick={open}>{t("beta.copyOpen")}</button>
       </div>
-      {guard.warning}
     </div></div>
-  </li>;
-}
-
-/** T-5215: an other-channel game on the account (0.4 in beta, beta in live), cloned on demand with a fresh id/origin and no delete button. */
-function OtherAccountItem({ game, now }: { game: AccountGame; now: number }) {
-  const slot = cardOf(game);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-  const guard = useMemoryGuard(game.facts?.stations);
-  const open = () => guard.ask(async () => {
-    if (busy) return;
-    setBusy(true);
-    setMsg("");
-    try {
-      const got = await fetchAccountGame(game);
-      if (!got) { setMsg(downloadFailure(game.id, t("savesPanel.downloadFailed"))); return; }
-      const why = await saveRefusal({ bytes: got.stored.bytes, cities: got.stored.cities }, false);
-      if (why) { setMsg(why.text); return; }
-      const key = await writeClonedSlot(game.name, got.stored, session.peek()?.account.id);
-      manageSaveSlot("open", key);
-      savesOpen.value = false;
-    } finally { setBusy(false); }
-  });
-  return <li data-other-account={game.id}>
-    <div class="save-card">
-      <SlotThumb slot={slot} />
-      <div class="save-info">
-        <div class="save-slot-title"><span class="save-name"><SlotTitle slot={slot} /></span></div>
-        <SlotFacts slot={slot} now={now} />
-      </div>
-    </div>
-    <div class="save-versions"><div class="save-foot">
-      <div class="save-actions">
-        {msg && <span class="small bad">{msg}</span>}
-        <button class="btn text save-open" disabled={busy} data-tip={t(BETA_BUILD ? "beta.copyFrom04Tip" : "beta.copyFromBetaTip")} onClick={open}>{t("beta.copyOpen")}</button>
-      </div>
-      {guard.warning}
-    </div></div>
+    <SaveSays id={id} />
   </li>;
 }
 
@@ -645,28 +571,16 @@ function AccountCard({ slot, now }: { slot: SaveSlot; now: number }) {
   );
 }
 
-function AccountActions({ slot, onDelete }: { slot: SaveSlot; onDelete: () => void }) {
-  const [msg, setMsg] = useState("");
-  const g = accountList.value?.games.find((x) => "account:" + x.id === slot.key);
-  const guard = useMemoryGuard(g?.facts?.stations);
-  return (<>
+function AccountActions({ slot, game, onDelete }: { slot: SaveSlot; game: AccountGame; onDelete: () => void }) {
+  return (
     <div class="save-actions">
-      {msg && <span class="small bad">{msg}</span>}
       {/* T-4126: also a copy that does not open (damaged, or from a newer version), to send in */}
       <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")}
-        onClick={async () => { setMsg(""); if (!g || !await exportAccountGame(g)) setMsg(t("savesPanel.downloadFailed")); }}><Icon.download /></button>
+        disabled={loadingSave(slot.key)} onClick={() => void download(slot.key, slot, game)}><Icon.download /></button>
       <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.delete")} onClick={onDelete}><Icon.bin /></button>
-      <button class="btn text save-open" data-tip={openTip()} onClick={() => guard.ask(async () => {
-        if (!g) return;
-        setMsg("");
-        const key = await downloadAccountGame(g);
-        if (!key) { setMsg(downloadFailure(g.id, t("savesPanel.downloadFailed"))); return; }
-        manageSaveSlot("open", key);
-        savesOpen.value = false;
-      })}>{t("savesPanel.open")}</button>
+      <button class="btn text save-open" data-tip={openTip()} disabled={loadingSave(slot.key)} onClick={() => void panelOpen(slot.key, { game }, slot.stations)}>{t("savesPanel.open")}</button>
     </div>
-    {guard.warning}
-  </>);
+  );
 }
 
 // ---------------------------------------------------------------- T-1447: copying a selection into another game
@@ -698,6 +612,7 @@ function CopyTo() {
               ? <SlotCard slot={slot} playing={false} now={now} writable={saves.writable} renaming={false} onRename={() => {}} onRenamed={() => {}} />
               : <AccountCard slot={slot} now={now} />}
             <div class="save-versions"><div class="save-foot"><CopyActions group={g} slot={slot} /></div></div>
+            <SaveSays id={slot.key} />
           </li>;
         })}
       </ul>
@@ -709,8 +624,6 @@ function CopyTo() {
 function CopyActions({ group, slot }: { group: GameGroup; slot: SaveSlot }) {
   const [state, setState] = useState<"" | "busy" | "done">("");
   const [msg, setMsg] = useState("");
-  const account = group.top.kind === "account" ? group.top.game : null;
-  const guard = useMemoryGuard(account ? account.facts?.stations : slot.stations);
   const copy = async () => {
     setState("busy");
     setMsg("");
@@ -720,22 +633,15 @@ function CopyActions({ group, slot }: { group: GameGroup; slot: SaveSlot }) {
     const left = () => [t("copyPanel.copiedLeft", { count: r.left }), describeIssues(r.why)].filter(Boolean).join(" ");
     setMsg(!r.ok ? t("copyPanel.failed") : r.left ? left() : t("copyPanel.copied"));
   };
-  const open = () => guard.ask(async () => {
-    if (!account) { manageSaveSlot("open", slot.key); savesOpen.value = false; return; }
-    const key = await downloadAccountGame(account);
-    if (!key) { setMsg(downloadFailure(account.id, t("savesPanel.downloadFailed"))); return; }
-    manageSaveSlot("open", key);
-    savesOpen.value = false;
-  });
-  return (<>
+  const open = () => void panelOpen(slot.key, group.top, slot.stations);
+  return (
     <div class="save-actions">
       {msg && <span class={"small" + (state === "done" ? " muted" : " bad")}>{msg}</span>}
       {state === "done"
-        ? <button class="btn text save-open" data-tip={openTip()} onClick={open}>{t("savesPanel.open")}</button>
+        ? <button class="btn text save-open" data-tip={openTip()} disabled={loadingSave(slot.key)} onClick={open}>{t("savesPanel.open")}</button>
         : <button class="btn text save-open" disabled={state === "busy"} onClick={() => void copy()}>{t("copyPanel.copyHere")}</button>}
     </div>
-    {guard.warning}
-  </>);
+  );
 }
 
 /** T-988: a slot whose game is also on the account signed in. */
@@ -747,7 +653,7 @@ function onAccount(slot: SaveSlot): boolean {
 /** T-2850: at the right of the New game row while a game is open: the game is saved and the page goes to the start menu. */
 function MainMenuButton() {
   return <button class="btn icon save-main-menu" data-tip={t("savesPanel.mainMenu")} aria-label={t("savesPanel.mainMenu")}
-    onClick={() => { savesOpen.value = false; leaveToMenu(() => {}); }}><Icon.leaveGroup /></button>;
+    onClick={() => { endSaveRun(); savesOpen.value = false; leaveToMenu(() => {}); }}><Icon.leaveGroup /></button>;
 }
 
 /** The modal. */
@@ -760,10 +666,10 @@ export function SavesPanel() {
   useEffect(() => { if (!open) { setSheet(false); copying.value = null; } }, [open]);
   useEffect(() => { if (open) { manageSaveSlot("refresh"); void refreshAccountGames(); void refreshMyShares(); } }, [open]);
   return (
-    <Modal open={open} onClose={() => (savesOpen.value = false)} title={copyMode ? t("copyPanel.title") : sheet ? t("savesPanel.newGame") : t("savesPanel.title")} head={sheet || copyMode ? null : <><CommunityButton /><HeadMark /></>}>
+    <Modal open={open} onClose={() => { endSaveRun(); savesOpen.value = false; }} title={copyMode ? t("copyPanel.title") : sheet ? t("savesPanel.newGame") : t("savesPanel.title")} head={sheet || copyMode ? null : <><CommunityButton /><HeadMark /></>}>
       {copyMode ? <CopyTo /> : sheet
-        ? <NewGameSheet heading={false} onBack={() => setSheet(false)} onStart={(game) => { newGame(game, "", startAtPicked()); savesOpen.value = false; }} />
-        : <Saves onNewGame={() => setSheet(true)} />}
+        ? <NewGameSheet heading={false} onBack={() => setSheet(false)} onStart={(game) => { endSaveRun(); newGame(game, "", startAtPicked()); savesOpen.value = false; }} />
+        : <Saves onNewGame={() => { endSaveRun(); setSheet(true); }} />}
     </Modal>
   );
 }

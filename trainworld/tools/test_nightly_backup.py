@@ -182,18 +182,17 @@ class NightlyBackupTest(unittest.TestCase):
         self.assertEqual(res["step"], "lock")
         self.assertIn("backup lock already held", res["errors"][0])
 
-    def test_eight_runs_keep_seven_old_folders_and_logs(self):
+    def test_keep_three_disk_stamps_seven_drive_stamps_and_logs(self):
         (self.dest / "old/keep-manual").mkdir(parents=True)
         for day in range(1, 10):
             _write(self.root / "data/work/world_run/made.json", f'{{"day":{day}}}')
             res = nightly_backup.run(self.root, self.dest, str(self.remote), stamp=f"2026120{day}-040000")
             self.assertTrue(res["ok"], res)
 
-        # Day 1 creates current/ (no old/); days 2..9 create 8 old/ folders, pruned to newest 7 (days 3..9).
         want = [f"2026120{d}-040000" for d in range(3, 10)]
         disk_stamps = sorted(p.name for p in (self.dest / "old").iterdir() if nightly_backup._is_stamp(p.name))
         drive_stamps = sorted(p.name for p in (self.remote / "old").iterdir() if nightly_backup._is_stamp(p.name))
-        self.assertEqual(disk_stamps, want)
+        self.assertEqual(disk_stamps, want[-3:])
         self.assertEqual(drive_stamps, want)
         self.assertTrue((self.dest / "old/keep-manual").is_dir())
         logs = sorted(p.stem for p in (self.dest / "logs").glob("*.log"))

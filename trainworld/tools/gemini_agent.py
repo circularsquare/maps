@@ -1,7 +1,7 @@
 """Run a Gemini code agent (Antigravity CLI, agy) on a brief in its own worktree, the way a Claude subagent works (T-4252).
 
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py start <name> --brief <file> [--task T-1234] [--tree <tree>]
-        [--new-tree] [--timeout MIN] [--model neon|carbon|hydrogen] [--effort low|medium|high] [--trial]
+        [--new-tree] [--timeout MIN] [--model neon|carbon|hydrogen|helium] [--effort low|medium|high] [--trial]
         [--game <city|file.save>] [--diagnosis]
     --diagnosis allows temporary prints and named reruns in a failed build's tree, with a source comparison at report.
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py resume <name> [--note "what changed"] [--timeout MIN]
@@ -177,6 +177,9 @@ WORKER_RULES = """Worker rules (read `trainworld/CLAUDE.md` sections, `SPEC.md`,
 WORKER_STYLE = """- One copy per rule; comments only for *why* (not *what* or history); nothing may open a window on Anita's screen (`CREATE_NO_WINDOW` / `windowsHide: true`).
 - If changing player-facing text, read `trainworld/CLAUDE.md` "Player text" and "Changelog" on demand."""
 
+WORKER_DELETE = ("- Use `git rm trainworld/<file>` for a committed file and "
+                 "`node trainworld/checks/agent-tree.mjs delete {tree_name} trainworld/<file> ...` for untracked files you added.")
+
 WORKER_CORES = (
     "- Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. For the "
     "pipeline or a script that starts its own browser, claim by hand under your tree's name: "
@@ -188,7 +191,7 @@ WORKER_REPORT = """- When you're done, reply with your report: {report_lines} (w
 
 PROMPT = (
     'You are Gemini agent "{name}", one of the trainworld orchestrator\'s code agents, running unattended.\n\n'
-    + WORKER_RULES + "\n"
+    + WORKER_RULES + "\n" + WORKER_DELETE + "\n"
     + "- Grep `TASKS.md` for your task id rather than reading it; exclude `i18n/` when grepping (`git grep ... -- ':!trainworld/app/src/i18n'`).\n"
     + WORKER_STYLE + "\n\n"
     + """This run:
@@ -437,7 +440,7 @@ def diagnosis_start(a, tree, run_dir):
     if not build or not build.get("model"):
         raise RuntimeError(f"No build model found for tree {a.tree}")
     builder = build["model"]
-    expected = worker_models.checker(builder)
+    expected = worker_models.worker_model(worker_models.checker(builder))
     if worker_models.worker_model(a.model) != expected:
         raise RuntimeError(f"A diagnosis of {builder} in {a.tree} requires --model {expected}")
     start = run_history.tree_snapshot(tree)
@@ -501,8 +504,12 @@ def worker_env(run_dir, tree, base=None, task=None, pool=None, question=None, di
         env[twpaths.WORKER_DIAGNOSIS] = "1"
     else:
         env.pop(twpaths.WORKER_DIAGNOSIS, None)
+    env.pop(twpaths.WORKER_REVIEW, None)
     if task:
         env["TW_WORKER_TASK"] = task
+        import close_check
+        if not diagnosis and close_check.review_pending(twpaths.main(), task, Path(tree).name, any_stage=True):
+            env[twpaths.WORKER_REVIEW] = "1"
     p = task_pool(task, pool)
     if p:
         env["TW_CORE_POOL"] = p

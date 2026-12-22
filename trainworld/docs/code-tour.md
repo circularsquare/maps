@@ -137,13 +137,12 @@ Things that look silly, doubled, oversized or tangled. None of these were change
    - The schematic's carry solve is in Rust (`sim/src/diagram.rs`) and also in JavaScript (`app/src/diagram/sheetLines.ts`), meant to give the same result to the last bit; the JavaScript one is kept as the fallback. It stays because three Node checks run it directly (t2580-sheet-water, t3358-river-banks, t3364-off-sheet-water).
    - The real-rail route finder is in the game (`workers/realRoute.worker.ts`) and copied into the pipeline (`pipeline/realroute.py`), which says it follows the same rules. The copy stays because it is Python, rail only, and runs offline in the pipeline.
    - Car speeds on streets used to be written twice in Rust; they are now one copy (`sim/src/shared/mod.rs`), which demand's `Params` defaults and `track/streets.rs` both read.
-3. **A legacy pipeline helper (`pipeline/nocar.py`).** Demand stopped reading its `nocar` pack layer in T-854 and `world_run.py` no longer runs it as a build step; the module stays only because `everyday_rates.py` and `netget.py` still import `country_of` / `worldbank` from it.
-4. **Checks named after tasks.** Most of the standing checks are named after the task that made them (`t3137-single-join.mjs`, and so on). At about 50,000 lines they are bigger than the pipeline, and it is hard to tell which ones still guard something.
-5. **Docs longer than the code they describe.** `docs/` is about 280,000 words. The code map alone is long, with sentences full of task numbers, which makes it slow to scan for "where does X live".
-6. **Ten scripts for real networks.** Building a city's real network for sandbox starts takes about ten Python scripts (`realnet.py`, `realcorridors.py`, `reallevels.py`, `realshared.py`, `realauto.py`, `realnet_n02.py` and more), roughly an eighth of the pipeline for one feature.
-7. **One very long pipeline file.** `world_plan.py` is about 3,400 lines in one file, the biggest Python file.
-8. **Test files bigger than the code.** The track model's main test file was split by area into `sim/src/track/wasm/tests/*.rs` (T-3873); the intercity tests are almost 3,000.
-9. **Accounts named after another project.** Trainworld sign-in goes through the server's `/noritetsu/` routes, since the accounts are noritetsu's (`app/src/game/account.ts`). It works, but anyone reading the server sees "noritetsu" for every trainworld login.
+3. **Checks named after tasks.** Most of the standing checks are named after the task that made them (`t1811-track-tool.mjs`, and so on). At about 50,000 lines they are bigger than the pipeline, and it is hard to tell which ones still guard something.
+4. **Docs longer than the code they describe.** `docs/` is about 280,000 words. The code map alone is long, with sentences full of task numbers, which makes it slow to scan for "where does X live".
+5. **Ten scripts for real networks.** Building a city's real network for sandbox starts takes about ten Python scripts (`realnet.py`, `realcorridors.py`, `reallevels.py`, `realshared.py`, `realauto.py`, `realnet_n02.py` and more), roughly an eighth of the pipeline for one feature.
+6. **One very long pipeline file.** `world_plan.py` is about 3,400 lines in one file, the biggest Python file.
+7. **Test files bigger than the code.** The track model's main test file was split by area into `sim/src/track/wasm/tests/*.rs` (T-3873); the intercity tests are almost 3,000.
+8. **Accounts named after another project.** Trainworld sign-in goes through the server's `/noritetsu/` routes, since the accounts are noritetsu's (`app/src/game/account.ts`). It works, but anyone reading the server sees "noritetsu" for every trainworld login.
 
 ## Keeping this page right
 

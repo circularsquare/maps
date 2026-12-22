@@ -82,7 +82,7 @@ fn y_at_x(part: &[[f64; 3]], x: f64) -> f64 {
 /// alike, built or blueprint; on a centred piece it sits on its PI.
 #[test]
 fn t6028_corner_squares_sit_on_the_drawn_middle() {
-    let rows = |raw: &[f64]| -> Vec<[f64; 4]> { raw[1..].chunks_exact(EDGE_PI_N).map(|c| [c[0], c[1], c[8], c[9]]).collect() };
+    let rows = |raw: &[f64]| -> Vec<[f64; 4]> { raw.chunks_exact(EDGE_PI_N).map(|c| [c[0], c[1], c[8], c[9]]).collect() };
     let same = |r: &[[f64; 4]], pc: &[f64], tol: f64| {
         assert_eq!(pc.len(), 2 * r.len(), "{pc:?}");
         for (k, (r, q)) in r.iter().zip(pc.chunks_exact(2)).enumerate() {
@@ -146,7 +146,7 @@ fn t6028_corner_squares_sit_on_the_drawn_middle() {
     let (mut a, main) = blueprint_four_track();
     assert_eq!(a.set_edge_pis(main, &[2000.0, 150.0, 0.0, 0.0]), 0, "{}", a.issues());
     let raw = a.edge_pis(main);
-    assert_eq!(raw.len(), 1 + EDGE_PI_N, "one corner");
+    assert_eq!(raw.len(), EDGE_PI_N, "one corner");
     for r in rows(&raw) {
         assert!((r[2] - r[0]).hypot(r[3] - r[1]) < 0.01, "a centred piece's square on its PI: {r:?}");
     }

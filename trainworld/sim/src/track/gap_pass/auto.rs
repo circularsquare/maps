@@ -6,18 +6,17 @@
 //! is what keeps a line sharing two stops of twenty near its pattern: moving one of its trains uneven its own gaps at the
 //! eighteen others.
 
-use super::{near, Model, MIN_SHIFT_S};
-use crate::track::moves::{Move, MoveKind};
+use super::{near, Model};
+use crate::track::moves::{Move, MoveKind, MIN_MOVE_S};
 
 /// Shifts are tried in steps of this many seconds.
 const STEP_S: f64 = 15.0;
-/// A gap longer than this (a night, a pause between periods) counts as this: no one waits for a train that is not running.
-const GAP_CAP_S: f64 = 5400.0;
 /// A better place has to win by this much (s squared) to be taken, so a tie leaves the train where it is.
 const WIN: f64 = 1e-3;
 
+/// A gap's part of the score. Nights and pauses need no exception: a train that may move is never at the edge of its line's
+/// service (`Model::at_edge`), so its line runs all through the gaps it can change.
 fn sq(g: f64) -> f64 {
-    let g = g.min(GAP_CAP_S);
     g * g
 }
 
@@ -77,8 +76,8 @@ impl Model {
     /// The moves the model made, with the line each belongs to: where a train is further from home than a shift is,
     /// the gap moved it, otherwise auto-space did.
     pub(super) fn moves(&self) -> impl Iterator<Item = (u32, Move)> + '_ {
-        self.trs.iter().filter(|t| !t.fixed && t.s.abs() >= MIN_SHIFT_S).map(|t| {
-            let (kind, other_line, other_at) = if (t.s - t.home).abs() >= MIN_SHIFT_S {
+        self.trs.iter().filter(|t| !t.fixed && t.s.abs() >= MIN_MOVE_S).map(|t| {
+            let (kind, other_line, other_at) = if (t.s - t.home).abs() >= MIN_MOVE_S {
                 let (line, at) = t.cause.map_or((u32::MAX, 0.0), |(other, h)| {
                     let o = &self.trs[other as usize];
                     let dep = self.leaves(other, h).unwrap_or(o.draw + o.s);
@@ -93,10 +92,9 @@ impl Model {
     }
 
     /// Each auto line in id order has its trains moved in time order, twice over, each to the place within its auto-space
-    /// range (`Model::auto_range`: `Model::range` — its stands at the ends, its own line's order, at most `SHIFT_MAX_S` —
-    /// held at zero when any train in the group sits beside a gap of `GAP_CAP_S` or more) that scores best given the trains
-    /// as they stand; the player's moved trains stay put and another auto line's are scored where they are. A pure function
-    /// of the model, so every window agrees.
+    /// range (`Model::auto_range`: `Model::range` — its stands at the ends, its own line's order, its own local day, at most
+    /// `SHIFT_MAX_S`, none for a train at the edge of its service, `Model::at_edge`) that scores best given the trains as they stand; the player's moved trains stay put and another auto line's are scored where they are.
+    /// A pure function of the model, so every window agrees.
     fn auto_space(&mut self) {
         let mut order: Vec<u32> = (0..self.trs.len() as u32).filter(|&i| self.trs[i as usize].auto && !self.trs[i as usize].fixed).collect();
         if order.is_empty() {
@@ -177,27 +175,15 @@ impl Model {
         }
     }
 
-    /// Whether train `u` sits beside a gap of `GAP_CAP_S` or more on either side: on its own line (a service period's first
-    /// or last train, or beside a pause of at least 90 min) or on any shared hop it leaves (including the day model's edges).
+    /// Whether train `u` lacks a train of its own line either side of it among the day's, for a pause, the night or midnight. Any
+    /// other train has both in the list of every shared hop it leaves, so each gap it splits there is one its line runs through.
     fn at_edge(&self, u: u32) -> bool {
         let tr = &self.trs[u as usize];
-        let own_before = tr.before.map_or(f64::INFINITY, |b| tr.draw - self.trs[b as usize].draw);
-        let own_after = tr.after.map_or(f64::INFINITY, |a| self.trs[a as usize].draw - tr.draw);
-        if own_before >= GAP_CAP_S || own_after >= GAP_CAP_S {
-            return true;
-        }
-        tr.stops.iter().enumerate().any(|(i, &(h, off))| {
-            let list = &self.hops[h as usize];
-            let at = tr.draw + off + tr.s;
-            let p = near(list, tr.pos[i] as usize, |e| e.0 < at || (e.0 == at && e.1 < u));
-            let prev = p.checked_sub(1).map_or(f64::INFINITY, |j| at - list[j].0);
-            let next = list.get(p + 1).map_or(f64::INFINITY, |e| e.0 - at);
-            prev >= GAP_CAP_S || next >= GAP_CAP_S
-        })
+        tr.edge || tr.before.is_none() || tr.after.is_none()
     }
 
-    /// The auto-space range of `g`: `Model::range`, or empty when any train in `g` sits beside a gap at or past `GAP_CAP_S`
-    /// (so service-period edges stay put and the service day never gets shorter or longer).
+    /// The auto-space range of `g`: `Model::range`, or empty when any train in `g` is `at_edge`, so the service day never gets
+    /// shorter or longer.
     fn auto_range(&self, g: &[u32]) -> Option<(f64, f64)> {
         if g.iter().any(|&u| self.at_edge(u)) {
             return None;
@@ -231,19 +217,19 @@ impl Model {
             let hint = m.trs[u as usize].pos[k.at as usize % 1024] as usize;
             (k.h, k.a + lo - 1e-6, k.b + hi + 1e-6, hint)
         };
-        // the places tried: where it is, then every whole step in the range (but the one where it is)
+        // the places tried: where it is, then every whole step in the range (clamped to `[lo, hi]` so the 1e-4 slack never crosses a bound)
         let first = ((lo - 1e-4) / STEP_S).ceil() * STEP_S;
         let steps = if first <= hi + 1e-4 { ((hi + 1e-4 - first) / STEP_S).floor() as usize + 1 } else { 0 };
         let cands = &mut scr.cands;
         cands.clear();
         cands.push(cur);
-        cands.extend((0..steps).map(|c| first + STEP_S * c as f64));
+        cands.extend((0..steps).map(|c| (first + STEP_S * c as f64).clamp(lo, hi)));
         let costs = &mut scr.costs;
         costs.clear();
         if lone {
             // one train: each scored hop's list without it, so a place costs what it does to the gap it splits (the other gaps
-            // are the same wherever it goes, so left out), found without moving it. Inside a gap from x to y no longer than the
-            // cap, (p - x)^2 + (y - p)^2 - (y - x)^2 is 2 (p - x)(p - y), a quadratic in the step: each gap adds its quadratic's
+            // are the same wherever it goes, so left out), found without moving it. Inside a gap from x to y,
+            // (p - x)^2 + (y - p)^2 - (y - x)^2 is 2 (p - x)(p - y), a quadratic in the step: each gap adds its quadratic's
             // terms over the steps inside it (`terms`, as differences), so a hop costs a few sums whatever the steps
             let tr = &self.trs[t as usize];
             let pos = |i: Option<u32>| i.map(|i| self.trs[i as usize].draw + self.trs[i as usize].s);
@@ -282,7 +268,7 @@ impl Model {
                     let c1 = if i < others.len() { upto(others[i]) } else { steps };
                     if c1 > c0 {
                         match (i.checked_sub(1).map(|j| others[j]), others.get(i).copied()) {
-                            (Some(x), Some(y)) if y - x <= GAP_CAP_S => {
+                            (Some(x), Some(y)) => {
                                 // 2 w (u + STEP_S c)(v + STEP_S c)
                                 let (u, v) = (base - x, base - y);
                                 let q = [2.0 * w * STEP_S * STEP_S, 2.0 * w * STEP_S * (u + v), 2.0 * w * u * v];
@@ -411,6 +397,8 @@ impl crate::track::world::TrackWorld {
         let mut any_room = false;
         for row in 0..crate::track::params::DAY_ROWS {
             let mut model = self.build_row(row, &hops, &occ, &[], lines, pairs);
+            // per hop, whether another line leaves it that day
+            let shared: Vec<bool> = model.hops.iter().map(|list| list.iter().any(|x| model.trs[x.1 as usize].line != id)).collect();
             let mut row_has_room = false;
             for t in 0..model.trs.len() as u32 {
                 let tr = &model.trs[t as usize];
@@ -421,13 +409,7 @@ impl crate::track::world::TrackWorld {
                 if tr.stops.is_empty() {
                     continue;
                 }
-                let has_other = tr.stops.iter().any(|&(h, off)| {
-                    let at = tr.draw + off;
-                    let list = &model.hops[h as usize];
-                    let i = list.partition_point(|x| x.0 < at - GAP_CAP_S);
-                    list[i..].iter().take_while(|x| x.0 <= at + GAP_CAP_S).any(|x| model.trs[x.1 as usize].line != id)
-                });
-                if !has_other {
+                if !tr.stops.iter().any(|x| shared[x.0 as usize]) {
                     continue;
                 }
                 any_shared = true;
@@ -446,7 +428,7 @@ impl crate::track::world::TrackWorld {
             }
             if row_has_room {
                 model.auto_space();
-                if model.trs.iter().any(|tr| tr.line == id && tr.home.abs() >= MIN_SHIFT_S) {
+                if model.trs.iter().any(|tr| tr.line == id && tr.home.abs() >= MIN_MOVE_S) {
                     return "";
                 }
             }

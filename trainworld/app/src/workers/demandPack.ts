@@ -2,10 +2,9 @@
 // service packed into the network the workers solve.
 
 import { PERIODS, TIMES_PER_STOP } from "../game/periods";
-import { perfOff } from "../perfFlags";
 import { lineFareMul, ownLineFare } from "../game/fareCurve";
 import { cityFareScales } from "../game/fareDefault";
-import { makeFrame } from "../game/frame";
+import { getWorldFrame } from "../game/cities";
 import { stationFareCity } from "../game/moneyRules";
 import { LEVEL } from "./demandClusters";
 import type { DemandNetwork } from "./demandProtocol";
@@ -90,7 +89,6 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
   }
   const nStops = lines.reduce((a, l) => a + l.stops.length, 0);
   const net: DemandNetwork = {
-    frame: svc.frame,
     stXY: new Float32Array(svc.stations.flatMap((s) => [s.x, s.y])),
     // a station without a complex number is one of its own: numbered past every complex
     complex: new Uint32Array(svc.stations.map((s, i) => s.complex ?? svc.stations.length + i)),
@@ -112,12 +110,10 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
     ...(lines.some((l) => l.gaps) ? { gaps: new Float32Array(PERIODS.length * 2 * nStops).fill(1) } : {}),
     // T-3978: island platform ids per route node, only where some line stops at an island
     ...(lines.some((l) => l.islands) ? { islands: new Uint32Array(2 * nStops) } : {}),
-    // T-2196: the ferry fans' lines, only where there are any (`?perfOff=fans`: no fans, for timing)
-    ...(lines.some((l) => l.ferry) && !perfOff("fans") ? { ferry: Uint8Array.from(lines, (l) => (l.ferry ? 1 : 0)) } : {}),
+    // T-2196, T-3888: ferry lines (also passed to `set_stairs`: ferry lines pay no stairs, nor trams at a stop on the street, T-4041)
+    ...(lines.some((l) => l.ferry) ? { ferry: Uint8Array.from(lines, (l) => (l.ferry ? 1 : 0)) } : {}),
     // T-2926: tram lines, only where there are any (`DemandApi.set_tram_lines`)
     ...(lines.some((l) => l.tram) ? { tram: Uint8Array.from(lines, (l) => (l.tram ? 1 : 0)) } : {}),
-    // T-3888: the boarding cost (`set_stairs`): ferry lines never pay, nor trams at a stop on the street (T-4041)
-    ...(lines.some((l) => l.ferry) ? { pierLines: Uint8Array.from(lines, (l) => (l.ferry ? 1 : 0)) } : {}),
     ...(street.size ? { streetStops: Uint8Array.from(lines.flatMap((l) => l.stops.map((s) => (street.has(s) ? 1 : 0)))) } : {}),
   };
   // T-3348: run 1's stations, only where a line has a platform beside for its way back
@@ -143,9 +139,8 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
   if (own.some((m) => m !== 1)) net.baseW = perNode(own);
   // T-6525: per-station fare multiples from each station's settled zone, so riders weigh the exact fares charged
   const fareS = new Float32Array(svc.stations.length), baseS = new Float32Array(svc.stations.length);
-  const frame = svc.stations.some((s) => s.zone === undefined) ? makeFrame(svc.frame) : null;
   svc.stations.forEach((s, i) => {
-    const z = s.zone ?? (() => { const [lng, lat] = frame!.toLonLat(s.x, s.y); return stationFareCity({ id: s.id, lng, lat }); })();
+    const z = s.zone ?? (() => { const [lng, lat] = getWorldFrame().toLonLat(s.x, s.y); return stationFareCity({ id: s.id, lng, lat }); })();
     const m = cityFareScales(z, svc.fare);
     fareS[i] = m.rate;
     baseS[i] = m.base;

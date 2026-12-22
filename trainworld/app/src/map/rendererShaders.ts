@@ -1,10 +1,9 @@
+import { PLACE_GLSL } from "./linePlace";
 // The network renderer's shaders (map/renderer.ts): the strokes, stations and bridges, the selection's
 // outline, trains and the position probe, with the constants they and the renderer share.
 
 import { CAR_M, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
-import { BOATS } from "../game/boats";
-import { BUSES } from "../game/buses";
-import { LANE_ONE, BUS_CAR, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
+import { LANE_ONE, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { ACROSS_GLSL, COUNT_RANGE, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RAIL_OFF_RANGE_M, TRACK_TANGENT_GLSL } from "./bandConstants";
@@ -13,9 +12,10 @@ import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
-import { BAY_RUNS_ON, TRAIN_ROW_GLSL } from "./terminalBays";
+import { TRAIN_EVAL_GLSL } from "./trainEval";
+import { TRAIN_ROW_GLSL } from "./terminalBays";
 import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, DOT_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
-import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S } from "./profiles";
+import { PROFILES_PER_RUN } from "./profiles";
 import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 
@@ -101,6 +101,7 @@ export const TRACK_PAINT_GLSL = `${LEVEL_RGB_GLSL}\n${SPEED_RGB_GLSL}\n${DIRECTI
 export const STROKE_STATION_UNITS = {
   colours: 2,
   bends: 3,
+  places: 4,
   platformOffsets: 9,
   stationLine: 11,
   profit: 12,
@@ -243,6 +244,10 @@ in vec2 a_full;             // T-819, T-1160: in the traffic view, the line segm
 ${BAND_GLSL}
 ${TRACK_TANGENT_GLSL}
 ${ACROSS_GLSL}
+${PLACE_GLSL}
+vec4 placeBand(vec3 p) {
+  return vec4(0.0, 0.0, p.z * ${(1 - BAND_SHARE).toFixed(4)}, 0.0);
+}
 out vec3 v_color;
 out vec3 v_color_l;         // with SPLIT, the colour of the stroke's left half (across > 0), v_color its right's
 flat out int v_stroke_flags; // T-6829: share one component to fit Firefox's eight varying vectors
@@ -290,70 +295,84 @@ ${PAIR_LOOK_GLSL}
 ${RAIL_GLSL}
 ${TRACK_PAINT_GLSL}
 ${TOUCHED_GLSL}
-struct StrokeCtx {
-  bool hsr, bpLine, bpTrack, bpShape, bareOpen, trafficLine, builtLine, road, ghost, shared, tBand, casing, full, hsrFill, trafficBand;
-  int lm;
-  float lfm, G, t, tk, lt, core, wl, bandOn, wmul, muteW, extra, cas, look, lane_off, loneW, growth, bandCap;
-};
+// What a stroke's two ends share: set once in main before any strokeEnd call. Main must not redeclare one, which would hide it from strokeEnd.
+bool hsr, bpLine, bpTrack, bpShape, bareOpen, trafficLine, builtLine, road, ghost, shared, tBand, casing, full, hsrFill, trafficBand;
+int lm;
+float lineK, lfm, G, t, tk, lt, core, wl, bandOn, wmul, muteW, extra, cas, look, lane_off, loneW, growth, bandCap;
 struct StrokeEnd { float w, cw, lineWidth, pairW, pairEdge, innerGap, midCw, faint, shift; };
 // Per-end width, gap and shift chain (T-7027); called for both ends and at one track pitch for HSR's plain middle (T-7028).
-StrokeEnd strokeEnd(StrokeCtx c, float lineK, float lv, vec4 band, float count, float tShift, float railOff) {
-  float bandOut = c.tBand ? 0.0 : c.bandOn * band.z; // view: ridersRibbon
-  float bandW = (1.0 - bandOut) * c.muteW;
-  float bandShare = c.bandOn * clamp(band.z / ${(1 - BAND_SHARE).toFixed(4)}, 0.0, 1.0);
+StrokeEnd strokeEnd(float lv, vec4 band, float count, float tShift, float railOff) {
+  float bandOut = tBand ? 0.0 : bandOn * band.z; // view: ridersRibbon
+  float bandW = (1.0 - bandOut) * muteW;
+  float bandShare = bandOn * clamp(band.z / ${(1 - BAND_SHARE).toFixed(4)}, 0.0, 1.0);
   float slot = band.x;
-  float loneSpread = lineSpreadPx(lv * c.G, c.growth, c.loneW, 0.0);
-  float pairW = c.bpLine ? lv * c.G * (1.0 - bandShare) : loneSpread * (1.0 - bandShare);
-  float lineWidth = lineWidthEased(u_width.x * c.wmul * bandWidth(lineK, bandOut), c.lt, c.muteW, c.extra, c.builtLine ? c.t : 0.0, u_cap);
+  float loneSpread = lineSpreadPx(lv * G, growth, loneW, 0.0);
+  float pairW = bpLine ? lv * G * (1.0 - bandShare) : loneSpread * (1.0 - bandShare);
+  float lineWidth = lineWidthEased(u_width.x * wmul * bandWidth(lineK, bandOut), lt, muteW, extra, builtLine ? t * (1.0 - bandShare) : 0.0, u_cap);
   float n = count * ${COUNT_RANGE} + band.w;
   float w, pairEdge = 0.0, bareSpacing = 0.0;
-  if (c.lm == 0) {
-    if (c.bareOpen) {
-      float bw = c.core * (c.hsr && !c.bpShape ? u_hsr.x : 1.0);
-      w = bw + c.extra + c.look;
-      bareSpacing = c.lfm * c.G;
+  if (lm == 0) {
+    if (bareOpen) {
+      float bw = core * (hsr && !bpShape ? u_hsr.x : 1.0);
+      w = bw + extra + look;
+      bareSpacing = lfm * G;
     } else {
-      w = c.bpLine ? (u_bp.x * c.tk + pairW) * bandW + c.extra + c.cas : lineWidth + pairW + c.cas;
+      w = bpLine ? (u_bp.x * tk + pairW) * bandW + extra + cas : lineWidth + pairW + cas;
     }
     // Grow only the outside edge, leaving the gap and every slot reader in place.
-    if (c.shared && !c.trafficLine && !c.bpLine) { // view: ridersRibbon
-      float lone = u_width.x * c.wmul * lineK + loneSpread;
+    if (shared && !trafficLine && !bpLine) { // view: ridersRibbon
+      float lone = u_width.x * wmul * lineK + loneSpread;
       pairEdge = pairExtra(lone, u_width.x, u_band_gap, n) * clamp(slot / ${BAND_SHARE / 2}, -1.0, 1.0);
-      w += abs(pairEdge) * c.bandOn;
+      w += abs(pairEdge) * bandOn;
     }
-    if (c.shared && !c.casing && !c.full) {
+    if (shared && !casing && !full) {
       w = max(1.0, w - u_band_gap * clamp(band.z / ${(1 - BAND_SHARE).toFixed(2)}, 0.0, 1.0));
     }
-  } else if (c.lm == 1) {
-    if (c.trafficBand) { // view: paleBand
-      float rawW = u_width.x * c.wmul * lineK * c.muteW + c.extra * (1.0 - c.t);
+  } else if (lm == 1) {
+    if (trafficBand) { // view: paleBand
+      float rawW = u_width.x * wmul * lineK * muteW + extra * (1.0 - t);
       w = max(rawW, lineWidth) + pairW;
-    } else if (c.hsrFill) {
-      w = lineWidth + pairW + c.cas;
+    } else if (hsrFill) {
+      w = lineWidth + pairW + cas;
     } else {
-      w = max(c.core, c.lfm * c.G + c.wl) + c.extra + c.look;
+      w = max(core, lfm * G + wl) + extra + look;
     }
   } else {
-    w = c.bpLine ? max(0.0, c.wl - 2.0 * u_bp.y) : c.wl + (c.casing && !c.bpTrack ? c.extra + c.cas : c.look);
+    w = bpLine ? max(0.0, wl - 2.0 * u_bp.y) : wl + (casing && !bpTrack ? extra + cas : look);
   }
-  if (c.road && u_kind == 0 && (c.lm == 0 || c.lm == 2)) w = max(w, c.G + c.lt + c.extra + c.cas);
-  if (u_cap > 0.0 && !(c.builtLine && c.lm == 0)) w = min(w, u_cap);
+  if (road && u_kind == 0 && (lm == 0 || lm == 2)) w = max(w, G + lt + extra + cas);
+  if (u_cap > 0.0 && !(builtLine && lm == 0)) w = min(w, u_cap);
   w += bareSpacing;
-  if (c.ghost) {
+  if (ghost) {
     w = max(w, u_ghost_min.x);
     w = u_ghost_layer == 0 ? w + u_ghost_min.y : u_ghost_layer == 2 ? max(0.0, w - 2.0 * u_bp.y) : w;
   }
-  float strokeW = c.trafficBand ? lineWidth + pairW + c.cas : w; // view: paleBand
-  float innerGap = c.builtLine && (c.lm == 0 || c.hsrFill) ? strokeW * 0.5 - (lineWidth + c.cas) : 0.0;
+  float strokeW = trafficBand ? lineWidth + pairW + cas : w; // view: paleBand
+  float innerGap = builtLine && (lm == 0 || hsrFill) ? strokeW * 0.5 - (lineWidth + cas) : 0.0;
   float faint = clamp(w, 0.05, 1.0);
   w = max(w, 1.0);
   float cw = w;
-  float midCw = c.trafficBand ? max(strokeW, 1.0) : cw; // view: paleBand
+  float midCw = trafficBand ? max(strokeW, 1.0) : cw; // view: paleBand
   float shift = 0.0;
-  if (c.lm > 1) shift -= (c.lm == 2 ? 1.0 : -1.0) * lv * c.lane_off;
-  float shiftGrowth = c.builtLine && c.lm == 0 ? c.growth : 1.0;
-  shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap, railOff * ${RAIL_OFF_RANGE_M}.0 * u_band_m, shiftGrowth, c.loneW, n); // view: ridersRibbon
+  if (lm > 1) shift -= (lm == 2 ? 1.0 : -1.0) * lv * lane_off;
+  float shiftGrowth = builtLine && lm == 0 ? growth : 1.0;
+  shift += lineShiftPx(bandOn, u_width.x * (tBand ? tShift : slot), band.y * u_band_m, u_width.x, tBand ? 0.0 : pairEdge, tBand ? 1.0 : bandCap, railOff * ${RAIL_OFF_RANGE_M}.0 * u_band_m, shiftGrowth, loneW, n); // view: ridersRibbon
   return StrokeEnd(w, cw, lineWidth, pairW, pairEdge, innerGap, midCw, faint, shift);
+}
+// The cap and width must turn with the shifted segment or a steep swap pinches the stroke.
+vec2 strokeCorner(vec2 delta, float along, float side, float q0, float q1, out float u, out float fraction) {
+  float len = length(delta);
+  vec2 dir = len > 1e-6 ? normalize(delta) : vec2(1.0, 0.0);
+  // Extrapolate over the round caps so tapered strokes meet at their joint widths.
+  float ext = (along * 2.0 - 1.0) * 0.5 * (along < 0.5 ? q0 : q1);
+  float ua = along * len + ext;
+  float denom = max(len, max(1.0, abs(q1 - q0)));
+  u = along + ext / denom;
+  float we = mix(q0, q1, u);
+  fraction = len > 1e-6 ? ua / len : 0.0;
+  float across = side * we * 0.5;
+  v_cap = vec4(ua, len - ua, across, we * 0.5);
+  return vec2(dir.x * ext - dir.y * across, dir.y * ext + dir.x * across);
 }
 void main() {
   v_inner = vec4(0.0);
@@ -364,7 +383,7 @@ void main() {
   int flags = int(a_flags);
   // T-4262: a slot of a network's set no segment holds (strokeSlots.ts F_HOLE)
   if ((flags & ${F_HOLE}) != 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  bool hsr = (flags & 256) != 0;
+  hsr = (flags & 256) != 0;
   bool tram = (flags & 4096) != 0;
   // T-3378: a busway, drawn as tram track (its flag is set too) in a road's grey with a dashed white centre line
   bool busway = (flags & 16384) != 0;
@@ -396,19 +415,20 @@ void main() {
   if (u_kind == 0 && u_mode_hide != 0 && !placement
     && (u_mode_hide & (busway ? ${MODE_BIT.bus} : tram ? ${MODE_BIT.tram} : hsr ? ${MODE_BIT.hsr} : ${MODE_BIT.train})) != 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // the ghost is drawn as blueprint track in three layers, outline then rails then middle (T-1054)
-  bool ghost = u_ghost == 1 && placement;
+  ghost = u_ghost == 1 && placement;
   if (ghost ? u_ghost_layer < 0 : u_ghost_layer >= 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // blueprint track is two dark blue rails either side of a light blue middle (T-322, Anita): the
   // rails are its casing pass, drawn for every segment before any middle, so the joints are clean;
   // the middle is a line wide, so a line planned along it fills it and the rails show either side
-  bool bpTrack = blueprint && !placement && u_kind == 0;
+  bpTrack = blueprint && !placement && u_kind == 0;
   bool swOff = (flags & 64) != 0;
   // T-3378: a built busway, drawn as one road, never two tracks parting; it has no casing: the bus lines are drawn under
   // the track, and show through its road
-  bool road = busway && !blueprint && !placement;
+  road = busway && !blueprint && !placement;
   if ((u_only_sel == 1 && !sel) || (u_casing > 0.0 && blueprint && !placement && !bpTrack) || (road && u_kind == 0 && u_casing > 0.0) || (u_bp_part == 1 && blueprint) || (u_bp_part == 2 && !blueprint)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  // a line planned along blueprint fills the track's middle (T-331: narrower than a line now)
-  bool bpLine = blueprint && !placement && u_kind == 1;
+  // a line planned along blueprint fills the track's middle (T-331: narrower than a line now), but at its stored place it
+  // is drawn as a built line is, in its lighter colour and without a casing, which would cut into the built lines under it
+  bpLine = blueprint && !placement && u_kind == 1 && !u_places;
   // double track (T-658, track-rules R38): each of its two tracks lies 2 m off its middle (G / 2) at every zoom, drawn as
   // a single track is; while they touch, one stroke a single's width plus G covers both. \`t\` and \`u_lanes.z\` only ease widths
   // a single-lead crossover (T-3161, F_TURNBACK) goes from one track to the other: drawn once, as a track
@@ -419,46 +439,54 @@ void main() {
   float pairLane0 = a_lane.x * laneScale, pairLane1 = a_lane.y * laneScale;
   float lane0 = turnback ? 2.0 * a_lane.x - 1.0 : pairXo ? 0.0 : pairLane0;
   float lane1 = turnback ? 2.0 * a_lane.y - 1.0 : pairXo ? 0.0 : pairLane1;
-  float lfm = turnback ? 1.0 : max(lane0, lane1), G = u_lanes.x, t = u_lanes.y;
+  lfm = turnback ? 1.0 : max(lane0, lane1);
+  G = u_lanes.x;
+  t = u_lanes.y;
   // (a station's split on single track, T-3212, is drawn as a double where it has parted, \`a_lane\`)
-  bool bpShape = bpTrack || bpLine || ghost;
+  bpShape = bpTrack || bpLine || ghost;
   // T-6112 (track-rules R38): every stroke of rails, built or blueprint track, a split and the ghost, is drawn by one
   // rule, track by track once its tracks no longer touch (\`u_lane_off\`); a built busway (a road) and a turn-back (one
   // track crossing between two) keep the lines' shapes
-  bool bareOpen = (u_kind == 0 || ghost) && !turnback && !road;
+  bareOpen = (u_kind == 0 || ghost) && !turnback && !road;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
-  bool trafficLine = u_kind == 1 && u_band_traffic == 1; // view: ridersWidth
-  bool builtLine = u_kind == 1 && !bpLine;
+  trafficLine = u_kind == 1 && u_band_traffic == 1; // view: ridersWidth
+  builtLine = u_kind == 1 && !bpLine;
   float tw = builtLine && !trafficLine && tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0; // view: ridersWidth
   // T-6066, T-6112 (track-rules R38): a stroke's scale is its kind's and look's (strokeWidth.ts), never its piece's track
   // count: blueprint's and the ghost's middle eases from built track's share to all of it as double's stroke grows
   // (\`u_lanes.z\`); a preview stroke (picked track's band, a delete or drag preview) takes a line's, so it covers the
   // lines under it
-  float tk = turnback ? 1.0
+  tk = turnback ? 1.0
     : bpShape ? mix(${TRACK_K.toFixed(2)}, 1.0, u_lanes.z)
     : trafficLine ? 1.0 // view: ridersWidth
     : u_kind == 0 ? ${TRACK_K.toFixed(2)} : ${LINE_K.toFixed(2)};
-  float lineK = tw * tk;
-  float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * tw;
-  float core = bpShape ? u_bp.x * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
+  lineK = tw * tk;
+  lt = bpShape ? u_lanes.w : u_width.z * tw;
+  core = bpShape ? u_bp.x * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
   int id = gl_VertexID;
   float along = float(id & 1);
   // lines sharing track side by side (T-1799): each a band narrower than a line, shifted across;
   // every casing is drawn before any colour, so the bands get one outline round them all. In the
   // Traffic view each band is its riders' width (a_wmul.yz the shifts); through a station's box
   // (u_cap) every view takes the Line view's slots, a line wide each before the cap
-  float bandOn = u_kind == 1 ? u_band : 0.0;
-  bool tBand = u_band_traffic == 1 && u_cap <= 0.0; // view: ridersRibbon
+  bandOn = u_kind == 1 ? u_band : 0.0;
+  tBand = u_band_traffic == 1 && u_cap <= 0.0; // view: ridersRibbon
   float pitch = tBand ? ${FIXED_PITCH}.0 : u_band_pitch; // view: ribbonFittedOnce
-  vec4 band0 = bandEnd(a_start, a_start_ref, pitch);
-  vec4 band1 = bandEnd(a_end, a_end_ref, pitch);
-  bool shared = bandOn > 0.0 && max(band0.z, band1.z) > 0.0;
-  float wmul = shared && u_cap > 0.0 ? 1.0 : a_wmul.x;
+  bool placed = u_places && u_kind == 1;
+  vec4 base0 = bandWords(a_start), ref0 = bandWords(a_start_ref);
+  vec4 base1 = bandWords(a_end), ref1 = bandWords(a_end_ref);
+  int start0 = bandStart(ref0), start1 = bandStart(ref1);
+  vec3 p0 = placed ? placeAt(base0.w, start0, u_place_zoom) : vec3(0.0);
+  vec3 p1 = placed ? placeAt(base1.w, start1, u_place_zoom) : vec3(0.0);
+  vec4 band0 = placed ? placeBand(p0) : bandEnd(base0, ref0.zw, start0, pitch);
+  vec4 band1 = placed ? placeBand(p1) : bandEnd(base1, ref1.zw, start1, pitch);
+  shared = bandOn > 0.0 && max(band0.z, band1.z) > 0.0;
+  wmul = shared && u_cap > 0.0 ? 1.0 : a_wmul.x;
   // (T-5735: with a track selected the other track fades too, which is all the Level/Speed/Profit views draw)
   bool muted = u_mute.x > 0.0 && !sel && (u_kind == 1 || (u_kind == 0 && u_sel_edge_n > 0));
-  float muteW = muted && u_kind == 1 ? u_mute.x : 1.0;
-  float extra = sel ? u_width.y : 0.0;
-  bool full = u_full_pass == 1 || u_full_pass == 2;
+  muteW = muted && u_kind == 1 ? u_mute.x : 1.0;
+  extra = sel ? u_width.y : 0.0;
+  full = u_full_pass == 1 || u_full_pass == 2;
   bool fullOut = u_full_pass == 2;
   // a crowded stretch on a band of shared track: its red edges drawn after every
   // line's colour (pass 3), over the bands beside it, since under the ribbon's casing they would not show
@@ -468,23 +496,23 @@ void main() {
   if (late) v_dash = u_full_dash;
   if (full && (!(u_kind == 1 && a_full.x != 0.0) || waitIn)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float fs = a_full.x < 0.0 ? 1.0 : a_full.x > 0.0 ? ${FULL_FLOOR.toFixed(3)} + ${(1 - FULL_FLOOR).toFixed(3)} * clamp((a_full.x - ${CROWD_LOAD_FROM.toFixed(3)}) / ${(CROWD_LOAD_STRONG - CROWD_LOAD_FROM).toFixed(3)}, 0.0, 1.0) : 0.0;
-  float cas = full ? u_casing + u_full_px + ${FULL_WIDTH_SHARE} * u_width.x * wmul + (fullOut ? u_full_out : 0.0) : u_casing;
+  cas = full ? u_casing + u_full_px + ${FULL_WIDTH_SHARE} * u_width.x * wmul + (fullOut ? u_full_out : 0.0) : u_casing;
   // what each look draws of its rails' width (\`core\`): built track adds its casing; blueprint's casing pass is its rails,
   // its colour pass the middle between them (T-322); the ghost's layers are drawn from it below
-  float look = bpTrack ? (u_casing > 0.0 ? 0.0 : -2.0 * u_bp.y) : cas;
-  float wl = mix(core, lt, t);
+  look = bpTrack ? (u_casing > 0.0 ? 0.0 : -2.0 * u_bp.y) : cas;
+  wl = mix(core, lt, t);
   // A station thins each stroke without moving its centre away from the approach.
-  float loneW = lineWidthEased(u_width.x * wmul * lineK, lt, muteW, extra, t, 0.0);
-  float growth = lineGrowth(G, loneW);
+  loneW = lineWidthEased(u_width.x * wmul * lineK, lt, muteW, extra, t, 0.0);
+  growth = lineGrowth(G, loneW);
   const float STRIPE_SHARE = 0.18;
   // A road stays one stroke even when its rails pass draws both lanes.
   bool closed = road && u_kind == 0 && !turnback && t <= 0.0 && u_lane_mode != 0;
   if (closed && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  int lm = closed ? 0 : u_lane_mode;
-  bool casing = u_casing > 0.0;
-  bool hsrFill = builtLine && hsr && lfm > 0.0 && u_cap <= 0.0 && !casing && !full && t > 0.0;
-  bool trafficBand = lm == 1 && trafficLine && !bpLine && !casing && !full && u_cap <= 0.0 && t > 0.0; // view: paleBand
-  float lane_off = lm > 0 ? (bareOpen ? u_lane_off : 0.5 * G) : 0.0;
+  lm = closed ? 0 : u_lane_mode;
+  casing = u_casing > 0.0;
+  hsrFill = builtLine && hsr && lfm > 0.0 && u_cap <= 0.0 && !casing && !full && t > 0.0;
+  trafficBand = lm == 1 && trafficLine && !bpLine && !casing && !full && u_cap <= 0.0 && t > 0.0; // view: paleBand
+  lane_off = lm > 0 ? (bareOpen ? u_lane_off : 0.5 * G) : 0.0;
   if (lm == 1) {
     // Only bare rails own a stripe between parted tracks. Traffic keeps its riders' band underneath;
     // built high-speed doubles draw their pale middle here so crossovers (track and line) draw over it.
@@ -494,11 +522,9 @@ void main() {
   } else if (lm > 1) {
     if ((casing && !bareOpen) || (lm == 3 && lfm <= 0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
-  float bandCap = u_cap > 0.0 ? min(1.0, u_cap / (${BAND_SHARE.toFixed(2)} * u_width.x)) : 1.0;
-  StrokeCtx ctx = StrokeCtx(hsr, bpLine, bpTrack, bpShape, bareOpen, trafficLine, builtLine, road, ghost, shared, tBand, casing, full, hsrFill, trafficBand, // view: ridersRibbon
-    lm, lfm, G, t, tk, lt, core, wl, bandOn, wmul, muteW, extra, cas, look, lane_off, loneW, growth, bandCap);
-  StrokeEnd e0 = strokeEnd(ctx, lineK, lane0, band0, a_across.z, a_wmul.y, a_rail_off.x);
-  StrokeEnd e1 = strokeEnd(ctx, lineK, lane1, band1, a_across.w, a_wmul.z, a_rail_off.y);
+  bandCap = u_cap > 0.0 ? min(1.0, u_cap / (${BAND_SHARE.toFixed(2)} * u_width.x)) : 1.0;
+  StrokeEnd e0 = strokeEnd(lane0, band0, a_across.z, a_wmul.y, a_rail_off.x);
+  StrokeEnd e1 = strokeEnd(lane1, band1, a_across.w, a_wmul.z, a_rail_off.y);
   float q0 = e0.w, q1 = e1.w;
   if (late) {
     q0 += u_full_px + ${FULL_WIDTH_SHARE} * e0.cw + u_full_out;
@@ -514,40 +540,37 @@ void main() {
   vec2 half_vp = u_viewport * 0.5;
   vec2 s0 = c0.xy / c0.w * half_vp;
   vec2 s1 = c1.xy / c1.w * half_vp;
-  vec2 dir = s1 - s0;
-  float len = length(dir);
-  dir = len > 1e-6 ? dir / len : vec2(1.0, 0.0);
+  vec2 track = s1 - s0;
+  float trackLen = length(track);
+  vec2 dir = trackLen > 1e-6 ? track / trackLen : vec2(1.0, 0.0);
   vec2 nrm = vec2(-dir.y, dir.x);
+  vec2 axis0 = acrossAt(a_across.x, dir, nrm), axis1 = acrossAt(a_across.y, dir, nrm);
+  vec2 offset0 = axis0 * e0.shift, offset1 = axis1 * e1.shift;
+  if (placed) {
+    vec2 delta = a_seg.zw - a_seg.xy;
+    offset0 += placeOffset(p0.xy, delta, dir, nrm, u_width.x);
+    offset1 += placeOffset(p1.xy, delta, dir, nrm, u_width.x);
+  }
+  float u, fraction;
+  vec2 corner = strokeCorner(track + (offset1 - offset0), along, side, q0, q1, u, fraction);
   vec4 c = along < 0.5 ? c0 : c1;
-  // round caps (T-673): extrapolate per-end values over the overhang so every segment is exact at its own ends (T-7027)
-  float ext = (along * 2.0 - 1.0) * 0.5 * (along < 0.5 ? q0 : q1);
-  float ua = along * len + ext;
-  float denom = max(len, max(1.0, abs(q1 - q0)));
-  float u = along + ext / denom;
-  float we = mix(q0, q1, u);
+  c.xy += (mix(offset0, offset1, along) + corner) / half_vp * c.w;
+  gl_Position = c;
   float cwe = mix(e0.cw, e1.cw, u);
   if (late) v_inner = vec4(0.5 * cwe, 0.5 * (u_full_px + ${FULL_WIDTH_SHARE} * cwe), 0.5 * u_full_out, fs);
   else if (shared && !casing && !full && lm == 0) v_aa = 0.5 * cwe;
-  vec2 axis0 = acrossAt(a_across.x, dir, nrm), axis1 = acrossAt(a_across.y, dir, nrm);
-  // The shift is carried over the cap as the widths are, but no further sideways than the cap is long: at the widths' rate,
-  // a shift within a segment a pixel long would throw a wide line's cap hundreds of pixels off its track
-  vec2 offset0 = axis0 * e0.shift, offset1 = axis1 * e1.shift;
-  float shiftAt = along + ext / max(denom, distance(offset0, offset1));
-  vec2 off = nrm * side * we * 0.5 + dir * ext + mix(offset0, offset1, shiftAt);
-  c.xy += off / half_vp * c.w;
-  gl_Position = c;
-  v_cap = vec4(ua, len - ua, side * we * 0.5, we * 0.5);
+  float localLen = length(a_seg.zw - a_seg.xy);
   // T-5748: measured at both ends of the segment as drawn (a parted track's shift taken back from px to local units, whose
   // y runs south) and carried along it, so the pick ends exactly where it does along the segment
   v_unpicked = -1.0;
   if (partSel) {
-    float toLocal = len > 1e-6 ? length(a_seg.zw - a_seg.xy) / len : 0.0;
+    float toLocal = trackLen > 1e-6 ? localLen / trackLen : 0.0;
     float shift = lm > 1 ? -(lm == 2 ? 1.0 : -1.0) * lane_off * toLocal : 0.0;
     vec2 shift0 = axis0 * vec2(shift, -shift), shift1 = axis1 * vec2(shift, -shift);
     float u0 = unpickedAt(int(selE) - 2, a_seg.xy + shift0 * lane0), u1 = unpickedAt(int(selE) - 2, a_seg.zw + shift1 * lane1);
-    v_unpicked = mix(u0, u1, len > 1e-6 ? ua / len : 0.0);
+    v_unpicked = mix(u0, u1, fraction);
   }
-  v_along =a_full.y * len / max(length(a_seg.zw - a_seg.xy), 1e-9) + ua;
+  v_along = a_full.y * trackLen / max(localLen, 1e-9) + v_cap.x;
   // Blueprint is solid but lighter (T-311): the colour mixed towards white, opaque, because
   // segments overlap at every joint and see-through blueprint would show a bead there. Lines
   // that do not run (faded) stay see-through.
@@ -556,8 +579,8 @@ void main() {
   if (pairXo && lm < 2) {
     // Open only past the pair's white casing (~0.14 * u_width.x per side) and fade over ~0.3 * u_width.x so colour appears with master's grey crossover in both views.
     float casHalf = casing ? 0.0 : 0.14 * u_width.x;
-    float g0 = strokeEnd(ctx, lineK, pairLane0, band0, a_across.z, a_wmul.y, 0.0).innerGap - casHalf;
-    float g1 = strokeEnd(ctx, lineK, pairLane1, band1, a_across.w, a_wmul.z, 0.0).innerGap - casHalf;
+    float g0 = strokeEnd(pairLane0, band0, a_across.z, a_wmul.y, 0.0).innerGap - casHalf;
+    float g1 = strokeEnd(pairLane1, band1, a_across.w, a_wmul.z, 0.0).innerGap - casHalf;
     float xo0 = smoothstep(0.06 * u_width.x, 0.36 * u_width.x, g0);
     float xo1 = smoothstep(0.06 * u_width.x, 0.36 * u_width.x, g1);
     if (max(xo0, xo1) <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -571,7 +594,7 @@ void main() {
   // is split lengthwise, each half its own track's colour as when drawn apart
   int dirLook = 0, dirLeft = 0;
   v_color_l = vec3(0.0);
-  if (u_paint == 4 && u_kind == 0 && !placement) {
+  if (u_paint == 4 && u_kind == 0 && !placement) { // view: trackOverlay
     int lL = (flags >> ${LOOK_SHIFT}) & 7, lR = (flags >> ${LOOK_SHIFT + 3}) & 7;
     dirLook = lm == 3 ? lL : lm == 1 ? pairLook(lL, lR) : lR;
     if (lm == 0 && lfm > 0.0 && lL != lR && lL != 0 && lR != 0) dirLeft = lL;
@@ -580,20 +603,20 @@ void main() {
   // T-1152: a weaker edge towards the casing's colour, not see-through, which would bead at the joints
   else if (u_casing > 0.0) v_color = bpTrack ? (swOff ? u_bp_off_rail : u_bp_rail) : placement && !ghost ? u_sel : fullOut ? u_casing_rgb : full ? mix(u_casing_rgb, u_full_rgb, fs) : u_casing_rgb;
   else if ((flags & 16) != 0) v_color = u_bad;
-  else if ((u_kind == 2 && !placement) || u_paint == 1) v_color = lc;
-  else if (u_paint == 2) v_color = speedRgb(a_speed);
+  else if ((u_kind == 2 && !placement) || u_paint == 1) v_color = lc; // view: trackOverlay
+  else if (u_paint == 2) v_color = speedRgb(a_speed); // view: trackOverlay
   // T-3130: a ghost has no profit. T-6169: track of more than one stretch takes its colour per fragment (\`v_profit\`),
   // along its piece from \`a_full.x\` (\`fullAttr\`)
-  else if ((u_paint == 3 || u_paint == 5) && !placement) {
+  else if ((u_paint == 3 || u_paint == 5) && !placement) { // view: trackOverlay
     int ei = int(a_edge);
-    if (u_kind == 0 && (u_paint == 5 || profitParted(ei))) {
-      if (u_paint == 5) {
+    if (u_kind == 0 && (u_paint == 5 || profitParted(ei))) { // view: trackOverlay
+      if (u_paint == 5) { // view: trackOverlay
         int rail = railOf(flags);
         if (rail == 0 && lm >= 2 && lfm > 0.0) rail = lm == 3 ? 1 : 2;
         v_stroke_flags |= rail << 10;
       }
       v_profit = ei;
-      v_profit_at = a_full.x + (len > 1e-6 ? ua / len : 0.0) * length(a_seg.zw - a_seg.xy);
+      v_profit_at = a_full.x + fraction * localLen;
       v_color = u_track;
     } else {
       float pv = profitAt(ei, 0.0);
@@ -634,7 +657,7 @@ void main() {
     : STRIPE_SHARE * e1.cw * smoothstep(u_hsr.y, u_hsr.z, e1.cw))
     : max(0.3, bpShape && bareOpen ? mix(STRIPE_SHARE * e1.w, 0.08 * G, t) : 0.08 * G);
   // A full-width grey stripe can read as a third track in the open gap (Line and Traffic views).
-  if (lm == 1 && u_kind == 0 && !bpShape && u_paint == 0) { hs0 *= 0.5; hs1 *= 0.5; }
+  if (lm == 1 && u_kind == 0 && !bpShape && u_paint == 0) { hs0 *= 0.5; hs1 *= 0.5; } // view: trackOverlay
   if (striped && u_kind != 1 && !casing && lm < 2 && !full && v_aa <= 0.0 && (!ghost || u_ghost_layer == 2) && max(hs0, hs1) >= 0.1) {
     v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), mix(hs0, hs1, u));
     if (lm == 1 && (u_kind == 0 || ghost)) v_stroke_flags |= STRIPE_ONLY;
@@ -648,8 +671,8 @@ void main() {
   if (u_kind == 1 && hsr && !placement && !casing && !full && (lm < 2 || lfm <= 0.0)) {
     bool hsrMid = builtLine && lfm > 0.0 && u_cap <= 0.0;
     if (lm != 1 || hsrMid) {
-      float pMid0 = lane0 > 1.0 ? strokeEnd(ctx, lineK, 1.0, band0, a_across.z, a_wmul.y, 0.0).midCw : e0.midCw;
-      float pMid1 = lane1 > 1.0 ? strokeEnd(ctx, lineK, 1.0, band1, a_across.w, a_wmul.z, 0.0).midCw : e1.midCw;
+      float pMid0 = lane0 > 1.0 ? strokeEnd(1.0, band0, a_across.z, a_wmul.y, 0.0).midCw : e0.midCw;
+      float pMid1 = lane1 > 1.0 ? strokeEnd(1.0, band1, a_across.w, a_wmul.z, 0.0).midCw : e1.midCw;
       float solid = min(1.0, t / ${HSR_SOLID_BY});
       float hsrK = ${HSR_WHITE_SHARE / 2} * (lfm > 0.0 ? 1.0 : 1.0 - solid);
       v_wire = vec4(hsrMid ? mix(u_wire, mix(v_color, u_casing_rgb, ${PALE_SHARE}), solid) : u_wire, 0.0);
@@ -765,7 +788,7 @@ void main() {
   float past = -min(v_cap.x, v_cap.y);
   // Only Reach enables depth testing. Reading gl_FragCoord for the ignored depth costs a ninth varying vector.
   gl_FragDepth = 0.0;
-  if (u_paint == 5) {
+  if (u_paint == 5) { // view: trackOverlay
     float dist = length(vec2(max(0.0, past), v_cap.z));
     gl_FragDepth = dist / (1.0 + dist);
   }
@@ -777,7 +800,7 @@ void main() {
   // (a split stroke's two halves meet over a pixel, so a thin one far out blends rather than stipples)
   vec3 c = strokeFlag(SPLIT) ? mix(v_color, v_color_l, clamp(v_cap.z + 0.5, 0.0, 1.0)) : v_color;
   bool parted = v_profit >= 0;
-  if (parted) c = touchedRgb(u_paint == 5 ? reachRgb() : profitRgb(profitAt(v_profit, v_profit_at)));
+  if (parted) c = touchedRgb(u_paint == 5 ? reachRgb() : profitRgb(profitAt(v_profit, v_profit_at))); // view: trackOverlay
   // the red edges, as a line's own outside its casing, in a rim of the casing's colour
   if (edge) {
     // (no round caps: at a run's end, where the band's width changes, they would ring it)
@@ -1115,6 +1138,8 @@ uniform float u_ring;
 uniform vec3 u_ink;
 uniform vec3 u_bad;
 uniform vec3 u_crowd_rgb;
+uniform vec3 u_bp_mid;
+uniform vec3 u_bp_rail;
 uniform highp int u_layer;
 uniform highp int u_pass;
 uniform vec4 u_fade;     // T-5748: with track selected, the stations not selected mixed this much (w) towards the casing's colour (rgb)
@@ -1137,9 +1162,6 @@ ${CENTRE_VARS("in")}
 ${CENTRE_GLSL}
 out vec4 o;
 ${SHAPE_GLSL}
-// blueprint track's colours (renderer.ts BP_RAIL_RGB, BP_MID_RGB); a blueprint station is drawn at alpha 0.6
-#define BP_RIM vec3(0.184, 0.384, 0.702)
-#define BP_FILL vec3(0.663, 0.804, 0.953)
 void main() {
   bool bp = v_alpha > 0.45 && v_alpha < 0.99;
   // along and across the platform's own centre line (T-254), as the vertex shader has it; a dot's own frame
@@ -1173,7 +1195,7 @@ void main() {
     // the whole shape dark, painted white inside the rim next; a blueprint (faded to 0.6, T-2930)
     // is blueprint track's blue: a dark blue rim round a light blue fill
     float a = (v_alpha < 0.99 && !bp ? outer - inner : outer) * (bp ? 1.0 : v_alpha);
-    o = vec4(mix(bp ? BP_RIM : u_ink, vec3(1.0), ${HOT_RIM_MIX} * v_hot) * a, a);
+    o = vec4(mix(bp ? u_bp_rail : u_ink, vec3(1.0), ${HOT_RIM_MIX} * v_hot) * a, a);
   } else if (u_layer == 1) {
     // marking where the track is drawn over the station (T-236): the white's inside, no colour
     if (u_mask > 0.5) {
@@ -1184,7 +1206,7 @@ void main() {
     float a = inner * (bp ? 1.0 : v_alpha);
     // a dot (zoomed out) shows its platforms' crowd as a pie (T-228, T-553): the white fills
     // clockwise from 12 o'clock with the crowd grey by the fullest side's share, red once full
-    vec3 col = bp ? BP_FILL : vec3(1.0);
+    vec3 col = bp ? u_bp_mid : vec3(1.0);
     float share = clamp(v_crowd.x, 0.0, 1.0);    if (v_dot > 0.0 && u_tint > 0.5 && share > 0.0) {
       vec2 s = vec2(dot(v_p, v_scr.xy), dot(v_p, v_scr.zw));
       float turn = atan(s.x, s.y);
@@ -1469,81 +1491,8 @@ ivec2 tc(int i, int w) { return ivec2(i % w, i / w); }
 float g_stand = -1.0;
 // set by trainDist: a return run drawn along its own way back (T-3250), as a run 0 of its own row
 bool g_own = false;
-
-/** The point at distance d (m) along run 0 of a line (L from the line table). */
-vec3 sampleAt(int i) {
-  ivec2 uv = tc(i, ${TEX_W});
-  return vec3(texelFetch(u_samples, uv, 0).xy, texelFetch(u_lane_tex, uv, 0).w);
-}
-vec3 lineAt(vec4 L, float d) {
-  float first = L.x, count = L.y, len = L.z, step = L.w;
-  float dd = clamp(d, 0.0, len);
-  float i0 = clamp(floor(dd / step), 0.0, max(count - 2.0, 0.0));
-  float seg = max(min(step, len - i0 * step), 1e-3);
-  float f = clamp((dd - i0 * step) / seg, 0.0, 1.0);
-  int si = int(first + i0);
-  vec3 p = mix(sampleAt(si), sampleAt(si + 1), f);
-  // T-4075: where the track bends between the two, through its bend points
-  int code = int(texelFetch(u_bend_at, tc(si, ${TEX_W}), 0).x + 0.5);
-  if (code > 0) {
-    int m = code & 31, start = code >> 5;
-    float u = f * float(m + 1);
-    int j = min(int(floor(u)), m);
-    vec3 a = j > 0 ? texelFetch(u_bends, tc(start + j - 1, ${TEX_W}), 0).xyz : vec3(0.0);
-    vec3 b = j < m ? texelFetch(u_bends, tc(start + j, ${TEX_W}), 0).xyz : vec3(0.0);
-    p += mix(a, b, u - float(j));
-  }
-  return p;
-}
-
-/** The train's distance along run 0 of its line now; false if it is not on the track. */
-bool trainDist(out vec4 L, out float d, out int line, out float runLen) {
-  int prof = int(a_trip.x + 0.5);
-  vec4 M = texelFetch(u_meta, tc(prof, ${TEX_W}), 0);
-  runLen = M.w;
-  float tau = u_time - a_trip.y - a_lag;
-  const float eps = float(${TRAIN_TIME_EPS_S});
-  if (M.y < 0.5 || tau < -eps || (tau > M.z + eps && u_time > a_end + eps)) return false;
-  int lo = int(M.x), hi = int(M.x + M.y) - 1;
-  for (int k = 0; k < 18; k++) {
-    if (lo >= hi) break;
-    int mid = (lo + hi + 1) / 2;
-    if (texelFetch(u_phases, tc(mid, ${TEX_W}), 0).x <= tau + ${PHASE_EPS_S}) lo = mid; else hi = mid - 1;
-  }
-  vec4 p = texelFetch(u_phases, tc(lo, ${TEX_W}), 0);
-  float tt = max(tau - p.x, 0.0);
-  if (p.w < 0.0) tt = min(tt, p.z / -p.w);
-  float s = clamp(p.y + p.z * tt + 0.5 * p.w * tt * tt, 0.0, M.w);
-  if (lo > int(M.x) && lo < int(M.x + M.y) - 1) {
-    vec4 p1 = texelFetch(u_phases, tc(lo + 1, ${TEX_W}), 0);
-    if (p.z == 0.0 && p.w == 0.0) g_stand = clamp((tau - p.x) / max(p1.x - p.x, 1e-3), 0.0, 1.0);
-    // braking into a stand: not there yet, though the stretch ahead may already be the next one
-    else if (p.w < 0.0 && p1.z == 0.0 && p1.w == 0.0) g_stand = 0.0;
-  }
-  line = prof / ${PROFILES_PER_LINE};
-  int run = (prof / ${PROFILES_PER_RUN}) % 2;
-  d = run == 0 ? s : M.w - s;
-  L = texelFetch(u_lines, tc(line, ${LINES_W}), 0);
-  if (run == 1 && u_back_base > 0 && line < u_back_base) {
-    vec4 B = texelFetch(u_lines, tc(u_back_base + line, ${LINES_W}), 0);
-    if (B.y > 1.5) { L = B; d = s; g_own = true; }
-  }
-  if (L.y < 1.5) return false;
-  return true;
-}
-void otherRow(int line, int gr, vec4 bay, out vec4 O, out int rowL, out int rowO, out bool cs, out bool ce) {
-  cs = gr == 0 && bay.x < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
-  ce = gr == 0 && bay.z < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
-  O = vec4(0.0);
-  rowL = g_own ? u_back_base + line : line;
-  rowO = g_own ? line : u_back_base + line;
-  if (cs || ce) {
-    if (g_own) O = texelFetch(u_lines, tc(line, ${LINES_W}), 0);
-    else if (u_back_base > 0 && line < u_back_base) O = texelFetch(u_lines, tc(u_back_base + line, ${LINES_W}), 0);
-    if (O.y <= 1.5) { cs = false; ce = false; }
-  }
-}
-${TRAIN_ROW_GLSL(TEX_W)}`;
+${TRAIN_EVAL_GLSL(TEX_W, LINES_W)}
+${TRAIN_ROW_GLSL(TEX_W, LINES_W)}`;
 
 export const TRAIN_VS = `#version 300 es
 precision highp float;
@@ -1573,8 +1522,8 @@ uniform int u_level_hide;          // T-3420: the levels not drawn (the strokes'
 uniform highp sampler2D u_slevel;
 out float v_alpha;
 in vec2 a_load;               // this trip's first load in u_loads or -1, seconds to its last stop
-in vec4 a_stand;              // its stand at the terminal (T-1785): from, until - epoch (s), the next
-                              // trip's first load in u_loads or -1, else its riders leaving or -1
+in vec4 a_stand;              // its stand at its last stop (T-1785, boarding.ts \`trainStands\`): from, until - epoch (s),
+                              // the riders it keeps, the riders it leaves with
 ${SEL_GLSL}
 ${POS_GLSL}
 ${LEVEL_SHOWN_GLSL}
@@ -1593,24 +1542,29 @@ flat out float v_boat;
 ${LINE_SPREAD_GLSL}
 ${LINE_SHIFT_GLSL}
 ${trainBandGLSL(TEX_W)}
+${PLACE_GLSL}
 vec4 laneSample(int i) {
   vec4 lane = texelFetch(u_lane_tex, tc(i, ${TEX_W}), 0);
-  if (u_band_pitch > 0.0 && u_bands > 0.0) {
+  if (!u_places && u_band_pitch > 0.0 && u_bands > 0.0) {
     lane.yz += curveShift(curveTexel(2 * i)) + curveShift(curveTexel(2 * i + 1));
   }
   return lane;
 }
-vec4 laneAt(vec4 L, float d) {
+vec3 placeSample(int i) { return placeBetween(curveTexel(i).xyz, u_place_zoom); }
+vec4 laneAt(vec4 L, float d, out vec3 place) {
   float dd = clamp(d, 0.0, L.z);
   float i0 = clamp(floor(dd / L.w), 0.0, max(L.y - 2.0, 0.0));
   float f = clamp((dd - i0 * L.w) / max(min(L.w, L.z - i0 * L.w), 1e-3), 0.0, 1.0);
-  int si = int(L.x + i0);
-  return mix(laneSample(si), laneSample(si + (L.y > 1.5 ? 1 : 0)), f);
+  int si = int(L.x + i0), sj = si + (L.y > 1.5 ? 1 : 0);
+  place = u_places ? mix(placeSample(si), placeSample(sj), f) : vec3(0.0);
+  return mix(laneSample(si), laneSample(sj), f);
 }
 // T-2980, set in main: its drawn run (0 along L, 1 reversed on mirrored L)
 int g_run = 0;
 
-float shiftAt(vec4 lb, float side, float pxm) {
+float shiftAt(vec4 lb, float share, float side, float pxm) {
+  // with places \`lb.z\` is the metres to its line's stroke, which it goes over to as the line narrows into a slot
+  if (u_places) return mix(g_run == 0 ? side : -side, lb.z, share) * pxm;
   return (g_run == 0 ? side : -side) * pxm + lineShiftPx(u_bands > 0.0 ? 1.0 : 0.0, lb.y * u_bands, lb.z * u_bands_m, u_bands, 0.0, 1.0, 0.0, 1.0, u_bands, 0.0);
 }
 
@@ -1623,7 +1577,8 @@ void main() {
   if ((u_pass == 0) == chosen || !trainDist(L, d, line, runLen)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // T-3420: a hidden line's trains
   if (texelFetch(u_line_colours, ivec2(line % ${LINES_W}, line / ${LINES_W}), 0).a < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float rawCars = texelFetch(u_cars, tc(line, ${LINES_W}), 0).x;
+  vec2 carInfo = texelFetch(u_cars, tc(line, ${LINES_W}), 0).xy;
+  float rawCars = carInfo.x, held = carInfo.y;
   // a tram (T-2926): its sections as a whole number plus a half; 2.4 m across, sections end to end
   bool tram = rawCars >= 1.0 && fract(rawCars) > 0.25;
   if (tram) rawCars = floor(rawCars);
@@ -1644,8 +1599,7 @@ void main() {
   int run = (prof / ${PROFILES_PER_RUN}) % 2;
   g_run = g_own ? 0 : run;
   // T-3053: at a through end it stands with its middle at the stop, so up to half its length past the line's end
-  float cLo = endClear(g_run == 0 ? a_bay.y : a_bay.w, totalM);
-  float centre = clamp(d, cLo, max(cLo, L.z - endClear(g_run == 0 ? a_bay.w : a_bay.y, totalM)));
+  float centre = trainCentre(d, L.z, g_run, a_bay, totalM);
   d = centre;
   float offsetM = u_detail ? (float(car) + 0.5) * pitchM - totalM * 0.5 : 0.0;
   float carD = u_detail ? centre + offsetM : d;
@@ -1668,7 +1622,8 @@ void main() {
   if (u_detail) px.x = max(bus ? 2.8 * BUS_LEN * u_dpr : 2.0 * u_dpr, pitchM * (bus ? 1.2 : 1.0) * kM * u_px_per_unit - (tram ? 0.0 : max(1.5 * u_dpr, kM * u_px_per_unit)));
   // on its own track as double track parts (T-658): narrowing to its true 3 m, so two trains
   // passing never touch
-  vec4 lb = laneAt(Rc, dc);
+  vec3 pl, plb, plf;
+  vec4 lb = laneAt(Rc, dc, pl);
   float lane = u_lane * lb.x;
   px.y = mix(px.y, (tram ? 2.4 : 3.0) * kM * u_px_per_unit, lane);
   // Heading along the chord between the train's two real ends (as its bogies sit on the track), not
@@ -1689,11 +1644,19 @@ void main() {
   vec2 nrm = vec2(-sdir.y, sdir.x);
   // T-2182: its two ends each shifted by the band there, so a train easing sideways with its band
   // turns with it rather than sliding crabwise
-  vec4 lbb = laneAt(Rb, db), lbf = laneAt(Rf, df);
+  vec4 lbb = laneAt(Rb, db, plb), lbf = laneAt(Rf, df, plf);
   float pxm = kM * u_px_per_unit;
-  float shB = shiftAt(lbb, back.z, pxm), shF = shiftAt(lbf, front.z, pxm);
-  float shift = shiftAt(lb, p.z, pxm);
-  if (shB != shift || shF != shift) {
+  float shB = shiftAt(lbb, plb.z, back.z, pxm), shF = shiftAt(lbf, plf.z, front.z, pxm);
+  float shift = shiftAt(lb, pl.z, p.z, pxm);
+  // each of the three moved with its line there (u_bands: px a line width)
+  vec2 move = vec2(0.0);
+  if (u_places) {
+    vec2 chord = front.xy - back.xy;
+    move = placeOffset(pl.xy, chord, sdir, nrm, u_bands);
+    bs += placeOffset(plb.xy, chord, sdir, nrm, u_bands) - move;
+    fs += placeOffset(plf.xy, chord, sdir, nrm, u_bands) - move;
+  }
+  if (shB != shift || shF != shift || u_places) {
     bs += nrm * shB;
     fs += nrm * shF;
     vec2 sd = fs - bs;
@@ -1732,7 +1695,7 @@ void main() {
     k = clamp(k, -0.8 / halfq.y, 0.8 / halfq.y);
   }
   vec2 q = vec2(corner.x * halfq.x * (1.0 + halfq.y * abs(k)), corner.y < 0.0 ? min(0.0, ends) - halfq.y : max(0.0, ends) + halfq.y);
-  c.xy += (sdir * q.x + nrm * (q.y + shift)) / half_vp * c.w;
+  c.xy += (sdir * q.x + nrm * (q.y + shift) + move) / half_vp * c.w;
   gl_Position = c;
   v_uv = q;
   v_k = k;
@@ -1746,14 +1709,13 @@ void main() {
   vec2 f = texelFetch(u_fill, tc(si, ${TEX_W}), 0).xy;
   v_fill = run == 0 ? f.x : f.y;
   // Its own load from the boarding account where there is one (T-164); the fill above then only
-  // says whether train loads are shown for this line. Empty once at its last stop, then filling
-  // over its stand there with its next trip's riders (T-1785), as the platform empties.
+  // says whether train loads are shown for this line. At its last stop, from the riders it keeps
+  // (none where it turns back) to those it leaves with, as the platform empties (boarding.ts \`standLoad\`).
   float st = texelFetch(u_stretch, tc(si, ${TEX_W}), 0).x;
   if (v_fill >= 0.0 && a_load.x >= 0.0 && st >= 0.0) {
     float aboard;
     if (u_time - a_trip.y - a_lag >= a_load.y) {
-      float f = clamp((u_time - a_stand.x) / max(a_stand.y - a_stand.x, 1.0), 0.0, 1.0);
-      aboard = f * (a_stand.z >= 0.0 ? texelFetch(u_loads, tc(int(a_stand.z + st + 0.5), ${TEX_W}), 0).x : max(a_stand.w, 0.0));
+      aboard = mix(a_stand.z, a_stand.w, clamp((u_time - a_stand.x) / max(a_stand.y - a_stand.x, 1.0), 0.0, 1.0));
     } else {
       aboard = texelFetch(u_loads, tc(int(a_load.x + st + 0.5), ${TEX_W}), 0).x;
       // standing at a stop: from the load it came in with to the one it leaves with (T-1785); a
@@ -1765,15 +1727,9 @@ void main() {
         aboard = mix(came, aboard, g_stand);
       }
     }
-    // a boat holds its size's cars' riders (T-3892: told by its length, map/network.ts BOAT_CAR), a bus its size's
-    // (T-2919, T-5565: told by its length, BUS_CAR; game/buses.ts BUSES)
-    float held = boat ? (rawCars > -1.5 ? ${BOATS[0].cars.toFixed(1)} : rawCars > -3.0 ? ${BOATS[1].cars.toFixed(1)} : ${BOATS[2].cars.toFixed(1)}) : bus ? (rawCars > ${((BUS_CAR[0] + BUS_CAR[1]) / 2).toFixed(2)} ? ${BUSES[1].cars.toFixed(6)} : ${BUSES[0].cars.toFixed(6)}) : cars;
     float seats = ${SEATS_PER_CAR.toFixed(1)} * held, rated = ${RATED_PER_CAR.toFixed(1)} * held, crush = ${CRUSH_PER_CAR.toFixed(1)} * held;
-    // T-2186: 1 at the rated load, then the second band to 2 at crush (game/boarding.ts gauge)
-    v_fill = aboard <= seats ? 0.5 * aboard / seats : aboard <= rated ? 0.5 + 0.5 * (aboard - seats) / (rated - seats) : min(1.99, 1.0 + (aboard - rated) / (crush - rated));
-    // packed to crush (the account never goes past it: whoever does not fit waits) draws with the
-    // red edge, so a full train stands out from one nearly full (T-207)
-    if (aboard >= crush - 0.5) v_fill = 2.0;
+    // T-2186: half full at seats, 1 at rated, then a second band to 2 at crush (red rim, T-207)
+    v_fill = aboard <= seats ? (seats > 0.0 ? 0.5 * max(0.0, aboard) / seats : 0.0) : aboard <= rated ? 0.5 + 0.5 * (aboard - seats) / (rated - seats) : aboard < crush - 0.5 && crush > rated ? min(1.99, 1.0 + (aboard - rated) / (crush - rated)) : 2.0;
   } else {
     // no account for this train (its line's stops just changed, or demand is not in yet): no
     // gauge, rather than the forecast's average train in its place (T-230, Anita); striped as

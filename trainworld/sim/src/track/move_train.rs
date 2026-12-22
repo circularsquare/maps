@@ -17,7 +17,7 @@
 //! or sends one away.
 
 use super::gap_pass::Hypo;
-use super::moves::{self, Move, MoveKind, MAX_MOVE_S};
+use super::moves::{self, Move, MoveKind, MAX_MOVE_S, MIN_MOVE_S};
 use super::service::move_dep;
 use super::params::TURN_MIN_S;
 use super::net::LoopKind;
@@ -28,8 +28,6 @@ use super::world::{Op, TrackWorld};
 const DAY: f64 = 86400.0;
 /// Fewest seconds between two trains of one line leaving one way.
 const MIN_APART_S: f64 = 60.0;
-/// A step that moves a train less than this is none.
-const MIN_STEP_S: f64 = 0.5;
 
 /// What stops a train moving further one way.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -105,7 +103,7 @@ impl TrackWorld {
     pub(super) fn line_occ(&self, l: u32, run: u8) -> f64 {
         let cap = &self.svc.cap;
         // (a following loss's users hold no place: the owner's `occ` is where its stretch ends)
-        (0..cap.res.len()).filter(|&r| !cap.is_follow(r)).flat_map(|r| cap.users_of(r)).filter(|u| u.line == l && u.run == run).map(|u| u.occ).fold(0.0, f64::max)
+        cap.resources_of_lines(std::iter::once(l), false).into_iter().map(|r| r as usize).filter(|&r| !cap.is_follow(r)).flat_map(|r| cap.users_of(r)).filter(|u| u.line == l && u.run == run).map(|u| u.occ).fold(0.0, f64::max)
     }
 
     /// Where the train of line `line` leaving at `dep` (its pattern's time, `Trip::dep`) running `run` may be moved to, and
@@ -145,7 +143,7 @@ impl TrackWorld {
             }
         }
         // and earlier, the train that runs it only got to the first stop on its last journey (on its own waits) that long before
-        if let Some(prev) = trips.iter().find(|t| t.next == Some(me.draw) && (t.run, t.dep) != (me.run, me.dep)) {
+        if let Some(prev) = trips.iter().find(|t| t.takes(me)) {
             if let Some(left) = ls.stand_left(prev) {
                 let room = me.moved as f64 - (left - stand(prev.run));
                 if room > lo {
@@ -181,12 +179,13 @@ impl TrackWorld {
             }
         }
         // rule 4: stay on the local day of its pattern departure (not reaching the next midnight)
-        let day_start = ((me.dep + ls.shift) / DAY).floor() * DAY - ls.shift;
-        let lo_day = day_start - base;
+        let (d_lo, d_hi) = moves::day_room(me.dep, ls.shift);
+        let shift_base = me.dep - base;
+        let lo_day = d_lo + shift_base;
         if lo_day > lo {
             (lo, lo_why) = (lo_day, Why::Midnight);
         }
-        let hi_day = day_start + DAY - MIN_STEP_S - base;
+        let hi_day = d_hi + shift_base;
         if hi_day < hi {
             (hi, hi_why) = (hi_day, Why::Midnight);
         }
@@ -253,7 +252,7 @@ impl TrackWorld {
     pub fn move_op(&self, line: u32, run: u8, dep: f64, by: f64) -> Result<Option<Op>, Refused> {
         // T-5116: an exact daily line's trains move freely anywhere in the 24-hour day, directly updating its departure list
         if let Some(daily) = self.net.daily_of(line as usize) {
-            if by.abs() < MIN_STEP_S {
+            if by.abs() < MIN_MOVE_S {
                 return Ok(None);
             }
             let Some(ls) = self.svc.lines.get(line as usize).filter(|x| x.ok && x.running && !x.is_bus() && (run as usize) < x.live_runs()) else {
@@ -289,17 +288,17 @@ impl TrackWorld {
             return Ok(Some(Op::DailySchedule { id: line, daily: Some(std::rc::Rc::new(next)) }));
         }
         let Room { group, lo, lo_why, hi, hi_why } = self.move_room(line, run, dep)?;
-        if by.abs() < MIN_STEP_S {
+        if by.abs() < MIN_MOVE_S {
             return Ok(None);
         }
         let r = group[0].3;
         let delta = by.clamp(lo, hi);
-        if delta.abs() < MIN_STEP_S {
+        if delta.abs() < MIN_MOVE_S {
             return Err(if by > 0.0 { Refused { limit: r.now + hi, why: hi_why } } else { Refused { limit: r.now + lo, why: lo_why } });
         }
         let to = r.now + delta;
-        let delta = if to.abs() < MIN_STEP_S { -r.now } else { delta };
-        let to = if to.abs() < MIN_STEP_S { 0.0 } else { to };
+        let delta = if to.abs() < MIN_MOVE_S { -r.now } else { delta };
+        let to = if to.abs() < MIN_MOVE_S { 0.0 } else { to };
         // T-4553: under the gap from another line's train that cannot move aside (the pass runs with the step made)
         if let Some(lat) = self.svc.lattice(&self.net, line as usize) {
             let hypo: Vec<Hypo> = group
@@ -307,7 +306,7 @@ impl TrackWorld {
                 .enumerate()
                 .map(|(i, &(l, run, dep, rg))| {
                     let total = if i == 0 { to } else { rg.now + delta };
-                    Hypo { line: l, run, dep, key: 0.0, base: rg.base, total: if total.abs() < MIN_STEP_S { 0.0 } else { total } }
+                    Hypo { line: l, run, dep, key: 0.0, base: rg.base, total: if total.abs() < MIN_MOVE_S { 0.0 } else { total } }
                 })
                 .collect();
             if let Some(c) = self.gap_clash(lat.row_at(dep), &hypo) {
@@ -317,7 +316,7 @@ impl TrackWorld {
         let mut lists: std::collections::BTreeMap<u32, Vec<Move>> = Default::default();
         for (i, &(l, run, dep, rg)) in group.iter().enumerate() {
             let total = if i == 0 { to } else { rg.now + delta };
-            let total = if total.abs() < MIN_STEP_S { 0.0 } else { total };
+            let total = if total.abs() < MIN_MOVE_S { 0.0 } else { total };
             // the headway of that departure: the moves of its run within half of it are its own
             let hw = rg.hw;
             let Some(lat) = self.svc.lattice(&self.net, l as usize) else {
@@ -391,7 +390,7 @@ impl TrackWorld {
     /// T-4547: each line's stored moves clamped to the room its trains have now (`Range::raw_lo`, `raw_hi`; a train is always
     /// let stay unmoved), as they run (`Service::moves`). A move with no departure to take it, or on a line that runs no
     /// timetable, runs as stored. Run before `retime`, which reads what runs; a train's room depends on its neighbours'
-    /// moves, so it goes round until they stop changing (three times at most, the next edit goes on from there).
+    /// moves, so it goes round until they stop changing (three times at most, the next edit that reaches a line goes on from there).
     pub(super) fn clamp_moves(&mut self) {
         if self.net.line_moves.iter().all(|s| s.is_empty()) {
             return;

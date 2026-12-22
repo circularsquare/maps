@@ -159,8 +159,8 @@ purpose filter the purpose drawn is ringed in the bar.
   (a line stopped and built again; a game load forgets them); else the riders a day demand has for it
   (once solved but not yet counted by the boarding account, or a new line's first estimate). A line already
   running keeps its last settled riders, fares and profit while it is pending, and the clock pays it its last
-  settled fare income, until its new riders land [T-2773, `settled` in game/today.ts, `settledIncome` in
-  workers/clockClient.ts]: a half-done answer never shows or books a dip. A new line has nothing settled: it shows and
+  settled fare income and points, until its new riders land [T-2773, T-7419, `settled` in game/today.ts, `pay` in
+  workers/clockWorked.ts]: a half-done answer never shows or books a dip or a jump. A new line has nothing settled: it shows and
   is paid the fares of the riders it shows at each stage [T-4615]. With none,
   for a line that never had riders, the label stands alone. A group's row takes the label of its
   lines, "calculating..." first, and adds up the figures its rows show. The line inspector's counts
@@ -363,7 +363,7 @@ purpose filter the purpose drawn is ringed in the bar.
   heading two muted icon buttons (26 px) [T-3543, T-3456]: the **schedule panel** (hover "Detailed
   schedule", [ui-panels.md](ui-panels.md#schedule-panel), T-3346), which holds the timetable and its chart (below), and the **Line crowding and upgrades panel** (hover "Line crowding and upgrades", [ui-panels.md](ui-panels.md#line-crowding-and-upgrades-panel), T-3456; also opened by clicking any row's crowding dot); each level's count or headway is set on its own, a new line's included (T-2123 took
   back T-2092's fill of every level; the tutorial asks for trains at each level instead); a Trains / Headway switch in the heading
-  chooses what the player sets [T-625]: with Trains a click on the count types it (Enter or leaving applies, Escape cancels, a loop's rounded up to even) [T-3152]. A count is raised to at most one train (a loop's two) more than the whole trains the line's track lets run at that level (the round trip over its shortest headway, `limits`; a loop's even, one at least; `TrackWorld::count_caps`) and 1000, so one train is held and the held messages, the issue and the red headway show: a plus or a typed number at or past that is refused with the shake and the refusal knock, a typed number above it sets the cap and shakes, and the plus's hover says what limits the line. Lowering is free. Track edits and service reductions, including stops, can lower another line's manual weekday count to its new cap in the same undo step. A schedule change that adds trains in any period and would lower another line's manual count is refused. This includes changes to periods and hours. For a refused count or headway, the count shakes and stays red until the next accepted edit. The notice and the hover on the count's plus say what is full [T-6430]. Older saves apply the same limits on load. Weekend count controls use the weekend track limits. With Headway the headway column holds a stepper (steps to
+  chooses what the player sets [T-625]: with Trains a click on the count types it (Enter or leaving applies, Escape cancels, a loop's rounded up to even) [T-3152]. A count is raised to at most one train (a loop's two) more than the whole trains the line's track lets run at that level (the round trip over its shortest headway, `limits`; a loop's even, one at least; `TrackWorld::count_caps`) and 1000, so one train is held and the held messages, the issue and the red headway show: a plus or a typed number at or past that is refused with the shake and the refusal knock, a typed number above it sets the cap and shakes, and the plus's hover says what limits the line. Lowering is free. An edit to a line's own track, stops or route can lower its weekday count to what that track takes, in the same undo step. Where track shared with other lines is full, counts stay as set and show red, and every line on it runs less often [T-7203]. A schedule change that adds trains in any period and takes another line's cap below its count is refused. This includes changes to periods and hours. For a refused count or headway, the count shakes and stays red until the next accepted edit. The notice and the hover on the count's plus say what is full [T-6430]. Loading an older save lowers counts over their line's own track limit once. Weekend count controls use the weekend track limits. With Headway the headway column holds a stepper (steps to
   the whole minute above or below, so 5.37 min goes to 6 or 5 and 5 min to 6 or 4; none, or up to 240
   minutes; from 60 minutes up a click moves to the multiple of 15 above or below; minus from none gives 5 min, plus gives 15 [T-1872, T-2519,
   `nextHeadway`]; from 1 min down a click halves or doubles, shown as a duration ("30s"), and minus never gives
@@ -798,7 +798,7 @@ profit, average load (against 320 a boat at the rated load, so up to 150% at cru
 and Riders left at platform (a port keeps a waiting crowd, T-2919); then the round trip block. A boat's panel is a train's,
 named "boat", its On board against two cars (88 seats, 320 at the rated load, 480 at crush), "Typical
 boat this hour" (a bus's "Typical bus this hour"). A port's panel is a station's: "Port" under its
-name, no platform length, upkeep of US$10k a game day, Construct port and Remove port. The upgrade row
+name, no platform length, upkeep of US$10k a game day, Construct port with its price and Remove port. The upgrade row
 offers Waiting room (waits for a boat count 0.8, as at a station) and Passage. Opening a complex from
 a port shows the same upgrade row as opening it from a train station. The Money tab shows boats owned,
 needed and spare once there are any (T-3892: a set of rows per boat size,
@@ -1009,11 +1009,11 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   one, then the nearer one to trade with. The gaps it may go to light while dragging (a drop elsewhere says "A platform can
   only move to a highlighted gap."), and two edges facing each other across a gap are drawn as one island block. On a constructed station such a change waits for Construct (track-and-service.md "Held until Construct"): the edges it adds
   or takes away are drawn in the blueprint's blue (a block, or a dashed box's outline), hover's last line "Changes when
-  constructed", and **Construct station** shows under the name until it is built. A joined station shows one group per stop
+  constructed", and **Construct station** and its price show under the name until it is built. A joined station shows one group per stop
   node, each with an icon button beside its upper platform at the right (adding no extra row, T-5272), hover tag "Make a separate station"; `+` Add a track buttons show only at the outermost top and bottom of the picture (at most 2, none between groups), adding a track only along the platform box (4 m past each platform end, loose ends; Shift-click runs it to the next junctions, T-7175). **Copy layout** beside it (hover "Set the station tool to this station's platforms and length", T-3982; train stations and tram stops): the Station tool is picked with the station's kind, length, template and track count, as `station_layout` reads them (Single for one platform, Outer for two outer-facing platforms with bare tracks between them and their track span, Island where the leftmost platform has its edge toward the tracks beside it, else Side platforms; the count is the tracks with a platform), so the next station placed is laid like it, in this game or another (the bar's settings are the browser's). **Join to station** under the picture: the next station
   clicked takes this one's station and name (tool notes "Joining {station} to a station"; upgrades are unioned across
   both stations, charging the diff when both are built or adding it to the blueprint; refusals "Stations join
-  within 300 m.", built and blueprint, a port or BRT station, or a terminal with a one-track station; a pick of the
+  within 300 m.", built and blueprint, a port or bus station, or a terminal with a one-track station; a pick of the
   same station keeps picking). And
   **Waiting now** [T-164, T-238]: each line and direction ("To Norwood-205 St") with the riders on the
   platform now in red; under it, in red, how many full trains left riders behind this hour and the
@@ -1023,8 +1023,10 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   station alone.
 - **Buttons come first** [T-1134, Anita: never put stuff at the bottom after an arbitrarily long
   list]: every inspector's buttons sit in one row (`Actions` in `ui/widgets.tsx`) right under its
-  header, above all rows and lists. A station has, in station view, Construct station (a blueprint
-  only) in a row (what placing a passage asks, when picking, is under it), then the **upgrade row** under a "Station upgrades" heading
+  header, above all rows and lists. In station view, **Construct station** appears for a blueprint
+  or held platform changes outside a move. Its price includes any crossover and cars needed to
+  construct this station alone. It appears to the right when available, in red if unaffordable.
+  Passage prompts go below this row, then the **upgrade row** under a "Station upgrades" heading
   [T-1281, T-1415, `ui/inspector/StationUpgrades.tsx`]:
   icons for the terminal (two sidings), parking lot (P), waiting room (a bench under a roof),
   passing tracks (a through track with a track bowing out each side; hover "Allow faster trains to
@@ -1065,7 +1067,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   station joining takes the complex's name at once. Renaming a bound station (its panel, the cycle
   button, a Stations tab row with "Show stations separately") renames the complex; renaming an unbound
   one names it alone (alone in its complex, its stored name too, so a complex it forms later is called
-  that). The complex view's title, and a Stations tab row of a complex, show and rename the complex's
+  that). Renaming a port names the port alone [T-7353]. The complex view's title, and a Stations tab row of a complex, show and rename the complex's
   name, which unbound stations keep out of (the worker resolves every rename: `renameStation`,
   `renameComplex` in `workers/clockDemand.ts`). A station opened on its own from its complex's list,
   in a complex of several, has a toggle beside its name (link icon, hover "Use the complex's name",
@@ -1080,8 +1082,8 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   only the setting; "Rename all stations" changes it and binds or unbinds every station (each keeping the
   name it shows), one undo, which leaves the setting as chosen. The map labels every distinct name a complex's stations show. A line group's name
   typed in its title stays even when it equals its first line's name.
-- **Rename stations** [T-4259, from omi-key's PR 35, `ui/inspector/RenameStops.tsx`]: in a rail line's panel, while its
-  stops are not being edited, an icon button after "Stops" (hover "Rename stations", then how a paste fills the boxes)
+- **Rename stations** [T-4259, from omi-key's PR 35, `ui/inspector/RenameStops.tsx`; T-7402]: in a rail line's panel,
+  an icon button after "Stops" (shown while editing stops too; pressing it there ends stop editing first; hover "Rename stations", then how a paste fills the boxes)
   turns the stops list into a box per station, in the list's order, each filled with the name it shows; a bound station
   stands for its complex, so the bound stations of one complex share a box. The boxes follow the line as it is now and
   keep what was typed by station, so a station deleted meanwhile takes only its own box. A paste of several lines into
@@ -1121,16 +1123,16 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
 including ferry ports. After a click on it the next station clicked is joined to the selected one (the pointer a
 crosshair, a hand over a station); a click on anything else, Esc, the icon again, another
 selection or a tool stops it. Refused with a notice, still picking: the same station, one already
-in this complex, one more than 1 km away centre to centre, or a bus stop ("Bus stops can't have passages. Use Add connection in the bus stop's panel.", T-4079, T-4083). At a BRT station the icon's hover has "Saves 1 minute on transfers" under what it does. Between two constructed stations it
+in this complex, one more than 1 km away centre to centre, or a bus stop ("Bus stops can't have passages. Use Add connection in the bus stop's panel.", T-4079, T-4083). At a bus station the icon's hover has "Saves 1 minute on transfers" under what it does. Between two constructed stations it
 is paid at once (US$10M plus US$90M a km, a notice), else it is built with the second of them.
 "Passages", after the closest stations, lists each passage touching the complex with its two stations,
 their chips, its length and Remove (nothing refunded once built). While a passage is being placed, from
-zoom 14, each join the map draws (a passage's or the distance rule's bridge, a BRT station's dashed join)
+zoom 14, each join the map draws (a passage's or the distance rule's bridge, a bus station's dashed join)
 has a small cross button (`map/joinButtons.ts`, T-4048): at the join's middle, else moved along it or just
 beside its middle, never over another button, a station's name or a capacity dot, and left out where
 none of those fit; hovered, it takes the delete tool's ring (2 px, the accent). A click removes the join and
 picking goes on: a passage goes (notice "Passage between A and B removed."); a join the distance rule makes
-splits the complex there, every pair the rule links across it kept apart (`cutPairs`; notice "Connection
+splits the complex there, every pair the rule links across it kept apart (`Kept::cut_pairs`; notice "Connection
 between A and B removed."); a passage between stations the rule joins does both. Remove in the list does
 just what the passage's button does. All are free and one Ctrl+Z step each; making a
 passage is not in the Ctrl+Z history (it is paid). Removing a station drops its passages and pairs. Demand counts a passage once both

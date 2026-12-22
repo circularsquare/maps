@@ -2,9 +2,19 @@
 
 use super::*;
 
+/// Where along its piece a candidate is laid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Place {
+    /// On the part it is crossed in.
+    OnPart,
+    /// Past this stop, for a far-flavour stub turn that reverses beyond the crossover.
+    PastStop(u32),
+    /// Ending at this node, where a two-way single meets one track of the piece one way only.
+    AtNode(u32),
+}
+
 /// An unbuilt crossover the cycle may use: its piece and part, the keys of the tracks it joins at its a and b ends
-/// (which way the diagonal runs) and the chainage it spans there, dm. `far`: the stop a far-flavour stub turn lays it
-/// past before reversing beyond the crossover.
+/// (which way the diagonal runs), the chainage it spans there, dm, and its place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Candidate {
     pub piece: u32,
@@ -13,12 +23,24 @@ pub struct Candidate {
     pub b_key: u8,
     pub s0_dm: i32,
     pub s1_dm: i32,
-    pub far: Option<u32>,
+    pub place: Place,
     /// True only in a relaxed (`any_room`) refusal search where `tight > room`.
     pub short: bool,
 }
 
 impl Candidate {
+    pub fn past_stop(&self) -> bool {
+        matches!(self.place, Place::PastStop(_))
+    }
+
+    /// For a candidate ending at a node: the node, the end of its piece there (as `Ports` packs it), and the keys of
+    /// the track it meets there and of the one it leads to.
+    pub fn at_node(&self, net: &Network) -> Option<(u32, u32, [u8; 2])> {
+        let Place::AtNode(n) = self.place else { return None };
+        let low = (net.port_s(n, self.piece << 1) * 10.0).round() as i32 == self.s0_dm;
+        Some(if low { (n, self.piece << 1, [self.a_key, self.b_key]) } else { (n, self.piece << 1 | 1, [self.b_key, self.a_key]) })
+    }
+
     /// Two candidates cannot both be laid: they overlap on one track, unless together they are a scissors (the same two
     /// tracks, diagonals the other way round, the same span).
     pub fn collides(&self, o: &Candidate) -> bool {
@@ -96,22 +118,104 @@ pub(super) fn recount(uses: &[Candidate], prepaid: &[Candidate]) -> (Vec<Candida
     (laid, more)
 }
 
+/// A step over candidate `cand` onto entry `q`: `s` seconds before `q`'s own `time` (none where it does not turn, or
+/// `q` leads nowhere), and for one past a stop, the metres it runs out before it reverses (as far again coming back),
+/// else 0.
+#[derive(Clone, Copy)]
+pub(super) struct CandStep {
+    pub q: PathEntry,
+    pub s: f64,
+    pub cand: Candidate,
+    pub time: Option<f64>,
+    pub out_m: f64,
+}
+
 impl<'a> Pass<'a> {
     /// The candidate crossovers from entry `p` onto each other track of its piece: on running the same way (`turn`
     /// false) at the start of `p`'s part, or turning back where `p` arrives (true; the caller prices the reversal).
-    /// Each with the entry it leads to, its running time, and the candidate.
-    pub(super) fn cands<'b>(&self, parts: &'b mut Successors, p: PathEntry, turn: bool, off: &'b Candidates) -> impl Iterator<Item = (PathEntry, f64, Candidate, Option<f64>)> + 'b {
+    pub(super) fn cands<'b>(&self, parts: &'b mut Successors, p: PathEntry, turn: bool, off: &'b Candidates) -> impl Iterator<Item = CandStep> + 'b {
         // Clash retries disable different candidates on the same pass.
-        let list = parts.candidates[turn as usize].get_or_insert_with(|| {
-            self.build_cands(p, turn, &Candidates::default()).into_iter().map(|(q, s, c)| {
-                let time = (turn && self.net.entry_d(q).is_some()).then(|| self.net.entry_time(q));
-                (q, s, c, time)
-            }).collect()
-        });
+        let list = parts.candidates[turn as usize].get_or_insert_with(|| self.build_cands(p, turn, &Candidates::default()).into());
+        list.iter().copied().filter(move |x| !off.disabled.contains(&x.cand))
+    }
+
+    /// Length, m, and running time, s, of an S moving a track `gap` m sideways on piece `e`: the fastest `room` m holds,
+    /// or the tightest the piece's kind allows where even that is longer.
+    fn s_run(&self, e: u32, gap: f64, room: f64) -> (f64, f64) {
+        let v_min = geom::curve_speed(self.net.edge_kind[e as usize].spec().min_radius);
+        let tight = geom::s_len(gap, v_min);
+        if tight > room {
+            return (tight, tight / v_min);
+        }
+        let v = self.net.v_cap(e).min(AUTO_XO_V).max(1.0);
+        let fit = v.min(geom::curve_speed(geom::s_radius(room, gap)));
+        let len = geom::s_len(gap, fit);
+        (len, len / fit)
+    }
+
+    /// The steps from entry `p` through its node that a crossover ending there would give (T-7401): where a two-way
+    /// single exchanges trains with one track of a double in one direction only, the double's other tracks reach it, or
+    /// it them, over a crossover onto that track. Each with the entry it leads to and the running time of both.
+    pub(super) fn join_cands<'b>(&self, parts: &'b mut Successors, p: PathEntry, off: &'b Candidates) -> impl Iterator<Item = (PathEntry, f64, Candidate)> + 'b {
+        let list = parts.joins.get_or_insert_with(|| self.build_joins(p).into());
         list.iter().copied().filter(move |x| !off.disabled.contains(&x.2))
     }
 
-    fn build_cands(&self, p: PathEntry, turn: bool, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
+    fn build_joins(&self, p: PathEntry) -> Vec<(PathEntry, f64, Candidate)> {
+        let net = self.net;
+        let n = net.path_nodes(p).1;
+        if net.port_count(n) < 3 {
+            return vec![];
+        }
+        let Some(a) = net.end_index(n, p, true) else { return vec![] };
+        let nt = net.node_compiled(n);
+        let has = |x: usize, y: usize| nt.moves.contains(&(x as u16, y as u16));
+        let piece = |x: usize| net.track(nt.ends[x].track).piece;
+        let tracks = |x: usize| net.edge_tracks[piece(x) as usize];
+        let side = |x: usize| net.compiled_port_side(n, nt.ends[x].port);
+        let mut out = vec![];
+        for y in 0..nt.ends.len() {
+            if !nt.ends[a].arrive || !nt.ends[y].leave || side(y) == side(a) || has(a, y) {
+                continue;
+            }
+            let (single, other) = match (tracks(a), tracks(y)) {
+                (1, 2..) => (a, y),
+                (2.., 1) => (y, a),
+                _ => continue,
+            };
+            let one_way = |h: usize| if single == a { has(h, a) && !has(a, h) } else { has(y, h) && !has(h, y) };
+            let Some(met) = (0..nt.ends.len()).find(|&h| h != other && nt.ends[h].port == nt.ends[other].port && one_way(h)) else { continue };
+            if !nt.ends[single].arrive || !nt.ends[single].leave || net.crossover(piece(single)).is_some() {
+                continue;
+            }
+            let c = net.port_end(n, nt.ends[other].port).0;
+            let e = c >> 1;
+            let [k_met, k_other] = [met, other].map(|x| net.track(nt.ends[x].track).key);
+            let recs = &net.edge_recs[e as usize];
+            let (Some(s_met), Some(s_other)) = (recs.slot_of(k_met), recs.slot_of(k_other)) else { continue };
+            let slots = [s_met as usize, s_other as usize];
+            let room = *self.join_room.borrow_mut().entry((n, c, slots)).or_insert_with(|| net.join_room(n, c, slots));
+            if room < net.xo_least(e, slots) {
+                continue;
+            }
+            let gap = slots[0].abs_diff(slots[1]) as f64 * TRACK_PITCH_M;
+            let tight = geom::s_len(gap, geom::curve_speed(net.edge_kind[e as usize].spec().min_radius));
+            let (s, low) = (net.port_s(n, c), c & 1 == 0);
+            let (s0, s1) = if low { (s, s + tight) } else { (s - tight, s) };
+            let (a_key, b_key) = if low { (k_met, k_other) } else { (k_other, k_met) };
+            let part = path_part(net.end_entry(n, &nt.ends[other], true));
+            let cand = Candidate { piece: e, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, place: Place::AtNode(n), short: false };
+            let (_, time) = self.s_run(e, gap, room);
+            out.extend(
+                net.windows_ahead(net.end_entry(n, &nt.ends[y], true))
+                    .filter(|&q| net.d_of(nt.ends[y].track, part_field(q)).is_some() && !self.barred(q))
+                    .map(|q| (q, time + net.entry_time(q), cand)),
+            );
+        }
+        out
+    }
+
+    fn build_cands(&self, p: PathEntry, turn: bool, off: &Candidates) -> Vec<CandStep> {
         let net = self.net;
         let (e, part, dir) = (path_edge(p), path_part(p), path_dir(p));
         let (Some(t1), Some(d)) = (net.entry_track(p), net.entry_d(p)) else { return vec![] };
@@ -119,7 +223,7 @@ impl<'a> Pass<'a> {
             return vec![];
         }
         let recs = &net.edge_recs[e as usize];
-        let (k1, v) = (net.track(t1).key, net.v_cap(e).min(AUTO_XO_V).max(1.0));
+        let k1 = net.track(t1).key;
         let (w0, w1, _) = net.d_window(d);
         let (u, v_node) = net.path_nodes(p);
         let bounded = |n: u32| net.platform_len(n) > 0 || net.turn_end(n);
@@ -135,14 +239,13 @@ impl<'a> Pass<'a> {
             if net.track_of(q) != Some(t2) || self.barred(q) {
                 continue;
             }
+            let time = (turn && net.entry_d(q).is_some()).then(|| net.entry_time(q));
             let k2 = net.track(t2).key;
             let slots = recs.slot_of(k1).zip(recs.slot_of(k2)).map(|(a, b)| [a as usize, b as usize]);
             let gap = slots.map_or(TRACK_PITCH_M, |[a, b]| a.abs_diff(b) as f64 * TRACK_PITCH_M);
             // (the fastest S the corridor holds, down to the kind's tightest; it spans only the tightest S, all the
             // placer is sure to need, so two turns in one short part do not collide where the placer fits both)
-            let r_min = net.edge_kind[e as usize].spec().min_radius;
-            let v_min = geom::curve_speed(r_min);
-            let tight = geom::s_len(gap, v_min);
+            let tight = geom::s_len(gap, geom::curve_speed(net.edge_kind[e as usize].spec().min_radius));
             let fits = if turn {
                 tight <= room
             } else {
@@ -154,23 +257,18 @@ impl<'a> Pass<'a> {
             };
             if fits || self.any_room {
                 let short = !fits;
-                let time = if short || tight > room {
-                    tight / v_min
-                } else {
-                    let fit = v.min(geom::curve_speed(geom::s_radius(room, gap)));
-                    geom::s_len(gap, fit) / fit
-                };
+                let (_, s) = self.s_run(e, gap, if short { 0.0 } else { room });
                 // (a turn's crossover lies behind where it arrives, a run's at the start of its part: either way at the end
                 // of the part `q` leaves from)
                 let (s0, s1) = if m == 1 { (w1 - tight, w1) } else { (w0, w0 + tight) };
                 let (a_key, b_key) = if m == 0 { (k1, k2) } else { (k2, k1) };
-                let cand = Candidate { piece: e, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, far: None, short };
+                let cand = Candidate { piece: e, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, place: Place::OnPart, short };
                 if !off.disabled.contains(&cand) {
-                    out.push((q, time, cand));
+                    out.push(CandStep { q, s, cand, time, out_m: 0.0 });
                 }
             }
             if turn {
-                out.extend(self.far_cand(p, t2, off).map(|(c, s)| (q, s, c)));
+                out.extend(self.far_cand(p, t2, off).map(|(cand, s, out_m)| CandStep { q, s, cand, time, out_m }));
             }
         }
         out
@@ -194,17 +292,28 @@ impl<'a> Pass<'a> {
     }
 
     /// The outward diagonal puts the train on the leaving track before it reverses.
-    /// The caller prices the reversal. Only the run beyond the S can be wrong-way.
-    fn far_cand(&self, p: PathEntry, t2: TrackId, off: &Candidates) -> Option<(Candidate, f64)> {
-        use crate::track::pair_walk::placement::{pair_on, Walk};
+    /// The caller prices the reversal. Only the run beyond the S can be wrong-way. With its seconds out and back, and
+    /// its metres one way.
+    fn far_cand(&self, p: PathEntry, t2: TrackId, off: &Candidates) -> Option<(Candidate, f64, f64)> {
+        use crate::track::pair_walk::placement::Walk;
         use crate::track::shunt::WalkAction;
+        use crate::track::throat::Fit;
         let net = self.net;
         let (n, e, dir) = (net.path_nodes(p).1, path_edge(p), path_dir(p));
         let recs = &net.edge_recs[e as usize];
         let t1 = net.entry_track(p)?;
         let slots = [recs.slot_of(net.track(t1).key)? as usize, recs.slot_of(net.track(t2).key)? as usize];
         let (edge, toward, start_s, slots) = net.past_platform_start(n, e, dir, slots)?;
-        let mut host_cand: Option<(Candidate, f64)> = None;
+        let mut host_cand: Option<(Candidate, f64, f64)> = None;
+        // From its stop, not the platform's end, the train runs out over the S (`s_m` long, `s_s` s), `run` m on, and
+        // back along the leaving track.
+        let stop_to_start = net.platform_reach(n);
+        let price = |cand: Candidate, dist: f64, (s_m, s_s): (f64, f64), run: f64, away: PathEntry| {
+            let v = net.v_cap(cand.piece).max(1.0);
+            let slow = crate::track::stubturn::slow_metres(&[(run, net.track_of(away).is_none())])[0];
+            let plain = stop_to_start + dist + run;
+            (cand, s_s + (2.0 * plain + s_m) / v + crate::track::stubturn::wrong_way_extra_s(slow, v), plain + s_m)
+        };
         let found = net.walk_turnback_side(edge, start_s, toward == 1, slots, Walk::PastJunction(None), |st| {
             let len = net.edge_len[st.edge as usize];
             let toward = st.fwd as usize;
@@ -212,40 +321,32 @@ impl<'a> Pass<'a> {
             let r = &net.edge_recs[st.edge as usize].recs();
             let (k1, k2) = (r[st.slots[0]].key, r[st.slots[1]].key);
             let (a_key, b_key) = if st.fwd { (k1, k2) } else { (k2, k1) };
-            let (window, obs) = net.turn_step_window(&st, n, true);
+            let (window, obs) = net.turn_step_window(&st, n, Fit::Tight);
+            let gap = st.slots[0].abs_diff(st.slots[1]) as f64 * TRACK_PITCH_M;
             if !st.host {
-                let gap = st.slots[0].abs_diff(st.slots[1]) as f64 * TRACK_PITCH_M;
                 let tight = geom::s_len(gap, geom::curve_speed(net.edge_kind[st.edge as usize].spec().min_radius));
                 if room >= tight && net.xo_fits(st.edge, window, st.slots) {
                     let (s0, s1) = if st.fwd { (st.start_s, st.start_s + tight) } else { (st.start_s - tight, st.start_s) };
                     let part = net.anchors_by_record(st.edge).iter().filter(|a| a.1 < s0.min(s1) + 1e-6).count() as u32;
-                    let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, far: Some(n), short: false };
+                    let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, place: Place::PastStop(n), short: false };
                     let far = if st.fwd { s1 } else { s0 };
                     if let Some(run) = net.far_turn_run(st.edge, far, toward, st.slots, self.far_turn()) {
-                        let v = net.v_cap(st.edge).max(1.0);
                         let away = with_part(entry(st.edge, k2, 1 - toward as u32), part);
-                        let slow = crate::track::stubturn::slow_metres(&[(run, net.track_of(away).is_none())])[0];
-                        let cost = (2.0 * (st.dist + tight + run) + tight) / v + crate::track::stubturn::wrong_way_extra_s(slow, v);
-                        return if !off.disabled.contains(&cand) { WalkAction::Take((cand, cost)) } else { WalkAction::Stop };
+                        let priced = price(cand, st.dist, self.s_run(st.edge, gap, room), run, away);
+                        return if !off.disabled.contains(&cand) { WalkAction::Take(priced) } else { WalkAction::Stop };
                     }
                 }
-            } else if host_cand.is_none()
-                && net.parallel_host_slot_free(st.edge, st.slots, true, Some(!st.fwd)).is_some()
-            {
-                if let Some((o, which, pair)) = pair_on(net, st.edge, st.fwd as u32, st.slots) {
-                    let start = if which == 0 { 0.0 } else { net.edge_len[o as usize] };
-                    if let Some(run) = net.far_turn_run(o, start, 1 - which as usize, pair, self.far_turn()) {
-                        let part = net.anchors_by_record(st.edge).iter().filter(|a| a.1 < 1e-6).count() as u32;
-                        let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: 0, s1_dm: (len * 10.0).round() as i32, far: Some(n), short: false };
-                        if !off.disabled.contains(&cand) {
-                            let v = net.v_cap(st.edge).max(1.0);
-                            let ok2 = net.edge_recs[o as usize].recs()[pair[1]].key;
-                            let away = with_part(entry(o, ok2, which), net.enter_part(o, which));
-                            let slow = crate::track::stubturn::slow_metres(&[(run, net.track_of(away).is_none())])[0];
-                            let cost = (2.0 * (st.dist + len + run) + len) / v + crate::track::stubturn::wrong_way_extra_s(slow, v);
-                            host_cand = Some((cand, cost));
-                        }
-                    }
+            }
+            let stretch = if host_cand.is_none() { net.stretch_spot(&st, window, Fit::Tight, Some(!st.fwd), None) } else { None };
+            if let Some((xs, ((o, which, pair), run))) = stretch.and_then(|xs| Some((xs, net.stretch_far_run(&xs, toward as u32, st.slots, self.far_turn())?))) {
+                let [s0, s1] = xs.span;
+                let part = net.anchors_by_record(st.edge).iter().filter(|a| a.1 < s0 + 1e-6).count() as u32;
+                let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, place: Place::PastStop(n), short: false };
+                if !off.disabled.contains(&cand) {
+                    let ok2 = net.edge_recs[o as usize].recs()[pair[1]].key;
+                    let away = with_part(entry(o, ok2, which), if o == st.edge { part } else { net.enter_part(o, which) });
+                    let ahead = st.dist + (if st.fwd { s0 } else { s1 } - st.start_s).abs();
+                    host_cand = Some(price(cand, ahead, self.s_run(st.edge, gap, s1 - s0), run, away));
                 }
             }
             let node = net.end_node(st.edge, toward as u32);
@@ -265,9 +366,9 @@ impl<'a> Pass<'a> {
         let end = ku == self.k0 || ku == self.layers.len() - 1;
         let stop_s = self.c.turn_s.of(Turn::at_stop(end)) + if end { self.c.turn_s.terminus_s } else { 0.0 };
         self.cands(parts, st, true, &Candidates::default())
-            .filter(|(q, _, c, _)| c.far.is_none() && net.track_of(*q)
+            .filter(|x| !x.cand.past_stop() && net.track_of(x.q)
                 .and_then(|t| crate::track::runs::stand_on(net, &stand, node, side, t)).is_some())
-            .filter_map(|(q, s, c, _)| {
+            .filter_map(|CandStep { q, s, cand: c, .. }| {
                 let mut cand = Candidate { a_key: c.b_key, b_key: c.a_key, ..c };
                 if !self.turn_fits(st, cand, true) {
                     if !self.any_room {
@@ -286,7 +387,8 @@ impl<'a> Pass<'a> {
         let (mut prepaid, mut best): (Vec<Candidate>, Option<Found>) = (vec![], None);
         loop {
             let limit = best.as_ref().map_or(ub, |f| f.cost);
-            let found = self.search(starts, Some(off), &prepaid, limit).filter(|f| f.cost < limit);
+            let found = self.search(starts, Some(off), &prepaid, limit)
+                .filter(|f| best.as_ref().is_none_or(|b| (f.past, f.cost) < (b.past, b.cost)));
             let Some(f) = found else { return best };
             let new: Vec<Candidate> = f.laid.iter().filter(|c| !prepaid.contains(c)).copied().collect();
             best = Some(f);
@@ -321,7 +423,10 @@ impl<'a> Pass<'a> {
                 self.with_cands(starts, &o, ub)
             };
             let (fa, fb) = (without(a), without(b));
-            let (wa, wb) = (fa.as_ref().map_or(f64::INFINITY, |y| y.cost), fb.as_ref().map_or(f64::INFINITY, |y| y.cost));
+            let (wa, wb) = (
+                fa.as_ref().map_or((true, f64::INFINITY), |y| (y.past, y.cost)),
+                fb.as_ref().map_or((true, f64::INFINITY), |y| (y.past, y.cost)),
+            );
             let (loser, next) = if wa <= wb { (a, fa) } else { (b, fb) };
             off.disabled.push(loser);
             #[cfg(test)]

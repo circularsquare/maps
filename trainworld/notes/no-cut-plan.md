@@ -101,6 +101,78 @@ fit-board hold are in notes/T-6263-plan.md.
 4. The rest of the world, country by country as each is looked at: China next, then the US with its state lines
    (her 12-13: "lets do china before US actually").
 
+## Where the cut is left (read from the packs, 2026-12-22)
+
+A pack solved with no cut has `decay_pow` 1.0 and no `decay_flat_km` in its header's `gravity`. Read again 12-22 after the 18 below: **72 countries and
+349 zones (301M people) still have the cut**: Afghanistan 48 zones, Ecuador 18, Guatemala 17, Tunisia 16, Honduras 15, Cuba 14 and 66 smaller ones; 29 of
+them are one zone. They need a solve on today's zones only, no redraw (a one-zone country: that zone built again).
+List: artifacts/trainworld/scratch/reach-next/left.py; solve groups units2.log; estimates light_next.log.
+
+Solved 12-21, at a 5 km reach but for Venezuela, half of farm and family workers off the commute (trips a person, share over 10 km, commuters
+to another zone per 100; with cut -> no cut):
+- Egypt: 2.42 -> 2.36, 0.168 -> 0.142, 5.01 -> 3.14. Accepted.
+- Vietnam: 2.78 -> 2.54, 0.194 -> 0.146, 7.47 -> 4.49. Accepted.
+- Venezuela, at 7 km (her 12-21: "lets do 7"): 2.41 -> 2.30, 0.112 -> 0.096, 2.07 -> 1.61. Accepted, freeze 20261221-103004.
+  5 km sent too few people from the Valles del Tuy cities to Caracas, where a player already said it looked low (T-3706).
+
+  | | with cut | 5 km | 7 km (live) | 7.5 km | 10 km |
+  |---|---|---|---|---|---|
+  | share over 10 km | 0.112 | 0.087 | 0.096 | 0.098 | 0.106 |
+  | commuters to another zone per 100 | 2.07 | 1.22 | 1.61 | 1.71 | 2.11 |
+  | leaving Ocumare del Tuy (of them to Caracas) | 17,057 | 12,010 (2,184) | 16,059 (3,721) | 17,029 (4,149) | 21,478 (6,338) |
+  | leaving Charallave | 14,959 | 12,752 (5,680) | 15,985 (7,101) | 16,747 (7,451) | 20,070 (9,201) |
+  | leaving Guarenas | 31,179 | 21,045 (10,098) | 26,978 (12,929) | 28,423 (13,670) | 34,767 (17,987) |
+
+Next, queued 12-21 on today's zones (reaches from artifacts/trainworld/scratch/reach-next/findings.md, which has each source; "farm" = half of
+farm and family workers off the commute). Weakest basis: Kazakhstan and Russia.
+
+| Country | Reach km | Basis | Farm |
+|---|---|---|---|
+| Taiwan | 5 | census 2020: 1.57 commuters between zones per 100 | no |
+| Malaysia | 10 | employers' survey 2007, mean 13 km by road | yes |
+| Bangladesh, North Korea, Uzbekistan, Iraq, Argentina, Algeria, Nigeria | 5 | like measured neighbours | yes |
+| Peru | 7 (5 until 12-22) | like measured neighbours; 5 left almost no commuting between zones | yes |
+| Iran, Colombia, Morocco | 5 | census counts between regions, as a ceiling | yes |
+| Australia | 15 | census 2016 commuting distances | no |
+| Russia | 8 | between Ukraine and Poland | no |
+| Kazakhstan | 7 | between Ukraine and Russia | yes |
+| South Africa | 10 | Gauteng survey 2013, mean 14 km | no |
+| Chile | 7 | census 2024, region to region | no |
+
+Results of these runs (trips a person, share over 10 km, commuters to another zone per 100; with cut -> no cut; the board's own look:
+`artifacts/trainworld/scratch/t5548-next/show_fit.py <CC>`):
+- Taiwan: 2.81 -> 2.80, 0.174 -> 0.144, 2.43 -> 1.64 (census 1.57). Accepted 12-21.
+- North Korea: 2.60 -> 2.31, 0.148 -> 0.107, 5.24 -> 2.67. Accepted 12-21 under her 0.09 rule, freeze 20261221-194851.
+- Malaysia: 2.76 -> 2.67, 0.177 -> 0.172, 2.21 -> 2.37. Accepted 12-21.
+- Bangladesh: 2.64 -> 2.45, 0.184 -> 0.144, 9.09 -> 4.63. Accepted 12-21.
+- Australia: 2.88 -> 2.88, 0.196 -> 0.212, 0.63 -> 1.01. Accepted 12-21.
+- Russia: 2.62 -> 2.61, 0.147 -> 0.134, 1.54 -> 1.51. Accepted 12-22. One unit of 179 zones: its solve alone is an hour on 3-4 cores.
+- Iran: 2.30 -> 2.20, 0.119 -> 0.095, 1.17 -> 0.58. Accepted 12-22 under her 0.09 rule.
+- Iraq: 2.42 -> 2.37, 0.110 -> 0.092, 1.78 -> 0.97. Accepted 12-22 under her 0.09 rule.
+  Countries on the farm list land at about two thirds to three quarters of findings.md's between estimate, which leaves the farm share out.
+- Kazakhstan: 2.62 -> 2.53, 0.122 -> 0.105, 1.16 -> 0.96. Accepted 12-22 under her 0.09 rule.
+- Uzbekistan: 2.58 -> 2.48, 0.158 -> 0.128, 4.59 -> 3.26. Accepted 12-22 under her 0.09 rule.
+- South Africa: 2.37 -> 2.37, 0.170 -> 0.169, 1.76 -> 1.98. Accepted 12-22.
+- Colombia: 2.55 -> 2.39, 0.139 -> 0.107, 2.55 -> 1.31. Accepted 12-22 under her 0.09 rule.
+- Peru at 5 km: 2.65 -> 2.45, 0.136 -> 0.099, 0.90 -> 0.39, not accepted: the lowest between anywhere, just over the board's 0.36 floor, and trips inside
+  Cajamarca's zone fell 29%. ILO's vulnerable share is 47.5%, and half of it comes off mostly the highland zones. Again at 7 km: 2.45, 0.112, 0.52.
+  The reach isn't the cause: the farm and family rule (T-7041) places all of the stay-home half by rural people, and few Peruvians are rural, so
+  79% of Cajamarca's workers never commute (7 of 26 zones at 50% or more; tables: scratch/home-share/home_share.py, predict.py). Her answer
+  12-22: only farm workers by rural people, the rest evenly (T-7440). Peru, Nigeria, Argentina, Chile, Algeria and Morocco are solved with that. Colombia's La Vega has 76% (0.56M people), accepted.
+- Peru at 7 km with T-7440's placing: 2.65 -> 2.45, 0.136 -> 0.112, 0.90 -> 0.57. Accepted 12-22 under her 0.09 rule: zones now lose 20-40% of their
+  trips to other zones and 6-19% inside (Cajamarca 19%, was 29%).
+- Argentina: 2.68 -> 2.59, 0.139 -> 0.112, 1.07 -> 0.60. Accepted 12-22 under her 0.09 rule (T-7440's placing).
+- Chile: 2.68 -> 2.68, 0.160 -> 0.144, 1.14 -> 0.79. Inside the board's range; not on the farm list.
+- Algeria: 2.24 -> 2.18, 0.141 -> 0.120, 1.81 -> 1.22. Accepted 12-22 under her 0.09 rule (T-7440's placing).
+- Morocco: 2.20 -> 2.11, 0.144 -> 0.117, 2.17 -> 1.26. Accepted 12-22 under her 0.09 rule (T-7440's placing).
+- Nigeria: 2.97 -> 2.86, 0.132 -> 0.122, 0.73 -> 0.29. Accepted 12-22 by Anita ("only has 4 zones currently makes these numbers almost meaningless"): between is under the 0.36 floor because Lagos (two thirds of the people) has no
+  neighbour zone; among Owerri, Aba and Aboh it is about 0.9. Lagos kept its old curve and no stay-home share.
+- **A zone with no neighbour in its group isn't touched by a solve** and keeps the old curve: Lagos 13.8M; Tenerife and Mallorca 1M each, and 22 small
+  ones (ID 9, RU 4, PT 2, IN 2, ES 1, MY, MA, AU, PH 1 each). They need a rebuild of that zone, no redraw.
+
+Queued 12-22: Ecuador, Guatemala, Honduras, Afghanistan, Tunisia, Azerbaijan, Cuba and the Dominican Republic, all at 5 km by analogy (every measured
+country near them is at the 5 km floor) and on the farm list (7.0% of jobs or more, 2025).
+
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
 A held fix is not parked: each country's no-cut fit is prepared ahead, so its fixes and its no-cut solve run as one
@@ -113,6 +185,6 @@ priority (docs/orchestrator-world.md). Done countries leave the table.
 | Country | Task | Held jobs | Reach | Fit board | Combined job |
 |---|---|---|---|---|---|
 | Indonesia | T-7235 | none queued; T-5059's IDN plan edit (Tana Tidung to ktt, Salatiga to sem); T-5275 done by T-6053 | 5 km, Sakernas 2.7 per 100 a ceiling (T-6293); in borders.json; vulnerable_at_home ID 0.5 added 12-20 | live 12-17 already no cut on 191 of 207 packs (Papua's koy unit missed 12-15): trips 2.69, far 0.142, between 3.24; with cut 12-15: 2.70, 0.180, 4.70 | t7235-id (notes/T-7235.md), running since 12-20 17:15 |
-| Canada | T-6995 | t1375-ca-replan, t5059-ca-*, t4876-tor-ca: all folded (t5059-ca-edm with the four units inside Parkland County added) | 15 km first, 18-20 km likely: census 2016 flows ~2.2 per 100 between our packs (2021, a lockdown month: 1.60), live 1.74. Stage 2 written, not run (t6995prep/sweep.py, 3 cores, about 45 min): Montreal-Ottawa-Quebec set at 15 km against ~2.4, then the line through 0.4; Golden Horseshoe the check. Not in vulnerable_at_home (advised); no work-from-home entry yet (scratch/nocut-reach-a/findings.md, notes/T-6995.md) | with cut 12-18: trips 2.70, far 0.178, between 1.74 | t6995-ca written (notes/T-6995.md), not queued: needs the reach, the replan's lost_cover crash fixed and Cardston County's shape fixed |
+| Canada | T-6995 | t1375-ca-replan, t5059-ca-*, t4876-tor-ca: all folded (t5059-ca-edm with the four units inside Parkland County added) | 10 km: all 52 packs with no cut give 2.142 per 100 between, census 1.93-2.20 (12-20, notes/T-6995.md). Not in vulnerable_at_home (advised); no work-from-home entry yet | shipped 12-21 on redrawn zones (freeze 20261221-183425): trips 2.70 to 2.70, far 0.178 to 0.172, between 1.74 to 1.82, fit accepted | done (t6995-ca); docs in T-7178 |
 | Brazil | T-6996 | T-3747's 178 rows (folded in) | 5 km, census 2010 centre-west (T-6293) | shipped 12-20 (freeze 20261220-171308): trips 1.39 to 1.59, far 0.230 to 0.149, between 2.56 to 1.20, fit accepted | done (t6996-br); docs in T-7178 |
 | (all zones) | T-4722 | t4722-spikes, t4722-outlines | outlines only, no solve: not a no-cut job | | |

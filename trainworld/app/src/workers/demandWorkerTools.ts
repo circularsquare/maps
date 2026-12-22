@@ -5,7 +5,7 @@ import { cityById, worldToCity, worldToLonLat, type CityId } from "../game/citie
 import { PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
 import { DEMAND_DAYS } from "../game/days";
-import { curveKnots, scaledKnots, transferFare } from "../game/fareCurve";
+import { curveKnots, FARE_LIMIT, scaledKnots, transferFare } from "../game/fareCurve";
 import { countryFareScales, faresIn, meanScale, roundedDefault } from "../game/fareDefault";
 import { demandZones } from "../game/fareZones";
 import { fareFactors, fareScale, fareWeight, marketFareWeight } from "../game/income";
@@ -15,7 +15,7 @@ import { clusterView } from "./demandClusters";
 import { ShownPop } from "./demandShown";
 import { applyWindow } from "./marketWindow";
 import { disturbed, NONE } from "./demandWorkerNet";
-import { addSummary } from "./demandWorkerPacks";
+import { addSummary, purposeRows } from "./demandWorkerPacks";
 import { marketFigures, purposeParts, zonePops } from "./demandWorkerMarket";
 import { layoutAt } from "./demandLayoutSpan";
 import { capOr, crowdOr, isBadLoad, solveCrowdedOr, type RefusalInfo } from "./crowdRefusal";
@@ -30,7 +30,6 @@ export interface JobCtx {
   n: DemandNetwork;
   /** the network's route nodes (2 x its stops): the whole network's sums are this long */
   nodes: number;
-  exactMarket?: boolean;
   /** set_network's ms since a result last carried them */
   setupMs: number;
   /** periods solved, for `done` */
@@ -78,7 +77,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
     p.set_upgrades(m.ups ?? new Uint8Array(0));
     // T-2926, before set_network. Unguarded so a population type without the setter fails the typecheck (T-3909, T-3919)
     p.set_tram_lines(m.tram ?? new Uint8Array(0));
-    p.set_stairs(m.pierLines ?? new Uint8Array(0), m.streetStops ?? new Uint8Array(0)); // T-3888, before set_network
+    p.set_stairs(m.ferry ?? new Uint8Array(0), m.streetStops ?? new Uint8Array(0)); // T-3888, before set_network
     p.set_passages(m.passages ?? new Uint32Array(0));
     p.set_apart(m.apart ?? new Uint32Array(0)); // T-4048
     p.set_span(m.span ?? new Float32Array(0));
@@ -104,7 +103,6 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       }
       p.set_fare_weight(marketFareWeight(m.fare.scales) / own.rate);
       p.set_fare_factors(JSON.stringify(fareFactors(m.fare.scales, own.rate)));
-      p.set_sampled(!ctx.exactMarket);
       // T-377: the market takes stations as longitude and latitude, each zone in its own frame
       const ll = new Float64Array(m.stXY.length);
       for (let k = 0; k < ll.length; k += 2) [ll[k], ll[k + 1]] = worldToLonLat(m.stXY[k], m.stXY[k + 1]);
@@ -114,7 +112,6 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       p.set_bus_ll(m.catchN ?? new Uint32Array(0), cll);
       ctx.setupMs += beside && p === beside.sub ? p.set_network_ll_beside(beside.part, ll, m.lineN, m.stops, m.times, m.tph, m.cars) : p.set_network_ll(ll, m.lineN, m.stops, m.times, m.tph, m.cars);
     } else {
-      if (p instanceof DemandApi) p.set_chunked(!ctx.exactMarket);
       const city = c.cities.find((id) => cities.get(id) === p || everyday.get(id) === p)!;
       const country = cityById(city).country;
       p.set_fare_weight(fareWeight(country));
@@ -138,6 +135,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       if (p instanceof DemandApi) layoutAt(p, ctx.version, ctx.exactLayout);
       p.set_ferry(m.ferry ?? new Uint8Array(0)); // T-2196, T-3892: the outings' fans and the commute's
     }
+    p.set_fare_limit(FARE_LIMIT.base, FARE_LIMIT.perKm);
     p.set_fares(rounded ? rounded.base : m.fare.base * scale, rounded ? rounded.perKm : m.fare.perKm * scale, m.hopKm);
     const nSt = m.stXY.length / 2, ownRateF = Math.fround(own.rate), ownBaseF = Math.fround(own.base);
     let anyRate = false, anyBase = false;
@@ -236,7 +234,7 @@ function xferDays(ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: R
         else if (kinds && day !== 0) {
           // the purposes' transfers are kept together: their rail riders' mean factor
           let rail = 0, weighted = 0;
-          for (let i = 0; 3 * i + 1 < kinds.length; i++) { rail += kinds[3 * i + 1]; weighted += kinds[3 * i + 1] * f(day, 1 + i); }
+          for (let i = 0; 4 * i < kinds.length; i++) { rail += kinds[4 * i + 1]; weighted += kinds[4 * i + 1] * f(day, 1 + i); }
           k = rail > 0 ? weighted / rail : 0;
         }
         for (let j = 0, o = day * N; j < map.length; j++) out[o + map[j]] += termOf(v[j] * k);
@@ -300,16 +298,9 @@ function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobClust
   }, [0, 0, 0, 0]);
   const im = intercitySummary;
   const fareSense: [number, number, number, number] = [ls[0], (im[10] ?? 0) * marketFareWeight(n.fare.scales), reach(ls[0], ls[1], ls[2], ls[3]), reach(im[10] ?? 0, im[11] ?? 0, im[2] ?? 0, im[12] ?? 0)];
-  // T-260: each city's trips, rail and walked trips by purpose, `parts.keys` order less the
-  // market, so the main thread can work out a weekend's mode split
+  // T-260: by purpose, `parts.keys` order less the market, so the main thread can work out a weekend's mode split
   const local = parts.keys.length - (hasMarket ? 1 : 0);
-  const cityParts = Object.fromEntries(ids.map((id) => {
-    const v = new Array(3 * local).fill(0), s = zp.get(id)!.a!.summary(q);
-    for (let k = 0; k < 3; k++) v[k] = s[1 + k] ?? 0;
-    const e = zp.get(id)!.e?.kind_totals(q);
-    if (e) for (let k = 0; k < Math.min(e.length, 3 * (local - 1)); k++) v[3 + k] = e[k];
-    return [id, v];
-  })) as Record<CityId, number[]>;
+  const cityParts = Object.fromEntries(ids.map((id) => [id, purposeRows(zp.get(id)!.a!.summary(q), zp.get(id)!.e?.kind_totals(q), local)])) as Record<CityId, number[]>;
   // T-3373 B stage 2: a part (added to the others' on the page) carries its sums unrounded as well
   const exact: ExactParts | undefined = part && seg instanceof Float64Array ? {
     seg, board: board as Float64Array, alight: alight as Float64Array, loadOfCrush: loadOfCrush as Float64Array, fareX: fareX as Float64Array, baseX: baseX as Float64Array, xferIn: xferIn as Float64Array, arrive: arriveSum as Float64Array,

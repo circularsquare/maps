@@ -2,7 +2,7 @@
 // tool ("trips within 1 km") and the trip tool (snapping off zero-demand cells).
 
 import { effect } from "@preact/signals";
-import { activeCity, worldFrameEpoch } from "../game/cities";
+import { activeCity } from "../game/cities";
 import { cellModes, cityCells, demandView } from "../game/demand";
 import { tool } from "../game/ui";
 
@@ -16,8 +16,8 @@ let nextSeq = 0;
 let heldSeq = 0;
 let onReady: (() => void) | null = null;
 
-// Drop held cells when the viewed zone or world frame changes (their coordinates are another set).
-effect(() => { activeCity.value; worldFrameEpoch.value; held = null; asked = ""; });
+// Drop held cells when the viewed zone changes (their coordinates are another set).
+effect(() => { activeCity.value; held = null; asked = ""; });
 
 export const heldLegs = (): CellLegs | null => held;
 
@@ -31,7 +31,7 @@ export function onLegsReady(fn: () => void) {
 export function askLegs() {
   const dv = demandView.peek();
   if (!dv || !needsLegs(tool.peek())) return;
-  const scope = `${activeCity.peek()}:${worldFrameEpoch.peek()}`;
+  const scope = activeCity.peek();
   const key = `${dv.version}:${dv.round}:${dv.day}:${scope}`;
   if (asked === key) return;
   asked = key;
@@ -45,7 +45,7 @@ export function askLegs() {
       }, 2000);
       return;
     }
-    if (seq <= heldSeq || `${activeCity.peek()}:${worldFrameEpoch.peek()}` !== scope) return;
+    if (seq <= heldSeq || activeCity.peek() !== scope) return;
     const legs = new Float32Array(cells.n);
     for (const a of [m.homeRail, m.homeWalk, m.homeDrive, m.workRail, m.workWalk, m.workDrive, m.homeNone, m.workNone])
       for (let i = 0; i < Math.min(a.length, cells.n); i++) legs[i] += a[i];

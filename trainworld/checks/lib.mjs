@@ -5,14 +5,15 @@
 import { spawn } from 'node:child_process';
 import { placeStationEdit } from './lib/actions.mjs';
 import { progress } from './lib/progress.mjs';
-import { readdir, mkdtemp, mkdir, rm, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { corePlan, chromeAffinity, watchChrome, workersInit } from './cores.mjs';
+import { makeFrame, metresBetween } from '../app/src/game/frame.ts';
 
 // Let the game's ready wait cover cold Vite module loads.
 export const GAME_NAVIGATION = { waitUntil: 'commit', timeout: 90000 };
@@ -21,6 +22,8 @@ export const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const MAPS = fileURLToPath(new URL('../../', import.meta.url));
 /** where checks write screenshots and outputs */
 export const ARTIFACTS = fileURLToPath(new URL('../../artifacts/trainworld/', import.meta.url));
+// Agent trees share the artifacts junction, so their screenshots must stay in their own scratch directory.
+export const SHOTS = basename(dirname(MAPS)) === '.tw-trees' ? join(ARTIFACTS, 'scratch', basename(MAPS)) : ARTIFACTS;
 /** the real New York save, read from this tree (an agent worktree has its own) */
 export const REAL_SAVE = fileURLToPath(new URL('../T-007-real-nyc.save', import.meta.url));
 /** smoke's figures by url (T-1135), for checks that compare against the current data */
@@ -38,7 +41,7 @@ export async function playwright() {
   if (process.env.PLAYWRIGHT_MODULE) return import(process.env.PLAYWRIGHT_MODULE);
   try { return await import('playwright'); } catch { /* not installed here */ }
   const npx = join(process.env.LOCALAPPDATA ?? '', 'npm-cache', '_npx');
-  for (const d of existsSync(npx) ? await readdir(npx) : []) {
+  for (const d of existsSync(npx) ? readdirSync(npx) : []) {
     const p = join(npx, d, 'node_modules', 'playwright', 'index.mjs');
     if (existsSync(p)) return import(pathToFileURL(p).href);
   }
@@ -69,19 +72,6 @@ export async function tempProfile(prefix = 'tw-check-') {
     for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129], ['SIGBREAK', 149]]) process.on(sig, () => process.exit(code));
   }
   return { dir, remove: async () => { await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); TEMP_PROFILES.delete(dir); } };
-}
-
-/** how many `tw-*` folders in the temp folder are over a day old: profiles an older check left behind */
-export async function staleTempProfiles(days = 1) {
-  const cutoff = Date.now() - days * 86400000;
-  const names = await readdir(tmpdir(), { withFileTypes: true }).catch(() => []);
-  let n = 0;
-  for (const d of names) {
-    if (!d.isDirectory() || !d.name.startsWith('tw-')) continue;
-    const s = await stat(join(tmpdir(), d.name)).catch(() => null);
-    if (s && s.mtimeMs < cutoff) n++;
-  }
-  return n;
 }
 
 /**
@@ -124,7 +114,10 @@ export async function launchChrome({ prefix = 'tw-check-', profile, fresh = true
 export function collectErrors(page, errors, ignore = NOISE, ignoreUrl = null) {
   // the stack's first app frames, so a rare error can be placed (T-1544)
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message + (e.stack ? ' @ ' + e.stack.split('\n').slice(1, 4).map((l) => l.trim().replace(/^at /, '').replace(/https?:\/\/[^/]+\//, '')).join(' < ') : '')));
-  page.on('console', (m) => { if (m.type() === 'error' && !ignore?.test(m.text()) && !ignoreUrl?.test(m.location()?.url ?? '')) errors.push(m.text()); });
+  page.on('console', (m) => {
+    const text = m.text(), url = m.location()?.url ?? '';
+    if (m.type() === 'error' && !ignore?.test(text) && !ignoreUrl?.test(url)) errors.push(/^Failed to load resource/.test(text) && url ? `${text} (${url})` : text);
+  });
 }
 
 /** post the bytes of a save to the page as an import; the page's performance.now() as it posts */
@@ -195,7 +188,7 @@ export const demandFinal = async (page, { timeout = 300000, polling = 500, stric
  * Returns the addLine result: `.line` its number, `.ok` whether it was made and its track built
  * (a new game's cash covers about 60 km; `.issues` says `Money:<cost>:<cash>` when it falls short).
  */
-export const buildLine = async (page, pts, { name = 'Check', colour = '#0a7d3b', trains = null, wait = {} } = {}) => {
+export const buildLine = async (page, pts, { name = 'Check', colour = '#0a7d3b', trains = null, wait = {}, editNote = false } = {}) => {
   const nodes = await page.evaluate(async ([PTS, wait]) => {
     const tw = window.tw, c = tw.client;
     const xy = PTS.map(([lng, lat]) => { const p = tw.lngLatToPack(lng, lat); return [p.x, p.y]; });
@@ -216,8 +209,9 @@ export const buildLine = async (page, pts, { name = 'Check', colour = '#0a7d3b',
     stops.push(st.station);
     if (wait.station ?? 200) await page.waitForTimeout(wait.station ?? 200);
   }
-  return page.evaluate(async ([stops, name, colour, trains, wait]) => {
-    const c = window.tw.client;
+  return page.evaluate(async ([stops, name, colour, trains, wait, editNote]) => {
+    // Only world.edit records the player's edits for the map note.
+    const c = editNote ? await import('/src/game/world.ts') : window.tw.client;
     const pause = (ms) => new Promise((d) => setTimeout(d, ms));
     const built = await c.edit({ op: 'constructAll' });
     await pause(wait.settle ?? 500);
@@ -229,7 +223,7 @@ export const buildLine = async (page, pts, { name = 'Check', colour = '#0a7d3b',
     if (trains && r?.line !== undefined) await c.edit({ op: 'setTrainCount', line: r.line, trains });
     // T-1561: a line past the cash stays planned, so nothing is built and demand has nothing to solve
     return left?.ok === false && r ? { ...r, ok: false, issues: [...(r.issues ?? []), ...left.issues] } : r;
-  }, [stops, name, colour, trains, wait]);
+  }, [stops, name, colour, trains, wait, editNote]);
 };
 
 /** a built line of three stations `km` apart, east to west across [lng, lat], three trains set; its number or null */
@@ -340,7 +334,9 @@ import {readFileSync} from 'node:fs';
 globalThis.onmessage=null;
 globalThis.location={search:'',hash:'',href:'http://localhost/'};
 globalThis.postMessage=(data,options={})=>parentPort.postMessage(data,options.transfer??[]);
-globalThis.fetch=async()=>new Response(readFileSync(${JSON.stringify(wasm)}),{headers:{'Content-Type':'application/wasm'}});
+globalThis.fetch=async url=>String(url).endsWith('/attractions.json')
+  ? new Response(readFileSync(${JSON.stringify(join(HERE, '../app/src/game/attractions.json'))}))
+  : new Response(readFileSync(${JSON.stringify(wasm)}),{headers:{'Content-Type':'application/wasm'}});
 await import(${JSON.stringify(pathToFileURL(compiled).href)});
 parentPort.on('message',data=>globalThis.onmessage({data}));
 parentPort.postMessage({kind:'boot'});
@@ -367,8 +363,23 @@ export function startWorker(wrapper, { timeout = 300000 } = {}) {
   return { w, messages, next, ask };
 }
 
-const FRAME = { kind: 'equirect', lon: -73.985, lat: 40.758 }, R = 6371008.8, RAD = Math.PI / 180;
-const xyOf = ([lon, lat]) => [R * (lon - FRAME.lon) * RAD * Math.cos(FRAME.lat * RAD), R * (lat - FRAME.lat) * RAD];
+export function demandLine(lngLat) {
+  const world = makeFrame(registry().frame);
+  const pts = lngLat.map(([lon, lat]) => world.fromLonLat(lon, lat));
+  const km = lngLat.slice(1).map((p, k) => metresBetween(...lngLat[k], ...p) / 1000);
+  return { pts, km };
+}
+
+export function midtownNetwork() {
+  const origin = makeFrame({ kind: 'equirect', lon: -73.985, lat: 40.758 });
+  const { pts } = demandLine([0, 4000, 8000].map((x) => origin.toLonLat(x, 0)));
+  const { times, tph } = lineService([60, 60], [12, 12, 12]);
+  return {
+    stXY: new Float32Array(pts.flat()), complex: new Uint32Array([0, 1, 2]),
+    lineN: new Uint32Array([3]), stops: new Uint32Array([0, 1, 2]), times: new Float32Array(times),
+    tph: new Float32Array(tph), cars: new Float32Array([4]), fare: { base: 1, perKm: .1 }, hopKm: new Float32Array([4, 4, 0, 0, 4, 4]),
+  };
+}
 const LINES = {
   bos: [[-71.0552, 42.3523], [-71.0752, 42.3474], [-71.1001, 42.3480], [-71.1210, 42.3510]],
   phl: [[-75.1817, 39.9557], [-75.1636, 39.9526], [-75.1530, 39.9510], [-75.1340, 39.9690]],
@@ -382,11 +393,11 @@ export function lineService(hops, rows) {
   for (let q = 0; q < NP; q++) for (let k = 0; k < m - 1; k++) { times[q * m + k] = hops[k]; times[(NP + q) * m + k + 1] = hops[m - 2 - k]; }
   return { times, tph: PERIOD_ROW.map((r) => rows[r]) };
 }
-/** a network of Boston's and Philadelphia's test lines (`ids`, of `lines`), each 4 stations, 3 minutes a hop, `tph` trains an hour (high, medium, low), in New York's frame */
+/** a network of Boston's and Philadelphia's test lines (`ids`, of `lines`), each 4 stations, 3 minutes a hop, `tph` trains an hour (high, medium, low) */
 export function network(ids, tph = { bos: [12, 10, 6], phl: [12, 10, 6] }, lines = LINES) {
   const stXY = [], lineN = [], stops = [], times = [], tphs = [], cars = [], hopKm = [];
   for (const id of ids) {
-    const s0 = stXY.length / 2, pts = lines[id].map(xyOf), m = pts.length;
+    const s0 = stXY.length / 2, { pts, km } = demandLine(lines[id]), m = pts.length;
     for (const p of pts) stXY.push(...p);
     lineN.push(m);
     for (let k = 0; k < m; k++) stops.push(s0 + k);
@@ -394,10 +405,9 @@ export function network(ids, tph = { bos: [12, 10, 6], phl: [12, 10, 6] }, lines
     times.push(...s.times);
     tphs.push(...s.tph);
     cars.push(6);
-    const km = pts.slice(1).map((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]) / 1000);
     hopKm.push(...km, 0, ...km.slice().reverse(), 0);
   }
-  return { frame: FRAME, stXY: new Float32Array(stXY), complex: new Uint32Array(stXY.length / 2).map((_, i) => i), lineN: new Uint32Array(lineN), stops: new Uint32Array(stops), times: new Float32Array(times), tph: new Float32Array(tphs), cars: new Float32Array(cars), fare: { base: 2.9, perKm: 0.1 }, hopKm: new Float32Array(hopKm) };
+  return { stXY: new Float32Array(stXY), complex: new Uint32Array(stXY.length / 2).map((_, i) => i), lineN: new Uint32Array(lineN), stops: new Uint32Array(stops), times: new Float32Array(times), tph: new Float32Array(tphs), cars: new Float32Array(cars), fare: { base: 2.9, perKm: 0.1 }, hopKm: new Float32Array(hopKm) };
 }
 
 let REGISTRY = null;

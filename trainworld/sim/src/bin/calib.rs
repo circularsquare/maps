@@ -155,7 +155,6 @@ fn main() {
     // trips, rail, walked; the fourth slot stays 0
     let (mut c_tot, mut e_tot) = ([0f64; 4], [0f64; 4]);
     let mut kinds: Vec<f64> = vec![];
-    let mut walks_all: Vec<f64> = vec![];
     let mut periods = vec![];
     let mut home_rail: Vec<f64> = vec![];
     for q in 0..PERIODS {
@@ -213,11 +212,6 @@ fn main() {
                 kinds = vec![0.0; kt.len()];
             }
             for (a, x) in kinds.iter_mut().zip(&kt) {
-                *a += x;
-            }
-            let wa = e.kind_walks_all(q);
-            if walks_all.len() < wa.len() { walks_all.resize(wa.len(), 0.0); }
-            for (a, x) in walks_all.iter_mut().zip(&wa) {
                 *a += x;
             }
         }
@@ -304,8 +298,8 @@ fn main() {
         "rounds": rounds,
         "params": format!("{:?}", api.params_mut()),
         "ms": {"open": t_open, "network": t_net, "solve": t_solve, "all": t_all},
-        // everyday_kinds: trips, rail, reserved walks by purpose (everyday_keys' order); everyday_walks_all: every walk
-        "day": {"commute": c_tot, "everyday": e_tot, "everyday_kinds": kinds, "everyday_walks_all": walks_all, "everyday_keys": KINDS},
+        // everyday_kinds: trips, rail, walking, no way by purpose (everyday_keys' order)
+        "day": {"commute": c_tot, "everyday": e_tot, "everyday_kinds": kinds, "everyday_keys": &KINDS[..kinds.len() / 4]},
         // `EverydayApi::info`: by purpose, outings, walking share, mean km (T-509 stage 4)
         "everyday_info": ev.as_ref().map(|e| e.info()),
         // commutes with no rail by cell-pair distance: trips, walking (T-587)

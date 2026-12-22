@@ -1,11 +1,11 @@
 // T-3162: with single track picked, each track of double track drawn as two tracks is a branch point across its
 // whole drawn width, at any zoom: a pointer anywhere over the outer track (and over the inner one) starts a branch
-// from that track (`Snap.join`), the pointer just past the drawn pair does not. T-3163, T-3204: the branch dot is 19 px.
+// from that track (`Snap.pick`), the pointer just past the drawn pair does not. T-3163, T-3204: the branch dot is 19 px.
 // From the maps root, on a Vite of your own (node trainworld/checks/dev-nowatch.mjs 6112):
 //   node trainworld/checks/t3162-branch-hit.mjs [dev url]
 // Pictures in artifacts/trainworld/t3162-*.png and t3163-*.png.
 import { join } from 'node:path';
-import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, SHOTS, collectErrors, launchChrome } from './lib.mjs';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6112/';
 let fail = 0;
@@ -18,7 +18,7 @@ const page = await chrome.ctx.newPage();
 await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', v: 7, build: { level: 0, keep: false } })); } catch {} });
 const errors = [];
 collectErrors(page, errors);
-const shot = (name) => page.screenshot({ path: join(ARTIFACTS, `${name}.png`) });
+const shot = (name) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
 const settle = async (ms = 600) => {
   await page.waitForFunction(() => window.tw.map.loaded() && !window.tw.map.isMoving(), undefined, { timeout: 60000 }).catch(() => {});
   await wait(ms);
@@ -41,28 +41,32 @@ try {
   await page.evaluate(async () => {
     const ui = await import('/src/game/ui.ts');
     ui.tool.value = 'track'; ui.buildLevel.value = 0; ui.keepPlacing.value = false; ui.quadTrack.value = false;
-    ui.singleTrack.value = true; ui.tramTrack.value = false; ui.highSpeed.value = false; ui.designSpeed.value = 60;
+    ui.setTrackType(2); ui.setSingleTrack(true); ui.designSpeed.value = 60;
   });
   const box = await (await page.$('#map')).boundingBox();
-  const lanes = () => page.evaluate(async () => (({ gap, t, share }) => ({ gap, t, share }))((await import('/src/map/renderer.ts')).laneState(window.tw.map.getZoom())));
+  const lanes = () => page.evaluate(async () => {
+    const zoom = window.tw.map.getZoom();
+    const L = (await import('/src/map/renderer.ts')).laneState(zoom);
+    const { railHalfPx } = await import('/src/map/strokeWidth.ts');
+    return { ...L, half: railHalfPx(zoom, window.devicePixelRatio, 1, L, true, false) };
+  });
+  // The main runs west to east, so its left slot is north.
+  const hover = () => page.evaluate(() => {
+    const h = window.tw.tools.hover;
+    return h ? { kind: h.kind, side: ['up', 'down'][h.pick?.slot] ?? null } : null;
+  });
   const hoverAt = async (x, y) => {
     await page.mouse.move(x - 25, y, { steps: 2 });
     await page.mouse.move(x, y, { steps: 2 });
     await wait(250);
-    return page.evaluate(() => {
-      const h = window.tw.tools.hover;
-      if (!h) return null;
-      const p = h.join ? window.tw.map.project(window.tw.toLngLat(h.join[0], h.join[1])) : null;
-      const c = window.tw.map.project(window.tw.toLngLat(h.lx, h.ly));
-      return { kind: h.kind, side: p ? (p.y < c.y ? 'up' : 'down') : null };
-    });
+    return hover();
   };
   for (const zoom of [17.5, 19, 20.5]) {
     await page.evaluate(([z]) => window.tw.map.jumpTo({ center: window.__j.ll(window.__j.P(-900, 0)), zoom: z }), [zoom]);
     await settle();
     const L = await lanes();
     const [cx, cy] = await page.evaluate(() => { const q = window.tw.map.project(window.__j.ll(window.__j.P(-900, 0))); return [q.x, q.y]; }).then(([x, y]) => [box.x + x, box.y + y]);
-    const centre = (L.gap * L.t) / 2, half = (L.share * L.gap) / 2, outer = centre + half;
+    const centre = (L.gap * L.t) / 2, half = L.half, outer = centre + half;
     console.log(`zoom ${zoom}: gap ${L.gap.toFixed(1)} px, t ${L.t.toFixed(2)}, track centre ${centre.toFixed(1)} px off the line, half width ${half.toFixed(1)}`);
     if (!(L.t > 0.9)) { console.log('  (tracks not fully apart, skipped)'); continue; }
     for (const [side, sg] of [['up', -1], ['down', 1]]) {
@@ -80,7 +84,6 @@ try {
       await shot('t3162-outer-lower');
     }
   }
-  // the dot, T-3163: branch 15 px, join 15 px
   await page.evaluate(() => window.tw.map.jumpTo({ center: window.__j.ll(window.__j.P(-900, 0)), zoom: 20.5 }));
   await settle();
   const L = await lanes();
@@ -90,7 +93,7 @@ try {
   check(dot && dot.shown && Math.abs(dot.w - 19) < 0.6, 'the branch dot is 19 px wide (10, then 15 px before)', JSON.stringify(dot));
   await shot('t3163-branch-dot');
   // ---- T-3190: the double main's loose end (x 3000): zoomed in, a pointer over one track near the end carries on that
-  // track (the node, with a join on that side), zoomed out it joins neither; built, the join counts and the way follows
+  // track (the node, with a join on that side), zoomed out it still picks one; built, the join counts and the way follows
   const endAt = (z) => page.evaluate(([z]) => { window.tw.map.jumpTo({ center: window.__j.ll(window.__j.P(3000, 0)), zoom: z }); return null; }, [z]).then(() => settle());
   const endHover = async (off) => {
     const [ex, ey] = await page.evaluate(() => { const q = window.tw.map.project(window.__j.ll(window.__j.P(3000, 0))); return [q.x, q.y]; }).then(([x, y]) => [box.x + x, box.y + y]);
@@ -98,13 +101,7 @@ try {
     await page.mouse.move(ex - 60, ey + off, { steps: 2 });
     await page.mouse.move(ex - 5, ey + off, { steps: 2 });
     await wait(300);
-    return page.evaluate(() => {
-      const h = window.tw.tools.hover;
-      if (!h) return null;
-      const c = window.tw.map.project(window.tw.toLngLat(h.lx, h.ly));
-      const p = h.join ? window.tw.map.project(window.tw.toLngLat(h.join[0], h.join[1])) : null;
-      return { kind: h.kind, side: p ? (p.y < c.y ? 'up' : 'down') : null };
-    }).then((h) => ({ h, ex, ey }));
+    return hover().then((h) => ({ h, ex, ey }));
   };
   await endAt(15);
   {
@@ -130,7 +127,7 @@ try {
   for (const zoom of [19, 20.5]) {
     await endAt(zoom);
     const L = await lanes();
-    const centre = (L.gap * L.t) / 2, half = (L.share * L.gap) / 2;
+    const centre = (L.gap * L.t) / 2, half = L.half;
     for (const [side, sg] of [['up', -1], ['down', 1]]) {
       for (const [what, off] of [['middle', centre], ['outer part', centre + half - 2]]) {
         const { h } = await endHover(sg * off);
@@ -155,7 +152,7 @@ try {
     await page.mouse.move(fx - 20, fy, { steps: 2 });
     await page.mouse.move(fx, fy, { steps: 2 });
     await wait(1200);
-    console.log('      ghost', JSON.stringify(await page.evaluate(() => { const a = window.tw.tools.lastPreview; return a ? { ok: a.ok, joins: a.joins ? [...a.joins] : null, issues: a.issues } : null; })));
+    console.log('      ghost', JSON.stringify(await page.evaluate(() => { const a = window.tw.tools.lastPreview; return a ? { ok: a.ok, dots: a.dots ? [...a.dots] : null, issues: a.issues } : null; })));
     await shot(`t3190-far-${side}`);
     await page.mouse.click(fx, fy);
     await wait(300);
@@ -172,7 +169,7 @@ try {
         await new Promise((r) => setTimeout(r, 150));
       }
     }, [before]);
-    check(b && b.join !== 0 && b.way !== 0, `T-3190: built from the ${side} track: its join counts and it runs one way`, JSON.stringify(b));
+    check(b && !!b.join && b.way !== 0, `T-3190: built from the ${side} track: its join counts and it runs one way`, JSON.stringify(b));
     ways.push(b?.way);
     await endAt(20.5);
     await shot(`t3190-built-${side}`);

@@ -131,7 +131,7 @@ impl TrackWorld {
         let net = &self.net;
         let taken = |p: u32| edge_set_in(prior, p);
         let d = net.edge_data(e).filter(|_| !taken(e))?;
-        if !d.thru.is_empty() || !d.tracks.blueprint_nodes().is_empty() {
+        if !d.tracks.blueprint_nodes().is_empty() {
             return None;
         }
         let own = vertices_of(net, &d, &[]);
@@ -186,7 +186,7 @@ impl TrackWorld {
                 tracks.mark_branch(k, outer.is_branch_end(k));
             }
         }
-        let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, thru: vec![], kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle };
+        let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle };
         let (mut off, mut base) = (0.0, 0);
         let pieces = sides[0].iter().rev().map(|(o, which, _)| (*o, *which == 0)).chain([(e, false)]).chain(sides[1].iter().map(|(o, which, _)| (*o, *which == 1)));
         let parts: Vec<JoinPart> = pieces

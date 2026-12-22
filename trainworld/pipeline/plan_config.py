@@ -32,6 +32,41 @@ def load(path=PLAN):
     return doc["metros"], doc["unit_sources"]
 
 
+# the country of the hand-built packs the plan has no row for (US packs are found by their blocks file, Japan's by the header)
+HAND_COUNTRY = {"lon": "GB-ENG", "par": "FR", "ber": "DE", "seo": "KR", "sha": "CN", "mum": "IN", "sao": "BR",
+                "lag": "NG", "tor": "CA"}
+NATIONS = {"TLL": "GB-WLS", "TLM": "GB-SCT", "TLN": "GB-NIR"}  # ITL1 of a planned row's units
+
+
+def plan_country(row):
+    """A plan row's country: ISO2, or GB-ENG / GB-WLS / GB-SCT / GB-NIR for the UK's nations."""
+    if row.get("module") == "england":
+        return "GB-ENG"
+    if row["iso2"] == "GB":
+        return NATIONS.get(row["units"]["GBR"][0][:3], "GB")
+    if len(row["iso2"]) != 2 or not row["iso2"].isalpha():  # Natural Earth's -99 (Somalia's two rows)
+        import netget
+        import tier0
+        path = netget.cached_json(tier0.WB_COUNTRIES, tier0.raw("worldbank_countries.json"), timeout=60)
+        with open(path, encoding="utf-8") as f:
+            return {c["id"]: c["iso2Code"] for c in json.load(f)[1]}[row["countries"][0]]
+    return row["iso2"]
+
+
+def country_of(cid, header):
+    """The country of any registered pack, as plan_country gives it."""
+    if header.get("country") == "JP":
+        return "JP"
+    if cid in HAND_COUNTRY:
+        return HAND_COUNTRY[cid]
+    if os.path.exists(os.path.join(HERE, "..", "data", "work", f"{cid}.blocks.csv.gz")):
+        return "US"
+    row = next((r for r in load()[0] if r["id"] == cid and is_plan_row(r)), None)
+    if row:  # a planned pack (T-555): England's module covers English rows only
+        return plan_country(row)
+    raise SystemExit(f"{cid}: no country")
+
+
 def worldbank_share(indicator, iso2):
     """A World Bank per-cent indicator as a share, the latest year from 2010; cached per country; None without one."""
     import netget
@@ -47,6 +82,11 @@ def worldbank_share(indicator, iso2):
 def vulnerable_share(iso2):
     """ILO's modelled vulnerable employment (own-account and family workers) as a share of all employment."""
     return worldbank_share("SL.EMP.VULN.ZS", iso2)
+
+
+def farm_share(iso2):
+    """ILO's modelled employment in agriculture (forestry and fishing with it) as a share of all employment."""
+    return worldbank_share("SL.AGR.EMPL.ZS", iso2)
 
 
 def rural_share(iso2):

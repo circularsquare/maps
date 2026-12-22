@@ -5,6 +5,10 @@
 import "./testLocation";
 import { LANE_ONE, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
+import { joinStrokes } from "./lineAhead";
+import { placeAt, placeReach, placeZoom } from "./linePlace";
+import { placeRows } from "./testPlaces";
+import { StrokeBuilder } from "./trackStrokes";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -13,7 +17,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 // (what `pick` imports touches the page when loaded, as picking-stacking.mjs stands it in)
 const g = globalThis as Record<string, unknown>;
 g.document ??= { visibilityState: "visible", documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {} } }, addEventListener() {}, fonts: { ready: Promise.resolve() } };
-const { pick, trackAt, linesAt } = await import("./pick");
+const { pick, trackAt, linesAt, topSeg, SLOP_PX } = await import("./pick");
 
 const HOST = 1, CROSS = 2;
 // local units are metres here: the double's centre line y = 0, the crossover from its y = -2 track to its y = +2 one
@@ -104,4 +108,31 @@ rnd.stationStyle = { halfPitchPx: 16 } as typeof rnd.stationStyle;
 for (const y of [-40, 40]) assert(linesAt(island, 0, y, null, 1)[0] === "7", "line missed at island rail");
 assert(!linesAt(island, 0, 0, null, 1).length, "picked a line through the island");
 for (const y of [15, -15, 60, -60]) assert(!linesAt(island, 0, y, null, 1).length, "picked a line away from the island rail at " + y);
-console.log(`crossoverPick: ${checks} crossover checks and 7 island checks passed`);
+
+// Two lines on one track at their stored places (linePlace.ts), either way along, on single track and on a double whose
+// halves close as the line narrows into its slot: a click where a line is drawn takes that line, at no distance
+const HALF_PX = 10, STEP = 40, points = 12;
+let placedChecks = 0;
+for (const [LINE_PX, zoom, flags] of [[8, 14.6, 0], [16, placeZoom(14.6, 2), 0], [8, 14.6, F_BLUEPRINT]]) for (const lane of [0, LANE_ONE]) for (const reverse of [false, true]) {
+  const rows = [3, -3].map((side) => placeRows(points, (i) => [0.4 * Math.sin(i / 3), side - 0.05 * i, 0.3 + 0.05 * i]));
+  const lines = joinStrokes(rows.map((places, line) => {
+    const b = new StrokeBuilder(true);
+    b.add(Array.from({ length: points }, (_, i) => [i * STEP, 0, 0]).flat(), line, HOST, flags, reverse, 0, 0, lane, undefined, undefined, undefined, undefined, undefined, undefined, undefined, places);
+    return b.build();
+  }));
+  const ov = overlay([host], 0, 1), r = ov.renderer;
+  r.net!.lines = lines as NetworkBuffers["lines"];
+  const place = { table: lines.places!, zoom, width: LINE_PX };
+  Object.assign(r, { slotPx: LINE_PX, bandPx: LINE_PX, pickBandPx: LINE_PX, pickBand: lines, bandOn: 1, bandPitch: 0, place, placeReach: placeReach(place.table, zoom), stationStyle: { halfPitchPx: HALF_PX } });
+  for (const line of [0, 1]) for (let i = 0; i < points - 1; i++) for (const t of [0.25, 0.5, 0.75]) {
+    const [p, q] = [i, i + 1].map((k) => placeAt(rows[line], k, zoom)), mix = (k: number) => p[k] + (q[k] - p[k]) * t;
+    const x = (i + t) * STEP + mix(0) * LINE_PX, y = mix(1) * LINE_PX, half = lane ? HALF_PX * (1 - mix(2)) : 0;
+    for (const rail of new Set([-half, half])) {
+      const [at, d2, under] = topSeg(ov, lines.seg, lines.count, x, y + rail, SLOP_PX ** 2, lines, LINE_PX, undefined, null, LINE_PX);
+      assert(at >= 0 && lines.colour[at] === line && under && d2 < 1e-2, `line ${line} (lane ${lane}, reverse ${reverse}) at point ${i + t}, rail ${rail}: got ${at < 0 ? "none" : lines.colour[at]}, ${d2} px2`);
+      assert(linesAt(ov, x, y + rail, null, 1)[0] === String(line), "the hover's list takes the same line");
+      placedChecks++;
+    }
+  }
+}
+console.log(`crossoverPick: ${checks} crossover checks, 7 island checks and ${placedChecks} placed line checks passed`);

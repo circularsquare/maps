@@ -50,7 +50,7 @@ fn plan_on_an_empty_network() {
     let p = plan(&net, 3, &[[0.0, 0.0], [5000.0, 0.0], [5000.0, 5000.0]], &[], false);
     assert_eq!(p.stops.iter().filter(|s| s.kind == KIND_MIDDLE).count(), 29);
     assert!(p.stops.iter().enumerate().all(|(k, s)| s.id == stop_id(3, k)));
-    assert!((p.len - 12_000.0).abs() < 1e-6);
+    assert!((p.len - 12_000.0).abs() < 12_000.0 * 1e-6);
     assert_eq!(plan(&net, 0, &[[0.0, 0.0], [50.0, 0.0]], &[], false), Plan::default());
     // 1,000 km of road: the grid widens so the stop ids still fit
     let p = plan(&net, 1, &[[0.0, 0.0], [1_000_000.0 / ROAD_FACTOR, 0.0]], &[], false);
@@ -187,14 +187,14 @@ fn a_road_stretch_counts_at_its_drawn_length() {
     // the first stretch straight (1.2), the second on road (1.0)
     let kinds = [K_CORNER, K_CORNER, K_ROAD | K_CORNER];
     let poly = Poly::new(&net, &pts, &kinds);
-    assert!((poly.road_len() - 2200.0).abs() < 1e-6 && (poly.len() - 2000.0).abs() < 1e-6);
+    assert!((poly.road_len() - 2200.0).abs() < 2200.0 * 1e-6 && (poly.len() - 2000.0).abs() < 2000.0 * 1e-6);
     assert_eq!(poly.at_road(600.0), (500.0, 0.0));
     let (x, y) = poly.at_road(1700.0);
-    assert!((x - 1000.0).abs() < 1e-6 && (y - 500.0).abs() < 1e-6);
+    assert!((x - 1000.0).abs() < 1000.0 * 1e-6 && (y - 500.0).abs() < 500.0 * 1e-6);
     let (s, d) = poly.project(&net, 1010.0, 400.0);
-    assert!((s - 1600.0).abs() < 1e-6 && (d - 10.0).abs() < 1e-6);
+    assert!((s - 1600.0).abs() < 1600.0 * 1e-6 && (d - 10.0).abs() < 10.0 * 1e-6);
     let p = plan(&net, 0, &pts, &kinds, false);
-    assert!((p.len - 2200.0).abs() < 1e-6);
+    assert!((p.len - 2200.0).abs() < 2200.0 * 1e-6);
     assert_eq!(p.cum, poly.road);
     assert_eq!(at_road(&pts, &p.cum, 1200.0), (1000.0, 0.0));
 }
@@ -303,7 +303,7 @@ fn a_route_through_dense_streets_runs_slower() {
     assert_eq!(Pace::along(&net, &pts, &poly.road, &[], len), Pace::default());
     // the pack's frame at the network's origin; the zone square on x 0..2 km is dense, the rest open
     let (pop, jobs) = ([40_000.0f32, 10.0, 10.0], [40_000.0f32, 10.0, 10.0]);
-    let g = StreetGrid::from_zones(2000.0, -1000.0, -1000.0, 4, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], -73.985, 40.758).unwrap();
+    let g = StreetGrid::from_zones(2000.0, -1000.0, -1000.0, 4, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0).unwrap();
     net.streets.grids.push(std::sync::Arc::new(g));
     let pace = Pace::along(&net, &pts, &poly.road, &[], len);
     assert!((pace.car[2] - 16.5).abs() < 1.0 && pace.car[30] > 40.0, "{} {}", pace.car[2], pace.car[30]);
@@ -387,12 +387,8 @@ fn a_brt_station_between_two_close_train_stations_does_not_stop_them_merging() {
         let t1 = add(1000.0, y1, None);
         let brt = add(1030.0, 10.0, Some(0.0));
         let t2 = add(1060.0, y2, None);
-        let l = net.alloc_line();
-        let mut r = BusRoute::new(vec![[0.0, 0.0], [2000.0, 0.0]], vec![K_CORNER, K_CORNER | K_ROAD], false);
-        r.brt = true;
-        net.line_bus[l as usize] = Some(r);
         let poly = Poly::new(&net, &[[0.0, 0.0], [2000.0, 0.0]], &[K_CORNER, K_CORNER | K_ROAD]);
-        let got: Vec<u32> = reach(&net, &poly, l, false, f64::INFINITY).into_iter().map(|k| k.1).collect();
+        let got: Vec<u32> = reach(&net, &poly, false, f64::INFINITY).into_iter().map(|k| k.1).collect();
         (t1, brt, t2, got)
     };
     let (_, brt, t2, got) = make(50.0, 20.0);

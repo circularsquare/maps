@@ -2,8 +2,7 @@
 // zone's pack was last posted at, and the checks that change them. The rules it decides by are in demandLod.ts; the
 // pool's side of it (opening a zone again at its new level) comes in through `LodHooks`.
 
-import { activeCity, cityById, isCity, type CityId } from "../game/cities";
-import { makeFrame } from "../game/frame";
+import { activeCity, cityById, getWorldFrame, isCity, type CityId } from "../game/cities";
 import { editsSettling, refiningZone, roughZones } from "../game/demand";
 import { display, selection } from "../game/ui";
 import { gameLoadArmed } from "../game/loading";
@@ -259,7 +258,7 @@ export class DemandLod {
   /** The zones a new network changed (stations added, removed or moved; lines whose stops, trains or
    * cars changed: the zones of the stops that changed, else of the stops in the zone in view). */
   noteEdits(prev: Service, next: Service) {
-    const f = makeFrame(next.frame), zone = (s: { x: number; y: number }) => zoneAt(...f.toLonLat(s.x, s.y));
+    const f = getWorldFrame(), zone = (s: { x: number; y: number }) => zoneAt(...f.toLonLat(s.x, s.y));
     const was = new Map(prev.stations.map((s) => [s.id, s])), now = new Map(next.stations.map((s) => [s.id, s]));
     const zones = new Set<CityId | null>(), built = new Set<CityId | null>();
     for (const s of next.stations) { const o = was.get(s.id); if (!o || o.x !== s.x || o.y !== s.y) { zones.add(zone(s)); built.add(zone(s)); } }

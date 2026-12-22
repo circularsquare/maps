@@ -92,12 +92,11 @@ function hashOf(parts: (ArrayBufferView | string)[]): string {
 }
 
 /**
- * The network's clusters, each holding at least one population. `whole` (`?perfOff=clusters`)
- * gives one cluster of everything, the network as it came; `oneMarket` (`?perfOff=oneMarket`) joins the
+ * The network's clusters, each holding at least one population. `oneMarket` joins the
  * market's zones into one node. Lines and stations no population can
  * reach belong to no cluster: nobody rides them, so their figures are zero.
  */
-export function splitClusters(n: DemandNetwork, cities: { id: CityId; box: Box }[], marketZones: Float64Array | null, rounds: number, whole = false, oneMarket = false): Cluster[] {
+export function splitClusters(n: DemandNetwork, cities: { id: CityId; box: Box }[], marketZones: Float64Array | null, rounds: number, oneMarket = false): Cluster[] {
   const market = !!marketZones;
   const S = n.stXY.length / 2, L = n.lineN.length, P = cities.length;
   // (each cluster's run times and trains an hour are cut out period by period; the sim's older layout of three rows,
@@ -119,64 +118,60 @@ export function splitClusters(n: DemandNetwork, cities: { id: CityId; box: Box }
   // the stations within `MARKET_REACH_M` of its sites: every station in its access lists. So every
   // zone's stations are in one cluster, and the market's pairs split by cluster exactly
   const MARKET = S + P;
-  if (whole) {
-    for (let i = 1; i < parent.length; i++) join(0, i);
-  } else {
-    for (let l = 0; l < L; l++) for (let k = lineOff[l] + 1; k < lineOff[l + 1]; k++) join(n.stops[k - 1], n.stops[k]);
-    // T-3348: a way back's platform beside a stop is the line's too
-    if (n.back) for (let k = 0; k < n.stops.length; k++) join(n.stops[k], n.back[k]);
-    if (n.complex && n.complex.length === S) {
-      const first = new Map<number, number>();
-      for (let s = 0; s < S; s++) {
-        const f = first.get(n.complex[s]);
-        if (f === undefined) first.set(n.complex[s], s);
-        else join(f, s);
-      }
-    }
-    const grid = new Map<string, number[]>();
-    const key = (gx: number, gy: number) => `${gx},${gy}`;
+  for (let l = 0; l < L; l++) for (let k = lineOff[l] + 1; k < lineOff[l + 1]; k++) join(n.stops[k - 1], n.stops[k]);
+  // T-3348: a way back's platform beside a stop is the line's too
+  if (n.back) for (let k = 0; k < n.stops.length; k++) join(n.stops[k], n.back[k]);
+  if (n.complex && n.complex.length === S) {
+    const first = new Map<number, number>();
     for (let s = 0; s < S; s++) {
-      const gx = Math.floor(n.stXY[2 * s] / JOIN_M), gy = Math.floor(n.stXY[2 * s + 1] / JOIN_M);
-      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-        for (const t of grid.get(key(gx + dx, gy + dy)) ?? []) {
-          if (Math.hypot(n.stXY[2 * s] - n.stXY[2 * t], n.stXY[2 * s + 1] - n.stXY[2 * t + 1]) <= JOIN_M) join(s, t);
-        }
-      }
-      const k = key(gx, gy);
-      const cell = grid.get(k);
-      if (cell) cell.push(s);
-      else grid.set(k, [s]);
+      const f = first.get(n.complex[s]);
+      if (f === undefined) first.set(n.complex[s], s);
+      else join(f, s);
     }
-    cities.forEach(({ id, box }, i) => {
-      if (box) for (let s = 0; s < S; s++) if (cityReaches(n, s, id, box)) join(s, S + i);
-    });
-    if (marketZones && S) {
-      // a grid of `GD` degrees; each zone's box widened by the reach at its own latitude
-      const GD = 0.5, dyR = MARKET_REACH_M / M_PER_DEG, cells = new Map<string, number[]>();
-      const pad = (z: number) => {
-        const lat = Math.min(85, Math.max(Math.abs(marketZones[5 * z + 2]), Math.abs(marketZones[5 * z + 4])));
-        return [dyR / Math.cos((lat * Math.PI) / 180), dyR];
-      };
-      for (let z = 0; z < M; z++) {
-        const [w, so, e, no] = marketZones.subarray(5 * z + 1, 5 * z + 5);
-        if (!(w <= e)) continue;
-        const [dx, dy] = pad(z);
-        for (let gx = Math.floor((w - dx) / GD); gx <= Math.floor((e + dx) / GD); gx++) for (let gy = Math.floor((so - dy) / GD); gy <= Math.floor((no + dy) / GD); gy++) {
-          const k = `${gx},${gy}`, c = cells.get(k);
-          if (c) c.push(z); else cells.set(k, [z]);
-        }
-      }
-      for (let s = 0; s < S; s++) {
-        const [x, y] = worldToLonLat(n.stXY[2 * s], n.stXY[2 * s + 1]);
-        for (const z of cells.get(`${Math.floor(x / GD)},${Math.floor(y / GD)}`) ?? []) {
-          const b = 5 * z, [dx, dy] = pad(z);
-          if (x >= marketZones[b + 1] - dx && x <= marketZones[b + 3] + dx && y >= marketZones[b + 2] - dy && y <= marketZones[b + 4] + dy) join(s, MARKET + z);
-        }
-      }
-    }
-    // `?perfOff=oneMarket`: the market's zones as one node
-    if (oneMarket) for (let k = 1; k < M; k++) join(MARKET, MARKET + k);
   }
+  const grid = new Map<string, number[]>();
+  const key = (gx: number, gy: number) => `${gx},${gy}`;
+  for (let s = 0; s < S; s++) {
+    const gx = Math.floor(n.stXY[2 * s] / JOIN_M), gy = Math.floor(n.stXY[2 * s + 1] / JOIN_M);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      for (const t of grid.get(key(gx + dx, gy + dy)) ?? []) {
+        if (Math.hypot(n.stXY[2 * s] - n.stXY[2 * t], n.stXY[2 * s + 1] - n.stXY[2 * t + 1]) <= JOIN_M) join(s, t);
+      }
+    }
+    const k = key(gx, gy);
+    const cell = grid.get(k);
+    if (cell) cell.push(s);
+    else grid.set(k, [s]);
+  }
+  cities.forEach(({ id, box }, i) => {
+    if (box) for (let s = 0; s < S; s++) if (cityReaches(n, s, id, box)) join(s, S + i);
+  });
+  if (marketZones && S) {
+    // a grid of `GD` degrees; each zone's box widened by the reach at its own latitude
+    const GD = 0.5, dyR = MARKET_REACH_M / M_PER_DEG, cells = new Map<string, number[]>();
+    const pad = (z: number) => {
+      const lat = Math.min(85, Math.max(Math.abs(marketZones[5 * z + 2]), Math.abs(marketZones[5 * z + 4])));
+      return [dyR / Math.cos((lat * Math.PI) / 180), dyR];
+    };
+    for (let z = 0; z < M; z++) {
+      const [w, so, e, no] = marketZones.subarray(5 * z + 1, 5 * z + 5);
+      if (!(w <= e)) continue;
+      const [dx, dy] = pad(z);
+      for (let gx = Math.floor((w - dx) / GD); gx <= Math.floor((e + dx) / GD); gx++) for (let gy = Math.floor((so - dy) / GD); gy <= Math.floor((no + dy) / GD); gy++) {
+        const k = `${gx},${gy}`, c = cells.get(k);
+        if (c) c.push(z); else cells.set(k, [z]);
+      }
+    }
+    for (let s = 0; s < S; s++) {
+      const [x, y] = worldToLonLat(n.stXY[2 * s], n.stXY[2 * s + 1]);
+      for (const z of cells.get(`${Math.floor(x / GD)},${Math.floor(y / GD)}`) ?? []) {
+        const b = 5 * z, [dx, dy] = pad(z);
+        if (x >= marketZones[b + 1] - dx && x <= marketZones[b + 3] + dx && y >= marketZones[b + 2] - dy && y <= marketZones[b + 4] + dy) join(s, MARKET + z);
+      }
+    }
+  }
+  // `oneMarket`: the market's zones as one node
+  if (oneMarket) for (let k = 1; k < M; k++) join(MARKET, MARKET + k);
   // the clusters, in the order of their first population
   const byRoot = new Map<number, { cities: CityId[]; market: boolean; zones: number[] }>();
   const of = (r: number) => {
@@ -190,25 +185,24 @@ export function splitClusters(n: DemandNetwork, cities: { id: CityId; box: Box }
     // is reached, the market is a cluster of its own with no lines
     const railed = new Set<number>();
     for (let s = 0; s < S; s++) railed.add(find(s));
-    let any = whole;
+    let any = false;
     for (let z = 0; z < M; z++) {
       const r = find(MARKET + z);
-      if (!whole && !railed.has(r)) continue;
+      if (!railed.has(r)) continue;
       const c = of(r);
       c.market = true;
-      if (!whole) c.zones.push(marketZones![5 * z]);
+      c.zones.push(marketZones![5 * z]);
       any = true;
     }
     if (!any) of(find(MARKET)).market = true;
   }
   const out: Cluster[] = [];
-  const frameKey = JSON.stringify(n.frame);
   for (const [root, c] of byRoot) {
     const stations: number[] = [];
     for (let s = 0; s < S; s++) if (find(s) === root) stations.push(s);
     const lines: number[] = [];
-    for (let l = 0; l < L; l++) if (whole || (n.lineN[l] > 0 && find(n.stops[lineOff[l]]) === root)) lines.push(l);
-    out.push(subNetwork(n, lineOff, c.cities, c.market, c.zones.sort((a, b) => a - b).join(","), stations, lines, rounds, frameKey));
+    for (let l = 0; l < L; l++) if (n.lineN[l] > 0 && find(n.stops[lineOff[l]]) === root) lines.push(l);
+    out.push(subNetwork(n, lineOff, c.cities, c.market, c.zones.sort((a, b) => a - b).join(","), stations, lines, rounds));
   }
   return out;
 }
@@ -231,7 +225,7 @@ export interface PopView {
   pads: Uint32Array;
 }
 
-/** The view of a population that solves on its whole cluster (the market, `?perfOff=reach`). */
+/** The view of a population that solves on its whole cluster (the market). */
 export function clusterView(c: Cluster): PopView {
   return { net: c.net, stLocal: c.stLocal, nodeGlobal: c.nodeGlobal, pads: new Uint32Array(0) };
 }
@@ -327,7 +321,7 @@ export function reachView(n: DemandNetwork, c: Cluster, reach: Uint8Array): PopV
   });
   const at = spans.flatMap(([l, a, b]) => Array.from({ length: b - a + 1 }, (_, k) => lineOff[l] + a + k)), ls = spans.map(([l]) => l);
   const whole = spans.map(([l, a, b]) => a === 0 && b === n.lineN[l] - 1);
-  const net: DemandNetwork = { frame: n.frame, stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, ls, at, stations), lineN, stops, ...backOf(back, stops), ...runsOnOf(n, ls, whole), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span: spanOf(n, nodeGlobal), ...gapsOf(n, nodeGlobal), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
+  const net: DemandNetwork = { stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, ls, at, stations), lineN, stops, ...backOf(back, stops), ...runsOnOf(n, ls, whole), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span: spanOf(n, nodeGlobal), ...gapsOf(n, nodeGlobal), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
   return { net, stLocal, nodeGlobal, pads: Uint32Array.from(pads) };
 }
 
@@ -406,9 +400,8 @@ export const SLICED = {
   fz: "station", // fare zones
   fareS: "station", // T-6525: per-station rate fare multiple (default 1)
   baseS: "station", // T-6525: per-station base fare multiple (default 1)
-  ferry: "line", // T-2196
+  ferry: "line", // T-2196, T-3888
   tram: "line", // T-2926
-  pierLines: "line", // T-3888
   streetStops: "stop",
 } as const satisfies Partial<Record<keyof DemandNetwork, "line" | "stop" | "station">>;
 
@@ -473,7 +466,7 @@ function perPeriodNode(v: Float32Array | undefined, n: DemandNetwork, nodeGlobal
   return out.some((x) => x !== 1) ? out : new Float32Array(0);
 }
 
-function subNetwork(n: DemandNetwork, lineOff: Uint32Array, cities: CityId[], market: boolean, marketKey: string, stations: number[], lines: number[], rounds: number, frameKey: string): Cluster {
+function subNetwork(n: DemandNetwork, lineOff: Uint32Array, cities: CityId[], market: boolean, marketKey: string, stations: number[], lines: number[], rounds: number): Cluster {
   const { stLocal, stXY, complex } = stationsOf(n, stations);
   const nStops = lines.reduce((a, l) => a + n.lineN[l], 0);
   const lineN = Uint32Array.from(lines, (l) => n.lineN[l]);
@@ -496,11 +489,11 @@ function subNetwork(n: DemandNetwork, lineOff: Uint32Array, cities: CityId[], ma
   });
   const span = spanOf(n, nodeGlobal);
   const at = lines.flatMap((l) => Array.from({ length: n.lineN[l] }, (_, k) => lineOff[l] + k));
-  const net: DemandNetwork = { frame: n.frame, stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, lines, at, stations), lineN, stops, ...backOf(back, stops), ...runsOnOf(n, lines), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span, ...gapsOf(n, nodeGlobal), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
-  const head = `${cities.join(",")}|${market}|${marketKey}|${rounds}|${n.fare.base}|${n.fare.perKm}|${frameKey}${curveKnots(n.fare).join(",")}|${JSON.stringify(n.fare.scales ?? {})}${n.fare.byCity ? `|c${JSON.stringify(n.fare.cityScales ?? {})}` : ""}${transferFare(n.fare) ? `|x${transferFare(n.fare)}` : ""}${net.fz && n.fare.zones?.length ? `|z${JSON.stringify(n.fare.zones.map((a) => [a.id, chargedPrices(n.fare, a)]))}` : ""}`;
+  const net: DemandNetwork = { stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, lines, at, stations), lineN, stops, ...backOf(back, stops), ...runsOnOf(n, lines), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span, ...gapsOf(n, nodeGlobal), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
+  const head = `${cities.join(",")}|${market}|${marketKey}|${rounds}|${n.fare.base}|${n.fare.perKm}|${curveKnots(n.fare).join(",")}|${JSON.stringify(n.fare.scales ?? {})}${n.fare.byCity ? `|c${JSON.stringify(n.fare.cityScales ?? {})}` : ""}${transferFare(n.fare) ? `|x${transferFare(n.fare)}` : ""}${net.fz && n.fare.zones?.length ? `|z${JSON.stringify(n.fare.zones.map((a) => [a.id, chargedPrices(n.fare, a)]))}` : ""}`;
   // the optional parts only where there are any, each after its name: two of one shape (passages and separated
   // pairs, T-4048) never read as each other
-  const opt = { ups: net.ups, passages: net.passages, apart: net.apart, catchN: net.catchN, catchXY: net.catchXY, fareW: net.fareW, baseW: net.baseW, fareS: net.fareS, baseS: net.baseS, ferry: net.ferry, tram: net.tram, pierLines: net.pierLines, streetStops: net.streetStops, back: net.back, on: net.on, fz: net.fz, fzDist: net.fzDist, fzPassOff: net.fzPassOff, fzPass: net.fzPass, islands: net.islands };
+  const opt = { ups: net.ups, passages: net.passages, apart: net.apart, catchN: net.catchN, catchXY: net.catchXY, fareW: net.fareW, baseW: net.baseW, fareS: net.fareS, baseS: net.baseS, ferry: net.ferry, tram: net.tram, streetStops: net.streetStops, back: net.back, on: net.on, fz: net.fz, fzDist: net.fzDist, fzPassOff: net.fzPassOff, fzPass: net.fzPass, islands: net.islands };
   const ups = Object.entries(opt).flatMap(([k, v]) => (v ? [k, v] : []));
   // (T-4514: the gaps only where there are any, so other networks keep their keys)
   const sig = hashOf([head, stXY, complex, ...ups, lineN, stops, times, tph, cars, hopKm, span, ...(net.gaps ? ["gaps", net.gaps] : [])]);

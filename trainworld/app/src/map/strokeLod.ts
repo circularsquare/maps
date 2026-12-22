@@ -3,7 +3,10 @@
 // them by less than a fraction of a pixel; closer in, only the chunks whose box touches the view are
 // drawn. Both keep the segments' order, which decides which line is drawn over which (T-190).
 
-import { bandDiffers, copyBands, joinBand, newBand } from "./bandConstants";
+import { BAND_END, BAND_SHARE, BAND_STRIDE, bandDiffers, copyBands, joinBand, looksAt, newBand, placeRow, sameEnd } from "./bandConstants";
+import { pxPerUnitAt } from "./geo";
+import { placeLodError } from "./linePlace";
+import { lineRampPx } from "./strokeWidth";
 import { F_EASE, type Strokes } from "./networkTypes";
 
 /** instances per culled chunk, and boxes per box of the next level up */
@@ -13,6 +16,8 @@ export const FAN = 8;
 const SPEED_STEP = 10;
 /** longest run simplified as one, which bounds Douglas-Peucker's worst case */
 const MAX_RUN = 512;
+// The zoom-13 move holds down to zoom 10, where a line width spans the most local units.
+const LOD_KEY_SCALE = [10, 14, 15].map(z => lineRampPx(z, 1, 1) / pxPerUnitAt(z));
 
 /** Boxes (min x, min y, max x, max y, local units) in levels: level 0 one per chunk of CHUNK instances,
  * each level above one per FAN boxes of the one below, up to a level of at most FAN boxes. */
@@ -137,18 +142,12 @@ export function visibleRanges(levels: ChunkBoxes, count: number, project: (x: nu
  * (`runBreak`) is reached: returns where it stopped, `end` once done. */
 export function significance(s: Strokes, speed: Float32Array | null, sig: Float32Array, a = 0, deadline = Infinity, end = s.count): number {
   const n = s.count, seg = s.seg;
-  const st = s.stretch, bd = s.band, stack: number[] = [];
+  const { band, places } = s, stack: number[] = [];
   for (let k = 0; a < end; k++) {
     if ((k & 255) === 255 && performance.now() > deadline) return a;
     let b = a + 1;
     for (; b < n && b - a < MAX_RUN; b++) {
-      const o = b * 4;
-      if (Math.abs(seg[o] - seg[o - 2]) + Math.abs(seg[o + 1] - seg[o - 1]) > 1e-3) break;
-      if (s.colour[b] !== s.colour[a] || s.edge[b] !== s.edge[a] || s.level[b] !== s.level[a] || s.flags[b] !== s.flags[a]) break;
-      if (st && st[b] !== st[a]) break;
-      // a band's shift easing at a node (T-1799) is never merged away
-      // (nor one where only the Traffic view's shift eases, T-2132: merged, its S-curve became a chord)
-      if (st && bd && (bandDiffers(bd, a, b, s.bends) || (s.flags[a] & F_EASE) !== 0)) break;
+      if (runBreak(s, b, a)) break;
       if (speed && Math.abs(speed[b] - speed[a]) > SPEED_STEP) break;
     }
     sig[a] = Infinity;
@@ -160,11 +159,18 @@ export function significance(s: Strokes, speed: Float32Array | null, sig: Float3
       const cap = stack.pop()!, hi = stack.pop()!, lo = stack.pop()!;
       if (hi - lo < 2) continue;
       const ax = vx(lo), ay = vy(lo), dx = vx(hi) - ax, dy = vy(hi) - ay, len2 = dx * dx + dy * dy;
+      const rLo = places && band ? placeRow(band, lo, 0) : -1;
+      const rHi = places && band ? placeRow(band, hi - 1, 1) : -1;
       let m = lo + 1, best = -1;
       for (let v = lo + 1; v < hi; v++) {
         const px = seg[v * 4] - ax, py = seg[v * 4 + 1] - ay;
         const t = len2 > 0 ? Math.max(0, Math.min(1, (px * dx + py * dy) / len2)) : 0;
-        const ex = px - t * dx, ey = py - t * dy, d = ex * ex + ey * ey;
+        const ex = px - t * dx, ey = py - t * dy;
+        let d = ex * ex + ey * ey;
+        if (places && band) {
+          const stray = placeLodError(places, rLo, placeRow(band, v, 0), rHi, t, LOD_KEY_SCALE, 1 - BAND_SHARE, looksAt(band, v, 0));
+          if (stray) d = (Math.sqrt(d) + stray) ** 2;
+        }
         if (d > best) { best = d; m = v; }
       }
       const sm = Math.min(Math.sqrt(best), cap);
@@ -178,12 +184,15 @@ export function significance(s: Strokes, speed: Float32Array | null, sig: Float3
 
 /** T-4274: whether a run of `significance` starts at segment `b` (0 < b < count) wherever the run before it began:
  * its own break from segment `b - 1` (those of speed and `MAX_RUN` depend on where the run began) */
-export function runBreak(s: Strokes, b: number): boolean {
-  const seg = s.seg, o = b * 4, a = b - 1;
+export function runBreak(s: Strokes, b: number, a = b - 1): boolean {
+  const { seg, band, places } = s, o = b * 4;
   if (Math.abs(seg[o] - seg[o - 2]) + Math.abs(seg[o + 1] - seg[o - 1]) > 1e-3) return true;
   if (s.colour[b] !== s.colour[a] || s.edge[b] !== s.edge[a] || s.level[b] !== s.level[a] || s.flags[b] !== s.flags[a]) return true;
   if (s.stretch && s.stretch[b] !== s.stretch[a]) return true;
-  return !!s.stretch && !!s.band && (bandDiffers(s.band, a, b, s.bends) || (s.flags[a] & F_EASE) !== 0);
+  if (!band) return false;
+  if (places) return !sameEnd(band, (b - 1) * BAND_STRIDE + BAND_END, band, b * BAND_STRIDE, places, places);
+  // Even an easing confined to Traffic would become a chord if merged.
+  return !!s.stretch && (bandDiffers(band, a, b, s.bends) || (s.flags[a] & F_EASE) !== 0);
 }
 
 /**
@@ -237,7 +246,7 @@ export function simplifiedLater(s: Strokes, sig: Float32Array, tol: number, spee
 
 /** a simplified copy's arrays for `m` merged segments of `s` */
 function mergedArrays(s: Strokes, m: number, speed: Float32Array | null): Strokes {
-  return { seg: new Float32Array(m * 4), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), speed: speed ? new Float32Array(m) : undefined, dist: new Float32Array(s.dist.length ? m : 0), stretch: s.stretch ? new Float32Array(m) : undefined, lane: s.lane ? new Uint8Array(m * 2) : undefined, bends: s.bends, band: s.band ? newBand(m) : undefined, count: m };
+  return { seg: new Float32Array(m * 4), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), speed: speed ? new Float32Array(m) : undefined, dist: new Float32Array(s.dist.length ? m : 0), stretch: s.stretch ? new Float32Array(m) : undefined, lane: s.lane ? new Uint8Array(m * 2) : undefined, bends: s.bends, places: s.places, band: s.band ? newBand(m) : undefined, count: m };
 }
 
 /** merged segments `from` to `to` of a simplified copy `out` of `s` (`first`: each one's first segment) */
@@ -272,7 +281,7 @@ function fillMerged(out: Strokes, s: Strokes, first: Uint32Array, speed: Float32
  */
 export function patchSimplified(s: Strokes, sig: Float32Array, tol: number, speed: Float32Array | null, old: { strokes: Strokes; first: Uint32Array }, copied: readonly number[]): { strokes: Strokes; first: Uint32Array; runs: Int32Array } | null {
   const ob = old.strokes, of = old.first;
-  if (!ob.speed !== !speed || !ob.lane !== !s.lane || !ob.stretch !== !s.stretch || !ob.band !== !s.band || !ob.dist.length !== !s.dist.length) return null;
+  if (!ob.speed !== !speed || !ob.lane !== !s.lane || !ob.stretch !== !s.stretch || !ob.band !== !s.band || !ob.places !== !s.places || !ob.dist.length !== !s.dist.length) return null;
   const n = s.count, firsts: number[] = [], runs: number[] = [];
   /** the old copy's first merged segment starting at or after old segment `v` */
   const lower = (v: number) => {

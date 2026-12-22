@@ -33,10 +33,12 @@ import { fifths } from "../game/types";
  * tram over rail track (the tram yields), + 0.08 for two tram tracks. Under half a fifth (T-4754: levels are in
  * fifths), so the level still rounds to itself to a fifth and to its whole level, and every reader of the level
  * is unaffected. The shader (gradeMarks.ts) decodes the same. */
+export const CROSS_TRAM = 0.04;
 export const packCross = (level: number, trams: number) => level + CROSS_TRAM * trams;
-const CROSS_TRAM = 0.04;
 /** The tram tracks (0 to 2) of a crossing's packed level. */
 export const crossTrams = (packed: number) => Math.round((packed - fifths(packed)) / CROSS_TRAM);
+/** GLSL twin of `crossTrams`, decoding tram tracks (0 to 2) from a crossing's packed level. */
+export const CROSS_TRAMS_GLSL = `int crossTrams(float packed) { return int(round((packed - round(packed * 5.0) / 5.0) / ${CROSS_TRAM})); }`;
 
 /** Height of one level, m (sim `LEVEL_H`). */
 const LEVEL_M = 8;

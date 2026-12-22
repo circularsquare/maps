@@ -1,13 +1,15 @@
 // T-2624: a local result shown period by period (`localStep`, app/src/workers/demandSteps.ts). With every period
 // in, a step is the result's own lines; with some, the lines the edit changed take the solved periods' change in
-// proportion at their level and every other line keeps its shown figures for the unsolved periods; steps start
+// proportion at their level, gaining at most as many riders an hour as they did (T-7419), and every other line keeps its shown figures for the unsolved periods; steps start
 // from the views shown before the first, so they never compound; the view's version, final flag, zones and
 // purposes stay as shown (a step is never shown as final).
-//   node --experimental-strip-types trainworld/checks/demand-local-steps.mjs
+//   node trainworld/checks/demand-local-steps.mjs
 import assert from 'node:assert/strict';
-import { localStep } from '../app/src/workers/demandSteps.ts';
+import { loadApp } from './lib.mjs';
 
-const P = 5, levels = ['high', 'high', 'high', 'medium', 'low'];
+const { localStep } = await loadApp('src/workers/demandSteps.ts');
+
+const P = 5; // the morning peak (4 hours), midday (6), the evening peak (4), evening and night
 const stops = ['a', 'b', 'c'], n = stops.length;
 // a line's figures: per period boardings and alightings at its 2n route nodes, loads on its 2(n-1) stretches
 function line(scale, opts = {}) {
@@ -43,7 +45,7 @@ const now = { L: line([110, 220, 165, 55, 22], { tph: [11, 11, 11, 7, 5] }), M: 
 const shown = day(was, 3, true), est = day(now, 4, false);
 const layout = new Map([['L', { stops }], ['M', { stops }]]);
 const keep = () => true;
-const step = (solved, from = shown) => localStep(from, shown, est, solved, levels, ['L', 'M'], layout, layout, keep);
+const step = (solved, from = shown) => localStep(from, shown, est, solved, ['L', 'M'], layout, layout, keep);
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(b)), `${msg}: ${a} against ${b}`);
 
 // every period in: the result's own lines and stations
@@ -54,12 +56,13 @@ for (const id of ['L', 'M']) {
 }
 for (const [s, v] of est.view.stations) close(all.view.stations.get(s).boardings, v.boardings, `station ${s} whole`);
 
-// the morning peak alone: L's high periods move by the morning's 10%, its medium and low stay; M keeps every
-// unsolved period as shown
+// the morning peak alone: L's high periods move by the morning's 10%, midday by no more riders an hour than the
+// morning gained; its medium and low stay; M keeps every unsolved period as shown
 const am = step([true, false, false, false, false]);
 const L = am.view.lines.get('L'), M = am.view.lines.get('M');
 const sum = (v) => v.reduce((x, y) => x + y, 0);
-close(sum(L.board[1]), 1.1 * sum(was.L.board[1]), 'L midday scaled');
+const gained = (solvedNow) => (6 / 4) * (sum(solvedNow.board[0]) - sum(was.L.board[0]));
+close(sum(L.board[1]), sum(was.L.board[1]) + gained(now.L), 'L midday at the morning\'s gain an hour');
 close(sum(L.board[3]), sum(was.L.board[3]), 'L evening as shown');
 close(sum(M.board[0]), sum(now.M.board[0]), 'M morning solved');
 close(sum(M.board[1]), sum(was.M.board[1]), 'M midday as shown');
@@ -83,21 +86,30 @@ const two = step([true, true, false, false, false]), onTop = step([true, true, f
 for (const id of ['L', 'M']) close(onTop.view.lines.get(id).ridersPerDay, two.view.lines.get(id).ridersPerDay, `${id} second step`);
 for (const s of stops) close(onTop.view.stations.get(s).boardings, two.view.stations.get(s).boardings, `station ${s} second step`);
 
+// a line with almost no riders in the morning before (T-7419): midday gains the morning's riders an hour, not its ratio
+const few = line([1 / 21, 200 / 21, 150 / 21, 50 / 21, 20 / 21]), many = line([5000 / 21, 6000 / 21, 5000 / 21, 900 / 21, 300 / 21], { tph: [11, 11, 11, 7, 5] });
+const rise = (from, to) => localStep(day({ L: from }, 3, true), day({ L: from }, 3, true), day({ L: to }, 4, false), [true, false, false, false, false], ['L'], layout, layout, keep).view.lines.get('L');
+const up = rise(few, many), down = rise(many, few);
+close(sum(up.board[1]), 200 + 1.5 * 4999, 'midday after a morning of almost none');
+close(up.fareX[1] / few.fareX[1], sum(up.board[1]) / sum(few.board[1]), 'its fare extra moves with its riders');
+close(sum(down.board[1]), 6000 / 5000, 'a loss keeps the ratio');
+
 // new stops (a station added on L): the unsolved periods on the new stops, sized to the shown riders times the change
 const stops2 = ['a', 'x', 'b', 'c'];
 const n2 = stops2.length;
-const L2 = { ...now.L, stops: stops2, board: now.L.board.map((b) => Float32Array.from({ length: 2 * n2 }, (_, k) => b[k % (2 * n)])), alight: now.L.alight.map((b) => Float32Array.from({ length: 2 * n2 }, (_, k) => b[k % (2 * n)])), loads: now.L.loads.map(() => new Float32Array(2 * (n2 - 1)).fill(5)) };
+const board2 = now.L.board.map((b) => Float32Array.from({ length: 2 * n2 }, (_, k) => b[k % (2 * n)]));
+const L2 = { ...now.L, stops: stops2, boardings: stops2.map(() => 0), board: board2, arrive: board2, alight: now.L.alight.map((b) => Float32Array.from({ length: 2 * n2 }, (_, k) => b[k % (2 * n)])), loads: now.L.loads.map(() => new Float32Array(2 * (n2 - 1)).fill(5)) };
 const est2 = day({ L: L2, M: now.M }, 4, false);
 est2.view.stations.set('x', { boardings: 1, alightings: 1 });
 const lay2 = new Map([['L', { stops: stops2 }], ['M', { stops }]]);
-const st2 = localStep(shown, shown, est2, [true, false, false, false, false], levels, ['L', 'M'], lay2, layout, keep);
+const st2 = localStep(shown, shown, est2, [true, false, false, false, false], ['L', 'M'], lay2, layout, keep);
 const l2 = st2.view.lines.get('L');
 assert.equal(l2.boardings.length, n2);
-close(sum(l2.board[1]), sum(was.L.board[1]) * sum(L2.board[0]) / sum(was.L.board[0]), 'new stops midday');
+close(sum(l2.board[1]), sum(was.L.board[1]) + gained(L2), 'new stops midday');
 close(sum(l2.board[4]), sum(was.L.board[4]), 'new stops night as shown');
 assert.ok(st2.view.stations.get('x').boardings > 0);
 
 // a line the fares rule holds keeps its shown figures
-const held = localStep(shown, shown, est, [true, false, false, false, false], levels, ['L', 'M'], layout, layout, (id) => id !== 'L');
+const held = localStep(shown, shown, est, [true, false, false, false, false], ['L', 'M'], layout, layout, (id) => id !== 'L');
 assert.equal(held.view.lines.get('L'), was.L);
 console.log('demand-local-steps: ok');

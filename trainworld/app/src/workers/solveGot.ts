@@ -1,5 +1,6 @@
 // What the solving workers have sent for a solve (T-7397). Only the solve in hand holds any: a replaced one stays in
-// `DemandClient.log` for its network, layout and cities, and its typed arrays, tens of MB, must not stay with it.
+// `DemandClient.log` for its layout, cities and times, and neither its typed arrays, tens of MB, nor its network, about
+// 3 MB on a big save, may stay with it.
 
 import { PERIODS } from "../game/periods";
 import type { Result, Step } from "./demandClientCores";
@@ -27,8 +28,13 @@ export const newGot = (rounds: number): SolveGot => ({ results: noPeriods(), byR
 export const noGot = (): SolveGot => ({ results: [], byRound: [] });
 
 /** `next` takes `old`'s place as the solve in hand. `old` gets a new empty object: its arrays are never cleared in place,
- * since publishes still queued hold them. */
-export function replaceSolve<S extends { got: SolveGot }>(old: S | null, next: S | null): S | null {
-  if (old && old !== next) old.got = noGot();
+ * since publishes still queued hold them. Its `svc` reads as before while anything else holds that network (a publish
+ * queued, `DemandClientPublish.inOrder`; the last final, `settled`), then as undefined. */
+export function replaceSolve<S extends { got: SolveGot; svc: object }>(old: S | null, next: S | null): S | null {
+  if (old && old !== next) {
+    old.got = noGot();
+    const svc = new WeakRef(old.svc);
+    Object.defineProperty(old, "svc", { get: () => svc.deref() });
+  }
   return next;
 }

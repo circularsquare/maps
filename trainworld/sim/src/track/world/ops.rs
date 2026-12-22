@@ -121,7 +121,6 @@ pub(crate) fn merge_dirty(d: &mut Dirty, n: Dirty) {
     join(&mut d.edges, n.edges);
     join(&mut d.nodes, n.nodes);
     d.crossings.extend(n.crossings);
-    join(&mut d.resources, n.resources);
     join(&mut d.lines, n.lines);
     join(&mut d.service.rebuilt, n.service.rebuilt);
     join(&mut d.service.recomputed, n.service.recomputed);
@@ -130,21 +129,39 @@ pub(crate) fn merge_dirty(d: &mut Dirty, n: Dirty) {
 }
 
 /// T-4272: whether an applied edit, by `inv` its inverse (which holds each line it set as it was), made or removed a line
-/// or set one's trains, headways, rates or rows. `commit_local` answers such edits by carrying their pre-apply rates and
-/// `Ahead` row in `Owed::pre` (T-6567), while keeping their undo/redo and `take_back_local` on the whole path so `Rates`
+/// or set one's trains, headways, rates or rows. `commit_local` answers such edits by keeping the pre-run snapshot in
+/// `Owed::snap` (T-7316), while keeping their undo/redo and `take_back_local` on the whole path so `Rates`
 /// restores them exactly (`Rates::local`, `step_local`, `take_back_local`). A line moved through a new station or around
 /// a split keeps its service unchanged (`same_service`).
+pub(super) fn line_service_changed(net: &Network, id: u32, was: &Option<LineData>) -> bool {
+    match (was, net.line_data(id)) {
+        (Some(w), Some(n)) => !w.same_service(&n),
+        (None, None) => false,
+        _ => true,
+    }
+}
+
 pub(super) fn sets_rates(net: &Network, inv: &Op) -> bool {
     match inv {
         Op::Batch(v) => v.iter().any(|o| sets_rates(net, o)),
-        Op::Line { id, data } | Op::RestoreLine { id, data } => {
-            match (data, net.line_data(*id)) {
-                (Some(was), Some(now)) => !was.same_service(&now),
-                (None, None) => false,
-                _ => true,
+        Op::Line { id, data } | Op::RestoreLine { id, data } => line_service_changed(net, *id, data),
+        _ => false,
+    }
+}
+
+/// T-7318: for each line whose service `inv` changed, record the post-apply `(tph, trains)` (or drop it if deleted)
+/// so `put_back_run` restores the edit's own rates instead of the pre-run ones.
+pub(super) fn collect_set_rates(net: &Network, inv: &Op, out: &mut Vec<(u32, [f32; SLOTS], Option<[u32; 5]>)>) {
+    match inv {
+        Op::Batch(v) => v.iter().for_each(|o| collect_set_rates(net, o, out)),
+        Op::Line { id, data } | Op::RestoreLine { id, data } if line_service_changed(net, *id, data) => {
+            out.retain(|e| e.0 != *id);
+            if net.line_ok(*id) {
+                let i = *id as usize;
+                out.push((*id, net.line_tph[i], net.trains_of(i)));
             }
         }
-        _ => false,
+        _ => {}
     }
 }
 
@@ -169,7 +186,7 @@ pub(super) fn put_at<T: Copy + PartialEq>(v: &mut Vec<T>, l: usize, x: T, none: 
     v[l] = x;
 }
 
-/// How a cluster's worked-out spread (`compute_station_spread_*`) is stored: its leader (the cluster's first node, `sn`
+/// How a cluster's worked-out spread (`compute_station_spread`) is stored: its leader (the cluster's first node, `sn`
 /// when empty) holds `pushes`, every other member that stores a spread holds none.
 pub(crate) fn cluster_spread_ops(net: &Network, sn: u32, cluster: &[u32], pushes: Vec<super::net::Push>) -> Vec<Op> {
     let leader = cluster.first().copied().unwrap_or(sn);
@@ -223,6 +240,9 @@ impl TrackWorld {
         t: &mut super::net::Touch,
         der: &mut super::net::Derived,
     ) -> Vec<Issue> {
+        if !t.cuts.is_empty() {
+            plan.follow_cuts(&t.cuts);
+        }
         let mut spread_issues = vec![];
         let mut was = plan.join_targets;
         let mut planned_validate = vec![];
@@ -425,7 +445,7 @@ impl TrackWorld {
                 merge_derived(t, der, touched, derived);
                 *inv = Op::Batch(vec![undo, std::mem::replace(inv, Op::Batch(vec![]))]);
             } else {
-                let _ = self.apply_and_derive_with(undo, true, note);
+                let _ = self.apply_and_derive_raw(undo, note);
             }
         }
         let net = &self.net;
@@ -577,8 +597,8 @@ impl TrackWorld {
         spread_issues
     }
 
-    /// Whole-piece records and station positions still refer to the unsplit host. Finish the
-    /// batch before splitting, and only materialise nodes that existed before it (undo restores plans).
+    /// A planned junction becomes real when a piece ending at it is built, or when its own host is edited or cut
+    /// elsewhere. Whole-piece records and station positions still refer to the unsplit host, so the op finishes first.
     pub(super) fn apply_host_edit(&mut self, op: Op) -> Result<Op, Issue> {
         use crate::track::net::{Network, PlatformAt, Where};
         fn visit(net: &Network, op: &Op, nodes: &mut Vec<u32>) {
@@ -589,7 +609,12 @@ impl TrackWorld {
             };
             match op {
                 Op::Batch(v) => v.iter().for_each(|o| visit(net, o, nodes)),
-                Op::Edge { id, data: Some(d) } if net.edge_ok(*id) && !net.edge_recs[*id as usize].blueprint_nodes().is_empty() => {
+                Op::Edge { id, data: Some(d) } if !net.edge_ok(*id) || !net.edge_built[*id as usize] => {
+                    if d.built {
+                        nodes.extend([d.a, d.b]);
+                    }
+                }
+                Op::Edge { id, data: Some(d) } if !net.edge_recs[*id as usize].blueprint_nodes().is_empty() => {
                     let old = &net.edge_recs[*id as usize];
                     if old.recs().iter().map(|r| r.key).ne(d.tracks.recs().iter().map(|r| r.key))
                         || net.edge_data(*id).and_then(EdgeData::built_view) != d.clone().built_view() {
@@ -619,11 +644,10 @@ impl TrackWorld {
             }
         }
         let mut nodes = vec![];
-        if !self.net.dedges.bp_hosts.is_empty() {
-            visit(&self.net, &op, &mut nodes);
-        }
+        visit(&self.net, &op, &mut nodes);
         let mut undo = UndoLog::default();
         undo.apply(self, op)?;
+        self.net.touch.op_cuts = std::mem::take(&mut self.net.touch.cuts);
         let splits = self.net.planned_splits(nodes);
         if !splits.is_empty() {
             undo.apply(self, Op::Batch(splits))?;
@@ -840,7 +864,11 @@ impl TrackWorld {
                 Op::DailySchedule { id, daily: n.set_daily(id as usize, daily) }
             }
             Op::MovePlan(plan) => Op::MovePlan(std::mem::replace(&mut n.move_plan, plan)),
-            Op::Laid(_) | Op::Outer { .. } => Op::Batch(vec![]),
+            Op::Laid(l) => {
+                n.touch.laid.push(&l);
+                Op::Batch(vec![])
+            }
+            Op::Outer { .. } => Op::Batch(vec![]),
             Op::Spread { node, pushes } => Op::Spread { node, pushes: n.set_station_spread(node, pushes) },
             Op::JoinSpread { target, parts } => {
                 let mut changes: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = vec![];
@@ -984,6 +1012,8 @@ impl TrackWorld {
                 ops.extend(spread_ops);
                 carry_lines(n, &mut ops, &[], std::slice::from_ref(&remap));
                 undo.apply(self, Op::Batch(ops))?;
+                self.net.touch.laid.follow_cut(&remap);
+                self.net.touch.cuts.push(remap);
                 undo.into_op()
             }
             Op::DeleteEdge { id } => {
@@ -1052,7 +1082,7 @@ impl TrackWorld {
 
     /// The roads a fitted alignment crosses at ground level, weighted, and their price, US$M (T-1929).
     pub fn road_charge_of(&self, f: &super::geom::Fit, kind: TrackKind) -> (f64, f64) {
-        if !kind.spec().road_crossings {
+        if kind.spec().on_sight {
             return (0.0, 0.0);
         }
         let mut cross = vec![];
@@ -1104,6 +1134,23 @@ impl SpreadBefore {
             .filter(|w| w.nodes.iter().any(|&n| net.node_ok(n) && net.spread_node(n) == sn))
             .map(|w| &w.spread))
     }
+
+    fn follow_cut(&mut self, cut: &TrackRemap) {
+        let TrackRemap::Split { edge, new_edge, len1, .. } = *cut else { return };
+        if self.plats.iter().any(|&(e, ..)| e == edge) {
+            let mut next = Vec::with_capacity(self.plats.len() + 2);
+            for (e, k, lo, hi) in std::mem::take(&mut self.plats) {
+                if e != edge { next.push((e, k, lo, hi)); continue; }
+                if lo < len1 - 1e-6 { next.push((edge, k, lo, hi.min(len1))); }
+                if hi > len1 + 1e-6 { next.push((new_edge, k, (lo - len1).max(0.0), hi - len1)); }
+            }
+            self.plats = next;
+        }
+        self.spread.follow_cut(cut);
+        for (_, cov) in &mut self.partners {
+            cov.follow_cut(cut);
+        }
+    }
 }
 
 #[derive(Clone, Default)]
@@ -1119,6 +1166,24 @@ pub(super) struct SpreadPlan {
     surviving_nodes: Vec<u32>,
     /// Removing a station can erase its pushes before any spread batch runs.
     meetings: crate::track::ends::MeetingPairs,
+}
+
+impl SpreadPlan {
+    fn follow_cuts(&mut self, cuts: &[TrackRemap]) {
+        for cut in cuts {
+            if let TrackRemap::Split { edge, new_edge, .. } = *cut {
+                let add: Vec<_> = self.added.iter().filter(|&&(e, _)| e == edge).map(|&(_, k)| (new_edge, k)).collect();
+                self.added.extend(add);
+            }
+            self.meetings.follow_cut(cut);
+            for (_, _, before) in &mut self.stations {
+                if let Some(b) = before { b.follow_cut(cut); }
+            }
+            for b in &mut self.join_targets {
+                b.follow_cut(cut);
+            }
+        }
+    }
 }
 
 pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {

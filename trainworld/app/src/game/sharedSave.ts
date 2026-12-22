@@ -20,7 +20,7 @@ import { isLineShape } from "./lineShape";
 import { decompressGzip } from "../workers/gzip";
 import { GZIP_DAMAGED } from "../workers/gzipCore";
 import { DAYS_KEPT } from "../workers/ledgerFold";
-import { appendLineageHop, cleanLineage, encodeSave, isLineageShare, isNewerTrackFormat, isRetiredTrackFormat, isSaveLineage, isThisWorld, NEW_HEADWAY_KINDS, SAVE_FORMAT, SAVE_HEADER_FIELDS, SAVE_LEVEL, SAVE_MAGIC, savedBorders, stripLineageSnapshots, type LineageHop, type SaveHeader } from "../workers/saveFile";
+import { appendLineageHop, cleanLineage, encodeSave, fleetFields, isLineageShare, isNewerTrackFormat, isRetiredTrackFormat, isSaveLineage, isThisWorld, NEW_HEADWAY_KINDS, SAVE_FORMAT, SAVE_HEADER_FIELDS, SAVE_LEVEL, SAVE_MAGIC, savedBorders, stripLineageSnapshots, type LineageHop, type SaveHeader } from "../workers/saveFile";
 
 /** shonei-server's MaxTwCommunitySave and MaxTwCommunitySaveUnpacked, the same as one account save's (T-3642) */
 export const MAX_SHARED_SAVE = 4 << 20;
@@ -55,7 +55,7 @@ const opt = (f: (v: unknown) => boolean) => (v: unknown) => v === undefined || f
 const FIELDS: Record<keyof SaveHeader, (v: unknown) => boolean> = {
   game: (v) => v === "anitabuilder", format: (v) => num(v) && Number.isInteger(v), city: str, region: opt(str), cities: opt(arr(str)),
   clock: (v) => num(v) && (v as number) >= 0, cash: num, loan: opt(num), loanPay: opt(num), loanDays: opt(num),
-  fleet: opt(num), fleetFast: opt(num), fleetBus: opt(num), fleetBusArt: opt(num), fleetFerry: opt(num), fleetFerrySmall: opt(num), fleetFerryLarge: opt(num), fleetTram: opt(num),
+  ...fleetFields(opt(num)),
   fares: (v) => plain(v) && num(v.base) && num(v.perKm) && opt(arr((p) => Array.isArray(p) && p.length === 2 && p.every(num)))(v.nodes)
     && opt(rec(num))(v.scales) && opt(rec(num))(v.cityScales) && opt((b) => typeof b === "boolean")(v.byCity) && opt(rec(num))(v.lines) && opt(str)(v.baseline) && opt(str)(v.ref) && opt((b) => b === "usd")(v.basis)
     && ["income", ...KIND_FARE_KEYS, "transfer"].every((k) => opt(num)(v[k])),

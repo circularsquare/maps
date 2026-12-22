@@ -26,12 +26,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   first curve starts at the node (it never runs on top of the main line); with no corner between the
   ends, each aims at the other end's lead-in, so an end almost in line with the other still leaves along its
   heading (T-4152). A split needs 5 m of
-  track each side (`SPLIT_ROOM`), so a route end on track within 5 m of a piece's end goes where
-  a click could put it (T-3690, `split_room`): on a plain joint (it becomes the junction), on a
-  bare end the route carries on past, else 5 m in from the node (a junction, a station's node, a
-  bare end the route heads back from). Track in a save that
-  keeps the points it was drawn through (T-079) keeps its shape; its first reshape makes those
-  points its PIs (auto radius).
+  track each side (`SPLIT_ROOM`), so a route end on track within 5 m of a junction, planned or built, or of a piece's
+  end goes where a click could put it (T-3690, `split_room`): on a plain joint (it becomes the junction), on a
+  bare end the route carries on past, else about 5 m along from the node on the clicked side (`Network::cut_spot`;
+  further where the cut would snap back to a curve's end), or on the junction itself where the track to the next one
+  has no such spot.
 - **Drawing through points** (T-418, T-422; the only way to draw, Anita 2026-10-15): click
   where the track starts (open ground, a track end, a node, or track: a new junction, built flat),
   then where it goes, at the level selected. The second click places the segment at once and later
@@ -97,12 +96,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   stops 3 m short.
   A platform ending less than 4 m short of a loose end keeps that gap when resized (E31).
   With automatic crossovers on, lengthening removes every crossover in the way, including
-  ones the player drew and Terminal scissors (E32). Each affected line can reuse a reachable
+  ones the player drew and Terminal scissors (E32). For a blueprint station inside a piece,
+  built crossovers stay in place until Construct, which removes them and lays their
+  replacements; blueprint crossovers still move at the click. Each affected line can reuse a reachable
   crossover or get a new one beyond the platform, shortened if needed. Replacing a built
   crossover costs full price. Unused crossovers come out without a refund.
-  If a running line has nowhere left to turn back, the game refuses to lengthen the platform
-  and names the station that lacks room. If a lane change lacks room, the message names the
-  stops on either side.
+  A running line left with nowhere to turn back is broken (R33).
   A platform may not reach a
   crossing with track on the same level (a flat crossing, 6.2), within 1 m of its ends, nor lie on
   a ramp (a split on a ramp is refused as the platform's ramp).
@@ -248,7 +247,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   stay on +3 to -3. **Ramp
   length per level** is the piece's (`EdgeData::ramp`, saved in `LRA1`): the drawing tool's is the
   target max speed's (`ramp_for`: 200 m at 160, 400 m at 320 on high-speed track; ordinary track at
-  most its 160's 200 m, tram track 100 m), stored as 0 where it is 200 m off high-speed track.
+  most its 160's 200 m, tram and busway track 100 m, monorail 135 m), stored as 0 where it is 200 m off high-speed track.
   Automatic flyovers follow the same rule (`ramp_for` at each aimed speed, capped at the track's
   speed cap, down to the 160 m / 5% aimed floor; only if nothing fits at any aimed speed do they
   retry at the 120 m / 6.7% floor); other tools keep the piece's own (a rebuild's, a split's,
@@ -257,11 +256,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   side at its two levels, as near its centre as they allow, so it starts sooner and a corner
   inside it is part way up (T-1895). Where those legs together are too short it takes all they
   have, steeper and slower, down to the **floor: 120 m a level on rail (6.7%, 96 km/h), 80 m on
-  tram track (10%, 64)** (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`); shorter is refused ("Not enough room to
+  tram and busway track (10%, 64), 100 m on monorail (8%, 80, its top speed)**
+  (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`, `MONORAIL_RAMP_FLOOR`). Shorter ramps are refused ("Not enough room to
   change level. Each level up or down needs at least 120 m of ramp."). A route with a level change
   that its ramps' length gets refused (a platform or crossing on a long ramp, no room for a bridge's
-  or an over-track ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m), then
-  the floor (120 m / 80 m), before it is refused or a ramp over track gives way to a flat crossing
+  or an over-track ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m / 135 m), then
+  the floor (120 m / 80 m / 100 m), before it is refused or a ramp over track gives way to a flat crossing
   (`draw.rs` `route_op`, `ramp_tries`). The preview
   colours the ramp by its speed and labels, as a curve is, each stretch of 10 m or more where a ramp
   is the lowest limit (`geom::ramp_stretches`; none under a tighter curve); a curve's label takes a
@@ -277,11 +277,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   track for both directions unless it runs one way (below), with sections split at stations; a
   station on it with a platform each way stands on its passing loop, real double track ("Station templates", T-3971), and a one-track
   station is a stop where trains cannot pass. Built or blueprint single track can be rebuilt as double ("Rebuilding constructed track", 6.4).
-- **Single track meeting double track** (T-3137, notes/T-3137.md "C2 as built"; T-5172): where a single-track
-  piece's end meets a picked track at a junction, it **joins that track alone**
-  (`Join::Link` plus a track-to-track `Op::Conns` pair on new joins; older saves keep legacy `EdgeData.join`
-  1 left / 2 right in edge flag bits 13-14 and 15-16, or 0 for none). A join counts only at a node of three or more ends, or the loose end of the double track itself (two ends, T-3190), with double track on the
-  end's other side (`Network::join_away` / `Join::Link` pairs); one left at a node that stops qualifying is kept and ignored.
+- **Single track meeting double track** (T-3137, notes/T-3137.md "C2 as built"; T-5172; T-7286; T-7360): where a single-track
+  piece's end meets one track at a junction, it **joins that track alone** (`Join::Link` plus a track-to-track
+  `Op::Conns` pair; older saves' legacy left/right join codes load as `Join::Auto`, keeping stored pairs and player-set
+  ways, while saves whose singles still carry a left or right join store each split single's one-way direction once on load and pair
+  opposite-way split singles 1-to-1 onto their own tracks of the double). A join counts only at a node of three or more ends, or the loose end of the double track itself (two ends,
+  T-3190), with double track on the end's other side (`Join::Link` pairs); one left at a node that stops qualifying is
+  kept and ignored.
   The drawing tool sets it: `set_route_pick` names the picked track identity `(piece, slot, chainage[, slot2])` at each end (the track
   nearer the pointer while double track is drawn as two, ui-building.md "Drawing track"). At a joint, a pick on the
   outgoing side follows its straightest actual connection across. Without a pick, drawing fewer tracks on from a wider
@@ -328,29 +330,27 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   b, 2 b to a, 3 both ways; saves hold it in edge flag bits 11-12, older saves read 0 = not set; never
   set on double track, a crossover, and cleared when the piece stops being
   single). Otherwise the piece takes the way of its **run** (`ways.rs` `derive_ways`, again on every
-  edit for each run it touches, and on load): the single-track pieces through nodes where only two of
-  them meet. Each run end votes: a join gives the way trains keep to on that track (the right track
-  looking out along the piece carries trains away from the node with right-hand running), a bare track
-  end says nothing, and anything else says both ways (a station at a bare end, double track or a crossover end to
-  end, a junction end with no join). A station inside the run, or at a join that counts, says nothing (T-3386), but a run
-  with a bare end and a station anywhere on it runs both ways, a terminus branch with a tail past its platform included
-  (T-3647). A game saved before 0.4 (save level 18 or lower), when any station on a run made it two-way, loads with
-  each such run that now takes a way pinned both ways (oneway 3, `Network::pin_station_runs`), so its lines run as
-  they did. The run runs one way
-  where its join votes agree (at least one) and nothing says both; otherwise both ways, so a branch to
-  a terminus runs both ways and a hand-laid flyover's legs, joined the way their trains come, each one
-  way. **Runs that meet where only single track meets** (a leg of a split pair splitting again, as a bypass
-  beside a side platform; any number of tracks) take their way together (T-3672, `run_group`, `group_ways`):
-  trains pass such a junction from the pieces on one side to those on the other, so each run's way fixes the
-  others'; the group runs one way where every end it has elsewhere is a join that counts and all of them send
-  trains that way (an end left unjoined at double track that another of its ends joins at that node says
-  nothing). Otherwise (a bare end or a station at one, an end with no join, joins that disagree, a
-  junction with nothing on one side, ways that contradict round a loop) each run takes its way by its own ends,
-  and those ending at such a junction run both ways, but for **two singles merged manually** (T-3956,
-  `merged_leg`): where two runs come into such a junction on one side and their other ends are joined at one node
-  to tracks running opposite ways (each carried on one track of a double), that junction end says nothing, so each
-  keeps its track's way and trains leave on one and come back on the other. A pre-0.4 save pins such a group whole when a station is
-  on any of it. A line of a loaded save whose path runs against a way its track now takes is moved through its
+  edit for each run it touches, and on load): the single-track pieces through 2-end nodes and past any
+  branch or single crossover (`branch_through`: at an all-single 3+-end node where every other end is a
+  stored branch mark or `crossover_across`, the two unmarked ends across from each other carry on). Each
+  run end votes: a join gives the way trains keep to on that track (the right track looking out along the
+  piece carries trains away from the node with right-hand running), a branch end votes the way of the
+  through end across from it (its set way if set, else its run's `base_way`, which ignores branch votes so
+  no cycle can form), a bare track end says nothing, and anything else says both ways (a station at a bare
+  end, double track or a crossover end to end, a junction end with no join). A station inside the run, or at
+  a join that counts, says nothing (T-3386), but a run with a bare end and a station anywhere on it runs
+  both ways, a terminus branch with a tail past its platform included (T-3647). A game saved before 0.4
+  (save level 18 or lower), when any station on a run made it two-way, loads with each such run that now
+  takes a way pinned both ways (oneway 3, `Network::pin_station_runs`), so its lines run as they did. The
+  run runs one way where its votes agree (at least one) and nothing says both; otherwise both ways, so
+  laying or deleting a siding, branch, bypass or crossover off a single changes no other track's way, a
+  bypass takes the single's way at both ends, a branch to a terminus runs both ways without flipping the
+  single it leaves, and a hand-laid flyover's legs each run one way. For **two singles merged manually**
+  (T-3956, `merged_leg`): where two runs come into an all-single 3+-end node on one side and their other
+  ends are joined at one node to tracks running opposite ways (each carried on one track of a double),
+  `branch_through` gives no through pair there and that junction end says nothing, so each keeps its
+  track's way and trains leave on one and come back on the other. A line of a loaded save whose path runs
+  against a way its track now takes is moved through its
   same stops on load (`reroute_against_ways`), as an edit changing a way moves it. The selection bar's "Run trains one way" switch (a piece clicked is the pick, T-3746) shows the way the piece runs, taken by itself included (hover "Set by the track it joins" then). Switched on it stores the way (the run's own, else 1), off it stores 3 (pinned both ways); "Use automatic way" (and Alt-click), shown whenever a way is set, stores 0 again; "Reverse direction" turns it
   round (`TrackApi::set_edge_oneway`, free, one undo step, 0 to 3; `edge_oneway` gives the set value,
   `edge_infer` the run's own way, `edge_way` and `oneway_edges` the way, `join_edges` the joins that count).
@@ -370,8 +370,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station at an end of a piece that gets ways of its own keeps its platforms on the tracks of its home piece, whatever
   track counts meet there, and they serve the ways those run now (T-5861). A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a station on one-way track
-  (`leg_heading`), served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /
-  `link_vote`), with the edit's own line pass (T-5417) checking lines on affected singles in the same
+  (`leg_heading`), served once a round trip. A single track joined to such a double reads the joined track's real way
+  (`link_vote`), with the edit's own line pass (T-5417) checking lines on affected singles in the same
   edit (T-4039). Removing one track names it by slot and keeps the other's way; a station on a piece made single keeps both platforms on the surviving track (`anchor_followed`, T-5041). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station on its home piece keeps every surviving platform by key (one left with none re-lays onto the surviving tracks).
   **Stored ways and lay-time copying on 2+ tracks** (R55, T-6080, T-6082, T-6108, T-6827, `net/conns.rs` `carried_ways`,
   `world/reroute.rs` `end_ops`): every track on a piece of 2 or more stores its laid way once in
@@ -406,7 +406,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   where every step is a valid move or turn, else the cycle router). A return that passes the route and gap
   checks stays put. After repairs, a running line whose return failed those checks or whose route was repaired
   gets the same crossover choice as an edit, unless the mend already laid it. With Auto-build crossovers
-  off, this final pass routes the line on existing track.
+  off, this final pass routes the line on existing track. Every load step routes a line whose saved route was all built
+  on built track first (`TrackWorld::was_built`, noted before the first of them; a line saved with no return counts by its partner tracks).
   An open two-way line keeps its return stops even when no return path works,
   so the old-save mend can search for a turnback.
   A stored return is judged as stored
@@ -472,7 +473,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Blueprint track, single or double, switches between regular, high speed and tram, shape and level kept, with the Select
   tool's bar (T-1898, T-3108, `TrackApi::set_edges_kind`, the planner rebuilding built track uses): rail and tram
   change with their stations and lines; crossovers, constructed track
-  and pieces the track model refuses stay as they are. It doubles up into high-speed quad like any double (T-3166). Its cap is 320 km/h, which only a line's high-speed
+  and pieces the track model refuses stay as they are. Its cap is 320 km/h, which only a line's high-speed
   trains use; ordinary trains run on it at 160. The track inspector shows the limit.
 - **Tram track** (T-2921, T-2926; design notes/T-2921.md): a third kind of track, `TrackKind::Tram` (the table
   `TRACK_SPECS` in params.rs holds every kind's figures; `game/trackKinds.ts` copies them for the app).
@@ -494,7 +495,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   among its stops is a tram line (`line_tram`, T-3889); it may stop at rail stations and run on regular and
   high-speed track, its trams capped at 75 km/h wherever they run (`line_top`; slower track and limits still apply),
   and shares that track's capacity as a train does. A line with no tram stop is a train line, routed over rail
-  track only (`find_path_side`'s `tram`; a line's whole stops decide), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no station without track as a stop, a ferry port or a BRT station (`NoTrackStop`, `"PortStop"`: "Ferry ports are for ferry lines."; `"BrtStop"`: "BRT stations are for BRT lines."; checked in `TrackWorld::check`, so an edit is refused when it adds such a stop and `set_stops` refuses while the stop stays; a save that has one drops that stop when it loads, and a line left with no route is routed again on its track where that works; the line tool's tier 10 draws it as unreachable). A stop
+  track only (`find_path_side`'s `tram`; a line's whole stops decide), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no station without track as a stop, a ferry port or a bus station (`NoTrackStop`, `"PortStop"`: "Ferry ports are for ferry lines."; `"BrtStop"`: "Trains and trams can't stop at bus stations."; checked in `TrackWorld::check`, so an edit is refused when it adds such a stop and `set_stops` refuses while the stop stays; a save that has one drops that stop when it loads, and a line left with no route is routed again on its track where that works; the line tool's tier 10 draws it as unreachable). A stop
   edit that adds a line's first tram stop or takes its last changes its kind (`Network::fit_kind`, not on undo):
   high-speed trains go, over 4 cars become 2, and the dwell and turnaround follow where they were the old kind's
   defaults. A tram line
@@ -502,7 +503,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   value stays, `save::bump_tram_dwell`), 120 s turnaround and 2 cars of 20 m (1 to 4), brakes at 0.9 m/s²
   like a train (`TRAM_BRAKE`, T-3921: 0.8 first, raised for consistency; with the dwell matched a tram stop costs
   what a train's does at the same speed; real trams brake harder, about 1.2-1.3 m/s² in service), and uses
-  the tram fleet (`fleet_tram`, "Tram cars owned" in the Money tab, `fleetTram` in the save header), US$2M a car, running costs as
+  the tram fleet ("Tram cars owned" in the Money tab, `fleetTram` in the save header), US$2M a car, running costs as
   a train's. Demand counts a tram car as 0.75 of a car (docs/demand-worldwide.md).
 - **Street tram track** (T-2927, `TrackKind::StreetTram`): tram track on streets, 0.1x at ground, 60 km/h cap at ground (raised or sunk it is priced as tram track and takes tram track's 75 km/h cap, T-4438), 0.6x the
   upkeep of ground rail, a quarter of what hills add (T-3004) and half what water adds (T-2928). It may run at ground level over water (T-3106, "Water, bridges and ramps"). With Tram picked, Snap to
@@ -554,7 +555,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   end and ends them apart, as quad drawn through points does (T-3261, below).
 - **Add a track** also lays the station stretch for Passing tracks, one side per running direction. From a station's platform picture (`TrackApi::add_platform_track`, T-7175, R107), `+` lays the new track only along the station's platform box (`platform_reach + STATION_TRIM_MARGIN_M`, 4 m past each platform end, snapped to piece ends within `CUT_ROOM_M` or where a cut cannot be made) with loose ends; Shift-click runs `add_track` across the whole segment. The bar (T-4024, her 11-21 call, `TrackApi::add_track`; it replaced doubling up, T-708): one more track
   record on every piece of each picked segment (through plain joints and stations into pieces of the same track
-  count and kind, stopping at a junction, a crossover's end, a track end or another count or kind). No limit of the
+  count and kind, stopping at a junction, a crossover's end, a track end or another count or kind); crossovers in the
+  pick stay as they are, and a crossover picked alone is refused with `AddTrack` "Crossover". No limit of the
   game's own (her 11-23 call, T-4085): the model holds 16 a piece (`tracks::MAX_TRACKS`, a path entry's 4-bit track
   key), and past that it is refused as any track that does not fit. A busway takes none; street tram track takes one
   and stays street tram (Anita 12-03, T-5355). One undoable blueprint edit for the whole pick; a segment that cannot take one is skipped and named
@@ -597,7 +599,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **A route beside track** (T-1685, T-1721, `TrackApi::set_route_beside(from_edge, to_edge)`, used by the
   next `preview_route` or `add_route` only): a route with no PIs whose end is open ground beside the
   run of track holding the start's piece (`from_edge`) and `to_edge` (walked through plain joints and
-  stations as doubling up walks, joined across branch nodes between them when they differ — fewest
+  stations, joined across branch nodes between them when they differ — fewest
   pieces, preferring more tracks then the leg toward the start's side — any track count, at most 400 pieces) ends on the line
   `beside_gap` from that run (the Track spacing setting between their nearest tracks: `route_pitch` plus each side's
   outermost track offset; the run's widest piece decides)
@@ -630,8 +632,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   clicks, each end where it was clicked, whatever the length; refused where an end or the stretch between (before or
   after split-point snapping) overlaps the target track's own platform or any crossed intermediate track's platform (+5 m
   clearance, `PLAT_TURNOUT_CLEAR`, `CrossoverOnPlatform` — including when an end snaps to the station node or lands
-  within 1 m of a non-platformed track's piece anchor), is on a ramp or within 5 m of the piece's end
-  (`SplitPoint`), or is tighter than the track kind's minimum curve radius (`NoRoomForCrossover`); spread S-zones carry
+  within 1 m of a non-platformed track's piece anchor), is on a ramp or on a stretch between junctions too short to be
+  5 m from both (`SplitPoint`; elsewhere an end near a junction moves along as a branch's does), or is tighter than the track kind's minimum curve radius (`NoRoomForCrossover`); spread S-zones carry
   no blanket ban (`T-5173`). Its speed is its S's, the highest it allows up to its kind's cap: two equal curves from the
   one track to the other, `d` apart as drawn (`Rail`: eases and spreads), `s_cap` over its length L,
   radius (L^2 + d^2) / 4d (160 km/h from about 170 m), which a piece's limit never raises. The ghost draws that S (the preview's vertices are its two curves) and its curves'
@@ -711,16 +713,17 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   past the piece anchor. The new flat junction goes on the side the
   route's next point lies (for its end, the side its previous point lies), the branch leaving it
   away from the station. A plain joint within 8 m of that point takes the junction; a track end
-  before it (a station's own piece of track ends 10 m past the platform) is carried on from. A
+  before it (a station's own piece of track ends 10 m past the platform) is carried on from. A click that
+  names no single track (a station's marker) starts the branch at a junction between the platform's end and 8 m past that point. A
   station at the end of its track is extended from its node when the route heads out past that
   end (fewer tracks drawn off its end are some of its tracks carrying on one to one, the rest ending there, T-6115;
   a piece joining only loose tracks carries on at a terminal station's node or a plain joint inside its curve alike, T-6197;
   R59 allows a branch to start on the curve at the click).
   Drawn back toward its approach from either its node or its platform it branches past
   the track's own platform into a Y (T-4860, T-5173, T-6170).
-  Refused where a junction, another station's platform, or a crossover is in the way
-  (`BranchNoRoom`: "Track cannot branch off just past this platform, because a junction or another
-  station is too close."), and on a ramp as any split is. The junction takes the track's level
+  Refused only where another station's platform is in the way (`TrackPlatformBlock`: "A platform blocks this
+  track."), and on a ramp as any split is. (Gap: a platform split over a fork still refuses a branch drawn from its
+  marker over the fork, `PlatformRoom`.) The junction takes the track's level
   there and the branch ramps to the level selected. On quad track only the pair clicked branches;
   high-speed track stays high speed on both halves. It is part of
   the route edit, so the ghost, the click, the real-network snap and the edit API agree, in one
@@ -826,7 +829,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   cross-node track count across a staying `by_track` node station). A removal is refused with
   `StationTrack` only when nothing would be removed; removing the station too takes all of it.
   Removing a selection (`TrackApi::delete_pick`, T-6441) also removes every platform standing on the
-  removed track (and any station left with no platform, plus BRT stops beside selected busways), in
+  removed track (and any station left with no platform, plus bus stations beside selected busways), in
   the same edit; the delete tool still stops at stations.
   The map draws it there, at its true length and bent as the track is, from
   zoom 14 ([ui-map.md](ui-map.md) "Stations"). Platform length caps train length (20 m cars).
@@ -844,7 +847,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   too. An edit that takes a pair out of joining range (a move) lets it go, inside the same edit. A station
   removed takes its passages and pairs with it, inside the same edit.
   Riders change between any two stations of a complex on foot, however far apart (4.4, T-161),
-  through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a BRT station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
+  through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a bus station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
   (below).
 - **Station templates** (T-3963, T-6316, notes/T-3963.md; `TrackApi::add_station_as`, `pick_plan` in `wasm/across.rs`): the
   station bar picks **Side platforms** (the default), **Island platform**, **Single platform** or **Side platforms on outer tracks** (remembered in the browser).
@@ -868,7 +871,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   A platform lengthened past its loop extends the loop into the adjacent two-way single pieces in the same edit, keeping `loop_run_out` past each end (T-4977, T-6574; charged with the platform on a constructed station, and refused as usual where the single track cannot be extended). The platform
   switch to both tracks on single track lays it too (`set_station_tracks`). A saved station with its loop only drawn (from
   before) has it laid on load at `loop_run_out`, free where the station is built (a blueprint station's second track waits in the blueprint with it;
-  `TrackWorld::lay_old_loops`, after `pin_station_runs` too), its lines keeping their rates. Where a loop cannot be
+  `TrackWorld::lay_old_loops`, after `pin_station_runs` too), its lines keeping their rates. All the pieces of such a
+  station are doubled in one edit (`loop_edit`, the same as the station tool's), so its tracks don't meet in a point at the
+  station. In a save a 0.4 build wrote (T-7350, `Network::legacy_04`), a station where double track becomes two-way single
+  gets the second track on its single side too, and the new tracks bend only past the platform ends, except where the piece
+  ends too soon after the platform for the run-out. Where a loop cannot be
   laid (a cut on a ramp, or a line that ran would break), the station keeps the drawn loop: one platform track both ways,
   the single-track section cut there. An island on standalone single track (`lanes.len() == 1`, no parallel track or diverging Y leg) is refused (`IslandHere`); a single platform is the one-track station below.
   On standalone one-way single track every template places one platform (T-4675). For all track counts and parallel
@@ -1046,7 +1053,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     reaching a little past its sides, like buffer stops (T-1416).
   - **Passing tracks** (T-2231, T-3972, T-4796; `track/passing.rs`, notes/T-3972.md): the button runs Add a track at the station
     on each running direction’s side. At any station on two or more tracks or on one-way single track (rail or off-street tram, up to 16 tracks; refused on two-way single track,
-    a passing loop, a port, a BRT stop, a busway, street tram or a station joined across pieces), Add a track cuts the
+    a passing loop, a port, a bus station, a busway, street tram or a station joined across pieces), Add a track cuts the
     track past each platform end by the longest of the turnback distance (`loops::run_out`), the stored curve's reach
     plus `SPREAD_CLEAR_M` + 1 m and the distance needed to part by one track pitch (80 m for 4 m spacing)
     or around an outward-facing platform. Passing tracks cross plain joints and seek that full distance beyond
@@ -1069,10 +1076,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     detours up to 8 segments / 5 km where the slower run stops inside and rejoins the same track (T-4858). A move that
     lands farther across a node than the straightest one costs the router 1e-8 s, so where routes tie, trains keep the
     straight track (a save from before this routes each rail line that takes a passing stretch's side track without
-    stopping there again once on load), `outer_plat_ops` (reading `Network::passes_beside`: another track the same way, parting before and
-    meeting after, up to 4 nodes each way) separates strictly slower stopping lines onto outer platforms at shared-stop
-    passing stations as a step of the edit that lays or builds the passing tracks, once it has settled the lines' stops,
-    and the map's `trainGuard` keys occupancy by track so trains on separate tracks of the same piece pass freely. Old saves' `PASSING` bit is
+    stopping there again once on load). When passing tracks enter service, a stop with no platform picked goes on the
+    passing track if its line is the only one there or a faster line shares the way, unless that faster line already
+    runs on the passing track (`outer_plat_ops`, a step of that edit; faster is a line passing without stopping, then
+    fewest stops, then Fast trains; a passing track is one with another track the same way beside it, parting before and
+    meeting after, up to 4 nodes each way, `Network::passes_beside`). A save from before this has the same done once on
+    load at every station with built passing tracks (T-7403), and
+    the map's `trainGuard` keys occupancy by track so trains on separate tracks of the same piece pass freely. Old saves' `PASSING` bit is
     cleared on load and laid free as real track where it fits, keeping the original cuts to preserve routes
     (`TrackWorld::lay_old_passing`). The save update card names stations that lost their passing tracks.
     A tram stop has the
@@ -1224,7 +1234,7 @@ track with no platform there runs past it: a line stopping there from that track
 lines, links, demand rows, platform ids and the app still name it by a stop node, a field set through one stop node is
 every one's, and a station left with none is freed. Join to station (T-3964, `join_station`) puts every stop node of
 one station into another within the change walk (300 m between stop nodes, `WAY_WALK_M`), both built or both
-blueprints, neither a port nor a BRT station (and not combining a terminal with a one-track stop node); it takes the
+blueprints, neither a port nor a bus station (and not combining a terminal with a one-track stop node); it takes the
 other's name, fare and the rest they share, unions their upgrades across every stop node (T-5273: free and undoable for
 blueprints or matching upgrades; paid at once for the newly applied upgrades when both are built), and lets go any pair
 of them the player separated (T-4048). Make a separate station
@@ -1264,10 +1274,10 @@ arrives on is its direction along the piece. `TrackRemap` (`world/remap.rs`) wri
 becomes an anchor on the joined piece as the save loads (`TrackWorld::merge_old_stations`, `legacy::station_merge_within`):
 the pieces join as `unjoin_near` joins them, only where the joined length is within 1 mm of the two pieces', the node
 keeps its id (so the fare zone, links, kept stops and every other record keyed by it stay) and every line over the
-pieces, and the return it keeps, is written in parts. A node stays a node at a track end or a junction, beside unlike
+pieces, and the return it keeps, is written in parts. A node stays a node at a track end (on its home piece) or a junction, beside unlike
 pieces (another bundle, tracks, way, limit or built state, a piece or track in the blueprint, ways of their own), where the joint must stay a corner, where the joined piece's upkeep rate (its dearest structure) or price (its water, terrain and roads read again) would not be the two pieces', within a platform of
-another station, on single track with a passing loop, at a station with a platform past its two, and where a line turns back, closes its loop or has a one-way stop
-the player set; neighbours join in rounds. Every line keeps the rates by slot it was loaded with. Saves at level 47 or lower (`save::OLD_NODE_STATIONS`) are merged. A real network's start loads at its pack's header level like any save (0 if absent). Its stations are already merged when the pack is built or re-saved (`realsave`, T-3965), with no water or terrain read, so the game prices its joined pieces again on load, and its lines' turnbacks are laid as a player's line-add lays them when built (`realsave`, T-6451). Each hop after a line's
+another station, on single track with a passing loop, at a station with a platform past its two, and where a line turns back, closes its loop, has a one-way stop
+the player set, or would break from the merge (keeping only the stations on that line as nodes); neighbours join in rounds. Every line keeps the rates by slot it was loaded with. Saves at level 47 or lower (`save::OLD_NODE_STATIONS`) are merged. A real network's start loads at its pack's header level like any save (0 if absent). Its stations are already merged when the pack is built or re-saved (`realsave`, T-3965), with no water or terrain read, so the game prices its joined pieces again on load, and its lines' turnbacks are laid as a player's line-add lays them when built (`realsave`, T-6451). Each hop after a line's
 first leaves by the moves and turns of the track it arrived on. The compile gives each track an id of its own, kept while the piece lives and across an undo:
 single track one track on the centre line or at its base offset (T-4727, "On the track's line"; both ways, or one way as
 its way says, 6.1 "Track settings"), double track two tracks 2 m either side, each carrying one direction by the running
@@ -1318,11 +1328,12 @@ route conflict with every move on the other, and holds one resource per track an
 pieces do; the other route's trains all load each of them); one with no train on its other route (blueprint, or
 constructed track no line runs on) holds nothing, and so does one in a period where a line on either side has no trains (T-3894:
 no load, delay or limit on the lines across it; the idle line itself is still held to what the other's trains leave). A junction's
-crossing moves are the same. A **tram** crossing a train route at a flat
-crossing yields (T-3032): the train route's crossing resource is loaded by trains only, so tram passes
-never count against a train's capacity, delay or warnings. The tram route's resource holds each tram
-pass for 45 s and each train pass for 120 s: a tram's capacity through the crossing is what the trains
-leave, `(3600 - 120 x trains an hour) / 45`, and the trains over it are never cut back for the tram.
+crossing moves are the same. A **tram or a bus on a busway** runs on sight and gives way to a train
+or monorail at a flat crossing (T-3032). Monorail yields to no one. Where rail and monorail cross,
+each counts against the other's capacity. Where a tram or bus gives way, only its route has a
+crossing resource. Each tram or bus pass takes 45 s, each train pass 120 s and each monorail
+pass 150 s. For example, a tram crossing rail has room for `(3600 - 120 x trains an hour) / 45`
+trams an hour. Tram passes never count against the train's capacity, delay or warnings.
 On the map a train never waits for a tram there and a tram waits for any train due over the
 crossing while it would be. A node where only two edge ends carry running
 lines is plain track for capacity: a branch no train uses yet does not cut the section through it
@@ -1519,29 +1530,34 @@ and its number in it (`Run::pattern`, into `Trip::var`; the renderer, boarding, 
 the train's stops read the trip's). Weekends of a line's own run the slot's timetable (the versions
 were worked out against weekday trains). A train whose own version runs longer than the slot's stands
 less at its last stop, down to 60 s (`timing::TURN_MIN_S`), so it still takes its next departure.
-**Round trips on the trains' own waits** (T-3931, Anita 2026-11-21): on a headway line, where some
+**Round trips on the trains' own waits** (T-3931, Anita 2026-11-21; count lines T-7192, Anita 2026-12-20; unified T-7202): on a headway
+line or an eligible count line (sharing no merge with another line, not on a daily timetable, not mixed across period
+counts, and with enough trains for the whole gaps needed, `k0 + k1 < N`), where some
 train's own version still reaches an end too late for the departure the slot's train takes there (at
 10/30 one local in three waits about 6 min for its express, more than any split of the spare time
-covers), every train of that run and slot stands whole headways more at that end, as many as the latest
-train misses by (`LineSvc::end_wait`, `timing::own_ends`, over the reference weekday; a departure whose
+covers), every train of that run and slot stands whole gaps more at that end, as many as the latest
+train misses by (stored once per line, slot and end in `Network::line_end_k`, converted to seconds at the slot's weekday
+rate by `LineSvc::gaps_s`, over the reference weekday; a departure whose
 next is in another stretch of the day is left out, as the fleet changes there anyway, and so is a moved
 train, which fits its move into its own stand or runs the slot's timetable (the floor below), so moving one never changes
 the line's stand, round trip or fleet, T-5536; a run and slot whose every departure is moved has none to size it on and
-stands none, and its moved trains go through the per-train floor below). A whole headway
-moves no departure, so the waits stand; the round trip grows by it, and the settle buys the trains
-(at 10/30, 11 trains to 12; at an express phase where both directions miss, a headway at each end). Count
-lines keep their round trips: a longer one would lower their rate and move every departure. Derived after
-each retime (`TrackWorld::retime`, at most two rounds), never saved; an existing stand that is already long enough,
-under a headway over what is wanted, and within 5% of it rests across edits (and survives a rebuild whose ends did not
-change, T-4442) so small headway drifts do not re-settle every line, while a real headway change still moves it. **The floor**: on a line set by train
-count, a run whose trains on their own versions would on average stand less than that at their last
+stands none, and its moved trains go through the per-train floor below). A whole gap
+moves no departure, so the waits stand: `LineSvc::round_trip_at` adds `k * gap` (`kept_headway` on a headway slot, where
+the settle buys the trains: at 10/30, 11 trains to 12, and at an express phase where both directions miss, a gap at each
+end; or `base / (N - k)` on an eligible count slot, solved once as `base * N / (N - k)`, where the rate falls). For both
+kinds `line_end_k` is part of the timetable: searched once (`timing::search_end_k`: from `[0, 0]` upward for count slots,
+and after `tail_follow` on the timed variants for headway slots) when an edit touches the line or a line sharing its
+passing stations or a merge, saved in `LEK1`, restored on undo/redo/rollback (`LineRates::end_k`), and read unchanged on
+load (a save below `save::END_GAPS_LEVEL` searches once on its first load). When a search moves `line_end_k`,
+`TrackWorld::retime` resolves those lines, settles their `sharing_closure` and weekends once, and times once more; weekend
+trains stand the same seconds as weekday trains (`Network::weekday_tph`). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or with too few trains for the whole gaps needed, a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
 best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so
 does a pair of lines only one of which runs its own weekends. On any line, a moved train, or one whose next departure is
 moved, whose own version leaves it less than that at its last stop before the departure it really takes next (without
 counting stand a move adds, matching `hand_over`'s unmoved pairing) runs the slot's timetable alone (T-4546;
 `LineSvc::stand_left`, the same test as a move's range); every moved train is checked,
-one moved earlier too, as `end_wait` is sized without its own waits. `end_wait` is in `timing::cluster_key`, so the second round after a load
+one moved earlier too, as `line_end_k` is sized without its own waits. `line_end_k` is in `timing::cluster_key`, so the second timing pass after a search
 times the moved trains on it. The lie (DECISIONS 2026-11-19): riders
 choose, and fleets are sized, on the averages, so in a direction whose phase is not the plan's best the
 figures can differ from the drawn trains by the difference in waits. When the headways are multiples
@@ -1584,9 +1600,10 @@ trip swings is (T-1283), or up to 0.5 trains where its shortfall turned 3 times 
 its rate within 0.2% of the last (a round trip that jumps as a hold comes and goes has no rate that
 fits it): its trains wait that much longer at
 the ends, rather than every line of the level being stepped for it. An edit the game makes for the
-player (the load's lowering of counts over the panel cap) shares out only where it leaves a line
-fewer trains than its rate runs: a held line lowered to what it runs plus one keeps the rate it was
-saved with.
+player shares out only where it leaves a line fewer trains than its rate runs: a held line lowered to
+what it runs plus one keeps the rate it had.
+A headway line and a train count line give way by this one rule: each keeps the headway or count the
+player set and runs less often, in proportion to the rate it wants (T-7203).
 
 **Settled in the clock worker before demand runs.** Whole-line train allocations derive their
 frequencies from capacity-adjusted round trips with a bounded, damped solve on edits (T-104).
@@ -1596,8 +1613,8 @@ capacity): a level whose fleets already match their counts within 0.0001 trains 
 so its rates and run times stay the same to the bit (T-415). On an edit, a line within 0.0001
 trains of its fleet is left as it is while the rest of its level steps (T-1787: on shared track
 each line moved re-times its neighbours), and only the lines the edit changed and those that share
-track with them, directly or through others, are stepped at all: the rest keep their rates and run
-times to the bit (T-1863). Sharing counts as it was before the edit too, so removing a line (one with no
+track with them, directly or through others, are read or stepped at all: the rest keep their rates, run
+times and pacing to the bit (T-1863, T-7313; `TrackWorld::settle_scope`, every line on a load). Sharing counts as it was before the edit too, so removing a line (one with no
 trains among them) steps the lines it shared track with (T-3646). An undo or redo is not settled: it puts
 back every rate, train count, pacing and departure the edit moved, to the bit, and the services those lines
 run, so it lands where the edit started (or ended) rather than wherever a settle from the edited state would
@@ -1783,8 +1800,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   going that way (`move_target`). A platform passed that way without stopping on another pass adds a stop there.
   On an exact line another node also adds a stop (R67). The line is routed with its other picks as they
   are, and, trains keeping their track between stations, with only the new one where they leave no way to it (the
-  other stops follow where the line then stops); neither reaching it, refused (`LinePath`; T-3975's crossover offer
-  starts from this). The kept return goes, so it is routed to the pick. A line's end has buttons only on the side its
+  other stops follow where the line then stops); neither reaching it, the stop is added and the line is broken.
+  The kept return goes, so it is routed to the pick. A line's end has buttons only on the side its
   trains arrive by, as it holds one pick. A buffer-stop terminal with several platforms has them too. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
   turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`, backed by `Network::side_places`), plus on the side the line ends by at that station any far-flavour stub-turn platform trains can turn into (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
@@ -1793,8 +1810,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's
   platform in `LRS1`; `LPF2` and `LPF1` are read from older saves). Its stored path wins: after every edit (`apply_runs`), a load and a
   running-side switch (`settle_lines`) the picks are set again from where the path and the return run stop, so a pick follows its line, and one whose platform no longer serves that way goes. A pick steers
-  only a fresh route (a stop edit, a reroute): the cycle router leans toward the line's pick or least-used platform
-  by 1.5 s (`aimed_platform`, track-rules.md), and exact stops require their pinned platform track except at an end set to A (LRS1 flag 32 with an empty list), which keeps only its station and arrival side (R24). A loop's closing hop arrives on the platform it
+  only a fresh route (a stop edit, a reroute): the cycle router leans toward the platform the stop had, but by
+  1.5 s off one that more other lines run through than another; a stop with no platform yet leans by 1.5 s toward the
+  one fewest stop at too (`aimed_platform`, track-rules.md). While crossovers are laid, the lean
+  off platforms others run through only decides between equal plans (`RUN_THROUGH_LAYING_S`), so it never moves a
+  crossover; the lean toward the platform fewest stop at, or the running side where none do, stays 1.5 s (gap: a line at the station only on its way back isn't
+  counted, running through or stopping, `plat_uses`, T-7420), and exact stops require their pinned platform track except at an end set to A (LRS1 flag 32 with an empty list), which keeps only its station and arrival side (R24). A loop's closing hop arrives on the platform it
   leaves from (`closes_on_track`, checked by `check_route_with` where two or more serve that way). The return run is the
   partner lookup only where that stops at run 1's picks, else it is routed to them (`partner_return`). A way change
   never moves a line silently: the question lists it (above).
@@ -1893,8 +1914,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Reversing partway** (T-797, notes/T-797.md; T-5543; T-5348): a line's path may turn back at a stop, at a
   track end (a node with one edge end, such as a headshunt; or one with one constructed edge end and
   only blueprint beyond, so blueprint drawn on from an end never moves a running line's turn there,
-  T-3541), by a stub move (at a stop or track end), at a lent turn point, or in a shunt right past a
-  non-station switch (`shunt.rs`). A shunt can follow built two-way track across several single-track pieces.
+  T-3541), by a stub move (at a stop or track end; walking past unbuilt stations and unbuilt crossovers on
+  built track with those moves marked in `StubTurns::past`, free when unbuilt stations are ignored (`View::AsBuilt`, `View::Quickest`) and last choice under
+  `View::Planned` so running lines keep their turn until Construct, T-7319; under `View::AsBuilt` any unbuilt track or blueprint platform is last choice via `waits_on` / `waits_on_stop`, T-7334), at a lent turn point (built
+  stations or unbuilt stations on unbuilt track, not unbuilt stations on built track), or in a shunt right
+  past a non-station switch (`shunt.rs`, also walking past unbuilt stations' cuts on built track when unbuilt
+  stations are ignored, marked `past` under `View::Planned`). A shunt can follow built two-way track across several single-track pieces.
   A proposed turnback past a platform and a shunt against a track's way both require at least two tracks
   on each piece. One-way entries and exits use `StubTurns::shunt_in` and `shunt_out`.
   The train takes the first usable continuation at each joint or switch, avoiding busways and staying
@@ -1904,8 +1929,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   remaining stretch, drawn, timed and booked on those tracks. The first reversal after a run end's stop
   is that stop's turn and costs nothing more (including a fresh shunt); a shunt runs against a track's
   way only between that reversal and the crossover next to it (`wrong_cost` skips the crossover move of
-  a shunt). None where the stretch before a station or track end is shorter than E, ends at a
-  track end, or ends at a stop of the run; nowhere else. A station at a track end that is no stop of the
+  a shunt). None where the stretch before a station or track end is shorter than E, or ends at a stop of
+  the run; nowhere else. A track end nearer than E is itself where the train turns. A station at a track end that is no stop of the
   line is turned at the same way, without stopping (T-3595: so building on from a loose end a line turns
   at, to a station, never leaves it nowhere to turn; Network::turn_end). An edit that builds past a
   line's track end routes the line again through its same stops in the same edit, never with more turns
@@ -1916,7 +1941,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   circle 0; `Network::partway`), wherever they happen. The
   route search may reverse at a hop's first stop for the line's turnaround less its dwell (`TurnCosts::change_ends(true)`), or at
   a track end on the way, or in a shunt, for the line's turnaround (`TurnCosts::change_ends(false)`) (T-5415, T-6027, `docs/track-rules.md` R21/R28: effective seconds only,
-  no fixed reversal penalty; a hop given only the side it arrived by never reverses there); stop-insertion
+  no fixed reversal penalty; a hop given only the side it arrived by never reverses there). Away from a stop, braking to
+  the reversal and starting again count too (`profile::stand_loss`), and so do the dwell, braking and starting of a second
+  stand at the first stop's platform after a turn past it (`own_platform_again`); stop-insertion
   pricing (`choose_runs`, T-5685) compares every insertion slot on
   the one cycle router (`route_existing` + `line_cycle_cost`, else the proposer's cycle with the crossovers it lays
   (`propose_cycle`)), ranking by routed cycle time in effective seconds alone
@@ -2064,7 +2091,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   on both days, with capacity limited by the weekend track, rates in
   `Network::line_tph_rest`, `rest_solved`), on a weekend service kept between edits (`svc_rest`,
   following each edit's rebuild; not saved, worked out again at the first edit after a load); the
-  weekdays' figures and service are left to the bit. With no line's weekends other than 100% there
+  weekdays' figures and service are left to the bit. An edit settles and places the weekends of the lines sharing track
+  with what it touched, directly or through others, as it does their weekdays. With no line's weekends other than 100% there
   is no weekend settle and every day runs the weekday pattern. A weekend-only edit settles only the
   weekends (no weekday settle, no demand solve). The track limit a line's weekend count is capped by and the panel shows on
   weekends (`TrackWorld::weekend_limits`, T-4728) is the shortest headway with every other line's weekend rate
@@ -2075,7 +2103,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   count line needs more or fewer trains than its weekend fleet on the drawn round trip by more than the
   settle's swing bounds. A saved hold matching the line, slot and exact rate stays valid even
   outside those bounds, since rebuilding end waits can change the trip. A stale line and those
-  sharing its track settle their weekends again. Without the block every line
+  sharing its track settle their weekends again. A line on a daily timetable takes its weekend rates from
+  the timetable at the load. Without the block every line
   runs weekends at 100%. New rail lines start at 0 / 0 / 0 and each level is
   set on its own, so a line given trains at high alone stops at 20:00 (T-2123; the tutorial's last
   steps ask for trains at every level); bus lines start with buses at every level; zero means no new departures. The panel shows the integer allocation and resulting headway.
@@ -2111,9 +2140,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   counts as part of that pacing, not as a move. Without this London's 130 lines at one merge paced each
   other back and forth on every edit. A load takes the saved pacing and its sets as they are. On weekends the same
   pacing runs on the weekend counts and service (T-3584: inside `settle_weekend`, from the weekdays'
-  pacing at first, then kept beside `svc_rest`; saved in `LWP1` for the weekend departures, worked out
-  again from the weekdays' at the first weekend settle after a load), so
-  lines sharing track are paced from their weekend headways. A headway line there counts with its
+  pacing at first, then from their own; saved in `LWP1`, and a load takes it and its sets as they are,
+  as the weekdays'), so lines sharing track are paced from their weekend headways. A headway line there counts with its
   set headway and is never moved. Where a merge is full (98%, `PACE_FULL_RHO`) its count lines share
   it evenly: each that could run more often keeps the even share of their trains an hour together
   (a line left at its own headway counts at the rate it now runs, so the share is the same on every
@@ -2147,15 +2175,19 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   wait at the ends and the panel warns. A shorter headway never gives fewer trains (T-7137).
   A hand-set count is held by the panel to one train (a loop's two) more than the whole trains the
   limit allows: it refuses a rise at that and clamps a typed number to it (ui-inspectors.md; T-3165),
-  so one train is held and shows as such. Track edits and service reductions, including stops, can
-  lower another line's manual weekday count to its new cap in the same undo step. A schedule edit
+  so one train is held and shows as such. The game lowers a stored weekday count only in an edit that
+  changes that line's own track, stops or route, in the same undo step, and only to what the line could
+  run with its track to itself, plus one (`Capacity::line_own_limits`, `TrackWorld::cap_lines`; T-7203).
+  Where track shared with other lines is full, no count is lowered: the lines run less often (6.2), and a
+  count over the shared limit shows red. A schedule edit
   (counts, headways, periods or hours) that adds trains in any of the five slots is refused if it
-  would lower a manual weekday count on a line outside the edit. A game-wide change edits the lines
+  brings the shared cap of a count line outside the edit down below that line's count; a line already
+  over a cap the edit leaves alone refuses nothing. A game-wide change edits the lines
   following the game's schedule. Automatic follow-ups to line edits belong to those edits.
   For a refused count or headway, the count turns red and the notice and hover name what is full
   [T-6430]. Each row takes the
-  lowest cap across its slots. Loading an older save applies the same rule for free. Headways and
-  exact daily schedules are excluded.
+  lowest cap across its slots. Loading a save from before `save::END_GAPS_LEVEL` lowers each count to its
+  line's own track once, for free. Headways and exact daily schedules are excluded.
   The limit the count is held to counts single track's margin even for a
   lone train (`line_held`'s count cap, `line_limits_lone`; T-3526), so a line of one train is
   capped by what two would meet, not by its lone figure (T-3201).
@@ -2202,8 +2234,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   one track take even turns there and the other meetings choose only among phases nearly as good at
   the merge. **Where the spare time stands** (T-2972, T-7106): a headway line's share of its spare time at its
   last stop sets its reverse departures without a train more or less. Each end has room for
-  `(end_places - others) * headway - (close_stand + end_wait + 60 s)` of spare per train (at least 0,
-  `others` counting whole places `ceil((stand + 60 s) / headway)` for each other running rail line turning
+  `(end_places - others) * headway - (end_stand + 60 s)` of spare per train (at least 0,
+  `end_stand = close_stand + gaps_s`, `others` counting whole places `ceil((whole_stand + 60 s) / headway)` for each other running rail line turning
   at that station from the same end track, `TERMINUS_MARGIN_S = 60 s`). The share stays inside the range
   `[min(lo, hi), max(lo, hi)]` (`hi = min(1, room(last) / spare)`, `lo = max(0, 1 - room(first) / spare)`)
   that leaves the least spare beyond those rooms. Where only one end's track is shared with another running
@@ -2311,7 +2343,7 @@ Greedy on
   moved as one are those timed together at the player's spacing (`timing::spaced_pairs`, cached per cluster in `Service::spaced`).
   At a pair under 90 s the train of the
   line that runs less often moves (the lower line id on a tie, the other where it can't), by the smallest shift that clears
-  every shared stop it leaves, within the range's first two rules; trains timed together move as one group; the player's moved
+  every shared stop it leaves, within the range's first two rules and its own local day (`moves::day_room`); trains timed together move as one group; the player's moved
   trains and their partners, a circle's trains and trains with no shared stop stay. Its moves are `MoveKind::Gap`, worked out
   again on every edit and never saved or held. Pairs no move clears are counted (`gap_pairs_left`, in diagnostics). A player's
   step is refused when it would leave a pair under 90 s that the other train can't move aside from (`Why::Gap`, naming the
@@ -2324,13 +2356,14 @@ Greedy on
   are not spaced across the day boundary.
 - **Auto-space** (T-4554; `gap_pass/auto.rs`, `Network::line_autospace`, `Op::AutoSpace`, the flag in `LMV1`): a per-line option,
   off by default. In each component's pass a flagged line's trains (line id order, time order, two sweeps) go to the place within
-  their auto-space range (`Model::auto_range`), 15 s steps: as far as each train stands at the ends and stays clear of its own
-  line's trains, the first two rules of a move, and at most 30 min (`SHIFT_MAX_S`), except any train whose gap on either side
-  (on its own line or on a shared hop) is at or past the 5,400 s score cap (`GAP_CAP_S`: a service period's first and last
-  trains, any train beside a pause of 90 min or more, and the day model's edge departures) has range zero so the service day
-  never gets shorter or longer. The score is the least sum of squared gaps at the hops they leave, T-4514's wait over twice
-  the day, a gap capped at 5,400 s: at a shared hop every line's departures together, at a stop the line runs alone its own two
-  gaps to its neighbours, so a line with a short shared stretch barely moves. The player's moved trains stay; a weekday partner
+  their auto-space range (`Model::auto_range`), 15 s steps: as far as each train stands at the ends, stays clear of its own
+  line's trains (the first two rules of a move), stays on its own local day (`moves::day_room`), and moves at most 30 min (`SHIFT_MAX_S`). A train stays put when
+  the train before or after it on its own line is not one of the day's trains, or leaves the other side of a pause
+  (`Model::at_edge`), so the service day never gets shorter or longer. A pause is a period of the line's own timetable with no
+  trains, however short (`Lattice::pauses`); a long gap between trains is not one. The score is the least sum of squared gaps at the hops
+  they leave, T-4514's wait over twice the day: at a shared hop every line's departures together, at a stop the line runs alone
+  its own two gaps to its neighbours, so a line with a short shared stretch barely moves. A pause never counts in it: a train that
+  may move has its own line running all through the gaps it changes. The player's moved trains stay; a weekday partner
   timed with a ticked train moves with it as one group (even on an unticked line), bounded by both trains' auto-space ranges.
   The 90 s pass then starts from where auto put each train; the moves are `MoveKind::Auto`, derived and never saved, and worked
   out again with every edit near them, not on a button. **Caveat**: as in the 90 s pass, each day is taken alone, so on a line
@@ -2363,9 +2396,11 @@ Greedy on
   A train that had left service before
   a change never comes back. In steady service with a fleet set by count every train is ready at
   exactly its next departure and nothing stands longer; a headway line's stand their share of the
-  time over at each end. Each drawn trip names the departure its
-  train takes next (`Trip::next`, the fourth number per trip of `TrackApi.trips`, NaN when it
-  leaves service), so a selected train is followed onto its next trip (T-245). Eras are dropped
+  time over at each end. Each drawn trip names the trip its train
+  runs next: the fourth number per trip of `TrackApi.trips` is that trip's profile (line, direction,
+  slot and variant), NaN when the train leaves service, and it leaves at this trip's end. The app
+  looks it up by those two (`nextTrip` in map/profiles.ts) and never works out its direction, so a
+  selected train is followed onto its next trip (T-245), the same way around on a loop. Eras are dropped
   once no train of theirs can be drawn (an hour plus the longest trip and two headways after the
   change); until then a save carries them and the shifts (T-1071, [architecture.md](architecture.md)
   11), so a game saved mid-change loads with its trains where they were. Deterministic: the drawn
@@ -2460,8 +2495,13 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   preview or edit waits for one: track drawn before its block lands is priced on flat ground and priced
   again when it lands, the blueprint quote following. A game being opened waits for the blocks under
   it, within 15 s, so its Built figure is right from the first state; one later than that reprices its
-  stretch when it lands (Built moves, no cash). Construct waits for the blocks, water masks and world
-  water under the blueprint, however long they take while they keep landing, and is refused ("The terrain here did not load. Try again.") once what is still missing under the blueprint has not changed for 20 s or one of
+  stretch when it lands (Built moves, no cash). Construct and Rebuild wait for terrain blocks and water data
+  under the track they will build or change, including planned tracks on built pieces, approaches
+  in the rebuild price and moves that belong to the selection. Stations need water data even when
+  built alone. Construct all respects the switches. A selected piece, station, line or move group
+  can be built even when switched off [T-7238]. The wait lasts while downloads keep landing.
+  The edit is refused ("The terrain here did not load. Try again.") once what is still missing
+  has not changed for 20 s or one of
   them could not be had, so nothing is paid on a guess (T-2613, T-7122). A listed block that answers 404, or
   bytes that are not a block, is a failure like any other, never flat. A download gives up after 60 s; a
   failed one still needed by the view or by track on the map is fetched again 2 s later, doubling to
@@ -2493,8 +2533,9 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   tile landing adds its own to the edges near it (found in the 1 km edge grid) and changes nothing
   else; a split, a reshape or a load works them out from the tiles in hand, nothing is saved.
   No preview or quote waits for tiles: one priced before they land is asked again when they do, and
-  Construct waits for the tiles under the blueprint, however long they take while they keep landing, and is refused ("The roads here did not load.
-  Try again.") once what is still missing under the blueprint has not changed for 20 s or one cannot be fetched, so nothing is paid on a guess (T-2613, T-7122; a 404 or 204 tile
+  Construct and Rebuild wait for road tiles under the same pieces as terrain blocks, however long
+  they take while they keep landing. The edit is refused ("The roads here did not load.
+  Try again.") once what is still missing has not changed for 20 s or one cannot be fetched, so nothing is paid on a guess (T-2613, T-7122; a 404 or 204 tile
   has no roads). The blueprint quote has one "Road crossings" row, kind 7,
   the weighted count and price.
 - The Build tab shows only the multiplier and price of the level currently selected, not the
@@ -2626,8 +2667,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   their busiest schedule's trains times their cars. Any edit that makes them need more than are
   owned (a construct that starts a line, a larger allocation, a headway that needs more trains,
   longer trains, or an undo) buys the difference with it, and is refused with nothing changed if
-  construction plus trains is more than the cash. Placing a station, removing one, deleting track, deleting a line, and editing a rail line's stops or route are never
-  refused for money (Anita 11-25, T-4272, T-6460, T-6567): they build nothing, and the cars they make the running lines need are
+  construction plus trains is more than the cash. Placing a station, removing one, deleting track, deleting or copying a line, and editing a rail line's stops or route are never
+  refused for money (Anita 11-25, T-4272, T-6460, T-6567, T-7238): they build nothing, and the cars they make the running lines need are
   bought right after their answer, once their services are worked out, with any the running lines lacked before it,
   the cash going below zero if short as a loan payment can, and a notice says what they cost (an undo of one buys only
   what it needs then, as any undo). Cars are never sold or refunded: those a line no
@@ -2700,8 +2741,10 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   out again on the loaded network at the rate the kept whole days show); edits' charges in them stay, on the clock's day. After a load the main thread sends the
   income, region shares and points again even when they match the last game's. **How much each
   game hour gets** (T-736, `app/src/game/moneyTiming.ts`): demand gives fares and rides per hour of
-  each period and kind of day, the timetable a running cost per hour of each level, the same every
-  day (`costParts` in the clock worker). An hour's rides
+  each period and kind of day, the timetable each line's running cost per hour of each period on
+  weekdays and on weekends, its country's holidays running the weekend's (`costHour` in
+  `app/src/game/runningCost.ts`). The running cost paid is the sum of the lines', and the line and
+  region histories keep the same figures. An hour's rides
   are the period's spread over its hours by the boarding account's arrival shape (6.6: tent, falling
   or valley, at the busiest-hour factor of that kind of day), counted when riders set out; its fares
   and points follow the same shape but land as the ride ends, spread over a trailing window as long
@@ -2824,6 +2867,9 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   A deleted line's is kept in hand, not saved, until an undo brings the line
   back or a new line takes its id [T-3581] (the clock's `tidyLineFares`). So a trip pays base x M + (curve(km) - base) x
   (1 + (m - 1) x its share of km on high-speed lines), M its lines' largest own multiple.
+  **Trip limit** [T-6532]: after all multiples and fare zones, riders weigh and pay at most US$500 plus US$5 per
+  fare km for the whole trip, with the base and distance or zone charges reduced by the same percentage.
+  Transfer fares are added separately.
   **Fare zones** [T-3740, `game/fareZones.ts`]: a station may carry a fare area and zone number (`StationData::fare`,
   area id << 8 | zone 1-255, saved in `LFZ1`, an undoable edit); the areas and their prices (one per zone count,
   1 to `MAX_ZONES` 12, the last for any more, never falling, held to `FARE_MAX`, and as charged never below the base)
@@ -3028,7 +3074,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   the next 30 minutes would take (this train's room each; the gap since the last train stands for
   the headway), at most what the stop holds, 5 m deep at 0.3 m² a rider: 5,000 on a station's or a port's
   platform side (300 m, `WAITING_CAP`, whatever its platform), 200 at a bus stop, which has no platform (a
-  bus's 12 m, `BUS_STOP_WAITING`), 667 at a BRT station (its 40 m platform). Whoever comes when it is full is
+  bus's 12 m, `BUS_STOP_WAITING`), 667 for a BRT line at a bus station (its 40 m platform). Whoever comes when it is full is
   turned away, the latest arrivals first. Demand holds its riders to the same queue, though not to what the
   stop holds (docs/demand-kernel.md step 7), so on a line
   short of trains the platforms fill and every peak train leaves full, and the riders beyond those
@@ -3040,7 +3086,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   a little and do not change the money (T-1069). A drawn crowd between two trains stops at 5,000 too.
 - **Local time** (T-309): a line's account runs on its own local time (`LineAccount::shift`): its
   hours, busiest hours, kind of day and "today" from its local midnight. The money settles each
-  local time's lines by their own period and day (`localGroups` in the clock worker).
+  line's running cost, fares and rides by its own period and day (`settle` in the clock worker).
 - **A day at a time**: worked out for a day of departures from 03:00, from empty platforms; a
   direction where anyone is still waiting when that day ends is run again from a day earlier, so
   the queue carries round. Departures are the drawn trips to the bit (`Service::run_deps`). While
@@ -3087,7 +3133,9 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   the one it leaves on (held at the incoming until it stops). At its last stop everyone gets off as
   it arrives, and through its stand there the train fills linearly to its next trip's first
   stretch (`trainStands` in game/boarding.ts: the stand is the platform's, from when the train
-  stopped to its departure). Only the drawing does this: the account, its boardings and the fares
+  stopped to its departure). Where the account carries riders on past that stop (`runCarry`: a loop's
+  first station, an open line's end where trains carry on) it is as any other stop: the load goes from the one it came
+  in with to the one it leaves with. The hover, the train panel and the station's faces read the same stand. Only the drawing does this: the account, its boardings and the fares
   are unchanged. The crowd is drawn as the platform filling up
   wherever platforms are drawn (zoom 14 and in, T-189, T-204, T-219, T-553; [ui-map.md](ui-map.md)).
 - **Riders changing lines arrive with their train** (T-554, `Boarding::pulses`, notes/T-554.md):
@@ -3175,7 +3223,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   line. A line with its own spacing or stops by hand keeps its own stops (below); a line crossing it
   still stops at the crossing, where a hand stop placed at it is shared.
   An edit places again the stops of the bus lines it can move (T-4249, `bus::lines_touched`): those within 200 m of a
-  station made, removed, constructed, made a BRT station or moved (a constructed line: of a constructed station only),
+  station made, removed, constructed, made a bus station or moved (constructed lines see constructed stations and all bus stations),
   and every bus line crossing one of those (each reads the stations the other reaches); those crossing a bus route
   set, as it was and as it is; those within 50 m of a kept stop made, moved or removed. Every stop is on the route
   (T-2982): a station's stop where the route passes nearest the station, never on the station's
@@ -3185,7 +3233,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   from the station's place) are one demand station, so riders change there with no walk, whoever placed
   them (T-2992; further apart they change on foot, up to 150 m from a bus stop and 300 m between stations, T-4079, `walk_reach_m`, with a minute added where no passage joins them, `connection_min`);
   the map draws such a pair, and a pair a walk apart, a connector (ui-map.md "Bus lines", T-3890), and
-  both Manual stop editing and the bus route tool snap to the other line's stop when the route can reach it (T-6446).
+  Manual stop editing and the bus route tool snap within 60 m of the target (ui-building.md, T-6446).
 - **A line's own stop spacing** (T-2885; `BusRoute::spacing`, m; 0, the default, is the placing above).
   Set from 400 m to 100 km in the bus panel, where 400 m, the least, is the placing above (`spacing_from`
   stores it as 0, T-2947: the placing has a stop about every 400 m, so the panel reads it as that distance).
@@ -3199,7 +3247,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   too: a stop costs nothing by itself.
 - **Stops by hand** (T-2891; `BusRoute::hand`, points on the route; the spacing is then 0). The route's ends
   stay stops; between them the bus stops only where the player placed a stop (at most 1,000), taken along
-  the road. A placed stop within 200 m along the road of a station the route reaches is that station's
+  the road. A manually placed stop within 120 m along the road of a station the route reaches is that station's
   (a constructed route: constructed stations only); no two come closer than 50 m. A station the route passes twice at
   least 1 km apart along the road (`REPASS_M`, measured around the loop on a closed route) is a stop on each pass
   (Manual only; Auto and spaced lines still take the one nearest pass). A station's boarding-only or disembarking-only
@@ -3257,7 +3305,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   edit; the buses it needs beyond that size's spares are bought, the old ones stay as spares. Demand tells a bus line
   by its vehicle holding less than a tram section (`Network::bus_line`), so every bus size stays under one; the
   boarding account keeps no platform crowd at its stops that are no station, and a stop holds at most 200
-  waiting each way, a BRT station 667 (6.6, T-4052). The riders full buses leave at a stop (the line panel, the
+  waiting each way, or 667 for a BRT line at a bus station (6.6, T-4052). The riders full buses leave at a stop (the line panel, the
   issues list's crowding row) count once each, however many buses they miss, and not those turned away from a
   full stop (6.6 "What the panels show").
 - **Street speeds**: a zone's pack gives its cells' people and jobs, the zone of each cell and the zones'
@@ -3272,7 +3320,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   downloads whole for demand).
 - **Money**: US$0.1M a road-km (`BUS_ROUTE_COST_PER_KM`, a token since T-3856, was US$1M), paid on Construct with US$0.6M a bus, a fleet of its own with spares
   shared between bus lines (Articulated: US$0.9M a bus, US$8 a bus-km, `ART_BUS_PRICE`, `ART_RUN_COST_BUS_KM`, the
-  eighth fleet, `fleet_bus_art`, the save header's `fleetBusArt`); running US$6 a bus-km and upkeep US$30 a road-km a day off busways (real figures,
+  eighth fleet, the save header's `fleetBusArt`); running US$6 a bus-km and upkeep US$30 a road-km a day off busways (real figures,
   `ECONOMY` times in the game). BRT is paid and upkept only over its road **in town** (`streets::brt_in_town`: where a plain
   bus moves under BRT's floor, the car's local streets under about 41 km/h; trunk roads there too; `bus::Pace::town_m`
   at the pace's 100 m steps, none where no street grid reaches); out of town a BRT route costs what a plain one does
@@ -3292,8 +3340,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   deleting a bus line charges nothing, though the lanes it shared are then counted on the other line. A level-34
   game loads with its overlapping lanes shared, its upkeep lower there and its cash as saved. Removing or redrawing
   a constructed route is final and refunds nothing.
-- **BRT stations** (T-3378 stage 3, Anita 11-21; `StationData::road`, `TrackApi::add_brt_station`): a station on no
-  track, placed with the Station tool's BRT station kind (T-3999) beside a bus line's route within 80 screen pixels of
+- **Bus stations** (T-3378 stage 3, Anita 11-21; `StationData::road`, `TrackApi::add_brt_station`): a station on no
+  track, placed with the Station tool's Bus station kind (T-3999) beside a bus line's route within 80 screen pixels of
   ground (146 m at zoom 15 at 40° latitude; 50 m to 400 m), else beside the nearest road a bus may use within 50 m
   (the app's road tiles, `BusRoads::kerb`; the sim knows no roads); a pointer within 8 m of another road, the route
   more than 8 m further, takes that road (`brtSpot` in app/src/map/stationTool.ts). 10 m off the route's or road's
@@ -3302,22 +3350,22 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   game day), a tram stop's (`BRT_STATION_COST`, `UPKEEP_BRT_STATION`), its own Construct row (kind 17); the
   it is sold no upgrade (Anita 11-21, T-4012: the waiting room is built in, shown in the station's upgrades as bought and
   not removable; no park and ride, though one from an older save still loads and can be removed; a waiting room an
-  older save bought is dropped on load), a passage joins it as any station, no building, no platform or track rows. Only a
-  line on BRT stops there (`bus::reach` leaves BRT stations out for a plain line, which passes them; a line switched
-  to BRT stops there once its lanes are built; a constructed line that passes a BRT station it cannot stop at yet —
-  unbuilt station, blueprint BRT lanes, or both — lists it in `Plan::reach` with `why` so its panel note and Manual
-  hover tag say what to build). At a BRT station a BRT line stands no dwell, and its stop costs 18 s
+  older save bought is dropped on load), a passage joins it as any station, no building, no platform or track rows. Any
+  bus line can stop there. A constructed line lists unbuilt bus stations in `Plan::reach` with `unbuilt` set so
+  its panel and Manual hover can say what to build. On saves before level 109, `keep_hand_stops` preserves
+  placed Manual stops that would newly snap to a bus station by pinning street stops and moving train station
+  clicks to the station's route point. Neither bus type adds line dwell here. A BRT bus's stop costs 18 s
   (`BRT_STATION_STOP_S`) in place of 28: the hop arriving there is 10 s shorter and the bus stands the 18 s inside it
   (`bus::profile_cut`). People reach it as any station (walk, car, 6 nearest); in demand's snapshot it carries
-  `upgrades::BRT_STATION`, so a wait there counts 0.8 as in a waiting room (`wait_factor`), and a station of BRT
+  `upgrades::BRT_STATION`, so a wait there counts 0.8 as in a waiting room (`wait_factor`), and a station of bus
   stations alone takes a tram stop's slot (`TRAM_SLOTS`, `tram_stops`). Removed as any station; a bus line never
   holds it among its stops, so it can be removed while a line stops there, as a train station a bus passes can.
 - **Busways** (T-3378 stage 4, Anita 11-21; `TrackKind::Busway`, kind 4 in an edge's flag bits 8-10, save level 37):
   an off-road road for buses only, the track tool's fourth type after Tram. Drawn and built as off-street tram track
   (`set_route_kind(4)`: tram's curves and leads, levels, bridges, blueprint and Construct, no street or real-network
-  snap, always double, no ramp switch, 12 m smallest radius); its own family 2, so it joins only busways
-  (`BuswayJoin`: "Busways can only join other busways."), holds no station (`BuswayStation`: "Stations can't go on
-  busways. Place a BRT station beside one."; the station tool never snaps to one, so a click on a busway places a BRT station beside it, and Auto picks the bus kind there; the station tool's road graph includes busways like the bus tool's), takes no crossover and is never retyped (`BuswayTrack`: "Trains and
+  snap, always double, no ramp switch, 12 m smallest radius); join group 1, so it joins only busways (R109)
+  (`JoinsOwnOnly:Busway`: "Busways can only join other busways."), holds no station (`BuswayStation`: "Train and tram stations can't go on
+  busways. Bus stations go beside them."; the station tool never snaps to one, so a click on a busway places a bus station beside it, and Auto picks the bus kind there; the station tool's road graph includes busways like the bus tool's), takes no crossover and is never retyped (`KeepsKind:Busway`: "Trains and
   trams can't run on busways."); every train and tram path search keeps off it (`Network::edge_barred`), and it
   crosses rail and tram flat, giving way as a tram does. Price: off-street tram track's level table times two thirds
   (`BUSWAY_COST`: US$25M a km at ground, 30 at +1 and -1), its terrain and water shares, its own Construct row
@@ -3343,8 +3391,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   adds, changes or removes a busway re-times every bus line (`Touch::busways`). On the map a built busway (`F_BUSWAY`,
   with `F_TRAM`) is one road as wide as double track's two tracks, in a road grey (`u_track` mixed 30% toward the
   casing): solid kerbs, see-through between (the bus lines are drawn under the track and show through), no casing,
-  and a white centre line dashed every 12 m of ground (6 px at least); its blueprint is tram track's. It never
-  doubles up, and the tool lays it double whatever track count is remembered.
+  and a white centre line dashed every 12 m of ground (6 px at least); its blueprint is tram track's. It takes
+  no added track (`can_add_track`), and the tool lays it double whatever track count is remembered.
 - A new bus line starts at a bus every 8, 15 and 30 minutes by level (Anita, 2026-11-09; the bus default for new lines instead once set, T-3703), 30 s dwell at
   train stations and 120 s turnaround (`NEW_LINE` in app/src/game/newLine.ts, the one place for what a new
   line of each mode starts with). A copy is planned.
@@ -3372,7 +3420,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   level 11) lists the lines whose loop runs the other way from their mode's default (a train line one way, a
   bus or ferry line both ways); a save without it loads every bus and ferry loop one way. A trailing `LBR1` block
   (T-3907, save level 34) lists the bus lines on BRT; without it none is. A trailing `LBT1` block (T-3378, save
-  level 35) lists the BRT stations and their road headings; without it none is. A trailing `LBQ1` block (T-3944,
+  level 35) lists the bus stations and their road headings; without it none is. A trailing `LBQ1` block (T-3944,
   level 36) lists the constructed lines whose BRT lanes are in the blueprint; without it a constructed line on BRT
   has its lanes built. A trailing `LBZ1` block (T-5565) lists the bus lines whose buses are other than Standard (line
   index, `BusSize::code`: 1 Articulated); without it every bus line's are Standard.
@@ -3477,7 +3525,7 @@ ports stations, a boat two cars). Code: `track/ferry.rs`, exports `wasm/ferry.rs
   fun over realism").
 - **Money**: a port US$10M, paid on Construct (a constructed line redrawn to a new port pays for it
   then), upkeep US$100 a day (US$10k a game day); boats as above, each size a fleet of its own (Medium the
-  fourth, `fleet_ferry`; Small and Large the sixth and seventh, `fleet_ferry_small`, `fleet_ferry_large`) with
+  fourth in `fleets()`; Small and Large the sixth and seventh) with
   spares shared between ferry lines; running cost real, `ECONOMY` times in the game. The route is free, and redrawing
   it is free; removing a ferry line leaves its ports and is undoable. The Construct quote lists ports as kind 12,
   boats of every size as kind 13 and the route's metres (free) as kind 14. A new ferry line starts at a boat every

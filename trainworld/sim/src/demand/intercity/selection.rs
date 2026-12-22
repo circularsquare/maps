@@ -1224,7 +1224,7 @@ impl IntercityApi {
                             continue;
                         }
                         let r = nc as f64 * rail_legs * per.c_frac.get(i).copied().unwrap_or(0.) as f64;
-                        let none = if cp.apart { -r } else { 0. };
+                        let none = if cp.trip.apart { -r } else { 0. };
                         if need[h] {
                             add(&mut zl, h, 2, [0., r, 0., none]);
                         }
@@ -1259,7 +1259,7 @@ impl IntercityApi {
                         }
                         let v = self.e_legs(ep.e as usize, 1., day, q, Some(per));
                         let (h, a) = (pair.h as usize, m.comp_of_gid[pair.a as usize]);
-                        let none = if ep.apart { -v[1] } else { 0. };
+                        let none = if ep.trip.apart { -v[1] } else { 0. };
                         if need[h] {
                             add(&mut zl, h, 4, [0., v[1], v[2], none]);
                         }
@@ -1483,8 +1483,8 @@ impl IntercityApi {
     pub fn zone_legs_day(&self, market: u32, xy: &[f32], day: u32, mask: u32, kinds: u32, rail: bool) -> Vec<f64> {
         self.zone_legs(market, xy, day, mask, kinds, rail)
     }
-    /// T-3503: the everyday outings across a zone line with another place, by place, in period `q`
-    /// (a weekday): for each place with any, its index, then the legs with an end there (both ends
+    /// T-3503: the everyday outings across a zone line with another place, by place and purpose, in period `q`
+    /// (a weekday): for each with any, the place's index, the purpose's, then the legs with an end there (both ends
     /// counted, all modes, the same in every part of the market), this network's rail legs, the
     /// walking legs (the walkers this network's rail takes out), the walking legs with no rail and (T-2216) the
     /// legs between two landmasses or two zones' lands (no car, no walking) and this network's rail legs of them.
@@ -1500,7 +1500,7 @@ impl IntercityApi {
         self.place_legs_on(q, None)
     }
     /// T-4610: `everyday_place_legs` for the outings of one place alone, by the place at their other end
-    /// (the same seven numbers, `place` being the partner), so a zone's bubbles can count each pair's.
+    /// (the same eight numbers, `place` being the partner), so a zone's bubbles can count each pair's.
     pub fn everyday_partner_legs(&self, q: usize, place: u32) -> Vec<f64> {
         self.per(q).map_or(vec![], |s| self.partner_legs_on(q, Some(s), place))
     }
@@ -1514,10 +1514,10 @@ impl IntercityApi {
 }
 impl IntercityApi {
     fn place_legs_on(&self, q: usize, s: Option<&Period>) -> Vec<f64> {
-        let mut by = vec![[0f64; 6]; self.m.places.len()];
-        self.each_everyday(q, s, |h, a, d| {
+        let mut by = vec![[0f64; 6]; self.m.places.len() * KIND_COUNT];
+        self.each_everyday(q, s, |h, a, k, d| {
             for p in [h, a] {
-                for (x, y) in by[p].iter_mut().zip(d) {
+                for (x, y) in by[p * KIND_COUNT + k].iter_mut().zip(d) {
                     *x += y;
                 }
             }
@@ -1526,18 +1526,18 @@ impl IntercityApi {
     }
     fn partner_legs_on(&self, q: usize, s: Option<&Period>, place: u32) -> Vec<f64> {
         let mut by = std::collections::BTreeMap::<usize, [f64; 6]>::new();
-        self.each_everyday(q, s, |h, a, d| {
+        self.each_everyday(q, s, |h, a, k, d| {
             let other = if h == place as usize { a } else if a == place as usize { h } else { return };
-            for (x, y) in by.entry(other).or_default().iter_mut().zip(d) {
+            for (x, y) in by.entry(other * KIND_COUNT + k).or_default().iter_mut().zip(d) {
                 *x += y;
             }
         });
         Self::pack_everyday(by.iter().map(|(p, v)| (*p, v)))
     }
-    /// Each everyday outing across a zone line in period `q` (places `h`, `a`) as what it adds to the numbers of
-    /// both its places (`everyday_place_legs`' six, in its order): once for its legs, then once for the rail's
+    /// Each everyday outing across a zone line in period `q` (places `h`, `a`, kind `k`) as what it adds to the numbers
+    /// of both its places (`everyday_place_legs`' six, in its order): once for its legs, then once for the rail's
     /// share of them on the period `s` (none: no rail, T-4192).
-    fn each_everyday(&self, q: usize, s: Option<&Period>, mut add: impl FnMut(usize, usize, [f64; 6])) {
+    fn each_everyday(&self, q: usize, s: Option<&Period>, mut add: impl FnMut(usize, usize, usize, [f64; 6])) {
         let m = &self.m;
         let ends = |pair: &EPair| (m.zones[pair.h as usize].place, m.gid_place[pair.a as usize] as usize);
         for pair in &m.everyday {
@@ -1549,7 +1549,7 @@ impl IntercityApi {
             let legs = pair.trips as f64 * (OUTWARD[k][q] + RETURN[k][q]) as f64;
             let apart = m.everyday_apart(pair.h, pair.a);
             let walk = legs * pair.walk as f64;
-            add(h, a, [legs, 0., walk, walk, if apart { legs } else { 0. }, 0.]);
+            add(h, a, k, [legs, 0., walk, walk, if apart { legs } else { 0. }, 0.]);
         }
         let Some(s) = s else { return };
         for (ei, ep) in self.epairs.iter().enumerate() {
@@ -1561,13 +1561,14 @@ impl IntercityApi {
             let k = pair.kind as usize;
             let rail = pair.trips as f64 * (OUTWARD[k][q] + RETURN[k][q]) as f64 * s.e_frac.get(ei).copied().unwrap_or(0.) as f64;
             let apart = m.everyday_apart(pair.h, pair.a);
-            add(h, a, [0., rail, -rail * pair.walk as f64, 0., 0., if apart { rail } else { 0. }]);
+            add(h, a, k, [0., rail, -rail * pair.walk as f64, 0., 0., if apart { rail } else { 0. }]);
         }
     }
+    /// `by`: each index (place x `KIND_COUNT` + kind) with its six numbers.
     fn pack_everyday<'a>(by: impl Iterator<Item = (usize, &'a [f64; 6])>) -> Vec<f64> {
         let mut out = vec![];
-        for (p, v) in by.filter(|(_, v)| v[0] > 0.) {
-            out.extend([p as f64, v[0], v[1], v[2].max(0.), v[3], v[4], v[5]]);
+        for (i, v) in by.filter(|(_, v)| v[0] > 0.) {
+            out.extend([(i / KIND_COUNT) as f64, everyday_purpose(i % KIND_COUNT) as f64, v[0], v[1], v[2].max(0.), v[3], v[4], v[5]]);
         }
         out
     }

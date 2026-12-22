@@ -202,7 +202,7 @@ impl Network {
             self.edge_recs[p as usize].repair(self.right_hand);
         }
 
-        // Step 5: derive single-track ways reading `a` by V; pin any group whose old way was P1 and now differs.
+        // Step 5: derive single-track ways reading `a` by V; pin any run whose old way was P1 and now differs.
         self.derive_ways_ignoring(&singles, &[], &HashSet::new());
         let mut seen_s: HashSet<u32> = HashSet::new();
         let mut runs_pinned = 0usize;
@@ -210,39 +210,33 @@ impl Network {
             if !self.in_run(e) || seen_s.contains(&e) {
                 continue;
             }
-            let runs = self.run_group(e);
-            for (run, _) in &runs {
-                for &(p, _) in run {
-                    seen_s.insert(p);
-                }
+            let (run, closed) = self.run_through(e);
+            for &(p, _) in &run {
+                seen_s.insert(p);
             }
-            let p1_decided = runs.iter().any(|(run, _)| run.iter().any(|&(p, _)| self.oneway_of(p) == 0 && p1.get(&p).copied().unwrap_or(0) != 0));
-            let links_a = runs.iter().any(|(run, closed)| {
-                !*closed
-                    && Self::run_ends(run).iter().any(|&(c, _)| {
-                        self.end_join(c) == Join::Link && self.linked_ends(c, 0).iter().any(|&(o, slot)| a.contains(&(o >> 1, slot)))
-                    })
-            });
+            let p1_decided = run.iter().any(|&(p, _)| self.oneway_of(p) == 0 && p1.get(&p).copied().unwrap_or(0) != 0);
+            let links_a = !closed
+                && Self::run_ends(&run).iter().any(|&(c, _)| {
+                    self.end_join(c) == Join::Link && self.linked_ends(c, 0).iter().any(|&(o, slot)| a.contains(&(o >> 1, slot)))
+                });
             let old_was_p1 = p1_decided || !links_a;
             if !old_was_p1 {
                 continue;
             }
-            let differs = runs.iter().any(|(run, _)| run.iter().any(|&(p, _)| self.oneway_of(p) == 0 && self.edge_infer[p as usize] != p1.get(&p).copied().unwrap_or(0)));
+            let differs = run.iter().any(|&(p, _)| self.oneway_of(p) == 0 && self.edge_infer[p as usize] != p1.get(&p).copied().unwrap_or(0));
             if !differs {
                 continue;
             }
-            for (run, _) in &runs {
-                let mut any = false;
-                for &(p, _) in run {
-                    if self.oneway_of(p) == 0 {
-                        let w = p1.get(&p).copied().unwrap_or(0);
-                        self.edge_recs[p as usize].set_way(if w == 0 { 3 } else { w });
-                        any = true;
-                    }
+            let mut any = false;
+            for &(p, _) in &run {
+                if self.oneway_of(p) == 0 {
+                    let w = p1.get(&p).copied().unwrap_or(0);
+                    self.edge_recs[p as usize].set_way(if w == 0 { 3 } else { w });
+                    any = true;
                 }
-                if any {
-                    runs_pinned += 1;
-                }
+            }
+            if any {
+                runs_pinned += 1;
             }
         }
         (stored, runs_pinned)

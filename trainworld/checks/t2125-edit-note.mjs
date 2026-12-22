@@ -11,13 +11,13 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GAME_NAVIGATION, ARTIFACTS, GL, NOISE, REAL_SAVE, buildLine, collectErrors, demandFinal, importSave, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, SHOTS, GL, NOISE, REAL_SAVE, buildLine, collectErrors, demandFinal, dismissLoadDialogs, importSave, launchChrome } from './lib.mjs';
 
-const OUT = join(ARTIFACTS, 't2125');
+const OUT = join(SHOTS, 't2125');
 await mkdir(OUT, { recursive: true });
 const BASE = `http://localhost:${process.argv[2] ?? 6168}/`;
 const which = process.argv[3] ?? 'both';
-const WORKERS = Number(process.argv[4] ?? 1);
+const WORKERS = Number(process.argv[4] ?? 3);
 const TYO_SAVE = fileURLToPath(new URL('../data/packs/real/tyo.save', import.meta.url));
 const { ctx, close } = await launchChrome({ prefix: 'tw-t2125-', size: [1400, 900], args: GL, deviceScaleFactor: 2 });
 const errors = [];
@@ -43,7 +43,7 @@ const figures = (page, id) => page.evaluate(async (id) => {
     shares += st.upkeep;
   }
   // the network's money as the Lines tab's lines add up, plus the upkeep no line carries
-  const netMoney = tabMoney + shares - (m.upkeep.track + m.upkeep.stations + m.upkeep.buses) * 1e6;
+  const netMoney = tabMoney + shares - m.upkeep.total * 1e6;
   const l = id && w.save.lines.find((x) => x.id === id), st = l && w.lineStats[id], d = l && t.get(id);
   return {
     dvRiders: Math.round(dvRiders), tabRiders: Math.round(tabRiders), netMoney: Math.round(netMoney),
@@ -56,13 +56,13 @@ const figures = (page, id) => page.evaluate(async (id) => {
 const noteNow = (page) => page.evaluate(async () => {
   const { editNote } = await import('/src/game/editNote.ts');
   const n = editNote.value, el = document.querySelector('.map-top-left .edit-note');
-  return n ? { ...n, rows: el ? [...el.querySelectorAll('.edit-row')].map((r) => ({ text: r.textContent.trim(), tip: r.dataset.tip, cls: r.className, arrow: r.querySelector('.edit-arrow')?.getAttribute('class') })) : null } : null;
+  return n ? { ...n, rows: el ? [...el.querySelectorAll('.edit-row:not(.edit-lines)')].map((r) => ({ text: r.textContent.trim(), tip: r.dataset.tip, cls: r.className, arrow: r.querySelector('.edit-arrow')?.getAttribute('class') })) : null } : null;
 });
 const waitNote = async (page, ms = 300000) => {
   const t = Date.now();
   while (Date.now() - t < ms) {
     const n = await noteNow(page);
-    if (n) return { n, s: (Date.now() - t) / 1000 };
+    if (n && !n.estimating) return { n, s: (Date.now() - t) / 1000 };
     await page.waitForTimeout(250);
   }
   return { n: null, s: ms / 1000 };
@@ -119,6 +119,7 @@ async function realSave() {
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await importSave(page, await readFile(REAL_SAVE));
   await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 20, undefined, { timeout: 120000 });
+  await dismissLoadDialogs(page);
   await page.evaluate(() => window.tw.client.post({ kind: 'sandbox' }));
   await demandFinal(page, { polling: 500, lines: 20, timeout: 600000 });
   await page.evaluate(async () => { const u = await import('/src/game/ui.ts'); u.tab.value = 'lines'; });
@@ -158,6 +159,7 @@ async function tyoSave() {
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await importSave(page, await readFile(TYO_SAVE));
   await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 20, undefined, { timeout: 180000 });
+  await dismissLoadDialogs(page);
   await page.evaluate(() => window.tw.client.post({ kind: 'sandbox' }));
   await page.evaluate(() => void window.tw.map.jumpTo({ center: [139.75, 35.69], zoom: 11 }));
   await demandFinal(page, { polling: 1000, lines: 20, timeout: 1200000 });
@@ -186,23 +188,16 @@ async function newGame() {
   await page.evaluate(async () => { const u = await import('/src/game/ui.ts'); u.tab.value = 'lines'; });
   await page.waitForTimeout(8000);
   const pts = [[-73.995, 40.728], [-73.988, 40.742], [-73.981, 40.756], [-73.974, 40.770], [-73.967, 40.784]];
-  // lib's buildLine, through the game's edit() (the client's own bypasses the edit bookkeeping)
-  await one(page, 'new', 'newline', null, () => page.evaluate(async (PTS) => {
-    const tw = window.tw, { edit } = await import('/src/game/world.ts');
-    const xy = PTS.map(([lng, lat]) => { const p = tw.lngLatToPack(lng, lat); return [p.x, p.y]; });
-    const near = (p) => { let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p[0], n.y - p[1]); if (d < bd) { bd = d; best = n.id; } } return best; };
-    const pause = (ms) => new Promise((d) => setTimeout(d, ms));
-    await edit({ op: 'route', from: { kind: 'free', x: xy[0][0], y: xy[0][1], level: -1 }, to: { kind: 'free', x: xy[1][0], y: xy[1][1], level: -1 }, pis: [], tracks: 2 });
-    for (let k = 2; k < xy.length; k++) { await pause(300); await edit({ op: 'route', from: { kind: 'node', node: near(xy[k - 1]) }, to: { kind: 'free', x: xy[k][0], y: xy[k][1], level: -1 }, pis: [], tracks: 2 }); }
-    await pause(500);
-    for (const p of xy) { await edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name: '' }); await pause(200); }
-    await edit({ op: 'constructAll' });
-    await pause(500);
-    const r = await edit({ op: 'addLine', stops: xy.map(near), name: 'Check', colour: '#0a7d3b' });
-    if (r?.line !== undefined) await edit({ op: 'setTrainCount', line: r.line, trains: [6, 4, 3] });
-  }, pts));
-  const id = await page.evaluate(() => window.tw.world.value.save.lines[0]?.id);
-  const num = await page.evaluate(() => window.tw.world.value.save.lines[0]?.num);
+  await one(page, 'new', 'newline', null, async () => {
+    const r = await buildLine(page, pts, { trains: [6, 4, 3], editNote: true });
+    if (!r?.ok) throw Error(JSON.stringify(r));
+    const status = await page.evaluate(() => {
+      const w = window.tw.world.value;
+      return w.lineStats[w.save.lines[0]?.id]?.status;
+    });
+    if (status !== 'running') throw Error(`New line is ${status}`);
+  });
+  const { id, num } = await page.evaluate(() => window.tw.world.value.save.lines[0]);
   const trains = await one(page, 'new', 'trains', id, () => page.evaluate(async (num) => (await import('/src/game/world.ts')).edit({ op: 'setTrainCount', line: num, trains: [12, 8, 4] }), num));
   await undoBack(page, 'new', 'trains', id, trains);
   await one(page, 'new', 'stops', id, () => page.evaluate(async () => {

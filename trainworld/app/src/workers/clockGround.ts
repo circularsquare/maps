@@ -1,18 +1,20 @@
 // The ground the model needs, fetched on demand: water masks, terrain classes, street speeds, the world's water, road crossings, and the masks an edit or a load waits for (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { NEW_GAME_FRAME, zoneBox, zonesTouching } from "../game/cities";
+import { zoneBox, zonesTouching } from "../game/cities";
 import { blockFile, indexHas, parseBlockIndex, type BlockIndex } from "../game/terrainBlocks";
-import { M_PER_DEG, makeFrame } from "../game/frame";
+import { M_PER_DEG } from "../game/frame";
 import { fetchRange, packHeader } from "./rangeFetch";
 import { groundFetch } from "./patientFetch";
-import { trackFrameKind, SAVE_DAMAGED } from "./saveFile";
+import { isMercTrack, SAVE_DAMAGED } from "./saveFile";
 import { RoadFeed } from "./roadFeed";
 import { scheduleSnapshot } from "./clockDemand";
 import { sendStateOutside, stale } from "./clockFollowUp";
 import { patchOutside } from "./clockPatch";
-import { cs, send, syncFrame } from "./clockState";
-import { EDGE_COL, EDGE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
+import { cs, send } from "./clockState";
+import { EDGE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
+import { rebuildArgs } from "./clockEdits";
+import type { EditOp } from "./protocol";
 import type { WaterDepth } from "./lineProfile";
 
 // ---------------------------------------------------------------- water masks on demand (T-302)
@@ -354,17 +356,17 @@ function retryGroundLater() {
 function retryGround() {
   if (!cs.api) return;
   // (T-4072: and the loaded track's, whose masks a load no longer waits on for long)
-  const lines = blueprintPolylines();
-  const blueprintZones = zonesOfPoints(lines.flat());
+  const need = blueprintGroundNeed();
+  const blueprintZones = need?.zones ?? [];
   const wantedZones = new Set([...groundState.viewZones, ...loadZones, ...blueprintZones]);
   // a block under any live edge is still needed, not just the blueprint's: its Built figure waits for it
-  const wantedBlocks = new Set<number>([...groundState.viewBlocks, ...cs.api.terrain_blocks_under(false)]);
+  const wantedBlocks = new Set<number>([...groundState.viewBlocks, ...cs.api.terrain_blocks_under()]);
   const needed = (k: string) => (k[0] === "t" ? wantedBlocks.has(Number(k.slice(2))) : k[0] === "w" && k[1] === ":" ? wantedZones.has(k.slice(2)) : true);
   for (const k of [...groundFailed]) if (!needed(k)) groundFailed.delete(k);
   sendGround();
   if (!groundFailed.size) groundWait = 0;
   else retryFailedGround();
-  if (estimateOwed) watchBlueprintGround(blueprintGroundNeed(lines, blueprintZones));
+  if (estimateOwed) watchBlueprintGround(need);
 }
 
 function retryFailedGround() {
@@ -490,15 +492,11 @@ export function worldWaterIntoModel(): Promise<void> {
   }, () => {});
 }
 
-/** World x, y of every constructible (unbuilt, switched-on) blueprint edge's drawn polyline, one array per edge. */
 export function blueprintPolylines(): number[][] {
   const a = cs.api!;
   const out: number[][] = [];
-  const off = new Set(a.off_edges());
-  const ei = a.edges_info();
-  for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
-    if (ei[i + EDGE_COL.built] === 1 || off.has(ei[i])) continue;
-    const r = a.edge_render(ei[i]);
+  for (const id of a.ground_edges()) {
+    const r = a.edge_render(id);
     const xy: number[] = [];
     for (let k = 0; k + 2 < r.length; k += 3) xy.push(r[k], r[k + 1]);
     out.push(xy);
@@ -513,36 +511,64 @@ const GROUND_CHECK_MS = 1_000;
 const within = (p: Promise<unknown>, until: number) =>
   Promise.race([p.then(() => {}), new Promise<void>((r) => setTimeout(r, Math.max(0, until - performance.now())))]);
 
-interface BlueprintGround { zones: string[]; roads: number[] }
+interface BlueprintGround { zones: string[]; roads: number[]; blocks: Float64Array }
 
-function blueprintGroundNeed(lines = blueprintPolylines(), zones = zonesOfPoints(lines.flat())): BlueprintGround | null {
-  return lines.length ? { zones, roads: roadKeys(lines) } : null;
+function blueprintGroundNeed(data = cs.api!.blueprint_ground()): BlueprintGround | null {
+  const blocks = data.subarray(1, 1 + data[0]);
+  let at = 1 + blocks.length;
+  const points = () => {
+    const n = data[at++];
+    const xy = data.subarray(at, at + 2 * n);
+    at += xy.length;
+    return xy;
+  };
+  const water = Array.from(points());
+  const lines: Float64Array[] = [];
+  while (at < data.length) {
+    const line = points();
+    lines.push(line);
+    for (const x of line) water.push(x);
+  }
+  return water.length ? { zones: zonesOfPoints(water), roads: roadKeys(lines), blocks } : null;
 }
 
-async function fetchBlueprintGround({ zones, roads }: BlueprintGround) {
+async function fetchBlueprintGround({ zones, roads, blocks }: BlueprintGround) {
   const masks = zones.filter((id) => !masksIn.has(id));
-  await Promise.all([worldWaterIntoModel(), terrainIndexIntoModel(), masks.length ? ensureMasks(masks) : null, roadFeed.ensure(roads)]);
-  // Only the index tells the model which blocks along a long edge exist.
-  if (groundState.terrainIndexIn && cs.api) await ensureBlocks(cs.api.terrain_blocks_under(true));
+  await Promise.all([worldWaterIntoModel(), blocks.length ? terrainIndexIntoModel() : null, masks.length ? ensureMasks(masks) : null, roadFeed.ensure(roads)]);
+  if (blocks.length) await ensureBlocks(blocks);
 }
 
-function blueprintGroundMissing({ zones, roads }: BlueprintGround): string | null {
-  if (!groundState.worldWaterIn || !groundState.terrainIndexIn || zones.some((id) => !masksIn.has(id))) return "TerrainMissing";
-  if (cs.api!.terrain_blocks_under(true).some((k) => !blocksIn.has(k))) return "TerrainMissing";
-  return roadFeed.missing(roads) ? "RoadsMissing" : null;
-}
-
-function blueprintGroundLeft({ zones, roads }: BlueprintGround): number {
-  let n = roadFeed.missing(roads);
-  if (!groundState.worldWaterIn) n++;
-  if (!groundState.terrainIndexIn) n++;
+function missingTerrain({ zones, blocks }: BlueprintGround): number {
+  let n = groundState.worldWaterIn ? 0 : 1;
   for (const id of zones) if (!masksIn.has(id)) n++;
-  for (const k of cs.api!.terrain_blocks_under(true)) if (!blocksIn.has(k)) n++;
+  if (blocks.length && !groundState.terrainIndexIn) return n + 1;
+  for (const k of blocks) if (blockListed(k) && !blocksIn.has(k)) n++;
   return n;
 }
 
-export async function groundForBlueprint(): Promise<string | null> {
-  const need = blueprintGroundNeed();
+function blueprintGroundMissing(need: BlueprintGround): string | null {
+  if (missingTerrain(need)) return "TerrainMissing";
+  return roadFeed.missing(need.roads) ? "RoadsMissing" : null;
+}
+
+function blueprintGroundLeft(need: BlueprintGround): number {
+  return missingTerrain(need) + roadFeed.missing(need.roads);
+}
+
+export function groundForBlueprint(op: EditOp): Promise<string | null> | undefined {
+  const a = cs.api!;
+  switch (op.op) {
+    case "constructAll": return waitForGround(a.blueprint_ground());
+    case "construct": return waitForGround(a.selection_ground(Uint32Array.from(op.edges), Uint32Array.from(op.stations)));
+    case "constructLine": return waitForGround(a.line_ground(op.line));
+    case "constructMoveGroup": return waitForGround(a.move_group_ground(op.root));
+    case "rebuild": return waitForGround(a.rebuild_ground(...rebuildArgs(op)));
+    default: return undefined;
+  }
+}
+
+async function waitForGround(data: Float64Array): Promise<string | null> {
+  const need = blueprintGroundNeed(data);
   if (!need) return null;
   let left = blueprintGroundLeft(need);
   if (!left) return null;
@@ -577,14 +603,14 @@ function finishEstimate(need: BlueprintGround | null) {
 
 function watchBlueprintGround(need: BlueprintGround | null) {
   if (!need) return finishEstimate(null);
-  // Fetches are shared, so a new blueprint can finish before an old one's slow tiles.
+  // Any completed selection invalidates the estimated quotes. Another one may still be downloading.
   void fetchBlueprintGround(need).catch(() => {}).then(() => {
-    if (estimateOwed && cs.api) finishEstimate(blueprintGroundNeed());
+    if (estimateOwed && cs.api) finishEstimate(need);
   });
 }
 
-export function quoteGroundIn(): boolean {
-  const need = blueprintGroundNeed();
+export function quoteGroundIn(data?: Float64Array): boolean {
+  const need = blueprintGroundNeed(data);
   if (!need || !blueprintGroundMissing(need)) return true;
   estimateOwed = true;
   watchBlueprintGround(need);
@@ -750,14 +776,11 @@ async function loadMasks(ids: string[]) {
  * `masksForLoaded` still catches a zone only the drawn curves reach. */
 async function masksBeforeLoad(net: Uint8Array) {
   askedAtLoad = new Set();
-  if (trackFrameKind(net) !== NEW_GAME_FRAME.kind) return;
+  if (!isMercTrack(net)) return;
   const pts = TrackApi.save_points(net), busPts = TrackApi.save_bus_points(net);
   if (!pts.length && !busPts.length) return; // undecodable: the load says so (T-4260: a save of bus lines alone has no rail points)
-  const shown = cs.frame;
-  cs.frame = makeFrame(NEW_GAME_FRAME);
   const missing = zonesOfPoints(pts).filter((id) => !masksIn.has(id));
   const streets = zonesOfPoints(busPts).filter((id) => !streetsIn.has(id));
-  cs.frame = shown;
   if (!missing.length && !streets.length) return;
   for (const id of missing) askedAtLoad.add(id);
   const speeds = ensureStreets(streets);
@@ -769,9 +792,9 @@ async function masksBeforeLoad(net: Uint8Array) {
 }
 
 /** T-1447: before a clip is pasted, the masks of the zones its track meets, as any edit's (a clip in another frame is
- * refused by the paste). */
+ * converted to Mercator before pasting). */
 export async function masksForClip(net: Uint8Array) {
-  if (trackFrameKind(net) !== cs.frame.kind) return;
+  if (!isMercTrack(net)) return;
   const missing = zonesOfPoints(TrackApi.save_points(net)).filter((id) => !masksIn.has(id));
   if (missing.length) await loadMasks(missing);
 }
@@ -802,7 +825,6 @@ export async function openNetwork(net: Uint8Array, level?: number) {
  * it lands, or fetched again by `retryGround`. */
 async function masksForLoaded() {
   const a = cs.api!;
-  syncFrame();
   const xy: number[] = [];
   const ni = a.nodes_info();
   for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) xy.push(ni[i + NODE_COL.x], ni[i + NODE_COL.y]);
@@ -812,7 +834,7 @@ async function masksForLoaded() {
     for (let k = 0; k + 2 < r.length; k += 3) xy.push(r[k], r[k + 1]);
   }
   // T-1577: the street speeds under the bus routes (their points are no track), in before the load unless a fetch
-  // failed or the save was in another frame; T-2499: waited for, so the load's network is the save's alone (its
+  // failed; T-2499: waited for, so the load's network is the save's alone (its
   // buses timed on them), not whichever fetch won
   const bus: number[] = [];
   for (const id of a.bus_lines()) {

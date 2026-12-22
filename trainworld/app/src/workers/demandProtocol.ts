@@ -1,6 +1,5 @@
 import type { CityId } from "../game/cities";
 import type { CorridorBook, CorridorRows } from "../game/demand";
-import type { FrameSpec } from "../game/frame";
 import type { FareArea } from "../game/fareCurve";
 import type { AttractionPoints } from "../game/attractions";
 import { PERIODS } from "../game/periods";
@@ -29,9 +28,7 @@ export const EARLY_ROUND = 2;
  * into the snapshot's station list; lines are in the snapshot's order.
  */
 export interface DemandNetwork {
-  /** the world frame of `stXY` (T-125): the loaded game's */
-  frame: FrameSpec;
-  /** x, y per station in that frame; each pack receives a copy in its own frame */
+  /** x, y per station in world metres; each pack receives a copy in its own frame */
   stXY: Float32Array;
   /** each station's complex (T-161, `DemandApi.set_complexes`): equal numbers are one complex */
   complex: Uint32Array;
@@ -113,15 +110,13 @@ export interface DemandNetwork {
   /** T-3978 (`DemandApi.set_islands`): per route node as `hopKm`, its island platform id (0 for none); absent: none */
   islands?: Uint32Array;
   /** T-1464 (`DemandApi.set_bus`): per stop (parallel to `stops`) the points of its stretch of
-   * bus route, 0 for none, and their x, y after one another in `frame`; absent with no buses */
+   * bus route, 0 for none, and their x, y after one another in world metres; absent with no buses */
   catchN?: Uint32Array;
   catchXY?: Float32Array;
-  /** T-2196 (`EverydayApi.set_ferry`): 1 for each ferry line, 0 for the rest; absent with none */
+  /** T-2196, T-3888 (`EverydayApi.set_ferry`, `set_stairs`): 1 for each ferry line (whose trips pay no stairs), 0 for the rest; absent with none */
   ferry?: Uint8Array;
   /** T-2926 (`DemandApi.set_tram_lines`): 1 for each tram line, 0 for the rest; absent with none */
   tram?: Uint8Array;
-  /** T-3888 (`set_stairs`): 1 for each ferry line, whose trips pay no stairs; absent with none */
-  pierLines?: Uint8Array;
   /** T-4041 (`set_stairs`): per stop (as `stops`), 1 at a tram stop on the street, where a trip pays no boarding cost; absent with none */
   streetStops?: Uint8Array;
 }
@@ -280,15 +275,9 @@ export type ToDemand =
       later?: number;
       /** T-327: start each crowding round only once `go` allows it */
       barrier?: boolean;
-      /** T-326 `?perfOff=clusters`: solve the network as one cluster */
-      whole?: boolean;
-      /** T-409 `?perfOff=oneMarket`: the market's zones as one, so its clusters merge through it */
+      /** T-409: the market's zones as one, so its clusters merge through it */
       oneMarket?: boolean;
-      /** T-756 `?perfOff=reach`: every population on its whole cluster, not its reach */
-      wide?: boolean;
-      /** T-780, T-874 `?perfOff=chunks`: the market and the commutes solve every zone pair, none sampled */
-      exactMarket?: boolean;
-      /** T-124 `?perfOff=periods`: a cluster solved solves every period, none kept */
+      /** T-124: a cluster solved solves every period, none kept */
       fresh?: boolean;
       /** T-393: the city in view: its cluster is solved first */
       first?: CityId;
@@ -303,20 +292,14 @@ export type ToDemand =
       /** T-2045: the focus pool's solve of `only`: kept once solved, though its free flow was
        * estimated (no whole solve ever reuses it there), so its zone answers after the next solve */
       keep?: boolean;
-      /** T-1538 `?perfOff=estimate`: no period's first figures estimated from another's */
-      exact0?: boolean;
       /** T-1543: this solving worker's part k of n: a free-flow round shown before it is solved (a
        * rough solve's, the zone in view's preview after an edit) is one period solved in n parts of
        * its origins, every period estimated from each part, sent as `result`s with `part` that the
        * page adds up */
       part?: [number, number];
-      /** T-1862 `?perfOff=noise`: a cluster keeps its result only on exactly the network it solved */
+      /** T-1862: a cluster keeps its result only on exactly the network it solved */
       exactKeep?: boolean;
-      /** T-2624 `?perfOff=steps`: a local result's periods sent together once all are solved, not each as it ends */
-      oneSend?: boolean;
-      /** T-2624 `?perfOff=wholeSteps`: an edit's whole solve of the zone in view's cluster round after round, not period after period */
-      roundFirst?: boolean;
-      /** T-2624: no free-flow preview after the edit (`?perfOff=preview` sends one): every line has the stops the shown
+      /** T-2624: no free-flow preview after the edit: every line has the stops the shown
        * figures were solved on, so the page would take nothing from it */
       noPreview?: boolean;
       /** T-3512, dev `?localShare=a,b`: solving worker i's own `LOCAL_SHARE_MAX`, so two workers can be
@@ -336,7 +319,7 @@ export type ToDemand =
       /** T-4220 stage 4, a focus worker: a side job, the zones `aside` plans fresh for `net` against the figures on screen
        * (the snapshot of generation `gen`, `shown` when the worker does not hold it; `cities` as `aside`'s) solved here
        * in the periods it solves, each period's `result` sent as it ends (`cluster.aside`), then the fresh zones' `sums`
-       * and `asideDone`. Of the other fields it takes `version`, `net`, `ids`, `rounds`, `fresh` and `exactMarket` */
+       * and `asideDone`. Of the other fields it takes `version`, `net`, `ids` and `rounds` */
       aside?: { gen: number; cities: CityId[]; shown?: AsideShown } }
   /** T-327: every worker has finished `round - 1` of `version`, so this worker may start `round`.
    * A worker ahead waits at the boundary holding its last round, so every worker holds the round
@@ -373,8 +356,8 @@ export type ToDemand =
   | Loads
   /** T-4220 stage 3, a focus worker: plan a side job for `net` (the newest network) against the figures on screen,
    * answered by `asidePlan`. `cities`: the zones the main pool's solve of `net` covers, in the registry's order; `gen`:
-   * the snapshot's (`shown`, sent when the worker does not hold that generation); `fresh` as `solve.fresh` */
-  | { kind: "aside"; version: number; net: DemandNetwork; ids: { lines: string[]; stations: string[] }; rounds: number; cities: CityId[]; gen: number; shown?: AsideShown; fresh?: boolean }
+   * the snapshot's (`shown`, sent when the worker does not hold that generation) */
+  | { kind: "aside"; version: number; net: DemandNetwork; ids: { lines: string[]; stations: string[] }; rounds: number; cities: CityId[]; gen: number; shown?: AsideShown }
   | Zones
   | Facts
   // Queries for the demand views (T-078, notes/T-078.md, `QUERY_KINDS`), answered between periods.
@@ -384,9 +367,8 @@ export type ToDemand =
   // average day, T-464, T-262). A question that reads the periods' state may also carry `wait`
   // (T-327): if this worker has not yet reached `round` of `version`, it is answered as soon as it
   // has, just before that round's last `result`.
-  /** the city's cells and zones (static; any worker); `frame`: the world frame the answer's
-   * coordinates are wanted in (T-125) */
-  | { kind: "cells"; id: number; city: CityId; frame: FrameSpec }
+  /** the city's cells and zones (static; any worker) in world metres */
+  | { kind: "cells"; id: number; city: CityId }
   /** rail trips by subzone over this worker's periods (`DemandApi.sub_sums`) */
   | { kind: "subSums"; id: number; city: CityId; version: number; round: number }
   /** commuters a day per cell by mode from every worker's `subSums` added up (one worker) */
@@ -521,13 +503,11 @@ export type FromDemand =
        * then each one's reach: its sensitivity-weighted mean trip km over its rider-weighted one */
       fareSense?: [number, number, number, number];
       citySummary: Record<CityId, number[]>;
-      /** T-260: per city, trips, rail trips and walked trips of each purpose (`parts.keys` order,
-       * the market's longer trips left out), so a weekend's split can be worked out */
+      /** T-260: per city, a row for each purpose (`parts.keys` order, the market's longer trips left out): trips, by
+       * rail, walking, no way, so a weekend's split can be worked out */
       cityParts?: Record<CityId, number[]>;
       intercitySummary: number[];
-      /** T-276: IntercityApi.part_summary(): longer trips and rail, then commute legs between
-       * zones and rail (both in `intercitySummary`), then (T-1175) everyday legs across a zone
-       * line, their rail and walking legs, and their walking legs with no rail */
+      /** `cityParts`' rows for the market, every one of `PURPOSE_KEYS`: `IntercityApi.part_summary()` */
       intercityParts?: number[];
       /** T-1008: the market's corridor table this result's corridors are of (`CorridorBook.key`);
        * its book rides along the first time this worker sends its key (T-2136) */
@@ -540,8 +520,8 @@ export type FromDemand =
       corridorRail?: Float64Array;
       /** T-378: per place, its longer trips in the period with places that have no zone, each way */
       elsewhere?: number[];
-      /** T-3503: the everyday outings across a zone line with another place in the period, four
-       * numbers a place with any: place, legs with an end there, rail legs, walking legs */
+      /** T-3503: the everyday outings across a zone line with another place in the period, by place and purpose with any:
+       * the place, the purpose (`PURPOSE_KEYS` index), then its row as `cityParts`' */
       everydayPlaces?: number[];
       /** per route node (line by line, run 0 stops then run 1 stops): riders in the period */
       seg: Float32Array;
@@ -553,12 +533,9 @@ export type FromDemand =
       arrive?: Float32Array;
       /** busiest-hour load on the segment leaving the node, share of crush capacity */
       loadOfCrush: Float32Array;
-      /** per route node, US$ in the period: the fare curve's extra on the trips first boarding there
-       * (T-1143, the sims' `fare_extra`; all 0 for a straight line) */
+      /** Distance and zone adjustments after the trip limit, plus transfer fares, US$ per period. */
       fareX?: Float32Array;
-      /** T-3578: per route node, US$ in the period: what the lines' own multiples add past one base (below 0
-       * under 1), on the km ridden (the sims' `base_extra`); all 0 while no line has one. Income adds it to the base
-       * fares it shares out (game/money.ts `baseTrips`), not to any line */
+      /** Line multiples and the trip limit adjust the shared base pool, US$ per period. */
       baseX?: Float32Array;
       /** riders boarding at each route node after changing lines in the period, every purpose
        * (T-1530, the sims' `transfers_in`), one block of route nodes per kind of day
@@ -661,7 +638,7 @@ export type FromDemand =
       viewGapLeft: [number, number];
     }
   /** `localHeld` (T-2188): a cluster here holds a period from a local solve no whole solve has replaced since;
-   * `unitMs` (T-3373 B stage 8): measured pass ms per period for each unit this worker solved (-1 for periods not solved here) */
+   * `unitMs` (T-3373 B stage 8): measured pass ms per period for each unit this worker solved (-1 for periods not solved or not timed here) */
   | { kind: "done"; version: number; memBytes: number; heap?: Heap; clusters?: [number, number]; periods?: [number, number]; local?: CityId[]; localHeld?: boolean; unitMs?: Record<string, number[]> }
   /** T-4220 (`solve.snap`): what this worker holds of the figures on screen, before the whole solve sets any of it up */
   | { kind: "shown"; version: number; snap: Snapshot }

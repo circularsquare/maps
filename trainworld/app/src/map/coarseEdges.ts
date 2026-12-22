@@ -115,20 +115,19 @@ export class CoarseEdges {
     return true;
   }
 
-  /** One feature per coarse zone with the lines it draws (property `id`), none for `focused` or for a zone not
-   * drawn coarse; only the zones in `only` when given. Features of zones left out are forgotten. */
-  lines(focused: string, only?: Set<string>): Feature<MultiLineString>[] {
+  /** One feature per coarse zone in `only` with the lines it draws (property `id`), none for `focused` or for a zone not
+   * drawn coarse. Features of zones left out are forgotten. */
+  lines(focused: string, only: Set<string>): Feature<MultiLineString>[] {
     this.setFocus(focused);
     const out: Feature<MultiLineString>[] = [], ids = this.p.ids;
-    if (only) for (const k of this.drawn.keys()) if (!only.has(ids[k])) this.drawn.delete(k);
-    const one = (k: number) => {
-      if (!this.active[k] || k === this.focus) return;
+    for (const k of this.drawn.keys()) if (!only.has(ids[k])) this.drawn.delete(k);
+    for (const id of only) {
+      const k = this.index.get(id);
+      if (k === undefined || !this.active[k] || k === this.focus) continue;
       let f = this.drawn.get(k);
       if (f === undefined) this.drawn.set(k, (f = this.zoneLines(k)));
       if (f) out.push(f);
-    };
-    if (only) for (const id of only) { const k = this.index.get(id); if (k !== undefined) one(k); }
-    else for (let k = 0; k < ids.length; k++) one(k);
+    }
     return out;
   }
 

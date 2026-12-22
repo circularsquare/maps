@@ -16,18 +16,23 @@ export const PROFILES_PER_RUN = SLOTS * PROFILE_VARS;
 export const PROFILES_PER_LINE = 2 * PROFILES_PER_RUN;
 /** `profile_meta` floats per line. */
 export const META_PER_LINE = PROFILES_PER_LINE * 4;
-/** A trip time within this of a profile phase's start is in that phase, s: networkEval.ts `phaseAt` and the train shader's
- * search (rendererShaders.ts POS_GLSL `trainDist`). The shader works trip time out in float32, off by up to about 2.5
+/** A trip time within this of a profile phase's start is in that phase, s: trainEval.ts `phaseAt` and `TRAIN_EVAL_GLSL`
+ * (`trainDist`). The shader works trip time out in float32, off by up to about 2.5
  * float32 steps of its largest operand: 2^-9 s below 2^15 s (9 h), 2^-8 s up to 2^16 s (18 h), so under 0.01 s. A train
  * the guard holds at a jump (a turn's zero stand, whose far side starts the instant its braking ends) then lands on the
  * far side every frame instead of flipping between the two; a moving train changes phase this much early, which nobody
- * can see. Here, in a module importing nothing, because networkEval.ts and rendererShaders.ts import each other. */
+ * can see. Kept in a module importing nothing so `trainEval.ts`, `terminalBays.ts`, and `rendererShaders.ts` stay acyclic. */
 export const PHASE_EPS_S = 1 / 32;
 /** Allow for the same float32 rounding at both ends of a trip. */
 export const TRAIN_TIME_EPS_S = 0.01;
 /** As in trainDist, a train may stand past its run until its next departure. */
 export function tripDrawn(tau: number, duration = Infinity, time = Infinity, end = -Infinity) {
   return tau >= -TRAIN_TIME_EPS_S && (tau <= duration + TRAIN_TIME_EPS_S || time <= end + TRAIN_TIME_EPS_S);
+}
+/** Seconds into a profile's trip when its last phase stops (`t + v / -a` when braking, else `t`). */
+export function phaseArriveS(phases: ArrayLike<number>, first: number, count: number): number {
+  const k = (first + count - 1) * 4, t = phases[k], v = phases[k + 2], a = phases[k + 3];
+  return a < 0 ? t + v / -a : t;
 }
 /** The slot each row (high, medium, low) is kept in on a line of three rows: the sim's `ROW_SLOT`. */
 export const ROW_SLOT = [0, 3, 4] as const;
@@ -52,6 +57,24 @@ export function tripsByLine(trips: Float32Array) {
   const index = { offsets, indices };
   byLine.set(trips, index);
   return index;
+}
+
+/** One number per profile and departure (s), which name a trip. */
+export const tripKey = (profile: number, dep: number): number => profile * 2 ** 32 + Math.round(dep * 100);
+
+const byTrip = new WeakMap<Float32Array, Map<number, number>>();
+
+/** The row of the trip that trip `i`'s train runs next, or -1 when it leaves service or that trip is in a later hour.
+ * The sim pairs them (`Service::hand_over`): `nexts` holds the next trip's profile, and it leaves at `ends`. */
+export function nextTrip(trips: Float32Array, ends: Float32Array | null, nexts: Float32Array | null, i: number): number {
+  if (!ends || !nexts || Number.isNaN(nexts[i])) return -1;
+  let index = byTrip.get(trips);
+  if (!index) {
+    index = new Map();
+    for (let k = 0; k < trips.length / 2; k++) index.set(tripKey(trips[k * 2], trips[k * 2 + 1]), k);
+    byTrip.set(trips, index);
+  }
+  return index.get(tripKey(nexts[i], ends[i])) ?? -1;
 }
 
 export const profileRun = (p: number): number => Math.floor(p / PROFILES_PER_RUN) % 2;

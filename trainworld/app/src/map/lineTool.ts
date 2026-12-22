@@ -12,14 +12,13 @@ import { clickWorld } from "./clickMap";
 import { edit, queueStopEdit, refusalText, say, sendStopEdit } from "../game/world";
 import { gameStamp, type EditAnswer } from "../workers/clockClient";
 import type { EditOp } from "../workers/protocol";
-import { railHit, slotLines } from "./trackStrokes";
+import { slotLines } from "./trackStrokes";
 import { ANY_PLACE } from "./stopCircleLayout";
 import { type StopTier } from "./stopMarkers";
 import { nearestOn } from "./stationSnap";
 import { touchInput } from "./touch";
 import { guessRow, settleRow } from "../game/stopRowGuess";
-import { TRACK_EDGE_PX } from "./toolParts";
-import { edgeById } from "./trackSnap";
+import { edgeById, railAt, railReach } from "./trackSnap";
 import { hoverPath } from "./lineToolAhead";
 import { clearXoHover, xoAt } from "./xoDrop";
 import type { Tools } from "./tools";
@@ -124,15 +123,15 @@ export function trackPoint(tk: Tools, px: number, py: number, skipBusways = fals
   if (!w || !n || !at) return null;
   // each track as drawn, within the pointer's usual reach of it (`snap` measures from a piece's centre line, which an
   // outer track of 3 or 4 is further than that from)
-  const unit = at[2] / 1.25, laneOffPx = tk.overlay.renderer.laneOffPx;
-  const reach = (TRACK_EDGE_PX + laneOffPx) * at[2] + edgePad(n);
+  const unit = at[2] / 1.25, rnd = tk.overlay.renderer;
+  const reach = railReach(rnd) * at[2] + edgePad(n);
   const byId = edgeById(tk, w);
   let best = Infinity, hit: { edge: number; slot: number; at: number } | null = null;
   for (const { edge } of edgesNear(n, at[0], at[1], reach) ?? [...n.edgePts.keys()].map((edge) => ({ edge }))) {
     const e = byId.get(edge), pts = n.edgePts.get(edge);
     if (!e || (skipBusways && e.kind === 4) || !pts || pts.length < 6) continue;
-    const r = railHit(pts, e, at[0], at[1], unit, laneOffPx);
-    if (!r || r.px > TRACK_EDGE_PX || r.px >= best) continue;
+    const r = railAt(rnd, pts, e, at[0], at[1], unit);
+    if (!r || r.px >= best) continue;
     best = r.px;
     const lines = e.tracks >= 2 ? slotLines(pts, e) : [pts];
     let slot = Math.min(r.slot, lines.length - 1);

@@ -62,6 +62,17 @@ impl Capacity {
         self.lim.borrow().by_line.get(l as usize).cloned().unwrap_or_default()
     }
 
+    /// Whether line `l` shares any merge resource (`wire_kind == 12`) with another line.
+    pub fn shares_merge(&self, net: &Network, l: u32) -> bool {
+        self.ensure_index(net.line_count());
+        let ix = self.lim.borrow();
+        let Some(rs) = ix.by_line.get(l as usize) else { return false };
+        rs.iter().any(|&r| {
+            let r = r as usize;
+            self.wire_kind(r) == 12 && self.users_of(r).iter().any(|u| u.line != l)
+        })
+    }
+
     pub(crate) fn ensure_index(&self, n: usize) {
         let mut ix = self.lim.borrow_mut();
         if ix.built && ix.by_line.len() == n {
@@ -138,6 +149,31 @@ impl Capacity {
         out
     }
 
+    /// Per level, the most trains an hour line `l` could run with its track to itself, and the resource that sets it:
+    /// `line_limits_lone` with no other line's trains. A crossing or junction counts only where the line meets its own
+    /// trains there.
+    pub(crate) fn line_own_limits(&self, net: &Network, l: u32, lone: bool) -> [(f64, u32); SLOTS] {
+        self.ensure_index(net.line_count());
+        let ix = self.lim.borrow();
+        let mut out = [(f64::INFINITY, u32::MAX); SLOTS];
+        for &r in ix.by_line.get(l as usize).into_iter().flatten() {
+            let kind = self.res[r as usize].kind;
+            let us: Vec<User> = self.users_of(r as usize).iter().copied().filter(|u| u.line == l).collect();
+            let on = sides(&us, kind, |_| 1.0);
+            if !us.iter().any(|u| self.caps(r as usize, u) && on[u.owner as usize]) {
+                continue;
+            }
+            for lev in net.slots() {
+                let occ: f64 = us.iter().map(|u| if lone { occ_at(net, &us, kind == ResKind::SingleTrack, u, lev) } else { u.occ }).sum();
+                let most = 3600.0 / occ;
+                if occ > 0.0 && most < out[lev].0 {
+                    out[lev] = (most, r);
+                }
+            }
+        }
+        out
+    }
+
     pub(crate) fn limits_kept(&self, net: &Network, n: usize) -> Vec<[(f64, u32); SLOTS]> {
         let mut ix = self.lim.borrow_mut();
         let slots: [bool; SLOTS] = std::array::from_fn(|s| net.slot_worked(s));
@@ -190,6 +226,48 @@ impl Capacity {
             }
         }
         ix.most.clone()
+    }
+
+    /// Per line and level, its fullest limiting resource: (utilisation, resource), or (0, MAX).
+    pub fn bottlenecks(&self, lines: usize) -> Vec<[(f64, u32); SLOTS]> {
+        self.bottlenecks_of(lines, &(0..lines as u32).collect::<Vec<_>>())
+    }
+
+    /// `bottlenecks` of the lines `want`; every other line reads (0, MAX).
+    pub fn bottlenecks_of(&self, lines: usize, want: &[u32]) -> Vec<[(f64, u32); SLOTS]> {
+        let asked = line_flags(lines, want);
+        self.read_lines(want, |rs| {
+            let mut out = vec![[(0.0, u32::MAX); SLOTS]; lines];
+            for r in rs.iter().map(|&r| r as usize).filter(|&r| self.limits(r)) {
+                for u in self.users_of(r).iter().filter(|u| asked[u.line as usize] && self.caps(r, u)) {
+                    let b = &mut out[u.line as usize];
+                    for lev in (0..SLOTS).filter(|&s| self.worked[s]) {
+                        if self.rho[r][lev] > b[lev].0 {
+                            b[lev] = (self.rho[r][lev], r as u32);
+                        }
+                    }
+                }
+            }
+            out
+        })
+    }
+
+    /// `line_limits_lone` of the lines `want`; every other line reads (infinity, MAX).
+    pub fn line_limits_of(&self, net: &Network, lone: bool, want: &[u32]) -> Vec<[(f64, u32); SLOTS]> {
+        let asked = line_flags(net.line_count(), want);
+        let mut out = vec![[(f64::INFINITY, u32::MAX); SLOTS]; asked.len()];
+        self.each_limit_of(net, lone, want, |l, lev, most, r| {
+            let b = &mut out[l as usize][lev];
+            if asked[l as usize] && most < b.0 {
+                *b = (most, r as u32);
+            }
+        });
+        #[cfg(test)]
+        {
+            let whole = self.line_limits_lone(net, lone);
+            assert!(want.iter().all(|&l| out[l as usize] == whole[l as usize]), "the limits of some lines differ from the whole pass");
+        }
+        out
     }
 
     /// `each_limit` over the resources of the lines `want` only (`at` gets every line of those resources).

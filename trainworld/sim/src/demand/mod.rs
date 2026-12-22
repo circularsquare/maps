@@ -8,7 +8,6 @@
 //!   station-to-station search, mode choice over subzone pairs, assignment, crowding (MSA).
 //! - `api`, `everyday` and `intercity`: the three populations the demand workers solve, commutes,
 //!   everyday outings and the regional market.
-//! - `bench`: runs the stages with timings and heap figures (`src/bin/demand_bench.rs`).
 //!
 //! Design and numbers: notes/T-005.md.
 
@@ -22,8 +21,6 @@ pub mod api;
 pub(crate) mod busmerge;
 pub mod intercity;
 pub mod everyday;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod bench;
 /// T-5451: a pack's bare walk and no-trip shares, for the pipeline's `zone_summary`; native only.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod bare_split;

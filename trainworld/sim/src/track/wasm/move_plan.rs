@@ -274,7 +274,7 @@ impl TrackApi {
     pub(super) fn add_point_move_plan(&mut self, id: u32, x: f64, y: f64) -> u32 {
         let flat = self.try_with_planned_view(true, |this| {
             let net = &this.w.net;
-            let Some(mut d) = this.editable(id) else {
+            let Some(mut d) = net.edge_data(id) else {
                 return Err(Issue::NoSuchEdge { edge: id });
             };
             let len = net.edge_len[id as usize];
@@ -408,10 +408,14 @@ impl TrackApi {
         self.run(Op::MovePlan(next))
     }
 
+    pub(super) fn move_group_ops(&self, root: u32) -> (Vec<Op>, MovePlan) {
+        self.move_plan_construct_ops(Some(&[root]), true, true)
+    }
+
     /// Construct one connected move group by its `root` id (even if switched off), together with
     /// any held platform-face changes (`face_plan`) on built stations touched by the group.
     pub fn construct_move_group(&mut self, root: u32) -> u32 {
-        let (ops, _) = self.move_plan_construct_ops(Some(&[root]), true, true);
+        let (ops, _) = self.move_group_ops(root);
         if ops.is_empty() {
             return self.refuse(Issue::NothingToConstruct);
         }
@@ -431,7 +435,7 @@ impl TrackApi {
     /// Construct cost (US$M) of a single pending move group `root`, matching `construct_move_group`.
     pub fn move_plan_group_cost(&mut self, root: u32) -> f64 {
         self.pay_owed();
-        let (ops, _) = self.move_plan_construct_ops(Some(&[root]), true, true);
+        let (ops, _) = self.move_group_ops(root);
         if ops.is_empty() {
             return 0.0;
         }
@@ -575,7 +579,7 @@ impl TrackApi {
                         offs.len() as f64,
                     ]);
                     out.extend(offs);
-                    let way = super::polylines::platform_way_in(net, piece, mid, net.platform_len(m), &net.anchor_keys(m, piece));
+                    let way = super::polylines::platform_way_in(net, piece, mid, net.platform_len(m), &net.anchor_keys(m, piece), net.over_crossovers(m));
                     out.push(way.len() as f64);
                     out.extend(way);
                 }
@@ -714,7 +718,7 @@ fn planned_spreads(net: &Network, pieces: impl Iterator<Item = u32>, stations: i
         let (cluster, res, _) = if planned {
             net.planned_spread(n)
         } else {
-            net.compute_station_spread_full(n, false)
+            net.compute_station_spread(n, crate::track::net::SpreadAsk::default())
         };
         done.extend(cluster.iter().copied());
         if let Ok(pushes) = res {

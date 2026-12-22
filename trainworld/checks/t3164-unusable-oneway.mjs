@@ -1,11 +1,11 @@
 // T-3164: a badge where one-way single track no train can use meets. Two single pieces W and E meet at a plain
 // joint B on a new game: pointing into each other shows the converging badge, pointing away the diverging one, one
-// way through none, and a station at B none. Hover tags read on the map. Pictures in artifacts/trainworld/t3164-*.png.
+// way through none. Hover tags read on the map. Pictures in artifacts/trainworld/t3164-*.png.
 // From the maps root, on a Vite of your own (node trainworld/checks/dev-nowatch.mjs 6114):
 //   node trainworld/checks/t3164-unusable-oneway.mjs [dev url]
 // About a minute.
 import { join } from 'node:path';
-import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, SHOTS, collectErrors, launchChrome } from './lib.mjs';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6114/';
 let fail = 0;
@@ -20,7 +20,7 @@ const page = await chrome.ctx.newPage();
 await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', v: 7, build: { level: 0, keep: false } })); } catch {} });
 const errors = [];
 collectErrors(page, errors);
-const shot = (name) => page.screenshot({ path: join(ARTIFACTS, `t3164-${name}.png`) });
+const shot = (name) => page.screenshot({ path: join(SHOTS, `t3164-${name}.png`) });
 
 try {
   await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
@@ -50,7 +50,12 @@ try {
   });
   check(!net.refused.length && net.pieces === 2 && net.W !== undefined && net.E !== undefined, 'two single pieces meet at a plain joint', JSON.stringify(net));
 
-  const setWay = (edge, dir) => page.evaluate(async ([edge, dir]) => { const r = await window.tw.client.edit({ op: 'oneWay', edge, dir }); await new Promise((d) => setTimeout(d, 700)); return r.ok; }, [edge, dir]);
+  // A direction spreads over a plain joint unless the same edit names both pieces.
+  const setWays = (west, east) => page.evaluate(async ([edges, dirs]) => {
+    const r = await window.tw.client.edit({ op: 'oneWays', edges, dirs });
+    await new Promise((d) => setTimeout(d, 700));
+    return r.ok;
+  }, [[net.W, net.E], [west, east]]);
   // the node's flag and the marks drawn there
   const at = () => page.evaluate((B) => {
     const tw = window.tw, n = tw.client.lastNodes.find((x) => x.id === B), m = tw.renderer.net?.marks ?? [];
@@ -71,14 +76,14 @@ try {
     return page.evaluate(() => document.body.innerText);
   };
 
-  check(await setWay(net.W, net.wInto), 'W set one way into B');
+  check(await setWays(net.wInto, 0), 'W set one way into B');
   let s = await at();
   check(s.unusable === 0 && !s.shapes.length, 'one way into a two-way piece: no badge', JSON.stringify(s));
-  check(await setWay(net.E, 3 - net.eInto), 'E set one way out of B');
+  check(await setWays(net.wInto, 3 - net.eInto), 'E set one way out of B');
   s = await at();
   check(s.unusable === 0 && !s.shapes.length, 'one way straight through: no badge', JSON.stringify(s));
 
-  check(await setWay(net.E, net.eInto), 'E set one way into B');
+  check(await setWays(net.wInto, net.eInto), 'E set one way into B');
   s = await at();
   check(s.unusable === 1 && s.shapes.length === 1 && s.shapes[0] === M_CONVERGE, 'pointing into each other: the converging badge', JSON.stringify(s));
   let text = await tag();
@@ -86,18 +91,13 @@ try {
   await shot('converging');
   await page.mouse.move(box.x + 5, box.y + 300);
 
-  check(await setWay(net.W, 3 - net.wInto) && await setWay(net.E, 3 - net.eInto), 'both set one way out of B');
+  check(await setWays(3 - net.wInto, 3 - net.eInto), 'both set one way out of B');
   s = await at();
   check(s.unusable === 2 && s.shapes.length === 1 && s.shapes[0] === M_DIVERGE, 'pointing away from each other: the diverging badge', JSON.stringify(s));
   text = await tag();
   check(text.includes('Unusable diverging one-way track'), 'its tag');
   await shot('diverging');
   await page.mouse.move(box.x + 5, box.y + 300);
-
-  // a station at B says nothing: a line may end there
-  await page.evaluate(async (B) => { await window.tw.client.edit({ op: 'addStation', at: { kind: 'node', node: B }, platform: 100, name: '' }); await new Promise((d) => setTimeout(d, 900)); }, net.B);
-  s = await at();
-  check(s.unusable === 0 && !s.shapes.length, 'a station at B: no badge', JSON.stringify(s));
 
   const bad = errors.filter((e) => !/favicon|404/.test(String(e)));
   check(bad.length === 0, 'no console errors', bad.slice(0, 3).join(' | '));

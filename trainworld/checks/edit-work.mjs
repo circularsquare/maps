@@ -1,0 +1,349 @@
+// Count each NYC edit's WASM instructions and bytes copied in master and a tree, and compare. Run: node trainworld/checks/edit-work.mjs <tree|master>
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { maps } from './twpaths.mjs';
+import { corePlan, pythonExe } from './cores.mjs';
+import { readStamp, wasmMarkers } from './agent-tree.mjs';
+import { MARK, runChild } from './lib/progress.mjs';
+import { countedWasm, COUNTS_EXPORT, hasFunctionNames } from './lib/wasm-count.mjs';
+import { bundleWorker, readSaveFile, runCity } from './lib/edit-steps.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const selfFile = fileURLToPath(import.meta.url);
+const WASM_REL = path.join('trainworld', 'app', 'src', 'wasm', 'track', 'sim_bg.wasm');
+const SIM_JS_REL = path.join('trainworld', 'app', 'src', 'wasm', 'track', 'sim.js');
+const STAMP_REL = path.join('trainworld', 'app', 'src', 'wasm', '.sim-tree');
+
+function fail(msg) {
+  console.error(msg);
+  process.exit(1);
+}
+
+function git(cwd, ...args) {
+  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', windowsHide: true });
+  if (r.error) throw r.error;
+  if (r.status !== 0) throw new Error((r.stderr || r.stdout || `git ${args[0]} failed`).trim());
+  return r.stdout.trim();
+}
+
+function currentSimTree(treeArg) {
+  const cargoPy = path.join(here, '..', 'tools', 'agent_cargo.py');
+  const args = treeArg ? [cargoPy, '--tree', treeArg, 'sim-tree'] : [cargoPy, 'sim-tree'];
+  const r = spawnSync(pythonExe(), args, { cwd: maps(), encoding: 'utf8', windowsHide: true });
+  if (r.error) throw r.error;
+  if (r.status !== 0) throw new Error((r.stderr || r.stdout || 'agent_cargo.py sim-tree failed').trim());
+  return r.stdout.trim();
+}
+
+function fmtInstrs(n) {
+  const abs = Math.abs(n);
+  if (abs >= 1e9) return `${(n / 1e9).toFixed(2)}G`;
+  if (abs >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (abs >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+  return String(n);
+}
+
+function fmtBytes(n) {
+  const abs = Math.abs(n);
+  if (abs >= 1e6) return `${(n / 1e6).toFixed(1)} MB`;
+  if (abs >= 1e3) return `${(n / 1e3).toFixed(1)} KB`;
+  return `${n} B`;
+}
+
+function fmtPct(p) {
+  return p > 0 ? `+${p}%` : `${p}%`;
+}
+
+function pad(s, w, right = false) {
+  return right ? s.padStart(w) : s.padEnd(w);
+}
+
+async function runChildMode(buildDir, outFile) {
+  const realNow = performance.now.bind(performance);
+  const t0 = realNow();
+  const appDir = path.join(buildDir, 'trainworld', 'app');
+  const wasmBytes = fs.readFileSync(path.join(buildDir, WASM_REL));
+  const { wasm: instWasm, names, slotCount } = countedWasm(wasmBytes);
+  console.log(`${MARK}rewrote WASM (${slotCount - 1} fns)`);
+
+  const { mod } = await bundleWorker(appDir);
+  const { saveBytes, loadLevel } = readSaveFile(path.join(maps(), 'trainworld', 'T-007-real-nyc.save'));
+
+  // Fix performance.now before running WASM so timing calls inside sim stay deterministic.
+  Object.defineProperty(globalThis.performance, 'now', { value: () => 1000, configurable: true });
+
+  const simMod = await import(pathToFileURL(path.join(buildDir, SIM_JS_REL)).href);
+  const exports = await simMod.default({ module_or_path: instWasm });
+  const counts = new BigUint64Array(exports[COUNTS_EXPORT].buffer, 0, slotCount * 2);
+
+  const steps = [];
+  let stepIdx = 0;
+  runCity({
+    TrackApi: simMod.TrackApi,
+    saveBytes,
+    loadLevel,
+    mod,
+    busyStop: true,
+    measure: (name, fn) => {
+      counts.fill(0n);
+      fn();
+      const funcs = {};
+      let instrs = 0, bytes = 0;
+      for (let i = 1; i < slotCount; i++) {
+        const ins = Number(counts[i * 2]);
+        const byt = Number(counts[i * 2 + 1]);
+        if (ins || byt) {
+          funcs[names[i]] = [ins, byt];
+          instrs += ins;
+          bytes += byt;
+        }
+      }
+      steps.push({ name, instrs, bytes, funcs });
+      stepIdx++;
+      if (stepIdx % 20 === 0) console.log(`${MARK}step ${stepIdx} (${name})`);
+    },
+  });
+
+  const elapsedMs = Math.round(realNow() - t0);
+  fs.writeFileSync(outFile, JSON.stringify({
+    elapsedMs,
+    slotNames: names.slice(1),
+    steps,
+  }));
+}
+
+function compareRuns(base, head) {
+  if (base.steps.length !== head.steps.length) {
+    throw new Error(`Step count mismatch: master ${base.steps.length} vs tree ${head.steps.length}`);
+  }
+  const baseNames = new Set(base.slotNames);
+  const headNames = new Set(head.slotNames);
+
+  const stepDiffs = [];
+  const fnBest = new Map(); // fn -> { name, step, share, dI, dB, status }
+
+  for (let i = 0; i < base.steps.length; i++) {
+    const a = base.steps[i], b = head.steps[i];
+    if (a.name !== b.name) throw new Error(`Step name mismatch at ${i}: ${a.name} vs ${b.name}`);
+    const dI = b.instrs - a.instrs;
+    const dB = b.bytes - a.bytes;
+    const pctI = a.instrs > 0 ? Math.round((dI / a.instrs) * 100) : (b.instrs > 0 ? 100 : 0);
+    const pctB = a.bytes > 0 ? Math.round((dB / a.bytes) * 100) : (b.bytes > 0 ? 100 : 0);
+    const stepFuncs = [];
+    const fns = new Set([...Object.keys(a.funcs), ...Object.keys(b.funcs)]);
+    for (const fn of fns) {
+      const [ai, ab] = a.funcs[fn] ?? [0, 0];
+      const [bi, bb] = b.funcs[fn] ?? [0, 0];
+      const fdi = bi - ai, fdb = bb - ab;
+      if (fdi === 0 && fdb === 0) continue;
+      const status = !baseNames.has(fn) ? 'new' : !headNames.has(fn) ? 'gone' : '';
+      stepFuncs.push({
+        name: fn,
+        baseInstrs: ai, treeInstrs: bi, dI: fdi,
+        baseBytes: ab, treeBytes: bb, dB: fdb,
+        ...(status ? { status } : {}),
+      });
+      const share = a.instrs > 0 ? (fdi / a.instrs) * 100 : 0;
+      const byteShare = a.bytes > 0 ? (fdb / a.bytes) * 100 : 0;
+      const score = Math.abs(share) > 0 ? Math.abs(share) : Math.abs(byteShare) * 0.01;
+      const prev = fnBest.get(fn);
+      if (!prev || score > prev.score) {
+        fnBest.set(fn, { name: fn, step: a.name, share, dI: fdi, dB: fdb, score, status });
+      }
+    }
+    stepFuncs.sort((x, y) => Math.abs(y.dI) - Math.abs(x.dI) || Math.abs(y.dB) - Math.abs(x.dB));
+    stepDiffs.push({
+      name: a.name,
+      baseInstrs: a.instrs, treeInstrs: b.instrs, dI, pctI,
+      baseBytes: a.bytes, treeBytes: b.bytes, dB, pctB,
+      funcs: stepFuncs,
+    });
+  }
+
+  const changedSteps = stepDiffs
+    .filter((s) => s.pctI !== 0 || s.pctB !== 0)
+    .sort((x, y) => Math.max(Math.abs(y.pctI), Math.abs(y.pctB)) - Math.max(Math.abs(x.pctI), Math.abs(x.pctB)));
+
+  const lessFns = [...fnBest.values()]
+    .filter((f) => f.dI < 0 || (f.dI === 0 && f.dB < 0))
+    .sort((x, y) => x.share - y.share || x.dB - y.dB);
+  const moreFns = [...fnBest.values()]
+    .filter((f) => f.dI > 0 || (f.dI === 0 && f.dB > 0))
+    .sort((x, y) => y.share - x.share || y.dB - x.dB);
+
+  const lessI = stepDiffs.filter((s) => s.pctI < 0);
+  const moreI = stepDiffs.filter((s) => s.pctI > 0);
+  const lessB = stepDiffs.filter((s) => s.pctB < 0);
+  const moreB = stepDiffs.filter((s) => s.pctB > 0);
+  const mostLess = [...lessI].sort((x, y) => x.pctI - y.pctI)[0] ?? null;
+  const mostMore = [...moreI].sort((x, y) => y.pctI - x.pctI)[0] ?? null;
+  const mostLessB = [...lessB].sort((x, y) => x.pctB - y.pctB)[0] ?? null;
+  const mostMoreB = [...moreB].sort((x, y) => y.pctB - x.pctB)[0] ?? null;
+
+  return { stepDiffs, changedSteps, lessFns, moreFns, lessI, moreI, lessB, moreB, mostLess, mostMore, mostLessB, mostMoreB };
+}
+
+function printReport({ masterCommit, treeLabel, treeCommit, totalSec, nSteps, cmp, outPath }) {
+  const lines = [];
+  lines.push(`Edit work on NYC: master ${masterCommit} -> ${treeLabel} ${treeCommit}   (${nSteps} steps, ${totalSec} s)`);
+
+  if (cmp.changedSteps.length) {
+    lines.push('Steps that changed          instructions              bytes copied');
+    const shown = cmp.changedSteps.slice(0, 8);
+    for (const s of shown) {
+      const iStr = `${fmtInstrs(s.baseInstrs)} -> ${fmtInstrs(s.treeInstrs)}  ${fmtPct(s.pctI)}`;
+      const bStr = `${fmtBytes(s.baseBytes)} -> ${fmtBytes(s.treeBytes)}  ${fmtPct(s.pctB)}`;
+      lines.push(`  ${pad(s.name, 24)}  ${pad(iStr, 24)}  ${bStr}`);
+    }
+    if (cmp.changedSteps.length > 8) {
+      lines.push(`  and ${cmp.changedSteps.length - 8} more`);
+    }
+  }
+
+  const fmtFnLine = (f) => {
+    const shareStr = f.share !== 0
+      ? `${f.share > 0 ? '+' : ''}${Math.round(f.share)}% of ${f.step}`
+      : `${f.dI > 0 ? '+' : ''}${fmtInstrs(f.dI)} in ${f.step}`;
+    const bStr = f.dB !== 0 ? `  ${f.dB > 0 ? '+' : ''}${fmtBytes(f.dB)}` : '';
+    const tag = f.status ? `  [${f.status}]` : '';
+    const shortName = f.name.length > 42 ? '…' + f.name.slice(-41) : f.name;
+    return `  ${pad(shortName, 42)}  ${pad(shareStr, 26)}${bStr}${tag}`;
+  };
+
+  if (cmp.lessFns.length) {
+    lines.push('Functions doing less (share of the step where it changed most; 6 at most)');
+    for (const f of cmp.lessFns.slice(0, 6)) lines.push(fmtFnLine(f));
+  }
+  if (cmp.moreFns.length) {
+    lines.push('Functions doing more (6 at most; "new" or "gone" where only one build has it)');
+    for (const f of cmp.moreFns.slice(0, 6)) lines.push(fmtFnLine(f));
+  }
+
+  lines.push(`All of it: ${outPath}`);
+  if (!cmp.lessI.length && !cmp.moreI.length && !cmp.lessB.length && !cmp.moreB.length) {
+    lines.push(`VERDICT: same work in all ${nSteps} steps.`);
+  } else if (!cmp.lessI.length && !cmp.moreI.length) {
+    const mlb = cmp.mostLessB ? ` (most: ${cmp.mostLessB.name} ${cmp.mostLessB.pctB}%)` : '';
+    const mmb = cmp.mostMoreB ? ` (most: ${cmp.mostMoreB.name} +${cmp.mostMoreB.pctB}%)` : '';
+    lines.push(`VERDICT: bytes copied less in ${cmp.lessB.length} of ${nSteps} steps${mlb}, more in ${cmp.moreB.length}${mmb}; instructions same in all ${nSteps}.`);
+  } else {
+    const ml = cmp.mostLess ? ` (most: ${cmp.mostLess.name} ${cmp.mostLess.pctI}%)` : '';
+    const mm = cmp.mostMore ? ` (most: ${cmp.mostMore.name} +${cmp.mostMore.pctI}%)` : '';
+    lines.push(`VERDICT: less work in ${cmp.lessI.length} of ${nSteps} steps${ml}, more in ${cmp.moreI.length}${mm}. Bytes copied: less in ${cmp.lessB.length}, more in ${cmp.moreB.length}.`);
+  }
+  console.log(lines.join('\n'));
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args[0] === '--child') {
+    if (args.length !== 3) fail('Usage: edit-work.mjs --child <buildDir> <outJson>');
+    return runChildMode(args[1], args[2]);
+  }
+  if (args.length !== 1 || args[0].startsWith('-')) {
+    fail('Usage: node trainworld/checks/edit-work.mjs <tree|master>');
+  }
+
+  const target = args[0];
+  const mapsRoot = maps();
+  const isSelf = target === 'master';
+  const treeDir = isSelf
+    ? mapsRoot
+    : (fs.existsSync(path.join(target, '.git')) ? path.resolve(target) : path.join(mapsRoot, '.tw-trees', target));
+  const treeLabel = isSelf ? 'master' : path.basename(treeDir);
+
+  if (!fs.existsSync(path.join(treeDir, '.git'))) {
+    fail(`Tree not found: ${treeDir}`);
+  }
+
+  // 1. Validate master's WASM build.
+  if (wasmMarkers().length) {
+    fail("Main tree's WASM rebuild is in progress; wait for it to finish.");
+  }
+  const masterSim = git(mapsRoot, 'rev-parse', 'master:trainworld/sim');
+  const masterCommit = git(mapsRoot, 'rev-parse', '--short', 'master');
+  const stamp = readStamp();
+  if (!stamp || stamp.sim !== masterSim) {
+    fail("Main tree's WASM is missing or stale. Rebuild it with:\n  node trainworld/checks/agent-tree.mjs wasm");
+  }
+  const masterWasmPath = path.join(mapsRoot, WASM_REL);
+  if (!fs.existsSync(masterWasmPath)) {
+    fail("Main tree's track WASM is missing. Rebuild it with:\n  node trainworld/checks/agent-tree.mjs wasm");
+  }
+  const masterWasmBytes = fs.readFileSync(masterWasmPath);
+  if (!hasFunctionNames(masterWasmBytes)) {
+    fail("Main tree's track WASM has no function names (shipped build). Rebuild the light build with:\n  node trainworld/checks/agent-tree.mjs wasm");
+  }
+
+  // 2. Validate tree's WASM build (when not comparing master to itself).
+  let treeCommit = masterCommit;
+  if (!isSelf) {
+    treeCommit = git(treeDir, 'rev-parse', '--short', 'HEAD');
+    const treeWasmPath = path.join(treeDir, WASM_REL);
+    if (!fs.existsSync(treeWasmPath)) {
+      fail(`Tree ${treeLabel} has no track WASM. Build it with:\n  venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`);
+    }
+    const stampPath = path.join(treeDir, STAMP_REL);
+    const recordedSim = fs.existsSync(stampPath) ? fs.readFileSync(stampPath, 'utf8').trim() : '';
+    const liveSim = currentSimTree(treeLabel);
+    if (!recordedSim || recordedSim !== liveSim) {
+      fail(`Tree ${treeLabel}'s WASM stamp (.sim-tree) does not match its current sim/. Rebuild it with:\n  venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`);
+    }
+    const treeWasmBytes = fs.readFileSync(treeWasmPath);
+    if (!hasFunctionNames(treeWasmBytes)) {
+      fail(`Tree ${treeLabel}'s track WASM has no function names (shipped build). Rebuild the light build with:\n  venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`);
+    }
+    const mergeBase = git(treeDir, 'merge-base', 'HEAD', 'master');
+    const baseSim = git(treeDir, 'rev-parse', `${mergeBase}:trainworld/sim`);
+    if (baseSim !== masterSim) {
+      fail(`Tree ${treeLabel} branched from an older sim/ than master. Rebase and rebuild first:\n  node trainworld/checks/agent-tree.mjs rebase ${treeLabel}\n  venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`);
+    }
+    if (Buffer.compare(masterWasmBytes, treeWasmBytes) === 0) {
+      console.log('same build');
+      return;
+    }
+  }
+
+  // 3. Claim cores (asks for 3, takes 2) and run both children side by side.
+  corePlan();
+  const t0 = performance.now();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-editwork-'));
+  const baseOut = path.join(tmpDir, 'master.json');
+  const treeOut = path.join(tmpDir, 'tree.json');
+  try {
+    const [rBase, rTree] = await Promise.all([
+      runChild('master', process.execPath, [selfFile, '--child', mapsRoot, baseOut], { cwd: mapsRoot }),
+      runChild(treeLabel, process.execPath, [selfFile, '--child', treeDir, treeOut], { cwd: treeDir }),
+    ]);
+    if (rBase.code !== 0) fail(`master child failed (exit ${rBase.code}):\n${rBase.out.trim()}`);
+    if (rTree.code !== 0) fail(`${treeLabel} child failed (exit ${rTree.code}):\n${rTree.out.trim()}`);
+
+    const baseData = JSON.parse(fs.readFileSync(baseOut, 'utf8'));
+    const treeData = JSON.parse(fs.readFileSync(treeOut, 'utf8'));
+    const totalSec = Math.round((performance.now() - t0) / 1000);
+    const cmp = compareRuns(baseData, treeData);
+
+    const outDir = path.join(mapsRoot, 'artifacts', 'trainworld', 'edit-work');
+    fs.mkdirSync(outDir, { recursive: true });
+    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const outPath = path.join(outDir, `${treeLabel}-${ts}.json`);
+    fs.writeFileSync(outPath, JSON.stringify({
+      masterCommit, treeLabel, treeCommit, totalSec,
+      masterElapsedMs: baseData.elapsedMs,
+      treeElapsedMs: treeData.elapsedMs,
+      steps: cmp.stepDiffs,
+      lessFns: cmp.lessFns,
+      moreFns: cmp.moreFns,
+    }, null, 2));
+
+    printReport({ masterCommit, treeLabel, treeCommit, totalSec, nSteps: cmp.stepDiffs.length, cmp, outPath });
+  } finally {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  }
+}
+
+await main();

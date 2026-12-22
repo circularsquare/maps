@@ -489,19 +489,6 @@ pub(super) fn end_bundle(net: &Network, node: u32) -> Bundle {
     if net.port_count(node) == 1 { net.edge_bundle[(p.ends()[0] >> 1) as usize] } else { Bundle::NONE }
 }
 
-/// A track end within 2 m of (x, y), where the express pair's end beside `node` would go (T-708):
-/// at the same level and running the same way, so a double-up carries on from the pair beside
-/// that is there already.
-#[cfg(test)]
-pub(super) fn loose_near(net: &Network, node: u32, x: f64, y: f64) -> Option<u32> {
-    let h = net.node_heading[node as usize];
-    let reach = 2.0 * net.k_at(y);
-    (0..net.node_count() as u32).find(|&m| {
-        let i = m as usize;
-        m != node && net.node_ok(m) && net.port_count(i as u32) == 1 && net.node_level[i] == net.node_level[node as usize] && crate::track::frame::wrap_dx(net.node_x[i] - x).hypot(net.node_y[i] - y) < reach && (net.node_heading[i] - h).sin().abs() < 0.03
-    })
-}
-
 /// Where the express pair's own end goes beside the drawn route's end `at` (0 start, 1 end) on
 /// open ground (T-423): `offset` ground m to `side` of the track's heading there.
 pub(super) fn express_end(verts: &[Pi], at: usize, side: f64, offset: f64, scaled: bool) -> (f64, f64) {
@@ -553,18 +540,27 @@ impl TrackPick {
 }
 
 /// The point chainage `s` along edge `e` in slide direction `dir_fwd` (true = toward b, false = toward a), which may
-/// be off the front end: follow a named rail's joins, or only plain joints without a pick. Snaps forward
-/// onto a plain joint within `JOINT_SNAP` ahead of `s`, and never pulls `s` backward toward the station (if `s` lands
-/// within `SPLIT_ROOM` past a plain joint, advances to `SPLIT_ROOM + 0.1` so `split_room` keeps it past the joint).
-/// Err: the node it stopped at (u32::MAX: it walked too far).
-pub(super) fn locate_or_stop(net: &Network, mut e: u32, mut s: f64, mut dir_fwd: bool, pick: &mut Option<TrackPick>) -> Result<Loc, u32> {
-    let min_back = crate::track::net::SPLIT_ROOM + 0.1;
+/// be off the front end: follow a named rail's joins. Without a pick it follows plain joints and stops on the first
+/// junction, even one short of `s`, since the way on from there is ambiguous. Snaps forward
+/// onto a plain joint or a planned junction within `JOINT_SNAP` ahead of `s`, and otherwise never pulls `s` backward
+/// toward the station (if `s` lands within `SPLIT_ROOM` past a plain joint, advances to `CUT_ROOM` so `split_room` keeps
+/// it past the joint).
+/// Err: the station's node in the way (None: it walked too far).
+pub(super) fn locate_or_stop(net: &Network, mut e: u32, mut s: f64, mut dir_fwd: bool, pick: &mut Option<TrackPick>) -> Result<Loc, Option<u32>> {
     for _ in 0..16 {
         let len = net.edge_len[e as usize];
-        if dir_fwd && s < min_back {
-            s = min_back;
-        } else if !dir_fwd && s > len - min_back {
-            s = len - min_back;
+        if dir_fwd && s < CUT_ROOM {
+            s = CUT_ROOM;
+        } else if !dir_fwd && s > len - CUT_ROOM {
+            s = len - CUT_ROOM;
+        }
+        let planned = net.edge_recs[e as usize].blueprint_nodes().iter()
+            .map(|b| (if dir_fwd { b.chainage() - s } else { s - b.chainage() }, b))
+            .filter(|(ahead, _)| (0.0..JOINT_SNAP).contains(ahead))
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, b)) = planned {
+            if let Some(pk) = pick { pk.chainage = b.chainage(); }
+            return Ok(Loc::Node(b.node));
         }
         let which = u32::from(dir_fwd);
         let over = if which == 0 { -s } else { s - len };
@@ -573,34 +569,34 @@ pub(super) fn locate_or_stop(net: &Network, mut e: u32, mut s: f64, mut dir_fwd:
             return Ok(Loc::Split(e, s));
         }
         let n = net.end_node(e, which);
-        let p = &net.node_ports[n as usize];
-        if net.platform_len(n) > 0 || (pick.is_none() && net.port_count(n) != 2) {
-            return Err(n);
+        if net.platform_len(n) > 0 {
+            return Err(Some(n));
         }
-        let next = if let Some(pk) = pick {
+        let mut other_ends = net.node_ports[n as usize].ends().iter().filter(|&&c| c != (e << 1 | which));
+        let (next, o, ow) = if let Some(pk) = pick {
             pk.chainage = len * which as f64;
             let heading = geom::pos_at(net.edge_pieces(e), pk.chainage).2;
-            let Some(next) = pk.ahead(net, n, if dir_fwd { heading } else { heading + std::f64::consts::PI }) else {
+            let Some((next, w)) = pk.ahead(net, n, if dir_fwd { heading } else { heading + std::f64::consts::PI }) else {
                 return Ok(Loc::Loose(n));
             };
-            Some(next)
-        } else { None };
+            (Some(next), next.piece, w)
+        } else {
+            match (net.port_count(n), other_ends.next()) {
+                (1, _) => return Ok(Loc::Loose(n)),
+                (2, Some(&c)) => (None, c >> 1, c & 1),
+                _ => return Ok(Loc::Node(n)),
+            }
+        };
         if over <= 0.0 {
             return Ok(Loc::Node(n));
         }
-        let (o, ow) = if let Some((pk, w)) = next {
-            *pick = Some(pk);
-            (pk.piece, w)
-        } else {
-            let &c = p.ends().iter().find(|&&c| c != (e << 1 | which)).ok_or(n)?;
-            (c >> 1, c & 1)
-        };
+        *pick = next;
         dir_fwd = ow == 0;
         // `over` metres on from `n` into `o`
         s = if dir_fwd { over } else { net.edge_len[o as usize] - over };
         e = o;
     }
-    Err(u32::MAX)
+    Err(None)
 }
 
 /// T-656: a segment that needed a bridge and had no room for the ramps fails ground over water;

@@ -56,6 +56,8 @@ A test's empty world comes from the same file's start helpers (`api_bare`, `api_
 
 ## Her saves
 
+- `artifacts/trainworld/perfbench/saves/sao-paulo-buses-day207.save` (a player's save she found, 12-21, copy of Downloads `trainsworld-sao-paulo-bus-coverage-playable-2026-11-sao-paulo-almost-100-day-207.save`; T-7355): São Paulo covered in bus lines, first calculation shows "About 145 min left". Counting and stress only, never a pass or fail.
+- `artifacts/trainworld/scratch/t7350/fetched/new-york-2-0.4.save` and `new-york-2-converted.save` (hers, 12-21, copies of Downloads `trainsworld-new-york-2-day-1.save` and `trainsworld-trainsworld-new-york-2-day-1-day-1.save`; T-7350): single track turning into double, before and after converting. Before T-7350, 48th Av, Fresh Pond Road and Middle Village came out bent inside the station; the converted one still has them so (`passloop_tests.rs` `t7350_her_single_to_double_stations`).
 - `artifacts/trainworld/scratch/t7261/fetched/sao-paulo-day-926.save` (her 12-20, copy of Downloads `trainsworld-1581360765879713963-1-trainsworld-sao-paulo-day-925-day-926.save`; T-7261): an 11-24 km/h hairpin near Palmeiras-Barra Funda that was drawn and constructed.
 - `C:\Users\anita\Downloads\trainsworld-trainsworld-warsaw-day-356-day-378.save` (T-7205). Pin track reach on Line 3 approaching Legionowo to compare the western and eastern platforms.
 

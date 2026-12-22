@@ -857,6 +857,23 @@ impl Params {
         let w1 = 1.0 / (1.0 + fast_exp(-(uw + bt * paid)));
         w0 + (1.0 - free) * (w1 - w0)
     }
+    /// The one walk whose share against a car costing `road` is `share`, everyone walking
+    /// (`walk_no_rail_all` the other way round, parking free).
+    pub fn walk_for_share(&self, share: f32, road: f32) -> f32 {
+        let s = share.clamp(1e-7, 1.0 - 1e-6);
+        road - ((s / (1.0 - s)).ln() - self.asc_walk()) / self.mode_beta(road)
+    }
+    /// The same for a share the walk tier is already off (`walk_no_rail`); `NO_WALK` for none.
+    /// A share between the tiered and untiered ones at `tier_cost` is no single walk's: that cost.
+    pub fn walk_for_no_rail(&self, share: f32, road: f32) -> f32 {
+        if share <= 0.0 {
+            return NO_WALK;
+        }
+        // no tiered share is over `most`; packs round theirs to four places, so by a dear car many are just it
+        let most = 1.0 - self.walk_tier;
+        let far = self.walk_for_share(share / most, road);
+        if share <= most && far > self.tier_cost() { far } else { self.walk_for_share(share, road).min(self.tier_cost()) }
+    }
     /// Real minutes of the walk between two stations on a transfer, `d_m` metres straight line.
     pub fn xfer_min(&self, d_m: f32) -> f32 {
         d_m * self.walk_detour / self.xfer_mps / 60.0
@@ -1007,6 +1024,7 @@ mod access;
 mod subzones;
 mod search;
 mod mode;
+mod choice;
 mod assign;
 mod stalls;
 mod fare_zones;
@@ -1017,6 +1035,7 @@ pub use access::*;
 pub use subzones::*;
 pub use search::*;
 pub use mode::*;
+pub use choice::*;
 pub use assign::*;
 pub use stalls::*;
 pub use fare_zones::*;

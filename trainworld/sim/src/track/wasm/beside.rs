@@ -197,7 +197,7 @@ impl TrackApi {
         let run = self.beside_pieces(ea, eb, side)?;
         let mut v: Vec<Pi> = vec![];
         for &(e, rev) in &run {
-            let mut d = self.editable(e)?;
+            let mut d = net.edge_data(e)?;
             if rev {
                 d.pis.reverse();
                 std::mem::swap(&mut d.a, &mut d.b);

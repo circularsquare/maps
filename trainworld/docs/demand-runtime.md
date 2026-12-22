@@ -19,7 +19,7 @@ any line's load, fare or crowding: leaving it unloaded changes no number elsewhe
 bit-identical, notes/T-149.md). Packs arrive in `open` messages after the
 WASM starts, the viewed city's first; a solve covers the cities open when it starts, and the
 client sends one only when every city its network needs is open in its solving holders (the dedicated aux worker
-holds only zones on or near screen, plus zones open bare, and under `?perfOff=split` every solving worker holds every zone). A city that
+holds only zones on or near screen, plus zones open bare, and under `?split=0` every solving worker holds every zone). A city that
 construction reaches later joins at the next solve, which the client sends at once; a city only
 viewed or on screen opens bare instead (below). Opening a commute pack is cheap; the cost is each
 city's everyday purposes (timings: notes/demand-measurements.md). A zone's **market pack** (T-377, `<id>.market.json`) opens in the
@@ -45,14 +45,14 @@ solving with it closes it when that solve ends. It reopens as it first opened (d
 from the browser's cache, and opening). The bare copy of a zone that a shown solve covers closes at
 once, after a load's final; on a phone, whose one solving worker holds the bare copies too, as soon as a shown round
 of the load covers it, before the next round (T-4433). WASM memory never shrinks, so closing bounds a worker's peak (the freed space takes the next
-pack) rather than lowering it. `?perfOff=close` keeps everything open. A recomposition (a market
+pack) rather than lowering it. A recomposition (a market
 pack opened or closed) frees the old composition before composing, unless a market part still
 holds it, and a part composed of the same packs serves again without composing (T-1198). A
 composition holds its open places' pair rules and zones, 12-25 MB for a few places, and shares the
 world's corridor figures (34 MB, worked out at the worker's first composition and kept, T-1204,
 [demand-market.md](demand-market.md)). A new game
 opens only New York; a save with construction in several cities pays
-each of their openings once, in its holders (every worker under `?perfOff=split`). Only the cells with a budget for a purpose hold its
+each of their openings once, in its holders (every worker under `?split=0`). Only the cells with a budget for a purpose hold its
 destination samples and their pair indices (T-395; about half of all cells x purposes have none),
 and a cell holds one sample per 8 of its trips (T-397), a school or university one per 30, at most
 100 (T-1874). A zone opened coarse (`DemandApi::at_level`,
@@ -120,8 +120,7 @@ solved with no station in it.
   bubbles are drawn (in view, or beside it) that a station reaches and whose figures shown are no solve's covering it
   (the solve shown's, its cluster's final, the focus pool's: `solvedShown`) keeps a bare copy there for them until
   they are: one closed since (`bareKept`, its figures still shown) opens bare again, from that same download, from a
-  download of its own when it comes into view later, or at a final that leaves it out (T-4501, `bubblesBare`,
-  `?perfOff=bubblesBare` off). Without it those bubbles waited for that solve, which after an edit cut short by the
+  download of its own when it comes into view later, or at a final that leaves it out (T-4501, `bubblesBare`). Without it those bubbles waited for that solve, which after an edit cut short by the
   next (T-3925) is its final. Its trips with other places come from the last answer meanwhile (`lastLegs`, none for
   a zone not asked about before): the solving workers' would wait behind their pass, for the network before the line.
   A bare copy beside an open in every worker (T-4051's, T-4501's) closes once a solve's figures show (at the next
@@ -218,20 +217,21 @@ does (65-80 MB less; a bare zone's figures and the bubbles wait behind a populat
 no figure changed; the smaller count is kept for the tab's session (`sessionStorage`, so the reload of "Play without
 intercity trips" keeps it) and caps every later pool unless `?demandWorkers` says (T-2867, T-3072). Only the last solving
 worker running out shows the out of memory notice (during a load that ran more than one, the page first saves and
-opens the game again with half: T-3933, [ui-panels.md](ui-panels.md) "Loading"). **Split zones and the holding plan** (T-3373 B, `workers/demandPlan.ts` `Holding`; `?perfOff=split` keeps the old
+opens the game again with half: T-3933, [ui-panels.md](ui-panels.md) "Loading"). **Split zones and the holding plan** (T-3373 B, `workers/demandPlan.ts` `Holding`; `?split=0` keeps the old
 unsplit pool). Each zone and the regional market is assigned to one solving worker (costliest first to the least
 loaded worker within each worker's room), so adding a solving worker costs only `SPLIT_EXTRA` (0.2 GB for its JS
 isolate and WASM floor) instead of another full copy of every pack. Solving workers together may take `SPLIT_SHARE`
-(25% of `memBudget`, 2 GB on a reported 8 GB; `SOLVING_SHARE` 17.5% under `?perfOff=split`), and the 3.5 GB
+(25% of `memBudget`, 2 GB on a reported 8 GB; `SOLVING_SHARE` 17.5% under `?split=0`), and the 3.5 GB
 per-worker refusal (`memoryCheck.ts`) judges the largest solving worker under the plan. When a dominant city or the
 market leaves the busiest worker more than 15% over the even share and room allows, the planner copies that unit onto
 another solving worker and splits its five periods by `PERIOD_COST` (`planAll`). A copy costs the unit's held bytes
 plus its solve's working memory (`Holding.noteWork`: each worker's heap peak over its heap after the solve, given to the
 unit of its costliest pass), so Auto's 25% stops copies of a heavily built zone while a count picked on the Cores slider
-(no share) still splits it. Until a solve has measured a zone's working bytes (the first load of a save with no
-`demandCosts`), Auto makes no copy of it (`Holding.capped`, `PlanUnit.unsized`); a picked count copies freely. Measured per-population pass times, opening times and copy bytes are saved in the save
-header (`demandCosts`) so a reloaded save plans before packs open;
-between solves, `maybeRedeal` re-deals when the busiest worker is over 25% above the even share and the new plan
+(no share) still splits it. Auto copies a zone only once a solve or the save supplies the size of a whole copy
+(`Holding.capped`, `PlanUnit.unsized`). A picked count copies freely. Measured per-population pass times, opening times and copy bytes are saved in the save
+header (`demandCosts`) so a reloaded save plans before packs open. Only a whole solve of the game's own network
+supplies costs. Each of the five periods saves at least 1 ms. A row with a zero or untimed period loads as a guess.
+Between solves, `maybeRedeal` re-deals when the busiest worker is over 25% above the even share and the new plan
 shortens it by at least 8%, deferring `close` messages until a newer non-rough final is published so queries on the
 shown solve still reach its old holders. A phone's 1-worker pool (`phoneLoad`) skips `Holding` so it keeps `auxShared`.
 At each solve every solving worker receives the `SplitPlan` (zones in registry order with their boxes and holders, the
@@ -241,7 +241,7 @@ period (`addParts`). Questions go by the shown solve's plan (`demandQueries.ts` 
 to its holder(s), the market's to its holder(s), transfers to every solving worker, and `covered` accepts a set of
 answers only when they cover every requested population and period once.
 
-**Exact sums** (T-3373 B, `workers/exactSum.ts`, on by default with the split pool; `?perfOff=split` returns to f32
+**Exact sums** (T-3373 B, `workers/exactSum.ts`, on by default with the split pool; `?split=0` returns to f32
 sums unless `?exactSum=1` is set). Every cross-population sum (round loads, capacity-fit inputs, riders coming,
 per-node result arrays, purpose blocks, summaries, `fareRaw`, `addParts`, and transfer pairs) rounds each term to a
 whole number of power-of-two steps held in a `Float64Array` (`2^-20` of a rider for loads, boardings, transfers and
@@ -249,7 +249,7 @@ summaries; `2^-24` of a dollar for fare extras; `2^-32` for `load_of_crush`), ad
 stay under `2^53` steps and rounding once to f32. Figures are therefore identical to the bit across worker counts,
 holding plans and population orders.
 
-**Unsplit fallback and a market set apart** (`?perfOff=split`; T-124, T-1607, `periodsOfWorker`, `marketsOfWorkers`). Under `?perfOff=split`, every solving worker holds every zone and the market, and periods go to
+**Unsplit fallback and a market set apart** (`?split=0`; T-124, T-1607, `periodsOfWorker`, `marketsOfWorkers`). Under `?split=0`, every solving worker holds every zone and the market, and periods go to
 workers by index (worker i of n: periods q with q mod n = i, or level by level for 2 workers: 0, 1, 2, 3, 4 to 0, 1,
 0, 1, 0). With 3 workers in a barrier solve (never a rough solve), the evening's market may run on the worker holding
 the evening peak alone (`marketsOfWorkers`), exchanging `loads` and `result` parts through the page (`forget_period`).
@@ -345,8 +345,7 @@ the book times the day's scales plus its rows with rail, so no publish or view w
 view's first, up to 16 places); any other place's wait, as a loading zone's figures do, until a worker
 sends the market's book (`rowsCanCome`). Rows asked when a worker is replaced, grown or shrunk end empty at once (the ask may be lost), and are asked again when a replaced worker's first result comes. A market zone no station reaches is in no cluster;
 with none reached the market is a cluster of its own with no lines, solved once and kept. Lines and
-stations no population reaches are in no cluster and carry nobody. `?perfOff=oneMarket` joins the
-market's zones into one node, as before T-409. Under the split pool, the page sends every open zone's
+stations no population reaches are in no cluster and carry nobody. Under the split pool, the page sends every open zone's
 box with the plan and relays the market holder's zone boxes at solve start so every worker splits
 clusters identically without holding every pack.
 Every population of a cluster crowds on the cluster's own loads, which are the whole network's
@@ -363,8 +362,8 @@ the network before, so drift cannot add up), and its span exactly that network's
 lines no edit touched by about that much (T-1850); one train more on a line is past 0.2%. Such a
 cluster is re-keyed to the new network unsolved (`held`, `heldQ` and its capacity-fit ratios under
 the new `sig`); one last solved with its market apart (T-1607) is re-keyed and then kept apart as
-below. `?perfOff=noise` keeps a cluster only on exactly the network it solved. Every worker splits
-the same way from the same inputs. `?perfOff=clusters` solves everything as one cluster, as before T-326.
+below. Every worker splits
+the same way from the same inputs.
 
 ## Each population on its reach
 
@@ -380,8 +379,7 @@ it. Every round each population is given the cluster's loads, all populations' s
 network's route nodes, on its own route nodes; at a pad its boardings are the riders already
 aboard (the line's load leaving the pad), since the left-behind model runs each train from its
 run's first stop. So a city's search, tables and passes grow with its own reach, not the cluster's.
-Each population's crowding rounds stop when its own loads settle (T-434). `?perfOff=reach` sets
-every population on the whole cluster, as before T-756.
+Each population's crowding rounds stop when its own loads settle (T-434).
 
 **The market's pass by a window of zones** (T-1545, `IntercityApi::pass_window`). A zone pair's
 logsum reads the route costs from its home stations to its destination zone's stations, and fills
@@ -427,11 +425,10 @@ worker keeps a period only when every population of the cluster kept it and each
 solve of the cluster's period with the same inputs (`psig`, per period like `sig`), since the crowding
 is the cluster's; the other periods are solved from free flow. A train-count change at one level
 re-solves that level's periods (three at high, one at medium or low), a new station or a fare change all five.
-`?perfOff=periods` re-solves every period of a cluster solved.
 
 After an edit (a solve without the round barrier) the clusters to solve go one after another, the
 zone in view's first (T-393), then the city view's zone's (T-2453), each to its last round. The zone in view's goes
-period after period (T-2624, `?perfOff=wholeSteps` off: round after round; periods
+period after period (T-2624; periods
 share no rider, so the figures are the same): when no local result of the solve was shown (none solved, or a solve
 restarted by T-3925), each period runs through two crowding rounds first (`EARLY_ROUND = 2`, T-2879) and sends that
 early result as each period lands (`cluster.step`), then refines through round 3 and the capacity fit to the final
@@ -440,7 +437,9 @@ result of the solve was shown, the page shows them as the local
 result's steps (below), a line priced at other fares than shown (a fare edit) keeping its shown figures until the final (T-3303). A
 zone of that cluster no shown solve covers (reached since, its bare copy's figures with no rail: `solvedShown`) takes
 the preview in its own view, then each step's periods over the preview's others (`fillNewZones`, T-4614; never final,
-so a star waits); its bubbles stay its bare copy's until a final covers it. Each cluster but the last is sent as soon as it is
+so a star waits). These views are marked as estimates, so the zone still needs figures of its own and the focus pool
+takes it when it comes into view. Its bubbles stay those of its bare copy until the focus pool shows figures for it
+or a final covers it. Each cluster but the last is sent as soon as it is
 done, as one result per period with that cluster's figures alone (`result.cluster`), and the page
 puts its lines, their stations, its zones' views and, if the market is in it, the regional market's
 into the shown result at once. The network-wide totals wait for the solve's final: once every
@@ -479,8 +478,7 @@ read through its old route nodes, carried to the new network's by line and stati
 those zones' subzone sums (marked `local`, kept apart on the page until the whole solve's of the same
 round are all in, T-2532), so their bubbles follow the figures: the page
 puts its lines (not one shown at other fares, T-3303), their stations and those zones' views in (never the market's own figures) and
-clears the lines' pending label ("calculating...", ui-inspectors.md). **Period by period** (T-2624, notes/T-2624.md,
-`?perfOff=steps` off): each period runs through two crowding rounds first (`EARLY_ROUND = 2`, T-2879) and sends that
+clears the lines' pending label ("calculating...", ui-inspectors.md). **Period by period** (T-2624, notes/T-2624.md): each period runs through two crowding rounds first (`EARLY_ROUND = 2`, T-2879) and sends that
 early result as each period finishes (the page shows it without clearing the pending label or settling `cityVersion`),
 then refines through round 3, the market window and the capacity fit to the final. Each period's result goes as its period is solved, the periods whose trains an hour changed
 on one of the cluster's lines first (an edit's trains can change nothing at a level, a line at its most trains an
@@ -488,12 +486,13 @@ hour) and the others together with the last, else in period order, the morning p
 figure); the last goes after the zones' sums as above. While every solving worker solves locally and `whole` has not gone, the page shows each step before
 the last (`localStep`, workers/demandSteps.ts): the cluster's lines take the solved periods' figures; an unsolved
 period keeps the figures shown before the first step, except on a line the edit changed (its stops, trains or
-cars), where it gets the change of its level's solved periods in proportion; riders a day and boardings by stop are
+cars), where it gets the change of its level's solved periods in proportion, gaining at most as many riders an hour as
+they did (T-7419); riders a day and boardings by stop are
 summed from the periods and the lines' stations move by their change. Zones, purposes, bubbles and the pending
 label wait for the last step, which is the local result above to the bit. A worker then waits for the page's `whole`, sent 8 s after the
 local results are shown, or at once when a worker solves nothing locally, so an edit following
 within that time is solved locally too; the whole solves follow as above and replace everything.
-**A city edit ends at its local result** (T-2188, notes/T-2188.md, `?perfOff=localEnd` off): an edit is an
+**A city edit ends at its local result** (T-2188, notes/T-2188.md): an edit is an
 intercity one when, against the network the market part last solved on, it changes what the market's trips pay (the
 fares, a line's own multiple or distance fare, a station's fare zone), switches a line on or off at some level, adds or
 drops a stop on a run of 20 minutes or more, or moves a line's run time end to end by 3 minutes or more in some period (`RUN_SHIFT_MIN`; a train-count edit's dwell
@@ -509,7 +508,7 @@ and the market keeps its routes. A later local solve takes a period held from a 
 are unchanged (`keptOf`); the whole solve's period keeping (T-124) never does.
 **The idle refresh** (T-2188) waits 2 minutes (`REFRESH_IDLE_MS`) after the last edit or completed level change,
 whichever came later. Showing a cached local result at load also starts that wait. With a local result still shown
-(a city edit's or a T-1609 refine's), nothing waiting, the refresh enabled (no `?perfOff=refresh`) and the game running (or
+(a city edit's or a T-1609 refine's), nothing waiting, and the game running (or
 "Recalculate trips while paused" on), the page solves the same network again (`refresh`): each cluster holding a
 period from a local solve (a city edit's, a T-1609 refine) is solved whole in those periods. It is quiet: no status, no
 clock cap, its figures replacing the shown ones when it lands. An edit during it goes as during an edit's whole solve
@@ -579,7 +578,7 @@ solve (a line a minute on 2 workers: all of China every 60-90 s, all of Japan ev
 during one past that point shows its figures when it has landed and the local solve on top is done (worked out
 sooner aside, T-4220, below). A solve with the barrier (a load, a zone just opened) is still cut short by any newer
 network.
-**An edit solved aside** (T-4220, notes/T-4220.md, `?perfOff=editAside` off). A whole solve without the barrier first
+**An edit solved aside** (T-4220, notes/T-4220.md). A whole solve without the barrier first
 sends what each solving worker holds of the figures on screen (`shown`, each worker its own periods; the page keeps it
 in `ShownStore`, merged by population and period with one copy of each view, until a final). With several solving
 workers a local stage first copies its touched populations, and sends that copy in their place when `whole` came as the
@@ -591,7 +590,7 @@ period they need, against stand-ins of the rest made from that snapshot, the mai
 It starts `ASIDE_QUIET_MS` (1 s) after the last edit, once the running solve's snapshot is in from every solving worker
 and its time left is known; one at a time, for the newest network, so edits arriving together, or during one, share the
 next. Refused, the wait staying as before: a small or
-address-limited device, the split pool (default; active under `?perfOff=split`), fares changed since the figures on screen, an intercity edit, more than 5 zones
+address-limited device, the split pool (default; active under `?split=0`), fares changed since the figures on screen, an intercity edit, more than 5 zones
 fresh, a fresh zone held at another level now, an edit that joins or splits clusters, memory (the pool's worker, the
 snapshot and the fresh zones' `zoneGB` past 95% of the budget, as `memShort` counts), and an expected time (the
 snapshot's pass times of the periods it solves, plus opening its zones) not under 0.7 (`ASIDE_GAIN`) of the main
@@ -648,12 +647,12 @@ open in every worker and with no figures yet, is solved alone with no market (`s
 free-flow round, and its rounds show as estimates (never final: the card, the held clock and the
 cache wait for the whole solve, whose figures replace them): over the whole view while nothing final
 is shown, and over a final result in that zone's own view alone, no line's figures (T-2793: its riders
-per line are that one zone's, so a long line would read near zero). A cached result shown beats it. During
-a game load and afterward the focus pool (below) can do this through the last round. After
+per line are that one zone's, so a long line would read near zero). Behind the loading card the main
+workers skip this estimate unless a cached result is showing. An estimate can fill a gap in that
+result and let the card close sooner. After
 an edit the zone in view's cluster sends its free-flow round as soon as it has it, which gives new
 lines their first figures (T-324) without waiting for its last round, over a rough solve's or an older preview's (T-4614); only when a line is new or has other stops
-than the shown figures' solve gave it (T-2624, `noPreview`, `?perfOff=preview` off: else its parts are work for
-nothing, 8-9 s a worker on the New York save).
+than the shown figures' solve gave it (T-2624, `noPreview`).
 **The city view's zone next** (T-2453, notes/T-2453.md). A zone selected in
 the city view, when it is not the zone in view, comes second in each of those queues: its pack
 downloads and opens right after the zone in view's (`firstZones`; a `first` message when it is
@@ -678,20 +677,18 @@ view's zone at each round's start (`lengthsAhead`; a focus solve of that zone, o
 sent, T-2476) and hands the graph the round shown's answer when it opens on it, with the next round's
 asked at once (a question that waits for a round is kept by its solve and round, whatever view is shown
 meanwhile); a round put in without the shown version or round
-changing bumps `demandAskTurn`, and the graph and the top bar's hover ask again. On the Tokyo save
-(Tokyo in view, Seoul selected, 2 workers) Seoul's figures and graph come with its cluster's round 0,
-about 30 s after the load, where they came with the load's final at about 70 s. A zone selected while
+changing bumps `demandAskTurn`, and the graph and the top bar's hover ask again. A zone selected while
 a solve runs reorders the opens at once, but the solve itself only from the next one.
 **The focus pool** (T-6594, `workers/demandFocus.ts`, `?perfOff=focus` disables it). The zone in
-view has a pool of its own during and after a game load (except on a phone, tablet or
+view gets a pool on demand (except on a phone, tablet or
 device of 4 GB or less, `smallDevice`, where its workers would be a few hundred MB more in a tab of about
 2 GB, T-2122):
-one solving worker (`FOCUS_WORKERS`, `?focusWorkers=n` for more, never more than the main pool's;
-each worker is about 0.1 GB during a load, and a second showed the zone's first figures no sooner,
-T-2495), holding every period, and no aux worker of its own: the
+one solving worker (`FOCUS_WORKERS`, `?focusWorkers=n` for more, never more than the main pool's),
+holding every period, and no aux worker of its own. The
 questions an aux worker answers go to its first solving worker, between its populations. It opens the zone in view's
-pack (downloaded for it; T-2533: as soon as the save's stations are known to reach the zone, before the network
-is in) and, once the network is in, solves that zone as a rough solve does (no market, the free-flow round from
+pack. Before the network arrives and while the loading card is up, only a zone with cached figures
+can request this pool for questions. Once the card closes, a viewed or selected zone needing figures
+can get its own solve. It runs like a rough solve (no market, the free-flow round from
 one period in parts and estimates), but through every round and the capacity fit, kept as solved
 (`solve.keep`). The main pool goes on solving and opening meanwhile, so the zone takes about its own
 time, however big the save (holding the main pool's workers meanwhile settled the zone little
@@ -702,7 +699,7 @@ last round ends that city's bar and wait (`focusZones`). Outside the hold, the l
 counts only the viewed set, so other zones and markets open in the background. The card and clock
 still follow the game load rules above.
 **The city view's zone** (`focusTarget`). The pool solves the reached zone in view first, then a
-selected city that still needs figures. Moving the view can supersede the current solve.
+selected city that has no figures or only an estimate. Moving the view can supersede the current solve.
 A side job in progress or about to start takes precedence. An idle side pool gives way.
 Questions about a zone shown from the focus pool go to its workers (`ask`, `target`, `cellModes`).
 It holds at most three zones (`FOCUS_MAX_ZONES`), oldest closed first. Figures survive eviction,
@@ -719,7 +716,7 @@ are the same to the bit.
 **The zone in view aside** (T-2605, `refineAside`). Outside a load, while a whole
 solve without the barrier runs (`firm`), the zone in view gone fine waits for that solve's final, which covers it
 coarse. On a big game that is a minute or more (an edit held meanwhile is solved aside by T-4220, above; an edit of the
-zone in view whose side job shows nothing is refined here, as before T-4220). So a focus pool of one worker is started for that zone alone, solving it as during a load with
+zone in view whose side job shows nothing is refined here, as before T-4220). So a focus pool of one worker is started for that zone alone, solving it with
 the newest network (fine), each round shown as the zone's figures and bubbles, and as the figures of lines
 the shown result has none at all for (T-2793: new ones only; a line whose stops changed keeps its shown figures,
 carried onto the new stops). Every other line and station keeps the shown figures (`withZone`, `aside`):
@@ -730,7 +727,7 @@ Those figures stay over any solve that covers the zone coarse or is of an older 
 and the pool ends when a solve of the main pool of that network shows the zone (its local result or final), at a
 newer edit, or as an edit's side pool starts (T-4220); it waits while a side job is in hand or about to be decided, and
 ends a side pool kept for a later edit. They carry the same lie as during a load; the main pool's solves are untouched.
-**One period first** (T-1538, `?perfOff=estimate` off). A worker holds two or three of the five
+**One period first** (T-1538). A worker holds two or three of the five
 periods (the pool is at most 3), and on a big network each period's free flow takes seconds. So
 in a rough solve, and in that free-flow round after an edit, a worker solves its first period
 and estimates its others from it (`DemandApi::estimate`, `EverydayApi::estimate`, a few ms a
@@ -739,9 +736,9 @@ scaled by the two periods' trips (commutes by the periods' shares, everyday trip
 purpose); the market, which has no estimate, is solved (accuracy: notes/T-1538.md). After an edit the estimates go out as the preview, then the worker solves those periods, which
 replaces them whole, so the cluster's rounds and final are the same to the bit. A rough solve
 crowds on from its estimates, and is never kept for a whole solve to reuse.
-**One period in parts** (T-1543, unsplit fallback `?perfOff=split` only). Under the split pool every
+**One period in parts** (T-1543, unsplit fallback `?split=0` only). Under the split pool every
 solve is sent whole with its holding plan (each worker solves its own populations' free flow in
-parallel, and copied populations already split their periods). Under `?perfOff=split` with two or
+parallel, and copied populations already split their periods). Under `?split=0` with two or
 more solving workers, both free-flow rounds shown first are instead one period (the morning peak)
 solved by every solving worker together, each a part of its origins:
 the commutes' origin zones and the everyday layer's pairs dealt round-robin (`set_part(k, n)`,

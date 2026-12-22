@@ -19,6 +19,7 @@ use serde_json::{json, Value};
 use trainworld_sim::demand::api::DemandApi;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::network::{BUS_SIZE_CARS, PERIODS};
+use trainworld_sim::track::frame::{merc_k, Frame};
 use trainworld_sim::track::params::{ECONOMY, PERIOD_HOURS};
 use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
 
@@ -122,7 +123,9 @@ fn build(city: &City, run: &Value, line_km: f64) -> Result<(TrackApi, u32, f64),
     }
     let cash0 = 1e9;
     a.set_cash(cash0);
-    let half = line_km * 500.0;
+    let o = a.from_lonlat(city.lon, city.lat);
+    let (ox, oy) = (o[0], o[1]);
+    let half = line_km * 500.0 * merc_k(oy);
     let hw: Vec<u32> = run["headways"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as u32).collect();
     let line = a.new_line_id();
     if run["bus"].as_bool().unwrap_or(false) {
@@ -131,7 +134,7 @@ fn build(city: &City, run: &Value, line_km: f64) -> Result<(TrackApi, u32, f64),
         let mut pts = vec![];
         for k in 0..=n {
             let kind = (if k == 0 || k == n { 1.0 } else { 0.0 }) + if k > 0 { 2.0 } else { 0.0 };
-            pts.extend([-half + 2.0 * half * k as f64 / n as f64, 0.0, kind]);
+            pts.extend([ox - half + 2.0 * half * k as f64 / n as f64, oy, kind]);
         }
         if a.set_bus_line(line, &pts, hw[0], hw[1], hw[2], BUS_DWELL_S, BUS_TURN_S, 0xc0392b, "Bus".into()) != 0 {
             return Err(format!("bus line: {}", a.issue_kinds()));
@@ -151,18 +154,18 @@ fn build(city: &City, run: &Value, line_km: f64) -> Result<(TrackApi, u32, f64),
         a.set_route_kind(if tram { KIND_TRAM } else { 0 });
         a.set_route_hsr(run["hsr"].as_bool().unwrap_or(false));
         a.set_design_speed(if run["hsr"].as_bool().unwrap_or(false) { 320.0 } else { 160.0 });
-        let x = |k: usize| -half + 2.0 * half * k as f64 / gaps as f64;
+        let x = |k: usize| ox - half + 2.0 * half * k as f64 / gaps as f64;
         let mut nodes = vec![];
         for k in 1..=gaps {
-            let from = if k == 1 { [0.0, 0.0, x(0), 0.0, level] } else { [1.0, nodes[k - 1] as f64, 0.0, 0.0, 0.0] };
-            let ends = [from[0], from[1], from[2], from[3], from[4], 0.0, 0.0, x(k), 0.0, level];
+            let from = if k == 1 { [0.0, 0.0, x(0), oy, level] } else { [1.0, nodes[k - 1] as f64, 0.0, 0.0, 0.0] };
+            let ends = [from[0], from[1], from[2], from[3], from[4], 0.0, 0.0, x(k), oy, level];
             if a.add_route(&ends, &[], 2, false) != 0 {
                 return Err(format!("track {k}: {}", a.issue_kinds()));
             }
             if k == 1 {
-                // the first route's start node: the live node nearest (x(0), 0)
+                // the first route's start node: the live node nearest (x(0), oy)
                 let ni = a.nodes_info();
-                let first = ni.chunks_exact(10).min_by(|p, q| (p[1] - x(0)).hypot(p[2]).total_cmp(&(q[1] - x(0)).hypot(q[2]))).unwrap()[0] as u32;
+                let first = ni.chunks_exact(10).min_by(|p, q| (p[1] - x(0)).hypot(p[2] - oy).total_cmp(&(q[1] - x(0)).hypot(q[2] - oy))).unwrap()[0] as u32;
                 nodes.push(first);
             }
             nodes.push(a.route_end());
@@ -171,7 +174,7 @@ fn build(city: &City, run: &Value, line_km: f64) -> Result<(TrackApi, u32, f64),
         let mut stations = Vec::with_capacity(nodes.len());
         for (k, &nd) in nodes.iter().enumerate() {
             let nx = x(k);
-            if a.add_station_as(1, nd, nx, 0.0, platform, format!("S{k}"), 0, 2, nx, 0.0) != 0 {
+            if a.add_station_as(1, nd, nx, oy, platform, format!("S{k}"), 0, 2, nx, oy) != 0 {
                 return Err(format!("station {k}: {}", a.issue_kinds()));
             }
             stations.push(a.last_stations()[0]);
@@ -220,13 +223,19 @@ struct Snap {
     fast: bool,
 }
 
-fn snapshot(a: &TrackApi, id: u32) -> Snap {
+fn snapshot(a: &TrackApi, city: &City, id: u32) -> Snap {
+    let local_frame = Frame::equirect(city.lon, city.lat);
+    let to_local = |x: f64, y: f64| {
+        let ll = a.to_lonlat(x, y);
+        let (lx, ly) = local_frame.from_lonlat(ll[0], ll[1]);
+        [lx as f32, ly as f32]
+    };
     let ni = a.nodes_info();
     let (mut ids, mut xy, mut level) = (vec![], vec![], vec![]);
     for p in ni.chunks_exact(10) {
         if p[7] > 0.0 && p[8] == 1.0 {
             ids.push(p[0] as u32);
-            xy.extend([p[1] as f32, p[2] as f32]);
+            xy.extend(to_local(p[1], p[2]));
             level.push(p[3]);
         }
     }
@@ -238,7 +247,7 @@ fn snapshot(a: &TrackApi, id: u32) -> Snap {
         for c in st.chunks_exact(8) {
             if c[5] < 0.0 && !ids.contains(&(c[0] as u32)) {
                 ids.push(c[0] as u32);
-                xy.extend([c[1] as f32, c[2] as f32]);
+                xy.extend(to_local(c[1], c[2]));
                 level.push(0.0);
             }
         }
@@ -247,7 +256,9 @@ fn snapshot(a: &TrackApi, id: u32) -> Snap {
         while k < c.len() {
             let n = c[k] as usize;
             catch_n.push(n as u32);
-            catch_xy.extend(c[k + 1..k + 1 + 2 * n].iter().map(|&v| v as f32));
+            for pt in c[k + 1..k + 1 + 2 * n].chunks_exact(2) {
+                catch_xy.extend(to_local(pt[0], pt[1]));
+            }
             k += 1 + 2 * n;
         }
     }
@@ -321,7 +332,7 @@ fn main() {
                 continue;
             }
         };
-        let s = snapshot(&a, id);
+        let s = snapshot(&a, &city, id);
         let n = s.stops.len();
         let mul = if s.bus { num(fares, "bus") } else if s.fast { num(fares, "hsr") } else { 1.0 } as f32;
         let fare_mul = if mul != 1.0 { vec![mul; 2 * n] } else { vec![] };
@@ -330,7 +341,6 @@ fn main() {
         ev.set_tram_lines(&[s.tram as u8]);
         api.set_stairs(&[], &s.grade);
         ev.set_stairs(&[], &s.grade);
-        api.set_chunked(true);
         api.set_fare_weight(num(fares, "weight") as f32).unwrap();
         ev.set_fare_weight(num(fares, "weight") as f32).unwrap();
         api.set_bus(&s.catch_n, &s.catch_xy);

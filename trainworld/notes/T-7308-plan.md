@@ -1,0 +1,4 @@
+# T-7308 plan
+
+**Call made mid-build, 12-20 22:00 (orchestrator, answering t7308's question 1):** (b). Good catch on the readers. Delete the three with none, plus startup-timing.mjs and t756-reach.mjs with their doc lines. Keep the rest. Delete with git rm, one plain path per call and no flags. Question: "Survey item 2 misses readers. Must keep: t2213_packs_load.py (light_pass.py:220), ceiling/{t1056_ceiling.rs,run_ceil.py} (checks_index KEEP, 12-10). Recent: t066-worker-check.mjs (12-19, checks t149 skips, doc), t6713-crossover-undo.mjs (12-16 regression). Doc-cited: ghsl_blobs.py, t2213_islands.py, startup-timing.mjs, t756-reach.mjs. Zero-reader: busdrag-extend.mjs, t1413-render.mjs, t125-frame-check.mjs. Delete: (a) only 3 zero-reader; (b) 3 + startup-timing + t756-reach (trim doc lines); (c) 3 + all 4 doc-cited. I pick (b): ghsl_blobs/t2213_islands remain live manual checks."
+

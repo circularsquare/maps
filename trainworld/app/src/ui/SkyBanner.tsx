@@ -17,7 +17,6 @@ import { CLOCK_UTC_OFFSET, viewShift } from "../game/localTime";
 import { viewCentre } from "../game/listScope";
 import { PERIODS, periodAt } from "../game/periods";
 import { sunElevation } from "../game/sun";
-import { perfOff } from "../perfFlags";
 import type { Demand } from "../game/types";
 
 const HOURS = 24, NOW_AT = 0.5;
@@ -259,9 +258,8 @@ function startSky(cv: HTMLCanvasElement): () => void {
   }
   // T-1641: frames only while the clock moves; paused, a change of the clock, the view or the
   // holidays draws once
-  const live = !perfOff("clock"); // ?perfOff=clock (T-045, measurement only): drawn once, never moving
-  const frame = () => { raf = 0; draw(); if (live && clock.ticking) raf = requestAnimationFrame(frame); };
-  const wake = () => { draw(); if (live && !raf && clock.ticking) raf = requestAnimationFrame(frame); };
+  const frame = () => { raf = 0; draw(); if (clock.ticking) raf = requestAnimationFrame(frame); };
+  const wake = () => { draw(); if (!raf && clock.ticking) raf = requestAnimationFrame(frame); };
   const offs = [clock.onChange(wake), viewShift.subscribe(wake), viewCentre.subscribe(wake), holidaysNear.subscribe(wake), rushNear.subscribe(wake)];
   return () => { cancelAnimationFrame(raf); for (const f of offs) f(); ro.disconnect(); mo.disconnect(); };
 }

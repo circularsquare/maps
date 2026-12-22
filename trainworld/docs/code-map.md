@@ -22,7 +22,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 ### src/track/
 
 - `mod.rs`: track module root
-- `bench.rs`: synthetic 2,000 km network for `track_bench.rs`
+- `bench.rs`: synthetic network builder for tests (`#[cfg(test)]`)
 - `addtrack.rs` lays added tracks along a segment or station stretch and checks the inside curve radius.
 - `boarding.rs`, `boarding/day.rs`, `boarding/hour.rs`: train loads, crowds, rolling 24h and hourly cache
 - `bridge.rs`: ground segments over water -> bridges
@@ -57,6 +57,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `net/service.rs`: service rows, train slots, hours
 - `net/spread.rs`: station platform spread and S-curve caps
 - `net/stations.rs`: station/platform records and checks
+- `net/steps.rs`: shared built-track train step composition and cache (`Network::train_steps`, `StepCache`)
 - `net/store.rs`: storage, stable ids, edge/line/bus/ferry reads
 - `net/validate.rs`: geometry validation and turn checks
 - `nudge.rs`: departure phase nudges (weekday/weekend)
@@ -64,17 +65,21 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `params.rs`: track model tuning constants
 - `passing.rs`: passing tracks as real track (sides, cuts, platforms, old-save conversion)
 - `perdir.rs`: per-direction stops (one-track/one-way)
+- `places/mod.rs`, `places/near.rs`, `places/bundle.rs`: `place_lines` (from packed rows to the place table); redraw 1a line tracks, segment-level grid search, `wander` and `strands`
+- `places/order.rs`: redraw 1b, the one order of the lines in each bundle: each pair's side per shared stretch and the places it changes, decided at zoom 15 (`order_bundles`) and copied to 14 and 13 (`carry_order`)
+- `places/slots.rs`: redraw 1b, where a bundle's lines are drawn at a zoom, side by side or on their own tracks, and the zoom each piece of it opens at
+- `places/table.rs`: redraw 1c, the place table: each point's row for Line view and, given riders' widths, one for Traffic, the easing between places, joints, and the points added where a line bends
 - `platgoal.rs`: platform places, picks and the cycle router's platform lean
 - `profile.rs`: run-time speed profiles along paths
 - `related.rs`: lines beside or crossing a line
 - `roads.rs`: road lines crossed by ground track
 - `save.rs`, `save/blocks.rs`, `save/blocks/{early,mid,late}.rs`, `save/decode.rs`, `save/encode.rs`, `save/frame.rs`: track save framing, `BLOCKS` table, per-block readers/writers, encoder, decoder, old-body reader
-- `service.rs`, `service/build.rs`, `service/lattice.rs`, `service/bends.rs`, `service/eras.rs`, `service/check.rs`, `service/tripkey.rs`: line service, runs, trips, lattice, bends, eras, checks
+- `service.rs`, `service/build.rs`, `service/lattice.rs`, `service/bends.rs`, `service/eras.rs`, `service/tripkey.rs`: line service, runs, trips, lattice, bends, eras
 - `spacing.rs`: departure phase spacing across lines
 - `span.rs`, `span/gaps.rs`: stop service span and shared-stretch real-gap waits
 - `stops.rs`: stop points from platforms and stop matching
 - `streets.rs`: car street speed and pack street grids
-- `timing.rs`, `timing/check.rs`: train-by-train local waits, express timing and check mode
+- `timing.rs`: train-by-train local waits and express timing
 - `trace.rs`: corner fitting for real-network snapping
 - `tracks.rs`: per-piece track records and joins
 - `upgrades.rs`: station upgrades and passages
@@ -86,11 +91,13 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 ### src/track/wasm/
 
 - `src/track/wasm.rs`: `TrackApi` struct, helpers, core exports
+- `places.rs`: the place table's row size and scale, checked against the app's
 - `across.rs`: one station across parallel pieces
 - `beside.rs`: routing track beside existing track
 - `boarding.rs`: boarding, arrivals, transfers, holidays
 - `bridges.rs`: bridge and ramp shaping
 - `buildings.rs`: station building edits
+- `bundles.rs`: `line_places`, packed rows with their place table
 - `bus.rs`: bus line exports
 - `copy.rs`: copy/paste network clips
 - `crossings.rs`: grade crossing and junction queries
@@ -145,7 +152,6 @@ Behind feature `demand` (on in the app build).
 - `mod.rs`: demand root and pipeline overview
 - `alloc.rs`: native counting allocator
 - `api.rs`: `DemandApi`, commute worker API
-- `bench.rs`: stage-by-stage kernel timing/heap
 - `busmerge.rs`: merging consecutive close bus stops
 - `cross.rs`: offline everyday outings across zone lines, border factors and commute reaches
 - `days.rs`: weekend and superholiday factors, from the purpose rows
@@ -157,7 +163,7 @@ Behind feature `demand` (on in the app build).
 - `joint_balance.rs`: Furness + Anderson balancing with per-pack pull cap (`joint_solve`, native only)
 - `joint_solve.rs`: joint commute gravity solve run by `bin/joint_gravity.rs` (native only)
 - `kernel.rs`, `kernel/gravity.rs`, `kernel/access.rs`, `kernel/subzones.rs`, `kernel/search.rs`, `kernel/shared.rs`: kernel `Params`, gravity, access, subzones, search, shared arrays
-- `kernel/mode.rs`, `kernel/assign.rs`, `kernel/stalls.rs`, `kernel/fans.rs`, `kernel/fare_zones.rs`: mode choice, assignment, crowding, ferry fans, fare zones
+- `kernel/mode.rs`, `kernel/choice.rs`, `kernel/assign.rs`, `kernel/stalls.rs`, `kernel/fans.rs`, `kernel/fare_zones.rs`: the commutes' mode choice, one pair's mode choice (outings, trip explorer), assignment, crowding, ferry fans, fare zones
 - `lanes.rs`: f32 SIMD lanes (wasm SIMD / SSE2)
 - `lengths.rs`: trips by straight-line length and mode
 - `lod.rs`: zone LOD (sampling and commute chunks)
@@ -176,13 +182,9 @@ Behind feature `demand` (on in the app build).
 
 Native tools in `data/work/target` (demand bins take `--features demand`).
 
-- `boarding_bench.rs`: times boarding steps on a save
-- `branch_bench.rs`: times draw-tool branch previews/adds
 - `calib.rs`: native weekday solve for `pipeline/calib.py`
 - `cross_everyday.rs`: offline cross-border outings
-- `demand_bench.rs`: kernel stage timings and heap
 - `demand_mem.rs`: demand worker heap breakdown
-- `edit_bench.rs`: times headway/count edits and settles
 - `edit_fuzz.rs`: random edit/undo/preview fuzzer
 - `frontier.rs`: synthetic single-line mode frontier
 - `joint_gravity.rs`: multi-pack joint gravity solver
@@ -192,7 +194,6 @@ Native tools in `data/work/target` (demand bins take `--features demand`).
 - `pack_walk.rs`: routed walk/drive pack builder
 - `realsave.rs`: real networks -> game `.save` files
 - `start_difficulty.rs`: trip density around start centres
-- `track_bench.rs`: synthetic 2,000 km edit benchmark
 - `trip_bands.rs`: one-way trips per resident by straight-line band, kind and scope (domestic, international, both); the average day by default; with `--country-parts`, elsewhere split by destination country (`IntercityApi::place_elsewhere_split`)
 - `zone_summary.rs`: pack sanity summary
 
@@ -267,7 +268,8 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `today.ts`: past 24h riders, boardings, fares, crowd grades
 - `realShare.ts`: reference real-network rail shares
 - `money.ts`: cash, ledger, fare income, base-trip shares, for the page's estimates (the clock worker pays its own, `demandFeed.ts`); the rules, with no signal so a worker loads them: `moneyRules.ts`, `pointsRules.ts`, `regionRules.ts`, `zonePlace.ts` (`placeAt`, `stationZone`), `stops.ts` (`stopsById`)
-- `moneyTiming.ts`: per-hour fares, rides, points, running cost
+- `moneyTiming.ts`: per-hour fares, rides, points
+- `runningCost.ts`: a line's running cost per km and per hour, by its country's calendar (test: `runningCost.test.ts`)
 - `regionMoney.ts`, `stretchMoney.ts`: per-region ledgers and per-stretch profit
 - `currency.ts`, `loan.ts`: currency formatting and loans
 - `fareCurve.ts`, `fareDefault.ts`, `fareInEffect.ts`: distance fare curve, defaults, solved fares
@@ -281,7 +283,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 
 #### Places, zones and accounts
 
-- `coords.ts`, `frame.ts`, `frame.fixture.json`, `rings.ts`: metres/lng-lat, frames, ring tests
+- `coords.ts`, `frame.ts`, `rings.ts`: metres/lng-lat, frames, ring tests
 - `cities.ts`, `registry.json`, `market-rows.json`: city registry and market rows
 - `zones.ts`, `zoneNames.ts`, `zone-names.json`, `zone-aliases.json`, `zone-successors.json`: zone zoom, names, aliases, redirects
 - `boundaries.ts`, `openedZones.ts`, `trackZones.ts`: exact boundaries, opened and crossed zones
@@ -300,7 +302,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 
 #### Stations, lines and helpers
 
-- `complexes.ts`, `complexBuilder.ts`, `complexView.ts`, `complexLead.ts`: incremental station complexes, selection, lead name
+- `complexes.ts`, `complexView.ts`, `complexLead.ts`: incremental station complexes, selection, lead name
 - `buildings.ts`, `buildingView.ts`, `buildingLayout.ts`: station buildings, offers, interior halls
 - `links.ts`, `busLinks.ts`, `busConnections.ts`: station passages and bus stop links/places
 - `stationBinding.ts`, `stationLayout.ts`, `upgrades.ts`, `upgradeEligibility.ts`: station naming, layouts, upgrades
@@ -314,6 +316,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `carryLoads.ts`, `openingDay.ts`: load carryover, opening day
 - `nudge.ts`, `trainMove.ts`: departure nudge and single-train move helpers
 - `vehicle.ts`, `boats.ts`, `trackKinds.ts`: vehicle and track metadata
+- `trackSpecs.ts` comes from the simulation's `TRACK_SPECS`. The tests in `sim/src/app_tables.rs` write it (`write_track_specs`, ignored) and check it (`track_specs_file_is_current`).
 - `oneTrack.ts`, `oneWay.ts`, `pieceLimit.ts`: single/one-way track, speed limits
 - `blueprintPick.ts`, `rebuild.ts`, `clips.ts`: Select pick, rebuild checks, copy clipboard
 - `remove.ts`, `deleteHint.ts`, `issues.ts`: item removal, hints, refusal text
@@ -340,6 +343,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `overlay.ts`, `gl.ts`: WebGL2 overlay canvas, frame loop, flat/globe projection
 - `webgl2.ts`, `graphicsInfo.ts`, `wasmSimd.ts`, `canvasRead.ts`: capability checks and PNG fallback
 - `renderer.ts`, `rendererParts.ts`, `rendererDraw.ts`, `rendererShaders.ts`, `rendererStrokes.ts`, `rendererSelect.ts`, `rendererHidden.ts`, `rendererTrains.ts`: WebGL2 track/station/train renderer, passes, shaders, strokes, selection/picking, visibility, train tables/trips (test: `strokeWidth.test.ts`, built stroke widths run from `STROKE_VS` itself)
+- `linePlace.ts`, `linePlace.test.ts`: with `?places=1`, each rail stroke end references its point's stored places, Line view's row and then Traffic's if it has one. CPU and shader interpolate the same map-axis move and width share between zoom keys, independent of travel direction.
 - `strokeSlots.ts`, `strokeCache.ts`, `strokeLod.ts`, `strokeGather.ts`, `strokePost.ts`: GPU stroke slots, cache, LOD, gather, incremental posting
 - `stationCull.ts`, `trainCull.ts`: viewport culling and gather VAOs for stations, platforms, bridges, connectors and trains; spatial `stationAt()` picking
 - `network.ts`: worker buffer builder and `NetPatch` merge
@@ -462,6 +466,7 @@ Network diagram (docs/ui-diagram.md).
 - `clockGround.ts`, `roadFeed.ts`: on-demand water, terrain, streets, zoom-14 roads
 - `clockSaves.ts`, `clockSaveOpen.ts`, `slots.ts`, `saveFile.ts`, `cloud.ts`, `versions.ts`: save format, IndexedDB slots, leases, cloud sync, versions
 - `stateRows.ts`, `stateRowsParts.ts`, `stateRowsPhases.ts`, `rowLog.ts`, `infoRows.ts`, `valuePatch.ts`: incremental row caching and patches
+- `linePlaces.ts`, `linePlaces.worker.ts`: with `?places=1`, the whole network's line layout in a worker of its own, and which result may show
 - `regions.ts`, `platformLines.ts`, `ledgerStore.ts`, `ledgerFold.ts`, `lineProfile.ts`: dirty regions, platform lines, money ledger store and folding, line cross-sections
 
 #### Demand workers
@@ -477,7 +482,7 @@ Network diagram (docs/ui-diagram.md).
 - `demandProgress.ts`, `demandLoadModel.ts`, `demandQueries.ts`, `demandView.ts`: loading bar model, query routing, caches
 - `demandCache.ts`, `cacheWrite.worker.ts`: IndexedDB cache and off-thread writer
 - `demandSums.ts`, `demandSums.worker.ts`, `selectionMerge.ts`, `exactSum.ts`: off-thread sums and order-independent summation
-- `demandAttractions.ts`, `marketParts.ts`, `marketWindow.ts`, `netDigest.ts`, `demandTrace.ts`: attractions, market day-kinds, an edit's market window on the figures, digests, tracing
+- `demandAttractions.ts`, `marketWindow.ts`, `netDigest.ts`, `demandTrace.ts`: attractions, an edit's market window on the figures, digests, tracing
 
 #### Other workers and helpers
 
@@ -521,8 +526,12 @@ Run from maps root (`node trainworld/checks/<file>`). Retired one-offs are delet
 - `memory-breakdown.mjs`: memory by process, context and worker role on a save, a focus city alone against a big save (`compare`); what it measures and what it found: `docs/memory-breakdown.md`
 - `play.mjs`, `wait.mjs`, `cores.mjs`: persistent probe, log waiter, core claiming
 - `lib/progress.mjs`: progress lines (elapsed, item counts) for long runs, and `runChild`, which forwards a child's progress to the parent's log; `tools/progress.py` is the Python twin (`Progress`, `run_child`)
+- Run `node trainworld/checks/edit-size.mjs` by hand when Anita explicitly says planning for the next release has begun. It never runs at landing. It runs `agent_cargo.py save-size` (sim block counters and allocated bytes in `wasm/tests/save_size_tests.rs`) and V8 precise coverage plus returned/posted byte lengths on the worker's rows and patch code against the cached x1/x2/x4 NYC copies, comparing growth with `checks/reach-known.json` (sim allocated bytes appear only in the ranked report). After the first list, `--write` only removes resolved entries.
+- `edit-work.mjs` (`lib/wasm-count.mjs`, `lib/edit-steps.mjs`): compares WASM instructions and `memory.copy`/`memory.fill` bytes per simulation function across 67 NYC edit steps between master and a tree (or `master` vs itself); instruments the built light `.wasm` in memory and writes full results under `artifacts/trainworld/edit-work/`.
 - `agent-tree.mjs`, `dev-nowatch.mjs`, `static-serve.mjs`: worktrees and per-agent Vite/static servers (`static-serve.mjs` also exports `serveStatic`, `safePath`, and `assertPortFree`, with optional `fallbackDir` and `127.0.0.1` URL output)
 - `landing-checks.mjs` selects the checks for a tree and supplies the commands for landing, briefs and resumes.
+- `lib/landing.mjs` tests a finished commit, decides when its checks still apply and verifies the simulation hash before publication.
+- `lib/chain.mjs` reserves the detached simulation worktree, stacks commits and locates a failing change by testing prefixes.
 - `overlap.mjs`: which open tree or the main tree holds each changed file (or named function/item/`use` of `.rs`/`.ts`/`.tsx`/`.mjs`/`.js` via `path#fn`, T-6061); the launch refusal, the watch's `clash:` lines and a landing's main-tree blockers (T-5761); `work` names the trees a landing would take something from, for the watch's `land together:` line (T-5841)
 - `snapbuild.cmd`, `snapbuild-frozen.cmd`: rebuilds 8800 keeping recent asset hashes (`tools/keep_assets.py`)
 - `t3297-mirror.mjs`: left/right running-side parity check
@@ -534,9 +543,9 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 
 ### Bookkeeping and agents
 
-- `tasks.py`, `handoff.py`, `asks.py`, `reports.py`, `brief.py`: task ledger, board, asks, reports, briefs
+- `tasks.py`, `handoff.py`, `asks.py`, `reports.py`, `brief.py`: task ledger, board, asks, reports, task briefs and worker starts
 - `recurring.py` files the watchdog's rule-file prune and code health review when due and deduplicates nightly failure tasks by key.
-- `close_check.py`: the done / not done check of a task's goal, report, notes and diff (Neon, Opus when Neon fails) that `agent-tree.mjs finish` runs before archiving. Worker runners also ask the other model once per task on the run's first `Fate: done` draft.
+- `close_check.py`: the done / not done check of a task's goal, report, notes and diff (Neon, or Astra on Neon's reviewed builds; Opus when that one fails) that `agent-tree.mjs finish` runs before archiving. Worker runners also ask the other model once per task on the run's first `Fate: done` draft.
 - `changelog.py`, `checks_index.py`, `agent_tokens.py`, `code_health.py`, `verdict.py`: changelog, checks index, tokens, health metrics, verdicts
 - `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, full WASM builder and prebuild runner sharing shipped builds in `.tw-snap-target/wasm-store` and marking `app/src/wasm/full.json`, Windows spawn-time core/IO pinning (sessions, detached runs, and tools)
 - `gemini_agent.py`, `worker_messages.py`, `question.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `codex_agent.py`, `codex_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini/Claude/Astra agents, messages and questions between workers and the orchestrator, cross-model audits, and MCP playtest runner
@@ -598,7 +607,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `places.py`, `place_index.py`: per-zone OSM place lists and sharded world name index
 - `attractions_json.py`, `attractions_osm.py`: world attractions JSON (Wikidata + OSM)
 - `holidays_json.py`, `china_holidays_pattern.py`, `china_holidays.json`: public holidays JSON
-- `glyphs.py`, `frame_fixture.py`, `nocar.py`: PBF glyphs, PROJ fixture, legacy no-car layer
+- `glyphs.py`: PBF glyphs
 
 ### World plan, runner and market
 

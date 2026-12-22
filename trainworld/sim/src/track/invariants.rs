@@ -18,7 +18,7 @@ use std::hash::{Hash, Hasher};
 
 use super::net::{path_edge, split_parts, Issue, Network, PathEntry, PlatformAt, Push, Spreads, StationData, StationEdit};
 use super::runs::{exact_closed, run_ins, RunStop, Runs, EXACT_ONLY};
-use super::world::Op;
+use super::world::{Op, TrackRemap};
 
 /// I3: how far, ground m, a kept rail point may lie from every rail after an edit.
 pub const RAIL_KEPT_M: f64 = 0.01;
@@ -461,7 +461,7 @@ fn kinds_of<T>(r: &Result<T, Vec<Issue>>) -> Option<Vec<String>> {
     Some(k)
 }
 
-/// What `TrackWorld::apply_checked_inner` keeps of the world before an edit for I3 and I4 (only while the checks are
+/// What `TrackWorld::apply_checked` keeps of the world before an edit for I3 and I4 (only while the checks are
 /// on); `after` checks the edit against it.
 pub struct EditProbe {
     world: usize,
@@ -470,8 +470,11 @@ pub struct EditProbe {
     trial: bool,
     pieces: Vec<u32>,
     verts: Vec<Vec<[f64; 2]>>,
+    lens: Vec<f64>,
     points: Vec<RailPoint>,
     splits: Vec<(u32, Vec<u32>)>,
+    /// Pieces the commit itself cut, and the half each cut made, in order (`follow_cuts`).
+    cuts: Vec<(u32, u32)>,
     stations: Vec<ProbedStation>,
     pushes: BTreeMap<u32, Vec<Push>>,
 }
@@ -518,7 +521,13 @@ impl EditProbe {
             }
         }
         let verts = pieces.iter().map(|&e| piece_shape(net, e)).collect();
-        Some(Self { world, print: h.finish(), rev, trial, pieces, verts, points, splits, stations, pushes })
+        let lens = pieces.iter().map(|&e| net.edge_len[e as usize]).collect();
+        Some(Self { world, print: h.finish(), rev, trial, pieces, verts, lens, points, splits, cuts: vec![], stations, pushes })
+    }
+
+    /// The commit's own cuts at blueprint nodes (`Touch::cuts`), which the op doesn't name.
+    pub(crate) fn follow_cuts(&mut self, cuts: &[TrackRemap]) {
+        self.cuts.extend(cuts.iter().filter_map(|c| if let TrackRemap::Split { edge, new_edge, .. } = c { Some((*edge, *new_edge)) } else { None }));
     }
 
     /// I3 on the edit as applied (`touched`: the pieces it set or derived again), I6 at the end nodes of `touched`,
@@ -592,15 +601,37 @@ impl EditProbe {
     }
 
     fn rails_kept(&self, net: &Network, touched: &[u32]) {
+        // (a half the commit cut off a piece, or off a part of one the op split, is a part of that piece, next after what
+        // it was cut from)
+        let mut splits = self.splits.clone();
+        for &(edge, half) in &self.cuts {
+            if self.pieces.contains(&edge) && !splits.iter().any(|x| x.1.contains(&edge)) {
+                splits.push((edge, vec![edge]));
+            }
+            if let Some((parts, at)) = splits.iter_mut().find_map(|x| x.1.iter().position(|&q| q == edge).map(|at| (&mut x.1, at))) {
+                parts.insert(at + 1, half);
+            }
+        }
         // (a piece reshaped or removed moved its rails on purpose; one split keeps them on its parts)
         let kept: Vec<u32> = self
             .pieces
             .iter()
             .zip(&self.verts)
-            .filter(|&(&e, v)| self.splits.iter().any(|x| x.0 == e) || (net.live_piece(e) && piece_shape(net, e) == *v))
-            .map(|(&e, _)| e)
+            .zip(&self.lens)
+            .filter(|&((&e, v), &len)| {
+                self.splits.iter().any(|x| x.0 == e)
+                    || match splits.iter().find(|x| x.0 == e) {
+                        Some((_, parts)) => parts.iter().all(|&q| net.live_piece(q)) && {
+                            let at = |q: u32, w: u32| { let n = net.end_node(q, w) as usize; [net.node_x[n], net.node_y[n]] };
+                            let whole: f64 = parts.iter().map(|&q| net.edge_len[q as usize]).sum();
+                            (whole - len).abs() <= RAIL_KEPT_M && at(e, 0) == v[0] && at(parts[parts.len() - 1], 1) == v[v.len() - 1]
+                        },
+                        None => net.live_piece(e) && piece_shape(net, e) == *v,
+                    }
+            })
+            .map(|((&e, _), _)| e)
             .collect();
-        let parts = self.splits.iter().flat_map(|x| x.1.iter().copied());
+        let parts = splits.iter().flat_map(|x| x.1.iter().copied());
         let mut near: Vec<u32> = self.pieces.iter().chain(touched).copied().chain(parts).filter(|&e| net.live_piece(e)).collect();
         near.sort_unstable();
         near.dedup();
@@ -622,7 +653,7 @@ impl EditProbe {
         for p in &self.points {
             // (on a split piece, the part holding the point and its chainage there are read from where the split put its
             // node, which may lie off the asked chainage: the live part nearest the point)
-            let split = self.splits.iter().find(|x| x.0 == p.edge);
+            let split = splits.iter().find(|x| x.0 == p.edge);
             let (part, s) = match split {
                 None => (p.edge, p.s),
                 Some(x) => {
@@ -657,7 +688,7 @@ impl EditProbe {
                     culprit = Some(owner);
                 }
             }
-            if split.is_none() && !moved_nodes.is_empty() {
+            if !self.splits.iter().any(|x| x.0 == p.edge) && !moved_nodes.is_empty() {
                 for (w, ramp) in end_ramps(net, part, p.key, s).into_iter().enumerate() {
                     if moved_nodes.contains(&net.end_node(part, w as u32)) {
                         delta += ramp - p.ramps[w];

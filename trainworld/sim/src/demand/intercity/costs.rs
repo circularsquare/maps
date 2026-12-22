@@ -112,16 +112,35 @@ pub(super) fn local_drive(p: &Params, km: f32, rk: f32, a: (f32, f32), b: (f32, 
     let f = ROAD_DETOUR * rk;
     (p.drive_min_f(km * 1000., f, a, b), km * f)
 }
-/// T-4721: a commute's walk across a zone line, as the local layer's (`Params::walk_no_rail_all`): the weight
-/// `exp(uw)` of walking the whole way against the car costing `car` perceived minutes, `km` between the zones'
-/// centres, and whether the walk is past `Params::tier_cost`. (0, false) past `WALK_REACH_KM`.
-pub(super) fn walk_odds(p: &Params, km: f32, car: f32) -> (f32, bool) {
-    let cw = p.walk_trip_cost(km);
-    if cw >= NO_WALK {
-        return (0., false);
+impl LineTrip {
+    /// From home zone `h` to zone `z`, whose streets at that end are `end`; `walk` gives the walk's
+    /// cost from the km between the zones' centres and the car's cost.
+    pub(super) fn new(p: &Params, m: &Market, h: &Zone, z: &Zone, end: (f32, f32), walk: impl FnOnce(f32, f32) -> f32) -> LineTrip {
+        let km = m.zone_km(h, z) as f32;
+        let r = m.zone_rule(h, z);
+        let (drive, road) = local_drive(p, km, m.zone_ratios(&r, h, z).1, h.streets.home, end);
+        let car = p.car_drive(drive, road) + z.park + p.car_own_min() + r.cross.at(FARE_MIN_PER_USD);
+        let apart = islands() && !r.car;
+        LineTrip { car, walk: if apart { NO_WALK } else { walk(km, car) }, band: p.band_of_d2(km * km * 1e6) as u8, ride: km >= p.ride_min_km, apart }
     }
-    let uw = p.mode_beta(car) * (car - cw) + p.asc_walk();
-    ((uw.clamp(-80., 80.) as f64).exp() as f32, p.tier_at(cw) > 0.)
+    /// The station choice's scale, softened by the plain car's minutes (a measure of the trip's length).
+    pub(super) fn theta(&self, p: &Params) -> f32 {
+        p.soften(p.band_unsoftened(self.band as usize), self.car)
+    }
+    /// Rail's share, rail costing `rail` perceived minutes and the car weighing `car_mul`, as within a
+    /// zone (`in_zone_choice`): but no walking rule, no ferry fans, and parking at its mean.
+    pub(super) fn rail_share(&self, p: &Params, car_mul: f32, rail: f32) -> f64 {
+        let car = self.car * car_mul;
+        if self.apart {
+            return p.bound_share(rail, car, 0., 1.) as f64;
+        }
+        if self.walk >= NO_WALK {
+            return p.ratio_share(rail, car) as f64;
+        }
+        let bt = p.mode_beta(car);
+        let (util, uw) = (bt * (car - rail) + p.asc_rail, bt * (car - self.walk) + p.asc_walk());
+        p.tier_choice(p.tier_at(self.walk), true, util, uw, bt, 0., 1., rail, rail, car) as f64
+    }
 }
 /// A car carried over water by a shuttle or ferry where the landmass's fixed link takes no cars
 /// at its own price (T-712): the fare per car in dollars and the minutes beyond the straight drive.

@@ -4,74 +4,24 @@
 // (T-313).
 
 import { computed, effect, signal } from "@preact/signals";
-import { NO_PAIRS, apartKeys, membersOf, type Complexes } from "./complexes";
-import { ComplexBuilder, complexesDiffer } from "./complexBuilder";
-import { PATCH_MODE } from "./patchMode";
-import type { BuildingInput, StationId, WorldView } from "./types";
+import { GroupIndex, membersOf } from "./complexes";
+import type { StationId, WorldView } from "./types";
 import { selection } from "./ui";
 import { world } from "./world";
 import { worldDiff } from "./worldDiff";
-import { groundScale } from "./coords";
-import { getWorldFrame } from "./cities";
 
-let apartKey = "", apartSet: ReadonlySet<string> = NO_PAIRS;
-/** T-4048: the pairs the player separated, as `pairKey`s; the same set while they stay the same */
-function apartNow(): ReadonlySet<string> {
-  const ap = world.value?.save.apart ?? [], k = ap.join("|");
-  if (k !== apartKey) { apartKey = k; apartSet = ap.length ? apartKeys(ap) : NO_PAIRS; }
-  return apartSet;
+function groups(field: "complex" | "dots") {
+  const index = new GroupIndex(field);
+  let from: WorldView | null = null;
+  return computed(() => {
+    const w = world.value, diff = w && from ? worldDiff(from, w) : null;
+    from = w;
+    return diff ? index.patch(Array.from(diff.stations, ([id, [, now]]) => [id, now] as const)) : index.update(w?.save.stations ?? []);
+  });
 }
 
-const NO_LINKS: readonly (readonly [StationId, StationId])[] = [];
-const NO_BUILDINGS: readonly BuildingInput[] = [];
-
-let linksIn: unknown = null, joinsIn: unknown = null, withJoins: readonly (readonly [StationId, StationId])[] = NO_LINKS;
-/** T-3964: what the complexes join besides the distance rule: the passages and a joined station's stop nodes (`save.joins`);
- * the same array while both lists are the same */
-function complexLinks(w: WorldView | null): readonly (readonly [StationId, StationId])[] {
-  const links = w?.save.links ?? NO_LINKS, joins = w?.save.joins;
-  if (!joins?.length) return links;
-  if (links !== linksIn || joins !== joinsIn) { linksIn = links; joinsIn = joins; withJoins = [...links, ...joins]; }
-  return withJoins;
-}
-
-/** T-1380, T-4300: a builder kept up to date from the world it last read: by the stations the world diff names when there
- * is one (the steps' ids, else a walk of both lists), else from every station */
-class WorldComplexes {
-  private b = new ComplexBuilder();
-  private from: WorldView | null = null;
-  get(w: WorldView | null, links: readonly (readonly [StationId, StationId])[], apart: ReadonlySet<string>, buildings: readonly BuildingInput[]): Complexes {
-    const st = w?.save.stations ?? [], kind = getWorldFrame().kind;
-    const d = w && this.from && this.b.ready(kind) ? worldDiff(this.from, w) : null;
-    const out = d
-      ? this.b.patch(Array.from(d.stations, ([id, [, now]]) => [id, now ?? null] as const), links, groundScale, kind, apart, buildings)
-      : this.b.update(st, links, groundScale, kind, apart, buildings);
-    this.from = w;
-    if (PATCH_MODE === "check") {
-      const bad = complexesDiffer(out, st, links, groundScale, apart, buildings);
-      if (bad) console.error(`T-1380 check: the ${links.length || buildings.length ? "complexes" : "distance groups"} patched from changes differ from a whole build (${bad})`); // i18n-ignore: diagnostics, not shown to players
-    }
-    return out;
-  }
-}
-const built = new WorldComplexes(), near = new WorldComplexes();
-
-/** The world's complexes; the same object while no station moved, appeared or changed length and
- * no link (T-197) was made or undone, nor stations separated (T-4048), nor a station building (T-2217) drawn or moved. */
-export const complexes = computed<Complexes>(() => {
-  const w = world.value;
-  return built.get(w, complexLinks(w), apartNow(), w?.save.buildings ?? NO_BUILDINGS);
-});
-
-/** The stations the distance rule groups, the player's links and buildings left out: zoomed out each
- * station is its own dot, and each group's dots are joined by the shortest set of connectors, each
- * link by one more between its two stations' dots (T-313, map/renderer.ts `syncGroups`). The same
- * object while no station moved, appeared or changed length. */
-export const dotGroups = computed(() => {
-  // with no links or buildings the two are the same grouping: built once (T-496)
-  if (!complexLinks(world.value).length && !world.value?.save.buildings?.length) return complexes.value;
-  return near.get(world.value, NO_LINKS, apartNow(), NO_BUILDINGS);
-});
+export const complexes = groups("complex");
+export const dotGroups = groups("dots");
 
 /** The stations in `id`'s complex, itself included (just [id] for a station on its own). */
 export const complexOf = (id: StationId): StationId[] => membersOf(complexes.value, id);

@@ -5,7 +5,7 @@
 // (DECISIONS 2026-10-26, T-1531).
 // Redrawn with each MapLibre frame and when the figures change, never per train frame.
 
-import { t } from "../i18n";
+import { complexTitle } from "../game/complexLead";
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { complexes } from "../game/complexView";
@@ -72,7 +72,6 @@ export function circleList(net: NonNullable<Overlay["renderer"]["net"]>, w: Worl
   if (key.every((v, i) => v === circleKey[i])) return circles;
   circleKey = key;
   const index = new Map(net.stationIds.map((id, i) => [id, i]));
-  const names = new Map(w.save.stations.map((s) => [s.id, s.name]));
   const built = new Set(w.save.stations.filter((s) => s.built).map((s) => s.id));
   const cx = complexes.peek();
   const split = stationUse.peek()?.at;
@@ -105,7 +104,7 @@ export function circleList(net: NonNullable<Overlay["renderer"]["net"]>, w: Worl
       k++;
     }
     if (!k) continue;
-    out.push({ x: x / k, y: y / k, riders, transfers: mode === "transfers" ? riders : transfers, station: top, name: names.get(top) ?? t("stationCircles.station") });
+    out.push({ x: x / k, y: y / k, riders, transfers: mode === "transfers" ? riders : transfers, station: top, name: complexTitle(s) });
   }
   circles = out.sort((a, b) => b.riders - a.riders);
   return circles;

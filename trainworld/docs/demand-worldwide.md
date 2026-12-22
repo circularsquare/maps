@@ -74,9 +74,12 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   local figure above it stays. Canada's other rows and Australia have 0 (their 2021 censuses were in lockdown).
   **Farm and family workers** (T-7041, her 12-18): for a country listed in `borders.json` `vulnerable_at_home`, that
   fraction (0.5) of ILO's vulnerable employment share (own-account and family workers, World Bank SL.EMP.VULN.ZS:
-  Cambodia 0.52, Mexico 0.25, India 0.72) works where it lives and is added to the share, spread over the country's
-  packs by rural people (her 12-18: farmers live in the countryside): a pack takes the country's figure x its rural
-  share / the country's. Rural is by a density cut per country: over the res-8 cells (about 0.74 km2) of its built
+  Cambodia 0.52, Mexico 0.25, India 0.72) works where it lives and is added to the share. Its farm workers go by where
+  rural people live, the rest (shopkeepers, traders, drivers) evenly (T-7440, her 12-22): with farm = the farm share of
+  jobs (World Bank SL.AGR.EMPL.ZS), at most the vulnerable share, a pack takes fraction x (farm x its rural share / the
+  country's + vulnerable - farm), so the country's total stays fraction x vulnerable (Peru 0.475 vulnerable, 0.231
+  farm). Every farm worker counts as vulnerable, a simplification; with no farm figure all of it is even.
+  Rural is by a density cut per country: over the res-8 cells (about 0.74 km2) of its built
   packs that take the share, the least dense are rural until they hold its rural share (World Bank SP.RUR.TOTL.ZS,
   each country's own definition), a cell at the cut in part (Cambodia 59% rural, cut about 1,200 a km2; Mexico 20%,
   about 940). One fixed cut fails where villages are dense (Bangladesh, Java, Bihar). A country with no rural
@@ -86,7 +89,7 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   jobs, not commuters). A local figure counts every worker
   who does not travel, so it takes none on top. Only countries solved after T-7041 are listed (a country is added
   when its next solve is prepared); the rest keep their commutes. A pack
-  built before takes the share at its next re-solve (`work_from_home.py`, docs/world-run.md); where every pack of a
+  built or solved before takes the share, or a change to its rule, at its next re-solve (`work_from_home.py`, docs/world-run.md); where every pack of a
   country has one share, that leaves its distance shares as they were.
 - **Jobs** are a proxy: population x the World Bank employment rate, spread 30% by GHSL
   non-residential volume weighted by height^2, 50% by OSM job places, 20% by population (T-360,
@@ -1197,7 +1200,7 @@ notes/T-420.md has the tables.
   and crowds that slow them below 2 m/s, and riders dislike them more than their minutes say.
   Check: a few published passage times against the rule.
 - **Bus connections without a passage** (T-4079, Anita 2026-11-23: "raw connections lose 1
-  minute"). A change on foot touching a bus stop or a BRT station, through no passage, takes 1 real
+  minute"). A change on foot touching a bus stop or a bus station, through no passage, takes 1 real
   minute more than its walk (`network::CONNECTION_MIN`, in the walk edge, so the walking rule counts it
   too), so a passage there saves that minute; train-to-train walks are unchanged. A judgement figure,
   the size of a station building's saving. Why it may not carry over: a kerbside change between two
@@ -1476,7 +1479,9 @@ notes/T-420.md has the tables.
   80 km as well as the home's own, undamped inside a country and at the national factor across a
   border; each zone keeps its own pack's share and the rest travel in the regional layer. It uses
   only what every pack already has (its everyday attractions and rates), so it carries over as the
-  everyday layer does. Why it may not: walks across a line are straight lines (no pack's water
+  everyday layer does. Each pair chooses as the commutes across a line do, on the one walk that gives
+  its share walking with no rail, the tenth who never walk far taken off once. Why it may not carry over: a pair
+  mixing short and long walks is only close to its one walk; walks across a line are straight lines (no pack's water
   routes span two packs), so a line along a river (much of the Pearl River delta) walks more than it
   should; where a zone line is also a hard barrier (a closed border, a sea strait between packs) the
   draw still crosses it at the national factor or 1. Check: on a line through one built-up area,
@@ -1491,8 +1496,7 @@ notes/T-420.md has the tables.
   saves most where many small zones trade a little over long distances (all of Japan); a sparse
   country with few zones gains little and moves little. Why it may
   not carry over: a station fed by few small pairs (a rural stop on a long-distance line) shows the
-  sampling most, by a quarter or so of its market riders on Japan. Check: `t756-reach.mjs compare
-  <label> chunks` on the country's network. The chunk grows with the trip's distance and place pairs
+  sampling most, by a quarter or so of its market riders on Japan. The chunk grows with the trip's distance and place pairs
   250 km or more apart are dealt over both places' zones (T-2641, regional.md 5.1): about 1.7-1.9 times
   on the market's pass over North America, 1.1 on all Japan; a far city's stations get their
   long-distance riders in lumps, a few small lines (1,000-3,000 riders a day) move 2-5%.

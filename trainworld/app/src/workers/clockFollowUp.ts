@@ -85,8 +85,8 @@ function joined(a: FollowUp, b: FollowUp): FollowUp {
     step: b.step ?? a.step,
   };
 }
-/** T-4442: the owed train work's pieces, by name for the worker's laps (`owed_piece`, `settle_owed_step`) */
-const SETTLE_PIECES = ["settle: trains noted", "settle: services", "settle: weekend copy", "settle: rates and departures", "settle: timing"]; // i18n-ignore: diagnostics, not shown to players
+/** T-4442/T-7316: the owed train work's pieces, by name for the worker's laps (`owed_piece`, `settle_owed_step`) */
+const SETTLE_PIECES = ["settle: services", "settle: weekend copy", "settle: rates and departures", "settle: timing"]; // i18n-ignore: diagnostics, not shown to players
 /** the follow-up's state, its trips, and its edits' work after it, a piece per `next` */
 function* followSteps(f: FollowUp): Generator<void, void, void> {
   cs.timing = import.meta.env.DEV ? { tasks: 1 } : {};

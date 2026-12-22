@@ -3,13 +3,14 @@
 import { t } from "../i18n";
 import { signal } from "@preact/signals";
 import { ask } from "../game/ui";
+import { otherChannelHref } from "../game/trackBuild";
 import { afterStopEdits, say, stopsQueued, world } from "../game/world";
 import type { WorldView } from "../game/types";
 import type { FromClock, ToClock } from "./protocol";
 import { loadFailText } from "../game/loadText";
 import { decodeSave, dropPending, isDamagedError, isNewerError, isUncheckedError, newPending, readStored, writePending, type NewGameSpec, type Pending, type SaveSlot } from "./saveFile";
 import { markDownloaded } from "../game/keepState";
-import { saveRefusal } from "../game/memoryCheck";
+import { memoryRefusal, saveRefusal, zonesOf } from "../game/memoryCheck";
 
 export interface LeaveRequest {
   go: () => void;
@@ -116,11 +117,6 @@ export function manageSaveSlot(action: Extract<ToClock, { kind: "saveSlot" }>["a
   host?.post({ kind: "saveSlot", action, key, name });
 }
 
-/** A slot's backup (T-744) opened in a new slot, a version of game `origin` under its name (T-2037). */
-export function openBackup(key: string, name: string, origin: string) {
-  void ifItFits({ key }, () => switchGame({ load: "restore" }, newPending({ kind: "restore", key, name, origin })));
-}
-
 /** Download the game as a file (T-029). */
 export function exportGame() {
   host?.post({ kind: "export" });
@@ -156,25 +152,35 @@ export function exportForShare(): Promise<Uint8Array | null> {
     host!.post({ kind: "export", share: true });
   });
 }
-/** T-3257: view a shared network (bytes `game/sharedSave.ts` checked): the game in hand is saved and the page reloads
- * into the network, held in no slot until the player saves it as `name` (T-3115 opened it as a copy in a new slot);
- * from the start menu, with no game in hand, it waits in storage for the reloaded page. A reason to show when it
- * cannot go, "" once it goes, null when the player chose to stay on a viewed game.
- * T-3851: `trips` false opens it without calculating trips (`?trips=off`), so no memory check: the demand workers
- * are what a big game's memory goes to. `ask` false skips the question before leaving a viewed game (the same
- * network calculated). */
-export async function openView(bytes: Uint8Array, name: string, trips = true, askUser = true): Promise<string | null> {
+// A shared network has no slot until saved. Without a running clock the menu must
+// persist it before navigating. Without trips it needs no demand worker memory check.
+export async function prepareView(bytes: Uint8Array, name: string, trips: boolean, askUser = true) {
   if (trips) {
     const why = await saveRefusal({ bytes });
-    if (why && !why.soft) return why.text;
+    if (why) return why.text;
   }
   if (askUser && !await leaveViewed()) return null;
   const pending = newPending({ kind: "import", bytes, name, view: true });
-  // T-4002: a viewed network opens paused
-  const params: Record<string, string> = trips ? { load: "file", paused: "1" } : { load: "file", trips: "off", paused: "1" };
-  if (host?.running) { switchNow(params, pending); return ""; }
-  if (!await writePending(pending)) return t("clockClient.noStorage");
-  location.replace(pageWith({ ...params, p: pending.id }));
+  const params: Record<string, string> = { load: "file", paused: "1" };
+  if (!trips) params.trips = "off";
+  if (host?.running) return { open: () => switchNow(params, pending) };
+  return {
+    write: () => writePending(pending),
+    open: () => location.replace(pageWith({ ...params, p: pending.id })),
+  };
+}
+
+export function storageErrorText(err: unknown, menu: boolean) {
+  if ((err as Error)?.name === "QuotaExceededError") return t("savesPanel.storageFull");
+  return t(menu ? "clockClient.noStorage" : "savesPanel.noStorage");
+}
+
+export async function openView(bytes: Uint8Array, name: string, trips = true, askUser = true): Promise<string | null> {
+  const ready = await prepareView(bytes, name, trips, askUser);
+  if (typeof ready === "string" || !ready) return ready;
+  try { await ready.write?.(); }
+  catch (err) { return storageErrorText(err, !host?.running); }
+  ready.open();
   return "";
 }
 /** T-3851: the game in hand, opened without calculating trips, opened again with them: a viewed network goes with its
@@ -183,7 +189,7 @@ export async function calculateTrips(): Promise<string> {
   const v = saveSlotsState.peek().viewing;
   if (!v) {
     const key = saveSlotsState.peek().active;
-    if (!key) return t("clockClient.noStorage");
+    if (!key) return t("clockWorker.noStorage");
     const why = await saveRefusal({ key });
     if (why && !why.soft) return why.text;
     switchNow({ slot: key });
@@ -215,39 +221,47 @@ export function downloadSave(parts: Uint8Array[], name: string, day: number, slo
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
-/** T-1395: a saved game not being played downloaded as its last save in this browser; false if it
- * could not be read. */
-export async function exportSlot(slot: SaveSlot): Promise<boolean> {
+export async function exportSlot(slot: SaveSlot) {
   const stored = await readStored(slot.key).catch(() => null);
-  if (!stored) return false;
-  downloadSave([stored.bytes], slot.name, stored.day, slot.key);
-  return true;
+  return stored && (() => downloadSave([stored.bytes], slot.name, stored.day, slot.key));
 }
-/** Load a save file the player picked, into a new slot named after the file (T-743).
- * `version`: the file is a version of that game (an account backup, T-2037), else a game of its own. */
-export async function importGame(file: File, version?: { origin: string; edit: number }) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  if (await ifItFits({ bytes })) switchGame({ load: "file" }, newPending({ kind: "import", bytes, name: file.name.replace(/\.save$/i, ""), ...version }));
+
+export const readFailed = (menu: boolean) => t(menu ? "savesPanel.readFailed" : "savesPanel.readFailedPlaying");
+
+export async function slotReady(key: string, menu = false) {
+  const stored = await readStored(key);
+  if (!stored?.bytes) return readFailed(menu);
+  const why = await saveRefusal(stored, menu);
+  return why && !why.soft ? why.text : { warn: why?.text };
 }
-/** T-1612: a save file picked on the start menu, where no game is in hand to reload from: its game is
- * left in storage as after `switchGame`, and the menu's pick is `{ pending: <its id> }`. A reason (to show)
- * when the file cannot open. */
-export async function fileChoice(file: File, version?: { origin: string; edit: number }, warn?: boolean): Promise<GameChoice | string | { warn: string }> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  try { await decodeSave(bytes); } catch (err) { return isDamagedError(err) ? t("clockWorker.saveDamaged") : isNewerError(err) ? t("clockWorker.newer") : isUncheckedError(err) ? loadFailText(String(err)) : t("clockClient.notSave"); }
-  const why = await saveRefusal({ bytes }, warn);
-  if (why) return why.soft ? { warn: why.text } : why.text;
-  const p = newPending({ kind: "import", bytes, name: file.name.replace(/\.save$/i, ""), ...version });
-  if (!await writePending(p)) return t("clockClient.noStorage");
-  return { pending: p.id };
+
+type FileVersion = { origin: string; edit: number };
+export async function filePending(file: File, version?: FileVersion, menu = false) {
+  const data = await file.arrayBuffer().catch(() => null);
+  if (!data) return readFailed(menu);
+  const bytes = new Uint8Array(data);
+  try {
+    const { header } = await decodeSave(bytes);
+    const why = memoryRefusal(zonesOf(header), menu);
+    if (why && !why.soft) return why.text;
+    return { pending: newPending({ kind: "import", bytes, name: file.name.replace(/\.save$/i, ""), ...version }), warn: why?.text };
+  } catch (err) {
+    if (isDamagedError(err)) return t("clockWorker.saveDamaged");
+    if (isNewerError(err)) return t(menu ? "clockWorker.newer" : "savesPanel.releaseNewer");
+    if (isUncheckedError(err)) return menu ? loadFailText(String(err)) : readFailed(false);
+    return t("clockClient.notSave");
+  }
 }
-/** `openBackup` from the start menu, as `fileChoice` does a file. */
-export async function backupChoice(key: string, name: string, origin: string): Promise<GameChoice | string> {
-  const why = await saveRefusal({ key });
-  if (why) return why.text;
-  const p = newPending({ kind: "restore", key, name, origin });
-  if (!await writePending(p)) return t("clockClient.noStorage");
-  return { pending: p.id };
+
+export async function backupPending(key: string, name: string, origin: string, menu = false) {
+  const ready = await slotReady(key, menu);
+  return typeof ready === "string" ? ready : { ...ready, pending: newPending({ kind: "restore", key, name, origin }) };
+}
+
+export async function importGame(file: File, version?: FileVersion) {
+  const ready = await filePending(file, version);
+  if (typeof ready === "string") say(ready, true);
+  else switchGame({ load: "file" }, ready.pending);
 }
 /** Start a new game in a new slot (T-743), named after its start (T-728) unless `name` is given. T-3478: the
  * game in hand is saved and the page goes to the start menu (`?next=new`), which starts the new game as its
@@ -274,7 +288,7 @@ export function pageWith(params: Record<string, string>): string {
 export function switchGame(params: Record<string, string>, pending?: Pending) {
   void leaveViewed().then((go) => { if (go) switchNow(params, pending); });
 }
-function switchNow(params: Record<string, string>, pending?: Pending) {
+export function switchNow(params: Record<string, string>, pending?: Pending) {
   const to = pageWith(pending ? { ...params, p: pending.id } : params);
   host?.leave({ pending, go: () => endOpening(() => location.replace(to)) });
 }
@@ -331,6 +345,10 @@ export function saveThen(go: () => void, failed?: (error: string) => void) {
   if (host) host.leave({ go, failed });
   else go();
 }
+export function toOtherChannel() {
+  location.assign(otherChannelHref());
+}
+
 /** The page reloads to the start menu; a page already at that address (it came without a game switch) is reloaded, since replacing it with itself would not be (T-1852). */
 export function toStartMenu() {
   const to = pageWith({});

@@ -2,8 +2,7 @@
 // names a line's vehicle takes the noun from here, so a tram is never called a train.
 
 import { t } from "../i18n";
-import { BOATS, boatOf } from "./boats";
-import { BUSES, busSizeOf } from "./buses";
+import { vehicleCarCapacity } from "./boarding";
 import type { LineStats } from "./types";
 import type { TransitMode } from "./transitModes";
 
@@ -18,10 +17,7 @@ export const modeOf = (st: LineStats): TransitMode => (st.bus ? (st.bus.ferry ? 
 export const onRails = (v: Vehicle): boolean => v === "train" || v === "tram";
 
 /** A vehicle's size in train cars, for its seats, rated load and crush (`capacity`). */
-export const vehicleCars = (st: LineStats): number => {
-  const v = vehicleOf(st);
-  return v === "boat" ? BOATS[boatOf(st.bus)].cars : v === "bus" ? BUSES[busSizeOf(st.bus)].cars : st.cars;
-};
+export const vehicleCars = (st: LineStats): number => vehicleCarCapacity(st);
 
 /** Other words a line's name may start with for its own mode, besides the player's language's noun. */
 const MODE_WORDS: Record<Vehicle, string[]> = { train: ["train"], tram: ["tram"], bus: ["bus"], boat: ["boat", "ferry"] };

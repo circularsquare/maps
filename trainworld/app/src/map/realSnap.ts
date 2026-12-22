@@ -24,7 +24,6 @@ import { realReach } from "./realNetwork";
 import { inRing, nearRing, ringBox } from "../game/rings";
 import { toLocal, unitPerPxAt } from "./geo";
 import type { SnapMode } from "../game/realFollow";
-import { getWorldFrame } from "../game/cities";
 
 /** the snap radius, px; and the pointer's rest before a route is searched, ms */
 const SNAP_PX = 12;
@@ -373,8 +372,7 @@ export class RealSnap {
     s.phase = "search";
     s.t0 = performance.now();
     setTimeout(() => this.redraw(), SLOW_MS + 20);
-    const fr = getWorldFrame();
-    this.post({ kind: "route", seq: s.seq, a: [f.lng, f.lat], b: [s.lng, s.lat], ra: f.r, rb: SNAP_PX * this.perPx(s.lat) + SLACK_M, tracks: buildMode(true).count, level: this.level(), tol: TOL_M, design: designSpeed.peek(), spacing: trackSpacing.peek(), mode: this.mode, frame: { kind: fr.kind, lon: fr.lon, lat: fr.lat } });
+    this.post({ kind: "route", seq: s.seq, a: [f.lng, f.lat], b: [s.lng, s.lat], ra: f.r, rb: SNAP_PX * this.perPx(s.lat) + SLACK_M, tracks: buildMode(true).count, level: this.level(), tol: TOL_M, design: designSpeed.peek(), spacing: trackSpacing.peek(), mode: this.mode });
   }
 
   private finish(s: Spot, phase: "done" | "none" | "off") {

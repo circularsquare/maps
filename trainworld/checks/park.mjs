@@ -1,9 +1,26 @@
-// Idle trees: a tree with no live board agent whose trainworld/sim/target nothing has written for PARK_HOURS loses it; the next
-// agent_cargo.py run in the tree copies the seed back. Never the main tree, _seed or seed-copies, or while a landing holds landing.lock.
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const PARK_HOURS = 6;
+export const PARK_HOURS = 1;
+
+export function closedTrees(file, isArchived) {
+  const latest = new Map();
+  try {
+    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+      if (!line.trim()) continue;
+      const { tree, tasks } = JSON.parse(line);
+      latest.set(tree, tasks);
+    }
+  } catch (e) {
+    // A partial append could hide a newer launch for any tree.
+    console.warn(`park: keeping worktrees, cannot read launches: ${e.message}`);
+    latest.clear();
+  }
+  return (name) => {
+    const tasks = latest.get(name);
+    return Array.isArray(tasks) && tasks.length > 0 && tasks.every(t => /^T-\d+$/.test(t) && isArchived(t));
+  };
+}
 
 // Bytes under dir and the newest mtime of anything in it (the folder included); stops early once something is newer than `since`.
 export function targetUse(dir, since = Infinity) {
@@ -33,23 +50,41 @@ export function targetUse(dir, since = Infinity) {
 export function parkVerdict(name, use, live, lock, now = Date.now(), hours = PARK_HOURS) {
   if (name === '_seed' || name === 'seed-copies') return 'seed';
   if (live.has(name.toLowerCase())) return 'a worker runs in it';
-  if (use.recent || now - use.newest < hours * 3600e3) return `target written in the last ${hours} h`;
+  if (use && (use.recent || now - use.newest < hours * 3600e3)) return `target written in the last ${hours} h`;
   if (lock) return 'landing.lock is held, so nothing is parked now';
   return null;
 }
 
-export function parkTrees({ trees, live, lock, dry, fail }) {
-  if (!live) fail('park: could not read the run folders (live_trees.py failed), so nothing was parked');
+export function parkTrees({ trees, live, lock, dry, fail, closed, remove }) {
+  if (!live) return fail('park: could not read the run folders (live_trees.py failed), so nothing was parked');
   const now = Date.now();
   let freed = 0;
   let n = 0;
-  for (const name of fs.existsSync(trees) ? fs.readdirSync(trees).sort() : []) {
+  for (const entry of fs.existsSync(trees) ? fs.readdirSync(trees, { withFileTypes: true }) : []) {
+    if (!entry.isDirectory()) continue;
+    const name = entry.name;
     const dir = path.join(trees, name);
     const target = path.join(dir, 'trainworld', 'sim', 'target');
-    if (!fs.existsSync(path.join(dir, '.git')) || !fs.existsSync(target)) continue;
+    if (!fs.lstatSync(path.join(dir, '.git'), { throwIfNoEntry: false })?.isFile()) continue;
+    const guard = parkVerdict(name, null, live, lock(), now);
+    if (guard) { if (guard !== 'seed') console.log(`keep ${name}: ${guard}`); continue; }
+    try {
+      if (closed(name)) {
+        const reason = remove(name, dry);
+        if (!reason) {
+          console.log(`${dry ? 'would remove' : 'removed'} ${name}: task closed, nothing unlanded`);
+          continue;
+        }
+        console.log(`keep ${name}: task closed but ${reason.split(';')[0]}`);
+      }
+    } catch (e) {
+      console.log(`could not remove ${name}: ${e.message}`);
+      continue;
+    }
+    if (!fs.existsSync(target)) continue;
     const use = targetUse(target, now - PARK_HOURS * 3600e3);
-    const why = parkVerdict(name, use, live, lock, now);
-    if (why) { if (why !== 'seed') console.log(`keep ${name}: ${why}`); continue; }
+    const why = parkVerdict(name, use, live, lock(), now);
+    if (why) { console.log(`keep ${name}: ${why}`); continue; }
     if (!dry) {
       try { fs.rmSync(target, { recursive: true, force: true, maxRetries: 2 }); } catch (e) { console.log(`could not park ${name}: ${e.message}`); continue; }
     }

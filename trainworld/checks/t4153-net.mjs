@@ -61,7 +61,7 @@ globalThis.postMessage = (m, o) => {
 globalThis.self ??= globalThis;
 globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
 globalThis.__TW_SAVE_LEVEL__ ??= 0;
-const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { cs, syncFrame } from '@app/src/workers/clockState.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { matchRunRows } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf, tripAt } from '@app/src/map/networkEval.ts'; export { profileLine, profileRun } from '@app/src/map/profiles.ts'; export { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, acrossAt, strokeRange } from '@app/src/map/bandConstants.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
+const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { isMercTrack } from '@app/src/workers/saveFile.ts'; export { MERC_FRAME_KIND } from '@app/src/game/frame.ts'; export { cs } from '@app/src/workers/clockState.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { matchRunRows } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf, tripAt } from '@app/src/map/networkEval.ts'; export { profileLine, profileRun } from '@app/src/map/profiles.ts'; export { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, acrossAt } from '@app/src/map/bandConstants.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
 const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'corridors', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
@@ -70,7 +70,8 @@ const SELF = faultArg ? 'fault' : process.argv.includes('--self-test') ? 'orders
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const SEEDS = Number(args[0] ?? 2), STEPS = Number(args[1] ?? 12), SAVE = args[2] ?? 'asia';
 const raw = gunzipSync(readFileSync(SAVE === 'asia' ? ARTIFACTS + 't3600-asianita-1852.save' : SAVE.endsWith('.save') ? SAVE : REAL_SAVE));
-const saveBytes = raw.subarray(8 + raw.readUInt32LE(4));
+const track = raw.subarray(8 + raw.readUInt32LE(4));
+const saveBytes = app.isMercTrack(track) ? track : app.TrackApi.convert_save_frame(track, app.MERC_FRAME_KIND);
 const errors = [];
 console.error = (...a) => errors.push(a.join(' '));
 app.postCfg.patchMode = 'check';
@@ -94,7 +95,6 @@ function load() {
   api.set_unlimited(true);
   app.cs.api = api;
   app.cs.epoch = 8 * 3600;
-  app.syncFrame();
   app.forget(true);
   mergedNet = null;
   lastState = null;
@@ -233,6 +233,18 @@ function distToStrokeRangeM(net, sStart, sEnd, px, py, bandM, bandOn, pitch) {
   return best;
 }
 
+/** T-6974: the stroke segment `f` is on, as `[lo, hi)`: one line, piece and stretch, each segment starting where the last
+ * ended and not turning back on it. */
+function strokeRange(L, f) {
+  const seg = L.seg, same = (i) => L.edge[i] === L.edge[f] && L.colour[i] === L.colour[f] && (!L.stretch || Object.is(L.stretch[i], L.stretch[f]));
+  const joins = (i) => same(i) && seg[i * 4] === seg[i * 4 - 2] && seg[i * 4 + 1] === seg[i * 4 - 1]
+    && (seg[i * 4 + 2] - seg[i * 4]) * (seg[i * 4 - 2] - seg[i * 4 - 4]) + (seg[i * 4 + 3] - seg[i * 4 + 1]) * (seg[i * 4 - 1] - seg[i * 4 - 3]) >= 0;
+  let lo = f, hi = f + 1;
+  while (lo > 0 && joins(lo)) lo--;
+  while (hi < L.count && joins(hi)) hi++;
+  return [lo, hi];
+}
+
 /** T-6974: the piece that `runRows` (`rr.own` or `rr.back`) puts offset `d` m along the run on. */
 function pieceAtRunOffset(rows, d) {
   let at = 0, last = -1;
@@ -273,7 +285,7 @@ function runOwedStopClick(api, target, stopId, standT, tag) {
       if (app.profileLine(prof) !== target.id) continue;
       const dep = savedTrips.trips[i * 2 + 1] + savedTrips.epoch;
       const end = savedTrips.ends[i] + savedTrips.epoch;
-      const at = app.tripAt(net, prof, dep, standT, end, bandM, net.sampleBand, bandOn, pitch, savedTrips.bays, i * app.BAY_STRIDE);
+      const at = app.tripAt(net, prof, dep, standT, end, { bandM, band: net.sampleBand, bandOn, pitch, place: null }, savedTrips.bays, i * app.BAY_STRIDE);
       if (!at) continue;
       const rowLen = net.lineTable[at.geo * 4 + 2];
       const d = at.gr === 0 ? at.s : rowLen - at.s;
@@ -292,7 +304,7 @@ function runOwedStopClick(api, target, stopId, standT, tag) {
           errors.push(`T-6974 ${label}: line ${target.id} run ${at.run} end at ${de.toFixed(1)} m on piece ${piece} matched a faded stroke ${seg0}`);
           continue;
         }
-        const [s0, s1] = seg0 >= 0 && seg0 < L.count ? app.strokeRange(L, seg0) : [0, 0];
+        const [s0, s1] = seg0 >= 0 && seg0 < L.count ? strokeRange(L, seg0) : [0, 0];
         const p = at.point(de);
         // remove the rail half-gap (`side`) from `p` so we measure against the pair stroke's centreline
         const side = at.gr === 0 ? p.row[2] : -p.row[2];
@@ -347,7 +359,9 @@ function owedStopScenes() {
   const api = load(), rnd = rng(209713), o = ops(api, rnd);
   const hdr = JSON.parse(raw.subarray(8, 8 + raw.readUInt32LE(4)).toString('utf8'));
   app.cs.epoch = Math.max(0, Math.floor((hdr.clock ?? 0) / 86400)) * 86400 + 8 * 3600;
-  api.set_fleet(200);
+  const fleets = api.fleets();
+  fleets[0] = 200;
+  api.set_fleets(fleets);
   state();
   const findRun0Dep = (lineId) => {
     if (!lastTrips) return NaN;
@@ -818,7 +832,7 @@ function checkTraffic(reset) {
   const canPatch = !!trafficCache && !!trafficPrev && !!net.patch && trafficPrev.serial === net.patch.base;
   const out = { cache: null };
   const t0 = performance.now();
-  const got = app.trafficBands(L, width, net.samples, net.sampleStroke, app.strokeSpans(net), net.corridor, net.anchor, {
+  const got = app.trafficBands(L, width, net, app.strokeSpans(net), net.corridor, {
     was: canPatch ? trafficCache : null,
     runs: canPatch ? net.patch.lines : null,
     lanesMoved: canPatch ? new Set(net.patch.lanes) : null,
@@ -833,7 +847,7 @@ function checkTraffic(reset) {
   if (canPatch) { trafficPatched++; trafficPatchedMs += dtP; }
   else trafficWhole++;
   const t1 = performance.now();
-  const whole = app.trafficBands(L, width, net.samples, net.sampleStroke, app.strokeSpans(net), net.corridor, net.anchor);
+  const whole = app.trafficBands(L, width, net, app.strokeSpans(net), net.corridor);
   const dtW = performance.now() - t1;
   if (canPatch) trafficWholeMs += dtW;
   const eqF = (a, b) => { if (a.length !== b.length) return false; const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };

@@ -1,0 +1,25 @@
+VERDICT: simplest
+Comparing `lines_info` against the saved `lineDays` in one pure function on load (`clockMain.ts#restart`) and deleting the ~70 lines of Rust route-guessing (`ran_under_saved_rules`, `running_before_repairs`, `record_stopped`, `MendOut.stopped`, `MendOut.stopped_links`, `load_stopped`, `load_stopped_links`) removes the old model in this landing with no parallel path kept. The empty/out-of-range fallback is a guard for v0.3.5 saves without `lineDays` and pre-T-4713 shifted ids, not a second model.
+
+2. edit time ok
+`stoppedOnLoad` runs once in [clockMain.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockMain.ts#L800-L833) on v0.4 save load, and deleting `running_before_repairs` and `record_stopped` removes work from [saves.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L299-L303) and [L438](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L438). No edit, trial, or preview path is touched.
+
+3. derived state: none
+`stoppedOnLoad` computes `[0, id, 0]` triples once during `restart` from existing `lines_info` and `lineDays` and passes them directly in the `loaded` message's `changes`; nothing is cached or kept in sync after edits.
+
+4. visible: as asked
+The player sees the existing Save update card ([ToolNotes.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/ToolNotes.tsx#L252-L292), [ui-panels.md](file:///C:/Users/anita/projects/maps/trainworld/docs/ui-panels.md#L407-L414)) with previously running stopped lines listed under `# lines stopped running`, matching [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L708-L711). No new strings, controls, or panels are added.
+
+5. limits: ok
+No fixed speed or memory stop rules (the three stop conditions are correctness/sanity counts), no penalty/rule/refusal/test limit removed or loosened, and no track rule rows added or rewritten.
+
+6. gaps: `stoppedOnLoad(info, days)` cannot check "2 or more stops" from `lines_info`, and the done steps omit rebuilding WASM after deleting WASM exports.
+- **Fallback stop-count mismatch (fix required):** The plan specifies `stoppedOnLoad(info, days)` reading `lines_info` and, in the unusable-record fallback, listing lines with `broken === 1` and "2 or more stops" ([T-7455-plan2.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7455-plan2.md#L8-L11), [L46](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7455-plan2.md#L46), [L61](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7455-plan2.md#L61)). `lines_info` has no stop-count column ([infoRows.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/infoRows.ts#L34-L54), [snapshot.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/snapshot.rs#L286-L334)). Moreover, checking `api.line_stops(id).length >= 2` would drop broken street bus lines (whose `line_stops` is empty; [bus.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/bus.rs#L689-L694)), whereas rail lines with `< 2` stops and empty path already have `broken === 0` ([validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L648-L653)). **Fix:** drop the "2 or more stops" condition in the fallback (list `broken === 1` directly) and update the test case at line 61 accordingly.
+- **WASM build step (fix required):** Deleting `load_stopped` and `load_stopped_links` from [saves.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L469-L476) changes the WASM interface, so the worker needs `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm` before `npm run check --prefix trainworld/app` and the C13 game run ([CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L156)).
+- **Verified ok:** All callers of deleted/changed symbols in `app/`, `sim/`, `checks/`, `tools/` match the plan ([clockMain.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockMain.ts#L832), [demand_mem.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/demand_mem.rs#L363), [balloon_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/balloon_tests.rs#L522-L523), [loop_way_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/loop_way_tests.rs#L42-L57), [mend_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L300-L383); [overtake/tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/overtake/tests.rs#L562-L565) only tests kind 5). All master claims (`clockMoney.ts:403-404`, `:154`, `saves.rs:374-376`, `architecture.md:832`, `artifacts/trainworld/scratch/t7363/survey-results-1222.json` and `community/`) match. Commands are allowed per [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L14-L15) (read directly; not executed under read-only tool rules) and within the App logic + sim budget.
+
+## Goals
+T-7455 has no goal tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L708).
+goals: none further away
+
+CHECK: PASS WITH FIXES

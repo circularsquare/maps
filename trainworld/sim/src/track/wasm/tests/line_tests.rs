@@ -1,4 +1,48 @@
 use super::*;
+use crate::track::wasm::test_util::three_row_line;
+
+#[test]
+fn copy_defaults_are_one_answered_edit() {
+    let mut a = api();
+    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(6000.0, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0);
+    let last = a.route_end();
+    let edges = a.ground_edges();
+    assert!(!edges.is_empty());
+    assert_eq!(a.set_blueprint_off(&edges, &[], true), 0);
+    assert!(a.ground_edges().is_empty());
+    assert!(a.selection_ground(&edges, &[])[0] > 0.0);
+    assert_eq!(a.blueprint_ground(), [0.0, 0.0]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.ground_edges(), edges);
+    let ends = [a.nodes_info()[0] as u32, last];
+    let stops = ends.map(|n| tool_station(&mut a, n, 200, "S"));
+    let source = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(source, &stops, 0, 0, 0, 30.0, 180.0, 0, 0, "Line 1".into()), 0);
+    assert_eq!(a.set_line_periods(source, 5), 0);
+    assert_eq!(a.line_ground(source), a.blueprint_ground());
+    assert_eq!(a.construct_all(), 0);
+    assert!(a.ground_edges().is_empty());
+    a.set_answer_first(true);
+    let copy = a.new_line_id();
+    let h = vec![900, 1200, 900, 1500, 1800];
+    assert_eq!(a.copy_line(source, copy, "Line 2".into(), Some("2".into()), Some(h.clone()), Some(70)), 0);
+    assert!(a.owes());
+    assert_eq!(a.line_symbol(copy), "2");
+    assert_eq!(a.line_row_headways(copy), h);
+    assert_eq!(a.w.net.line_weekend[copy as usize].share, 70);
+    assert_eq!(a.line_group(source), a.line_group(copy));
+    assert_eq!(a.new_line_group(), 2);
+    assert_eq!(a.next_line_name(None), "Line 3");
+    a.settle_owed();
+    assert!(a.line_row_trains(copy)[0] > 0);
+    assert_eq!(a.undo(), 0);
+    assert!(!a.line_exists(copy));
+    assert_eq!(a.new_line_group(), 1);
+    assert_eq!(a.redo(), 0);
+    assert_eq!(a.line_row_headways(copy), h);
+    assert_eq!(a.line_badges(&[source]), ["Line 2", "2"]);
+}
 
 #[test]
 fn an_express_added_over_constructed_track_runs() {
@@ -77,13 +121,15 @@ fn insert_stop_infill_ends_and_reduce_to_empty() {
     assert_eq!(a.construct_all(), 0);
     assert_eq!(a.set_train_counts(id, 2, 1, 0), 0);
     let copy = a.new_line_id();
-    assert_eq!(a.copy_line(id, copy, "Copy".into()), 0);
+    assert_eq!(a.copy_line(id, copy, "Copy".into(), None, None, None), 0);
+    a.settle_owed();
     assert_eq!(a.w.net.line_data(copy).unwrap().trains, Some([0, 0, 0]), "a copy starts with no trains (T-1161)");
     assert_eq!(slots_to_rows(a.w.svc.lines[copy as usize].trains), [0, 0, 0]);
     assert_eq!(slots_to_rows(a.w.svc.lines[id as usize].trains), [2, 1, 0], "the source keeps its trains");
     assert_eq!(a.set_auto_headway(id, 600, 900, 0), 0);
     let copy2 = a.new_line_id();
-    assert_eq!(a.copy_line(id, copy2, "Copy 2".into()), 0);
+    assert_eq!(a.copy_line(id, copy2, "Copy 2".into(), None, None, None), 0);
+    a.settle_owed();
     assert_eq!(a.line_auto(copy2), [0.0; 3], "a headway line's copy keeps headways, at none");
     assert_eq!(slots_to_rows(a.w.svc.lines[copy2 as usize].trains), [0, 0, 0]);
     assert_eq!(a.remove_line(copy2), 0);
@@ -174,22 +220,6 @@ fn mixed_hours_none_low_reads_zero_trains_and_tph() {
     let rest = a.line_tph_rest(id);
     assert_eq!(rest[2], 0.0, "weekend low tph must be 0, not mixed-slot blend");
     assert!(rest[0] > 0.0 && rest[1] > 0.0, "weekend high/medium still run");
-}
-
-/// T-6267: a line of three rows in a game of three at the default hours, built and run.
-fn three_row_line() -> (TrackApi, u32) {
-    let mut a = api();
-    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(5000.0, 0.0).iter()).copied().collect();
-    assert_eq!(a.add_route(&ends, &[2500.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
-    let nodes = a.nodes_info();
-    let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
-    let s0 = tool_station(&mut a, n0, 200, "West");
-    let s1 = tool_station(&mut a, n1, 200, "East");
-    let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 3, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
-    assert_eq!(a.construct_all(), 0);
-    assert_eq!(a.line_period_count(id), 3);
-    (a, id)
 }
 
 #[test]

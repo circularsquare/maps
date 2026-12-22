@@ -227,19 +227,21 @@ Web first, so it can be shared as a link.
   last read, as a read whose state was dropped for an edit between its pieces leaves the page its patches [T-4363].
   A station or delete clicked on the map (`edit`'s "click") whose edit was patched and cost nothing is answered right
   after its word; any other edit once `world` holds it, as before; a paid one after its state, whose world its money's
-  split is read off. **Blueprint track, stations, track deletes and line deletes are applied from what they touch** [T-4272, T-6559, T-6567]. Each click is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
+  split is read off. **Blueprint track, stations, track deletes, line deletes and line copies are applied from what they touch** [T-4272, T-6559, T-6567, T-7238]. Each click is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
   construction (it builds nothing: a split's or a join's re-pricing is no purchase) and never refused for money; it goes
   on the undo history and is answered at once (`commit_local`). Services follow the answer. When nothing running trains
   read changed, trips and boarding stay as they were; the undo and redo of such an edit are answered the same way
   (`step_local`) [T-6560], never joined by a click. Track under a running line's end platform counts even in
-  blueprint because the train must stand on built track. Rail stop and route edits can owe services the same way. Rows can answer edits immediately.
+  blueprint because the train must stand on built track. Rail stop and route edits can owe services the same way. A copy includes the badge and schedule defaults in the line edit. Its word and panel rows can go before its services, without forcing a map patch for the new line.
   When train work can move running trains, only a follow-up with a stop click posts the network without trips first
   [T-6462, T-6675]. Station and delete clicks show their map patches and wait for train work before the full update.
   Patches and rows share each owed line's stored stop service for that click. The stop list, directions, loop and path reflect
   the edit. Stop times stay blank while the old trains and round trip remain visible. Only a state with trips requires
-  services to be ready (`?patch=check`). The follow-up works them out in five pieces
-  (`settle_owed_step`: the trains running noted where they are, the weekdays' services
-  rebuilt, their weekend copy, the settle and placing, the timing), so a click can come between them [T-4442]; then the
+  services to be ready (`?patch=check`). The follow-up works them out in four pieces
+  (`settle_owed_step`: the weekdays' services rebuilt, their weekend copy, the settle and placing, the timing), so a click
+  can come between them [T-4442], with the run keeping the pre-run line pointers, moves and flat rate tables and reading old
+  trains at the end only for lines that changed [T-7316] (every field of `Network` and `Service` is named as kept for them
+  or not, in `line_tables` and `line_state`, or the crate doesn't build [T-7343]); then the
   trains the services need bought whatever the cash, which may go below zero as a loan payment
   can (Anita 11-25), with any the running lines lacked before the click (the click raises no fleet), booked by the
   lines whose trains rose and told to the page for its notice (`trainsBought`); then the drawn lines they moved are
@@ -254,8 +256,8 @@ Web first, so it can be shared as a link.
   out as the whole path's one edit making all of it, with its trains noted and bought once. Lie: on shared track a settle depends on where it starts, so a line
   there can end a train up or down from the same clicks made slowly. The run's first click's undo puts back exactly
   what was there before the run once its later clicks are undone, unless a line they did not move moved since; a later
-  click's undo settles as an edit does. An answered edit carries the pre-apply rates and `Ahead` row of the lines it sets
-  (`Owed::pre`), so deleting or setting a line settles identically to the whole path while its undo stays whole [T-6567];
+  click's undo settles as an edit does. The run captures pre-apply line pointers, moves and flat rate tables before its
+  first click (`Owed::snap`), so deleting or setting a line settles identically to the whole path while its undo stays whole [T-6567, T-7316];
   one that sets schedules or weekend rows still goes the whole way at the click, unrefused too. The patch leaves out a
   line whose owed services could say otherwise of it (mended, planned or running, its return run's
   stops); a line an edit breaks runs nothing from the click, its row, junction moves and track in use included
@@ -299,8 +301,7 @@ Web first, so it can be shared as a link.
   line's colour transparent (a new line's colour drawn opaque past the network's ones). **Pieces** [T-4148]: a track type
   change or a rebuild gives an edge the new type's flags (`kind`); one way gives it a way (`oneWay`) and the one-way
   chevrons are drawn again without those on the edges it names, with the new ones laid on the strokes of those it sets; a
-  switched off station is drawn from its flags changed; Double up's new pair comes with the word (`pieces`: the model's
-  own points, drawn as blueprint). A guess sent waits for its
+  switched off station is drawn from its flags changed. A guess sent waits for its
   answer however long its ground takes. Only an unsent guess expires after 15 s. Drawing a rail line's changed
   path ahead of the calculated network (both at a stop click and from the worker's word) is off behind `LINE_PATH_AHEAD`
   (`map/lineAhead.ts`, T-6075), so stop clicks and stop removals wait for the calculated network; `clickPath` (a dry run
@@ -317,8 +318,8 @@ Web first, so it can be shared as a link.
   the renderer's network left as it is (a train count's kind, the schematic's graph sent again for its names), since
   the network drawn has no names and no train's run changed [T-3793, T-3803]. The clicks wait in the page in order (`queueStopEdit` in
   game/world.ts), each holding its line and game stamp from the click; a plain click goes at once by station
-  (`toggleStop`, `sendStopEdit`: the worker takes the station out when it is a stop, else puts it in as
-  `insertStop`), still counted with the queue so what waits for clicks waits for it [T-4114]: stop editing ending sends them all (the busy
+  (`toggleStop`, `sendStopEdit`: the worker takes the station out when it is a stop, else puts it in where
+  `TrackApi::add_stop` fits it), still counted with the queue so what waits for clicks waits for it [T-4114]: stop editing ending sends them all (the busy
   tag says "Saving stops" meanwhile) and only a game loaded since drops one, on the page or, for one sent before the
   page heard of the load, in the worker (T-3734); an undo or redo, a save, leaving the game
   and a reload wait for them (closing the tab does not: Anita, 2026-11-18) [T-3731]. The line panel's own
@@ -365,20 +366,18 @@ Web first, so it can be shared as a link.
   changed or went (`workers/rowLog.ts`): the post sends the rows the reads since the page's last state changed, and the
   lists, the platforms' tracks and line counts (`platformLines.ts`), the line ends and each edge's drawn points kept beside
   the edges' list are patched by those ids; a whole read among them, or a state built before a later read, compares every
-  row [T-4291]. The station complexes go by the same ids [T-4300]: a complex is numbered by its first station's node
-  number, so one no change touched keeps its number, and `game/complexBuilder.ts` is told the stations that changed (a
-  read's rows, a patch's touched nodes, the page's `worldDiff`), works out again only the complexes they were or are in
-  and patches its maps with a new handle and a numbered log of what changed (`complexChanges`). The names folded by them
-  (`stateRows.ts`), each node's complex for the drawn network and line links (`complexOfNodes`, a new array laid on the
-  last), and the page's complexes and dot groups redo only those; the snapshot numbers its complexes 0, 1, ... for
-  demand as before. A line's drawn runs are sampled again only where the
+  row [T-4291]. The simulation gives each station its complex and distance group on its row, numbered
+  by the lowest node id in each group [T-7310]. `Kept` retests near pairs for touched stations and groups
+  them with the current links, shared stops and buildings. The page patches
+  two `GroupIndex` maps from `worldDiff`, with `complexChanges` naming affected members for labels and achievements.
+  The demand snapshot keeps consecutive numbers. A line's drawn runs are sampled again only where the
   model says they lie anywhere new on the track (`take_moved_lines`: their entries, offsets or length
   moved, or an edge under either run was touched); a settle's new timing, or a rebuild onto the same track, keeps
   them, ways back included. Where a run (its own way back too) moved only in a stretch (`take_moved_spans`: the entries from the first unlike one to the
   last before the alike end, the edges an edit touched counted unlike), only the samples and bends there are taken
   again (`run_samples`, including both adjoining bend intervals) and the rest kept, after the stretch moved along the track by the
   run's length change (a few mm for a station on its track); a run is sampled whole once those changes add up
-  past 5 cm (`DRIFT_MAX_M`), when the count of samples changes, or with no stretch known [T-4281, T-4149]. Each rail line's drawn rows (`line_polylines`) are kept per line in the worker and read again only for the lines whose row changed in the reads since. That includes every noted line whose rows moved, because a line's stamp hashes them; a line the sim does not note is caught only by the dev sweep's compare. An incremental read reuses the drawn rows it just stamped for listed lines [T-6750]. A whole read reads them all, and the dev invariant sweep compares them with a fresh read [T-5853]. Each state names what it holds that the last one posted did not (`ClockState.touched`: the rows
+  past 5 cm (`DRIFT_MAX_M`), when the count of samples changes, or with no stretch known [T-4281, T-4149]. Each rail line's drawn rows (`line_polylines`) are kept per line in the worker and read again only for the lines whose row changed in the reads since. That includes every noted line whose rows moved, because a line's stamp hashes them; a line the sim does not note is caught only by the dev sweep's compare. Both whole and incremental reads reuse the drawn rows just stamped for the lines they need [T-6750, T-6596]. The dev invariant sweep compares them with a fresh read [T-5853]. Each state names what it holds that the last one posted did not (`ClockState.touched`: the rows
   changed or gone, the lines whose run samples or bends differ from the last network's, compared only for
   the lines sampled again, and those whose phase tables differ from the last posted, T-4280), the one list a
   reader patches by (T-4149). The
@@ -438,7 +437,7 @@ Web first, so it can be shared as a link.
   own timer meanwhile, and a MapLibre frame, `invalidate` or a display change plans the next frame
   again (`Overlay.replan`), so zooming in to the trains, selection, hover and edits draw at once.
   The camera moving, the complex map's snapshot and the 10 fps unfocused rate are unchanged.
-  `?perfOff=stillThrottle` (or `overlay.throttle = false`) draws every frame. The demand views have a canvas of their own over
+  The demand views have a canvas of their own over
   it, drawn only on MapLibre's frames and after their data changes, never by the clock; bubbles and
   a selection's far end are summed in their own worker (`workers/commuters.worker.ts`).
 - **The stroke cache** [T-1638; `map/strokeCache.ts`, notes/T-1618.md]: everything the renderer
@@ -452,8 +451,7 @@ Web first, so it can be shared as a link.
   selected line and edge, the hovered line and edge, the colour view (height, speed), line width,
   dimming, crossing marks, the shade, the bus lines, and any GL upload or deletion made outside the
   per-frame passes (counted on the context: a network, highlight, demand view or traffic view change;
-  not the ghost's). The complex map's snapshot has a cache of its own. `?perfOff=strokeCache` (or
-  `renderer.strokeCache = false`) draws the strokes every frame.
+  not the ghost's). The complex map's snapshot has a cache of its own.
 - **Fewer stroke instances** [T-1639; `map/strokeLod.ts`, notes/T-1618.md]: below zoom 15 (plus log2
   of the pixel ratio) the network's track and line strokes are drawn from a simplified copy per
   whole zoom band: each run of joined segments of one line or track, edge, level, flags, stretch
@@ -470,8 +468,7 @@ Web first, so it can be shared as a link.
   (`map/strokeGather.ts`, from the arrays the strokes were made from) and each pass is one draw;
   drawing them range by range rebinds ten attribute buffers per range per pass, hundreds of ranges
   at zoom 15, which cost more than the strokes. More are drawn by ranges, gaps under 512 instances
-  drawn through. `?perfOff=strokeLod`, `strokeCull` and `strokeGather` (or `renderer.strokeLod`,
-  `strokeCull` and `strokeGather`) switch them off.
+  drawn through.
 - **Culled stations, bridges and trains** [T-1763; `map/stationCull.ts`, `map/trainCull.ts`, notes/T-1763.md]:
   stations keep their canonical buffers and are indexed in 16-bit Hilbert order into 16-station `ChunkBoxes`
   (reusing `strokeLod.ts`'s `visibleRanges`, stopping at 128-station boxes below zoom 11). Up to 4,096 visible
@@ -481,7 +478,7 @@ Web first, so it can be shared as a link.
   and `stationAt()` queries the same index on both flat and globe cameras. Trains are culled in two levels: line
   AABBs (cached while the camera is still) and per-trip active time plus 16-sample `LineBlocks` for multi-block
   lines; up to 2,048 active visible trips (75% cap) are packed into `TrainGather` with a per-frame `visMaxCars`
-  vertex count and a 1-instance selected-train VAO. `?perfOff=stationCull` and `?perfOff=trainCull` switch them off.
+  vertex count and a 1-instance selected-train VAO.
 - **While the camera moves** [T-1207; `map/moving.ts`]: work done for each MapLibre frame that need
   not be runs at most every 100 ms (`MOVING_PLACE_MS`) and in full on the frame after the move ends:
   the DOM placers (station names, capacity tags, attraction marks), whose marks
@@ -515,7 +512,11 @@ Web first, so it can be shared as a link.
   own; the main thread loads neither. Both at opt-level 3 (the pair loop is the recompute;
   notes/T-051.md) and with 128-bit WASM SIMD (`+simd128`, set for the wasm target in
   `sim/.cargo/config.toml`, so both wasm-pack builds take it; Chrome 91, Firefox 89, Safari 16.4
-  and later; T-036). Flat typed arrays, transferable between threads without copying.
+  and later; T-036). Flat typed arrays, transferable between threads without copying. With `?places=1` the clock
+  worker starts one more worker on its module after each change of lines' rows, which lays out where every line is
+  drawn and is then ended, giving its memory back (`workers/linePlaces.ts`, T-7373). Once it is told how wide Traffic
+  draws each line (`trafficWidths`), one layout gives each point a second place, Traffic's: the same bundles, orders and
+  opening zooms, with slots as wide as the lines. Nothing sends those widths yet (T-7433).
 - **Previews** [T-1039, `ClockClient.preview`]: the clock worker works out one preview (a ghost) at
   a time; a newer request replaces one waiting on the main thread and marks the one in flight
   unwanted (`previewStale`, outside the worker's queue), which is answered at once if it has not
@@ -739,7 +740,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   the start, to the most solving workers that fit 95% of both limits, each counted at the most any of them holds
   or needs, and never within 2 minutes of its last change (doubled by each cut after a growth, so zones opening
   and closing near the line cannot start and stop workers in turn). A new worker opens what the pool holds as a
-  replacement does and the network is solved once more. `?perfOff=cap` turns the shrinking off, `grow` the growing,
+  replacement does and the network is solved once more.
   `?demandWorkers=N` sets the pool and keeps it (`auto`: the page's own rule, for a check whose core plan would
   add one); check `t1205-memory.mjs`.
 
@@ -820,7 +821,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   build day of each constructed station, edge and line in dense order, as deltas (0 is never
   written: 1 is before recording began, otherwise the game day + 2), written only when some day is
   known [T-2871], then `LBP1` the bus lines' own stop spacings [T-2885] and in older saves `LHO1` the lines whose
-  stop order the player set (count, then line indices, now ignored) [T-2895, T-6283] and `LBH1` the stops placed by hand on bus lines (count, then per line its index, stop count and stops) [T-2891], and with `LRT1` when any line is paced, `LPC1` the count lines' pacing at merges (count, then per line its index and three f32 bits), which a load keeps instead of pacing again [T-3233], and `LTW1` / `LTW2` legacy twin-line and share blocks (folded into plain lines on load, T-5476), and last `LGN1` the line groups that sit in another group (each such group's number, the number of the group around it and that one's name, bullet text and colour) [T-3423, level 30]; a save without one loads with none. While a line's trains change over after a service
+  stop order the player set (count, then line indices, now ignored) [T-2895, T-6283] and `LBH1` the stops placed by hand on bus lines (count, then per line its index, stop count and stops) [T-2891], and with `LRT1` when any line is paced, `LPC1` the count lines' pacing at merges (count, then per line its index and three f32 bits), which a load keeps instead of pacing again [T-3233], and `LTW1` / `LTW2` legacy twin-line and share blocks (folded into plain lines on load, T-5476), and last `LGN1` the line groups that sit in another group (each such group's number, the number of the group around it and that one's name, bullet text and colour) [T-3423, level 30], and `LEK1` the whole-gap overtake end stands for headway and count lines (`Network::line_end_k`: count, then per entry line index, slot, k0, k1, written always; saves below `save::END_GAPS_LEVEL` work it out once on load) [T-7192, T-7202]; a save without one loads with none. While a line's trains change over after a service
   edit, the network bytes end with the service's eras and shifts, their length and the tag `ERA1`
   (`Service::encode_eras`, T-1071), so the trains load where they were; the network decoder stops
   before them. Formats older than TWT4 (TWT2, TWT3) no longer open: the load says the save is from
@@ -830,9 +831,9 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   like any other line's. Every zone's track, service and money is in the one
   network [T-116]. The header's `ledger`, `hours` and `regions` (per zone id, "" for outside every
   zone) hold the history charts' data, loaded back as they were, so a reload keeps the charts; money
-  is saved to the dollar and rides to a tenth. The header's `lineDays` [T-2787] keeps each line's last 8 days
+  is saved to the dollar and rides to a tenth. The header's `lineDays` [T-2787] keeps each line's last 31 days
   of fares and running cost, by line id as flat `[day, fares, running]` triples to $100 (a line's panel
-  plots the 7 whole days; a deleted line's go with it at the next hour; absent in older saves, which
+  plots the 30 whole days; a deleted line's go with it at the next hour; absent in older saves, which
   start empty; days after the save's clock are dropped on load, as settling pays them again). Ledger entries' `points` are whole points; the
   header's `stars` keeps each region's star, the game second it was earned; `achievements` each
   achievement step earned, by key, with its game second and what earned it (T-2124,
@@ -910,12 +911,13 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   the one-way `sandbox` message from Settings.
 - **Older frames** [T-308; [world.md](world.md)]: a file or slot in TWT5 (the Northeast conic) or
   TWT4 (equirectangular) is converted to Mercator as it loads (`convert_save_frame` in the
-  clock worker) and the slot written again at once in TWT7; the old bytes stay under a hidden key
-  `old-frame-<slot>`. Cash, fleet, fares and ledger are copied as they are; track lengths follow the
+  clock worker). Cash, fleet, fares and ledger are copied as they are. Track lengths follow the
   true ground.
 - **The old track model** [T-3953]: a slot in TWT6 loads converted the same way (the decoder reads the old body,
-  `read_old_body`, into today's records) and is written again at once in TWT7; the first old copy stays under
-  `old-model-<slot>` (never replaced, so a converter fixed later can redo it), deleted with its slot. A file
+  `read_old_body`, into today's records). Opening a writable TWT4–TWT6 slot triggers an immediate TWT7 autosave.
+  When a save with a release replaces a TWT4–TWT6 save without a release or damage flag, `writeSlot` keeps the
+  outgoing record under `old-model-<slot>` in the same transaction. If both do not fit, the slot stays as it was.
+  A later 0.4 original replaces the kept copy unless marked damaged. Deleting the slot removes the copy. A file
   converts as it loads and keeps nothing, and so does a real network's start still in an older format;
   `realnet.py resave` (T-3958) writes the starts again in this build's format, settled and with their stations as anchors (T-3965), for `ship`.
 
@@ -1056,7 +1058,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   save level and the network bytes the save writer wrote of it (`TrackApi::clip`: the picked pieces and stations, the
   lines wholly on them and the links between them, put through the checked edit into an empty track model, every piece
   blueprint, with no build days, fare zones, line groups or imported grade separation (`sep`); a station none of whose
-  track is picked is left out). A game of that origin opening in a tab that holds its slot pastes each clip, oldest
+  track is picked is left out; a line keeps the periods and hours it runs by, as its own where the game it is pasted into has others, T-7430). A game of that origin opening in a tab that holds its slot pastes each clip, oldest
   first, as one undoable edit (`pasteClip`, `TrackApi::paste`) once the masks under it are in: what the checks refuse
   is left out by name and the rest tried again, and a line name or symbol the game uses already is stepped as Copy
   line's. The clip is deleted once an autosave holding the paste is written (`pastedClips` in slots.ts), at once when
@@ -1066,9 +1068,11 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
 - **Storage full or cleared while open** [T-1829]: a connection the browser closes (site data
   cleared, the database deleted from another page: `close` and `versionchange`) is forgotten, and
   every call that fails to open a transaction drops the connection and tries once more, so the
-  database is opened again, made afresh if it went. A failed autosave write calls `makeRoom`
-  (drops the connection; on `QuotaExceededError` or `UnknownError` also every `demand:` and
-  `ahead:` key) and tries once more. A slot this page had written found gone at the next write is
+  database is opened again, made afresh if it went. Autosaves, copies, account downloads and pending
+  loads use `withRoom` [T-7332]. After a write fails it drops the connection and retries once,
+  except when another tab took the slot. For `QuotaExceededError` or `UnknownError` it first clears
+  only `demand:` and `ahead:` entries in both channels, which share a quota. A copy or download
+  writes its sync record in the slot transaction. A slot this page had written found gone at the next write is
   written whole under the name last listed (`writeSlot`'s `lastName`) and its sync record put back
   from the last one seen (`lastSync`), so it stays the same account game; backups and other slots
   in a cleared database are gone.
@@ -1117,7 +1121,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   when they were on show, T-1904), not worker state; lines and stations by their place in the network, since a load
   renumbers ids. Its key is a SHA-256 of the network demand reads, of every pack the solve covered
   (the packs open as it was sent, one closed while it ran included, T-2579) and of the market, the demand code's
-  version, the worker count and the perfOff flags; the zones must be the
+  version, the worker count, the split mode (when not default) and the perfOff flags; the zones must be the
   ones the new solve covers. **A stand-in** (T-4202, Anita 2026-11-24; T-4586, Anita 2026-11-28): a result whose key
   differs only in the demand code's version, the worker count or the market (an update or a country run: which
   zones' market packs are open, their bytes and the routed drives their hashes carry; the same network, zones, city
@@ -1127,7 +1131,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   renumbered (the pipeline appends them), so a kept corridor book names this build's places; places added since
   read none, and a changed market's workers have no rows for the kept book, so only the rows kept with it show
   until the fresh final. City packs that differ, a changed network form (`canonical`) or `CACHE_FORMAT` mean no
-  stand-in: a full load. `?perfOff=standIn` turns it off. The demand code's version (T-3926, `vite.config.ts` `demandKey`) is a SHA-256, made
+  stand-in: a full load. The demand code's version (T-3926, `vite.config.ts` `demandKey`) is a SHA-256, made
   at build time, of the source of every module in the bundler's graph from `demandClient.ts` (static and dynamic
   imports, and every file loaded by `new URL`: the demand, sums and cache-write workers' whole graphs, the demand
   WASM, market-rows.json), so every build of the same demand code has the same one and a release that changes none
@@ -1163,8 +1167,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   load starts (`netAhead`), before it works the network out (17-42 s on the China save), and the
   page shows the result through the same key checks, on the stored network; the network that
   arrives is compared with it: the same one takes its place with no second look, a different one
-  takes the result down and is looked up as on any load (`?perfOff=cacheAhead` waits for the
-  network as before).
+  takes the result down and is looked up as on any load.
 - **Old saves are a nicety** (Anita, 2026-10-12): only Anita has saves, so no real effort goes into
   migrations.
 - **Games on the account** [T-988; `workers/cloud.ts`, `game/accountGames.ts`; the server's routes
@@ -1223,7 +1226,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
     browser only.
   - **The account's backups** (up to three a game, made by the server) are listed among the card's
     other versions and opened as a new version of the game through Open a file's path, the origin
-    passed with it (`restoreAccountBackup`, the start menu's `fileChoice`); the route names a
+    passed with it (`filePending`); the route names a
     backup by place, so the page checks its `X-Rev`.
   - **Signing out with Remove** marks the account in sessionStorage (`trainworld.signout-remove`),
     goes to the start menu if a game is open, and there settles, deletes every slot of the account

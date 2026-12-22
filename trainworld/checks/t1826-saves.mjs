@@ -4,9 +4,11 @@
 // level one above this build's, an extra block after the known ones, an unknown header field) does not
 // open: the import answers the newer line, the game in hand plays on in its slot and no slot is added;
 // a save without a level opens as before. (3) Closing a normal tab does not ask.
+// (4) A 0.4 slot keeps its original through quota failures, a second tab and account replacements.
 //   node trainworld/checks/t1826-saves.mjs [url]     (from the maps root; default localhost:6189)
 // Prints PASS or FAIL lines and exits 1 on a failure. About three minutes.
-import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, dismissLoadDialogs, acrossLine, ANGLE } from './lib.mjs';
+import { readFile } from 'node:fs/promises';
+import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, dismissLoadDialogs, acrossLine, ANGLE, NOISE } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6189/';
 const NEWER = 'This game was saved on a newer game version. Reload the page to update.';
@@ -18,11 +20,32 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const { ctx, close } = await launchChrome({ prefix: 'tw-t1826-', size: [1300, 900], args: ANGLE, acceptDownloads: true });
 const errors = [];
 try {
-  const open = async (extra = '') => {
+  const open = async (extra = '', quota = '') => {
     const page = await ctx.newPage();
-    collectErrors(page, errors);
+    collectErrors(page, errors, quota ? new RegExp(NOISE.source + '|the game could not be saved:.*t7333') : NOISE);
+    if (quota) await page.route(/\/src\/workers\/saveFile\.ts/, async (route) => {
+      const res = await route.fetch();
+      const fault = `
+        if (typeof window === 'undefined') {
+          const store = IDBObjectStore.prototype, put = store.put, remove = store.delete;
+          let full = true;
+          store.delete = function(key) {
+            if (key === 'demand:t7333') full = false;
+            return remove.call(this, key);
+          };
+          store.put = function(value, key) {
+            if ('${quota}' === 'full' ? full : String(key).startsWith('old-model-'))
+              throw new DOMException('t7333', 'QuotaExceededError');
+            return put.call(this, value, key);
+          };
+        }
+      `;
+      await route.fulfill({ response: res, headers: { ...res.headers(), 'cache-control': 'no-store' }, body: fault + await res.text() });
+    });
     await page.goto(`${BASE}?debug=1&paused=1&backupMs=50${extra}&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
+    // Keep waitForFunction predicates synchronous. A promise is truthy even before the slot list changes.
+    await page.evaluate(async () => { window.__slots = (await import('/src/workers/clockClient.ts')).saveSlotsState; });
     await page.waitForTimeout(1500);
     return page;
   };
@@ -61,8 +84,8 @@ try {
   const importInto = async (page, bytes) => {
     const was = (await state(page)).active;
     const started = await importSave(page, bytes);
-    const answer = await page.waitForFunction(async ({ was, started, newer }) => {
-      const { active } = (await import('/src/workers/clockClient.ts')).saveSlotsState.value;
+    const answer = await page.waitForFunction(({ was, started, newer }) => {
+      const { active } = window.__slots.value;
       // The preceding refusal can still be on screen when the next file is posted.
       const refused = window.tw.noticeLog.some(n => n.at >= started && n.text === newer);
       const said = document.body.innerText.includes(newer);
@@ -165,6 +188,81 @@ try {
   const checks = await b.evaluate(async (bytes) => (await import('/src/workers/saveFile.ts')).checkSave(Uint8Array.from(bytes)), await craft(b, base, 'level'));
   report('the save check calls a newer level "other"', checks === 'other', `(${checks})`);
 
+  // T-7333: a tab still on 0.4 can hold the lease without converting its slot.
+  const tokyo = await readFile(new URL('./fixtures/t3302-tokyo-day60.save', import.meta.url));
+  const seed = async (key, mode) => {
+    await b.evaluate(async ({ key, mode, bytes }) => {
+      const sf = await import('/src/workers/saveFile.ts');
+      const original = { bytes: Uint8Array.from(bytes), at: 1000, day: 60 };
+      if (!sf.isOldTrackModel((await sf.decodeSave(original.bytes)).track)) throw Error('expected old model');
+      await sf.writeSlot(key, original);
+      if (mode === 'full') await sf.writeStored('demand:t7333', original);
+      if (mode === 'held' && !await sf.leaseSlot(key)) throw Error('lease unavailable');
+    }, { key, mode, bytes: Array.from(tokyo) });
+    return hashOf(b, key);
+  };
+  const converted = (key) => b.evaluate(async key => {
+    const sf = await import('/src/workers/saveFile.ts');
+    const record = await sf.readStored(key);
+    return !!record.release && new TextDecoder().decode((await sf.decodeSave(record.bytes)).track.slice(0, 4)) === 'TWT7';
+  }, key);
+  const waitWritten = (page, key) => page.waitForFunction(key => {
+    const s = window.__slots.value;
+    return s.active === key && s.at > 1000;
+  }, key, { timeout: 60000 });
+  for (const mode of ['full', 'copy', 'held']) {
+    const key = 'slot-t7333-' + mode, url = '&lang=en&slot=' + key;
+    const original = await seed(key, mode);
+    const page = await open(url, mode === 'held' ? '' : mode);
+    const before = await state(page);
+    let ok = before.active === key;
+    if (mode === 'full') {
+      await waitWritten(page, key);
+      ok &&= await hashOf(b, 'demand:t7333') === null;
+    }
+    if (mode === 'held') {
+      ok &&= !before.writable;
+      await saveNow(page);
+      await waitWritten(page, key);
+    }
+    if (mode === 'copy') {
+      const outcome = await page.waitForFunction(() => {
+        const warning = window.tw.noticeLog.some(n => n.text.includes('The browser could not save this game.'));
+        return warning || window.__slots.value.at > 1000 ? { warning } : null;
+      });
+      const { warning } = await outcome.jsonValue();
+      const intact = await hashOf(b, key) === original;
+      console.log('copy refused', { warning, intact });
+      ok &&= warning && intact;
+    }
+    await page.close();
+    if (mode === 'copy') {
+      const reopened = await open(url);
+      console.log('reopened', await state(reopened));
+      await waitWritten(reopened, key);
+      ok &&= (await state(reopened)).active === key;
+      await reopened.close();
+    }
+    const current = await converted(key), kept = await hashOf(b, 'old-model-' + key) === original;
+    report('0.4 conversion ' + mode, ok && current && kept, JSON.stringify({ before, current, kept }));
+  }
+  await seed('slot-t7333-damaged');
+  const damaged = await b.evaluate(async base => {
+    const sf = await import('/src/workers/saveFile.ts'), cloud = await import('/src/workers/cloud.ts');
+    const key = 'slot-t7333-damaged', kept = 'old-model-' + key;
+    const old = await sf.readStored(key);
+    const current = await sf.readStored(base);
+    await sf.writeStored(kept, { ...old, at: 1 });
+    const copies = [];
+    for (const at of [2, 3]) {
+      await sf.writeSlot(key, { ...old, at, damaged: at === 3 });
+      await cloud.writeFetched({ base: '', token: '', acct: 'check', device: 'd', on: false }, key,
+        { stored: current, id: 'g', rev: at, savedAt: at });
+      copies.push((await sf.readStored(kept)).at);
+    }
+    return copies;
+  }, base);
+  report('each good 0.4 original replaces the previous one, a damaged one never does', damaged.join() === '2,2', JSON.stringify(damaged));
   report('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } finally {
   await close();

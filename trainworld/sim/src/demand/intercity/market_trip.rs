@@ -406,9 +406,23 @@ impl IntercityApi {
         }
         // T-1229: each everyday pair's legs this period, its rail legs from the solve's share and the
         // walkers rail leaves; its riders join the station pairs
-        let pe = commute_params().everyday();
+        let pc = commute_params();
+        let weigh = |list: &[(usize, f32)], st: u32| list.iter().find(|e| e.0 == st as usize).map_or(0., |e| -(e.1.max(1e-30) as f64).ln() / pc.beta as f64);
+        // a commute's or outing's rail legs over the station pairs, as the pass spreads them
+        let mut spread = |trip: &LineTrip, hz: usize, far: &[(usize, f32)], rail_legs: f64| {
+            let home = if trip.ride { &self.access_c[hz] } else { &self.access_c_walk[hz] };
+            let (_, sum) = rail_logsum_x(&sk.r, s, p.fare_min, home, far, pc.beta, trip.theta(&pc), self.fx_of(&fx, hz, 1.), &mut terms);
+            if sum > 0. {
+                for &(sa, sb, v) in &terms {
+                    let x = rail_legs * v / sum;
+                    let e = by_o.entry((sa, sb)).or_default();
+                    e.0 += x;
+                    e.1 += x * weigh(home, sa);
+                    e.2 += x * weigh(far, sb);
+                }
+            }
+        };
         let (mut e_all, mut e_rail, mut e_walk) = (0f64, 0f64, 0f64);
-        let weigh = |list: &[(usize, f32)], st: u32| list.iter().find(|e| e.0 == st as usize).map_or(0., |e| -(e.1.max(1e-30) as f64).ln() / pe.beta as f64);
         for &(i, wz) in &e_hits {
             let pair = &m.everyday[i];
             let k = pair.kind as usize;
@@ -426,24 +440,12 @@ impl IntercityApi {
             }
             let ep = &self.epairs[ei as usize];
             let (hz, az) = self.epair_zones(ep);
-            let home = if ep.ride { &self.access_c[hz] } else { &self.access_c_walk[hz] };
-            let (_, sum) = rail_logsum_x(&sk.r, s, p.fare_min, home, &self.access_ew[az], pe.beta, p.soften(pe.band_unsoftened(ep.band as usize), ep.car), self.fx_of(&fx, hz, 1.), &mut terms);
-            if sum > 0. {
-                for &(sa, sb, v) in &terms {
-                    let x = rail_legs * v / sum;
-                    let e = by_o.entry((sa, sb)).or_default();
-                    e.0 += x;
-                    e.1 += x * weigh(home, sa);
-                    e.2 += x * weigh(&self.access_ew[az], sb);
-                }
-            }
+            spread(&ep.trip, hz, &self.access_ew[az], rail_legs);
         }
         // T-880: each commute's legs this period, its rail legs from the solve's share; its riders
         // join the station pairs, chosen home to work as the pass chooses them
-        let pc = commute_params();
         let legs_sh = (share_out(day as usize, WORK, q) + share_ret(day as usize, WORK, q)) as f64;
         let rail_sh = (TO_WORK[q] + TO_HOME[q]) as f64 * load_factor(day as usize, WORK, q) as f64;
-        let weigh_c = |list: &[(usize, f32)], st: u32| list.iter().find(|e| e.0 == st as usize).map_or(0., |e| -(e.1.max(1e-30) as f64).ln() / pc.beta as f64);
         let (mut c_all, mut c_rail) = (0f64, 0f64);
         for &(c, wz) in &c_hits {
             let (hz, wg, n) = m.commutes[c];
@@ -456,19 +458,8 @@ impl IntercityApi {
             if rail_legs <= 0. {
                 continue;
             }
-            let cp = &self.cpairs[ci as usize];
-            let (hz, wz) = (hz as usize, m.comp_of_gid[wg as usize] as usize);
-            let home = if cp.ride { &self.access_c[hz] } else { &self.access_c_walk[hz] };
-            let (_, sum) = rail_logsum_x(&sk.r, s, p.fare_min, home, &self.access_cw[wz], pc.beta, p.soften(pc.band_unsoftened(cp.band as usize), cp.car), self.fx_of(&fx, hz, 1.), &mut terms);
-            if sum > 0. {
-                for &(sa, sb, v) in &terms {
-                    let x = rail_legs * v / sum;
-                    let e = by_o.entry((sa, sb)).or_default();
-                    e.0 += x;
-                    e.1 += x * weigh_c(home, sa);
-                    e.2 += x * weigh_c(&self.access_cw[wz], sb);
-                }
-            }
+            let wz = m.comp_of_gid[wg as usize] as usize;
+            spread(&self.cpairs[ci as usize].trip, hz as usize, &self.access_cw[wz], rail_legs);
         }
         h[19] = e_all;
         h[20] = e_rail;

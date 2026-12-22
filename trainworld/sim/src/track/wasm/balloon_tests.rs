@@ -194,6 +194,8 @@ fn t5695_run_end_turnaround_counted_once() {
         exact: [&[], &[]],
         lap: LapMode::Balloon,
         no_partway: false,
+        is_exact: false,
+        view: crate::track::net::View::Planned,
     };
     let cy = a.w.net.route_cycle(&cr).expect("tail-turning balloon lap");
     let lap = cy.runs[0].clone();
@@ -212,7 +214,7 @@ fn t5695_run_end_turnaround_counted_once() {
     assert_eq!(terms, vec![s.first], "one terminus at First, none at tail_end");
     assert!(a.turn_limits().is_empty(), "tail turn is not a partway turn limit");
     let rt_180 = a.w.svc.lines[id as usize].round_trip[0];
-    let inp = CycleInput::line(&a.w.net, id).expect("cycle input");
+    let inp = CycleInput::line(&a.w.net, id, crate::track::net::View::Planned).expect("cycle input");
     assert!((a.w.net.cycle_cost(&inp.runs(), &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6);
     // Raising turnaround_s by 120 s lengthens the round trip by 120 s (1x, not 2x).
     d.turnaround_s = 300.0;
@@ -237,7 +239,7 @@ fn t5695_run_end_turnaround_counted_once() {
         .map(|r| a.w.svc.cap.res[r].node)
         .collect();
     assert!(!terms.contains(&sp), "no terminus at lent turn Suur-Paala: {terms:?}");
-    let inp = CycleInput::line(&a.w.net, l).expect("cycle input");
+    let inp = CycleInput::line(&a.w.net, l, crate::track::net::View::Planned).expect("cycle input");
     assert!((a.w.net.cycle_cost(&inp.runs(), &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "open cycle_cost matches router");
     let rt_180 = a.w.svc.lines[l as usize].round_trip[0];
     d.turnaround_s = 300.0;
@@ -260,6 +262,8 @@ fn t5695_run_end_turnaround_counted_once() {
         exact: [&[], &[]],
         lap: LapMode::default(),
         no_partway: false,
+        is_exact: false,
+        view: crate::track::net::View::Planned,
     };
     let cy = a.w.net.route_cycle(&cr_open).expect("open cycle turning on tail behind First");
     assert!((a.w.net.cycle_cost(&cr_open, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "tail-turn open cycle_cost matches router");
@@ -308,6 +312,8 @@ fn t5695_run_end_turnaround_counted_once() {
         exact: [&[], &[]],
         lap: LapMode::default(),
         no_partway: false,
+        is_exact: false,
+        view: crate::track::net::View::Planned,
     };
     let cy = a.w.net.route_cycle(&cr_neg).expect("cycle reversing at tail_end after First");
     assert!(cy.runs[0].iter().any(|&p| a.w.net.path_nodes(p).1 == s.tail_end), "run 0 reverses at tail_end after First");
@@ -337,6 +343,8 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
             exact: [&[], &[]],
             lap: LapMode::Balloon,
             no_partway: false,
+            is_exact: false,
+            view: crate::track::net::View::Planned,
         };
         let cy = a.w.net.route_cycle(&cr).expect("balloon lap");
         let lap = cy.runs[0].clone();
@@ -409,7 +417,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
     assert_eq!(a2.add_route(&[at_n(&a2, north), at_n(&a2, south)].concat(), &[6000.0, 800.0, 400.0, 0.0, 6000.0, -800.0, 400.0, 0.0], 2, false), 0, "{}", a2.issue_text());
     let st = StationData { platform: 120, name: "First".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
     crate::track::tests::set_old_station(&mut a2.w, f2, st);
-    a2.w.reload();
+    a2.w.reload_with(false, true);
     let stem_e = super::test_util::scenes::piece_near(&a2, 2400.0, 0.0);
     assert_eq!(a2.add_station(2, stem_e, 2400.0, 0.0, 120, "Mid".into()), 0, "{}", a2.issue_text());
     let mid2 = n_near(&a2, 2400.0, 0.0);
@@ -428,7 +436,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
     assert_eq!(row0[11] as u8, path_key(last2), "stand point is on the arrival track");
 }
 
-fn end_loop() -> (super::test_util::scenes::TeardropTail, u32) {
+pub(crate) fn end_loop() -> (super::test_util::scenes::TeardropTail, u32) {
     use super::test_util::scenes::{teardrop, TeardropShape};
     let mut s = teardrop(TeardropShape::default());
     let id = s.a.new_line_id();
@@ -515,8 +523,7 @@ fn t6544_end_loop_one_way_track() {
     assert!(!b.line_one_way(id) && b.line_broken(id));
     assert_eq!(b.w.net.check_line(id), Err(crate::track::net::Issue::NoLapBack { line: id }));
     assert_eq!(b.w.net.line_path(id), saved);
-    assert_eq!(b.load_changes(), [0, id, 0]);
-    assert_eq!(b.load_stopped(), [id]);
+    assert!(b.load_changes().is_empty());
 }
 
 #[test]

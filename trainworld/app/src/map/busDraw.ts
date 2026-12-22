@@ -47,6 +47,7 @@ import { LONG_PRESS_MS, SAME_TAP_PX, suppressTap, TOUCH_HANDLE_PX, TOUCH_SLOP_PX
 import type { Overlay } from "./overlay";
 import { K_TRUNK, K_BUSWAY } from "./roadGraph";
 import { BusRoads, SNAP_M, type BusRefusal, type Leg } from "./busRoads";
+import { STOP_SNAP_M } from "./busStopPick";
 import { setGrabbing } from "./nodeDrag";
 import { playBuild } from "./buildSound";
 import { safeColour } from "./safeColour";
@@ -879,14 +880,15 @@ export class BusDraw implements DrawTool {
   // ---------------------------------------------------------------- events
 
   private pointAt(px: number, py: number): Pt {
+    const here = this.map.unproject([px, py]);
     const hit = this.overlay.renderer.buses.stopAt(this.overlay, px, py);
     if (hit && hit.line !== this.line) {
       const w = world.peek(), line = w?.save.lines.find((l) => l.num === hit.line);
       const bus = line && w?.lineStats[line.id]?.bus;
       const stop = bus && !bus.ferry && bus.stops.find((s) => s.id === hit.id);
-      if (stop) return { lng: stop.lng, lat: stop.lat };
+      if (stop && metresBetween(here.lng, here.lat, stop.lng, stop.lat) <= STOP_SNAP_M) return { lng: stop.lng, lat: stop.lat };
     }
-    return this.map.unproject([px, py]);
+    return here;
   }
 
   move(e: MapMouseEvent) {

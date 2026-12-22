@@ -4,7 +4,7 @@
 // explorer for the same two stations.
 
 import type { Vehicle } from "../../game/vehicle";
-import { runStops } from "../../game/lineRuns";
+import { runCarry, runStops } from "../../game/lineRuns";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { demandView, type LineDemand } from "../../game/demand";
 import { exact } from "../../game/format";
@@ -18,7 +18,7 @@ import { purposeFilter, selection } from "../../game/ui";
 import { stationNames, world } from "../../game/world";
 import { riderTrip, type RiderTrip } from "../../map/tripView";
 import { Icon } from "../widgets";
-import { alightShares, runCarry } from "./TrainStops";
+import { alightShares } from "./TrainStops";
 import { minText, noRoad, pctWhole } from "../../game/tripText";
 
 interface Rider {

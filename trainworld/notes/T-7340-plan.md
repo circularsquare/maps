@@ -1,0 +1,4 @@
+# T-7340 plan
+
+**Call made mid-build, 12-21 08:01 (orchestrator, to t7340):** Opus review: PASS WITH FIXES, artifacts/trainworld/review/t7340-opus-review.md. Three fixes, then report: 1. A save that fails to load must show its page errors too: attach errorTexts to the error thrown in loadOne and store it beside failed; the print loop then shows it. 2. Print and store at most 10 different errors a save, then one line 'and N more'. 3. notes/T-7340.md: plain repo paths in place of links into your tree; correct the ruled-out list and the '1 or 2' reason as the review says; mark the 12-126 errors of 12-11 to 12-14 as unexplained; add that an older request log and T-924, T-4275, T-4367 already show the regions.json 404. No game run. node --check on the changed files, gates.mjs --change tooling, report.
+

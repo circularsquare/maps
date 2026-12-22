@@ -130,8 +130,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   draws the lines on it selected, and mixes the other track's colour halfway to the casing's too): solid, 45% of
   its width inside its usual casing, its colour mixed halfway to the casing's (Anita: "thin and
   faded"; solid, so overlapping muted lines do not build up), and their trains at 55% (30%
-  while stops are edited or the pointer is on a column of the group view; `?perfOff=muteThin` draws
-  the lines at those strengths instead, as before T-2058), all of a selected
+  while stops are edited or the pointer is on a column of the group view), all of a selected
   group's lines drawn selected together (`selLines`, at most 16; bus lines take the one line only). A stroke (or a line's white centre or tram wire) thinner than a device pixel is drawn a pixel wide and that much fainter, never hidden by a minimum-width cut-off. Line and
   track ends, and the joints between a stroke's segments, are round, casing included [T-673].
 - **Double track as its two tracks, close in** [T-658, `laneState` in `map/renderer.ts`, design
@@ -246,7 +245,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   track is four tracks 4 m apart; a crossover between double tracks is two double tracks in an
   X. Clicks and the hover reach half the pair's width from the centre line once it has grown.
 
-### High-speed track and lines sharing track
+### High-speed track
 
 - **High-speed track** [T-817, `F_HSR` in `map/network.ts`, the stroke shaders in
   `map/rendererShaders.ts`]: bare track and the drawing ghost carry a centre stripe (casing colour
@@ -269,6 +268,9 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   gap takes over as before [T-7004]. A stroke on one track (single track, or one track of a crossover or
   four-track piece) loses its white in that same first quarter [T-7003]. Track widths still change over
   the full parting, as 4 m grows from 7 px to 10 px on screen.
+
+### Lines sharing track
+
 - **Lines sharing track side by side** [T-1799, `map/lineBands.ts`, design notes/T-1799.md], only
   with the Settings checkbox "Lines side by side" on (on by default, T-2346, a stored choice from before settings version 12
   dropped once since the old default was stored with the rest; `display.lineBands`,
@@ -282,8 +284,9 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   ramp (1.6 x the distance to the edge, minus 0.5 px) so the gap keeps its width at every angle and
   a gap falling between two pixel columns still leaves them 70% casing, and the caps no fatter than
   the sides, so curves made of short segments do not pinch it (T-2183, T-2223, `v_aa`); one casing
-  around them all (every casing is drawn before any colour). A band is shifted along its own
-  segment's normal, so line and track strokes keep no segment under 8 plane m (`MIN_SEG_M` in
+  around them all (every casing is drawn before any colour). Each band is drawn square to the path
+  between its shifted ends, so it keeps its width as it crosses the bundle. Line and track
+  strokes keep no segment under 8 plane m (`MIN_SEG_M` in
   network.ts, T-2258) unless it is all of its edge: a point closer than that to the last one kept
   is dropped, the edge's last point moving the segment before it.
   Order on each edge, left to right: of two lines on different tracks of a piece of three or more, the one on the
@@ -326,8 +329,8 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   and moves only enough to leave one band pitch between neighbours. When groups touch, any repeated line slides
   into one slot as pitch doubles, finishing sooner if the group meets another. The tightest place on a stretch
   of the same lines and tracks sets each line's width for the whole stretch, even where the tracks spread apart.
-  A line meeting only itself keeps its full width. Empty tracks take no space. A shared
-  node joins strokes only where their rails meet within 0.5 m. A pair can meet either rail. At a branch
+  A line meeting only itself keeps its full width. Empty tracks take no space. Strokes
+  join where their rails meet within 0.5 m. A pair can meet either rail. At a branch
   each stroke measures the same anchor from its own rail (T-6495). The stored bends cover the full
   line width slider range from 0.5 to 2. A lone line narrows gradually from the pitch where
   the full widths touch to the pitch where the bands meet. Each line's knots hold its position as a function of
@@ -354,8 +357,8 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   come from strokes drawn on that track or one beside it. With packing on, changes in the ordered list of
   places ease along the line. With packing off, each line takes one slot in network order. A
   ribbon of one line is a line alone, which keeps its full width; a line alone on its track narrows to a band only
-  where its track is beside others' (T-6066). A line's strokes joined end to end (at a node, or at one place on a
-  piece) make chains (a circle line's chain has no ends: it eases across every joint alike); where three or more of its stroke ends meet (a split, as at Bastioni) each starts from its slot
+  where its track is beside others' (T-6066). A line's strokes joined end to end (where their rails meet within
+  0.5 m) make chains (a circle line's chain has no ends: it eases across every joint alike); where three or more of its stroke ends meet (a split, as at Bastioni) each starts from its slot
   in the widest ribbon there (ties: the longer piece, then the lower piece number), turned to its own way off the
   node, so every branch starts where the line is. Without a shared ribbon, each approach meets
   its own rail of the paired stroke. **A change of walk eases over a long S-curve** (T-2058,
@@ -384,10 +387,13 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   or dot stays as wide as for one line (T-1821); through the box (T-236) the bands take the Line
   view's slots, narrowed to fit; a ribbon of many tracks runs past a box on one of them as it is (a
   box holds only the middle bands). A click or hover takes the band under the pointer, else the nearest within the slop; trains
-  run on the band of the stroke they are on, in either view and either way along it (`sampleOnStroke` in
-  `map/bandConstants.ts`, read into `sampleBand` or the Traffic view's; `tripAt`'s `bandM`). `CORRIDORS` in
-  `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
-  Elevation and Speed views are drawn as below; `?perfOff=bands` turns the bands off whatever Settings says.
+  run on the band of the stroke they are on, in either view and either way, at their distance along its piece (`sampleOnStroke`
+  in `map/bandConstants.ts`, read into `sampleCurve` and `sampleBand` for both views; `tripAt`'s `look`). With `?places=1` trains, the
+  camera following one, clicks and hovers on lines and trains, one-way arrows and what counts as on screen all take the
+  line's stored place there (`map/linePlace.ts`). Every line size reads the same places, at the zoom where size 1 sees
+  the ground as many line widths wide (`placeZoom`), so thick lines part onto their own tracks closer in and thin ones
+  sooner; a planned line at its place is drawn as wide as a built one, in its lighter colour. `CORRIDORS` in `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
+  Elevation and Speed views are drawn as below.
 - **Lines sharing track drawn over each other** [T-190, T-533] where they are not side by side
   (the setting off, zoomed out, close in, the other views): one order for all lines: a line with no trains (fleet
   zero) goes under every line that runs trains; within each group the shorter route (end to end,
@@ -501,7 +507,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   track view: a light blue middle (#a9cdf3) between dark blue rails (#2f62b3). The whole width is 75%
   (`BP_NARROW`) of a line plus a rail of 16% of a line width (at least 1 px) either side, the rails
   never under 1 px: 6.5 px at zoom 15 (4.5 middle), 4.4 at zoom 12. A line planned along it fills
-  the middle (not a full line width) in its colour mixed 45% towards white; in Elevation and
+  the middle (not a full line width, except in Line view with `?places=1`) in its colour mixed 45% towards white; in Elevation and
   Speed (the limit: no trains run on a blueprint) the middle is the view's colour mixed the same, and a selected blueprint's middle the
   selection ink mixed so. Lines that do not run stay see-through at 55%. **Switched off** [T-333,
   T-543]: grey rails (#9aa3ae) round a nearly white middle (#f2f4f7) in the light theme, a dim
@@ -593,7 +599,7 @@ stops that connect but are drawn apart get a **connector** from zoom 13 (T-3890,
 alone), over the routes and under the stops, never picked. One joins two lines' stops within 100 m of each
 other, one place for demand, by the shortest joins of the place (none between two on one spot); one joins two
 places within the change walk (150 m where either has no train station, else 300 m) from their nearest stops,
-where either has a line the other has not and no bus line stops at both (its route joins them already). A BRT
+where either has a line the other has not and no bus line stops at both (its route joins them already). A bus
 station's joins by the complex distance rule with no passage are dashed the same way (`brtJoins`), from zoom
 13, in place of the stations' white connector and bridge. A bus or ferry loop run one way has small arrowheads in its colour from zoom 13, pointing the way
 its vehicles go and sticking out both sides of the route, twice as wide as they are long (their casing only
@@ -632,7 +638,7 @@ number) and shows n as its symbol.
   of an ordinary dot's white radius either side of its middle, drawn in the same passes, so dots
   and connectors are one white shape. Connectors join the stations the complex distance rule groups (less pairs the player kept apart, T-4048)
   (`dotGroups` in `game/complexView.ts`) by the shortest set of joins, and each player link between
-  two groups [T-225]. A connector is blue like a blueprint station when either station is a blueprint. A BRT
+  two groups [T-225]. A connector is blue like a blueprint station when either station is a blueprint. A bus
   station's joins with no passage are none of these: the bus layer dashes them (above, T-4079).
 - **Each dot is its own station** [T-249, T-305]: a click picks the dot whose centre is nearest
   among those under the pointer and selects its complex; the delete and line tools take that
@@ -714,23 +720,22 @@ number) and shows n as its symbol.
   complex view every member, bridge and connector is drawn selected. A click on a station picks it
   even over bubbles [T-1515].
 
-**Station complexes** [T-146, T-1859, `game/complexes.ts`; the same rule in the track model,
-`sim/src/track/complexes.rs`, gives demand's, T-3962]: stations whose platforms come within
-50 m, centre line to centre line, are linked: the drawn box's line (along the track, curved, from
-the node at a dead end; `workers/platformLines.ts`) or the straight segment of the platform's length
-through the node along the track heading (the older rule, kept so no complex splits). Stations whose
+**Station complexes** [T-146, T-1859, T-3962, T-7310]. The track model
+(`sim/src/track/complexes.rs`) links stations whose platforms come within
+50 m, centre line to centre line. The drawn box follows the track, starting at
+the node at a dead end (`workers/platformLines.ts`). Stations whose
 centres are within 100 m (demand's merge distance) are linked too, whatever their levels; a complex is everything linked
 directly or through others, plus the player's links [T-197] and every station touching one station
-building [T-2217]. Worked out whenever stations or links change; only links and buildings are saved.
+building [T-2217]. Each station row carries its complex and distance group. A port keeps its own name and can name a complex only when every member is a port [T-7353].
 Riders change between any two stations of a complex on foot [T-161, [demand-kernel.md](demand-kernel.md) 4.4].
 A complex has one name [T-3288, T-3750]: its oldest typed name, else its oldest station's, bound stations or not
-(`game/complexLead.ts` `nameSource`, applied in `workers/stateRows.ts` `foldNames`; the model keeps each station's
+(`workers/stateRowsParts.ts` `complexSource`, applied in `workers/stateRows.ts` `foldComplex`; the model keeps each station's
 stored name). Every station bound to it shows it, so the map labels it once, and so does a station building nobody
 named; an unbound station shows its own name [T-3759, ui-inspectors.md "Renaming"], beside its building's name too.
 Far out (below zoom 13, where buildings' names start) a complex has one label, its complex's name, at its name with
 the most lines (`stationLabels.complexWide`); close in each station shows its own. Every label, panel and list
-takes a station's name from the one row `foldNames` makes. Where one name stands for the complex (Stations tab row,
-complex view title, diagram label) it is the complex's name (`complexTitle`); a complex of one station goes by what
+takes a station's name from the one row `foldComplex` makes. Where one name stands for the complex (Stations tab row,
+complex view title, diagram label) it is the complex's name (`complexTitle` from any member); a complex of one station goes by what
 that station shows. A splitting or merging complex changes no typed name; bound stations show the name of their new
 complex, or their own stored one if they are alone.
 
@@ -820,7 +825,7 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   keeps it drawn at the platform. If a hold would hide it or move it back at least 1 m and more
   than 0.01 game seconds, it stays at its last drawn position.
   Clicks, hover tags, the train panel and following a selected train use the drawn
-  place. `?perfOff=follow` or `renderer.follow` turns it off.
+  place. `renderer.follow` turns it off.
 - **Places at a line's end** [T-2980, T-2986, `map/terminalBays.ts`]: none where the sim says its trains carry on round into the other run (a loop terminal, `runRows.runsOn`, T-4811); on 2+ tracks, trains use both platforms where the sim spreads the turn (`runRows.spreads`: scissors or a branch at a Terminal, T-1281, T-7007, track-and-service.md 6.2), at dead ends and through stations alike. Nothing is drawn past a line's last station (T-3053): a
   train stands whole on its platform, its middle at a dead end's platform middle or at a through
   station's stop, over the line's end by up to half its length less half the platform (`endClear`;
@@ -862,7 +867,7 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   dropped past 20 minutes does not reserve the stretch). At a station on single track a train is drawn
   on its own track of the split ("Close in, trains keep right"; its lane is the drawn track's,
   T-3212), so two meeting there stand side by side.
-  Drawing only: no figure moves. `?perfOff=singleWait` or `renderer.guard.singles` turns the wait off.
+  Drawing only: no figure moves.
 - **Waiting at flat crossings** [T-1966, `map/trainGuard.ts`]: zoomed in to `CONFLICT_ZOOM` (14,
   where trains are drawn as cars at about their true length), trains in or near the view wait for
   each other at flat crossings and at junction moves that cross (the track model's conflicting
@@ -882,7 +887,6 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   waits no more: past either it is let over, drawn through whatever is there. Zoomed out further, trains are drawn through each other at
   crossings. The timetable already carries the average wait at each conflict as a hold
   (track-and-service.md 6.2), so the drawn wait changes no run time, boarding or demand.
-  `?perfOff=crossWait` or `renderer.guard.crossings` turns it off.
 - **How full** [T-103, T-207, T-218, T-230, T-2186]: the core fills from its back like a gauge across the
   whole consist, in the dark shade of the line colour (48% of the line RGB) over an 18% white tint.
   Half full is every seat taken, full is the rated load (160 a car, 100%), from the boarding account

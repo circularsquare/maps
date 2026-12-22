@@ -10,7 +10,7 @@ test('invocations keep private servers and numeric seed counts off the shared po
     't1811-track-tool.mjs': 'url', 't1053-load-check.mjs': 'own Vite', 'loadfail.mjs': 'own Vite',
     't1007-panic.mjs': 'BASE', 'smoke.mjs': 'own Vite', 't5453-standin.mjs': 'bare',
     't2125-edit-note.mjs': 'port', 'held-saves.mjs': 'bare', 'settings-matrix.mjs': 'own Vite',
-    'incremental-complexes.mjs': 'bare', 'incremental-labels.mjs': 'bare', 'incremental-strokes.mjs': 'bare',
+    'incremental-labels.mjs': 'bare', 'incremental-strokes.mjs': 'bare',
   })) assert.equal(invocation(file), mode, file);
 });
 

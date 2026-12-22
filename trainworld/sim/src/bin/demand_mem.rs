@@ -10,9 +10,9 @@
 //! solve, which has no market).
 //!
 //! T-4514: `--save FILE` (a save's network bytes, `checks/save_net.py`) loads through `TrackApi::load` at
-//! `--save-level N` (default `0`, so pre-v0.5 `.net` files run Option A load mend) and solves its train and tram lines
-//! as the clock worker packs them (no buses or ferries); `--gaps` adds their shared stretches' factors, `--no-gap` leaves
-//! the 90 s gap off and `--auto-space` turns every line's on (T-4559), `--meta FILE` writes each line's id,
+//! `--save-level N` (default `0`, so pre-v0.5 `.net` files run Option A load mend) and solves its train, tram, and
+//! bus lines as the clock worker packs them (no ferries); `--gaps` adds their shared stretches' factors, `--no-gap`
+//! leaves the 90 s gap off and `--auto-space` turns every line's on (T-4559), `--meta FILE` writes each line's id,
 //! name and largest factor, and `T4514_DEBUG=1` prints each period's factors and the morning's stretches.
 //!
 //! `--parts` prints each population's structures (`mem_parts`) after the solve; `--stages` marks each population's
@@ -31,7 +31,7 @@ use trainworld_sim::demand::api::{release_skims, DemandApi};
 use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::intercity::{world_json, IntercityApi, MarketPacks};
-use trainworld_sim::demand::network::{RealNet, PERIODS};
+use trainworld_sim::demand::network::{pack_save_net, PackedSave, RealNet, PERIODS};
 use trainworld_sim::demand::pack;
 use trainworld_sim::track::frame::Frame;
 
@@ -121,9 +121,7 @@ fn main() {
             h.add(&std::fs::read_to_string(format!("{root}/data/packs/{id}.market.json")).unwrap()).unwrap();
         }
         st.mark(&format!("market: {} packs added", markets.len()));
-        let mut a = h.market().unwrap();
-        a.set_sampled(true);
-        a.set_far_chunks(true);
+        let a = h.market().unwrap();
         st.mark("market: composed (IntercityApi)");
         if parts { println!("\nmarket packs held:\n{}", h.mem_report()); }
         ic = Some(a);
@@ -134,18 +132,18 @@ fn main() {
     let net = get("--net").unwrap_or("nyc".into());
     // T-3924: `--snapshot FILE`, a game's network as its demand workers got it, bus stops' stretches included
     // (`st_ll`, `line_n`, `stops`, `times`, `tph`, `cars`, `catch_n`, `catch_ll`; longitude and latitude)
-    // T-4514: `--save FILE`, a save's network bytes (`checks/save_net.py`), its train and tram lines; with `--gaps` their
-    // shared stretches' factors (`span::gaps`), and `--meta FILE` per line its track id, name and largest factor
+    // T-4514: `--save FILE`, a save's network bytes (`checks/save_net.py`), its train, tram, and bus lines; with `--gaps`
+    // their shared stretches' factors (`span::gaps`), and `--meta FILE` per line its track id, name and largest factor
     let save_level: u32 = get("--save-level").map_or(0, |v| v.parse().unwrap());
     let from_save = get("--save").map(|p| save_net(&std::fs::read(p).unwrap(), save_level, args.iter().any(|a| a == "--gaps"), !args.iter().any(|a| a == "--no-gap"), args.iter().any(|a| a == "--auto-space")));
-    let gaps: Vec<f32> = from_save.as_ref().map_or(vec![], |s| s.2.clone());
+    let gaps: Vec<f32> = from_save.as_ref().map_or(vec![], |s| s.1.clone());
     if let (Some(s), Some(path)) = (from_save.as_ref(), meta_out.as_deref()) {
-        std::fs::write(path, s.3.iter().map(|(id, name, f)| format!("{id}\t{name}\t{f}\n")).collect::<String>()).unwrap();
+        std::fs::write(path, s.2.iter().map(|(id, name, f)| format!("{id}\t{name}\t{f}\n")).collect::<String>()).unwrap();
     }
-    let (real, ll, catch_n, catch_ll) = if let Some((mut real, ll, _, _)) = from_save {
+    let (real, ll, catch_n, catch_ll) = if let Some((mut packed, _, _)) = from_save {
         let home = Frame::equirect(origin(&net).0, origin(&net).1);
-        real.st_xy = ll.chunks(2).flat_map(|p| { let (x, y) = home.from_lonlat(p[0], p[1]); [x as f32, y as f32] }).collect();
-        (real, ll, vec![], vec![])
+        packed.net.st_xy = packed.ll.chunks(2).flat_map(|p| { let (x, y) = home.from_lonlat(p[0], p[1]); [x as f32, y as f32] }).collect();
+        (packed.net, packed.ll, packed.catch_n, packed.catch_ll)
     } else { match get("--snapshot") {
         Some(path) => {
             let j: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
@@ -175,7 +173,6 @@ fn main() {
         if let Some(e) = e {
             e.set_bus(&catch_n, &cxy);
         }
-        a.set_chunked(true);
         // T-921: `--set name=value,..` on the commutes' parameters (commute_chunk_day=0 is today's chunking)
         if let Some(s) = set_arg.as_deref() {
             for kv in s.split(',').filter(|x| !x.is_empty()) {
@@ -317,13 +314,9 @@ fn main() {
         }
         println!("market loads hash {hm:016x}");
         // T-4721: the market's own rail trips by kind (`part_summary`), which `rail trips` above leaves out
-        let mut s = [0f64; 6];
-        for q in 0..PERIODS {
-            for (k, v) in a.part_summary(q).into_iter().take(6).enumerate() {
-                s[k] += v;
-            }
-        }
-        println!("market rail trips: longer {:.4} of {:.1}, commutes {:.4} of {:.1}, outings {:.4} of {:.1}", s[1], s[0], s[3], s[2], s[5], s[4]);
+        let days: Vec<Vec<f64>> = (0..PERIODS).map(|q| a.part_summary(q)).collect();
+        let of = |rows: std::ops::Range<usize>, c: usize| days.iter().flat_map(|d| rows.clone().map(move |r| d.get(4 * r + c).copied().unwrap_or(0.0))).sum::<f64>();
+        println!("market rail trips: longer {:.4} of {:.1}, commutes {:.4} of {:.1}, outings {:.4} of {:.1}", of(8..9, 1), of(8..9, 0), of(0..1, 1), of(0..1, 0), of(1..8, 1), of(1..8, 0));
     }
     // `--lines FILE`: boardings by line over the five periods, line,commutes and everyday,market
     if let Some(path) = lines_out {
@@ -357,26 +350,25 @@ fn main() {
 }
 
 /// T-4514: a save's network (bytes from `checks/save_net.py`) as the clock worker's snapshot gives demand its running
-/// train and tram lines (no buses or ferries): stations at their nodes (longitude and latitude), each line's stops, run
-/// times per run and period (hop plus the dwell before it) and trains an hour per period, its cars; with `with_gaps`,
-/// per period and route node its shared stretch's factor (`span::gaps`, as `TrackApi::shared_gaps` sends), else none;
-/// per line its track id, name and largest factor.
-fn save_net(raw: &[u8], save_level: u32, with_gaps: bool, gap_on: bool, auto: bool) -> (RealNet, Vec<f64>, Vec<f32>, Vec<(u32, String, f32)>) {
-    use trainworld_sim::track::frame::FrameKind;
-    use trainworld_sim::track::{save, span::gaps, wasm::TrackApi};
-    let bytes = save::convert_frame(raw, FrameKind::Merc).unwrap();
+/// train, tram, and bus lines (no ferries): stations at their nodes and street bus stops at their route positions
+/// (longitude and latitude), each line's stops, run times per run and period (hop plus the dwell before it), trains or
+/// buses an hour per period, its cars, and bus catches (`pack_save_net`); with `with_gaps`, per period and route node
+/// its shared stretch's factor (`span::gaps`, as `TrackApi::shared_gaps` sends), else none; per line its track id,
+/// name and largest factor.
+fn save_net(raw: &[u8], save_level: u32, with_gaps: bool, gap_on: bool, auto: bool) -> (PackedSave, Vec<f32>, Vec<(u32, String, f32)>) {
+    use trainworld_sim::track::{span::gaps, wasm::TrackApi};
     let mut api = TrackApi::new(0.0, 0.0, true);
     api.set_load_level(save_level);
-    assert!(api.load(&bytes), "save failed to load");
-    let (mended, stopped) = (api.load_mended().len(), api.load_stopped().len());
-    if mended > 0 || stopped > 0 {
-        println!("load mend (level {save_level}): {mended} mended, {stopped} stopped");
+    assert!(api.load(raw), "save failed to load");
+    let mended = api.load_mended().len();
+    if mended > 0 {
+        println!("load mend (level {save_level}): {mended} mended");
     }
-    let mut w = api.into_world();
-    let [turned, other] = w.net.axes_turned;
+    let [turned, other] = api.world().net.axes_turned;
     println!("node axes on load: {turned} stations turned, {other} nodes whose sides changed otherwise");
     // T-4559: the world loads with the 90 s gap on; `--no-gap` works the service out without it, `--auto-space` with every line's auto-space on
     if !gap_on || auto {
+        let w = api.world_mut();
         w.gap_on = gap_on;
         for l in 0..w.net.line_count() {
             if auto && w.net.line_ok(l as u32) {
@@ -387,6 +379,7 @@ fn save_net(raw: &[u8], save_level: u32, with_gaps: bool, gap_on: bool, auto: bo
     }
     {
         use trainworld_sim::track::moves::MoveKind;
+        let w = api.world();
         let (mut g, mut a, mut lines) = (0, 0, 0);
         for l in 0..w.svc.lines.len() {
             let m = w.svc.moves_of(l);
@@ -396,43 +389,8 @@ fn save_net(raw: &[u8], save_level: u32, with_gaps: bool, gap_on: bool, auto: bo
         }
         println!("gap moves {g}, auto-space moves {a}, on {lines} lines; pairs left under 90 s {}", w.gap_left);
     }
-    let frame = w.net.frame();
-    let slot = w.net.period_slot();
-    let (mut ll, mut node_st) = (vec![], std::collections::HashMap::new());
-    let (mut line_n, mut stops, mut times, mut tph, mut cars) = (vec![], vec![], vec![], vec![], vec![]);
-    // per line in the snapshot: track id, its first stop's place, its stops
-    let mut at: Vec<(u32, usize, usize)> = vec![];
-    for l in 0..w.svc.lines.len() {
-        let ls = &w.svc.lines[l];
-        if !ls.running || ls.is_bus() || ls.ferry || !w.net.line_ok(l as u32) || ls.stops.len() < 2 {
-            continue;
-        }
-        let n = ls.stops.len();
-        at.push((l as u32, stops.len(), n));
-        for &s in &ls.stops {
-            let k = *node_st.entry(s).or_insert_with(|| {
-                let (lon, lat) = frame.to_lonlat(w.net.node_x[s as usize], w.net.node_y[s as usize]);
-                ll.extend([lon, lat]);
-                (ll.len() / 2 - 1) as u32
-            });
-            stops.push(k);
-        }
-        let mut t = vec![0f32; 10 * n];
-        for run in 0..2 {
-            for q in 0..PERIODS {
-                let p = &ls.runs[run].prof[slot[q]];
-                for j in 0..n.min(p.arr.len()).saturating_sub(1) {
-                    let dwell = if j == 0 { 0.0 } else { p.dep[j] - p.arr[j] };
-                    let k = if run == 0 { j } else { n - 1 - j };
-                    t[(run * PERIODS + q) * n + k] = (p.arr[j + 1] - p.dep[j] + dwell) as f32;
-                }
-            }
-        }
-        times.extend(t);
-        tph.extend(w.svc.demand_tph(&w.net, l));
-        cars.push(w.net.line_data(l as u32).unwrap().cars as f32);
-        line_n.push(n as u32);
-    }
+    let packed = pack_save_net(&api);
+    let w = api.world();
     let groups = gaps::groups(&w.net, &w.svc);
     if std::env::var("T4514_DEBUG").is_ok() {
         for q in 0..PERIODS {
@@ -457,19 +415,19 @@ fn save_net(raw: &[u8], save_level: u32, with_gaps: bool, gap_on: bool, auto: bo
     let past = |f: f64| groups.iter().filter(|g| gaps::factor_sent(g.factor) as f64 > f).count();
     let peak = groups.iter().filter(|g| g.q == 0).count();
     println!("shared stretches: {} by period ({peak} in the morning peak); factor past 1: {}, past 1.1: {}", groups.len(), past(1.0), past(1.1));
-    let nr = 2 * stops.len();
+    let nr = 2 * packed.net.stops.len();
     let mut g = vec![1f32; PERIODS * nr];
     let mut most: std::collections::HashMap<u32, f32> = std::collections::HashMap::new();
     for x in gaps::Sent::of(groups).triples(&w.svc).chunks(3) {
         let (l, i, f) = (x[0] as u32, x[1] as usize, x[2]);
-        let Some(&(_, a, n)) = at.iter().find(|y| y.0 == l) else { continue };
+        let Some(&(_, a, n)) = packed.at.iter().find(|y| y.0 == l) else { continue };
         let (q, run, k) = (i / (2 * n), i % (2 * n) / n, i % n);
         g[q * nr + 2 * a + run * n + k] = f;
         let m = most.entry(l).or_insert(1.0);
         *m = m.max(f);
     }
     let gaps = if with_gaps && g.iter().any(|&f| f > 1.0) { g } else { vec![] };
-    let meta = at.iter().map(|&(l, _, _)| (l, w.net.line_data(l).unwrap().name, most.get(&l).copied().unwrap_or(1.0))).collect();
+    let meta = packed.at.iter().map(|&(l, _, _)| (l, w.net.line_data(l).unwrap().name, most.get(&l).copied().unwrap_or(1.0))).collect();
     // (st_xy is set per population from `ll`)
-    (RealNet { st_xy: vec![], line_n, stops, times, tph, cars }, ll, gaps, meta)
+    (packed, gaps, meta)
 }

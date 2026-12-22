@@ -289,10 +289,12 @@ fn off_keeps_nothing() {
     assert!(probe.is_none());
 }
 
-/// I1 on a double-track line that turns on crossovers laid past each end: the cycle closes through them, nothing breaks.
+/// I1 on a double-track line that turns on crossovers drawn past each end: the cycle closes through them, nothing breaks.
 #[test]
 fn i1_quiet_on_crossover_turnbacks() {
-    let scenes::Straight { a: mut t, stations: st } = scenes::straight(2, 2700.0, &[(500.0, "S0"), (1500.0, "S1"), (2500.0, "S2")]);
+    let empty = super::wasm::test_util::api_no_auto();
+    let scenes::Straight { a: mut t, stations: st } = scenes::straight_on(empty, 2, 2700.0, &[(500.0, "S0"), (1500.0, "S1"), (2500.0, "S2")]);
+    super::wasm::test_util::draw_xo(&mut t, 420.0, -2.0, 350.0, 2.0);
     super::wasm::test_util::draw_xo(&mut t, 2580.0, 2.0, 2650.0, -2.0);
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", t.issue_text());
@@ -373,36 +375,63 @@ fn i1_catches_a_dead_piece_in_a_path() {
 
 /// I3 on a split whose batch also drops or downgrades one of its parts (`wasm/rebuild.rs`): a dropped part took its
 /// rails (E3), a part going single on its own track keeps it (R3), and one re-centred to a new single track moved it.
+/// The same on a `half` the commit cut off that part at a blueprint node.
 #[test]
 fn i3_on_split_then_delete_or_downgrade() {
-    for (arm, moved) in [("delete", false), ("keep one", false), ("re-centre", true)] {
+    for (arm, moved, on_half) in [("delete", false, false), ("keep one", false, false), ("re-centre", true, false), ("keep one", false, true), ("re-centre", true, true)] {
         let mut t = api();
         assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issue_text());
         let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
         let (node, new_edge) = (t.w.net.alloc_node(), t.w.net.alloc_edge());
         let split = Op::Split { edge: e, s: t.w.net.edge_len[e as usize] / 2.0, node, new_edge };
+        let (cut_node, half) = (t.w.net.alloc_node(), t.w.net.alloc_edge());
         // (the part's data as one track, from the piece it is cut from before the split, from itself after)
-        let then = |net: &super::net::Network, from: u32| match (arm, net.edge_data(from)) {
+        let then = |net: &super::net::Network, from: u32, part: u32| match (arm, net.edge_data(from)) {
             ("keep one", Some(mut d)) => {
                 d.tracks = d.tracks.single_at(0);
-                from_old_save(new_edge, d)
+                from_old_save(part, d)
             }
             ("re-centre", Some(mut d)) => {
                 d.tracks = super::tracks::Tracks::new(1);
-                from_old_save(new_edge, d)
+                from_old_save(part, d)
             }
-            _ => Op::DeleteEdge { id: new_edge },
+            _ => Op::DeleteEdge { id: part },
         };
-        let p = EditProbe::before(&t.w.net, &Op::Batch(vec![split.clone(), then(&t.w.net, e)]), false, (0, 0), 0).unwrap();
+        let mut p = EditProbe::before(&t.w.net, &Op::Batch(vec![split.clone(), then(&t.w.net, e, new_edge)]), false, (0, 0), 0).unwrap();
         t.unchecked(|t| {
             t.w.apply(split).unwrap();
-            let op = then(&t.w.net, new_edge);
+            let part = if on_half { half } else { new_edge };
+            if on_half {
+                let len1 = t.w.net.edge_len[new_edge as usize] / 2.0;
+                t.w.apply(Op::Split { edge: new_edge, s: len1, node: cut_node, new_edge: half }).unwrap();
+                p.follow_cuts(&[super::world::TrackRemap::Split { edge: new_edge, new_edge: half, len1, c: 0, before: 0, shift: 0 }]);
+            }
+            let op = then(&t.w.net, part, part);
             t.w.apply(op).unwrap();
         });
         let live: Vec<u32> = (0..t.w.net.edge_count() as u32).filter(|&e| t.w.net.edge_ok(e)).collect();
         p.after(&t.w.net, &Ok::<(), Vec<Issue>>(()), &live);
         let (b, _) = invariants::take_noted();
-        assert_eq!(b.iter().any(|b| b.inv == "I3"), moved, "{arm}: {b:?}");
+        assert_eq!(b.iter().any(|b| b.inv == "I3"), moved, "{arm}, on a half {on_half}: {b:?}");
+    }
+    // The op only gives a piece other tracks and the commit then cuts it: its rails are judged on both halves.
+    for (moved, tracks) in [(false, None), (true, Some(super::tracks::Tracks::new(1)))] {
+        let mut t = api();
+        assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issue_text());
+        let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+        let (node, new_edge, len1) = (t.w.net.alloc_node(), t.w.net.alloc_edge(), t.w.net.edge_len[e as usize] / 2.0);
+        let mut d = t.w.net.edge_data(e).unwrap();
+        d.tracks = tracks.unwrap_or_else(|| d.tracks.single_at(0));
+        let op = from_old_save(e, d);
+        let mut p = EditProbe::before(&t.w.net, &op, false, (0, 0), 0).unwrap();
+        t.unchecked(|t| {
+            t.w.apply(op).unwrap();
+            t.w.apply(Op::Split { edge: e, s: len1, node, new_edge }).unwrap();
+        });
+        p.follow_cuts(&[super::world::TrackRemap::Split { edge: e, new_edge, len1, c: 0, before: 0, shift: 0 }]);
+        p.after(&t.w.net, &Ok::<(), Vec<Issue>>(()), &[e, new_edge]);
+        let (b, _) = invariants::take_noted();
+        assert_eq!(b.iter().any(|b| b.inv == "I3"), moved, "{b:?}");
     }
 }
 
@@ -490,7 +519,7 @@ fn t5540_no_i0_dead_derived_across_edits_and_previews() {
     assert!(d.w.owes() && !d.w.owes_trains());
     let _ = d.line_polylines();
     let _ = d.line_stretch_speeds(l2);
-    let _ = d.line_related(l2, &[]);
+    let _ = d.line_related(l2);
     assert_no_i0("delete_edge on a planned line");
     d.w.settle_owed();
     assert!(!d.w.owes());
@@ -537,7 +566,7 @@ fn t5540_run1_only_piece_edit_rebuilds_line() {
     // Run 1 pinned back via S; with its kept return dropped below, `back_run` routes it by those stops
     let mut d = t.w.net.line_data(l).unwrap();
     d.runs[1] = [sb, ss, sa].into_iter().map(super::runs::RunStop::auto).collect();
-    assert!(super::net::CycleInput::on_track(&t.w.net, l, &mut d), "precondition: asymmetric cycle routes");
+    assert!(super::net::CycleInput::on_track(&t.w.net, l, &mut d, super::net::View::Planned), "precondition: asymmetric cycle routes");
     for rs in &mut d.runs[1] {
         rs.pin = super::runs::Pin::Pinned;
     }

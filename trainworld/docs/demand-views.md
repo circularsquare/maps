@@ -56,8 +56,9 @@ cells** as one subzone per cell would (Anita, T-720; `cell_subzones`): each cell
 otherwise `mode_choice`'s expressions (4.4 step 5): the drive (real minutes, its parking, its perceived cost), the
 rail logsum over every pair of access and egress stations and each pair's share of the trip's
 rail riders, rail's utility against the road and the chance of walking (the whole way, by the
-two zones' distance; shown as one number in a hover), rail and driving. The
-expressions and their order are `mode_choice`'s, so the figures are the same f32 numbers, on the
+two zones' distance; shown as one number in a hover), rail and driving, the ferry fans' share among
+them ([demand-mode.md](demand-mode.md) "Ferry fans"). The choice is `in_zone_choice`, which the outings'
+pass calls too and whose steps `mode_choice` takes eight pairs at a time, so the figures are the solve's, on the
 period's own graph (the costs of its last crowding round; the published loads are the rounds'
 average). Rail is a strategy, not one path: riders spread over the station pairs by the access
 logit and, at each station, over the useful departures by frequency. So the answer also walks the
@@ -68,7 +69,8 @@ where the strategy takes one, or between the platforms of one station, T-717) ca
 the useful trains at the station), in-vehicle minutes with and without crowding, distance fare
 and each change's fixed cost. Strategies are searched towards
 the destination's egress stations only (at most six searches, a few ms; each search is
-independent, so they are the solve's). It changes no state and is answered between stages, like
+independent, so they are the solve's), and while a ferry line exists towards its ports too (one the
+solve itself doesn't search gives the fans no way). It changes no state and is answered between stages, like
 the other queries: each solving worker answers for the periods it holds, only from a round that
 all its periods hold (`trip` message, the cells' positions in world metres); a zone open bare is
 answered by the aux worker from its copy solved on no network, every period (T-979). A trip whose end has
@@ -91,7 +93,7 @@ same layout as the everyday pass chooses, on its own period graph and parameters
 walking constants): the two cells' own distance and walks price the drive, the walk and whether
 the home end may ride (the subzones' answer, beside it, takes the subzone pair's mean distance over
 the purpose's samples), and walking is the two cells' own no-rail share less the share rail takes
-(the views' rule, T-558). The subzone pair's rail chance equals the free-flow solve's to the bit
+(the views' rule, T-558). The subzone pair's rail chance equals the free-flow solve's
 for one sample of every pair (`everyday_choice_reproduces_the_pass`). The answer adds the whole walk's real minutes
 and the subzone pair's trips a day. The explorer's headline is not this answer but the selection's
 far end summed over the two places (ui-inspectors.md); this answer is its representative trip.

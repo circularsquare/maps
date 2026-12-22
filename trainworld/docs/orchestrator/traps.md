@@ -3,10 +3,9 @@
 Read at takeover, and when something is odd in git, a build or a run, or on a low-disk warning. Both orchestrators. Only
 mistakes no tool refuses belong here: one a command already refuses with a message that says what to do comes out.
 
-**Low disk** (the watch warns under 30 GB): clear to at least 60 GB free, so it isn't a perpetual state of clearing. Start from the
-disk scan, never by measuring folders: `venv\Scripts\python.exe diskmap/scan.py` (about 2 minutes, the whole of C:), then read
-`diskmap/data.js` or open it on 8800 (her 12-20: "we have a disk scan. how is this not a standard procedure?"). What can go:
-notes/T-4088.md. The lasting fix for creep is T-7269.
+**Low disk** (the watch warns under 30 GB) means a store has outgrown its limit. Preview the daily cleanup with
+`venv\Scripts\python.exe trainworld/tools/ops/disk.py --prune --dry-run`. Run `venv\Scripts\python.exe diskmap/scan.py`
+(about 2 minutes for C:), read `diskmap/data.js` or open it on 8800, and file the growing store for a lasting fix.
 
 ## Git and landings
 
@@ -19,8 +18,8 @@ notes/T-4088.md. The lasting fix for creep is T-7269.
   duplicate or drop a task: count the ids in `git show HEAD:trainworld/TASKS.md` after staging.
 - `git commit -- <paths>` commits the paths' whole working copy, not the staged hunks: after keep_hunks, commit with no paths.
 - Persistent processes, never kill: `serve.py` (8800, restart only with `tools/ops/restart_serve.py`) and `rebuildq.py run`.
-- Never clear the pre-T5548 world copy: Anita wants it kept indefinitely (her 12-14). It is `C:\Users\anita\backups\trainworld\keep\world-before-2026-12-09`
-  (6.8 GB) and `gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz` (3.6 GB); `data/work/pre-T5548` no longer exists. The queue's disk limit is 40 GB.
+- Never clear the pre-T5548 world copy: Anita wants it kept indefinitely (her 12-14), on Drive only (her 12-20):
+  `gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz` (3.6 GB). It is the only copy. The queue's disk limit is 40 GB.
 - A leftover worktree with a data junction inside (a scratch figdiff folder): never delete recursively; a ghost entry for a gone folder is cleared by `git worktree prune`.
 - A review diff misses untracked files: append `git diff --no-index -- /dev/null <file>` for each, or name them in the brief.
 

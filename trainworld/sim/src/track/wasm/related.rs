@@ -89,13 +89,12 @@ pub(super) fn route_of(net: &Network, line: u32, run: &Run) -> Route {
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// The lines related to `line` (T-1168), flattened as `related::related` says. `complex_of`
-    /// is each node's station complex (every station, blueprints too), `u32::MAX` for none.
-    /// Only lines through a complex on its route or on one of its edges are measured.
-    pub fn line_related(&self, line: u32, complex_of: &[u32]) -> Vec<f64> {
+    /// Only lines through a complex on this route or on one of its edges are measured.
+    pub fn line_related(&mut self, line: u32) -> Vec<f64> {
+        self.kept_now();
         let (net, svc) = (&self.w.net, &self.w.svc);
         let Some(ls) = self.svc_line(line) else { return vec![] };
-        let cx = |n: u32| complex_of.get(n as usize).copied().unwrap_or(NONE);
+        let cx = |n: u32| self.kept.groups.get(&n).map_or(NONE, |g| g[0]);
         let run = &ls.runs[0];
         let lcx: std::collections::HashSet<u32> = run.nodes.iter().map(|&n| cx(n)).filter(|&c| c != NONE).collect();
         let ledges: std::collections::HashSet<u32> = run.segs.iter().map(|&p| net.d_piece(p.edge())).collect();
@@ -108,8 +107,6 @@ impl TrackApi {
             })
             .map(|(o, os)| route_of(net, o as u32, &os.runs[0]))
             .collect();
-        let merc = net.frame_kind == FrameKind::Merc;
-        let k = |y: f64| if merc { crate::track::frame::merc_k(y) } else { 1.0 };
-        related::related(&route_of(net, line, run), &others, &cx, &k)
+        related::related(&route_of(net, line, run), &others, &cx, &crate::track::frame::merc_k)
     }
 }

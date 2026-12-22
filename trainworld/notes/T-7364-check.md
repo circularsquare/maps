@@ -1,0 +1,29 @@
+VERDICT: simplest
+[brief.py](file:///C:/Users/anita/projects/maps/trainworld/tools/brief.py#L466-L507) already owns brief generation and launch-argument assembly, [worker_models.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_models.py#L18-L32) owns model mapping, and [overlap.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/overlap.mjs#L236-L252) (`declarable`) already owns plan-to-`--files` normalization; running `tasks.py launch` and the worker start directly from `brief.py` avoids a second owner.
+
+2. edit time ok
+Tooling only (`tools/`, `checks/`, `board/`, `docs/`); no game or `sim/` code.
+
+3. derived state: none
+Tree, model, budget row, Vite port, and `--files` are computed at invocation and passed straight to `tasks.py launch`, which stays the sole writer of `board-live.json` and `launches.jsonl`.
+
+4. visible: as asked
+Tooling only; no player-visible change.
+
+4b. limits: ok
+No speed/memory stop rule, no removed penalty/rule/test limit, and no track rule rows.
+
+5. gaps:
+- **`tasks.py launch` bypass risk on `--files none`:** [tasks.py](file:///C:/Users/anita/projects/maps/trainworld/tools/tasks.py#L865) and [overlap.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/overlap.mjs#L394) treat any non-empty `--files` string as declared files (skipping the `HOTSPOTS` check when `declared.length > 0`). If `brief.py` passes `--files none` through literally instead of omitting `--files`, `"none"` becomes `trainworld/none` and bypasses the `HOTSPOTS` refusal. Also enforce refusing `--files` whenever a plan block exists (as the table states), so a caller cannot bypass a plan's block with `--files none`.
+- **Files still silently dropped before `declarable` by `PLAN_PATH`:** [tasks.py](file:///C:/Users/anita/projects/maps/trainworld/tools/tasks.py#L408) requires at least one slash and a file extension (`(?:[\w.-]+/)+[\w.-]+\.[A-Za-z]\w*`). A bare top-level file like `DECISIONS.md` or `CLAUDE.md` (cited on plan line 31), a bare code filename like `brief.py`, or a folder path like `sim/src/track/` is never matched by `PLAN_PATH` and is dropped without refusal. (Today only `trainworld/DECISIONS.md` matched `PLAN_PATH`, then had `trainworld/` stripped at [brief.py](file:///C:/Users/anita/projects/maps/trainworld/tools/brief.py#L472) and failed the `isdir` check at [brief.py](file:///C:/Users/anita/projects/maps/trainworld/tools/brief.py#L475).) Fixing this needs `tasks.py#PLAN_PATH` (or checking unmatched entries in the block) in Production files.
+- **New files vs. unmatched short paths in `declarable`:** Plan line 30 refuses any short path with 0 tracked matches, but does not state how `declarable` handles a brand-new file (not yet tracked in git, e.g. `trainworld/tools/new_tool.py`) versus a typo in a full path (`trainworld/tools/biref.py`). Requiring a tracked match for every entry would refuse every plan that adds a new file; skipping the check for full paths without checking parent dir / naming convention would silently hold a typo instead of the real file. State the rule explicitly.
+- **Two blocks across multiple files in `plans`:** [brief.py](file:///C:/Users/anita/projects/maps/trainworld/tools/brief.py#L469) inspects only the first entry of `production_blocks(tid, plans)` (`next(iter(...))`), so a second `Production files` block in another file of `plans` (a plan folder or check file) is silently ignored instead of refused. Count blocks across all values of `production_blocks`.
+- **Model and budget must read resolved paths:** Plan lines 18-19 decide model (`sim/` -> Neon) and budget (`sim/` -> sim, `app/` -> logic) from "the block's paths". With short paths like `net/edit.rs` or `wasm/kept_tests.rs`, deciding from raw block paths would miss `sim/` and pick Astra + `tooling`; decide from `declarable`'s resolved paths (and `--files` when no block exists).
+- **Multi-line refusals and `caution:` lines from `tasks.py launch`:** [tasks.py](file:///C:/Users/anita/projects/maps/trainworld/tools/tasks.py#L901) (`overlap_refusal`) and [tasks.py](file:///C:/Users/anita/projects/maps/trainworld/tools/tasks.py#L927-L934) (`retry_gate`) print multi-line refusals, and [tasks.py](file:///C:/Users/anita/projects/maps/trainworld/tools/tasks.py#L601) (`warn_old_plan`) prints `caution:`. Printing only `tasks.py launch`'s "first line" (plan line 45) truncates multi-line refusals, and the non-bookkeeping filter (plan line 37) should keep `caution:` alongside `warning:` and `RECONSIDER`.
+- **Missing test in Done command and reader note:** [test_upnext_short.py](file:///C:/Users/anita/projects/maps/trainworld/tools/test_upnext_short.py#L59-L63) is in the Readers table (mocks `production_files` to `(None, [])` and asserts on the old `tasks.py launch` idle line) but is missing from the Tests / Done command (plan lines 73-75); it will fail unless updated and run. Also [test_worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/test_worker_allowlist.py#L644-L673) constructs a `Namespace` with `port` and `ids` for `brief.build` (harmless if ignored, worth cleaning up when adding the `REFUSED_SCRIPTS` test).
+- **SKILL.md follow-up scope:** [.agents/skills/orchestrate-trainworld/SKILL.md](file:///C:/Users/anita/projects/maps/.agents/skills/orchestrate-trainworld/SKILL.md#L26-L28) has `brief.py` on line 26, `tasks.py launch` on line 27, and `gemini_agent.py run` on line 28. Since `--no-start` runs neither `launch` nor `start` (plan line 74), replacing lines 26-28 would drop `launch` and `run`; only line 26 should change (and `--no-start` should still print the resolved `--files` for line 27).
+
+6. goals: none further away
+[TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L858-L860) carries no goal tag, and this tooling change touches no goal in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L1-L45).
+
+CHECK: PASS WITH FIXES

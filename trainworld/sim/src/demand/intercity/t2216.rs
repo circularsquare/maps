@@ -111,9 +111,9 @@ fn island_pairs_ride_by_the_bound_and_every_other_pair_as_before() {
     let e = on.m.everyday.iter().find(|e| on.m.gid_place[e.a as usize] == 3).unwrap();
     assert_eq!(e.walk, 0.);
     // the panels' figures with no line: no car and no plane between places 0 and 3, no way for the
-    // trips and for every outing across (`everyday_place_legs`' 5th and 6th numbers: legs, rail on them)
+    // trips and for every outing across (`everyday_place_legs`' last two numbers: legs, rail on them)
     assert_eq!(on.m.corridor_mode(&Directs::of(&on.m.places), 0, 3), [0., 0.]);
-    let legs = |a: &IntercityApi| (0..PERIODS).flat_map(|q| a.everyday_place_legs(q).chunks_exact(7).filter(|c| c[0] == 3.).map(|c| (c[1], c[5], c[6])).collect::<Vec<_>>()).collect::<Vec<_>>();
+    let legs = |a: &IntercityApi| (0..PERIODS).flat_map(|q| a.everyday_place_legs(q).chunks_exact(8).filter(|c| c[0] == 3.).map(|c| (c[2], c[6], c[7])).collect::<Vec<_>>()).collect::<Vec<_>>();
     let none = legs(&on);
     assert!(!none.is_empty() && none.iter().all(|&(all, apart, rail)| apart > 0. && apart <= all && rail == 0.), "{none:?}");
 
@@ -137,13 +137,13 @@ fn island_pairs_ride_by_the_bound_and_every_other_pair_as_before() {
         for (i, cp) in on.cpairs.iter().enumerate() {
             let (h, w, _) = on.m.commutes[cp.c as usize];
             let w = on.m.comp_of_gid[w as usize] as usize;
-            assert_eq!(cp.apart, road(h as usize) != road(w) || on.m.zone_land(&on.m.zones[h as usize]) != on.m.zone_land(&on.m.zones[w]));
-            if !cp.apart {
+            assert_eq!(cp.trip.apart,road(h as usize) != road(w) || on.m.zone_land(&on.m.zones[h as usize]) != on.m.zone_land(&on.m.zones[w]));
+            if !cp.trip.apart {
                 assert_eq!(a.c_frac[i].to_bits(), b.c_frac[i].to_bits());
             }
         }
         for (i, ep) in on.epairs.iter().enumerate() {
-            if !ep.apart {
+            if !ep.trip.apart {
                 assert_eq!(a.e_frac[i].to_bits(), b.e_frac[i].to_bits());
             }
         }
@@ -156,8 +156,8 @@ fn island_pairs_ride_by_the_bound_and_every_other_pair_as_before() {
             assert_eq!(top, 0., "sea {sea}: {shares:?}");
         }
         // the commute and errands across: as the longer trips
-        let ci = on.cpairs.iter().position(|c| c.apart).unwrap();
-        let ei = on.epairs.iter().position(|e| e.apart).unwrap();
+        let ci = on.cpairs.iter().position(|c| c.trip.apart).unwrap();
+        let ei = on.epairs.iter().position(|e| e.trip.apart).unwrap();
         // (what rail takes of the outings across is counted: all of them where all ride)
         let across = legs(&on);
         assert!(across.iter().all(|&(_, apart, rail)| rail <= apart + 1e-9) && across.iter().any(|&(_, apart, rail)| (rail > 0.) == all_ride && apart > 0.), "sea {sea}: {across:?}");
@@ -294,7 +294,7 @@ fn zones_off_their_main_land_ride_by_the_bound() {
     let ei = on.epairs.iter().position(|e| on.m.everyday[e.e as usize].h as usize == isle).unwrap();
     let cj = off.cpairs.iter().position(|c| off.m.commutes[c.c as usize].0 as usize == isle).unwrap();
     let ej = off.epairs.iter().position(|e| off.m.everyday[e.e as usize].h as usize == isle).unwrap();
-    assert!(on.cpairs[ci].apart && on.epairs[ei].apart && !off.cpairs[cj].apart && !off.epairs[ej].apart);
+    assert!(on.cpairs[ci].trip.apart && on.epairs[ei].trip.apart && !off.cpairs[cj].trip.apart && !off.epairs[ej].trip.apart);
     assert_eq!(on.m.everyday[on.epairs[ei].e as usize].walk, 0.);
     assert!(off.m.everyday[off.epairs[ej].e as usize].walk > 0.29);
     assert!(a.c_frac[ci] == 1. && a.e_frac[ei] > 0.99, "commute {} errands {}", a.c_frac[ci], a.e_frac[ei]);

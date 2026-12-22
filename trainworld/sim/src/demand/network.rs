@@ -56,7 +56,7 @@ pub struct Network {
     /// Riders a train holds at crush, the most it takes (the queue, the wait for room).
     pub line_crush: Vec<f32>,
     /// The station complex of each station (T-161): stations with the same number are one complex
-    /// (game/complexes.ts, including the player's links, T-197), and a rider may change between any
+    /// (sim/src/track/complexes.rs, including the player's links, T-197), and a rider may change between any
     /// two of them on foot whatever the distance (`kernel::build_graph`). Empty: no complexes.
     pub st_group: Vec<u32>,
     /// Where each stop's platform is (parallel to `line_stops`): the snapshot station the stop is
@@ -396,28 +396,6 @@ impl Network {
             }
         }
     }
-
-    /// The edit used for timing: move every station served only by line `l` by (dx, dy) metres.
-    /// Returns how many stations moved.
-    pub fn move_line(&mut self, l: usize, dx: f32, dy: f32) -> usize {
-        let mut nlines = vec![0u32; self.n_stations()];
-        for k in 0..self.n_lines() {
-            for &s in self.stops(k) {
-                nlines[s as usize] += 1;
-            }
-        }
-        let mut moved = 0;
-        let stops: Vec<u32> = self.stops(l).to_vec();
-        for s in stops {
-            if nlines[s as usize] == 1 {
-                self.st_x[s as usize] += dx;
-                self.st_y[s as usize] += dy;
-                moved += 1;
-            }
-        }
-        self.recompute_run_times();
-        moved
-    }
 }
 
 /// A real city's network as `pipeline/realnet.py` writes it (the file's `demand` object), in the
@@ -481,5 +459,204 @@ pub fn route_nodes(st_xy: &[f32], line_n: &[u32], stops: &[u32]) -> (Vec<usize>,
         off += n;
     }
     (rn_st, rn_line, hop_km)
+}
+
+/// A loaded save packed for the demand solver (`pack_save_net`): stations as `(lon, lat)`,
+/// lines (rail, tram, and bus; no ferries), bus stop route stretches, and per-line track indices.
+#[cfg(all(feature = "track-api", feature = "demand", not(target_arch = "wasm32")))]
+pub struct PackedSave {
+    pub net: RealNet,
+    pub ll: Vec<f64>,
+    pub catch_n: Vec<u32>,
+    pub catch_ll: Vec<f64>,
+    pub at: Vec<(u32, usize, usize)>,
+}
+
+/// Pack every running non-ferry line (rail, tram, and bus) from a loaded `TrackApi` using the same
+/// `TrackApi` methods the game's `clockDemand.ts` (`buildSnapshot`, `busSnapshot`) calls:
+/// `bus_stops`, `bus_catches`, and `bus_size` (`BUS_SIZE_CARS`).
+///
+/// For bus lines, `ls.stops` and `api.bus_stops(id)` share run-0 order and ids (asserted per row);
+/// street stops (`station < 0`) use `bus_stops`'s `(x, y)` while station stops use `node_x/node_y`.
+#[cfg(all(feature = "track-api", feature = "demand", not(target_arch = "wasm32")))]
+pub fn pack_save_net(api: &crate::track::wasm::TrackApi) -> PackedSave {
+    let w = api.world();
+    let frame = w.net.frame();
+    let slot = w.net.period_slot();
+    let (mut ll, mut node_st) = (vec![], std::collections::HashMap::<u32, u32>::new());
+    let (mut line_n, mut stops, mut times, mut tph, mut cars) = (vec![], vec![], vec![], vec![], vec![]);
+    let (mut catch_n, mut catch_ll) = (vec![], vec![]);
+    let mut at: Vec<(u32, usize, usize)> = vec![];
+    for l in 0..w.svc.lines.len() {
+        let ls = &w.svc.lines[l];
+        let id = l as u32;
+        if !ls.running || ls.ferry || !w.net.line_ok(id) || ls.stops.len() < 2 {
+            continue;
+        }
+        let n = ls.stops.len();
+        at.push((id, stops.len(), n));
+        if ls.is_bus() {
+            let bs = api.bus_stops(id);
+            let rows: Vec<&[f64]> = bs.chunks_exact(8).collect();
+            assert_eq!(rows.len(), n, "bus line {id}: bus_stops len {} != ls.stops len {n}", rows.len());
+            for (&s, c) in ls.stops.iter().zip(&rows) {
+                assert_eq!(c[0] as u32, s, "bus line {id}: bus_stops id {} != ls.stops id {s}", c[0] as u32);
+                let k = *node_st.entry(s).or_insert_with(|| {
+                    // Station stops use the station node's position (not bus_stops's route point), matching clockDemand.ts.
+                    let (x, y) = if c[5] < 0.0 {
+                        (c[1], c[2])
+                    } else {
+                        (w.net.node_x[s as usize], w.net.node_y[s as usize])
+                    };
+                    let (lon, lat) = frame.to_lonlat(x, y);
+                    ll.extend([lon, lat]);
+                    (ll.len() / 2 - 1) as u32
+                });
+                stops.push(k);
+            }
+            let bc = api.bus_catches(id);
+            let (mut off, mut cn) = (0usize, 0usize);
+            while off < bc.len() {
+                let m = bc[off] as usize;
+                catch_n.push(m as u32);
+                for pt in bc[off + 1..off + 1 + 2 * m].chunks_exact(2) {
+                    let (lon, lat) = frame.to_lonlat(pt[0], pt[1]);
+                    catch_ll.extend([lon, lat]);
+                }
+                off += 1 + 2 * m;
+                cn += 1;
+            }
+            assert_eq!(cn, n, "bus line {id}: bus_catches count {cn} != stops len {n}");
+            cars.push(BUS_SIZE_CARS[api.bus_size(id) as usize]);
+        } else {
+            for &s in &ls.stops {
+                let k = *node_st.entry(s).or_insert_with(|| {
+                    let (lon, lat) = frame.to_lonlat(w.net.node_x[s as usize], w.net.node_y[s as usize]);
+                    ll.extend([lon, lat]);
+                    (ll.len() / 2 - 1) as u32
+                });
+                stops.push(k);
+            }
+            catch_n.extend(std::iter::repeat(0u32).take(n));
+            cars.push(w.net.line_data(id).unwrap().cars as f32);
+        }
+        let mut t = vec![0f32; 10 * n];
+        for run in 0..2 {
+            for q in 0..PERIODS {
+                let p = &ls.runs[run].prof[slot[q]];
+                for j in 0..n.min(p.arr.len()).saturating_sub(1) {
+                    let dwell = if j == 0 { 0.0 } else { p.dep[j] - p.arr[j] };
+                    let k = if run == 0 { j } else { n - 1 - j };
+                    t[(run * PERIODS + q) * n + k] = (p.arr[j + 1] - p.dep[j] + dwell) as f32;
+                }
+            }
+        }
+        times.extend(t);
+        tph.extend(w.svc.demand_tph(&w.net, l));
+        line_n.push(n as u32);
+    }
+    if catch_ll.is_empty() {
+        catch_n.clear();
+    } else {
+        assert_eq!(catch_n.len(), stops.len());
+    }
+    PackedSave {
+        net: RealNet { st_xy: vec![], line_n, stops, times, tph, cars },
+        ll,
+        catch_n,
+        catch_ll,
+        at,
+    }
+}
+
+#[cfg(all(test, feature = "track-api", feature = "demand", not(target_arch = "wasm32")))]
+mod pack_save_tests {
+    use super::*;
+    use crate::track::wasm::test_util::tool_station;
+    use crate::track::wasm::TrackApi;
+
+    /// Checks docs/demand-kernel.md "Access and station-to-station times" (bus corridors and street
+    /// stops) and "Loading and crowding" (bus car sizes).
+    #[test]
+    fn pack_save_net_includes_buses() {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_cash(1e6);
+        let step = 5000.0;
+        let mut ns = vec![];
+        for i in 0..2 {
+            let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, ns[i] as f64, 0.0, 0.0, 0.0] };
+            let ends: Vec<f64> = from.iter().chain([0.0, 0.0, (i + 1) as f64 * step, 0.0, -1.0].iter()).copied().collect();
+            assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issue_text());
+            if i == 0 {
+                ns.push(a.nodes_info()[0] as u32);
+            }
+            ns.push(a.route_end());
+        }
+        let st: Vec<u32> = ns.iter().enumerate().map(|(i, &s)| tool_station(&mut a, s, 120, &format!("S{i}"))).collect();
+        let rail = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(rail, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Rail".into()), 0, "{}", a.issue_text());
+        let b0 = a.new_line_id();
+        assert_eq!(a.set_bus_line(b0, &[5000.0, 6100.0, 1.0, 5000.0, 100.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issue_text());
+        let b1 = a.new_line_id();
+        assert_eq!(a.set_bus_line(b1, &[10000.0, 6100.0, 1.0, 10000.0, 100.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B2".into()), 0, "{}", a.issue_text());
+        assert_eq!(a.set_bus_size(b1, 1), 0, "{}", a.issue_text());
+        assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+
+        let packed = pack_save_net(&a);
+        let w = a.world();
+        let frame = w.net.frame();
+        let rail_cars = w.net.line_data(rail).unwrap().cars as f32;
+        assert_eq!(packed.net.line_n.len(), 3);
+        assert_eq!(packed.net.cars, vec![rail_cars, BUS_CARS, 0.5]);
+        assert_eq!(packed.catch_n.len(), packed.net.stops.len());
+
+        // Rail line stops have zero catches.
+        let (_, rail_off, rail_n) = packed.at[0];
+        assert!(packed.catch_n[rail_off..rail_off + rail_n].iter().all(|&c| c == 0));
+
+        // Walk catch_ll alongside bus lines b0 and b1.
+        let mut catch_pt_off = 0usize;
+        for (line_idx, bus_id) in [(1usize, b0), (2usize, b1)] {
+            let (id, stop_off, n) = packed.at[line_idx];
+            assert_eq!(id, bus_id);
+            let bs = a.bus_stops(bus_id);
+            let rows: Vec<&[f64]> = bs.chunks_exact(8).collect();
+            assert_eq!(rows.len(), n);
+            let mut saw_station = false;
+            let mut saw_street = false;
+            for (j, c) in rows.iter().enumerate() {
+                let st_idx = packed.net.stops[stop_off + j] as usize;
+                let (lon, lat) = (packed.ll[2 * st_idx], packed.ll[2 * st_idx + 1]);
+                let cn = packed.catch_n[stop_off + j];
+                if c[5] >= 0.0 {
+                    saw_station = true;
+                    let node = c[5] as usize;
+                    let (ex, ey) = frame.to_lonlat(w.net.node_x[node], w.net.node_y[node]);
+                    assert!((lon - ex).abs() < 1e-9 && (lat - ey).abs() < 1e-9, "station stop position mismatch");
+                    assert_eq!(cn, 0);
+                } else {
+                    saw_street = true;
+                    let (ex, ey) = frame.to_lonlat(c[1], c[2]);
+                    assert!((lon - ex).abs() < 1e-9 && (lat - ey).abs() < 1e-9, "street stop position mismatch");
+                    assert!(cn > 0);
+                }
+            }
+            assert!(saw_station && saw_street);
+            let bc = a.bus_catches(bus_id);
+            let mut off = 0usize;
+            for j in 0..n {
+                let m = bc[off] as usize;
+                assert_eq!(packed.catch_n[stop_off + j] as usize, m);
+                for (p, pt) in bc[off + 1..off + 1 + 2 * m].chunks_exact(2).enumerate() {
+                    let (ex, ey) = frame.to_lonlat(pt[0], pt[1]);
+                    let k = 2 * (catch_pt_off + p);
+                    assert!((packed.catch_ll[k] - ex).abs() < 1e-9 && (packed.catch_ll[k + 1] - ey).abs() < 1e-9);
+                }
+                catch_pt_off += m;
+                off += 1 + 2 * m;
+            }
+        }
+        assert_eq!(2 * catch_pt_off, packed.catch_ll.len());
+    }
 }
 

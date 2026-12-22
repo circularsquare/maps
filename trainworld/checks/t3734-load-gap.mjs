@@ -130,7 +130,7 @@ try {
     if (what === 'slots') return { active: s.active, writable: s.writable, viewing: !!s.viewing, keys: s.slots.map((x) => x.key) };
     if (what === 'create') return cc.manageSaveSlot('create', undefined, a);
     if (what === 'open') return void cc.manageSaveSlot('open', a);
-    if (what === 'restore') { const of = s.slots.find((x) => x.key === sf.backupSlot(a)); return void cc.openBackup(a, of.name, of.origin); }
+    if (what === 'restore') { const of = s.slots.find((x) => x.key === sf.backupSlot(a)); const ready = await cc.backupPending(a, of.name, of.origin); if (typeof ready === 'string') throw new Error(ready); return cc.switchGame({ load: 'restore' }, ready.pending); }
     if (what === 'file' || what === 'second') return cc.importGame(new File([(await sf.readStored(a)).bytes], what === 'file' ? 'gap check.save' : 'second.save'));
     if (what === 'new') return void cc.newGame({ mode: 'normal', start: a });
     if (what === 'view') return void cc.openView(await ss.copyFromShare((await sf.readStored(a)).bytes, { share: 'abcdefgh' }), 'viewed');

@@ -127,7 +127,7 @@ impl TrackApi {
     }
 
     /// T-3964: the stations with more than one stop node: each stop node after its station's first with that first,
-    /// node pairs, flat. The app's complexes take them as passages (`complexes.rs` makes a station one complex).
+    /// node pairs, flat. The inspector uses these to list a station's stop nodes.
     pub fn station_stop_joins(&self) -> Vec<u32> {
         let net = &self.w.net;
         let mut out = vec![];

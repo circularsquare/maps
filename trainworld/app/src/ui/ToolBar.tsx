@@ -2,6 +2,7 @@
 // the map's bottom edge on a phone), shown only while that tool is on; T-2284: the click mode's
 // colour as an aura round the map.
 
+import { TRACK_TYPES } from "../game/trackKinds";
 import { batch, computed, type Signal } from "@preact/signals";
 import { useState } from "preact/hooks";
 import type { JSX } from "preact";
@@ -172,9 +173,8 @@ function AdvancedSettings() {
 function TrackBar() {
   const lv = buildLevel.value;
   const tt = trackType.value;
-  // T-3378: a busway is drawn as off-street tram track, with no street snaps and always double
-  const busway = tt === "busway";
-  const tram = tt === "tram" || busway;
+  const { plain, snaps, look } = TRACK_TYPES[tt];
+  const tram = snaps === "tram";
   const n = buildMode().count;
   const m = moneyState.value;
   const mult = trackMult(lv, tt, n);
@@ -192,7 +192,7 @@ function TrackBar() {
           <div class="tb-wide"><LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n)} onPick={(l) => (buildLevel.value = l)} /></div>
           <button class="btn lv on tb-narrow tb-level" style={{ "--lc": levelColour(lv), "--lk": inkOn(levelColour(lv)) }}
             data-tip={levelTip(lv, tt, m, n)} aria-label={t("toolBar.level")} aria-expanded={open === "level"} onClick={() => toggle("level")}>{levelLabel(lv)}</button>
-          {!busway && <button class={"btn icon tb-ramp" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
+          {!plain && <button class={"btn icon tb-ramp" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
             data-tip={t("toolBar.rampTip")}
             onClick={() => (autoRamp.value = !autoRamp.peek())}><Icon.autoRamp /></button>}
           <button class={"btn icon tb-keep" + (keepPlacing.value ? " on" : "")} aria-label={t("toolBar.keepPlacing")} aria-pressed={keepPlacing.value}
@@ -200,7 +200,7 @@ function TrackBar() {
             onClick={toggleKeepPlacing}><Icon.keepPlacing /></button>
           <button class={"btn icon tb-reach" + (reachOn.value ? " on" : "")} aria-label={t("toolBar.reach")} aria-pressed={reachOn.value}
             data-tip={t("toolBar.reachTip")} onClick={() => inClickOrder(toggleReach)}><Icon.eyedropper /></button>
-          <p class="muted small price tb-wide" data-tip={t(busway ? "toolBar.priceTipBusway" : tram ? "toolBar.priceTipTram" : "toolBar.priceTip", { level: levelName(lv), hsr: tt === "hsr", street: tram && snapStreets.value }) + (upkeep ? "\n" + upkeep : "")}>
+          <p class="muted small price tb-wide" data-tip={t(plain ? "toolBar.priceTipBusway" : tram ? "toolBar.priceTipTram" : "toolBar.priceTip", { level: levelName(lv), hsr: look === "hsr", street: tram && snapStreets.value }) + (upkeep ? "\n" + upkeep : "")}>
             {tRich("toolBar.price", { price: millions(unitPrice(lv, tt, n)), unit: distUnit(), cost: <span class={costBackground(mult) ? "cost-mult tinted" : "cost-mult"} style={{ background: costBackground(mult) }}>{t("toolBar.cost", { mult: multText(lv, tt, n) })}</span> })}
           </p>
         </div>
@@ -208,9 +208,9 @@ function TrackBar() {
           <div class="tb-wide"><ModeIcons options={typeOptions} isOn={(v) => v === tt} onPick={setTrackType} label={t("toolBar.trackType")} cls="tb-types" /></div>
           <button class="btn icon tb-narrow tb-type" aria-label={pickedType.label} data-tip={pickedType.label} aria-expanded={open === "type"}
             style={{ color: pickedType.colour }} onClick={() => toggle("type")}><pickedType.icon /></button>
-          {!busway && <TrackCountButtons value={n} onPick={pickTrackCount} onMore={() => pickTrackCount(moreTracks.value)} moreCount={moreTracks.value} />}
+          {!plain && <TrackCountButtons value={n} onPick={pickTrackCount} onMore={() => pickTrackCount(moreTracks.value)} moreCount={moreTracks.value} />}
           <span class="build-toggles">
-            {busway ? null : tram ? (
+            {!snaps ? null : tram ? (
               <>
                 {/* T-3069: tram track's own real network snap (tram and light rail), beside Snap to streets; the two exclude each other */}
                 <button class={"btn icon" + (snapRealTram.value ? " on" : "")} aria-label={t("toolBar.snapReal")} aria-pressed={snapRealTram.value}
@@ -235,12 +235,12 @@ function TrackBar() {
               data-tip={t("toolBar.snapBesideTip")}
               onClick={() => { const on = !besideOn.peek(); batch(() => { snapBeside.value = on; if (on) snapReal.value = snapRoads.value = snapRealTram.value = false; }); }}><Icon.snapBeside /></button>}
           </span>
-          {!busway && <button class={"btn text tb-wide tb-advanced" + (adv ? " open" : "")} aria-expanded={adv}
+          {!plain && <button class={"btn text tb-wide tb-advanced" + (adv ? " open" : "")} aria-expanded={adv}
             onClick={() => (buildAdvanced.value = !buildAdvanced.peek())}><Icon.chevron />{t("toolBar.advanced")}</button>}
-          {!busway && <button class="btn tb-narrow tb-speed-btn" data-tip={`${t("toolBar.targetSpeed")}\n${speedTip()}`} aria-label={t("toolBar.targetSpeed")} aria-expanded={open === "speed"}
+          {!plain && <button class="btn tb-narrow tb-speed-btn" data-tip={`${t("toolBar.targetSpeed")}\n${speedTip()}`} aria-label={t("toolBar.targetSpeed")} aria-expanded={open === "speed"}
             onClick={() => toggle("speed")}>{speedShown(designSpeed.value).split(" ")[0]}</button>}
         </div>
-        {!busway && adv && <AdvancedSettings />}
+        {!plain && adv && <AdvancedSettings />}
       </div>
       {!keepPlacing.value && <div class="tool-chip" role="status">{t("toolBar.keepPlacingOffChip", { touch: mobileDevice() })}</div>}
       {open === "level" && (
@@ -253,7 +253,7 @@ function TrackBar() {
           <ModeIcons options={typeOptions} isOn={(v) => v === tt} onPick={(ty) => { setTrackType(ty); setOpen(null); }} label={t("toolBar.trackType")} cls="tb-types" />
         </div>
       )}
-      {!busway && open === "speed" && (
+      {!plain && open === "speed" && (
         <div class="tool-bar-pop tb-pop-speeds">
           <AdvancedSettings />
         </div>

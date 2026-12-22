@@ -19,23 +19,19 @@
 import { t } from "../i18n";
 import { levelLabel } from "../game/format";
 import { BAD_RED, LOOSE_AMBER, rgbf } from "../game/palette";
-import { perfOff } from "../perfFlags";
 import { shadeColours } from "../game/shades";
 import { display, tool } from "../game/ui";
 import { LEVEL_MAX } from "../game/types";
 import { compileOptional, interp, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { LEVEL_RGB_GLSL } from "./rendererShaders";
 import type { Overlay } from "./overlay";
-import { crossTrams, M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_PORTAL, M_RAMP, M_RAMPEND, M_REPEAT, MARK_STRIDE } from "./markData";
+import { CROSS_TRAMS_GLSL, crossTrams, M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_PORTAL, M_RAMP, M_RAMPEND, M_REPEAT, MARK_STRIDE } from "./markData";
 import { quietBadgeRadius } from "./stationGeometry";
 import type { TipLine } from "./networkTips";
 import { elevationFact } from "./trackTagRows";
 import { flatLoadRow } from "./capacityMarkers";
 import type { WorldView } from "../game/types";
-import { hidden, levelHidden, pickSkip } from "./visibility";
-
-/** ?perfOff=marks (measurement only, src/perfFlags.ts) */
-const NO_MARKS = perfOff("marks");
+import { hidden, LEVEL_HIDDEN_GLSL, levelHidden, pickSkip } from "./visibility";
 
 /** Blueprint and drawing badge radius by zoom, CSS px (the track is 0.85 px wide at zoom 9 and 6.6
  * at 15); a built badge's is `quietBadgeRadius`. */
@@ -57,7 +53,51 @@ export function markRadii(zoom: number): [number, number, number] {
 
 const trackIssues = [M_CROSSING, M_JUNCTION, M_LOOSE, M_CONVERGE, M_DIVERGE];
 
-const VS = `#version 300 es
+export interface MarkView {
+  radii: readonly [number, number, number];
+  flat: 0 | 1 | 2;
+  ramps: boolean;
+  noBp: boolean;
+  levelHide: number;
+}
+
+/** Flat-mark visibility mode (`u_flat`): 0 hidden, 1 active track issues, 2 also inactive crossings/junctions while placing track. */
+export function flatMode(flatMarks: boolean | undefined, allFlatMarks: boolean | undefined): 0 | 1 | 2 {
+  return flatMarks === false ? 0 : allFlatMarks ? 2 : 1;
+}
+
+/** Visible CSS-px radius of a built mark under `v`, or 0 when culled (mirrors `VS` `markRadius`, excluding `M_RAMPEND`). */
+export function markRadius(shape: number, styleX: number, level: number, v: MarkView): number {
+  if (shape === M_RAMPEND) return 0;
+  const tier = Math.round(styleX);
+  const ramp = shape === M_RAMP || shape === M_PORTAL;
+  const inactive = (shape === M_CROSSING || shape === M_JUNCTION) && styleX > 1.5;
+  const bp = (tier & 1) === 1;
+  let r = ramp ? v.radii[2] : bp ? v.radii[0] : v.radii[1];
+  if (!v.ramps && ramp) r = 0;
+  if (v.flat < 1 && trackIssues.includes(shape)) r = 0;
+  if (inactive && v.flat < 2) r = 0;
+  if (v.noBp && bp) r = 0;
+  if (levelHidden(level, v.levelHide)) r = 0;
+  return r;
+}
+
+const MARK_RADIUS_GLSL = `float markRadius(int shape, float styleX, float level) {
+  int tier = int(styleX + 0.5);
+  bool ramp = shape == ${M_RAMP} || shape == ${M_PORTAL};
+  bool rend = shape == ${M_RAMPEND};
+  bool inactive = (shape == ${M_CROSSING} || shape == ${M_JUNCTION}) && styleX > 1.5;
+  bool bp = (tier & 1) == 1;
+  float r = rend ? (u_ends > 0.5 && u_ramps > 0.5 ? u_rw[tier] : 0.0) : ramp ? u_r.z : (bp ? u_r.x : u_r.y);
+  if (u_ramps < 0.5 && ramp) r = 0.0;
+  if (u_flat < 0.5 && (${trackIssues.map(m => `shape == ${m}`).join(" || ")})) r = 0.0;
+  if (inactive && u_flat < 1.5) r = 0.0;
+  if (u_no_bp == 1 && bp) r = 0.0;
+  if (levelHidden(level)) r = 0.0;
+  return r;
+}`;
+
+export const GRADE_MARKS_VS = `#version 300 es
 precision highp float;
 ${PROJECT_GLSL}
 uniform vec2 u_viewport;
@@ -75,19 +115,13 @@ out vec2 v_p;
 flat out vec4 v_m;
 flat out vec2 v_s;
 flat out float v_r;
+${LEVEL_HIDDEN_GLSL}
+${MARK_RADIUS_GLSL}
 void main() {
   int shape = int(a_mark.z + 0.5);
-  int tier = int(a_style.x + 0.5);
   bool ramp = shape == ${M_RAMP} || shape == ${M_PORTAL};
   bool rend = shape == ${M_RAMPEND};
-  bool inactive = (shape == ${M_CROSSING} || shape == ${M_JUNCTION}) && a_style.x > 1.5;
-  bool bp = (tier & 1) == 1;
-  float r = rend ? (u_ends > 0.5 && u_ramps > 0.5 ? u_rw[tier] : 0.0) : ramp ? u_r.z : (bp ? u_r.x : u_r.y);
-  if (u_ramps < 0.5 && ramp) r = 0.0;
-  if (u_flat < 0.5 && (${trackIssues.map(m => `shape == ${m}`).join(" || ")})) r = 0.0;
-  if (inactive && u_flat < 1.5) r = 0.0;
-  if (u_no_bp == 1 && bp) r = 0.0;
-  if (((u_level_hide >> (clamp(int(round(a_style.y)), -${LEVEL_MAX}, ${LEVEL_MAX}) + ${LEVEL_MAX})) & 1) != 0) r = 0.0;
+  float r = markRadius(shape, a_style.x, a_style.y);
   if (r <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float rq = rend ? length(vec2(0.5625 * r, 0.5 * u_thick)) + 2.0 : ramp ? 1.8 * r + 3.0 : r + 3.0;
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
@@ -107,7 +141,7 @@ void main() {
   v_r = r;
 }`;
 
-const FS = `#version 300 es
+export const GRADE_MARKS_FS = `#version 300 es
 precision highp float;
 uniform vec3 u_ink;          // built marks
 uniform vec3 u_bp;           // blueprint marks
@@ -124,6 +158,7 @@ flat in vec2 v_s;
 flat in float v_r;
 out vec4 o;
 ${LEVEL_RGB_GLSL}
+${CROSS_TRAMS_GLSL}
 float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
 float seg(vec2 p, vec2 a, vec2 b) {
   vec2 pa = p - a, ba = b - a;
@@ -202,8 +237,7 @@ void mark() {
     float under = cov(seg(v_p, vec2(-k, k), vec2(k, -k)) - g);
     // T-3062: trams crossing: the train's stroke is whole and the tram's is cut short of it, a gap each
     // side; two tram tracks: both strokes cut short of the centre
-    // (markData.ts packCross: 0.04 per tram track over the level, which is a fifth)
-    int trams = int(round((v_s.y - round(v_s.y * 5.0) / 5.0) / 0.04));
+    int trams = crossTrams(v_s.y);
     float gap = max(1.3 * u_dpr, 0.16 * r);
     if (trams == 1) {
       under *= clamp(abs(v_p.x - v_p.y) * 0.7071 - (g + gap) + 0.5, 0.0, 1.0);
@@ -242,7 +276,7 @@ export class GradeMarks {
     this.gl = gl;
     // again after a lost context (T-953): the old buffers are gone, the renderer uploads anew
     this.built = this.drawing = null;
-    this.prog = compileOptional(gl, VS, FS, "grade marks"); // i18n-ignore: diagnostics, not shown to players
+    this.prog = compileOptional(gl, GRADE_MARKS_VS, GRADE_MARKS_FS, "grade marks"); // i18n-ignore: diagnostics, not shown to players
     if (this.prog) this.u = uniforms(gl, this.prog, [...PROJECT_UNIFORMS, "u_viewport", "u_r", "u_ink", "u_bp", "u_fill", "u_bad", "u_loose", "u_dpr", "u_quiet", "u_level_colours", "u_flat", "u_ramps", "u_level_hide", "u_no_bp", "u_rw", "u_ends", "u_thick"]);
   }
 
@@ -309,9 +343,9 @@ export class GradeMarks {
   }
 
   /** `which`: the built network's marks or the drawing tool's (T-4136: those are drawn over the strokes' cache) */
-  draw(lc: LocalCamera, vp: readonly [number, number], zoom: number, dpr: number, levelColours: Float32Array, flat: number, ramps: boolean, ends: { w: readonly number[]; thick: number } | null, which: "built" | "drawing") {
+  draw(lc: LocalCamera, vp: readonly [number, number], zoom: number, dpr: number, levelColours: Float32Array, flat: 0 | 1 | 2, ramps: boolean, ends: { w: readonly number[]; thick: number } | null, which: "built" | "drawing") {
     const s = which === "built" ? this.built : this.drawing;
-    if (!s || NO_MARKS) return;
+    if (!s) return;
     const [loud, quiet, ramp] = markRadii(zoom);
     if (!loud && !quiet && !ramp) return;
     const gl = this.gl, u = this.u, shades = shadeColours();
@@ -343,27 +377,27 @@ export class GradeMarks {
 /** The mark of the built network under a screen point (CSS px in the map), as an index into
  * `marks`, or -1. The nearest of those the point is within; only marks `draw` shows. */
 export function markAt(ov: Overlay, marks: Float32Array, px: number, py: number, zoom: number): number {
-  const [loud, quiet, ramp] = markRadii(zoom);
-  if (!loud && !quiet && !ramp) return -1;
-  const flat = display.peek().flatMarks, ramps = display.peek().rampMarks, placing = tool.peek() === "track";
+  const radii = markRadii(zoom);
+  if (!radii[0] && !radii[1] && !radii[2]) return -1;
+  const d = display.peek();
+  const view: MarkView = {
+    radii,
+    flat: flatMode(d.flatMarks, tool.peek() === "track"),
+    ramps: d.rampMarks,
+    noBp: hidden.blueprints,
+    levelHide: hidden.levels,
+  };
   let best = -1, bestD = Infinity;
   const at = new Float64Array(2);
   // T-4400: a mark on track of a hidden kind only
   const skip = pickSkip.get(marks);
   for (let i = 0; i < marks.length; i += MARK_STRIDE) {
     if (skip?.(i)) continue;
-    const shape = marks[i + 2], isRamp = shape === M_RAMP || shape === M_PORTAL;
-    if (!flat && trackIssues.includes(shape)) continue;
-    if (!placing && (shape === M_CROSSING || shape === M_JUNCTION) && marks[i + 4] > 1.5) continue;
-    if (!ramps && isRamp || shape === M_RAMPEND) continue;
-    if (levelHidden(marks[i + 5])) continue;
-    const blueprint = (Math.round(marks[i + 4]) & 1) === 1;
-    if (blueprint && hidden.blueprints) continue;
-    const r = isRamp ? ramp : blueprint ? loud : quiet;
+    const r = markRadius(marks[i + 2], marks[i + 4], marks[i + 5], view);
     if (r <= 0) continue;
     ov.toScreenInto(marks[i], marks[i + 1], at);
-    const d = Math.hypot(at[0] - px, at[1] - py);
-    if (d <= Math.max(r, 5) + 1 && d < bestD) [best, bestD] = [i, d];
+    const dist = Math.hypot(at[0] - px, at[1] - py);
+    if (dist <= Math.max(r, 5) + 1 && dist < bestD) [best, bestD] = [i, dist];
   }
   return best;
 }

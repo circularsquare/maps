@@ -26,15 +26,12 @@ import type { TrackApi } from "../wasm/track/sim";
 import { backPathOf } from "../map/runRows";
 import { EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
-import type { Complexes } from "../game/complexes";
-import { ComplexBuilder, complexChanges, complexesDiffer, type ComplexInputs } from "../game/complexBuilder";
-import { buildingMembers } from "../game/buildings";
-import { nameSource } from "../game/complexLead";
 import { Regions, type Focus, type Taken } from "./regions";
 import { RowLog } from "./rowLog";
 import { linesById } from "./railPolylines";
 import {
   ALL,
+  complexSource,
   edgeOwn,
   edgeRow,
   edgeSame,
@@ -51,13 +48,13 @@ import {
   nodeSame,
   nodeSets,
   nodeSetsOf,
+  groupFields,
   PAIR,
   patchEdgeSets,
   patchList,
   patchNodeSets,
   readHeavy,
   REGION_CAP,
-  rowGeo,
   setsMoved,
   shows,
   touchedIds,
@@ -76,7 +73,6 @@ import {
   type NodeSets,
   type ReadScope,
   type RowEnv,
-  type StationGeo,
   type TrackSets,
 } from "./stateRowsParts";
 import { StatePhases } from "./stateRowsPhases";
@@ -89,9 +85,7 @@ export {
   patchList,
   weekendsOf,
   upgradesOf,
-  rowGeo,
   type RowEnv,
-  type StationGeo,
 } from "./stateRowsParts";
 
 export class StateRows {
@@ -116,11 +110,6 @@ export class StateRows {
   /** T-3759: typed bound stations whose stored name is not their complex's, as the last rows read them
    * (an older save's, `takeOldNames`) */
   private apart = new Set<number>();
-  /** T-4300: the complexes of the station rows (`isStation`), kept from what each read and patch changed: those the last
-   * read folded the names by, and the stations a patch has given from the model since (the next read gives them again) */
-  private cxb = new ComplexBuilder();
-  private readCx: Complexes | null = null;
-  private cxLive = new Set<number>();
   private lineKept = new Map<number, LineKept>();
   private phaseCache = new StatePhases();
   /** T-4280: the lines whose phase tables may differ from those last posted (`ClockState.touched.phases`), and whether
@@ -193,8 +182,6 @@ export class StateRows {
 
   /** the number of the read that made the lists last handed out (`ClockState.rowsRead`) */
   get lastRead(): number { return this.log.next - 1; }
-  /** T-4291: the model's node rows as the last read left them (names not folded), in id order; never to be changed */
-  modelNodes(): readonly ClockNode[] { return this.rawNodes; }
   /** T-4299: whether the last read left regions for the next one (a rows state's focus): the rows outside them are the
    * model's, those in them may be from before an edit */
   get behind(): boolean { return this.regions.behind(); }
@@ -233,9 +220,6 @@ export class StateRows {
     this.heads.clear();
     this.sizes.clear();
     this.apart.clear();
-    this.cxb = new ComplexBuilder();
-    this.readCx = null;
-    this.cxLive.clear();
     this.lineKept.clear();
     this.phaseCache.reset();
     this.regions.reset();
@@ -500,11 +484,11 @@ export class StateRows {
       const id = ei[i];
       live.add(id);
       this.work.edges++;
-      const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
+      const own = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
       const r = kept.get(id);
-      if (r && edgeSame(r, ei, i, sets, tk, kind, setWay, autoWay)) continue;
+      if (r && edgeSame(r, ei, i, sets, tk, own)) continue;
       if (!r) order = true;
-      kept.set(id, edgeRow(id, ei, i, sets, tk, kind, setWay, autoWay));
+      kept.set(id, edgeRow(id, ei, i, sets, tk, own));
       chg.add(id);
     }
     for (const id of ids) if (!live.has(id) && kept.delete(id)) { chg.add(id); order = true; }
@@ -527,9 +511,9 @@ export class StateRows {
       // T-4113: the edge's own calls where the read takes it again, or anything bulk about it moved
       const deep = !r || sc.all || sc.edges.has(id) || (r.a !== ei[i + EDGE_COL.a] || r.b !== ei[i + EDGE_COL.b] || r.tracks !== tracks || r.built !== built || r.off !== off || r.hsr !== hsr || r.oneWay !== oneWay || r.join !== join || r.limit !== limit || r.ramp !== ramp);
       if (deep) this.work.edges++;
-      const { kind, setWay, autoWay } = !deep ? r! : edgeOwn(a, id, tracks);
-      if (!r || !edgeSame(r, ei, i, sets, tk, kind, setWay, autoWay)) {
-        r = edgeRow(id, ei, i, sets, tk, kind, setWay, autoWay);
+      const own = !deep ? r! : edgeOwn(a, id, tracks);
+      if (!r || !edgeSame(r, ei, i, sets, tk, own)) {
+        r = edgeRow(id, ei, i, sets, tk, own);
         kept.set(id, r);
       }
       seen.add(id);
@@ -547,13 +531,14 @@ export class StateRows {
     // (with what moved since `begin`: an older save's stations unbound between two reads of the nodes, `adopt_old_names`)
     this.oweFlags(a.take_flag_changes());
     const owed = this.flagsOwed;
+    const allFlags = owed.nodesAll, flagged = [...owed.nodes];
     if (sc.walk || owed.nodesAll || !this.nSets) {
       sets = nodeSets(a, given ?? upgradesOf(a));
       for (const [k, v] of Object.entries(sets)) { if (patch) setsMoved(this.lastSets.get("n" + k), v, sc.nodes); this.lastSets.set("n" + k, v); }
     } else {
       // T-4299: the sets as last read, patched by the nodes the model says moved
       sets = this.nSets;
-      const ids = [...owed.nodes];
+      const ids = flagged;
       patchNodeSets(sets, a.node_flags_of(Uint32Array.from(ids)), ids);
       for (const id of ids) sc.nodes.add(id);
     }
@@ -595,37 +580,22 @@ export class StateRows {
     // T-4300: the names folded again only for the complexes this read's rows and the patches since the last read changed,
     // and for the stations whose rows did (a name, a binding, a type); a read that walks folds every one
     const tf = performance.now();
-    const inp = env.complexInputs?.(a), shown = new Set(rows);
-    const cx = this.lastNodes && !sc.walk && inp && this.cxb.ready(inp.frame) ? this.cxb.patch(this.stationChanges(rows), inp.links, inp.kAt, inp.frame, inp.apart, inp.buildings) : null;
-    this.cxLive.clear();
-    const ch = cx ? complexChanges(this.readCx, cx) : null;
-    if (ch && !rows.size && !ch.size) { this.work.foldMs = performance.now() - tf; return this.lastNodes!.slice(); }
+    const shown = new Set(rows);
     let out: ClockNode[];
-    if (cx && ch) {
-      this.foldSome(cx, [...rows, ...Array.from(ch, Number)], shown);
-      this.readCx = cx;
+    if (this.lastNodes && !sc.walk && !allFlags) {
+      this.foldSome(a, [...rows, ...flagged], shown);
       const by = new Map<number, ClockNode>();
       for (const id of shown) { const r = this.folded.get(id)?.row ?? this.nodeRows.get(id); if (r) by.set(id, r); }
       out = patchList(this.lastNodes!, by, shown, order);
     } else {
       out = this.rawNodes.slice();
-      this.foldAll(out, inp, shown);
+      this.foldAll(out, a, shown);
     }
     this.work.foldMs = performance.now() - tf;
     for (const id of shown) this.chg[1].add(id);
     if (order) this.ord[1] = true;
     this.lastNodes = out;
     return out.slice();
-  }
-
-  /** T-4300: the stations among the rows a read changed, and those a patch gave from the model since the last read, as
-   * the rows have them now (null where no station) */
-  private stationChanges(rows: ReadonlySet<number>): [string, StationGeo | null][] {
-    const out: [string, StationGeo | null][] = [];
-    const put = (id: number) => { const r = this.nodeRows.get(id); out.push([String(id), isStation(r) ? rowGeo(r) : null]); };
-    for (const id of rows) put(id);
-    for (const id of this.cxLive) if (!rows.has(id)) put(id);
-    return out;
   }
 
   /** a node in the read's scope: its own calls made, and its row, the kept one `r` where that is what it would be now */
@@ -640,7 +610,7 @@ export class StateRows {
     const fare = fares.get(id) ?? 0, upgradeUpkeep = upUpkeep.get(id) ?? 0;
     const o = nodeOwnOf(a, env, id, ni, i, one);
     this.nodeOwn.set(id, o);
-    const f: NodeFields = { stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep };
+    const f: NodeFields = { ...groupFields(sets, id), stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep };
     return r && nodeSame(r, ni, i, f, o) ? r : nodeRow(a, env, id, ni, i, f, o);
   }
 
@@ -672,7 +642,7 @@ export class StateRows {
         o = nodeOwnOf(a, env, id, ni, i, one);
         this.nodeOwn.set(id, o);
       } else o = was!;
-      const f: NodeFields = { stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep };
+      const f: NodeFields = { ...groupFields(sets, id), stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep };
       if (!r || !nodeSame(r, ni, i, f, o)) {
         r = nodeRow(a, env, id, ni, i, f, o);
         kept.set(id, r);
@@ -687,68 +657,53 @@ export class StateRows {
     return out;
   }
 
-  /** T-3288, T-3750, T-3759: the name each station shows (`ClockNode.name`): an unbound one its own,
-   * a bound one its complex's (`nameSource`: the oldest typed name, else the oldest station's, over
-   * every member, bound or not). The model keeps every station's stored name, its part in the complex's;
-   * a split complex gives each part's stations theirs back. The replaced rows are kept, so an unchanged
-   * one is the same object as before. Every station's, from the complexes of every station row. */
-  private foldAll(out: ClockNode[], inp: ComplexInputs | undefined, shown: Set<number>) {
+  /** The model keeps each stored name so a split gives each part its names back.
+   * Reuse unchanged rows so posting the state can compare them by identity. */
+  private foldAll(out: ClockNode[], a: TrackApi, shown: Set<number>) {
     const stations = out.filter(isStation);
-    const cx = inp ? this.cxb.update(stations.map(rowGeo), inp.links, inp.kAt, inp.frame, inp.apart, inp.buildings) : null;
     this.complexNames.clear();
     this.heads.clear();
     this.sizes.clear();
     this.apart.clear();
-    if (cx) for (const ids of cx.members.values()) this.foldComplex(ids, shown);
-    else for (const r of stations) this.foldComplex([String(r.id)], shown);
+    for (const ids of this.nameGroups(a, stations.map(r => r.id))) this.foldComplex(ids, shown);
     for (const id of [...this.folded.keys()]) if (!isStation(this.nodeRows.get(id))) this.unfold(id, shown);
     for (let k = 0; k < out.length; k++) { const f = this.folded.get(out[k].id); if (f && f.from === out[k]) out[k] = f.row; }
-    this.readCx = cx;
   }
 
-  /** T-4300: the names folded again for the complexes of stations `ids` (`cx` as they are now), and taken off those no
-   * longer stations: a complex no station of it changed in, joined or left keeps its names */
-  private foldSome(cx: Complexes, ids: Iterable<number>, shown: Set<number>) {
-    const done = new Set<number>();
-    for (const id of ids) {
-      if (!isStation(this.nodeRows.get(id))) { this.unfold(id, shown); continue; }
-      const c = cx.of.get(String(id)), m = c === undefined ? undefined : cx.members.get(c);
-      if (!m) { this.foldComplex([String(id)], shown); continue; }
-      if (done.has(c!)) continue;
-      done.add(c!);
-      this.foldComplex(m, shown);
+  private nameGroups(a: TrackApi, ids: Iterable<number>) {
+    const wanted = Uint32Array.from(ids), groups = new Map<number, number[]>();
+    if (wanted.length) {
+      const g = a.complex_members(wanted);
+      for (let i = 0; i < g.length; i += 2) {
+        const rows = groups.get(g[i]);
+        if (rows) rows.push(g[i + 1]);
+        else groups.set(g[i], [g[i + 1]]);
+      }
     }
+    return groups.values();
   }
 
-  /** the names of one complex's stations (`ids`, in node order), and what renames read of it */
-  private foldComplex(ids: readonly string[], shown: Set<number>) {
+  private foldSome(a: TrackApi, ids: number[], shown: Set<number>) {
+    for (const id of ids) if (!isStation(this.nodeRows.get(id))) this.unfold(id, shown);
+    for (const group of this.nameGroups(a, ids)) this.foldComplex(group, shown);
+  }
+
+  private foldComplex(ids: readonly number[], shown: Set<number>) {
     const g: ClockNode[] = [];
-    for (const m of ids) { const r = this.nodeRows.get(Number(m)); if (isStation(r)) g.push(r); }
+    for (const m of ids) { const r = this.nodeRows.get(m); if (isStation(r)) g.push(r); }
     if (!g.length) return;
-    // a station alone is its own complex: the complex is called what the station shows
-    if (g.length === 1) {
-      const s = g[0];
-      this.complexNames.set(s.id, s.own || s.name);
-      this.heads.set(s.id, s.id);
-      this.sizes.set(s.id, 1);
-      this.apart.delete(s.id);
-      this.show(s, undefined, shown);
-      return;
-    }
-    const s = nameSource(g, (r) => r.id, (r) => !!r.named)!;
+    const { source, size, name } = complexSource(g);
     for (const r of g) {
-      this.complexNames.set(r.id, s.name);
-      this.heads.set(r.id, s.id);
-      this.sizes.set(r.id, g.length);
-      if (r.named && !r.own && r !== s && r.name !== s.name) this.apart.add(r.id);
+      this.complexNames.set(r.id, name);
+      this.heads.set(r.id, source.id);
+      this.sizes.set(r.id, size);
+      if (!r.port && r.named && !r.own && r !== source && r.name !== name) this.apart.add(r.id);
       else this.apart.delete(r.id);
-      this.show(r, s.name, shown);
+      this.show(r, name, shown);
     }
   }
 
-  /** station row `r` as shown with its complex's name `complex` (when it has other stations); `shown` is told when its
-   * row in the list is another object */
-  private show(r: ClockNode, complex: string | undefined, shown: Set<number>) {
+  private show(r: ClockNode, complex: string, shown: Set<number>) {
     const { name, hub } = shows(r, complex);
     const f = this.folded.get(r.id);
     if (name === r.name && hub === undefined) {
@@ -768,18 +723,6 @@ export class StateRows {
     this.sizes.delete(id);
     this.apart.delete(id);
     if (this.folded.delete(id)) shown.add(id);
-  }
-
-  /** `?patch=check` (T-4300): the complexes the last read folded by against a whole build of its station rows; what
-   * differs, or null */
-  complexesDiffer(a: TrackApi, env: RowEnv): string | null {
-    const inp = env.complexInputs?.(a);
-    if (!inp || !this.readCx) return null;
-    const geo = this.rawNodes.filter(isStation).map(rowGeo);
-    const members = buildingMembers(inp.buildings, geo, inp.kAt);
-    const b = inp.buildings.findIndex((x, i) => this.buildingFirst(x.id) !== (members[i].length ? Number(members[i][0]) : undefined));
-    if (b >= 0) return `building ${inp.buildings[b].id}'s first member ${this.buildingFirst(inp.buildings[b].id)} against ${members[b][0]}`; // i18n-ignore: diagnostics, not shown to players
-    return complexesDiffer(this.readCx, geo, inp.links, inp.kAt, inp.apart, inp.buildings);
   }
 
   /** T-4214: fresh rows for the live edges and nodes among `edgeIds` and `nodeIds` (workers/clockPatch.ts), made as `edges` and
@@ -802,8 +745,8 @@ export class StateRows {
       const id = ei[i];
       changed.set(id, [ei[i + EDGE_COL.a], ei[i + EDGE_COL.b]]);
       if (edges && sets && tk) {
-        const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
-        edges.push(edgeRow(id, ei, i, sets, tk, kind, setWay, autoWay));
+        const own = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
+        edges.push(edgeRow(id, ei, i, sets, tk, own));
       }
     }
     return changed;
@@ -818,56 +761,50 @@ export class StateRows {
         const id = ni[i], platform = ni[i + NODE_COL.platform];
         const name = platform > 0 ? a.node_name(id) : "", own = platform > 0 && s.unbound.has(id) ? a.station_own(id) : "";
         const one: 0 | 1 | 2 = s.ones.get(id) ?? 0;
-        const f = { stationOff: s.offStations.has(id), upgrades: s.ups.get(id) ?? 0, name, named: platform > 0 && s.namedStations.has(id), own, one, onePlatform: s.onePlatforms.has(id), fare: s.fares.get(id) ?? 0, upgradeUpkeep: s.upUpkeep.get(id) ?? 0 };
+        const f = { ...groupFields(s, id), stationOff: s.offStations.has(id), upgrades: s.ups.get(id) ?? 0, name, named: platform > 0 && s.namedStations.has(id), own, one, onePlatform: s.onePlatforms.has(id), fare: s.fares.get(id) ?? 0, upgradeUpkeep: s.upUpkeep.get(id) ?? 0 };
         live.push(nodeRow(a, env, id, ni, i, f, nodeOwnOf(a, env, id, ni, i, one, changed)));
       }
     }
-    return this.patchNames(a, env, nodeIds, live);
+    return this.patchNames(a, nodeIds, live);
   }
 
   /** T-4271: `live` (the touched nodes' rows) with each station showing the name the next read folds for it (`foldNames`),
    * then every other station whose shown name or complex name that read moves: a station added, moved, resized or removed,
    * or a link, building or separated pair changed, can join or split a complex, or change the station it is named after,
-   * for members no edit touched. T-4300: the complexes are the last read's with the touched stations as they are now
-   * (kept: the next read gives them again), and only those a change since that read worked out again are named. A
-   * station sent so is sent in every patch until the next read: the page lays each on the last. */
-  private patchNames(a: TrackApi, env: RowEnv, nodeIds: Uint32Array, live: ClockNode[]): ClockNode[] {
-    const inp = env.complexInputs?.(a);
-    if (!inp || !this.readCx || !this.cxb.ready(inp.frame)) return live;
-    const ids = new Set(nodeIds), now = new Map(live.map((r) => [r.id, r]));
-    const changes: [string, StationGeo | null][] = [];
-    for (const id of ids) {
-      const r = now.get(id);
-      changes.push([String(id), isStation(r) ? rowGeo(r) : null]);
-      this.cxLive.add(id);
+   * for members no edit touched. Each patch is laid on the last read, so repeat earlier changes. */
+  private patchNames(a: TrackApi, nodeIds: Uint32Array, live: ClockNode[]): ClockNode[] {
+    const flags = a.peek_flag_nodes(), owed = this.flagsOwed;
+    const ids = new Set(nodeIds), now = new Map(live.map(r => [r.id, r]));
+    const others = new Set(owed.nodesAll || flags[0] === ALL ? this.nodeRows.keys() : [...flags, ...owed.nodes]);
+    for (const id of this.nameSent) others.add(id);
+    for (const id of others) if (ids.has(id) || !this.nodeRows.get(id)?.platform) others.delete(id);
+    const sets = others.size ? nodeSetsOf(a, Uint32Array.from(others)) : null;
+    for (const id of others) {
+      const { complex, dots, ...r } = this.nodeRows.get(id)!;
+      now.set(id, { ...r, ...groupFields(sets!, id) });
     }
-    const cx = this.cxb.patch(changes, inp.links, inp.kAt, inp.frame, inp.apart, inp.buildings);
-    const ch = complexChanges(this.readCx, cx);
-    const touched = live.some(isStation) || Array.from(nodeIds).some((id) => isStation(this.nodeRows.get(id)));
-    if (!touched && !this.nameSent.size && ch?.size === 0) return live;
-    const rowOf = (id: number) => (ids.has(id) ? now.get(id) : this.nodeRows.get(id));
-    // the complexes to name: the touched stations' and every station's a change since the read worked out again
-    const which = new Set<number>();
-    const put = (id: string) => { const c = cx.of.get(id); if (c !== undefined) which.add(c); };
-    if (ch) for (const id of ch) put(id);
-    else for (const c of cx.members.keys()) which.add(c);
-    for (const r of live) if (isStation(r)) put(String(r.id));
-    const nameOf = new Map<number, string>(), others: ClockNode[] = [];
-    for (const c of which) {
-      const g: ClockNode[] = [];
-      for (const m of cx.members.get(c) ?? []) { const r = rowOf(Number(m)); if (isStation(r)) g.push(r); }
-      if (g.length > 1) nameOf.set(c, nameSource(g, (r) => r.id, (r) => !!r.named)!.name);
-      for (const r of g) if (!ids.has(r.id)) others.push(r);
+    const names = new Map<number, string>();
+    for (const group of this.nameGroups(a, now.keys())) {
+      const rows = group.map(id => now.get(id) ?? this.nodeRows.get(id)!).filter(isStation);
+      if (!rows.length) continue;
+      const { name } = complexSource(rows);
+      for (const r of rows) {
+        names.set(r.id, name);
+        if (!ids.has(r.id)) others.add(r.id);
+      }
     }
     const fold = (r: ClockNode): ClockNode => {
-      const c = cx.of.get(String(r.id));
-      const { name, hub } = shows(r, c === undefined ? undefined : nameOf.get(c));
+      if (!isStation(r)) return r;
+      const { name, hub } = shows(r, names.get(r.id));
       return name === r.name && hub === undefined ? r : { ...r, name, ...(hub !== undefined ? { hub } : {}) };
     };
-    const out = live.map((r) => (isStation(r) ? fold(r) : r));
-    for (const r of others) {
-      const f = fold(r), was = this.folded.get(r.id);
-      if (this.nameSent.has(r.id) || f.name !== (was?.name ?? r.name) || f.hub !== was?.hub) { out.push(f); this.nameSent.add(r.id); }
+    const out = live.map(fold);
+    for (const id of others) {
+      const r = this.nodeRows.get(id)!, f = fold(now.get(id) ?? r), was = this.folded.get(id)?.row ?? r;
+      if (this.nameSent.has(id) || f.name !== was.name || f.hub !== was.hub || f.complex !== was.complex || f.dots !== was.dots) {
+        out.push(f);
+        this.nameSent.add(id);
+      }
     }
     return out;
   }
@@ -906,12 +843,6 @@ export class StateRows {
     }
     if (this.apart.size !== o.apart.size || [...o.apart].some((id) => !this.apart.has(id))) return "older names kept apart"; // i18n-ignore: diagnostics, not shown to players
     return null;
-  }
-
-  /** T-3750: station building `id`'s first member (by node number), as the last rows read them; undefined for none. */
-  buildingFirst(id: number): number | undefined {
-    const f = this.cxb.buildingFirst(id);
-    return f === undefined ? undefined : Number(f);
   }
 
   /** The name of the complex station `id` is in (`nameSource`), as the last rows read it. */

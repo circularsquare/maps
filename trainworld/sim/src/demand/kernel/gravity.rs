@@ -482,12 +482,7 @@ impl Gravity {
                         m0 += 1.0 / (1.0 + fast_exp(-(bt * (road - x) + p.asc_walk())));
                     }
                 }
-                let cw = if m0 > 0.0 {
-                    let m0 = (m0 * w2).clamp(1e-7, 1.0 - 1e-6);
-                    road - ((m0 / (1.0 - m0)).ln() - p.asc_walk()) / bt
-                } else {
-                    NO_WALK
-                };
+                let cw = if m0 > 0.0 { p.walk_for_share(m0 * w2, road) } else { NO_WALK };
                 // T-3888: the walk tier by the pair's one walk, as the choice with rail takes it
                 row.push((ju as u32, cw, (1.0 - p.tier_at(cw)) * (sw * w2)));
             });

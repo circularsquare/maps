@@ -558,10 +558,10 @@ fn an_undone_edit_gets_its_account_back_at_once() {
     b.ensure(&w.net, &w.svc);
     let t = 2.0 * DAY + 8.0 * 3600.0;
     let before = b.hour(&w.net, &w.svc, t);
-    w.svc.lines[l as usize].running = false;
+    w.svc.lines.make_mut(l as usize).running = false;
     assert!(!b.ensure_service_some(&w.net, &w.svc, usize::MAX));
     assert!(b.accounts[0][l as usize].is_none(), "a paused line has no account");
-    w.svc.lines[l as usize].running = true;
+    w.svc.lines.make_mut(l as usize).running = true;
     assert!(b.ensure_service_some(&w.net, &w.svc, 0), "the line is back and owes its account");
     assert!(!b.ensure_service_some(&w.net, &w.svc, usize::MAX));
     assert_eq!(bits(&b.hour_kept(&w.net, &w.svc, t)), bits(&before), "its loads, not empty ones");
@@ -800,7 +800,7 @@ fn a_change_mid_peak_keeps_the_account_on_the_drawn_trains() {
     b.ensure(&w.net, &w.svc);
     let before_trips = w.svc.trips(&w.net, now - 600.0, now);
     let loads_before: Vec<Option<Vec<f32>>> = before_trips.iter().map(|t| b.trip_account(t.line, t.run as usize, t.dep)).collect();
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     set_headway(&mut w, l, [4.0, 5.0, 2.5]);
     w.svc.note_changes(&w.net, &before, now);
     b.ensure(&w.net, &w.svc);
@@ -826,11 +826,10 @@ fn a_change_mid_peak_keeps_the_account_on_the_drawn_trains() {
 /// schedule and riders run on each city's own hours.
 #[test]
 fn a_london_line_runs_on_londons_hours() {
-    use crate::track::frame::FrameKind;
     use crate::track::localtime::TimeZones;
     use crate::track::net::Network;
     use crate::track::world::TrackWorld;
-    let mut net = Network::new_in(FrameKind::Merc, -73.985, 40.758, true);
+    let mut net = Network::new(-73.985, 40.758, true);
     net.time_zones = TimeZones::from_table(&[-5.0, 120_000.0, -73.985, 40.758, -5.0, -79.3832, 43.6534, -5.0]);
     let mut w = TrackWorld::new(net);
     let city = |w: &mut TrackWorld, lon: f64, lat: f64| {
@@ -1152,7 +1151,7 @@ fn a_new_lines_platforms_fill_from_when_its_trains_start() {
     let mut b = Boarding::default();
     b.set_riders(&riders(l, [3000.0, 2000.0, 2000.0, 2000.0, 100.0]));
     let now = 2.0 * DAY + 8.0 * 3600.0 + 1200.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     set_headway(&mut w, l, [10.0, 5.0, 2.5]);
     w.svc.note_changes(&w.net, &before, now);
     let epoch = now - 1200.0;
@@ -1249,7 +1248,7 @@ fn a_long_lines_opening_day_runs_as_full_as_the_next() {
     let mut b = Boarding::default();
     b.set_riders(&v);
     let now = 2.0 * DAY + 7.0 * 3600.0 + 1200.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     set_headway(&mut w, l, [4.0, 4.0, 4.0]);
     w.svc.note_changes(&w.net, &before, now);
     b.ensure(&w.net, &w.svc);
@@ -1578,11 +1577,10 @@ fn past_day_moved_along_equals_a_whole_read() {
 /// the opening is within a day of the window, equal a whole read.
 #[test]
 fn past_day_moved_along_through_local_midnight_and_an_opening() {
-    use crate::track::frame::FrameKind;
     use crate::track::localtime::TimeZones;
     use crate::track::net::Network;
     use crate::track::world::TrackWorld;
-    let mut net = Network::new_in(FrameKind::Merc, -73.985, 40.758, true);
+    let mut net = Network::new(-73.985, 40.758, true);
     net.time_zones = TimeZones::from_table(&[-5.0, 120_000.0, -73.985, 40.758, -5.0, -79.3832, 43.6534, -5.0]);
     let mut w = TrackWorld::new(net);
     let k = 1.0 / (51.51f64 * std::f64::consts::PI / 180.0).cos();
@@ -1627,7 +1625,7 @@ fn past_day_moved_along_through_local_midnight_and_an_opening() {
     let mut b = Boarding::default();
     b.set_riders(&v);
     let now = 2.0 * DAY + 7.0 * 3600.0 + 1200.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     set_headway(&mut w, l, [4.0, 4.0, 4.0]);
     w.svc.note_changes(&w.net, &before, now);
     b.ensure(&w.net, &w.svc);
@@ -1653,7 +1651,7 @@ fn past_day_moved_along_through_local_midnight_and_an_opening() {
     }
     // a later change shows the last whole day until its own is in
     w.svc.prune_eras(&w.net, now + DAY);
-    let before = w.svc.before_edit(&w.net, now + DAY);
+    let before = w.svc.before_edit(&w.net, now + DAY, None);
     set_headway(&mut w, l, [8.0, 8.0, 8.0]);
     w.svc.note_changes(&w.net, &before, now + DAY);
     b.ensure(&w.net, &w.svc);
@@ -1670,7 +1668,7 @@ fn set_exact_runs_for(t: &mut crate::track::wasm::TrackApi, id: u32, fwd_stops: 
     }
     d.runs[0] = fwd_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
     d.runs[1] = back_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
-    if !crate::track::net::CycleInput::on_track(net, id, &mut d) {
+    if !crate::track::net::CycleInput::on_track(net, id, &mut d, crate::track::net::View::Planned) {
         return 1;
     }
     for run in &mut d.runs {

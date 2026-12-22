@@ -246,7 +246,7 @@ pub struct DemandApi {
     pub(crate) svc: Option<Service>,
     pub(crate) sz: Option<Subzones>,
     /// The stations a trip can end at (`egress_stations`): the only ones strategies are searched to.
-    want: Vec<bool>,
+    pub(crate) want: Vec<bool>,
     /// The stations in the subzones' access lists, ascending, and each station's place among them
     /// (`u32::MAX` if absent): the rows and columns of `SubOut::od`.
     od_st: Vec<u32>,
@@ -264,6 +264,7 @@ pub struct DemandApi {
     pub(crate) fare_zones: FareZones,
     /// The fare curve's knots, km and US$ in pairs (T-883, `set_fare_curve`); empty for the straight line.
     pub(crate) fare_curve: Vec<f32>,
+    pub(crate) fare_limit: Option<(f32, f32)>,
     open_ms: f64,
     /// The complex of each station of the next `set_network` (`set_complexes`, T-161).
     complex_in: Vec<u32>,
@@ -290,7 +291,7 @@ pub struct DemandApi {
     /// The ferry lines and the stops at grade of the next `set_network` (`set_stairs`, T-3888).
     pier_in: (Vec<u8>, Vec<u8>),
     /// T-3892: which lines are ferries (`set_ferry`), by `set_network`'s line; empty with none.
-    ferry: Vec<bool>,
+    pub(crate) ferry: Vec<bool>,
     /// T-124: the periods (bit q) whose inputs the last `set_network` and `set_fares` left as they
     /// were, so their results were kept; and whether the layout was, so access was kept.
     pub(crate) same: u32,

@@ -1,7 +1,8 @@
 // Train GPU slot tables, staging, trip buffer sync, and transform-feedback probe (T-5108, moved out of renderer.ts).
 
 import { readBoardHour, trainStands } from "../game/boarding";
-import { BEND_FLOATS, curveRefs } from "./bandConstants";
+import { linesById, world } from "../game/world";
+import { BEND_FLOATS, curveRefs, placeRefs } from "./bandConstants";
 import { compile, uniforms } from "./gl";
 import { backBaseOf, strokeSpans } from "./networkEval";
 import type { NetPatch, NetworkBuffers } from "./networkTypes";
@@ -63,7 +64,7 @@ function trainNames(was: NetworkBuffers, n: NetworkBuffers, touched: EditTouched
     ...(cut ? {} : { bendAt: { keys: bendAt, from: [was.sampleBend] }, bends: { keys: paths, from: [was.bends] } }),
     phases: { keys: namedKeys(touched.phases, false), from: [was.phases] },
     stretch: { keys: namedKeys(patch.stretches, true), from: [was.sampleStretch] },
-    curve: patch.modes.lines === "whole" ? undefined : { keys: curve, from: [was.sampleCurve, was.lines.bends] },
+    curve: patch.modes.lines === "whole" ? undefined : { keys: curve, from: [was.sampleCurve, was.lines.places ?? was.lines.bends] },
     lane: { keys: lane, from: [was.sampleLane?.length ? was.sampleLane : undefined, was.sampleBand, was.sampleSide] },
   };
 }
@@ -102,7 +103,7 @@ export function setService(rnd: NetworkRenderer, phases: Float32Array, meta: Flo
   n.meta = meta;
   rnd.phaseSlots = planPhases(rnd, meta);
   putTrain(rnd, "phases", n, named);
-  if (rnd.checkPatch && rnd.keepGl) checkTrains(rnd, ["phases"], n);
+  if (rnd.checkPatch) checkTrains(rnd, ["phases"], n);
   rnd.putTexture("meta", slottedMeta(meta.length ? meta : new Float32Array(4), rnd.phaseSlots), "rgba32f", TEX_W);
 }
 
@@ -117,13 +118,13 @@ export function uploadTrainTables(
   put: (name: TexName, field: string | string[] | null, make: () => [ArrayBufferView, TexKind, number]) => void,
 ) {
   const tt = performance.now();
-  const keep = rnd.keepGl, was0 = rnd.sampleSlots, bendsWere = rnd.bendSlots, base = backBaseOf(n.lineTable, n.meta);
+  const was0 = rnd.sampleSlots, bendsWere = rnd.bendSlots, base = backBaseOf(n.lineTable, n.meta);
   const rows = sampleRows(n.lineTable, base);
-  rnd.sampleSlots = planSlots(keep ? was0 : null, rows, TEX_W);
-  if (!(keep && rnd.bendSlots && rnd.sampleSlots === was0 && same.has("sampleBend") && same.has("bends")))
-    rnd.bendSlots = planSlots(keep ? rnd.bendSlots : null, n.sampleBend ? bendRows(n.sampleBend, rows) : [], TEX_W, BEND_LIMIT);
+  rnd.sampleSlots = planSlots(was0, rows, TEX_W);
+  if (!(rnd.bendSlots && rnd.sampleSlots === was0 && same.has("sampleBend") && same.has("bends")))
+    rnd.bendSlots = planSlots(rnd.bendSlots, n.sampleBend ? bendRows(n.sampleBend, rows) : [], TEX_W, BEND_LIMIT);
   const phasesWere = rnd.phaseSlots;
-  if (!(keep && phasesWere && same.has("meta"))) rnd.phaseSlots = planPhases(rnd, n.meta);
+  if (!(phasesWere && same.has("meta"))) rnd.phaseSlots = planPhases(rnd, n.meta);
   // T-4280: each table written where the worker names a line changed since the network before (or its slot moved)
   const names = patch && was && touched && !touched.all ? trainNames(was, n, touched, patch, bendsWere, rnd.bendSlots!) : null;
   rnd.trainNamed = names ? { paths: touched!.paths.length, phases: touched!.phases.length, stretches: patch!.stretches.length, lanes: patch!.lanes.length } : null;
@@ -134,40 +135,43 @@ export function uploadTrainTables(
   put("lines", null, () => [slottedLineTable(n.lineTable.length ? n.lineTable : new Float32Array(4), base, rnd.sampleSlots!), "rgba32f", LINES_W]);
   if (!(rnd.phaseSlots === phasesWere && same.has("meta") && rnd.tex.meta)) rnd.putTexture("meta", slottedMeta(n.meta.length ? n.meta : new Float32Array(4), rnd.phaseSlots!), "rgba32f", TEX_W);
   // the Traffic view's bands were the last network's
-  rnd.trafficBands = null;
+  rnd.trafficBands = null; // view: ridersRibbon
   putLane(rnd, n, names?.lane);
   rnd.trainMs = performance.now() - tt;
 }
 
 export function planPhases(rnd: NetworkRenderer, meta: Float32Array): SlotLayout {
-  return planSlots(rnd.keepGl ? rnd.phaseSlots : null, phaseRows(meta), TEX_W, Infinity, PHASE_ROOM);
+  return planSlots(rnd.phaseSlots, phaseRows(meta), TEX_W, Infinity, PHASE_ROOM);
 }
 
 /** Two texels per sample in the same slots, then the posted bends. Keeping both in
- * one texture leaves TRAIN_VS within WebGL2's sixteen vertex samplers. */
+ * one texture leaves TRAIN_VS within WebGL2's sixteen vertex samplers. With places, a texel per
+ * sample and no tail: the rows it names are in the strokes' own texture. */
 function curveTable(n: NetworkBuffers, S: SlotLayout, old?: ReadonlyMap<number, Float32Array>, changed?: ReadonlySet<number>): [TexKind, SlotLayout, SlotSrc] {
   const at = new Map<number, number>(), count = new Map<number, number>(), rows = new Map<number, Float32Array>();
-  const samples = n.sampleCurve, bands = n.lines.band, bends = n.lines.bends;
-  const base = backBaseOf(n.lineTable, n.meta);
+  const samples = n.sampleCurve, bands = n.lines.band, places = n.lines.places, bends = places ? undefined : n.lines.bends;
+  const base = backBaseOf(n.lineTable, n.meta), texels = places ? 1 : 2, floats = 4 * texels;
   for (const [key, a] of S.at) {
     const first = S.first.get(key)!, size = S.count.get(key)!;
-    at.set(key, a * 2);
-    count.set(key, size * 2);
+    at.set(key, a * texels);
+    count.set(key, size * texels);
     const kept = old?.get(key);
-    if (kept && kept.length === size * 8 && !changed?.has(key)) {
+    if (kept && kept.length === size * floats && !changed?.has(key)) {
       rows.set(key, kept);
       continue;
     }
-    if (!samples || !bands || !bends?.length) continue;
+    if (!samples || !bands || !(places ?? bends)?.length) continue;
     const start = n.sampleStrokeBase?.[(key >> 1) + (key & 1) * base] ?? 0;
-    const row = new Float32Array(size * 8);
+    const row = new Float32Array(size * floats);
     for (let i = 0; i < size; i++) {
-      const o = 2 * (first + i), code = samples[o];
-      if (code) curveRefs(row, i * 8, bands, start + Math.abs(code) - 1, samples[o + 1], Math.sign(code));
+      const o = 2 * (first + i), code = samples[o], segment = start + Math.abs(code) - 1;
+      if (!code) continue;
+      if (places) placeRefs(row, i * floats, bands, places, segment, samples[o + 1]);
+      else curveRefs(row, i * floats, bands, segment, samples[o + 1], Math.sign(code));
     }
     rows.set(key, row);
   }
-  const tail = S.cap * 2;
+  const tail = S.cap * texels;
   if (bends?.length) {
     at.set(-1, tail);
     count.set(-1, bends.length / BEND_FLOATS);
@@ -175,7 +179,7 @@ function curveTable(n: NetworkBuffers, S: SlotLayout, old?: ReadonlyMap<number, 
   }
   const end = tail + (count.get(-1) ?? 0);
   const cap = tail + Math.ceil((bends?.buffer.byteLength ?? 0) / (BEND_FLOATS * 4));
-  const src: SlotSrc = { srcs: [samples, bends], per: [], rowMap: rows };
+  const src: SlotSrc = { srcs: [samples, places ?? bends], per: [], rowMap: rows };
   const range = n.patch?.bendRanges?.lines;
   if (range && range.generation === n.lines.bendGeneration) src.append = { key: -1, start: range.start * BEND_FLOATS };
   return ["rgba32f", { ...S, at, count, end, cap, packed: false }, src];
@@ -205,7 +209,7 @@ function trainSrc(rnd: NetworkRenderer, name: SlotName, n: NetworkBuffers, named
       return curveTable(n, S, reuse ? prev?.rowMap ?? undefined : undefined, named?.keys);
     }
     case "lane": {
-      const lane = n.sampleLane?.length ? n.sampleLane : undefined, band = rnd.trafficBands?.sample ?? n.sampleBand;
+      const lane = n.sampleLane?.length ? n.sampleLane : undefined, band = rnd.trafficBands?.sample ?? n.sampleBand; // view: ridersRibbon
       return ["rgba32f", S, { srcs: [lane, band, n.sampleSide], per: [1, 2, 1], pack: (out, f, c) => packLane(out, f, c, lane, band, n.sampleSide) }];
     }
     case "fill": return ["rg32f", S, { srcs: [], per: [2], rowMap: rnd.fillSrc ?? EMPTY_FILL_ROWS, fillVal: -1 }];
@@ -280,7 +284,7 @@ export function freshFill(rnd: NetworkRenderer) {
   rnd.fillStale = false;
   // T-4274: blank where the last network's fill is not this one's (a line written or moved since the fill was), else blank whole
   const k = rnd.slotTex.fill, w = rnd.trainsWrote;
-  if (!k || !rnd.keepGl || w === "all" || k.layout.base !== S.base || k.rows < Math.ceil(S.cap / TEX_W)) {
+  if (!k || w === "all" || k.layout.base !== S.base || k.rows < Math.ceil(S.cap / TEX_W)) {
     rnd.fillSrc = null;
     putTrain(rnd, "fill", rnd.net);
     return;
@@ -361,9 +365,13 @@ export function sync(rnd: NetworkRenderer, time: number): number {
     const offs = t.board ? t.board.offs : null;
     gl.bindBuffer(gl.ARRAY_BUFFER, rnd.loadBuf);
     gl.bufferData(gl.ARRAY_BUFFER, offs?.length ? offs : new Float32Array(Math.max(1, t.data.length / 2) * 2).fill(-1), gl.DYNAMIC_DRAW);
-    const stands = t.board ? trainStands(t.board, t.data, t.nexts ?? null) : null;
+    const w = world.peek(), lines = w && linesById(w);
+    const stands = t.board ? trainStands(t.board, t.data, t.ends ?? null, t.nexts ?? null, (line) => {
+      const l = lines?.get(String(line)), st = l && w!.lineStats[l.id];
+      return st ? { stops: l.stops, st } : null;
+    }) : null;
     gl.bindBuffer(gl.ARRAY_BUFFER, rnd.standBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, stands?.length ? stands : new Float32Array(Math.max(1, t.data.length / 2) * 4).fill(-1), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, stands ?? new Float32Array(Math.max(1, t.data.length / 2) * 4), gl.DYNAMIC_DRAW);
     // where each stands at its ends (T-2980), -1 none
     gl.bindBuffer(gl.ARRAY_BUFFER, rnd.bayBuf);
     gl.bufferData(gl.ARRAY_BUFFER, t.bays?.length ? t.bays : noBays(t.data.length / 2), gl.DYNAMIC_DRAW);
@@ -378,7 +386,7 @@ export function sync(rnd: NetworkRenderer, time: number): number {
       rnd.loadTex = texture(rnd, t.board.loads, "r32f", TEX_W, []);
     }
     rnd.board = t.board ?? null;
-    if (rnd.fullTraffic) rnd.writeFull();
+    if (rnd.fullTraffic) rnd.writeFull(); // view: crowdedMarks
     rnd.tripEpoch = epoch;
     rnd.tripVersion = t.version;
     rnd.tripCount = t.data.length / 2;

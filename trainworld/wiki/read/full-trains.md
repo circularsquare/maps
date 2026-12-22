@@ -10,7 +10,7 @@ A ride counts one minute a minute until the train is 70% of the way to its rated
 
 People already on board keep their places, so the squeeze falls on the stops down the line.
 
-**How many can wait.** The crowd on a platform stops at 5,000 each way. A bus stop has no platform, only a bus's length of sidewalk, so its crowd stops at 200, and a BRT station's at 667.
+**How many can wait.** The crowd on a platform stops at 5,000 each way. A bus stop has no platform, only a bus's length of sidewalk, so its crowd stops at 200, and a BRT line's at a bus station stops at 667.
 
 **Riders left behind.** A line's Riders left at platform (at the stop, for a bus or tram), and its crowding row in the issues list, count each person a full train left behind once, however many more trains they had to let go by. People turned away from a full platform aren't in it: they went another way.
 

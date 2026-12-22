@@ -1,7 +1,6 @@
 """Run a read-only Claude Code adversarial review or audit from a Gemini orchestrator.
 
     venv\\Scripts\\python.exe trainworld/tools/claude_audit.py "Adversarially review ..."
-    venv\\Scripts\\python.exe trainworld/tools/claude_audit.py --tree my-tree --out artifacts/trainworld/claude-reviews/my-tree.md
     venv\\Scripts\\python.exe trainworld/tools/claude_audit.py --brief path/to/brief.md --diff path/to/diff.patch --out path/to/review.md
     venv\\Scripts\\python.exe trainworld/tools/claude_audit.py --resume <session-id> "Follow-up question..."
 
@@ -35,7 +34,6 @@ import gemini_audit  # noqa: E402
 import worker_models  # noqa: E402
 
 LOGS = MAPS / "artifacts" / "trainworld" / "claude-reviews"
-TREES = MAPS / ".tw-trees"
 
 ALLOWED_TOOLS = ["Read", "Grep", "Glob"]
 DISALLOWED_TOOLS = ["Bash", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Agent"]
@@ -59,7 +57,8 @@ SYSTEM_PROMPT = (
     "unless the diff shows intentional edits to them. "
     "Cite exact file paths and line numbers for every issue. "
     f"{gemini_audit.SIMPLICITY} "
-    "Include clear verdict lines containing the standalone word PASS or FAIL (one per reviewed area or one overall line "
+    "Follow the brief's answer format when specified. Otherwise include clear verdict lines containing "
+    "the standalone word PASS or FAIL (one per reviewed area or one overall line "
     "at the end such as 'VERDICT: PASS' or 'VERDICT: FAIL — <one-line reason>') so verdict.py can parse them."
 )
 
@@ -118,81 +117,6 @@ def copied_unedited_game_json(tree_path: Path) -> list[str]:
         if same_tree or _sha256(p) == _sha256(main_p):
             out.append(rel)
     return sorted(out)
-
-
-def filter_patch_file(diff_file: Path, excluded: set[str], out_dir: Path) -> tuple[Path, list[str]]:
-    """Strip diff sections and status lines for excluded paths from a patch file; returns original path if unchanged."""
-    if not excluded or not diff_file.is_file():
-        return diff_file, []
-    text = diff_file.read_text(encoding="utf-8", errors="replace")
-    chunks = re.split(r"(?m)(?=^diff --git )", text)
-    kept = []
-    stripped: set[str] = set()
-
-    preamble = chunks[0]
-    if preamble:
-        new_lines = []
-        for line in preamble.splitlines(keepends=True):
-            m = re.match(r"^[ MADRCU?!]{2}\s+(.+?)\r?\n?$", line)
-            if m:
-                rel = m.group(1).strip().strip('"').replace("\\", "/")
-                if rel in excluded:
-                    stripped.add(rel)
-                    continue
-            new_lines.append(line)
-        kept.append("".join(new_lines))
-
-    for chunk in chunks[1:]:
-        first = chunk.splitlines()[0] if chunk else ""
-        m = re.match(r"^diff --git a/(.+?) b/(.+)$", first)
-        if m:
-            a_path = m.group(1).strip().strip('"').replace("\\", "/")
-            b_path = m.group(2).strip().strip('"').replace("\\", "/")
-            if a_path in excluded or b_path in excluded:
-                stripped.add(b_path if b_path in excluded else a_path)
-                continue
-        kept.append(chunk)
-
-    if not stripped:
-        return diff_file, []
-
-    out_dir.mkdir(parents=True, exist_ok=True)
-    filtered_path = out_dir / f"filtered-{diff_file.name}"
-    note = f"# Excluded unedited main-tree game JSON copies (restored by agent-tree.mjs on land): {', '.join(sorted(stripped))}\n"
-    write_utf8(filtered_path, note + "".join(kept))
-    return filtered_path, sorted(stripped)
-
-
-def dump_tree_diff(tree_name: str, out_dir: Path) -> tuple[Path, list[str]]:
-    tree_path = TREES / tree_name
-    if not tree_path.is_dir():
-        raise SystemExit(f"worktree not found: {tree_path}")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    excluded = copied_unedited_game_json(tree_path)
-    pathspec = ["--", ".", *(f":(exclude){p}" for p in excluded)] if excluded else []
-    diff_path = out_dir / f"diff-{tree_name}-{time.strftime('%Y%m%d-%H%M%S')}.patch"
-    diff = subprocess.run(
-        ["git", "-C", str(tree_path), "diff", "HEAD", *pathspec],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-        creationflags=CREATE_NO_WINDOW,
-    )
-    status = subprocess.run(
-        ["git", "-C", str(tree_path), "status", "--short", *pathspec],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-        creationflags=CREATE_NO_WINDOW,
-    )
-    excl_line = (
-        f"# Excluded unedited main-tree game JSON copies (restored by agent-tree.mjs on land): {', '.join(excluded)}\n"
-        if excluded else ""
-    )
-    body = (
-        f"# Worktree: {tree_path}\n"
-        f"{excl_line}"
-        f"# git status --short:\n{status.stdout}\n"
-        f"# git diff HEAD:\n{diff.stdout}"
-    )
-    write_utf8(diff_path, body)
-    return diff_path, excluded
 
 
 def clean_env(account: int) -> dict:
@@ -305,17 +229,16 @@ def main() -> int:
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("prompt", nargs="?", help="Review prompt text (optional when --brief or --tree is given)")
+    ap.add_argument("prompt", nargs="?", help="Review prompt text (optional with --brief or --diff)")
     ap.add_argument("--brief", help="Path to a markdown/text review brief file")
     ap.add_argument("--diff", help="Path to a diff/patch file for Claude to inspect")
-    ap.add_argument("--tree", help="Worktree name under .tw-trees/ to snapshot `git diff HEAD` from")
     ap.add_argument("--out", help="Write the review text to this file and print a short status summary")
     ap.add_argument("--resume", help="Continue a previous Claude session ID")
     ap.add_argument("--model", default="opus", type=worker_models.cli_model, help="Claude model alias or name (default: opus)")
     ap.add_argument("--effort", choices=("low", "medium", "high", "max"), help="Optional Claude effort level")
     ap.add_argument("--account", type=int, choices=(1, 2), default=1, help="Claude login account (1: ~/.claude, 2: ~/.claude-2)")
     ap.add_argument("--timeout", default="20m", type=parse_duration_seconds, help="Run timeout, e.g. 20m (default)")
-    ap.add_argument("--cwd", help="Working directory (defaults to maps root, or .tw-trees/<tree> when --tree is set)")
+    ap.add_argument("--cwd", help="Working directory (defaults to maps root)")
     ap.add_argument("--json", action="store_true", help="Print raw JSON result from claude CLI")
     ap.add_argument("--dry-run", action="store_true", help="Print command and prompt info without running claude")
     a = ap.parse_args()
@@ -328,25 +251,13 @@ def main() -> int:
     if a.brief:
         parts.append(Path(a.brief).read_text(encoding="utf-8", errors="replace").strip())
 
-    diff_file = Path(a.diff) if a.diff else None
-    excluded: list[str] = []
-    if a.tree:
-        diff_file, excluded = dump_tree_diff(a.tree, LOGS)
-        parts.append(f"Review the changes in worktree `{TREES / a.tree}`. The full diff is saved at `{diff_file}`.")
-    elif diff_file:
-        base_dir = Path(a.cwd) if a.cwd else MAPS
-        diff_file, excluded = filter_patch_file(diff_file, set(copied_unedited_game_json(base_dir)), LOGS)
-        parts.append(f"The diff to review is at `{diff_file}`.")
-    if excluded:
-        parts.append(
-            f"Note: unedited main-tree copies of {', '.join(excluded)} were excluded from the diff "
-            "(agent-tree.mjs restores them on land); do not flag them."
-        )
+    if a.diff:
+        parts.append(f"The diff to review is at `{a.diff}`.")
 
     if a.prompt:
         parts.append(a.prompt.strip())
     elif not parts:
-        ap.error("provide a prompt, --brief, --diff, or --tree")
+        ap.error("provide a prompt, --brief, or --diff")
     elif not a.brief:
         parts.append(
             "Adversarially review this diff against the surrounding codebase. "
@@ -355,7 +266,7 @@ def main() -> int:
         )
 
     full_prompt = "\n\n".join(p for p in parts if p)
-    cwd = Path(a.cwd) if a.cwd else (TREES / a.tree if a.tree else MAPS)
+    cwd = Path(a.cwd) if a.cwd else MAPS
 
     cmd = [
         claude_bin,
@@ -367,8 +278,9 @@ def main() -> int:
         "--append-system-prompt", SYSTEM_PROMPT,
         "--output-format", "json",
     ]
-    if a.effort:
-        cmd += ["--effort", a.effort]
+    effort = a.effort or worker_models.claude_effort(a.model)
+    if effort:
+        cmd += ["--effort", effort]
     session_id: str | None = None
     if a.resume:
         cmd += ["--resume", a.resume]

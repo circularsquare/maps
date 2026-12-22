@@ -8,11 +8,13 @@
 
 import { LANE_HALF_M, type LineStrokes, type Strokes } from "./networkTypes";
 import { type Pts, anchor, kAtY, WORLD_ANCHOR } from "./geo";
-import { BAND_GLSL, BAND_WIDTH_GLSL, bandAt, curveRefs, LINE_SHIFT_GLSL, readRailOff } from "./bandConstants";
+import { BAND_GLSL, BAND_SHARE, BAND_WIDTH_GLSL, bandAt, curveRefs, LINE_SHIFT_GLSL, placeRefs, readRailOff } from "./bandConstants";
+import { PLACE_GLSL } from "./linePlace";
 import { LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL } from "./strokeWidth";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { LEVEL_MAX } from "../game/types";
-import { setTrackPaint, TRACK_PAINT_GLSL, TRACK_PAINT_UNIFORMS, type TrackPaint } from "./rendererShaders";
+import { setTrackPaint, STROKE_STATION_UNITS, TRACK_PAINT_GLSL, TRACK_PAINT_UNIFORMS, type TrackPaint } from "./rendererShaders";
+import { LEVEL_HIDDEN_GLSL } from "./visibility";
 
 /** A run of one-way track whose marks all sit nearer a stop than this, ground metres, gets one mark that ignores stop clearance. */
 const LONE_CLEAR_M = 100;
@@ -412,6 +414,7 @@ uniform float u_apart;       // min device px between parallel bundle tracks bef
 uniform int u_level_hide;
 in vec4 a_mark;              // x, y, direction
 in vec4 a_curve0, a_curve1, a_ramp;
+in vec3 a_place;             // loop: its segment's places (bandConstants.ts placeRefs)
 in vec4 a_band;              // loop: shift, mid, segment fraction, line; track: sepM, peerM, level, -(bpCode + 1)
 in vec4 a_more;              // loop: index, nearStopM, widthShare, count; track: edgeId, nearStopM, speedKmh, look
 in float a_along;            // loop: shared-middle offset m; track: local units along its piece from its end a
@@ -426,17 +429,21 @@ ${LINE_SPREAD_GLSL}
 ${LINE_SHIFT_GLSL}
 ${BAND_GLSL}
 ${BAND_WIDTH_GLSL}
+${PLACE_GLSL}
 ${TRACK_PAINT_GLSL}
+${LEVEL_HIDDEN_GLSL}
 void main() {
   bool lone = a_band.w < -0.5;
   int look = int(a_more.w + 0.5);
   bool both = lone && (look & 3) == 3;
   float w, h, t, loss = 0.0;
+  bool placed = u_places && !lone;
+  vec3 place = placed ? placeBetween(a_place, u_place_zoom) : vec3(0.0);
   if (lone) {
-    if (both && u_paint != 4) {
+    if (both && u_paint != 4) { // view: trackOverlay
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
-    if (((u_level_hide >> (clamp(int(round(a_band.z)), -${LEVEL_MAX}, ${LEVEL_MAX}) + ${LEVEL_MAX})) & 1) != 0) {
+    if (levelHidden(a_band.z)) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
     float sepM = a_band.x, peerM = a_band.y;
@@ -452,7 +459,7 @@ void main() {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
   } else {
-    loss = mix(widthRamp(a_ramp.x, a_ramp.y, u_band_pitch), widthRamp(a_ramp.z, a_ramp.w, u_band_pitch), a_band.z);
+    loss = placed ? place.z * ${(1 - BAND_SHARE).toFixed(4)} : mix(widthRamp(a_ramp.x, a_ramp.y, u_band_pitch), widthRamp(a_ramp.z, a_ramp.w, u_band_pitch), a_band.z);
     w = u_line * bandWidth(a_more.z, u_band * loss);
     bool muted = u_sel >= 0 && int(a_band.w + 0.5) != u_sel;
     if (mod(a_more.x, u_every) > 0.5 || a_more.y * u_band_m < u_clear || w < u_min || muted) {
@@ -473,6 +480,7 @@ void main() {
   float extra = u_sel_line >= 0 && int(a_band.w + 0.5) == u_sel_line ? u_ease.y : 0.0;
   float loneW = lineWidthEased(u_line * a_more.z * ${LINE_K.toFixed(4)}, u_ease.x * a_more.z, 1.0, extra, u_ease.z, 0.0);
   vec2 off = (lone ? vec2(0.0) : nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0, a_along * u_band_m, lineGrowth(${(2 * LANE_HALF_M).toFixed(1)} * u_band_m, loneW), loneW, a_more.w)) + dir * p.x + nrm * p.y;
+  if (placed) off += placeOffset(place.xy, a_mark.zw, dir, nrm, u_line);
   c0.xy += off / half_vp * c0.w;
   gl_Position = c0;
   v_p = p;
@@ -484,12 +492,12 @@ void main() {
     bool bp = bpCode >= 1;
     bool swOff = bpCode == 2;
     vec3 col;
-    if (u_paint == 0) {
+    if (u_paint == 0) { // view: trackOverlay
       col = swOff ? u_bp_off_rail : bp ? u_bp_rgb : u_track;
     } else {
-      if (u_paint == 4) col = directionRgb(look, a_mark.zw, u_casing_rgb);
-      else if (u_paint == 1) col = levelRgb(a_band.z);
-      else if (u_paint == 2) col = speedRgb(a_more.z);
+      if (u_paint == 4) col = directionRgb(look, a_mark.zw, u_casing_rgb); // view: trackOverlay
+      else if (u_paint == 1) col = levelRgb(a_band.z); // view: trackOverlay
+      else if (u_paint == 2) col = speedRgb(a_more.z); // view: trackOverlay
       else col = profitRgb(profitAt(int(floor(a_more.x + 0.5)), a_along));
       if (bp) col = bpFadeRgb(col, swOff);
     }
@@ -544,6 +552,10 @@ export interface ChevronStyle {
   band: number;
   pitch?: number;
   bends?: WebGLTexture;
+  /** the lines' place texture, bound for every mark: the shader's whole-number sampler refuses another kind even unread */
+  places: WebGLTexture;
+  /** the zoom the lines' stored places are read at, absent while they are not drawn at them */
+  placeZoom?: number;
   /** device px per ground metre (`u_band_m`) */
   mPx: number;
   /** the line kept at full strength while the others are muted (stop editing), -1 none */
@@ -567,7 +579,7 @@ export class OneWayChevrons {
   private count = 0;
   /** what the last network gave, kept for a new context */
   private data: Float32Array | null = null;
-  private bands?: Int16Array;
+  private lines?: Pick<Strokes, "band" | "places">;
 
   init(gl: WebGL2RenderingContext) {
     this.gl = gl;
@@ -575,20 +587,23 @@ export class OneWayChevrons {
     if (!this.prog) return;
     this.u = uniforms(gl, this.prog, [
       ...PROJECT_UNIFORMS, "u_viewport", "u_line", "u_band", "u_band_pitch", "u_stroke_bends", "u_band_m", "u_every", "u_clear", "u_min", "u_dpr", "u_sel", "u_sel_line", "u_ease", "u_rgb",
-      ...TRACK_PAINT_UNIFORMS, "u_bp_rgb", "u_darken", "u_apart",
+      ...TRACK_PAINT_UNIFORMS, "u_bp_rgb", "u_darken", "u_apart", "u_line_places", "u_places", "u_place_zoom",
     ]);
+    gl.useProgram(this.prog);
+    gl.uniform1i(this.u.u_line_places, STROKE_STATION_UNITS.places);
     this.vao = gl.createVertexArray();
     this.buf = null;
     this.count = 0;
-    if (this.data) this.setNetwork(this.data, this.bands);
+    if (this.data) this.setNetwork(this.data, this.lines);
   }
 
-  /** Resolve the worker's segment numbers only after stroke patches rebase the bend starts. */
-  setNetwork(data: Float32Array | undefined, bands?: Int16Array) {
-    const next = data ?? null;
+  /** `lines`: the strokes the marks are on (none for track's). Resolves the worker's segment numbers only after stroke
+   * patches rebase the bend and place starts. */
+  setNetwork(data: Float32Array | undefined, lines?: Pick<Strokes, "band" | "places">) {
+    const next = data ?? null, bands = lines?.band, places = lines?.places;
     if (!bands && next === this.data && (this.buf || !next)) return;
     this.data = next;
-    this.bands = bands;
+    this.lines = lines;
     const gl = this.gl;
     if (!gl || !this.prog) return;
     const n = data ? data.length / CHEVRON_STRIDE : 0;
@@ -599,7 +614,7 @@ export class OneWayChevrons {
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
     // Track marks need no curve attributes and dominate the shared buffer format.
-    const stride = CHEVRON_STRIDE + (bands ? 12 : 0);
+    const refsAt = CHEVRON_STRIDE + (bands ? 12 : 0), stride = refsAt + (bands && places ? 3 : 0);
     const gpu = bands ? new Float32Array(n * stride) : data!;
     const attrs: [string, number, number][] = [["a_mark", 4, 0], ["a_band", 4, CHEVRON_SEP], ["a_more", 4, 8], ["a_along", 1, 12]];
     if (bands) {
@@ -607,8 +622,10 @@ export class OneWayChevrons {
         const o = i * CHEVRON_STRIDE, at = i * stride;
         gpu.set(data!.subarray(o, o + CHEVRON_STRIDE), at);
         curveRefs(gpu, at + CHEVRON_STRIDE, bands, data![o + SEGMENT], data![o + 6], 1, true);
+        if (places) placeRefs(gpu, at + refsAt,bands, places, data![o + SEGMENT], data![o + 6]);
       }
       attrs.push(["a_curve0", 4, CHEVRON_STRIDE], ["a_curve1", 4, CHEVRON_STRIDE + 4], ["a_ramp", 4, CHEVRON_STRIDE + 8]);
+      if (places) attrs.push(["a_place", 3, refsAt]);
     }
     gl.bufferData(gl.ARRAY_BUFFER, gpu, gl.STATIC_DRAW);
     const F = Float32Array.BYTES_PER_ELEMENT;
@@ -640,6 +657,10 @@ export class OneWayChevrons {
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, s.bends ?? null);
     gl.uniform1i(u.u_stroke_bends, 3);
+    gl.activeTexture(gl.TEXTURE0 + STROKE_STATION_UNITS.places);
+    gl.bindTexture(gl.TEXTURE_2D, s.places);
+    gl.uniform1i(u.u_places, s.placeZoom === undefined ? 0 : 1);
+    gl.uniform1f(u.u_place_zoom, s.placeZoom ?? 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.u_band_m, s.mPx);
     gl.uniform1f(u.u_every, 1);
@@ -658,7 +679,7 @@ export class OneWayChevrons {
       gl.uniform1f(u.u_darken, tr.darken);
       gl.uniform1f(u.u_apart, tr.apartPx);
     } else {
-      gl.uniform1i(u.u_paint, 0);
+      gl.uniform1i(u.u_paint, 0); // view: trackOverlay
       gl.uniform1i(u.u_profit_n, 0);
       gl.uniform1f(u.u_darken, 0);
       gl.uniform1f(u.u_apart, 0);

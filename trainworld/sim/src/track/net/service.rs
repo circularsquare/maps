@@ -2,7 +2,341 @@
 
 use super::*;
 
+/// What `Service::before_edit` reads the old trains from in a `Network`, kept by a run of edits (`RunSnap`). A field added
+/// here has to be copied, exchanged and compared (`line_tables`, `swap_line_tables`, `line_moved`) before the crate builds.
+pub(crate) struct LineTables {
+    pub line_tph: Vec<[f32; SLOTS]>,
+    pub line_tph_rest: Vec<[f32; SLOTS]>,
+    pub line_pace: Vec<[f32; SLOTS]>,
+    pub line_pace_rest: Vec<[f32; SLOTS]>,
+    pub line_trains: Vec<Option<[u32; ROWS]>>,
+    pub line_auto: Vec<Option<[u32; ROWS]>>,
+    pub line_weekend: Vec<Weekend>,
+    pub line_x: Vec<Extra>,
+    pub line_phase: Vec<[f32; SLOTS]>,
+    pub line_split: Vec<[f32; SLOTS]>,
+    pub line_phase_rest: Vec<[f32; SLOTS]>,
+    pub line_split_rest: Vec<[f32; SLOTS]>,
+    pub line_offset_rest: Vec<[Option<f32>; SLOTS]>,
+    pub line_hold_rest: Vec<[f32; SLOTS]>,
+    pub settle_kept: Vec<(u32, usize, u32, u64, u32)>,
+    pub settle_kept_rest: Vec<(u32, usize, u32, u64, u32)>,
+    pub line_end_k: Vec<[Option<[u32; 2]>; SLOTS]>,
+    pub line_dwell: Vec<f32>,
+    pub line_turn: Vec<f32>,
+    pub line_daily: Vec<Option<std::rc::Rc<super::super::daily::DailySchedule>>>,
+    pub line_rows: Vec<u8>,
+    pub rows_default: u8,
+    pub period_slot: [usize; 5],
+    pub slot_list: ([usize; SLOTS], usize),
+    pub line_mix: Vec<Option<Box<Mix>>>,
+    pub rest_solved: bool,
+}
+
+/// The entries of line `l` in a `settle_kept` list (sorted by line).
+pub(crate) fn kept_slice(list: &[(u32, usize, u32, u64, u32)], l: u32) -> &[(u32, usize, u32, u64, u32)] {
+    debug_assert!(list.windows(2).all(|w| w[0].0 <= w[1].0), "settle_kept must be sorted by line id");
+    let start = list.partition_point(|e| e.0 < l);
+    let end = start + list[start..].partition_point(|e| e.0 == l);
+    &list[start..end]
+}
+
+impl LineTables {
+    pub(crate) fn schedule(&self) -> LineSchedule<'_> {
+        LineSchedule {
+            line_trains: &self.line_trains,
+            line_auto: &self.line_auto,
+            line_weekend: &self.line_weekend,
+            line_x: &self.line_x,
+            line_rows: &self.line_rows,
+            rows_default: self.rows_default,
+            line_mix: &self.line_mix,
+            line_tph: &self.line_tph,
+            line_tph_rest: &self.line_tph_rest,
+            rest_solved: self.rest_solved,
+        }
+    }
+
+    pub fn worked(&self) -> [bool; SLOTS] {
+        std::array::from_fn(|s| self.slot_list.0[..self.slot_list.1].contains(&s))
+    }
+
+    /// Whether line `l`'s rates moved between these and `n`, and whether its setup did.
+    #[deny(unused_variables)]
+    pub(crate) fn line_moved(&self, n: &Network, l: usize) -> (bool, bool) {
+        fn moved<T: PartialEq>(was: &[T], now: &[T], l: usize, none: T) -> bool {
+            was.get(l).unwrap_or(&none) != now.get(l).unwrap_or(&none)
+        }
+        let LineTables {
+            line_tph, line_tph_rest, line_pace, line_pace_rest, line_trains, line_auto, line_weekend, line_x, line_phase,
+            line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
+            line_end_k, line_dwell, line_turn, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
+        } = self;
+        let (z, half, id) = ([0.0; SLOTS], [0.5; SLOTS], l as u32);
+        let trains = |t: &[Option<[u32; ROWS]>], x: &[Extra]| t.get(l).copied().flatten().map(|t| (t, x.get(l).map_or([0; 2], |x| x.trains)));
+        // The rates are what an undo puts back: a list the settle writes belongs here and in `world::LineRates`.
+        let rates = moved(line_tph, &n.line_tph, l, z)
+            || moved(line_tph_rest, &n.line_tph_rest, l, z)
+            || moved(line_pace, &n.line_pace, l, z)
+            || moved(line_pace_rest, &n.line_pace_rest, l, z)
+            || trains(line_trains, line_x) != trains(&n.line_trains, &n.line_x)
+            || moved(line_phase, &n.line_phase, l, z)
+            || moved(line_split, &n.line_split, l, half)
+            || moved(line_phase_rest, &n.line_phase_rest, l, z)
+            || moved(line_split_rest, &n.line_split_rest, l, half)
+            || moved(line_end_k, &n.line_end_k, l, [None; SLOTS])
+            || kept_slice(settle_kept, id) != kept_slice(&n.settle_kept, id)
+            || kept_slice(settle_kept_rest, id) != kept_slice(&n.settle_kept_rest, id);
+        // (the four of the whole game move every line)
+        let setup = *rest_solved != n.rest_solved
+            || *rows_default != n.rows_default
+            || *period_slot != n.period_slot
+            || *slot_list != n.slot_list
+            || moved(line_auto, &n.line_auto, l, None)
+            || moved(line_weekend, &n.line_weekend, l, Weekend::default())
+            || line_x.get(l) != n.line_x.get(l)
+            || moved(line_offset_rest, &n.line_offset_rest, l, [None; SLOTS])
+            || moved(line_hold_rest, &n.line_hold_rest, l, z)
+            || line_dwell.get(l) != n.line_dwell.get(l)
+            || line_turn.get(l) != n.line_turn.get(l)
+            || moved(line_daily, &n.line_daily, l, None)
+            || moved(line_rows, &n.line_rows, l, 0)
+            || moved(line_mix, &n.line_mix, l, None);
+        (rates, setup)
+    }
+}
+
+/// How each line's rows, trains and headways are set, read from the network or from what a run kept of it (`LineTables`).
+#[derive(Clone, Copy)]
+pub(crate) struct LineSchedule<'a> {
+    line_trains: &'a [Option<[u32; ROWS]>],
+    line_auto: &'a [Option<[u32; ROWS]>],
+    line_weekend: &'a [Weekend],
+    line_x: &'a [Extra],
+    line_rows: &'a [u8],
+    rows_default: u8,
+    line_mix: &'a [Option<Box<Mix>>],
+    line_tph: &'a [[f32; SLOTS]],
+    line_tph_rest: &'a [[f32; SLOTS]],
+    rest_solved: bool,
+}
+
+impl<'a> LineSchedule<'a> {
+    /// T-3542: line `l`'s `Mix`, None where its hours put one row alone in every slot, the one its
+    /// periods have at the default hours.
+    #[inline]
+    pub fn mix(self, l: usize) -> Option<&'a Mix> {
+        self.line_mix.get(l).and_then(|m| m.as_deref())
+    }
+    /// T-3542: each place's share of slot `s`'s hours on line `l`, where more than one place runs in
+    /// it (None: `place(l, s)` alone).
+    #[inline]
+    pub fn mixed(self, l: usize, s: usize) -> Option<&'a [f64; 5]> {
+        self.mix(l).filter(|m| m.mixed[s]).map(|m| &m.w[s])
+    }
+    /// T-3542: the rows line `l` sets its trains in (3, 4 or 5): its own, else the game's
+    /// (`rows_default`), bus and ferry lines too (T-3767).
+    #[inline]
+    pub fn rows(self, l: usize) -> usize {
+        (match self.line_rows.get(l).copied().unwrap_or(0) { 0 => self.rows_default, r => r } as usize).clamp(ROWS_MIN, ROWS_MAX)
+    }
+    /// The place (`params::places`) whose value line `l` runs in slot `s`; where its hours put more
+    /// than one there (`mixed`), the one with the most of them.
+    #[inline]
+    pub fn place(self, l: usize, s: usize) -> usize {
+        match self.mix(l) {
+            Some(m) => m.main[s] as usize,
+            None => PERIOD_PLACE[self.rows(l) - ROWS_MIN][s],
+        }
+    }
+    /// Line `l`'s whole trains at its five places, None while it has none allocated.
+    #[inline]
+    pub fn trains_of(self, l: usize) -> Option<[u32; 5]> {
+        let t = self.line_trains.get(l).copied().flatten()?;
+        Some(places(t, self.line_x.get(l).map_or([0; 2], |x| x.trains)))
+    }
+    /// Line `l`'s headways at its five places, None for a line set by count.
+    #[inline]
+    pub fn auto_of(self, l: usize) -> Option<[u32; 5]> {
+        let a = self.line_auto.get(l).copied().flatten()?;
+        Some(places(a, self.line_x.get(l).map_or([0; 2], |x| x.auto)))
+    }
+    /// T-3542: what a settle keeps a line by in slot `s` (`settle_kept`): its trains there, or where
+    /// its hours mix places a hash of their counts, so another count there is another state.
+    #[inline]
+    pub fn trains_key(self, l: usize, s: usize) -> u32 {
+        self.trains_of(l).map_or(0, |t| self.mix_key(l, s, t))
+    }
+    /// T-3542, T-4297: a value of line `l`'s five places `p` (trains, headways) as slot `s` runs them: its
+    /// place's, or where its hours mix places there a hash of every one's, so another value at any of them is
+    /// another key (`running_trains` reads each).
+    #[inline]
+    pub fn mix_key(self, l: usize, s: usize, p: [u32; 5]) -> u32 {
+        match self.mixed(l, s) {
+            Some(w) => (0..5).filter(|&k| w[k] > 0.0).fold(0x811c9dc5u32, |h, k| (h ^ p[k] ^ (k as u32) << 28).wrapping_mul(0x01000193)),
+            None => p[self.place(l, s)],
+        }
+    }
+    /// Whether two of line `l`'s five places agree at every place its rows use (`row_slots`).
+    #[inline]
+    pub fn same_places<T: Copy + PartialEq>(self, l: usize, a: [T; 5], b: [T; 5]) -> bool {
+        ROW_PLACES[self.rows(l) - ROWS_MIN].iter().all(|&k| a[k] == b[k])
+    }
+    /// T-3521: a line's trains an hour at level `lev` on kind of day `row` (`params::WEEKDAYS`,
+    /// `WEEKEND`): the weekdays' `line_tph`, or the weekends' settled rate when there was one.
+    #[inline]
+    pub fn line_tph_on(self, l: usize, row: usize, lev: usize) -> f32 {
+        if row == WEEKEND && self.rest_solved {
+            self.line_tph_rest.get(l).map_or(0.0, |t| t[lev])
+        } else {
+            self.line_tph.get(l).map_or(0.0, |t| t[lev])
+        }
+    }
+    /// T-3521: a headway line's headways on weekends (`line_auto` while the weekends settle): the
+    /// weekdays' at its percent (`weekend_headway`), none where its weekend counts are set by hand
+    /// (they run as a count line's, bar the headways stepped to, T-3557). None for a count line.
+    /// At the line's five places (`params::places`).
+    #[inline]
+    pub fn weekend_auto(self, l: usize) -> Option<[u32; 5]> {
+        let a = self.auto_of(l)?;
+        match self.line_weekend.get(l).copied().unwrap_or_default() {
+            // a headway stepped to by hand keeps the cap on the trains set to run it (T-3557); a level
+            // without one runs as a count line
+            Weekend { counts: Some(_), headways, .. } => {
+                let h = places(headways, self.line_x[l].weekend_headways);
+                (!self.same_places(l, h, [0; 5])).then_some(h)
+            }
+            Weekend { share: 100, .. } => Some(a),
+            Weekend { share: p, .. } => Some(a.map(|h| weekend_headway(h, p))),
+        }
+    }
+}
+
 impl Network {
+    /// `LineTables` as they stand. Every field of `Network` is named: kept if `Service::before_edit` reads it and an edit
+    /// moves it, else `_`.
+    #[deny(unused_variables)]
+    pub(crate) fn line_tables(&self) -> LineTables {
+        let Network {
+            line_tph, line_tph_rest, line_pace, line_pace_rest, line_trains, line_auto, line_weekend, line_x, line_phase,
+            line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
+            line_end_k, line_dwell, line_turn, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
+
+            origin_lon: _, origin_lat: _, frame_kind: _, frame: _, right_hand: _,
+            node_alive: _, node_x: _, node_y: _, node_level: _, node_flying: _, stations: _, station_free: _, node_station: _,
+            platforms: _, platform_free: _, node_platforms: _, node_ports: _, dg: _, dedges: _, stubs: _, stub_parts: _,
+            node_heading: _, node_free: _,
+            edge_alive: _, edge_a: _, edge_b: _, edge_tracks: _, edge_built: _, edge_day: _, edge_off: _, edge_pis: _,
+            edge_kind: _, edge_sep: _, edge_recs: _, edge_limit: _, edge_ramp: _, edge_bundle: _, bundle_members: _,
+            next_bundle: _, bundles_known: _, loaded_crossovers: _, auto_turnbacks: _, cycle_lenient: _, edge_infer: _,
+            edge_len: _, edge_pieces: _, edge_vert: _, edge_water: _, edge_terrain: _, edge_roads: _, edge_cost: _,
+            edge_time: _, edge_free: _, pis: _, pieces: _, verts: _, water: _, terrain_spans: _, road_spans: _,
+
+            // `RunSnap::line_ok` compares it; it isn't exchanged, so the reading sees which lines exist now
+            line_alive: _,
+            // the old trains have these in `line_phase`, `line_mix`, `Service::moves` and their `LineSvc`
+            line_offset: _, hours_default: _, line_moves: _, line_stops: _, line_path: _, line_cars: _, line_fast: _,
+            line_bus: _, line_ferry: _, line_runs: _, line_back: _, line_one_way: _, line_kind: _, line_limit: _,
+            line_day: _, line_exact: _, line_vias: _, line_xo_drops: _, line_ones: _, line_beside: _, line_plats: _,
+            load_table: _, line_only: _, line_fare_dist: _, line_autospace: _, line_name: _, line_symbol: _,
+            next_line_number: _, today: _, line_colour: _, line_group: _, line_group_name: _, line_group_look: _,
+            line_group_outer: _, line_rank: _, node_rank: _, line_broken: _, line_free: _,
+            rates_settled: _, rates_from_save: _, pace_from_save: _, placing_rest: _, phases_placed: _, end_k_old: _,
+            mix_moved: _,
+            #[cfg(test)]
+            slots_pinned: _,
+
+            stops: _, paths: _, links: _, apart: _, node_conns: _, next_end: _, buildings: _, keeps: _, keep_free: _,
+            keep_epoch: _, crossings: _, grid: _, edge_lines_off: _, edge_lines: _, water_mask: _, terrain: _, roads: _,
+            streets: _, time_zones: _, touch: _, track_changes: _, names_changed: _, names_all: _, repriced: _, priced: _,
+            node_wet: _, mask_epoch: _, wet_cache: _, brt_lanes: _, busways: _, busways_planned: _, spread_index: _,
+            spreads_known: _, ends_state: _, axes_old: _, axes_turned: _, faces_old: _, balloons_old: _,
+            single_balloons_old: _, legacy_old: _, legacy_04: _, station_ways_old: _, conns_old: _, links_old: _,
+            old_side_joins: _, split_pair_ends: _, move_plan: _, unmarked_crossovers: _, unmarked_branches: _,
+        } = self;
+        LineTables {
+            line_tph: line_tph.clone(),
+            line_tph_rest: line_tph_rest.clone(),
+            line_pace: line_pace.clone(),
+            line_pace_rest: line_pace_rest.clone(),
+            line_trains: line_trains.clone(),
+            line_auto: line_auto.clone(),
+            line_weekend: line_weekend.clone(),
+            line_x: line_x.clone(),
+            line_phase: line_phase.clone(),
+            line_split: line_split.clone(),
+            line_phase_rest: line_phase_rest.clone(),
+            line_split_rest: line_split_rest.clone(),
+            line_offset_rest: line_offset_rest.clone(),
+            line_hold_rest: line_hold_rest.clone(),
+            settle_kept: settle_kept.clone(),
+            settle_kept_rest: settle_kept_rest.clone(),
+            line_end_k: line_end_k.clone(),
+            line_dwell: line_dwell.clone(),
+            line_turn: line_turn.clone(),
+            line_daily: line_daily.clone(),
+            line_rows: line_rows.clone(),
+            rows_default: *rows_default,
+            period_slot: *period_slot,
+            slot_list: *slot_list,
+            line_mix: line_mix.clone(),
+            rest_solved: *rest_solved,
+        }
+    }
+
+    /// Exchanges `LineTables` with the network's own.
+    #[deny(unused_variables)]
+    pub(crate) fn swap_line_tables(&mut self, t: &mut LineTables) {
+        use std::mem::swap;
+        let LineTables {
+            line_tph, line_tph_rest, line_pace, line_pace_rest, line_trains, line_auto, line_weekend, line_x, line_phase,
+            line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
+            line_end_k, line_dwell, line_turn, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
+        } = t;
+        swap(&mut self.line_tph, line_tph);
+        swap(&mut self.line_tph_rest, line_tph_rest);
+        swap(&mut self.line_pace, line_pace);
+        swap(&mut self.line_pace_rest, line_pace_rest);
+        swap(&mut self.line_trains, line_trains);
+        swap(&mut self.line_auto, line_auto);
+        swap(&mut self.line_weekend, line_weekend);
+        swap(&mut self.line_x, line_x);
+        swap(&mut self.line_phase, line_phase);
+        swap(&mut self.line_split, line_split);
+        swap(&mut self.line_phase_rest, line_phase_rest);
+        swap(&mut self.line_split_rest, line_split_rest);
+        swap(&mut self.line_offset_rest, line_offset_rest);
+        swap(&mut self.line_hold_rest, line_hold_rest);
+        swap(&mut self.settle_kept, settle_kept);
+        swap(&mut self.settle_kept_rest, settle_kept_rest);
+        swap(&mut self.line_end_k, line_end_k);
+        swap(&mut self.line_dwell, line_dwell);
+        swap(&mut self.line_turn, line_turn);
+        swap(&mut self.line_daily, line_daily);
+        swap(&mut self.line_rows, line_rows);
+        swap(&mut self.rows_default, rows_default);
+        swap(&mut self.period_slot, period_slot);
+        swap(&mut self.slot_list, slot_list);
+        swap(&mut self.line_mix, line_mix);
+        swap(&mut self.rest_solved, rest_solved);
+    }
+
+    #[inline]
+    pub(crate) fn schedule(&self) -> LineSchedule<'_> {
+        LineSchedule {
+            line_trains: &self.line_trains,
+            line_auto: &self.line_auto,
+            line_weekend: &self.line_weekend,
+            line_x: &self.line_x,
+            line_rows: &self.line_rows,
+            rows_default: self.rows_default,
+            line_mix: &self.line_mix,
+            line_tph: &self.line_tph,
+            line_tph_rest: &self.line_tph_rest,
+            rest_solved: self.rest_solved,
+        }
+    }
+
     /// The network's frame (origin and kind).
     pub fn frame(&self) -> Frame {
         self.frame
@@ -78,16 +412,28 @@ impl Network {
         self.touch.schedules.extend(moved);
         Ok(old)
     }
-    /// T-3542: line `l`'s `Mix`, None where its hours put one row alone in every slot, the one its
-    /// periods have at the default hours.
-    pub fn mix(&self, l: usize) -> Option<&Mix> {
-        self.line_mix.get(l).and_then(|m| m.as_deref())
-    }
-    /// T-3542: each place's share of slot `s`'s hours on line `l`, where more than one place runs in
-    /// it (None: `place(l, s)` alone).
-    pub fn mixed(&self, l: usize, s: usize) -> Option<&[f64; 5]> {
-        self.mix(l).filter(|m| m.mixed[s]).map(|m| &m.w[s])
-    }
+    // `LineSchedule`'s rules, on the network as it stands.
+    #[inline]
+    pub fn mix(&self, l: usize) -> Option<&Mix> { self.schedule().mix(l) }
+    #[inline]
+    pub fn mixed(&self, l: usize, s: usize) -> Option<&[f64; 5]> { self.schedule().mixed(l, s) }
+    #[inline]
+    pub fn rows(&self, l: usize) -> usize { self.schedule().rows(l) }
+    #[inline]
+    pub fn place(&self, l: usize, s: usize) -> usize { self.schedule().place(l, s) }
+    #[inline]
+    pub fn trains_of(&self, l: usize) -> Option<[u32; 5]> { self.schedule().trains_of(l) }
+    #[inline]
+    pub fn auto_of(&self, l: usize) -> Option<[u32; 5]> { self.schedule().auto_of(l) }
+    #[inline]
+    pub fn trains_key(&self, l: usize, s: usize) -> u32 { self.schedule().trains_key(l, s) }
+    #[inline]
+    pub fn same_places<T: Copy + PartialEq>(&self, l: usize, a: [T; 5], b: [T; 5]) -> bool { self.schedule().same_places(l, a, b) }
+    #[inline]
+    pub fn line_tph_on(&self, l: usize, row: usize, lev: usize) -> f32 { self.schedule().line_tph_on(l, row, lev) }
+    #[inline]
+    pub fn weekend_auto(&self, l: usize) -> Option<[u32; 5]> { self.schedule().weekend_auto(l) }
+
     /// T-3542: after `period_slot` changed from `old`: each slot now worked out that was not takes
     /// what its periods' slot had (rates both kinds of day, phase, split, pace, kept lines), so the
     /// service starts from where it was; each no longer worked out goes back to as made (0, a split
@@ -114,24 +460,12 @@ impl Network {
         fix(&mut self.line_offset, &new, &gone, None);
         fix(&mut self.line_offset_rest, &new, &gone, None);
         fix(&mut self.line_hold_rest, &new, &gone, 0.0);
+        fix(&mut self.line_end_k, &new, &gone, None);
         for kept in [&mut self.settle_kept, &mut self.settle_kept_rest] {
             kept.retain(|k| !gone.contains(&k.1));
             let add: Vec<_> = kept.iter().flat_map(|k| new.iter().filter(move |n| n.1 == k.1).map(move |n| (k.0, n.0, k.2, k.3, k.4))).collect();
             kept.extend(add);
             kept.sort_unstable();
-        }
-    }
-    /// T-3542: the rows line `l` sets its trains in (3, 4 or 5): its own, else the game's
-    /// (`rows_default`), bus and ferry lines too (T-3767).
-    pub fn rows(&self, l: usize) -> usize {
-        (match self.line_rows.get(l).copied().unwrap_or(0) { 0 => self.rows_default, r => r } as usize).clamp(ROWS_MIN, ROWS_MAX)
-    }
-    /// The place (`params::places`) whose value line `l` runs in slot `s`; where its hours put more
-    /// than one there (`mixed`), the one with the most of them.
-    pub fn place(&self, l: usize, s: usize) -> usize {
-        match self.mix(l) {
-            Some(m) => m.main[s] as usize,
-            None => PERIOD_PLACE[self.rows(l) - ROWS_MIN][s],
         }
     }
     /// Whether place `k` of line `l` runs any of slot `s`'s hours.
@@ -154,16 +488,6 @@ impl Network {
             s.dedup();
             (k, s)
         }).collect()
-    }
-    /// Line `l`'s whole trains at its five places, None while it has none allocated.
-    pub fn trains_of(&self, l: usize) -> Option<[u32; 5]> {
-        let t = self.line_trains.get(l).copied().flatten()?;
-        Some(places(t, self.line_x.get(l).map_or([0; 2], |x| x.trains)))
-    }
-    /// Line `l`'s headways at its five places, None for a line set by count.
-    pub fn auto_of(&self, l: usize) -> Option<[u32; 5]> {
-        let a = self.line_auto.get(l).copied().flatten()?;
-        Some(places(a, self.line_x.get(l).map_or([0; 2], |x| x.auto)))
     }
     /// Line `l`'s whole trains in slot `s` (0 for none): its place's (`place`).
     pub fn trains_at(&self, l: usize, s: usize) -> u32 {
@@ -195,20 +519,6 @@ impl Network {
         }
         let counts = if row == WEEKEND { self.weekend_places_by(l, |_, _| None) } else { self.trains_of(l) }?;
         Some(std::array::from_fn(|s| self.most_at(l, s, counts)))
-    }
-    /// T-3542: what a settle keeps a line by in slot `s` (`settle_kept`): its trains there, or where
-    /// its hours mix places a hash of their counts, so another count there is another state.
-    pub fn trains_key(&self, l: usize, s: usize) -> u32 {
-        self.trains_of(l).map_or(0, |t| self.mix_key(l, s, t))
-    }
-    /// T-3542, T-4297: a value of line `l`'s five places `p` (trains, headways) as slot `s` runs them: its
-    /// place's, or where its hours mix places there a hash of every one's, so another value at any of them is
-    /// another key (`running_trains` reads each).
-    pub fn mix_key(&self, l: usize, s: usize, p: [u32; 5]) -> u32 {
-        match self.mixed(l, s) {
-            Some(w) => (0..5).filter(|&k| w[k] > 0.0).fold(0x811c9dc5u32, |h, k| (h ^ p[k] ^ (k as u32) << 28).wrapping_mul(0x01000193)),
-            None => p[self.place(l, s)],
-        }
     }
     /// T-4239: `trains_key` as `settle_kept` holds it: where line `l`'s hours mix places in slot
     /// `s`, with the rates of its other slots, which its borrowed hours are held to
@@ -290,10 +600,6 @@ impl Network {
         let first = out[0].unwrap_or(s[HIGH]);
         out.map(|v| v.unwrap_or(first))
     }
-    /// Whether two of line `l`'s five places agree at every place its rows use (`row_slots`).
-    pub fn same_places<T: Copy + PartialEq>(&self, l: usize, a: [T; 5], b: [T; 5]) -> bool {
-        ROW_PLACES[self.rows(l) - ROWS_MIN].iter().all(|&k| a[k] == b[k])
-    }
     /// A slot array's midday and afternoon slots (places 3 and 4), as `Extra` keeps them.
     pub fn extra_of<T: Copy>(&self, s: [T; SLOTS]) -> [T; 2] {
         [s[1], s[2]]
@@ -359,16 +665,6 @@ impl Network {
         running_paced(n, auto, self.line_pace_of(l as u32)[lev], trip_s)
     }
 
-    /// T-3521: a line's trains an hour at level `lev` on kind of day `row` (`params::WEEKDAYS`,
-    /// `WEEKEND`): the weekdays' `line_tph`, or the weekends' settled rate when there was one.
-    pub fn line_tph_on(&self, l: usize, row: usize, lev: usize) -> f32 {
-        if row == WEEKEND && self.rest_solved {
-            self.line_tph_rest.get(l).map_or(0.0, |t| t[lev])
-        } else {
-            self.line_tph.get(l).map_or(0.0, |t| t[lev])
-        }
-    }
-
     /// T-3521: whether any line's weekend setting is other than the weekdays' trains at 100%,
     /// or any exact daily line has its own weekend departures (T-5116).
     pub fn any_weekend(&self) -> bool {
@@ -378,6 +674,16 @@ impl Network {
     /// T-1925: a line's departure phase per level, seconds (`line_phase`; 0 where none is set).
     pub fn line_phase_of(&self, l: u32) -> [f32; SLOTS] {
         self.line_phase.get(l as usize).copied().unwrap_or([0.0; SLOTS])
+    }
+    /// T-7192/T-7202: a line's stored whole-gap end stand per slot (`line_end_k`; `None` past the end).
+    pub fn end_k_of(&self, l: usize) -> [Option<[u32; 2]>; SLOTS] {
+        self.line_end_k.get(l).copied().unwrap_or([None; SLOTS])
+    }
+    /// T-7202: weekday rate (trains/h) of line `l` in slot `lev`, reading `line_tph_rest` while
+    /// `placing_rest` has swapped the weekend rates into `line_tph` (as `offset_at` does).
+    pub fn weekday_tph(&self, l: usize, lev: usize) -> f64 {
+        let v = if self.placing_rest { &self.line_tph_rest } else { &self.line_tph };
+        v.get(l).map_or(0.0, |t| t[lev] as f64)
     }
     /// T-3742: the offset line `l`'s departures in slot `s` are held at (`line_offset`), None where the spacing places them.
     pub fn offset_at(&self, l: u32, s: usize) -> Option<f32> {
@@ -479,23 +785,6 @@ impl Network {
     /// every other line runs its weekday departures every day.
     pub fn runs_own_weekend(&self, l: usize) -> bool {
         self.rest_solved && l < self.line_count() && (0..SLOTS).any(|lev| self.line_tph_on(l, WEEKEND, lev) != self.line_tph[l][lev])
-    }
-    /// T-3521: a headway line's headways on weekends (`line_auto` while the weekends settle): the
-    /// weekdays' at its percent (`weekend_headway`), none where its weekend counts are set by hand
-    /// (they run as a count line's, bar the headways stepped to, T-3557). None for a count line.
-    /// At the line's five places (`params::places`).
-    pub fn weekend_auto(&self, l: usize) -> Option<[u32; 5]> {
-        let a = self.auto_of(l)?;
-        match self.line_weekend.get(l).copied().unwrap_or_default() {
-            // a headway stepped to by hand keeps the cap on the trains set to run it (T-3557); a level
-            // without one runs as a count line
-            Weekend { counts: Some(_), headways, .. } => {
-                let h = places(headways, self.line_x[l].weekend_headways);
-                (!self.same_places(l, h, [0; 5])).then_some(h)
-            }
-            Weekend { share: 100, .. } => Some(a),
-            Weekend { share: p, .. } => Some(a.map(|h| weekend_headway(h, p))),
-        }
     }
     /// T-3521, T-3542: line `l`'s whole trains at its five places on weekends (`LineData::weekend`):
     /// its counts set by hand, or its weekday trains at its percent, a count line's rounded up and a

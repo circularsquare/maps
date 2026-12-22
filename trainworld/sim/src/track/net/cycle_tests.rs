@@ -78,50 +78,27 @@ fn t5415_cycle_min_over_candidates() {
     }
 }
 
-/// W at the west end of a 3 km one-way double with a turnback drawn behind it, E at the east end with a two-way
-/// single-track tail `tail` m long beyond it (none at 0): the cheapest cycle on existing track only and with candidates.
-fn tail_cycles(tail: f64) -> (Option<Cycle>, Proposal) {
-    let mut a = double(3000.0, false);
-    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
-    let (w, es) = (a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]);
-    if tail > 0.0 {
-        assert_eq!(a.delete_edge(e), 0);
-        assert_eq!(a.add_route(&[[0.0, 0.0, 3000.0, 0.0, 0.0], [0.0, 0.0, 3000.0 + tail, 0.0, 0.0]].concat(), &[], 1, false), 0);
-        let tail_e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
-        let es2 = a.w.net.edge_a[tail_e as usize];
-        assert_eq!(a.add_route(&[[0.0, 0.0, 0.0, 0.0, 0.0], [1.0, es2 as f64, 3000.0, 0.0, 0.0]].concat(), &[], 2, false), 0);
-        let d = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
-        let w = a.w.net.edge_a[d as usize];
-        let w = crate::track::wasm::test_util::tool_station(&mut a, w, 120, "W");
-        assert_eq!(a.add_station_as(2, d, 2900.0, 0.0, 120, "E".into(), crate::track::wasm::test_util::scenes::TEMPLATE_SIDE, 2, 2900.0, 0.0), 0, "{}", a.issue_text());
-        let es = a.last_stations()[0];
-        draw_xo(&mut a, 250.0, 2.0, 400.0, -2.0);
-        return (cycle(&a, &[w, es]), propose(&a, &[w, es]).expect("a cycle"));
-    }
-    let w = crate::track::wasm::test_util::tool_station(&mut a, w, 120, "W");
-    let es = crate::track::wasm::test_util::tool_station(&mut a, es, 120, "E");
-    draw_xo(&mut a, 250.0, 2.0, 400.0, -2.0);
-    (cycle(&a, &[w, es]), propose(&a, &[w, es]).expect("a cycle"))
-}
-
-/// Test 9, exactly: E's existing turn runs out along its tail and back, so the tail's length sets how much dearer it is
-/// than a new crossover behind E's platform. 15 s dearer, the tail is kept; 25 s dearer, the crossover is laid.
+/// Test 9, exactly: E's drawn crossover lies `d` m behind it, and past 450 m its trains run back to it at 40 km/h, so
+/// `d` sets how much dearer it is than a new crossover at E's platform. 15 s dearer, the drawn one is kept; 25 s
+/// dearer, a new one is laid.
 #[test]
 fn t5415_tie_break_15s_25s() {
-    let (_, far) = tail_cycles(1000.0);
-    let [c] = far.laid[..] else { panic!("one crossover turns E short of a 1 km tail: {far:?}") };
-    assert!(c.far.is_none(), "{c:?}");
-    // (the candidate's cycle never runs the tail, so its cost less the tie is the same whatever the tail's length)
+    let cycles = |d: f64| {
+        let (a, w, e, _) = crate::track::wasm::wrongway_tests::behind_e(d);
+        (cycle(&a, &[w, e]).expect("the drawn crossover turns E"), propose(&a, &[w, e]).expect("a cycle"))
+    };
+    let (s1200, far) = cycles(1200.0);
+    let [c] = far.laid[..] else { panic!("one crossover turns E short of one 1.2 km back: {far:?}") };
+    assert_eq!(c.place, Place::OnPart, "{c:?}");
+    // (the candidate's cycle never turns at the drawn one, so its cost less the tie is the same wherever that is)
     let new_s = far.cycle.cost_s - XO_TIE_S;
-    let plain = |tail: f64| tail_cycles(tail).0.expect("the tail turns E").cost_s;
-    let (s200, s400) = (plain(200.0), plain(400.0));
-    let per_m = (s400 - s200) / 200.0;
+    let s600 = cycles(600.0).0.cost_s;
+    let per_m = (s1200.cost_s - s600) / 600.0;
     for dearer in [15.0, 25.0] {
-        let tail = 400.0 + (new_s + dearer - s400) / per_m;
-        let (plain, best) = tail_cycles(tail);
-        let plain = plain.expect("the tail turns E");
-        assert!((plain.cost_s - new_s - dearer).abs() < 0.5, "{dearer}: tail {tail} m costs {} against {new_s}", plain.cost_s);
-        assert_eq!(best.laid.is_empty(), dearer < XO_TIE_S, "{dearer} s dearer, tail {tail} m: {best:?}");
+        let d = 600.0 + (new_s + dearer - s600) / per_m;
+        let (plain, best) = cycles(d);
+        assert!((plain.cost_s - new_s - dearer).abs() < 0.5, "{dearer}: {d} m back costs {} against {new_s}", plain.cost_s);
+        assert_eq!(best.laid.is_empty(), dearer < XO_TIE_S, "{dearer} s dearer, {d} m back: {best:?}");
         if best.laid.is_empty() {
             assert!(best.cycle.runs == plain.runs && (best.cycle.cost_s - plain.cost_s).abs() < 1e-6);
         } else {
@@ -144,7 +121,7 @@ fn t5415_circles_carry_on() {
     let net = &w.net;
     let (cw, ccw) = ([a, b, c, a], [a, c, b, a]);
     for one_way in [true, false] {
-        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false };
+        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false, is_exact: false, view: View::Planned };
         let cy = net.route_cycle(&runs).unwrap_or_else(|| panic!("one_way {one_way}: a cycle"));
         assert_eq!(cy.runs[1].is_empty(), one_way, "{cy:?}");
         for r in cy.runs.iter().filter(|r| !r.is_empty()) {
@@ -176,6 +153,8 @@ fn t6021_exact_loops_keep_no_partway() {
             exact: [&[], &[]],
             lap: LapMode::Balloon,
             no_partway: true,
+            is_exact: true,
+            view: View::Planned,
         })
         .expect("around-the-loop balloon lap");
     let around_lap = &around.runs[0];
@@ -193,7 +172,7 @@ fn t6021_exact_loops_keep_no_partway() {
         outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
         only: vec![], fare_dist: false, exact: true, runs: runs_data, vias: vec![], xo_drops: vec![], back: None,
     };
-    let exact_routed = CycleInput::route(net, id, &d_exact).expect("exact balloon routes");
+    let exact_routed = CycleInput::route(net, id, &d_exact, View::Planned).expect("exact balloon routes");
     assert_eq!(
         net.partway(&[&exact_routed[0]], 1),
         0,
@@ -229,6 +208,8 @@ fn t6021_exact_loops_keep_no_partway() {
             exact: [&[], &[]],
             lap: LapMode::Circle,
             no_partway: true,
+            is_exact: true,
+            view: View::Planned,
         })
         .expect("full circle lap around triangle");
     let ring_lap = &ring.runs[0];
@@ -246,7 +227,7 @@ fn t6021_exact_loops_keep_no_partway() {
         outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Circle, limit: 0, weekend: Default::default(),
         only: vec![], fare_dist: false, exact: true, runs: cruns, vias: vec![], xo_drops: vec![], back: None,
     };
-    let exact_circle = CycleInput::route(net, cid, &dc).expect("exact circle routes");
+    let exact_circle = CycleInput::route(net, cid, &dc, View::Planned).expect("exact circle routes");
     assert_eq!(
         net.partway(&[&exact_circle[0]], 0),
         0,
@@ -258,7 +239,7 @@ fn t6021_exact_loops_keep_no_partway() {
         rs.place = None;
         rs.side = crate::track::runs::EXACT_ONLY;
     }
-    let normal_circle = CycleInput::route(net, cid, &dc).expect("normal circle routes");
+    let normal_circle = CycleInput::route(net, cid, &dc, View::Planned).expect("normal circle routes");
     assert!(
         net.partway(&[&normal_circle[0]], 0) > 0,
         "normal circle reverses partway to skip the 20 km arc"
@@ -282,6 +263,8 @@ fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
         exact: [&[], &[]],
         lap: LapMode::Circle,
         no_partway: false,
+        is_exact: false,
+        view: View::Planned,
     };
     HopBounds::with(net, |bounds| {
         let pass = Pass::new(net, &loop_cr, CYCLE_SETTLE_MAX, 0.0, true, false, true, &[], &[], bounds)
@@ -307,6 +290,8 @@ fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
         exact: [&[], &[]],
         lap: LapMode::Either,
         no_partway: false,
+        is_exact: false,
+        view: View::Planned,
     };
     HopBounds::with(net, |bounds| {
         let pass = Pass::new(net, &open_cr, CYCLE_SETTLE_MAX, 0.0, true, false, false, &[], &[], bounds)

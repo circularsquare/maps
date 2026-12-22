@@ -4,8 +4,8 @@
 //! smallest shift that clears every shared stop it leaves (notes/T-4511.md "The 90 s minimum gap"). The shifts are moves of kind
 //! `Gap` in `Service::moves`, worked out again on every `retime` from the player's moves alone and never stored or saved, so a
 //! load, an undo and every window agree. A train the player moved stays where it is (a player's step that would leave it under the gap from a train that can't move aside is refused, `gap_clash`), a train timed with another as the player spaced them moves with it (`held_pairs`), and no
-//! train enters or leaves service: a shift keeps its train's stand at each end (rule 1 of `move_range`) and the line's own
-//! trains `line_occ` apart (rule 2), counting the other trains' gap shifts.
+//! train enters or leaves service: a shift keeps its train's stand at each end (rule 1 of `move_range`), the line's own
+//! trains `line_occ` apart (rule 2), counting the other trains' gap shifts, and its own local day (rule 4).
 //!
 //! Worked out on one fixed weekday and one fixed weekend day (`timing::DAY_REF`, plain week, no eras or calendar), from the
 //! slot's own timetable (variant 0), a day at a time: trains near midnight are not spaced against the next day's.
@@ -36,8 +36,6 @@ const MIN_OWN_S: f64 = 60.0;
 /// Furthest the game's own shifts (`Gap`, `Auto`) move a train either way.
 const SHIFT_MAX_S: f64 = 1800.0;
 const DAY: f64 = 86400.0;
-/// A shift under this is none.
-const MIN_SHIFT_S: f64 = 0.5;
 /// Slack on the 90 s so a shift worked out to the boundary reads as clear.
 const EPS: f64 = 1e-6;
 
@@ -94,12 +92,16 @@ struct Tr {
     /// the train of its line and run before and after it
     before: Option<u32>,
     after: Option<u32>,
+    /// one of those is not among the day's trains, or leaves the other side of a pause (`Lattice::pauses`)
+    edge: bool,
     /// the departure its train takes next, the one whose train it takes, and the room the stand between gives (s)
     next: Option<u32>,
     prev: Option<u32>,
     room: f64,
     /// fewest seconds from its line's neighbours
     own_gap: f64,
+    /// seconds it may shift and stay on the local day of its pattern departure (`moves::day_room`)
+    day: (f64, f64),
     /// the train it moves with by the same seconds (`held_pairs`, weekdays): one at most, so every shift moves both
     partner: Option<u32>,
     /// the index in the player's step being checked that put it here (`gap_clash`)
@@ -188,7 +190,7 @@ impl Model {
         let (mut lo, mut hi) = (-SHIFT_MAX_S, SHIFT_MAX_S);
         for &t in g {
             let tr = &self.trs[t as usize];
-            let (mut l, mut h) = (-SHIFT_MAX_S, SHIFT_MAX_S);
+            let (mut l, mut h) = ((-SHIFT_MAX_S).max(tr.day.0), SHIFT_MAX_S.min(tr.day.1));
             if let Some(n) = tr.next {
                 h = h.min(self.trs[n as usize].s + tr.room);
             }
@@ -540,7 +542,7 @@ impl TrackWorld {
         lat_words(&lat, out);
         svc.cap_words(net, l, |w| out.push(w));
         out.extend(moves::words(&moves::player(&svc.moves_of(l))));
-        out.extend(ls.end_wait.iter().flatten().map(|x| x.to_bits()));
+        out.extend((0..SLOTS).flat_map(|lev| [0, 1].map(|r| ls.gaps_s(net, l, lev, r).to_bits())));
         out.extend([net.line_dwell[l].to_bits() as u64, net.line_turn[l].to_bits() as u64]);
         out.extend(ls.close_stands(net, l as u32).map(f64::to_bits));
         out.extend(net.slots().map(|lev| net.line_tph_on(l, WEEKEND, lev).to_bits() as u64));
@@ -738,28 +740,32 @@ impl TrackWorld {
                     pos: vec![],
                     before: None,
                     after: None,
+                    edge: false,
                     next: None,
                     prev: None,
                     room: 0.0,
                     own_gap: occ[r],
+                    day: moves::day_room(t.dep, lat.shift),
                     partner: None,
                     mine: h,
                     cause: None,
                 });
             }
-            let by_draw: Vec<(f64, usize)> = {
-                let mut v: Vec<(f64, usize)> = trips.iter().enumerate().map(|(i, t)| (t.draw, i)).collect();
-                v.sort_by(|a, b| a.0.total_cmp(&b.0));
-                v
-            };
+            let local_day = |g: f64| ((g + lat.shift) / DAY).floor() as i64;
+            let pauses = lat.pauses(local_day(day - pad)..=local_day(day + DAY + pad));
             for (i, t) in trips.iter().enumerate() {
                 if let Some(j) = trips[..i].iter().rposition(|u| u.run == t.run) {
                     trs[ids[i] as usize].before = Some(ids[j]);
                     trs[ids[j] as usize].after = Some(ids[i]);
+                    if !in_day(&trips[j]) || !in_day(t) || pauses.iter().any(|&p| trips[j].dep < p && p < t.dep) {
+                        trs[ids[i] as usize].edge = true;
+                        trs[ids[j] as usize].edge = true;
+                    }
                 }
                 if let Some(nx) = t.next {
-                    let at = by_draw.partition_point(|x| x.0 < nx - 0.5);
-                    if let Some(&(_, u)) = by_draw.get(at).filter(|x| (x.0 - nx).abs() < 0.5) {
+                    // (`line_trips_plain` sorts by `draw`)
+                    let at = trips.partition_point(|u| u.draw < nx);
+                    if let Some(u) = (at..trips.len()).take_while(|&u| trips[u].draw == nx).find(|&u| t.takes(&trips[u])) {
                         let dur = ls.prof_of(t.run as usize, t.level as usize, 0).duration;
                         trs[ids[i] as usize].next = Some(ids[u]);
                         trs[ids[u] as usize].prev = Some(ids[i]);

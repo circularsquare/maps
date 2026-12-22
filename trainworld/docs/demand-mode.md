@@ -102,9 +102,9 @@ metres' (`walk_tier_m`, by the walk's cost, so a detour round water counts). The
 the network and the car alone (the ratio curve), and the walking rule refuses none of their
 station pairs, so a trip it refuses whole still has their riders, on every pair
 (`Params::tier_choice`); walking with no rail is 0.9 of the logit's there (`walk_no_rail`). A
-commute zone pair between cells takes the tier by its one walk cost (`set_walk_fine`). The
-regional layer's outings across a zone line take it from their packs' walk shares, so only once
-those are rebuilt.
+commute zone pair between cells takes the tier by its one walk cost (`set_walk_fine`), and so does
+an outing across a zone line, its one walk worked back from its pack's walk share, which the tenth
+is already off (`Params::walk_for_no_rail`).
 
 **The boarding cost** (Anita, 2026-11-20, T-3888; every level 2026-11-20, T-3910): a trip pays 2
 perceived minutes at its first boarding (`train_in_min`) and 2 where its last ride leaves
@@ -180,9 +180,9 @@ from the ports are assigned as any trip between those stations and the ferry rid
 counting one entry and one exit a trip. The lies: the fans' walking rule (T-1059) is the ordinary station
 pair's; on a commute where the rule refuses most of the fans' station pairs and not most of everyone's, the
 fans choose as everyone does (f32 would lose the rest); the fare curve's extra is each leg's, not the whole
-trip's; their changes at the ports are not counted as transfers (the complex map, the transfer fare) and the
-trip explorer shows an ordinary rider. Trips across a zone line (the regional market's commutes and
-outings) have no fans.
+trip's; their changes at the ports are not counted as transfers (the complex map, the transfer fare). The trip
+explorer's chances count the fans; the routes it lists and the effective time it shows are an ordinary
+rider's. Trips across a zone line (the regional market's commutes and outings) have no fans.
 
 **Driving** (T-090, T-275; `place_min_per_km`, `drive_min_f`, `drive_factor` in
 `sim/src/demand/kernel.rs`). The road is the straight line times the two zones' routed factor

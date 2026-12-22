@@ -124,10 +124,3 @@ impl TrackApi {
         self.boarding.take_redone() as u32
     }
 }
-
-impl TrackApi {
-    /// T-2707: the boarding account's heap bytes by structure (benches; not exported).
-    pub fn boarding_mem(&self) -> Vec<(&'static str, usize)> {
-        self.boarding.mem_bytes()
-    }
-}

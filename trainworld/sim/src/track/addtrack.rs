@@ -1,5 +1,5 @@
-use super::loops::{run_out, snap_window, LoopPlan};
-use super::net::{EdgeData, Issue, Network};
+use super::loops::{run_out, LoopPlan};
+use super::net::{EdgeData, Issue, Network, PlatformAt};
 use super::params::{TrackKind, SPREAD_CLEAR_M};
 use super::tracks::{Join, TrackRec, Tracks, MAX_TRACKS};
 use super::world::join::vertices_of;
@@ -75,7 +75,11 @@ impl Network {
         }
         let &c = p.ends().iter().find(|&&c| c >> 1 != from)?;
         let (i, j) = (from as usize, (c >> 1) as usize);
-        (self.edge_tracks[i] == self.edge_tracks[j] && self.edge_kind[i] == self.edge_kind[j]).then_some(c)
+        (self.edge_tracks[i] == self.edge_tracks[j]
+            && self.edge_kind[i] == self.edge_kind[j]
+            && !self.edge_recs[i].is_crossover()
+            && !self.edge_recs[j].is_crossover())
+            .then_some(c)
     }
 
     /// T-4024: the segment through piece `edge`: its pieces in order (piece, whether it runs b to a), starting with
@@ -156,17 +160,10 @@ impl Network {
     }
 
     fn tight_for(&self, e: u32, d: &EdgeData, slots: &[(u8, usize)], spans: &[(f64, f64)]) -> Result<(), Issue> {
-        if d.pis.is_empty() && d.thru.is_empty() {
+        if d.pis.is_empty() {
             return Ok(());
         }
-        let editable;
-        let shape = if d.thru.is_empty() {
-            d
-        } else {
-            editable = self.editable_edge(e).ok_or(Issue::NoSuchEdge { edge: e })?;
-            &editable
-        };
-        let fit = self.fit(&vertices_of(self, shape, &[]));
+        let fit = self.fit(&vertices_of(self, d, &[]));
         let was = self.edge_recs[e as usize].outer_off_m();
         let min = d.kind.spec().min_radius - 1e-6;
         for (arc, &vertex) in fit.pieces.iter().zip(&fit.piece_at_vertex) {
@@ -225,8 +222,10 @@ fn piece_reach(news: Sides, net: &Network, n: u32, e: u32, l: f64) -> (f64, f64)
 
 /// Piece `e` takes passing tracks: two tracks or more or one-way single, room for two more, not a busway or street track.
 fn fits(net: &Network, e: u32) -> bool {
-    let k = net.edge_kind[e as usize];
-    net.edge_ok(e) && (net.edge_recs[e as usize].n() >= 2 || net.one_way_single(e)) && (net.edge_recs[e as usize].n() as usize) + 2 <= MAX_TRACKS && !k.is_busway() && k != TrackKind::StreetTram
+    net.can_add_track(e).is_ok()
+        && (net.edge_recs[e as usize].n() >= 2 || net.one_way_single(e))
+        && (net.edge_recs[e as usize].n() as usize) + 2 <= MAX_TRACKS
+        && net.edge_kind[e as usize] != TrackKind::StreetTram
 }
 
 // Compare sides and running directions along the node's axis, but keep local slots for track_on.
@@ -351,8 +350,15 @@ impl Network {
     }
 
     pub(super) fn station_joint_pieces(&self, n: u32, news: Sides) -> Result<impl Iterator<Item = u32> + '_, Issue> {
-        let have = self.axis_platform_slots(n).iter().flatten().count();
-        if station_joint(news, self, n) && have >= self.node_tracks(n).min(2) as usize {
+        let mut keys: Vec<(u32, u8)> = vec![];
+        for (_, p) in self.node_platforms(n) {
+            if let Some(PlatformAt::On { piece, key, .. }) = p.at() {
+                if !keys.contains(&(piece, key)) {
+                    keys.push((piece, key));
+                }
+            }
+        }
+        if station_joint(news, self, n) && keys.len() >= self.node_tracks(n).min(2) as usize {
             Ok(self.node_ports[n as usize].ends().iter().map(|&c| c >> 1))
         } else {
             Err(Issue::PassingHere { node: n })
@@ -402,7 +408,7 @@ impl Network {
         }
         // Both directions can reach one ring piece, with too little room between cuts.
         Ok(self.trim_fans(wins.into_iter().map(|(e, spans)| {
-            (e, super::loops::merge_windows(self.edge_len[e as usize], spans))
+            (e, super::loops::merge_windows(self, e, spans))
         }).collect()))
     }
 
@@ -420,12 +426,16 @@ impl Network {
             let forward = end & 1 == 1;
             let start = if forward { 0.0 } else { len };
             let from = if wins.is_empty() { anchor.map_or(start, |(_, mid)| mid) } else { start };
-            let available = if forward { len - from } else { from };
+            // (one under the platform is passed over, as the platform passes it)
+            let under = if anchor.is_some() { (walk_to - covered).max(0.0) } else { 0.0 };
+            let stop = self.next_blueprint_node(e, if forward { from + under } else { from - under }, forward);
+            let edge = stop.map_or(len - start, |n| n.1);
+            let available = (edge - from).abs();
             let spans = if wins.is_empty() && anchor.is_none() {
                 super::loops::station_windows(self, e, reach, super::loops::RUN_OUT_M, &|m| m == n)
             } else {
-                let span = if forward { (from, (from + left).min(len)) } else { ((from - left).max(0.0), from) };
-                vec![snap_window(len, span)]
+                let to = if available - left < super::loops::CUT_ROOM_M { edge } else if forward { from + left } else { from - left };
+                vec![if forward { (from, to) } else { (to, from) }]
             };
             if spans.iter().any(|&(a, b)| {
                 let cut = if forward { b } else { a };
@@ -437,6 +447,10 @@ impl Network {
             left -= available;
             covered += available;
             if left <= 0.0 { return Some(wins); }
+            if stop.is_some() {
+                if covered < platform + reach { return Some(wins); }
+                break;
+            }
             let j = self.end_node(e, end & 1);
             let c = if anchor.is_some() && covered < walk_to {
                 hops.next().filter(|&c| keeps_neighbours(news, self, j, end, c))?
@@ -510,6 +524,9 @@ impl Network {
     pub(crate) fn can_add_track(&self, e: u32) -> Result<(), Issue> {
         if !self.edge_ok(e) || self.edge_kind[e as usize].is_busway() || self.edge_recs[e as usize].n() as usize >= MAX_TRACKS {
             return Err(Issue::AddTrack { edge: e, why: "NoFit" });
+        }
+        if self.edge_recs[e as usize].is_crossover() {
+            return Err(Issue::AddTrack { edge: e, why: "Crossover" });
         }
         Ok(())
     }
@@ -598,7 +615,7 @@ impl Network {
             if snapped.is_empty() {
                 continue;
             }
-            let merged = super::loops::merge_windows(len, snapped);
+            let merged = super::loops::merge_windows(self, e, snapped);
             let adjusted: Vec<(f64, f64)> = merged
                 .into_iter()
                 .map(|(a, b)| {
@@ -608,7 +625,7 @@ impl Network {
                 })
                 .filter(|&(a, b)| b > a)
                 .collect();
-            let spans = if adjusted.len() > 1 { super::loops::merge_windows(len, adjusted) } else { adjusted };
+            let spans = if adjusted.len() > 1 { super::loops::merge_windows(self, e, adjusted) } else { adjusted };
             if !spans.is_empty() {
                 wins.push((e, rev, spans));
             }
@@ -666,7 +683,7 @@ impl TrackWorld {
             Ok(ops)
         });
         if let Some(inv) = inv {
-            let _ = self.apply_and_derive_trial(inv);
+            self.unsketch(inv);
         }
         match more {
             Ok(more) => {

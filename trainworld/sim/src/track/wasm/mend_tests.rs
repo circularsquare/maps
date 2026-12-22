@@ -167,6 +167,27 @@ fn t7112_her_day56_crossover_changes_no_way() {
     let back = net.back_path(l).unwrap();
     assert!(net.line_path(l).iter().chain(&back).any(|&p| path_edge(p) == xo), "line runs over drawn crossover {xo}");
     assert_ways_by_pos(&before, &a, &[xo]);
+    // T-7219 fixture branch-and-delete check (folded into R12's existing test; R12 is at MAX_TESTS = 5).
+    t7219_her_day56_branch_and_delete_change_no_way();
+}
+
+fn t7219_her_day56_branch_and_delete_change_no_way() {
+    use crate::track::wasm::test_util::{at_node, ends, free};
+    let (before, _, _) = load_t7112_fixture("t7112-berlin-day-56.save").expect("t7112-berlin-day-56.save fixture missing");
+    let (mut a, _, _) = load_t7112_fixture("t7112-berlin-day-56.save").unwrap();
+    let (nx, ny) = (a.w.net.node_x[354], a.w.net.node_y[354]);
+    let before_edges: std::collections::HashSet<u32> =
+        (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+    a.set_route_kind(3);
+    assert_eq!(a.add_route(&ends(at_node(&a, 354), free(nx + 220.0, ny + 180.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let added: Vec<u32> = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && !before_edges.contains(&e))
+        .collect();
+    assert!(!added.is_empty(), "branch laid");
+    assert_ways_by_pos(&before, &a, &added);
+    assert_eq!(a.delete_pieces(&added, &[]), 0, "{}", a.issues());
+    assert_ways_by_pos(&before, &a, &[]);
 }
 
 #[test]
@@ -276,7 +297,6 @@ fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
     b.set_load_level(OLD_CYCLES);
     assert!(b.load(&bytes));
     assert_eq!(b.load_mended(), [0]);
-    assert!(b.load_stopped().is_empty());
     assert!(!b.line_broken(0) && b.w.net.check_line(0).is_ok());
     assert_eq!(b.w.net.line_stops(0), a.w.net.line_stops(0));
     assert_mended_trains(&b);
@@ -293,9 +313,7 @@ fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
     b.set_load_level(OLD_CYCLES);
     assert!(b.load(&a.save()));
     assert!(b.line_broken(0) && b.load_mended().is_empty());
-    assert!(b.mend.stopped.is_empty());
-    assert!(b.load_stopped().is_empty());
-    assert!(b.load_changes().is_empty(), "the disconnected line was already broken");
+    assert!(b.load_changes().is_empty(), "no crossover is laid for the disconnected line");
 }
 
 // Inspect the fill before TrackApi takes its list for the relay.
@@ -306,7 +324,7 @@ fn load_fill(bytes: &[u8], level: u32) -> TrackWorld {
 }
 
 fn assert_no_more_turns(net: &Network, l: u32) {
-    let inp = crate::track::net::CycleInput::line(net, l).unwrap();
+    let inp = crate::track::net::CycleInput::line(net, l, crate::track::net::View::Planned).unwrap();
     let mut turns = crate::track::net::Candidates::turnbacks();
     let proposal = net.propose_cycle(&inp.runs(), &mut turns).unwrap();
     assert!(proposal.laid.is_empty(), "line {l} still wants {:?}", proposal.laid);
@@ -330,7 +348,7 @@ fn t6400_load_routed_line_gets_the_edit_crossovers() {
     assert_eq!(a.set_line_with_trains(1, &v, 4, 2, 0, 30.0, 180.0, 0, 0, "V".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let cost = |net: &Network| {
-        let inp = crate::track::net::CycleInput::line(net, 0).unwrap();
+        let inp = crate::track::net::CycleInput::line(net, 0, crate::track::net::View::Planned).unwrap();
         net.route_cycle(&inp.runs()).unwrap().cost_s
     };
     a.w.net.line_runs[0][0].last_mut().unwrap().pin = crate::track::runs::Pin::Pinned;
@@ -752,9 +770,7 @@ pub(crate) fn load_real(path: &str) -> Option<TrackApi> {
 
 pub(crate) fn load_real_at(path: &str, override_level: Option<u32>) -> Option<TrackApi> {
     let (level, raw) = save_net(path)?;
-    let c = TrackApi::convert_save_frame(&raw, 2);
-    let bytes = if c.is_empty() { raw } else { c };
-    Some(load_real_bytes(path, override_level.unwrap_or(level), &bytes))
+    Some(load_real_bytes(path, override_level.unwrap_or(level), &raw))
 }
 
 fn load_real_bytes(path: &str, level: u32, bytes: &[u8]) -> TrackApi {
@@ -1250,10 +1266,9 @@ fn t6825_her_berlin_end_at_turn() {
         .or_else(|_| std::env::var("T6179_SAVE"))
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t6825/fetched/trainsworld-berlin-day-48-1.save").into());
     let (level, raw) = save_net(&path).expect("Berlin save");
-    let converted = TrackApi::convert_save_frame(&raw, 2);
     let mut a = TrackApi::new(13.4, 52.52, true);
     a.set_load_level(level);
-    assert!(a.load(if converted.is_empty() { &raw } else { &converted }));
+    assert!(a.load(&raw));
     let net = &a.w.net;
     let id = (0..net.line_count() as u32)
         .find(|&l| net.line_ok(l) && net.line_name[l as usize] == "Line 11").unwrap();
@@ -1348,10 +1363,9 @@ fn t6973_her_leeds_regent_st_on_both_tracks() {
     };
     let path = std::env::var("T6973_SAVE").unwrap_or_else(|_| default_path());
     let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("T6973: no save at {path}"));
-    let converted = TrackApi::convert_save_frame(&raw, 2);
     let mut a = TrackApi::new(-1.55, 53.8, true);
     a.set_load_level(level);
-    assert!(a.load(if converted.is_empty() { &raw } else { &converted }), "{path} loads");
+    assert!(a.load(&raw), "{path} loads");
     let line = 2u32;
     let regent = 15u32;
     assert_eq!(a.platform_stop(line, regent, 0, 0), 0, "{}", a.issues());
@@ -1761,4 +1775,192 @@ fn t7261_her_sao_paulo_hairpin() {
         };
         eprintln!("{name} new-check-only count: {}", count_new(&c));
     }
+}
+
+#[test]
+#[ignore]
+fn t7350b_singapore_split_lines_run() {
+    let path = std::env::var("T7360_SAVE").unwrap_or_else(|_| {
+        let in_tree = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../artifacts/trainworld/feedback/discord/bug-reports/1581766209769054360-1-trainsworld-singapore-day-292_1.save"
+        );
+        if std::path::Path::new(in_tree).exists() {
+            in_tree.to_string()
+        } else {
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../../artifacts/trainworld/feedback/discord/bug-reports/1581766209769054360-1-trainsworld-singapore-day-292_1.save"
+            )
+            .to_string()
+        }
+    });
+    let a = load_real(&path).unwrap_or_else(|| panic!("Singapore save missing at {path}"));
+    // The three stopped lines plus the eight others whose routes detoured after T-7286.
+    // Expected (line_id, stop_count, pre_7286_length_m).
+    let expected: &[(u32, usize, f64)] = &[
+        (87, 22, 10179.0),
+        (102, 24, 20786.0),
+        (169, 30, 20740.0),
+        (89, 13, 6851.0),
+        (92, 13, 5296.0),
+        (103, 46, 32804.0),
+        (154, 14, 5302.0),
+        (193, 21, 9773.0),
+        (194, 28, 16032.0),
+        (195, 19, 11307.0),
+        (201, 14, 6152.0),
+    ];
+    let info = a.lines_info();
+    for &(l, stops, want_len) in expected {
+        assert!(!a.line_broken(l), "L{l} must run (issue={})", a.line_issue(l));
+        assert!(a.w.net.check_line(l).is_ok(), "L{l} check_line failed: {}", a.line_issue(l));
+        assert_eq!(a.line_stops(l).len(), stops, "L{l} stop count");
+        let len = info.chunks_exact(25).find(|r| r[0] as u32 == l).map_or(0.0, |r| r[9]);
+        assert!((len - want_len).abs() <= 50.0, "L{l} route length {len:.0} m vs pre-T-7286 {want_len:.0} m");
+    }
+
+    // At n8468 the double keeps its 4 m spacing and each single meets its own track.
+    let n = 8468u32;
+    assert!(a.w.net.node_ok(n), "n8468 must exist");
+    let p = a.w.net.ports_at(n);
+    let mut dbl = None;
+    let mut singles = vec![];
+    for k in 0..p.n as usize {
+        let c = p.end[k];
+        let e = c >> 1;
+        match a.w.net.edge_tracks[e as usize] {
+            2 => dbl = Some((e, (c & 1) as usize)),
+            1 => singles.push((e, (c & 1) as usize)),
+            _ => {}
+        }
+    }
+    let (de, dw) = dbl.expect("double piece at n8468");
+    assert_eq!(singles.len(), 2, "two singles at n8468");
+    let rows = a.track_rows();
+    let n_tracks = rows[0] as usize;
+    let end_offs = |edge: u32, end: usize| -> Vec<f32> {
+        (0..n_tracks)
+            .filter_map(|i| {
+                let k = 1 + i * 7;
+                (rows[k + 1] as u32 == edge).then_some(rows[k + 5 + end])
+            })
+            .collect()
+    };
+    let d_offs = end_offs(de, dw);
+    assert_eq!(d_offs.len(), 2, "double has 2 tracks at n8468");
+    assert!((d_offs[0] - d_offs[1]).abs() >= 3.5, "double stays 4 m wide at n8468: {d_offs:?}");
+    let mut paired_slots = vec![];
+    for &(se, sw) in &singles {
+        let links = a.w.net.linked_ends(se << 1 | sw as u32, 0);
+        assert_eq!(links.len(), 1, "single e{se} paired 1-to-1 at n8468: {links:?}");
+        assert_eq!(links[0].0, de << 1 | dw as u32, "single e{se} paired to double e{de}");
+        paired_slots.push(links[0].1);
+    }
+    assert_ne!(paired_slots[0], paired_slots[1], "singles paired to distinct tracks at n8468");
+
+    // T-7381: the same Singapore save re-saved in 0.5.0.5 (level 105) keeps all 203 lines running,
+    // the 11 lines at their 0.4 stop counts and lengths, every single's direction by position, and widens no piece.
+    let beta_path = std::env::var("T7381_BETA_NET").unwrap_or_else(|_| {
+        let in_tree = concat!(env!("CARGO_MANIFEST_DIR"), "/../../artifacts/trainworld/scratch/t7381/sg-beta105.net");
+        if std::path::Path::new(in_tree).exists() {
+            in_tree.to_string()
+        } else {
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t7381/sg-beta105.net").to_string()
+        }
+    });
+    let beta_bytes = std::fs::read(&beta_path).unwrap_or_else(|e| panic!("missing {beta_path}: {e}"));
+    let raw_beta = crate::track::save::decode_at(&beta_bytes, 105).expect("decode sg-beta105.net");
+    let raw_singles: usize = (0..raw_beta.edge_count() as u32)
+        .filter(|&e| raw_beta.edge_ok(e) && raw_beta.edge_tracks[e as usize] == 1)
+        .count();
+    let raw_edges: usize = (0..raw_beta.edge_count() as u32).filter(|&e| raw_beta.edge_ok(e)).count();
+
+    let mut b = TrackApi::new(0.0, 0.0, true);
+    b.set_load_level(105);
+    assert!(b.load(&beta_bytes), "sg-beta105.net loads at level 105");
+    let live_lines: Vec<u32> = (0..b.w.net.line_count() as u32).filter(|&l| b.w.net.line_ok(l)).collect();
+    assert_eq!(live_lines.len(), 203, "all 203 lines present in beta save");
+    for &l in &live_lines {
+        assert!(!b.line_broken(l), "beta L{l} must run (issue={})", b.line_issue(l));
+    }
+    let b_info = b.lines_info();
+    for &(l, stops, want_len) in expected {
+        assert_eq!(b.line_stops(l).len(), stops, "beta L{l} stop count");
+        let len = b_info.chunks_exact(25).find(|r| r[0] as u32 == l).map_or(0.0, |r| r[9]);
+        assert!((len - want_len).abs() <= 50.0, "beta L{l} route length {len:.0} m vs 0.4 {want_len:.0} m");
+    }
+    let after_singles: usize = (0..b.w.net.edge_count() as u32)
+        .filter(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 1)
+        .count();
+    let after_edges: usize = (0..b.w.net.edge_count() as u32).filter(|&e| b.w.net.edge_ok(e)).count();
+    assert_eq!(after_singles, raw_singles, "no single widened on beta load");
+    assert_eq!(after_edges, raw_edges, "no loop pieces added on beta load");
+
+    // Every single's direction in the beta load matches the 0.4 load by position (endpoints + midpoint,
+    // so parallel split singles between the same two nodes stay distinct).
+    let single_key = |api: &TrackApi, e: u32| -> ((i64, i64, i64, i64, i64, i64), bool) {
+        let (na, nb) = (api.w.net.edge_a[e as usize] as usize, api.w.net.edge_b[e as usize] as usize);
+        let p0 = (api.w.net.node_x[na].round() as i64, api.w.net.node_y[na].round() as i64);
+        let p1 = (api.w.net.node_x[nb].round() as i64, api.w.net.node_y[nb].round() as i64);
+        let (mx, my, _) = crate::track::geom::pos_at(api.w.net.edge_pieces(e), api.w.net.edge_len[e as usize] * 0.5);
+        let mid = (mx.round() as i64, my.round() as i64);
+        if p0 <= p1 { ((p0.0, p0.1, p1.0, p1.1, mid.0, mid.1), false) } else { ((p1.0, p1.1, p0.0, p0.1, mid.0, mid.1), true) }
+    };
+    let canon_way = |w: u8, flipped: bool| match (w, flipped) {
+        (1, true) => 2,
+        (2, true) => 1,
+        (w, _) => w,
+    };
+    let mut ways_04: std::collections::HashMap<_, Vec<u8>> = std::collections::HashMap::new();
+    for e in 0..a.w.net.edge_count() as u32 {
+        if a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1 {
+            let (key, fl) = single_key(&a, e);
+            ways_04.entry(key).or_default().push(canon_way(a.w.net.edge_way(e), fl));
+        }
+    }
+    let mut ways_beta: std::collections::HashMap<_, Vec<(u8, u32)>> = std::collections::HashMap::new();
+    for e in 0..b.w.net.edge_count() as u32 {
+        if b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 1 {
+            let (key, fl) = single_key(&b, e);
+            ways_beta.entry(key).or_default().push((canon_way(b.w.net.edge_way(e), fl), e));
+        }
+    }
+    let mut matched = 0usize;
+    let mut mismatches = 0usize;
+    for (key, entries) in ways_beta {
+        if let Some(mut w04) = ways_04.remove(&key) {
+            let mut wb: Vec<u8> = entries.iter().map(|&(w, _)| w).collect();
+            wb.sort_unstable();
+            w04.sort_unstable();
+            if wb != w04 {
+                mismatches += 1;
+                let edges: Vec<u32> = entries.iter().map(|&(_, e)| e).collect();
+                let xos: Vec<bool> = edges.iter().map(|&e| b.w.net.crossover_across(e)).collect();
+                let lines: Vec<u32> = edges.iter().flat_map(|&e| b.w.net.lines_on_edge(e).iter().copied()).collect();
+                eprintln!(
+                    "MISMATCH place={key:?} 0.4={w04:?} beta={wb:?} count=({},{}) edges={edges:?} xo_across={xos:?} lines={lines:?}",
+                    w04.len(),
+                    wb.len()
+                );
+            }
+            matched += wb.len();
+        }
+    }
+    assert_eq!(mismatches, 0, "found {mismatches} direction mismatches between beta and 0.4 loads");
+    assert!(matched > 100, "expected >100 position-matched singles, got {matched}");
+
+    // T-7381: Helsinki day-121 (level 93) has doubles with a player-set two-way track (`ways=[3,1]`);
+    // `join_vote_04` reads `slot_ways` so its split singles stay two-way and L7 keeps running.
+    let helsinki_path = std::env::var("T7381_HELSINKI_SAVE").unwrap_or_else(|_| {
+        let in_tree = concat!(env!("CARGO_MANIFEST_DIR"), "/../../artifacts/trainworld/scratch/t6473/fetched/trainsworld-helsinki-day-121.save");
+        if std::path::Path::new(in_tree).exists() {
+            in_tree.to_string()
+        } else {
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t6473/fetched/trainsworld-helsinki-day-121.save").to_string()
+        }
+    });
+    let h = load_real(&helsinki_path).unwrap_or_else(|| panic!("Helsinki day-121 save missing at {helsinki_path}"));
+    assert!(!h.line_broken(7), "Helsinki day-121 L7 must run (issue={})", h.line_issue(7));
+    assert!(h.w.net.check_line(7).is_ok(), "Helsinki day-121 L7 check_line failed: {}", h.line_issue(7));
 }

@@ -56,6 +56,7 @@ RAW = ROOT / "data/raw/worldplan"
 WORK = ROOT / "data/built/worldplan"  # costly to make again: kept out of data/work (T-5725)
 PACKS = ROOT / "data/packs"
 OUT = ROOT / "pipeline/world_plan.json"
+STATE = WORK / "state.pkl"  # the plan's units and their shares (world_plan.py build, refill)
 UCDB_LAYER = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
 
 
@@ -91,7 +92,8 @@ UNIT_SHARE = 0.5         # a unit is in when this share of its people live insid
 FUA_SHARE = 0.5          # a FUA joins an urban centre holding this share of its people
 MEDIAN_UNIT = 20_000     # the finest level where the median person's unit has this many people
 GAP_MIN_KM2 = 5.0        # land of the country no unit covers, from this size, joins a unit (T-897)
-GB_CACHE = "t6853"     # bump when gb_units' rules change: the cache beside each file is then rebuilt
+GB_CACHE = "t6853"     # bump when gb_units' rules change: the cache beside each file is then rebuilt, and the plan
+                       # state refused until `world_plan.py refill` (T-7282)
 FAR_PART_KM = 50.0
 ABSORB_STEP_M = 500.0    # spacing of the boundary points the nearest unit is found from
 NUTS_STRAY_KM = 20.0
@@ -597,13 +599,18 @@ class Unit:
         self.pop, self.px, self.share, self.pshare = 0.0, None, {}, {}
 
 
-def load_state():
-    """Load data/built/worldplan/state.pkl regardless of which module pickled Unit."""
+def load_state(check=True):
+    """Load the plan state (STATE, read at call time so a driver can point it at a scratch copy) regardless of which
+    module pickled Unit; `check`: refuse a state gap-filled under another GB_CACHE than the code's (T-7282)."""
     class Here(pickle.Unpickler):
         def find_class(self, mod, name):
             return Unit if name == "Unit" else super().find_class(mod, name)
-    with open(WORK / "state.pkl", "rb") as f:
-        return Here(f).load()
+    with open(STATE, "rb") as f:
+        st = Here(f).load()
+    if check and st.get("gb_cache") != GB_CACHE:
+        raise SystemExit(f"plan state {STATE} filled under {st.get('gb_cache')}, code is {GB_CACHE}: "
+                         f"run pipeline/world_plan.py refill")
+    return st
 
 
 def gb_level(meta, iso, adm):
@@ -775,9 +782,7 @@ def state_lost(st, iso, have, pop=None):
 @lru_cache(maxsize=4)
 def state_units(iso):
     """[(unit id, name, Mollweide geometry)] of the plan state's units of a country (state.pkl, on the
-    de facto lines): the units a `plan_units` rule zones on (T-1191), so its rows build on them too
-    (T-1239: Canada's geoBoundaries read afresh puts the Great Lakes into shore units, and fill_gaps
-    on it took over 90 minutes a row)."""
+    de facto lines): the units a `plan_units` rule zones on (T-1191), so its rows build on them too."""
     return units_of_state(load_state(), iso)
 
 
@@ -866,6 +871,110 @@ def fill_gaps(iso, units):
         uid, name, g = out[k]
         out[k] = (uid, name, polygonal(unite([g] + [p.buffer(1) for p in ps])))
     return out
+
+
+MOVED_KM2 = 0.05  # a refilled unit closer than this to its stored shape differs by glue buffers and rounding only
+_POP = []
+
+
+def _utf8_output():
+    """A pool worker's stdout and stderr as utf-8: a spawned worker doesn't inherit its parent's reconfigure, and a
+    redirected log is cp1252 on Windows, which unit names in log lines break."""
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    sys.stderr.reconfigure(encoding="utf-8")
+
+
+def _refill_country(task):
+    """(iso, {unit id: (WKB, people, pixels or None)} of the units whose shape moved, log line): one country's refill."""
+    iso, src, stored, need, near_px = task
+    t0 = datetime.now()
+    if not _POP:
+        _POP.append(Pop())
+    pop = _POP[0]
+    pop.cache.clear()
+    drawn = {}
+    for adm, url in src["urls"].items():
+        drawn.update((uid, g) for uid, _, g in gb_file_units(iso, adm, pop, url=url))
+    old = {uid: shapely.from_wkb(g) for uid, _, g in stored}
+    # a unit the file gives another side or never drew (a hand unit) stays as stored and out of the fill, as
+    # country_units leaves given units out of it; the rest cut back to their outlines, keeping the state's own cuts
+    cut = []
+    for uid, name, _ in stored:
+        if uid in drawn and old[uid] is not None and not old[uid].is_empty:
+            c = polygonal(overlay(old[uid], "intersection", drawn[uid]))
+            if not c.is_empty:
+                cut.append((uid, name, c))
+    # the file's units the state lacks are land, not gap: after the state's own, which so win shared border points
+    lost = state_lost({"sources": {iso: src}}, iso, cut, pop)
+    new = {uid: g for uid, _, g in absorb(iso, fill_gaps(iso, cut + lost))}
+    tree = STRtree([shapely.from_wkb(g) for g in need]) if need else None
+    out, moved, big, people = {}, 0.0, 0, 0.0
+    for uid, _, _ in cut:
+        g, was = new.get(uid), old[uid]
+        if g is None:  # ABSORB's own name: absorbed, as gb_units would
+            continue
+        gone = overlay(was, "difference", g.buffer(5))
+        got = overlay(g, "difference", was.buffer(5))
+        km2 = (gone.area + got.area) / 1e6
+        if km2 < MOVED_KM2:
+            continue
+        x, y, p = pop.inside(g)
+        px = (x, y, p) if uid in near_px or (tree is not None and len(tree.query(g, predicate="intersects"))) else None
+        out[uid] = (shapely.to_wkb(g), float(p.sum()), px)
+        moved += km2
+        big += km2 >= 5
+        people += float(pop.inside(gone)[2].sum()) if not gone.is_empty else 0.0
+    secs = (datetime.now() - t0).total_seconds()
+    return iso, out, (f"  {iso}: {len(stored)} units, {len(out)} moved ({big} by 5+ km2, {moved:,.0f} km2), "
+                      f"{people:,.0f} people off their unit, {secs:.0f} s")
+
+
+def refill_state(st, jobs=1):
+    """Plan state `st`'s geoBoundaries units gap-filled again by today's fill_gaps (ABSORB after it, as gb_units), each
+    stored unit first cut back to its drawn outline, as a fresh state would hold them (T-7282: the 12-08 state gave
+    Canada's 49th-parallel strip whole to Cardston County and Lake Ontario to Prince Edward County). The units whose
+    shape moved get their people and pixels again; returns them, for world_plan to redo their shares. Stamps
+    `st["gb_cache"]`, which load_state checks."""
+    from multiprocessing import Pool, TimeoutError
+    by = collections.defaultdict(list)
+    for u in st["units"]:
+        by[u.iso].append(u)
+    ptree = STRtree([q["geom"] for q in st["packs"].values()])
+    pgeoms = [q["geom"] for q in st["packs"].values()]
+    tasks = []
+    for iso, src in st["sources"].items():
+        if src.get("kind") != "geoBoundaries" or not by[iso]:
+            continue
+        us = by[iso]
+        if len({u.id for u in us}) < len(us):  # the fill's results are matched back by id
+            raise SystemExit(f"refill: {iso}'s plan state units repeat an id")
+        box = shapely.box(*shapely.total_bounds([u.geom for u in us]))
+        # build()'s `need`: a unit touching a metro area or pack of its country keeps its pixels
+        need = [shapely.to_wkb(m["area"]) for m in st["ms"] if iso in m["countries"]]
+        need += [shapely.to_wkb(pgeoms[i]) for i in ptree.query(box, predicate="intersects")]
+        tasks.append((iso, src, [(u.id, u.name, shapely.to_wkb(u.geom)) for u in us], need,
+                      {u.id for u in us if u.px is not None}))
+    tasks.sort(key=lambda t: -len(t[2]))  # the big countries first, so no worker is left with one at the end
+    log(f"refill: {len(tasks)} geoBoundaries countries, {sum(len(t[2]) for t in tasks):,} units, {jobs} jobs")
+    t0 = datetime.now()
+    changed = []
+    with Pool(jobs, initializer=_utf8_output) as pool:
+        it, n = pool.imap_unordered(_refill_country, tasks), 0
+        while n < len(tasks):
+            try:
+                iso, out, line = it.next(timeout=60)
+            except TimeoutError:
+                log(f"  refill: {n}/{len(tasks)} countries, {(datetime.now() - t0).total_seconds() / 60:.0f} min")
+                continue
+            n += 1
+            for u in by[iso]:
+                if u.id in out:
+                    g, u.pop, u.px = out[u.id]
+                    u.geom = shapely.from_wkb(g)
+                    changed.append(u)
+            log(f"{line} ({n}/{len(tasks)}, {(datetime.now() - t0).total_seconds() / 60:.0f} min)")
+    st["gb_cache"] = GB_CACHE
+    return changed
 
 
 def assign_pixels(units, x, y, p):

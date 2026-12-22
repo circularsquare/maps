@@ -1,8 +1,7 @@
 //! In-flight train continuity across edits, eras, shifts, pruning, and binary era serialization.
 
-use super::check;
 use super::lattice::{Cal, Hours, Lattice};
-use super::{LineSvc, Run, Service};
+use super::{Run, Service};
 use crate::track::moves::Moves;
 use crate::track::net::{Network, PathEntry};
 use crate::track::params::*;
@@ -66,25 +65,6 @@ fn train_key(r: &Run, p: &Profile) -> u64 {
     bits.chain(r.segs.iter().map(|&x| x.raw() as u64)).fold(0xcbf2_9ce4_8422_2325, |h, x| (h ^ x).wrapping_mul(0x100_0000_01b3))
 }
 
-/// T-4133: `train_key` once per line, run, slot and variant (per line, the few it has).
-struct TrainKeys(Vec<Vec<([u8; 3], u64)>>);
-
-impl TrainKeys {
-    fn new(lines: usize) -> TrainKeys {
-        TrainKeys(vec![vec![]; lines])
-    }
-    fn of(&mut self, ls: &LineSvc, l: u32, run: u8, level: u8, var: u8) -> u64 {
-        let v = &mut self.0[l as usize];
-        let at = [run, level, var];
-        if let Some(&(_, k)) = v.iter().find(|x| x.0 == at) {
-            return k;
-        }
-        let k = train_key(&ls.runs[run as usize], ls.prof_of(run as usize, level as usize, var));
-        v.push((at, k));
-        k
-    }
-}
-
 /// Where offset `s` is on a run's path, as `InFlight::at` keeps it.
 pub(crate) fn ground_at(net: &Network, r: &Run, s: f64) -> Option<Place> {
     if r.segs.is_empty() {
@@ -117,16 +97,15 @@ pub(crate) fn offset_at(net: &Network, r: &Run, at: Place) -> Option<f64> {
     Some(s.min(r.node_s[next]).max(r.seg_off[i]))
 }
 
-/// The service as an edit found it (`Service::before_edit`, then `note_changes`).
+/// The service as an edit found it (`Service::before_edit`, then `note_changes`): one row per line
+/// read, its in-flight trains grouped by line, and (for whole-save reads) the `changed` cursor.
 #[derive(Clone, Debug, Default)]
 pub struct Before {
-    lat: Vec<Option<Lattice>>,
-    moves: Vec<Moves>,
+    lines: Vec<(usize, Option<Lattice>, Moves, [f64; 2 * SLOTS])>,
     flight: Vec<InFlight>,
-    lens: Vec<[f64; 2 * SLOTS]>,
-    /// T-4133: how many lines `changed` held: what the edit notes after this is what it touched
-    /// (`Service::touched_since`).
-    noted: usize,
+    /// T-4133: `Some(noted)` on whole-save reads (`lines: None`), so `note_changes` skips shifts
+    /// for lines neither noted nor reshaped (`Service::touched_since`).
+    noted: Option<usize>,
 }
 
 /// The earliest time a profile's train has reached `s` (it never goes back), within `[0, dur]`.
@@ -172,52 +151,98 @@ pub(super) const ERA_LOOKBACK_S: f64 = 4.0 * 3600.0;
 const ERA_AHEAD_S: f64 = 3600.0;
 
 impl Service {
-    /// Every line's pattern and every train running at `now`, before an edit (`note_changes`
-    /// after it).
-    pub fn before_edit(&self, net: &Network, now: f64) -> Before {
-        #[cfg(not(target_arch = "wasm32"))]
-        let t0 = std::time::Instant::now();
-        let lat = (0..self.lines.len()).map(|l| self.lattice(net, l)).collect();
-        let mut flight = vec![];
-        if now.is_finite() {
-            let mut keys = TrainKeys::new(self.lines.len());
-            for t in self.trips(net, now, now + 1e-3) {
-                let ls = &self.lines[t.line as usize];
-                let p = ls.prof_of(t.run as usize, t.level as usize, t.var);
-                let key = keys.of(ls, t.line, t.run, t.level, t.var);
-                let tau = now - t.draw;
-                if tau < 0.0 {
-                    continue;
-                }
-                if tau >= p.duration {
-                    // standing at the terminal: as long again after the new profile's arrival
-                    flight.push(InFlight { line: t.line, run: t.run, level: t.level, var: t.var, dep: t.dep, s: f64::INFINITY, stopped_left: Some(tau - p.duration), at: None, key });
-                    continue;
-                }
-                let (s, v) = profile::state_at(&p.phases, tau);
-                let stopped_left = (v < 0.01).then(|| time_reaching(&p.phases, p.duration, s + 0.05) - tau);
-                let at = ground_at(net, &ls.runs[t.run as usize], s);
-                flight.push(InFlight { line: t.line, run: t.run, level: t.level, var: t.var, dep: t.dep, s, stopped_left, at, key });
-            }
+    fn read_line_before(
+        &self,
+        net: &Network,
+        now: f64,
+        l: usize,
+        buf: &mut Vec<super::Trip>,
+        trips: &mut Vec<super::Trip>,
+        keys: &mut Vec<([u8; 3], u64)>,
+        out_lines: &mut Vec<(usize, Option<Lattice>, Moves, [f64; 2 * SLOTS])>,
+        flight: &mut Vec<InFlight>,
+    ) {
+        if l >= self.lines.len() || l >= net.line_tph.len() {
+            out_lines.push((l, None, Moves::default(), [0.0; 2 * SLOTS]));
+            return;
         }
-        let lens = (0..self.lines.len()).map(|l| self.trip_lens(net, l)).collect();
-        #[cfg(not(target_arch = "wasm32"))]
-        check::before(t0, flight.len());
-        let moves = (0..self.lines.len()).map(|l| self.moves_of(l)).collect();
-        Before { lat, moves, flight, lens, noted: self.changed.len() }
+        out_lines.push((l, self.lattice(net, l), self.moves_of(l), self.trip_lens(net, l)));
+        if !now.is_finite() {
+            return;
+        }
+        trips.clear();
+        self.line_window(net, l, now, now + 1e-3, buf, trips);
+        if trips.is_empty() {
+            return;
+        }
+        trips.sort_by(|a, b| a.draw.total_cmp(&b.draw).then(a.run.cmp(&b.run)));
+        keys.clear();
+        let ls = &self.lines[l];
+        for t in trips.iter() {
+            let p = ls.prof_of(t.run as usize, t.level as usize, t.var);
+            let at_key = [t.run, t.level, t.var];
+            let key = match keys.iter().find(|x| x.0 == at_key) {
+                Some(&(_, k)) => k,
+                None => {
+                    let k = train_key(&ls.runs[t.run as usize], p);
+                    keys.push((at_key, k));
+                    k
+                }
+            };
+            let tau = now - t.draw;
+            if tau < 0.0 {
+                continue;
+            }
+            if tau >= p.duration {
+                // standing at the terminal: as long again after the new profile's arrival
+                flight.push(InFlight { line: t.line, run: t.run, level: t.level, var: t.var, dep: t.dep, s: f64::INFINITY, stopped_left: Some(tau - p.duration), at: None, key });
+                continue;
+            }
+            let (s, v) = profile::state_at(&p.phases, tau);
+            let stopped_left = (v < 0.01).then(|| time_reaching(&p.phases, p.duration, s + 0.05) - tau);
+            let at = ground_at(net, &ls.runs[t.run as usize], s);
+            flight.push(InFlight { line: t.line, run: t.run, level: t.level, var: t.var, dep: t.dep, s, stopped_left, at, key });
+        }
     }
 
-    /// T-4133: per line, whether the edit since `before` noted it (`note_changed`: rebuilt,
+    /// Each line's pattern, trip lengths, moves, and trains running at `now`, read line by line
+    /// (`note_changes` after). `lines: None` reads every line; `Some(ids)` reads only `ids` (T-7316).
+    pub fn before_edit(&self, net: &Network, now: f64, lines: Option<&[usize]>) -> Before {
+        let mut buf = vec![];
+        let mut trips = vec![];
+        let mut keys = vec![];
+        let mut flight = vec![];
+        match lines {
+            Some(ids) => {
+                #[cfg(test)]
+                crate::track::scans::count("eras.before_lines", ids.len());
+                let mut out_lines = Vec::with_capacity(ids.len());
+                for &l in ids {
+                    self.read_line_before(net, now, l, &mut buf, &mut trips, &mut keys, &mut out_lines, &mut flight);
+                }
+                Before { lines: out_lines, flight, noted: None }
+            }
+            None => {
+                let mut out_lines = Vec::with_capacity(self.lines.len());
+                for l in 0..self.lines.len() {
+                    self.read_line_before(net, now, l, &mut buf, &mut trips, &mut keys, &mut out_lines, &mut flight);
+                }
+                Before { lines: out_lines, flight, noted: Some(self.changed.len()) }
+            }
+        }
+    }
+
+    /// T-4133: per line, whether the edit since `noted` noted it (`note_changed`: rebuilt,
     /// rescheduled, its profiles recomputed or its variants moved by `timing::retime`, or the net
     /// changed under it): what the clock worker reads again. A line it did not note runs the
     /// profiles and variants it ran, so its trains stand where they were.
-    fn touched_since(&self, before: &Before) -> Vec<bool> {
+    fn touched_since(&self, noted: usize) -> Vec<bool> {
         let n = self.lines.len();
-        if self.changed_all || self.changed.len() < before.noted {
+        if self.changed_all || self.changed.len() < noted {
             return vec![true; n];
         }
         let mut on = vec![false; n];
-        for &l in &self.changed[before.noted..] {
+        for &l in &self.changed[noted..] {
             if let Some(x) = on.get_mut(l as usize) {
                 *x = true;
             }
@@ -225,10 +250,49 @@ impl Service {
         on
     }
 
-    /// A line's trip lengths (run, turnaround and `end_wait`) per run and slot.
+    /// A line's trip lengths (run, turnaround and stored overtake wait) per run and slot.
     fn trip_lens(&self, net: &Network, l: usize) -> [f64; 2 * SLOTS] {
         let ls = &self.lines[l];
         std::array::from_fn(|k| if ls.ok && l < net.line_count() && net.slot_worked(k % SLOTS) { ls.trip_len_var(net, l as u32, k / SLOTS, k % SLOTS, 0) } else { 0.0 })
+    }
+
+    /// Push an era for line `l` when its pattern, trip lengths, or moves changed; returns whether it changed.
+    #[allow(clippy::too_many_arguments)]
+    fn note_line_era(
+        &mut self,
+        net: &Network,
+        now: f64,
+        l: usize,
+        was_lat: Option<&Lattice>,
+        was_moves: Option<&Moves>,
+        was_lens: Option<&[f64; 2 * SLOTS]>,
+        flight: &[InFlight],
+    ) -> bool {
+        let Some(after) = self.lattice(net, l) else {
+            self.eras[l].clear();
+            self.shifts[l].clear();
+            return false;
+        };
+        let was = was_lat.cloned().unwrap_or(Lattice::NONE);
+        let lens = self.trip_lens(net, l);
+        let reshaped = was_lens.is_some_and(|b| b.iter().zip(&lens).any(|(x, y)| (x - y).abs() > 1e-6));
+        // T-4545: a move edit is a service edit with the edit lead as a new pattern is: the trains running carry on, so
+        // the line's moves from before the edit stay with an era
+        let removed = was_moves.is_some_and(|b| *b != self.moves_of(l));
+        let changed = was != after || reshaped || removed;
+        let v = &mut self.eras[l];
+        match v.last() {
+            // a change at the same instant: the pattern before the instant stands for
+            // everything before it
+            Some(e) if e.until >= now => {}
+            _ if changed => {
+                let drawn = flight.iter().filter(|f| f.line as usize == l).map(|f| (f.run, f.dep)).collect();
+                let vars = flight.iter().filter(|f| f.line as usize == l && f.var > 0).map(|f| (f.run, f.dep, f.var)).collect();
+                v.push(Era { until: now, lat: was, moves: was_moves.cloned().unwrap_or_default(), drawn, vars })
+            }
+            _ => {}
+        }
+        changed
     }
 
     /// After an edit at game time `now` (T-206): a running line whose pattern changed keeps its
@@ -240,63 +304,54 @@ impl Service {
         if !now.is_finite() {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        let (t0, shadow) = (std::time::Instant::now(), check::shadow(self));
-        // T-4133: the trains to move again: those of lines the edit touched or whose pattern moved
-        let mut moved = if check::full() { vec![true; self.lines.len()] } else { self.touched_since(before) };
-        // (a line noted is often one a settle scheduled again as it was: `train_key` below finds its
-        // trains unchanged)
+        // T-4133: on whole-save reads, only lines the edit noted or whose pattern moved need shifts.
+        let mut moved = before.noted.map(|n| self.touched_since(n));
         self.eras.resize(self.lines.len(), vec![]);
         self.shifts.resize(self.lines.len(), vec![]);
-        for l in 0..self.lines.len() {
-            let Some(after) = self.lattice(net, l) else {
-                self.eras[l].clear();
-                self.shifts[l].clear();
-                continue;
-            };
-            let was = before.lat.get(l).cloned().flatten().unwrap_or(Lattice::NONE);
-            let lens = self.trip_lens(net, l);
-            let reshaped = before.lens.get(l).is_some_and(|b| b.iter().zip(&lens).any(|(x, y)| (x - y).abs() > 1e-6));
-            // T-4545: a move edit is a service edit with the edit lead as a new pattern is: the trains running carry on, so
-            // the line's moves from before the edit stay with an era
-            let removed = before.moves.get(l).is_some_and(|b| *b != self.moves_of(l));
-            moved[l] |= was != after || reshaped || removed;
-            let v = &mut self.eras[l];
-            match v.last() {
-                // a change at the same instant: the pattern before the instant stands for
-                // everything before it
-                Some(e) if e.until >= now => {}
-                _ if was != after || reshaped || removed => {
-                    let drawn = before.flight.iter().filter(|f| f.line as usize == l).map(|f| (f.run, f.dep)).collect();
-                    let vars = before.flight.iter().filter(|f| f.line as usize == l && f.var > 0).map(|f| (f.run, f.dep, f.var)).collect();
-                    v.push(Era { until: now, lat: was, moves: before.moves.get(l).cloned().unwrap_or_default(), drawn, vars })
+        for (l, lat, moves, lens) in &before.lines {
+            if *l < self.lines.len() {
+                let c = self.note_line_era(net, now, *l, lat.as_ref(), Some(moves), Some(lens), &before.flight);
+                if let Some(m) = moved.as_mut() {
+                    m[*l] |= c;
                 }
-                _ => {}
             }
         }
-        let (full, mut keys) = (check::full(), TrainKeys::new(self.lines.len()));
-        #[cfg(not(target_arch = "wasm32"))]
-        let (mut walked, mut skip) = (0, u32::MAX);
-        for f in before.flight.iter().filter(|f| moved.get(f.line as usize).copied().unwrap_or(true)) {
+        if let Some(m) = moved.as_mut() {
+            for l in before.lines.len()..self.lines.len() {
+                m[l] |= self.note_line_era(net, now, l, None, None, None, &before.flight);
+            }
+        }
+        let mut cur_line = u32::MAX;
+        let mut keys: Vec<([u8; 3], u64)> = vec![];
+        for f in &before.flight {
             let l = f.line as usize;
+            if moved.as_ref().is_some_and(|m| !m.get(l).copied().unwrap_or(true)) {
+                continue;
+            }
             let Some(ls) = self.lines.get(l).filter(|ls| ls.running && l < net.line_count()) else { continue };
+            if f.line != cur_line {
+                keys.clear();
+                cur_line = f.line;
+            }
             // T-3346 stage 2: the timetable that departure runs now (after the eras above)
             let var = self.var_now(net, l, f.run as usize, f.dep);
             // T-4133: on the profile and run it had, a train stands where it was (moving it again
             // would only round its shift)
-            if !full && keys.of(ls, f.line, f.run, f.level, var) == f.key {
+            let at_key = [f.run, f.level, var];
+            let k = match keys.iter().find(|x| x.0 == at_key) {
+                Some(&(_, k)) => k,
+                None => {
+                    let k = train_key(&ls.runs[f.run as usize], ls.prof_of(f.run as usize, f.level as usize, var));
+                    keys.push((at_key, k));
+                    k
+                }
+            };
+            if k == f.key {
                 continue;
             }
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                if check::skip_line(&mut skip, f.line) {
-                    continue;
-                }
-                walked += 1;
-            }
             let p = ls.prof_of(f.run as usize, f.level as usize, var);
-            let moved = f.at.and_then(|a| offset_at(net, &ls.runs[f.run as usize], a));
-            let f = &InFlight { s: moved.unwrap_or(f.s), ..*f };
+            let moved_s = f.at.and_then(|a| offset_at(net, &ls.runs[f.run as usize], a));
+            let f = &InFlight { s: moved_s.unwrap_or(f.s), ..*f };
             let tau = match f.stopped_left {
                 Some(stood) if f.s.is_infinite() => p.duration + stood,
                 Some(left) => {
@@ -313,8 +368,6 @@ impl Service {
                 v.push((f.run, f.dep, by));
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        check::after(net, self, shadow, before, walked, now, t0);
     }
 
     /// Forget eras whose trains can no longer be drawn at `now`, or that lie more than an hour

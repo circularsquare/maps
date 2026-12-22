@@ -42,7 +42,7 @@ impl TrackApi {
         self.keep_stamps(a.now);
         a.out
     }
-    /// For the read that just took changed lines: [line, length, line_polylines_of(&[line])...] per listed line stamped then.
+    /// [line, length, line_polylines_of(&[line])...] for each stamped line returned by the take, including a whole read.
     pub fn take_stamped_rows(&mut self) -> Vec<f64> {
         std::mem::take(&mut self.stamped_rows)
     }
@@ -287,15 +287,24 @@ impl TrackApi {
     /// low, cars, path length m, round trip s x3, trains needed x3, delay s x3, dwell s,
     /// turnaround s, cars that fit, lap m, turning ends, total stop dwell s.
     pub fn lines_info(&self) -> Vec<f64> {
+        self.line_rows_for(0..self.w.net.line_count() as u32)
+    }
+    pub fn lines_info_of(&self, ids: &[u32]) -> Vec<f64> {
+        self.line_rows_for(ids.iter().copied())
+    }
+}
+
+impl TrackApi {
+    fn line_rows_for(&self, ids: impl Iterator<Item = u32>) -> Vec<f64> {
         let n = &self.w.net;
         let mut out = vec![];
-        for l in 0..n.line_count() as u32 {
+        for l in ids {
             if !n.line_ok(l) {
                 continue;
             }
             let start = out.len();
             let i = l as usize;
-            let svc = self.svc_any(l);
+            let svc = self.w.svc_any(l);
             let ok = svc.map_or(false, |s| s.ok);
             let running = svc.map_or(false, |s| s.running);
             out.extend([l as f64, n.line_colour[i] as f64, ok as u8 as f64, running as u8 as f64, n.line_broken[i] as u8 as f64]);
@@ -323,10 +332,36 @@ impl TrackApi {
         }
         out
     }
+}
+
+#[wasm_bindgen]
+impl TrackApi {
     /// T-4194: settle rounds (service updates) this thread has run so far; the clock reads the
     /// difference around an edit to log how many it took.
     pub fn settle_rounds(&self) -> u32 {
         crate::track::world::SETTLE_UPDATES.with(|c| c.get())
+    }
+    pub fn line_exists(&self, id: u32) -> bool {
+        self.w.net.line_ok(id)
+    }
+    pub fn live_lines_of(&self, ids: &[u32]) -> Vec<u32> {
+        ids.iter().copied().filter(|&id| self.w.net.line_ok(id)).collect()
+    }
+    /// The fallback for an empty symbol is language-dependent, so the worker resolves it.
+    pub fn line_badges(&self, excluded: &[u32]) -> Vec<String> {
+        let excluded: HashSet<u32> = excluded.iter().copied().collect();
+        let n = &self.w.net;
+        let mut out = vec![];
+        for i in 0..n.line_count() {
+            if n.line_alive[i] && !excluded.contains(&(i as u32)) {
+                out.push(n.line_name[i].clone());
+                out.push(n.line_symbol[i].clone());
+            }
+        }
+        out
+    }
+    pub fn line_colour(&self, id: u32) -> u32 {
+        self.w.net.line_colour.get(id as usize).copied().unwrap_or_default()
     }
     pub fn line_name(&self, id: u32) -> String {
         self.w.net.line_name.get(id as usize).cloned().unwrap_or_default()
@@ -349,7 +384,7 @@ impl TrackApi {
     }
     /// T-4272: whether line `id` is broken on the track as it is now (`lines_info`'s flag, read alone).
     pub fn line_broken(&self, id: u32) -> bool {
-        self.w.net.line_ok(id) && self.w.net.line_broken[id as usize]
+        self.w.line_broken(id)
     }
     /// The `Issue` variant name when line `id` fails `check_line` (e.g. `"NoWayBack"`), or empty if it runs.
     pub fn line_issue(&self, id: u32) -> String {
@@ -377,7 +412,7 @@ impl TrackApi {
             return vec![];
         }
         let path = n.line_path(id);
-        let wins = n.line_windows(id, n.line_stops(id), path);
+        let wins = n.line_windows(id, 0, path);
         crate::track::net::app_groups(path)
             .into_iter()
             .flat_map(|r| {
@@ -519,7 +554,7 @@ impl TrackApi {
     /// its own allocated trains rather than the mixed slot's max.
     pub(super) fn line_trains_now(&self, i: usize) -> [u32; 3] {
         let n = &self.w.net;
-        match self.svc_any(i as u32).filter(|s| s.ok) {
+        match self.w.svc_any(i as u32).filter(|s| s.ok) {
             Some(s) => std::array::from_fn(|r| {
                 let slot = n.row_slot(i, r);
                 match n.line_trains[i] {
@@ -539,7 +574,7 @@ impl TrackApi {
         if n.mix(i).is_none() {
             return n.rows_of(n.line_tph[i]);
         }
-        let svc = self.svc_any(i as u32).filter(|s| s.ok);
+        let svc = self.w.svc_any(i as u32).filter(|s| s.ok);
         std::array::from_fn(|r| {
             let mut best = f32::INFINITY;
             for s in n.slots().filter(|&s| n.place_in(i, s, r)) {
@@ -661,27 +696,6 @@ impl TrackApi {
         let flags = n.node_flying[i] as u8 | (crosses as u8) << 1 | n.node_unusable(k) << 2 | (geom_crosses as u8) << 4;
         let row: [f64; NODE_INFO_STRIDE] = [k as f64, n.node_x[i], n.node_y[i], n.node_level[i].levels(), n.port_count(k) as f64, n.built_ports(k) as f64, flags as f64, n.platform_len(k) as f64, n.station_built(k) as u8 as f64, n.node_heading[i]];
         out.extend(row);
-    }
-}
-
-/// T-4239: what `add_pack_streets` runs once a zone's street speeds are in, over every bus line, for
-/// bin/edit_bench to time a load's street speeds natively (native builds only, not in the WASM interface).
-#[cfg(not(target_arch = "wasm32"))]
-impl TrackApi {
-    pub fn rework_all_buses(&mut self) -> i32 {
-        self.w.rework_buses(None) as i32
-    }
-
-    /// T-4239: per line and level a settle keeps off its fleet (`settle_kept`, weekdays), its trains
-    /// short of the fleet's rate (negative: over it) and its running trains, for bin/edit_bench.
-    pub fn settle_kept_offsets(&self) -> Vec<(u32, usize, f64, f64)> {
-        let (n, s) = (&self.w.net, &self.w.svc);
-        n.settle_kept.iter().filter(|e| (e.0 as usize) < n.line_count() && (e.0 as usize) < s.lines.len()).map(|e| {
-            let (l, lev) = (e.0 as usize, e.1);
-            let trip = s.lines[l].round_trip[lev];
-            let runs = n.running_trains(l, lev, trip);
-            (e.0, lev, runs - n.line_tph[l][lev] as f64 * trip / 3600.0, runs)
-        }).collect()
     }
 }
 

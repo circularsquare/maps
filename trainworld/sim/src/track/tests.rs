@@ -94,7 +94,7 @@ pub fn edge_with(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64)], level: 
 
 pub(super) fn piece_data(a: u32, b: u32, pis: &[(f64, f64)], level: i8, tracks: Tracks, built: bool) -> EdgeData {
     let pis = pis.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(level))).collect();
-    EdgeData { a, b, tracks, pis, built, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }
+    EdgeData { a, b, tracks, pis, built, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }
 }
 
 pub(super) fn station_data(n: u32, platform: u16) -> StationData {
@@ -245,7 +245,7 @@ fn unused_blueprint_extension_preserves_running_service_but_planned_lines_previe
         let trips = w.svc.trips(&w.net, 28800.0, 32400.0);
         let blueprint = w.net.alloc_edge();
         w.apply(lay_piece(&w.net, blueprint, EdgeData {
-            a: b, b: c, tracks: Tracks::new(2), pis: vec![], built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+            a: b, b: c, tracks: Tracks::new(2), pis: vec![], built: false, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         let check = |w: &TrackWorld| {
             let after = &w.svc.lines[l as usize];
             assert!(after.running);
@@ -472,7 +472,6 @@ fn t6111_a_split_beside_a_narrowed_corner_keeps_the_centre_line() {
         pis,
         built: true,
         off: false,
-        thru: vec![],
         kind: TrackKind::Regular,
         sep: false,
         day: 0,
@@ -554,7 +553,6 @@ fn t6145_a_crossover_split_on_a_curve_keeps_every_corner() {
         pis,
         built: true,
         off: false,
-        thru: vec![],
         kind: TrackKind::Regular,
         sep: false,
         day: 0,
@@ -887,7 +885,7 @@ fn fleet_line(n: u32) -> (TrackWorld, u32) {
 
 /// Change the line's fleet at game time `now`, as the clock worker does.
 fn set_fleet(w: &mut TrackWorld, id: u32, n: u32, now: f64) {
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     let tph = slots_to_rows(w.net.line_tph[id as usize]);
     w.apply(Op::TrainCounts { id, trains: Some([n, n, n]), tph }).unwrap();
     w.svc.note_changes(&w.net, &before, now);
@@ -1019,7 +1017,7 @@ fn a_new_pattern_never_sends_trains_out_in_pairs() {
     let tph = slots_to_rows(w.net.line_tph[id as usize]);
     w.apply(Op::TrainCounts { id, trains: Some([9, 5, 2]), tph }).unwrap();
     let now = 86400.0 + 8.0 * 3600.0 + 1000.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     w.apply(Op::TrainCounts { id, trains: Some([12, 5, 2]), tph }).unwrap();
     w.svc.note_changes(&w.net, &before, now);
     for r in 0..2 {
@@ -1126,7 +1124,7 @@ fn a_fleet_beyond_capacity_waits_at_the_ends() {
         set_counts(&mut w, id, [n, 3, 0]);
         assert_eq!(w.net.line_tph[id as usize][HIGH].to_bits(), rate.to_bits(), "{n} trains");
         assert_eq!(w.svc.lines[id as usize].round_trip[HIGH], trip, "surplus trains add no delay");
-        assert_eq!(w.svc.lines[id as usize].trains[HIGH], 6, "{n} requested, capped at six");
+        assert_eq!(w.svc.lines[id as usize].trains[HIGH], n, "the count stays as set");
     }
     // a fleet that fits runs at its own rate again
     set_counts(&mut w, id, [4, 3, 0]);
@@ -1198,7 +1196,7 @@ pub(super) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[
         let runs = super::runs::autofill(&w.net, &[vec![], vec![]], stops, false, None);
         let r0: Vec<u32> = runs[0].iter().map(|s| s.node).collect();
         let r1: Vec<u32> = if super::net::stops_closed(stops) { vec![] } else { runs[1].iter().map(|s| s.node).collect() };
-        let [p, _] = w.net.plain_cycle([&r0, &r1], None, &[]).expect("no route").runs;
+        let [p, _] = w.net.plain_cycle([&r0, &r1], None, &[], crate::track::net::View::Planned).expect("no route").runs;
         p
     };
     let loop_kind = w.net.lap_kind(stops, &path);
@@ -1517,9 +1515,9 @@ fn a_route_without_a_reversal_wins_when_similar() {
         station(&mut w, n, 200);
     }
     let len = |w: &TrackWorld, path: &[PathEntry]| path.iter().map(|&x| w.net.edge_len[crate::track::net::path_edge(x) as usize]).sum::<f64>();
-    let [path, _] = w.net.plain_cycle([&[p, s, q], &[q, s, p]], None, &[]).unwrap().runs;
+    let [path, _] = w.net.plain_cycle([&[p, s, q], &[q, s, p]], None, &[], crate::track::net::View::Planned).unwrap().runs;
     assert!(w.net.path_reversals(&path).is_empty());
-    let [pq, _] = w.net.plain_cycle([&[p, q], &[q, p]], None, &[]).unwrap().runs;
+    let [pq, _] = w.net.plain_cycle([&[p, q], &[q, p]], None, &[], crate::track::net::View::Planned).unwrap().runs;
     let back = 6000.0 + len(&w, &pq);
     let fwd = len(&w, &path);
     assert!(fwd > back && fwd < back + 3000.0, "{fwd} vs {back}");
@@ -1561,13 +1559,14 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
     for n in [t, m, br] {
         station(&mut w, n, 200);
     }
-    // One-way stub crossover near X so trains turn at bare end X via stub turn while X--T keeps double-track capacity.
+    // One-way stub crossover near X, too near it for a shunt, so trains turn at bare end X via stub turn while X--T keeps
+    // double-track capacity.
     {
         let mut api = crate::track::wasm::TrackApi::new(-73.985, 40.758, w.net.right_hand);
         api.set_cash(1e9);
         std::mem::swap(&mut api.w, &mut w);
         let slots = if api.w.net.right_hand { [0, 1] } else { [1, 0] };
-        let plan = api.plan_crossover(e0, [250.0, 420.0], slots, 3, true).expect("headshunt crossover");
+        let plan = api.plan_crossover(e0, [220.0, 390.0], slots, 3, true, super::throat::Fit::Normal).expect("headshunt crossover");
         assert_eq!(api.commit(Op::Batch(plan.ops), super::wasm::EditMode::free(false)), 0, "{}", api.issue_text());
         std::mem::swap(&mut api.w, &mut w);
     }
@@ -1953,7 +1952,7 @@ fn hsr_world(hsr: [bool; 2], fast: bool) -> (TrackWorld, u32) {
     let c = node(&mut w, 80000.0, 0.0, 0);
     for (k, (p, q)) in [(a, b), (b, c)].into_iter().enumerate() {
         let id = w.net.alloc_edge();
-        w.apply(lay_piece(&w.net, id, EdgeData { a: p, b: q, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::from_hsr(hsr[k]), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+        w.apply(lay_piece(&w.net, id, EdgeData { a: p, b: q, tracks: Tracks::new(2), pis: vec![], built: true, off: false, kind: TrackKind::from_hsr(hsr[k]), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     }
     station(&mut w, a, 200);
     station(&mut w, c, 200);
@@ -2029,7 +2028,7 @@ fn curves_cap_high_speed_trains_below_the_track_cap() {
     let id = w.net.alloc_edge();
     // one bend of 3,000 m radius in the middle: sqrt(1.1 x 3000) = 57.4 m/s, 207 km/h
     let pis = vec![Pi::new(40000.0, 0.0, 3000.0, Lv::of(0))];
-    w.apply(lay_piece(&w.net, id, EdgeData { a, b: c, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+    w.apply(lay_piece(&w.net, id, EdgeData { a, b: c, tracks: Tracks::new(2), pis, built: true, off: false, kind: TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     station(&mut w, a, 200);
     station(&mut w, c, 200);
     let l = line(&mut w, &[a, c], [4.0, 2.0, 1.0]);
@@ -2277,7 +2276,7 @@ fn loops_save_round_trip_and_open_again() {
     let mut d = w.net.line_data(c).unwrap();
     d.stops.pop();
     let rev: Vec<u32> = d.stops.iter().rev().copied().collect();
-    let [path, _] = w.net.plain_cycle([&d.stops, &rev], None, &[]).unwrap().runs;
+    let [path, _] = w.net.plain_cycle([&d.stops, &rev], None, &[], crate::track::net::View::Planned).unwrap().runs;
     d.path = path;
     edit_line(&mut w, c, d).unwrap();
     let ls = &w.svc.lines[c as usize];

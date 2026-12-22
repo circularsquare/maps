@@ -217,7 +217,7 @@ fn fingerprint(a: &mut TrackApi) -> (String, Vec<(String, f64)>) {
     for &l in &rail {
         let routed = net
             .line_data(l)
-            .and_then(|d| trainworld_sim::track::net::CycleInput::route(net, l, &d))
+            .and_then(|d| trainworld_sim::track::net::CycleInput::route(net, l, &d, trainworld_sim::track::net::View::Planned))
             .map(|[p, _]| app_path(&p));
         writeln!(s, "{l} {routed:?}").unwrap();
     }
@@ -231,7 +231,7 @@ fn fingerprint(a: &mut TrackApi) -> (String, Vec<(String, f64)>) {
         if p == q {
             continue;
         }
-        let path = net.plain_cycle([&[p, q], &[q, p]], None, &[]).map(|cy| app_path(&cy.runs[0]));
+        let path = net.plain_cycle([&[p, q], &[q, p]], None, &[], trainworld_sim::track::net::View::Planned).map(|cy| app_path(&cy.runs[0]));
         writeln!(s, "{p} {q} {path:?}").unwrap();
     }
     times.push((format!("plain_cycle for {pairs} station pairs"), ms(t)));
@@ -328,8 +328,6 @@ fn main() {
         "mirror-left" => game(false, -1.0, false),
         path => {
             let bytes = std::fs::read(path).expect("track bytes");
-            let c = TrackApi::convert_save_frame(&bytes, 2);
-            let bytes = if c.is_empty() { bytes } else { c };
             let mut a = TrackApi::new(-73.985, 40.758, true);
             assert!(a.load(&bytes), "not a save");
             a.set_unlimited(true);

@@ -1,0 +1,25 @@
+VERDICT: simplest
+Using `lone_w_px` for single-line groups in `ClusterScratch::run` ([bundle.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7398/trainworld/sim/src/track/places/bundle.rs#L847-L914)) implements Anita's 12-20 rule directly and eliminates the separate neighbour list / width pass from [T-7398-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7398-plan.md#L143). Blending by map scale over `lineRampPx` in [linePlace.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/linePlace.ts#L37-L69) removes the between-keys bow without adding keys, and deletes are named for this landing (`beside` in [table.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7398/trainworld/sim/src/track/places/table.rs#L465-L466), `by[2] == 0.0` in [table.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7398/trainworld/sim/src/track/places/table.rs#L508), and the duplicate reader/printout in [places_tests.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7398/trainworld/sim/src/track/wasm/places_tests.rs#L1366-L1402)) and follow-ups (`T-7373`, `T-7302` in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L520-L533)).
+
+2. edit time ok
+Nothing in `places/` runs on edits, previews, or loads yet (`line_places` has no app callers; only `line_places_of` is behind `placesOn` at [clockMain.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockMain.ts#L477)). `ClusterScratch::run` and `push_at` do the same local work with no added whole-world scan.
+
+3. derived state: none
+The share is already written once per row in `SHARES_AT + k` ([table.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7398/trainworld/sim/src/track/places/table.rs#L594)); no new cache, table, or synced copy is added.
+
+4. visible: as asked
+The new drawing stays behind `?places=1` ([linePlace.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/linePlace.ts#L1)) and the game does not call `line_places` yet. No player-visible change, UI string, or changelog item.
+
+5. limits: ok
+The timing stop rule ([T-7421-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7421-plan.md#L107-L109)) compares against today's `lines.bands` + `lines.slots` in the same process/build/save (median ratio > 1.00), with no fixed ms or memory number. No penalty, refusal, or test limit is loosened (`places_bundles_zoom_spacing_hook_crossing_tram_planned_prymasa_and_order` case 1 moves its pair from 22 m to 30 m because full-width lines overlap at 22 m at z15, ~25.4 m at y=0, [places_tests.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7398/trainworld/sim/src/track/wasm/places_tests.rs#L380-L391); `places_table_keeps_bundled_lines_a_slot_apart_and_turns_gently` tightens). Track rules: 0 rows added, removed, or reworded.
+
+6. gaps: two minor command-list gaps in `Builder's commands` ([T-7421-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7421-plan.md#L116-L123)):
+   - Missing `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm` before the builder runs its scratch picture script, which loads `trainworld/app/src/wasm/track/sim_bg.wasm` (as [time.mjs](file:///C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7370/time.mjs#L13) does).
+   - Line 119 says to copy the Warsaw save with [worker_copy.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_copy.py#L44) "to `artifacts/trainworld/scratch/t7421/`", but `worker_copy.py` opens the destination with `open("xb")` and requires the full new filename (`.../t7421/her-warsaw-day382-2026-12-20.save`), not a directory.
+   - Everything else checks out: readers of `BundleParams`, `placeAt`, `PLACE_GLSL`, and `placesOn` match master and `.tw-trees/t7398`; all cited saves, reference image, TS tests, and fixtures exist; `wasm/places_tests.rs` is exempt under `UNKEYED` ([track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L153)) and [linePlace.test.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/linePlace.test.ts#L1) already exists with a docs heading pointer; no game checks run; 2-run fixture stop rule is present ([T-7421-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7421-plan.md#L94)); static inspection of [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L205-L360) shows all listed builder and Helium commands (including `gates.mjs`, `agent_cargo.py`, `worker_copy.py`, `npm run test:ts --prefix trainworld/app -- src/...`, `npm run check --prefix trainworld/app`, and `bench_hold.ps1`) are allowed (note: I could not execute `worker_allowlist.py` in this read-only session).
+
+goal L3 still untrue: the new drawing is still behind `?places=1` and the game does not call `line_places` yet; held by T-7399, T-7372, T-7373, T-7374, T-7375, T-7376, and T-7302 ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L516-L547), [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L31)).
+
+goals: none further away
+
+CHECK: PASS WITH FIXES

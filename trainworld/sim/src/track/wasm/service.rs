@@ -11,7 +11,7 @@ pub(super) const HELD_CAP: usize = 12;
 #[wasm_bindgen]
 impl TrackApi {
     pub fn take_counts_lowered(&mut self) -> bool {
-        !std::mem::take(&mut self.w.lowered).is_empty()
+        std::mem::take(&mut self.w.counts_lowered)
     }
 
     // ---- service
@@ -127,18 +127,12 @@ impl TrackApi {
     /// Trips drawn in `[epoch, epoch + 3600)`: per trip, profile index, departure relative to
     /// `epoch` (may be negative: still running from before) and when it stops being drawn,
     /// relative to `epoch` (its train leaves service or takes its next departure, T-206), and the
-    /// departure its train takes next from that terminal, relative to `epoch` (the other run's
-    /// trip drawn from then; NaN when it leaves service there, T-245). Running lines only.
+    /// profile index of the trip its train runs next, which leaves at that end (NaN when it leaves
+    /// service there, T-245). Running lines only.
     pub fn trips(&self, epoch: f64) -> Vec<f32> {
         // (T-4456: per line, a line's again only when its service changed)
         let mut memo = self.trip_memo.borrow_mut();
-        memo.hour(&self.w.net, &self.w.svc, epoch)
-            .iter()
-            .flat_map(|t| {
-                let next = t.next.map_or(f32::NAN, |n| (n - epoch) as f32);
-                [profile_index(t) as f32, (t.draw - epoch) as f32, (t.end - epoch) as f32, next]
-            })
-            .collect()
+        memo.hour(&self.w.net, &self.w.svc, epoch).iter().flat_map(|t| trip_row(t, epoch)).collect()
     }
     /// T-4456: per line, how many times its trips' key changed since the model began: the lines whose number moved since
     /// the page last read it are the ones whose `trips` rows may differ.
@@ -152,18 +146,10 @@ impl TrackApi {
     }
     /// `trips` worked out whole, with nothing kept, for `?patch=check` and the tests.
     pub fn trips_whole(&self, epoch: f64) -> Vec<f32> {
-        self.w
-            .svc
-            .trips(&self.w.net, epoch, epoch + 3600.0)
-            .iter()
-            .flat_map(|t| {
-                let next = t.next.map_or(f32::NAN, |n| (n - epoch) as f32);
-                [profile_index(t) as f32, (t.draw - epoch) as f32, (t.end - epoch) as f32, next]
-            })
-            .collect()
+        self.w.svc.trips(&self.w.net, epoch, epoch + 3600.0).iter().flat_map(|t| trip_row(t, epoch)).collect()
     }
     /// T-2603: line `line`'s trips (all shares, T-3335) drawn in `[t0, t1)`, game seconds, in absolute time, `line_trip_stride` numbers a trip: the
-    /// profile index, departure, end and next departure as `trips` gives them (NaN for none); T-4597: its departure in the line's
+    /// profile index, departure and end as `trips` gives them, and the time of its train's next departure (NaN for none); T-4597: its departure in the line's
     /// pattern (`Trip::dep`, which `move_train` names a train by), the seconds it is moved off it, and who moved it (`moved_info`);
     /// T-4915: for a 90 s gap move, the other line's id and its departure time at the shared stop (game seconds of day; NaN for none).
     pub fn line_trips(&self, line: u32, t0: f64, t1: f64) -> Vec<f64> {
@@ -172,7 +158,7 @@ impl TrackApi {
             .iter()
             .flat_map(|t| {
                 let (by, oline, oat) = moved_info(svc, net, t);
-                [profile_index(t) as f64, t.draw, t.end, t.next.unwrap_or(f64::NAN), t.dep, t.moved as f64, by as f64, oline, oat]
+                [profile_index(t.line, (t.run, t.level, t.var)) as f64, t.draw, t.end, t.next.unwrap_or(f64::NAN), t.dep, t.moved as f64, by as f64, oline, oat]
             })
             .collect()
     }
@@ -471,7 +457,8 @@ impl TrackApi {
     pub(super) fn waiting(&self, line: u32, level: usize) -> f64 {
         let (n, svc) = (&self.w.net, &self.w.svc);
         let (Some(Some(_)), Some(ls)) = (n.line_trains.get(line as usize), svc.lines.get(line as usize)) else { return 0.0 };
-        let short = n.running_trains(line as usize, level, ls.round_trip[level]) - n.line_tph[line as usize][level] as f64 * ls.round_trip[level] / 3600.0;
+        let short = n.running_trains(line as usize, level, ls.round_trip[level])
+            - ls.busy_trains(n, line as usize, level, ls.round_trip[level], n.line_tph[line as usize][level] as f64);
         if short > 0.01 { short } else { 0.0 }
     }
 
@@ -882,9 +869,15 @@ pub(super) fn sample_path_points(
     pts
 }
 
-/// A trip's place in `profile_meta` (T-3346 stage 2: its variant's).
-fn profile_index(t: &crate::track::service::Trip) -> u32 {
-    ((t.line * 2 + t.run as u32) * SLOTS as u32 + t.level as u32) * PROFILE_VARS as u32 + t.var as u32
+/// The place in `profile_meta` of a trip of `line` on this run, slot and variant (T-3346 stage 2).
+fn profile_index(line: u32, (run, slot, var): (u8, u8, u8)) -> u32 {
+    ((line * 2 + run as u32) * SLOTS as u32 + slot as u32) * PROFILE_VARS as u32 + var as u32
+}
+
+/// A trip as `TrackApi::trips` gives it.
+fn trip_row(t: &crate::track::service::Trip, epoch: f64) -> [f32; 4] {
+    let next = t.next.map_or(f32::NAN, |_| profile_index(t.line, t.next_prof) as f32);
+    [profile_index(t.line, (t.run, t.level, t.var)) as f32, (t.draw - epoch) as f32, (t.end - epoch) as f32, next]
 }
 
 const LINE_TRIP_STRIDE: u32 = 9;
@@ -957,23 +950,34 @@ impl TrackApi {
     }
 }
 
-impl TrackApi {
-    /// A broken line runs nothing; while an answered edit owes its service, the stored one is from before the break.
-    pub(super) fn svc_any(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
-        (!self.line_broken(l)).then(|| self.w.svc.lines.get(l as usize)).flatten()
+impl TrackWorld {
+    pub(super) fn line_broken(&self, id: u32) -> bool {
+        self.net.line_ok(id) && self.net.line_broken[id as usize]
     }
 
+    /// A broken line runs nothing; while an answered edit owes its service, the stored one is from before the break.
+    pub(super) fn svc_any(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
+        (!self.line_broken(l)).then(|| self.svc.lines.get(l as usize)).flatten()
+    }
+
+    /// Phase counts and phase data must describe the same service even before an answered edit settles.
+    pub(super) fn svc_geom(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
+        self.svc_any(l).filter(|s| s.ok && !(self.owes() && s.stale(&self.net)))
+    }
+}
+
+impl TrackApi {
     /// A line's service as the readers answer it: none for a line not running, nor while it is owed by an answered
     /// edit or its runs name track an answered edit took away (T-4272, T-6460) until rebuilt: no reader pairs new
     /// stops with old times or looks up a piece under a dead entry.
     pub(super) fn svc_line(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
-        self.svc_any(l).filter(|s| self.svc_live(l, s))
+        self.w.svc.lines.get(l as usize).filter(|s| self.svc_live(l, s))
     }
 
     /// While the old track segments are live, keep phases, service figures, loop direction and
     /// drawing (`line_polylines_in`, `line_run_rows`) aligned with the trains still sampled by `run_samples`.
     pub(super) fn svc_geom(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
-        self.svc_any(l).filter(|s| s.ok && !(self.w.owes() && s.stale(&self.w.net)))
+        self.w.svc_geom(l)
     }
 
     /// A line's service where run `run` is drawn: a one-way line's return run is not kept up to date (T-4116: its entries

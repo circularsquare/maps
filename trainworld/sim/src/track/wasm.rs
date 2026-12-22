@@ -17,12 +17,13 @@ use super::ends::LaidEnds;
 use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, TransformedMask, UnionMask, WaterMask, WorldWater};
 use super::frame::FrameKind;
 use super::geom::{self, design_radii, GeomIssue, Lv, Pi, Ramps};
-use super::net::{app_path, path_edge, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, StationData, StopRules, Weekend, Where, SPLIT_ROOM};
+use super::net::{app_path, path_edge, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, StationData, StopRules, Weekend, Where, CUT_ROOM, SPLIT_ROOM};
 use super::params::*;
 use super::profile;
 use super::roads::{self, RoadTile, Roads};
 use super::save;
 use super::streets::StreetGrid;
+use super::throat::Fit;
 use super::world::join::{concat_part_pis, vertices_of};
 use super::world::{auto_trains, ChargeError, EditResult, KeptTrial, Local, Op, TrackWorld};
 use std::collections::{HashMap, HashSet};
@@ -171,12 +172,11 @@ pub struct TrackApi {
     /// own trains rose, a weekend's need)
     trains_bought: Vec<(u32, f64)>,
     /// T-4272: the fleets `trains_bought` bought cars of, bit k for fleet k, since `take_bought_vehicle`
-    bought_fleets: u8,
+    bought_fleets: u16,
     /// T-4272: owed services that could move running lines' trains were worked out since `take_settled_running`
     settled_running: bool,
-    /// T-4442: owed train work begun (`pay_owed_step`): the trains running then, each line's cars' value, the game time and
-    /// the run (`TrackWorld::owed_run`)
-    owed_from: Option<(crate::track::service::Before, Vec<f64>, f64, u64)>,
+    /// T-4442/T-7316: owed train work begun (`pay_owed_step`): the game time and the run (`TrackWorld::owed_run`)
+    owed_from: Option<(f64, u64)>,
     /// T-5172 (Slice 4): exact track identity picked under the pointer for the next route's ends (`set_route_pick`),
     /// and while one is laid out (`route_op`) the picks it uses.
     route_pick: Option<[Option<TrackPick>; 2]>,
@@ -239,9 +239,8 @@ pub struct TrackApi {
     /// The building the last `add_building` made (`u32::MAX` if none) and what the last add or
     /// reshape paid, US$M (T-2217).
     building_last: (u32, f64),
-    /// The pack rasters installed with `add_pack_water`, kept so the water mask can be rebuilt
-    /// when a loaded save is in another frame (T-125).
-    rasters: Vec<PackWater>,
+    /// The pack water masks installed with `add_pack_water` (each a `GeoMask` and its bounds).
+    rasters: Vec<(Arc<dyn WaterMask>, [f64; 4])>,
     /// The world's coarse water (`add_world_water`, T-1285), deciding where no pack raster does.
     world_water: Option<Arc<RunMask>>,
     /// Metres of the last preview by terrain class and over water (`preview_ground`, `ground_metres`),
@@ -524,7 +523,7 @@ mod flyover;
 use draw::Ramp;
 use money::{
     bus_upkeep_with, cars_needed, edge_upkeep, fleet_kind,
-    port_upkeep, station_upkeep, trains_to_buy, upkept_port, upkept_station, CAR_PRICES, FLEETS,
+    port_upkeep, station_upkeep, trains_to_buy, upkept_port, upkept_station, FLEET_ROWS, FLEETS,
 };
 use route_search::*;
 #[cfg(test)]
@@ -537,7 +536,8 @@ pub use edits::EDGE_PI_N;
 pub(crate) use edits::EditMode;
 #[cfg(any(test, not(target_arch = "wasm32")))]
 pub use mend::cycle_line;
-use world_data::{pack_mask_in, PackWater};
+#[cfg(test)]
+use world_data::pack_mask_in;
 mod beside;
 mod crossings;
 mod crossovers;
@@ -569,7 +569,7 @@ mod move_plan_tests;
 #[cfg(test)]
 pub(crate) mod stubturn_tests;
 #[cfg(test)]
-mod wrongway_tests;
+pub(crate) mod wrongway_tests;
 #[cfg(test)]
 mod load_timing_tests;
 #[cfg(test)]
@@ -589,7 +589,10 @@ pub(super) mod platforms;
 mod vias;
 mod reach;
 #[cfg(test)] mod reach_tests;
+mod places;
 mod polylines;
+mod bundles;
+#[cfg(test)] mod places_tests;
 
 fn issue_kind(net: &Network, i: &Issue) -> String {
     match i {
@@ -607,6 +610,8 @@ fn issue_kind(net: &Network, i: &Issue) -> String {
         Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{line}:{from}:{to}"),
         // T-3964: the station panel names the line
         Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
+        Issue::JoinsOwnOnly { kind, .. } => format!("JoinsOwnOnly:{kind:?}"),
+        Issue::KeepsKind { kind, .. } => format!("KeepsKind:{kind:?}"),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),
         Issue::AddTrack { why, .. } => format!("AddTrack:{why}"),
         Issue::NoRoomToSpread { split: true, .. } => "NoRoomToSpread:Split".into(),
@@ -671,7 +676,7 @@ impl TrackApi {
         if self.w.net.edge_ok(id) && self.w.net.edge_built[id as usize] {
             return self.refuse(Issue::NoSuchEdge { edge: id });
         }
-        self.run(Op::Batch(Op::lay(id, EdgeData { a, b, tracks: Tracks::new(tracks), pis: pis_from(pis), built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }).to_vec()))
+        self.run(Op::Batch(Op::lay(id, EdgeData { a, b, tracks: Tracks::new(tracks), pis: pis_from(pis), built: false, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }).to_vec()))
     }
     pub fn set_station(&mut self, node: u32, platform: u16, name: String) -> u32 {
         self.run(Op::Station { node, data: Some(StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }) })
@@ -689,14 +694,6 @@ impl TrackApi {
     pub fn line_summary(&self, line: u32) -> Vec<f64> {
         let Some(l) = self.svc_line(line) else { return vec![] };
         (0..ROWS).map(|row| self.w.net.row_slot(line as usize, row)).flat_map(|k| [l.round_trip[k], l.trains[k] as f64, l.delay[k]]).collect()
-    }
-    /// Where a line's train is at game time `t` on a trip that left at `dep`: x, y (checks). `level`
-    /// is the trip's slot (its profile index mod `SLOTS`).
-    pub fn train_at(&self, line: u32, run: usize, level: usize, dep: f64, t: f64) -> Vec<f64> {
-        let Some(l) = self.svc_line(line) else { return vec![] };
-        let (s, _) = profile::state_at(&l.runs[run].prof[level].phases, t - dep);
-        let (x, y) = self.w.svc.position(&self.w.net, line, run, s);
-        vec![x, y]
     }
     fn stop_seconds(&self, line: usize) -> f64 {
         self.w.svc.lines[line].dwell_stops as f64 * self.w.net.line_dwell[line] as f64
@@ -726,9 +723,6 @@ impl TrackApi {
     pub(crate) fn issue_text(&self) -> String {
         self.issues()
     }
-    pub(crate) fn world_mut(&mut self) -> &mut TrackWorld {
-        &mut self.w
-    }
 }
 
 #[cfg(any(test, not(target_arch = "wasm32")))]
@@ -740,6 +734,9 @@ impl TrackApi {
         a.w = w;
         a.set_cash(1e9);
         a
+    }
+    pub fn world_mut(&mut self) -> &mut TrackWorld {
+        &mut self.w
     }
     pub fn into_world(self) -> TrackWorld {
         self.w

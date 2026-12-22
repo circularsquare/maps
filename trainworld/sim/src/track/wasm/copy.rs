@@ -82,19 +82,19 @@ fn named(i: &Issue) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
     use Issue::*;
     match *i {
         Geom { edge, .. } | GroundOverWater { edge, .. } | WaterTooLong { edge } | NoSuchEdge { edge } | StationTrack { edge } | EdgeLoop { edge }
-        | Tracks { edge } | BuswayTrack { edge } | SplitPoint { edge } | PointOnCrossover { edge } | NoRoomForCrossover { edge } | CrossoverOnPlatform { edge } | SplitRamp { edge } | Alongside { edge } | NoSingle { edge, .. } | NodeHeading { edge, .. }
+        | Tracks { edge } | KeepsKind { edge, .. } | SplitPoint { edge } | PointOnCrossover { edge } | NoRoomForCrossover { edge } | CrossoverOnPlatform { edge } | SplitRamp { edge } | NoSingle { edge, .. } | NodeHeading { edge, .. }
         | AddTrack { edge, .. } => (vec![edge], vec![], vec![]),
         Crossing { e1, e2, .. } | FlatCrossing { e1, e2 } => (vec![e1, e2], vec![], vec![]),
         NoSuchNode { node } | NodeOneSided { node } | NodeLevel { node } | NodeInUse { node } | StationPorts { node }
-        | StationFamily { node } | BuswayJoin { node } | BuswayStation { node } | StationJunction { node } | PlatformLength { node }
+        | StationFamily { node } | JoinsOwnOnly { node, .. } | BuswayStation { node } | StationJunction { node } | PlatformLength { node }
         | PlatformRoom { node, .. } | PlatformNotLevel { node }
-        | PlatformCrossing { node } | TrackPlatformBlock { node } | StationGroundOverWater { node } | OneTrackHere { node } | PassingHere { node } | BranchNoRoom { node } | NotAtPort { node }
+        | PlatformCrossing { node } | TrackPlatformBlock { node } | StationGroundOverWater { node } | OneTrackHere { node } | PassingHere { node } | NotAtPort { node }
         | PortBerth { node } | NotAtBrtStation { node } | PlatformOffTrack { node }
         | NoRoomToSpread { node, .. }
         | PlatformsThere { node } | IslandHere { node } | OneTrackJoined { node } => (vec![], vec![node], vec![]),
         PassageTooLong { a, b } => (vec![], vec![a, b], vec![]),
         TrackFull { line, .. } | NoSuchLine { line } | LineStops { line } | StopTwice { line, .. } | StopNotStation { line, .. } | StopsOffPath { line } | LinePath { line }
-        | TramTrack { line } | NoTrackStop { line, .. } | NoWayBack { line } | NoLapBack { line } | OneWayReach { line } | OneTrackStop { line, .. } | LineSchedule { line }
+        | TramTrack { line } | NoTrackStop { line, .. } | NoWayBack { line } | NoLapBack { line } | OneWayReach { line } | PlatformTwice { line } | OneTrackStop { line, .. } | LineSchedule { line }
         | NeedCrossovers { line } | NoRoomForCrossovers { line, .. }
         | StationInUse { line, .. } => (vec![], vec![], vec![line]),
         _ => (vec![], vec![], vec![]),
@@ -111,7 +111,6 @@ impl TrackApi {
         let asked = (edges.iter().filter(|&&e| src.edge_ok(e)).count() + stations.iter().filter(|&&n| src.is_station(n)).count()) as u32;
         let want = want_of(src, edges, stations);
         let mut tmp = TrackApi::new(src.origin_lon, src.origin_lat, src.right_hand);
-        tmp.w = TrackWorld::new(Network::new_in(src.frame_kind, src.origin_lon, src.origin_lat, src.right_hand));
         tmp.unlimited = true;
         let placed = tmp.place(src, want, false);
         self.clip_left = asked - placed.as_ref().map_or(0, |w| (w.edges.len() + w.stations.len()) as u32);
@@ -151,6 +150,17 @@ impl TrackApi {
     pub fn paste(&mut self, bytes: &[u8], level: u32) -> u32 {
         self.pasted = vec![0, 0, 0, 0];
         self.left_why.clear();
+        let converted;
+        let bytes = if save::is_merc(bytes) {
+            bytes
+        } else {
+            let Ok(c) = save::convert_frame(bytes, FrameKind::Merc) else {
+                self.issues.clear();
+                return 1;
+            };
+            converted = c;
+            &converted
+        };
         let Ok(mut src) = save::decode_at(bytes, level) else {
             self.issues.clear();
             return 1;
@@ -160,6 +170,10 @@ impl TrackApi {
         src.touch_all();
         let t = src.take_touch();
         src.derive(&t);
+        if src.store_old_side_ways() {
+            let t = src.take_touch();
+            src.derive(&t);
+        }
         if src.links_old {
             src.store_linked_ends();
         }
@@ -170,14 +184,11 @@ impl TrackApi {
                 src.derive(&t);
             }
         }
+        src.old_side_joins.clear();
         if src.faces_old {
             src.faces_onto_pieces();
         }
         crate::track::world::home_saved(&mut src);
-        if src.frame_kind != self.w.net.frame_kind {
-            self.issues.clear();
-            return 1;
-        }
         let edges: Vec<u32> = (0..src.edge_count() as u32).filter(|&e| src.edge_ok(e)).collect();
         let stations: Vec<u32> = (0..src.node_count() as u32).filter(|&n| src.station_data(n).is_some()).collect();
         let want = want_of(&src, &edges, &stations);
@@ -367,6 +378,9 @@ impl TrackApi {
                     })
                     .collect();
             }
+            // T-7430: the periods and hours it runs by: this network's where they are the same, else as its own
+            let runs_by = (src.rows(l as usize) as u8, src.hours(l as usize));
+            (d.rows, d.x.hours) = if runs_by == (net.rows_default, net.hours_default) { (0, [0; 5]) } else { runs_by };
             // the Lines tab's groups are the source game's; a quad line's twin is not copied
             (d.group, d.group_look, d.day) = (0, Default::default(), 0);
             d.group_name.clear();

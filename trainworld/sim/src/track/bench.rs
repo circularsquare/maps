@@ -1,4 +1,4 @@
-//! A large synthetic network and timings of edits on it (T-040). Run by `src/bin/track_bench.rs`.
+//! Builds synthetic networks for tests.
 //!
 //! The network: corridors drawn as random walks (a PI every 0.8-1.5 km, turns up to 20 degrees),
 //! a third of them roots at random levels, the rest branching off an earlier corridor at a
@@ -12,7 +12,6 @@ use crate::track::tracks::Tracks;
 use super::geom::{Lv, Pi};
 use super::net::{EdgeData, LineData, Network, NodeData, StationData};
 use super::params::*;
-use super::save;
 use super::world::{Op, TrackWorld};
 
 pub fn now_ms() -> f64 {
@@ -155,7 +154,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
                 V::Node(n) => {
                     if let Some(a) = from {
                         let id = net.alloc_edge();
-                        net.set_edge(id, Some(EdgeData { a, b: n, tracks: Tracks::new(2), pis: std::mem::take(&mut pis), built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+                        net.set_edge(id, Some(EdgeData { a, b: n, tracks: Tracks::new(2), pis: std::mem::take(&mut pis), built: true, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
                     }
                     from = Some(n);
                     pis.clear();
@@ -200,7 +199,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
         let express = k >= ends.len();
         k += 1;
         let (a, b) = ends[c];
-        let Some(cy) = w.net.plain_cycle([&[a, b], &[b, a]], None, &[]) else { continue };
+        let Some(cy) = w.net.plain_cycle([&[a, b], &[b, a]], None, &[], crate::track::net::View::Planned) else { continue };
         let [path, _] = cy.runs;
         let mut stops = station_nodes(&w.net, &path);
         if express {
@@ -222,181 +221,4 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
     }
     // (tests give TrackWorld a Drop, so its net is taken, not moved out)
     std::mem::replace(&mut w.net, Network::new(0.0, 0.0, true))
-}
-
-fn median(v: &mut [f64]) -> f64 {
-    v.sort_by(|a, b| a.total_cmp(b));
-    v[v.len() / 2]
-}
-
-/// Build, then time edits (each applied and undone `reps` times). Returns a report.
-pub fn run(km: f64, stations: usize, lines: usize, reps: usize) -> (String, Vec<u8>) {
-    let mut out = String::new();
-    let t0 = now_ms();
-    let net = synth(km, stations, lines, 7);
-    let t1 = now_ms();
-    let mut w = TrackWorld::new(net);
-    w.allocate_unallocated();
-    let t2 = now_ms();
-    let n = &w.net;
-    let route_km: f64 = (0..n.edge_count()).filter(|&e| n.edge_alive[e]).map(|e| n.edge_len[e]).sum::<f64>() / 1000.0;
-    let n_st = (0..n.node_count()).filter(|&i| n.node_alive[i] && n.platform_len(i as u32) > 0).count();
-    let n_lines = (0..n.line_count() as u32).filter(|&l| n.line_ok(l)).count();
-    let ok_lines = w.svc.lines.iter().filter(|l| l.ok).count();
-    let edges: Vec<u32> = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).collect();
-    let nodes: Vec<u32> = (0..n.node_count() as u32).filter(|&x| n.node_ok(x)).collect();
-    let issues = n.validate(&edges, &nodes, &[]);
-    let flat = n.crossings.iter().filter(|c| matches!(c.kind, super::net::CrossKind::Flat(_))).count();
-    let phases: usize = w.svc.lines.iter().filter(|l| l.ok).map(|l| l.runs.iter().map(|r| r.prof.iter().map(|p| p.phases.len()).sum::<usize>()).sum::<usize>()).sum();
-    let busy = (0..w.svc.cap.res.len()).filter(|&r| w.svc.cap.rho[r][HIGH] >= 0.75).count();
-    out += &format!(
-        "network: {route_km:.0} route-km, {} edges, {} pieces, {n_st} stations, {n_lines} lines ({ok_lines} running), {} crossings ({flat} flat), {} issues\n",
-        edges.len(),
-        n.pieces.data.len() - n.pieces.garbage,
-        n.crossings.len(),
-        issues.len()
-    );
-    out += &format!(
-        "capacity: {} resources, {} at 75%+ in the peak; {} profile phases\n",
-        w.svc.cap.res.len(),
-        busy,
-        phases
-    );
-    out += &format!("generate {:.1} ms, derive everything (geometry, crossings, profiles, capacity) {:.1} ms\n", t1 - t0, t2 - t1);
-    let t = now_ms();
-    w.svc.update_all(&w.net);
-    out += &format!("service only (all profiles + capacity) {:.1} ms\n", now_ms() - t);
-    let t = now_ms();
-    let mut cap = super::capacity::build(&w.net, &w.svc.lines);
-    let tb = now_ms();
-    super::capacity::solve(&mut cap, &w.net);
-    let ts = now_ms();
-    let h = super::capacity::holds(&cap, &w.svc.lines);
-    let th = now_ms();
-    out += &format!(
-        "capacity pass alone {:.2} ms (resources {:.2}, utilisation and delay {:.2}, holds per line {:.2}); {} users\n",
-        th - t,
-        tb - t,
-        ts - tb,
-        th - ts,
-        cap.users.len()
-    );
-    drop(h);
-    // T-050: the incremental pass for one edit, alone: an edge and the paths of its lines.
-    let inc = |w: &TrackWorld, e: Option<u32>, resched: &[u32]| {
-        let mut edges: Vec<u32> = vec![];
-        let mut nodes: Vec<u32> = vec![];
-        if let Some(e) = e {
-            edges.push(e);
-            for &l in w.net.lines_on_edge(e) {
-                let run = &w.svc.lines[l as usize].runs[0];
-                edges.extend(run.segs.iter().map(|&p| w.net.d_piece(p.edge())));
-                nodes.extend_from_slice(&run.nodes);
-            }
-        }
-        edges.sort_unstable();
-        edges.dedup();
-        nodes.sort_unstable();
-        nodes.dedup();
-        let mut v = vec![];
-        for _ in 0..reps.max(5) {
-            let mut c = w.svc.cap.clone();
-            let t = now_ms();
-            c.update(&w.net, &w.svc.lines, &edges, &nodes, resched);
-            v.push(now_ms() - t);
-        }
-        median(&mut v)
-    };
-
-    // The busiest edge (most lines) and an edge of a single line.
-    let busiest = *edges.iter().filter(|&&e| w.net.edge_pis[e as usize].len >= 3).max_by_key(|&&e| (w.net.lines_on_edge(e).len(), e)).unwrap();
-    let quiet = *edges.iter().filter(|&&e| w.net.edge_pis[e as usize].len >= 3).min_by_key(|&&e| (w.net.lines_on_edge(e).len(), e)).unwrap();
-    let report = |name: &str, w: &mut TrackWorld, make: &dyn Fn(&mut TrackWorld) -> Op| {
-        let mut apply = vec![];
-        let mut undo = vec![];
-        let mut info = String::new();
-        for i in 0..reps {
-            let op = make(w);
-            let t = now_ms();
-            let r = w.apply(op);
-            apply.push(now_ms() - t);
-            match r {
-                Ok(r) => {
-                    if i == 0 {
-                        let d = &r.dirty;
-                        info = format!(
-                            "edges {}, lines {} (+{} sharing), profiles recomputed {}, demand woken {}",
-                            d.edges.len(),
-                            d.lines.len(),
-                            d.service.shared.len(),
-                            d.service.recomputed.len(),
-                            d.service.demand.len()
-                        );
-                    }
-                }
-                Err(e) => {
-                    info = format!("REFUSED {:?}", &e[..e.len().min(2)]);
-                    break;
-                }
-            }
-            let t = now_ms();
-            w.undo().unwrap().unwrap();
-            undo.push(now_ms() - t);
-        }
-        if apply.is_empty() || undo.is_empty() {
-            return format!("{name}: {info}\n");
-        }
-        format!("{name}: apply {:.2} ms, undo {:.2} ms (median of {}); {info}\n", median(&mut apply), median(&mut undo), apply.len())
-    };
-    let nudge = |e: u32, w: &mut TrackWorld| {
-        let mut d = w.net.edge_data(e).unwrap();
-        // A middle PI: the first and last set the heading at the nodes.
-        let k = d.pis.len() / 2;
-        d.pis[k].x = quant(d.pis[k].x + 3.0);
-        Op::Batch(Op::lay(e, d).to_vec())
-    };
-    let l0 = (0..w.net.line_count() as u32).find(|&l| w.svc.lines[l as usize].ok).unwrap();
-    out += &format!(
-        "incremental capacity pass alone (T-050): busiest edge {:.2} ms, quiet edge {:.2} ms, one line's rate {:.2} ms
-",
-        inc(&w, Some(busiest), &[]),
-        inc(&w, Some(quiet), &[]),
-        inc(&w, None, &[l0])
-    );
-    out += &report(&format!("move a PI 3 m on the busiest edge ({} lines)", w.net.lines_on_edge(busiest).len()), &mut w, &|w| nudge(busiest, w));
-    out += &report(&format!("move a PI 3 m on a quiet edge ({} lines)", w.net.lines_on_edge(quiet).len()), &mut w, &|w| nudge(quiet, w));
-    out += &report("change one line's trains", &mut w, &|w| {
-        let t = w.net.line_trains[l0 as usize].unwrap_or([0; 3]);
-        Op::TrainCounts { id: l0, trains: Some([t[0] + 2, t[1], t[2]]), tph: w.net.rows_of(w.net.line_tph[l0 as usize]) }
-    });
-    out += &report("split the busiest edge (new node)", &mut w, &|w| {
-        let s = w.net.edge_len[busiest as usize] * 0.37;
-        let node = w.net.alloc_node();
-        let new_edge = w.net.alloc_edge();
-        Op::Split { edge: busiest, s, node, new_edge }
-    });
-    let far = w.net.node_x.iter().cloned().fold(0.0f64, f64::max) + 5000.0;
-    out += &report("draw 5 km of new track no line uses", &mut w, &|w| {
-        let (a, b, e) = (w.net.alloc_node(), w.net.alloc_node(), w.net.alloc_edge());
-        Op::Batch(vec![
-            Op::Node { id: a, data: Some(NodeData { x: far, y: 0.0, level: Lv::GROUND, flying: false }) },
-            Op::Node { id: b, data: Some(NodeData { x: far + 3000.0, y: 4000.0, level: Lv::GROUND, flying: false }) },
-            Op::Edge { id: e, data: Some(EdgeData { a, b, tracks: Tracks::new(2), pis: vec![Pi::new(far + 3000.0, 0.0, 0.0, Lv::GROUND)], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) },
-            Op::Laid(super::ends::LaidEnds::of(&[e])),
-        ])
-    });
-    out += &report("delete the busiest edge (lines reroute or break)", &mut w, &|_| Op::DeleteEdge { id: busiest });
-    let bytes = save::encode(&w.net);
-    out += &format!("save: {} bytes raw for {route_km:.0} route-km ({:.1} KB per 1,000 route-km)\n", bytes.len(), bytes.len() as f64 / 1024.0 / route_km * 1000.0);
-    let t = now_ms();
-    let back = save::decode(&bytes).unwrap();
-    let mut w2 = TrackWorld::new(back);
-    w2.allocate_unallocated();
-    out += &format!(
-        "load (decode + derive everything) {:.1} ms; cost {:.1} vs {:.1} US$M\n",
-        now_ms() - t,
-        w2.net.total_cost(),
-        w.net.total_cost()
-    );
-    (out, bytes)
 }

@@ -78,6 +78,7 @@ impl IntercityApi {
         }
         // the other nodes were needed to reach the stations, but only the stations are read and priced
         col.truncate(g.n_st);
+        let km = g.fare_curve.limit.map(|_| col.clone());
         if g.fare_curve.zones.is_empty() {
             for (i, v) in col.iter_mut().enumerate() {
                 let k = *v;
@@ -107,16 +108,24 @@ impl IntercityApi {
             }
         }
         // T-3718: read by the station a trip starts from
+        if let Some(km) = km {
+            let c = &g.fare_curve;
+            for (i, v) in col.iter_mut().enumerate() {
+                if i != dst {
+                    *v += (c.held(c.base, *v, km[i]) - 1.0) * (c.base + *v);
+                }
+            }
+        }
         st.start_column(col);
     }
-    /// T-1229: each served everyday pair's kind, home place, rail legs in period `q` and the
+    /// T-1229: each served everyday pair's kind, rail legs in period `q` and the
     /// walking legs those riders were taken from (the period's average over crowding rounds).
-    pub(super) fn each_e_rail(&self, s: &Period, q: usize, mut f: impl FnMut(usize, usize, f64, f64)) {
+    pub(super) fn each_e_rail(&self, s: &Period, q: usize, mut f: impl FnMut(usize, f64, f64)) {
         for (ei, ep) in self.epairs.iter().enumerate() {
             let pair = &self.m.everyday[ep.e as usize];
             let k = pair.kind as usize;
             let rail = pair.trips as f64 * (OUTWARD[k][q] + RETURN[k][q]) as f64 * s.e_frac.get(ei).copied().unwrap_or(0.) as f64;
-            f(k, self.m.zones[pair.h as usize].place, rail, rail * pair.walk as f64);
+            f(k, rail, rail * pair.walk as f64);
         }
     }
     /// T-1175: an everyday pair's home zone and activity zone (open zones).
@@ -169,7 +178,7 @@ impl IntercityApi {
         let inw = |z: usize| win.is_empty() || win[z];
         let joined = |i: usize, k: usize| (inw(served[i]) || inw(served[k])) && comp[i].iter().any(|c| comp[k].binary_search(c).is_ok());
         self.pairs = vec![];
-        let (any, each) = solved_pairs(&m, &served, &joined, self.chunk, self.far_chunks);
+        let (any, each) = solved_pairs(&m, &served, &joined, self.chunk, true);
         let mut pairs = Vec::with_capacity(2 * each.len());
         let (mut bit, mut next) = (0, each.into_iter());
         for (i, &a) in served.iter().enumerate() {
@@ -208,16 +217,8 @@ impl IntercityApi {
                 continue;
             }
             let (zh, zw) = (&m.zones[h], &m.zones[w]);
-            let km = m.zone_km(zh, zw) as f32;
-            let r = m.zone_rule(zh, zw);
-            let (_, rk) = m.zone_ratios(&r, zh, zw);
-            let (drive, road) = local_drive(&pc, km, rk, zh.streets.home, zw.streets.work);
-            let car = pc.car_drive(drive, road) + zw.park + pc.car_own_min() + r.cross.at(FARE_MIN_PER_USD);
-            let corridor = m.open_corridor(zh.place, zw.place);
-            let band = pc.band_of_d2(km * km * 1e6) as u8;
-            let apart = islands() && !r.car;
-            let (walk_e, tiered) = if apart { (0., false) } else { walk_odds(&pc, km, car) };
-            self.cpairs.push(CPair { c: c as u32, car, corridor, ride: km >= pc.ride_min_km, band, apart, walk_e, tiered });
+            let trip = LineTrip::new(&pc, &m, zh, zw, zw.streets.work, |km, _| pc.walk_trip_cost(km));
+            self.cpairs.push(CPair { c: c as u32, corridor: m.open_corridor(zh.place, zw.place), trip });
         }
         self.cpairs.shrink_to_fit();
         // T-1175: the everyday pairs, as the commutes
@@ -232,13 +233,10 @@ impl IntercityApi {
                 continue;
             }
             let (zh, za) = (&m.zones[h], &m.zones[a]);
-            let km = m.zone_km(zh, za) as f32;
-            let r = m.zone_rule(zh, za);
-            let (_, rk) = m.zone_ratios(&r, zh, za);
-            let (drive, road) = local_drive(&pc, km, rk, zh.streets.home, za.streets.visit);
-            let car = pc.car_drive(drive, road) + za.park + pc.car_own_min() + r.cross.at(FARE_MIN_PER_USD);
-            let w = ep.walk.min(0.999);
-            self.epairs.push(EPairOn { e: e as u32, car, walk_e: w / (1. - w), ride: km >= pc.ride_min_km, band: pc.band_of_d2(km * km * 1e6) as u8, apart: islands() && !r.car });
+            // the pack's share was made against the purpose's weighted car (`cross.rs` `no_rail`)
+            let car_mul = crate::demand::purpose::ev(ep.kind as usize).car_mul;
+            let trip = LineTrip::new(&pc, &m, zh, za, za.streets.visit, |_, car| pc.walk_for_no_rail(ep.walk, car * car_mul));
+            self.epairs.push(EPairOn { e: e as u32, trip });
         }
         self.epairs.shrink_to_fit();
         self.served_at = at;
@@ -250,7 +248,7 @@ impl IntercityApi {
     /// sampling read the market, the chunk and the zones served, its being solved only that and
     /// which zones share a track component.
     fn same_pairs_as(&self, part: &IntercityApi, served: &[usize], comp: &[Vec<u32>]) -> bool {
-        part.win.is_empty() && part.chunk == self.chunk && part.far_chunks == self.far_chunks && Rc::ptr_eq(&part.m, &self.m) && part.served == served && same_joins(&part.served_comp, comp)
+        part.win.is_empty() && part.chunk == self.chunk && Rc::ptr_eq(&part.m, &self.m) && part.served == served && same_joins(&part.served_comp, comp)
     }
     /// T-2878: `set_served` from the tables of `part` (`same_pairs_as`): `part`'s pairs with an end
     /// in the window, in their order.
@@ -548,7 +546,7 @@ impl IntercityApi {
         for cp in &self.cpairs {
             let (h, wg, _) = self.m.commutes[cp.c as usize];
             let (h, wz) = (h as usize, self.m.comp_of_gid[wg as usize] as usize);
-            let home = if cp.ride { &self.access_c[h] } else { &self.access_c_walk[h] };
+            let home = if cp.trip.ride { &self.access_c[h] } else { &self.access_c_walk[h] };
             let (hc, wc) = (col[h] as usize, col[wz] as usize);
             for &(sa, _) in home {
                 set(sa, wc);
@@ -561,7 +559,7 @@ impl IntercityApi {
         }
         for ep in &self.epairs {
             let (h, az) = self.epair_zones(ep);
-            let home = if ep.ride { &self.access_c[h] } else { &self.access_c_walk[h] };
+            let home = if ep.trip.ride { &self.access_c[h] } else { &self.access_c_walk[h] };
             let (hc, ac) = (col[h] as usize, col[az] as usize);
             for &(sa, _) in home {
                 set(sa, ac);

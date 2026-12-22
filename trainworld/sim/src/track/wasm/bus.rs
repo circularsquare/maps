@@ -206,7 +206,7 @@ impl TrackApi {
             if r.first_off && !exact && !closed {
                 let back = BusRoute { first_off: false, ..r.clone() };
                 let first = bus::plan_route(net, id, &back, back.built).stops.first().cloned();
-                let at_station = plan.reach.iter().find(|e| e.why == 0 && (e.s - s_at).abs() < 1.0).map(|e| e.node);
+                let at_station = plan.reach.iter().find(|e| !e.unbuilt && (e.s - s_at).abs() < 1.0).map(|e| e.node);
                 if first.is_some_and(|f| (f.s - s_at).abs() <= bus::HAND_GAP_M && (at_station.is_none() || at_station == f.station)) {
                     r.first_off = false;
                     return self.run(Op::Line { id, data: Some(d) });
@@ -258,7 +258,7 @@ impl TrackApi {
         self.run(Op::Line { id, data: Some(d) })
     }
     /// T-2891: the stations a bus line's route passes within `STATION_REACH_M`, 6 numbers per pass:
-    /// node, station x, y, route point x, y, why (0 stoppable, bit 1 unbuilt BRT station, bit 2 blueprint BRT lanes).
+    /// node, station x, y, route point x, y, unbuilt (1 for a skipped BRT station).
     pub fn bus_reach(&self, line: u32) -> Vec<f64> {
         let Some(plan) = self.w.svc.lines.get(line as usize).and_then(|l| l.bus.as_ref()) else { return vec![] };
         let Some(r) = self.w.net.line_bus.get(line as usize).and_then(|b| b.as_ref()) else { return vec![] };
@@ -266,7 +266,7 @@ impl TrackApi {
             .iter()
             .flat_map(|e| {
                 let (rx, ry) = bus::at_road(&r.points, &plan.cum, e.s);
-                [e.node as f64, self.w.net.node_x[e.node as usize], self.w.net.node_y[e.node as usize], rx, ry, e.why as f64]
+                [e.node as f64, self.w.net.node_x[e.node as usize], self.w.net.node_y[e.node as usize], rx, ry, e.unbuilt as u8 as f64]
             })
             .collect()
     }

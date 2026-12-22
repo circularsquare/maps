@@ -2,6 +2,7 @@
 // to the pointer, for every start, track kind and width: it leaves along the heading, turns one way only (no S behind
 // the pointer), ends at the pointer, and depends on nothing but those (never on the ghost shown before).
 import "./testLocation";
+import { TRACK_SPECS } from "../game/trackSpecs";
 import { facing, ghostTangent, ghostLocalReady, laidStrokes, leaveOf, LOCAL_PX, sameRoute, warmGhostLocal, type Leave, type Plane, type TangentSpec } from "./ghostLocal";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -17,14 +18,14 @@ assert(ghostLocalReady(), "the track model's code loaded");
 // local units as the track model's plane, metres
 const plane: Plane = { pack: (x, y) => ({ x, y }), local: (x, y) => [x, y], merc: false };
 const screen = (x: number, y: number): [number, number] => [x, y];
-const rail: TangentSpec = { level: 0, design: 160, hsr: false, kind: 0, tracks: 2, spacing: 4, tram: false };
+const rail: TangentSpec = { level: 0, design: 160, kind: TRACK_SPECS.regular.id, tracks: 2, spacing: 4 };
 const specs: [string, TangentSpec][] = [
   ["double", rail],
   ["single", { ...rail, tracks: 1 }],
-  ["high speed", { ...rail, hsr: true, design: 300 }],
+  ["high speed", { ...rail, kind: TRACK_SPECS.highSpeed.id, design: 300 }],
   ["slow", { ...rail, design: 80 }],
-  ["tram", { ...rail, kind: 3, tram: true, design: 50 }],
-  ["busway", { ...rail, kind: 4, design: 60 }],
+  ["tram", { ...rail, kind: TRACK_SPECS.tram.id, design: 50 }],
+  ["busway", { ...rail, kind: TRACK_SPECS.busway.id, design: 60 }],
   ["quad", { ...rail, tracks: 4 }],
   ["three", { ...rail, tracks: 3, spacing: 5 }],
   ["wide double", { ...rail, spacing: 6 }],
@@ -164,7 +165,7 @@ assert(checked > 2000, "the sweep was checked");
 
 // a setting changed under a still pointer lays that setting's ghost, never the one laid before for the same spot
 {
-  const o = starts[0][1], slow: TangentSpec = { ...rail, design: 80 }, fast: TangentSpec = { ...rail, design: 300, hsr: true };
+  const o = starts[0][1], slow: TangentSpec = { ...rail, design: 80 }, fast: TangentSpec = { ...rail, design: 300, kind: TRACK_SPECS.highSpeed.id };
   const a = ghostTangent(o, 900, 600, 0, slow, plane)!, b = ghostTangent(o, 900, 600, 0, fast, plane)!;
   assert(!sameRoute(a.a.verts, b.a.verts, screen, 2), "another design speed at the same spot: another route");
   assert(ghostTangent(o, 900, 600, 0, fast, plane) === b, "asked again unchanged: the ghost already laid");

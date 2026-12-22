@@ -212,7 +212,7 @@ diagnostics (`game/currency.ts`, `saveState.ts`, `crashCount.ts`, `freezeTrace.t
 
 ## Translating
 
-For the release sweep, use `trainworld/tools/brief.py --kind translate` on the release tree for all languages and the final sample review.
+For the release sweep, use `trainworld/tools/brief.py <task-id> --no-start --kind translate --files none` on the release tree for all languages and the final sample review.
 
 For a new language, Claude translates and reviews. Each unit of work goes through passes by
 different agents (the reasons: `research/localization.md` 5). The tools are `checks/l10n.mjs` (its header lists
@@ -234,7 +234,7 @@ zh-Hans. Every agent works in its own scratch folder and never edits `messages/`
 4. `node trainworld/checks/l10n.mjs lint <lang> <scope>` (Chinese also `--opencc <dir>`); fix each warning or
    leave it with a reason in doubts.md.
 
-**Pass 2, back-translate** (a fresh agent, Sonnet is enough): `l10n.mjs back <lang> <scope> --out
+**Pass 2, back-translate** (a fresh agent, Helium is enough): `l10n.mjs back <lang> <scope> --out
 <scratch>/back-in.json` gives each key and its translation only. Prompt: "Translate each `text` into plain
 English as literally as the meaning allows, keeping `{placeholders}` and ICU syntax as they are; the key names
 where it shows. Do not open en.json, context.json, glossary.json or any batch file. Write `{ key: English }` to

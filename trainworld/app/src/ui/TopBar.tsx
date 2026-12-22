@@ -30,14 +30,11 @@ import { liveMoney, moneyState } from "../game/money";
 import { cashShown } from "../game/pending";
 import { pointsShort, pointsShown } from "../game/points";
 import { Icon, TransitSegs } from "./widgets";
-import { perfOff } from "../perfFlags";
 import { manageSaveSlot, saveSlotsState } from "../workers/clockClient";
 import { START_CASH } from "../workers/saveFile";
 import { CACHE_VERSION } from "../workers/demandCache";
 import { savesOpen } from "./SavesPanel";
 import { BETA_BUILD } from "../game/trackBuild";
-
-const NO_CLOCK = perfOff("clock");
 
 const hourTime = (h: number) => clockTime(Math.round(h * 60) % 1440);
 const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];   // i18n-ignore
@@ -158,9 +155,8 @@ function useOwnText<E extends HTMLElement>(text: string) {
 
 /** T-861, T-1853: the time and date on one line. */
 function Clock() {
-  // ?perfOff=clock (T-045, measurement only): read without subscribing, so it never re-renders.
   // T-309: the local time and day where the player is looking
-  const minute = NO_CLOCK ? clock.local.peek() : clock.local.value;
+  const minute = clock.local.value;
   // T-172: a loaded game's clock waits for its first demand estimate; building does not
   const held = clock.held.value;
   const day = dayOf(minute), { month, date } = dateOf(day);
@@ -194,7 +190,7 @@ function Clock() {
  * map's container by main.ts. T-2202: under it, on a narrow map, the status tags (shown beside the demand
  * buttons otherwise, style.css). */
 export function MapSky() {
-  const minute = NO_CLOCK ? clock.local.peek() : clock.local.value;
+  const minute = clock.local.value;
   const near = holidaysNear.value, rush = rushNear.value;
   const hols = [...holidayLines(minute, near, true).map((l) => l.text), ...rushLines(minute, rush, near, true)];
   return <div class="map-sky">

@@ -42,6 +42,7 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
                                                    the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
                                                    figures --zones nyc --save <save_net.py output> --rounds 3 --lines FILE (T-5046);
                                                    a relative FILE is from where you run it
+    python trainworld/tools/agent_cargo.py save-size  export simulation coverage for checks/edit-size.mjs
     python trainworld/tools/agent_cargo.py warm-seed [--force] [--bg] [--dry-run]
                                                    refresh .tw-trees/_seed/target for master's sim/ when stale (60 GB free-disk guard)
     python trainworld/tools/agent_cargo.py [--tree <name>] cargo <args>
@@ -491,12 +492,14 @@ def worker_main_refusal(cmd, rest, tree=None):
     """Why a worker run may not run `agent_cargo.py [--tree] <cmd> <rest>`, or None: --tree names the worker's own tree
     only (TW_WORKER_TREE, else the one this file is in), no warm-seed (the seed every tree shares), and the cargo
     arguments `check` and `cargo` pass on by worker_refusal."""
+    if cmd == "sim-tree":
+        return None
     own = twpaths.worker_tree() or FILE_TREE
     if tree and os.path.normcase(os.path.realpath(tree)) != os.path.normcase(os.path.realpath(own)):
         return "a worker builds only its own tree (no --tree <other>)"
     if cmd == "warm-seed":
         return "warm-seed refreshes the seed every tree shares; the orchestrator runs it"
-    if cmd in ("wasm", "figures") and twpaths.worker_diagnosis():
+    if cmd in ("wasm", "figures", "save-size") and twpaths.worker_diagnosis():
         return f"a diagnosis cannot run {cmd} with temporary changes in the builder's tree"
     if cmd == "check":
         return worker_refusal("check", rest)
@@ -1285,9 +1288,7 @@ def note_refusal(entries, text):
     shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
     n = len(sections) + 1
     out = [f"Not run: the last run (at {last.get('at')}) had {last['failed_n']} failing test(s): {shown}.",
-           "Fix your own code and keep going. You can adjust test setup to lay track the way the game does.",
-           "Ask only before changing an expected result, loosening or skipping a check, or changing a rule. "
-           'See trainworld/CLAUDE.md "A failing test".',
+           'Follow trainworld/CLAUDE.md "A failing test".',
            f"Before rerunning, add a short section to {note}:",
            f"## Before rerun {n}",
            "- what you think is wrong now (a guess is fine: it is your current reading, not a verdict)",
@@ -1588,6 +1589,56 @@ def set_tree(tree_path):
     APP = os.path.join(TREE, "trainworld", "app")
 
 
+def save_size(env):
+    target = Path(SIM, "target", "save-size")
+    out = target / "counts"
+    out.mkdir(parents=True, exist_ok=True)
+    env.update(CARGO_TARGET_DIR=str(target), RUSTFLAGS="-C instrument-coverage --cfg tw_save_size",
+               LLVM_PROFILE_FILE=os.devnull, TW_SIZE_OUT=str(out))
+
+    def run(*args, **kwargs):
+        return subprocess.run(args, cwd=SIM, env=env, check=True, **kwargs)
+
+    try:
+        if "TW_SIZE_RATIO" not in env:
+            env.update(json.loads(run("node", "../checks/edit-size.mjs", "--limits", stdout=subprocess.PIPE).stdout))
+        lib = run("rustc", "--print", "target-libdir", capture_output=True, text=True).stdout.strip()
+        tools = Path(lib).parent / "bin"
+        build = run(cargo_exe(env), "test", "--profile", "agent", "--lib", "--no-run",
+                    "--message-format=json-render-diagnostics", stdout=subprocess.PIPE)
+        binary, = [msg["executable"] for msg in map(json.loads, build.stdout.splitlines())
+                   if msg.get("executable")]
+        for old in out.iterdir():
+            if old.suffix in (".profraw", ".json", ".profdata", ".txt"):
+                old.unlink()
+        run(binary, "save_size_tests::count::", "--test-threads=1", "--nocapture")
+        sources = {}
+        for raw in out.glob("*.profraw"):
+            profile = raw.with_suffix(".profdata")
+            run(tools / "llvm-profdata", "merge", "-sparse", raw, "-o", profile)
+            data = run(tools / "llvm-cov", "export", binary, "-instr-profile", profile, stdout=subprocess.PIPE)
+            rows = []
+            for fn in json.loads(data.stdout)["data"][0]["functions"]:
+                # A loop can grow even when its entry count is zero. Include closures under their source function.
+                region = max(fn["regions"], key=lambda r: r[4], default=None)
+                if not region or not region[4]:
+                    continue
+                path = Path(fn["filenames"][region[5]])
+                # Macro expansions can point into a virtual rustc/.../library/std tree.
+                if not path.is_relative_to(Path(SIM, "src")) or path.name == "save_size_tests.rs":
+                    continue
+                if path not in sources:
+                    sources[path] = [(i, m[1]) for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+                                     if (m := re.search(r"\bfn\s+(\w+)", line))]
+                name = next((n for i, n in reversed(sources[path]) if i <= region[0] and n in fn["name"]), fn["name"])
+                rows.append([path.relative_to(SIM).as_posix(), name, region[0], region[4]])
+            raw.with_suffix(".json").write_text(json.dumps(rows), encoding="utf-8")
+        print(f"Simulation counts: {out}")
+    except subprocess.CalledProcessError as e:
+        return e.returncode
+    return 0
+
+
 def main(argv=None):
     progress.line_buffered()
     raw = list(sys.argv[1:] if argv is None else argv)
@@ -1596,7 +1647,7 @@ def main(argv=None):
     except ValueError as e:
         print(str(e), file=sys.stderr)
         sys.exit(2)
-    if not args or args[0] not in ("test", "check", "wasm", "cargo", "figures", "checked", "warm-seed"):
+    if not args or args[0] not in ("test", "check", "wasm", "cargo", "figures", "checked", "warm-seed", "save-size", "sim-tree"):
         sys.exit(__doc__)
     if tree_name is not None:
         try:
@@ -1611,6 +1662,12 @@ def main(argv=None):
         if why:
             print(f"refused in a worker run: {why}", file=sys.stderr)
             sys.exit(2)
+    if cmd == "sim-tree":
+        h = sim_tree()
+        if not h:
+            sys.exit(1)
+        print(h)
+        sys.exit(0)
     if os.environ.get(twpaths.SANDBOXED_RUN):
         # A sandboxed command cannot seed or claim cores. Surface the ledger diagnostic before either step.
         with _cores().Locked():
@@ -1648,6 +1705,8 @@ def _run(cmd, rest, diagnosis=False):
             force_demand, verbose, cargo_args, harness, test_env = parse_test_opts(opts)
             full = "--full" in rest
             changed = sim_changed_files()
+            if full and changed and os.environ.get(twpaths.WORKER_REVIEW):
+                raise ValueError('Full suite needs a review first. Report "Code written" and stop.')
             if not diagnosis:
                 key, harness, full = test_plan(full, cargo_args, harness, changed)
         except ValueError as e:
@@ -1772,6 +1831,8 @@ def _run(cmd, rest, diagnosis=False):
             if rc == 0 and built_from:
                 with open(os.path.join(APP, "src", "wasm", ".sim-tree"), "w") as f:
                     f.write(built_from + "\n")
+        elif cmd == "save-size":
+            rc = save_size(env)
         elif cmd == "figures":
             env["TW_GAME_JSON"] = master_game_json()
             rc = subprocess.call([cargo_exe(env), "run", "--profile", "agent", "--features", "demand", "--bin", "demand_mem", "--"]

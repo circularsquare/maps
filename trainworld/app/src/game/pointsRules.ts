@@ -6,20 +6,17 @@ import { CITIES, zoneCountry, type CityId } from "./cities";
 import { DAY_KINDS } from "./days";
 import type { DayDemand, DemandView, LineDemand } from "./demand";
 import { freshNow, perLineOf, type PerLine } from "./worldDiff";
-import { boatOf, boatRunKm } from "./boats";
-import { busRunKm, busSizeOf } from "./buses";
+import { runPerKm, type RunPrices } from "./runningCost";
 import { lineGeo, type Income, type LineMoney } from "./moneyRules";
-import { PERIODS } from "./periods";
+import { PERIOD_HOURS, PERIODS } from "./periods";
 import type { Shares } from "./regionRules";
 import { runFactorOf } from "./income";
 import { stopsById } from "./stops";
 import { zonesIn } from "./zonePlace";
 import type { LineInput, LineStats, WorldView } from "./types";
-import type { MoneyState } from "../workers/protocol";
 
 export const POINTS_PER_TRIP = 20;
 export const POINTS_PER_KM = 1;
-const PERIOD_HOURS = PERIODS.map((p) => p.to - p.from);
 const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
 const tripsMemo = new WeakMap<object, { intercity: DayDemand["intercity"]; out: Map<string, number> }>();
 /** Each region's rail trips a day: its own demand's, and the regional corridors' half at each end
@@ -147,7 +144,6 @@ function regsOf(loc: NonNullable<PointsLine["local"]>, pbs: number[]): Map<strin
   });
   return regs;
 }
-export type RunPrices = Pick<MoneyState, "runCostTrainKm" | "runCostCarKm" | "hsRunCostTrainKm" | "hsRunCostCarKm" | "runCostBusKm" | "runCostArtBusKm" | "runCostBoatKm" | "runCostSmallBoatKm" | "runCostLargeBoatKm" | "economy">;
 export const runPricesOf = (m: RunPrices): RunPrices => ({ runCostTrainKm: m.runCostTrainKm, runCostCarKm: m.runCostCarKm, hsRunCostTrainKm: m.hsRunCostTrainKm, hsRunCostCarKm: m.hsRunCostCarKm, runCostBusKm: m.runCostBusKm, runCostArtBusKm: m.runCostArtBusKm, runCostBoatKm: m.runCostBoatKm, runCostSmallBoatKm: m.runCostSmallBoatKm, runCostLargeBoatKm: m.runCostLargeBoatKm, economy: m.economy });
 /** T-3657: each running line's cover, by line number: its fare income on the forecast weekday over its running cost
  * that day, at the trains and cars its riders were solved with (the running cost the line's money chart counts, no
@@ -181,8 +177,7 @@ function coverLine(l: LineInput, st: LineStats, money: LineMoney | undefined, dm
   let fares = 0;
   money?.perHour.forEach((v, p) => { fares += v * PERIOD_HOURS[p] * 1e6; });
   const tph = dm?.tph ?? l.tphP, cars = dm?.cars ?? st.cars;
-  const [train, car] = st.fast ? [r.hsRunCostTrainKm, r.hsRunCostCarKm] : [r.runCostTrainKm, r.runCostCarKm];
-  const perKm = st.bus?.ferry ? boatRunKm(r, boatOf(st.bus)) : st.bus ? busRunKm(r, busSizeOf(st.bus)) : train + cars * car;
+  const perKm = runPerKm(r, st, cars);
   let run = 0;
   PERIODS.forEach((_, i) => { run += tph[i] * st.lapKm * perKm * r.economy * PERIOD_HOURS[i]; });
   run *= runFactorOf(runShares, zoneCountry); // T-2669, as `lineRunFactor`

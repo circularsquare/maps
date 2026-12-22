@@ -10,8 +10,7 @@ import { gunzipSync } from 'node:zlib';
 import init, { TrackApi } from '../app/src/wasm/track/sim.js';
 import { loadApp } from './lib.mjs';
 
-const app = await loadApp(`export * from '@app/src/game/complexes.ts'; export * from '@app/src/game/buildings.ts';
-export { ComplexBuilder } from '@app/src/game/complexBuilder.ts'; export { PlatformLines } from '@app/src/workers/platformLines.ts';`);
+const app = await loadApp(`export * from '@app/src/game/buildings.ts';`);
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 const raw = gunzipSync(readFileSync(new URL('../T-007-real-nyc.save', import.meta.url)));
 const n = raw.readUInt32LE(4);
@@ -21,26 +20,16 @@ api.set_cash(1e6);
 
 const R = 6378137;
 const kAt = api.frame_kind() === 2 ? (y) => Math.cosh(y / R) : () => 1;
-// every station's platform line as the clock worker works it out (workers/platformLines.ts)
-const lines = new app.PlatformLines();
-const ei = api.edges_info(), edges = [];
-for (let i = 0; i < ei.length; i += 10) edges.push({ id: ei[i], a: ei[i + 1], b: ei[i + 2] });
-lines.sync(edges);
-const ni = api.nodes_info(), all = [];
+const ni = api.nodes_info(), geo = [];
 for (let i = 0; i < ni.length; i += 10) {
-  if (!(ni[i + 7] > 0)) continue;
-  const line = lines.of(api, ni[i], ni[i + 1], ni[i + 2], ni[i + 7], kAt(ni[i + 2]))?.line;
-  all.push({ id: String(ni[i]), name: api.node_name(ni[i]), x: ni[i + 1], y: ni[i + 2], heading: ni[i + 9], length: ni[i + 7], built: ni[i + 8] === 1, ...(line ? { line } : {}) });
+  if (ni[i + 7] > 0 && ni[i + 8] === 1) geo.push({ id: String(ni[i]), name: api.node_name(ni[i]), x: ni[i + 1], y: ni[i + 2] });
 }
-const geo = all.filter((s) => s.built);
-const fl = api.station_links(), links = [];
-for (let k = 0; k + 1 < fl.length; k += 2) links.push([String(fl[k]), String(fl[k + 1])]);
-const before = app.buildComplexes(geo, links, kAt);
+const before = api.node_complexes();
 
 const pick = geo.filter((s) => /^Times Sq|Bryant P/.test(s.name));
 const names = [...new Set(pick.map((s) => s.name))];
 assert.ok(names.some((s) => s.startsWith('Times Sq')) && names.some((s) => /Bryant/.test(s)), names.join(', '));
-const cBefore = new Set(pick.map((s) => before.of.get(s.id)));
+const cBefore = new Set(pick.map((s) => before[s.id]));
 assert.ok(cBefore.size >= 2, `the stations start in ${cBefore.size} complex`);
 
 // the rectangle round their nodes, 30 m out
@@ -58,31 +47,18 @@ assert.ok(Math.abs(floor - quote[0]) < 1e-6 && Math.abs(cash - api.cash() - 0.00
 const name = api.building_name(id);
 
 // the track model's members and the app's are the same stations
-const buildings = app.buildingsFrom(api.buildings_info(), (b) => api.building_name(b));
+const buildings = app.buildingsFrom(api.buildings_info(), api.building_memberships(), (b) => api.building_name(b));
 assert.equal(buildings.length, 1);
 const simMembers = [...api.building_members(id)].map(String).sort();
-const appMembers = app.buildingMembers(buildings, all, kAt)[0].slice().sort();
+const appMembers = buildings[0].members.slice().sort();
 assert.deepEqual(appMembers, simMembers, 'members');
 assert.equal(quote[2], simMembers.length);
 for (const s of pick) assert.ok(simMembers.includes(s.id), `${s.name} is in`);
 
-// one complex now, the same from the patching builder
-const joined = [...links, ...app.buildingLinks(buildings, geo, kAt)];
-const after = app.buildComplexes(geo, joined, kAt);
-assert.equal(new Set(pick.map((s) => after.of.get(s.id))).size, 1, 'one complex');
-assert.ok(after.members.size <= before.members.size - (cBefore.size - 1));
-const groups = (c) => [...c.members].map(([k, m]) => k + ':' + m.join()).sort();
-const cb = new app.ComplexBuilder();
-cb.update(geo, links, kAt, 'merc');
-const patched = cb.update(geo, app.withBuildingLinks(links, buildings, geo, kAt), kAt, 'merc');
-assert.deepEqual(groups(patched), groups(after), 'patched as built whole');
-// T-4300: the outline given to the builder, which finds its members itself, from the stations as before and as patched
-const cb2 = new app.ComplexBuilder();
-cb2.update(geo, links, kAt, 'merc');
-assert.deepEqual(groups(cb2.update(geo, links, kAt, 'merc', undefined, buildings)), groups(after), 'the building given whole');
-const cb3 = new app.ComplexBuilder();
-cb3.update(geo.filter((s) => s.id !== pick[0].id), links, kAt, 'merc', undefined, buildings);
-assert.deepEqual(groups(cb3.patch([[pick[0].id, pick[0]]], links, kAt, 'merc', undefined, buildings)), groups(after), 'a member patched in');
+const after = api.node_complexes();
+assert.equal(new Set(pick.map(s => after[s.id])).size, 1, 'one complex');
+const count = groups => new Set(geo.map(s => groups[s.id])).size;
+assert.ok(count(after) <= count(before) - (cBefore.size - 1));
 
 // the save carries it; removing it leaves the save as it was
 const withHall = api.save();

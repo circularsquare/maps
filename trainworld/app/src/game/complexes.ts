@@ -1,33 +1,6 @@
-// Station complexes (T-146, SPEC 8): stations whose platforms nearly touch, taken together, and
-// stations the player linked by hand (T-197). Derived from the save's station geometry and links
-// whenever the world changes; only the links are saved (with the network, sim/src/track/save.rs).
-//
-// Two stations are linked when their platforms come within PLATFORM_GAP_M of each other, when
-// their centres are within DEMAND_MERGE_M (the distance at which the demand model already counts
-// two stations as one, `station_merge_m` in sim/src/demand/kernel.rs), or when the player linked
-// them, unless the player separated them (`apart`, T-4048: the distance rule only; a link or building
-// still joins them). A complex is everything linked, directly or through other stations (single linkage). A
-// station on its own is a complex of one. The second rule keeps every demand station inside one
-// complex, so a complex's catchment is the sum of whole demand stations and never counts one twice
-// (workers/demandClient.ts). Demand lets riders change between any two stations of a complex
-// (T-161): the clock worker sends each constructed station's complex with the network snapshot.
-//
-// A platform is the centre line of its drawn box (`StationInput.line`: along its track, curved as
-// the track is, from the node at a dead end; T-1859), and also the straight segment of its length
-// through the station along the track heading (the rule before T-1859, kept so no complex splits);
-// levels are ignored, so lines crossing over or under each other form a complex too.
-//
-// Stations are taken in node order (their ids are node numbers) and a complex is numbered by its first station's node
-// number (T-4300), so a complex keeps its number while no change touches it.
-//
-// Pure geometry, no signals (checks/station-complexes.mjs runs it in node); the world's complexes and the
-// complex view are in game/complexView.ts. `buildComplexes` builds from nothing and is the reference;
-// the world and the clock worker keep the same result up to date with game/complexBuilder.ts (T-1380).
-
+// The simulation assigns group numbers.
 import type { StationId, StationInput } from "./types";
 
-/** Platforms (centre lines) closer than this are one complex, m. DECISIONS 2026-10-12. */
-export const PLATFORM_GAP_M = 50;
 /** Kept equal to the demand kernel's `station_merge_m`. */
 export const DEMAND_MERGE_M = 100;
 /** The player can link stations whose centres are at most this far apart, m (T-197). */
@@ -38,29 +11,13 @@ export const LINK_MAX_M = 1000;
 export const BOX_TOUCH_M = 16;
 
 type Geo = Pick<StationInput, "id" | "x" | "y" | "heading" | "length" | "line">;
-export const NO_PAIRS: ReadonlySet<string> = new Set();
 
 /** A station's platform as offsets from its node (x, y pairs, world units): its `line`, or the
  * straight segment of its length along its heading. */
-export function platformOffsets(s: Geo, k: number, straight?: ArrayLike<number>): ArrayLike<number> {
-  return s.line && s.line.length >= 4 ? s.line : straight ?? straightOffsets(s, k);
-}
-
-/** The straight segment of a station's platform length through its node along its heading, as
- * offsets: the rule before T-1859, kept beside the drawn line so no complex it made splits (at a
- * terminal it reaches past the buffers, where the concourse is). */
-export function straightOffsets(s: Geo, k: number): number[] {
+export function platformOffsets(s: Geo, k: number): ArrayLike<number> {
+  if (s.line && s.line.length >= 4) return s.line;
   const h = Math.max(0, s.length) / 2 * k, dx = Math.cos(s.heading) * h, dy = Math.sin(s.heading) * h;
   return [-dx, -dy, dx, dy];
-}
-
-/** Whether two stations are linked by distance: centres within DEMAND_MERGE_M, or platforms within
- * PLATFORM_GAP_M, drawn (`pa`, `pb`, from `platformOffsets`) or straight (`sa`, `sb`). `kk`: world
- * units per ground metre. */
-export function nearEnough(a: { x: number; y: number }, pa: ArrayLike<number>, sa: ArrayLike<number>, b: { x: number; y: number }, pb: ArrayLike<number>, sb: ArrayLike<number>, kk: number): boolean {
-  return Math.hypot(a.x - b.x, a.y - b.y) <= DEMAND_MERGE_M * kk ||
-    polylineGap(a.x, a.y, pa, b.x, b.y, pb) <= PLATFORM_GAP_M * kk ||
-    ((pa !== sa || pb !== sb) && polylineGap(a.x, a.y, sa, b.x, b.y, sb) <= PLATFORM_GAP_M * kk);
 }
 
 /** The farthest a platform's offsets reach from its node. */
@@ -87,7 +44,7 @@ export function polylineGap(ax: number, ay: number, a: ArrayLike<number>, bx: nu
 }
 
 export interface Complexes {
-  /** Both maps of a `ComplexBuilder`'s handle are the builder's own, changed in place by its later patches: an old handle
+  /** Both maps of a `GroupIndex`'s handle are the builder's own, changed in place by its later patches: an old handle
    * reads the newest answers, so compare handles by identity or use `complexChanges`, never read old values from one. */
   /** station id -> its complex's number: the node number of its first station */
   of: ReadonlyMap<StationId, number>;
@@ -116,73 +73,79 @@ export function segmentGap(p0x: number, p0y: number, p1x: number, p1y: number, q
 /** T-4048: a station pair's key in a set of pairs, whichever way round. */
 export const pairKey = (a: StationId, b: StationId): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
-/** T-4048: the keys of the pairs the player separated, for `buildComplexes` and `ComplexBuilder`. */
-export function apartKeys(apart: readonly (readonly [StationId, StationId])[]): ReadonlySet<string> {
-  return new Set(apart.map(([a, b]) => pairKey(a, b)));
+/** what each handle's update changed: the stations worked out again and those gone, by handle number */
+interface Book { next: number; ids: Map<number, ReadonlySet<StationId>> }
+/** how many updates back `complexChanges` can say what changed */
+const LOG_MAX = 64;
+const meta = new WeakMap<Complexes, { book: Book; seq: number }>();
+const NONE: ReadonlySet<StationId> = new Set();
+
+/** The stations whose complex (or its number, or its members) may differ from `from` to `to`, when both are handles of
+ * one builder at most LOG_MAX updates apart (else null: compare whole). */
+export function complexChanges(from: Complexes | null, to: Complexes): ReadonlySet<StationId> | null {
+  if (from === to) return NONE;
+  const a = from ? meta.get(from) : undefined, b = meta.get(to);
+  if (!a || !b || a.book !== b.book || a.seq > b.seq) return null;
+  if (b.seq === a.seq + 1) return b.book.ids.get(b.seq) ?? null;
+  const out = new Set<StationId>();
+  for (let s = a.seq + 1; s <= b.seq; s++) {
+    const ids = b.book.ids.get(s);
+    if (!ids) return null;
+    for (const id of ids) out.add(id);
+  }
+  return out;
 }
 
-/** Group stations into complexes; `links` are the player's pairs (a pair naming a station not in
- * the list is ignored), `apart` the pairs the distance rule does not join (`apartKeys`, T-4048).
- * `kAt` is the world frame's metres per ground metre at a world y
- * (`groundScale` in game/coords.ts; 1 outside the Mercator frame, T-306): platform lengths and
- * the distances above are ground metres. */
-export function buildComplexes(given: readonly Geo[], links: readonly (readonly [StationId, StationId])[] = [], kAt: (y: number) => number = () => 1, apart: ReadonlySet<string> = NO_PAIRS): Complexes {
-  // in node order, as `ComplexBuilder` takes them (the platform gap is not bit-for-bit symmetric)
-  let stations = given;
-  for (let i = 1; i < given.length; i++) if (Number(given[i].id) < Number(given[i - 1].id)) { stations = given.slice().sort((a, b) => Number(a.id) - Number(b.id)); break; }
-  const n = stations.length;
-  const parent = Array.from({ length: n }, (_, i) => i);
-  const find = (i: number) => {
-    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
-    return i;
-  };
-  const k = stations.map((s) => kAt(s.y));
-  const seg = stations.map((s, i) => straightOffsets(s, k[i]));
-  const pts = stations.map((s, i) => platformOffsets(s, k[i], seg[i]));
-  let reach = DEMAND_MERGE_M * k.reduce((m, v) => Math.max(m, v), 1);
-  stations.forEach((_, i) => {
-    reach = Math.max(reach, 2 * Math.max(offsetsReach(pts[i]), offsetsReach(seg[i])) + PLATFORM_GAP_M * k[i]);
-  });
-  // a grid as wide as the farthest two linked centres can be: candidates in the 3 x 3 block
-  const key = (i: number) => `${Math.floor(stations[i].x / reach)},${Math.floor(stations[i].y / reach)}`;
-  const cells = new Map<string, number[]>();
-  for (let i = 0; i < n; i++) {
-    const k = key(i);
-    const c = cells.get(k);
-    if (c) c.push(i);
-    else cells.set(k, [i]);
+type GroupRow = Pick<StationInput, "id" | "complex" | "dots">;
+
+export class GroupIndex {
+  private of = new Map<StationId, number>();
+  private members = new Map<number, StationId[]>();
+  private book: Book = { next: 0, ids: new Map() };
+  private out = this.hand(NONE);
+
+  constructor(private field: "complex" | "dots") {}
+
+  update(stations: readonly GroupRow[]): Complexes {
+    const changes = new Map<StationId, GroupRow | undefined>(stations.map(r => [r.id, r] as const));
+    for (const id of this.of.keys()) if (!changes.has(id)) changes.set(id, undefined);
+    return this.patch(changes);
   }
-  for (let i = 0; i < n; i++) {
-    const cx = Math.floor(stations[i].x / reach), cy = Math.floor(stations[i].y / reach);
-    for (let gx = cx - 1; gx <= cx + 1; gx++)
-      for (let gy = cy - 1; gy <= cy + 1; gy++)
-        for (const j of cells.get(`${gx},${gy}`) ?? []) {
-          if (j <= i) continue;
-          const a = stations[i], b = stations[j];
-          const kk = (k[i] + k[j]) / 2;
-          if (!nearEnough(a, pts[i], seg[i], b, pts[j], seg[j], kk) || (apart.size && apart.has(pairKey(a.id, b.id)))) continue;
-          const ra = find(i), rb = find(j);
-          if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
-        }
-  }
-  if (links.length) {
-    const at = new Map(stations.map((s, i) => [s.id, i]));
-    for (const [a, b] of links) {
-      const i = at.get(a), j = at.get(b);
-      if (i === undefined || j === undefined) continue;
-      const ra = find(i), rb = find(j);
-      if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
+
+  patch(changes: Iterable<readonly [StationId, GroupRow | null | undefined]>): Complexes {
+    const touched = new Map<number, Set<StationId>>(), ids = new Set<StationId>();
+    const group = (c: number) => {
+      let m = touched.get(c);
+      if (!m) touched.set(c, m = new Set(this.members.get(c)));
+      return m;
+    };
+    for (const [id, row] of changes) {
+      const prev = this.of.get(id), next = row ? row[this.field] ?? Number(id) : undefined;
+      if (prev === next) continue;
+      if (prev !== undefined) group(prev).delete(id);
+      if (next === undefined) this.of.delete(id);
+      else { group(next).add(id); this.of.set(id, next); }
+      ids.add(id);
     }
+    if (!ids.size) return this.out;
+    for (const [c, m] of touched) {
+      for (const id of m) ids.add(id);
+      if (m.size) this.members.set(c, [...m].sort((a, b) => Number(a) - Number(b)));
+      else this.members.delete(c);
+    }
+    return (this.out = this.hand(ids));
   }
-  // (a root is its set's first station: the union keeps the lower index)
-  const of = new Map<StationId, number>(), members = new Map<number, StationId[]>();
-  for (let i = 0; i < n; i++) {
-    const c = Number(stations[find(i)].id), m = members.get(c);
-    if (m) m.push(stations[i].id);
-    else members.set(c, [stations[i].id]);
-    of.set(stations[i].id, c);
+
+  /** A new handle on the maps, with what this update changed for `complexChanges`. */
+  private hand(ids: ReadonlySet<StationId>): Complexes {
+    const out: Complexes = { of: this.of, members: this.members }, book = this.book, seq = book.next++;
+    if (seq > 0) {
+      book.ids.set(seq, ids);
+      book.ids.delete(seq - LOG_MAX);
+    }
+    meta.set(out, { book, seq });
+    return out;
   }
-  return { of, members };
 }
 
 /** The stations in `id`'s complex, itself included (just [id] for a station on its own). */

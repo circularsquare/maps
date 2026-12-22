@@ -3,8 +3,7 @@
 // only moves the camera; selecting is the caller's.
 
 import { effect, untracked } from "@preact/signals";
-import { activeCity, CITIES, viewedZone, type City } from "../game/cities";
-import { makeFrame, type FrameSpec } from "../game/frame";
+import { activeCity, CITIES, getWorldFrame, viewedZone, type City } from "../game/cities";
 import { home } from "../game/home";
 import { fitView } from "../game/loading";
 import { WORLD_ZOOM } from "../game/worldTotals";
@@ -108,11 +107,11 @@ function fitOpened() {
   openAt(at.map((s) => s.lng), at.map((s) => s.lat));
 }
 
-/** T-1539: the same fit from a loading save's built stations (`stationsAhead`, x, y in `frame`), as
+/** T-1539: the same fit from a loading save's built stations (`stationsAhead`, x, y in world metres), as
  * soon as they are read: the game's figures can show before its first state. `homeAt`: the save's home. */
-export function fitAhead(frame: FrameSpec, xy: Float64Array, homeAt?: string) {
+export function fitAhead(xy: Float64Array, homeAt?: string) {
   if (cameraTaken) return;
-  const f = makeFrame(frame), lng: number[] = [], lat: number[] = [];
+  const f = getWorldFrame(), lng: number[] = [], lat: number[] = [];
   for (let k = 0; k + 1 < xy.length; k += 2) {
     const [x, y] = f.toLonLat(xy[k], xy[k + 1]);
     lng.push(x);

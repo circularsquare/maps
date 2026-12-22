@@ -7,7 +7,8 @@ import { distance, money } from "../game/format";
 import { buildMode } from "../game/buildMode";
 import { metresBetween } from "../game/frame";
 import { describeIssues } from "../game/issues";
-import { autoRamp, buildWaysFor, buswayTrack, designSpeed, flyoverSpeed, highSpeed, keepPlacing, previewSlotWays, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing, tramTrack } from "../game/ui";
+import { autoRamp, buildWaysFor, trackSettings, trackType, designSpeed, flyoverSpeed, highSpeed, keepPlacing, previewSlotWays, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing, tramTrack } from "../game/ui";
+import { drawingSpec, TRACK_SPECS } from "../game/trackKinds";
 import { edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
 import { edit, say } from "../game/world";
@@ -26,7 +27,7 @@ import { playBuild } from "./buildSound";
 import { HELD_NEAR_PX, HELD_START_PX, MAX_PIECE_KM, WAIT_MS, doubleClick, placedAt, standInPts, tooFarText, type LngLatish, type Placed, type Snap } from "./toolParts";
 import { clickWaiting, tryClicks } from "./toolWait";
 import type { Tools } from "./tools";
-import { besideFor, onStart } from "./trackSnap";
+import { besideFor, edgeById, nearestWindow, onStart } from "./trackSnap";
 
 export function trackClick(tk: Tools, e: MapMouseEvent) {
   // T-445: a double click ends a run; its first click placed the last segment
@@ -272,13 +273,19 @@ export async function takeBackSegment(tk: Tools) {
   tk.place();
 }
 
+function routeSettings(streetLine?: number[]) {
+  const tracks = buildMode(true).count, ways = buildWaysFor(tracks);
+  const spec = drawingSpec(trackType.peek(), streetLine !== undefined);
+  const common = { tracks, through: true, design: designSpeed.peek(), ...(ways ? { ways } : {}), track: spec.id };
+  return spec === TRACK_SPECS.streetTram ? { ...common, streetLine, ramp: false }
+    : { ...common, flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ramp: autoRamp.peek() && !trackSettings.peek().plain };
+}
+
 export function routeReq(tk: Tools, to: RouteEnd, by: { edge: number } | null = tk.hoverBeside, at: Snap | null = tk.hover) {
   // T-5437: a start placed beside track is on the line there whatever the end is
   const from = tk.start!.beside ?? 0xffffffff, end = by && to.kind === "free" ? by.edge : 0xffffffff;
   const beside: { beside?: [number, number] } = from !== 0xffffffff || end !== 0xffffffff ? { beside: [from, end] } : {};
-  const count = buildMode(true).count;
-  const ways = buildWaysFor(count);
-  return { from: tk.start!.end, to, pis: [], tracks: count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ...(ways ? { ways } : {}), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...beside, ...joinReq(tk, at) };
+  return { from: tk.start!.end, to, pis: [], ...routeSettings(), ...beside, ...joinReq(tk, at) };
 }
 
 /** T-5172 (Slice 4): a route's `RouteAsk.pick`, from the start's and `at`'s `Snap.pick`; nothing when neither has one */
@@ -306,11 +313,7 @@ export function streetMove(tk: Tools, px: number, py: number) {
 export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover) {
   const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
   const to = at && at.kind !== "free" ? tk.endOf(at) : free(r.last);
-  // T-3129: rail on roads is an ordinary route through the fitted corners, as the real snap's
-  const count = buildMode(true).count;
-  const ways = buildWaysFor(count);
-  if (!tramTrack.peek()) return { from: tk.start!.end, to, pis: r.pis, tracks: count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ...(ways ? { ways } : {}), hsr: highSpeed.peek(), tram: false, ramp: autoRamp.peek(), ...joinReq(tk, at) };
-  return { from: tk.start!.end, to, pis: r.pis, tracks: count, through: true, design: designSpeed.peek(), ...(ways ? { ways } : {}), hsr: false, tram: true, street: true, streetLine: r.line, ramp: false, ...joinReq(tk, at) };
+  return { from: tk.start!.end, to, pis: r.pis, ...routeSettings(r.line), ...joinReq(tk, at) };
 }
 
 /** A real route's request (T-727d): from the start, or on open ground from the route's first
@@ -318,9 +321,7 @@ export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover)
 export function realReq(tk: Tools, r: RealRoute, at: Snap | null = tk.hover) {
   const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
   const se = tk.start!.end;
-  const count = buildMode(true).count;
-  const ways = buildWaysFor(count);
-  return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? tk.endOf(at) : free(r.last), pis: r.pis, tracks: count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ...(ways ? { ways } : {}), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...joinReq(tk, at) };
+  return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? tk.endOf(at) : free(r.last), pis: r.pis, ...routeSettings(), ...joinReq(tk, at) };
 }
 
 /** Ask for the ghost of a segment from the start to the pointer; true if asked. */
@@ -370,8 +371,8 @@ export function requestPreview(tk: Tools): boolean {
 
 /** T-4210, T-5443: the drawing tool's settings for a ghost laid on the page, as `routeReq` sends them */
 export function tangentSpec(tk: Tools): TangentSpec {
-  const busway = buswayTrack.peek(), tram = tramTrack.peek();
-  return { level: tk.freeLevel(), design: designSpeed.peek(), hsr: highSpeed.peek(), kind: busway ? 4 : tram ? 3 : 0, tracks: buildMode(true).count, spacing: busway ? 4 : trackSpacing.peek(), tram };
+  const { kind, plain } = trackSettings.peek();
+  return { level: tk.freeLevel(), design: designSpeed.peek(), kind: kind.id, tracks: buildMode(true).count, spacing: plain ? 4 : trackSpacing.peek() };
 }
 
 /** T-5443: whether the worker lays the segment to `h` as the tangent route from its start, which the page can lay too:
@@ -387,15 +388,39 @@ export function localGhost(tk: Tools, o: Leave, h: Snap | null) {
 }
 
 /** T-5443: `localGhost` from the start to `h`: leaving as the newest tangent answer from this start under these
- * settings does (a start on wide track moves aside by their width), else from the start along its heading as the page
- * knows it; from track that runs both ways, the way nearer the pointer. None from open ground beside track (T-5437):
+ * settings does (a start on wide track moves aside by their width), else from the rails drawn at the start along its
+ * heading as the page knows it; from track that runs both ways, the way nearer the pointer. None from open ground beside track (T-5437):
  * only the worker knows where on the line there that start goes, and the answers' start must not move */
 function laidFromStart(tk: Tools, h: Snap | null) {
   const st = tk.start;
   if (!st || !h || !tangentTo(tk, h) || (st.end.kind === "free" && st.beside != null)) return null;
+  return localGhost(tk, leaveStart(tk, st, h), h);
+}
+
+/** how a ghost to `h` leaves start `st`: as its newest answer does, else from the rails drawn there */
+function leaveStart(tk: Tools, st: Placed, h: Snap): Leave {
   const [lx, ly] = toLocal(st.lng, st.lat), lv = tk.leave;
-  const o = lv?.st === st && lv.spec === JSON.stringify(tangentSpec(tk)) ? lv : { lx, ly, dir: st.dir ?? trackHeading(tk, st, lx, ly, h), z: st.z ?? heightOf(tk, st.end, lx, ly) };
-  return localGhost(tk, twoWay(st) ? facing(o, lx, ly, h.lx, h.ly) : o, h);
+  const known = lv?.st === st && lv.spec === JSON.stringify(tangentSpec(tk)) ? lv : null;
+  const o = known ?? { lx, ly, dir: st.dir ?? trackHeading(tk, st, lx, ly, h), z: st.z ?? heightOf(tk, st.end, lx, ly) };
+  const f = twoWay(st) ? facing(o, lx, ly, h.lx, h.ly) : o;
+  return known ? f : onRails(tk, st, f, h);
+}
+
+/** T-7247: `o` from a node moved onto the drawn ends of the rails its picked track carries on, each rail easing to the
+ * tool's spacing by `h`: only the worker knows how long the ramp is, so until it answers the ghost's two ends are right */
+function onRails(tk: Tools, st: Placed, o: Leave, h: Snap): Leave {
+  const w = clickWorld(), n = tk.pickNet, node = endNode(st.end), e = w && st.pick && edgeById(tk, w).get(st.pick.piece);
+  if (!o.dir || !n || !e || !st.pick || (e.a !== node && e.b !== node)) return o;
+  const { tracks, spacing } = tangentSpec(tk), ends = tk.trackEndPts(n, e, node), { slot, slot2 = slot } = st.pick;
+  const p = ends[slot], q = ends[slot2];
+  if (ends.length < tracks || !p || !q) return o;
+  const i = nearestWindow(ends, tracks, (p.x + q.x) / 2, (p.y + q.y) / 2, slot), rails = ends.slice(i, i + tracks);
+  const lx = (rails[0].x + rails[tracks - 1].x) / 2, ly = (rails[0].y + rails[tracks - 1].y) / 2;
+  // m left of the way out (local y runs south), in whole cm as the sim's offsets are: 32-bit points put a 4 m double over 4 m
+  const [ux, uy] = o.dir, left = rails.map((r) => Math.round(((r.x - lx) * uy - (r.y - ly) * ux) / kAtY(ly) * 100) / 100).sort((a, b) => b - a);
+  const ramp = Math.hypot(h.lx - lx, h.ly - ly) / kAtY(ly);
+  const rows = left.flatMap((d, k) => { const own = ((tracks - 1) / 2 - k) * spacing; return [own, d - own, 0, ramp, 0]; });
+  return { ...o, lx, ly, startRows: tracks > 1 ? Float64Array.of(0, ...rows) : undefined };
 }
 
 /** whether track can leave start `st` both ways along it (as the worker resolves it, draw.rs `resolve`): on a piece
@@ -424,8 +449,8 @@ export function localAs(tk: Tools, a: PreviewAnswer): PreviewAnswer | null {
 export function drawStandIn(tk: Tools, h: Snap) {
   const g = startLocal(tk, h);
   if (g) return drawLaid(tk, g.a);
-  const st = tk.start!, [sx, sy] = toLocal(st.lng, st.lat);
-  tk.standIn(sx, sy, h, st.dir ?? trackHeading(tk, st, sx, sy, h), st.z ?? heightOf(tk, st.end, sx, sy));
+  const o = leaveStart(tk, tk.start!, h);
+  tk.standIn(o.lx, o.ly, h, o.dir, o.z);
 }
 
 /** the stand-in ghost from (sx, sy), leaving along `dir` when given, at height `z` (m), to the pointer's `h` */
@@ -523,7 +548,8 @@ export function heightOf(tk: Tools, e: RouteEnd, lx: number, ly: number): number
 /** T-3260: Ctrl held while a segment is drawn on from track: the segment runs straight on from its start.
  * T-3608: only with the street snap switch off; with it on, Ctrl just pauses the snap and the end is free. */
 export function straightOn(tk: Tools): boolean {
-  const switchOn = tramTrack.peek() ? snapStreets.peek() && !snapRealTram.peek() : snapRoads.peek();
+  const snaps = trackSettings.peek().snaps;
+  const switchOn = snaps === "tram" ? snapStreets.peek() && !snapRealTram.peek() : snaps === "rail" && snapRoads.peek();
   return tk.noSnap && !!tk.start?.dir && !tk.real.active && !tk.street.isOn && !switchOn;
 }
 

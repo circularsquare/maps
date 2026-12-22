@@ -735,6 +735,45 @@ pub(crate) fn read_lpn1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
     Ok(())
 }
 
+// --- LEK1 ---
+
+pub(crate) fn write_lek1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    let mut rows: Vec<(u32, usize, u32, u32)> = vec![];
+    for (i, &l) in c.lines.iter().enumerate() {
+        for (lev, k) in c.net.end_k_of(l as usize).into_iter().enumerate() {
+            if let Some([k0, k1]) = k {
+                rows.push((i as u32, lev, k0, k1));
+            }
+        }
+    }
+    w.tag(tag);
+    w.u(rows.len() as u64);
+    for (i, lev, k0, k1) in rows {
+        w.u(i as u64);
+        w.u(lev as u64);
+        w.u(k0 as u64);
+        w.u(k1 as u64);
+    }
+}
+
+pub(crate) fn read_lek1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
+    if !r.take_tag(tag) {
+        return Ok(());
+    }
+    for _ in 0..r.u()? {
+        let (i, lev, k0, k1) = (r.ux()?, r.ux()?, r.u()?, r.u()?);
+        if i < c.n_lines && lev < SLOTS && k0.saturating_add(k1) < u32::MAX as u64 {
+            if c.net.line_end_k.len() <= i {
+                c.net.line_end_k.resize(i + 1, [None; SLOTS]);
+            }
+            c.net.line_end_k[i][lev] = Some([k0 as u32, k1 as u32]);
+        } else {
+            c.unknown += 1;
+        }
+    }
+    Ok(())
+}
+
 /// T-5476: fold LTW1/LTW2 twin saves back into plain whole lines and drop twin slots.
 pub(crate) fn fold_ltw(c: &mut DecodeCtx) {
     if c.ltw_counts.is_empty() && c.ltw_parent.is_empty() {

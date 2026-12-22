@@ -44,6 +44,15 @@ pub(crate) struct HostStep {
     pub(crate) whole: bool,
 }
 
+/// One stretch along a piece to the next blueprint node (when `view.planned_stations`) or piece end (`!view.planned_stations`),
+/// carrying the path entry (or entries, when `!view.planned_stations` crosses unbuilt anchor-station cuts) it stands for.
+#[derive(Clone, Debug)]
+pub(in crate::track) struct Stretch {
+    pub far: u32,
+    pub step: HostStep,
+    pub entries: Vec<PathEntry>,
+}
+
 /// Host pieces and end offsets of a crossover or tail-merge single (`Network::host_run`).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HostRun {
@@ -719,13 +728,15 @@ impl Network {
                 first = end;
             }
         }
+        // The end of the track a crossover leaves, as an index into `layout` (and `ends`, laid in the same order).
+        let left = |(q, target): (usize, TrackId)| range(q).find(|&h| layout[h].0 == target).unwrap();
         let mut nt = NodeTracks::default();
         for j in 0..k {
             let (out, inn) = if p.end[j] & 1 == 0 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
             for &(t, off) in &layout[range(j)] {
                 let tr = self.track(t);
                 let pos = match onto[j] {
-                    Some((q, target)) => place[q] + layout[range(q)].iter().find(|r| r.0 == target).unwrap().1,
+                    Some(on) => place[on.0] + layout[left(on)].1,
                     None => place[j] + off,
                 };
                 nt.ends.push(TrackEnd { track: t, port: PortIx(j as u16), arrive: tr.way & inn != 0, leave: tr.way & out != 0, pos: pos as f32 });
@@ -741,6 +752,14 @@ impl Network {
             .collect();
         {
             let connect = self.connector(n, &p, &at, true);
+            // R9: a crossover's end lies on the track it leaves, so it also meets all that the piece carrying that track on meets.
+            let along = |a: usize, b: usize| {
+                onto[at[a].port as usize].is_some_and(|on| {
+                    let w = left(on);
+                    (0..k).filter(|&j| range(j).len() >= 2).flat_map(range).any(|h| connect(h, w) && connect(h, b))
+                })
+            };
+            let connect = |a, b| connect(a, b) || along(a, b) || along(b, a);
             for (a, x) in nt.ends.iter().enumerate() {
                 if !x.arrive {
                     continue;
@@ -799,6 +818,73 @@ impl Network {
         })
     }
 
+    /// Stretch along piece `m` from chainage `start_s` (blueprint-node index `start_ix`, 0 when not at a blueprint
+    /// node) in direction `fwd` (`true` = toward B) to the next blueprint node in the same anchor part (when
+    /// `view.planned_stations`) or piece end (`!view.planned_stations`). When `!view.planned_stations`, produces one entry per anchor-station
+    /// part from `start_s` to `far` so the last entry ends at `far`, matching a running line's own path.
+    pub(in crate::track) fn stretch(&self, m: u32, start_s: f64, start_ix: u32, fwd: bool, key: u8, view: super::net::View) -> Stretch {
+        let len = self.edge_len[m as usize];
+        let dir = u32::from(!fwd);
+        let part0 = self.blueprint_part(m, start_s);
+        if !view.planned_stations {
+            let (far, lo, hi) = if fwd { (self.end_node(m, 1), start_s, len) } else { (self.end_node(m, 0), 0.0, start_s) };
+            let n_parts = self.cuts_of(m).len() as u32 + 1;
+            let entries: Vec<PathEntry> = if fwd {
+                (part0..n_parts).map(|k| super::net::entry_part(m, key, k, dir)).collect()
+            } else {
+                (0..=part0).rev().map(|k| super::net::entry_part(m, key, k, dir)).collect()
+            };
+            return Stretch { far, step: HostStep { piece: m, same_dir: fwd, lo, hi, whole: lo == 0.0 && hi == len }, entries };
+        }
+        let bps = self.edge_recs[m as usize].blueprint_nodes();
+        let (far, lo, hi, span) = if fwd {
+            match bps.iter().enumerate().find(|&(i, b)| i as u32 + 1 != start_ix && b.chainage() > start_s && self.blueprint_part(m, b.chainage()) == part0) {
+                Some((i, b)) => (b.node, start_s, b.chainage(), [start_ix, i as u32 + 1]),
+                None => (self.end_node(m, 1), start_s, len, [start_ix, 0]),
+            }
+        } else {
+            match bps.iter().enumerate().rev().find(|&(i, b)| i as u32 + 1 != start_ix && b.chainage() < start_s && self.blueprint_part(m, b.chainage()) == part0) {
+                Some((i, b)) => (b.node, b.chainage(), start_s, [i as u32 + 1, start_ix]),
+                None => (self.end_node(m, 0), 0.0, start_s, [0, start_ix]),
+            }
+        };
+        let entry = super::net::with_span(super::net::entry_part(m, key, part0, dir), span);
+        Stretch { far, step: HostStep { piece: m, same_dir: fwd, lo, hi, whole: lo == 0.0 && hi == len }, entries: vec![entry] }
+    }
+
+    /// Stretch along piece `c >> 1` leaving node `n` in direction `c & 1` (`0` = toward B, `1` = toward A).
+    pub(in crate::track) fn stretch_from(&self, n: u32, c: u32, key: u8, view: super::net::View) -> Stretch {
+        let (m, mw) = (c >> 1, c & 1);
+        if !view.planned_stations {
+            let s0 = if mw == 0 { 0.0 } else { self.edge_len[m as usize] };
+            return self.stretch(m, s0, 0, mw == 0, key, view);
+        }
+        let s0 = self.port_s(n, c);
+        let start_ix = self.edge_recs[m as usize].blueprint_nodes().iter().position(|b| b.node == n).map_or(0, |i| i as u32 + 1);
+        self.stretch(m, s0, start_ix, mw == 0, key, view)
+    }
+
+    /// What single `e` links by its nodes' pairs: 2+ tracks to single track (a tail merge, true), 2+ tracks to 2+ (a
+    /// crossover, false), or neither. A blueprint node counts the tracks it was laid across, since a batch can widen its
+    /// host before the node knows the new ones.
+    pub(in crate::track) fn merges_tail(&self, e: u32) -> Option<bool> {
+        let wide = |w: usize| {
+            let (n, id) = (self.end_node(e, w as u32), self.edge_recs[e as usize].recs()[0].end[w]);
+            let paired = |x: u32| x != 0 && self.conns_at(n).contains(&(id.min(x), id.max(x)));
+            if let Some((_, _, b)) = self.blueprint_host(n).filter(|h| h.2.ids().any(paired)) {
+                return Some(b.ends.len() >= 2);
+            }
+            self.node_ports[n as usize].ends().iter().find_map(|&c| {
+                let recs = self.edge_recs[(c >> 1) as usize].recs();
+                recs.iter().any(|r| paired(r.end[(c & 1) as usize])).then_some(recs.len() >= 2)
+            })
+        };
+        match [wide(0)?, wide(1)?] {
+            [false, false] => None,
+            [a, b] => Some(a != b),
+        }
+    }
+
     /// Host pieces and end offsets of a crossover or tail-merge single (`Network::host_run`).
     pub(crate) fn host_run(&self, e: u32) -> Option<HostRun> {
         if !self.edge_ok(e) {
@@ -812,22 +898,13 @@ impl Network {
         if n_a == n_b || !self.node_ok(n_a) || !self.node_ok(n_b) {
             return None;
         }
+        let tail = self.merges_tail(e)?;
         let mut offs = [0.0; 2];
-        let mut counts = [0u8; 2];
         for w in 0..2u32 {
             let &(o, slot) = self.linked_ends(e << 1 | w, 0).first()?;
-            let oe = o >> 1;
-            counts[w as usize] = self.edge_recs[oe as usize].n();
-            let left = self.edge_recs[oe as usize].slot_off_m(slot);
+            let left = self.edge_recs[(o >> 1) as usize].slot_off_m(slot);
             offs[w as usize] = if (o & 1 == 1) == (w == 0) { left } else { -left };
         }
-        let tail = if counts[0] >= 2 && counts[1] >= 2 {
-            false
-        } else if (counts[0] >= 2 && counts[1] == 1) || (counts[0] == 1 && counts[1] >= 2) {
-            true
-        } else {
-            return None;
-        };
         if (offs[1] - offs[0]).abs() <= 0.5 {
             return None;
         }
@@ -840,23 +917,6 @@ impl Network {
         let (j_a, j_b) = (pa.find(e, 0)?, pb.find(e, 1)?);
         let mid @ (mx, my, k_mid, len_tol) = self.parallel_mid(e)?;
         let e_len = self.edge_len[e as usize];
-        let step_from = |n: u32, m: u32, mw: u32| -> (u32, HostStep) {
-            let s0 = self.port_s(n, m << 1 | mw);
-            let len = self.edge_len[m as usize];
-            let bps = self.edge_recs[m as usize].blueprint_nodes();
-            let (far, lo, hi) = if mw == 0 {
-                match bps.iter().find(|b| b.node != n && b.chainage() > s0) {
-                    Some(b) => (b.node, s0, b.chainage()),
-                    None => (self.end_node(m, 1), s0, len),
-                }
-            } else {
-                match bps.iter().rev().find(|b| b.node != n && b.chainage() < s0) {
-                    Some(b) => (b.node, b.chainage(), s0),
-                    None => (self.end_node(m, 0), 0.0, s0),
-                }
-            };
-            (far, HostStep { piece: m, same_dir: mw == 0, lo, hi, whole: lo == 0.0 && hi == len })
-        };
 
         // Fast path: 1-hop host stretch between n_a and n_b on the same side as e.
         for q in 0..pa.n as usize {
@@ -867,8 +927,14 @@ impl Network {
             if !host_ok(m) {
                 continue;
             }
-            let (far, step) = step_from(n_a, m, mw);
-            if far == n_b && self.runs_beside(e, m, step.hi - step.lo, mid) {
+            let Some(qb) = pb.find(m, 1 - mw) else { continue };
+            if pb.side[qb] != pb.side[j_b] {
+                continue;
+            }
+            let (s_a, s_b) = (self.port_s(n_a, m << 1 | mw), self.port_s(n_b, m << 1 | (1 - mw)));
+            let (lo, hi) = if mw == 0 { (s_a, s_b) } else { (s_b, s_a) };
+            if hi > lo && self.runs_beside(e, m, hi - lo, mid) {
+                let step = HostStep { piece: m, same_dir: mw == 0, lo, hi, whole: lo == 0.0 && hi == self.edge_len[m as usize] };
                 return Some(HostRun { tail, chain: vec![step], offs });
             }
         }
@@ -892,7 +958,7 @@ impl Network {
             if !host_ok(m) {
                 continue;
             }
-            let (mut next_n, first) = step_from(n_a, m, mw);
+            let Stretch { far: mut next_n, step: first, .. } = self.stretch_from(n_a, m << 1 | mw, 0, super::net::View::Planned);
             if next_n == n_b || !starts_along(first) {
                 continue;
             }
@@ -922,7 +988,10 @@ impl Network {
                         .filter(|&k| pn.side[k] != pn.side[in_q])
                         .map(|k| (pn.end[k] >> 1, pn.end[k] & 1))
                         .filter(|&(ne, _)| (ne == cur_e) == same_piece && host_ok(ne))
-                        .map(|(ne, nw)| step_from(next_n, ne, nw))
+                        .map(|(ne, nw)| {
+                            let st = self.stretch_from(next_n, ne << 1 | nw, 0, super::net::View::Planned);
+                            (st.far, st.step)
+                        })
                         .find(|&(_, ns)| {
                             !chain.iter().any(|c| c.piece == ns.piece && c.lo < ns.hi && ns.lo < c.hi)
                                 && starts_along(ns)
@@ -1013,21 +1082,22 @@ impl Network {
         self.crossover(e).is_some()
     }
 
-    /// Crossovers whose sole host piece is `h`, as their edge ends at `h`'s `a` end.
+    /// Crossovers whose sole host piece is the whole of `h`, as their edge ends at `h`'s `a` end.
     pub(crate) fn crossovers_on(&self, h: u32) -> impl Iterator<Item = u32> + '_ {
-        let ok = self.edge_ok(h) && self.edge_tracks[h as usize] >= 2;
-        let (n1, n2) = if ok { (self.edge_a[h as usize], self.edge_b[h as usize]) } else { (0, 0) };
-        let ends: &[u32] = if ok && self.node_ok(n1) && self.node_ok(n2) {
-            self.node_ports[n1 as usize].ends()
-        } else {
-            &[]
-        };
+        let nodes = if self.edge_ok(h) { [self.edge_a[h as usize], self.edge_b[h as usize]] } else { [0, 0] };
+        self.crossovers_between(h, nodes)
+    }
+
+    /// Crossovers beside piece `h` alone from its end or planned junction `n1` to `n2`, as their edge ends at `n1`.
+    pub(crate) fn crossovers_between(&self, h: u32, [n1, n2]: [u32; 2]) -> impl Iterator<Item = u32> + '_ {
+        let ok = self.edge_ok(h) && self.edge_tracks[h as usize] >= 2 && self.node_ok(n1) && self.node_ok(n2);
+        let ends: &[u32] = if ok { self.node_ports[n1 as usize].ends() } else { &[] };
         ends.iter().copied().filter(move |&c| {
             let s = c >> 1;
             s != h
                 && self.edge_tracks[s as usize] == 1
                 && self.end_node(s, 1 - (c & 1)) == n2
-                && self.crossover(s).and_then(|r| r.only_host()) == Some(h)
+                && self.crossover(s).is_some_and(|r| matches!(r.chain.as_slice(), [st] if st.piece == h))
         })
     }
 
@@ -1040,10 +1110,14 @@ impl Network {
         self.linked_ends(c, slot).into_iter().find_map(|(o, sl)| (o == to).then_some(sl))
     }
 
-    /// Slots of host `h` that crossover end `c` (at `h`'s `a` end) lands on, at `h`'s `a` and `b` ends.
+    /// Slots of host `h` that a crossover beside it lands on, `c` the crossover's end nearest `h`'s `a`: there, then at
+    /// its other end.
     pub(crate) fn crossed_slots(&self, c: u32, h: u32) -> Option<[usize; 2]> {
         let at = |w: u32| {
-            self.linked_ends(c ^ w, 0).into_iter().find_map(|(ce, oslot)| self.linked_slot(ce, oslot, h << 1 | w))
+            let n = self.end_node(c >> 1, (c & 1) ^ w);
+            self.linked_ends(c ^ w, 0).into_iter()
+                .flat_map(|(ce, oslot)| self.linked_ends_at(n, ce, oslot))
+                .find_map(|(o, slot)| (o == h << 1 | w).then_some(slot))
         };
         Some([at(0)?, at(1)?])
     }
@@ -1089,7 +1163,7 @@ impl Network {
     }
 
     /// `end_of`'s index into the node's `ends`.
-    fn end_index(&self, n: u32, p: PathEntry, arrive: bool) -> Option<usize> {
+    pub(super) fn end_index(&self, n: u32, p: PathEntry, arrive: bool) -> Option<usize> {
         let t = self.entry_track(p)?;
         let port = self.path_port(n, path_edge(p), if arrive { 1 - path_dir(p) } else { path_dir(p) })?;
         self.node_compiled(n).ends.iter().position(|x| x.track == t && x.port.0 as usize == port)

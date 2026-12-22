@@ -225,7 +225,7 @@ fn an_edit_works_out_only_the_components_it_touches() {
     let shorter = {
         let mut d = w.net.line_data(b2).unwrap();
         let rev: Vec<u32> = nb[..4].iter().rev().copied().collect();
-        let [path, _] = w.net.plain_cycle([&nb[..4], &rev], None, &[]).unwrap().runs;
+        let [path, _] = w.net.plain_cycle([&nb[..4], &rev], None, &[], crate::track::net::View::Planned).unwrap().runs;
         (d.stops, d.path) = (nb[..4].to_vec(), path);
         super::wasm::mend::cycle_line(&mut w, b2, d)
     };
@@ -388,7 +388,77 @@ fn auto_space_uses_a_trains_end_waits() {
     assert_eq!(bd_after.last(), bd_before.last(), "daytime line: last departure must not move");
 }
 
-/// A line that shares 2 stops of 20 barely moves: its own gaps at the other 18 are worth more than the shared two.
+/// T-7444: trains hours apart are no pause: auto-space moves a line every 2 hours beside one every 3, and holds only the first
+/// and last trains of its service day.
+#[test]
+fn auto_space_moves_the_trains_of_a_line_that_rarely_runs() {
+    let mut w = world();
+    let n = five_stops(&mut w, 0.0);
+    terminals_at_dead_ends(&mut w);
+    let a = headway_line(&mut w, &n, [1.0 / 3.0, 1.0 / 3.0, 0.0]);
+    let b = headway_line(&mut w, &n, [1.0 / 2.0, 1.0 / 2.0, 0.0]);
+    w.gap_on = true;
+    w.retime();
+    let hours = |w: &TrackWorld, l: u32| -> Vec<String> { stop_deps(w, &[l]).into_iter().filter(|d| (d.0, d.1) == (0, 0)).map(|d| format!("{:.2}", d.2 / 3600.0 - 48.0)).collect() };
+    eprintln!("first stop, hours: every 3 h {:?}, every 2 h {:?}", hours(&w, a), hours(&w, b));
+    let leaves = |w: &TrackWorld, run: u8| -> Vec<f64> { stop_deps(w, &[b]).into_iter().filter(|d| (d.0, d.1) == (0, run) && d.2 >= 2.0 * DAY).map(|d| d.2).collect() };
+    let (before, plain, shapes) = ([0, 1].map(|r| leaves(&w, r)), unevenness(&w, &[a, b], 0, 0), (shape(&w, a), shape(&w, b)));
+    auto(&mut w, b, true);
+    let (after, spaced) = ([0, 1].map(|r| leaves(&w, r)), unevenness(&w, &[a, b], 0, 0));
+    eprintln!("unevenness {plain:.3} -> {spaced:.3}, every 2 h with auto-space {:?}", hours(&w, b));
+    for (was, now) in before.iter().zip(&after) {
+        assert!(was.len() >= 4, "trains between the first and the last: {was:?}");
+        assert_eq!((was[0], was.last()), (now[0], now.last()), "the service day's first and last trains stay");
+    }
+    assert!(w.svc.moves_of(b as usize).iter().any(|m| m.kind == MoveKind::Auto && m.row == 0), "trains between them move");
+    assert!(spaced < plain, "{plain} -> {spaced}");
+    assert_eq!((shape(&w, a), shape(&w, b)), shapes, "no train enters or leaves service");
+}
+
+/// Sets line `l`, every `hw` seconds all day, to leave `t` seconds from midnight.
+fn leave_at(w: &mut TrackWorld, l: u32, t: f64, hw: f64) {
+    let lead = w.svc.lattice(&w.net, l as usize).unwrap().lead;
+    let phase = (lead + t).rem_euclid(hw) as f32;
+    let set = (0..super::params::SLOTS).map(|s| super::nudge::NudgeSet { line: l, slot: s as u8, weekend: false, offset: Some(Some(0.0)), phase: Some(phase) }).collect();
+    w.apply(Op::Nudge(set)).unwrap();
+}
+
+/// T-7444: a line running all 24 hours keeps its first and last trains of the day too: its trains either side of midnight are not
+/// in the day's model, so at a stop it takes far longer to reach than the other line does, the time since the other's train
+/// reads as a long gap before its first.
+#[test]
+fn auto_space_holds_an_all_day_lines_trains_beside_midnight() {
+    let mut w = world();
+    let n = five_stops(&mut w, 0.0);
+    let far = node(&mut w, -60_000.0, 0.0, 0);
+    edge(&mut w, far, n[0], &[], 0).unwrap();
+    station(&mut w, far, 200);
+    terminals_at_dead_ends(&mut w);
+    let long: Vec<u32> = std::iter::once(far).chain(n.iter().copied()).collect();
+    let a = headway_line(&mut w, &long, [3.0; 3]);
+    let b = headway_line(&mut w, &n, [1.0 / 2.0; 3]);
+    leave_at(&mut w, a, 600.0, 1200.0);
+    leave_at(&mut w, b, 300.0, 7200.0);
+    w.gap_on = true;
+    w.retime();
+    // (departure in the pattern, seconds moved) of each of the long line's trains on day 2, by run
+    let moved = |w: &TrackWorld| -> [Vec<(f64, f32)>; 2] {
+        let from = 2.0 * DAY - w.svc.lines[a as usize].shift;
+        let trips = w.svc.line_trips(&w.net, a as usize, from - 7200.0, from + DAY + 7200.0);
+        [0, 1].map(|r| trips.iter().filter(|t| t.run == r && t.dep >= from && t.dep < from + DAY).map(|t| (t.dep - from, t.moved)).collect())
+    };
+    let before = moved(&w);
+    auto(&mut w, a, true);
+    let after = moved(&w);
+    let reach = w.svc.lines[a as usize].runs[0].prof[0].dep[1];
+    eprintln!("the first shared stop is {:.0} min in; first {:?} -> {:?}, last {:?} -> {:?}", reach / 60.0, before[0][0], after[0][0], before[0].last(), after[0].last());
+    for (was, now) in before.iter().zip(&after) {
+        assert_eq!((was[0], was.last()), (now[0], now.last()), "the day's first and last trains stay");
+    }
+    assert!(w.svc.moves_of(a as usize).iter().any(|m| m.kind == MoveKind::Auto && m.row == 0), "others move");
+}
+
+/// A line that shares 2 stops of 20 barely moves:its own gaps at the other 18 are worth more than the shared two.
 #[test]
 fn a_line_sharing_two_stops_of_twenty_moves_little() {
     let mut w = world();
@@ -529,7 +599,7 @@ fn mixed_era_group_late_in_game_keeps_one_day_table() {
     w.gap_on = true;
     w.retime();
     let now = 3684.0 * DAY + 9.0 * 3600.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     // move one train of b well clear of a's departures (a service edit leaves a's lattice and moves untouched)
     let tb = w
         .svc
@@ -588,7 +658,7 @@ fn second_edit_late_in_game_leaves_unedited_corridor_bit_identical() {
         w.retime();
     }
     let now = 3684.0 * DAY + 9.0 * 3600.0;
-    let before1 = w.svc.before_edit(&w.net, now);
+    let before1 = w.svc.before_edit(&w.net, now, None);
     let mut d = w.net.line_data(a1).unwrap();
     d.dwell_s = 55.0;
     w.apply(Op::Line { id: a1, data: Some(d) }).unwrap();
@@ -607,7 +677,7 @@ fn second_edit_late_in_game_leaves_unedited_corridor_bit_identical() {
 
     // second edit, ten minutes later, on the other corridor
     let now2 = now + 600.0;
-    let before2 = w.svc.before_edit(&w.net, now2);
+    let before2 = w.svc.before_edit(&w.net, now2, None);
     let mut d = w.net.line_data(b1).unwrap();
     d.dwell_s = 55.0;
     w.apply(Op::Line { id: b1, data: Some(d) }).unwrap();
@@ -640,7 +710,7 @@ fn gap_moves_do_not_depend_on_calendar() {
     w.retime();
 
     let now = 3684.0 * DAY + 9.0 * 3600.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     let mut d = w.net.line_data(b).unwrap();
     d.dwell_s = 55.0;
     w.apply(Op::Line { id: b, data: Some(d) }).unwrap();
@@ -685,4 +755,130 @@ fn gap_moves_do_not_depend_on_calendar() {
             "{name}: weekday moves are never empty"
         );
     }
+}
+
+/// T-7412: on a line whose two ends leave together, the game's own shifts leave each train its minute before its own next trip
+/// (or the stand it had, where that was shorter).
+#[test]
+fn t7412_a_shifted_train_keeps_its_stand() {
+    let (mut w, n) = super::tests::corridor(6);
+    terminals_at_dead_ends(&mut w);
+    let b = headway_line(&mut w, &n, [4.0; 3]);
+    // an exact daily line leaving both ends at the same times: its trains cost the other line the same wait each way, and never
+    // move aside
+    let a = headway_line(&mut w, &n, [3.0; 3]);
+    let deps: Vec<u32> = (0..86400).step_by(1200).collect();
+    let daily = super::daily::DailySchedule { deps: [deps.clone(), deps], weekend: None };
+    w.apply(Op::DailySchedule { id: a, daily: Some(std::rc::Rc::new(daily)) }).unwrap();
+
+    // (an hour in from each end of the day, where a train's opposite may be outside it)
+    let (out, back): (Vec<_>, Vec<_>) = w.svc.line_trips(&w.net, b as usize, 2.0 * DAY + 3600.0, 3.0 * DAY - 3600.0).into_iter().partition(|t| t.run == 0);
+    let apart = out.iter().map(|t| back.iter().map(|u| (u.draw - t.draw).abs()).fold(f64::INFINITY, f64::min)).fold(0.0, f64::max);
+    assert!(!out.is_empty() && apart < 0.5, "both ends leave together: {apart} s apart");
+
+    // each trip's stand before the departure its train really takes next
+    let stands = |w: &TrackWorld| -> Vec<((u8, u64), f64)> {
+        let ls = &w.svc.lines[b as usize];
+        w.svc.line_trips(&w.net, b as usize, 2.0 * DAY, 3.0 * DAY).iter().filter_map(|t| Some(((t.run, t.dep.to_bits()), ls.stand_left(t)?))).collect()
+    };
+    let (before, shape0) = (stands(&w), shape(&w, b));
+    w.gap_on = true;
+    auto(&mut w, b, true);
+    assert!(!w.svc.moves_of(b as usize).is_empty(), "some of its trains are moved");
+    assert_eq!(shape(&w, b), shape0, "no train enters or leaves service");
+    for ((run, dep), stand) in stands(&w) {
+        let was = before.iter().find(|x| x.0 == (run, dep)).expect("the same trips before the pass").1;
+        assert!(stand >= was.min(super::params::TURN_MIN_S) - 1e-3, "run {run} leaving at {}: stands {stand:.1} s, {was:.1} s before the pass", f64::from_bits(dep));
+    }
+}
+
+/// T-7243: the 90 s gap pass and auto-space never move a train past its own local midnight, on weekdays or weekends.
+#[test]
+fn the_games_shifts_stop_at_midnight() {
+    let setup = |ta: f64, tb: f64| {
+        let mut w = world();
+        let n = five_stops(&mut w, 0.0);
+        terminals_at_dead_ends(&mut w);
+        let a = headway_line(&mut w, &n, [3600.0 / 1800.0; 3]);
+        let b = headway_line(&mut w, &n, [3600.0 / 2400.0; 3]);
+        leave_at(&mut w, a, ta, 1800.0);
+        leave_at(&mut w, b, tb, 2400.0);
+        w.gap_on = true;
+        w.retime();
+        (w, a, b)
+    };
+    let day_of = |t: f64, shift: f64| ((t + shift) / DAY).floor() as i64;
+    let stop_deps_day = |w: &TrackWorld, lines: &[u32], day_idx: i64| {
+        let mut out = vec![];
+        for &l in lines {
+            let ls = &w.svc.lines[l as usize];
+            let from = day_idx as f64 * DAY - ls.shift;
+            for t in w.svc.line_trips(&w.net, l as usize, from, from + DAY) {
+                let prof = ls.prof_of(t.run as usize, t.level as usize, 0);
+                for k in 0..4 {
+                    out.push((k, t.run, t.draw + prof.dep[k], l));
+                }
+            }
+        }
+        out.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(a.2.total_cmp(&b.2)));
+        out
+    };
+    let check_all = |w: &TrackWorld, a: u32, b: u32, auto_on: bool, label: &str| {
+        for day_idx in [2i64, 6] {
+            for l in [a, b] {
+                let shift = w.svc.lines[l as usize].shift;
+                let from = day_idx as f64 * DAY - shift;
+                for t in w.svc.line_trips(&w.net, l as usize, from, from + DAY) {
+                    assert_eq!(
+                        day_of(t.draw, shift),
+                        day_of(t.dep, shift),
+                        "{label} auto={auto_on} day={day_idx} line={l} run={} dep={} draw={}",
+                        t.run,
+                        t.dep,
+                        t.draw
+                    );
+                }
+            }
+            if !auto_on {
+                let g = least_gap(&stop_deps_day(w, &[a, b], day_idx));
+                assert!(g >= MIN_GAP_S - 1e-3, "{label} day={day_idx} least_gap={g}");
+            }
+        }
+    };
+    let find_trip = |w: &TrackWorld, l: u32, target_dep: f64| {
+        w.svc
+            .line_trips(&w.net, l as usize, target_dep - 600.0, target_dep + 600.0)
+            .into_iter()
+            .find(|t| t.run == 0 && (t.dep - target_dep).abs() < 1.0)
+            .unwrap_or_else(|| panic!("no run 0 trip near {target_dep}"))
+    };
+
+    // Late: a at -60 s, b at -20 s from midnight. b's 23:59:40 cannot move +50 s past midnight, so it goes -130 s to
+    // 23:57:30; its train 2 h earlier still goes +50 s.
+    let (mut w, a, b) = setup(-60.0, -20.0);
+    let shift = w.svc.lines[b as usize].shift;
+    let day3 = 3.0 * DAY - shift;
+    check_all(&w, a, b, false, "late");
+    let near_mid = find_trip(&w, b, day3 - 20.0);
+    assert!((near_mid.draw - (day3 - 150.0)).abs() < 1.0, "late near midnight: dep={} draw={}", near_mid.dep, near_mid.draw);
+    let earlier = find_trip(&w, b, day3 - 7200.0 - 20.0);
+    assert!((earlier.draw - (day3 - 7200.0 + 30.0)).abs() < 1.0, "late 2 h before: dep={} draw={}", earlier.dep, earlier.draw);
+    auto(&mut w, b, true);
+    check_all(&w, a, b, true, "late");
+
+    // Early: a at +80 s, b at +20 s from midnight. b's 0:00:20 cannot go -30 s past midnight and has only +90 s of later
+    // room before its return trip, so b stays put and a's 0:01:20 moves +30 s to 0:01:50 (its nearest clear place on its
+    // day); b's train 2 h later still goes -30 s.
+    let (mut w, a, b) = setup(80.0, 20.0);
+    let shift = w.svc.lines[b as usize].shift;
+    let day2 = 2.0 * DAY - shift;
+    check_all(&w, a, b, false, "early");
+    let near_mid = find_trip(&w, b, day2 + 20.0);
+    let a_near = find_trip(&w, a, day2 + 80.0);
+    assert!((near_mid.draw - (day2 + 20.0)).abs() < 1.0, "early near midnight b: dep={} draw={}", near_mid.dep, near_mid.draw);
+    assert!((a_near.draw - (day2 + 110.0)).abs() < 1.0, "early near midnight a: dep={} draw={}", a_near.dep, a_near.draw);
+    let later = find_trip(&w, b, day2 + 7200.0 + 20.0);
+    assert!((later.draw - (day2 + 7200.0 - 10.0)).abs() < 1.0, "early 2 h after: dep={} draw={}", later.dep, later.draw);
+    auto(&mut w, b, true);
+    check_all(&w, a, b, true, "early");
 }

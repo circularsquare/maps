@@ -1,3 +1,4 @@
+import { PLACE_STRIDE, placesOn } from "./linePlace";
 // The track and line strokes as the clock worker posts them (T-1381). Each edit used to lay both
 // stroke sets end to end into new arrays (about 70 MB on Japan) to transfer them whole. Now a set
 // is posted as one of three:
@@ -76,21 +77,33 @@ function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, 
   }
 }
 
-const bendCount = (pieces: readonly StrokePiece[]) => pieces.reduce((n, p) => n + (p.strokes.count ? p.strokes.bends?.length ?? 0 : 0), 0) / BEND_FLOATS;
+const PLACES = { field: "places", stride: PLACE_STRIDE, Ctor: Int16Array } as const;
+const BENDS = { field: "bends", stride: BEND_FLOATS, Ctor: Float32Array } as const;
+/** The table line strokes' `band` ends index: places where any of `sets` has them, else bends. */
+export const tableOf = (sets: readonly Pick<Strokes, "places">[]) => sets.some((s) => s.places) ? PLACES : BENDS;
+function bendCount(pieces: readonly StrokePiece[]) {
+  const { field, stride } = placesOn ? PLACES : BENDS;
+  return pieces.reduce((n, p) => n + (p.strokes.count ? p.strokes[field]?.length ?? 0 : 0), 0) / stride;
+}
 
 function lay(kind: StrokeKind, pieces: readonly StrokePiece[], n: number, cap: number, start = 0, room = bendCount(pieces)) {
   const { s, whole } = allocate(kind, n, cap);
-  const bends = kind === "lines" ? new Float32Array(room * BEND_FLOATS) : undefined;
+  const { field, stride, Ctor } = placesOn ? PLACES : BENDS;
+  const table = kind === "lines" ? new Ctor(room * stride) : undefined;
   let at = 0, end = 0;
   for (const p of pieces) if (p.strokes.count) {
-    put(kind, whole, p, at, start + end / BEND_FLOATS);
-    at += p.strokes.count;
-    if (bends && p.strokes.bends) {
-      bends.set(p.strokes.bends, end);
-      end += p.strokes.bends.length;
+    put(kind, whole, p, at, start + end / stride);
+    const rows = table && p.strokes[field];
+    if (table && rows) {
+      table.set(rows, end);
+      end += rows.length;
     }
+    at += p.strokes.count;
   }
-  if (bends) s.bends = bends.subarray(0, end);
+  if (table instanceof Int16Array) {
+    s.places = table.subarray(0, end);
+    s.bends = new Float32Array();
+  } else if (table) s.bends = table.subarray(0, end);
   return s;
 }
 
@@ -229,13 +242,16 @@ export function planStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: St
   const out: Record<string, unknown> = { count };
   const writes: (() => void)[] = [];
   if (kind === "lines") {
-    const old = prev.bends, tail = msg.bends;
-    if (!old || !tail || tail.length % BEND_FLOATS || old.byteOffset || old.byteLength + tail.byteLength > old.buffer.byteLength) return null;
-    if (range ? range.start * BEND_FLOATS !== old.length || range.generation !== prev.bendGeneration : tail.length || old.length) return null;
-    const bends = new Float32Array(old.buffer, 0, old.length + tail.length);
-    out.bends = bends;
+    const { field, stride, Ctor } = tableOf([prev, msg]);
+    const old = prev[field], tail = msg[field];
+    if (!old || !tail || old.length % stride || tail.length % stride || old.byteOffset || old.byteLength + tail.byteLength > old.buffer.byteLength) return null;
+    if (range ? range.start * stride !== old.length || range.generation !== prev.bendGeneration : tail.length || old.length) return null;
+    const View: new (buffer: ArrayBufferLike, offset: number, length: number) => TypedArray = Ctor;
+    const table = new View(old.buffer, 0, old.length + tail.length);
+    out.bends = prev.bends;
+    out[field] = table;
     out.bendGeneration = prev.bendGeneration;
-    writes.push(() => bends.set(tail, old.length));
+    writes.push(() => table.set(tail, old.length));
   }
   for (const f of FIELDS[kind]) {
     const a = prev[f] as TypedArray | undefined, tail = msg[f] as TypedArray | undefined, w = WIDTH[f];

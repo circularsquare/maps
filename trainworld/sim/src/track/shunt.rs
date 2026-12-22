@@ -3,11 +3,10 @@
 //! and on through X onto `b`. The train reverses `shunt_m` in from X, so `h` and its way back each run that far, not
 //! their whole part: the router, the line check, timing, capacity and every reader of a run's windows take it from here.
 
-use super::geom;
-use super::net::{entry, part_field, path_dir, path_edge, path_key, path_part, with_field, with_part, Network, PathEntry};
+use super::net::{entry, part_field, path_dir, path_edge, path_key, path_part, with_field, with_part, Network, PathEntry, View};
 use super::pair_walk::placement::{pair_on, Walk};
-use super::params::{BARE_END_CLEAR_M, CAR_LEN, S_LEAST_V};
-use super::throat::{min_radius_s_len, THROAT_MAX_M};
+use super::params::{BARE_END_CLEAR_M, CAR_LEN};
+use super::throat::{Fit, THROAT_MAX_M};
 
 pub(in crate::track) const WALK_LEGS: usize = 16;
 
@@ -19,6 +18,14 @@ pub(in crate::track) struct WalkStep {
     pub slots: [usize; 2],
     pub dist: f64,
     pub host: bool,
+}
+
+/// A stretch of piece `edge` between two nodes that a crossover lies along: its chainages and the nodes there, a to b.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::track) struct XoStretch {
+    pub edge: u32,
+    pub span: [f64; 2],
+    pub nodes: [u32; 2],
 }
 
 /// Control returned by a caller's per-piece visitor in `Network::walk_turnback_side`.
@@ -44,11 +51,34 @@ pub(super) struct FarTurn<'a> {
 impl FarTurn<'_> {
     pub fn barred(self, net: &Network, p: PathEntry) -> bool {
         let piece = path_edge(p);
-        net.edge_barred(piece, self.tram) || (!self.mirror.is_empty() && {
-            let nodes = net.path_nodes(p);
+        if net.edge_barred(piece, self.tram) {
+            return true;
+        }
+        if self.mirror.is_empty() {
+            return false;
+        }
+        let hit = |q: PathEntry| {
+            let nodes = net.path_nodes(q);
             self.mirror.iter().any(|ban| ban.nodes == nodes && ban.piece.is_none_or(|e| e == piece))
-        })
+        };
+        if net.edge_recs[piece as usize].blueprint_nodes().is_empty() {
+            hit(p)
+        } else {
+            net.stretches(&[p]).into_iter().any(|st| hit(st.entry))
+        }
     }
+}
+
+/// What a stored reversal is (`Network::reversal`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Reversal {
+    /// A shunt whose legs are the `span` entries before the reversal and the `span` after it, reversing `rem` m into the
+    /// last of them.
+    Shunt { span: usize, rem: f64 },
+    /// A shunt with too little track past its switch: no train turns there.
+    ShortShunt,
+    /// A stop's or a track end's own turn, or no reversal at all.
+    Other,
 }
 
 impl Network {
@@ -95,7 +125,7 @@ impl Network {
 
     /// Walk out from `(edge, start_s, fwd, slots)` up to `THROAT_MAX_M` along `walk`, invoking `visit` on each
     /// visited piece (plain or crossover host) until `visit` returns `Take` or `Stop`, `THROAT_MAX_M` is passed,
-    /// a cycle is hit, or `walk.step` ends. Both proposer (`far_cand`) and placer (`spot_on_side_ex`) use this walk.
+    /// a cycle is hit, or `walk.step` ends. Both proposer (`far_cand`) and placer (`spot_on_side`) use this walk.
     pub(in crate::track) fn walk_turnback_side<T>(
         &self,
         mut edge: u32,
@@ -135,77 +165,96 @@ impl Network {
         None
     }
 
-    /// T-5181 / T-5462: whether existing crossover host `mid_e` can host another crossover single between `slots` on
-    /// the same `(n1, n2)` nodes: a parallel one (4+ tracks) overlapping or sharing no track with the singles there,
-    /// or, where `from_hi` gives its diagonal (`n1` on `slots[1]` where true, else on `slots[0]`), the opposing leg of
-    /// an X scissors on the same pair as the one single there.
-    pub(in crate::track) fn parallel_host_slot_free(
-        &self,
-        mid_e: u32,
-        slots: [usize; 2],
-        aggressive: bool,
-        from_hi: Option<bool>,
-    ) -> Option<((u32, usize, [usize; 2]), (u32, usize, [usize; 2]))> {
-        if !self.is_crossover_host(mid_e) {
-            return None;
+    /// The stretch crossover `x` lies along where that is one piece: the whole of it, or the part between planned junctions.
+    pub(in crate::track) fn crossover_stretch(&self, x: u32) -> Option<XoStretch> {
+        let run = self.crossover(x)?;
+        let &[st] = run.chain.as_slice() else { return None };
+        let lo = u32::from(!st.same_dir);
+        Some(XoStretch { edge: st.piece, span: [st.lo, st.hi], nodes: [self.end_node(x, lo), self.end_node(x, 1 - lo)] })
+    }
+
+    /// The stretches of piece `e` that crossovers lie along (`crossover_stretch`), a to b.
+    pub(in crate::track) fn crossover_stretches(&self, e: u32) -> Vec<XoStretch> {
+        let mut out: Vec<XoStretch> = vec![];
+        let planned = self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node);
+        for n in std::iter::once(self.edge_a[e as usize]).chain(planned) {
+            for &c in self.node_ports[n as usize].ends() {
+                let (x, far) = (c >> 1, self.end_node(c >> 1, 1 - (c & 1)));
+                if x == e || self.edge_tracks[x as usize] != 1 || (far != self.edge_b[e as usize] && self.host_at(far, e).is_none()) {
+                    continue;
+                }
+                let st = self.crossover_stretch(x).filter(|st| st.edge == e && st.nodes[0] == n);
+                out.extend(st.filter(|st| !out.iter().any(|o| o.nodes == st.nodes)));
+            }
         }
-        let recs = &self.edge_recs[mid_e as usize];
+        out
+    }
+
+    /// The nearest crossover stretch of `step`'s piece within `window` and the throat that takes another crossover
+    /// (`parallel_host_slot_free`) with room past it for `turn`.
+    pub(in crate::track) fn stretch_spot(
+        &self, step: &WalkStep, window: (f64, f64), fit: Fit, from_hi: Option<bool>, turn: Option<FarTurn<'_>>,
+    ) -> Option<XoStretch> {
+        let mut all = self.crossover_stretches(step.edge);
+        if !step.fwd {
+            all.reverse();
+        }
+        all.into_iter().find(|st| {
+            let [lo, hi] = st.span;
+            lo >= window.0 - 1e-6 && hi <= window.1 + 1e-6
+                && step.dist + (if step.fwd { lo } else { hi } - step.start_s).abs() <= THROAT_MAX_M + 1e-6
+                && self.parallel_host_slot_free(st, step.slots, fit, from_hi)
+                && self.host_room(st, step.fwd as u32, step.slots, turn)
+        })
+    }
+
+    /// T-5181 / T-5462: whether crossover stretch `st` can take another crossover single between `slots` on its two
+    /// nodes: a parallel one (4+ tracks) overlapping or sharing no track with the singles there, or, where `from_hi`
+    /// gives its diagonal (its first node on `slots[1]` where true, else on `slots[0]`), the opposing leg of an X
+    /// scissors on the same pair as the one single there.
+    pub(in crate::track) fn parallel_host_slot_free(&self, st: &XoStretch, slots: [usize; 2], fit: Fit, from_hi: Option<bool>) -> bool {
+        let (e, [lo, hi]) = (st.edge, st.span);
+        let recs = &self.edge_recs[e as usize];
         let n = recs.n() as usize;
-        if slots[0] == slots[1] || slots[0] >= n || slots[1] >= n || !self.ramp_spans(mid_e).is_empty() {
-            return None;
+        if slots[0] == slots[1] || slots[0] >= n || slots[1] >= n || self.ramp_spans(e).into_iter().any(|(a, b)| a < hi && lo < b) {
+            return false;
         }
-        let (n1, n2) = (self.edge_a[mid_e as usize], self.edge_b[mid_e as usize]);
-        if !self.node_ok(n1) || !self.node_ok(n2) {
-            return None;
-        }
-        let len_mid = self.edge_len[mid_e as usize];
         let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
-        let d01 = (self.track_off_at(mid_e, k1, len_mid) - self.track_off_at(mid_e, k0, 0.0)).abs();
-        let d10 = (self.track_off_at(mid_e, k1, 0.0) - self.track_off_at(mid_e, k0, len_mid)).abs();
-        let d = d01.max(d10);
-        let least = if aggressive {
-            min_radius_s_len(d, self.edge_kind[mid_e as usize].spec().min_radius)
-        } else {
-            geom::s_len(d, S_LEAST_V.min(self.v_cap(mid_e)))
-        };
-        if len_mid < least - 1e-6 {
-            return None;
+        let d01 = (self.track_off_at(e, k1, hi) - self.track_off_at(e, k0, lo)).abs();
+        let d10 = (self.track_off_at(e, k1, lo) - self.track_off_at(e, k0, hi)).abs();
+        if hi - lo < fit.least_len(d01.max(d10), self.edge_kind[e as usize].spec().min_radius) - 1e-6 {
+            return false;
         }
-        let (oa, oaw, oas) = pair_on(self, mid_e, 0, slots)?;
-        let (ob, obw, obs) = pair_on(self, mid_e, 1, slots)?;
-        let (oaw, obw) = (oaw as usize, obw as usize);
-        let end_ok = |e: u32, w: usize, s: usize| {
-            self.edge_recs[e as usize]
-                .recs()
-                .get(s)
-                .is_some_and(|r| r.join[w].is_link() && r.end[w] != 0)
-        };
-        if !end_ok(oa, oaw, oas[0]) || !end_ok(oa, oaw, oas[1]) || !end_ok(ob, obw, obs[0]) || !end_ok(ob, obw, obs[1]) {
-            return None;
+        // (at a planned junction the piece carries on as itself, and its ends there always have ids)
+        let ends_ok = (0..2u32).all(|w| {
+            self.host_at(st.nodes[w as usize], e).is_some()
+                || pair_on(self, e, w, slots).is_some_and(|(o, ow, os)| {
+                    let recs = self.edge_recs[o as usize].recs();
+                    os.iter().all(|&s| recs.get(s).is_some_and(|r| r.join[ow as usize].is_link() && r.end[ow as usize] != 0))
+                })
+        });
+        if !ends_ok {
+            return false;
         }
         let (nlo, nhi) = (slots[0].min(slots[1]), slots[0].max(slots[1]));
         let x_n1 = from_hi.map(|hi| slots[hi as usize]);
         let mut x_mate = false;
-        for c in self.crossovers_on(mid_e) {
-            let [ma, mb] = self.crossed_slots(c, mid_e)?;
+        for c in self.crossovers_between(e, st.nodes) {
+            let Some([ma, mb]) = self.crossed_slots(c, e) else { return false };
             let (elo, ehi) = (ma.min(mb), ma.max(mb));
             if nhi < elo || nlo > ehi {
                 continue;
             }
             if x_mate || (elo, ehi) != (nlo, nhi) || x_n1.is_none_or(|x| x == ma) {
-                return None;
+                return false;
             }
             x_mate = true;
         }
         // (an X leg follows its mate's S, so it may lie on any host; a parallel single copies the host's one straight piece)
-        if !x_mate && (n < 4 || self.edge_pieces(mid_e).len() != 1) {
-            return None;
-        }
-        Some(((oa, oaw, oas), (ob, obw, obs)))
+        x_mate || (n >= 4 && self.edge_pieces(e).iter().filter(|p| p.s0 < hi - 1e-6 && lo + 1e-6 < p.s0 + p.len).count() == 1)
     }
 
     /// Before the crossover splits the piece there is no shunt entry to walk.
-    /// A leg ending at a bare end cannot shunt back partway, even on built track.
     pub(super) fn far_turn_run(
         &self, e: u32, s: f64, toward: usize, slots: [usize; 2], turn: FarTurn<'_>,
     ) -> Option<f64> {
@@ -235,7 +284,7 @@ impl Network {
             };
             let (away, facing, reversible) = match prev {
                 None => check(first)?,
-                Some(p) => self.shunt_next(p).filter(|&q| self.edge_tracks[path_edge(q) as usize] >= 2).find_map(check)?,
+                Some(p) => self.shunt_next(p, View::Planned).filter(|&q| self.edge_tracks[path_edge(q) as usize] >= 2).find_map(check)?,
             };
             seen.push(path_edge(away));
             facing_stub = facing;
@@ -249,11 +298,11 @@ impl Network {
             let limit = cut.map_or(if fwd { len } else { 0.0 }, |c| c.1);
             let start = if prev.is_none() { s } else if fwd { 0.0 } else { len };
             distance += (limit - start).abs();
-            if cut.is_none() && self.bare_end(self.path_nodes(away).1) {
-                return Some(distance);
-            }
             if can_shunt && distance >= turn.shunt_m {
                 return Some(turn.shunt_m);
+            }
+            if cut.is_none() && self.bare_end(self.path_nodes(away).1) {
+                return Some(distance);
             }
             prev = Some(away);
         }
@@ -268,17 +317,14 @@ impl Network {
         self.stub_shunt_out(p).chain(self.bp_through_from(p))
     }
 
-    fn shunt_out_ok(&self, p: PathEntry, q: PathEntry) -> bool {
+    pub(super) fn shunt_out_ok(&self, p: PathEntry, q: PathEntry) -> bool {
         self.stub_shunt_out_ok(p, q) || self.bp_through_from(p).any(|b| b == q)
     }
 
     /// The way back of a shunt run in on entry `h` (from `shunts_from`): `h` run the other way on its own track and
     /// part (which ends at the first station on it, so none lies within E). Resolves through `entry_track` so one-way
-    /// track shunts on a stub leg (`stubturn.rs`). None where neither side has a leg or `h` ends at a track end.
+    /// track shunts on a stub leg (`stubturn.rs`). None where neither side has a leg.
     pub fn shunt_back(&self, h: PathEntry) -> Option<PathEntry> {
-        if self.turn_end(self.path_nodes(h).1) {
-            return None;
-        }
         let t = self.entry_track(h)?;
         let q = with_field(self.track_entry(t, 1 - path_dir(h)), part_field(h));
         (self.entry_track(q) == Some(t)).then_some(q)
@@ -291,29 +337,46 @@ impl Network {
         })
     }
 
-    pub(super) fn shunt_next(&self, h: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+    pub(super) fn shunt_next(&self, h: PathEntry, view: View) -> impl Iterator<Item = PathEntry> + '_ {
         let e = path_edge(h);
-        let slot = self.edge_recs[e as usize].slot_of(path_key(h)).filter(|_| !self.at_cut(h));
-        slot.into_iter().flat_map(move |s| self.shunt_onward(e, 1 - path_dir(h) as usize, s as usize))
+        let at_cut = self.at_cut(h);
+        let past_cut = (!view.planned_stations && at_cut && !self.station_built(self.path_nodes(h).1) && self.entry_built(h)).then(|| {
+            let dir = path_dir(h);
+            let next_part = if dir == 0 { path_part(h) + 1 } else { path_part(h) - 1 };
+            with_part(entry(e, path_key(h), dir), next_part)
+        });
+        let slot = (!at_cut).then(|| self.edge_recs[e as usize].slot_of(path_key(h))).flatten();
+        past_cut.into_iter().chain(slot.into_iter().flat_map(move |s| self.shunt_onward(e, 1 - path_dir(h) as usize, s as usize)))
     }
 
     pub fn shunt_walk(&self, h0: PathEntry, e: f64, stop_nodes: &[u32], barred: impl Fn(PathEntry) -> bool) -> Option<(Vec<PathEntry>, f64)> {
         let usable = |h| !barred(h) && self.shunt_back(h).is_some_and(|back| !barred(back))
             && !stop_nodes.contains(&self.path_nodes(h).1);
         let mut legs = vec![];
-        let mut rem = e;
-        let mut h = Some(h0).filter(|&p| usable(p))?;
-        for _ in 0..WALK_LEGS {
-            let len = self.entry_len(h);
-            legs.push(h);
-            if len >= rem {
-                return Some((legs, rem));
-            }
-            rem -= len;
-            h = self.shunt_next(h).find(|&p| {
-                self.shunt_track(path_edge(h), path_edge(p)) && !legs.iter().any(|&q| path_edge(q) == path_edge(p)) && usable(p)
-            })?;
+        let rem = usable(h0).then(|| self.shunt_legs(h0, e, &usable, &mut legs))??;
+        Some((legs, rem))
+    }
+
+    /// `shunt_walk` from `h` on with `rem` m to go, after `legs`: the first way on that holds them all. Leaves `legs` as
+    /// it was where none does.
+    fn shunt_legs(&self, h: PathEntry, rem: f64, usable: &impl Fn(PathEntry) -> bool, legs: &mut Vec<PathEntry>) -> Option<f64> {
+        if legs.len() == WALK_LEGS {
+            return None;
         }
+        legs.push(h);
+        let len = self.entry_len(h);
+        if len >= rem {
+            return Some(rem);
+        }
+        for p in self.shunt_next(h, View::AsBuilt) {
+            let new = !legs.iter().any(|&q| path_edge(q) == path_edge(p) && part_field(q) == part_field(p));
+            if new && self.shunt_track(path_edge(h), path_edge(p)) && usable(p) {
+                if let Some(last) = self.shunt_legs(p, rem - len, usable, legs) {
+                    return Some(last);
+                }
+            }
+        }
+        legs.pop();
         None
     }
 
@@ -340,7 +403,7 @@ impl Network {
             let retraced = k >= d + 3 && k + d + 1 < path.len()
                 && self.shunt_back(prev) == Some(path[k + d + 1])
                 && self.shunt_track(path_edge(prev), path_edge(next))
-                && self.shunt_next(prev).any(|p| p == next);
+                && self.shunt_next(prev, View::AsBuilt).any(|p| p == next);
             let start = || self.shunts_from(prev).any(|p| p == next).then_some(d + 1);
             if !retraced {
                 return start().or(nearest);
@@ -350,18 +413,43 @@ impl Network {
         }
     }
 
-    /// Each shunt `(k, m)` of `path` (reversing between `path[k - 1]` and `path[k]`, spanning `m` pieces: in-legs `k - m..k`, out-legs `k..k + m`).
-    pub fn shunt_spans(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> Vec<(usize, usize)> {
-        self.shunts(e, stops, path).into_iter().map(|k| (k, self.shunt_span(path, k).unwrap_or(1))).collect()
+    /// What a train of a run over `stops` that shunts `e` m in (`shunt_m`) does between `path[k - 1]` and `path[k]`. A
+    /// turn at a track end is stored as a shunt is, and only whether `e` fits tells the two apart.
+    pub fn reversal(&self, e: f64, stops: &[u32], path: &[PathEntry], k: usize) -> Reversal {
+        let Some(span) = self.shunt_span(path, k) else { return Reversal::Other };
+        let (last, to) = (path[k - 1], self.path_nodes(path[k - 1]).1);
+        if stops.contains(&to) {
+            return Reversal::Other;
+        }
+        let rem = e - path[k - span..k - 1].iter().map(|&p| self.entry_len(p)).sum::<f64>();
+        if rem > 0.0 && self.entry_len(last) >= rem {
+            Reversal::Shunt { span, rem }
+        } else if self.turn_end(to) {
+            Reversal::Other
+        } else {
+            Reversal::ShortShunt
+        }
     }
 
-    /// How far (`rem`) into the reversal leg `path[k - 1]` a shunt of total reach `e` (`shunt_m`) reverses, after
-    /// subtracting any full prefix legs. `None` if `k` is not a shunt or does not fit `e`.
+    /// Each shunt of `path` (`reversal`): its `k`, span and `rem`.
+    fn each_shunt<'a>(&'a self, e: f64, stops: &'a [u32], path: &'a [PathEntry]) -> impl Iterator<Item = (usize, usize, f64)> + 'a {
+        (2..path.len()).filter_map(move |k| match self.reversal(e, stops, path, k) {
+            Reversal::Shunt { span, rem } => Some((k, span, rem)),
+            _ => None,
+        })
+    }
+
+    /// Each shunt `(k, m)` of `path` (reversing between `path[k - 1]` and `path[k]`, spanning `m` pieces: in-legs `k - m..k`, out-legs `k..k + m`).
+    pub fn shunt_spans(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> Vec<(usize, usize)> {
+        self.each_shunt(e, stops, path).map(|(k, m, _)| (k, m)).collect()
+    }
+
+    /// `rem` of the shunt at `k` (`reversal`), whatever its run stops at.
     pub fn shunt_len_at(&self, e: f64, path: &[PathEntry], k: usize) -> Option<f64> {
-        let m = self.shunt_span(path, k)?;
-        let prefix: f64 = (k - m..k - 1).map(|i| self.entry_len(path[i])).sum();
-        let last = self.entry_len(path[k - 1]);
-        (prefix < e && prefix + last >= e).then_some(e - prefix)
+        match self.reversal(e, &[], path, k) {
+            Reversal::Shunt { rem, .. } => Some(rem),
+            _ => None,
+        }
     }
 
     /// Whether `path[k - 1] -> path[k]` is a shunt's reversal.
@@ -391,16 +479,14 @@ impl Network {
         false
     }
 
-    /// The shunts of a run over `stops` along `path` for a train reversing `e` m in (`shunt_m`): each `k` of `shunt_at`
-    /// whose span holds `e`. One whose span is shorter does not run (`shunt_short`).
+    /// The `k` of each shunt of a run over `stops` along `path` for a train reversing `e` m in (`reversal`).
     pub fn shunts(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> Vec<usize> {
-        (2..path.len()).filter(|&k| self.shunt_at(stops, path, k) && self.shunt_len_at(e, path, k).is_some()).collect()
+        self.each_shunt(e, stops, path).map(|(k, ..)| k).collect()
     }
 
-    /// The first `k` where a run over `stops` along `path` reverses in a shunt (`shunt_at`) whose span is shorter than
-    /// `e`: no train turns there.
+    /// The first `k` where a run over `stops` along `path` reverses in a shunt too short for `e`: no train turns there.
     pub fn shunt_short(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> Option<usize> {
-        (2..path.len()).find(|&k| self.shunt_at(stops, path, k) && self.shunt_len_at(e, path, k).is_none())
+        (2..path.len()).find(|&k| self.reversal(e, stops, path, k) == Reversal::ShortShunt)
     }
 
     /// Path entry `p`'s running time (`entry_time`), or, as a leg of a shunt `e` m in, that share of it.
@@ -408,32 +494,24 @@ impl Network {
         self.entry_time(p) * (e / self.entry_len(p).max(1e-9)).min(1.0)
     }
 
-    /// The running time of a run over `stops` along `path` (`entry_time`), each reversal leg of its shunts `e` m in a
-    /// share of its entry's.
-    pub fn path_time(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> f64 {
-        let sh: Vec<(usize, f64)> = self
-            .shunts(e, stops, path)
-            .into_iter()
-            .filter_map(|k| Some((k, self.shunt_len_at(e, path, k)?)))
-            .collect();
+    /// How far a run over `stops` along `path` goes on each entry, m, and its running time there (`entry_time`), s; on
+    /// each reversal leg of its shunts `e` m in, a share of the entry's.
+    pub fn entry_runs(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> Vec<(f64, f64)> {
+        let sh: Vec<(usize, f64)> = self.each_shunt(e, stops, path).map(|(k, _, rem)| (k, rem)).collect();
         path.iter()
             .enumerate()
             .map(|(i, &p)| match sh.iter().find(|&&(k, _)| k == i + 1 || k == i) {
-                Some(&(_, rem)) => self.shunt_time(p, rem),
-                None => self.entry_time(p),
+                Some(&(_, rem)) => (rem, self.shunt_time(p, rem)),
+                None => (self.entry_len(p), self.entry_time(p)),
             })
-            .sum()
+            .collect()
     }
 
-    /// Per entry of line `l`'s `path` (calling at `stops`), the window of its piece it runs over (`path_window`),
+    /// Per entry of the `path` of line `l`'s run `r`, the window of its piece it runs over (`path_window`),
     /// each shunt's reversal legs cut to their remaining stretch past intervening joints and switches.
-    pub fn line_windows(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> Vec<Option<(f64, f64)>> {
+    pub fn line_windows(&self, l: u32, r: usize, path: &[PathEntry]) -> Vec<Option<(f64, f64)>> {
         let e = self.shunt_m(self.line_stops(l));
-        let sh: Vec<(usize, f64)> = self
-            .shunts(e, stops, path)
-            .into_iter()
-            .filter_map(|k| Some((k, self.shunt_len_at(e, path, k)?)))
-            .collect();
+        let sh: Vec<(usize, f64)> = self.each_shunt(e, &self.line_run_stops(l)[r], path).map(|(k, _, rem)| (k, rem)).collect();
         path.iter()
             .enumerate()
             .map(|(i, &p)| {

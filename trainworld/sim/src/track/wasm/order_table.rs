@@ -2,7 +2,7 @@
 
 use super::{LineData, Network, PathEntry, TrackApi, TrackWorld, XO_TIE_S};
 use crate::track::runs::{autofill_in, exact_closed, one_way_by_track, reversed_order, Runs};
-use crate::track::net::{path_edge, with_part, TurnCosts};
+use crate::track::net::{path_edge, with_part, RouteCost, TurnCosts};
 use crate::track::runs::{stand_at, RunStop};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -19,8 +19,8 @@ enum Reversal { NoneYet, Included, Paid }
 pub(in crate::track) struct HopTable {
     key: (u32, bool, TurnCosts),
     stations: HashSet<u32>,
-    times: HashMap<Hop, f64>,
-    turns: HashSet<Heading>,
+    times: HashMap<Hop, RouteCost>,
+    turns: HashMap<Heading, bool>,
     misses: HashMap<Hop, f64>,
     #[cfg(test)]
     pub(super) searches: usize,
@@ -69,7 +69,7 @@ impl HopTable {
         let key = (line, net.stops_tram(stops), turns);
         if w.order_table.as_ref().is_none_or(|t| t.key != key) {
             w.order_table = Some(Box::new(Self {
-                key, stations: HashSet::new(), times: HashMap::new(), turns: HashSet::new(),
+                key, stations: HashSet::new(), times: HashMap::new(), turns: HashMap::new(),
                 misses: HashMap::new(),
                 #[cfg(test)]
                 searches: 0,
@@ -82,10 +82,18 @@ impl HopTable {
             if table.stations.contains(&n) { continue; }
             for p in entries(net, n, true, key.1) {
                 let Some(h) = heading(net, p, true) else { continue };
-                let exits = net.turns_from(p).map(|x| x.0)
-                    .chain(net.stub_steps(p, Some(0.0)).map(|x| x.0).filter(|&q| net.turns_back(p, q)));
-                if exits.into_iter().any(|q| !net.edge_barred(path_edge(q), key.1) && net.entry_d(q).is_some()) {
-                    table.turns.insert(h);
+                let ok = |q| !net.edge_barred(path_edge(q), key.1) && net.entry_d(q).is_some();
+                let mut has_turn = net.turns_from(p).any(|(q, _)| ok(q));
+                let mut has_past = false;
+                for (q, _, _, past) in net.stub_steps(p, Some(0.0), crate::track::net::View::Planned) {
+                    if net.turns_back(p, q) && ok(q) {
+                        if past { has_past = true; } else { has_turn = true; }
+                    }
+                }
+                if has_turn {
+                    table.turns.insert(h, false);
+                } else if has_past {
+                    table.turns.entry(h).or_insert(true);
                 }
             }
             for side in 0..2 {
@@ -99,22 +107,28 @@ impl HopTable {
         table
     }
 
-    pub(super) fn turn(&self, arrival: Heading, departure: u8, end: bool, auto: bool) -> f64 {
+    pub(super) fn turn(&self, arrival: Heading, departure: u8, end: bool, auto: bool) -> RouteCost {
         let price = self.key.2;
         let stand = if end { price.terminus_s } else { 0.0 };
-        if arrival.1 == departure { return stand; }
-        let extra = if self.turns.contains(&arrival) { 0.0 } else if auto { XO_TIE_S } else { f64::INFINITY };
-        extra + if end { stand } else { price.change_ends(true) }
+        if arrival.1 == departure { return RouteCost::new(false, stand); }
+        let base = if end { stand } else { price.change_ends(true) };
+        match self.turns.get(&arrival) {
+            Some(&false) => RouteCost::new(false, base),
+            _ if auto => RouteCost::new(false, XO_TIE_S + base),
+            Some(&true) => RouteCost::new(true, base),
+            None => RouteCost::INF,
+        }
     }
 
-    pub(super) fn hop(&mut self, net: &Network, from: Heading, to: Heading, fresh: bool, limit: f64) -> f64 {
+    pub(super) fn hop(&mut self, net: &Network, from: Heading, to: Heading, fresh: bool, limit: f64) -> RouteCost {
         let pair = (from, to, fresh);
-        if !self.times.contains_key(&pair) && self.misses.get(&pair).is_none_or(|&old| old < limit) {
+        let need = self.times.get(&pair).is_none_or(|c| c.past);
+        if need && self.misses.get(&pair).is_none_or(|&old| old < limit) {
             let stops = std::mem::take(&mut self.stations);
             self.search(net, from, false, &stops, limit, None);
             self.stations = stops;
         }
-        self.times.get(&pair).copied().filter(|&t| t <= limit).unwrap_or(f64::INFINITY)
+        self.times.get(&pair).copied().filter(|c| c.secs <= limit).unwrap_or(RouteCost::INF)
     }
 
     fn search(&mut self, net: &Network, start: Heading, reverse: bool, stops: &HashSet<u32>, limit: f64, cap: Option<usize>) {
@@ -129,23 +143,27 @@ impl HopTable {
         let mut seen = HashSet::new();
         let mut reached = HashSet::new();
         let mut capped = false;
-        // Positive seconds have the same order as their bits.
+        // Positive seconds have the same order as their bits; non-past states always pop before past states.
         for p in entries(net, start.0, reverse, tram) {
             if heading(net, p, reverse) == Some(start) {
-                queue.push(Reverse((net.entry_time(p).to_bits(), p, NoneYet)));
+                queue.push(Reverse((false, net.entry_time(p).to_bits(), p, NoneYet)));
             }
         }
-        while let Some(Reverse((bits, p, turned))) = queue.pop() {
+        while let Some(Reverse((past, bits, p, turned))) = queue.pop() {
             let time = f64::from_bits(bits);
-            if time > limit { break; }
+            if time > limit { continue; }
             if !seen.insert((p, turned)) { continue; }
             let (a, b) = net.path_nodes(p);
             let n = if reverse { a } else { b };
             if n != start.0 && stops.contains(&n) {
                 if let Some(h) = heading(net, p, !reverse) {
                     let (from, to) = if reverse { (h, start) } else { (start, h) };
-                    if turned != Paid { self.times.entry((from, to, true)).or_insert(time); }
-                    if turned != Included { self.times.entry((from, to, false)).or_insert(time); }
+                    let cost = RouteCost::new(past, time);
+                    let mut put = |pair| {
+                        self.times.entry(pair).and_modify(|e| *e = e.min(cost)).or_insert(cost);
+                    };
+                    if turned != Paid { put((from, to, true)); }
+                    if turned != Included { put((from, to, false)); }
                     reached.insert(n);
                     if cap.is_some_and(|c| reached.len() >= c) {
                         capped = true;
@@ -154,11 +172,12 @@ impl HopTable {
                 }
             }
             let turn = net.turn_end(n).then_some(self.key.2.change_ends(false));
-            let mut push = |q, extra: f64, rev| {
+            let mut push = |q, extra: f64, rev, step_past: bool| {
                 if net.edge_barred(path_edge(q), tram) || net.entry_d(q).is_none() { return; }
                 let run = time + net.entry_time(q);
+                let next_past = past || step_past;
                 let mut offer = |state, next: f64| {
-                    if next <= limit && !seen.contains(&(q, state)) { queue.push(Reverse((next.to_bits(), q, state))); }
+                    if next <= limit && !seen.contains(&(q, state)) { queue.push(Reverse((next_past, next.to_bits(), q, state))); }
                 };
                 if rev && turned == NoneYet {
                     offer(Included, run);
@@ -168,16 +187,18 @@ impl HopTable {
                 }
             };
             let mut successors = |prev, only: Option<PathEntry>| {
-                let mut step = |q, cost, rev| {
+                let mut step = |q, cost, rev, step_past| {
                     if only.is_none_or(|wanted| wanted == q) {
-                        push(if reverse { prev } else { q }, cost, rev);
+                        push(if reverse { prev } else { q }, cost, rev, step_past);
                     }
                 };
-                for (q, _) in net.moves_from(prev) { step(q, 0.0, false); }
+                for (q, _) in net.moves_from(prev) { step(q, 0.0, false, false); }
                 if let Some(cost) = turn {
-                    for (q, _) in net.turns_from(prev) { step(q, cost, true); }
+                    for (q, _) in net.turns_from(prev) { step(q, cost, true, false); }
                 }
-                for (q, _, cost) in net.stub_steps(prev, turn) { step(q, cost, net.turns_back(prev, q)); }
+                for (q, _, cost, step_past) in net.stub_steps(prev, turn, crate::track::net::View::Planned) {
+                    step(q, cost, net.turns_back(prev, q), step_past);
+                }
             };
             if reverse {
                 for prev in entries(net, n, true, tram) { successors(prev, Some(p)); }
@@ -192,7 +213,7 @@ impl HopTable {
                     let (from, to) = if reverse { ((n, side), start) } else { (start, (n, side)) };
                     for f in [false, true] {
                         let pair = (from, to, f);
-                        if !self.times.contains_key(&pair) {
+                        if self.times.get(&pair).is_none_or(|c| c.past) {
                             self.misses.entry(pair).and_modify(|x| *x = x.max(limit)).or_insert(limit);
                         }
                     }
@@ -220,7 +241,7 @@ pub(super) fn with_order<T>(enabled: bool, f: impl FnOnce() -> T) -> T {
 
 const INF: f64 = f64::INFINITY;
 const EPS: f64 = 0.001;
-type Matrix = [[f64; 2]; 2];
+type Matrix = [[RouteCost; 2]; 2];
 
 struct Station {
     id: u32,
@@ -249,7 +270,7 @@ impl Solve<'_> {
         let key = a * self.stations.len() + b;
         if let Some(m) = self.steps[key] { return m[end as usize]; }
         let (x, y) = (self.stations[a].id, self.stations[b].id);
-        let mut m = [[[INF; 2]; 2]; 2];
+        let mut m = [[[RouteCost::INF; 2]; 2]; 2];
         for leave in 0..2 {
             for arrive in 0..2 {
                 let from = (x, leave);
@@ -269,9 +290,9 @@ impl Solve<'_> {
         m[end as usize]
     }
 
-    fn cost(&mut self, order: &[usize]) -> f64 {
+    fn cost(&mut self, order: &[usize]) -> RouteCost {
         let last = order.len() - 1;
-        if [order[0], order[last]].iter().any(|&i| self.stations[i].only.is_some()) { return INF; }
+        if [order[0], order[last]].iter().any(|&i| self.stations[i].only.is_some()) { return RouteCost::INF; }
         let flip = if self.outward.is_empty() {
             0
         } else {
@@ -302,13 +323,13 @@ impl Solve<'_> {
         visits.push((order[last], 0, true));
         visits.extend(back.into_iter().rev());
         // Track both possible arrivals at the first terminus so the return must close on it.
-        let mut costs = [[0.0, INF], [INF, 0.0]];
+        let mut costs = [[RouteCost::new(false, 0.0), RouteCost::INF], [RouteCost::INF, RouteCost::new(false, 0.0)]];
         for j in 0..visits.len() {
             let (a, run, end) = visits[j];
             let b = visits[(j + 1) % visits.len()].0;
             let step = self.step(a, b, end);
             for c in &mut costs {
-                if let Some(side) = self.stations[a].pin[run ^ flip] { c[1 - side as usize] = INF; }
+                if let Some(side) = self.stations[a].pin[run ^ flip] { c[1 - side as usize] = RouteCost::INF; }
                 *c = [(c[0] + step[0][0]).min(c[1] + step[1][0]),
                       (c[0] + step[0][1]).min(c[1] + step[1][1])];
             }
@@ -338,7 +359,7 @@ impl Solve<'_> {
                         #[cfg(test)]
                         if local.is_none() { WIDE.set(WIDE.get() + 1); }
                         let price = self.cost(&trial);
-                        if price + EPS < best {
+                        if price.better_than(best, EPS) {
                             best = price;
                             winner = Some(trial);
                         }
@@ -379,8 +400,8 @@ impl Solve<'_> {
                 if missing && bits == INF.to_bits() {
                     self.step(i, j, false);
                     self.step(j, i, false);
-                    let price = [i*n+j, j*n+i].iter().flat_map(|&k| self.steps[k].unwrap()[0]).flatten().fold(INF, f64::min);
-                    long.push((price.to_bits(), x, y, i, j));
+                    let price = [i*n+j, j*n+i].iter().flat_map(|&k| self.steps[k].unwrap()[0]).flatten().fold(RouteCost::INF, RouteCost::min);
+                    long.push((price.secs.to_bits(), x, y, i, j));
                     continue;
                 }
                 if parts[a].last() != Some(&i) { parts[a].reverse(); }
@@ -467,16 +488,16 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
         #[cfg(test)]
         PRICED.set(PRICED.get() + 1);
         super::platforms::choose_runs_in(net, id, &base, std::slice::from_ref(runs), auto, initial)
-            .map(|v| v.1).filter(|s| s.is_finite())
+            .map(|v| v.1).filter(|c| c.is_finite())
     };
-    let current_best = |net: &Network, best: &mut Option<f64>| {
+    let current_best = |net: &Network, best: &mut Option<RouteCost>| {
         if best.is_none() {
             if let Some(p) = pick_price {
                 #[cfg(test)]
                 if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
                     let fresh = super::platforms::choose_runs_in(net, id, &base, std::slice::from_ref(&d.runs), auto, None)
-                        .map(|v| v.1).filter(|s| s.is_finite());
-                    assert_eq!(fresh.map(f64::to_bits), Some(p.to_bits()), "stale pick price for line {id}");
+                        .map(|v| v.1).filter(|c| c.is_finite());
+                    assert_eq!(fresh.map(RouteCost::key), Some(p.key()), "stale pick price for line {id}");
                 }
                 *best = Some(p);
             } else {
@@ -488,8 +509,14 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
     // The stored path gives a search radius without routing the edit.
     let mut best = None;
     let limit = net.line_data(id).filter(|line| !line.path.is_empty() && !net.line_broken[id as usize])
-        .and_then(|line| super::route_search::line_cycle_cost(net, id, &line)).filter(|s| s.is_finite())
-        .or_else(|| current_best(net, &mut best))?;
+        .and_then(|line| {
+            let inp = crate::track::net::CycleInput::filled(net, id, &line, crate::track::net::View::Planned)?;
+            let back = super::route_search::line_back(net, &line);
+            net.cycle_rank(&inp.runs(), &[line.path.clone(), back])
+        })
+        .filter(|c| c.is_finite())
+        .or_else(|| current_best(net, &mut best))?
+        .search_limit();
     let turns = TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 };
     HopTable::prepare_with(&mut api.w, id, stops, limit, turns);
     let net = &api.w.net;
@@ -510,7 +537,7 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
         let mut distance = vec![vec![INF; n]; n];
         for (&((x,_),(y,_),_), &t) in table.times.iter().filter(|(k,_)| !k.2) {
             if let (Some(&a), Some(&b)) = (index.get(&x), index.get(&y)) {
-                distance[a][b] = distance[a][b].min(t);
+                distance[a][b] = distance[a][b].min(t.secs);
             }
         }
         let near = (0..n).map(|i| {
@@ -528,10 +555,10 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
     let mut solve = Solve { net, table, stations, outward, positions: vec![0; n], near, distance, steps: vec![None; n*n], limit, auto };
     let clicked: Vec<_> = (0..n).collect();
     let mut own = solve.cost(&clicked);
-    if !own.is_finite() && best.is_none() {
-        // An extension can reach beyond the old round trip. Populate the longer hops
+    if (!own.is_finite() || own.past) && best.is_none() {
+        // An extension (or a past-only route) can reach beyond the old round trip. Populate the longer hops
         // before rebuilding the distances that choose a run for one-way stations.
-        solve.limit = current_best(net, &mut best)?;
+        solve.limit = current_best(net, &mut best)?.search_limit();
         solve.steps.fill(None);
         solve.cost(&clicked);
         (solve.near, solve.distance) = neighbours(solve.table);
@@ -552,10 +579,10 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
         if !d.runs.iter().flatten().filter(|s| s.one || s.is_pinned()).all(|s| runs.iter().flatten().any(|t|
             s.serves == t.serves && (!s.one || t.one) && (!s.is_pinned() || t.is_pinned() && s.same_plat(t))
         )) { continue; }
-        if solve.cost(&indices) + EPS >= own { continue; }
+        if !solve.cost(&indices).better_than(own, EPS) { continue; }
         let bound = current_best(net, &mut best)?;
         if let Some(cost) = price(net, &runs, Some(bound)) {
-            if cost + EPS < bound {
+            if cost.better_than(bound, EPS) {
                 best = Some(cost);
                 winner = Some(runs);
             }

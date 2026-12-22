@@ -78,6 +78,15 @@ const DAY: f64 = 86400.0;
 
 /// Half a day: a move shifts a time of day, so a train never moves further than this.
 pub const MAX_MOVE_S: f64 = 43200.0;
+/// A move under this many seconds is none; also the margin before the next local midnight.
+pub const MIN_MOVE_S: f64 = 0.5;
+
+/// Seconds a departure at game time `dep` on a line with local-time `shift` may move and stay on its local day
+/// (from that day's midnight up to `MIN_MOVE_S` before the next): `(lo, hi)` with `lo <= 0` and `hi >= 0`.
+pub fn day_room(dep: f64, shift: f64) -> (f64, f64) {
+    let day_start = ((dep + shift) / DAY).floor() * DAY - shift;
+    ((day_start - dep).min(0.0), (day_start + DAY - MIN_MOVE_S - dep).max(0.0))
+}
 
 /// Largest shift earlier and later (seconds, >= 0) among `moves`, each at most `MAX_MOVE_S`.
 pub fn reach(moves: &[Move]) -> (f64, f64) {

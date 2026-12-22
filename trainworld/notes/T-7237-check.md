@@ -1,0 +1,26 @@
+VERDICT: simplest
+Moving `Service::lines` to `Arc<LineSvc>` behind a read/`make_mut` wrapper (Landing 1) and keeping the pointer list, `Moves` (already `Arc<[Move]>` at [moves.rs:75](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/moves.rs#L75)), and flat per-line rate tables on `Owed` (Landing 1b) is simpler and safer than maintaining a hand-audited writer list or holding lines mid-settle while weekend tables are swapped in.
+- **Does `Arc<LineSvc>` really make a missed writer a compile error?** Yes for `LineSvc`: `LineSvc`, `Run`, `Variant`, and `Profile` have no interior mutability (`Cell`/`RefCell`/`Mutex`/`Atomic`), and `Arc` does not implement `DerefMut`, so any write to a `LineSvc` field outside `make_mut`/replacement will not compile. All 23 `&[LineSvc]` signatures in the crate live in [capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L417-L2044) and every caller passes `&svc.lines`. Flat rate tables and `Moves` need no writer list because they are cloned whole at run start and compared at run end.
+
+2. edit time ok
+No whole-save scan is added inside a loop and no cache is skipped. Copying the `Arc` pointer list, `Moves`, and flat tables once per run is `O(lines)` flat numbers/pointers; per changed line, `make_mut` clones `LineSvc` once at first write (gated by 1b's stop rule on Asia trunk edge 1482 against master in the same session).
+
+3. derived state: none
+The run's kept `Arc<LineSvc>` list, `Moves`, flat tables, and touched-lines union live only on `Owed` and are dropped with the run. Landing 4 stores `lines` alongside the existing keys in `timing_keys`, `spaced`, and `gap_cache`, written together on each miss.
+
+4. visible: as asked
+No UI, text, or visual change; only faster post-edit catching up (and from Landing 3, an edit stops finishing unrelated lines' leftover pacing, matching P1 and T-4785).
+
+4b. limits: ok
+Both builder checks compare against master in the same session (no fixed speed or memory stop rule); no penalty, rule, or test limit is removed; 0 track rule rows are added or rewritten.
+
+5. gaps:
+All four gap groups from [T-7237-check.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7237-check.md) are closed (incomplete writer list replaced by `Arc<LineSvc>` + flat tables; `wasm.rs#owed_from` and `probe_trips` added to Production files; `before_edit` and all-lines capacity wrappers kept; `net.crossings` and `note_moved` explicitly kept in "Stays" with `crossover_diamonds` filtered; `settle_weekend` checks outside lines before clearing `rest_solved`; touched lines kept from `note_lines_with`; Landing 4 keeps the light group pass and stores `lines` on cache entries so former mates of deleted/rerouted lines miss or clear via [timing.rs:456-462](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing.rs#L456-L462) and [gap_pass.rs:472-482](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/gap_pass.rs#L472-L482)). Three minor gaps remain in the revision:
+- **Landing 1b — `Owed` is dropped before `pay_owed_step` runs `note_changes` and `by_rise`:** `settle_owed_step` ([world/history.rs:954,967-971,1017-1020](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L954)) takes and drops `self.owed` before returning `false`, and only then does `pay_owed_step` ([wasm/edits.rs:204-218](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L204-L218)) call `note_changes` and `by_rise`. Landing 1b must hand the kept snapshot out (e.g., beside `owed_done`, cleared on `take_owed_done` so `settle_owed_here` does not leak it) or run `note_changes` inside a `TrackWorld` finish call before dropping `Owed`.
+- **Landing 1b — `line_ok` omitted from "Kept tables":** `line_rates_of` ([world/history.rs:1130](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L1130)) and `ahead_row` ([world/history.rs:1447](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L1447)) return `None` when `!net.line_ok(l)`. Keeping `line_ok: Vec<bool>` alongside the flat tables is needed so `found`, `rates_moved`, `none_at`, and `reshare_at` distinguish a newly added or deleted line from a broken existing one.
+- **Landing 1 — one test writer and one early-exit guard:** [capacity/tests.rs:485](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity/tests.rs#L485) also writes `g.lines[l].trains = ...` directly (not listed on plan line 98). In `settle_owed_step`'s early exit, also require `begun.restored.is_none()` so an undo restoring `rest_solved` still runs `clear_weekend_if_shared` ([world/history.rs:1771-1774](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L1771-L1774)).
+
+6. goal P1 still untrue: Construct and New line, Copy line and Construct's ground wait, worker-side scans, schedule edits, undo of built edits, apply/row reads (`net.rs#at`, `node_platforms`, `wasm/kept.rs:986`), and `cars_needed`/`refresh_slots`/`refresh_mix` still grow with save size; held by T-7236, T-7238, T-7240, and nobody (for schedule edits, built undo, row reads, and `cars_needed`).
+goals: none further away
+
+CHECK: PASS WITH FIXES

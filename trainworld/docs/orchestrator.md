@@ -29,24 +29,37 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
   planned work is ready, and keep plans ahead of free slots (her 12-19: "lets try to keep a good number of tasks going in
   parallel. especially sine we're no longer juts working on track tasks").
 - **Which model does what:**
-  - Code, trivial edits included: all of `sim/`, track included, goes to Neon (`gemini_agent.py`) (her 12-17: "lets swap over some
-    more tasks to neon"); app, UI and tooling, and a task that changes both `sim/` and app code, go to Astra (`codex_agent.py`, same
-    forms), whose usage needs no rationing. Either takes the other's work when that one is out of usage
-    or can't run it; Opus (`builder.py new --model opus`) only when neither can.
+  - Code follows `code_model` in `tools/worker_models.py`: Opus for game and pipeline code until the free usage reset runs out on
+    12-25 (her 12-21: "lets switch a bunch more tasks to use opus. we got a free reset that expires on the 25th"), then back to
+    Neon for sim-only tasks and Astra for the rest. Neon (`gemini_agent.py`) and Astra (`codex_agent.py`, same forms) need no
+    rationing: they keep what they are already building, tests and checks, and anything started while Opus is out of usage.
+  - **Opus effort is medium for everything**, builds, plans and audits (`CLAUDE_EFFORT` in `tools/worker_models.py`; her 12-22: "lets do everything on medium
+    since we do have fallbacks / reviews"). Pass `effort: medium` in the Agent call as printed. A task that fails its review twice or spins moves to high, and she is told.
+  - **Helium** (`--model helium`, which is xhigh effort; a trial, her 12-20: "we can use helium xhigh effort on simple routine well scoped
+    tasks. and maybe other stuff thats very well defined"): a task of about 45 minutes or less whose plan or finding already names
+    the files and the change, and whose result a test, typecheck or count proves: code-health folds, small tool changes, renames,
+    translations, filing and counting surveys. Not track rules, routing, saves, demand or money, not a plan or a review, and not a task that has
+    already failed once. Its builds get an Opus review; a second failed run moves the task to Neon. After its first five tasks,
+    compare its runs with Neon's (`tools/agent_tokens.py stats`) and tell her. It also does what Sonnet did (her 12-21: "have helium do
+    whatever we currently use sonnet for, unless that introduces a lot of friction"): benchmark runs, sorting player reports, drafting a
+    batch of tasks. Sonnet only when Helium is out of usage or can't run it.
   - A change a player sees: an Opus visual review of its screenshots before landing; with new or changed player text, a Neon
     text review too.
   - Player text, changelog, translations: Neon (`gemini-4-neon-medium`).
   - Read-only investigation (disk, triage, digging through logs or a slow load): Neon through `gemini_audit.py`, never a Claude
     helper (her 12-20: "i'd like it going forward").
   - Plans and specs: an Opus planner; the plan check by the other model (Neon on an Opus plan, Opus on a Gemini one).
-  - Major designs and plans before they go to her, and architecture questions she asks: Fable
-    (`claude_audit.py --model claude-fable-5-2`); Carbon (`gemini_audit.py --model gemini-4-carbon-high --effort high`) when Fable wrote it.
-  - Code reviews and the close check: Neon on Astra and Opus builds, Opus on Neon builds (which changes get one: `landing.md`).
-  - Fable building code (`claude_agent.py --model claude-fable-5-2`): only when she asks.
+  - Major designs and plans before they go to her, and architecture questions she asks: Opus
+    (`claude_audit.py --model opus`); Carbon (`gemini_audit.py --model gemini-4-carbon-high --effort high`) when Opus wrote it.
+  - Code reviews: Neon on Astra and Opus builds, Opus on Neon builds (which changes get one: `landing.md`). The close check: Neon on
+    Astra and Opus builds, Astra on Neon builds (her 12-21).
+  - No Fable for anything (her 12-21: "lets not use fable for anything we can just use opus 5.6 in its place").
   - A run that spins: a diagnosis first; it moves to Opus only with that diagnosis, and she is told.
 - **Tooling freeze** (her 12-07, until 12-14): a tooling change only if it deletes more than it adds or closes a real data-loss
   risk. Filed tooling tasks that fail that wait (T-5757, T-5752, T-5760).
 - **Core cap:** changes only on her explicit word (`cores.py cap`).
+- **Command output:** cut at 8,000 characters for every Claude session here (`bashOutputMaxChars` in `.claude/settings.json`, a trial, her 12-21); the rest
+  is in the file it names. Read whole docs with the Read tool, one at a time.
 - **Where orchestrator sessions run:** the Claude desktop app, account 1. App sessions have no Code Mode REPL and no advisor:
   background work runs as background shell commands and Monitor, a Claude review as `claude_audit.py --model opus`. Sessions
   message only sessions on their own account.
@@ -84,7 +97,8 @@ Aim for 2.5-5 hours of continuous work a session, strictly orchestrating and ans
    (git has it); the whole file stays within `HANDOFF_LINES` in `tools/tasks.py` (`tasks.py check` flags it). Its other sections
    (from the questions tab, from world data) stay. State only: lessons and rules go in these docs.
 10. **Write-ups for her come from the agent that made them** (an assessment, a sort, a survey): it writes the message, you check
-    and pass it on. More than about three tasks to file go to a Sonnet helper, which files them from a notes file and returns the ids.
+    and pass it on. More than about three tasks to file go to Helium (`gemini_audit.py --out`), which
+    drafts the `tasks.py add` lines from a notes file; you run them.
 11. **Don't read files inside a tree**: it loads that tree's CLAUDE.md files (about 10k tokens). Use a screenshot's copy in
     `artifacts/trainworld/review/`, and `git -C <tree> diff` or `show` for code.
 
@@ -171,7 +185,7 @@ its slot: stop that one, and it goes back to Up next.
   12-18 on R33: "i do want context. it's just that you presented it as a block when it should have been on more lines").
 - **In the same message as the act**: an ack you file, on its own line starting "Ack filed:", with what it acks in plain words;
   what you settled from her words (the question, what you settled, the words); each task you file, what it is and why; each agent
-  you start on a task, its model (Neon, Opus, Sonnet, Fable) and, when it isn't the default above, why.
+  you start on a task, its model (Neon, Helium, Astra, Opus) and, when it isn't the default above, why.
 - **World data stays out of your messages** (her 12-16: "dont messae me about world data stuff"): its asks, findings and
   status are its own orchestrator's to raise; leave them out of your messages and For you block, even when they show in `asks.py list`.
 - **What's next**: now and then, end a message with a few bullets of what you would start next; after a publish, always.
@@ -211,7 +225,8 @@ its slot: stop that one, and it goes back to Up next.
     no fault was in how the runs went.
   - An approach that failed review, or a worker's stop on a settled part of the plan, becomes a design round (`--design`), never
     another code run or an unchecked fix in a resume note. A design or review agent is not messaged into building: the build is its
-    own launch.
+    own launch. A review finding marked PATCH goes to the worker as a design question: fix the cause it names, or say why the patch
+    is the cause. A second PATCH finding with the same cause makes the next step a short design round (her 12-21).
   - A repeat failure (same cause or failing step) gets a task for the general fix beside the local one, naming earlier cases.
 - **A routine step is refused or fails** (a review, plan check, launch or landing the docs or handoff tell you to run): your form
   differs from theirs. Before telling her, put your exact command beside the one they give and recent runs in
@@ -255,9 +270,16 @@ The world-data orchestrator skips this section.
 
 ### Your own cycling
 
-Only when the hook's note says context passed 500k (the `handoff` skill), or when she asks for a handover; never on your own estimate
-of context (her 12-17: "can you stop handing off before 500k? theres a hook that tells u when to hand off"). Then read `docs/orchestrator/handover.md`, message a
-`standby: trainworld A` (else B) by its session id, pass on everything she said this session, and check on the successor an hour in.
+One session keeps going through its compactions (the app has done them anywhere from 205k to 370k tokens) instead of handing over (a trial from 12-21 on this
+orchestrator only, her "ok lets do that"; world data keeps its own rule until the trial is judged):
+
+- **Before a compaction**, which can come at any time: update notes/handoff.md now and then and commit it. Don't check your own context size
+  (her 12-21: "i dont want u going crazy checking urself ... just update handoff periodically"). A hook's note waits for her yes in the settings changer's tab. Her words go in `scratch/orchestrator/her-words-<orchestrator>-<date>.md`
+  as they come, verbatim.
+- **After one**: read notes/handoff.md, this doc, today's her-words file and `handoff.py status` before acting. Where the handoff and the summary
+  disagree, check the logs. Note in `notes/handoff-log.md` anything that got lost or was done twice: that is what the trial is judged on.
+- **A fresh session** (`docs/orchestrator/handover.md`) only when she asks, when this one breaks or gets muddled, or about once a day at a
+  quiet moment, nothing mid-landing.
 
 ### World data
 

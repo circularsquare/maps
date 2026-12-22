@@ -41,11 +41,11 @@
 //! - `trace`: a real railway's line as the corners the track tool places (T-727c).
 //! - `upgrades`: station upgrades (T-1281): their bits, prices and turning rules.
 //! - `wasm`: the wasm-bindgen API for the clock worker.
-//! - `bench`: a synthetic 2,000 km network and edit timings (`src/bin/track_bench.rs`).
+//! - `bench`: synthetic network builder for tests (`#[cfg(test)]`).
 //! - `world`: edit operations with inverses, undo/redo, dirty sets; what the clock worker owns.
 
 mod addtrack;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(test)]
 pub mod bench;
 pub mod boarding;
 pub mod bridge;
@@ -83,6 +83,7 @@ mod pair_walk;
 pub mod passing;
 pub mod params;
 pub mod perdir;
+pub mod places;
 pub mod platgoal;
 pub mod profile;
 pub mod related;

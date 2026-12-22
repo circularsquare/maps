@@ -539,7 +539,7 @@ export class DemandClientMemory {
    * of `capPool`'s two limits. Once solved, even a grown pool shrinks only on an out-of-memory failure. */
   private growTo(restarting: Set<number>): number {
     const n0 = this.h.computeN, max = Math.min(this.poolN, poolSize(this.picked));
-    if (n0 >= max || this.respawn.size || perfOff("cap") || perfOff("grow") || !shareCapped(this.picked)) return n0;
+    if (n0 >= max || this.respawn.size || !shareCapped(this.picked)) return n0;
     const held = (i: number) => { const need = this.needOf(i); return need === null ? null : restarting.has(i) ? need : Math.max(need, this.mem[i]?.wasm ?? 0); };
     let per = 0, sum = 0;
     for (let i = 0; i < n0; i++) { const h = held(i); if (h === null) return n0; per = Math.max(per, h); sum += h; }
@@ -592,7 +592,7 @@ export class DemandClientMemory {
   /** A cut after the load's solve would force the remaining workers to calculate the whole network
    * again for the periods they inherit, even when the split pool saves little memory. */
   capPool() {
-    if (this.h.computeN <= 1 || this.respawn.size || perfOff("cap") || !shareCapped(this.picked) || this.solvedHeld()) return;
+    if (this.h.computeN <= 1 || this.respawn.size || !shareCapped(this.picked) || this.solvedHeld()) return;
     let per = 0, sum = 0;
     for (let i = 0; i < this.h.computeN; i++) { per = Math.max(per, this.needOf(i) ?? 0); sum += this.needOf(i) ?? 0; }
     if (!per) return;
@@ -614,7 +614,7 @@ export class DemandClientMemory {
    * guessed as `capPool` does (a 7,000-station save otherwise loaded on 5 workers, 13 GB). Count the aux
    * worker's WASM too so the estimate covers the same workers as `capPool`. */
   capAhead(perWorker: number, auxWasm: number) {
-    if (this.h.computeN <= 1 || this.respawn.size || perfOff("cap") || !shareCapped(this.picked) || this.solving()) return;
+    if (this.h.computeN <= 1 || this.respawn.size || !shareCapped(this.picked) || this.solving()) return;
     const aux = auxWasm * MEM_NEED[0] + MEM_BASE + MEM_WORKER;
     const byBudget = poolIn(perWorker, this.h.computeN, memBudget() - Math.max(MEM_OTHER, outsideWasmBytes(perWorker - MEM_WORKER, auxWasm)) - aux);
     const n = Math.min(this.h.computeN, byBudget, shareCapped(this.picked) ? workersFor(perWorker, this.picked) : Infinity);

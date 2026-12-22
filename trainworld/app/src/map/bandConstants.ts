@@ -1,3 +1,4 @@
+import { PLACE_STRIDE, placeAt, placeRests } from "./linePlace";
 // Band layout constants, profile readers and the train samples' stroke reader shared between the clock worker
 // (`lineBands.ts`, `networkLines.ts`) and the main thread (`trafficBands.ts`, renderer, picking). Kept free of
 // worker-only imports so main-thread modules never pull `lineBands.ts` / `corridors.ts` into the UI bundle.
@@ -68,7 +69,7 @@ export function widthRamp(low: number, high: number, pitch: number) {
 }
 
 export const BAND_END = 8;
-const END = BAND_END, SCALE = 32767, RADIX = 128;
+const END = BAND_END, SCALE = 32767, RADIX = 181, MAX_BENDS = RADIX - 1;
 const AXES = 2 * END;
 const COUNTS = AXES + 2;
 const RAIL_OFF = COUNTS + 2;
@@ -77,11 +78,12 @@ export const COUNT_RANGE = SCALE / COUNT_SCALE;
 /** Rail offset range stored per segment end in `a_rail_off` (Int16 normalized: ~0.5 mm steps; island doubles reach ~13 m). */
 export const RAIL_OFF_RANGE_M = 16;
 export const BAND_STRIDE = RAIL_OFF + 2;
+/** All read as normalized floats: some Android phones likely misread signed 16-bit integer attributes (notes/T-7408.md). */
 export const BAND_ATTRS = [
-  { name: "a_start", offset: 0 }, { name: "a_start_ref", offset: 4 },
-  { name: "a_end", offset: END }, { name: "a_end_ref", offset: END + 4 },
-  { name: "a_across", offset: AXES, normalized: true, size: 4 },
-  { name: "a_rail_off", offset: RAIL_OFF, normalized: true, size: 2 },
+  { name: "a_start", offset: 0, size: 4 }, { name: "a_start_ref", offset: 4, size: 4 },
+  { name: "a_end", offset: END, size: 4 }, { name: "a_end_ref", offset: END + 4, size: 4 },
+  { name: "a_across", offset: AXES, size: 4 },
+  { name: "a_rail_off", offset: RAIL_OFF, size: 2 },
 ];
 
 const STEP = Math.PI / SCALE, MIN_NORMAL = 0.05;
@@ -155,10 +157,42 @@ export const FIXED_PITCH = 0;
 export const BAND_UNIT = BAND_RANGE / SCALE, BAND_M_UNIT = BAND_M_RANGE / SCALE;
 export const newBand = (count: number) => new Int16Array(count * BAND_STRIDE);
 export const bandCount = (b: Int16Array) => b.length / BAND_STRIDE;
-const startOf = (b: Int16Array, o: number) => ((b[o + 5] << 16) | (b[o + 4] & 0xffff)) >>> 0;
+// 15 bits a word, never negative: a normalized -32768 reads the same as -32767.
+const WORD = SCALE + 1;
+const startOf = (b: Int16Array, o: number) => b[o + 4] + b[o + 5] * WORD;
 function setStart(b: Int16Array, o: number, start: number) {
-  b[o + 4] = start;
-  b[o + 5] = start >>> 16;
+  b[o + 4] = start % WORD;
+  b[o + 5] = Math.floor(start / WORD);
+}
+
+// A negative bend count reserves the same reference words for a point's first place row, and says how many it has.
+export function writePlace(b: Int16Array, segment: number, side: number, row: number, looks = 1) {
+  const o = segment * BAND_STRIDE + side * END;
+  b[o + 3] = -looks;
+  setStart(b, o, row);
+}
+
+/** `placeLooks` of a segment's end, 0 where it has no place. */
+export const looksAt = (b: Int16Array, segment: number, side: number) => Math.max(0, -b[segment * BAND_STRIDE + side * END + 3]);
+
+export function placeRow(b: Int16Array, segment: number, side: number) {
+  const o = segment * BAND_STRIDE + side * END;
+  return b[o + 3] < 0 ? startOf(b, o) : -1;
+}
+
+/** A segment's place `t` (0-1) along it at `zoom`, between its two ends' rows (`placeAt`'s numbers). */
+export function placeAlong(b: Int16Array, places: Int16Array, segment: number, t: number, zoom: number): [number, number, number] {
+  const p = placeAt(places, placeRow(b, segment, 0), zoom), q = placeAt(places, placeRow(b, segment, 1), zoom);
+  return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+}
+
+/** The same for the shaders (`placeBetween`): each end's row plus 1, 0 where it never moves its line, and `t`. */
+export function placeRefs(out: Float32Array, at: number, b: Int16Array, places: Int16Array, segment: number, t: number) {
+  for (const side of [0, 1]) {
+    const row = placeRow(b, segment, side);
+    out[at + side] = row < 0 || placeRests(places, row, looksAt(b, segment, side)) ? 0 : row + 1;
+  }
+  out[at + 2] = t;
 }
 
 export function copyBands(out: Int16Array, at: number, src: Int16Array, first: number, count: number, offset = 0) {
@@ -168,7 +202,7 @@ export function copyBands(out: Int16Array, at: number, src: Int16Array, first: n
 }
 
 function visitBends(b: Int16Array, o: number, bends: Float32Array, visit: (at: number, delta: number, count: number) => void) {
-  const counts = b[o + 3], a = Math.floor(counts / RADIX), n = a + counts % RADIX;
+  const counts = Math.max(0, b[o + 3]), a = Math.floor(counts / RADIX), n = a + counts % RADIX;
   const start = startOf(b, o), t = b[o + 2] / SCALE;
   for (let k = 0; k < n; k++) {
     const i = (start + k) * BEND_FLOATS, w = k < a ? 1 - t : t;
@@ -224,18 +258,45 @@ export function bandBounds(b: Int16Array, bends?: Float32Array): [number, number
 
 export interface BandKnots { profile: BandProfile; first: number; count: number; base: number }
 
+function packBends(table: number[], start: number, count: number) {
+  const list: [number, number, number][] = [];
+  for (let k = 0; k < count; k++) {
+    const i = (start + k) * BEND_FLOATS, delta = table[i + 1], n = table[i + 2];
+    if (delta || n) list.push([table[i], delta, n]);
+  }
+  list.sort((a, b) => a[0] - b[0]);
+  while (list.length > MAX_BENDS) {
+    let best = -1, gap = Infinity;
+    for (let i = 0; i + 1 < list.length; i++) {
+      // Opposite signs act on opposite sides of the reference pitch, so never join across 0.
+      if ((list[i][0] < 0) !== (list[i + 1][0] < 0)) continue;
+      const d = list[i + 1][0] - list[i][0];
+      if (d < gap) (gap = d), (best = i);
+    }
+    const a = list[best], b = list[best + 1];
+    const at = a[0] === b[0] ? a[0] : (a[0] + b[0]) * 0.5;
+    const delta = a[1] + b[1], n = a[2] + b[2];
+    if (delta || n) list.splice(best, 2, [at, delta, n]);
+    else list.splice(best, 2);
+  }
+  table.length = start * BEND_FLOATS;
+  for (const [at, delta, n] of list) table.push(at, delta, n, 0);
+  return list.length;
+}
+
 /** Points arrive in travel order, so the right knot is already in the table when it becomes the left. */
 export function bendWriter(table: number[], knots: BandKnots) {
   const { profile, first, count } = knots;
   const starts: number[] = [], sizes: number[] = [];
   const append = (k: number) => {
     if (starts[k] !== undefined) return;
-    starts[k] = table.length / BEND_FLOATS;
+    const start = table.length / BEND_FLOATS;
+    starts[k] = start;
     knotBends(profile, first + k * KNOT, (i, n, weight) => {
       for (const end = i + n * 3; i < end; i += 3) table.push(profile[i], profile[i + 1] * weight, profile[i + 2] * Math.abs(weight), 0);
     });
-    sizes[k] = table.length / BEND_FLOATS - starts[k];
-    if (sizes[k] >= RADIX) throw new Error("Too many bends at a line knot");
+    const size = table.length / BEND_FLOATS - start;
+    sizes[k] = size > MAX_BENDS ? packBends(table, start, size) : size;
   };
   return (b: Int16Array, segment: number, side: number, place: number) => {
     const o = segment * BAND_STRIDE + side * END;
@@ -276,9 +337,11 @@ export function writeTrackTangent(b: Int16Array, segment: number, side: 0 | 1, x
 }
 
 export const TRACK_TANGENT_GLSL = `
-${BAND_ATTRS.map(({ name, normalized, size = 4 }) => `${normalized ? "in vec" : "in ivec"}${size} ${name};`).join("\n")}
+${BAND_ATTRS.map(({ name, size }) => `in vec${size} ${name};`).join("\n")}
+vec4 bandWords(vec4 v) { return round(v * ${SCALE}.0); }
+int bandStart(vec4 ref) { return int(ref.x) + int(ref.y) * ${WORD}; }
 vec2 trackTangent(float along) {
-  return vec2(along < 0.5 ? a_start.xy : a_end.xy) / ${SCALE}.0;
+  return bandWords(along < 0.5 ? a_start : a_end).xy / ${SCALE}.0;
 }`;
 
 /** One texel per end, relative to the posted stroke arena, shared by train and chevron uploads. */
@@ -290,8 +353,8 @@ export function curveRefs(out: Float32Array, at: number, b: Int16Array, segment:
       out[ramp++] = b[o + 6];
       out[ramp++] = b[o + 7];
     }
-    out[at++] = startOf(b, o);
-    out[at++] = b[o + 3];
+    out[at++] = b[o + 3] < 0 ? 0 : startOf(b, o);
+    out[at++] = Math.max(0, b[o + 3]);
     out[at++] = b[o + 2];
     out[at++] = sign * (side ? t : 1 - t);
   }
@@ -304,12 +367,12 @@ float widthRamp(float lowCm, float highCm, float pitch) {
   if (pitch == 0.0) return highCm < 0.0 ? ${LOSS.toFixed(4)} : 0.0;
   return ${LOSS.toFixed(4)} * clamp((pitch * ${CM}.0 - lowCm) / (abs(highCm) - lowCm), 0.0, 1.0);
 }
-vec4 bandEnd(ivec4 base, ivec4 ref, float pitch) {
-  vec4 band = vec4(float(base.x) / ${SCALE}.0 * ${BAND_RANGE}.0, float(base.y) / ${SCALE}.0 * ${BAND_M_RANGE}.0, widthRamp(float(ref.z), float(ref.w), pitch), 0.0);
-  if (pitch == ${FIXED_PITCH}.0 || base.w == 0) return band;
-  int start = (ref.y << 16) | (ref.x & 65535);
-  int a = base.w / ${RADIX}, n = a + base.w % ${RADIX};
-  float t = float(base.z) / ${SCALE}.0;
+vec4 bandEnd(vec4 base, vec2 ramp, int start, float pitch) {
+  vec4 band = vec4(base.x / ${SCALE}.0 * ${BAND_RANGE}.0, base.y / ${SCALE}.0 * ${BAND_M_RANGE}.0, widthRamp(ramp.x, ramp.y, pitch), 0.0);
+  int counts = int(base.w);
+  if (pitch == ${FIXED_PITCH}.0 || counts == 0) return band;
+  int a = counts / ${RADIX}, n = a + counts % ${RADIX};
+  float t = base.z / ${SCALE}.0;
   for (int k = 0; k < n; k++) {
     int i = start + k;
     vec3 bend = ${fetch};
@@ -327,8 +390,7 @@ vec4 bandEnd(ivec4 base, ivec4 ref, float pitch) {
 }
 vec2 curveShift(vec4 part) {
   if (part.y == 0.0 || part.w == 0.0) return vec2(0.0);
-  int start = int(part.x);
-  return part.w * bandEnd(ivec4(0, 0, int(part.z), int(part.y)), ivec4(start & 65535, start >> 16, 0, 0), u_band_pitch).xy;
+  return part.w * bandEnd(vec4(0.0, 0.0, part.z, part.y), vec2(0.0), int(part.x), u_band_pitch).xy;
 }`;
 
 export const BAND_GLSL = `uniform highp sampler2D u_stroke_bends;
@@ -352,7 +414,7 @@ export function joinBand(out: Int16Array, segment: number, b: Int16Array, first:
   copyAcross(out, segment, b, first, last);
 }
 
-function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32Array, y?: Float32Array, lod = false) {
+export function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32Array | Int16Array, y?: Float32Array | Int16Array, lod = false) {
   for (let k = 0; k < END; k++) if (k !== 2 && k !== 4 && k !== 5 && a[i + k] !== b[j + k]) return false;
   // Only simplification can drop an intermediate weight along the same linear knot pair.
   if (a[i + 2] !== b[j + 2] && !(lod && startOf(a, i) === startOf(b, j))) return false;
@@ -361,12 +423,13 @@ function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32
   const p = startOf(a, i), q = startOf(b, j);
   if (x === y && p === q) return true;
   if (!x || !y) return false;
-  const n = Math.floor(counts / RADIX) + counts % RADIX;
-  for (let k = 0; k < n * BEND_FLOATS; k++) if (x[p * BEND_FLOATS + k] !== y[q * BEND_FLOATS + k]) return false;
+  const stride = counts < 0 ? PLACE_STRIDE : BEND_FLOATS;
+  const n = counts < 0 ? -counts : Math.floor(counts / RADIX) + counts % RADIX;
+  for (let k = 0; k < n * stride; k++) if (x[p * stride + k] !== y[q * stride + k]) return false;
   return true;
 }
 
-export function sameBands(a: Int16Array, first: number, b: Int16Array, other: number, count: number, x?: Float32Array, y?: Float32Array) {
+export function sameBands(a: Int16Array, first: number, b: Int16Array, other: number, count: number, x?: Float32Array | Int16Array, y?: Float32Array | Int16Array) {
   for (let k = 0; k < count; k++) {
     const i = (first + k) * BAND_STRIDE, j = (other + k) * BAND_STRIDE;
     for (let h = AXES; h < BAND_STRIDE; h++) if (a[i + h] !== b[j + h]) return false;
@@ -375,7 +438,7 @@ export function sameBands(a: Int16Array, first: number, b: Int16Array, other: nu
   return true;
 }
 
-export function bandDiffers(b: Int16Array, a: number, next: number, bends?: Float32Array) {
+export function bandDiffers(b: Int16Array, a: number, next: number, bends?: Float32Array | Int16Array) {
   const o = a * BAND_STRIDE, p = next * BAND_STRIDE;
   const n = b[o + COUNTS], r = b[o + RAIL_OFF];
   return n !== b[o + COUNTS + 1] || n !== b[p + COUNTS] || n !== b[p + COUNTS + 1]
@@ -538,70 +601,52 @@ export function bandKnots(b: BandProfile, k: number): [number, number] {
   return [o + b[1 + k] * KNOT, b[2 + k] - b[1 + k]];
 }
 
-/** Line strokes as a train sample reads them: a line's own (`LineStrokes`, no `colour`) or the network's */
-export interface StrokeRead { seg: Pts; edge: Uint32Array; colour?: Uint32Array; stretch?: Float32Array; band?: Int16Array; bends?: Float32Array; count: number }
+/** The stroke a train rides on a piece of track: its line's segments `[first, end)`, along the shares `from` to `to` of the
+ * piece (0 at its end a, 1 at b), from b to a where `rev` */
+export interface StrokeSpan { first: number; end: number; from: number; to: number; rev: boolean }
 
-/** T-6076: segments `lo`..`hi` of one stroke (one piece, line and stretch, each segment starting where the last ended),
- * the segment `s` a run's last sample was on and units a metre there (`perM`), kept from sample to sample */
-export interface StrokeWalk { lo: number; hi: number; s: number; perM: number }
-export const strokeWalk = (): StrokeWalk => ({ lo: 0, hi: 0, s: 0, perM: 1 });
-
-/** The stroke segment `f` is on, as `[lo, hi)`. (A segment turning back on the last starts another stroke: a line's
- * return row drawn on from its forward row's end on the same piece and stretch, as at a terminal; track never turns
- * more than a right angle between two segments.) */
-export function strokeRange(L: StrokeRead, f: number): [number, number] {
-  const seg = L.seg, n = L.count, e = L.edge[f], c = L.colour?.[f], st = L.stretch?.[f];
-  const joins = (i: number) => L.edge[i] === e && (!L.colour || L.colour[i] === c) && (!L.stretch || Object.is(L.stretch[i], st)) && seg[i * 4] === seg[i * 4 - 2] && seg[i * 4 + 1] === seg[i * 4 - 1]
-    && (seg[i * 4 + 2] - seg[i * 4]) * (seg[i * 4 - 2] - seg[i * 4 - 4]) + (seg[i * 4 + 3] - seg[i * 4 + 1]) * (seg[i * 4 - 1] - seg[i * 4 - 3]) >= 0;
-  let lo = f, hi = f + 1;
-  while (lo > 0 && joins(lo)) lo--;
-  while (hi < n && joins(hi)) hi++;
-  return [lo, hi];
-}
+/** The stroke the last train sample was on, and how far along it each of its points is, ground m */
+export interface StrokeWalk { span: StrokeSpan | null; at: Float64Array }
+export const strokeWalk = (): StrokeWalk => ({ span: null, at: new Float64Array(0) });
 
 /**
- * T-6076: train sample `q` (`xy`: x, y per sample) of a run whose samples are `q0` to `q1` (exclusive), on its stroke from
- * segment `f`: its band's shift (line widths) and metres to its ribbon's middle from its piece's centre line, which it
- * runs on, both left of its travel, into `out[o]` and `out[o + 1]`. Its place is the nearest point of the stroke, walked
- * to either way from the last sample's (`w`); a stroke drawn against its travel (a return run on a stroke both runs
- * share) turns both round, and a stroke drawn off the centre line adds its offset to the metres it holds from itself.
- * `shift`: the Traffic view's per segment (2: start, end), else the stroke's own. Both views read their trains here.
+ * T-6076: a train sample at (`x`, `y`), `share` of the way from a to b along its piece and going b to a where `back`, on
+ * its stroke `span`: into `out[o]` and `out[o + 1]` its band's shift (line widths) and metres to its ribbon's middle from
+ * its piece's centre line, which it runs on, both left of its travel; into `curve` its place (`NetworkBuffers.sampleCurve`).
+ * T-7439: that place follows the distance along the piece, so no shape of track can hold it back. The drawn length and
+ * the sim's differ by some metres, so it is the nearest point of the stroke within `reachM` along it of that distance.
  */
-export function sampleOnStroke(L: StrokeRead, w: StrokeWalk, f: number, xy: ArrayLike<number>, q: number, q0: number, q1: number, shift: Float32Array | null, out: Float32Array, o: number, a?: Anchor, curve?: Float32Array): void {
-  const seg = L.seg, x = xy[q * 2], y = xy[q * 2 + 1];
-  if (f < w.lo || f >= w.hi) {
-    [w.lo, w.hi] = strokeRange(L, f);
-    // (the walk starts at the nearest segment: a run may come onto a stroke at its far end, and on a loop the first
-    // segment can point away from the sample whichever way it is walked)
-    let best = Infinity;
-    for (let i = w.lo; i < w.hi; i++) {
-      const ax = seg[i * 4], ay = seg[i * 4 + 1], dx = seg[i * 4 + 2] - ax, dy = seg[i * 4 + 3] - ay, l2 = dx * dx + dy * dy;
-      const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0, d = (ax + u * dx - x) ** 2 + (ay + u * dy - y) ** 2;
-      if (d < best) (best = d), (w.s = i);
+export function sampleOnStroke(L: { seg: Pts; band?: Int16Array }, w: StrokeWalk, span: StrokeSpan, share: number, back: boolean, x: number, y: number, reachM: number, out: Float32Array, curve: Float32Array, o: number, a?: Anchor): void {
+  const { first, from, to, rev } = span, seg = L.seg, n = span.end - first;
+  if (w.span !== span) {
+    w.span = span;
+    if (w.at.length <= n) w.at = new Float64Array(2 * n + 1);
+    for (let i = 0; i < n; i++) {
+      const j = (first + i) * 4;
+      w.at[i + 1] = w.at[i] + Math.hypot(seg[j + 2] - seg[j], seg[j + 3] - seg[j + 1]) / kAtY((seg[j + 1] + seg[j + 3]) / 2, a);
     }
-    w.perM = kAtY(seg[f * 4 + 1], a);
   }
-  let s = w.s, dir = 0, t = 0;
-  for (;;) {
-    const ax = seg[s * 4], ay = seg[s * 4 + 1], dx = seg[s * 4 + 2] - ax, dy = seg[s * 4 + 3] - ay, l2 = dx * dx + dy * dy;
-    t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : dir < 0 ? -1 : 2;
-    if (t > 1 && dir >= 0 && s < w.hi - 1) (s++), (dir = 1);
-    else if (t < 0 && dir <= 0 && s > w.lo) (s--), (dir = -1);
-    else break;
+  const at = w.at, f = to > from ? Math.max(0, Math.min(1, (share - from) / (to - from))) : 0;
+  const want = at[n] * (rev ? 1 - f : f);
+  let i = 0;
+  for (let hi = n - 1; i < hi;) {
+    const mid = (i + hi) >> 1;
+    if (at[mid + 1] < want - reachM) i = mid + 1;
+    else hi = mid;
   }
-  w.s = s;
-  const ax = seg[s * 4], ay = seg[s * 4 + 1], dx = seg[s * 4 + 2] - ax, dy = seg[s * 4 + 3] - ay, len = Math.hypot(dx, dy);
-  const u = Math.max(0, Math.min(1, t)), p = Math.max(q0, q - 1), n = Math.min(q1 - 1, q + 1);
-  // (travel: the run's samples either side; left of (dx, dy) is (dy, -dx), local y pointing south)
-  const sign = (xy[n * 2] - xy[p * 2]) * dx + (xy[n * 2 + 1] - xy[p * 2 + 1]) * dy < 0 ? -1 : 1;
-  const off = len > 0 ? ((ax - x) * dy - (ay - y) * dx) / len / w.perM : 0;
-  const band = bandAt(L.band!, s, u);
-  const v = shift ? shift[s * 2] + (shift[s * 2 + 1] - shift[s * 2]) * u : band.slot;
-  if (curve) {
-    // Segment zero must be distinguishable from an unbanded sample in either direction.
-    curve[o] = sign * (s + 1);
-    curve[o + 1] = u;
+  let best = Infinity, k = i, u = 0;
+  for (; i < n && at[i] <= want + reachM; i++) {
+    const j = (first + i) * 4, ax = seg[j], ay = seg[j + 1], dx = seg[j + 2] - ax, dy = seg[j + 3] - ay, l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0, d = (ax + t * dx - x) ** 2 + (ay + t * dy - y) ** 2;
+    if (d < best) (best = d), (k = i), (u = t);
   }
-  out[o] = sign * v;
+  const s = first + k, ax = seg[s * 4], ay = seg[s * 4 + 1], dx = seg[s * 4 + 2] - ax, dy = seg[s * 4 + 3] - ay, l2 = dx * dx + dy * dy;
+  // (left of (dx, dy) is (dy, -dx), local y pointing south)
+  const off = l2 > 0 ? ((ax - x) * dy - (ay - y) * dx) * (at[k + 1] - at[k]) / l2 : 0;
+  const band = bandAt(L.band!, s, u), sign = back === rev ? 1 : -1;
+  // Segment zero must be distinguishable from an unbanded sample in either direction.
+  curve[o] = sign * (s + 1);
+  curve[o + 1] = u;
+  out[o] = sign * band.slot;
   out[o + 1] = sign * (band.metres + off);
 }

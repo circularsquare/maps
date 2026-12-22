@@ -1,6 +1,7 @@
 // The track inspector (SPEC 8): what a piece of track is. T-3746: information only; a click on track makes it
 // the pick too, and the selection bar at the top of the map holds every control (ui/Blueprint.tsx).
 
+import { isTram, specOf, TRACK_SPECS } from "../../game/trackKinds";
 import { distance, levelLabel, money, speed, upkeepText } from "../../game/format";
 import { selection, tool } from "../../game/ui";
 import { t, tSeries } from "../../i18n";
@@ -42,16 +43,17 @@ export function TrackInspector({ edge }: { edge: number }) {
   const lv = e.levelMin === e.levelMax ? t("trackInspector.level", { level: levelLabel(e.levelMin) }) : t("trackInspector.levels", { from: levelLabel(e.levelMin), to: levelLabel(e.levelMax) });
   const cost = whole.reduce((s, x) => s + x.cost, 0);
   const m = moneyState.value;
-  const kind = e.kind ? (e.kind === 2 ? "streetTram" : "tram") : e.hsr ? "hsr" : e.tracks >= 2 ? "double" : "single";
+  const spec = specOf(e);
+  const kind = isTram(e) ? (spec === TRACK_SPECS.streetTram ? "streetTram" : "tram") : e.hsr ? "hsr" : e.tracks >= 2 ? "double" : "single";
   const movePlan = whole.map((x) => movePlanRootForEdge(w.movePlan, x)).find((x) => x !== null) ?? null;
   const upkeepTip = m ? upkeepText(m, e.built ? t("trackInspector.upkeepLead") : t("trackInspector.upkeepLeadPlanned")) : "";
   return (
     <>
       <div class="title">
-        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{four ? t("trackInspector.nameTracks", { count: whole.reduce((n, x) => n + x.tracks, 0) }) : e.kind ? t(e.kind === 4 ? "trackInspector.nameBusway" : e.kind === 2 ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind: e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single" })}</span>
+        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{four ? t("trackInspector.nameTracks", { count: whole.reduce((n, x) => n + x.tracks, 0) }) : spec === TRACK_SPECS.busway ? t("trackInspector.nameBusway") : isTram(e) ? t(spec === TRACK_SPECS.streetTram ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind: e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single" })}</span>
       </div>
       <div class="sub muted">
-        {tSeries([distance(e.lengthM), ...(four && kind === "double" ? [] : [e.kind === 4 ? t("trackInspector.kindBusway") : t("trackInspector.kind", { kind })]), lv])}
+        {tSeries([distance(e.lengthM), ...(four && kind === "double" ? [] : [spec === TRACK_SPECS.busway ? t("trackInspector.kindBusway") : t("trackInspector.kind", { kind })]), lv])}
       </div>
       <Built built={e.built} />
       {movePlan && <MovePlanActions root={movePlan.root} />}

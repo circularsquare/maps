@@ -1,3 +1,4 @@
+import { placesOn } from "../map/linePlace";
 // Main-thread side of the clock worker (T-025). Never waits on it: requests go out, answers
 // arrive as messages. Each "state" becomes the `world` snapshot (game/world.ts) and the
 // renderer's buffers; "trips" go to the renderer; network snapshots go to whoever registered
@@ -10,7 +11,7 @@ import { batch, effect, signal } from "@preact/signals";
 import type { DiagramGraph } from "../diagram/graph";
 import { backPathOf } from "../map/runRows";
 import { clock } from "../game/clock";
-import { activeCity, HOME_CITY, setWorldFrame, viewedZone } from "../game/cities";
+import { activeCity, HOME_CITY, viewedZone } from "../game/cities";
 import { setDemandFineSink, setGameOpened, setOpenedSink } from "../game/openedZones";
 import { setHandOrderSink, takeHandOrder } from "../game/handOrder";
 import { setLineShapeSink, takeLineShapes } from "../game/lineShapeState";
@@ -50,7 +51,6 @@ import { published } from "../game/localExtras";
 import { INVARIANTS_ON, clearInvariants, noteInvariants } from "../game/runtimeInvariants";
 import { writePending, type GuideSave } from "./saveFile";
 import type { CloudContext } from "./cloud";
-import type { FrameSpec } from "../game/frame";
 import { DATA_BASE, dataUrl, TERRAIN_BASE } from "../game/dataBase";
 import { serveDataFiles } from "../game/dataFiles";
 import { onOutlinesUpdate, outlinesUnavailable, packedOutlinesNow, type PackedOutlines } from "../map/coarseOutlines";
@@ -64,15 +64,15 @@ import { clickNetClear, clickUpTo, clickWorld, redrawClickBase, setClickBase } f
 import { laidRows, nextWorld, sameObjects } from "./clockSnapshot";
 import {
   downloadSave, endOpening, gameStamp, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
-  toStartMenu, type GameChoice, type LeaveRequest,
+  storageErrorText, toStartMenu, type GameChoice, type LeaveRequest,
 } from "./clockSaves";
 import { attachClockFeeds } from "../game/clockFeeds";
 import { attachDemandFeed } from "../game/demandFeed";
 import type { WorkedFigures } from "./protocolWorked";
 
 export {
-  backupChoice, calculateTrips, canReloadIntoGame, CHOICE_PARAMS, copyTo, downloadSave, exportForShare, exportGame,
-  exportSlot, fileChoice, gameStamp, importGame, leaveToMenu, leaveViewed, manageSaveSlot, newGame, openBackup, openView, pageWith,
+  backupPending, calculateTrips, canReloadIntoGame, CHOICE_PARAMS, copyTo, downloadSave, exportForShare, exportGame,
+  exportSlot, filePending, gameStamp, importGame, leaveToMenu, leaveViewed, manageSaveSlot, newGame, openView, pageWith,
   reloadIntoGame, reloadTarget, savedByHand, saveSlotsState, saveThen, stayInSlot, switchGame,
 } from "./clockSaves";
 export type { GameChoice } from "./clockSaves";
@@ -118,7 +118,7 @@ function answer(h: Waiting, d: Float64Array) {
  * instead, one in the worker at a time, and after each answer the next waits POLL_REST times the worker's own time
  * for it (at most POLL_REST_MAX_MS), so they take at most a third of the worker. The rest paces repeats: a panel's first
  * ask, `fresh` (ui/useClockQuery.ts `useFirstAsk`), goes at once (T-5631). */
-const POLL_READS = new Set<ClockQ["what"]>(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineAccount", "lineHeld", "lineDelays", "lineFollowSegments", "lineWaits", "lineMarks",
+const POLL_READS = new Set<ClockQ["what"]>(["today", "pastFares", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineAccount", "lineHeld", "lineDelays", "lineFollowSegments", "lineWaits", "lineMarks",
   "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "upgradeCosts", "upgradeCost", "platformCost", "junction",
   "flyover", "blueprintQuote", "blueprintPieces", "movePlanGroups", "constructCost"]);
 const POLL_REST = 2;
@@ -192,7 +192,7 @@ export function onNetworkSnapshot(f: (s: NetworkSnapshot) => void) {
   if (networkSnapshot.peek()) f(networkSnapshot.peek()!);
 }
 
-type StationsAheadSink = (frame: FrameSpec, xy: Float64Array, fine: string[] | null, built: string[][] | null, home: string | undefined, costs?: Record<string, number[]> | null) => void;
+type StationsAheadSink = (xy: Float64Array, fine: string[] | null, built: string[][] | null, home: string | undefined, costs?: Record<string, number[]> | null) => void;
 let trackAheadSink: ((net: NetworkBuffers) => void) | null = null;
 export function onTrackAhead(f: (net: NetworkBuffers) => void) {
   trackAheadSink = f;
@@ -479,7 +479,7 @@ export class ClockClient {
     const files = new MessageChannel();
     serveDataFiles(files.port1);
     // (first, before any message posted ahead of the start)
-    this.waiting.unshift([{ kind: "init", pack: dataUrl(this.cityId), terrain: TERRAIN_BASE, data: DATA_BASE, files: files.port2, fresh, testPage: this.testPage, slot, newSlot: choice.newSlot, backupMs, game: choice.game, pending: choice.pending, patch: this.patchMode, guide: !guideFinished.peek(), readFails, maskWaitMs, loadPanic, saveRoom, heapStep: heapStep(), published, ...(BETA_BUILD ? { beta: true } : {}), ...(INVARIANTS_ON ? { invariants: true } : {}) } satisfies ToClock, [files.port2, ...(choice.game?.real ? [choice.game.real] : [])]]);
+    this.waiting.unshift([{ kind: "init", pack: dataUrl(this.cityId), terrain: TERRAIN_BASE, data: DATA_BASE, files: files.port2, fresh, testPage: this.testPage, slot, newSlot: choice.newSlot, backupMs, game: choice.game, pending: choice.pending, patch: this.patchMode, guide: !guideFinished.peek(), readFails, maskWaitMs, loadPanic, saveRoom, heapStep: heapStep(), published, places: placesOn, ...(BETA_BUILD ? { beta: true } : {}), ...(INVARIANTS_ON ? { invariants: true } : {}) } satisfies ToClock, [files.port2, ...(choice.game?.real ? [choice.game.real] : [])]]);
     // T-2802, T-984: send loaded realm outlines to the clock worker as they arrive (and null if unavailable)
     let sentOutlines: PackedOutlines | null | undefined;
     const sendOutlines = () => {
@@ -685,12 +685,13 @@ export class ClockClient {
     this.leaving = next;
     if (next.pending) {
       // The worker may not exist yet, or may already be saving for a different destination.
-      const written = await writePending(next.pending);
-      if (this.leaving !== next) return;
-      if (!written) {
+      try { await writePending(next.pending); }
+      catch (err) {
+        if (this.leaving !== next) return;
         if (next.save !== "preparing") this.post({ kind: "stay" });
-        return this.finishLeave(t("clockWorker.noStorage"));
+        return this.finishLeave(storageErrorText(err, false));
       }
+      if (this.leaving !== next) return;
       next.pending = undefined;
     }
     if (!this.running || next.save === "saved") return this.finishLeave();
@@ -1063,7 +1064,6 @@ export class ClockClient {
         clockWorkerStatus.value = `ready in ${msg.initMs.toFixed(0)} ms`; // i18n-ignore
         this.wasmReady = true;
         noteClockStep("track model ready"); // i18n-ignore
-        setWorldFrame(msg.frame);
         if (msg.drawParams) setDrawParams(msg.drawParams);
         break;
       case "loadStep":
@@ -1166,7 +1166,7 @@ export class ClockClient {
         if (!world.peek()?.save.stations.length) this.atAnchor(msg, () => trackAheadSink?.(msg.net));
         break;
       case "stationsAhead":
-        stationsAheadSink?.(msg.frame, msg.xy, msg.fine, msg.built, msg.home, msg.costs);
+        stationsAheadSink?.(msg.xy, msg.fine, msg.built, msg.home, msg.costs);
         break;
       case "home":
         home.value = msg.home;
@@ -1201,8 +1201,6 @@ export class ClockClient {
         break;
       case "loaded":
         if (msg.reason !== "rebuilt") clearInvariants();
-        // the game now in the worker may be in the other frame (T-125); first, before anything reads positions
-        setWorldFrame(msg.frame);
         this.post({ kind: "bindNew", on: bindNewStations.peek() });
         this.post({ kind: "levelReach", all: levelReach.peek() });
         this.post({ kind: "autoCrossovers", on: display.peek().autoCrossovers });

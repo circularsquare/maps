@@ -27,9 +27,9 @@ Looks and cadences:
   and after each landing, notes/watch-shared.json; T-5728; freeze rotation skipped, T-5778);
 - idle: work to start, add or plan below tasks.TARGET_AGENTS (every 5 minutes for changed ids, repeat hourly);
 - upnext: work to add or plan below tasks.UPNEXT_MIN at any agent count (every 5 minutes for changed ids, repeat hourly);
-- park: `checks/agent-tree.mjs park` once an hour, messaging only when a tree was parked.
+- park: `checks/agent-tree.mjs park` hourly, messaging when a target was parked or a closed tree removed.
 - standing: hourly look for the nightly master checks, which send their own filing summary.
-- prune: old CLI transcripts and Rust incremental builds daily, messaging only after removals.
+- prune: old CLI transcripts, session scratch, Rust incremental builds and Git objects daily, messaging only after removals.
 """
 import argparse
 import fnmatch
@@ -118,13 +118,13 @@ def next_launch(r, upnext, planned=(), heads=None):
     counts = tasks.waiting_counts(heads)
     pool = tasks.chain_first(list(upnext) + list(planned), heads)
     for t in pool:
-        tree = "t" + t.split("-")[1]
+        tree = brief.task_tree(t)
         try:
             plans = tasks.plan_files(r, t, brief.task_block(r.root, t))
-            files, _ = brief.production_files(r.root, t, plans)
+            files = brief.production_files(r.root, t, plans)["files"]
         except tasks.PlanError:
             continue
-        problems = tasks.launch_refusal(r, [t], tree, files or [])
+        problems = tasks.launch_refusal(r, [t], tree, files)
         hint = ""
         if problems:
             if len(problems) != 1 or problems[0][0] != "commit":
@@ -135,8 +135,9 @@ def next_launch(r, upnext, planned=(), heads=None):
                 continue
             hint = f"commit {paths}, then: "
         notes = ([f"{counts[t]} wait on it"] if counts.get(t) else []) + (
-            [f"not in Up next: tasks.py upnext add {t} first"] if t not in upnext else []) + ["--files from its plan"]
-        return t, f"start {t} ({'; '.join(notes)}): {hint}tasks.py launch {tree} --task {t} --tree {tree}"
+            [f"not in Up next: tasks.py upnext add {t} first"] if t not in upnext else [])
+        detail = f" ({'; '.join(notes)})" if notes else ""
+        return t, f"start {t}{detail}: {hint}brief.py {t}"
     return None, None
 
 
@@ -361,14 +362,15 @@ def standing_check():
 
 
 def park_check():
-    """The line `agent-tree.mjs park` prints when it parked a tree (idle six hours, no live agent), else None."""
+    """Report closed trees removed and targets parked after one idle hour without a worker."""
     try:
         out = subprocess.run(["node", str(HOME / "checks" / "agent-tree.mjs"), "park"], cwd=twpaths.maps(), capture_output=True,
                              text=True, encoding="utf-8", errors="replace", timeout=900, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
     except (OSError, subprocess.SubprocessError):
         return None
-    lines = [l for l in out.splitlines() if l.startswith(("parked ", "could not park"))]
-    return os.linesep.join(lines) if any(l.startswith("parked ") and not l.startswith("parked 0 ") for l in lines) else None
+    lines = [line for line in out.splitlines() if line.startswith(("parked ", "removed ", "could not park", "could not remove"))]
+    if any(line.startswith(("parked ", "removed ")) and not line.startswith("parked 0 ") for line in lines):
+        return os.linesep.join(lines)
 
 
 SHARED_EVERY = 900

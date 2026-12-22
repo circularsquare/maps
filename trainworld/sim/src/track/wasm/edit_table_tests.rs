@@ -3,7 +3,7 @@ use crate::track::net::{face_plan, Network, PlatformAt, FACE_LEFT, FACE_RIGHT};
 use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_M};
 use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE};
 use crate::track::wasm::polylines::polylines_tests::i5_breaks;
-use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, node_near};
+use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, node_near, scenes::piece_near};
 use crate::track::wasm::TrackApi;
 use Edit::*;
 
@@ -23,9 +23,91 @@ enum Edit {
     Station(Vec<u8>, u32),
     Whole(u8),
     Branch,
+    /// A branch from the station's marker (or its track at y `click`), naming no track, to (-350, `to`), whose junction
+    /// is at (0, `lands`); `back` draws it from the far end.
+    Unnamed { click: Option<f64>, to: f64, lands: f64, back: bool },
+    /// Track drawn with one end clicked at y `click` of the track on x = 0, whose junction is within `by` m of y `lands`.
+    Near { draw: Draw, click: f64, lands: f64, by: f64 },
+    Construct,
     Lengthen(u16),
     RemoveStation,
     Undo,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Draw {
+    /// A branch to this point.
+    To(f64, f64),
+    /// A crossover to the other track, 150 m on.
+    Crossover,
+    /// A merge from the free track of the double ending at (0, 0) onto the single track past it.
+    Merge,
+}
+
+/// `Near`: the hover shows what the click lays, undo and redo give back exactly what was there, no track already there moves.
+fn draw_near(a: &mut TrackApi, draw: Draw, click: f64, lands: f64, by: f64) -> u32 {
+    let on = |a: &TrackApi, x: f64, y: f64| [2.0, piece_near(a, 0.0, y) as f64, x, y, 0.0];
+    let (mut join, mut pick) = (vec![], None);
+    let route = match draw {
+        Draw::To(x, y) => ends(on(a, 0.0, click), free(x, y)),
+        Draw::Crossover => {
+            join = vec![-2.0, click, 2.0, click - 150.0];
+            ends(on(a, -2.0, click), on(a, 2.0, click - 150.0))
+        }
+        Draw::Merge => {
+            let (net, joint) = (&a.w.net, node_near(a, 0.0, 0.0));
+            let end = |y: f64| {
+                let e = piece_near(a, 0.0, y);
+                e << 1 | u32::from(net.edge_b[e as usize] == joint)
+            };
+            let (wide, tail) = (end(50.0), end(-50.0));
+            let slot = 1 - net.linked_slot(tail, 0, wide).expect("the tail carries on one track");
+            let onto = on(a, 0.0, click);
+            pick = Some([(wide >> 1) as f64, slot as f64, net.port_s(joint, wide), onto[1], 0.0, net.project(onto[1] as u32, 0.0, click).0]);
+            ends(at_node(a, joint), onto)
+        }
+    };
+    let aim = |a: &mut TrackApi| {
+        a.set_route_join(&join);
+        if let Some(p) = pick { a.set_route_pick(&p); }
+    };
+    let (rails, save) = (snapshot_rails(&a.w.net, 5.0), a.save());
+    aim(a);
+    let hover = a.preview_route(&route, &[], 1, false);
+    aim(a);
+    let code = a.add_route(&route, &[], 1, false);
+    a.set_route_join(&[]);
+    assert_eq!(hover[0] == 1.0, code == 0, "{draw:?} at {click}: the hover and the click disagree: {}", a.issue_kinds());
+    if code != 0 {
+        return code;
+    }
+    let net = &a.w.net;
+    let (first, last) = (a.route_pieces[0], *a.route_pieces.last().unwrap());
+    match draw {
+        Draw::To(..) => {}
+        Draw::Crossover => assert!(net.is_crossover_single(first), "laid as a crossover"),
+        Draw::Merge => assert!(net.host_run(first).is_some_and(|r| r.tail), "laid as a merge"),
+    }
+    let laid: Vec<_> = [first, last].iter().flat_map(|&e| [0, 1].map(|w| net.end_node(e, w) as usize)).map(|n| [net.node_x[n], net.node_y[n]]).collect();
+    // (a single track drawn on from a double has its middle line up to half a double's width off x = 0)
+    assert!(laid.iter().any(|p| p[0].abs() < 4.0 && (p[1] - lands).abs() < by), "{draw:?} at {click}: no junction at y {lands}: {laid:?}");
+    // The hover's line, as x, y, height after its vertices (`preview_route`).
+    let line = &hover[5 + 4 * hover[3] as usize..];
+    let shown = [line[1], line[line.len() - 2]];
+    assert!(shown.iter().any(|y| laid.iter().any(|p| (p[1] - lands).abs() < by && (y - p[1]).abs() < 0.1)),
+        "{draw:?} at {click}: the hover ends at y {shown:?}, the click at {laid:?}");
+    let after = snapshot_rails(net, 5.0);
+    for (e, key, pts) in &rails {
+        // (a point may be on another piece now, where the edit cut its own)
+        let off = pts.iter().map(|&p| after.iter().map(|r| dist_to(p, &r.2)).fold(f64::INFINITY, f64::min)).fold(0.0, f64::max);
+        assert!(off < 0.001, "{draw:?} at {click}: track {key} of piece {e} moved by {off} m");
+    }
+    let drawn = a.save();
+    assert_eq!(a.undo(), 0, "{}", a.issue_kinds());
+    assert!(a.save() == save, "{draw:?} at {click}: undo leaves something");
+    assert_eq!(a.redo(), 0, "{}", a.issue_kinds());
+    assert!(a.save() == drawn, "{draw:?} at {click}: redo differs");
+    0
 }
 
 impl Edit {
@@ -46,6 +128,18 @@ impl Edit {
                 let from = at_node(api, node_near(api, 0.0, 0.0));
                 api.add_route(&ends(from, free(350.0, -700.0)), &[], 1, false)
             }
+            Unnamed { click, to, lands, back } => {
+                let near = click.map_or_else(|| at_node(api, *station), |y| [2.0, piece_near(api, 0.0, y) as f64, 0.0, y, 0.0]);
+                let far = free(-350.0, *to);
+                let code = api.add_route(&if *back { ends(far, near) } else { ends(near, far) }, &[], 1, false);
+                let net = &api.w.net;
+                let at = |n: u32| [net.node_x[n as usize], net.node_y[n as usize]];
+                let joined: Vec<_> = api.route_pieces.iter().flat_map(|&e| [0, 1].map(|w| at(net.end_node(e, w)))).collect();
+                assert!(code != 0 || joined.iter().any(|p| p[0].hypot(p[1] - lands) < 1.0), "no junction at y {lands}: {joined:?}");
+                code
+            }
+            Near { draw, click, lands, by } => draw_near(api, *draw, *click, *lands, *by),
+            Construct => api.construct_all(),
             Lengthen(len) => api.set_station_props(*station, *len, "S".into()),
             RemoveStation => api.remove_station(*station),
             Undo => api.undo(),
@@ -263,7 +357,105 @@ fn branch_off_a_station() {
         rows.push(longer);
         rows.push(shape.row("branch and remove".into(), vec![Branch, RemoveStation]));
     }
+    for n in [2, 4] {
+        let shape = Shape { n, template: TEMPLATE_OUTER, past: Past::Fork(8) };
+        for (back, name) in [(false, "from"), (true, "to")] {
+            let branch = || Unnamed { click: None, to: -700.0, lands: 0.0, back };
+            rows.push(shape.row(format!("branch {name} the station and undo"), vec![branch(), Undo]));
+            rows.push(shape.row(format!("branch {name} the station and remove"), vec![branch(), RemoveStation]));
+        }
+    }
+    for (back, name) in [(false, "from"), (true, "to")] {
+        let branch = || Unnamed { click: Some(-168.0), to: 700.0, lands: 175.0, back };
+        rows.push(Row::laid(format!("over a crossover, branch {name} the far piece and undo"), over_a_crossover, vec![branch(), Undo]));
+        rows.push(Row::laid(format!("over a crossover, branch {name} the far piece and remove"), over_a_crossover, vec![branch(), RemoveStation]));
+    }
+    rows.extend(near_a_junction());
     run_rows("branch off a station", rows);
+}
+
+/// T-7411: clicks under 5 m from a junction, planned or built, land the same.
+fn near_a_junction() -> Vec<Row> {
+    // A built double on x = 0 (`tail`: single track south of y = 0) with branches planned at these y to these points.
+    let host = |corner: &'static [f64], tail: bool, branches: &'static [(f64, [f64; 2])], built: bool| move || {
+        let mut a = api_rich();
+        a.set_auto_crossovers(false);
+        let end = if tail { free(0.0, 0.0) } else if corner.is_empty() { free(0.0, -900.0) } else { free(900.0, -900.0) };
+        assert_eq!(a.add_route(&ends(free(0.0, 900.0), end), corner, 2, false), 0, "{}", a.issue_kinds());
+        let piece = a.route_pieces[0];
+        if tail {
+            a.set_route_join(&[0.0, 0.0, f64::NAN, f64::NAN]);
+            extend(&mut a, piece, 0.0, -900.0, 1);
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+        for &(y, [tx, ty]) in branches {
+            let e = piece_near(&a, 0.0, y);
+            route(&mut a, [2.0, e as f64, 0.0, y, 0.0], free(tx, ty), 1);
+        }
+        if built { assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds()); }
+        Layout { station: u32::MAX, api: a, piece, stretch: vec![] }
+    };
+    const NORTH: [f64; 2] = [350.0, 700.0];
+    const SOUTH: [f64; 2] = [350.0, -700.0];
+    let near = |draw: Draw, click: f64, lands: f64| vec![Near { draw, click, lands, by: 0.05 }, Construct];
+    let mut rows = vec![];
+    for (built, name) in [(false, "planned"), (true, "built")] {
+        for (click, lands) in [(-1.0, -5.1), (-3.0, -5.1), (-4.9, -5.1), (3.0, 5.1)] {
+            rows.push(Row::laid(format!("branch at {click} m from a {name} junction"),
+                host(&[], false, &[(0.0, NORTH)], built), near(Draw::To(-350.0, -700.0), click, lands)));
+        }
+        rows.push(Row::laid(format!("crossover at 3 m from a {name} junction"),
+            host(&[], false, &[(0.0, NORTH)], built), near(Draw::Crossover, -3.0, -5.1)));
+        rows.push(Row::laid(format!("merge at 3 m from a {name} junction"),
+            host(&[], true, &[(-400.0, SOUTH)], built), near(Draw::Merge, -397.0, -394.9)));
+        for (click, lands) in [(-3.0, 0.0), (-6.0, -9.0)] {
+            rows.push(Row::laid(format!("branch at {click} m between {name} junctions 9 m apart"),
+                host(&[], false, &[(0.0, NORTH), (-9.0, SOUTH)], built), near(Draw::To(-350.0, -700.0), click, lands)));
+        }
+        rows.push(Row::laid(format!("branch midway between {name} junctions 10.1 m apart"),
+            host(&[], false, &[(0.0, NORTH), (-10.1, SOUTH)], built), near(Draw::To(-350.0, -700.0), -5.05, -5.05)));
+    }
+    // The platform and its clearance end 105 m south, 3 m short of the planned junction.
+    for (back, name) in [(false, "from"), (true, "to")] {
+        let station = Shape { n: 2, template: TEMPLATE_SIDE, past: Past::Through };
+        rows.push(Row::laid(format!("branch {name} a station whose platform ends just short of a planned junction"), move || {
+            let mut l = station.station_table();
+            let e = piece_near(&l.api, 0.0, -108.0);
+            route(&mut l.api, [2.0, e as f64, 0.0, -108.0, 0.0], free(350.0, -800.0), 1);
+            l
+        }, vec![Unnamed { click: None, to: -700.0, lands: -108.0, back }, Undo]));
+    }
+    // A curve that starts 4 m past the junction, where a cut 5 m past it would snap back to.
+    const CURVED: &[f64] = &[0.0, -400.0, 300.0, 0.0];
+    let a = host(CURVED, false, &[], false)().api;
+    let curve = 900.0 - a.w.net.edge_pieces(piece_near(&a, 0.0, 900.0)).iter().find(|p| p.k != 0.0).unwrap().s0;
+    // On a whole host a cut up to about 8 m into the curve still snaps to its start, so past a planned junction it goes
+    // 5 to 15 m along; a built one leaves the curve's start too near the piece's end to snap to.
+    for (built, name, lands, by) in [(true, "built", curve - 2.1, 0.05), (false, "planned", curve - 6.0, 5.0)] {
+        rows.push(Row::laid(format!("branch at 3 m from a {name} junction, short of a curve"), move || {
+            let mut l = host(CURVED, false, &[], false)();
+            let e = piece_near(&l.api, 0.0, curve + 4.0);
+            route(&mut l.api, [2.0, e as f64, 0.0, curve + 4.0, 0.0], free(350.0, 700.0), 1);
+            if built { assert_eq!(l.api.construct_all(), 0, "{}", l.api.issue_kinds()); }
+            l
+        }, vec![Near { draw: Draw::To(-350.0, -700.0), click: curve + 1.0, lands, by }, Construct]));
+    }
+    rows
+}
+
+/// A blueprint station lengthened to reach over a built crossover 80 to 160 m south of its middle.
+fn over_a_crossover() -> Layout {
+    let mut a = api_rich();
+    let host = route(&mut a, free(0.0, 900.0), free(0.0, -900.0), 2);
+    let on = |x, y| [2.0, host as f64, x, y, 0.0];
+    a.set_route_join(&[-2.0, -80.0, 2.0, -160.0]);
+    route(&mut a, on(-2.0, -80.0), on(2.0, -160.0), 1);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    let piece = piece_near(&a, 0.0, 0.0);
+    assert_eq!(a.add_station_as(2, piece, 0.0, 0.0, 80, "S".into(), TEMPLATE_SIDE, 2, 0.0, 0.0), 0, "{}", a.issue_kinds());
+    let station = node_near(&a, 0.0, 0.0);
+    assert_eq!(a.set_station_props(station, 340, "S".into()), 0, "{}", a.issue_kinds());
+    Layout { api: a, piece, station, stretch: vec![] }
 }
 
 #[test]
@@ -389,7 +581,6 @@ fn berlin_steps() {
 
 // Northbound like piece 43. Straighten the approaches, retaining the distances to the fork and crossover.
 fn berlin_central(crossover: bool) -> Layout {
-    use crate::track::wasm::test_util::scenes::piece_near;
     let mut a = api_rich();
     a.set_auto_crossovers(false);
     let approach = route(&mut a, free(0.0, -276.98), free(0.0, 0.0), 6);

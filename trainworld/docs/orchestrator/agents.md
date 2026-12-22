@@ -20,22 +20,13 @@ which model: `docs/orchestrator.md` "Current settings". Both orchestrators, exce
 - A plan has a plain paragraph "What the player will see". It names what each intermediate landing still leaves guessed or
   patched, and goes straight to the end state when that isn't much bigger. One whose test reproduces a bug starts with a run of
   about 10 minutes that only shows the test fails on master; the rest is built after.
-- **The plan check** is one read-only check by the other model: `gemini_audit.py` (Neon) on a Claude plan
-  (`gemini_audit.py --brief artifacts/trainworld/gemini/plan-check-generic.md --out notes/T-x-check.md "<task and plan>"`),
-  `claude_audit.py` (Opus) on a Gemini plan, `--out notes/<id>-check.md`. It asks, one verdict line each, and any finding goes back
-  to the planner before launch:
-  1. Does a simpler model exist (fewer files, store once instead of repair)? "VERDICT: simplest" (`tasks.py launch` refuses a plan without it) or "simpler exists: ...". A plan that replaces a system and keeps the old one beside it (an old-save fallback, an "unconverted" path, a second model) is not simplest: old saves convert on load, and the old one is deleted in this landing or a named follow-up (her 12-20: "we should not be maintaining old models. if we are replacing a system, we need to include in the plan a plan to delete the old one").
-  2. Does it bring edit time back (no plan is approved that does): a whole-world scan inside a loop over stops, pairs or lines; a cache or cheap gate skipped; whole-save work on every edit, trial or preview; a rare slow path made common (artifacts/trainworld/review/edit-slowdown-survey-2026-12-08.md)? "edit time ok" or "edit time risk: ...".
-  3. Does it add anything worked out from other state that must be kept in sync after edits (a cache, a table, a copy with refresh or drop points), and why is storing or recomputing it not simpler? "derived state: none" or "derived state: <what, where it must be refreshed>".
-  4. Does the player see anything her words didn't ask for? "visible: as asked" or "visible: <one sentence>": that part waits for her yes (docs/orchestrator.md "Unasked visible extras wait"); the rest of the plan builds.
-  5. Does any stop rule use a fixed speed or memory number? It must compare with master's figure in the same run instead. Does the plan remove a penalty, rule or test limit? It names what that thing was holding up. A refusal removed or loosened: the table row with the layout it allowed (`wasm/edit_table_tests.rs`). "limits: ok" or "limits: ...".
-  6. "gaps: none" or "gaps: ..." over: every reader of each thing the change moves or shares, found by a search and pasted in, and its one owner; the done command and whether this worker may run it (`tools/worker_allowlist.py "<command>"`); what breaks (tests and callers, from the readers); the fixture to copy from the scene library, or "if it doesn't reproduce in 2 runs, stop and report the shape you need"; when the
-     plan adds a mode, option or setting that starts off, how the worker runs the full existing suite once with it switched on before
-     reporting (her 12-15: T-6544's two-way loops passed their own tests, then failed the existing ones once they became the default); and when the change adds a step after an edit, each place that prices or charges that edit.
-     For each goal in the task's head tag, read her sentence in GOALS.md (section initial and list number) and the task's
-     Context. Answer "goal <id>: true after this plan" or "goal <id> still untrue: <what>; held by <T-x or nobody>".
-     Tasks can close independently. Ask Anita with the goal id and sentence before marking it achieved.
-     Record her explicit approval with `asks.py answer <ask> --yes <id> --note "<her words>"`.
+- For existing game checks the worker will run, run `standing.mjs run --only <names> --state <folder> --no-file` once on master. Record each result at the top of the plan, including any failures.
+- **The plan check** is a read-only review by Neon (`gemini_audit.py`) on a Claude plan or Opus (`claude_audit.py`) on a Gemini plan. Return findings to the planner before launch.
+  Give either script `--brief trainworld/docs/orchestrator/plan-check.md --out notes/T-x-check.md "<task and plan>"`.
+- **Three Helium reads of each simulation plan** (a trial on 20 plans, T-7323; her yes 12-20): beside the plan check, run
+  `gemini_audit.py --model helium --effort xhigh --brief artifacts/trainworld/gemini/helium-read-<undo|saves|readers>.md --out notes/<id>-read-<kind>.md "<task and plan>"`,
+  all three at once. The planner (or you, for a plan already checked) takes the findings that hold up against the code and ignores
+  the rest. Add the plan to the tally in notes/T-7323.md, and fill in its last column after its first review.
 - **A call made mid-build** goes at the top of the task's plan on master, where the close check reads it without a
   rebase. Check the printed commit result and add calls made outside the worker commands by hand.
 
@@ -53,16 +44,16 @@ have been going faster), and tell her which.
 - **"Like it is now"** (her 12-14, after "43% like current" became 43% and made lines thinner): when Anita says something should stay like it is now, the task says "unchanged from today", never a number. Before she sees a picture, compare it with her own words.
 - **Below the target**, the board watch's idle line names the top Up next task to start. During a freeze only ready in-scope work
   counts. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready, not to fill a slot.
-- **The brief**: `venv\Scripts\python.exe trainworld/tools/brief.py` (usage at its top), with `--out <file>`; a TODO.md short-term item
-  goes in verbatim with `--todo`, her exact words on the task with `--her-words`. It collects what is filed under the task id (plan
-  and check, plans its entry names or its `{after:}` task has, reviews and diagnoses with the id in their file names, its repeats.md
-  entry), so file them by id instead of retyping paths.
-- **The launch**: `brief.py` prints one PowerShell line on stderr: the whole `tasks.py launch` (it only puts the agent on the board), then
-  the command that starts the worker, run only if the launch succeeded. `--files` comes from the plan's "Production files" block, and
-  what was left out of it is listed above the line. A Claude builder's command prints an Agent call to make (a
-  `tw-builder` subagent; `claude_agent.py start` is the fallback).
-- For a builder running only speed tests with no edits, use
-  `tasks.py launch <name> --task T-123 --tree <tree> --bench-only "Measure NYC edit time"` before `builder.py new`.
+- **Start a planned task** with `venv\Scripts\python.exe trainworld/tools/brief.py T-123`. It saves the brief in
+  `artifacts/trainworld/scratch/orchestrator/brief-t123.md`, runs `tasks.py launch` and starts the worker on success.
+  For a Claude builder, make the printed Agent call. Use `--no-start` for just the brief and resolved file list.
+  The plan supplies one Production files block. Give each file with its folder. A short path must have a unique match on
+  master. A new file needs an existing parent folder. Without a block, supply `--files a,b#fn` or `--files none`.
+  Override defaults with `--tree`, `--model` or `--kind` (sim for sim changes, otherwise logic for app, otherwise tooling).
+  Pass `--trivial`, `--diagnosis`, `--anita-ok` and `--her-ok` directly to the brief. It collects plans, reviews, diagnoses and repeats by task id.
+  Use `--todo` for a verbatim short-term item and `--her-words` for her exact words.
+- For a Helium worker running only speed tests with no edits, use
+  `tasks.py launch <name> --task T-123 --tree <tree> --bench-only "Measure NYC edit time"` before `gemini_agent.py start <name> --model helium`.
   Omit `--files`. The launch records the reason, claims no files, skips overlap and leaves the retry count unchanged.
 - A bench or measuring brief names only the commands the worker runs; never `reports.py show` (orchestrator-only, `tree_guard` refuses it and the worker stops on it).
 - A resume note after a run with more than 10 failures says so: agent_cargo.py's rerun-note check needs a NEW `## Before rerun N` section each time and reads its cause table only with leading pipes (`| cause | count | what to do |`).
@@ -72,9 +63,9 @@ have been going faster), and tell her which.
 
 ## Overlap (`checks/overlap.mjs`)
 
-- **Launch a writing tree with `--files`**, the code files it will change: `.rs`/`.ts`/`.tsx`/`.mjs`/`.js` as `path#fn1#fn2` for functions or
+- **For a manual launch, give `tasks.py launch` `--files`**, the code files it will change: `.rs`/`.ts`/`.tsx`/`.mjs`/`.js` as `path#fn1#fn2` for functions or
   items, `#use` for use/import lines, or `path#*` to hold the whole file on purpose. Folders and bare code files are refused; an
-  unknown function name counts as the whole file. Docs (`docs/`, `wiki/`, any `.md`) and test files never count, so they are never listed.
+  unknown function name counts as the whole file. Docs (`docs/`, `wiki/`, any `.md`) are ignored.
 - **A brief that has the worker rebase its tree** names `agent-tree.mjs continue <t>` for resolved conflicts (`git add` is refused).
 - **The launch refuses**, naming the owner and shared functions, when they meet another open tree's changed or declared parts or the main
   tree's uncommitted files (commit those first, so the tree starts with them), and refuses an undeclared tree while another owner
@@ -129,6 +120,9 @@ helper: `venv\Scripts\python.exe trainworld/board/helpers.py add <name> --stage 
 when you start it, `helpers.py end <name>` when it reports.
 
 ## Reports
+
+- On a builder report run `venv/Scripts/python.exe trainworld/tools/close_check.py T-123 --review` in the background.
+  See [Code reviews](landing.md#code-reviews) for holds, retries and what gets sent or marked read.
 
 - They land in `notes/agent-reports/` (`reports.py`; list and show print each ASK ANITA line). Put each new one to her and file it with
   `reports.py show <id> --file-asks --by <you>`; `reports.py read`, `tasks.py done` and `close` refuse until its Ask Anita lines are

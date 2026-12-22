@@ -534,7 +534,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         everyday: vec![],
         e_home: (vec![], vec![]),
         e_act: (vec![], vec![]),
-        e_base: vec![],
+        e_base: [(0., 0.); KIND_COUNT],
         cw: Rc::new(Corridors { id: 0, table: Default::default(), book: None, prep: Default::default(), commute: vec![], commuters: 0., leaving_by: vec![], daily: 0., leaving: 0., place_pairs: 0, rows: Default::default() }),
     };
     for (c, z) in m.zones.iter().enumerate() {
@@ -647,7 +647,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     m.c_home = csr(&|c| Some(c.0), nz, &m.commutes);
     let cog = m.comp_of_gid.clone();
     m.c_work = csr(&|c| Some(cog[c.1 as usize]).filter(|&w| w != u32::MAX), nz, &m.commutes);
-    // T-1229: the everyday pairs by home zone and by activity zone, and per home place and kind
+    // T-1229: the everyday pairs by home zone and by activity zone, and per kind
     let csr_e = |key: &dyn Fn(&EPair) -> Option<u32>| {
         let mut off = vec![0u32; nz + 1];
         for e in &m.everyday {
@@ -671,11 +671,10 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     let (e_home, e_act) = (csr_e(&|e| Some(e.h)), csr_e(&|e| Some(cog[e.a as usize]).filter(|&w| w != u32::MAX)));
     m.e_home = e_home;
     m.e_act = e_act;
-    m.e_base = vec![(0., 0.); np * KIND_COUNT];
     for e in &m.everyday {
-        let b = &mut m.e_base[m.zones[e.h as usize].place * KIND_COUNT + e.kind as usize];
+        let b = &mut m.e_base[e.kind as usize];
         b.0 += e.trips as f64;
-        b.1 += (e.trips * e.walk) as f64;
+        b.1 += e.trips as f64 * e.walk as f64;
     }
     // ---- the corridors' figures: with rows the same for every composition, so kept (T-1204)
     m.cw = match reuse {
@@ -818,7 +817,10 @@ impl MarketPacks {
         if rows {
             *self.corridors.borrow_mut() = Some(m.cw.clone());
         }
-        Ok(IntercityApi::on(Rc::new(m)))
+        // the game's constructor starts sampled; `IntercityApi::on` stays at 0 for exact-reference tests
+        let mut api = IntercityApi::on(Rc::new(m));
+        api.chunk = MARKET_CHUNK;
+        Ok(api)
     }
 }
 pub(super) fn parse(header: &str) -> Result<Market, String> {

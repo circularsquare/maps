@@ -83,7 +83,6 @@ function isQuiet(op: EditOp, w: WorldView): boolean {
       return true;
     }
     case "weekendShare":
-    case "weekendCounts":
     case "rowWeekend": {
       const l = w.save.lines.find((x) => x.num === op.line);
       const st = l && w.lineStats[l.id];
@@ -93,7 +92,6 @@ function isQuiet(op: EditOp, w: WorldView): boolean {
       return rowIn(lineCountry(l.stops), Math.floor(lineSeconds(st) / 86400)) === 0;
     }
     case "setStops":
-    case "insertStop":
     case "toggleStop":
     case "oneWayStop":
     case "lineVia":

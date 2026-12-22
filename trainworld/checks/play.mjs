@@ -272,7 +272,7 @@ function killChrome(profile) {
   if (!profile || process.platform !== 'win32') return;
   const ps = `Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:TW_PROFILE) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
   spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { env: { ...process.env, TW_PROFILE: profile.replace(/\//g, '\\') }, stdio: 'ignore', windowsHide: true });
-  try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* left for staleTempProfiles */ }
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* daily disk cleanup retries */ }
 }
 
 // ---- the game process

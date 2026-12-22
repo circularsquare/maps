@@ -444,7 +444,7 @@ fn keep_epoch_moves_when_a_connected_station_is_removed_or_restored() {
 #[test]
 fn an_lbk1_entry_outside_the_world_is_skipped_on_load() {
     let mut a = api();
-    a.w = TrackWorld::new(Network::new_in(FrameKind::Merc, 0.0, 0.0, true));
+    a.w = TrackWorld::new(Network::new(0.0, 0.0, true));
     let b = line(&mut a, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0]);
     assert_eq!(a.name_keep(u32::MAX, 2000.0, 0.0, "Elm St".into()), 0, "{}", a.issues());
     let k0 = a.last_keep();
@@ -474,7 +474,7 @@ fn an_lbk1_entry_outside_the_world_is_skipped_on_load() {
 #[test]
 fn a_link_to_a_skipped_lbk1_entry_is_dropped_so_its_slot_can_be_reused() {
     let mut a = api();
-    a.w = TrackWorld::new(Network::new_in(FrameKind::Merc, 0.0, 0.0, true));
+    a.w = TrackWorld::new(Network::new(0.0, 0.0, true));
     let b = line(&mut a, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0]);
     assert_eq!(a.name_keep(u32::MAX, 2000.0, 0.0, "Elm St".into()), 0, "{}", a.issues());
     let k1 = a.w.net.alloc_keep();

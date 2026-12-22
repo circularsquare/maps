@@ -1,0 +1,34 @@
+VERDICT: simplest
+- Invariant (`T-7370-plan.md:20`) stores one side answer per pair and changes only at stored cuts; slots, both looks, and opening zoom all read from it.
+- Drops the mock-up's min-cut solver (`artifacts/trainworld/scratch/t7302-landing0/fast/f.mjs:241-253`) in favour of a 1D chain pass under "own lines only", and omits `elsewhere`, `parting`, `runs`, `bridges`, and pre-edit lean.
+- Deletion plan is named ([T-7370-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7370-plan.md#L68-L71)): 200 m margin in `add_run` goes here, `bundle_probe` goes in X, and the old drawing plus `?places=1` go in landing 6 (`T-7302`, [T-7302-build-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7302-build-plan.md#L149-L158)).
+
+2. edit time ok
+- Nothing in T-7370 runs on an edit, trial, preview, or load; it is called only by tests and `bundle_probe` ([T-7370-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7370-plan.md#L79-L80)).
+- Order and slot work is per-bundle over pairs inside each bundle, and each step takes a list of bundles so Y can pass only touched bundles ([T-7370-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7370-plan.md#L55)). Extending `far` from 200 m to 120 px in `add_run` copies already-sampled `sampled_k` entries without adding grid queries ([bundle.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7379/trainworld/sim/src/track/places/bundle.rs#L1520-L1540)).
+
+3. derived state: none
+- No state is kept between calls ([T-7370-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7370-plan.md#L81)).
+
+4. visible: as asked
+- Nothing is drawn in the app, and no player text or changelog item is added ([T-7370-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7370-plan.md#L73-L77)).
+
+5. limits: ok
+- The timing stop compares Rust against today's drawing (packing off) in the same run on NYC and Asia, with no fixed ms or MB threshold ([T-7370-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7370-plan.md#L104-L109)).
+- No penalty, refusal, or test limit is removed or loosened; the one updated test expectation (`places_chains_hits_and_strands_independent_of_row_direction_on_curve` in [places_tests.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7379/trainworld/sim/src/track/wasm/places_tests.rs#L198-L200)) only grows `bundle_probe`'s output length check.
+- Track rules: 0 rows added, 0 removed, 0 rewritten.
+
+6. gaps: none
+- **Readers & t7379 files verified:** `bundle_probe` ([bundles.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7379/trainworld/sim/src/track/wasm/bundles.rs#L35), [places_tests.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7379/trainworld/sim/src/track/wasm/places_tests.rs#L9), [code-map.md](file:///C:/Users/anita/projects/maps/trainworld/docs/code-map.md#L97), [time.mjs](file:///C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7379/time.mjs#L51)), `find_bundles` ([bundles.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7379/trainworld/sim/src/track/wasm/bundles.rs#L76), [places_tests.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7379/trainworld/sim/src/track/wasm/places_tests.rs#L344)), `Run.far`/`far_s_m`/`far_j0` and dropped `run_hits` ([bundle.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7379/trainworld/sim/src/track/places/bundle.rs#L559-L565), [bundle.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7379/trainworld/sim/src/track/places/bundle.rs#L1517-L1540)), `REFINE_MARGIN_M` ([mod.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7379/trainworld/sim/src/track/places/mod.rs#L40)), `smooth_weighted` ([bundle.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7379/trainworld/sim/src/track/places/bundle.rs#L373)), and `line_places_of` ([places.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/places.rs#L26), [clockMain.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockMain.ts#L477)) all match the plan. `LINE_PX` ends at zoom 15 ([strokeWidth.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/strokeWidth.ts#L15)).
+- **Commands & allowlist:** Verified by reading [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L271-L360) and [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L805-L848) (read-only shell cannot execute Python): `agent_cargo.py check`/`test`, `bench_hold.ps1 -Cores 4 -Timeout 3600 -Run "node trainworld/tools/perf_bench.mjs build . --label t7370"`, `bench_hold.ps1 ... -Run "node C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7370/time.mjs nyc|asia"`, and `gates.mjs --change feature` all match both Gemini and Claude rules for `--tree t7370`. Budget matches "Trip figures, sim" (no `--full`, since routes/capacity are untouched) plus the required timing stop.
+- **Tests, fixtures & headings:** `places_tests.rs` is exempt under `UNKEYED` ([track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L153)), `docs/ui-map.md` has `### High-speed track and lines sharing track` ([ui-map.md](file:///C:/Users/anita/projects/maps/trainworld/docs/ui-map.md#L248)), `load_real` exists ([mend_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L770)), both NYC and Warsaw saves exist, and the 2-run stop instruction is present ([T-7370-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7370-plan.md#L102)).
+
+## Three-task split
+- The split (T-7370 order/looks/opening -> X easing/joints/widths/7-key table/pictures -> Y incremental edits) is right: 1a's two halves already ran ~2.5-3 h each against 80-95 min guesses, so landing all of 1b in one run (~175 min guessed) would exceed one context.
+- The boundaries are clean: T-7370 gives an early fail-fast timing stop before X and Y, separates the five unsettled table/joint/width questions into X's own plan ([T-7370-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7370-plan.md#L129-L134)), and isolates edit-only scoping in Y. When filing X, ensure X's Context/Goal explicitly carries the "no loose ends at Woodside" condition and five-place pictures from [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L503) and [T-7302-build-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7302-build-plan.md#L145). Also note the builder choice (Opus vs Neon) per [T-7370-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7370-plan.md#L17).
+
+## Goals
+- goal L3 still untrue: T-7370 only computes bundle orders, both looks, and opening zooms in Rust without drawing them in the game; held by X, Y, T-7372, T-7373, T-7374, T-7375, T-7376, T-7302 ([GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L30)).
+- goals: none further away
+
+CHECK: PASS

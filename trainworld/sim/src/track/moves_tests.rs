@@ -111,7 +111,7 @@ fn t4544_eras_keep_their_moves() {
     let (mut w, _, c) = corridor(3);
     w.set_moves(c, vec![own(0, 9.0 * 3600.0, 90.0)]);
     let now = 2.0 * DAY + 8.0 * 3600.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     let tph = slots_to_rows(w.net.line_tph[c]);
     let t = w.net.trains_of(c).unwrap();
     w.apply(Op::TrainCounts { id: c as u32, trains: Some([t[0] + 1, t[1], t[2]]), tph }).unwrap();

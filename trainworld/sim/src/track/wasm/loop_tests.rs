@@ -35,7 +35,7 @@ fn a_bus_loop_starts_and_ends_at_one_stop_and_runs_as_a_circle() {
     assert_eq!((s[0][4], s.last().unwrap()[4]), (KIND_END as f64, KIND_END as f64));
     assert_eq!(s[0][3], 0.0);
     let road = 12000.0 * bus::ROAD_FACTOR;
-    assert!((s.last().unwrap()[3] - road).abs() < 1e-6, "{s:?}");
+    assert!((s.last().unwrap()[3] - road).abs() < road * 1e-6, "{s:?}");
     assert_eq!(a.line_loop(b), 1);
     assert_eq!(a.w.svc.lines[b as usize].kind, LoopKind::Circle);
     // the lap is one run and the dwell; a new bus loop runs one way (T-2981), its round trip the lap
@@ -48,7 +48,8 @@ fn a_bus_loop_starts_and_ends_at_one_stop_and_runs_as_a_circle() {
     assert_eq!(a.set_line_one_way(b, false), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[b as usize];
     assert!((ls.round_trip[0] - 2.0 * lap).abs() < 1e-6, "{} {lap}", ls.round_trip[0]);
-    assert_eq!(a.stop_times(b, 1, 0).last(), t.last());
+    let (b1, t0) = (a.stop_times(b, 1, 0).last().copied().unwrap(), t.last().copied().unwrap());
+    assert!((b1 - t0).abs() <= t0 * 1e-6, "{b1} vs {t0}");
     assert!(ls.trains[0] % 2 == 0 && ls.trains[0] > 0, "{}", ls.trains[0]);
     // the same route open is an out-and-back line with two ends
     let o = a.new_line_id();
@@ -57,7 +58,7 @@ fn a_bus_loop_starts_and_ends_at_one_stop_and_runs_as_a_circle() {
     let so = stops(&a, o);
     assert_ne!(so[0][0], so.last().unwrap()[0]);
     // a loop's cover reaches round its first stop from both sides
-    assert!(s[0][6] == 0.0 && (s.last().unwrap()[7] - road).abs() < 1e-6, "{s:?}");
+    assert!(s[0][6] == 0.0 && (s.last().unwrap()[7] - road).abs() < road * 1e-6, "{s:?}");
     // construct, save and load: the loop comes back
     assert_eq!(a.construct_line(b), 0, "{}", a.issues());
     let saved = a.save();

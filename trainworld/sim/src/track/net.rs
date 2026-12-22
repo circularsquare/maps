@@ -13,7 +13,7 @@ use super::cross::{self, Grid};
 use super::frame::{Frame, FrameKind};
 use super::geom::{self, GeomIssue, Lv, Pi, Piece};
 use super::compile::Compiled;
-pub use super::tracks::{Join, Side, TrackRec, Tracks};
+pub use super::tracks::{Join, TrackRec, Tracks};
 use super::params::*;
 use super::roads::{self, Roads};
 use std::cmp::Ordering;
@@ -23,6 +23,37 @@ use std::f64::consts::PI;
 /// The least track a split leaves on each side of its node, m (`split_plan`), so no sliver piece
 /// or PI a hair from a node is made.
 pub const SPLIT_ROOM: f64 = 5.0;
+/// How far from a junction a drawn end slides to, m: a little past the limit, so the chainage the split projects back
+/// to is not a hair short.
+pub(crate) const CUT_ROOM: f64 = SPLIT_ROOM + 0.1;
+
+/// Which track state a route search or throat walk sees: whether unbuilt track and blueprint platforms
+/// are last choice (`built_only`), and whether unbuilt stations count as there (`planned_stations`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct View {
+    pub built_only: bool,
+    pub planned_stations: bool,
+}
+
+impl View {
+    /// A line being made or edited: any track is free, unbuilt stations count.
+    #[allow(non_upper_case_globals)]
+    pub const Planned: Self = Self { built_only: false, planned_stations: true };
+    /// A running line routed again: built track and platforms first, unbuilt stations ignored.
+    #[allow(non_upper_case_globals)]
+    pub const AsBuilt: Self = Self { built_only: true, planned_stations: false };
+    /// Any track is free, unbuilt stations ignored (drawn crossover/loop offers, detours).
+    #[allow(non_upper_case_globals)]
+    pub const Quickest: Self = Self { built_only: false, planned_stations: false };
+
+    pub fn of_built(built: bool) -> Self {
+        if built { Self::AsBuilt } else { Self::Planned }
+    }
+
+    pub fn of_quickest(built: bool) -> Self {
+        if built { Self::Quickest } else { Self::Planned }
+    }
+}
 
 /// What a newly installed file changes in the edges it reaches (`Network::rework_ground`).
 #[derive(Clone, Copy)]
@@ -158,12 +189,6 @@ pub struct EdgeData {
     /// A blueprint the player switched off (T-333): Construct and the blueprint quote skip it. It
     /// changes nothing else, and building it by hand (a piece's or a line's Construct) clears it.
     pub off: bool,
-    /// Kept only for track drawn while the track ran through the clicked points (T-079, saves
-    /// from then until T-092): the points clicked, which its PIs were fitted through. Geometry
-    /// never reads them. Such an edge keeps its shape until it is reshaped; the first reshape
-    /// (a PI drag, a radius, a node drag) makes these points its PIs with auto radius and clears
-    /// them (`TrackApi::editable`). Empty for every edge drawn before T-079 or after T-092.
-    pub thru: Vec<Pi>,
     /// The kind of track (`TrackKind`): high speed (T-817) is always double.
     pub kind: TrackKind,
     /// Grade-separated from every edge with this set, itself included (T-1751): where two meet there is no
@@ -185,7 +210,7 @@ pub struct EdgeData {
 }
 
 /// T-3949: tracks laid together as one record (notes/T-3444-design/01-model.md): quad's two pairs, set by drawing
-/// quad and doubling up, and track drawn beside track. Until track is its own edge (stage 3) a bundle groups today's
+/// quad, and track drawn beside track. Until track is its own edge (stage 3) a bundle groups today's
 /// edges, each with its slot: pieces of one slot run end to end, and a piece's neighbour across is the nearest piece
 /// of another slot of its bundle (`TrackApi::pair_beside`). Saved in `LBN1`; a save from before finds its bundles
 /// once on load (`legacy::find_bundles`).
@@ -282,7 +307,7 @@ pub struct StationData {
     /// stays its part in the complex's name (the app's `nameSource`) either way.
     pub own: String,
     /// T-3378: a BRT station: on no track, beside a road running on this heading (plane radians, the
-    /// platform's axis). Only BRT lines stop there (`bus::reach`). None for every other station.
+    /// platform's axis). Any bus line can stop there (`bus::reach`). None for every other station.
     pub road: Option<f64>,
     /// T-4035, T-5041: where each of its platforms lies by track (flat list, empty for a legacy station by its node's axis).
     pub at: PlatformsAt,
@@ -506,8 +531,8 @@ pub struct Station {
 }
 
 /// T-3959 (01-model "Platform"), T-5041: a platform edge of a station, on one track (`PlatformPlace::Track`), or by its
-/// node's axis (`PlatformPlace::Axis`) for unpinned legacy node stations, ports, BRT stations, and stations without
-/// track. Its id is its own (`PlatformId`), the node it stands at is `node`, and a station on 4 tracks has four of them.
+/// node's axis (`PlatformPlace::Axis`) where no track reaches its node (ports, BRT stations, and stations without
+/// track) or at an old junction station. Its id is its own (`PlatformId`), the node it stands at is `node`, and a station on 4 tracks has four of them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Platform {
     pub node: u32,
@@ -516,7 +541,8 @@ pub struct Platform {
 }
 
 /// T-5041: where a platform stands: on a named track (`Track`), or by its node's axis (`Axis(false)` along the axis,
-/// `Axis(true)` against it) for unpinned legacy node stations, ports, BRT stations, and stations whose track was removed.
+/// `Axis(true)` against it) where no track reaches its node (ports, BRT stations, and stations whose track was removed)
+/// or at an old junction station.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformPlace {
     Track(PlatformAt),
@@ -665,6 +691,14 @@ impl LineData {
             b
         };
         bare(self) == bare(o)
+    }
+
+    /// Whether `o` runs over the same stops and track in the same time, so an edit from one to the other leaves the
+    /// trains the line's own track can take. (A kept return's change is `Touch::backs`.)
+    pub fn same_route(&self, o: &LineData) -> bool {
+        self.stops == o.stops && self.path == o.path && self.runs == o.runs && self.vias == o.vias
+            && self.one_way == o.one_way && self.fast == o.fast && self.limit == o.limit
+            && self.dwell_s == o.dwell_s && self.turnaround_s == o.turnaround_s
     }
 
     /// T-4771: its `StopRules`, as line `line`'s, borrowing `rr` from `run_rules`.
@@ -934,12 +968,10 @@ pub enum Issue {
     StationPorts { node: u32 },
     /// T-3889: a station where tram track meets rail.
     StationFamily { node: u32 },
-    /// T-3378: a busway meets other track at a node (a busway joins only busways).
-    BuswayJoin { node: u32 },
+    JoinsOwnOnly { node: u32, kind: TrackKind },
     /// T-3378: a station on a busway (BRT stations go beside one).
     BuswayStation { node: u32 },
-    /// T-3378: what is for trains and trams only (a crossover, a train line's path) on a busway.
-    BuswayTrack { edge: u32 },
+    KeepsKind { edge: u32, kind: TrackKind },
     /// A station on a node where more than two pieces of track meet.
     StationJunction { node: u32 },
     PlatformLength { node: u32 },
@@ -949,7 +981,8 @@ pub enum Issue {
     PlatformRoom { node: u32, meets: Meets, at: u32, room: f32 },
     PlatformNotLevel { node: u32 },
     PlatformCrossing { node: u32 },
-    /// T-6945: track drawn, moved or reshaped across an existing platform on the same level.
+    /// T-6945: track drawn, moved or reshaped across an existing platform on the same level, or a branch that
+    /// would start beside one.
     TrackPlatformBlock { node: u32 },
     /// T-4037: a station's platform is not on a track of its piece (the piece or the track is gone).
     PlatformOffTrack { node: u32 },
@@ -975,6 +1008,7 @@ pub enum Issue {
     NoLapBack { line: u32 },
     /// T-5193: track joins the station to the line, but one-way track direction prevents reaching it.
     OneWayReach { line: u32 },
+    PlatformTwice { line: u32 },
     /// T-3332: a line stops at a one-track station only on runs that pass it on the other track, or
     /// ends there arriving on the other track.
     OneTrackStop { line: u32, node: u32 },
@@ -1007,8 +1041,6 @@ pub enum Issue {
     /// A node or PI nearer the poles than 85 degrees or past the antimeridian (Mercator frame,
     /// docs/world.md).
     OutsideWorld { x: f64, y: f64 },
-    /// Doubling up track that has track beside it already (T-708).
-    Alongside { edge: u32 },
     /// T-4024: Add a track refused on piece `edge`'s segment: `why`
     /// "Tight" (a curve too tight for the new outer track), "NoFit" (anything else, the most tracks a piece holds
     /// among them, T-4085). T-5439: also a track count change refused (`rebuild.rs` `unfit`): "OneWay" (a one-way
@@ -1033,9 +1065,6 @@ pub enum Issue {
     /// No constructed station's platform touches the building.
     BuildingNoStation,
     NoSuchBuilding { building: u32 },
-    /// Track drawn from a station has no room past the platform for its junction (T-1155): a
-    /// junction, a station or a crossover is in the way.
-    BranchNoRoom { node: u32 },
     /// Track or a station upgrade at a port (T-2193): a port has neither.
     NotAtPort { node: u32 },
     /// A port's berth missing, outside the world or too far from its landing (T-2193).
@@ -1067,6 +1096,8 @@ pub struct Touch {
     pub edges: Vec<u32>,
     pub stations: Vec<u32>,
     pub lines: Vec<u32>,
+    /// T-7203: of `lines`, those made or brought back, or whose stops, route or run times changed (`LineData::same_route`)
+    pub route_lines: Vec<u32>,
     pub schedules: Vec<u32>,
     /// T-3521: lines whose weekend setting changed (`set_weekend`), which settle only the weekends
     pub weekend: Vec<u32>,
@@ -1078,8 +1109,8 @@ pub struct Touch {
     /// T-4080: where kept bus stops were made, moved or removed: the bus lines passing near place their stops again
     pub keeps: Vec<[f64; 2]>,
     /// T-4249: where a station was made or removed, built, made a BRT station or moved (from and to), and whether it
-    /// was constructed before or after: what a bus line's stops read of it (`bus::lines_touched`)
-    pub station_places: Vec<([f64; 2], bool)>,
+    /// was constructed or a BRT station before or after: what a bus line's stops read of it (`bus::lines_touched`)
+    pub station_places: Vec<([f64; 2], bool, bool)>,
     /// T-4249: the routes of bus lines set, as they were and as they are, where the route or its stops' rules
     /// changed or the line came or went: the bus lines crossing one place their stops again
     pub bus_routes: Vec<Vec<[f64; 2]>>,
@@ -1090,6 +1121,12 @@ pub struct Touch {
     /// T-5170: pieces whose stored station spreads changed since the last derive (old and new push pieces), so lines
     /// running on them are re-timed.
     pub spread_edges: Vec<u32>,
+    /// What this edit laid (`Op::Laid`), moved in place by each `Op::Split` that follows it.
+    pub laid: crate::track::ends::LaidEnds,
+    /// `apply_host_edit`'s own splits, so notes taken before the edit can follow them once.
+    pub(crate) cuts: Vec<crate::track::world::TrackRemap>,
+    /// The splits in the op itself, made before those: for a note that hasn't counted them by reading the op.
+    pub(crate) op_cuts: Vec<crate::track::world::TrackRemap>,
 }
 
 /// What `derive` rebuilt.
@@ -1117,6 +1154,10 @@ pub struct Derived {
     /// T-6480: pieces whose drawn rails (spreads and end-node neighbours carrying lead ramps) may
     /// have moved. Sorted.
     pub rails: Vec<u32>,
+    /// The lines an edit has to rebuild, and those of them whose own track, stops or route it changed, both sorted: found
+    /// once, as each step of the edit applies (`TrackWorld::note_lines`). Empty on a trial.
+    pub(crate) lines: Vec<u32>,
+    pub(crate) own_lines: Vec<u32>,
 }
 
 pub struct Network {
@@ -1166,8 +1207,6 @@ pub struct Network {
     /// The blueprint edge is switched off (T-333).
     pub edge_off: Vec<bool>,
     pub edge_pis: Vec<Span>,
-    /// Per edge: the points a T-079 edge was drawn through (`EdgeData::thru`), else empty.
-    pub edge_thru: Vec<Vec<Pi>>,
     pub edge_kind: Vec<TrackKind>,
     pub edge_sep: Vec<bool>,
     /// T-4031: `EdgeData::tracks`; `edge_tracks` is their count.
@@ -1230,7 +1269,7 @@ pub struct Network {
     /// Read cache of the runs' one-way stops (`write_line_views`).
     pub line_ones: Vec<Vec<(u32, u8)>>,
     pub(super) line_beside: Vec<bool>,
-    /// Read cache of the runs' platform picks (`write_line_views`), read by `aimed_platform` and run matching.
+    /// Read cache of the runs' platform picks (`write_line_views`), read by `plat_uses` and run matching.
     pub line_plats: Vec<Vec<(u32, u8, u8)>>,
     pub load_table: LoadTable,
     /// T-4013: per line, its boarding-only and getting-off-only stops (`LineData::only`).
@@ -1347,6 +1386,14 @@ pub struct Network {
     /// T-1925: `line_phase` is placed (a save carried it, or a load placed every line), so a
     /// reload keeps it rather than placing every line
     pub phases_placed: bool,
+    /// T-7192/T-7202: by line id and slot, whole gaps a line stands longer at each run's end
+    /// (`Some([k0, k1])`), or `None` (no gaps on headway slots; `floor` on count slots). Written
+    /// only by the search an edit owes (`TrackWorld::retime`), read unchanged by everything else;
+    /// saved in `LEK1`.
+    pub line_end_k: Vec<[Option<[u32; 2]>; SLOTS]>,
+    /// T-7192/T-7202: loaded from a save below `save::END_GAPS_LEVEL`; `rebuild_service` takes it
+    /// and owes every line one search on its first load.
+    pub end_k_old: bool,
     /// T-3542: the slot serving each period (`period_slot`). Every line sets three rows, so it is
     /// `PERIOD_SLOT_3`; a test may set every period its own slot to work all five out
     /// (`set_period_slot`). With the slots it uses, in order, and how many, as `slots` reads them.
@@ -1460,10 +1507,20 @@ pub struct Network {
     pub balloons_old: bool,
     pub single_balloons_old: bool,
     pub legacy_old: bool,
+    /// Save written by a 0.4 build (`OLD_STATION_WAYS < level <= LEGACY_04_LEVEL`). Never saved.
+    pub legacy_04: bool,
+    /// Save or clip at `OLD_STATION_WAYS` (18) or below, where `pin_station_runs` pins station runs two-way. Never saved.
+    pub station_ways_old: bool,
     /// A save or clip below `save::STORED_JOINS_LEVEL` still using its original joins. Never saved.
     pub conns_old: bool,
     /// Below `save::LINKED_ENDS_LEVEL` until the first resettle or paste.
     pub links_old: bool,
+    /// Legacy Left/Right side joins decoded from older saves (`edge << 1 | end`, `left`), used only by the load pair
+    /// repair (`pair_window`/`off_track_in`) and split-direction migration (`store_old_side_ways`),
+    /// then cleared right after. Never saved.
+    pub old_side_joins: Vec<(u32, bool)>,
+    /// T-7360: `(node, end_id)` of single ends paired by `store_split_pairs`, marked `Join::Link` after load repairs. Never saved.
+    pub(crate) split_pair_ends: Vec<(u32, u32)>,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
     /// Older saves need the restored joins to identify crossovers once on load. Never saved.
@@ -1690,6 +1747,7 @@ pub fn match_stops(nodes: &[u32], stops: &[u32], must: &[usize]) -> Option<Vec<u
 use super::{building, bus, ferry, frame, streets, upgrades};
 
 mod service;
+pub(crate) use service::{kept_slice, LineSchedule, LineTables};
 mod store;
 mod beside;
 mod stations;
@@ -1705,9 +1763,10 @@ pub mod conns;
 mod corridor;
 pub use corridor::{Run, Through, Win};
 mod xo_room;
-pub(crate) use xo_room::free_between;
+mod steps;
+pub(in crate::track) use steps::{ShuntRule, StepCache, StepKind, StepRules};
 mod cycle;
-pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candidates, Cycle, CycleInput, CycleRuns, HopBounds, LapMode, Proposal, Reach, TurnCosts};
+pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candidates, Cycle, CycleInput, CycleRuns, HopBounds, LapMode, PastStep, Place, Proposal, Reach, RouteCost, TurnCosts};
 #[cfg(test)]
 pub use cycle::{bound_mode, with_bound, Bound};
 mod spread;
@@ -1719,7 +1778,7 @@ pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 mod keeps;
 pub mod move_plan;
 mod turn_end;
-pub use turn_end::{AltStep, AltWay, EndAlt, EndTurn};
+pub use turn_end::{AltWay, EndAlt, EndTurn};
 pub(in crate::track) use turn_end::TurnNeed;
 #[cfg(test)]
 pub(in crate::track) use turn_end::other_platform_slot;

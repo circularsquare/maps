@@ -28,3 +28,6 @@ pub mod diagram;
 /// worker's API is `track::wasm::TrackApi`.
 #[cfg(feature = "track-api")]
 pub mod track;
+
+#[cfg(all(test, feature = "track-api"))]
+mod app_tables;

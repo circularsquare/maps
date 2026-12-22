@@ -5,20 +5,70 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parkVerdict, targetUse } from './agent-tree.mjs';
+import { closedTrees, parkTrees } from './park.mjs';
 
 const H = 3600e3;
 const now = Date.parse('2026-12-07T12:00:00Z');
-const old = { bytes: 5e9, newest: now - 7 * H, recent: false };
+const old = { bytes: 5e9, newest: now - 2 * H, recent: false };
 
 test('parkVerdict parks only an old target with no live agent and no landing', () => {
   assert.equal(parkVerdict('a', old, new Set(), null, now), null);
   assert.equal(parkVerdict('a', old, new Set(['a']), null, now), 'a worker runs in it');
   assert.equal(parkVerdict('A', old, new Set(['a']), null, now), 'a worker runs in it');
-  assert.match(parkVerdict('a', { ...old, newest: now - 5 * H }, new Set(), null, now), /written in the last 6 h/);
+  assert.match(parkVerdict('a', { ...old, newest: now - H / 2 }, new Set(), null, now), /written in the last 1 h/);
   assert.match(parkVerdict('a', { ...old, recent: true }, new Set(), null, now), /written/);
   assert.match(parkVerdict('a', old, new Set(), { pid: 1 }, now), /landing\.lock/);
   assert.equal(parkVerdict('_seed', old, new Set(), null, now), 'seed');
   assert.equal(parkVerdict('seed-copies', old, new Set(), null, now), 'seed');
+});
+
+test('only the last launch can close a tree, and only with archived tasks', (t) => {
+  const trees = fs.mkdtempSync(path.join(os.tmpdir(), 'park-'));
+  t.after(() => fs.rmSync(trees, { recursive: true, force: true }));
+  const file = path.join(trees, 'launches.jsonl');
+  const rows = [];
+  for (const tree of ['_seed', 'seed-copies', 'busy', 'open', 'empty', 'closed', 'dirty', 'broken', 'unknown']) {
+    fs.mkdirSync(path.join(trees, tree));
+    fs.writeFileSync(path.join(trees, tree, '.git'), '');
+    if (tree !== 'unknown') rows.push({ tree, tasks: ['T-1'] });
+  }
+  rows.push({ tree: 'open', tasks: ['T-1', 'T-2'] }, { tree: 'empty', tasks: [] });
+  fs.writeFileSync(file, rows.map(row => JSON.stringify(row)).join('\n'));
+  const closed = closedTrees(file, id => id === 'T-1');
+  const lines = [], removed = [];
+  t.mock.method(console, 'log', line => lines.push(line));
+  const remove = (name, dry) => {
+    if (name === 'broken') throw new Error('held');
+    if (name === 'dirty') return '1 changed files not on master; land them';
+    if (!dry) removed.push(name);
+    return null;
+  };
+  const options = { trees, closed, remove, live: new Map([['busy', 'worker']]), fail: assert.fail, lock: () => null };
+  parkTrees({ ...options, lock: () => ({ pid: 1 }) });
+  parkTrees({ ...options, dry: true });
+  assert.deepEqual(removed, []);
+  assert.ok(lines.includes('would remove closed: task closed, nothing unlanded'));
+  parkTrees(options);
+  assert.deepEqual(removed, ['closed']);
+  assert.ok(lines.includes('keep dirty: task closed but 1 changed files not on master'));
+  assert.ok(lines.includes('could not remove broken: held'));
+});
+
+test('parking removes only the idle target and leaves both open trees', (t) => {
+  const trees = fs.mkdtempSync(path.join(os.tmpdir(), 'park-'));
+  t.after(() => fs.rmSync(trees, { recursive: true, force: true }));
+  function target(name, age) {
+    const dir = path.join(trees, name, 'trainworld/sim/target');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(trees, name, '.git'), '');
+    const stamp = new Date(Date.now() - age);
+    fs.utimesSync(dir, stamp, stamp);
+    return dir;
+  }
+  const idle = target('idle', 2 * H), warm = target('warm', H / 2);
+  parkTrees({ trees, closed: () => false, live: new Map(), lock: () => null, remove: assert.fail });
+  assert.ok(!fs.existsSync(idle) && fs.existsSync(warm));
+  assert.deepEqual(fs.readdirSync(trees).sort(), ['idle', 'warm']);
 });
 
 test('targetUse sees a new file deep in the folder, not only the folder itself', () => {
@@ -31,10 +81,10 @@ test('targetUse sees a new file deep in the folder, not only the folder itself',
     const long = new Date(Date.now() - 10 * H);
     fs.utimesSync(file, long, long);
     for (const d of [deep, path.join(dir, 'agent'), dir]) fs.utimesSync(d, long, long);
-    const u = targetUse(dir, Date.now() - 6 * H);
+    const u = targetUse(dir, Date.now() - H);
     assert.equal(u.bytes, 100);
     assert.equal(u.recent, false);
     fs.utimesSync(file, new Date(), new Date());
-    assert.equal(targetUse(dir, Date.now() - 6 * H).recent, true);
+    assert.equal(targetUse(dir, Date.now() - H).recent, true);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

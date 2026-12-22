@@ -70,20 +70,15 @@ def cached_json(url, path, **kw):
 
 def country_inputs(iso2s):
     """Every national figure a planned row's build fetches, cached once for each country: the World
-    Bank's employment and age shares, tertiary enrolment, vulnerable employment and rural people, and nocar's GDP
-    and income groups. Returns {iso2: error} for those that failed after their retries; a build then
-    asks again itself."""
-    import nocar
+    Bank's employment and age shares, tertiary enrolment, vulnerable and farm employment and rural people.
+    Returns {iso2: error} for those that failed after their retries; a build then asks again itself."""
     import plan_config
     import tier0
     failed = {}
-    try:
-        nocar.worldbank()
-    except Exception as x:  # noqa: BLE001 (any failure is reported and left to the builds)
-        failed["*"] = f"nocar.worldbank: {type(x).__name__} {x}"
     for iso2 in iso2s:
         for name, fn in (("worldbank", tier0.worldbank), ("tertiary_share", tier0.tertiary_share),
-                         ("vulnerable_share", plan_config.vulnerable_share), ("rural_share", plan_config.rural_share)):
+                         ("vulnerable_share", plan_config.vulnerable_share), ("farm_share", plan_config.farm_share),
+                         ("rural_share", plan_config.rural_share)):
             try:
                 fn(iso2)
             except Exception as x:  # noqa: BLE001

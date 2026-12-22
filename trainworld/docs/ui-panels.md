@@ -407,7 +407,10 @@ the button is gone.
 ## Save update card
 
 When a v0.4 save opens, one confirmation lists previously running lines that stopped,
-lines given free crossovers and stations that lost their passing tracks, in that order. Lines appear with
+lines given free crossovers and stations that lost their passing tracks, in that order. A line ran if the save's
+money record (`lineDays`) has fares or running cost for it in the record's last 7 days, so one the player broke in
+that week is listed too. A save whose record is missing or under other line ids lists every broken line
+(`workers/loadStopped.ts`). Lines appear with
 their chips and names and can appear in more than one group. Stations appear by name. Only the lists scroll. The redraw
 question and its Keep legacy and Redraw all buttons stay visible below them. Without a redraw offer,
 the button is Close. Only the buttons dismiss the card. Opening a v0.5 save skips the card, even
@@ -1057,11 +1060,14 @@ figure now, so a fallen figure can sit beside a medal it no longer meets. A sand
 keeps what it had and earns no more.
 
 - **Running** means a rail line with status running and trains set at some level; buses, blueprints and
-  lines with no trains never count. **Demand figures** use the average day of the latest whole final for the
-  current network, including coarse zones. The Day choice changes nothing. A zone or cluster preview, a local
-  edit result and cached figures cannot earn a step. The rings and Transfers hover keep the last calculated
-  figures while trips are calculated after an edit. Network figures are checked as the
-  world changes, demand ones on each final, the best line's profit as each game hour turns.
+  lines with no trains never count. Steps that rest on trips, riders or money are earned only on figures made
+  once trips are calculated for the network as it stands [T-5902]: none while the status tag says calculating, while
+  an edited line's riders are still to come, nor while edits made in a paused game wait for it to run. Steps that rest on what is built (borders, crossings, lengths,
+  speeds, circles, corridors) and on hours played are earned at once. **Demand figures** use the average day of the
+  latest whole final for the current network, including coarse zones. The Day choice changes nothing. A zone or
+  cluster preview, a local edit result and cached figures cannot earn a step. The rings and Transfers hover keep the
+  last calculated figures while trips are calculated after an edit. Network figures are checked as the
+  world changes, demand ones on each final, profits on each final and as each game hour turns.
 - **Tiered** (each tier a step): **Cities served** 2, 10, 25, 100 (regions, the Cities tab's rows, with a
   built station where a running line stops and at least 1,000 transit trips a day of any kind of line, T-4049, T-4536; so known once demand is final); **Trips per day** 1M, 10M, 100M, 300M, 1B (the All cities row's
   train trips a day); **Busiest station** 500k, 1M, 2M, 5M boardings a day at one station complex;
@@ -1151,6 +1157,13 @@ keeps what it had and earns no more.
 [architecture.md](architecture.md) "Saves"]
 
 ### The panel and its cards
+
+- [T-7332] The panel stays open through the checks. Here, on the start menu and in Community,
+  `ui/saveRun.tsx` shows a spinner and “Loading...” under the choice after 150 ms, then the reason
+  if it fails. Closing the panel or
+  Community, or going Back in Community, cancels the choice. Only the newest choice
+  can begin a write or open a game. Writes queue, so a copy already being written can finish
+  without opening. Messages during play avoid advising a reload that could lose edits.
 
 - The floppy disk button left of the gear, or the top bar's Autosave off notice, opens a centred
   panel over a dimmed page, closed by Esc, its close button or a click outside.
@@ -1475,7 +1488,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   when its game has points there, valued at their sum there. Twelve cards a page, each a shared schematic painted
   small with its title in bold and the player's name after it in grey, their flag after the name, smaller (12 x 9 px) to match it (a share from before titles shows the name alone, in bold, the flag after it at 16 x 12),
   its biggest city in the place, points, lines and stations (the game's own counts,
-  bus and ferry included, as the saves list shows them). A card opens the drawing to pan and zoom, with the
+  bus and ferry included, as the saves list shows them). On opening a card, the counts end with the release
+  the network was shared from, using the saves menu's version tag. For shares without a recorded release,
+  the date last shared gives the series (v0.3 or v0.4). A card opens the drawing to pan and zoom, with the
   **Calculate trips** tick and View (both when the sharer let others open a copy), Copy link, Report and the heart.
 - **Search** (T-3224): a box at the right end of the tabs' row (on a phone, beside the place picker), placeholder
   "Search", shown only when `/noritetsu/config` says `trainworldCommunitySearch`. Sent as the list's `q` once typing
@@ -1701,7 +1716,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   - **Per-station eligible upgrades and bulk actions**: one row per upgrade type (`Terminal`, `Parking lot`, `Waiting
     room`, `Passing tracks`) with at least one eligible or existing station on the line, sharing `upgradeEligibility.ts`
     with `StationUpgrades.tsx` (plain bus stops render no button and plain bus lines omit the section; ferry ports show
-    `Waiting room` only; BRT stations show built-in `Waiting room` and legacy removable `Parking lot` only; one-track,
+    `Waiting room` only; bus stations show built-in `Waiting room` and legacy removable `Parking lot` only; one-track,
     non-double-track, and two-platforms-a-way passing restrictions match the station panel; loop closing stops are
     blank and deduplicated). Each row's sticky left cell holds **Build all** (**Build at ends** for `Terminal`, building at the line's end stations; showing immediate total price when built
     stations are included) and **Remove all** buttons; both confirm via `ask.value` by default (`Shift+click` skips
@@ -1719,6 +1734,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   that, 10 s at most), and a game only on the account is a card with a cloud (hover "On your
   account"); a click downloads it into a new slot and opens it. A backup opened from the list waits
   as a file does (`pending-load`) and opens in a new slot.
+  If listing takes over three seconds, the menu shows a loading message until the cards arrive
+  or storage reports an error [T-7332]. It stays on the menu even if the list arrives empty.
   With no saved game and no game played here before (a first visit) it opens straight on the new
   game sheet [T-1441, T-1612]. When browser storage keeps failing to list the saved games (four tries
   over about two seconds, as a slot's read at startup), the menu opens on New game with the grey line

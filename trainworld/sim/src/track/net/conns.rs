@@ -347,9 +347,12 @@ impl Network {
             return None;
         }
         if let Some(r) = carries_on {
-            let join_side = (ranks.port_count[pn] == 1).then(|| self.end_join(p.end[pn]).side()).flatten();
+            // Load-only: lock an old save's side-joined single to its saved side during the load pair repair.
+            let join_side = (ranks.port_count[pn] == 1)
+                .then(|| self.old_side_joins.iter().find(|&&(c, _)| c == p.end[pn]).map(|&(_, left)| left))
+                .flatten();
             let high_pos = match join_side {
-                Some(side) => (side == Side::Left) == (p.side[pn] == 1),
+                Some(left) => left == (p.side[pn] == 1),
                 None => p.rank[pn] > p.rank[r],
             };
             let auto_w0 = if high_pos { cw.saturating_sub(cn) } else { 0 };
@@ -457,12 +460,11 @@ impl Network {
 
     /// T-6111 / T-6146 / T-6150 (R13, I6): stored pairs in sorted `pairs` at `p` that break R13:
     /// - where `pair_window` is a branch (a narrower piece beside a continuing wider piece): their
-    ///   meetings must be 1-to-1 except for a linked fan, and in within-port `pos` order (a counted Left/Right join must meet
-    ///   its join's track);
+    ///   meetings must be 1-to-1 except for a linked fan, and in within-port `pos` order;
     /// - where `pair_window` allows a fan (equal counts or a taper): their meetings must form a fan (no two cross in
     ///   within-port `pos` order, and no meeting joins two tracks that each meet another track of the other piece).
-    /// For each broken piece pair, picks the window holding the most stored meetings (ties to Auto's window; locked for
-    /// a single's counted Left/Right join) and returns the stored pairs outside it (plus merges at a taper), sorted and deduped.
+    /// For each broken piece pair, picks the window holding the most stored meetings (ties to Auto's window) and
+    /// returns the stored pairs outside it (plus merges at a taper), sorted and deduped.
     pub fn off_track_in(&self, p: &Ports, ends: &[EndAt], pairs: &[(u32, u32)]) -> Vec<(u32, u32)> {
         if p.n < 2 {
             return vec![];
@@ -1133,6 +1135,116 @@ impl Network {
         Some(Conversion { edges, conns })
     }
 
+    /// T-7360: before legacy end easing (`store_missing_ends`), at a 3-port split where one double meets two
+    /// one-way singles on the opposite side and each single can run onto a distinct track of the double, store
+    /// end ids and those two 1-to-1 pairs so the double keeps its spacing and each single eases onto its own track.
+    pub(crate) fn store_split_pairs(&mut self) -> bool {
+        let mut any = false;
+        for n in 0..self.node_count() as u32 {
+            if !self.node_ok(n) || self.port_count(n) != 3 || !self.conns_at(n).is_empty() {
+                continue;
+            }
+            let p = self.ports_at(n);
+            let ends = self.node_ends(n);
+            if ends.len() != 4 || ends.iter().any(|x| x.at.id != 0 || x.at.loose || x.at.linked) {
+                continue;
+            }
+            let s0_ports: Vec<usize> = (0..3).filter(|&k| p.side[k] == 0).collect();
+            let s1_ports: Vec<usize> = (0..3).filter(|&k| p.side[k] == 1).collect();
+            let (pd, ps0, ps1) = match (s0_ports.as_slice(), s1_ports.as_slice()) {
+                (&[d], &[a, b]) | (&[a, b], &[d]) => (d, a, b),
+                _ => continue,
+            };
+            let (d_edge, d_w) = (p.end[pd] >> 1, (p.end[pd] & 1) as usize);
+            let (s0_edge, s1_edge) = (p.end[ps0] >> 1, p.end[ps1] >> 1);
+            if d_edge == s0_edge || d_edge == s1_edge || s0_edge == s1_edge {
+                continue;
+            }
+            if !self.edge_ok(d_edge)
+                || !self.edge_ok(s0_edge)
+                || !self.edge_ok(s1_edge)
+                || self.edge_kind[d_edge as usize].is_busway()
+                || self.edge_kind[s0_edge as usize].is_busway()
+                || self.edge_kind[s1_edge as usize].is_busway()
+                || self.edge_tracks[d_edge as usize] != 2
+                || self.edge_tracks[s0_edge as usize] != 1
+                || self.edge_tracks[s1_edge as usize] != 1
+            {
+                continue;
+            }
+            let Some(&s0) = ends.iter().find(|x| x.at.port as usize == ps0) else { continue };
+            let Some(&s1) = ends.iter().find(|x| x.at.port as usize == ps1) else { continue };
+            let (w0, w1) = (self.edge_way(s0.edge), self.edge_way(s1.edge));
+            if !matches!(w0, 1 | 2) || !matches!(w1, 1 | 2) {
+                continue;
+            }
+            let ways = self.slot_ways(d_edge);
+            if ways.len() != 2 {
+                continue;
+            }
+            let only_slot = |s: NodeEnd, w: u8| -> Option<usize> {
+                let leaves = (w == 1) == (s.w == 0);
+                let mut found = None;
+                for (slot, &sw) in ways.iter().enumerate() {
+                    if crate::track::ways::fits_single(leaves, d_w, sw) {
+                        if found.is_some() {
+                            return None;
+                        }
+                        found = Some(slot);
+                    }
+                }
+                found
+            };
+            let (Some(slot0), Some(slot1)) = (only_slot(s0, w0), only_slot(s1, w1)) else { continue };
+            if slot0 == slot1 {
+                continue;
+            }
+            let id_d0 = self.next_end;
+            let id_d1 = self.next_end + 1;
+            let id_s0 = self.next_end + 2;
+            let id_s1 = self.next_end + 3;
+            self.next_end += 4;
+            let d_ids = [id_d0, id_d1];
+            {
+                let recs = self.edge_recs[d_edge as usize].recs_mut();
+                recs[0].end[d_w] = id_d0;
+                recs[1].end[d_w] = id_d1;
+            }
+            self.edge_recs[s0.edge as usize].recs_mut()[s0.slot].end[s0.w] = id_s0;
+            self.edge_recs[s1.edge as usize].recs_mut()[s1.slot].end[s1.w] = id_s1;
+            for e in [d_edge, s0.edge, s1.edge] {
+                self.note_ends(e);
+                self.touch.edges.push(e);
+            }
+            self.touch_node(n);
+            let mut conns = vec![pair(id_s0, d_ids[slot0]), pair(id_s1, d_ids[slot1])];
+            conns.sort_unstable();
+            self.set_conns(n, conns);
+            self.split_pair_ends.push((n, id_s0));
+            self.split_pair_ends.push((n, id_s1));
+            any = true;
+        }
+        any
+    }
+
+    /// T-7360: mark single ends paired by `store_split_pairs` as `Join::Link` after load repairs finish, so
+    /// switching a converted single back to "Use automatic way" keeps its paired track's one-way direction.
+    pub(crate) fn link_split_pairs(&mut self) -> bool {
+        let mut any = false;
+        for (n, id) in std::mem::take(&mut self.split_pair_ends) {
+            if !self.node_ok(n) {
+                continue;
+            }
+            if let Some(x) = self.node_ends(n).into_iter().find(|x| x.at.id == id && self.edge_tracks[x.edge as usize] == 1 && !x.at.loose && !x.at.linked) {
+                self.edge_recs[x.edge as usize].set_join(x.w, Join::Link);
+                self.touch.edges.push(x.edge);
+                self.touch_node(n);
+                any = true;
+            }
+        }
+        any
+    }
+
     pub(crate) fn adjacent_pick(at: usize, second: Option<usize>) -> Option<usize> {
         second.filter(|&i| at.abs_diff(i) == 1)
     }
@@ -1429,17 +1541,42 @@ impl Network {
         self.conns_at(n).iter().copied().filter(|(a, b)| at.get(a) == Some(&n) && at.get(b) == Some(&n)).collect()
     }
 
+    /// T-4067 / T-7326: the track ends across node `n` from track `slot` of edge end `c` (`edge << 1 | end`) that `n`
+    /// pairs it with, as `(edge << 1 | end, slot)`, from the records alone (`n` may be a blueprint node on `c >> 1`).
+    pub fn linked_ends_at(&self, n: u32, c: u32, slot: usize) -> Vec<(u32, usize)> {
+        let (e, w) = (c >> 1, (c & 1) as usize);
+        let Some(key) = self.edge_ok(e).then(|| self.edge_recs[e as usize].recs().get(slot).map(|t| t.key)).flatten() else { return vec![] };
+        let id = self.end_id_at(n, e, key, w);
+        let p = &self.ports_at(n);
+        let Some(mine) = p.find(e, w as u32) else { return vec![] };
+        let mut out: Vec<(u32, usize)> = if id != 0 {
+            let others: Vec<u32> = self.conns_at(n).iter().filter_map(|&(a, b)| (a == id).then_some(b).or((b == id).then_some(a))).collect();
+            // (across the node: a pair between ends of one side, which no move runs through, is no partner)
+            self.node_ends(n)
+                .into_iter()
+                .filter(|x| others.contains(&x.at.id) && p.side[x.at.port as usize] != p.side[mine])
+                .map(|x| (x.edge << 1 | x.w as u32, x.slot))
+                .collect()
+        } else {
+            vec![]
+        };
+        if self.host_at(n, e).is_some() {
+            let opp = e << 1 | (1 - w as u32);
+            if !out.contains(&(opp, slot)) {
+                out.push((opp, slot));
+            }
+        }
+        out
+    }
+
     /// T-4067: the track ends across the node from track `slot` of edge end `c` (`edge << 1 | end`) that its node pairs it
     /// with, as (their edge end, slot), from the records alone.
     pub fn linked_ends(&self, c: u32, slot: usize) -> Vec<(u32, usize)> {
-        let (e, w) = (c >> 1, (c & 1) as usize);
-        let Some(id) = self.edge_ok(e).then(|| self.edge_recs[e as usize].recs().get(slot).map_or(0, |t| t.end[w])).filter(|&i| i != 0) else { return vec![] };
-        let n = self.end_node(e, w as u32);
-        let p = &self.ports_at(n);
-        let Some(mine) = p.find(e, w as u32) else { return vec![] };
-        let others: Vec<u32> = self.conns_at(n).iter().filter_map(|&(a, b)| (a == id).then_some(b).or((b == id).then_some(a))).collect();
-        // (across the node: a pair between ends of one side, which no move runs through, is no partner)
-        self.node_ends(n).into_iter().filter(|x| others.contains(&x.at.id) && p.side[x.at.port as usize] != p.side[mine]).map(|x| (x.edge << 1 | x.w as u32, x.slot)).collect()
+        let (e, w) = (c >> 1, c & 1);
+        if !self.edge_ok(e) {
+            return vec![];
+        }
+        self.linked_ends_at(self.end_node(e, w), c, slot)
     }
 
     /// The piece across plain joint `node` from piece `e` (T-244, T-1964): only `e` and one other piece end there, one on
@@ -1567,11 +1704,11 @@ impl Network {
     /// T-5169: whether track `slot` of piece `e` (its end `end`, 0 a, 1 b) connects to any track across the node there
     /// (`connector`). False at a dead end, a loose end, or a track with no saved partner across a converted node.
     pub fn has_track_partner(&self, e: u32, end: usize, slot: usize) -> bool {
-        self.with_track_links(e, end, slot, false, |ends, mine, linked| (0..ends.len()).any(|y| linked(mine, y)))
+        self.with_track_links(e, end, slot, SkipXo::None, |ends, mine, linked| (0..ends.len()).any(|y| linked(mine, y)))
     }
 
     fn with_track_links<T: Default>(
-        &self, e: u32, end: usize, slot: usize, skip_xo: bool,
+        &self, e: u32, end: usize, slot: usize, skip_xo: SkipXo<'_>,
         read: impl FnOnce(&[NodeEnd], usize, &dyn Fn(usize, usize) -> bool) -> T,
     ) -> T {
         if !self.edge_ok(e) || slot >= self.edge_recs[e as usize].recs().len() {
@@ -1589,7 +1726,7 @@ impl Network {
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
         let connect = self.connector(n, &p, &at, true);
         read(&ends, mine, &|a, b| {
-            !(skip_xo && ends[b].edge != e && self.is_crossover_single(ends[b].edge)) && connect(a, b)
+            !(ends[b].edge != e && skip_xo.skips(self, ends[b].edge)) && connect(a, b)
         })
     }
 
@@ -1597,12 +1734,12 @@ impl Network {
         if !self.edge_ok(e) || self.platform_len(self.end_node(e, end as u32)) > 0 {
             return vec![];
         }
-        self.with_track_links(e, end, slot, true, |ends, mine, linked| {
+        self.with_track_links(e, end, slot, SkipXo::All, |ends, mine, linked| {
             ends.iter().enumerate().filter(|(y, _)| linked(mine, *y)).map(|(_, x)| (x.edge, x.w, x.slot)).collect()
         })
     }
 
-    fn track_partner_inner(&self, e: u32, end: usize, slot: usize, skip_xo: bool) -> Option<(u32, usize, usize)> {
+    fn track_partner_inner(&self, e: u32, end: usize, slot: usize, skip_xo: SkipXo<'_>) -> Option<(u32, usize, usize)> {
         self.with_track_links(e, end, slot, skip_xo, |ends, mine, linked| {
             let mut partners = (0..ends.len()).filter(|&y| linked(mine, y));
             let other = partners.next()?;
@@ -1622,13 +1759,28 @@ impl Network {
     /// mutual partner on the opposite side, read from the node's saved track-to-track connections (or `Auto`'s rule where
     /// an end has no id). Does not stop at a station at the node (`track_on` does).
     pub fn track_partner(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
-        self.track_partner_inner(e, end, slot, false)
+        self.track_partner_inner(e, end, slot, SkipXo::None)
     }
 
     /// Like `track_partner`, ignoring crossover singles (`is_crossover_single`) at the node, so a turnback walk
     /// starting at a station node uses the same pairing as `track_on_past_crossover`.
     pub(in crate::track) fn track_partner_past_crossover(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
-        self.track_partner_inner(e, end, slot, true)
+        self.track_partner_inner(e, end, slot, SkipXo::All)
+    }
+
+    /// Like `track_on`, ignoring only the crossover singles in `gone`.
+    pub(super) fn track_on_skip(&self, e: u32, end: usize, slot: usize, gone: &[u32]) -> Option<(u32, usize, usize)> {
+        if gone.is_empty() {
+            return self.track_on(e, end, slot);
+        }
+        if !self.edge_ok(e) {
+            return None;
+        }
+        let n = self.end_node(e, end as u32);
+        if !self.node_ok(n) || self.platform_len(n) > 0 {
+            return None;
+        }
+        self.track_partner_inner(e, end, slot, SkipXo::Only(gone))
     }
 
     /// T-6080 / T-6188 (R68): the one partner across `(e, end, slot)` that a newly laid stroke `run` carries a way from,
@@ -1716,7 +1868,7 @@ impl Network {
         if !self.node_ok(n) || self.platform_len(n) > 0 {
             return None;
         }
-        self.track_partner_inner(e, end, slot, false)
+        self.track_partner_inner(e, end, slot, SkipXo::None)
     }
 
     /// T-5169: `track_on` ignoring crossover singles (`is_crossover_single`) at the node, so crossover placement and
@@ -1729,7 +1881,7 @@ impl Network {
         if !self.node_ok(n) || self.platform_len(n) > 0 {
             return None;
         }
-        self.track_partner_inner(e, end, slot, true)
+        self.track_partner_inner(e, end, slot, SkipXo::All)
     }
 
     /// A track ending beside a continuing track doesn't split the bundle.
@@ -1737,6 +1889,23 @@ impl Network {
         let mut pieces = (0..self.edge_recs[e as usize].recs().len())
             .filter_map(|slot| self.track_on_past_crossover(e, end, slot).map(|t| t.0));
         pieces.next().is_some_and(|first| pieces.any(|p| p != first))
+    }
+}
+
+#[derive(Clone, Copy)]
+enum SkipXo<'a> {
+    None,
+    All,
+    Only(&'a [u32]),
+}
+
+impl SkipXo<'_> {
+    fn skips(self, net: &Network, e: u32) -> bool {
+        match self {
+            SkipXo::None => false,
+            SkipXo::All => net.is_crossover_single(e),
+            SkipXo::Only(list) => list.contains(&e),
+        }
     }
 }
 

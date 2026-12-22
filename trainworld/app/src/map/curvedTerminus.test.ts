@@ -171,8 +171,8 @@ checked++;
   assert(e1 && !e1.thru && e1.walkIn?.[0] === 0 && e1.walkOut?.[0] === 0, "terminalEnds marks end with no walk as thru=false");
   // Two arriving trips on run 0 close together: first takes own (60 m overhang), second takes other (35 m overhang)
   const cur = new Float32Array([
-    0, 0, 120, 120,   // run 0 trip 0
-    0, 10, 130, 130,  // run 0 trip 1 (hits other platform)
+    0, 0, 120, NaN,   // run 0 trip 0
+    0, 10, 130, NaN,  // run 0 trip 1 (hits other platform)
   ]);
   const bays = assignBays(cur, 0, null, ends, () => ({ arrive: 60, at: () => 20 }));
   assert(Math.abs(endClear(bays[3], 160) - (80 - 60)) < 1e-6, "own bay overhang capped at 60 m walk");
@@ -200,7 +200,7 @@ checked++;
     meta: new Float32Array([0, 2, 100, 100]),
     phases: new Float32Array([0, 0, 1, 0, 100, 100, 0, 0]),
   } as unknown as NetworkBuffers;
-  const at = tripAt(sn, 0, 0, 99, 200, 0, undefined, 0, 0, [0, -21, 0, -21], 0);
+  const at = tripAt(sn, 0, 0, 99, 200, undefined, [0, -21, 0, -21], 0);
   assert(at !== null, "tripAt near stop");
   // d = 99 m -> d-5 = 94 (on row, side = 2 m), d+5 = 104 (on walk, side = 0, already at railY):
   // single-step chord-end shift (matching GPU `shiftAt`) reduces the 11.3° raw skew (|dy/dx|=0.2) to < 0.3°.

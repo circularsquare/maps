@@ -99,7 +99,8 @@ export async function saveRefusal(src: { bytes: Uint8Array; cities?: string[] } 
     const stored = "key" in src ? await readStored(src.key) : null;
     const bytes = "bytes" in src ? src.bytes : stored?.bytes;
     if (!bytes) return null;
-    const { header } = await decodeSave(bytes);
-    return memoryRefusal(zonesOf(header, "bytes" in src ? src.cities : stored?.cities), soft);
+    const cities = "bytes" in src ? src.cities : stored?.cities;
+    const header = cities?.length ? null : (await decodeSave(bytes)).header;
+    return memoryRefusal(zonesOf(header, cities), soft);
   } catch { return null; }
 }

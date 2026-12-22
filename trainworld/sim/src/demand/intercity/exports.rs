@@ -19,7 +19,9 @@ impl IntercityApi {
     /// T-409: the same market with no network yet, sharing this one's data, for a network of its
     /// own: one per cluster the market reaches.
     pub fn beside(&self) -> IntercityApi {
-        IntercityApi::on(self.m.clone())
+        let mut a = IntercityApi::on(self.m.clone());
+        a.chunk = self.chunk;
+        a
     }
     pub fn set_complexes(&mut self, complex: &[u32]) {
         self.complex_in = complex.to_vec();
@@ -75,21 +77,6 @@ impl IntercityApi {
             None => catch_ll.iter().map(|&v| v as f32).collect(),
         };
         self.bus_in = (catch_n.to_vec(), xy);
-    }
-    /// T-780: zone pairs sampled in chunks of `MARKET_CHUNK` trips (`solved_pairs`), or every pair
-    /// solved; the next network sets its pairs up again.
-    pub fn set_sampled(&mut self, on: bool) {
-        self.set_chunk(if on { MARKET_CHUNK } else { 0. });
-    }
-    /// T-2641: with sampled pairs, the chunk grows with the trip's distance and far place pairs are
-    /// dealt over both places' zones; the next network sets its pairs up again.
-    pub fn set_far_chunks(&mut self, on: bool) {
-        if on != self.far_chunks {
-            self.displace_pairs();
-            self.far_chunks = on;
-            self.svc = None;
-            self.served.clear();
-        }
     }
     /// T-1735: from the next `set_network` on, only the pairs with an end in a window of zones:
     /// those with a station marked in `st_mask` (one byte per station that call takes) in an access
@@ -171,7 +158,7 @@ impl IntercityApi {
         };
         let net = DemandApi::period_net(svc, q);
         let mut g = build_graph(&net, &p);
-        put_fares(&mut g, &self.fare_curve, &self.fare_zones, &self.fare_km, &self.fare_mul, &self.base_mul, &self.base_at, self.base.fare_min, self.fare_per_km, self.base.fare_w);
+        put_fares(&mut g, &self.fare_curve, &self.fare_zones, &self.fare_km, &self.fare_mul, &self.base_mul, &self.base_at, self.base.fare_min, self.fare_per_km, self.base.fare_w, self.fare_limit);
         let no_crowding = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &no_crowding);
         let (mut fac, mut uniform) = (no_crowding, true);
@@ -220,12 +207,13 @@ impl IntercityApi {
     /// Period `q`'s longer trips, commute legs, everyday legs across a zone line and their walking legs with no
     /// rail: what this composition's `Period` holds that needs no network.
     fn trip_bases(&self, q: usize) -> [f64; 4] {
-        let (e_trips, e_walk_base) = self.m.everyday.iter().fold((0f64, 0f64), |(t, w), e| {
-            let legs = e.trips as f64 * (OUTWARD[e.kind as usize][q] + RETURN[e.kind as usize][q]) as f64;
-            (t + legs, w + legs * e.walk as f64)
+        let (e_trips, e_walk_base) = self.m.e_base.iter().enumerate().fold((0f64, 0f64), |(t, w), (k, b)| {
+            let share = (OUTWARD[k][q] + RETURN[k][q]) as f64;
+            (t + b.0 * share, w + b.1 * share)
         });
         [self.m.cw.daily * SHARES[q] as f64, self.m.cw.commuters * (TO_WORK[q] + TO_HOME[q]) as f64, e_trips, e_walk_base]
     }
+    #[cfg(test)]
     pub(super) fn set_chunk(&mut self, chunk: f64) {
         if chunk != self.chunk {
             self.displace_pairs();
@@ -372,6 +360,13 @@ impl IntercityApi {
         }
         Ok(())
     }
+    pub fn set_fare_limit(&mut self, usd: f32, usd_per_km: f32) {
+        let limit = Some((usd, usd_per_km));
+        if self.fare_limit != limit {
+            self.fare_limit = limit;
+            self.per.iter_mut().for_each(|p| *p = None);
+        }
+    }
     pub fn set_fare_curve(&mut self, knots: &[f32]) -> Result<(), String> {
         check_fare_curve(knots)?;
         if !same_bits(knots, &self.fare_curve) {
@@ -511,14 +506,9 @@ impl IntercityApi {
             vec![s.round as f64, s.trips + s.c_trips + s.e_trips, s.rail + s.c_rail + s.e_rail, s.e_walk, s.ms, self.m.cw.place_pairs as f64, c.segs_over_seats as f64, c.max_load_of_crush as f64, c.p50 as f64, c.p90 as f64, s.rail_d.d, s.rail_d.d_km, s.rail_d.km]
         })
     }
-    /// The regional layer's parts in period `q` (T-276): trips and rail trips of the longer trips,
-    /// then legs and rail legs of the commutes between zones, then (T-1175) legs, rail legs and
-    /// walking legs of the everyday outings across a zone line, and their walking legs with no
-    /// rail (the same on any network).
-    ///
-    /// Then (T-1229) the same four for each everyday purpose, `KIND_COUNT` blocks in `everyday`
-    /// kind order (legs, rail legs, walking legs, walking legs with no rail), which add up to the
-    /// first four.
+    /// The regional layer's totals in period `q`, one row a purpose (docs/zones.md "Totals by purpose"): the commutes
+    /// between zones, the everyday outings across a zone line, then the longer trips. No way is 0 in every row:
+    /// `corridor_mode` and `everyday_place_legs` count those trips.
     pub fn part_summary(&self, q: usize) -> Vec<f64> {
         self.per(q).map_or(vec![], |s| self.part_summary_on(q, Some(s)))
     }
@@ -542,46 +532,24 @@ impl IntercityApi {
 }
 impl IntercityApi {
     fn part_summary_on(&self, q: usize, s: Option<&Period>) -> Vec<f64> {
-        let [trips, c_trips, e_trips, e_walk_base] = s.map_or_else(|| self.trip_bases(q), |s| [s.trips, s.c_trips, s.e_trips, s.e_walk_base]);
-        let (rail, c_rail, e_rail, e_walk) = s.map_or((0., 0., 0., e_walk_base), |s| (s.rail, s.c_rail, s.e_rail, s.e_walk));
-        let mut out = vec![trips, rail, c_trips, c_rail, e_trips, e_rail, e_walk, e_walk_base];
-        let by = self.everyday_by_place(q, s);
-        for k in 0..KIND_COUNT {
-            let mut f = [0f64; 4];
-            for p in 0..self.m.places.len() {
-                let b = &by[3 * (p * KIND_COUNT + k)..][..3];
-                let base = self.m.e_base[p * KIND_COUNT + k].1 * (OUTWARD[k][q] + RETURN[k][q]) as f64;
-                f[0] += b[0];
-                f[1] += b[1];
-                f[2] += b[2];
-                f[3] += base;
-            }
-            out.extend(f);
-        }
-        out
-    }
-    /// T-1229: the everyday outings across a zone line by home place and purpose in period `q` (`s`, or none:
-    /// no rail, T-4192): per place (market order), per `everyday` kind, legs, rail legs and walking legs (the
-    /// walkers rail takes already out).
-    pub(super) fn everyday_by_place(&self, q: usize, s: Option<&Period>) -> Vec<f64> {
-        let np = self.m.places.len();
-        let mut out = vec![0f64; 3 * np * KIND_COUNT];
-        for (i, &(n, w)) in self.m.e_base.iter().enumerate() {
-            let k = i % KIND_COUNT;
+        let [trips, c_trips, ..] = self.trip_bases(q);
+        let mut rows = [[0f64; 4]; KIND_COUNT + 2];
+        rows[WORK][0] = c_trips;
+        rows[LONGER][0] = trips;
+        for (k, &(n, walk)) in self.m.e_base.iter().enumerate() {
             let share = (OUTWARD[k][q] + RETURN[k][q]) as f64;
-            out[3 * i] = n * share;
-            out[3 * i + 2] = w * share;
+            rows[everyday_purpose(k)] = [n * share, 0., walk * share, 0.];
         }
         if let Some(s) = s {
-            self.each_e_rail(s, q, |k, p, rail, lost| {
-                out[3 * (p * KIND_COUNT + k) + 1] += rail;
-                out[3 * (p * KIND_COUNT + k) + 2] -= lost;
+            rows[WORK][1] = s.c_rail;
+            rows[LONGER][1] = s.rail;
+            self.each_e_rail(s, q, |k, rail, lost| {
+                let row = &mut rows[everyday_purpose(k)];
+                row[1] += rail;
+                row[2] = (row[2] - lost).max(0.);
             });
         }
-        for w in out.iter_mut().skip(2).step_by(3) {
-            *w = w.max(0.);
-        }
-        out
+        rows.concat()
     }
 }
 #[wasm_bindgen]

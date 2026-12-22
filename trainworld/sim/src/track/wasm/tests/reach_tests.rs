@@ -79,7 +79,7 @@ fn t6315_click_short_of_a_loose_end_places_an_end_station() {
         assert_eq!(a.add_station_as(3, e, x, 0.0, 200, "End".into(), scenes::TEMPLATE_SIDE, 2, pointer_x, 0.0), 0, "{}", a.issues());
         let n = a.nodes_info().chunks(10).find(|c| c[7] > 0.0).unwrap()[0] as u32;
         let (home, mid) = a.w.net.anchor_of(n).unwrap();
-        let (_, end, covered) = a.w.net.loose_end_reached(home, mid, &a.w.net.anchor_keys(n, home), 104.0).unwrap();
+        let (_, end, covered) = a.w.net.loose_end_reached(home, mid, &a.w.net.anchor_keys(n, home), 104.0, false).unwrap();
         assert!(a.w.net.node_x[end as usize].abs() < 0.001 && (covered - 103.0).abs() < 0.001);
         if first == 3000.0 {
             assert!(((preview[4] + preview[6]) / 2.0 - mid).abs() < 0.001, "{preview:?} vs {mid}");
@@ -186,7 +186,7 @@ fn t6340_built_automatic_crossover_moves_charged_as_new() {
         let mut b = api_rich();
         assert!(b.load(&a.save()));
         // The game restores owned cars separately from the network, from the save header.
-        b.set_fleet(a.fleet());
+        b.set_fleets(&a.fleets());
         b
     }
     let (mut twin, n, _, l) = terminus_line(true);
@@ -202,7 +202,7 @@ fn t6340_built_automatic_crossover_moves_charged_as_new() {
     let mut count = 0;
     // Finalizing buys cars and builds both ends. Only the crossover near End moves.
     for xo in planned.into_iter().filter(|&xo| twin.w.net.edge_built[xo as usize]) {
-        let value = twin.w.net.crossover_built_value(xo);
+        let value = twin.w.net.crossover_built_parts(xo).0;
         total += value;
         count += 1;
         if twin.crossover_spot(xo)[0] < 1000.0 {
@@ -237,7 +237,7 @@ fn t6340_built_automatic_crossover_moves_charged_as_new() {
 }
 
 #[test]
-fn t6340_short_room_squishes_then_names_the_station() {
+fn t7198_short_room_lengthens_and_breaks_the_line() {
     let (mut a, n, _, l) = terminus_line(true);
     a.finalize_line_crossovers(l);
     let least = geom::s_len(TRACK_PITCH_M, S_LEAST_V);
@@ -246,6 +246,7 @@ fn t6340_short_room_squishes_then_names_the_station() {
     let x = 343.0 + 2.0 * draw::PLAT_TURNOUT_CLEAR + room + 50.0;
     let e = edge_under(&a, x, 0.0);
     assert_eq!(a.add_station_as(3, e, x, 0.0, 100, "Near".into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.set_station_props(n, 340, "End".into()), 0, "{}", a.issues());
     let before = a.line_crossovers(l);
     let xo = *before.iter().min_by(|&&p, &&q| a.crossover_spot(p)[0].total_cmp(&a.crossover_spot(q)[0])).unwrap();
@@ -253,15 +254,10 @@ fn t6340_short_room_squishes_then_names_the_station() {
     let span = (net.node_x[net.edge_a[xo as usize] as usize] - net.node_x[net.edge_b[xo as usize] as usize]).abs();
     assert!(a.is_auto_turnback(xo) && net.edge_built[xo as usize]);
     assert!((least..full).contains(&span), "{least} <= {span} < {full}");
-    let cash = a.cash();
-    let spots = crossover_spots(&a, l);
-    assert_ne!(a.set_station_props(n, 380, "End".into()), 0);
-    assert_eq!(a.issue_kinds(), format!("NoRoomForCrossovers:{l}:{n}:{n}"));
-    assert_eq!(a.cash(), cash);
-    assert_eq!(a.w.net.platform_len(n), 340);
-    assert_eq!(a.line_crossovers(l), before);
-    assert_eq!(crossover_spots(&a, l), spots);
-    assert!(a.runs_join(l));
+    assert_eq!(a.set_station_props(n, 380, "End".into()), 0, "{}", a.issues());
+    assert_eq!(a.w.net.platform_len(n), 380);
+    assert!(a.line_broken(l) && a.w.net.line_path(l).is_empty());
+    assert_eq!(a.undo(), 1, "lengthening a built station is final");
 }
 
 fn crossover_spots(a: &TrackApi, l: u32) -> Vec<[f64; 2]> {
@@ -464,7 +460,7 @@ fn t6932_short_crossover_room_refusal_names_stations() {
     let mut ld = a.w.net.line_data(l).unwrap();
     ld.runs = crate::track::runs::autofill(&a.w.net, &ld.runs, &[st_a, st_b, st_c], false, None);
     assert!(crate::track::wasm::platforms::settle_edit(&a.w.net, l, &mut ld, false));
-    let inp = CycleInput::of(&a.w.net, l, &ld, false).expect("cycle input");
+    let inp = CycleInput::of(&a.w.net, l, &ld, crate::track::net::View::Planned).expect("cycle input");
     assert!(a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()).is_none(), "room gate drops short crossover");
     let relaxed = a.w.net.propose_cycle(&inp.runs(), &mut Candidates { any_room: true, ..Candidates::default() }).expect("any_room closes");
     assert!(relaxed.laid.iter().any(|c| c.short), "relaxed cycle lays a short candidate");
@@ -522,7 +518,7 @@ fn t6934_platform_filled_part_offers_no_through_crossover() {
     assert_eq!(a.line_stops(l), vec![st_a, st_c]);
 
     // Lengthen B to 400 m: room either side is 21 m (>= tight ~19.6 m, so the old gate passed it), while
-    // `xo_room` (minus `AGGRESSIVE_PLAT_CLEAR` at both ends) is 18 m (< `xo_least`).
+    // `xo_room` (minus `Fit::Tight`'s platform clearance at both ends) is 18 m (< `xo_least`).
     assert_eq!(a.set_station_props(st_b, 400, "B".into()), 0, "{}", a.issues());
     let e_mid = edge_under(&a, 344.0, 0.0);
     let tight = geom::s_len(TRACK_PITCH_M, geom::curve_speed(crate::track::params::MIN_RADIUS));
@@ -547,7 +543,7 @@ fn t6934_platform_filled_part_offers_no_through_crossover() {
     let mut ld = a.w.net.line_data(l).unwrap();
     ld.runs = crate::track::runs::autofill(&a.w.net, &ld.runs, &[st_a, st_b, st_c], false, None);
     assert!(crate::track::wasm::platforms::settle_edit(&a.w.net, l, &mut ld, false));
-    let inp = CycleInput::of(&a.w.net, l, &ld, false).expect("cycle input");
+    let inp = CycleInput::of(&a.w.net, l, &ld, crate::track::net::View::Planned).expect("cycle input");
     assert!(
         a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()).is_none(),
         "strict propose_cycle must return no proposal on platform-filled piece {e_mid}"
@@ -724,4 +720,615 @@ fn t6485_one_track_of_each_double_ending_together() {
     }
     assert_eq!(on_e0, vec![0], "expected inner (left) track of lower double e0");
     assert_eq!(on_e1, vec![1], "expected inner (right) track of upper double e1");
+}
+
+fn t7329_scene_at(xo_a: f64, xo_b: f64, mid_x: f64) -> (TrackApi, u32, u32, u32) {
+    let mut s = scenes::straight(2, 2400.0, &[(200.0, "A"), (1800.0, "B")]);
+    draw_xo(&mut s.a, xo_a, -2.0, xo_b, 2.0);
+    draw_xo(&mut s.a, 1620.0, 2.0, 1700.0, -2.0);
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[s.stations[0], s.stations[1]], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
+    assert!(s.a.w.svc.lines[l as usize].running && !s.a.line_broken(l));
+    let xo = s.a.line_crossovers(l).into_iter().find(|&c| s.a.crossover_spot(c)[0] < 1000.0).expect("built crossover near A");
+    assert!(s.a.w.net.edge_built[xo as usize]);
+    let e = edge_under(&s.a, mid_x, 0.0);
+    assert_eq!(s.a.add_station_as(3, e, mid_x, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, mid_x, 0.0), 0, "{}", s.a.issues());
+    let mid = s.a.last_stations()[0];
+    assert!(!s.a.w.net.station_built(mid));
+    (s.a, mid, xo, l)
+}
+
+fn assert_no_xo_in(a: &TrackApi, lo: f64, hi: f64) {
+    let net = &a.w.net;
+    for e in live_edges(a) {
+        if net.is_crossover_single(e) {
+            let xa = net.node_x[net.edge_a[e as usize] as usize];
+            let xb = net.node_x[net.edge_b[e as usize] as usize];
+            assert!(!(lo..=hi).contains(&xa) && !(lo..=hi).contains(&xb), "crossover {e} has end inside [{lo}, {hi}]: ({xa}, {xb})");
+        }
+    }
+}
+
+fn assert_prices_agree(a: &mut TrackApi, tag: &str) -> f64 {
+    let quote = a.blueprint_quote();
+    let rows_sum: f64 = quote[1..].chunks(7).map(|r| r[6]).sum();
+    let pieces_sum: f64 = a.blueprint_piece_costs().chunks(5).filter(|r| r[4] > 0.5).map(|r| r[3]).sum();
+    let cash0 = a.cash();
+    assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+    let left = a.blueprint_cost();
+    assert!((quote[0] - left).abs() < 1e-6, "{tag}: off={} left={left}", quote[0]);
+    let charged = cash0 - a.cash();
+    let infra = charged - a.last_trains;
+    assert!((rows_sum - charged).abs() < 1e-6, "{tag}: rows_sum={rows_sum} charged={charged}");
+    assert!((pieces_sum - infra).abs() < 1e-6, "{tag}: pieces_sum={pieces_sum} infra={infra} (charged={charged}, trains={})", a.last_trains);
+    charged
+}
+
+fn assert_disabled_price(xo_a: f64, xo_b: f64, waited: bool) {
+    let (mut a, mid, _, _) = t7329_scene_at(xo_a, xo_b, 520.0);
+    assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "{}", a.issues());
+    let before = a.blueprint_cost();
+    assert_eq!(a.add_route(&[free(0.0, 5000.0), free(2000.0, 5000.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let route = a.blueprint_cost() - before;
+    let mut off = a.route_pieces.clone();
+    if waited {
+        off.push(live_edges(&a).into_iter().find(|&e| a.is_blueprint_turnback(e)).expect("waiting crossover"));
+    }
+    assert_eq!(a.set_blueprint_off(&off, &[], true), 0, "{}", a.issues());
+    let quote = a.blueprint_quote();
+    if !waited {
+        let station = |rows: Vec<f64>| rows.chunks_exact(5).find(|r| r[0] == 1.0 && r[1] == mid as f64).unwrap()[3];
+        let replacement = station(a.blueprint_piece_costs()) - station(a.w.net.blueprint_piece_costs());
+        let old = a.blueprint_cost() - quote[1..].chunks_exact(7).map(|r| r[6]).sum::<f64>();
+        assert!(replacement > 0.0 && (route - old - replacement).abs() < 1e-6, "route={route} old={old} replacement={replacement}");
+        assert!((quote[0] - route).abs() < 1e-6, "off={} route={route}", quote[0]);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let left = a.blueprint_cost();
+    assert!((quote[0] - left).abs() < 1e-6, "waited={waited} off={} left={left}", quote[0]);
+    let all_off = a.blueprint_quote();
+    assert_eq!(all_off.len(), 1);
+    assert!((all_off[0] - left).abs() < 1e-6, "waited={waited} all_off={all_off:?} left={left}");
+}
+
+#[test]
+fn t7329_blueprint_lengthen_leaves_built_crossover_until_construct() {
+    // Both setups: (1) xo between A and Mid (no waited bp xo), (2) xo beyond Mid (with waited bp xo).
+    for (xo_a, xo_b, tag) in [(360.0, 440.0, "no_waited"), (620.0, 700.0, "with_waited")] {
+        assert_disabled_price(xo_a, xo_b, tag == "with_waited");
+        let (mut a, mid, xo, l) = t7329_scene_at(xo_a, xo_b, 520.0);
+        if tag == "with_waited" {
+            assert!(live_edges(&a).into_iter().any(|e| a.is_blueprint_turnback(e)), "with_waited must have a waited blueprint crossover");
+        }
+        let cash0 = a.cash();
+        let path0 = a.w.net.line_path(l).to_vec();
+        let rt0 = a.w.svc.lines[l as usize].round_trip[0];
+        assert_eq!(a.platform_cost(&[mid], 340), 0.0, "{tag}");
+        // Rename does no route search.
+        let _ = crate::track::scans::take();
+        assert_eq!(a.set_station_props(mid, 80, "Mid Renamed".into()), 0, "{tag}: {}", a.issues());
+        assert_eq!(crate::track::scans::take()[crate::track::scans::Scan::RouteCycle as usize], 0, "{tag}: rename searched");
+        assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "{tag}: {}", a.issues());
+        assert_eq!(a.cash(), cash0, "{tag}");
+        assert!(a.w.net.edge_ok(xo) && a.w.net.edge_built[xo as usize], "{tag}");
+        assert_eq!(a.w.net.line_path(l), path0.as_slice(), "{tag}");
+        assert!((a.w.svc.lines[l as usize].round_trip[0] - rt0).abs() < 1e-6, "{tag}");
+        assert!(a.w.svc.lines[l as usize].running && !a.line_broken(l), "{tag}");
+        let cover_len: f64 = a.w.net.platform_cover(mid).iter().map(|c| c.to - c.from).sum();
+        assert!((cover_len - 340.0).abs() < 1e-3, "{tag}: cover_len={cover_len}");
+
+        assert_eq!(a.undo(), 0, "{tag}: {}", a.issues());
+        assert_eq!(a.w.net.platform_len(mid), 80, "{tag}");
+        assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "{tag}: {}", a.issues());
+
+        let charged = assert_prices_agree(&mut a, tag);
+        assert!(charged > 0.0, "{tag}");
+        assert_no_xo_in(&a, 350.0, 690.0);
+        assert!(a.w.svc.lines[l as usize].running && !a.line_broken(l), "{tag}");
+        let new_xo = a.line_crossovers(l).into_iter().find(|&c| a.crossover_spot(c)[0] < 1000.0).expect("replacement crossover");
+        assert!(a.w.net.edge_built[new_xo as usize], "{tag}");
+    }
+
+    // Station alone: quote == charge == built-first twin's construct + lengthen.
+    let (mut a, mid, _, l) = t7329_scene_at(360.0, 440.0, 520.0);
+    let (mut twin, twin_mid, _, _) = t7329_scene_at(360.0, 440.0, 520.0);
+    let twin_cash0 = twin.cash();
+    assert_eq!(twin.construct(&[], &[twin_mid]), 0, "{}", twin.issues());
+    assert_eq!(twin.set_station_props(twin_mid, 340, "Mid".into()), 0, "{}", twin.issues());
+    let twin_total = twin_cash0 - twin.cash();
+
+    assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "{}", a.issues());
+    let quote = a.construct_cost(&[], &[mid]).unwrap();
+    let cash0 = a.cash();
+    assert_eq!(a.construct(&[], &[mid]), 0, "{}", a.issues());
+    let charged = cash0 - a.cash();
+    assert!((quote - charged).abs() < 1e-6, "quote={quote} charged={charged}");
+    assert!((charged - twin_total).abs() < 1e-6, "charged={charged} twin_total={twin_total}");
+    assert_no_xo_in(&a, 350.0, 690.0);
+    assert!(a.w.svc.lines[l as usize].running && !a.line_broken(l));
+
+    // Kept refusals: placing a new station over a built crossover, and lengthening with auto crossovers off.
+    let (mut b, mid_b, _, _) = t7329_scene_at(360.0, 440.0, 520.0);
+    auto_off(&mut b);
+    assert_ne!(b.set_station_props(mid_b, 340, "Mid".into()), 0);
+    assert_eq!(meets_of(&b.issue_kinds()), "Junction");
+    let mut c = scenes::straight(2, 2400.0, &[(200.0, "A"), (1800.0, "B")]);
+    draw_xo(&mut c.a, 360.0, -2.0, 440.0, 2.0);
+    assert_eq!(c.a.construct_all(), 0, "{}", c.a.issues());
+    let e_place = edge_under(&c.a, 520.0, 0.0);
+    assert_ne!(c.a.add_station_as(3, e_place, 520.0, 0.0, 340, "Over".into(), scenes::TEMPLATE_SIDE, 2, 520.0, 0.0), 0);
+    assert_eq!(meets_of(&c.a.issue_kinds()), "Junction");
+}
+
+#[test]
+fn t7329_island_blueprint_lengthen_over_built_crossover() {
+    let make = || {
+        let mut s = scenes::straight(2, 2400.0, &[(200.0, "A"), (2200.0, "B")]);
+        draw_xo(&mut s.a, 860.0, -2.0, 940.0, 2.0);
+        draw_xo(&mut s.a, 1920.0, 2.0, 2000.0, -2.0);
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+        let l = s.a.new_line_id();
+        assert_eq!(s.a.set_line_with_trains(l, &[s.stations[0], s.stations[1]], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
+        let mut a = s.a;
+        let rails_before = a.rail_polylines();
+        let e = edge_under(&a, 1020.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 1020.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_ISLAND, 2, 1020.0, 0.0), 0, "{}", a.issues());
+        let mid = a.last_stations()[0];
+        (a, mid, l, rails_before)
+    };
+    let (mut a, mid, l, rails_before) = make();
+    assert_eq!(a.rail_polylines(), rails_before, "placing blueprint island did not move built track");
+    let cash0 = a.cash();
+    assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "island lengthen over built crossover: {}", a.issues());
+    assert_eq!(a.cash(), cash0);
+    assert_eq!(a.rail_polylines(), rails_before, "lengthening blueprint island did not move built track");
+    assert!(a.w.svc.lines[l as usize].running && !a.line_broken(l));
+    // One undo restores length; re-apply then Construct alone matches quote and built-first twin rails.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.platform_len(mid), 80);
+    assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "{}", a.issues());
+    let quote = a.construct_cost(&[], &[mid]).unwrap();
+    let cash_c = a.cash();
+    assert_eq!(a.construct(&[], &[mid]), 0, "{}", a.issues());
+    let charged = cash_c - a.cash();
+    assert!((quote - charged).abs() < 1e-6, "quote={quote} charged={charged}");
+    assert_no_xo_in(&a, 850.0, 1190.0);
+    assert_ne!(a.rail_polylines(), rails_before, "Construct lays the island spread");
+    assert!(a.w.svc.lines[l as usize].running && !a.line_broken(l));
+
+    // Twin built first, then lengthened: same station spread pushes (shift magnitude) and clear crossover.
+    let (mut twin, tmid, _, _) = make();
+    assert_eq!(twin.construct(&[], &[tmid]), 0, "{}", twin.issues());
+    assert_eq!(twin.set_station_props(tmid, 340, "Mid".into()), 0, "{}", twin.issues());
+    let (ea, sa) = a.w.net.anchor_of(mid).unwrap();
+    let (et, st) = twin.w.net.anchor_of(tmid).unwrap();
+    let off_a = a.w.net.slot_offs_at(ea, sa);
+    let off_t = twin.w.net.slot_offs_at(et, st);
+    assert_eq!(off_a.len(), off_t.len());
+    for (x, y) in off_a.iter().zip(&off_t) {
+        assert!((x - y).abs() < 1e-3, "island spread offs differ: {off_a:?} vs {off_t:?}");
+    }
+}
+
+fn draw_xo_on(a: &mut TrackApi, e: u32, x0: f64, y0: f64, x1: f64, y1: f64) {
+    a.set_route_join(&[x0, y0, x1, y1]);
+    assert_eq!(a.add_route(&[[2.0, e as f64, x0, y0, 0.0], [2.0, e as f64, x1, y1, 0.0]].concat(), &[], 1, false), 0, "{}", a.issues());
+}
+
+#[test]
+fn t7329_island_quad_and_beside_crossover() {
+    let make_quad = |xo_on_pair2: bool| {
+        let mut a = api_rich();
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(2400.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e1 = a.route_pieces[0];
+        let k = a.w.net.k_at(0.0);
+        let y2 = 9.0 * k;
+        a.set_route_beside(e1, e1);
+        assert_eq!(a.add_route(&[free(0.0, y2), free(2400.0, y2)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e2 = a.route_pieces[0];
+        let y2 = a.w.net.node_y[a.w.net.edge_a[e2 as usize] as usize];
+        a.set_route_beside(u32::MAX, u32::MAX);
+        if xo_on_pair2 {
+            draw_xo_on(&mut a, e2, 860.0, y2 - 2.0 * k, 940.0, y2 + 2.0 * k);
+        } else {
+            draw_xo(&mut a, 860.0, -2.0 * k, 940.0, 2.0 * k);
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let e = edge_under(&a, 1020.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 1020.0, 0.0, 80, "Isl".into(), scenes::TEMPLATE_ISLAND, 2, 1020.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        (a, st, y2)
+    };
+    // (a) Crossover on pair 1-2: lengthening blueprint island passes it, holds pair 3-4 until Construct, then pushes pair 3-4.
+    let (mut a, st, y2) = make_quad(false);
+    let rails0 = a.rail_polylines();
+    assert_eq!(a.set_station_props(st, 340, "Isl".into()), 0, "quad island over own xo: {}", a.issues());
+    assert_eq!(a.rail_polylines(), rails0, "built tracks stay put at click");
+    let e2_pre = edge_under(&a, 1020.0, y2);
+    let planned_pushes = a.w.net.compute_station_spread(st, crate::track::net::SpreadAsk { planned: true, ..Default::default() }).1.expect("planned spread");
+    assert!(planned_pushes.iter().any(|p| p.piece == e2_pre && p.d.abs() > 0.1), "planned spread must include pair 3-4");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_no_xo_in(&a, 850.0, 1190.0);
+    let e2 = edge_under(&a, 1020.0, y2);
+    let k2 = a.w.net.edge_recs[e2 as usize].recs()[0].key;
+    assert!(a.pushed_at(e2, k2, 1020.0).abs() > 0.1, "pair beside pushed after Construct");
+
+    // (b) Crossover ONLY on tracks 3-4 beside the island: Construct won't clear it, so click refuses as on master.
+    let (mut b, stb, _) = make_quad(true);
+    assert_ne!(b.set_station_props(stb, 340, "Isl".into()), 0, "crossover on beside pair must refuse at click");
+    assert!(b.issue_kinds().contains("NoRoomToSpread"), "{}", b.issue_kinds());
+}
+
+#[test]
+fn t7329_island_facing_partner_and_curve() {
+    // (a) Side platform blueprint lengthened over a built crossover, then gains a facing partner on parallel track.
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(2400.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e1 = a.route_pieces[0];
+    let k = a.w.net.k_at(0.0);
+    let y2 = 14.0 * k;
+    a.set_route_beside(e1, e1);
+    assert_eq!(a.add_route(&[free(0.0, y2), free(2400.0, y2)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e2_init = a.route_pieces[0];
+    let y2 = a.w.net.node_y[a.w.net.edge_a[e2_init as usize] as usize];
+    a.set_route_beside(u32::MAX, u32::MAX);
+    draw_xo(&mut a, 860.0, -2.0 * k, 940.0, 2.0 * k);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let rails0 = a.rail_polylines();
+    let e = edge_under(&a, 1020.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 1020.0, 0.0, 80, "Side".into(), scenes::TEMPLATE_SIDE, 2, 1020.0, 0.0), 0, "{}", a.issues());
+    let s1 = a.last_stations()[0];
+    assert_eq!(a.set_station_props(s1, 340, "Side".into()), 0, "{}", a.issues());
+    let e2 = edge_under(&a, 1020.0, y2);
+    assert_eq!(a.add_station_as(3, e2, 1020.0, y2, 80, "Partner".into(), scenes::TEMPLATE_SIDE, 2, 1020.0, y2), 0, "{}", a.issues());
+    assert_eq!(a.rail_polylines(), rails0, "built tracks stay put after gaining facing partner");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_no_xo_in(&a, 850.0, 1190.0);
+
+    // (b) Island over a built crossover on a curve.
+    let mut c = api_rich();
+    assert_eq!(c.add_route(&[free(0.0, 0.0), free(2400.0, 1200.0)].concat(), &[1200.0, 0.0, 1200.0, 0.0], 2, false), 0, "{}", c.issues());
+    let ce = c.route_pieces[0];
+    let len = c.w.net.edge_len[ce as usize];
+    let (x0, y0, th0) = crate::track::geom::pos_at(c.w.net.edge_pieces(ce), len * 0.42);
+    let (x1, y1, th1) = crate::track::geom::pos_at(c.w.net.edge_pieces(ce), len * 0.42 + 80.0);
+    let (mx, my, _) = crate::track::geom::pos_at(c.w.net.edge_pieces(ce), len * 0.42 + 160.0);
+    let ck = c.w.net.k_at(y0);
+    draw_xo_on(&mut c, ce, x0 + (-th0.sin()) * 2.0 * ck, y0 + th0.cos() * 2.0 * ck, x1 - (-th1.sin()) * 2.0 * ck, y1 - th1.cos() * 2.0 * ck);
+    assert_eq!(c.construct_all(), 0, "{}", c.issues());
+    let c_rails0 = c.rail_polylines();
+    let me = edge_under(&c, mx, my);
+    assert_eq!(c.add_station_as(3, me, mx, my, 80, "CurveIsl".into(), scenes::TEMPLATE_ISLAND, 2, mx, my), 0, "{}", c.issues());
+    let cmid = c.last_stations()[0];
+    assert_eq!(c.set_station_props(cmid, 340, "CurveIsl".into()), 0, "curve island lengthen: {}", c.issues());
+    assert_eq!(c.rail_polylines(), c_rails0, "curve built tracks stay put at click");
+    let c_quote = c.construct_cost(&[], &[cmid]).unwrap();
+    let c_cash0 = c.cash();
+    assert_eq!(c.construct_all(), 0, "curve island construct: {}", c.issues());
+    let c_charged = c_cash0 - c.cash();
+    assert!((c_quote - c_charged).abs() < 1e-6, "curve quote={c_quote} charged={c_charged}");
+}
+
+#[test]
+fn t7329_prices_joined_passage_and_scissors() {
+    // 1. Joined blueprint station across two parallel doubles (one stop node covers a built crossover).
+    for with_xo in [false, true] {
+        let mut a = api_rich();
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(2400.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e1 = a.route_pieces[0];
+        let k = a.w.net.k_at(0.0);
+        let y2 = 14.0 * k;
+        a.set_route_beside(e1, e1);
+        assert_eq!(a.add_route(&[free(0.0, y2), free(2400.0, y2)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e2 = a.route_pieces[0];
+        let y2 = a.w.net.node_y[a.w.net.edge_a[e2 as usize] as usize];
+        a.set_route_beside(u32::MAX, u32::MAX);
+        assert_eq!(a.add_station_as(3, e1, 200.0, 0.0, 100, "A".into(), scenes::TEMPLATE_SIDE, 2, 200.0, 0.0), 0, "{}", a.issues());
+        let sa = a.last_stations()[0];
+        assert_eq!(a.add_station_as(3, e1, 1800.0, 0.0, 100, "B".into(), scenes::TEMPLATE_SIDE, 2, 1800.0, 0.0), 0, "{}", a.issues());
+        let sb = a.last_stations()[0];
+        if with_xo {
+            draw_xo(&mut a, 860.0, -2.0 * k, 940.0, 2.0 * k);
+        }
+        draw_xo(&mut a, 1620.0, 2.0 * k, 1700.0, -2.0 * k);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[sa, sb], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L".into()), 0, "{}", a.issues());
+        let e_lo = edge_under(&a, 1020.0, 0.0);
+        assert_eq!(a.add_station_as(3, e_lo, 1020.0, 0.0, 80, "Join".into(), scenes::TEMPLATE_SIDE, 2, 1020.0, 0.0), 0, "with_xo={with_xo} lo: {}", a.issues());
+        let s_lo = a.last_stations()[0];
+        let e_hi = edge_under(&a, 1020.0, y2);
+        assert_eq!(a.add_station_as(3, e_hi, 1020.0, y2, 80, "Join".into(), scenes::TEMPLATE_SIDE, 2, 1020.0, y2), 0, "with_xo={with_xo} hi (y2={y2}): {}", a.issues());
+        let s_hi = a.last_stations()[0];
+        assert_eq!(a.w.net.station_of(s_lo), a.w.net.station_of(s_hi), "joined station");
+        assert_eq!(a.set_station_props(s_lo, 340, "Join".into()), 0, "with_xo={with_xo} lengthen: {}", a.issues());
+        assert_prices_agree(&mut a, if with_xo { "joined_with_xo" } else { "joined_no_xo" });
+    }
+
+    // 2. Passage-linked blueprint station over a built crossover.
+    let (mut p, pmid, _, _) = t7329_scene_at(360.0, 440.0, 520.0);
+    let pk = p.w.net.k_at(0.0);
+    assert_eq!(p.add_route(&[free(400.0, 120.0 * pk), free(1000.0, 120.0 * pk)].concat(), &[], 2, false), 0, "{}", p.issues());
+    let pe = p.route_pieces[0];
+    assert_eq!(p.add_station_as(3, pe, 520.0, 120.0 * pk, 80, "Near".into(), scenes::TEMPLATE_SIDE, 2, 520.0, 120.0 * pk), 0, "{}", p.issues());
+    let near = p.last_stations()[0];
+    assert_eq!(p.construct(&[pe], &[near]), 0, "{}", p.issues());
+    assert_eq!(p.link_stations(pmid, near), 0, "{}", p.issues());
+    assert_eq!(p.set_station_props(pmid, 340, "Mid".into()), 0, "{}", p.issues());
+    assert_prices_agree(&mut p, "passage");
+
+    // 3. Two crossovers sharing a joint (Terminal scissors) in the way.
+    let (mut s, end_st, _, sl) = terminus_line(false);
+    assert_eq!(s.set_station_upgrade(&[end_st], crate::track::upgrades::TERMINAL, true), 0, "{}", s.issues());
+    assert!(s.line_crossovers(sl).len() >= 3);
+    let s_edges: Vec<u32> = live_edges(&s).into_iter().filter(|&e| !s.w.net.edge_built[e as usize]).collect();
+    let other_st = s.line_stops(sl)[0];
+    assert_eq!(s.construct(&s_edges, &[other_st]), 0, "{}", s.issues());
+    assert_eq!(s.set_station_props(end_st, 340, "End".into()), 0, "{}", s.issues());
+    assert!(s.w.net.crossovers_in_way(end_st).len() >= 2, "scissors has >=2 built crossovers in way");
+    assert_prices_agree(&mut s, "scissors");
+
+    // 4. Two blueprint stations reaching the same built crossover: paid once.
+    let (mut t, m1, _, _) = t7329_scene_at(620.0, 700.0, 520.0);
+    let e2 = edge_under(&t, 800.0, 0.0);
+    assert_eq!(t.add_station_as(3, e2, 800.0, 0.0, 80, "Mid2".into(), scenes::TEMPLATE_SIDE, 2, 800.0, 0.0), 0, "{}", t.issues());
+    let m2 = t.last_stations()[0];
+    assert_eq!(t.set_station_props(m1, 240, "Mid".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_station_props(m2, 240, "Mid2".into()), 0, "{}", t.issues());
+    assert_prices_agree(&mut t, "two_stations_one_xo");
+
+    // 5. Two close blueprint stations over two crossovers (folded from t7329_two_close_blueprint_stations_over_two_crossovers).
+    let mut s = scenes::straight(2, 2400.0, &[(300.0, "A"), (1800.0, "B")]);
+    let (st_a, st_b) = (s.stations[0], s.stations[1]);
+    draw_xo(&mut s.a, 400.0, -2.0, 480.0, 2.0);
+    draw_xo(&mut s.a, 1620.0, 2.0, 1700.0, -2.0);
+    let unbuilt_edges: Vec<u32> = (0..s.a.w.net.edge_count() as u32)
+        .filter(|&e| s.a.w.net.edge_ok(e) && !s.a.w.net.edge_built[e as usize])
+        .collect();
+    assert_eq!(s.a.construct(&unbuilt_edges, &[st_b]), 0, "{}", s.a.issues());
+    assert!(!s.a.w.net.station_built(st_a) && s.a.w.net.station_built(st_b));
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[st_a, st_b], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
+    draw_xo(&mut s.a, 610.0, -2.0, 690.0, 2.0);
+    let xo2_edges: Vec<u32> = (0..s.a.w.net.edge_count() as u32)
+        .filter(|&e| s.a.w.net.edge_ok(e) && !s.a.w.net.edge_built[e as usize])
+        .collect();
+    assert_eq!(s.a.construct(&xo2_edges, &[]), 0, "{}", s.a.issues());
+    let e2 = edge_under(&s.a, 790.0, 0.0);
+    assert_eq!(s.a.add_station_as(3, e2, 790.0, 0.0, 80, "M2".into(), scenes::TEMPLATE_SIDE, 2, 790.0, 0.0), 0, "{}", s.a.issues());
+    let m2 = s.a.last_stations()[0];
+    assert_eq!(s.a.set_station_props(st_a, 400, "A".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_station_props(m2, 400, "M2".into()), 0, "{}", s.a.issues());
+    assert!(s.a.line_crossovers(l).iter().any(|&c| s.a.crossover_spot(c)[0] < 500.0), "L should start on xo1");
+    assert!(st_a < m2, "clears run in node id order");
+    assert!(!s.a.w.net.crossovers_in_way(st_a).is_empty() && !s.a.w.net.crossovers_in_way(m2).is_empty());
+
+    assert_prices_agree(&mut s.a, "terminus_then_mid");
+    assert!(s.a.runs_join(l) && !s.a.line_broken(l), "line broke on Construct");
+    assert!(
+        s.a.line_crossovers(l).iter().any(|&c| {
+            let x = s.a.crossover_spot(c)[0];
+            s.a.w.net.edge_built[c as usize] && (500.0..590.0).contains(&x)
+        }),
+        "expected built replacement crossover in 500..590"
+    );
+    assert_no_xo_in(&s.a, 100.0, 500.0);
+    assert_no_xo_in(&s.a, 590.0, 990.0);
+}
+
+#[test]
+fn t7329_reload_two_way_and_twice_and_between_ends() {
+    // 1. After a reload: built automatic crossover (`is_auto_turnback`) with far side two-way; Construct straight away vs after save/load.
+    let make_tw = || {
+        let (mut a, _, _, l) = terminus_line(true);
+        a.finalize_line_crossovers(l);
+        let xo = a.line_crossovers(l).into_iter().find(|&c| a.crossover_spot(c)[0] < 500.0).expect("auto xo near End");
+        assert!(a.is_auto_turnback(xo) && a.w.net.edge_built[xo as usize], "must be a built automatic crossover");
+        let sx = a.crossover_spot(xo)[0];
+        let mid_x = sx + 120.0;
+        let far_x = mid_x + 260.0;
+        let far = edge_under(&a, far_x, 0.0);
+        assert_eq!(a.set_tracks_way(&[far, far], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+        let me = edge_under(&a, mid_x, 0.0);
+        assert_eq!(a.add_station_as(3, me, mid_x, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, mid_x, 0.0), 0, "{}", a.issues());
+        let mid = a.last_stations()[0];
+        assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "{}", a.issues());
+        (a, far_x, l)
+    };
+    let (mut direct, far_x, dl) = make_tw();
+    let dc0 = direct.cash();
+    assert_eq!(direct.construct_all(), 0, "{}", direct.issues());
+    let d_charge = dc0 - direct.cash();
+    let d_ways = direct.w.net.slot_ways(edge_under(&direct, far_x, 0.0));
+
+    let (orig, _, _) = make_tw();
+    let mut loaded = api_rich();
+    assert!(loaded.load(&orig.save()));
+    loaded.set_fleets(&orig.fleets());
+    let lc0 = loaded.cash();
+    assert_eq!(loaded.construct_all(), 0, "{}", loaded.issues());
+    let l_charge = lc0 - loaded.cash();
+    let l_ways = loaded.w.net.slot_ways(edge_under(&loaded, far_x, 0.0));
+    assert_eq!(d_ways, l_ways, "track directions match after reload");
+    assert!((d_charge - l_charge).abs() < 1e-6, "charge matches after reload: {d_charge} vs {l_charge}");
+    assert!(direct.w.svc.lines[dl as usize].running && loaded.w.svc.lines[dl as usize].running);
+
+    // 1b. reconstruct_turnback_record uses platforms_on_strict: Mid on one side of xo reaching onto a two-way
+    // piece on the other side (ending at a joint before any station) must not put that piece in buffer_ways.
+    let mut r = api_rich();
+    assert_eq!(r.add_route(&[free(0.0, 0.0), free(400.0, 0.0)].concat(), &[], 2, false), 0, "{}", r.issues());
+    assert_eq!(r.add_route(&[free(400.0, 0.0), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", r.issues());
+    let rxo = draw_xo(&mut r, 500.0, -2.0, 580.0, 2.0);
+    assert_eq!(r.construct_all(), 0, "{}", r.issues());
+    let other = edge_under(&r, 450.0, 0.0);
+    assert_eq!(r.set_tracks_way(&[other, other], &[0, 1], &[3, 3]), 0, "{}", r.issues());
+    let east_e = edge_under(&r, 650.0, 0.0);
+    assert_eq!(r.add_station_as(3, east_e, 650.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 650.0, 0.0), 0, "{}", r.issues());
+    let rmid = r.last_stations()[0];
+    assert_eq!(r.set_station_props(rmid, 340, "Mid".into()), 0, "{}", r.issues());
+    assert!(!r.w.net.platforms_on(other, 0.0).is_empty(), "non-strict walk reaches onto other side");
+    assert!(r.w.net.platforms_on_strict(other, 0.0).is_empty(), "strict walk stops at built crossover");
+    let rec = r.reconstruct_turnback_record(rxo);
+    assert!(!rec.buffer_ways.iter().any(|&(e, _, _, _)| e == other), "buffer_ways must not name far two-way piece: {:?}", rec.buffer_ways);
+
+    // 2. Lengthened twice with a second crossover further out: both stand until Construct, then Construct moves both.
+    let mut s = scenes::straight(2, 2400.0, &[(200.0, "A"), (1800.0, "B")]);
+    let xo1 = draw_xo(&mut s.a, 480.0, -2.0, 560.0, 2.0);
+    let xo2 = draw_xo(&mut s.a, 380.0, -2.0, 460.0, 2.0);
+    draw_xo(&mut s.a, 1620.0, 2.0, 1700.0, -2.0);
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    let l2 = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l2, &[s.stations[0], s.stations[1]], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L2".into()), 0, "{}", s.a.issues());
+    let e = edge_under(&s.a, 620.0, 0.0);
+    assert_eq!(s.a.add_station_as(3, e, 620.0, 0.0, 80, "Twice".into(), scenes::TEMPLATE_SIDE, 2, 620.0, 0.0), 0, "{}", s.a.issues());
+    let tw = s.a.last_stations()[0];
+    assert_eq!(s.a.set_station_props(tw, 240, "Twice".into()), 0, "{}", s.a.issues());
+    assert!(s.a.w.net.edge_ok(xo1) && s.a.w.net.edge_ok(xo2), "both crossovers still stand after first lengthen");
+    assert_eq!(s.a.set_station_props(tw, 400, "Twice".into()), 0, "{}", s.a.issues());
+    assert!(s.a.w.net.edge_ok(xo1) && s.a.w.net.edge_ok(xo2), "both crossovers still stand before Construct");
+    assert_prices_agree(&mut s.a, "twice");
+    assert_no_xo_in(&s.a, 420.0, 820.0);
+
+    // 3. Between the ends of a long high-speed crossover: blueprint station resting between its ends constructs,
+    // while placing a new station there is still refused.
+    let mut h = api_rich();
+    h.set_route_kind(1);
+    assert_eq!(h.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", h.issues());
+    draw_xo(&mut h, 600.0, -2.0, 1100.0, 2.0);
+    assert_eq!(h.construct_all(), 0, "{}", h.issues());
+    let host = edge_under(&h, 850.0, 0.0);
+    assert_ne!(h.add_station_as(3, host, 850.0, 0.0, 80, "NewBetween".into(), scenes::TEMPLATE_SIDE, 2, 850.0, 0.0), 0);
+    assert!(h.issue_kinds().contains("PlatformCrossing"), "{}", h.issue_kinds());
+    let mut h2 = api_rich();
+    h2.set_route_kind(1);
+    assert_eq!(h2.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", h2.issues());
+    let h_xo = draw_xo(&mut h2, 160.0, -2.0, 560.0, 2.0);
+    assert_eq!(h2.construct_all(), 0, "{}", h2.issues());
+    let end_e = edge_under(&h2, 50.0, 0.0);
+    assert_eq!(h2.add_station_as(3, end_e, 40.0, 0.0, 80, "EndH".into(), scenes::TEMPLATE_SIDE, 2, 40.0, 0.0), 0, "{}", h2.issues());
+    let eh = h2.last_stations()[0];
+    // E31 slides the middle past x=160 onto the crossover host piece [160, 560]; crossover stands until Construct.
+    assert_eq!(h2.set_station_props(eh, 400, "EndH".into()), 0, "{}", h2.issues());
+    assert!(h2.w.net.node_x[eh as usize] > 160.0 && h2.w.net.node_x[eh as usize] < 560.0);
+    assert!(h2.w.net.edge_ok(h_xo) && h2.w.net.edge_built[h_xo as usize], "HSR crossover stands before Construct");
+    assert_eq!(h2.construct_all(), 0, "{}", h2.issues());
+    assert_no_xo_in(&h2, 0.0, 410.0);
+}
+
+#[test]
+fn t7329_end_station_no_room_and_node_station() {
+    // 1. End station (E31): blueprint end station lengthened past built crossover keeps its end; planned line routes before & after Construct.
+    let (mut a, end_st, _, l) = terminus_line(false);
+    // Construct track + Other + crossover, leaving End in blueprint.
+    let end_edges: Vec<u32> = live_edges(&a).into_iter().filter(|&e| !a.w.net.edge_built[e as usize]).collect();
+    let other_st = a.line_stops(l)[0];
+    assert_eq!(a.construct(&end_edges, &[other_st]), 0, "{}", a.issues());
+    assert!(!a.w.net.station_built(end_st));
+    let xos0 = a.line_crossovers(l);
+    assert!(xos0.iter().any(|&c| a.w.net.edge_built[c as usize] && a.crossover_spot(c)[0] < 350.0));
+    let cash0 = a.cash();
+    assert_eq!(a.set_station_props(end_st, 400, "End".into()), 0, "{}", a.issues());
+    assert_eq!(a.cash(), cash0);
+    assert!((a.w.net.node_x[end_st as usize] - 203.0).abs() < 0.01, "E31 kept end: x={}", a.w.net.node_x[end_st as usize]);
+    assert!(a.runs_join(l) && !a.line_broken(l), "planned line keeps route before Construct");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.runs_join(l) && !a.line_broken(l), "line keeps route after Construct");
+
+    // 2. No room: running line keeps running until Construct and is broken after it.
+    let mut nr = scenes::straight(2, 700.0, &[(80.0, "A"), (620.0, "B")]);
+    draw_xo(&mut nr.a, 200.0, -2.0, 280.0, 2.0);
+    assert_eq!(nr.a.construct_all(), 0, "{}", nr.a.issues());
+    let nl = nr.a.new_line_id();
+    assert_eq!(nr.a.set_line_with_trains(nl, &[nr.stations[0], nr.stations[1]], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "NR".into()), 0, "{}", nr.a.issues());
+    assert!(nr.a.w.svc.lines[nl as usize].running && !nr.a.line_broken(nl));
+    let ne = edge_under(&nr.a, 350.0, 0.0);
+    assert_eq!(nr.a.add_station_as(3, ne, 350.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 350.0, 0.0), 0, "{}", nr.a.issues());
+    let nmid = nr.a.last_stations()[0];
+    assert_eq!(nr.a.set_station_props(nmid, 400, "Mid".into()), 0, "{}", nr.a.issues());
+    assert!(nr.a.w.svc.lines[nl as usize].running && !nr.a.line_broken(nl), "still running before Construct");
+    assert_eq!(nr.a.construct_all(), 0, "{}", nr.a.issues());
+    assert!(nr.a.line_broken(nl), "broken after Construct when no room for replacement");
+
+    // 3. Station at a node (unbuilt): lengthening over a built crossover works and charges at the click as on master.
+    let mut ns = scenes::straight(2, 2400.0, &[(1800.0, "B")]);
+    draw_xo(&mut ns.a, 200.0, -2.0, 280.0, 2.0);
+    draw_xo(&mut ns.a, 1620.0, 2.0, 1700.0, -2.0);
+    assert_eq!(ns.a.construct_all(), 0, "{}", ns.a.issues());
+    let end_node = ns.a.w.net.edge_a[edge_under(&ns.a, 50.0, 0.0) as usize];
+    crate::track::tests::station(&mut ns.a.w, end_node, 100);
+    if let Some(mut d) = ns.a.w.net.station_data(end_node) {
+        d.built = false;
+        let _ = ns.a.w.apply(crate::track::world::Op::Station { node: end_node, data: Some(d) });
+    }
+    let nl2 = ns.a.new_line_id();
+    assert_eq!(ns.a.set_line_with_trains(nl2, &[ns.stations[0], end_node], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "Node".into()), 0, "{}", ns.a.issues());
+    let nc0 = ns.a.cash();
+    assert!(ns.a.platform_cost(&[end_node], 340) > 0.0, "node station still priced at click");
+    assert_eq!(ns.a.set_station_props(end_node, 340, "NodeSt".into()), 0, "{}", ns.a.issues());
+    assert!(nc0 - ns.a.cash() > 0.0, "node station still charged at click");
+}
+
+#[test]
+fn t7329_beside_station_lengthened_past_neighbor_crossover() {
+    for (tag, s1_x, s1_len, s2_x, facing) in [
+        ("facing", 1020.0, 340, 1020.0, true),
+        ("facing_away", 1020.0, 340, 1020.0, false),
+    ] {
+        // `xo_built = false` leaves the crossover as a blueprint so lengthening s1 drops it at the click
+        // (matching master's state before s2 is placed and lengthened, without pinning s1's spread early).
+        let make = |xo_built: bool| {
+            let mut a = api_rich();
+            assert_eq!(a.add_route(&[free(0.0, 0.0), free(2400.0, 0.0)].concat(), &[], 2, false), 0, "{tag}: {}", a.issues());
+            let e1 = a.route_pieces[0];
+            let k = a.w.net.k_at(0.0);
+            let y2_req = 9.0 * k;
+            a.set_route_beside(e1, e1);
+            assert_eq!(a.add_route(&[free(0.0, y2_req), free(2400.0, y2_req)].concat(), &[], 2, false), 0, "{tag}: {}", a.issues());
+            let e2_init = a.route_pieces[0];
+            let y2 = a.w.net.node_y[a.w.net.edge_a[e2_init as usize] as usize];
+            a.set_route_beside(u32::MAX, u32::MAX);
+            if xo_built {
+                draw_xo(&mut a, 860.0, -2.0 * k, 940.0, 2.0 * k);
+                assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+            } else {
+                assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+                draw_xo(&mut a, 860.0, -2.0 * k, 940.0, 2.0 * k);
+            }
+            let rails0 = a.rail_polylines();
+            let e = edge_under(&a, s1_x, 0.0);
+            let (tpl1, cnt1, py1) = if facing {
+                (scenes::TEMPLATE_SIDE, 2, 0.0)
+            } else {
+                (scenes::TEMPLATE_SINGLE, 1, -5.0 * k)
+            };
+            assert_eq!(a.add_station_as(3, e, s1_x, 0.0, 80, "S1".into(), tpl1, cnt1, s1_x, py1), 0, "{tag}: {}", a.issues());
+            let s1 = a.last_stations()[0];
+            assert_eq!(a.set_station_props(s1, s1_len, "S1".into()), 0, "{tag}: {}", a.issues());
+            let e2 = edge_under(&a, s2_x, y2);
+            let tpl2 = if facing { scenes::TEMPLATE_SIDE } else { scenes::TEMPLATE_ISLAND };
+            assert_eq!(a.add_station_as(3, e2, s2_x, y2, 80, "S2".into(), tpl2, 2, s2_x, y2), 0, "{tag}: {}", a.issues());
+            let s2 = a.last_stations()[0];
+            assert_eq!(a.set_station_props(s2, 340, "S2".into()), 0, "{tag} xo_built={xo_built} lengthen s2: {}", a.issues());
+            if xo_built {
+                assert_eq!(a.rail_polylines(), rails0, "{tag}: built track stays put at click");
+            }
+            assert_eq!(a.construct_all(), 0, "{tag} construct: {}", a.issues());
+            (a, y2)
+        };
+        let (twin, _) = make(false);
+        let (a, y2) = make(true);
+        for y in [0.0, y2] {
+            let ea = edge_under(&a, s2_x, y);
+            let et = edge_under(&twin, s2_x, y);
+            let (sa, _) = a.w.net.project(ea, s2_x, y);
+            let (st, _) = twin.w.net.project(et, s2_x, y);
+            let oa = a.w.net.slot_offs_at(ea, sa);
+            let ot = twin.w.net.slot_offs_at(et, st);
+            assert_eq!(oa.len(), ot.len(), "{tag} y={y}");
+            for (x, z) in oa.iter().zip(&ot) {
+                assert!((x - z).abs() < 1e-3, "{tag} y={y}: {oa:?} vs {ot:?}");
+            }
+        }
+    }
 }

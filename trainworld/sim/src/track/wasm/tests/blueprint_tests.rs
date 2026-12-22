@@ -68,7 +68,9 @@ fn t6362_station_over_built_and_planned_track() {
     // Construct on one piece builds and charges that piece alone.
     let (mut a, stops) = scene(TEMPLATE_SIDE);
     let (av, home, past) = (stops[1], edge_at(&a, 2000.0), edge_at(&a, 2050.0));
-    let past_quote = a.construct_cost(&[past], &[], &[]);
+    let station = a.selection_ground(&[], &[av]);
+    assert_eq!(station, [0.0, 1.0, a.w.net.node_x[av as usize], a.w.net.node_y[av as usize]], "the station alone needs only its water mask");
+    let past_quote = a.construct_cost(&[past], &[]).unwrap();
     assert_eq!(a.construct(&[past], &[]), 0, "{}", a.issues());
     assert!(a.w.net.edge_built[past as usize]);
     assert!(!a.w.net.edge_built[home as usize] && !a.w.net.station_built(av));
@@ -160,9 +162,9 @@ fn t6362_station_over_built_and_planned_track() {
     assert!((j_quote - a.last_charge()).abs() < 1e-8);
     assert!(a.line_running(l));
 
-    // Passing tracks at a station with a mix: no line moves onto a planned track, and Construct all moves the
-    // stopping line onto the outer track once the passing tracks are built.
-    for (build_home, build_past) in [(true, false), (false, true)] {
+    // Passing tracks at a station on built track or a mix: a running line stays off the planned tracks (one not fully
+    // built may take them, T-7404), and Construct all moves the stopping line onto the outer track.
+    for (build_home, build_past) in [(true, false), (false, true), (true, true)] {
         let s = straight(2, 3000.0, &[(300.0, "W 2nd St"), (2700.0, "East")]);
         let mut a = s.a;
         for x in [1100.0, 2030.0] {
@@ -178,14 +180,15 @@ fn t6362_station_over_built_and_planned_track() {
         let mut to_build = vec![edge_at(&a, 300.0)];
         if build_home { to_build.push(home); }
         if build_past { to_build.push(past); }
-        assert_eq!(a.construct(&to_build, &[w2, av, east]), 0, "{}", a.issues());
+        let all = build_home && build_past;
+        // (all of it, with the crossovers the lines turn back on)
+        assert_eq!(if all { a.construct_all() } else { a.construct(&to_build, &[w2, av, east]) }, 0, "{}", a.issues());
+        assert_eq!(a.w.net.line_constructed(stop_l), all);
         assert_eq!(a.add_passing_tracks(&[av]), 0, "home={build_home} past={build_past}: {}", a.issues());
-        for &p in a.w.net.line_path(stop_l) {
-            let e = crate::track::net::path_edge(p);
-            if a.w.net.edge_built[e as usize] {
-                let k = crate::track::net::path_key(p);
-                let slot = a.w.net.edge_recs[e as usize].slot_of(k).unwrap() as usize;
-                assert!(!a.w.net.edge_recs[e as usize].recs()[slot].planned, "home={build_home} past={build_past}: line moved onto planned track on built piece {e}");
+        if all {
+            assert!(a.w.svc.lines[stop_l as usize].running && a.line_running(stop_l));
+            for &p in a.w.net.line_path(stop_l).iter().chain(&a.w.net.back_path(stop_l).unwrap()) {
+                assert!(a.w.net.entry_built(p), "running line moved onto planned track on piece {}", crate::track::net::path_edge(p));
             }
         }
         assert_eq!(a.construct_all(), 0, "home={build_home} past={build_past}: {}", a.issues());
@@ -240,7 +243,7 @@ fn blueprint_construct_run() {
     assert!((total - a.last_charge()).abs() < 1e-8, "quote must include the actual fleet charge");
     assert!(a.blueprint_cost_items().is_empty());
     // Construction plus the trains its busiest schedule needs (T-028).
-    assert_eq!(a.fleet(), a.cars_needed());
+    assert_eq!(a.fleet(), cars_needed(&a.w)[0]);
     assert!((a.fleet() as f64 * CAR_PRICE - trains).abs() < 1e-9);
     // three stations at grade, 75 each (T-1267), 3 km of double track, and the two turnbacks: each a 58.13 m crossover
     // (single track, 0.6 of double's price) and the two junctions at its ends
@@ -362,9 +365,12 @@ fn blueprint_switched_off_is_skipped_saved_and_undone() {
     assert_eq!(a.undo(), 0);
     assert!(a.off_stations().is_empty());
     // Construct builds only what is on, and clears nothing else
-    let quote2: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    let quoted = a.blueprint_quote();
+    let quote2: f64 = quoted[1..].chunks_exact(7).map(|r| r[6]).sum();
     assert!((quote2 - quote).abs() < 1e-8, "the first switch-off left the station on");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let left = a.blueprint_cost();
+    assert!((quoted[0] - left).abs() < 1e-8, "off={} left={left}", quoted[0]);
     assert!((a.last_charge() - quote2).abs() < 1e-6, "charge {} quote {}", a.last_charge(), quote2);
     assert!(a.blueprint_cost_items().is_empty());
     assert!(a.built_cost() > 0.0 && a.blueprint_cost() > 0.0, "the switched off track is still blueprint");
@@ -461,7 +467,7 @@ fn junction_inspector_and_delay_split() {
 #[test]
 fn t6522_train_at_line_end_stands_only_on_built_track() {
     use crate::track::params::CAR_LEN;
-    use crate::track::wasm::test_util::{edge_at, scenes::{piece_near, station_named, straight, TEMPLATE_SIDE}};
+    use crate::track::wasm::test_util::{api_no_auto, draw_xo, edge_at, scenes::{piece_near, station_named, straight, straight_on, TEMPLATE_SIDE}};
 
     let end_shorts = |a: &TrackApi, l: u32| -> (f64, f64) {
         let ls = &a.w.svc.lines[l as usize];
@@ -572,13 +578,13 @@ fn t6522_train_at_line_end_stands_only_on_built_track() {
     // third platform track on the far piece is still planned (so `built_past` is Some and only the carries-on check yields 0).
     // The crossover has a 50 m tail past it and goes in on the two built tracks first; the third track is built
     // up to the joint at 2530 inside the platform and planned from there to the crossover.
-    let mut a = straight(2, 2770.0, &[(500.0, "S0"), (1500.0, "S1")]).a;
+    let mut a = straight_on(api_no_auto(), 2, 2770.0, &[(500.0, "S0"), (1500.0, "S1")]).a;
     for x in [2000.0, 2530.0] {
         assert_eq!(a.add_point(piece_near(&a, x, 0.0), x, 0.0), 0, "{}", a.issues());
     }
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let xo = crate::track::wasm::test_util::draw_xo(&mut a, 2650.0, 2.0, 2720.0, -2.0);
-    assert_eq!(a.construct(&[xo], &[]), 0, "{}", a.issues());
+    let xos = [draw_xo(&mut a, 420.0, -2.0, 350.0, 2.0), draw_xo(&mut a, 2650.0, 2.0, 2720.0, -2.0)];
+    assert_eq!(a.construct(&xos, &[]), 0, "{}", a.issues());
     let (e1, past) = (piece_near(&a, 2300.0, 0.0), piece_near(&a, 2550.0, 0.0));
     assert_eq!(a.add_track(&[e1, past], 1), 0, "{}", a.issues());
     assert_eq!(a.construct(&[piece_near(&a, 2300.0, 0.0)], &[]), 0, "{}", a.issues());

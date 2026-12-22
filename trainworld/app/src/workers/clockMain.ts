@@ -2,6 +2,7 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, kAtY, worldToLocal, WORLD_ANCHOR, toLocal, writeLocal } from "../map/geo";
+import { mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { BUSY_MS } from "../game/busy";
 import { runLag } from "../game/moneyTiming";
@@ -13,20 +14,22 @@ import { terminalEnds } from "../map/terminalBays";
 import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
-import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineRails } from "./protocol";
-import { lineRailsOf, linesById, railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
+import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineRails, TrafficWidths } from "./protocol";
+import { askPlaces, placeFigures, setTrafficWidths, settlePass, type PlacePass } from "./linePlaces";
+import { lineRailsOf, linesById,railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
-import { buildSnapshot, busRow, complexInputs, complexOfNodes, demandState, forgetKeeps, groundK, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
+import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
 import { forgetWorked } from "./clockWorked";
-import { moneyState } from "./clockMoney";
+import { lineDays, moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
 import { checkRows, DiagramIn, localLoads, netForPost, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
 import { sameBytes } from "../same";
-import { anchorSpec, applyRunFactors, cs, frameSpec, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, wallNow, worldXY } from "./clockState";
+import { anchorSpec, applyRunFactors, cs, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncHolidays, wallNow, worldXY } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { stoppedOnLoad } from "./loadStopped";
 
 /** T-867: hours a day in each demand period, which weigh each line's trains a day for its upkeep share
  * (T-3542: `TrackApi.line_upkeep_periods`) */
@@ -75,8 +78,11 @@ const railMerc = new Map<number, PlaneRails>();
 let railStale: Set<number> | null = null;
 /** the rows the rails were last read beside: a piece whose row changed (its tracks, its stations' spreads) reads again */
 let railRows: readonly ClockEdge[] = [];
-/** T-5853: the sim's drawn rows (`line_polylines`) per rail line, re-read for the lines whose row changed in the reads since. */
+/** T-5853: the sim's drawn rows (`line_polylines`) per rail line, re-read for the lines whose row changed in the reads
+ * since, with their places once a layout of these rows is in (`takePlaces`). */
 const lineRails = new Map<number, LineRails>();
+/** the lines `lineRails` was last read beside */
+let railLines: readonly ClockLine[] = [];
 let lineRailsRead = -1;
 /** T-4075: each line's run 0 bends (`bendsOf`), made with its `lineMerc` */
 const lineBends = new Map<number, Float32Array>();
@@ -138,6 +144,8 @@ export function forget(all = false) {
     pathsMoved.clear();
     dropped.clear();
     droppedBack.clear();
+    // (the next read is a whole one; rows kept over a load would keep Traffic's places with them)
+    lineRails.clear();
     pathsAllMoved = true;
     // (the model's list of lines that moved starts again with this: every line is sampled anew anyway)
     cs.api?.take_moved_lines();
@@ -327,11 +335,10 @@ export function previewMarkRows(rows: Float64Array): Float32Array {
   return out;
 }
 
-/** T-1859: each station's platform line, for the complexes */
 const platformLines = new PlatformLines();
-export const platformLineOf = (a: TrackApi, id: number, x: number, y: number, platform: number) => platformLines.of(a, id, x, y, platform, groundK(y));
-export const rowEnv: RowEnv = { lngLat: packLngLat, periodHours: PERIOD_HOURS, busRow, platformLine: platformLineOf, complexInputs,
-  platformLineNow: (a, id, x, y, platform, changed) => platformLines.peekOf(a, id, x, y, platform, groundK(y), changed) };
+const platformLineOf = (a: TrackApi, id: number, x: number, y: number, platform: number) => platformLines.of(a, id, x, y, platform, mercK(y));
+export const rowEnv: RowEnv = { lngLat: packLngLat, periodHours: PERIOD_HOURS, busRow, platformLine: platformLineOf,
+  platformLineNow: (a, id, x, y, platform, changed) => platformLines.peekOf(a, id, x, y, platform, mercK(y), changed) };
 /** the rows of the last states, read again only where the track model says something changed (T-1382) */
 export const stateRows = new StateRows();
 
@@ -467,40 +474,49 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]) {
   return { edgeRails: edges.map((e) => railMerc.get(e.id)) };
 }
 
-function lineLists(a: TrackApi): ReadonlyMap<number, LineRails> {
+function lineLists(a: TrackApi, lines: readonly ClockLine[]): ReadonlyMap<number, LineRails> {
   const since = stateRows.changedSince(lineRailsRead, 2);
-  cs.timing.nHanded = cs.timing.nBuilt = 0;
+  const ids = since ?? new Set(lines.map((line) => line.id));
   const put = (id: number, buf: Float64Array | undefined) => {
-    if (!buf) lineRails.delete(id);
-    else if (!sameBytes(lineRails.get(id)?.key, buf)) lineRails.set(id, lineRailsOf(buf, worldOf));
+    if (sameBytes(lineRails.get(id)?.key, buf)) return;
+    if (buf) lineRails.set(id, lineRailsOf(buf, worldOf));
+    else lineRails.delete(id);
   };
-  if (!since) {
-    const got = linesById(a.line_polylines());
-    for (const id of lineRails.keys()) if (!got.has(id)) lineRails.delete(id);
-    for (const [id, buf] of got) put(id, buf);
-  } else if (since.size) {
-    const missing: number[] = [];
-    for (const id of since) {
-      const rows = stateRows.stampedRows.get(id);
-      if (!rows) missing.push(id);
-      else {
-        if (postCfg.patchMode === "check" && !sameBytes(a.line_polylines_of(Uint32Array.of(id)), rows)) {
-          console.error(`T-4442 check: line ${id}'s rows from the take differ from a fresh read`);
-        }
-        put(id, rows);
+  if (!since) for (const id of lineRails.keys()) if (!ids.has(id)) put(id, undefined);
+  const missing: number[] = [];
+  for (const id of ids) {
+    const rows = stateRows.stampedRows.get(id);
+    if (!rows) missing.push(id);
+    else {
+      if (postCfg.patchMode === "check" && !sameBytes(a.line_polylines_of(Uint32Array.of(id)), rows)) {
+        console.error(`T-4442 check: line ${id}'s rows from the take differ from a fresh read`);
       }
+      put(id, rows);
     }
-    cs.timing.nHanded = since.size - missing.length;
-    cs.timing.nBuilt = missing.length;
-    if (missing.length) {
-      const got = linesById(a.line_polylines_of(Uint32Array.from(missing)));
-      for (const id of missing) put(id, got.get(id));
-    }
+  }
+  cs.timing.nHanded = ids.size - missing.length;
+  cs.timing.nBuilt = missing.length;
+  if (missing.length) {
+    const got = linesById(a.line_polylines_of(Uint32Array.from(missing)));
+    for (const id of missing) put(id, got.get(id));
   }
   stateRows.stampedRows.clear();
   lineRailsRead = stateRows.readNumber;
+  askPlaces(lineRails, (railLines = lines));
   // (a copy: a network build part way through when the next state is read keeps the rows it began with)
   return new Map(lineRails);
+}
+
+/** Keep a finished layout's places. Whether the page is owed them: a line is drawn elsewhere, or for newer riders. */
+export function takePlaces(pass: PlacePass): boolean {
+  const figures = placeFigures, moved = settlePass(lineRails, pass, worldOf);
+  for (const [id, lr] of moved) lineRails.set(id, lr);
+  return moved.size > 0 || figures !== placeFigures;
+}
+
+export function takeTrafficWidths(widths: TrafficWidths) {
+  setTrafficWidths(widths);
+  askPlaces(lineRails, railLines);
 }
 
 /** T-5853: the kept drawn rows per rail line, or null while behind the model. */
@@ -650,7 +666,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   if (postCfg.patchMode === "check") { const bad = platformLines.differs(edges, lines); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} from changes differ from whole ones`); }
   const tq3 = performance.now(); cs.timing.sLines = tq3 - tq2;
   const betweenAtLines = rowsBetween;
-  const lineRailsNow = rowsOnly ? undefined : lineLists(a);
+  const lineRailsNow = rowsOnly ? undefined : { lineRails: lineLists(a, lines), placeFigures };
   if (!rowsOnly) cs.timing.sLineRails = performance.now() - tq3;
   const w = stateRows.work;
   cs.timing.sTake = w.takeMs;
@@ -760,7 +776,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
       edgeParts: world,
       edgeSpeedParts: speedParts,
       ...rails,
-      ...(lineRailsNow ? { lineRails: lineRailsNow } : {}),
+      ...lineRailsNow,
       phases,
       ...(rowsOnly ? {} : { tables: new Map(stateRows.phaseTablesLaid) }),
       meta,
@@ -810,8 +826,8 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   forgetWorked(); // the new network's income, shares and points are worked out once demand lands
   cs.api!.clear_riders(); // and its riders (T-164)
   demandState.xferSet = null;
+  setTrafficWidths(undefined);
   forget(true);
-  syncFrame();
   keep();
   sendOpened();
   sendHome();
@@ -824,8 +840,8 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   const load = reason !== "rebuilt" && saves.loadingInto !== "" ? cs.api : null;
   const conversion = source === "v0.4" ? load : null;
   const skipLegacy = cs.legacyAsked || !conversion;
-  const changes = conversion ? [...conversion.load_changes()] : [];
-  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), changes });
+  const changes = conversion ? [...stoppedOnLoad(conversion.lines_info(), lineDays), ...conversion.load_changes()] : [];
+  send({ kind: "loaded", from, clock: t, converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), changes });
   // T-3734: a game started in the active slot itself is that slot's now, and the page hears so
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }
   mainState.convertedOnLoad = false;

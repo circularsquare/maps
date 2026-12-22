@@ -287,10 +287,11 @@ pub fn pattern_tph(net: &Network, l: u32, lev: usize) -> f32 {
 }
 
 /// T-5039: per line and slot, whether it is timed with another running line at passing stations, so
-/// stretching its headway by `AUTO_SLACK` would make the two drift apart over the day.
-pub fn passing_timed(net: &Network, cap: &capacity::Capacity) -> Vec<[bool; SLOTS]> {
+/// stretching its headway by `AUTO_SLACK` would make the two drift apart over the day. Of the lines
+/// `want`; every other line reads false.
+pub fn passing_timed(net: &Network, cap: &capacity::Capacity, want: &[u32]) -> Vec<[bool; SLOTS]> {
     let n = net.line_count();
-    let mut out = vec![[false; SLOTS]; n];
+    let asked = capacity::line_flags(n, want);
     let active = |o: usize, lev: usize| {
         if o >= n || !net.line_ok(o as u32) {
             return false;
@@ -300,20 +301,19 @@ pub fn passing_timed(net: &Network, cap: &capacity::Capacity) -> Vec<[bool; SLOT
             _ => net.trains_in(o, lev) > 0.0 || net.line_tph[o][lev] > 0.0,
         }
     };
-    for r in 0..cap.res.len() {
-        for p in cap.plans_of(r) {
+    cap.read_lines(want, |rs| {
+        let mut out = vec![[false; SLOTS]; n];
+        for p in rs.iter().flat_map(|&r| cap.plans_of(r as usize)) {
             let (f, s) = (p.fast.0 as usize, p.slow.0 as usize);
-            if f < n && s < n {
-                for lev in net.slots() {
-                    if active(f, lev) && active(s, lev) {
-                        out[f][lev] = true;
-                        out[s][lev] = true;
-                    }
+            if f < n && s < n && (asked[f] || asked[s]) {
+                for lev in net.slots().filter(|&lev| active(f, lev) && active(s, lev)) {
+                    out[f][lev] |= asked[f];
+                    out[s][lev] |= asked[s];
                 }
             }
         }
-    }
-    out
+        out
+    })
 }
 
 /// The cycle the two headways repeat over: the shortest whole number of slower headways that is a

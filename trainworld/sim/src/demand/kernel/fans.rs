@@ -28,7 +28,9 @@ pub struct FanCosts {
 }
 
 impl FanCosts {
-    pub fn new(g: &Graph, p: &Params, sk: &Skims, ferry: &[bool]) -> Option<FanCosts> {
+    /// `searched`: whether the trips' own strategies are searched to a station. The trip explorer's
+    /// `sk` also reaches the stations at its trip's end, and no fan rides to a port by those.
+    pub fn new(g: &Graph, p: &Params, sk: &Skims, ferry: &[bool], searched: impl Fn(usize) -> bool) -> Option<FanCosts> {
         let (s, nr) = (g.n_st, g.rn_line.len());
         let is_ferry = |r: usize| ferry.get(g.rn_line[r] as usize).copied().unwrap_or(false);
         let mut port_of = vec![NO_FAN; s];
@@ -84,6 +86,8 @@ impl FanCosts {
                 let p_st = pi as usize;
                 let to = if a == p_st {
                     -chg
+                } else if !searched(p_st) {
+                    continue;
                 } else {
                     // Strip the partial route's station base delta; the full trip's (a, b) base is added below
                     let mut c = sk.r[a * s + p_st];
@@ -187,13 +191,13 @@ pub struct CommuteFans {
 }
 
 impl CommuteFans {
-    pub fn new(g: &Graph, p: &Params, sk: &Skims, ferry: &[bool]) -> Option<CommuteFans> {
-        let mut fc = FanCosts::new(g, p, sk, ferry)?;
+    /// `searched` as `FanCosts::new` has it.
+    pub fn new(g: &Graph, p: &Params, sk: &Skims, ferry: &[bool], searched: impl Fn(usize) -> bool) -> Option<CommuteFans> {
+        let mut fc = FanCosts::new(g, p, sk, ferry, &searched)?;
         let s = g.n_st;
         // the trip home rides the legs back, towards the port left and the home station: a pair
         // whose way back reaches a station no strategy was searched to goes the ordinary way
         let np = fc.np();
-        let searched = |x: usize| sk.slot[x] != NONE;
         let (mut row, mut col) = (vec![false; s], vec![false; s]);
         for a in (0..s).filter(|&a| fc.row[a]) {
             for b in 0..s {
@@ -203,8 +207,9 @@ impl CommuteFans {
                 }
                 let fi = fc.first[a * np + j as usize] as usize;
                 let (pp, qq) = (fc.ports[fi] as usize, fc.ports[j as usize] as usize);
-                let back = fc.ride[j as usize * np + fi].0 != NONE || searched(pp);
-                if (b == qq || searched(qq)) && (a == pp || searched(a)) && back {
+                // (the port boarded is searched to, or is the home station with a ferry back)
+                let home = searched(a) || a == pp && fc.ride[j as usize * np + fi].0 != NONE;
+                if (b == qq || searched(qq)) && home {
                     row[a] = true;
                     col[b] = true;
                 } else {

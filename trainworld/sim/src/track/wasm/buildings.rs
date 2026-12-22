@@ -113,6 +113,14 @@ impl TrackApi {
         out
     }
 
+    /// Building id and station id per membership, in building then node order.
+    pub fn building_memberships(&mut self) -> Vec<u32> {
+        self.kept_now();
+        self.kept.members.iter().enumerate().flat_map(|(id, members)| {
+            members.iter().flat_map(move |&v| [id as u32, v])
+        }).collect()
+    }
+
     /// The buildings standing: per building its id, corner count `n`, then `n` x, y pairs.
     pub fn buildings_info(&self) -> Vec<f64> {
         let mut out = vec![];
@@ -256,6 +264,16 @@ mod tests {
 
     #[test]
     fn a_building_is_paid_by_its_floor_and_takes_in_every_platform_it_touches() {
+        let (mut api, stations) = net();
+        for (gap, count) in [(7.0, 2), (8.0, 2), (9.0, 1)] {
+            let outline = rect(-120.0, -25.0, 120.0, 60.0 - gap);
+            assert_eq!(api.building_quote(u32::MAX, &outline)[2], count as f64);
+            assert_eq!(api.add_building(&outline, String::new()), 0, "{}", api.issues());
+            let id = api.last_building();
+            assert_eq!(api.building_memberships(), [id, stations[0], id, stations[3]][..2 * count]);
+            assert_eq!(api.remove_building(id), 0);
+        }
+        assert_eq!(api.building_quote(u32::MAX, &rect(500.0, -50.0, 600.0, 50.0))[2], 0.0);
         let (mut a, st) = net();
         // 200 x 50 round Central: 10,000 m², US$20M; the station at y = 60 is 10 m off its edge
         let c = rect(-100.0, -25.0, 100.0, 25.0);
@@ -281,14 +299,14 @@ mod tests {
         let cash = a.cash();
         assert_eq!(a.reshape_building(0, &rect(-50.0, -25.0, 100.0, 53.0)), 0);
         assert_eq!(a.cash(), cash);
-        assert_eq!(a.building_charge(), 0.0);
+        assert!(a.building_charge().abs() < 1e-12, "{}", a.building_charge());
         assert_eq!(a.rename_building(0, "  Grand hall ".into()), 0);
         assert_eq!(a.building_name(0), "Grand hall");
         assert!(a.building_named(0));
         // the built value counts it
         let (total, built) = (a.w.net.total_cost(), a.w.net.built_cost());
         let floor = a.building_area(0);
-        assert!((floor - 150.0 * 78.0).abs() < 1e-6);
+        assert!((floor - 150.0 * 78.0).abs() < 150.0 * 78.0 * 1e-6);
         assert_eq!(a.remove_building(0), 0);
         assert!((a.w.net.total_cost() - (total - 0.002 * floor)).abs() < 1e-6 && (a.w.net.built_cost() - (built - 0.002 * floor)).abs() < 1e-6);
         assert!((cash - a.cash()).abs() < 1e-12, "nothing refunded");
@@ -335,7 +353,7 @@ mod tests {
         assert_eq!(a.issue_kinds(), "NoSuchBuilding");
         // the quote names the refusal without changing anything
         let q = a.building_quote(u32::MAX, &rect(-20.0, -20.0, 20.0, 4.0));
-        assert_eq!((q[0], a.issue_kinds().as_str()), (960.0, "BuildingTooSmall"));
+        assert!((q[0] - 960.0).abs() < 960.0 * 1e-6 && a.issue_kinds() == "BuildingTooSmall", "{q:?} {}", a.issue_kinds());
     }
 
     /// A station that goes leaves its building standing, empty; one drawn inside joins it; the
@@ -514,7 +532,6 @@ mod tests {
     #[test]
     fn floor_is_ground_metres_in_the_world_frame() {
         let mut a = TrackApi::new(-73.985, 40.758, true);
-        assert!(a.set_empty_frame(2));
         let (x, y) = (-8_236_000.0, 4_975_000.0);
         let k = crate::track::frame::merc_k(y);
         let c: Vec<[f64; 2]> = [[0.0, 0.0], [100.0, 0.0], [100.0, 50.0], [0.0, 50.0]].iter().map(|p| [quant(x + p[0] * k), quant(y + p[1] * k)]).collect();

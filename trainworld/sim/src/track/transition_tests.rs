@@ -101,7 +101,7 @@ fn assert_smooth(w: &mut TrackWorld, t0: f64, t1: f64, edit: f64, what: &str) {
 /// same trains at the same places a moment either side of it, then smooth for three round trips.
 fn edit_at(w: &mut TrackWorld, now: f64, what: &str, edit: impl FnOnce(&mut TrackWorld)) {
     let a = places(w, now);
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     edit(w);
     w.svc.note_changes(&w.net, &before, now);
     // the edit changed some line's departures (else this tests nothing)
@@ -161,7 +161,7 @@ fn count_edits_on_one_line_move_no_train() {
         let (mut w, ns) = corridor(7);
         let id = line(&mut w, &ns, [12.0, 6.0, 3.0]);
         if let Some(s) = shift {
-            w.svc.lines[id as usize].shift = s;
+            w.svc.lines.make_mut(id as usize).shift = s;
         }
         counts(&mut w, id, start);
         for (at, to) in edits {
@@ -242,7 +242,7 @@ fn a_game_saved_while_trains_change_over_loads_the_same() {
     let short = line(&mut w, &ns[1..5], [8.0, 6.0, 3.0]);
     counts(&mut w, long, [2, 4, 4]);
     counts(&mut w, short, [3, 3, 3]);
-    let before = w.svc.before_edit(&w.net, MIDDAY);
+    let before = w.svc.before_edit(&w.net, MIDDAY, None);
     counts(&mut w, long, [4, 4, 4]);
     w.svc.note_changes(&w.net, &before, MIDDAY);
     let t = MIDDAY + 600.0;
@@ -301,7 +301,7 @@ fn a_raised_count_keeps_every_train_running() {
             let drawn = |w: &TrackWorld, t: f64| places(w, t).len();
             let before = (0..12).map(|k| drawn(&w, MIDDAY - 3600.0 + k as f64 * 300.0)).min().unwrap();
             assert!(before > 0, "{what}: no train before the edit");
-            let b = w.svc.before_edit(&w.net, MIDDAY);
+            let b = w.svc.before_edit(&w.net, MIDDAY, None);
             counts(&mut w, id, [to, to, to]);
             w.svc.note_changes(&w.net, &b, MIDDAY);
             let (t0, t1) = (MIDDAY + 2.0 * 3600.0, MIDDAY + 4.0 * 3600.0);

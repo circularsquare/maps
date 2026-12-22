@@ -7,7 +7,6 @@
 // boards at. Origins are the rest. Every purpose together: the transfer pairs are not kept by purpose.
 
 import { effect, signal } from "@preact/signals";
-import { perfOff } from "../perfFlags";
 import { complexTransfers, demandView, type DemandView } from "./demand";
 import { display, type StationUseMode } from "./ui";
 import { CACHE_VERSION } from "../workers/demandCache";
@@ -20,7 +19,7 @@ export interface StationUse {
 }
 
 /** Per station id, for the solve `dv`; the last answer stays while a newer one is asked for. */
-export const stationUse = signal<{ dv: DemandView; at: Map<string, StationUse> } | null>(null);
+export const stationUse = signal<{ dv: WeakRef<DemandView>; at: Map<string, StationUse> } | null>(null);
 
 /** Riders a day station `id` stands for under mode `m`, or undefined while not known: the total
  * from `dv` itself, origins and transfers from the last split worked out (an older solve's while
@@ -35,7 +34,6 @@ export function useFigure(dv: DemandView | null, m: StationUseMode, id: string):
 
 /** The split the view itself carries (T-1530), or null where a station has no transfers figure. */
 function carried(dv: DemandView): Map<string, StationUse> | null {
-  if (perfOff("splitAhead")) return null;
   const at = new Map<string, StationUse>();
   for (const [id, s] of dv.stations) {
     if (s.transfers === undefined) return null;
@@ -51,10 +49,10 @@ effect(() => {
   // under Total too: its circles show the transfers apart (T-1448)
   if (!dv || mode === "none") return;
   const cur = stationUse.peek();
-  if (cur?.dv === dv) return;
+  if (cur?.dv.deref() === dv) return;
   const n = ++ask;
   const pre = carried(dv);
-  if (pre) stationUse.value = { dv, at: pre };
+  if (pre) stationUse.value = { dv: new WeakRef(dv), at: pre };
   // the pairs only for a solve's final, whose workers hold it: not for estimates, a cached result, or
   // a final with a new line's first figures in it (T-324), whose solve the workers have left
   if (pre && (!dv.final || dv.version === CACHE_VERSION || [...dv.lines.values()].some((l) => l.estimate))) return;
@@ -63,7 +61,7 @@ effect(() => {
     if (n !== ask) return;
     const at = new Map<string, StationUse>();
     for (const [id, s] of dv.stations) at.set(id, { total: s.boardings, transfers: Math.min(s.boardings, xfer.get(id) ?? 0) });
-    stationUse.value = { dv, at };
+    stationUse.value = { dv: new WeakRef(dv), at };
   };
   if (!ids.length) return done(new Map());
   void complexTransfers(ids).then((r) => {

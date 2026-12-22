@@ -427,6 +427,7 @@ pub struct IntercityApi {
     pub(super) fare_per_km: f32,
     /// `DemandApi::set_fare_curve`'s knots (T-883)
     pub(super) fare_curve: Vec<f32>,
+    pub(super) fare_limit: Option<(f32, f32)>,
     /// T-1286: per zone, its country's fare factor less 1 (`set_fare_factors`); empty while every
     /// factor is 1.
     pub(super) zone_fx: Vec<f32>,
@@ -457,9 +458,6 @@ pub struct IntercityApi {
     pub(super) st_pat: StPattern,
     /// T-780: trips a day each way a sampled zone pair carries (`solved_pairs`); 0 solves every pair.
     pub(super) chunk: f64,
-    /// T-2641: with `chunk`, the chunk grows with distance and far place pairs are dealt over both
-    /// places' zones (`solved_pairs`); false: T-780's chunk at every distance.
-    pub(super) far_chunks: bool,
     /// T-1735: per zone, whether it is in the window (`set_window`); empty: no window, every pair
     pub(super) win: Vec<bool>,
     /// T-1735: the window the next network takes: stations (as `set_network` numbers them) whose

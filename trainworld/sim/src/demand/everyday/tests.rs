@@ -1348,15 +1348,19 @@ fn trip_lengths_add_up_to_the_summary() {
         let block = |k: usize| v[k * N_LEN..(k + 1) * N_LEN].iter().sum::<f64>();
         let mut want = [0f64; 4];
         for q in 0..5 {
-            let kt = a.kind_totals(q);
-            for k in 0..kt.len() / 3 {
+            let mut sum = [0f64; 4];
+            for (k, row) in a.kind_totals(q).chunks_exact(4).enumerate() {
                 let f = load_factor(day, everyday(k), q) as f64;
-                for m in 0..3 {
-                    want[m] += f * kt[3 * k + m];
+                for m in 0..4 {
+                    want[m] += f * row[m];
+                    sum[m] += row[m];
                 }
             }
+            for (x, y) in sum.iter().zip([1, 2, 3, 13].map(|i| a.summary(q)[i])) {
+                assert!((x - y).abs() <= 1e-9 * y.max(1.0), "period {q}: the purposes add up to {x}, the summary has {y}");
+            }
         }
-        for k in 0..3 {
+        for k in 0..4 {
             assert!((block(k) - want[k]).abs() <= 1e-6 * want[0].max(1.0), "day {day} block {k}: {} vs {}", block(k), want[k]);
         }
         assert!(want[1] > 0.0, "no rail");
@@ -1370,7 +1374,7 @@ fn trip_lengths_add_up_to_the_summary() {
             assert!((sum - v[b]).abs() <= 1e-9 * want[0].max(1.0), "day {day} bin {b}: {sum} vs {}", v[b]);
         }
         for k in 0..nk {
-            let want_k: f64 = (0..5).map(|q| load_factor(day, everyday(k), q) as f64 * a.kind_totals(q)[3 * k]).sum();
+            let want_k: f64 = (0..5).map(|q| load_factor(day, everyday(k), q) as f64 * a.kind_totals(q)[4 * k]).sum();
             let got: f64 = kinds[k * N_LEN..(k + 1) * N_LEN].iter().sum();
             assert!((got - want_k).abs() <= 1e-6 * want[0].max(1.0), "day {day} kind {k}: {got} vs {want_k}");
         }

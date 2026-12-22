@@ -88,8 +88,8 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               "PHL": {"contiguous": True, "module": "admin_totals", "task": "T-1738"},
               # the default rule; the north-west's people scaled to the 2019 census by district (T-2000)
               "KHM": {"module": "admin_totals", "task": "T-2000"},
-              # the default rule; people scaled to the LRP's 2026 district figures. No `plan_units`: the plan state's
-              # units predate fill_gaps' nearest split, which keeps Lebanon's coast off Tyre; beu's ids are the same file's
+              # the default rule; people scaled to the LRP's 2026 district figures. No `plan_units`: its rows were built
+              # on the file read afresh; beu's ids are the same file's
               "LBN": {"module": "admin_totals", "task": "T-6853"},
               # The default density floor left 0.45M people outside zones in Syria (including Tadmor)
               # and 0.29M in Jordan (including Ma'an and Al-Jizah with Queen Alia airport).
@@ -492,8 +492,8 @@ NATIONAL = {
                                  "Interior household registration end 2024, 2,742,386 aged 0-14 of 23,400,220 (T-897)"),
 }
 
-# T-3762: places the World Bank does not list take a stand-in's employment and age shares, vulnerable employment and
-# GDP (nocar): Guadeloupe, Martinique and Saint-Barthelemy France's; French Guiana its neighbour Suriname's (closer in
+# T-3762: places the World Bank does not list take a stand-in's employment and age shares and vulnerable employment:
+# Guadeloupe, Martinique and Saint-Barthelemy France's; French Guiana its neighbour Suriname's (closer in
 # age and employment than France's: a third of its people are under 15); the Caribbean Netherlands Curacao's; Anguilla
 # and Montserrat Antigua's. No tertiary figure is borrowed (tertiary_share: None)
 WB_STANDIN = {"GP": "FR", "MQ": "FR", "BL": "FR", "GF": "SR", "BQ": "CW", "AI": "AG", "MS": "AG"}

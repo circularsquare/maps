@@ -22,9 +22,11 @@ A trip that changes lines still pays the curve once, on its whole length, and co
 
 **Changing trains** can cost a transfer fare, paid on every boarding after the first, except a change inside fare zones. It starts at nothing and can't be set above the base fare.
 
+**A limit.** Riders pay at most US${{app/src/game/fareCurve.ts:FARE_LIMIT.base|0}} plus US${{app/src/game/fareCurve.ts:FARE_LIMIT.perKm|0}} per km for the whole trip, plus any transfer fares. Above that limit, the base and the rest of the fare drop by the same percentage. Riders weigh the lower fare when choosing how to travel.
+
 **Who gets the money.** The base fares collected on the network are shared between lines, half by how many people board each line and half by passenger-km, and no line takes more than one base for a boarding. A short feeder gets less than an even share and a long line more. The per-km part goes to the line that carried it.
 
 **Higher fares lose riders.** A fare is money, and money is minutes ([[perceived-minutes]]), so raising it changes how many trips pick the train ([[how-people-choose]]). The Money tab shows a new fare at once, but a line's income keeps the old fares until riders solved with the new ones appear.
 
 Exact rule: `docs/track-and-service.md` "Fares and the ledgers" for the curve, the scales, the multipliers, the fare zones and the split between lines. Trips between cities change lines free.
-In the code: **main** `app/src/game/fareCurve.ts` `faresFor`, also `fareAt`, `lineFareMul`, `START_NODES`, `HSR_FARE` `app/src/game/income.ts` `incomeScale`, `FARE_E` `app/src/game/fareDefault.ts` `startNodesAt`, `faresIn` `app/src/game/fareZones.ts` `demandZones`, `chargedPrices` `sim/src/demand/kernel/fare_zones.rs` `ZoneWork`
+In the code: **main** `app/src/game/fareCurve.ts` `faresFor`, also `fareAt`, `lineFareMul`, `FARE_LIMIT`, `START_NODES`, `HSR_FARE` `app/src/game/income.ts` `incomeScale`, `FARE_E` `app/src/game/fareDefault.ts` `startNodesAt`, `faresIn` `app/src/game/fareZones.ts` `demandZones`, `chargedPrices` `sim/src/demand/kernel/fare_zones.rs` `ZoneWork`

@@ -65,7 +65,7 @@ fn a_ferry_line_runs_its_boats_at_its_speeds_and_pays_ports_and_boats() {
     let ls = &a.w.svc.lines[l as usize];
     assert!(ls.running && ls.ferry && ls.crush() == BOAT_CRUSH);
     assert!((cash - a.cash() - (2.0 * PORT_COST + boats as f64 * BOAT_PRICE)).abs() < 1e-6, "{}", cash - a.cash());
-    assert_eq!((a.fleet_ferry(), a.boats_needed(), a.fleet(), a.fleet_bus()), (boats, boats, 0, 0));
+    assert_eq!((a.fleets()[3], cars_needed(&a.w)[3], a.fleet(), a.fleets()[2]), (boats, boats, 0, 0));
     // running: a Medium boat's rate a boat-km at the economy scale
     let hour = a.w.net.line_tph[l as usize][0] as f64 * 2.0 * 8.0 * RUN_COST_BOAT_KM * ECONOMY / 1e6;
     assert!((a.running_cost(0) - hour).abs() < 1e-12, "{} {hour}", a.running_cost(0));
@@ -86,23 +86,23 @@ fn a_ferry_line_runs_its_boats_at_its_speeds_and_pays_ports_and_boats() {
     assert!(a.cash() == c0 && a.can_undo() && a.w.svc.lines[l as usize].running);
     // removing the line: its ports stay, its boats become spares, and it can be undone
     assert_eq!(a.remove_line(l), 0, "{}", a.issues());
-    assert!(a.can_undo() && a.is_port(p) && a.fleet_ferry() == boats && a.boats_needed() == 0);
+    assert!(a.can_undo() && a.is_port(p) && a.fleets()[3] == boats && cars_needed(&a.w)[3] == 0);
     // a second line sharing a constructed port and a new one takes the spare boats: only its new
     // port is paid
     let r = port(&mut a, -4000.0, "Battery");
     let m = ferry_line(&mut a, &[r, p], &straight(&[-4000.0, 0.0], &[0, 1], 25.0));
     let before = a.cash();
     assert_eq!(a.construct_line(m), 0, "{}", a.issues());
-    let need = a.boats_needed();
-    assert!(need > 0 && need <= boats && a.fleet_ferry() == boats);
+    let need = cars_needed(&a.w)[3];
+    assert!(need > 0 && need <= boats && a.fleets()[3] == boats);
     assert!((before - a.cash() - PORT_COST).abs() < 1e-6, "{}", before - a.cash());
     // that line redrawn to a third port, planned: the port is constructed with it and paid now, with
     // any boats the longer line needs past the spares
     let s = port(&mut a, -8000.0, "Pier A");
-    let (c1, f1) = (a.cash(), a.fleet_ferry());
+    let (c1, f1) = (a.cash(), a.fleets()[3]);
     assert_eq!(a.set_ferry_route(m, &[s, r, p], &straight(&[-8000.0, -4000.0, 0.0], &[0, 1, 2], 25.0)), 0, "{}", a.issues());
-    let bought = a.fleet_ferry() - f1;
-    assert!(a.w.net.station_built(s) && a.w.svc.lines[m as usize].running && a.fleet_ferry() == a.boats_needed().max(f1));
+    let bought = a.fleets()[3] - f1;
+    assert!(a.w.net.station_built(s) && a.w.svc.lines[m as usize].running && a.fleets()[3] == cars_needed(&a.w)[3].max(f1));
     assert!((c1 - a.cash() - PORT_COST - bought as f64 * BOAT_PRICE).abs() < 1e-6, "{} {bought}", c1 - a.cash());
 }
 
@@ -201,10 +201,10 @@ fn ferries_save_and_load_and_saves_without_them_are_unchanged() {
     assert_eq!((bits(b.stop_times(l, 0, 0)), bits(b.stop_times(l, 1, 1))), (times, back));
     assert!(b.w.svc.lines[l as usize].running);
     assert_eq!(b.save(), saved, "a ferry save round trips to the bit");
-    // into another frame and back: ports and routes move with the ground
-    let merc = TrackApi::convert_save_frame(&saved, 2);
+    // into another frame and back on load: ports and routes move with the ground
+    let eq = TrackApi::convert_save_frame(&saved, 0);
     let mut c = api();
-    assert!(c.load(&merc));
+    assert!(c.load(&eq));
     let berth = c.port_berth(q);
     let landing = c.nodes_info().chunks_exact(10).find(|n| n[0] == q as f64).map(|n| [n[1], n[2]]).unwrap();
     assert!(((berth[0] - landing[0]).hypot(berth[1] - landing[1]) / c.w.net.k_at(landing[1]) - 100.0).abs() < 0.5);
@@ -265,16 +265,16 @@ fn boat_sizes_carry_buy_run_and_undo() {
     assert_eq!(a.ferry_boat(l), Boat::Medium.code());
     let ls = &a.w.svc.lines[l as usize];
     assert_eq!((ls.crush(), ls.rated()), (480.0, 320.0));
-    let (medium, run_m) = (a.boats_needed(), a.stop_times(l, 0, 0)[1]);
-    assert_eq!(a.fleet_ferry(), medium);
+    let (medium, run_m) = (cars_needed(&a.w)[3], a.stop_times(l, 0, 0)[1]);
+    assert_eq!(a.fleets()[3], medium);
     // Large: 1,280 riders, five minutes in port and twenty at the ends, bought at US$50M each
     let cash = a.cash();
     assert_eq!(a.set_ferry_boat(l, Boat::Large.code()), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[l as usize];
     assert_eq!((ls.crush(), ls.rated(), ls.cars), (1920.0, 1280.0, 1));
     assert_eq!((a.w.net.line_dwell[l as usize], a.w.net.line_turn[l as usize]), (300.0, 1200.0));
-    let large = a.boats_needed_large();
-    assert!(large > 0 && a.boats_needed() == 0 && a.fleet_ferry() == medium && a.fleet_ferry_large() == large);
+    let large = cars_needed(&a.w)[6];
+    assert!(large > 0 && cars_needed(&a.w)[3] == 0 && a.fleets()[3] == medium && a.fleets()[6] == large);
     assert!((cash - a.cash() - large as f64 * LARGE_BOAT_PRICE).abs() < 1e-6, "{}", cash - a.cash());
     let hour = a.w.net.line_tph[l as usize][0] as f64 * 2.0 * 20.0 * LARGE_RUN_COST_BOAT_KM * ECONOMY / 1e6;
     assert!((a.running_cost(0) - hour).abs() < 1e-12, "{} {hour}", a.running_cost(0));
@@ -282,7 +282,7 @@ fn boat_sizes_carry_buy_run_and_undo() {
     // undone: Medium again with its old dwell, the Large boats kept as spares
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!((a.ferry_boat(l), a.w.net.line_dwell[l as usize], a.w.net.line_turn[l as usize]), (Boat::Medium.code(), 60.0, 300.0));
-    assert_eq!(a.boats_needed_large(), 0);
+    assert_eq!(cars_needed(&a.w)[6], 0);
     // Small: 160 riders, 65 km/h in open water, so the run is shorter, at US$15M a boat
     let cash = a.cash();
     assert_eq!(a.set_ferry_boat(l, Boat::Small.code()), 0, "{}", a.issues());
@@ -291,7 +291,7 @@ fn boat_sizes_carry_buy_run_and_undo() {
     let run_s = a.stop_times(l, 0, 0)[1];
     let v = crate::track::ferry::SMALL_TOP;
     assert!((run_s - (20000.0 / v + v / BOAT_A)).abs() < 0.5, "{run_s} against {run_m}");
-    let small = a.boats_needed_small();
+    let small = cars_needed(&a.w)[5];
     assert!(small > 0 && (cash - a.cash() - small as f64 * SMALL_BOAT_PRICE).abs() < 1e-6);
     // the drawing tool quotes the line's own boat
     let quote = a.ferry_quote(l, &[p, q], &straight(&[0.0, 20000.0], &[0, 1], 45.0), 60.0);

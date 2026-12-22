@@ -4,6 +4,7 @@
 // Every method accepts at most one plain JSON object and returns plain JSON (no Map/Set/TypedArray/NaN).
 
 import { clock, lineSeconds } from "./clock";
+import { complexTitle } from "./complexLead";
 import { complexes } from "./complexView";
 import { demandView } from "./demand";
 import { metresBetween } from "./frame";
@@ -423,7 +424,7 @@ function listStations(opts: ListStationsOpts = {}): { total: number; stations: B
     const cid = complexKey(cxIdx, s.id);
     if (opts.complexId && cid !== opts.complexId) continue;
     const name = isBus ? (names.get(s.id) ?? s.name) : s.name;
-    const complexName = isBus ? name : (s.hub ?? s.name);
+    const complexName = isBus ? name : complexTitle(s);
     if (search && !name.toLowerCase().includes(search) && !complexName.toLowerCase().includes(search)) continue;
     const members = cxIdx === undefined ? [s.id] : (cx.members.get(cxIdx) ?? [s.id]);
     const lines = atMap.get(s.id) ?? [];

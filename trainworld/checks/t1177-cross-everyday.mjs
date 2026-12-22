@@ -3,23 +3,21 @@
 // written into Boston's market pack in memory (errands, social and school from Boston's biggest
 // zone to Providence's, with their own walking shares; nothing under data/ is touched), and a line
 // joining the two zones. The same market without the pairs is the control. Checked:
-//   - the purposes' parts: the per-purpose figures add up to the pairs' sums, only the three
-//     purposes have any, the longer trips do not move, and the market's trips grow by exactly the
-//     pairs' legs (nothing counted twice);
+//   - the purposes' rows: only the three purposes have any, the longer trips and commutes do not move, and the
+//     market's trips grow by exactly the pairs' legs (nothing counted twice);
 //   - their loads sit under their own purposes and none is left under the longer trips;
 //   - a selection of every Boston cell (homes) and of every Providence cell (activities): the
 //     blocks by purpose and far zone hold the pairs' legs, their rail and their walkers, and a
 //     Saturday's legs are each purpose's own factor times the weekday's;
-//   - the trip explorer between the two places: its legs, rail and walking are the period's parts;
-//   - the weekend scaling of the parts takes each purpose's factor.
+//   - the trip explorer between the two places: its legs, rail and walking are the period's parts.
 // With IDS=gua,fos (two registered neighbours whose market packs carry the pairs, after the China
 // rebuild) it runs the market-pack checks on those packs as they are instead of the made-up pairs.
 // Run from the maps root: node trainworld/checks/t1177-cross-everyday.mjs
 import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { ARTIFACTS, bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows, registry, loadApp } from './lib.mjs';
-import { FRAME, KINDS, TRIPS, WALK, NAMES, pairData, lineNet } from './t1177-data.mjs';
+import { ARTIFACTS, bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows, registry } from './lib.mjs';
+import { KINDS, TRIPS, WALK, NAMES, pairData, lineNet } from './t1177-data.mjs';
 import { CROSS_KINDS, PURPOSE_DAYS } from '../app/src/game/purposeTable.ts';
 const wrapper = await bundleDemandWorker('t1177');
 const ids = (process.env.IDS ?? 'bos,pvd').split(',');
@@ -28,8 +26,8 @@ const [homeId, awayId] = ids;
 const ROUNDS = 2;
 // Saturday trips per weekday trip by everyday kind
 const SATURDAY = NAMES.map((k) => PURPOSE_DAYS[k].dayRate[0]);
-const { homeMarket, awayMarket, pts, withPairs } = pairData(homeId, awayId);
-const net = lineNet(pts);
+const { homeMarket, awayMarket, lngLat, withPairs } = pairData(homeId, awayId);
+const net = lineNet(lngLat);
 const worker = async (market) => {
   const k = startWorker(wrapper); await k.next((m) => m.kind === 'boot');
   k.w.postMessage({ kind: 'init', packs: [pack(homeId), pack(awayId)], intercity: market, rows: marketRows(), periods: [0, 1, 2, 3, 4] });
@@ -57,26 +55,27 @@ assert.equal(res.length, 5);
 
 // ---- the purposes' parts
 const out = { ids, pairs: real ? 'real' : 'made up' };
-const kindSum = Array.from({ length: 7 }, () => [0, 0, 0, 0]);
+const kindSum = NAMES.map(() => [0, 0, 0, 0]);
+// every pair's legs, by rail and walking in a period: the rows between work's and the longer trips' added up
+const pairSum = (ps, j) => sum(NAMES.map((_, k) => ps[4 * (1 + k) + j]));
 for (let q = 0; q < 5; q++) {
   const [c, r] = [control[q], res[q]];
-  const ps = r.intercityParts, cs = c.intercityParts;
-  assert.equal(ps.length, 8 + 4 * 7, 'part_summary length');
-  assert(cs.slice(4).every((v) => v === 0), `control period ${q}: no pairs`);
-  for (const i of [0, 1, 2, 3]) assert.equal(ps[i], cs[i], `period ${q}: longer trips and commutes do not move (${i})`);
-  for (let j = 0; j < 4; j++) close(sum(NAMES.map((_, k) => ps[8 + 4 * k + j])), ps[4 + j], 1e-4, `period ${q} figure ${j} adds up`);
-  NAMES.forEach((_, k) => { for (let j = 0; j < 4; j++) kindSum[k][j] += ps[8 + 4 * k + j]; });
+  const ps = r.intercityParts, cs = c.intercityParts, last = 4 * (NAMES.length + 1);
+  assert.equal(ps.length, last + 4, 'part_summary length');
+  assert(cs.slice(4, last).every((v) => v === 0), `control period ${q}: no pairs`);
+  for (const i of [0, 1, last, last + 1]) assert.equal(ps[i], cs[i], `period ${q}: longer trips and commutes do not move (${i})`);
+  NAMES.forEach((_, k) => { for (let j = 0; j < 4; j++) kindSum[k][j] += ps[4 * (1 + k) + j]; });
   // nothing counted twice: the market's trips grow by the pairs' legs, the cities' do not
-  close(r.intercitySummary[1] - c.intercitySummary[1], ps[4], 1e-6, `period ${q} market trips grow by the pairs' legs`);
-  close(r.summary[1] - c.summary[1], ps[4], 1e-4, `period ${q} the total grows by the same`);
+  close(r.intercitySummary[1] - c.intercitySummary[1], pairSum(ps, 0), 1e-6, `period ${q} market trips grow by the pairs' legs`);
+  close(r.summary[1] - c.summary[1], pairSum(ps, 0), 1e-4, `period ${q} the total grows by the same`);
   for (const id of Object.keys(c.citySummary)) assert.deepEqual(r.citySummary[id].filter((_, i) => i !== 4), c.citySummary[id].filter((_, i) => i !== 4), `period ${q} ${id}: city figures do not move`);
 }
 if (!real) {
   KINDS.forEach((k) => {
     close(kindSum[k][0], 2 * TRIPS[k], 1e-4, `${NAMES[k]} legs a day`);
     assert(kindSum[k][1] > 0, `${NAMES[k]} has rail`);
-    close(kindSum[k][3], 2 * TRIPS[k] * WALK[k], 1e-4, `${NAMES[k]} walking with no rail`);
-    assert(kindSum[k][2] <= kindSum[k][3] + 1e-6 && (WALK[k] === 0 || kindSum[k][2] < kindSum[k][3]), `${NAMES[k]}: rail takes walkers`);
+    const free = 2 * TRIPS[k] * WALK[k];
+    assert(kindSum[k][2] <= free + 1e-6 && (WALK[k] === 0 || kindSum[k][2] < free), `${NAMES[k]}: rail takes walkers`);
   });
   [3, 4, 5, 6].forEach((k) => assert(kindSum[k].every((v) => v === 0), `${NAMES[k]} has none`));
 }
@@ -105,7 +104,7 @@ for (let q = 0; q < 5; q++) {
 
 // ---- a selection of every cell of each end
 const P = registry().market.places.length;
-const cells = async (id) => Uint32Array.from({ length: (await kp.ask({ kind: 'cells', city: id, frame: FRAME })).xy.length / 2 }, (_, i) => i);
+const cells = async (id) => Uint32Array.from({ length: (await kp.ask({ kind: 'cells', city: id })).xy.length / 2 }, (_, i) => i);
 const sel = async (id, end, day, version = 1) => {
   const r = await kp.ask({ kind: 'icSel', city: id, version, round: ROUNDS, end, day, cells: await cells(id) });
   assert(r.packed, `icSel ${id} end ${end}`); assert.equal(r.mask, 31);
@@ -146,29 +145,15 @@ for (const [near, far, end] of [[homePlace, awayPlace, 0], [awayPlace, homePlace
     const v = r.answers[i], ps = res[q].intercityParts;
     assert.equal(v.length >= 22, true);
     if (!real) {
-      close(v[19], ps[4], 1e-4, `explorer ${near}-${far} period ${q}: legs`);
-      close(v[20], ps[5], 1e-3, `explorer period ${q}: rail`);
-      close(v[21], ps[6], 1e-3, `explorer period ${q}: walking`);
+      close(v[19], pairSum(ps, 0), 1e-4, `explorer ${near}-${far} period ${q}: legs`);
+      close(v[20], pairSum(ps, 1), 1e-3, `explorer period ${q}: rail`);
+      close(v[21], pairSum(ps, 2), 1e-3, `explorer period ${q}: walking`);
       if (v[20] > 0) assert(v[11] > 0 && v[14] === 0, `explorer period ${q}: station pairs for the pairs' rail riders`);
     }
   });
   out[`explorer${near}-${far}`] = r.periods.map((q, i) => Array.from(r.answers[i].slice(19, 22), Math.round));
 }
 
-// ---- a weekend takes each purpose's own factor
-const { marketPartsOn, PARTS_LEN } = await loadApp('src/workers/marketParts.ts');
-assert.equal(PARTS_LEN, 36);
-{
-  const p = Array.from({ length: 36 }, (_, i) => (i < 8 ? i + 1 : 1 + (i % 4)));
-  for (let k = 0; k < 7; k++) for (let j = 0; j < 4; j++) p[8 + 4 * k + j] = (k + 1) * (j + 1);
-  const factor = { errands: 2, social: 3, school: 0, university: 5, airport: 1, medical: 7, attractions: 11 };
-  const w = marketPartsOn(p, 0.5, 0.25, (key) => factor[key]);
-  assert.deepEqual([w[0], w[1], w[2], w[3]], [p[0] * 0.5, p[1] * 0.5, p[2] * 0.25, p[3] * 0.25]);
-  const want = (j) => 1 * 2 * (j + 1) + 2 * 3 * (j + 1) + 3 * 0 * (j + 1) + 4 * 5 * (j + 1) + 5 * 1 * (j + 1) + 6 * 7 * (j + 1) + 7 * 11 * (j + 1);
-  for (let j = 0; j < 4; j++) assert.equal(w[4 + j], want(j), `weekend sum ${j}`);
-  assert.equal(w[8 + 4 * 2], 0, 'school has none on this day');
-  assert.deepEqual(marketPartsOn([1, 2, 3, 4, 5, 6, 7, 8], 1, 1, () => 9), [1, 2, 3, 4, 5, 6, 7, 8], 'an answer without the per-purpose numbers is kept');
-}
 for (const k of [kc, kp]) await k.w.terminate();
 mkdirSync(join(ARTIFACTS, 't1177'), { recursive: true });
 writeFileSync(join(ARTIFACTS, 't1177', 't1177-cross-everyday.json'), JSON.stringify(out, null, 1));

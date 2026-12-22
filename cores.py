@@ -227,22 +227,26 @@ class Locked:
     def __enter__(self):
         p = ledger_path()
         self.path = p.with_name(p.name + ".lock")
+        denied = 0
         for _ in range(100):
+            missing_denied = False
             try:
                 os.close(os.open(self.path, os.O_CREAT | os.O_EXCL))
                 return
             except FileExistsError:
                 pass
             except PermissionError:    # Windows: EACCES while another caller's lock is being deleted, or sandbox refusal
-                if os.environ.get(twpaths.SANDBOXED_RUN) and not self.path.exists():
-                    tree = pathlib.Path(twpaths.worker_tree()).name
-                    owner = f" ({tree})" if tree else ""
-                    sys.exit(
-                        f"cannot create {self.path} {SANDBOX_REFUSED}: run cores.py or agent_cargo.py "
-                        "as a command of its own (no chaining with ; | &&, no script block, and no bare --). "
-                        f"Claim and release under your tree's name{owner}. "
-                        "agent_cargo.py test takes --ignored, --nocapture, --save and --secs with no bare --."
-                    )
+                missing_denied = bool(os.environ.get(twpaths.SANDBOXED_RUN)) and not self.path.exists()
+            denied = denied + 1 if missing_denied else 0
+            if denied >= 20:           # ~2 s in a row (0.1 s apart): real sandbox refusal, not pending delete
+                tree = pathlib.Path(twpaths.worker_tree()).name
+                owner = f" ({tree})" if tree else ""
+                sys.exit(
+                    f"cannot create {self.path} {SANDBOX_REFUSED}: run cores.py or agent_cargo.py "
+                    "as a command of its own (no chaining with ; | &&, no script block, and no bare --). "
+                    f"Claim and release under your tree's name{owner}. "
+                    "agent_cargo.py test takes --ignored, --nocapture, --save and --secs with no bare --."
+                )
             try:
                 if time.time() - self.path.stat().st_mtime > 30:    # left by a crash
                     self.path.unlink(missing_ok=True)

@@ -84,7 +84,7 @@ impl TrackWorld {
         self.station_add_ops(n, |t, rh, _| passing_sides(t, rh), wins, false, free, |net, laid, built_planned, ops| {
             Self::passing_platforms(net, n, laid, ops)?;
             if !built_planned {
-                ops.push(Op::Outer { stations: vec![n], through: false });
+                ops.push(Op::Outer { stations: vec![n] });
             }
             Ok(())
         })
@@ -121,13 +121,12 @@ impl TrackWorld {
         Ok(())
     }
 
-    /// T-3972: for each station in `stations` that has usable passing tracks, move stopping lines without an explicit
-    /// platform pick onto the outer passing platforms (when another line passes through without stopping, or—when
-    /// `!require_through`, i.e. the passing button itself—it is the sole stopping line on that side) so drawn trains
-    /// match the timetable (express through on the inner track, local stopping on the outer).
-    /// T-5871: runs as a step of `apply_rerouted_inner` after the edit pass has settled `Auto` stops, so it reads the
-    /// lines' stored `runs` directly.
-    pub(crate) fn outer_plat_ops(&self, stations: &[u32], require_through: bool) -> Vec<Op> {
+    /// At each of `stations` with usable passing tracks, an `Auto` stop goes on the outer passing platform if its line is
+    /// the only one there that way or a faster line shares the way, unless that faster line already runs on the passing
+    /// track. Faster: a line passing without stopping, then fewest stops, then Fast trains; equals stay where they are.
+    /// Reads the lines' stored `runs`, so it runs once those are settled (`apply_rerouted_inner`, and the load step
+    /// `move_off_through_tracks`).
+    pub(crate) fn outer_plat_ops(&self, stations: &[u32]) -> Vec<Op> {
         let net = &self.net;
         let outer_for = |n: u32, side: u8| -> Option<u8> {
             let (e, dir, bit) = match net.anchor_of(n) {
@@ -159,51 +158,25 @@ impl TrackWorld {
                 .map(|x| x.1)
         };
         let mut by_line: std::collections::BTreeMap<u32, Vec<(u32, u8, u8)>> = Default::default();
-        for &n in stations {
-            if !net.node_ok(n) || !net.is_station(n) || !net.by_track(n) {
-                continue;
-            }
-            let lines = rail_lines_at(net, n);
-            if lines.is_empty() {
-                continue;
-            }
+        let at: Vec<(u32, Vec<u32>)> = stations.iter().filter(|&&n| net.node_ok(n) && net.is_station(n) && net.by_track(n))
+            .map(|&n| (n, rail_lines_at(net, n))).collect();
+        let through = net.through_places(&at);
+        for &(n, ref lines) in &at {
             for side in 0..2u8 {
                 let Some(outer) = outer_for(n, side) else { continue };
-                let mut stopping: Vec<(u32, u8)> = vec![];
-                let mut has_through = false;
-                for &l in &lines {
-                    if net.line_stops(l).contains(&n) {
-                        if let Some(&(_, _, cur)) = crate::track::runs::runs_places(net.line_runs(l)).iter().find(|x| x.0 == n && x.1 == side) {
-                            stopping.push((l, cur));
-                        }
-                    } else {
-                        let path = net.line_path(l);
-                        let hits = |ps: &[super::net::PathEntry]| ps.iter().any(|&p| net.path_nodes(p).1 == n && net.arrive_side(p) == Some(side));
-                        let back_hits = match net.back_run(l) {
-                            Some((_, b)) => hits(&b),
-                            None => !net.runs_once(l, net.line_stops(l), path) && path.iter().any(|&p| net.path_nodes(p).0 == n && net.leave_side(p) == Some(side)),
-                        };
-                        if hits(path) || back_hits {
-                            has_through = true;
-                        }
-                    }
-                }
-                if has_through || (!require_through && stopping.len() == 1) {
-                    for (l, cur) in stopping {
-                        if cur != outer {
-                            by_line.entry(l).or_default().push((n, side, outer));
-                        }
-                    }
-                } else if stopping.len() >= 2 {
-                    // T-4858 (T-2248 on real tracks): when both a faster and a slower line stop at a passing station
-                    // (e.g. a major hub where express and local both call), move the slower stopping line(s) onto the
-                    // outer passing platform while keeping the fastest stopping line on the straight inner track.
-                    let rank = |l: u32| (net.line_stops(l).len(), !net.line_fast[l as usize]);
-                    let fastest = stopping.iter().map(|&(l, _)| rank(l)).min().unwrap();
-                    for (l, cur) in stopping {
-                        if rank(l) > fastest && cur != outer {
-                            by_line.entry(l).or_default().push((n, side, outer));
-                        }
+                let stopping = lines.iter().filter_map(|&l| {
+                    let stop = net.line_runs(l).iter().flatten().find(|s| s.node == n && s.side == side)?;
+                    Some((true, l, stop.place))
+                });
+                let passing = through.get(&n).into_iter().flatten().filter(|x| x.1 == side).map(|x| (false, x.0, x.2));
+                // each line this way: its rank (least is fastest; the first part is whether it stops this way), id and platform
+                let users: Vec<((bool, usize, bool), u32, Option<u8>)> = stopping.chain(passing)
+                    .map(|(stops, l, place)| ((stops, net.line_stops(l).len(), !net.line_fast[l as usize]), l, place)).collect();
+                let Some(fastest) = users.iter().map(|u| u.0).min() else { continue };
+                let faster_outside = users.iter().any(|u| u.0 == fastest && u.2 == Some(outer));
+                for &(rank, l, place) in &users {
+                    if rank.0 && place != Some(outer) && (users.len() == 1 || (rank > fastest && !faster_outside)) {
+                        by_line.entry(l).or_default().push((n, side, outer));
                     }
                 }
             }
@@ -226,7 +199,7 @@ impl TrackWorld {
                 continue;
             }
             d.sync_stops(net);
-            if !crate::track::net::CycleInput::on_track(net, l, &mut d) {
+            if !crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(self.was_built(l))) {
                 continue;
             }
             ops.push(Op::Line { id: l, data: Some(d) });
@@ -364,7 +337,7 @@ impl TrackWorld {
 }
 
 /// The rail lines on the pieces station `n` stands on: its anchor's piece, or a node station's pieces.
-fn rail_lines_at(net: &Network, n: u32) -> Vec<u32> {
+pub(super) fn rail_lines_at(net: &Network, n: u32) -> Vec<u32> {
     let pieces: Vec<u32> = match net.anchor_of(n) {
         Some((e, _)) => vec![e],
         None => net.ports_at(n).ends().iter().map(|&c| c >> 1).collect(),

@@ -329,14 +329,17 @@ fn t6392_migration_keeps_partner_when_neither_run_serves_a_stop() {
 }
 
 /// T-5467: exact line `A - B - C` on double track ending `tail` m past C, with a crossover at `xo` (m along the
-/// corridor). Checks its end C, run 1's first stop: one stop with run 0's last, standing where run 0 arrives, the only
-/// platform of C lit. `one_y`: C has one platform, on the track nearer that y. Returns run 1's path and C's stop.
+/// corridor) and one past A, and no automatic ones. Checks its end C, run 1's first stop: one stop with run 0's last,
+/// standing where run 0 arrives, the only platform of C lit. `one_y`: C has one platform, on the track nearer that y.
+/// Returns run 1's path and C's stop.
 pub(crate) fn end_line(tail: f64, xo: [f64; 2], one_y: Option<f64>) -> (TrackApi, u32, Vec<u32>, Vec<PathEntry>, RunStop) {
-    let scenes::Straight { a: mut t, stations: mut st } = scenes::straight(2, 2500.0 + tail, &[(500.0, "S0"), (1500.0, "S1")]);
+    let empty = crate::track::wasm::test_util::api_no_auto();
+    let scenes::Straight { a: mut t, stations: mut st } = scenes::straight_on(empty, 2, 2500.0 + tail, &[(500.0, "S0"), (1500.0, "S1")]);
     let (count, py) = one_y.map_or((2, 0.0), |y| (1, y));
     let e = scenes::piece_near(&t, 2500.0, 0.0);
     assert_eq!(t.add_station_as(3, e, 2500.0, 0.0, 120, "S2".into(), scenes::TEMPLATE_SIDE, count, 2500.0, py), 0, "{}", t.issue_text());
     st.push(scenes::station_named(&t, "S2"));
+    draw_xo(&mut t, 420.0, -2.0, 350.0, 2.0);
     draw_xo(&mut t, xo[0], 2.0, xo[1], -2.0);
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
@@ -431,9 +434,9 @@ fn t5674_resplit_invariant_across_leg_flips() {
                 assert!(!net.line_broken[l as usize], "rh={right_hand} {tag} line {l} broken: {:?}", net.check_line(l));
                 let d = net.line_data(l).expect("live line");
                 let bp = net.back_path(l).unwrap_or_default();
-                let stale = resplit_routed(net, l, &d, Some([&d.path, &bp]), &cx, |trial| {
+                let stale = resplit_routed(net, l, &d, Some([&d.path, &bp]), crate::track::net::View::Planned, &cx, |trial| {
                     let mut t = trial.clone();
-                    crate::track::net::CycleInput::on_track(net, l, &mut t)
+                    crate::track::net::CycleInput::on_track(net, l, &mut t, crate::track::net::View::Planned)
                         .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], ()))
                 });
                 assert!(stale.is_none(), "rh={right_hand} {tag} line {l} resplit_routed not None: {:?}\nstored={:?}", stale.map(|x| x.0), net.line_runs(l));
@@ -532,8 +535,8 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         assert!(runs[1].iter().any(|rs| rs.node == w_st && rs.serves == e_st), "rh={right_hand}: run 1 lists node W, serves E: {runs:?}");
 
         let mut d = net.line_data(l).unwrap();
-        assert!(CycleInput::on_track(net, l, &mut d), "rh={right_hand}: routes on existing track");
-        let ci = CycleInput::of(net, l, &d, true).unwrap();
+        assert!(CycleInput::on_track(net, l, &mut d, crate::track::net::View::Planned), "rh={right_hand}: routes on existing track");
+        let ci = CycleInput::of(net, l, &d, crate::track::net::View::Planned).unwrap();
         let cr = ci.runs();
         let cy = net.route_cycle(&cr).expect("cycle");
         let cost = net.cycle_cost(&cr, &cy.runs).expect("cycle_cost");
@@ -578,7 +581,7 @@ fn t5674_reload_resplits_and_routes_predating_line() {
         assert!(!w2.net.line_path(l).is_empty(), "rh={right_hand}: reloaded line is routed");
         assert!(w2.net.line_runs(l).iter().flatten().any(|rs| rs.node == s && rs.serves == n), "rh={right_hand}: reloaded line stands at S: {:?}", w2.net.line_runs(l));
         let cx = ComplexesOnce::new();
-        let stale = resplit(&w2.net, w2.net.line_runs(l), w2.net.line_exact[l as usize], w2.net.line_stops(l), w2.net.line_one_way[l as usize], Some(w2.net.line_path(l)), &cx);
+        let stale = resplit(&w2.net, w2.net.line_runs(l), w2.net.line_exact[l as usize], w2.net.line_stops(l), w2.net.line_one_way[l as usize], Some(w2.net.line_path(l)), crate::track::net::View::Planned, &cx);
         assert!(stale.is_none(), "rh={right_hand}: resplit is None after reload: {stale:?}");
     }
 }

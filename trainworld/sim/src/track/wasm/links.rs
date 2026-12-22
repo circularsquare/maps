@@ -187,37 +187,98 @@ impl TrackApi {
     }
 
     fn construct_run_ops(&mut self, ops: Vec<Op>) -> u32 {
-        match self.construct_batch(ops) {
-            Ok(op) => self.commit(op, EditMode::charged()),
-            Err(i) => self.refuse(i),
-        }
+        let r = self.construct_with(ops, |a, op, laid, moved| {
+            let r = a.commit(op, EditMode::charged_with(moved.value));
+            if r == 0 {
+                a.placed_turnbacks.extend(laid.placed);
+            } else {
+                a.release(&laid.nodes, &laid.edges);
+            }
+            r
+        });
+        r.unwrap_or_else(|i| self.refuse(i))
+    }
+
+    /// `construct_batch`'s edit of `ops`, given to `run`: the act and its quote, so running lines take the drawn
+    /// crossovers it constructs in both (T-7337; automatic ones move no line, T-5417).
+    pub(super) fn construct_with<T>(&mut self, ops: Vec<Op>, run: impl FnOnce(&mut Self, Op, super::crossovers::Laid, super::crossovers::MovedCrossovers) -> T) -> Result<T, Issue> {
+        let drawn_xos = ops.iter().filter_map(|o| match o {
+            Op::Edge { id, data: Some(d) } if d.built && !self.w.net.edge_built[*id as usize] && d.tracks.is_crossover() && !self.is_auto_turnback(*id) => Some(*id),
+            _ => None,
+        }).collect();
+        let (op, laid, moved) = self.construct_batch(ops)?;
+        self.w.drawn_xos = drawn_xos;
+        let out = run(self, op, laid, moved);
+        self.w.drawn_xos.clear();
+        Ok(out)
     }
 
     /// The one edit Construct makes of `ops`, or the issue refusing it. T-5441: the blueprint quote trials this same
     /// edit, so it prices every op Construct adds here.
-    pub(super) fn construct_batch(&mut self, mut ops: Vec<Op>) -> Result<Op, Issue> {
+    pub(super) fn construct_batch(&mut self, mut ops: Vec<Op>) -> Result<(Op, super::crossovers::Laid, super::crossovers::MovedCrossovers), Issue> {
         if ops.is_empty() {
             return Err(Issue::NothingToConstruct);
         }
         let net = &self.w.net;
-        // T-3972: stations whose planned passing tracks are being built now move unpicked stopping lines onto their
-        // outer platforms when a through line passes them (respecting T-4772 platform picks and leaving Add-a-track
-        // stations without through lines untouched)
+        // T-3972: the stations whose planned passing tracks are built now (`Op::Outer`)
         let mut pass_st: Vec<u32> = vec![];
+        let mut clear_st: Vec<u32> = vec![];
         for o in &ops {
-            if let Op::Edge { id, .. } = *o {
-                if net.edge_recs[id as usize].any_planned() {
-                    pass_st.extend(net.platforms_on(id, 0.0).into_iter().map(|p| p.node).filter(|&n| net.station_passing_state(n) == 1));
-                    pass_st.extend([net.edge_a[id as usize], net.edge_b[id as usize]].into_iter().filter(|&n| net.is_station(n) && net.station_passing_state(n) == 1));
+            match o {
+                Op::Edge { id, .. } if net.edge_recs[*id as usize].any_planned() => {
+                    pass_st.extend(net.platforms_on(*id, 0.0).into_iter().map(|p| p.node).filter(|&n| net.station_passing_state(n) == 1));
+                    pass_st.extend([net.edge_a[*id as usize], net.edge_b[*id as usize]].into_iter().filter(|&n| net.is_station(n) && net.station_passing_state(n) == 1));
                 }
+                Op::Station { node, data: Some(d) } if d.built && !net.station_built(*node) => clear_st.push(*node),
+                _ => {}
             }
         }
         pass_st.sort_unstable();
         pass_st.dedup();
         if !pass_st.is_empty() {
-            ops.push(Op::Outer { stations: pass_st, through: true });
+            ops.push(Op::Outer { stations: pass_st });
         }
-        Ok(Op::Batch(ops))
+        clear_st.retain(|&n| !self.w.net.crossovers_in_way(n).is_empty());
+        if clear_st.is_empty() {
+            return Ok((Op::Batch(ops), Default::default(), Default::default()));
+        }
+        let users = std::cell::OnceCell::new();
+        users.get_or_init(|| self.crossover_users());
+        let pre_built = self.w.net.edge_built.clone();
+        let mut laid = super::crossovers::Laid::default();
+        let inv = match self.w.sketch(Op::Batch(ops.clone()), false) {
+            Ok(inv) => inv,
+            Err(v) => return Err(v.into_iter().next().unwrap_or(Issue::NothingToConstruct)),
+        };
+        laid.sketched.push(inv);
+        let b0 = self.w.net.total_and_built_cost().1;
+        let mut lines = std::collections::BTreeMap::new();
+        let mut moved = super::crossovers::MovedCrossovers::default();
+        let mut station_dropped: Vec<(u32, f64)> = vec![];
+        for n in clear_st {
+            let platform = self.w.net.platform_len(n);
+            let m = self.clear_crossovers(n, platform, &users, &mut laid, &mut lines, &|_, xo| {
+                pre_built.get(xo as usize).copied().unwrap_or(false)
+            });
+            if m.value > 0.0 {
+                station_dropped.push((n, m.value));
+            }
+            moved.extend(m);
+        }
+        if !lines.is_empty() {
+            self.relay_broken(lines, &mut laid);
+        }
+        if moved.value > 0.0 {
+            let rep_total = (self.w.net.total_and_built_cost().1 - b0 + moved.value).max(0.0);
+            if rep_total > 1e-9 {
+                for (n, dropped) in station_dropped {
+                    moved.by_station.push((n, rep_total * (dropped / moved.value)));
+                }
+            }
+        }
+        self.unsketch_laid(&mut laid);
+        ops.extend(std::mem::take(&mut laid.ops));
+        Ok((Op::Batch(ops), laid, moved))
     }
 
     /// What a line still needs constructed costs, US$M.
@@ -271,14 +332,46 @@ impl TrackApi {
         let net = &self.w.net;
         let mut buses = net.bus_lines();
         buses.extend(net.ferry_lines());
-        self.construct_ops_with_plan(&net.blueprint_edges(), &net.blueprint_stations(), &buses, true)
+        self.construct_blueprint_ops(&buses)
+    }
+
+    pub(super) fn construct_blueprint_ops(&self, buses: &[u32]) -> Vec<Op> {
+        let net = &self.w.net;
+        self.construct_ops_with_plan(&net.blueprint_edges(), &net.blueprint_stations(), buses, true)
     }
 
     fn construct_ops_with_plan(&self, edges: &[u32], stations: &[u32], buses: &[u32], all: bool) -> Vec<Op> {
         let net = &self.w.net;
         let mut ops = vec![];
         let stops = self.stop_nodes(stations);
-        let edges: HashSet<u32> = edges.iter().copied().collect();
+        let mut edges: HashSet<u32> = edges.iter().copied().collect();
+        // Constructing an unbuilt station (whether alone, via a line, or in Construct all with a crossover row
+        // switched off) brings along the blueprint crossovers that running lines wait for at that station's end.
+        let unbuilt: Vec<u32> = stops.iter().copied().filter(|&n| net.node_ok(n) && !net.station_built(n)).collect();
+        if !unbuilt.is_empty() {
+            let mut touched: Vec<u32> = vec![];
+            for &n in &unbuilt {
+                if let Some((e, _)) = net.anchor_of(n) {
+                    touched.push(e);
+                } else {
+                    touched.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1));
+                }
+            }
+            if !touched.is_empty() {
+                touched.sort_unstable();
+                touched.dedup();
+                let mut waiting = net.lines_over(&touched);
+                waiting.sort_unstable();
+                waiting.dedup();
+                for l in waiting {
+                    for xo in self.waits_for_stations(l, Some(&unbuilt)) {
+                        if net.edge_ok(xo) && !net.edge_built[xo as usize] {
+                            edges.insert(xo);
+                        }
+                    }
+                }
+            }
+        }
         // T-4864: include active (non-`off`) connected `MovePlan` groups atomically: all active
         // groups for Construct all, or active groups touched by `edges`/`stations` otherwise.
         let (applying, remaining) = if net.move_plan.is_empty() {
@@ -325,7 +418,6 @@ impl TrackApi {
                 if let Some((pis, kind)) = applying.edges.get(&e) {
                     d.pis = pis.clone();
                     d.kind = *kind;
-                    d.thru.clear();
                     changed = true;
                     ops.push(Op::Laid(LaidEnds::of(&[e])));
                 }
@@ -395,12 +487,6 @@ impl TrackApi {
                     ops.push(Op::Line { id: l, data: Some(d) });
                 }
             }
-        }
-        // Split the updated records so the host and its stations keep their new halves.
-        if !net.dedges.bp_hosts.is_empty() {
-            let nodes = edges.iter().copied().filter(|&e| net.edge_ok(e) && !net.edge_built[e as usize])
-                .flat_map(|e| [net.edge_a[e as usize], net.edge_b[e as usize]]);
-            ops.extend(net.planned_splits(nodes));
         }
         if !applying.is_empty() {
             ops.push(Op::MovePlan(remaining));
@@ -651,8 +737,13 @@ impl TrackApi {
 
     /// Construct what a line needs to run: its path's edges and its stops.
     pub fn construct_line(&mut self, line: u32) -> u32 {
-        let Some((edges, stops, buses)) = self.line_parts(line) else { return self.refuse(Issue::NoSuchLine { line }) };
-        self.construct_with_buses(&edges, &stops, &buses)
+        let Some(ops) = self.construct_line_ops(line) else { return self.refuse(Issue::NoSuchLine { line }) };
+        self.construct_run_ops(ops)
+    }
+
+    pub(super) fn construct_line_ops(&self, line: u32) -> Option<Vec<Op>> {
+        let (edges, stops, buses) = self.line_parts(line)?;
+        Some(self.construct_ops(&edges, &stops, &buses))
     }
 }
 
@@ -823,8 +914,16 @@ impl TrackApi {
                 Err(i) => return self.refuse(i),
             };
             let st = plan.stations;
+            let mut waited = vec![];
+            if self.turnbacks_enabled() && st.iter().any(|&s| self.w.net.node_ok(s) && !self.w.net.station_built(s)) {
+                for l in self.rail_lines() {
+                    waited.extend(self.waits_for(l));
+                }
+                waited.sort_unstable();
+                waited.dedup();
+            }
             let ops = if pre.is_empty() { plan.ops } else { [pre.clone(), plan.ops].concat() };
-            let r = self.run_answered(Op::Batch(ops));
+            let r = self.run_and_clean(Op::Batch(ops), &waited);
             if r == 0 {
                 self.removal_done = plan.took;
                 return 0;
@@ -1282,8 +1381,11 @@ impl TrackApi {
             conn_ops.push(net.pick_pairs(node, [left_e, right_e], [&mut left.1.tracks, &mut right.1.tracks], &mut next_end, false));
         }
 
+        let start = ops.len();
         ops.extend(edge_edits.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }));
         ops.extend(conn_ops);
+        let narrowed = self.way_conns(&ops[start..]);
+        ops.extend(narrowed);
 
         // Bare nodes left with no edges and no staying station go too.
         let mut tail = vec![];
@@ -1310,17 +1412,17 @@ impl TrackApi {
             .filter_map(|l| {
                 net.line_data(l)
                     .filter(|d| d.ferry.is_none() && d.bus.is_none())
-                    .map(|d| (l, d))
+                    .map(|d| (l, d, net.line_constructed(l)))
             })
             .collect();
         if !users.is_empty() {
             let inv = self.w.sketch(Op::Batch(ops.clone()), false).ok();
-            for (l, mut d) in users {
+            for (l, mut d, running) in users {
                 d.runs = super::lines::removal_runs(&self.w.net, l, &d, |rs| {
                     st.binary_search(&rs.node).is_err() && st.binary_search(&rs.serves).is_err()
                 });
                 d.only.retain(|x| st.binary_search(&x.0).is_err());
-                ops.extend(self.plan_removal_ops(l, d));
+                ops.extend(self.plan_removal_ops(l, d, crate::track::net::View::of_built(running)));
             }
             if let Some(inv) = inv {
                 self.w.unsketch(inv);

@@ -32,8 +32,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   messages come to you directly as `[board, automatic]` messages; apply and mark them with `watch.py pending` /
   `watch.py handled` (pad notes still come over through `notes/handoff-world.md`; reports arrive directly as `[report, automatic]` messages; your tasks' quiet, clash and land lines arrive as `[watch, automatic]` messages).
 - Only it runs what reads notes/handoff.md's Orchestrator line: the board's
-  orchestrator name, the code guard, the reminder after compacting. So re-read this
-  doc and notes/handoff-world.md after compacting, and never edit code yourself (brief a worker in a tree).
+  orchestrator name, the reminder after compacting. So re-read this doc and notes/handoff-world.md after compacting.
+- Never edit code yourself (brief a worker in a tree). The code guard refuses it for you too, except .json settings in
+  pipeline/ (her 12-21: "yes lets bolck world data from editing code and leave scratch unblocked"). Rebuild scripts and
+  kits are a worker's or helper's job as well, though the guard leaves scratch folders open.
 - Builders are tw-builder subagents started through builder.py (claude_agent.py is the fallback), or Gemini ones
   through gemini_agent.py (`reports.py list`); helpers are Agent-tool subagents
   (docs/orchestrator/agents.md "Helpers"), off the board, reporting to you.
@@ -61,7 +63,8 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   (pipeline/fit_ranges.json) "shouldn't move from where we have it now unless u confirm with me" (her 12-13).
 - Commute reach: a floor of about 5 km; rising with GDP per head is a pattern she expects, not a rule (her 12-15).
 - Farm and family workers (T-7041, her 12-18: "only for countries moving forward"): when preparing a country's next
-  solve, list it in borders.json `vulnerable_at_home` at 0.5, before its fit-board measure, so the reach is fitted
+  solve, list it in borders.json `vulnerable_at_home` at 0.5 (farm workers placed by rural people, the rest evenly,
+  T-7440: docs/demand-worldwide.md), before its fit-board measure, so the reach is fitted
   with the share in (a scratch sweep puts its linked packs at the share first, `work_from_home.scale_pack(id,
   stem=<root>/data/packs/<id>)`, which replaces the files and so leaves the live packs alone). Shipped countries stay
   off the list until that solve. Only a country where farming is at least 7% of jobs (World Bank SL.AGR.EMPL.ZS,
@@ -139,6 +142,12 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   stopped solve drops its stage (live packs unchanged); a stopped build wave leaves its rows half written, which the
   rerun builds again. So every country kit takes `-From <step>` and keeps an existing backup folder instead of failing
   on it (brazil.ps1 is the model): set the job's `-From` to the step it stopped in before `again`.
+  A plain stop lets the current work finish, and a whole country can be one solve (Canada about an hour, Brazil hours):
+  not stopped in 10 minutes, or in a solve, use `stop <job-id> --now`. It is safe in a build (the zones in progress are
+  built again) and in a solve (it runs in a staged copy); let a kit's `retire` step (about a minute per neighbour zone; Canada's took 1 h 43 min) or a solve's swap to live finish (a
+  minute). Her 12-20: the main orchestrator "should be able to pause these basically whenever to land higher prio
+  stuff", so with no answer from world data in 10 minutes it runs these commands itself and leaves a line in
+  notes/handoff-world.md "From trainworld".
   The runner: `rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; after a STOP (or `again <id>`),
   land the fix or change the entry or rows first (else pass `--why "<40+ char diagnosis or T-id>"`), then run again.
 - Each wakeup, also run `rebuildq.py status` (and `world_run.py status` while a run is live) and `tools/stalled.py`
@@ -146,7 +155,9 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   12-07, after Spain sat blocked two weeks: a failed run of an ask of hers reaches her); a job she asks for gets an
   `asked` field (`{"on": "YYYY-MM-DD", "words": "..."}`).
 - To her, a rebuild is named by country and city ("the Spain rebuild"), never by a job id alone (her 12-07).
-- **Before a region's run** (her 12-15, after Indonesia's solve swept in Mexico and two zones parked mid-group): (1) read
+- **Before a region's run** (her 12-15, after Indonesia's solve swept in Mexico and two zones parked mid-group): (0) read
+  notes/zone-fixes-by-country.md for the country and fold in every entry it has, or say in the job's note why one waits; strike
+  what ships. Those fixes are no longer tasks, so this is the only place they are looked at. (1) read
   each queue job again and check its age, task, kind and selected places against the plan or registry.
   (2) Preview the command with `--dry` and check that every solve unit belongs to the region.
   (3) Measure the country's fit before starting if it isn't on the
@@ -157,6 +168,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   change predicts) ships without her: `fit_board.py yes <cc>` and carry on (her 12-15: "please dont wait for my approval
   if something is as expected. you can just keep going"). Only a surprise waits for her look, and a held result never
   holds up work in other places ("theres no reason for run results to block future work in other places").
+  A country whose only miss is a low share of trips over 10 km ships without her too, down to a share of 0.09 (her 12-21:
+  "accepting coutnries urself with these conditions is fine yes. in general, not jsut for today"): the bar is Europe's, and
+  poorer countries sit under it. Any other miss, or a figure that looks strange, puts that country back to its copy from
+  before the solve, so no publish is blocked, and goes to her.
 - **A major world change gets a changelog item** (her 12-19: "in general we should be adding changelog items for major
   things like this", after the no-cut switch shipped in 0.5.0.4 without one): when a rule change or a country's re-solve
   that players would notice first ships, add the raw item (`tools/changelog.py add`) then, never during release prep
@@ -167,7 +182,7 @@ When the hook's note says context passed 500k (never an estimate: the `handoff` 
 `standby: world data A` or `B` session from `list_sessions`, by its session id, "Please run /takeover trainworld world now (Skill takeover, args
 trainworld world).", and keep two standbys ("Two standbys always" in docs/orchestrator/handover.md, which
 holds for this role too: `next_orchestrator.py trainworld --role world --standby` prints the call). With none left,
-start your own successor: `next_orchestrator.py trainworld --role world --advisor fable` prints the app's
+start your own successor: `next_orchestrator.py trainworld --role world` prints the app's
 `start_session` call (prompt `/takeover trainworld world`); make it. Never ask her to start it
 (her 12-09 ~09:35: "its extremely important that you do that on your own without me telling you. sometimes i will not
 be here and you absolutely need to ensure that that happens without me here"). Wind down as `/handoff` says once the

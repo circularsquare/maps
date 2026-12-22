@@ -189,7 +189,7 @@ fn t6792_last_single_reprices_the_built_stations_and_starts_the_line() {
     assert_eq!(a.construct(&others, &stops), 0, "{}", a.issues());
     let id = line(&mut a, &stops);
     let costs = a.line_costs(id);
-    let piece = a.piece_construct_cost(single);
+    let piece = a.construct_cost(&[single], &[]).unwrap();
     let cash = a.cash();
     assert_eq!(a.construct_line(id), 0, "{}", a.issues());
     let paid = cash - a.cash();
@@ -271,6 +271,147 @@ fn t4932_node_station_both_sides_loop_pairs_straight_through_only() {
     }
 }
 
+/// Node station `n` stands on two double pieces whose tracks keep their place, 4 m apart, along its whole platforms and
+/// meet one to one across the node.
+fn assert_straight_platforms(net: &Network, n: u32, ctx: &str) {
+    use crate::track::params::TRACK_PITCH_M;
+    let half = net.platform_len(n) as f64 / 2.0;
+    let mut ends = vec![];
+    for &c in net.node_ports[n as usize].ends() {
+        let (e, w) = (c >> 1, c & 1);
+        let tracks = &net.edge_recs[e as usize];
+        assert_eq!(tracks.n(), 2, "{ctx}: piece {e} is double");
+        let from_node = |d: f64| if w == 0 { d } else { net.edge_len[e as usize] - d };
+        let keys = [tracks.recs()[0].key, tracks.recs()[1].key];
+        let at = |d: f64| keys.map(|k| net.track_off_at(e, k, from_node(d)));
+        let start = at(0.0);
+        for i in 0..=(half / 5.0) as usize {
+            let off = at(i as f64 * 5.0);
+            assert!(((off[0] - off[1]).abs() - TRACK_PITCH_M).abs() < 0.01, "{ctx}: piece {e} tracks at {off:?}, {} m from the node", i * 5);
+            assert!((0..2).all(|k| (off[k] - start[k]).abs() < 0.01), "{ctx}: piece {e} tracks bend from {start:?} to {off:?}, {} m from the node", i * 5);
+        }
+        ends.push(keys.map(|k| net.track_pos_at(e, k, from_node(0.0))));
+    }
+    assert_eq!(ends.len(), 2, "{ctx}");
+    for a in ends[0] {
+        assert_eq!(ends[1].iter().filter(|b| (a.0 - b.0).hypot(a.1 - b.1) < 0.05).count(), 1, "{ctx}: track end {a:?} against {:?}", ends[1]);
+    }
+    assert_eq!(net.conns_at(n).len(), 2, "{ctx}: joined one to one");
+}
+
+/// T-7350: a 0.4 save's node station between two singles (drawn the same way or opposite ways), or between double and
+/// single track, opens with a loop whose tracks are straight along the whole platforms. Where double meets single, no
+/// save from a later build gets one.
+#[test]
+fn t7350_old_node_stations_open_with_straight_platforms() {
+    use crate::track::save::{LEGACY_04_LEVEL, LEVEL};
+    for (tracks, opposite) in [(1, false), (1, true), (2, false), (2, true)] {
+        let ctx = format!("{tracks} tracks, opposite={opposite}");
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_cash(1e6);
+        // The single goes first: one drawn on from a double's end would be double too.
+        let (from, to) = if opposite { (2000.0, 4000.0) } else { (4000.0, 2000.0) };
+        assert_eq!(a.add_route(&[0.0, 0.0, from, 0.0, 0.0, 0.0, 0.0, to, 0.0, 0.0], &[], 1, false), 0, "{ctx}: {}", a.issues());
+        let mid = crate::track::wasm::test_util::node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.add_route(&[1.0, mid as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], &[], tracks, false), 0, "{ctx}: {}", a.issues());
+        for (x, name) in [(400.0, "W"), (3600.0, "E")] {
+            assert_eq!(a.add_station(2, piece_at(&a, x), x, 0.0, 200, name.into()), 0, "{ctx}: {}", a.issues());
+        }
+        assert_eq!(a.construct_all(), 0, "{ctx}: {}", a.issues());
+        // A limit of its own keeps the load from joining the two pieces under the station.
+        assert_eq!(a.set_edges_limit(&[piece_at(&a, 2200.0)], 80), 0, "{ctx}: {}", a.issues());
+        let [w, e] = [400.0, 3600.0].map(|x| station_near(&a, x));
+        let st = StationData { name: "Mid".into(), at: Default::default(), id: None, ..a.w.net.station_data(w).unwrap() };
+        crate::track::tests::set_old_station(&mut a.w, mid, st);
+        a.w.reload();
+        let mut lines = vec![line(&mut a, &[w, mid, e])];
+        if tracks == 2 {
+            // One that uses only the double and turns at the station.
+            lines.push(line(&mut a, &[w, mid]));
+            // The lines' turns are laid with them, in the blueprint.
+            assert_eq!(a.construct_all(), 0, "{ctx}: {}", a.issues());
+        }
+        let runs = |b: &TrackApi, l: u32| b.w.svc.lines[l as usize].running && !b.w.net.line_broken[l as usize];
+        for &l in &lines {
+            assert!(runs(&a, l), "{ctx}: line {l} runs before saving: {}", a.line_issue(l));
+        }
+        assert_eq!(a.w.net.edge_recs[piece_at(&a, 2050.0) as usize].n(), 1, "{ctx}: no loop before saving");
+        let newer = a.save();
+        // A 0.4 save has no ramps, end ids or joins at the node.
+        let ends = a.w.net.node_ports[mid as usize].ends().to_vec();
+        for c in ends {
+            let tracks = &mut a.w.net.edge_recs[(c >> 1) as usize];
+            tracks.set_eases(vec![]);
+            tracks.recs_mut().iter_mut().for_each(|r| r.end[(c & 1) as usize] = 0);
+        }
+        a.w.net.set_conns(mid, vec![]);
+        let old = a.save();
+        let load = |level: u32| {
+            let mut b = TrackApi::new(-73.985, 40.758, true);
+            b.set_load_level(level);
+            assert!(b.load(if level == LEGACY_04_LEVEL { &old } else { &newer }), "{ctx} level {level}");
+            assert!(b.w.net.anchor_of(mid).is_none(), "{ctx} level {level}: the station stays on its node");
+            for &l in &lines {
+                assert!(runs(&b, l), "{ctx} level {level}: line {l} runs: {}", b.line_issue(l));
+                assert_eq!(b.w.net.line_stops(l), a.w.net.line_stops(l), "{ctx} level {level}");
+            }
+            b
+        };
+        let b = load(LEGACY_04_LEVEL);
+        assert_straight_platforms(&b.w.net, mid, &ctx);
+        // The double beyond is the station's own piece, and the loop still counts as one a train can turn at.
+        assert!(crate::track::loops::passing_loop_end(&b.w.net, piece_at(&b, 2050.0)), "{ctx}: a loop for turns");
+        if tracks == 2 {
+            for level in [LEGACY_04_LEVEL + 1, LEVEL] {
+                let b = load(level);
+                assert_eq!(b.w.net.edge_recs[piece_at(&b, 2050.0) as usize].n(), 1, "{ctx} level {level}: nothing laid");
+            }
+        }
+    }
+}
+
+/// T-7350: Anita's New York with single track turning into double, as 0.4 saved it: straight platforms at the two
+/// stations on single track and at the one where double track ends, the line running as before. The same city already
+/// converted and saved by 0.5 keeps its track exactly.
+#[test]
+#[ignore = "requires the two New York saves in artifacts/trainworld/scratch/t7350/fetched"]
+fn t7350_her_single_to_double_stations() {
+    use crate::track::wasm::mend::mend_tests::{load_real, save_net};
+    let path = |f: &str| format!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t7350/fetched/{}"), f);
+    let saved = |f: &str| {
+        let (level, raw) = save_net(&path(f)).unwrap();
+        let mut net = crate::track::save::decode_at(&raw, level).unwrap();
+        net.touch_all();
+        let t = net.take_touch();
+        net.derive(&t);
+        (level, net)
+    };
+    let a = load_real(&path("new-york-2-0.4.save")).unwrap();
+    let (level, old) = saved("new-york-2-0.4.save");
+    assert_eq!(level, crate::track::save::LEGACY_04_LEVEL);
+    let net = &a.w.net;
+    for name in ["48th Av", "Fresh Pond Road", "Middle Village"] {
+        let n = (0..net.node_count() as u32).find(|&n| net.station_data(n).is_some_and(|d| d.name == name)).unwrap();
+        assert_straight_platforms(net, n, name);
+    }
+    assert!(a.w.svc.lines[0].running && !net.line_broken[0]);
+    assert_eq!(net.line_stops(0), old.line_stops(0));
+
+    let b = load_real(&path("new-york-2-converted.save")).unwrap();
+    let (_, old) = saved("new-york-2-converted.save");
+    let net = &b.w.net;
+    assert_eq!(net.edge_count(), old.edge_count());
+    for e in (0..old.edge_count() as u32).filter(|&e| old.edge_ok(e)) {
+        assert_eq!(net.edge_len[e as usize], old.edge_len[e as usize], "piece {e}");
+        for key in old.edge_recs[e as usize].recs().iter().map(|r| r.key) {
+            for i in 0..=20 {
+                let s = old.edge_len[e as usize] * i as f64 / 20.0;
+                assert_eq!(net.track_pos_at(e, key, s), old.track_pos_at(e, key, s), "piece {e} track {key} at {s}");
+            }
+        }
+    }
+}
+
 /// T-6571 / T-6574: a passing loop on single track (tram, rail and high speed, through and terminus) runs
 /// `loop_run_out(kind)` past each platform end so its bend stays off the platform, keeping full 4 m spacing
 /// (within 0.01 m) along the whole platform while every stored ease stays at or above the kind's least radius.
@@ -344,6 +485,18 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
                 .fold(cap * 3.6, f64::min);
             eprintln!("T-6571 loop {label} {plat} m: len={len:.1} m, min_gap={worst:.3} m, ease_speed={ease_kmh:.1} km/h");
         }
+    }
+
+    // T-7350: the switch to both platforms lays the same loop, at the price the panel showed.
+    {
+        let (mut a, st) = single_run(true, true);
+        let (cost, cash) = (a.station_tracks_cost(st[1]), a.cash());
+        assert_eq!(a.set_station_tracks(st[1], false), 0, "{}", a.issues());
+        assert!((cash - a.cash() - cost).abs() < 1e-8, "paid {}, shown {cost}", cash - a.cash());
+        let (e, _) = a.w.net.anchor_of(st[1]).unwrap();
+        let len = a.w.net.edge_len[e as usize];
+        assert!(a.w.net.edge_recs[e as usize].n() == 2 && (len - (200.0 + 2.0 * loop_run_out(TrackKind::Regular))).abs() < 2.5, "{len}");
+        assert_eq!(singles(&a).len(), 2, "single track each side of the loop");
     }
 
     // Terminus passing loop (station standing on a loose end node, finding 1): bends only past its platform.
@@ -621,5 +774,132 @@ fn t7194_old_express_moves_to_the_through_track() {
         assert_eq!(piece_dirs(&net.back_path(express).unwrap()), orig_pd_back, "{tag}: express back piece-dir unchanged");
         assert_eq!(net.line_path(local), cur.w.net.line_path(local), "{tag}: local fwd path unchanged");
         assert_eq!(net.back_path(local), cur.w.net.back_path(local), "{tag}: local back path unchanged");
+    }
+}
+
+/// T-7403: a local with no platform picked takes the passing track whether it was drawn before or after the tracks, so an
+/// express drawn later passes it; taking Construct's edit back restores it. A save below `LOCALS_OUT_LEVEL` has such a local moved
+/// once on load, unless the player picked its platform or the express runs on the passing track. A line stopping one way
+/// only counts as passing the other way.
+#[test]
+fn t7403_locals_use_passing_tracks_built_later() {
+    use crate::track::net::{path_key, PathEntry};
+    use crate::track::runs::{runs_places, Pin};
+    use crate::track::save::{LEVEL, THROUGH_TRACK_LEVEL};
+    use crate::track::wasm::test_util::{api_rich_side, scenes::straight_on};
+    let routes = |a: &TrackApi, l: u32| -> [Vec<PathEntry>; 2] { [a.w.net.line_path(l).to_vec(), a.w.net.back_path(l).unwrap()] };
+    for rh in [true, false] {
+        let scene = || {
+            let mut s = straight_on(api_rich_side(rh), 2, 8000.0, &[(500.0, "A"), (4000.0, "B"), (7500.0, "C")]);
+            assert_eq!(s.a.construct_all(), 0, "rh={rh}: {}", s.a.issues());
+            (s.a, [s.stations[0], s.stations[1], s.stations[2]])
+        };
+        let passing = |a: &mut TrackApi, b: u32| {
+            assert_eq!(a.set_station_upgrade(&[b], upgrades::PASSING, true), 0, "rh={rh}: {}", a.issues());
+        };
+        let construct = |a: &mut TrackApi| assert_eq!(a.construct_all(), 0, "rh={rh}: {}", a.issues());
+
+        // The local first, then the tracks, then the express.
+        let (mut a, st) = scene();
+        let local = line(&mut a, &st);
+        passing(&mut a, st[1]);
+        let before = a.w.net.line_data(local).unwrap();
+        // Construct clears the player's undo, so its edit is taken back by its inverse, as the quote's trial is.
+        let (op, _, _) = a.construct_batch(a.construct_all_ops()).unwrap();
+        let (inv, _, _) = a.w.apply_rerouted(op, true).unwrap();
+        assert_ne!(a.w.net.line_runs(local), &before.runs, "rh={rh}: Construct moves the local");
+        a.w.apply_rerouted(inv, false).unwrap();
+        assert_eq!(a.w.net.line_data(local).unwrap(), before, "rh={rh}: undoing Construct restores the local");
+        construct(&mut a);
+        let express = line(&mut a, &[st[0], st[2]]);
+
+        // The same with the tracks first.
+        let (mut b, st_b) = scene();
+        passing(&mut b, st_b[1]);
+        construct(&mut b);
+        let (local_b, express_b) = (line(&mut b, &st_b), line(&mut b, &[st_b[0], st_b[2]]));
+        construct(&mut b);
+        assert_eq!((st, local, express), (st_b, local_b, express_b));
+        // Piece ids follow the order things were laid, so each step is compared by its end positions and track slot.
+        let on_map = |a: &TrackApi, l: u32| {
+            let at = |n: u32| [a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]].map(|v| v.round() as i64);
+            routes(a, l).map(|run| run.into_iter().map(|p| { let (m, n) = a.w.net.path_nodes(p); (at(m), at(n), path_key(p)) }).collect::<Vec<_>>())
+        };
+        assert_eq!(on_map(&a, local), on_map(&b, local), "rh={rh}: local as with the tracks first");
+        assert_eq!(on_map(&a, express), on_map(&b, express), "rh={rh}: express as with the tracks first");
+        assert_eq!(a.w.net.line_runs(local), b.w.net.line_runs(local), "rh={rh}: same platforms");
+
+        let place = |a: &TrackApi, side: u8| runs_places(a.w.net.line_runs(local)).into_iter().find(|x| x.0 == st[1] && x.1 == side).unwrap().2;
+        for r in 0..2 {
+            let net = &a.w.net;
+            assert_ne!(routes(&a, local)[r], routes(&a, express)[r], "rh={rh} run {r}: the express runs on the through track");
+            let old = runs_places(&before.runs).into_iter().find(|x| x.0 == st[1] && x.1 == r as u8).unwrap().2;
+            assert!(net.side_places(st[1], r as u8).len() == 2 && place(&a, r as u8) != old, "rh={rh} side {r}: the local left the through track");
+            let hold = a.w.svc.lines[local as usize].runs[r].stop_holds[0][1];
+            assert!(hold > 0.0, "rh={rh} run {r}: the local waits at B, got {hold}");
+        }
+
+        // Old saves: the local's stops back on the through platforms, automatic or picked.
+        let load = |raw: &[u8], level: u32| {
+            let mut x = api_rich_side(rh);
+            x.set_load_level(level);
+            assert!(x.load(raw), "rh={rh}: load at {level}");
+            x
+        };
+        let out = routes(&load(&a.save(), LEVEL), local);
+        let put_inside = |a: &mut TrackApi, pin: Pin| {
+            let mut d = a.w.net.line_data(local).unwrap();
+            for s in d.runs.iter_mut().flatten().filter(|s| s.node == st[1]) {
+                let inner = a.w.net.side_places(st[1], s.side).into_iter().find(|&p| Some(p) != s.place).unwrap();
+                (s.place, s.pin) = (Some(inner), Pin::Pinned);
+            }
+            d.sync_stops(&a.w.net);
+            // (routed with the platform picked, since an automatic stop would leave the express's track)
+            assert!(crate::track::net::CycleInput::on_track(&a.w.net, local, &mut d, crate::track::net::View::of_built(true)));
+            d.runs.iter_mut().flatten().filter(|s| s.node == st[1]).for_each(|s| s.pin = pin);
+            a.w.net.set_line(local, Some(d)).unwrap();
+            assert_ne!(routes(a, local), out, "rh={rh}: the local is on the through track");
+        };
+        for pin in [Pin::Auto, Pin::Pinned] {
+            let mut old = load(&a.save(), LEVEL);
+            put_inside(&mut old, pin);
+            let inside = routes(&old, local);
+            let raw = old.save();
+            assert_eq!(routes(&load(&raw, LEVEL), local), inside, "rh={rh} {pin:?}: this level leaves it");
+            let want = if pin == Pin::Auto { &out } else { &inside };
+            assert_eq!(&routes(&load(&raw, THROUGH_TRACK_LEVEL), local), want, "rh={rh} {pin:?}: an older save");
+        }
+
+        // An express already on the passing track: the local stays on the through track.
+        let mut old = load(&a.save(), LEVEL);
+        let mut ex = old.w.net.line_data(express).unwrap();
+        ex.path = out[0].clone();
+        ex.back.as_mut().unwrap().path = out[1].clone();
+        old.w.net.set_line(express, Some(ex)).unwrap();
+        put_inside(&mut old, Pin::Auto);
+        let inside = routes(&old, local);
+        let loaded = load(&old.save(), THROUGH_TRACK_LEVEL);
+        assert_eq!(routes(&loaded, express), out, "rh={rh}: the express stays on the passing track");
+        assert_eq!(routes(&loaded, local), inside, "rh={rh}: the local stays out of its way");
+
+        // Two equal locals and a line stopping at B one way only: they leave the through track the way it passes, and
+        // stay the way all three stop.
+        let (mut c, st) = scene();
+        let locals = [line(&mut c, &st), line(&mut c, &st)];
+        let skips = line(&mut c, &st);
+        assert_eq!(c.one_way_stop(skips, st[1]), 0, "rh={rh}: {}", c.issues());
+        passing(&mut c, st[1]);
+        let at_b = |a: &TrackApi, l: u32| -> [Option<u8>; 2] {
+            let places = runs_places(a.w.net.line_runs(l));
+            [0, 1].map(|side| places.iter().find(|x| x.0 == st[1] && x.1 == side).map(|x| x.2))
+        };
+        let was = locals.map(|l| at_b(&c, l));
+        let passes = at_b(&c, skips).iter().position(|p| p.is_none()).expect("the third line passes B one way");
+        construct(&mut c);
+        for (l, was) in locals.into_iter().zip(was) {
+            let now = at_b(&c, l);
+            assert!(was[passes].is_some() && now[passes].is_some() && now[passes] != was[passes], "rh={rh} line {l}: moves where the third passes, {was:?} -> {now:?}");
+            assert_eq!(now[1 - passes], was[1 - passes], "rh={rh} line {l}: stays where all three stop");
+        }
     }
 }

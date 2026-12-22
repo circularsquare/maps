@@ -1,15 +1,12 @@
 // Pack downloading, opening, closing, reach calculation and failure retry (T-2374).
 
 import { t } from "../i18n";
-import { activeCity, CITIES, cityById, viewedZone, type CityId } from "../game/cities";
-import type { FrameSpec } from "../game/frame";
+import { activeCity, CITIES, cityById, getWorldFrame, viewedZone, type CityId } from "../game/cities";
 import { invariants, invariantsOn } from "../game/invariants";
-import { makeFrame } from "../game/frame";
 import { marketOff, selection, tool } from "../game/ui";
 import { cityDemandViews, demandAskTurn, demandView, marketComing } from "../game/demand";
 import { refusedWhy } from "../game/loadText";
 import { demandIdle, gameLoadArmed, markAlive, markStep, startup, zoneFailures } from "../game/loading";
-import { perfOff } from "../perfFlags";
 import { marketZonesNear } from "./demandClusters";
 import { citiesReached, footprintOf, loadFootprints, REACH_M, servedShare, zonesNearStations, type Footprint } from "./cityReach";
 import { COARSE_SHARE, GB_PER_MTRIPS, LOD_COARSE } from "./demandLod";
@@ -223,13 +220,13 @@ export class DemandClientPacks {
   }
 
   /**
-   * T-889: a save being loaded has these built stations (x, y in `frame`). Working its network out
+   * T-889: a save being loaded has these built stations (x, y in world metres). Working its network out
    * takes the clock worker several seconds on a big game (Japan's about 8), so the zones the stations
    * reach and the markets `wantsMarket` will want for them start downloading and opening now, as
    * `ensure` opens them once the network arrives. They count as prefetched, so no solve covers one
    * the network turns out not to reach; a market it does not want is closed (`settleAhead`).
    */
-  stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
+  stationsAhead(xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
     this.endKeeping();
     // T-1223: a game loading: its fine set is made afresh, from the save's list if it has one
     this.h.levels.lodReset(fine, built);
@@ -238,13 +235,11 @@ export class DemandClientPacks {
     this.h.holding?.seed(costs);
     queueMicrotask(() => this.releaseView()); // after the camera's move to the save's view, which follows this call
     if (this.h.failed || xy.length < 2) { this.ahead = null; return; }
-    this.h.asides.endFocus(); // (a game picked while another loaded)
     this.h.asides.endAside();
     this.h.asides.dropSide();
-    this.h.asides.startFocus();
     const stations: Service["stations"] = [];
     for (let k = 0; k + 1 < xy.length; k += 2) stations.push({ id: "", x: xy[k], y: xy[k + 1] });
-    const svc: Service = { frame, fare: { base: 0, perKm: 0 }, stations, lines: [] };
+    const svc: Service = { fare: { base: 0, perKm: 0 }, stations, lines: [] };
     this.ahead = { svc, markets: new Set() };
     void loadFootprints(this.nearOf(svc).near).then(() => {
       const a = this.ahead;
@@ -305,9 +300,12 @@ export class DemandClientPacks {
     if (open.length) this.closeFull([], open);
   }
 
-  /** A whole-game load is in hand: its stations ahead have arrived, its hold is armed, or its solve's hold has not ended yet. */
+  netOnItsWay(): boolean {
+    return gameLoadArmed() || !!(this.ahead && !this.ahead.arrived);
+  }
+
   inGameLoad(): boolean {
-    return !!this.h.hold || gameLoadArmed() || !!(this.ahead && !this.ahead.arrived);
+    return !!this.h.hold || this.netOnItsWay();
   }
 
   /** T-276: nearby zones open for their bubbles only after the startup load and outside a loaded
@@ -411,10 +409,10 @@ export class DemandClientPacks {
     let o = this.nearZones.get(svc);
     if (!o) {
       const at = [...svc.stations.map((s): [number, number] => [s.x, s.y]), ...(svc.alone ?? [])];
-      const key = `${JSON.stringify(svc.frame)}|${at.join(";")}`;
+      const key = at.join(";");
       if (this.nearLast?.key === key) o = this.nearLast;
       else {
-        const f = makeFrame(svc.frame), ll = new Float64Array(2 * at.length);
+        const f = getWorldFrame(), ll = new Float64Array(2 * at.length);
         const markets = new Set<CityId>();
         at.forEach(([x, y], k) => {
           const [lon, lat] = f.toLonLat(x, y);
@@ -532,11 +530,11 @@ export class DemandClientPacks {
   }
 
   /** Close the packs no longer needed (CLOSE_MS, KEEP_SPARE), and bare copies the solves have made
-   * redundant. Not before startup has finished nor while a game is loading (`inGameLoad`); `?perfOff=close` never. */
+   * redundant. Not before startup has finished nor while a game is loading (`inGameLoad`). */
   sweep() {
     clearTimeout(this.closeTimer);
     this.closeTimer = 0;
-    if (perfOff("close") || this.h.failed || startup.peek() === "failed") return;
+    if (this.h.failed || startup.peek() === "failed") return;
     // (T-1366: tried again after, as nothing else may ask: a still view in a paused game, an earlier game's markets)
     // (T-1634, T-4202: not while a save is loading ahead of its network or held, when `knownReach` is still the last game's)
     if (!this.h.memCtrl.allReady() || this.held || startup.peek() !== "ready" || this.inGameLoad()) return void (this.closeTimer = setTimeout(() => this.sweep(), MEM_RETRY_MS) as unknown as number);
@@ -1049,10 +1047,10 @@ export class DemandClientPacks {
    * (`solvedShown`), with no bare copy open: one opens again in the aux worker (`isBare`), as for a zone no station
    * reaches, until they are.
    * Its figures kept from a closed bare copy (`bareKept`) show meanwhile; its bubbles otherwise wait for that solve (after
-   * a restarted edit its final: minutes on a big save on one solving worker). `?perfOff=bubblesBare` off.
+   * a restarted edit its final: minutes on a big save on one solving worker).
    */
   private bubblesBare(id: CityId): boolean {
-    if (perfOff("bubblesBare") || !this.bareAfterFinal() || this.bareOpen.has(id) || this.fetchingBare.has(id) || this.broken.has(id)) return false;
+    if (!this.bareAfterFinal() || this.bareOpen.has(id) || this.fetchingBare.has(id) || this.broken.has(id)) return false;
     if ((this.bareMiss.get(id)?.until ?? 0) > performance.now()) return false;
     return this.drawnZones().includes(id) && !this.solvedShown(id);
   }

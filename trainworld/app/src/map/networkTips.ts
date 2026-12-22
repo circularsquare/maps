@@ -11,7 +11,7 @@
 // - A ridership circle away from any station: the same count, for the circle's complex.
 
 import { t, tNumber } from "../i18n";
-import { capacity, crowdAt, QUEUE_STRIDE, tripLoad } from "../game/boarding";
+import { capacity, crowdAt, QUEUE_STRIDE, standLoad, tripLoad } from "../game/boarding";
 import { clock } from "../game/clock";
 import { run0Stretch, runStops } from "../game/lineRuns";
 import { complexes } from "../game/complexView";
@@ -85,12 +85,13 @@ export function trainTip(ov: Overlay, w: WorldView, line: string, profile: numbe
   let seg = 0;
   while (seg + 1 < n - 1 && stopS[seg + 1] <= at.s + 1) seg++;
   const atEnd = at.s >= (stopS[n - 1] ?? Infinity) - 1;
-  const own = r.board && i >= 0 ? tripLoad(r.board, i, run0Stretch(l.stops, st.backRun, run, seg)) : null;
+  const load = r.board && i >= 0 ? tripLoad(r.board, i, run0Stretch(l.stops, st.backRun, run, seg)) : null;
+  const own = load !== null && atEnd ? standLoad(r.tripStands, i, clock.now() - r.tripsEpoch) : load;
   const { crush } = capacity(vehicleCars(st));
   // full: drawn with a red edge (T-207)
   // T-324: a new or changed line's first figures, from an estimate the solve is still refining
   const est = !!dv.lines.get(l.id)?.estimate;
-  if (own !== null) return [name, t("networkTips.onBoard", { n: exact(atEnd ? 0 : own), cap: exact(crush), full: !atEnd && own >= crush - 0.5, est })];
+  if (own !== null) return [name, t("networkTips.onBoard", { n: exact(own), cap: exact(crush), full: own >= crush - 0.5, est })];
   // no account for this train yet (its line's stops just changed): no gauge either, and no
   // forecast average in its place (T-230, Anita)
   return [name, t("networkTips.calculating")];

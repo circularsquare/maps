@@ -11,7 +11,7 @@ import type { LineInput } from "../../game/types";
 import { linesById, stationNames, world } from "../../game/world";
 import { live } from "../../map/live";
 import { tripAt } from "../../map/networkEval";
-import { capacity, tripLoad } from "../../game/boarding";
+import { capacity, standLoad, tripLoad } from "../../game/boarding";
 import { nameBeforeNoun, vehicleCars, vehicleOf, type Vehicle } from "../../game/vehicle";
 import { following, toggleFollow } from "../../map/cameraFollow";
 import { Chip, Icon, Row } from "../widgets";
@@ -105,11 +105,12 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
   for (let k = 0; k < r!.tripCount; k++) {
     const pk = r!.trips[k * 2];
     if (profileLine(pk) !== profileLine(profile) || profileRun(pk) !== run) continue;
-    const v = tripLoad(b, k, stretch);
+    // (at the last stop, what each leaves with on its next trip)
+    const v = !atEnd ? tripLoad(b, k, stretch) : Number.isNaN(r!.tripNexts?.[k] ?? NaN) ? null : r!.tripStands?.[k * 4 + 3] ?? null;
     if (v !== null) { sum += v; many++; }
   }
-  const average = atEnd || !many ? 0 : sum / many;
-  const aboard = atEnd ? 0 : own;
+  const average = many ? sum / many : 0;
+  const aboard = atEnd ? standLoad(r!.tripStands, i, clock.now() - r!.tripsEpoch) : own;
   // T-2186: the bar runs to crush, with a mark at the seats and at the rated load (100%), and past
   // it a second band to crush
   const { seats, rated, crush } = capacity(cars);

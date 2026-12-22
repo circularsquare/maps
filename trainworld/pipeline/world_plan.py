@@ -18,6 +18,11 @@ and which whole admin units each one holds.
     python pipeline/world_plan.py airports  airports over 1M passengers in another zone than the city
                                             they serve (airport_misfits), read only; the list in
                                             artifacts/trainworld/airport-zones.json
+    python pipeline/world_plan.py refill [--jobs N] [--out <state.pkl>]
+                                            the plan state's geoBoundaries units gap-filled again by
+                                            today's rule and stamped (T-7282), after a GB_CACHE bump;
+                                            written to --out, else in place after a backup to
+                                            data/work/pre-refill/
 
 The rules are docs/world-run.md "The world plan". Per-country tables live in pipeline/country_rules.py,
 source and unit readers in pipeline/plan_sources.py, and whole-country zoning in pipeline/plan_zones.py
@@ -30,6 +35,7 @@ import json
 import math
 import os
 import pickle
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -44,6 +50,7 @@ from shapely import STRtree, contains_xy  # noqa: E402
 from shapely.geometry import mapping, shape  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # its siblings under -I too, as the rebuild queue runs it
+import plan_sources  # noqa: E402  (its STATE read at call time, so a driver can point it at a scratch copy)
 import shared_lock  # noqa: E402
 from geom import overlay, polygonal, unite  # noqa: E402
 from country_rules import (  # noqa: E402
@@ -79,6 +86,7 @@ from plan_sources import (  # noqa: E402
     COUNTIES as COUNTIES,
     FUA_SHARE as FUA_SHARE,
     FWD as FWD,
+    GB_CACHE as GB_CACHE,
     INV as INV,
     ITL3 as ITL3,
     MIN_POP as MIN_POP,
@@ -120,6 +128,7 @@ from plan_sources import (  # noqa: E402
     make_id as make_id,
     ne_replace as ne_replace,
     packs as packs,
+    refill_state as refill_state,
     retired_ids as retired_ids,
     solve_region as solve_region,
     state_lost as state_lost,
@@ -530,13 +539,29 @@ def build(taken_ids=None, quiet=False):
         pop.cache.clear()
         log(f"  {iso}: {src['kind']} {src['level']}, {len(us)} units, {sum(u.px is not None for u in us)} near")
     shares(units, ms, list(pk.values()))
+    link_near(ms, units)
+    return {"ms": ms, "units": units, "sources": sources, "packs": pk, "europe": europe, "pop": pop,
+            "gb_cache": GB_CACHE}
+
+
+def link_near(ms, units):
+    """Each metro's `units_near` (which assign reads): the units with a share of its people."""
     near = collections.defaultdict(list)
     for u in units:
         for key in u.share:
             near[key].append(u)
     for m in ms:
         m["units_near"] = near[m["key"]]
-    return {"ms": ms, "units": units, "sources": sources, "packs": pk, "europe": europe, "pop": pop}
+
+
+def refill(st, jobs):
+    """Plan state `st` gap-filled again by today's rule (refill_state), the moved units' shares redone (T-7282)."""
+    changed = refill_state(st, jobs)
+    for u in changed:
+        u.share, u.pshare = {}, {}
+    shares(changed, st["ms"], list(st["packs"].values()))
+    link_near(st["ms"], st["units"])
+    log(f"refill: {len(changed):,} units moved, their shares redone")
 
 
 def plan(st, taken):
@@ -915,12 +940,7 @@ def plan_metros(isos3):
         ms = country_metros(pop, ne, iso)
         units, src = country_units(iso, None, None, pop, shapely.Polygon())
         shares(units, ms, list(pk.values()))
-        near = collections.defaultdict(list)
-        for u in units:
-            for key in u.share:
-                near[key].append(u)
-        for m in ms:
-            m["units_near"] = near[m["key"]]
+        link_near(ms, units)
         st = {"ms": ms, "units": units, "packs": pk}
         planned, dropped = plan(st, pk)
         planned += metro_edits(iso, units, pk, planned)
@@ -968,7 +988,18 @@ def main(argv):
         cs = argv[argv.index("--countries") + 1].split(",")
         return plan_zones([a3[c] for c in cs], argv[argv.index("--out") + 1] if "--out" in argv else None,
                           "--replan" in argv, "--redo-hand" in argv)
-    cache = WORK / "state.pkl"  # the units and their shares; --fresh rebuilds it
+    cache = plan_sources.STATE  # the units and their shares; --fresh rebuilds it
+    if argv and argv[0] == "refill":
+        st = load_state(check=False)
+        out = Path(argv[argv.index("--out") + 1]).resolve() if "--out" in argv else cache
+        if out == cache:
+            keep = ROOT / "data/work/pre-refill" / f"state.{st.get('gb_cache')}.pkl"
+            keep.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(cache, keep)
+            log(f"backed up to {keep}")
+        refill(st, int(argv[argv.index("--jobs") + 1]) if "--jobs" in argv else 1)
+        shared_lock.write_atomic(out, pickle.dumps(st))
+        return log(f"written {out}")
     if cache.exists() and "--fresh" not in argv:
         st = load_state()
         st["pop"] = Pop()

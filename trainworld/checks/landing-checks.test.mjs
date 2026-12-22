@@ -9,6 +9,16 @@ import { landingChecks } from './landing-checks.mjs';
 import { git } from './lib/tree-files.mjs';
 
 const dir = fileURLToPath(new URL('../..', import.meta.url));
+test('only grouped preparation substitutes compile for the full suite', () => {
+  const options = { dir, files: ['trainworld/sim/lib.rs', 'trainworld/app/main.ts'], base: 'HEAD', deletes: 'own.md' };
+  const rows = landingChecks({ ...options, compile: true });
+  assert.deepEqual(rows.map(r => r.label), ['gates', 'rust compile']);
+  assert.deepEqual(rows[0].args.slice(1), ['--deletes', 'own.md', '--into', 'HEAD']);
+  assert.deepEqual(rows[1].args, [path.join(dir, 'trainworld/tools/agent_cargo.py'), 'check']);
+  assert.deepEqual(rows[1].worker, []);
+  assert.equal(landingChecks(options).some(row => row.label === 'rust compile'), false);
+});
+
 function at(head) {
   const base = head + '^';
   const files = git(dir, 'diff', '--name-only', base, head).split('\n');

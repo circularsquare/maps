@@ -20,7 +20,7 @@ import { checkPatches } from "../game/worldDiff";
 import { PlatformCrowds } from "./platformCrowds";
 import { TransferBubbles } from "./transferBubbles";
 import { BusLayer } from "./busLayer";
-import { pxPerUnitAt } from "./geo";
+import { kAtY, pxPerUnitAt } from "./geo";
 import { compile, GpuTimer, interp, PROJECT_UNIFORMS, uniforms, type Camera } from "./gl";
 import { GradeMarks } from "./gradeMarks";
 import { OneWayChevrons } from "./oneWayMarks";
@@ -28,12 +28,14 @@ import { StrokeCache } from "./strokeCache";
 import { StrokeGather } from "./strokeGather";
 import { TrainGather, TrainIndex } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather, StationIndex } from "./stationCull";
-import { perfOff } from "../perfFlags";
 import { ParkingLots } from "./parkingLots";
 import { BuildingFloors } from "./buildingFloors";
 import { TrainGuard } from "./trainGuard";
-import { netIn, platformShapeAt, stationIndexOf } from "./networkEval";
-import { F_BLUEPRINT, type NetworkBuffers, type Strokes } from "./networkTypes";
+import { netIn, platformShapeAt, stationIndexOf, type PlaceLook, type TrainLook } from "./networkEval";
+import { placeReach, placesOn } from "./linePlace";
+import { BOATS } from "../game/boats";
+import { BUSES } from "../game/buses";
+import { BOAT_CAR, BUS_CAR, carsOf, F_BLUEPRINT, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { phaseRows, phasesFromFirst, type SlotLayout, type SlotTex } from "./trainSlots";
 import type { EditTouched, StationBox } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
@@ -94,7 +96,7 @@ export class NetworkRenderer {
   endBuf: WebGLBuffer | null = null;
   /** per trip in the trip buffer: its first load and when it reaches its last stop (T-164) */
   loadBuf: WebGLBuffer | null = null;
-  /** per trip in the trip buffer: its stand at the terminal before its next trip (T-1785, `trainStands`) */
+  /** per trip in the trip buffer: its stand at its last stop before its next trip (T-1785, `trainStands`) */
   standBuf: WebGLBuffer | null = null;
   /** per trip in the trip buffer: seconds it is drawn behind its timetable (T-1965, `guard.lag`) */
   lagBuf: WebGLBuffer | null = null;
@@ -103,10 +105,9 @@ export class NetworkRenderer {
   lagDirty = false;
   /** T-1763: `guard.lag` changed since `lagBuf` was last uploaded (deferred while `trainGather` is used) */
   lagBufStale = false;
-  /** T-1965: trains on the same track drawn one behind the other, never through each other; off
-   * with `?perfOff=follow` or live */
+  /** T-1965: trains on the same track drawn one behind the other, never through each other (checks toggle live) */
   guard = new TrainGuard();
-  follow = !perfOff("follow");
+  follow = true;
   /** game seconds trip `i` of the buffer is drawn behind its timetable (T-1965) */
   tripLag(i: number): number { return tripLag(this, i); }
   /** the hour's loads (T-164), replaced with the trips; kept apart from `res`, like the trips */
@@ -226,6 +227,8 @@ export class NetworkRenderer {
   laneReachPx = 0;
   /** T-5460, T-5836: `laneOffPx` at the last draw: picking and the build snap measure to the track drawn */
   laneOffPx = 0;
+  builtRailHalfPx = 0;
+  bpRailHalfPx = 0;
   /** T-1799: CSS px a band's shift of one line width (`Strokes.band`) is drawn at the last draw, 0
    * where lines sharing track are drawn as one stroke (picking); the same in metres for trains */
   bandPx = 0;
@@ -240,23 +243,40 @@ export class NetworkRenderer {
   /** T-1799: the bands picked against (`Strokes.band`'s layout) and CSS px a unit of their shift is
    * drawn at the last draw; the Traffic view's own (`TrafficBands.pick`) while it is shown */
   get pickBand() {
-    return this.trafficBands ? { band: this.trafficBands.pick } : this.net?.lines;
+    return this.trafficBands ? { band: this.trafficBands.pick } : this.net?.lines; // view: ridersRibbon
   }
   get pickBandPx(): number {
-    return this.trafficBands ? this.bandPx * TRAFFIC_PICK_DIV : this.bandPx;
+    return this.trafficBands ? this.bandPx * TRAFFIC_PICK_DIV : this.bandPx; // view: ridersRibbon
   }
   /** per train sample, its band's shift as drawn (`NetworkBuffers.sampleBand`, or the Traffic view's) */
   get sampleBand(): Float32Array | undefined {
-    return this.trafficBands?.sample ?? this.net?.sampleBand;
+    return this.trafficBands?.sample ?? this.net?.sampleBand; // view: ridersRibbon
+  }
+  /** the zoom the lines' stored places were last read at (`placeZoom`) */
+  placeZoom = 0;
+  /** The stored places the lines were last drawn at (linePlace.ts); null while they are drawn by their bands or on their track. */
+  get place(): PlaceLook | null {
+    const table = this.net?.lines.places;
+    return placesOn && this.bandOn > 0 && table ? { table, zoom: this.placeZoom, width: this.bandShiftM * kAtY(0) } : null;
+  }
+  /** The farthest a line's stored place moved it at the last draw, line widths (culling and picking allow for it). */
+  get placeReach(): number {
+    const place = this.place;
+    return place ? placeReach(place.table, place.zoom) : 0;
+  }
+  /** How the trains were last drawn off their rails (`tripAt`). */
+  get trainLook(): TrainLook {
+    return { bandM: this.bandShiftM, band: this.sampleBand, bandOn: this.bandOn, pitch: this.bandPitch, place: this.place };
   }
   /** Train culling and picking need the same conservative reach in ground metres. */
   get bandReach(): number {
     const lines = this.net?.lines;
+    if (this.place) return this.placeReach * this.bandShiftM;
     if (!this.bandOn || !lines?.band) return 0;
-    const [slot, m] = this.trafficBands ? [this.trafficReach, BAND_M_RANGE] : bandBounds(lines.band, lines.bends);
+    const [slot, m] = this.trafficBands ? [this.trafficReach, BAND_M_RANGE] : bandBounds(lines.band, lines.bends); // view: ridersRibbon
     return slot * this.bandShiftM + m * this.bandOn;
   }
-  trafficBands: TrafficBands | null = null;
+  trafficBands: TrafficBands | null = null; // view: ridersRibbon
   trafficReach = 0;
   /** per line stroke segment, its width as a multiple of `slotPx` (traffic thickness), or null
    * when all are plain: picking reaches across wide lines (T-227) */
@@ -282,7 +302,7 @@ export class NetworkRenderer {
   trips: Float32Array = new Float32Array(0);
   /** per trip in `trips`, when it stops being drawn - epoch (T-206), or null */
   tripEnds: Float32Array | null = null;
-  /** per trip in `trips`, the departure - epoch its train takes next, NaN leaving service (T-245) */
+  /** per trip in `trips`, the profile of the trip its train runs next, NaN when it leaves service (T-245, `nextTrip`) */
   tripNexts: Float32Array | null = null;
   /** per trip in `trips`, BAY_STRIDE numbers: where it stands at its ends (T-2980), or null */
   tripBays: Float32Array | null = null;
@@ -306,8 +326,6 @@ export class NetworkRenderer {
   /** called with each new epoch the clock enters (the worker sends its trips) */
   onEpoch: (epoch: number) => void = () => {};
 
-  /** T-1638: the strokes kept in a texture between changes (`?perfOff=strokeCache` starts it off) */
-  strokeCache = !perfOff("strokeCache");
   /** the map's cache and the complex map snapshot's (overlay.ts) */
   mainCache: StrokeCache | null = null;
   snapCache: StrokeCache | null = null;
@@ -322,23 +340,11 @@ export class NetworkRenderer {
   lodCarried: { worked: number; of: number; wrote: number; bands: number; ms: number } | null = null;
   /** T-4262 stage 2: stroke sets laid out whole (a network posted whole, or room run out near an edit) */
   slotLayouts = 0;
-  /** T-4262: a network takes the GL objects of the one before and writes only what differs (`?perfOff=keepGl`: each
-   * network's textures and stroke buffers made anew, its traffic marks and lanes worked out whole, as before) */
-  keepGl = !perfOff("keepGl");
-  /** T-1639: off with `?perfOff=strokeCull` and `?perfOff=strokeLod` */
-  strokeCull = !perfOff("strokeCull");
-  strokeLod = !perfOff("strokeLod");
   lodOf = new Map<StrokeVao, StrokeLodState>();
-  /** T-1644: off with `?perfOff=strokeGather` */
-  strokeGather = !perfOff("strokeGather");
-  /** T-1763: off with `?perfOff=trainCull` */
-  trainCull = !perfOff("trainCull");
   trainIndex = new TrainIndex();
   trainGather: TrainGather | null = null;
   /** train instances the last train pass drew (checks read it) */
   trainInstances = 0;
-  /** T-1763 Stage 2: off with `?perfOff=stationCull` */
-  stationCull = !perfOff("stationCull");
   stationIndex = new StationIndex();
   stationGather: StationGather | null = null;
   selStationGather: StationGather | null = null;
@@ -363,7 +369,7 @@ export class NetworkRenderer {
   bridgeInstances = 0;
   /** T-1799: lines sharing track side by side; T-1886: the Settings switch, off by default (main.ts) */
   lineBands = false;
-  trafficWidths = false;
+  trafficWidths = false; // view: ridersWidth
   gathers = new Map<StrokeVao, StrokeGather>();
   speedShown = new WeakMap<Strokes, Float32Array>();
   /** the line strokes' demand widths (3 a segment: width, the Traffic view's band shift at its start
@@ -434,10 +440,10 @@ export class NetworkRenderer {
     this.hasStencil = (gl.getParameter(gl.STENCIL_BITS) ?? 0) > 0;
     // (Firefox with fingerprinting resistance says 2048 for both, under many a window's canvas)
     this.cacheMax = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) ?? 0, gl.getParameter(gl.MAX_TEXTURE_SIZE) ?? 0);
-    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, ...TRACK_PAINT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_off", "u_lane_mode", "u_dim", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_pitch", "u_stroke_bends", "u_band_gap", "u_band_m", "u_mute", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
-    this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_no_bp", "u_fade"]);
+    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, ...TRACK_PAINT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_off", "u_lane_mode", "u_dim", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_pitch", "u_stroke_bends", "u_line_places", "u_place_zoom", "u_places", "u_band_gap", "u_band_m", "u_mute", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
+    this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_bp_mid", "u_bp_rail", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_no_bp", "u_fade"]);
     this.bridgeProg = compile(gl, BRIDGE_VS, STATION_FS);
-    this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp", "u_fade"]);
+    this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_bp_mid", "u_bp_rail", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp", "u_fade"]);
     // T-3192: the stations' u_stline, which a bridge never reads, on the stations' unit rather than one an integer texture may hold
     gl.useProgram(this.bridgeProg);
     gl.uniform1i(gl.getUniformLocation(this.bridgeProg, "u_stline"), STROKE_STATION_UNITS.stationLine);
@@ -450,7 +456,7 @@ export class NetworkRenderer {
     this.selProg = compile(gl, SEL_VS, SEL_FS);
     this.selU = uniforms(gl, this.selProg, ["u_bbox", "u_css", "u_shapes", "u_count", "u_dpr", "u_height", "u_ink", "u_outline", "u_glow"]);
     this.selTex = texture(this, this.selData, "rgba32f", SEL_MAX * SEL_STRIDE, []);
-    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_curve", "u_curve_tail", "u_band_pitch", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_level_hide", "u_slevel", "u_tail", "u_tail_rows"]);
+    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_curve", "u_curve_tail", "u_band_pitch", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_level_hide", "u_slevel", "u_tail", "u_tail_rows", "u_line_places", "u_places", "u_place_zoom"]);
     this.timer = new GpuTimer(gl);
     this.tripBuf = gl.createBuffer();
     this.endBuf = gl.createBuffer();
@@ -602,7 +608,7 @@ export class NetworkRenderer {
     let wm: Float32Array | null = null;
     let ts = import.meta.env.DEV ? performance.now() : 0;
     // (T-4284: plain widths are known plain without a pass over them)
-    if (ok && !(l.plain && !tb && this.keepGl)) {
+    if (ok && !(l.plain && !tb)) {
       wm = new Float32Array(lines.count * 3);
       for (let i = 0; i < lines.count; i++) {
         wm[i * 3] = l.lineWidth[i];
@@ -611,31 +617,31 @@ export class NetworkRenderer {
     }
     // T-4262: widths all plain (the Line view's: every width 1, no band shift) are drawn as the plain widths, and
     // only the rows that differ from what the buffer holds are written
-    if (wm && this.keepGl && isPlainWmul(wm)) wm = null;
+    if (wm && isPlainWmul(wm)) wm = null;
     ts = stepSince("layers.set.wm", ts);
-    const wmulChanged = lines.count > 0 && (!this.keepGl || !!wm || !lines.wmulPlain) && writeWmul(this, lines, wm);
+    const wmulChanged = lines.count > 0 && (!!wm || !lines.wmulPlain) && writeWmul(this, lines, wm);
     ts = stepSince("layers.set.write", ts);
     lines.wmulPlain = !wm;
     lines.wmulHeld = wm;
     this.lineWidths = ok ? l.lineWidth : null;
     this.linesWmul = wm;
-    this.trafficWidths = !!l?.traffic;
+    this.trafficWidths = !!l?.traffic; // view: ridersWidth
     // trains on their Traffic view band (T-1799 stage 2): the lane texture's band channel
-    if (tb !== this.trafficBands) {
-      this.trafficBands = tb;
+    if (tb !== this.trafficBands) { // view: ridersRibbon
+      this.trafficBands = tb; // view: ridersRibbon
       this.trafficReach = 0;
       if (tb) for (let i = 0; i < tb.sample.length; i += 2) this.trafficReach = Math.max(this.trafficReach, Math.abs(tb.sample[i]));
       putLane(this, n);
     }
     ts = stepSince("layers.set.lane", ts);
-    if (wmulChanged || !this.keepGl) this.perSegV++;
+    if (wmulChanged) this.perSegV++;
     // T-4284, T-4314: only the rows whose fill changed are written, when the last fill put is the one they changed from
     const fc = l?.fillChanged, named = fc && this.fillSrc === fc.from ? { keys: fc.keys, from: [], fromRowMap: fc.from } : null;
     this.fillSrc = l ? l.fill : null;
     putTrain(this, "fill", n, named);
     stepSince("layers.set.fill", ts);
     this.fillStale = false;
-    if (this.checkPatch && this.keepGl) checkTrains(this, ["fill", "lane"], n);
+    if (this.checkPatch) checkTrains(this, ["fill", "lane"], n);
     this.layersMs = performance.now() - t0;
   }
 
@@ -646,20 +652,20 @@ export class NetworkRenderer {
   setFull(edges: ReadonlySet<number> | null, traffic: boolean) {
     const was = this.fullEdges;
     const same = (!edges || !edges.size) === (!was || !was.size) && (!edges || !was || (edges.size === was.size && [...edges].every((e) => was.has(e))));
-    if (same && traffic === this.fullTraffic) return;
+    if (same && traffic === this.fullTraffic) return; // view: crowdedMarks
     this.fullEdges = edges;
-    this.fullTraffic = traffic;
+    this.fullTraffic = traffic; // view: crowdedMarks
     this.writeFull();
   }
   fullEdges: ReadonlySet<number> | null = null;
-  fullTraffic = false;
+  fullTraffic = false; // view: crowdedMarks
   /** the crowded stretches as last written, line * 4096 + stretch: the busiest hour's load as a
    * share of the rated load and that hour (the line's local time) */
   fullKeys = new Map<number, CrowdedStretch>();
   fullDrawn = "";
   /** The crowding drawn on line `line`'s run 0 stretch `s` (T-2236); null where none is. */
   fullStretch(line: number, s: number): CrowdedStretch | null {
-    return this.fullTraffic ? this.fullKeys.get(line * 4096 + s) ?? null : null;
+    return this.fullTraffic ? this.fullKeys.get(line * 4096 + s) ?? null : null; // view: crowdedMarks
   }
   writeFull() {
     const l = this.lines, n = this.net;
@@ -681,7 +687,7 @@ export class NetworkRenderer {
   /** the crowded stretches (line * 4096 + stretch) drawn, and the marks' inputs as text: the edges at capacity and those */
   private fullInputs(): { keys: Map<number, CrowdedStretch>; key: string } {
     const keys = new Map<number, CrowdedStretch>();
-    const b = this.board, fs = this.fullTraffic ? b?.crowdStretches : undefined;
+    const b = this.board, fs = this.fullTraffic ? b?.crowdStretches : undefined; // view: crowdedMarks
     for (let k = 0; b && fs && k < fs.length; k += 2) {
       const j = k / 2;
       keys.set(fs[k] * 4096 + fs[k + 1], { load: b.crowdLoads[j] ?? 0, hour: b.crowdHours[j] ?? 0 });
@@ -739,7 +745,7 @@ export class NetworkRenderer {
       if (bad) console.error(`T-4460 check: the train guard's state patched by changed lines differs from a whole one (${bad})`); // i18n-ignore: diagnostics, not shown to players
     }
     this.marks.setNetwork(n.marks);
-    this.oneWay.setNetwork(n.oneWay, n.lines.band);
+    this.oneWay.setNetwork(n.oneWay, n.lines);
     this.oneWayTrack.setNetwork(n.oneWayTrack);
     this.chevronsAhead = false;
     this.lots.setNetwork(n.lots);
@@ -749,13 +755,13 @@ export class NetworkRenderer {
     // they are made from is as it was
     const { keys, key } = this.fullInputs();
     const oldFull = this.linesFull;
-    const fullRuns = this.keepGl && patch && oldLines && oldFull && this.fullKey === key && oldFull.length === Math.max(1, oldLines.count) * 2 ? patch.lines : null;
+    const fullRuns = patch && oldLines && oldFull && this.fullKey === key && oldFull.length === Math.max(1, oldLines.count) * 2 ? patch.lines : null;
     const full = this.fullValues(n, keys, fullRuns, oldFull);
     // T-4262: each set's segments in slots in its own buffers, an edit's written where it changed them (strokeSlots.ts)
     this.track = strokes(this, n.track, [], patch && oldTrack ? { old: oldTrack, runs: patch.track } : null, { room: true });
     const lineRuns = patch && was?.lines.bendGeneration === n.lines.bendGeneration ? patch.lines : undefined;
     this.lines = strokes(this, n.lines, [], lineRuns && oldLines ? { old: oldLines, runs: lineRuns } : null, { full: full.out, fullKept: full.kept, room: true });
-    strokeBends(this, this.lines, n.lines.bends);
+    strokeBends(this, this.lines, n.lines);
     // a set keeps its simplified copies and culling boxes while none of its segments changed, and the culling boxes
     // of the chunks before its first change
     const linesSame = this.lines === oldLines && !!lineRuns && unchangedRuns(lineRuns, this.lines.count, patch!.oldLines);
@@ -764,7 +770,7 @@ export class NetworkRenderer {
     for (const [old, now, runs, src, isLines, was] of [[oldTrack, this.track, patch?.track, n.track, false, patch?.oldTrack], [oldLines, this.lines, lineRuns, n.lines, true, patch?.oldLines]] as const) {
       if (!old) continue;
       if (old !== now || !runs || !unchangedRuns(runs, now.count, was ?? -1)) {
-        now.boxesFrom = this.keepGl ? keptBoxes(old, this.lodOf.get(old)?.boxes, runs) : undefined;
+        now.boxesFrom = keptBoxes(old, this.lodOf.get(old)?.boxes, runs);
         lod.push([old, now, runs, src, isLines]);
       }
       if (old !== now) for (const r of old.res ?? []) r.del();
@@ -783,7 +789,7 @@ export class NetworkRenderer {
     const carried: StrokeBand[] = [];
     this.lodCarried = null;
     for (const [old, now, runs, src, isLines] of lod) {
-      const c = this.keepGl && this.strokeLod && runs ? carryLod(this, old, now, src, runs, isLines) : null;
+      const c = runs ? carryLod(this, old, now, src, runs, isLines) : null;
       if (c) carried.push(...c);
       else dropLodOf(this, old);
     }
@@ -809,7 +815,7 @@ export class NetworkRenderer {
     for (let i = 0; i < n.stationCount; i++) this.annexes |= n.stations[i * 3 + 2] & ST_ROOM;
     this.lineWidths = null;
     const same = new Set(patch?.same ?? []);
-    const put = (name: keyof typeof this.tex, field: string | string[] | null, make: () => [ArrayBufferView, "r32f" | "rg32f" | "rgba32f" | "rgba8", number]) => {
+    const put = (name: keyof typeof this.tex, field: string | string[] | null, make: () => [ArrayBufferView, TexKind, number]) => {
       if (field && [field].flat().every((f) => same.has(f)) && this.tex[name]) return;
       this.putTexture(name, ...make());
     };
@@ -822,7 +828,23 @@ export class NetworkRenderer {
     this.fillStale = true;
     const cars = n.lineCars ?? new Float32Array(Math.max(1, n.lineTable.length / 4)).fill(8);
     this.maxCars = Math.max(1, ...cars);
-    put("cars", "lineCars", () => [cars, "r32f", LINES_W]);
+    put("cars", ["lineCars", "lineCapacity"], () => {
+      const cap = n.lineCapacity;
+      const packed = new Float32Array(cars.length * 2);
+      for (let i = 0; i < cars.length; i++) {
+        const raw = cars[i];
+        packed[i * 2] = raw;
+        let held: number;
+        if (cap) held = cap[i];
+        else {
+          const bi = (BOAT_CAR as readonly number[]).indexOf(raw);
+          const ui = bi < 0 ? (BUS_CAR as readonly number[]).indexOf(raw) : -1;
+          held = bi >= 0 ? BOATS[bi].cars : ui >= 0 ? BUSES[ui].cars : Math.max(1, carsOf(raw));
+        }
+        packed[i * 2 + 1] = held;
+      }
+      return [packed, "rg32f", LINES_W];
+    });
     put("tail", "lineTail", () => [n.lineTail?.length ? n.lineTail : new Float32Array(2), "rg32f", TEX_W]);
     this.crowds = new PlatformCrowds(n.stationCount);
 
@@ -1039,7 +1061,7 @@ export class NetworkRenderer {
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     if (!aheadEmpty(this.ahead) || this.aheadDrawn) this.buildAhead();
-    if (this.checkPatch && this.keepGl) {
+    if (this.checkPatch) {
       this.texturesRead = checkTextures(this);
       checkTrains(this, ["samples", "bendAt", "bends", "phases", "stretch", "lane", "curve"], n);
       if (!phasesFromFirst(n.meta, phaseRows(n.meta))) console.error("T-4274 check: a line's phases do not start at its first profile's first phase");
@@ -1090,8 +1112,7 @@ export class NetworkRenderer {
       const p = aheadParts(n, m);
       if (p.lines) {
         this.aheadVao = strokes(this, p.lines, this.aheadRes);
-        if (p.lines.bends === n.lines.bends) this.aheadVao.bendTex = this.lines?.bendTex;
-        else strokeBends(this, this.aheadVao, p.lines.bends);
+        strokeBends(this, this.aheadVao, p.lines);
       }
       if (p.track) this.aheadTrackVao = strokes(this, p.track, this.aheadRes);
       // lines drawn ahead: their own strokes not drawn; edges hidden or drawn with a new look: neither track nor lines on them
@@ -1156,14 +1177,6 @@ export class NetworkRenderer {
     for (const r of this.texRes[name] ?? []) r.del();
     this.texRes[name] = [];
     const k = this.keptTex[name] ?? null;
-    if (!this.keepGl) {
-      if (k) this.gl.deleteTexture(k.tex);
-      delete this.keptTex[name];
-      const list: { del: () => void }[] = [];
-      this.tex[name] = texture(this, data, kind, width, list);
-      this.texRes[name] = list;
-      return;
-    }
     const u0 = this.gpuBytes.up;
     const next = keepTexture(this, k, data, kind, width, rows);
     this.texSent[name] = (this.texSent[name] ?? 0) + this.gpuBytes.up - u0;
@@ -1484,7 +1497,7 @@ const WMUL_ROW = 1024;
  * it holds demand widths and `wm` is some; whole otherwise. Whether anything was written. */
 function writeWmul(rnd: NetworkRenderer, v: StrokeVao, wm: Float32Array | null): boolean {
   const held = v.wmulPlain ? null : v.wmulHeld;
-  if (!rnd.keepGl || !held || !wm || held.length !== wm.length) {
+  if (!held || !wm || held.length !== wm.length) {
     writeSegs(rnd, v, v.wmulBuf, wm ?? plainWmul(v.count), 3);
     return true;
   }

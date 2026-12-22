@@ -23,16 +23,20 @@ Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server
 
 ## Smoke
 
-**Only on master**: after a batch lands (fix or revert a commit that breaks master), with 1 NYC `perf_bench` or `edit_bench` run if it touched
-speed, loading or memory; and before a publish. At release, pause new agents; smoke and `perf_bench` on all three saves, 1 run each.
+**Only on master**: after a batch lands (fix or revert a commit that breaks master), with 1 NYC `perf_bench` run if it touched
+loading or memory, judged on bytes and memory; and before a publish. At release, pause new agents; smoke and `perf_bench` on all three saves, 1 run each.
 `node trainworld/checks/smoke.mjs [url]` from the maps root, about 3 minutes; `$env:TW_CORES='4'` for a light run on your own Vite.
+Before a publish, `node trainworld/tools/perf_bench.mjs run <release dist> --leaks` (about 65 s): a failure blocks the publish.
+A release build served on port 8800, for her or for a check, is opened with `?published=1` (add `&beta=1` for a beta): without it 8800 turns on
+unfinished features players don't get (12-22: a false alarm on 0.5.0.6). The smoke's New York start drops the query, so smoke a release build with `artifacts/trainworld/scratch/orchestrator/smoke-dist.mjs <dist> <maps root>`, not on 8800.
 
 ## Release prep (the `publish` skill)
 
 1. One Gemini adversarial pass over everything since the last publish, split by area, given each change's Goal (not the builders' reports) and
    `notes/release-findings.md`; one fix round; one full text and translation sweep across all locales (`i18n.mjs` + player wording); then the
    skill's checks. Clear the list after the publish.
-   Generate the translation job with `trainworld/tools/brief.py --kind translate --tree <release-tree>` and never rebase that tree.
+   Generate the translation job with `trainworld/tools/brief.py <task-id> --no-start --kind translate --files none --tree <release-tree>` and never rebase that tree.
+   A source check that fails on the release branch isn't excused by the last release failing it too: say what a player would see, and bring over master's fix if one exists (12-22: one that stopped the game in some browsers was nearly shipped twice).
 2. Before smoke, start both checks early in the background from the maps root on the release commit on master.
    Run `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (about 8 minutes) alongside
    `node trainworld/checks/held-saves.mjs` (all 40 saves, about 10 minutes). Use the main tree's WASM.
@@ -47,7 +51,20 @@ speed, loading or memory; and before a publish. At release, pause new agents; sm
    the branch's game json to the release freeze (master's may come from a newer one, and snap8800 refuses the mismatch):
    `venv\Scripts\python.exe -I trainworld/pipeline/run_commit.py sync "<tree> on its release freeze" --root <tree>/trainworld --freeze <stamp> --force`
    (it moves only the tree's own branch), then `git -C <tree> checkout -- trainworld/app/src/game/`.
-4. Estimates to her for a publish come from `notes/release-timings.md`; add a row after each publish.
+4. The start-menu line is hers, written on the board: publish what is there, and never ask her for it (her 12-20: "i update it on the board every time").
+5. Estimates to her for a publish come from `notes/release-timings.md`; add a row after each publish.
+
+## The full speed test
+
+Her 12-20 procedure ("we can choose to explicitly do this full process rarely when we really need it ... mostly just for like update
+deploys i think, or after changing something that we think probably would affect it"). (Target: T-7306 for the measured range.)
+
+- **When**: before an update deploy, and after a change likely to move loading, trip calculation or memory. Otherwise don't run it.
+- **How**: the last published build and the new one in the same session, in turns: `node trainworld/tools/perf_bench.mjs compare <old dist>
+  <new dist> --saves nyc,tokyo --runs 2` (about 25 minutes), then Belgrade with `--runs 1` (about 30, big changes only), with the core hold.
+- **Never judge against a record from another day**: the same 0.5.0.4 build read 74% more CPU on 12-20 than on 12-19.
+- **Read the steady numbers first** (solves, zones, bytes). Time or CPU up while those are flat is probably noise.
+- **She gets the verdict only**, once the pair is in: "same as <version>, within the normal range", or what is slower, by how much, and the range.
 
 ## Publishing and servers
 

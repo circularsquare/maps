@@ -9,14 +9,13 @@
 // stations are read (T-1539: from its save, ahead of its first state), and for good when the zones'
 // coarse outlines are missing (T-1006: the shade is cut from them); a zone with no realm is always shown.
 
-import { computed, effect, signal } from "@preact/signals";
+import { batch, computed, effect, signal } from "@preact/signals";
 import type { MultiPolygon } from "geojson";
 import realmsJson from "./realms.json";
-import { CITIES, cityById, cityNear, cityWithin, outlinesIn, outlinesMoved, zoneBox, zonesTouching, type CityId } from "./cities";
+import { CITIES, getWorldFrame, cityById, cityNear, cityWithin, outlinesIn, outlinesMoved, zoneBox, zonesTouching, type CityId } from "./cities";
 import { busStopsById, world } from "./world";
 import { trackZones } from "./trackZones";
 import { coarseOutlinesNow, ensureRealmOutlines, inOutline, loadAllOutlines, onOutlinesUpdate, outlinesUnavailable } from "../map/coarseOutlines";
-import { makeFrame, type FrameSpec } from "./frame";
 import { countryName } from "../i18n/intl";
 
 export interface Realm { id: string; name: string; countries?: string[]; units?: Record<string, string[] | "*"> }
@@ -227,12 +226,11 @@ export const showZoneRealm = (zone: CityId) => showRealm(zoneRealm(zone));
  * by a click go with the game before. */
 export function setGameStart(start: CityId | null | undefined) {
   startZone = start ?? null;
-  startRealm.value = start ? zoneRealm(start) ?? null : null;
-  mapStart.value = !start;
   clicked.value = new Set();
   waitFor = world.peek();
 }
-let waitFor: unknown;
+// Until the next snapshot, the old stations still belong with the old start.
+let waitFor: typeof world.value | undefined;
 let startZone: CityId | null = null;
 /** The zone the game in hand was started in (null for an old save with none), for the playtime ping. */
 export const gameStartZone = (): CityId | null => startZone;
@@ -240,9 +238,9 @@ export const gameStartZone = (): CityId | null => startZone;
 /** T-1539: the realms of the first game's built stations as its save is read (`stationsAhead`), shown
  * until its first state, so its cached figures drawn before then show only its realms. */
 const aheadRealms = signal<ReadonlySet<string> | null>(null);
-export function realmsAhead(frame: FrameSpec, xy: Float64Array) {
+export function realmsAhead(xy: Float64Array) {
   if (gameIn.peek()) return;
-  const f = makeFrame(frame), out = new Set<string>();
+  const f = getWorldFrame(), out = new Set<string>();
   for (let k = 0; k + 1 < xy.length; k += 2) {
     const r = realmOfPlace(...f.toLonLat(xy[k], xy[k + 1]));
     if (r) out.add(r);
@@ -256,7 +254,6 @@ export function followStations(): () => void {
   let outlinesSeen = outlinesIn.peek();
   return effect(() => {
     const w = world.value, outlines = outlinesIn.value;
-    if (startRealm.peek() !== undefined && w !== waitFor && !gameIn.peek()) gameIn.value = true;
     if (outlines !== outlinesSeen) {
       for (const [id, p] of at) if (outlinesMoved(p.lng, p.lat, outlinesSeen)) at.delete(id);
       outlinesSeen = outlines;
@@ -290,6 +287,14 @@ export function followStations(): () => void {
     }
     if (missing.size) void ensureRealmOutlines(missing);
     const prev = built.peek();
-    if (next.size !== prev.size || [...next].some((r) => !prev.has(r))) built.value = next;
+    batch(() => {
+      if (waitFor !== undefined && w !== waitFor) {
+        startRealm.value = startZone ? zoneRealm(startZone) ?? null : null;
+        mapStart.value = !startZone;
+        gameIn.value = true;
+        waitFor = undefined;
+      }
+      if (next.size !== prev.size || [...next].some((r) => !prev.has(r))) built.value = next;
+    });
   });
 }

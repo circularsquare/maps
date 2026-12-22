@@ -15,14 +15,15 @@
 // Autosaves live in IndexedDB (database "anitabuilder", the track build's "anitabuilder-track" (T-4126), store "saves", one key per slot; the original game keeps key "autosave";
 // beside each slot its demand cache and backups under keys the saves list does not show).
 
+import { MERC_FRAME_KIND } from "../game/frame";
 import registry from "../game/registry.json";
 import successors from "../game/zone-successors.json";
 import { zoneName } from "../game/zoneNames";
 import { compressGzip, decompressGzip } from "./gzip";
-import { compressGzipParts, GZIP_DAMAGED } from "./gzipCore";
+import { compressGzipParts, decompressGzip as decompressSync, GZIP_DAMAGED } from "./gzipCore";
 import { editOf, slotOrigins } from "./versions";
 import type { LineShape } from "../game/lineShape";
-import { MAIN_SAVE_DB, saveDb, TRACK_BUILD } from "../game/trackBuild";
+import { MAIN_SAVE_DB, otherSaveDb, saveDb, TRACK_BUILD } from "../game/trackBuild";
 
 export const SAVE_MAGIC = "TWG1";
 export const SAVE_FORMAT = 1;
@@ -95,7 +96,17 @@ export function cleanNewHeadways(v: unknown): NewHeadways {
   return out;
 }
 
-export interface SaveHeader {
+/** Owned counts in money.rs FLEET_ROWS order. Absent fields mean zero. */
+export const FLEET_FIELDS = [
+  "fleet", "fleetFast", "fleetBus", "fleetFerry", "fleetTram", "fleetFerrySmall", "fleetFerryLarge", "fleetBusArt", "fleetMonorail",
+] as const;
+type FleetField = typeof FLEET_FIELDS[number];
+
+export function fleetFields<T>(value: T): Record<FleetField, T> {
+  return Object.fromEntries(FLEET_FIELDS.map(key => [key, value])) as Record<FleetField, T>;
+}
+
+export interface SaveHeader extends Partial<Record<FleetField, number>> {
   game: "anitabuilder";
   format: number;
   city: string;
@@ -111,21 +122,6 @@ export interface SaveHeader {
   /** T-2022: its payment a day, US$M, and the game days of payments left; absent before T-2022 */
   loanPay?: number;
   loanDays?: number;
-  /** cars owned */
-  fleet: number;
-  /** high-speed cars owned (T-817; absent in older saves) */
-  fleetFast?: number;
-  /** T-1464: buses owned; absent for none */
-  fleetBus?: number;
-  /** T-5565: Articulated buses owned (`fleetBus` is Standard's); absent for none */
-  fleetBusArt?: number;
-  /** T-2194: boats owned; absent for none */
-  fleetFerry?: number;
-  /** T-3892: Small and Large boats owned (`fleetFerry` is Medium's); absent for none */
-  fleetFerrySmall?: number;
-  fleetFerryLarge?: number;
-  /** T-2926: tram cars owned; absent for none */
-  fleetTram?: number;
   /** fare curve (game/fareCurve.ts): its first stretch as a base and rate, and its nodes (none in a save from before T-883) */
   fares: { base: number; perKm: number; nodes?: [number, number][]; scales?: Record<string, number>; byCity?: boolean; cityScales?: Record<string, number>; baseline?: string; basis?: "usd"; income?: number; hsr?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; transfer?: number; ref?: string; lines?: Record<string, number>; zones?: { id: number; name: string; prices: number[]; off?: boolean }[]; zoneNext?: number };
   /** recent days, oldest first (today last) */
@@ -365,8 +361,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 
 /** T-1826: every header field this build reads, so a field added to `SaveHeader` must be listed. */
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
-  game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, fleet: true, fleetFast: true,
-  fleetBus: true, fleetBusArt: true, fleetFerry: true, fleetFerrySmall: true, fleetFerryLarge: true, fleetTram: true, fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, hidden: true, schematic: true, mode: true, start: true,
+  game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, hidden: true, schematic: true, mode: true, start: true,
   dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true, legacyAsked: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
@@ -479,15 +474,14 @@ export function currentZones(h: SaveHeader, now: (id: string) => string | null =
  * (`save::MAGIC_TWT7`). A load converts anything but the new-game frame (`convert_save_frame`) before the track model
  * reads it.
  */
-export function trackFrameKind(track: Uint8Array): "merc" | "lcc" | "equirect" {
+export function isMercTrack(track: Uint8Array): boolean {
   const m = new TextDecoder().decode(track.subarray(0, 4));
   if (m === "TWT7") {
     let i = 20;
     while (i < track.length && track[i] & 0x80) i++; // the body level, a varint
-    const k = track[i + 1];
-    return k === 2 ? "merc" : k === 1 ? "lcc" : "equirect"; // i18n-ignore: projection ids
+    return track[i + 1] === MERC_FRAME_KIND;
   }
-  return m === "TWT6" ? "merc" : m === "TWT5" ? "lcc" : "equirect";
+  return m === "TWT6";
 }
 
 /** T-3953: whether the network bytes are in the track model from before the rework (TWT4 to TWT6), which a load
@@ -617,6 +611,10 @@ export async function decodeSave(file: Uint8Array): Promise<{ header: SaveHeader
     if (!(file.length >= 2 && file[0] === 0x1f && file[1] === 0x8b)) throw new Error(NOT_SAVE);
     throw new Error(errorText(err).includes(GZIP_DAMAGED) ? SAVE_DAMAGED : `${SAVE_UNCHECKED}: ${errorText(err)}`);
   }
+  return decodeRaw(raw);
+}
+
+function decodeRaw(raw: Uint8Array) {
   if (raw.length < 8 || new TextDecoder().decode(raw.subarray(0, 4)) !== SAVE_MAGIC) throw new Error(NOT_SAVE);
   const n = new DataView(raw.buffer, raw.byteOffset).getUint32(4, true);
   if (8 + n > raw.length) throw new Error(SAVE_DAMAGED);
@@ -795,27 +793,35 @@ async function store(mode: IDBTransactionMode): Promise<IDBObjectStore> {
   }
 }
 
-/** T-1829: after a write failed, the connection is dropped (the next opens it again) and, when the
- * browser said it is out of room, every demand cache goes (rebuilt by the next solve); true if the
- * write is worth one more try. */
-export async function makeRoom(err: unknown): Promise<boolean> {
-  db = null;
-  const name = (err as { name?: string } | null)?.name;
-  if (name === "QuotaExceededError" || name === "UnknownError") await dropDemandCaches();
-  return true;
+export async function withRoom<T>(write: () => Promise<T>): Promise<T> {
+  try { return await write(); }
+  catch (err) {
+    if (err instanceof SlotTakenError) throw err;
+    await makeRoom(err);
+    return write();
+  }
 }
 
-/** T-1829: every slot's demand cache and its pointer (T-328, T-1539), which the next solve rebuilds. */
-export async function dropDemandCaches(): Promise<boolean> {
+async function makeRoom(err: unknown) {
+  db = null;
+  const name = (err as { name?: string } | null)?.name;
+  if (name !== "QuotaExceededError" && name !== "UnknownError") return;
+  // Both channels share the origin's quota. Only trip results can be rebuilt.
+  await dropDemandCaches();
+  const other = otherSaveDb();
+  if (other) await dropDemandCaches(other);
+}
+
+async function dropDemandCaches(other?: string) {
+  const connection = other ? await openExistingDb(other) : null;
+  if (other && !connection) return;
   try {
-    const s = await store("readwrite");
+    const s = connection ? connection.transaction(STORE, "readwrite").objectStore(STORE) : await store("readwrite");
     const done = committed(s.transaction);
     for (const k of await req(s.getAllKeys())) if (typeof k === "string" && (k.startsWith(DEMAND_PREFIX) || k.startsWith(AHEAD_PREFIX))) s.delete(k);
     await done;
-    return true;
-  } catch {
-    return false;
-  }
+  } catch { /* still retry the save */ }
+  finally { connection?.close(); }
 }
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
@@ -1060,8 +1066,9 @@ export async function readOtherDbSlot(dbName: string, sourceKey: string): Promis
 export async function writeClonedSlot(name: string, stored: StoredSave, acct?: string): Promise<string> {
   const key = "slot-" + crypto.randomUUID();
   const now = Date.now();
-  await writeSlot(key, { ...stored, name, at: now, origin: newGameId(), edit: now });
-  if (acct) await writeSync(key, { id: newGameId(), acct, rev: 0, syncedAt: 0 });
+  const copy = { ...stored, name, at: now, origin: newGameId(), edit: now };
+  const sync = acct ? { id: newGameId(), acct, rev: 0, syncedAt: 0 } : undefined;
+  await withRoom(() => writeSlot(key, copy, undefined, undefined, { sync }));
   return key;
 }
 
@@ -1135,20 +1142,40 @@ function slotOf(key: string, s: StoredSave, cloud: SyncRecord | undefined): Save
 /** T-3611: a write refused because another tab saved the slot since this one last read it. */
 export class SlotTakenError extends Error { constructor() { super("The slot was saved by another tab."); } } // i18n-ignore: internal, never shown
 
+function replacesOldSave(old: StoredSave, v: StoredSave): boolean {
+  if (!v.release || old.release || old.damaged) return false;
+  // Waiting for the gzip worker would let the slot transaction close.
+  try {
+    return isOldTrackModel(decodeRaw(decompressSync(old.bytes)).track);
+  } catch (err) {
+    if (errorText(err) === GZIP_DAMAGED || errorText(err) === NOT_SAVE || isDamagedError(err)) return false;
+    throw err;
+  }
+}
+
 /** Save while preserving a slot's latest name (it may have been renamed elsewhere; `lastName`, the
  * name last seen, where the slot has gone, T-1829) and its origin and latest change when `v` has none
  * (T-2037); true if the slot was not there before. With `seenEdit`, a slot whose latest change is newer
  * is left as it is and a SlotTakenError thrown (T-3611). */
 /** `drop`: keys deleted in the same transaction (T-1447: clips the save now holds, so a page closed after the write never pastes them again) */
-export async function writeSlot(key: string, v: StoredSave, lastName?: string, seenEdit?: number, drop: string[] = []): Promise<boolean> {
+export async function writeSlot(key: string, v: StoredSave, lastName?: string, seenEdit?: number, extras: { drop?: string[]; sync?: SyncRecord } = {}): Promise<boolean> {
   const s = await store("readwrite");
   const done = committed(s.transaction);
   const old = await req<StoredSave | undefined>(s.get(key));
   // T-3611: the slot holds a change this tab never read (another tab saved it): nothing is written
   if (seenEdit !== undefined && old && editOf(old) > seenEdit) throw new SlotTakenError();
-  await req(s.put({ ...v, name: v.name ?? old?.name ?? lastName ?? slotName(key), origin: v.origin ?? old?.origin, edit: v.edit ?? old?.edit }, key));
-  for (const k of drop) s.delete(k);
+  if (old && replacesOldSave(old, v)) await req(s.put(old, OLD_MODEL_PREFIX + key));
+  try {
+    await req(s.put({ ...v, name: v.name ?? old?.name ?? lastName ?? slotName(key), origin: v.origin ?? old?.origin, edit: v.edit ?? old?.edit }, key));
+    if (extras.sync) await req(s.put(extras.sync, SYNC_PREFIX + key));
+    for (const k of extras.drop ?? []) s.delete(k);
+  } catch (err) {
+    // A synchronous refusal creates no failed request to roll back the original's put.
+    try { s.transaction.abort(); } catch { /* already aborted */ }
+    throw err;
+  }
   await done;
+  if (extras.sync) seeSync(key, extras.sync);
   return !old;
 }
 
@@ -1311,14 +1338,9 @@ export async function deleteClipsOf(origin: string): Promise<void> {
 // T-1827 kept deleted slots 30 days under `deleted:<ms>-<id>` (backups `backup:deleted:...`); Anita
 // removed it the same day (a deleted game should be gone for good). Anything it left is swept at start.
 const DELETED_PREFIX = "deleted:", DELETED_BACKUP = "backup:deleted:";
-/** `old-frame-<slot>`: the slot's save as it was before a load converted it (one per slot, replaced by the next
- * conversion); it goes with its slot (`deleteSlot`, and `sweepDeleted` for any left behind) */
+/** Older builds kept frame conversions separately, so deletion must still clear both keys. */
 export const OLD_FRAME_PREFIX = "old-frame-";
-/** T-3953: `old-model-<slot>`, the same for a save in the track model from before the rework (TWT4 to TWT6, already
- * in the world frame) that a load wrote again as TWT7 (07-saves "How old saves load") */
 export const OLD_MODEL_PREFIX = "old-model-";
-/** What a load converted: the frame (and with it the model), the track model alone, or nothing. */
-export type LoadConverted = "frame" | "model" | false;
 export async function sweepDeleted(): Promise<void> {
   try {
     const s = await store("readwrite");
@@ -1631,8 +1653,8 @@ export const newPending = (load: PendingLoad): Pending => ({ id: crypto.randomUU
 const PENDING = "pending-load:";
 /** a pending older than this is swept as the next is written: its tab was closed while opening or viewing it */
 const PENDING_KEEP_MS = 86_400_000;
-export async function writePending(p: Pending): Promise<boolean> {
-  try {
+export function writePending(p: Pending): Promise<void> {
+  return withRoom(async () => {
     const s = await store("readwrite");
     const done = committed(s.transaction);
     const all = IDBKeyRange.bound(PENDING, PENDING + "￿");
@@ -1641,10 +1663,7 @@ export async function writePending(p: Pending): Promise<boolean> {
     s.delete("pending-load"); // the one key before T-6180
     await req(s.put({ load: p.load, at: Date.now() }, PENDING + p.id));
     await done;
-    return true;
-  } catch {
-    return false;
-  }
+  });
 }
 /** The pending load `id`, left in storage (null if none) */
 export async function readPending(id: string): Promise<PendingLoad | null> {

@@ -3,6 +3,7 @@ started one at a time when the core ledger has room, so free compute does queued
 
     venv\Scripts\python.exe trainworld/tools/rebuildq.py status [--json]   every job and why it is or isn't starting
     venv\Scripts\python.exe trainworld/tools/rebuildq.py busy              refuse a landing while job code is in use (one path per stdin line)
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py tables            world outputs outside the compiled simulation
     venv\Scripts\python.exe trainworld/tools/rebuildq.py tick              start the top ready job if it may start now (hand tick does not reap spawn faults or .err files; use run)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py run [--why W]     tick every minute until nothing is left to start
     venv\Scripts\python.exe trainworld/tools/rebuildq.py pause             the runner starts nothing more and ends (a job running finishes)
@@ -367,10 +368,23 @@ def pid_alive(pid):
     return bool(pid) and ledger.alive(int(pid))
 
 
+# Frozen sim/ compiles this game table in via junction.
+COMPILED_TABLE = "app/src/game/countryIncome.json"
+
+
 def busy(files):
     paths_in_tree = (f.replace("\\", "/").removeprefix("trainworld/") for f in files)
-    if not any(p.startswith(("pipeline/", "checks/")) and not p.endswith((".mjs", ".md"))
-               and p not in run_commit.OUTPUTS for p in paths_in_tree):
+    if not any(
+        p == COMPILED_TABLE
+        or (
+            p not in run_commit.OUTPUTS
+            and (
+                (p.startswith("pipeline/") and not p.endswith(".md"))
+                or (p.startswith("checks/") and (p.endswith(".py") or p == "checks/pack_gate_fleet.json"))
+            )
+        )
+        for p in paths_in_tree
+    ):
         return None
     live = {jid: rec for jid, rec in load_state()["jobs"].items()
             if rec.get("status") == "running" and pid_alive(rec.get("pid"))}
@@ -1457,6 +1471,11 @@ def main(argv):
         return 0
     if cmd == "status":
         return status("--json" in argv)
+    if cmd == "tables":
+        for table in run_commit.OUTPUTS:
+            if table != COMPILED_TABLE:
+                print(table)
+        return 0
     if cmd == "busy":
         if reason := busy(sys.stdin.read().splitlines()):
             print(reason)

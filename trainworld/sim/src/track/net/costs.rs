@@ -20,6 +20,8 @@ pub(crate) struct ConstructionBill {
     edges: Vec<f64>,
     stations: Vec<Option<(f64, bool)>>,
     replaced: Vec<u32>,
+    moved_edges: Vec<u32>,
+    moved_junctions: Vec<u32>,
     ferries: Vec<u32>,
     moves: usize,
 }
@@ -27,6 +29,11 @@ pub(crate) struct ConstructionBill {
 impl ConstructionBill {
     pub(crate) fn new(moves: usize, ferries: Vec<u32>) -> Self {
         Self { moves, ferries, ..Self::default() }
+    }
+
+    pub(crate) fn set_moved(&mut self, edges: &[u32], junctions: &[u32]) {
+        self.moved_edges.extend_from_slice(edges);
+        self.moved_junctions.extend_from_slice(junctions);
     }
 
     pub(crate) fn tally(&mut self, net: &Network, after: bool) -> (f64, f64) {
@@ -40,8 +47,12 @@ impl ConstructionBill {
         }
         let sign = if after { 1.0 } else { -1.0 };
         let rows = &mut self.rows;
-        net.tally(|item| match item {
-            Built::Edge(i, price) if !after => self.edges[i] = price,
+        let res = net.tally(|item| match item {
+            Built::Edge(i, price) if !after => {
+                if !self.moved_edges.contains(&(i as u32)) {
+                    self.edges[i] = price;
+                }
+            }
             Built::Edge(i, price) => {
                 let old = self.edges.get(i).copied().unwrap_or_default();
                 if price != old {
@@ -61,14 +72,26 @@ impl ConstructionBill {
                     rows.station(net, n, price, upgrades, true);
                 }
             }
-            Built::Junction(n, price) => rows.junction(net, n, price, sign),
+            Built::Junction(n, price) => {
+                if after || !self.moved_junctions.contains(&(n as u32)) {
+                    rows.junction(net, n, price, sign);
+                }
+            }
             Built::Crossing(level, wet, price) => rows.add(4, level, 0, wet, 0, sign, sign * price),
             Built::Passage(price) => rows.plain(9, sign, sign * price),
             Built::Buses(routes, lanes) => {
                 rows.plain(10, sign * routes * 1000.0 / BUS_ROUTE_COST_PER_KM, sign * routes);
                 rows.plain(16, sign * lanes * 1000.0 / BRT_COST_PER_KM, sign * lanes);
             }
-        })
+        });
+        if after {
+            for (i, &old) in self.edges.iter().enumerate() {
+                if old != 0.0 && (!net.edge_alive[i] || !net.edge_built[i]) {
+                    self.replaced.push(i as u32);
+                }
+            }
+        }
+        res
     }
 
     pub(crate) fn move_charge(&mut self, mp_add: f64) {
@@ -123,9 +146,8 @@ impl Rows {
     fn track(&mut self, net: &Network, e: u32, share: f64, extra: bool, sign: f64) {
         let i = e as usize;
         let kind = net.edge_kind[i];
-        let tracks = net.edge_tracks[i].min(2);
-        let row = if kind.is_hsr() { HSR_ROW } else if kind == TrackKind::Tram { TRAM_ROW } else if kind == TrackKind::StreetTram { STREET_TRAM_ROW } else if kind.is_busway() { BUSWAY_ROW } else { tracks };
-        let row = if tracks == 1 && row > 2 && row != BUSWAY_ROW { row + SINGLE_ROW_OFFSET } else { row };
+        let (double, single) = kind.spec().quote_rows;
+        let row = if net.edge_tracks[i] == 1 { single } else { double };
         cost::track_cost_parts_s(net.edge_len[i], net.edge_vert(e), net.edge_water(e), net.edge_terrain(e), share, kind, |level, wet, _, class, m, c| {
             let class = if level.blend(|l| cost::terrain_surcharge(l, class)) == 0.0 { 0 } else { class };
             // Adding tracks buys a share along the full length of the existing piece.
@@ -286,29 +308,6 @@ impl Network {
         out
     }
 
-    /// T-4542: about what an express pair of `kind` adds to the blueprint, US$M, without laying it (Double up's price on
-    /// the selection bar): each of its pieces (`shapes`, vertices end to end as `edge_vertices` will give them) fitted
-    /// and priced as a new piece of double track is, and each flat crossing on the pieces it runs beside (`beside`) once
-    /// more. The lie: the pair crosses at grade what they cross, and nothing else.
-    pub fn pair_price(&self, shapes: &[Vec<Pi>], beside: &[u32], kind: TrackKind) -> f64 {
-        let mut c = 0.0;
-        for v in shapes {
-            let f = geom::with_ramps(geom::Ramps::of(0, kind), || self.fit(v));
-            let (wet, ground, cross) = self.ground_along(&f, kind.spec().road_crossings);
-            c += cost::track_cost_t(f.len, &f.vert, &wet, &ground, 2, kind) + roads::charge(&f.vert, &cross).1;
-        }
-        let mut on = beside.to_vec();
-        on.sort_unstable();
-        for x in &self.crossings {
-            if let CrossKind::Flat(level) = x.kind {
-                if on.binary_search(&x.e1).is_ok() || on.binary_search(&x.e2).is_ok() {
-                    c += cost::crossing_cost(level, self.water_mask.is_water(x.x, x.y));
-                }
-            }
-        }
-        c
-    }
-
     /// Build cost of everything standing, US$M.
     pub fn total_cost(&self) -> f64 {
         let mut c = 0.0;
@@ -444,16 +443,18 @@ impl Network {
         (t, b)
     }
 
-    pub(crate) fn crossover_built_value(&self, xo: u32) -> f64 {
+    pub(crate) fn crossover_built_parts(&self, xo: u32) -> (f64, Vec<u32>) {
         let i = xo as usize;
         let mut value = self.built_edge_cost(xo);
+        let mut lost = vec![];
         for n in [self.edge_a[i], self.edge_b[i]] {
             // A shared junction loses its built value only with the last crossover that needs it.
             if self.priced_ends(n, |e| e != i && self.edge_built[e]) < 3 {
                 value += self.node_cost_parts(n as usize).1[2];
+                lost.push(n);
             }
         }
-        value
+        (value, lost)
     }
 
     /// T-4299: node `n`'s parts of `total_and_built_cost`: its station, its upgrades and its junction, to the total and to

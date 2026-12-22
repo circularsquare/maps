@@ -1,7 +1,7 @@
 // Shown-figure snapshots and side-job planning and execution for the demand worker (T-2374).
 
 import { EverydayApi, IntercityApi } from "../wasm/demand/sim";
-import { setWorldFrame, type CityId } from "../game/cities";
+import type { CityId } from "../game/cities";
 import { PERIODS } from "../game/periods";
 import type { ToDemand } from "./demandProtocol";
 import { sameView } from "./demandView";
@@ -123,10 +123,9 @@ export function planAside(msg: Extract<ToDemand, { kind: "aside" }>): { answer: 
   const opened = msg.cities.filter((id) => !was.has(id)), closed = [...was].filter((id) => !now.has(id));
   if (opened.length || closed.length) return no("zones", [opened.length ? `opened ${opened.join(",")}` : "", closed.length ? `closed ${closed.join(",")}` : ""].filter(Boolean).join("; "));
   const n = msg.net;
-  setWorldFrame(n.frame);
   const ids: NetIds = { lines: msg.ids.lines, stations: msg.ids.stations, lineN: n.lineN, stops: n.stops, tph: n.tph, times: n.times };
   const { flags } = shown, zoneOf = new Map(shown.zones.map((z) => [z.id, z]));
-  const split = splitClusters(n, shown.zones.map(({ id, box }) => ({ id, box })), shown.marketZones, msg.rounds, flags.whole, flags.oneMarket);
+  const split = splitClusters(n, shown.zones.map(({ id, box }) => ({ id, box })), shown.marketZones, msg.rounds, flags.oneMarket);
   const maps = new Map<SnapIds, Int32Array>();
   // (every cluster, those with nothing fresh too: the fare and cluster checks below take them all, since a fare edit, or
   // one that joins or splits clusters, may move no view past `sameView`'s tolerances)
@@ -137,7 +136,7 @@ export function planAside(msg: Extract<ToDemand, { kind: "aside" }>): { answer: 
     const take = (key: string) => { const s = stand.get(key); if (s) pops.push(s); else missing.push(key); return s; };
     for (const id of c.cities) {
       const s = take(`commute:${id}`);
-      if (s) views.set(s, flags.wide || flags.whole ? whole : reachView(n, c, cityReach(n, id, zoneOf.get(id)!.box)));
+      if (s) views.set(s, reachView(n, c, cityReach(n, id, zoneOf.get(id)!.box)));
     }
     for (const z of shown.zones) {
       if (!z.day || !c.cities.includes(z.id)) continue;
@@ -189,7 +188,7 @@ export function planAside(msg: Extract<ToDemand, { kind: "aside" }>): { answer: 
   }
   for (const a of out) {
     const { c } = a, frozen = c.pops.filter((p) => !a.fresh.includes(p));
-    a.keep = msg.fresh ? 0 : keptIn(c, EVERY_PERIOD);
+    a.keep = keptIn(c, EVERY_PERIOD);
     a.solve = EVERY_PERIOD.filter((q) => !(a.keep & (1 << q)));
     // (a frozen population's loads as each round was priced on, never the ended loads: T-1733's 6-16%)
     for (const q of a.solve) for (const p of frozen) {
@@ -236,7 +235,7 @@ export async function sideJob(job: SolveJob & { aside: NonNullable<SolveJob["asi
   const t0 = performance.now(), { version, rounds, net: n, aside } = job;
   const end = (plan: AsideAnswer, more: { stale?: true; sums?: CityId[] } = {}) => sendMessage({ kind: "asideDone", version, gen: aside.gen, plan, ms: performance.now() - t0, ...more });
   if (!job.ids) throw new Error("a side job needs the network's ids"); // i18n-ignore
-  const { answer, clusters } = planAside({ kind: "aside", version, net: n, ids: job.ids, rounds, cities: aside.cities, gen: aside.gen, ...(job.fresh ? { fresh: true } : {}) });
+  const { answer, clusters } = planAside({ kind: "aside", version, net: n, ids: job.ids, rounds, cities: aside.cities, gen: aside.gen });
   if (answer.refused) return end(answer);
   const level = new Map(answer.fresh.map((z) => [z.id, z.level])), real = new Map<ShownPop, Population>();
   for (const a of clusters) for (const s of a.fresh) {
@@ -244,7 +243,7 @@ export async function sideJob(job: SolveJob & { aside: NonNullable<SolveJob["asi
     if (!p || cities.get(s.key)?.level() !== level.get(s.key)) return end({ ...answer, refused: "open", why: `${s.kind} ${s.key} not open here at level ${level.get(s.key)}` }); // i18n-ignore
     real.set(s, p);
   }
-  const ctx: JobCtx = { version, rounds, n, nodes: 2 * n.stops.length, exactMarket: job.exactMarket, setupMs: 0, periodsSolved: 0 };
+  const ctx: JobCtx = { version, rounds, n, nodes: 2 * n.stops.length, setupMs: 0, periodsSolved: 0 };
   const { figures, localSolve } = jobTools(ctx);
   const ids: NetIds = { lines: job.ids.lines, stations: job.ids.stations, lineN: n.lineN, stops: n.stops, tph: n.tph, times: n.times };
   const maps = new Map<SnapIds, Int32Array>(), sums: CityId[] = [];

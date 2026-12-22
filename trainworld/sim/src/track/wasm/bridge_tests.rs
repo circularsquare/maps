@@ -5,7 +5,7 @@ use crate::track::wasm::test_util::{api_bare as api, tool_station};
 /// A world frame (Mercator) network at the same place: plane metres are not ground metres.
 fn merc() -> TrackApi {
     let mut a = api();
-    a.w = TrackWorld::new(Network::new_in(FrameKind::Merc, -73.985, 40.758, true));
+    a.w = TrackWorld::new(Network::new(-73.985, 40.758, true));
     a
 }
 fn base(a: &TrackApi) -> (f64, f64) {
@@ -300,8 +300,9 @@ fn a_long_route_bridges_slivers_beside_a_river() {
 #[test]
 fn each_crossing_gets_its_own_bridge_and_close_ones_share() {
     let mut a = api();
-    water(&mut a, &[(1000.0, 1100.0), (3000.0, 3200.0)]);
-    let e = ends(&a, (0.0, 0.0), (5000.0, 0.0));
+    let k = a.w.net.k_at(base(&a).1);
+    water(&mut a, &[(1000.0 * k, 1100.0 * k), (3000.0 * k, 3200.0 * k)]);
+    let e = ends(&a, (0.0, 0.0), (5000.0 * k, 0.0));
     assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
     let edges = alive(&a);
     bridge_ok(&a, edges[0]);
@@ -310,8 +311,9 @@ fn each_crossing_gets_its_own_bridge_and_close_ones_share() {
     assert_eq!(height(&a, edges[0], 3100.0), 8.0);
     // two rivers 200 m apart have no room for a ramp down and up: one bridge
     let mut b = api();
-    water(&mut b, &[(1000.0, 1100.0), (1300.0, 1400.0)]);
-    let e = ends(&b, (0.0, 0.0), (3000.0, 0.0));
+    let k = b.w.net.k_at(base(&b).1);
+    water(&mut b, &[(1000.0 * k, 1100.0 * k), (1300.0 * k, 1400.0 * k)]);
+    let e = ends(&b, (0.0, 0.0), (3000.0 * k, 0.0));
     assert_eq!(b.add_route(&e, &[], 2, false), 0, "{}", b.issue_kinds());
     let edge = alive(&b)[0];
     bridge_ok(&b, edge);
@@ -414,13 +416,14 @@ fn drawing_on_from_an_end_left_up() {
     }
     // an end up on land, 1.5 km short of the water
     let mut a = api();
-    let mut e = ends(&a, (-1000.0, 0.0), (0.0, 0.0));
+    let (bx, by) = base(&a);
+    let k = a.w.net.k_at(by);
+    let mut e = ends(&a, (-1000.0 * k, 0.0), (0.0, 0.0));
     (e[4], e[9]) = (1.0, 1.0);
     assert_eq!(a.add_route(&e, &[], 2, false), 0);
-    water(&mut a, &[(1500.0, 1800.0)]);
-    let node = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - base(&a).0).abs() < 1.0).unwrap();
-    let (bx, by) = base(&a);
-    assert_eq!(a.add_route(&[1.0, node as f64, 0.0, 0.0, 0.0, 0.0, 0.0, bx + 3000.0, by, 0.0], &[], 2, false), 0, "{}", a.issue_kinds());
+    water(&mut a, &[(1500.0 * k, 1800.0 * k)]);
+    let node = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - bx).abs() < 1.0).unwrap();
+    assert_eq!(a.add_route(&[1.0, node as f64, 0.0, 0.0, 0.0, 0.0, 0.0, bx + 3000.0 * k, by, 0.0], &[], 2, false), 0, "{}", a.issue_kinds());
     let new = *alive(&a).iter().max_by(|&&p, &&q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize])).unwrap();
     assert_eq!((height(&a, new, 0.0), height(&a, new, 700.0), height(&a, new, 1650.0)), (8.0, 0.0, 8.0));
     assert!(problems(&a).is_empty(), "{:?}", problems(&a));

@@ -1,6 +1,7 @@
 // Builds the UI's `WorldView` from the clock worker's `ClockState` (extracted from clockClient.ts, T-5109),
 // reusing unchanged station, node, edge and line views and incrementally patching rows.
 
+import { isTram } from "../game/trackKinds";
 import { ascendingBy, checkPatches, freshNow, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import type { LineInput, LineStats, LineVia, RowFigs, StationInput, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
@@ -214,7 +215,7 @@ function edgesOf(s: ClockState, keep: boolean, step?: ReadonlySet<number> | null
     const v = j >= 0 ? lastViews[j] : undefined;
     if (v && sameObjects(v.lines, ls)) return v;
     return {
-      id: e.id, a: e.a, b: e.b, tracks: e.tracks, built: e.built, off: e.off, hsr: e.hsr, kind: e.kind || undefined, oneWay: e.oneWay || undefined, join: e.join || undefined, setWay: e.setWay || undefined, autoWay: e.autoWay || undefined, lengthM: e.lengthM, cost: e.cost * 1e6, vminKmh: e.vminKmh, limit: e.limit || undefined, ramp: e.ramp || undefined,
+      id: e.id, a: e.a, b: e.b, tracks: e.tracks, built: e.built, off: e.off, hsr: e.hsr, kind: e.kind || undefined, oneWay: e.oneWay || undefined, join: e.join || undefined, setWay: e.setWay || undefined, autoWay: e.autoWay || undefined, crossover: e.crossover, lengthM: e.lengthM, cost: e.cost * 1e6, vminKmh: e.vminKmh, limit: e.limit || undefined, ramp: e.ramp || undefined,
       bundle: e.bundle || undefined, slot: e.bundle ? e.slot : undefined, ways: e.ways, plannedSlots: e.plannedSlots, ...(e.spread ? { spread: e.spread } : {}),
       ...(e.loose ? { loose: e.loose } : {}), ...(e.setSlots ? { setSlots: e.setSlots } : {}), ...(e.platNext ? { platNext: e.platNext } : {}), ...(e.offsets?.length ? { offsets: e.offsets } : {}),
       levelMin: e.levelMin as any, levelMax: e.levelMax as any, lines: ls === none ? [] : ls,
@@ -432,7 +433,8 @@ type NodeRow = ClockState["nodes"][number];
 const stationOf = (n: NodeRow): StationInput => {
   let v = stationViews.get(n);
   if (!v) stationViews.set(n, v = {
-    id: String(n.id), num: n.id, name: n.name, lng: n.lng, lat: n.lat, x: n.x, y: n.y, level: n.level as any, length: n.platform, built: n.stationBuilt, off: n.stationOff, upgrades: n.upgrades, heading: n.heading, ...(n.fare ? { fare: n.fare } : {}), ...(n.named ? { named: true as const } : {}), ...(n.own ? { unbound: true as const } : {}), ...(n.hub !== undefined ? { hub: n.hub } : {}), ...(n.line ? { line: n.line } : {}), ...(n.port ? { port: n.port } : {}), ...(n.brtStation ? { brt: true as const } : {}), ...(n.kind === 2 || n.kind === 3 ? { tram: true as const } : {}),
+    ...(n.complex !== undefined ? { complex: n.complex } : {}), ...(n.dots !== undefined ? { dots: n.dots } : {}),
+    id: String(n.id), num: n.id, name: n.name, lng: n.lng, lat: n.lat, x: n.x, y: n.y, level: n.level as any, length: n.platform, built: n.stationBuilt, off: n.stationOff, upgrades: n.upgrades, heading: n.heading, ...(n.fare ? { fare: n.fare } : {}), ...(n.named ? { named: true as const } : {}), ...(n.own ? { unbound: true as const } : {}), ...(n.hub !== undefined ? { hub: n.hub } : {}), ...(n.line ? { line: n.line } : {}), ...(n.port ? { port: n.port } : {}), ...(n.brtStation ? { brt: true as const } : {}), ...(n.kind ? { kind: n.kind } : {}), ...(isTram(n) ? { tram: true as const } : {}),
     ...(n.one ? { one: n.one } : {}), ...(n.oneHeading !== undefined ? { oneHeading: n.oneHeading } : {}), ...(n.onePlatform ? { onePlatform: true as const } : {}), ...(n.legacy ? { legacy: true as const } : {}),
     ...(n.upgradeUpkeep ? { upgradeUpkeep: n.upgradeUpkeep } : {}),
   });

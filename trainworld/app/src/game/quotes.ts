@@ -10,7 +10,7 @@ import { queryClock } from "../workers/clockClient";
 import { world } from "./world";
 import type { BlueprintItem } from "./types";
 
-interface BlueprintQuote { items: BlueprintItem[]; estimate: boolean }
+interface BlueprintQuote { items: BlueprintItem[]; estimate: boolean; offCost: number }
 
 /** one answer per world version, shared by every panel asking */
 let blueprint: { v: number; now: boolean; p: Promise<BlueprintQuote | null>; got?: BlueprintQuote | null } | null = null;
@@ -71,11 +71,12 @@ export function blueprintQuote(v: number, now = false): Promise<BlueprintQuote |
           q.got = null;
           return null;
         }
-        const items = Array.from({ length: (d.length - 1) / 7 }, (_, i) => {
-          const r = d.subarray(1 + i * 7, 8 + i * 7);
+        const rows = d.subarray(2);
+        const items = Array.from({ length: rows.length / 7 }, (_, i) => {
+          const r = rows.subarray(i * 7, (i + 1) * 7);
           return { kind: r[0], level: r[1] as BlueprintItem["level"], tracks: r[2], wet: !!r[3], ground: r[4], quantity: r[5], cost: r[6] * 1e6 };
         });
-        q.got = { items, estimate: !d[0] };
+        q.got = { items, estimate: !d[0], offCost: d[1] * 1e6 };
         if (!items.length && heldPlatformVersion.peek() === v) heldPlatformVersion.value = -1;
         return q.got;
       }),
@@ -151,7 +152,7 @@ export function useBlueprintQuote() {
   const tick = quoteTick.value;
   const last = useLatestAnswer(() => blueprintQuote(v), [v, tick]);
   const current = blueprint?.v === v && blueprint.got;
-  return { ...(current || last || { items: [], estimate: false }), pending: !current };
+  return { ...(current || last || { items: [], estimate: false, offCost: 0 }), pending: !current };
 }
 
 /** T-4864: one connected pending MovePlan group for the Build tab Cost breakdown (`TrackApi.move_plan_groups`). */

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::compile::TrackId;
-use crate::track::net::{path_dir, path_edge, path_key, PathEntry};
+use crate::track::net::{part_field, path_dir, path_edge, path_key, PathEntry};
 use crate::track::service::Run;
 
 /// Numbers per row: piece, track, w0, w1, dir, stretch, pair.
@@ -62,79 +62,35 @@ fn push(out: &mut Vec<f64>, rows: &[[f64; ROW]]) {
     out.extend(rows.iter().flatten());
 }
 
-/// Where `way_in` leaves `arr` (its first entry's start node): `(join_s_in_arr, join_node, arr_track_before_join)`.
-fn way_in_join(net: &Network, arr: &Run, arr_path: &[PathEntry], way_in: &[PathEntry]) -> Option<(f64, u32, Option<TrackId>)> {
-    let &first = way_in.first()?;
-    let e0 = path_edge(first);
-    let w0 = path_dir(first);
-    let s0 = net.edge_recs.get(e0 as usize)?.slot_of(path_key(first))? as usize;
-    let join_node = net.path_nodes(first).0;
-    let links = net.linked_ends(e0 << 1 | w0, s0);
-    for k in (0..arr_path.len().saturating_sub(1)).rev() {
-        let p = arr_path[k];
-        if net.path_nodes(p).1 != join_node {
-            continue;
-        }
-        let pe = path_edge(p);
-        let pw = 1 - path_dir(p);
-        let Some(ps) = net.edge_recs.get(pe as usize).and_then(|r| r.slot_of(path_key(p))).map(|s| s as usize) else {
-            continue;
-        };
-        if links.contains(&(pe << 1 | pw, ps)) {
-            return Some((arr.seg_off[k + 1], join_node, net.entry_track(p)));
-        }
-    }
-    None
-}
-
-/// Where `way_out` joins `dep` (its last entry's end node): `(join_s_in_dep, join_node, dep_track_after_join)`.
-fn way_out_join(net: &Network, dep: &Run, dep_path: &[PathEntry], way_out: &[PathEntry]) -> Option<(f64, u32, Option<TrackId>)> {
-    let &last = way_out.last()?;
-    let el = path_edge(last);
-    let wl = 1 - path_dir(last);
-    let sl = net.edge_recs.get(el as usize)?.slot_of(path_key(last))? as usize;
-    let join_node = net.path_nodes(last).1;
-    let links = net.linked_ends(el << 1 | wl, sl);
-    for (k, &p) in dep_path.iter().enumerate().skip(1) {
-        if net.path_nodes(p).0 != join_node {
-            continue;
-        }
-        let pe = path_edge(p);
-        let pw = path_dir(p);
-        let Some(ps) = net.edge_recs.get(pe as usize).and_then(|r| r.slot_of(path_key(p))).map(|s| s as usize) else {
-            continue;
-        };
-        if links.contains(&(pe << 1 | pw, ps)) {
-            return Some((dep.seg_off[k], join_node, net.entry_track(p)));
-        }
-    }
-    None
-}
-
 /// Distance (m) from `arr`'s last stop back to where `dep`'s start leaves or rejoins `arr` within the last stretch.
-fn dep_throat_m(arr: &Run, arr_path: &[PathEntry], dep: &Run, dep_path: &[PathEntry]) -> f64 {
+pub(super) fn dep_throat_m(net: &Network, arr: &Run, arr_path: &[PathEntry], dep: &Run, dep_path: &[PathEntry]) -> f64 {
     if arr_path.is_empty() || dep_path.is_empty() {
         return 0.0;
     }
     let arr_lo = arr.stop_idx.len().checked_sub(2).map_or(0, |i| arr.stop_idx[i] as usize);
     let dep_hi = dep.stop_idx.get(1).map_or(dep_path.len(), |&k| (k as usize + 1).min(dep_path.len()));
-    let dep_first = &dep_path[..dep_hi];
+    let arr_s = net.stretches(&arr_path[arr_lo..]);
+    let dep_s = net.stretches(&dep_path[..dep_hi]);
     let mut first_div: Option<f64> = None;
-    for k in (arr_lo..arr_path.len()).rev() {
-        let (pe, pk) = (path_edge(arr_path[k]), path_key(arr_path[k]));
-        let mut saw_same_piece = false;
-        for &q in dep_first {
-            if path_edge(q) != pe {
+    for st in arr_s.iter().rev() {
+        let (pe, pf, pk) = (path_edge(st.entry), part_field(st.entry), path_key(st.entry));
+        let k = arr_lo + st.index;
+        let off = if st.at_end {
+            arr.seg_off.get(k + 1).copied().unwrap_or(arr.len)
+        } else {
+            arr.seg_off.get(k).map_or(arr.len, |&base| (base + st.off + net.entry_len(st.entry)).min(arr.len))
+        };
+        let mut saw_same_stretch = false;
+        for q in &dep_s {
+            if path_edge(q.entry) != pe || part_field(q.entry) != pf {
                 continue;
             }
-            saw_same_piece = true;
-            if path_key(q) != pk {
-                let off = if k + 1 < arr.seg_off.len() { arr.seg_off[k + 1] } else { arr.len };
+            saw_same_stretch = true;
+            if path_key(q.entry) != pk {
                 return (arr.len - off).max(0.0);
             }
         }
-        if !saw_same_piece && first_div.is_none() {
-            let off = if k + 1 < arr.seg_off.len() { arr.seg_off[k + 1] } else { arr.len };
+        if !saw_same_stretch && first_div.is_none() {
             first_div = Some((arr.len - off).max(0.0));
         }
     }
@@ -145,10 +101,11 @@ fn way_windows(net: &Network, way: &[PathEntry], stub_win: [f64; 2], stub_idx: u
     way.iter()
         .enumerate()
         .map(|(i, &p)| {
+            let (lo, hi) = net.path_window(p).unwrap_or((0.0, net.edge_len.get(path_edge(p) as usize).copied().unwrap_or(0.0)));
             if i == stub_idx {
-                stub_win
+                [lo.max(stub_win[0]), hi.min(stub_win[1])]
             } else {
-                [0.0, net.edge_len.get(path_edge(p) as usize).copied().unwrap_or(0.0)]
+                [lo, hi]
             }
         })
         .collect()
@@ -272,10 +229,16 @@ impl TrackApi {
             let Some(stop) = ls.ends[r].station else {
                 continue;
             };
-            let mut t_m = dep_throat_m(arr, arr_path, dep, dep_path);
+            let mut t_m = dep_throat_m(net, arr, arr_path, dep, dep_path);
             if let Some(alt) = ls.ends[r].alt {
                 if !alt.way_in.is_empty() {
-                    if let Some((join_s, _node, join_track)) = way_in_join(net, arr, arr_path, alt.way_in.as_slice()) {
+                    let k = alt.way_in.join_idx as usize;
+                    if k < arr_path.len() && k < arr.seg_off.len() {
+                        let join_s = match alt.way_in.join_off {
+                            Some(off) => arr.seg_off[k] + off,
+                            None => arr.seg_off.get(k + 1).copied().unwrap_or(arr.len),
+                        };
+                        let join_track = net.entry_track(arr_path[k]);
                         t_m = t_m.max((arr.len - join_s).max(0.0));
                         let (a, b, _) = arr.window(net, arr.segs.len() - 1);
                         let wins = way_windows(net, alt.way_in.as_slice(), [a, b], alt.way_in.len as usize - 1);
@@ -289,13 +252,14 @@ impl TrackApi {
                     }
                 }
                 if !alt.way_out.is_empty() {
-                    if let Some((join_s, join_node, join_track)) = way_out_join(net, dep, dep_path, alt.way_out.as_slice()) {
-                        let arr_dist = arr_path
-                            .iter()
-                            .enumerate()
-                            .rev()
-                            .find(|&(_, &p)| net.path_nodes(p).0 == join_node)
-                            .map_or(join_s, |(k, _)| (arr.len - arr.seg_off[k]).max(0.0));
+                    let k = alt.way_out.join_idx as usize;
+                    if k < dep_path.len() && k < dep.seg_off.len() {
+                        let join_s = dep.seg_off[k] + alt.way_out.join_off.unwrap_or(0.0);
+                        let join_track = net.entry_track(dep_path[k]);
+                        let join_node = alt.way_out.as_slice().last().map(|&p| net.path_nodes(p).1);
+                        let arr_dist = join_node
+                            .and_then(|jn| net.stretches(arr_path).into_iter().rev().find(|st| net.path_nodes(st.entry).0 == jn))
+                            .map_or(join_s, |st| (arr.len - (arr.seg_off[st.index] + st.off)).max(0.0));
                         t_m = t_m.max(arr_dist);
                         let (a, b, _) = dep.window(net, 0);
                         let wins = way_windows(net, alt.way_out.as_slice(), [a, b], 0);

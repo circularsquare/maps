@@ -352,7 +352,7 @@ def _review_items(procs, raw_agents, tasks_by_id):
                 "tree": tree,
                 "stage": "review",
                 "stage_label": STAGE_LABEL["review"],
-                "doing": label,
+                "doing": "code review" if script == "close_check.py" and "--review" in cmd.split() else label,
                 "started": "",
             })
     return out

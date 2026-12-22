@@ -108,7 +108,7 @@ travel surveys, commuting counts, ridership and visitor figures from 2020-2022 a
 | Ireland | dub (shipped); the rest of the island's south as 6 zones (T-788: NUTS-3 regions, replanned by T-1140's rule, T-2302, 2026-11-05; OSM's counties put Sligo in the West's zone) | D | global sources only; OSM extract 2026-10-19 |
 | Albania | tir (shipped); 3 zones (T-788, replanned by T-1140's rule, T-2302, 2026-11-05; Gjirokastër dead space) | D | global sources only; OSM extract 2026-10-19 (tir) |
 | Slovakia, Slovenia, Croatia, Bosnia and Herzegovina, Montenegro, North Macedonia, Kosovo, Moldova, Estonia, Latvia, Lithuania, Iceland, Malta, Cyprus, Luxembourg | zones only (T-788; replanned by T-1140's rule, T-2302, 2026-11-05), shipped: SK 7, SI 2, HR 6, BA 5, ME 1, MK 2, XK 2, MD 4, EE 2, LV 1, LT 3, IS 1, MT 1, CY 1, LU 1 (lum); Rudo and Srebrenica dead space since, Goražde and Trebinje kept (T-1999); NUTS-3 units, geoBoundaries for Bosnia (ADM3) and Moldova (ADM1); units under 20 a km² dead space (Iceland outside the capital region; `world_plan.json` lists them), the gaps among them planned 2026-11-12 (T-3287: EE 2, LV 2, LT 1, BA 1 new zones; Lika-Senj into spi, western Bosnia into bja, rebuilt) | D | global sources only; zones on the zone curve (T-723); OSM extracts from 2026-10-20 (Luxembourg's that day; the rest in the batch logs, notes/T-726.md) |
-| Wales | car (shipped); zones in T-788 (England's row) | D | global sources only; England's travel rates, national no-car census (T-562); OSM extract 2026-10-17 |
+| Wales | car (shipped); zones in T-788 (England's row) | D | global sources only; England's travel rates; OSM extract 2026-10-17 |
 | Scotland | gla (shipped); zones in T-788 (England's row; Highlands and Islands dead space) | D | as Wales; OSM extract 2026-10-17 |
 | Northern Ireland | bel (shipped); zones in T-788 (England's row) | D | as Wales; OSM extract 2026-10-17 (about 08:20, the Ireland and Northern Ireland extract that the runner found already on disk) |
 
@@ -268,60 +268,6 @@ below that says "in the table" means it.
 | Italy | U ISTAT matrice del pendolarismo 2011 for the target, daily travelers only (census of 9 October 2011, commune to commune, people going daily from home to their usual workplace: 19.09M, 54% inside their own commune), the census check of T-5548 (M0, L) and T-6294: 10.6% of commuters go 20 km or more in a straight line (the game 21% at pow 1.0/16), 6.0% cross a pack line (the game 14.8%), and at the same distance a pair across a pack line has 0.43 of an inside pair's commuters, 0.45 on the flat Lombard and Venetian plains (notes/T-6294.md); U the borrowed curve (T-314) for the metros, the zone curve (T-723) for the zones | ? not looked for | U Eurostat LFS lfsa_ehomp (0.027, the table; T-765) | U in that share |
 | Netherlands | U CBS StatLine 85481NED for the target, December 2024 provisional employee jobs between COROP areas including teleworkers, excluding the self-employed. Borrowed metro and zone curves | ? not looked for | U Eurostat LFS lfsa_ehomp (the table) | U in that share |
 | Austria, Belgium, Greece, Poland, Hungary, Portugal, Russia, Belarus, Ukraine, Turkey, Mexico, Sweden, Romania, Denmark, Switzerland, Serbia, Norway, Finland, Bulgaria, Czechia, Ireland, Albania, Wales, Scotland, Northern Ireland, the zones-only countries (Population above), the T-2695, T-2696 and T-2697 countries, Morocco, Algeria, Tunisia and Egypt (Population above), Israel and Palestine (Population above), the T-3620 and T-3762 countries (Population above) | ? national flows not looked for; U the borrowed curve (T-314) for the metros, the zone curve (T-723) for the zones | ? not looked for | U Eurostat LFS lfsa_ehomp where it has the country (the table; a country of this row it has no entry for, such as Russia, Ukraine or Mexico, is 0), ONS OPN for the three UK nations (0.20 in the table), T-765, T-6307 | U in that share |
-
-## Car ownership
-
-Not used since T-854 (Anita, 2026-10-21): demand reads no car ownership; dense homes pay parking at
-home instead (demand-mode.md 4.3). The rows below are what `pipeline/nocar.py` wrote into the packs
-as `nocar` (people living in a household with no car, per cell, T-511), kept on disk unread, should
-the input come back; countries added since (the zones-only countries, China's Jiangsu rows) have no
-row here. Where only cars per household are known, households without a car came from
-one curve fitted on US tracts and English LSOAs. Every country had a figure (T-562): the rows below,
-then the three rule rows at the end in that order. No open world register exists: WHO's GHO counts
-all registered vehicles with motorcycles (2016, one total), the World Bank's IRF series stopped
-about 2011, OICA's vehicles-in-use pages are gone (404) with no licence stated.
-
-| Country | Homes without a car |
-|---|---|
-| United States | U ACS 2019-23 B08201 by tract, people in no-vehicle households (nearest populated block's tract) |
-| Canada | U StatCan light-duty registrations 2023 per 1,000 x census household size, national; - census asks no vehicle question |
-| England | U Census 2021 TS045 by LSOA (households, made people) |
-| France | U Eurostat passenger cars per 1,000 (2024) x household size, national; N INSEE census housing base by commune or IRIS, T-512 |
-| Germany | U Eurostat passenger cars per 1,000 (2024) x household size, national |
-| Japan | U AIRIA private cars per household by prefecture (March 2025); - no small-area figure found |
-| Brazil | U Senatran automóveis per 1,000 (2024) x household size, national; ? OD 2017 survey's car ownership, T-512 |
-| China | U Ministry of Public Security cars (2024) per 1,000 x household size, national; ? Shanghai yearbook cars per 100 households, T-512 |
-| South Korea | U MOLIT passenger cars per 1,000 (2024) x household size, national; G KOSIS small areas, T-504 |
-| India | U MoRTH cars, jeeps and taxis per 1,000 (2022) x household size, national |
-| Nigeria | U NBS private vehicles per 1,000 (2018) x household size, national; N DHS 2024 by state, T-570 |
-| Wales | U Census 2021 TS045 by LSOA (Nomis, households, made people) |
-| Scotland | U Census 2022 UV405 by data zone 2022 (NRS topic tables zip; maps.gov.scot boundaries; OGL) |
-| Northern Ireland | U Census 2021 car or van availability by data zone 2021 (NISRA ArcGIS layer, counts people in households) |
-| Spain | U Eurostat rule 2: 550 cars per 1,000 x 2.5 people per household (2025) |
-| Italy | U Eurostat rule 2: 709 x 2.2 |
-| Austria | U Eurostat rule 2: 574 x 2.2 |
-| Belgium | U Eurostat rule 2: 513 x 2.2 |
-| Greece | U Eurostat rule 2: 597 x 2.4 |
-| Poland | U Eurostat rule 2: 639 x 2.8 |
-| Hungary | U Eurostat rule 2: 461 x 2.3 |
-| Netherlands | U Eurostat rule 2: 519 x 2.1 |
-| Portugal | U Eurostat rule 2: 561 x 2.4 |
-| Russia | U rule 4: World Bank GDP per head PPP (42,358 in 2025) by the logit fit; no register or survey found |
-| Sweden | U Eurostat rule 2: 475 x 2.0 |
-| Romania | U Eurostat rule 2: 461 x 2.5 |
-| Denmark | U Eurostat rule 2: 501 x 1.9 |
-| Switzerland | U Eurostat rule 2: 543 x 2.2 (household size 2024) |
-| Serbia | U Eurostat rule 2: 394 x 2.6 |
-| Norway | U Eurostat rule 2: 524 x 2.0 |
-| Finland | U Eurostat rule 2: 671 x 1.9 |
-| Bulgaria | U Eurostat rule 2: 507 x 2.2 |
-| Czechia | U Eurostat rule 2: 621 x 2.3 |
-| Ireland | U Eurostat rule 2: 475 x 2.7 |
-| Albania | U rule 1: DHS AL2017DHS, 37.0% of households possess a private car |
-| Hong Kong, Singapore, Taiwan | U Transport Department, LTA, Highway Bureau private cars per 1,000 x household size, national (the GDP rule cannot hold for city states; Taiwan has no World Bank figures) |
-| Rule 1: DHS countries | U DHS API (open, no registration) HC_TRNS_H_CAR, households possessing a private car, national, latest survey from 2015 (rule 3: from 2010), 51 planned countries; N the same by region, T-570 |
-| Rule 2: Eurostat countries | U road_eqs_carhab cars per 1,000 x ilc_lvph01 household size, latest year (CC BY 4.0); 20 planned countries |
-| Rule 4: everything else | U households with a car from World Bank GDP per head PPP (NY.GDP.PCAP.PP.KD), logit fit (notes/t562_fit.py); no GDP (Cuba, North Korea, Venezuela): the World Bank income group's median; 46 planned countries, 116 rows; N census or register figures for the larger ones, T-571 (Mexico's INEGI 2020 car availability by municipality among them) |
 
 ## Travel surveys
 
@@ -485,7 +431,7 @@ world-run.md "The world plan"). Downloads in `data/raw/worldplan/`, fetched when
 | Extracts | U Geofabrik `index-v1.json`; fetched as `-latest` when a region is read and deleted after, so a row's extract date is its download day (batch logs under `artifacts/trainworld/world_run/`; list in notes/T-726.md) | ODbL (OSM) |
 | Time zones | U timezonefinder 6.6 (offline, timezone-boundary-builder) | MIT; data ODbL |
 | Outline of a planned city | U OSM `boundary=administrative` relations from the row's Geofabrik extracts, matched to the plan's units (`osm_units.py`, T-537) | ODbL |
-| Informal work (jobs blend; farm and family workers' commute, spread by rural people) | U ILO modelled vulnerable employment, World Bank SL.EMP.VULN.ZS (T-537; part of it leaves the commute in countries listed in borders.json `vulnerable_at_home`, spread by rural people, T-7041); U rural people, World Bank SP.RUR.TOTL.ZS (UN WUP, national definitions), the share a country's density cut holds (T-7041); - informal employment SL.ISV.IFRM.ZS, archived by the World Bank | CC BY 4.0 |
+| Informal work (jobs blend; farm and family workers' commute) | U ILO modelled vulnerable employment, World Bank SL.EMP.VULN.ZS (T-537; part of it leaves the commute in countries listed in borders.json `vulnerable_at_home`, T-7041); U farm share of jobs, World Bank SL.AGR.EMPL.ZS (ILO modelled), the part of those workers placed by rural people, the rest evenly (T-7440); U rural people, World Bank SP.RUR.TOTL.ZS (UN WUP, national definitions), the share a country's density cut holds (T-7041); - informal employment SL.ISV.IFRM.ZS, archived by the World Bank | CC BY 4.0 |
 | Terrain classes (track prices) | U GEDTM30 v1.2 at 30 m (OpenGeoHub, `s3.opengeohub.org/global/dtm/v1.2/`), read once on AWS for all land into `data/built/terrain-fine-world/` (`terrain_fine.py`, T-1854, T-2901); bare earth, but towers and raised roads remain (tower fields cut with G GHSL GHS-BUILT-V E2020 at 30 arc seconds, `terrain_fine.py`, T-1881; then capped, track-and-service.md 6.4); the 240 m file for `market_drives.py`. Ruled out for the towers (T-1881): FABDEM (CC BY-NC-SA), Copernicus GLO-30 (a surface model), GEDTM30's own std layer and GHSL's building heights (neither tells Midtown from a built hill) | CC BY 4.0 (GEDTM30, GHSL); the class files ship outside the ODbL packs |
 | Car ferries between places | U OSM `route=ferry` ways and relations from QLever's OSM planet, a car ferry where the most specific of `motorcar`, `motor_vehicle` and `vehicle` says yes, designated, permissive, destination or customers, or, with none of them set, where the ferry is 50 km or more and `access` doesn't close it (T-2426: the Bohai Strait's Dalian - Yantai and Lushun - Longkou, Marseille - Skikda, Niigata - Akita carry no car tag; `access=private` keeps out rail and freight ferries such as CG Railway); plus any ways in `EXTRA_WAYS` from Overpass where QLever's snapshot lags the tags (none since 2026-12-06) (`market_drives.py`, T-2424, T-4710, T-2426; cached in `data/raw/market_drives/`); an untagged ferry under 50 km carries no cars between places; - name, operator or speed as a passenger-boat sign (hydrofoils and fast ferries go untagged too; no tag says so, and a name list doesn't generalise) | ODbL (OSM) |
 | Water between zones | U the world's coarse water mask (`pipeline/world_water.py`, T-1285): OSM coastline water polygons (osmdata.openstreetmap.de, the same file as the packs' sea) and Natural Earth 1:10m lakes, at 1/60 degree; `market_drives.py` adds Natural Earth's 1:10m ocean where wide (3 cells) estuaries are land in OSM's coast (T-3532) | ODbL (OSM); Natural Earth public domain |

@@ -7,11 +7,13 @@ import init, { TrackApi, CarrySolver } from '../app/src/wasm/track/sim.js';
 export { CarrySolver };
 import { loadApp, REAL_SAVE } from './lib.mjs';
 
+globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
 export const app = await loadApp(`export { diagramGraph, bandEdges, placedOnPieces } from '@app/src/diagram/graph.ts';
 export { besideSamples } from '@app/src/map/corridors.ts';
 export { makeAnchor, setAnchor, toLocal } from '@app/src/map/geo.ts';
-export { makeFrame } from '@app/src/game/frame.ts';
-export { buildComplexes } from '@app/src/game/complexes.ts';
+export { getWorldFrame } from '@app/src/game/cities.ts';
+export { isMercTrack } from '@app/src/workers/saveFile.ts';
+export { mercK, MERC_FRAME_KIND } from '@app/src/game/frame.ts';
 export { groundSea } from '@app/src/diagram/waterReal.ts';
 export { toMerc01, EARTH_C } from '@app/src/map/geo.ts';`);
 /** the layout's modules (a bundle of their own: they share nothing with the graph's) */
@@ -32,18 +34,24 @@ export const SAVES = {
   xp: { file: new URL('../artifacts/trainworld/t2405/express.save', TW), lon: -73.985, lat: 40.758 },
 };
 
+export function openTrack(name) {
+  const s = SAVES[name];
+  const raw = gunzipSync(readFileSync(s.file));
+  const api = new TrackApi(s.lon, s.lat, true);
+  const end = 8 + raw.readUInt32LE(4);
+  const track = raw.subarray(end);
+  const net = app.isMercTrack(track) ? track : TrackApi.convert_save_frame(track, app.MERC_FRAME_KIND);
+  api.set_load_level(JSON.parse(raw.subarray(8, end)).level ?? 0);
+  if (!api.load(net)) throw new Error(`${name} did not load`);
+  return api;
+}
+
 /** the save `name` opened: its model, the inputs the clock worker has, and a `graph()` that builds
  * the diagram graph from them (timed: `ms` the graph alone, `besideMs` the beside table first) */
 export function openSave(name) {
   const s = SAVES[name];
-  const raw = gunzipSync(readFileSync(s.file));
-  const api = new TrackApi(s.lon, s.lat, true);
-  if (!api.load(raw.subarray(8 + raw.readUInt32LE(4)))) throw new Error(`${name} did not load`);
-  // the save's own frame (T-2540: Japan's saves are at 139.7671, 35.6812, not the 139.7, 35.7 above, which put every
-  // place 6 km west of its water)
-  const o = api.frame_origin(), kind = api.frame_kind();
-  const frameSpec = { kind: kind === 2 ? 'merc' : kind === 1 ? 'lcc' : 'equirect', lon: o[0], lat: o[1] };
-  const frame = app.makeFrame(frameSpec);
+  const api = openTrack(name);
+  const frame = app.getWorldFrame();
   const at = app.makeAnchor(s.lon, s.lat, 1);
   app.setAnchor(at);
   const local = (x, y) => { const [lng, lat] = frame.toLonLat(x, y); return app.toLocal(lng, lat); };
@@ -60,17 +68,7 @@ export function openSave(name) {
     const id = li[i];
     lines.push({ id, ok: li[i + 2] === 1, bus: api.is_bus(id) || undefined, path: [...api.line_path(id)], stops: [...api.line_stops(id)], colour: '#' + li[i + 1].toString(16).padStart(6, '0'), name: api.line_name(id), fast: !api.is_bus(id) && api.line_fast(id) });
   }
-  const ni = api.nodes_info(), geo = [];
-  let top = 0, stations = 0;
-  for (let i = 0; i < ni.length; i += 10) {
-    top = Math.max(top, ni[i]);
-    if (ni[i + 7] > 0) { stations++; geo.push({ id: String(ni[i]), x: ni[i + 1], y: ni[i + 2], heading: ni[i + 9], length: ni[i + 7] }); }
-  }
-  const fl = api.station_links(), links = [];
-  for (let k = 0; k + 1 < fl.length; k += 2) links.push([String(fl[k]), String(fl[k + 1])]);
-  const cx = app.buildComplexes(geo, links);
-  const complexOf = new Uint32Array(top + 1).fill(0xffffffff);
-  for (const g of geo) complexOf[Number(g.id)] = cx.of.get(g.id);
+  const complexOf = api.node_complexes(), stations = complexOf.reduce((n, c) => n + Number(c !== 0xffffffff), 0);
   const ends = new Map(edges.map((e) => [e.id, e]));
   // stations placed partway along a piece (T-4807): the game's own rule, as the clock worker calls it
   const on = app.placedOnPieces(complexOf, (e) => ends.get(e)?.lengthM, (n) => api.station_anchor(n));
@@ -85,7 +83,7 @@ export function openSave(name) {
   /** the graph's frame in mercator (diagram.worker.ts' ZoneFrame) and its stations' box, lng, lat (call before
    * api.free()) */
   const ground = (g) => {
-    const xy = new Map();
+    const ni = api.nodes_info(), xy = new Map();
     for (let i = 0; i < ni.length; i += 10) xy.set(ni[i], [ni[i + 1], ni[i + 2]]);
     const k = g.k / app.EARTH_C;
     let fx = 0, fy = 0, w = Infinity, so = Infinity, e = -Infinity, n = -Infinity;
@@ -96,7 +94,7 @@ export function openSave(name) {
     });
     return { frame: [fx / g.key.length, fy / g.key.length, 1 / k], box: [w, so, e, n] };
   };
-  return { api, lines, edges, pts, complexOf, cx, stations, graph, frameSpec, ground, name: (n) => api.node_name(n) };
+  return { api, lines, edges, pts, complexOf, stations, graph, ground, name: (n) => api.node_name(n) };
 }
 
 const REG = JSON.parse(readFileSync(new URL('app/src/game/registry.json', TW)));

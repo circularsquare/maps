@@ -1,5 +1,7 @@
 # T-7269 plan: every trainworld store has a bound, and a job that already runs keeps it
 
+**Call made mid-build, 12-20 20:16 (orchestrator, to t7269):** Your tree's rebase onto master stopped on conflicts with T-7268 (nightly standing checks) and T-7272 (landing checks table) in trainworld/board/watch.py and trainworld/checks/agent-tree.mjs. Resolve them keeping both sides' behaviour (agent-tree.mjs must stay under its line limit; T-7272 moved the landing checks to checks/landing-checks.mjs), then node trainworld/checks/agent-tree.mjs continue t7269. Rerun your own tests, ruff and gates, and report Fate: done.
+
 Written 12-20 against master cbfa6204b, after T-7271 landed (9eca55e54: daily prune of week-old Gemini/Claude
 transcripts and three-day-old Rust incremental folders; its first run freed 38.1 GB, C: 91.5 -> 127.6 GB).
 Fresh disk scan (diskmap/data.js, 19:07 local): **C: 87.8 GB free**, 40 GB lost again in about 90 minutes. Nothing was deleted.

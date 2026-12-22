@@ -20,7 +20,7 @@ import { DAY_KINDS, DEMAND_DAY_PHRASE } from "./days";
 import { editStamp, lastEdit } from "./editCap";
 import { loadProgress } from "./loading";
 import { incomeByDay, moneyState, type Income } from "./money";
-import { PERIODS } from "./periods";
+import { PERIOD_HOURS } from "./periods";
 import { dayProfit, estimateBase, lineRunningADay, estimateChange, type EstimateBase, type ProfitEstimate } from "./profitEstimate";
 import type { WorldView } from "./types";
 import { shownDay, shownDayPhrase } from "./ui";
@@ -99,8 +99,6 @@ function sameLevels(a: Figures, b: Figures): boolean {
   for (const [id, c] of a.coarse) if (b.coarse.has(id) && b.coarse.get(id) !== c) return false;
   return true;
 }
-
-const PERIOD_HOURS = PERIODS.map((p) => p.to - p.from);
 
 /** Whether `dv` has figures for the lines as they are now: a line whose figures are for other stops
  * is still being solved. */

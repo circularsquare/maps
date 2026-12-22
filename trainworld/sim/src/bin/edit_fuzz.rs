@@ -5,7 +5,7 @@
 //!   cargo run --profile agent --bin edit_fuzz -- <track bytes> replay <ops file>
 //!   cargo run --profile agent --bin edit_fuzz -- <track bytes> shrink <ops file> <out file>
 //!
-//! The track bytes are a save's network part (after the gzip, magic and JSON header, as for edit_bench). An episode
+//! The track bytes are a save's network part (after the gzip, magic and JSON header). An episode
 //! starts from the save and runs up to <steps> ops; one that panics writes <out dir>/panic-<seed>-<ep>.txt, its ops
 //! one per line ("name v0 v1 ...", the panic on the first line), which replay and shrink read. TW_SKIP_STALE=1 leaves
 //! out the stale-runs invariant, which a removed station or piece trips in nearly every episode on a big save (T-4127).
@@ -366,7 +366,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
         "newLine" => {
             let id = a.new_line_id();
             let stops: Vec<u32> = v.iter().map(|&x| x as u32).collect();
-            let name = a.next_line_name();
+            let name = a.next_line_name(None);
             a.set_line_with_trains(id, &stops, 4, 3, 2, 30.0, 300.0, 6, 0x2e86de, name);
         }
         "addStop" => {
@@ -399,7 +399,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
         }
         "copyLine" => {
             let id = a.new_line_id();
-            a.copy_line(u(0), id, format!("copy {id}"));
+            a.copy_line(u(0), id, format!("copy {id}"), None, None, None);
         }
         "setStops" => {
             let s: Vec<u32> = v[1..].iter().map(|&x| x as u32).collect();
@@ -501,8 +501,8 @@ fn reads(a: &mut TrackApi, now: f64, all: bool) {
     let _ = (a.join_edges(), a.oneway_edges(), a.own_way_pieces(), a.off_edges(), a.off_stations());
     let _ = (a.one_track_stations(), a.one_platform_stations(), a.station_upgrades(), a.station_upgrade_upkeep(), a.named_stations(), a.unbound_stations());
     let _ = (a.edge_limits(), a.edge_ramps(), a.costs(), a.blueprint_piece_costs(), a.phases(), a.profile_meta(), a.guard_conflicts(), a.guard_singles());
-    let _ = a.blueprint_cost_items();
-    let _ = (a.dirty_demand_lines(), a.demand_stations(), a.station_links(), a.link_charge(), a.cars_needed(), a.take_name_changes());
+    let _ = a.blueprint_quote();
+    let _ = (a.dirty_demand_lines(), a.demand_stations(), a.station_links(), a.link_charge(), a.fleet_needed(),a.take_name_changes());
     for e in a.dirty_edges() {
         let _ = (a.edge_render(e), a.edge_render_speeds(e), a.edge_pis(e), a.edge_kind(e), a.edge_oneway(e), a.edge_way(e), a.edge_infer(e), a.edge_polyline(e, 2.0));
     }
@@ -566,23 +566,9 @@ fn step(a: &mut TrackApi, op: &Op, now: f64, all: bool) -> Result<(), String> {
         if verbose {
             eprintln!("  op {}", op.line());
         }
-        let s0 = trainworld_sim::track::timing::check::stats();
-        let f0 = trainworld_sim::track::service::check::stats();
         let t = Instant::now();
         apply(a, op, now);
         let ta = t.elapsed().as_secs_f64() * 1e3;
-        // T-4132: what retime did in the op (TW_RETIME_STATS): ms, its calls, clusters, worked out, lines worked out
-        if std::env::var("TW_RETIME_STATS").is_ok() {
-            let s1 = trainworld_sim::track::timing::check::stats();
-            let d: Vec<u64> = (0..8).map(|i| s1[i] - s0[i]).collect();
-            println!("RT\t{}\t{:.2}\t{:.2}\t{}\t{}\t{}\t{}", op.k, ta, d[1] as f64 / 1e6, d[0], d[2], d[3], d[4]);
-        }
-        // T-4133: the trains the op moved again (TW_TRAINS_STATS): ms, before_edit ms, note_changes ms, trains running, walked
-        if std::env::var("TW_TRAINS_STATS").is_ok() {
-            let f1 = trainworld_sim::track::service::check::stats();
-            let d: Vec<u64> = (0..6).map(|i| f1[i] - f0[i]).collect();
-            println!("TR\t{}\t{:.2}\t{:.3}\t{:.3}\t{}\t{}", op.k, ta, d[1] as f64 / 1e6, d[4] as f64 / 1e6, d[2], d[5]);
-        }
         LAST.with(|l| *l.borrow_mut() = "@reads".into());
         reads(a, now, all);
         // the follow-up: the owed services worked out, then the state read again
@@ -654,10 +640,6 @@ fn main() {
     }));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let bytes = std::fs::read(&args[0]).expect("track bytes");
-    let bytes = {
-        let c = TrackApi::convert_save_frame(&bytes, 2);
-        if c.is_empty() { bytes } else { c }
-    };
     let now: f64 = std::env::var("TW_NOW").ok().and_then(|s| s.parse().ok()).unwrap_or(111600.0);
     match args[1].as_str() {
         "run" => {
@@ -732,11 +714,6 @@ fn main() {
                 }
             }
             println!("done: {episodes} episodes, {panics} panicked, {:.0} s", t0.elapsed().as_secs_f64());
-            // T-4132: retime's calls, ns, clusters, clusters worked out, lines worked out, mixed calls, calls checked
-            println!("retime stats {:?}", trainworld_sim::track::timing::check::stats());
-            // T-4133: before_edit calls, ns, trains; note_changes calls, ns, trains walked; lines off by rounding, most (f64 bits), calls checked
-            let f = trainworld_sim::track::service::check::stats();
-            println!("trains stats {:?} (most rounding {:e} s)", f, f64::from_bits(f[7]));
         }
         "replay" => {
             watchdog();

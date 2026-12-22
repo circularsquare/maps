@@ -6,20 +6,19 @@ import { t } from "../i18n";
 import type { Vehicle } from "./vehicle";
 import type { LineInput } from "./types";
 import { TRACK_SPECS } from "./trackKinds";
-import { buswayTrack, highSpeed, stationOnTram, tool, tramTrack, TRAM_PLATFORM } from "./ui";
+import { trackSettings, stationOnTram, tool, tramTrack, TRAM_PLATFORM } from "./ui";
 import { linesByNum, world } from "./world";
 import { limitWhat } from "./places";
 import { parseRoom } from "../map/stationSnap";
 
 /** T-2926: the track kind the player is working on, for the text of a limit that differs by kind */
 const onTram = () => (tool.peek() === "station" ? stationOnTram.peek() : tool.peek() === "track" && tramTrack.peek());
-const onBusway = () => tool.peek() === "track" && buswayTrack.peek(); // T-3378
-const onHsr = () => tool.peek() === "track" && highSpeed.peek(); // T-3153: other tools do not read the track tool's type
+const currentSpec = () => tool.peek() === "track" ? trackSettings.peek().kind : onTram() ? TRACK_SPECS.tram : TRACK_SPECS.regular;
 
 const TEXT: Record<string, () => string> = {
   "Geom:ZeroLeg": () => t("issues.zeroLeg"),
   "Geom:Reversal": () => t("issues.reversal"),
-  "Geom:RadiusTooSmall": () => t("issues.radiusTooSmall", { radius: length(TRACK_SPECS[onBusway() ? "busway" : onTram() ? "tram" : onHsr() ? "highSpeed" : "regular"].minRadius) }),
+  "Geom:RadiusTooSmall": () => t("issues.radiusTooSmall", { radius: length(currentSpec().minRadius) }),
   "Geom:LevelRange": () => t("issues.levelRange"),
   NodeLevel: () => t("issues.levelRange"),
   GroundOverWater: () => t("issues.groundOverWater"),
@@ -84,6 +83,7 @@ const TEXT: Record<string, () => string> = {
   // T-3332: one-track stations
   NoWayBack: () => t("issues.noWayBack"),
   NoLapBack: () => t("issues.noLapBack"),
+  PlatformTwice: () => t("issues.platformTwice"),
   OneWayReach: () => t("issues.oneWayReach"),
   OneTrackStop: () => t("issues.oneTrackStop"),
   OneTrackHere: () => t("issues.oneTrackHere"),
@@ -99,13 +99,12 @@ const TEXT: Record<string, () => string> = {
   PortStop: () => t("issues.portStop"), // T-3911
   BrtStop: () => t("issues.brtStop"),
   StationFamily: () => t("issues.stationFamily"),
-  BuswayJoin: () => t("issues.buswayJoin"), // T-3378
+  "JoinsOwnOnly:Busway": () => t("issues.buswayJoin"), // T-3378
   BuswayStation: () => t("issues.buswayStation"),
-  BuswayTrack: () => t("issues.buswayTrack"),
+  "KeepsKind:Busway": () => t("issues.buswayTrack"),
   NothingToConstruct: () => t("issues.nothingToConstruct"),
   TerrainMissing: () => t("issues.terrainMissing"),
   RoadsMissing: () => t("issues.roadsMissing"),
-  BranchNoRoom: () => t("issues.branchNoRoom", { tram: onTram() }),
   Internal: () => t("issues.internal"),
   BuildingCorners: () => t("issues.buildingCorners"),
   BuildingEdgesCross: () => t("issues.buildingEdgesCross"),

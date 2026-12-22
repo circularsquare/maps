@@ -26,7 +26,6 @@ const settings = 'settings-matrix.mjs';
 const rollup = 'standing:first-pass';
 
 const EXCEPTIONS = {
-  't756-reach.mjs': 'needs a capture or comparison label',
   't988-cloud.mjs': 'needs shonei-server',
   't1832-keep.mjs': 'needs shonei-server',
   't2213_packs_load.py': 'needs an output file and pack baseline',

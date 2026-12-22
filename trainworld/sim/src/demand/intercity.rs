@@ -1109,8 +1109,8 @@ struct Market {
     /// `everyday` indices by home zone and by activity zone (only those open), CSR
     e_home: (Vec<u32>, Vec<u32>),
     e_act: (Vec<u32>, Vec<u32>),
-    /// per home place and kind: the pairs' outings a day and the part walking with no rail
-    e_base: Vec<(f64, f64)>,
+    /// per kind: the pairs' outings a day and the part walking with no rail
+    e_base: [(f64, f64); KIND_COUNT],
     /// T-1204: the place pairs' figures no network changes, shared by every composition of a
     /// world with rows (`MarketPacks`)
     cw: Rc<Corridors>,
@@ -1229,24 +1229,26 @@ struct Pair {
     /// the station choice's band by the zones' distance (`Params::band`, T-718)
     band: u8,
 }
-/// T-276: a commute between two zones some station serves: its index in `commutes`, and the
-/// car's perceived minutes from home to work (the local layer's commute rule).
+/// What a commute or everyday outing across a zone line chooses by, whoever makes it.
+#[derive(Clone)]
+struct LineTrip {
+    /// the local car's perceived minutes from home, before the purpose's weight on it
+    car: f32,
+    /// the one walk's perceived minutes, `NO_WALK` where none is offered
+    walk: f32,
+    /// the station choice's band by the zones' distance (`Params::band`, T-718)
+    band: u8,
+    /// its zones' centres at least `ride_min_km` apart: the home end may ride (T-373)
+    ride: bool,
+    /// T-2216: its zones on two lands (`Market::zone_rule`): no car or walk, rail by `Params::bound_share`
+    apart: bool,
+}
+/// T-276: a commute between two zones some station serves: its index in `commutes`.
 #[derive(Clone)]
 struct CPair {
     c: u32,
-    car: f32,
     corridor: usize,
-    /// its zones' centres at least `ride_min_km` apart: the home end may ride (T-373)
-    ride: bool,
-    /// the station choice's band by the zones' distance (`Params::band`, T-718)
-    band: u8,
-    /// T-2216: its zones on two lands (`Market::zone_rule`): no car, rail by `Params::bound_share`
-    apart: bool,
-    /// T-4721: the walk's weight against the car, `exp(uw)` of the local layer's logit (`walk_odds`);
-    /// 0 where no walk is offered
-    walk_e: f32,
-    /// the walk is past `Params::tier_cost`: a `walk_tier` of its people never walk it
-    tiered: bool,
+    trip: LineTrip,
 }
 /// T-1175: everyday outings between two zones across a zone line: home zone, activity zone (global
 /// id), purpose (`everyday` kind), outings a day, and their share walking with no rail.
@@ -1265,18 +1267,11 @@ const CROSSING: &[Cross] = &[Cross::Homes, Cross::Site, Cross::Airport];
 /// T-3500: the kind crossing by the airport's own draw, whose outings across a zone line end at
 /// the airport's terminals.
 pub const E_AIRPORT: usize = kinds_crossing::<1>(&[Cross::Airport])[0];
-/// T-1175: an everyday pair some station serves: its index in `everyday`, the car's perceived
-/// minutes (the commutes' car to the activity zone), the walk's weight against it, as `exp(uw)` of
-/// the local layer's logit, from the pair's share walking with no rail.
+/// T-1175: an everyday pair some station serves: its index in `everyday`.
 #[derive(Clone)]
 struct EPairOn {
     e: u32,
-    car: f32,
-    walk_e: f32,
-    ride: bool,
-    band: u8,
-    /// T-2216: as `CPair::apart` (and no walkers: `everyday`'s walk share is 0 there)
-    apart: bool,
+    trip: LineTrip,
 }
 /// T-276: the commutes between zones are the local layer's commuters, so they choose as it does.
 fn commute_params() -> Params {

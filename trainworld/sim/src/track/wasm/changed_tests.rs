@@ -11,10 +11,7 @@ fn station_nodes(a: &TrackApi) -> Vec<u32> {
     (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0).collect()
 }
 
-/// T-4231: a weekend edit lists every line whose weekend setting changed, even where its weekend
-/// counts round up to the same numbers as weekdays (so its weekend rates and phases do not move).
-#[test]
-fn weekend_edits_list_lines_whose_rates_do_not_move() {
+fn two_lines() -> (TrackApi, u32, u32) {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.take_changed_lines();
     a.set_route_tangent(true);
@@ -36,6 +33,40 @@ fn weekend_edits_list_lines_whose_rates_do_not_move() {
     assert_eq!(a.set_line_with_trains(big, &first, 6, 4, 2, 30.0, 180.0, 0, 0, "Big".into()), 0, "{}", a.issues());
     // 70% of 3/2/1 rounds up to 3/2/1: weekend rates and phases stay as on weekdays
     assert_eq!(a.set_line_with_trains(small, &second, 3, 2, 1, 30.0, 180.0, 0, 0, "Small".into()), 0, "{}", a.issues());
+    (a, big, small)
+}
+
+#[test]
+fn load_hands_over_each_train_line_once() {
+    use crate::track::scans;
+    let (mut a, big, small) = two_lines();
+    let bus = a.new_line_id();
+    assert_eq!(a.set_bus_line(bus, &[0.0, 1000.0, 1.0, 3000.0, 1000.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    let mut loaded = TrackApi::new(-73.985, 40.758, true);
+    assert!(loaded.load(&a.save()));
+    assert!(loaded.is_bus(bus));
+    scans::take_steps();
+    assert_eq!(loaded.take_changed_lines(), vec![u32::MAX]);
+    let packed = loaded.take_stamped_rows();
+    assert!(loaded.take_stamped_rows().is_empty());
+    assert_eq!(scans::take_steps().iter().find(|s| s.name == "line_polylines").unwrap().count, 2);
+
+    let mut rest = packed.as_slice();
+    for id in [big, small] {
+        let rows = loaded.line_polylines_of(&[id]);
+        assert!(rows[0] > 0.0);
+        assert_eq!(&rest[..2], &[id as f64, rows.len() as f64]);
+        assert_eq!(&rest[2..2 + rows.len()], rows.as_slice());
+        rest = &rest[2 + rows.len()..];
+    }
+    assert!(rest.is_empty());
+}
+
+/// T-4231: a weekend edit lists every line whose weekend setting changed, even where its weekend
+/// counts round up to the same numbers as weekdays (so its weekend rates and phases do not move).
+#[test]
+fn weekend_edits_list_lines_whose_rates_do_not_move() {
+    let (mut a, big, small) = two_lines();
     a.take_changed_lines();
 
     // Apply to all lines at 70%: both lines must be listed, and again on undo

@@ -10,6 +10,7 @@
    - it runs directly over an identical track
    - it intersects with a platform
    - it would put more than 16 tracks side by side
+   - it would branch off a ramp
    - curve too tight, slope too steep, ground track over water, not enough money
    - a viaduct or cut and cover over more than 30 km of open water
 5. Drawing or extending track starts and ends on the track you actually clicked.
@@ -27,7 +28,7 @@
 
 1. A line's width depends only on how many lines run beside it.
 2. A line's drawn path has no gaps at joins, on any save.
-3. Lines get as close to covering their own track as they can, spreading out only where they would overlap.
+3. A line leaves its track only to run beside lines it would otherwise overlap. They run as one bundle, in one steady order, until it can't cover all their tracks.
 4. Trains are always drawn on the track they run on.
 
 ## Performance

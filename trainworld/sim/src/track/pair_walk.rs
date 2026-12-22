@@ -2,11 +2,20 @@ use super::net::Network;
 
 /// A hand link bounds the walk even when it cannot start a turn. Storing an Auto pair
 /// must only block the walk where it could chain two wrong-way stubs.
-pub(super) fn turn_step_clear(net: &Network, e: u32, w: u32, slot: usize, (o, which, s): (u32, usize, usize)) -> bool {
+pub(super) fn turn_step_clear(net: &Network, e: u32, w: u32, slot: usize, target: (u32, usize, usize)) -> bool {
+    turn_step_clear_with(net, e, w, slot, target, false)
+}
+
+pub(super) fn turn_step_clear_with(
+    net: &Network, e: u32, w: u32, slot: usize, (o, which, s): (u32, usize, usize), skip_bp_xo: bool,
+) -> bool {
     let ours = [(e << 1 | w, slot), (o << 1 | which as u32, s)];
     let ports = &net.node_ports[net.end_node(e, w) as usize];
     !ports.ends().iter().any(|&c| {
         let single = c >> 1;
+        if skip_bp_xo && single != o && !net.edge_built[single as usize] && net.edge_built[e as usize] && net.is_crossover_single(single) {
+            return false;
+        }
         let mut slots = net.line_slots(single, false);
         single != e && slots.len() == 1 && slots.any(|i| {
             let w = c & 1;

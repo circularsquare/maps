@@ -216,8 +216,8 @@ export async function loadSaveLayout() {
   globalThis.self ??= globalThis;
   globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
   return loadApp(
-    "export { trackFrameKind } from '@app/src/workers/saveFile.ts'; export { frameKindNumber } from '@app/src/game/frame.ts';" +
-    "export { NEW_GAME_FRAME } from '@app/src/game/cities.ts'; export { LINE_STROKE, RAIL_TRACK } from '@app/src/workers/railPolylines.ts';" +
+    "export { isMercTrack } from '@app/src/workers/saveFile.ts'; export { MERC_FRAME_KIND } from '@app/src/game/frame.ts';" +
+    "export { LINE_STROKE, RAIL_TRACK } from '@app/src/workers/railPolylines.ts';" +
     "export { EDGE_INFO_STRIDE, EDGE_COL, LINE_INFO_STRIDE, LINE_COL } from '@app/src/workers/infoRows.ts';");
 }
 
@@ -235,7 +235,7 @@ export function acceptedRoutes(before, after, ids) {
 
 async function run(names, saves, folder, wasm, pin) {
   const n = corePlan()?.n ?? 3;
-  const { trackFrameKind, frameKindNumber, NEW_GAME_FRAME, ...layout } = await loadSaveLayout();
+  const { isMercTrack, MERC_FRAME_KIND, ...layout } = await loadSaveLayout();
   const queue = [...names].sort((a, b) => (saves[b].seconds ?? 0) - (saves[a].seconds ?? 0));
   const active = new Set(), failures = [];
   const log = progress('held saves', { total: queue.length, sample: () => [...active].join(', ') });
@@ -248,7 +248,7 @@ async function run(names, saves, folder, wasm, pin) {
       if (raw[0] === 0x1f) raw = gunzipSync(raw);
       const end = 8 + raw.readUInt32LE(4), track = raw.subarray(end);
       const level = JSON.parse(raw.subarray(8, end)).level ?? 0;
-      const convert = trackFrameKind(track) === NEW_GAME_FRAME.kind ? null : frameKindNumber(NEW_GAME_FRAME.kind);
+      const convert = isMercTrack(track) ? null : MERC_FRAME_KIND;
       const result = await child({ wasm, track, level, convert, layout, old: pin ? null : old, railOnly: pin?.rail });
       if (result.error) failures.push({ save, reasons: ['save no longer loads: ' + result.error] });
       else if (pin?.lines) old.lines = acceptedRoutes(old.lines, result.lines, pin.lines);

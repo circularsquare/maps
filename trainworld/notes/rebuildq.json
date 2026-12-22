@@ -1,543 +1,194 @@
 {
-  "world_cores": 6,
+  "world_cores": 4,
   "jobs": [
     {
-      "id": "t3033-sa-w1",
-      "task": "T-6051",
-      "what": "atf built again after the unit moves (wave 1 of 2), then the join for SAU and a freeze",
+      "id": "t5548-fit-before3",
+      "task": "T-5548",
+      "what": "the next 8 no-cut countries measured on the fit board with the cut, before their solves",
+      "kind": "check",
+      "cmd": [
+        "{py}",
+        "trainworld/pipeline/fit_board.py",
+        "measure",
+        "AF",
+        "EC",
+        "GT",
+        "HN",
+        "TN",
+        "CU",
+        "DO",
+        "AZ",
+        "--label",
+        "with cut 12-22"
+      ],
+      "cores": 2,
+      "writes": [],
+      "est_min": 25
+    },
+    {
+      "id": "t5548-ec",
+      "task": "T-5548",
+      "what": "Ecuador at 5 km, half the farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
         "-I",
         "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "atf",
+        "solve",
+        "T-5548",
+        "EC",
         "--jobs",
         "{cores}"
       ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": {
-        "until": [
-          "T-6994"
-        ],
-        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
-      }
-    },
-    {
-      "id": "t3033-sa-w2",
-      "task": "T-6051",
-      "what": "mei built again after the unit moves (wave 2 of 2), then the join for SAU and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "mei",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3033-sa-w1"
-      ],
-      "est_min": 30,
-      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t3033-pk-w1",
-      "task": "T-6055",
-      "what": "fai built again after the unit moves (wave 1 of 2), then the join for PAK and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "fai",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": {
-        "until": [
-          "T-6993"
-        ],
-        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
-      }
-    },
-    {
-      "id": "t3033-pk-w2",
-      "task": "T-6055",
-      "what": "sdy built again after the unit moves (wave 2 of 2), then the join for PAK and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "sdy",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3033-pk-w1"
-      ],
-      "est_min": 30,
-      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t3754-relax",
-      "task": "T-3754",
-      "what": "La Gonave (ase) set back to built with the top_zone_jobs_share gate relaxed (plan row only)",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/tools/country/setbuilt.py",
-        "ase",
-        "top_zone_jobs_share",
-        "island's only town: the top 2 km square is Anse-a-Galets (0.43), no zone within the 10 km water rule to merge into (T-3754)"
-      ],
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "est_min": 1,
-      "hold": {
-        "until": [
-          "T-3754"
-        ],
-        "why": "orchestrator: first backup.py T3754 prejoin HT and confirm a one-row run joins into an already-joined Haiti (else run --no-join plus join --countries HT); notes/T-3754.md"
-      }
-    },
-    {
-      "id": "t3754-run",
-      "task": "T-3754",
-      "what": "ase gated again and joined into Haiti's group; packs lock taken by the run itself",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3754",
-        "ase",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3754-relax"
-      ],
-      "est_min": 60,
-      "note": "before it: tools/country/backup.py T3754 prejoin HT; after: stale.py, zone_origins.py, build_inputs.py, start_difficulty.py --fresh; then docs/data-register.md row for HT (ase shipped, relaxed 0.43) and ARCHIVE",
-      "hold": {
-        "until": [
-          "T-3754"
-        ],
-        "why": "orchestrator: first backup.py T3754 prejoin HT and confirm a one-row run joins into an already-joined Haiti (else run --no-join plus join --countries HT); notes/T-3754.md"
-      }
-    },
-    {
-      "id": "t1375-ca-replan",
-      "task": "T-1375",
-      "what": "Canada's zones replanned (Fraser Valley one zone, Whistler arm to Vancouver; ~30 rows regrouped by rules since T-1239)",
-      "kind": "country",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_plan.py",
-        "zones",
-        "--countries",
-        "CA",
-        "--replan"
-      ],
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "est_min": 20,
-      "hold": {
-        "until": [
-          "T-1375"
-        ],
-        "why": "orchestrator: regroups about 30 shipped Canadian rows and retires 31 ids (notes/T-1375.md), among them every row t3033-ca and t4876-tor-ca rebuild, so one Canada rebuild of the planned rows follows it with those folded in; order in notes/task-sweep-2026-11-30-world-data.md"
-      }
-    },
-    {
-      "id": "t5059-ca-plan",
-      "task": "T-5059",
-      "what": "the CAN plan edit for Calgary's piece apart: Okotoks (32k), ringed by Foothills No. 31, from Calgary (cag) to the replan's Lethbridge zone (lth)",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-5059/CAN.json",
-        "--go"
-      ],
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "after": [
-        "t1375-ca-replan"
-      ],
-      "est_min": 2,
-      "note": "lth is the id the 11-30 dry replans give Lethbridge's new zone; plan_edit refuses if the replan names it otherwise (edit the spec then). Takes over t3033-ca-plan's Okotoks move. Not before the replan: setting cag planned first lets the replan grow Calgary (Vulcan County, Kneehill, Drumheller) and freezes Lethbridge as drawn by hand. The Canada run after it builds cag in a wave before lth (cag's old outline holds Okotoks)",
-      "asked": {
-        "on": "2026-12-09",
-        "words": "okotoks is fine. jakarta is fine. mongolia is fine."
-      }
-    },
-    {
-      "id": "t5059-ca-edm",
-      "hold": {
-        "until": [
-          "T-5059"
-        ],
-        "why": "waits for Canada replan (t1375-ca-replan) and plan_edit dry-run check of Parkland County enclaves and pkl rename (T-5059)"
-      },
-      "task": "T-5059",
-      "what": "the CAN plan edit for Edmonton's piece apart: Parkland County (43k) from pkl into Edmonton (edm), joining Stony Plain and Spruce Grove (56k) to Edmonton (her 11-30)",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "-X",
-        "utf8",
-        "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-5059/CAN-edm.json",
-        "--go"
-      ],
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "after": [
-        "t1375-ca-replan"
-      ],
-      "est_min": 2,
-      "note": "pkl is the id the 11-30 dry replans give Parkland County's new zone; plan_edit refuses if the replan names it otherwise. Before lifting hold, dry-run plan_edit.py on the replanned pkl to check if enclaves inside Parkland County (Spring Lake, Wabamun, Wabamun 133A/133B) split pkl and must move with it, and whether pkl needs a new name (notes/T-5056.md, notes/T-5059.md)"
-    },
-    {
-      "id": "t3747-br",
-      "task": "T-3747",
-      "what": "Brazil's 177 plan rows built again on today's code (jobs from RAIS at CNEFE's addresses up to PNAD's people at work), then their join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3747",
-        "rio,beo,rec,for,bra,sal,cur,poo,goi,cam,mau,bee,nit,vit,naa,sax,sau,joa,mao,loa,cav,soo,pic,cru,jue,cra,cbo,ter,buu,ara,div,imp,arj,psf,cdx,soc,cxi,soa,agl,cmd,mnt,ube,tim,joi,mrn,mss,fei,jui,arp,smi,bax,lih,ipa,pet,mab,gni,vii,srm,abt,pia,jud,cpi,flr,cbx,tef,doa,bab,uba,pam,jux,rie,caz,vin,alo,prt,urg,our,vax,ubr,cco,itb,cca,poe,ted,rib,bac,jip,phe,jna,umu,igt,txx,stt,pel,chx,mcp,cpd,pts,mrl,frc,fro,prx,sox,bev,pnb,cbd,see,jeq,itj,saw,rix,rod,nof,sou,iti,tns,voa,itp,rus,itu,snz,ptd,scr,pou,cst,pul,pgu,pig,gri,cbf,pgo,tat,gns,itx,goa,pox,arg,srt,ccr,ctv,bed,aap,sje,lat,mce,arq,ito,brg,pod,ptg,ril,cpo,sbn,gpu,mcb,lzi,lir,bav,cni,cla,brs,dem,mnc,alt,muc,cmb,crz,itm,brn,fom,ini,and,sfl,sro,tbt,sot,bbx,sao",
-        "--jobs",
-        "{cores}"
-      ],
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 480,
-      "note": "lifted 12-07 22:40 (maps-a4): state.pkl rebuilt 22:01 and checked, BRA has 0 missing unit ids (artifacts/trainworld/review/state-pkl-check-2026-12-07.md); was held: T-5725 12-07 (maps-17 subagent): BRA builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); sao added to --rows (the only Brazil member not rebuilt) | sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first T-4366: tbt (Tabatinga) takes a new centre from notes/T-4366/origins-br.json (its old one lay in Leticia's zone, lex); if tbt is rebuilt before this job, run it with --rows tbt --rebuild T-4366 --origins that file."
-    },
-    {
-      "id": "t4366-mwh-plan",
-      "task": "T-6993",
-      "what": "Move the centre out of Mehrabpur and into Thari Mirwah.",
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "hold": {
-        "until": [
-          "T-6993"
-        ],
-        "why": "rides with Pakistan's no-cut solve; its mwh rebuild is to be added to Pakistan's combined job (notes/no-cut-plan.md)"
-      },
-      "after": [],
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-4366/mwh.json",
-        "--go"
-      ]
-    },
-    {
-      "id": "t4722-spikes",
-      "task": "T-4722",
-      "what": "the 115 pack outlines with a hairline spike (Karbala's runs 59 km across the zone) written again without it, no area change",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/boundary_spikes.py",
-        "fix"
-      ],
-      "cores": 1,
-      "writes": [
-        "packs"
-      ],
-      "hold": {
-        "until": [
-          "T-4722"
-        ],
-        "why": "T-4722 lands: the script is in no tree but its own before that"
-      },
-      "est_min": 3,
-      "note": "reads and rewrites data/packs/*.boundary.geojson only; boundary_spikes.py scan lists them first; notes/T-4722.md"
-    },
-    {
-      "id": "t4722-outlines",
-      "task": "T-4722",
-      "what": "the zones' coarse outlines (outlines.json) cut again from the cleaned boundaries",
-      "kind": "rebuild",
-      "after": [
-        "t4722-spikes"
-      ],
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/zone_outlines.py",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs"
-      ],
-      "hold": {
-        "until": [
-          "T-4722"
-        ],
-        "why": "T-4722 lands (waits on t4722-spikes too)"
-      },
-      "est_min": 10,
-      "note": "the sea work is cached, so a run redoes only the zones whose boundaries changed (docs/world-run.md says when outlines are rebuilt); notes/T-4722.md"
-    },
-    {
-      "id": "t4876-riy-sa",
-      "task": "T-4876",
-      "what": "Riyadh, Dammam built again on today's code so RUH, DMM get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "riy,dam",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 100,
-      "need_gb": 0.8,
-      "note": "jobs short of the staff figure near the airport: 32,141 (before, packs today: RUH 5937/30080; DMM 2242/10240); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
-      }
-    },
-    {
-      "id": "t4876-tor-ca",
-      "task": "T-4876",
-      "what": "Vancouver, Halifax built again on today's code so YVR, YHZ get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "van,hli",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 115,
-      "need_gb": 2.8,
-      "note": "jobs short of the staff figure near the airport: 18,873 (before, packs today: YVR 4354/21531; YHZ 1410/3105); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-1375"
-        ],
-        "why": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
-      }
-    },
-    {
-      "id": "t5571-pk-w1",
-      "task": "T-5571",
-      "kind": "rebuild",
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "what": "txl built again without the moved unit, then the join and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-5571",
-        "txl",
-        "--jobs",
-        "{cores}"
-      ],
-      "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
-      "hold": {
-        "until": [
-          "T-6993"
-        ],
-        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
-      }
-    },
-    {
-      "id": "t5571-pk-w2",
-      "task": "T-5571",
-      "kind": "rebuild",
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "what": "isl built again with the moved unit, then the join and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-5571",
-        "isl",
-        "--jobs",
-        "{cores}"
-      ],
-      "after": [
-        "t5571-pk-w1"
-      ],
-      "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t6992-in",
-      "task": "T-6992",
-      "what": "India solved with no cut at 5 km, its farm and family workers half off the commute (T-7041), its held fixes folded in: T-5059's plan edit (Tigaon to Delhi, Nandigama to Mahbubnagar, Shamirpet to Hyderabad, its old zone renamed Gajwel), 29 rows built in seven waves with no solve between (Basantpur, the Bengaluru and Varanasi airport moves, the outline-rule rows, Goa's airport staff), then one solve of all 21 Indian units and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "powershell",
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "artifacts/trainworld/scratch/t6992prep/kit/india.ps1"
-      ],
-      "cores": 6,
       "min": 3,
       "writes": [
         "packs",
-        "registry",
-        "plan"
+        "registry"
       ],
       "locks": "own",
-      "backup": false,
-      "need_gb": 6,
-      "est_min": 480,
-      "rows": [
-        "bku",
-        "dop",
-        "bdh",
-        "slx",
-        "ned",
-        "ply",
-        "lkh",
-        "kma",
-        "jal",
-        "maj",
-        "ben",
-        "var",
-        "hth",
-        "sxx",
-        "skd",
-        "gam",
-        "toh",
-        "mhi",
-        "zah",
-        "hop",
-        "zir",
-        "krj",
-        "smt",
-        "tdu",
-        "hyd",
-        "nlg",
-        "mhb",
-        "miy",
-        "dek"
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 35,
+      "after": [
+        "t5548-fit-before3"
       ],
-      "note": "replaces t3033-in-w1/-w2, t5059-in-plan, t3033-in-k2-w1..w4, t5571-in-w1/-w2, t5571-in-vns-w1/-w2, t4876-mum-in-maharashtra (drop those first: their rows overlap); IN 5 and vulnerable_at_home IN 0.5 in borders.json before it starts; the kit backs up IN,PK,BD,CN,MM itself (pre and prejoin), undo lines in its FAILED message; fit board before: with cut, trips 2.47, far 0.190, between 5.79 (12-18); scratch at 5 km with the share, India less Maharashtra: trips 2.25, far 0.149, between 3.15 (same packs with cut 2.48, 0.191, 5.94); Maharashtra's unit (mum-in-maharashtra) did not settle in the scratch solve (1.3-3.1% for 50 steps, stopped at step 110): test it before this job (t6992prep report)"
+      "asked": {
+        "on": "2026-12-22",
+        "words": "yeah i dont really care about nigeria ... whtas next"
+      },
+      "note": "No zone built again. Reach 5 km by analogy (measured neighbours all at the 5 km floor), estimates in scratch/reach-next/light.json. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-gt-hn",
+      "task": "T-5548",
+      "what": "Guatemala and Honduras at 5 km, half the farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "GT,HN",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 50,
+      "after": [
+        "t5548-fit-before3"
+      ],
+      "asked": {
+        "on": "2026-12-22",
+        "words": "yeah i dont really care about nigeria ... whtas next"
+      },
+      "note": "No zone built again. Reach 5 km by analogy (measured neighbours all at the 5 km floor), estimates in scratch/reach-next/light.json. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-af",
+      "task": "T-5548",
+      "what": "Afghanistan at 5 km, half the farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "AF",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 50,
+      "after": [
+        "t5548-fit-before3"
+      ],
+      "asked": {
+        "on": "2026-12-22",
+        "words": "yeah i dont really care about nigeria ... whtas next"
+      },
+      "note": "No zone built again. Reach 5 km by analogy (measured neighbours all at the 5 km floor), estimates in scratch/reach-next/light.json. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-tn-az",
+      "task": "T-5548",
+      "what": "Tunisia and Azerbaijan at 5 km, half the farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "TN,AZ",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 50,
+      "after": [
+        "t5548-fit-before3"
+      ],
+      "asked": {
+        "on": "2026-12-22",
+        "words": "yeah i dont really care about nigeria ... whtas next"
+      },
+      "note": "No zone built again. Reach 5 km by analogy (measured neighbours all at the 5 km floor), estimates in scratch/reach-next/light.json. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-cu-do",
+      "task": "T-5548",
+      "what": "Cuba and the Dominican Republic at 5 km, half the farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "CU,DO",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 45,
+      "after": [
+        "t5548-fit-before3"
+      ],
+      "asked": {
+        "on": "2026-12-22",
+        "words": "yeah i dont really care about nigeria ... whtas next"
+      },
+      "note": "No zone built again. Reach 5 km by analogy (measured neighbours all at the 5 km floor), estimates in scratch/reach-next/light.json. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
     }
   ]
 }

@@ -191,7 +191,7 @@ fn single_edge(w: &mut crate::track::world::TrackWorld, a: u32, b: u32, pts: &[(
     let id = w.net.alloc_edge();
     let pis = pts.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(0))).collect();
     w.apply(lay_piece(&w.net, id, EdgeData {
-        a, b, tracks: crate::track::tracks::Tracks::new(1), pis, built: true, off: false, thru: vec![],
+        a, b, tracks: crate::track::tracks::Tracks::new(1), pis, built: true, off: false,
         kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(),
     }))
     .unwrap();
@@ -407,8 +407,7 @@ fn t6022_unreachable_waypoint_breaks_line() {
     assert_eq!(a.w.net.line_vias(l).len(), 1, "unreachable waypoint stays in line_vias");
     assert!(a.line_broken(l), "unreachable waypoint leaves line broken");
 
-    // A stop click on the direct way commits unrouted (T-7162) keeping the unreachable waypoint and leaving the line
-    // broken; `set_stops` (not a stop click) is still refused without dropping the waypoint.
+    // Neither kind of stop edit should discard the unreachable waypoint.
     let vias_broken = a.w.net.line_vias(l).to_vec();
     let stops_broken = a.w.net.line_stops(l).to_vec();
     assert_eq!(a.add_stop(l, mid), 0, "add_stop commits unrouted while waypoint is unreachable: {}", a.issues());
@@ -416,9 +415,12 @@ fn t6022_unreachable_waypoint_breaks_line() {
     assert_eq!(a.w.net.line_vias(l), vias_broken.as_slice(), "unrouted add_stop keeps unreachable waypoint");
     assert!(a.w.net.line_stops(l).contains(&mid));
     assert_eq!(a.undo(), 0);
-    assert_ne!(a.set_stops(l, &[stops_broken[0], mid, stops_broken[1]]), 0, "set_stops refused while waypoint is unreachable");
-    assert_eq!(a.w.net.line_vias(l), vias_broken.as_slice(), "refused stop edit keeps unreachable waypoint");
-    assert_eq!(a.w.net.line_stops(l), stops_broken.as_slice());
+    let order = [stops_broken[0], mid, stops_broken[1]];
+    assert_eq!(a.set_stops(l, &order), 0, "{}", a.issues());
+    assert!(a.line_broken(l) && a.w.net.line_path(l).is_empty());
+    assert_eq!(a.w.net.line_vias(l), vias_broken.as_slice());
+    assert_eq!(a.w.net.line_stops(l), &order);
+    assert_eq!(a.undo(), 0);
 
     // Dropping it makes the line run again, direct.
     assert_eq!(a.drop_line_via(l, 0), 0, "{}", a.issues());
@@ -473,6 +475,7 @@ fn add_bypass_crossovers(t: &mut TrackApi, a_ja: u32, jb_b: u32, ja: u32, jb: u3
         assert_eq!(t.add_route(&ends(at_node(t, n1), at_node(t, n2)), &[], 1, false), 0, "{}", t.issues());
     }
     t.set_route_join(&[]);
+    assert_eq!(t.construct_all(), 0, "{}", t.issues());
     let (n500, n5500) = (node_near(t, 500.0, 0.0), node_near(t, 5500.0, 0.0));
     for (m, n) in [(n500, ja), (jb, n5500)] {
         let app = (0..t.w.net.edge_count() as u32)
@@ -501,11 +504,19 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
     let d1 = single_edge(&mut w, ja, p1, &[(1500.0, 0.0), (1500.0, -1000.0)]);
     let pass = single_edge(&mut w, p1, p2, &[]);
     let d3 = single_edge(&mut w, p2, jb, &[(4500.0, -1000.0), (4500.0, 0.0)]);
-    // T-6146: bypass lies on the double's centre line past RANK_D; record its south (eastbound) side joins as drawn.
-    for (e, end, join) in [(d1, 0, crate::track::tracks::Join::Right), (d3, 1, crate::track::tracks::Join::Left)] {
+    // T-6146 / T-7286: bypass lies on the double's centre line past RANK_D; link its ends to the south (eastbound) track.
+    for (e, end, target_e, target_end) in [(d1, 0, a_ja, 1), (d3, 1, jb_b, 0)] {
         let mut d = w.net.edge_data(e).unwrap();
-        d.tracks.recs_mut()[0].join[end] = join;
+        d.tracks.recs_mut()[0].join[end] = crate::track::tracks::Join::Link;
         w.apply(lay_piece(&w.net, e, d)).unwrap();
+        let n = w.net.end_node(e, end as u32);
+        let eid = w.net.edge_recs[e as usize].recs()[0].end[end];
+        let recs = w.net.edge_recs[target_e as usize].recs();
+        let keep = recs[1].end[target_end];
+        let drop = recs[0].end[target_end];
+        let mut conns: Vec<(u32, u32)> = w.net.conns_at(n).iter().copied().filter(|&p| p != (eid.min(drop), eid.max(drop))).collect();
+        conns.push((eid.min(keep), eid.max(keep)));
+        w.apply(Op::Conns { node: n, conns }).unwrap();
     }
     edge(&mut w, b, c, &[(6800.0, 0.0)], 0).unwrap();
     edge(&mut w, c, a, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)], 0).unwrap();
@@ -567,15 +578,25 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
     let d1 = single_edge(&mut w, ja, p1, &[(1500.0, 0.0), (1500.0, -1000.0)]);
     let pass = single_edge(&mut w, p1, p2, &[]);
     let d3 = single_edge(&mut w, p2, jb, &[(4500.0, -1000.0), (4500.0, 0.0)]);
-    // T-6146: bypass lies on the double's centre line past RANK_D; record its south (eastbound) side joins as drawn,
-    // pinned two-way so the side joins don't infer one-way.
-    for (e, end) in [(d1, Some((0, crate::track::tracks::Join::Right))), (pass, None), (d3, Some((1, crate::track::tracks::Join::Left)))] {
+    // T-6146 / T-7286: bypass lies on the double's centre line past RANK_D; link its ends to the south (eastbound) track,
+    // pinned two-way so the links don't infer one-way.
+    for (e, link) in [(d1, Some((0, a_ja, 1))), (pass, None), (d3, Some((1, jb_b, 0)))] {
         let mut d = w.net.edge_data(e).unwrap();
         d.tracks.recs_mut()[0].way = 3;
-        if let Some((k, join)) = end {
-            d.tracks.recs_mut()[0].join[k] = join;
+        if let Some((k, _, _)) = link {
+            d.tracks.recs_mut()[0].join[k] = crate::track::tracks::Join::Link;
         }
         w.apply(lay_piece(&w.net, e, d)).unwrap();
+        if let Some((k, target_e, target_end)) = link {
+            let n = w.net.end_node(e, k as u32);
+            let eid = w.net.edge_recs[e as usize].recs()[0].end[k];
+            let recs = w.net.edge_recs[target_e as usize].recs();
+            let keep = recs[1].end[target_end];
+            let drop = recs[0].end[target_end];
+            let mut conns: Vec<(u32, u32)> = w.net.conns_at(n).iter().copied().filter(|&p| p != (eid.min(drop), eid.max(drop))).collect();
+            conns.push((eid.min(keep), eid.max(keep)));
+            w.apply(Op::Conns { node: n, conns }).unwrap();
+        }
     }
     edge(&mut w, b, c, &[(6800.0, 0.0)], 0).unwrap();
     let arc = single_edge(&mut w, c, a, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)]);

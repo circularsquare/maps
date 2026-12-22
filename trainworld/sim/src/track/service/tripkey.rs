@@ -113,8 +113,8 @@ impl Service {
         self.pairing_words(net, l, &cur, |w| k.u(w));
         for r in 0..2 {
             for lev in net.slots() {
-                // reach and the trips' ends: the run and its stand, then each variant's
-                k.f(ls.trip_len(net, l as u32, r, lev));
+                // reach and the trips' ends: the run and its stand (with stored gaps), then each variant's
+                k.f(ls.trip_len_var(net, l as u32, r, lev, 0));
                 let vars = &ls.runs[r].vars[lev];
                 k.prof(&ls.runs[r].prof[lev]);
                 for v in 1..=vars.len() {

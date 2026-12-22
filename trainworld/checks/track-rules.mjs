@@ -4,7 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const TW = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const DOC = path.join(TW, 'docs', 'track-rules.md');
+export const TRACK_RULES = 'trainworld/docs/track-rules.md';
+export const checksTrackRules = files => files.some(f => f === TRACK_RULES || /^trainworld\/(sim|app)\/src\//.test(f));
+const DOC = path.resolve(TW, '..', TRACK_RULES);
 const MAX_WORDS = 30;
 export const MAX_TESTS = 5;
 export const wordCount = (text) => (text.match(/\S+/g) ?? []).length;
@@ -147,8 +149,9 @@ export function checkNames(cell) {
 // A lifetime has no closing quote. Only consume a single character or escape between apostrophes.
 export const RUST_QUOTED = /\/\/.*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\(?:x\w\w|u\{[\da-f_]+\}|.)|[^'\\\n])'/giu;
 
-// These modules await rules for service, capacity, boarding and buses.
-const UNKEYED = /(?:^|\/)(?:service|timing|capacity|boarding|bus|ferry|streets|overtake|nudge|move_train|gap_pass(?:_tests)?|span|daily|spacing|profile|hours_tests|slot_tests|moves_tests|transition_tests|world_tests|wasm\/(?:bus_tests|gap_tests|keeps_tests|scope_tests|streets_rework_tests|t1071_tests|move_tests|ferry_tests|crowding|demand|tests\/(?:fleet_tests|save_size_tests)))(?:\/|\.rs$)/;
+// These modules await rules for service, capacity, boarding and buses. The folder track/places/ is drawing: its rules are
+// in docs/ui-map.md.
+const UNKEYED = /(?:^|\/)(?:track\/places(?=\/)|service|timing|capacity|boarding|bus|ferry|streets|overtake|nudge|move_train|gap_pass(?:_tests)?|span|daily|spacing|profile|hours_tests|slot_tests|moves_tests|transition_tests|world_tests|wasm\/(?:bus_tests|gap_tests|keeps_tests|places_tests|scope_tests|streets_rework_tests|t1071_tests|move_tests|ferry_tests|crowding|demand|tests\/(?:fleet_tests|save_size_tests)))(?:\/|\.rs$)/;
 
 function testNames(text) {
   // Preserve offsets so the original comment can be read above the attributes.

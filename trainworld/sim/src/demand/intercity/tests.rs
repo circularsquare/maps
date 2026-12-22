@@ -1075,6 +1075,11 @@ fn with_everyday(pack: &str, trips: [f32; 2], lens_ok: bool) -> String {
     v["everyday_walk"] = if lens_ok { serde_json::json!([0.2, 0.0]) } else { serde_json::json!([0.2]) };
     v.to_string()
 }
+/// `part_summary`'s rows for the everyday outings, added up.
+fn outings(a: &IntercityApi, q: usize) -> [f64; 4] {
+    let s = a.part_summary(q);
+    std::array::from_fn(|c| (0..KIND_COUNT).map(|k| s[4 * everyday_purpose(k) + c]).sum())
+}
 /// T-1175: everyday outings across a zone line are solved beside the longer trips without moving
 /// them, keep their legs whatever the network, load their own purposes and lose walkers to rail.
 #[test]
@@ -1093,15 +1098,17 @@ fn everyday_pairs_across_a_zone_line() {
     assert_eq!(a.epairs.len(), 2, "both pairs are served");
     let (mut legs, mut rail, mut walk) = (0., 0., 0.);
     for q in 0..PERIODS {
-        let (p, s) = (plain.part_summary(q), a.part_summary(q));
-        assert_eq!((p[0], p[1]), (s[0], s[1]), "the longer trips do not move");
-        assert_eq!((p[4], p[5], p[6]), (0., 0., 0.));
-        legs += s[4];
-        rail += s[5];
-        walk += s[6];
-        assert!(s[5] > 0. && s[5] < s[4] && s[6] < s[7] && s[6] > 0.);
-        assert_eq!(a.summary(q)[3], s[6]);
-        assert!((a.summary(q)[1] - plain.summary(q)[1] - s[4]).abs() < 1e-6);
+        let (p, longer) = (plain.part_summary(q), 4 * LONGER..4 * LONGER + 4);
+        assert_eq!(p[longer.clone()], a.part_summary(q)[longer], "the longer trips do not move");
+        assert_eq!(outings(&plain, q), [0.; 4]);
+        let [e_legs, e_rail, e_walk, _] = outings(&a, q);
+        legs += e_legs;
+        rail += e_rail;
+        walk += e_walk;
+        assert!(e_rail > 0. && e_rail < e_legs && e_walk < a.bare_summary(q)[3] && e_walk > 0.);
+        // no tighter: the summary adds walkers in f64, the rows from each pair's f32 share
+        assert!((a.summary(q)[3] - e_walk).abs() < 1e-4 * e_walk.max(1.), "walking {} {e_walk}", a.summary(q)[3]);
+        assert!((a.summary(q)[1] - plain.summary(q)[1] - e_legs).abs() < 1e-6);
         // their loads are the purposes' own: errands and medical boardings, nothing else
         let l = a.everyday_loads(q);
         let m = a.seg(q).len();
@@ -1109,7 +1116,7 @@ fn everyday_pairs_across_a_zone_line() {
         let board = |k: usize| l[(3 * k + 1) * m..(3 * k + 2) * m].iter().sum::<f32>() as f64;
         assert!(board(0) > 0. && board(5) > 0.);
         assert!((0..KIND_COUNT).filter(|&k| k != 0 && k != 5).all(|k| board(k) == 0.));
-        assert!((board(0) + board(5) - s[5]).abs() < 1e-3 * s[5], "{} {}", board(0) + board(5), s[5]);
+        assert!((board(0) + board(5) - e_rail).abs() < 1e-3 * e_rail, "{} {e_rail}", board(0) + board(5));
         assert!(plain.everyday_loads(q).is_empty());
     }
     assert!((legs - 2. * 1100.).abs() < 1e-3, "{legs}");
@@ -1145,8 +1152,7 @@ fn school_outings_weigh_the_car_twice() {
     }
     assert!(more, "rail takes more of the school outing");
 }
-/// T-1229: the everyday pairs by purpose: in `part_summary` by kind and `everyday_by_place`, in a
-/// selection's blocks (all modes from the market alone, rail and the walkers rail takes from the
+/// T-1229: the everyday pairs by purpose: in `part_summary`, in a selection's blocks (all modes from the market alone, rail and the walkers rail takes from the
 /// network), and in the trip explorer between the two places.
 #[test]
 fn everyday_pairs_by_purpose_in_selections_and_the_explorer() {
@@ -1161,23 +1167,16 @@ fn everyday_pairs_by_purpose_in_selections_and_the_explorer() {
     let (mut rail, mut walk) = ([0f64; KIND_COUNT], [0f64; KIND_COUNT]);
     for q in 0..PERIODS {
         let s = a.part_summary(q);
-        assert_eq!(s.len(), 8 + 4 * KIND_COUNT);
-        for i in 0..4 {
-            let sum: f64 = (0..KIND_COUNT).map(|k| s[8 + 4 * k + i]).sum();
-            assert!((sum - s[4 + i]).abs() <= 1e-4 * s[4 + i].max(1.), "figure {i}: {sum} {}", s[4 + i]);
+        assert_eq!(s.len(), 4 * (KIND_COUNT + 2));
+        for (i, all) in a.summary(q)[1..4].iter().enumerate() {
+            let sum: f64 = s.iter().skip(i).step_by(4).sum();
+            assert!((sum - all).abs() <= 1e-4 * all.max(1.), "figure {i}: {sum} {all}");
         }
-        for k in (0..KIND_COUNT).filter(|&k| k != 0 && k != 5) {
-            assert!((0..4).all(|i| s[8 + 4 * k + i] == 0.), "kind {k} has no pairs");
-        }
-        let by = a.everyday_by_place(q, a.per(q));
-        assert_eq!(by.len(), 3 * np * KIND_COUNT);
         for k in 0..KIND_COUNT {
-            for i in 0..3 {
-                assert_eq!(by[3 * k + i], s[8 + 4 * k + i], "place 0, kind {k}, figure {i}");
-            }
-            assert!((1..np).all(|p| by[3 * (p * KIND_COUNT + k)..][..3].iter().all(|&v| v == 0.)), "only place 0 has homes with pairs");
-            rail[k] += s[8 + 4 * k + 1];
-            walk[k] += s[8 + 4 * k + 2];
+            let row = &s[4 * everyday_purpose(k)..][..4];
+            assert!(k == 0 || k == 5 || row.iter().all(|&v| v == 0.), "kind {k} has no pairs");
+            rail[k] += row[1];
+            walk[k] += row[2];
         }
     }
     assert!(rail[0] > 0. && rail[5] > 0. && walk[0] > 0.);
@@ -1212,13 +1211,13 @@ fn everyday_pairs_by_purpose_in_selections_and_the_explorer() {
     }
     // the explorer between the places, either way, one period
     for q in 0..PERIODS {
-        let s = a.part_summary(q);
+        let [legs, rail, walk, _] = outings(&a, q);
         for (near, far, dir) in [(0u32, 1u32, 0u32), (1, 0, 1)] {
             let h = a.market_trip_between(q, WEEKDAY as u32, near, -1, dir, far, -1);
             assert!(h.len() >= super::market_trip::MT_HEAD);
-            assert!((h[19] - s[4]).abs() < 1e-3 * s[4].max(1.), "q {q} dir {dir}: legs {} not {}", h[19], s[4]);
-            assert!((h[20] - s[5]).abs() < 1e-3 * s[5].max(1.), "rail {} not {}", h[20], s[5]);
-            assert!((h[21] - s[6]).abs() < 1e-3 * s[6].max(1.), "walking {} not {}", h[21], s[6]);
+            assert!((h[19] - legs).abs() < 1e-3 * legs.max(1.), "q {q} dir {dir}: legs {} not {legs}", h[19]);
+            assert!((h[20] - rail).abs() < 1e-3 * rail.max(1.), "rail {} not {rail}", h[20]);
+            assert!((h[21] - walk).abs() < 1e-3 * walk.max(1.), "walking {} not {walk}", h[21]);
             if h[20] > 0. {
                 assert!(h[11] > 0. && h[14] == 0., "pairs {} why {}", h[11], h[14]);
             }
@@ -1383,23 +1382,25 @@ fn zone_legs_add_up_to_a_whole_place_selection() {
     // only the outings: place 0's homes and place 1's activities each count them once
     let q = 1;
     let v = a.everyday_place_legs(q);
-    let by: HashMap<usize, Vec<f64>> = v.chunks_exact(7).map(|c| (c[0] as usize, c[1..].to_vec())).collect();
+    let by: HashMap<(usize, usize), Vec<f64>> = v.chunks_exact(8).map(|c| ((c[0] as usize, c[1] as usize), c[2..].to_vec())).collect();
     let s = a.part_summary(q);
-    let total: f64 = by.values().map(|c| c[0]).sum();
-    assert!((total - 2. * s[4]).abs() <= 1e-6 * s[4], "{total} {}", s[4]);
+    for k in [0, 5].map(everyday_purpose) {
+        let (total, legs) = (by.iter().filter(|(at, _)| at.1 == k).map(|(_, c)| c[0]).sum::<f64>(), s[4 * k]);
+        assert!(legs > 0. && (total - 2. * legs).abs() <= 1e-6 * legs, "purpose {k}: {total} {legs}");
+    }
     assert!(by.values().all(|c| c[1] <= c[0] && c[2] <= c[3] + 1e-9 && c[4] <= c[0] + 1e-9 && c[5] <= c[4] + 1e-9));
     // T-4610: a place's partners add up to its own figures, and each partner sees the pair the same way
-    for (&p, own) in &by {
+    for (&(p, k), own) in &by {
         let part = a.everyday_partner_legs(q, p as u32);
-        let sum = |j: usize| part.chunks_exact(7).map(|c| c[1 + j]).sum::<f64>();
+        let sum = |j: usize| part.chunks_exact(8).filter(|c| c[1] as usize == k).map(|c| c[2 + j]).sum::<f64>();
         for j in [0, 1, 3, 4, 5] {
-            assert!((sum(j) - own[j]).abs() <= 1e-9 * own[0], "place {p} number {j}: {} {}", sum(j), own[j]);
+            assert!((sum(j) - own[j]).abs() <= 1e-9 * own[0], "place {p} purpose {k} number {j}: {} {}", sum(j), own[j]);
         }
-        assert!(part.chunks_exact(7).all(|c| c[0] as usize != p));
-        for c in part.chunks_exact(7) {
+        assert!(part.chunks_exact(8).all(|c| c[0] as usize != p));
+        for c in part.chunks_exact(8) {
             let back = a.everyday_partner_legs(q, c[0] as u32);
-            let r = back.chunks_exact(7).find(|b| b[0] as usize == p).expect("the pair is seen from both ends");
-            assert!((r[1] - c[1]).abs() <= 1e-9 * c[1] && (r[2] - c[2]).abs() <= 1e-9 * c[1].max(1.));
+            let r = back.chunks_exact(8).find(|b| b[0] as usize == p && b[1] == c[1]).expect("the pair is seen from both ends");
+            assert!((r[2] - c[2]).abs() <= 1e-9 * c[2] && (r[3] - c[3]).abs() <= 1e-9 * c[2].max(1.));
         }
     }
 }
@@ -1421,16 +1422,19 @@ fn bare_figures_are_the_solved_ones_with_no_rail() {
         let (s, p) = (a.summary(q), a.part_summary(q));
         let (bs, bp) = (bare.bare_summary(q), bare.bare_part_summary(q));
         rail += s[2];
-        assert_eq!((bs.len(), bs[1], bs[3], bs[5]), (s.len(), s[1], p[7], s[5]));
+        assert_eq!((bs.len(), bs[1], bs[3], bs[5]), (s.len(), s[1], a.per(q).unwrap().e_walk_base, s[5]));
         assert_eq!(bp.len(), p.len());
-        for i in (0..p.len()).filter(|&i| if i < 8 { matches!(i, 0 | 2 | 4 | 7) } else { (i - 8) % 4 != 1 && (i - 8) % 4 != 2 }) {
-            assert_eq!(bp[i], p[i], "period {q} part_summary {i}");
+        for (i, (free, on)) in bp.iter().zip(&p).enumerate() {
+            match i % 4 {
+                1 => assert_eq!(*free, 0., "period {q} part_summary {i}"),
+                2 => assert!(free >= on, "period {q} part_summary {i}: rail takes walkers"),
+                _ => assert_eq!(free, on, "period {q} part_summary {i}"),
+            }
         }
-        assert!(bp.iter().enumerate().all(|(i, v)| if i < 6 { i % 2 == 0 || *v == 0. } else { true }));
-        let free = |v: Vec<f64>| v.chunks_exact(7).map(|c| [c[0], c[1], c[4], c[5]]).collect::<Vec<_>>();
+        let free = |v: Vec<f64>| v.chunks_exact(8).map(|c| [c[0], c[1], c[2], c[5], c[6]]).collect::<Vec<_>>();
         assert_eq!(free(bare.bare_everyday_place_legs(q)), free(a.everyday_place_legs(q)));
         assert_eq!(free(bare.bare_everyday_partner_legs(q, 0)), free(a.everyday_partner_legs(q, 0)));
-        assert!(bare.bare_everyday_place_legs(q).chunks_exact(7).all(|c| c[2] == 0. && c[6] == 0. && c[3] == c[4]));
+        assert!(bare.bare_everyday_place_legs(q).chunks_exact(8).all(|c| c[3] == 0. && c[7] == 0. && c[4] == c[5]));
     }
     assert!(rail > 0., "the lines carry rail");
 }
@@ -1664,6 +1668,7 @@ fn market_packs_compose_and_answer_all_modes_without_a_solve() {
     let base = h.market().unwrap();
     let mut part = base.beside();
     let mut direct = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
+    direct.set_chunk(MARKET_CHUNK);
     assert!(base.same_market(&part) && !base.same_market(&direct));
     for a in [&mut part, &mut direct] {
         world_lines(a, true, true);
@@ -3077,18 +3082,38 @@ fn commutes_and_outings_across_a_zone_line_take_the_local_car() {
     let visit = mean(&[(9. * 6050., jobs_block), (9. * 2040., homes_block)]);
     let zw = &a.m.zones[w];
     let car = |end: (f32, f32)| p.car_drive(p.drive_min_f(km * 1000., ROAD_DETOUR, home, end), km * ROAD_DETOUR) + zw.park + p.car_own_min();
-    for (got, want) in [(a.cpairs[0].car, car(work)), (a.epairs[0].car, car(visit))] {
+    for (got, want) in [(a.cpairs[0].trip.car, car(work)), (a.epairs[0].trip.car, car(visit))] {
         assert!((got - want).abs() < 1e-3 * want, "car {got} against the local car's {want}");
     }
     // the ends differ, so each is weighed its own way
     assert!(car(work) - car(visit) > 0.05, "{} {}", car(work), car(visit));
-    // the commute walks as a local one does (T-4721): the walk's weight against its car, the walk tier
-    // on past 800 m, and no walk past the reach
+    // the commute walks between the zones' centres (T-4721), no walk past the reach; the outing's one
+    // walk gives back its pack's share
     assert!(km > 0.8 && km < WALK_REACH_KM, "{km}");
-    let c = &a.cpairs[0];
-    let uw = p.mode_beta(c.car) * (c.car - km * p.walk_detour * 1000. / p.walk_mps / 60. * p.walk_trip_w) + p.asc_walk();
-    assert!((c.walk_e - uw.exp()).abs() < 1e-3 * uw.exp() && c.tiered, "walk weight {} against {}", c.walk_e, uw.exp());
-    assert_eq!(walk_odds(&p, WALK_REACH_KM + 0.1, c.car), (0., false));
+    let (walk, outing) = (km * p.walk_detour * 1000. / p.walk_mps / 60. * p.walk_trip_w, &a.epairs[0].trip);
+    assert!((a.cpairs[0].trip.walk - walk).abs() < 1e-3 * walk, "walk {} against {walk}", a.cpairs[0].trip.walk);
+    assert_eq!(p.walk_trip_cost(WALK_REACH_KM + 0.1), NO_WALK);
+    assert!((p.walk_no_rail(outing.car, 0., 1., outing.walk) - 0.1).abs() < 1e-4, "the outing walks {}", outing.walk);
+}
+
+/// docs/zones.md "4a. Everyday outings across a zone line (T-1163)": given the share a commute's walk
+/// makes with no rail, an outing takes rail as the commute does.
+#[test]
+fn outings_across_a_line_choose_as_commutes_do() {
+    let p = commute_params();
+    for (km, car) in [0.5, 0.79, 0.81, 1., 2., 5.].iter().flat_map(|&km| [12f32, 35., 80.].map(|car| (km, car))) {
+        let commute = LineTrip { car, walk: p.walk_trip_cost(km), band: 0, ride: false, apart: false };
+        let outing = LineTrip { walk: p.walk_for_no_rail(p.walk_no_rail(car, 0., 1., commute.walk), car), ..commute.clone() };
+        for rail in [8., 25., 60.] {
+            let (c, o) = (commute.rail_share(&p, 1., rail), outing.rail_share(&p.everyday(), 1., rail));
+            assert!((c - o).abs() < 1e-3, "{km} km, car {car}, train {rail}: commute {c}, outing {o}");
+            assert!((km, car, rail) != (1., 35., 25.) || (o - 0.364).abs() < 1e-3, "{o}");
+        }
+    }
+    // a school outing by a dear car: 0.9 is a walk past 800 m, 1 a shorter one, and no one walk gives 0.95
+    let back = |share: f32| p.walk_no_rail(400., 0., 1., p.walk_for_no_rail(share, 400.));
+    assert!((back(0.9) - 0.9).abs() < 1e-4 && (back(1.) - 1.).abs() < 1e-4, "{} {}", back(0.9), back(1.));
+    assert_eq!(p.walk_for_no_rail(0.95, 400.), p.tier_cost());
 }
 
 /// docs/demand-runtime.md "Warm-up and the worker pool" — a rebuild must preserve the final on screen.
@@ -3296,4 +3321,37 @@ fn elsewhere_split_by_country() {
     // one zone's parts 1% off its pack: refused, naming the place
     let e = api.place_elsewhere_split(place, AVERAGE, &parts(even, Some((0, 1.01)))).unwrap_err();
     assert!(e.contains(&format!("p{place}")) && e.contains("country_parts.py"), "{e}");
+}
+
+// docs/track-and-service.md "Fares and the ledgers"
+#[test]
+fn income_groups_weigh_the_limited_fare() {
+    let mut a = api();
+    network(&mut a, 6., 1.);
+    a.zone_fx = vec![1.; a.m.zones.len()];
+    a.set_fare_limit(500., 5.);
+    a.set_fares(600., 0.2, &[1.; 14]).unwrap();
+    assert!(a.solve(0));
+    let per = a.per(0).unwrap();
+    let g = &per.g;
+    let sk = skims_for(g, &per.p, &[true; 5]);
+    let fares = a.pair_km(g, &[true; 5], |dst| Some(sk.strategy(sk.slot[dst] as usize)));
+    assert!(((fares[4] + per.p.fare_min) / per.p.fare_w - 520.).abs() < 0.001);
+}
+
+// docs/regional.md "Sites, pairs and what is solved"
+#[test]
+fn market_starts_sampled_and_beside_keeps_chunk() {
+    let packs = world_packs();
+    let rows = rows_json(&packs);
+    let mut held = MarketPacks::new(&format!(r#"{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{RULE},"places":5,"rows":{rows},"attractions":[]}}"#)).unwrap();
+    for p in &packs[..2] {
+        held.add(p).unwrap();
+    }
+    let m = held.market().unwrap();
+    assert_eq!(m.chunk, MARKET_CHUNK);
+    assert_eq!(m.beside().chunk, MARKET_CHUNK);
+    let direct = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
+    assert_eq!(direct.chunk, 0.);
+    assert_eq!(direct.beside().chunk, 0.);
 }

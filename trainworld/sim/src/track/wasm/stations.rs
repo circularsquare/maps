@@ -1,8 +1,8 @@
 //! Station placement, templates, previews, naming, binding, lengthening and removal exports.
 
 use super::*;
-use super::crossovers::Laid;
-use crate::track::net::{PlatformAt, PlatformsAt};
+use super::crossovers::{Laid, MovedCrossovers};
+use crate::track::net::{Meets, PlatformAt, PlatformsAt};
 use crate::track::world::{carry_lines, TrackRemap};
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
@@ -74,6 +74,38 @@ pub(super) struct PlannedMid {
 
 #[wasm_bindgen]
 impl TrackApi {
+    /// Station id, map complex and distance group, in node order.
+    pub fn station_groups(&mut self) -> Vec<u32> {
+        self.kept_now();
+        self.kept.groups.iter().flat_map(|(&v, &[c, d])| [v, c, d]).collect()
+    }
+
+    /// Complex id and station id for each member of the requested complexes, in node order.
+    pub fn complex_members(&mut self, ids: &[u32]) -> Vec<u32> {
+        self.kept_now();
+        let groups = &self.kept.groups;
+        let wanted: std::collections::HashSet<_> = ids.iter().filter_map(|id| groups.get(id).map(|g| g[0])).collect();
+        if wanted.is_empty() { return vec![]; }
+        groups.iter().filter(|(_, g)| wanted.contains(&g[0])).flat_map(|(&v, g)| [g[0], v]).collect()
+    }
+
+    pub fn complex_epoch(&mut self) -> u32 {
+        self.kept_now();
+        self.kept.complex_epoch
+    }
+
+    pub fn node_complexes(&mut self) -> Vec<u32> {
+        self.kept_now();
+        let mut out = vec![u32::MAX; self.w.net.node_count() as usize];
+        for (&v, g) in &self.kept.groups { out[v as usize] = g[0]; }
+        out
+    }
+
+    pub fn building_first(&mut self, id: u32) -> Option<u32> {
+        self.kept_now();
+        self.kept.members.get(id as usize)?.iter().copied().find(|&v| self.w.net.station_berth(v).is_none())
+    }
+
     /// A blueprint station: on an existing node (kind 1, `id`, placed as an anchor at that end of an incident piece),
     /// or inside edge `id` near (x, y) (kind 2, 3, or 4) as an anchor, leaving the track whole (a station within a
     /// split's reach of a bare track end slides onto that end).
@@ -112,7 +144,7 @@ impl TrackApi {
         let plan = match self.resolve_edge_pick(edge, s, platform, pick) {
             Ok(p) => p,
             Err(i) => {
-                self.preview_way = polylines::platform_way_in(&self.w.net, edge, s, platform, &[]);
+                self.preview_way = polylines::platform_way_in(&self.w.net, edge, s, platform, &[], false);
                 self.refuse(i);
                 return vec![];
             }
@@ -487,7 +519,7 @@ impl TrackApi {
             Ok(p) => p,
             Err(i) => {
                 if dry {
-                    self.preview_way = polylines::platform_way_in(&self.w.net, id, s, platform, &[]);
+                    self.preview_way = polylines::platform_way_in(&self.w.net, id, s, platform, &[], false);
                 }
                 return self.refuse(i);
             }
@@ -535,7 +567,7 @@ impl TrackApi {
     fn preview_way_for(&self, edge: u32, s: f64, platform: u16, planned: &[across::PlannedPiece], level_beside: bool) -> Vec<f64> {
         let net = &self.w.net;
         let Some(&(p, sp, ref plats)) = planned.iter().find(|q| q.0 == edge).or_else(|| planned.first()) else {
-            return polylines::platform_way_in(net, edge, s, platform, &[]);
+            return polylines::platform_way_in(net, edge, s, platform, &[], false);
         };
         let pm = self.planned_mid(p, sp, platform, level_beside);
         let mut keys = pm.anchor.map_or_else(Vec::new, |m| net.anchor_keys(m, p));
@@ -547,7 +579,7 @@ impl TrackApi {
         }
         keys.sort_unstable();
         keys.dedup();
-        polylines::platform_way_in(net, p, pm.mid, pm.platform, &keys)
+        polylines::platform_way_in(net, p, pm.mid, pm.platform, &keys, pm.anchor.is_some_and(|m| net.over_crossovers(m)))
     }
 
     /// The station on the pair beside edge `e` (quad track) whose platform is level with chainage `s`.
@@ -798,6 +830,40 @@ impl TrackApi {
                 }
             }
         }
+        // Placing a new station over a built crossover stays refused (lengthening an existing blueprint one passes it).
+        if failed.is_none() {
+            let net = &self.w.net;
+            'placed: for op in &ops {
+                let Op::Station { node, data: Some(d) } = op else { continue };
+                if !nodes.contains(node) {
+                    continue;
+                }
+                let Some(PlatformAt::On { piece: e, along: crate::track::net::Where::Mid(mid), .. }) = d.at.all().next().copied() else { continue };
+                let mut keys: Vec<u8> = d.at.all().filter_map(|at| match *at {
+                    PlatformAt::On { piece, key, .. } if piece == e => Some(key),
+                    _ => None,
+                }).collect();
+                keys.sort_unstable();
+                keys.dedup();
+                let clear = Network::platform_clear(d.platform);
+                if let Some(sides) = net.platform_walk_from(e, mid, &keys, clear, false) {
+                    let hits_built_xo = sides.iter().flat_map(|s| &s.stops).any(|st| {
+                        st.covered < clear && st.meets == Meets::Junction && {
+                            let j = net.end_node(st.piece, st.end);
+                            net.ports_at(j).ends().iter().any(|&c| net.is_crossover_single(c >> 1) && net.edge_built[(c >> 1) as usize])
+                        }
+                    });
+                    if hits_built_xo {
+                        failed = net.room_issue(*node, e, mid, &keys, &sides, clear, false);
+                        if failed.is_some() { break 'placed; }
+                    }
+                }
+                if net.crossovers_across(e, &keys).into_iter().any(|c| net.edge_built[c as usize]) {
+                    failed = Some(Issue::PlatformCrossing { node: *node });
+                    break 'placed;
+                }
+            }
+        }
         // T-5226: auto-upgrade any adjacent overlapping unfaced stations so the new station spreads cleanly with them.
         if failed.is_none() && pick.room && !placed_spans.is_empty() {
             for lm in self.w.net.legacy_cluster_around_spans(&placed_spans) {
@@ -827,31 +893,16 @@ impl TrackApi {
                 } else {
                     ops
                 };
-                let laid = if !dry && self.turnbacks_enabled() {
-                    let mut touched: Vec<u32> = planned.iter().map(|&(e, _, _)| e).collect();
-                    touched.sort_unstable();
-                    touched.dedup();
-                    self.relay_station_ops(&ops, &touched)
-                } else {
-                    Laid::default()
-                };
                 let mut want = drawn_want.to_vec();
                 if !want.is_empty() {
                     want.extend_from_slice(&edges);
                 }
-                // R36 / Track 9: if the commit check refuses a re-laid crossover, fall back to the station alone.
-                if !laid.ops.is_empty() {
-                    let mut all = ops.clone();
-                    all.extend(laid.ops);
-                    if self.attempt_with(Op::Batch(all), dry, fast_check, &want) == 0 {
-                        self.placed_turnbacks.extend(laid.placed);
-                        0
-                    } else {
-                        self.release(&laid.nodes, &laid.edges);
-                        self.attempt_with(Op::Batch(ops), dry, fast_check, &want)
-                    }
+                if !dry && self.turnbacks_enabled() {
+                    let mut touched: Vec<u32> = planned.iter().map(|&(e, _, _)| e).collect();
+                    touched.sort_unstable();
+                    touched.dedup();
+                    self.commit_station_relay(ops, &touched, &[], |a, op| a.attempt_with(op, dry, fast_check, &want))
                 } else {
-                    self.release(&laid.nodes, &laid.edges);
                     self.attempt_with(Op::Batch(ops), dry, fast_check, &want)
                 }
             }
@@ -878,8 +929,8 @@ impl TrackApi {
                 if keys.is_empty() {
                     keys = net.edge_recs[e as usize].recs().iter().map(|t| t.key).collect();
                 }
-                let sides = net.platform_walk_from(e, mid, &keys, clear);
-                match sides.and_then(|s| net.room_issue(u32::MAX, e, mid, &keys, &s, clear)) {
+                let sides = net.platform_walk_from(e, mid, &keys, clear, false);
+                match sides.and_then(|s| net.room_issue(u32::MAX, e, mid, &keys, &s, clear, false)) {
                     Some(Issue::PlatformRoom { room, .. }) => room,
                     _ => -1.0,
                 }
@@ -918,44 +969,8 @@ impl TrackApi {
         let none = (vec![], vec![]);
         let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { return (ops, none) };
         let want: Vec<u32> = made.iter().copied().filter(|&n| crate::track::loops::wants_loop(&self.w.net, n)).collect();
-        let plans = crate::track::loops::loop_plans(&self.w.net, &want);
-        let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
-        for p in &plans {
-            let (s, q, f) = self.w.loop_splits(p);
-            splits.extend(s);
-            parts.extend(q);
-            fresh.0.extend(f.0);
-            fresh.1.extend(f.1);
-        }
-        let edges = match parts.is_empty() {
-            true => vec![],
-            false => match self.w.sketch(Op::Batch(splits.clone()), false) {
-                Ok(inv2) => {
-                    let mut e = self.w.loop_edges(&parts, &|_, _| false);
-                    // T-4932: join the loop's ends with explicit track end ids and node pairs
-                    if let Ok(inv3) = self.w.sketch(Op::Batch(e.clone()), false) {
-                        let nodes: Vec<u32> = parts.iter().flat_map(|&p| [self.w.net.edge_a[p as usize], self.w.net.edge_b[p as usize]]).collect();
-                        let links = crate::track::loops::loop_link_ops(&self.w.net, &nodes, &parts);
-                        self.w.unsketch(inv3);
-                        for op in links {
-                            match op {
-                                Op::Edge { id, data } => {
-                                    if let Some(slot) = e.iter_mut().find(|o| matches!(o, Op::Edge { id: i, .. } if *i == id)) {
-                                        *slot = Op::Edge { id, data };
-                                    } else {
-                                        e.push(Op::Edge { id, data });
-                                    }
-                                }
-                                other => e.push(other),
-                            }
-                        }
-                    }
-                    self.w.unsketch(inv2);
-                    e
-                }
-                Err(_) => vec![],
-            },
-        };
+        let plans = crate::track::loops::loop_plans(&self.w.net, &want, crate::track::loops::wants_loop);
+        let (splits, edges, fresh) = self.w.loop_edit(&plans, &|_, _| false);
         self.w.unsketch(inv);
         if edges.is_empty() {
             self.release(&fresh.0, &fresh.1);
@@ -970,7 +985,7 @@ impl TrackApi {
     pub(super) fn end_slide(&self, e: u32, s: f64, at_b: bool, dist: f64, keys: &[u8], platform: u16) -> Option<EndSlide> {
         let net = &self.w.net;
         let reach = platform as f64 + 2.0 * END_PAD;
-        let [walk_a, walk_b] = net.platform_walk_from(e, s, keys, reach)?;
+        let [walk_a, walk_b] = net.platform_walk_from(e, s, keys, reach, false)?;
         let (away, toward) = if at_b { (walk_a, walk_b) } else { (walk_b, walk_a) };
         let stop = away.stops.iter().min_by(|a, b| a.covered.total_cmp(&b.covered));
         let away_stop = stop.map(|st| (st.piece, st.end, st.covered, st.meets));
@@ -1077,7 +1092,7 @@ impl TrackApi {
     pub(super) fn bare_end_at(&self, e: u32, s: f64, platform: u16) -> Option<(bool, u32, f64)> {
         let net = &self.w.net;
         let keys: Vec<_> = net.edge_recs[e as usize].recs().iter().map(|t| t.key).collect();
-        net.loose_end_reached(e, s, &keys, Network::platform_clear(platform))
+        net.loose_end_reached(e, s, &keys, Network::platform_clear(platform), false)
     }
 
     /// The track beside edge `e` at chainage `s` (T-255, T-3949): `piece_beside`.
@@ -1210,6 +1225,8 @@ impl TrackApi {
         };
         let r = if moved > 0.0 || old.built && old.platform != platform {
             self.commit(op, EditMode::charged_with(moved))
+        } else if !old.built && old.platform != platform {
+            self.run_move_nodes(&[node], op)
         } else {
             self.run(op)
         };
@@ -1359,7 +1376,7 @@ impl TrackApi {
             (e, mid + shift)
         } else {
             let keys = net.anchor_keys(node, e);
-            let [a, b] = net.platform_walk_from(e, mid, &keys, distance).ok_or(Issue::NoSuchEdge { edge: e })?;
+            let [a, b] = net.platform_walk_from(e, mid, &keys, distance, net.over_crossovers(node)).ok_or(Issue::NoSuchEdge { edge: e })?;
             let walk = (if shift < 0.0 { a } else { b }).together(keys.len());
             for h in &walk.hops {
                 let start = from_end(net.edge_len[h.piece as usize], h.end == 1, 0.0);
@@ -1403,33 +1420,56 @@ impl TrackApi {
         let (e, mid) = net.anchor_of(node)?;
         let old = net.platform_len(node);
         let reach = Network::platform_clear(old) + END_PAD;
-        let (at_b, _, _) = net.loose_end_reached(e, mid, &net.anchor_keys(node, e), reach)?;
+        let (at_b, _, _) = net.loose_end_reached(e, mid, &net.anchor_keys(node, e), reach, net.over_crossovers(node))?;
         let change = (platform as f64 - old as f64) / 2.0;
         Some((e, mid, if at_b { -change } else { change }))
     }
 
-    fn reached_crossovers(&self, node: u32, platform: u16) -> Vec<u32> {
+    pub(super) fn reached_crossovers(&self, node: u32, platform: u16, over: bool) -> Vec<u32> {
         let net = &self.w.net;
         let mut found = vec![];
         let mut walk = |e: u32, mid: f64, keys: &[u8], reach: f64, shift: f64| {
-            let Some(sides) = net.platform_walk_from(e, mid, keys, reach + shift.abs()) else { return };
-            for (side, stop) in sides.into_iter().enumerate().flat_map(|(i, path)| path.stops.into_iter().map(move |st| (i, st))) {
-                let clear = if side == 0 { reach - shift } else { reach + shift };
-                if stop.covered >= clear || stop.meets != crate::track::net::Meets::Junction {
-                    continue;
-                }
-                let joint = net.end_node(stop.piece, stop.end);
+            let Some(sides) = net.platform_walk_from(e, mid, keys, reach + shift.abs(), over) else { return };
+            let mut add = |joint: u32, on: Option<(u32, &[u8])>| {
                 for &port in net.ports_at(joint).ends() {
                     let xo = port >> 1;
-                    if net.crossover(xo).is_some() && !found.contains(&xo) {
+                    if net.crossover(xo).is_some()
+                        && !(over && net.edge_built[xo as usize])
+                        && on.is_none_or(|(p, k)| net.crossover_touches_keys(xo, p, k))
+                        && !found.contains(&xo)
+                    {
                         found.push(xo);
                     }
+                }
+            };
+            for (side, path) in sides.into_iter().enumerate() {
+                let clear = if side == 0 { reach - shift } else { reach + shift };
+                for b in net.edge_recs[e as usize].blueprint_nodes() {
+                    let d = if side == 0 { mid - b.chainage() } else { b.chainage() - mid };
+                    if (0.0..clear).contains(&d) { add(b.node, Some((e, keys))); }
+                }
+                for h in &path.hops {
+                    let len = net.edge_len[h.piece as usize];
+                    for b in net.edge_recs[h.piece as usize].blueprint_nodes() {
+                        if h.covered + if h.end == 0 { b.chainage() } else { len - b.chainage() } < clear { add(b.node, Some((h.piece, &h.keys))); }
+                    }
+                }
+                for stop in path.stops {
+                    if stop.covered < clear && stop.meets == crate::track::net::Meets::Junction { add(net.end_node(stop.piece, stop.end), None); }
                 }
             }
         };
         if let Some((e, mid)) = net.anchor_of(node) {
             let shift = self.end_shift(node, platform).map_or(0.0, |x| x.2);
-            walk(e, mid, &net.anchor_keys(node, e), Network::platform_clear(platform), shift);
+            let keys = net.anchor_keys(node, e);
+            walk(e, mid, &keys, Network::platform_clear(platform), shift);
+            if !over {
+                for xo in net.crossovers_across(e, &keys) {
+                    if !found.contains(&xo) {
+                        found.push(xo);
+                    }
+                }
+            }
         } else {
             let ports = net.ports_at(node);
             let reach = if ports.n == 1 { platform as f64 + 1.0 } else { Network::platform_clear(platform) };
@@ -1442,39 +1482,86 @@ impl TrackApi {
         found
     }
 
+    pub(super) fn clear_crossovers(
+        &mut self,
+        node: u32,
+        platform: u16,
+        users: &OnceCell<HashMap<u32, Vec<u32>>>,
+        laid: &mut Laid,
+        lines: &mut BTreeMap<u32, bool>,
+        was_built: &dyn Fn(&Network, u32) -> bool,
+    ) -> MovedCrossovers {
+        let over = self.w.net.over_crossovers(node);
+        let mut moved = MovedCrossovers::default();
+        loop {
+            let mut reached = self.reached_crossovers(node, platform, over);
+            if reached.is_empty() {
+                break;
+            }
+            // Drop blueprint crossovers before built ones so a shared junction's built value is measured cleanly.
+            reached.sort_by_key(|&xo| was_built(&self.w.net, xo));
+            let users = users.get_or_init(|| self.crossover_users());
+            let before = laid.ops.len();
+            for xo in reached {
+                let paid_built = was_built(&self.w.net, xo);
+                let relay_built = self.w.net.edge_built[xo as usize];
+                let (value, lost) = if paid_built { self.w.net.crossover_built_parts(xo) } else { (0.0, vec![]) };
+                let mark = laid.ops.len();
+                self.drop_turnback_ops(xo, &mut laid.sketched, &mut laid.ops);
+                if laid.ops.len() > mark {
+                    if paid_built {
+                        moved.value += value;
+                        moved.edges.push(xo);
+                        moved.junctions.extend(lost);
+                    }
+                    for &line in users.get(&xo).into_iter().flatten() {
+                        *lines.entry(line).or_insert(false) |= relay_built;
+                    }
+                }
+            }
+            if laid.ops.len() == before {
+                break;
+            }
+        }
+        moved
+    }
+
+    /// Commit station edit `ops` together with any crossovers `relay_station_ops` lays or drops;
+    /// if the commit check refuses the combined batch, release the laid ids and fall back to `ops` alone.
+    pub(super) fn commit_station_relay(
+        &mut self,
+        ops: Vec<Op>,
+        touched: &[u32],
+        old_xos: &[u32],
+        mut commit: impl FnMut(&mut Self, Op) -> u32,
+    ) -> u32 {
+        let laid = self.relay_station_ops(&ops, touched, old_xos);
+        if !laid.ops.is_empty() {
+            let mut all = ops.clone();
+            all.extend(laid.ops);
+            if commit(self, Op::Batch(all)) == 0 {
+                self.placed_turnbacks.extend(laid.placed);
+                return 0;
+            }
+        }
+        self.release(&laid.nodes, &laid.edges);
+        commit(self, Op::Batch(ops))
+    }
+
     fn lengthen_op(&mut self, node: u32, mut d: StationData, users: &OnceCell<HashMap<u32, Vec<u32>>>) -> Result<(Op, Laid, f64), Issue> {
         let mut laid = Laid::default();
         let mut lines = BTreeMap::new();
         let mut moved = 0.0;
-        if d.platform > self.w.net.platform_len(node) && self.turnbacks_enabled() {
-            loop {
-                let reached = self.reached_crossovers(node, d.platform);
-                if reached.is_empty() {
-                    break;
-                }
-                let users = users.get_or_init(|| self.crossover_users());
-                let before = laid.ops.len();
-                for xo in reached {
-                    let built = self.w.net.edge_built[xo as usize];
-                    let value = if built { self.w.net.crossover_built_value(xo) } else { 0.0 };
-                    let affected: Vec<_> = users.get(&xo).into_iter().flatten().map(|&l| {
-                        let (prior, joined) = lines.get(&l).copied().unwrap_or_else(|| (false, self.runs_join(l)));
-                        (l, (prior || built, joined))
-                    }).collect();
-                    let mark = laid.ops.len();
-                    self.drop_turnback_ops(xo, &mut laid.sketched, &mut laid.ops);
-                    if laid.ops.len() > mark {
-                        moved += value;
-                        lines.extend(affected);
-                    }
-                }
-                if laid.ops.len() == before {
-                    break;
-                }
+        let over = self.w.net.over_crossovers(node);
+        if d.platform > self.w.net.platform_len(node) {
+            if self.turnbacks_enabled() {
+                moved = self.clear_crossovers(node, d.platform, users, &mut laid, &mut lines, &|net, xo| net.edge_built[xo as usize]).value;
                 // Rejoining a crossover's host can change both the home piece and its chainage.
                 if let Some(now) = self.w.net.station_data(node) {
                     d.at = now.at;
                 }
+            } else if over && self.reached_crossovers(node, d.platform, false).iter().any(|&xo| self.w.net.edge_built[xo as usize]) {
+                return Err(Issue::room(node, Meets::Junction));
             }
         }
         let edit = (|| {
@@ -1487,7 +1574,7 @@ impl TrackApi {
             let inv = self.w.sketch(op.clone(), false).map_err(|v| v.into_iter().next().unwrap_or(Issue::NoSuchNode { node }))?;
             laid.sketched.push(inv);
             laid.ops.push(op);
-            self.relay_broken(lines.into_iter().map(|(l, (built, joined))| (l, built, joined)), Some(node), &mut laid)?;
+            self.relay_broken(lines, &mut laid);
             Ok(Op::Batch(std::mem::take(&mut laid.ops)))
         })();
         self.unsketch_laid(&mut laid);
@@ -1601,7 +1688,7 @@ impl TrackApi {
         let mut by_piece: Vec<(u32, Vec<(f64, f64)>, crate::track::tracks::Tracks)> = vec![];
         for &(e, side_k, need) in &extends {
             let Some(ed) = net.edge_data(e) else { continue };
-            if !ed.thru.is_empty() || ed.tracks.n() != 2 {
+            if ed.tracks.n() != 2 {
                 continue;
             }
             let mut cur = e;
@@ -1650,12 +1737,13 @@ impl TrackApi {
                         (w, false)
                     }
                 };
+                let stopped = loops::stop_at_blueprint(net, o, if which == 0 { 0.0 } else { o_len }, win);
                 if let Some(entry) = by_piece.iter_mut().find(|x| x.0 == o) {
-                    entry.1.push(win);
+                    entry.1.push(stopped);
                 } else {
-                    by_piece.push((o, vec![win], target));
+                    by_piece.push((o, vec![stopped], target));
                 }
-                if !whole {
+                if !whole || stopped != win {
                     break;
                 }
                 rem -= o_len;
@@ -1670,8 +1758,7 @@ impl TrackApi {
         }
         let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
         for (o, wins, target) in by_piece {
-            let o_len = self.w.net.edge_len[o as usize];
-            let plan = LoopPlan::new(o, loops::merge_windows(o_len, wins));
+            let plan = LoopPlan::new(o, loops::merge_windows(&self.w.net, o, wins));
             let (s, q, f) = self.w.loop_splits(&plan);
             splits.extend(s);
             for part in q {
@@ -1779,17 +1866,13 @@ impl TrackApi {
         Some((Op::Batch(ops), fresh))
     }
 
-    /// T-751: what lengthening these stations' platforms to `platform` m would charge now, US$M,
-    /// including any built crossovers displaced even by a blueprint station.
+    /// T-751: what lengthening these stations' platforms to `platform` m would charge now, US$M.
     pub fn platform_cost(&mut self, nodes: &[u32], platform: u16) -> f64 {
         let mut sum = 0.0;
         let users = OnceCell::new();
         for &node in nodes {
             let Some(old) = self.w.net.station_data(node) else { continue };
-            if old.platform >= platform {
-                continue;
-            }
-            if !old.built && !(self.turnbacks_enabled() && self.reached_crossovers(node, platform).iter().any(|&xo| self.w.net.edge_built[xo as usize])) {
+            if old.platform >= platform || self.w.net.over_crossovers(node) {
                 continue;
             }
             let Ok((op, laid, moved)) = self.lengthen_op(node, StationData { platform, ..old }, &users) else { continue };

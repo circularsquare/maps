@@ -1,16 +1,16 @@
-"""The orchestrator's brief for a code agent, about 20 lines, from where the facts already live (T-4421). Run from the maps root:
-  venv\Scripts\python.exe trainworld/tools/brief.py <task id> --kind <row> --model <m> --tree <name> --port <n> --ids <ids>
-      [--decisions "..."] [--her-words "..."] [--todo "<text in the TODO.md short-term item>"] [--out <file>]
+r"""Write a task brief, launch on the board and start its worker from the maps root:
+  venv\Scripts\python.exe trainworld/tools/brief.py T-123 [--kind sim] [--model neon] [--tree t123]
+      [--decisions "..."] [--her-words "..."] [--todo "<text in the TODO.md short-term item>"] [--invariant]
+      [--files a,b#fn | --files none] [--trivial "..."] [--diagnosis "..."] [--anita-ok "..."] [--her-ok "..."] [--no-start]
   venv/Scripts/python.exe trainworld/tools/brief.py <task id> --closing --tree <name>
---kind: a row of the measuring budget table in trainworld/CLAUDE.md (ui, logic, edit, sim, loading, or any part of the row's
-name), quoted exactly; "tooling" for work with no game runs, "translate" for the release translation sweep. --ids: task ids the agent may file ("none"). --decisions and
---her-words may repeat (--her-words replaces the handoff.md scrape). --todo copies the matching short-term item of TODO.md word for word, its indented lines too.
+--files is required only without a Production files block, and refused with one.
+--no-start writes the brief and prints its path and files. Use it for --kind translate and Antigravity.
+--kind overrides the measuring budget (ui, logic, edit, sim, loading, tooling, translate).
+--decisions and --her-words may repeat. --todo copies the matching short-term item verbatim.
 Reads TASKS.md, LINES.md, notes, TODO.md and the board from the main tree (a worktree has no board); opens with the task's Context, Goal, line/chain and her words.
 Collects what is filed under the task id (T-5845), so no path has to be retyped: its plan (approved only with a passing
 check, else "draft plan" and a warning on stderr; refused if uncommitted), plans its entry names or its {after:} task has, earlier reviews and
 diagnoses in artifacts/trainworld/, its notes/repeats.md entry, and her words on it in notes/handoff.md.
-Prints the orchestrator's one line to stderr: the tasks.py launch, its --files from the plan's "Production files" block (what was left out is
-named above it), then the worker's start if the launch succeeded. The brief tells the agent its task is already marked.
 --root <dir> reads another copy of trainworld/ (for testing)."""
 import argparse
 import glob
@@ -35,7 +35,7 @@ TEST_LINE = ("For sim/, run python trainworld/tools/agent_cargo.py test while yo
              "Run agent_cargo.py check once before reporting a sim/ change (the report is held until it passes). "
              "Run a tools/ test on its own root from testroot.make().")
 EDIT_TIME_ROWS = (KINDS["sim"], KINDS["edit"], KINDS["logic"])
-PLAN_CHECK_DOC = "docs/orchestrator/agents.md"
+PLAN_CHECK_DOC = "docs/orchestrator/plan-check.md"
 # the plan check's edit-time question in PLAN_CHECK_DOC, read so the wording has one copy
 EDIT_TIME_ASK = re.compile(r"no plan is approved that does\): (.*?)\? \"edit time ok\"")
 FILED_CAP = 5   # entries per collected list, newest first: the brief stays about 15-25 lines
@@ -78,6 +78,11 @@ def budget_row(root, kind):
     return hit[0]
 
 
+def master_path(path):
+    """Absolute forward-slash path to a file on master, so workers don't open a stale worktree copy."""
+    return os.path.abspath(path).replace(os.sep, "/")
+
+
 def task_info(live, tid, out_root):
     title, other = "", ""
     for l in text(os.path.join(live, "TASKS.md")).split("\n"):
@@ -96,7 +101,7 @@ def task_info(live, tid, out_root):
     if os.path.exists(os.path.join(live, own)):
         return title, own
     m = re.search(r"notes/[\w.-]+\.md", other)
-    return title, (m.group(0) if m else f"{own} (create if needed)")
+    return title, (master_path(os.path.join(live, m.group(0))) if m else f"{own} (create if needed)")
 
 
 def todo_item(live, needle):
@@ -262,13 +267,10 @@ def plan_lines(live, tid, block):
     except PlanError as exc:
         sys.exit(str(exc))
 
-    def relative(p):
-        return os.path.relpath(p, live).replace(os.sep, "/")
-
-    plan, check = relative(path), relative(plan_check(path))
+    plan, check = master_path(path), master_path(plan_check(path))
     after = [t for m in AFTER_TAG.finditer(block) for t in re.findall(r"T-\d+", m.group(1))]
     shared = {}
-    for pid in dict.fromkeys(re.findall(r"notes/(T-\d+)-plan\d*\.md", block) + after):
+    for pid in dict.fromkeys(re.findall(r"notes/(T-\d+)-(?:plan\d*|design[\w.-]*)\.md", block) + after):
         if pid == tid or len(shared) >= FILED_CAP:
             continue
         try:
@@ -285,19 +287,19 @@ def plan_lines(live, tid, block):
     drafts = []
     if os.path.exists(path):
         if plan_checked(path):
-            out.append(f"Plan: trainworld/{plan} is approved and newer than the task text. Its model and invariant, its readers and "
+            out.append(f"Plan: {plan} is approved and newer than the task text. Its model and invariant, its readers and "
                        f"owners, its Deletes list and what the player will see are settled. Its steps and line numbers were written "
                        f"without a compiler: where the code disagrees with them, take the route that keeps the settled parts and say "
                        f"in your report what you changed and why. Stop and report when a settled part can't hold, or a test the plan "
-                       f"names fails. Fix every gap its check lists (trainworld/{check}).")
+                       f"names fails. Fix every gap its check lists ({check}).")
         else:
             drafts.append((tid, check))
-            out.append(f"Plan: trainworld/{plan} is a draft plan, not approved (no passing check in trainworld/{check}): read it, "
+            out.append(f"Plan: {plan} is a draft plan, not approved (no passing check in {check}): read it, "
                        "and where it disagrees with the task text or the code, stop and report.")
     if shared:
-        drafts += [(pid, relative(plan_check(p))) for p, pid in shared.items() if not plan_checked(p)]
+        drafts += [(pid, master_path(plan_check(p))) for p, pid in shared.items() if not plan_checked(p)]
         out.append("Other plans this task shares or follows (read what touches it): " + ", ".join(
-            f"trainworld/{relative(p)} ({'approved' if plan_checked(p) else 'draft plan'})" for p in shared) + ".")
+            f"{master_path(p)} ({'approved' if plan_checked(p) else 'draft plan'})" for p in shared) + ".")
     for pid, missing in drafts:
         warn(f"{pid}'s plan has no passing check ({missing} lacks \"VERDICT: simplest\"); the brief calls it a draft plan")
     return out
@@ -312,7 +314,7 @@ def finding_lines(live, tid):
     out = []
     for p in hits[:FILED_CAP]:
         verdict = next((l.strip() for l in text(p).split("\n") if VERDICT.match(l)), "") if p.endswith((".md", ".txt")) else ""
-        out.append(f"- {os.path.abspath(p).replace(os.sep, '/')}" + (f": {verdict[:160]}" if verdict else ""))
+        out.append(f"- {master_path(p)}" + (f": {verdict[:160]}" if verdict else ""))
     return [f"Earlier findings on {tid}, newest first; read them before you start:"] + out if out else []
 
 
@@ -368,7 +370,7 @@ def closing_lines(tree_dir, task):
         commands = " then ".join(row["worker"])
         note = " (only new diagnostics block landing)" if row["label"] == "ruff" else ""
         lines.append(f"  {row['label']} {condition}: {commands}{note}")
-    lines.append('Follow trainworld/CLAUDE.md "A failing test". Ask before changing an expected result, loosening or skipping a check, or changing a rule.')
+    lines.append('Follow trainworld/CLAUDE.md "A failing test".')
     return lines
 
 
@@ -402,7 +404,9 @@ def build(a, root):
     kind, row = budget_row(root, a.kind)
     tree_path = twpaths.maps() / ".tw-trees" / a.tree
     block = task_block(live, a.task)
-    L = [f"Task {a.task}: {title}. Grep trainworld/TASKS.md for {a.task}; notes: {notes}."]
+    L = [f"Task {a.task}: {title}. Grep {master_path(os.path.join(live, 'TASKS.md'))} for {a.task}; notes: {notes}. "
+         f"Any other notes/ file named here or in TASKS.md is master's: read it under "
+         f"{master_path(os.path.join(live, 'notes'))}/. Only your own notes/{a.task}.md is in your tree."]
     L += purpose_lines(live, a.task, block) + her_word_lines(live, a.task, getattr(a, "her_words", None))
     if kind == "Translate":
         L += [f"Kind: {kind}. Budget: {row}.", *translation_job(a, root)]
@@ -445,14 +449,13 @@ def build(a, root):
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
     own_vite = kind != "Translate" and worker_models.is_builder(a.model)
-    vite_line = f" Vite port {a.port}: node trainworld/checks/dev-nowatch.mjs {a.port}." if own_vite else ""
+    port = 6100 + int(a.task.split("-")[1]) % 100
+    vite_line = f" Vite port {port}: node trainworld/checks/dev-nowatch.mjs {port}." if own_vite else ""
     if kind != "Translate":
         L.append(f"If a rebase stops on conflicts, resolve them, then run `node trainworld/checks/agent-tree.mjs continue {a.tree}`. "
                  "It stages the resolved files and continues the rebase. Do not run git add.")
         L.append(f"Your scratch folder, for screenshots and other files you write: {scratch_dir(a.tree)}. To reproduce a failing build step on real data, write a read-only script directly in it and run it with venv/Scripts/python.exe -I <that folder>/<name>.py (by that full path); it writes only in that folder.{vite_line}")
-    filing = "" if a.ids.strip().lower() == "none" else (" To file one, give its line, title, context and goal in your report; "
-                                                         "the orchestrator files it.")
-    L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you, and it marks {a.task} "
+    L.append(f"Give any new task's line, title, context and goal in your report for the orchestrator to file. The orchestrator's launch already marked {a.task} on the board for you, and it marks {a.task} "
              f"done or left from your report: end it (before any END OF REPORT line) with one line, `Fate: done` or `Fate: left: <what is left, one line>`. "
              f"If a gate or test still fails at the end (one you fixed and reran green doesn't count), or a settled part or goal item didn't land, it is `Fate: left`. Don't run tasks.py, and don't commit.")
     L.append("If a command you need is refused, please don't work around it (another spelling, a helper script): stop and tell me which command and why you need it; I'll either allow it or suggest another way, then resume you where you were.")
@@ -463,87 +466,134 @@ def build(a, root):
     return "\n".join(L) + "\n"
 
 
-def production_files(live, tid, plans):
-    """(--files entries from the plan's first "Production files" block, None when they can't be read; notes on what was left
-    out or is missing)."""
-    plan, blocks = next(iter(production_blocks(tid, plans).items()), (None, []))
-    if not blocks:
-        return None, [f'{tid} has no plan with a "Production files" heading: fill in --files yourself (path#fn1#fn2, or path#* for a whole file)']
-    said = [p.removeprefix("trainworld/") for p in blocks[0]]
-    # a path repeated bare in the block's prose adds nothing to its entry
-    said = [p for p in dict.fromkeys(said) if "#" in p or not any(o.startswith(p + "#") for o in said)]
-    entries = [p for p in said if not os.path.isabs(p) and os.path.isdir(os.path.join(live, p.split("/")[0]))]
-    r = subprocess.run(["node", os.path.join(HERE, "..", "checks", "overlap.mjs"), "declare", "--files", ",".join(entries),
-                        "--maps", os.path.dirname(os.path.abspath(live))], capture_output=True, text=True, encoding="utf-8",
-                       errors="replace", timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    if r.returncode:
-        return None, [f"checks/overlap.mjs declare failed, fill in --files yourself: {r.stderr.strip()}"]
-    got = json.loads(r.stdout)
-    notes = [f"left out of --files, not in master's file: {x}" for x in got["left"]]
-    notes += [f"left out of --files, not a path from trainworld/: {x}" for x in said if x not in entries]
+def production_files(live, tid, plans, override=None):
+    blocks = [block for sections in production_blocks(tid, plans).values() for block in sections]
     if len(blocks) > 1:
-        notes.append(f'{os.path.basename(plan)} has {len(blocks)} "Production files" blocks; --files took the first')
-    return got["files"], notes
-
-
-def launch_lines(live, a):
-    """The orchestrator's two commands for this brief, the launch (with --trivial when the task has no plan file) and the
-    worker's start, and the notes on its --files."""
-    py = "venv\\Scripts\\python.exe trainworld/tools/"
+        raise PlanError(f"{tid} has {len(blocks)} Production files blocks, combine them into one")
+    if blocks and override is not None:
+        raise PlanError(f"{tid} already has a Production files block, remove --files")
+    if not blocks and not (override or "").strip(" ,"):
+        raise PlanError(f"{tid} needs a Production files block or --files (use --files none for no files)")
+    entries = blocks[0] if blocks else ([] if override == "none" else override.split(","))
     try:
-        plans = plan_files(Root(live), a.task, task_block(live, a.task))
-        files, notes = production_files(live, a.task, plans)
-    except PlanError as exc:
-        sys.exit(str(exc))
-    listed = "<files>" if files is None else ",".join(files)
-    model = worker_models.worker_model(a.model)
-    launch = (f"{py}tasks.py launch {a.tree} --task {a.task} --tree {a.tree} --model {model}"
-              + (f" --files '{listed}'" if listed else "") + ("" if plans else ' --trivial "<why>"'))
-    tool = ("builder.py new" if worker_models.is_builder(model) else
-            "gemini_agent.py start" if model.startswith("gemini") else "codex_agent.py start")
-    new_tree = "" if os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(live)), ".tw-trees", a.tree)) else " --new-tree"
-    path = f'"{os.path.abspath(a.out)}"' if a.out else '"<brief file>"'
-    start = f"{py}{tool} {a.tree} --brief {path} --task {a.task} --tree {a.tree}{new_tree} --model {model}"
-    return launch, start, notes
+        r = subprocess.run(["node", os.path.join(HERE, "..", "checks", "overlap.mjs"), "declare", "--files", ",".join(entries),
+                            "--maps", os.path.dirname(os.path.abspath(live))], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode:
+            raise PlanError(r.stderr.strip() or "overlap.mjs declare failed")
+        got = json.loads(r.stdout)
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+        raise PlanError(f"overlap.mjs declare failed: {exc}") from exc
+    if got["refused"]:
+        raise PlanError("name each file with its folder from trainworld/: " + ", ".join(got["refused"]))
+    return got
 
 
-def main():
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("task")
-    ap.add_argument("--kind")
-    ap.add_argument("--model")
-    ap.add_argument("--tree", required=True)
-    ap.add_argument("--port", type=int)
-    ap.add_argument("--ids")
-    ap.add_argument("--decisions", action="append")
-    ap.add_argument("--her-words", action="append")
-    ap.add_argument("--invariant", action="store_true")
-    ap.add_argument("--todo")
-    ap.add_argument("--closing", action="store_true")
-    ap.add_argument("--out")
-    ap.add_argument("--root", default=os.path.dirname(HERE))
-    a = ap.parse_args()
+def command(script, *args):
+    return subprocess.run([sys.executable, os.path.join(HERE, script), *args], stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+FORWARD = ("trivial", "diagnosis", "anita-ok", "her-ok")
+
+
+def start(a, path, files):
+    common = ["--task", a.task, "--tree", a.tree, "--model", a.model]
+    launch = common.copy()
+    if files:
+        launch.extend(["--files", ",".join(files)])
+    for flag in FORWARD:
+        value = getattr(a, flag.replace("-", "_"))
+        if value is not None:
+            launch.extend(["--" + flag, value])
+    builder = worker_models.is_builder(a.model)
+    tool = "builder.py" if builder else "gemini_agent.py" if a.model.startswith("gemini") else "codex_agent.py"
+    worker = ["new" if builder else "start", a.tree, "--brief", str(path), *common]
+    if not (twpaths.maps() / ".tw-trees" / a.tree).is_dir():
+        worker.append("--new-tree")
+    result = command("tasks.py", "launch", a.tree, *launch)
+    if result.returncode:
+        raise PlanError(result.stdout.rstrip() or "launch failed")
+    for line in result.stdout.splitlines():
+        if not line.startswith(("board:", "up next:", f"{a.task}: marked", f"{a.task}: already marked for")):
+            print(line)
+    try:
+        result = command(tool, *worker)
+        if result.returncode:
+            raise PlanError("\n".join(result.stdout.splitlines()[-6:]) or f"{tool} failed")
+    except (OSError, PlanError) as exc:
+        try:
+            released = command("tasks.py", "release", a.tree)
+            if released.returncode:
+                raise PlanError(released.stdout.rstrip())
+        except (OSError, PlanError) as error:
+            raise PlanError(f"{exc}\nRelease failed for {a.tree}: {error}") from error
+        raise
+    if builder:
+        print(result.stdout.rstrip())
+    else:
+        label = worker_models.display_name(a.model)
+        print(f"started {a.tree}: {label} on {a.task}, {a.kind} budget, {len(files)} files held")
+
+
+def task_tree(tid):
+    return "t" + tid[2:]
+
+
+def run(a):
+    if not re.fullmatch(r"T-\d+", a.task):
+        raise PlanError(f"expected a task id, got {a.task}")
+    a.tree = a.tree or task_tree(a.task)
+    if not re.fullmatch(r"[\w.-]+", a.tree) or a.tree.endswith("."):
+        raise PlanError(f"invalid tree name {a.tree}")
     if a.closing:
         print(*closing_lines(twpaths.maps() / ".tw-trees" / a.tree, a.task), sep="\n")
         return
-    for field in ("kind", "model", "port", "ids"):
-        if getattr(a, field) is None:
-            ap.error(f"--{field} is required without --closing")
+    live = str(twpaths.main())
+    plans = plan_files(Root(live), a.task, task_block(live, a.task))
+    got = production_files(live, a.task, plans, a.files)
+    files = got["files"]
+    a.model = worker_models.worker_model(a.model or worker_models.code_model(files, got["tests"]))
+    areas = {p.split("/")[1] for p in files}
+    a.kind = a.kind or ("sim" if "sim" in areas else "logic" if "app" in areas else "tooling")
     brief = build(a, a.root)
-    # the orchestrator's line, not the agent's: it puts the agent on the board, marks its task and, if that worked, starts it
-    launch, start, notes = launch_lines(str(twpaths.main()), a)
-    for n in notes:
-        warn(n)
-    print(f"yours, in PowerShell:\n{launch}; if ($LASTEXITCODE -eq 0) {{ {start} }}", file=sys.stderr)
-    if a.out:
-        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
-            f.write(brief)
-        print(f"{a.out}: {len(brief)} characters, {len(brief.splitlines())} lines, for {a.model}")
+    path = twpaths.scratch("orchestrator") / f"brief-{a.tree}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(brief)
+    if a.no_start:
+        print("files:", ",".join(files) or "none")
     else:
-        print(brief, end="")
+        start(a, path, files)
+    notes = [p.removeprefix("trainworld/") + (" (held)" if not a.no_start else "") for p in got["added"]]
+    if got["left"]:
+        notes.append("not held: " + ", ".join(p.removeprefix("trainworld/") for p in got["left"]))
+    if notes:
+        print("new in the plan:", ", ".join(notes))
+    print("brief:", path)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("task")
+    for flag in ("kind", "model", "tree", "files", "todo", *FORWARD):
+        ap.add_argument("--" + flag)
+    ap.add_argument("--decisions", action="append")
+    ap.add_argument("--her-words", action="append")
+    ap.add_argument("--invariant", action="store_true")
+    ap.add_argument("--closing", action="store_true")
+    ap.add_argument("--no-start", action="store_true")
+    ap.add_argument("--root", default=os.path.dirname(HERE))
+    a = ap.parse_args(argv)
+    try:
+        run(a)
+    except (PlanError, OSError, SystemExit) as exc:
+        print(f"Not started: {exc}", file=sys.stderr)
+        return 2
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main())

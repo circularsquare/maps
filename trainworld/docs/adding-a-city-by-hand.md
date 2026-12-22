@@ -131,8 +131,7 @@ the step, merges again; `--workers N` for many ids). Routes and the enrichments 
 and `--undo` refuses one some step has changed since merging (T-1261). `merge_cells.py --all` remerges every registered pack.
 Then `everyday_rates.py wor` (the country's everyday rates, T-509; a worldwide median without a survey),
 seconds; it writes the merged pack and its res-9 copy, so rerun it after any step that rebuilds the
-pack. `nocar.py` is not needed: demand has not read its layer since T-854 (T-926 drops it).
-The market's zone file (`market_zones.py`, section 7) is made after the merge.
+pack. The market's zone file (`market_zones.py`, section 7) is made after the merge.
 
 A state new to the game also fetches its 2020 redistricting summary file (`<st>2020.pl.zip`, T-234);
 `pipeline/group_quarters.py` keeps a small block table from it (`data/raw/pl2020_p5_<fips>.csv.gz`).
@@ -277,11 +276,9 @@ then for each new city:
 - in the market: a bubble selection's longer trips match and reach other places;
 - no page errors.
 
-Startup (optional for one city): a production build into a scratch folder (`node
-trainworld/app/node_modules/vite/bin/vite.js build trainworld/app --outDir <scratch>/dist
---emptyOutDir`), served by `node trainworld/checks/static-serve.mjs <scratch>/dist 6101`, timed by
-`checks/startup-timing.mjs` before and after the registry change. A new game opens only the viewed
-city, so a new city should add only its boundary and water-mask fetches.
+Startup (optional for one city): time load with `tools/perf_bench.mjs` before and after the
+registry change. A new game opens only the viewed city, so a new city should add only its boundary
+and water-mask fetches.
 
 ## 10. Docs
 

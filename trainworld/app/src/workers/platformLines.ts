@@ -1,7 +1,4 @@
-// Each station's platform centre line in world units (T-1859), for the complexes (game/complexes.ts):
-// the line its box is drawn along (map/stationGeometry.ts `platformShape`, map/network.ts), taken over
-// the track model's own polylines, so two stations whose boxes touch are one complex whatever the
-// curve, and a dead end's platform lies along its track from the node as drawn.
+// Platform boxes follow the track model's polylines, starting at the node at a dead end.
 
 import type { TrackApi } from "../wasm/track/sim";
 import { sameBytes } from "../same";

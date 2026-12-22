@@ -380,6 +380,13 @@ By purpose and by zone, with no seam a commuter can see:
 A non-city zone's local layer is the same as a city's: commutes and everyday purposes inside it,
 "local-ish" only in that its trips are longer and its cells thinner.
 
+### Totals by purpose
+
+In each period every purpose has one row of four numbers: trips, by rail, walking, no way [T-5993]. Rows are in
+`PURPOSE_KEYS` order for a city (`cityParts`: the commutes' summary, then `kind_totals`), the market (`part_summary`)
+and each place's outings (`everyday_place_legs`). Every total is a sum of rows, and another kind of day multiplies each
+row by its own purpose's factor first. The market's own no-way column is 0: those trips are counted by corridor and by place.
+
 ## 4. Commutes between zones
 
 **One commute gravity for every zone together.** The local gravity (doubly constrained, 2 km zones,
@@ -498,8 +505,7 @@ of the zones' centres (T-4721), then a logit at 0.10 per perceived minute, the l
 sites' density, regional.md 5.1, T-4721) weighted 1.33 plus parking at the work end (5 minutes
 plus the work zone's parking, the local rule's mean over drivers, `site_park` job-weighted over the 6 km zone), against
 the best rail strategy with its walks, waits, transfers and fares, with the local commute's rail
-constant: `asc_rail` 0.4 plus the home zone's country's (Japan +0.5; demand-mode.md 4.3; T-509). The
-longer trips keep a constant of 0 until they are fitted on corridor counts. The weekend has 0.30 of a
+constant (`asc_rail`, 0; demand-mode.md 4.3), as the longer trips' is. The weekend has 0.30 of a
 weekday's commutes with the weekend's work timing (purpose.rs `WORK_ROW`). Their loads join the
 work purpose's (T-158), so the purpose filter's "Work" shows them.
 
@@ -545,12 +551,11 @@ from both sides, so the everyday draw does not stop at the line.
   station serves on one track network. Each period carries each pair's outings x its purpose's
   outward share home to activity and x its return share back (`purpose::OUTWARD`, `RETURN`). The
   home end walks, or rides from 5 km (the commutes' access); the activity end walks, by attraction.
-  The choice is the everyday layer's: walking takes its part of a three-way logit whose walking
-  weight comes from the pair's walking share with no rail, rail and the car split the rest on their
-  cost ratio (the commutes' car to the activity zone), and rail takes its share of the walkers. Their
+  The choice is the commutes' (section 4), with the commutes' car to the activity zone at the
+  purpose's weight. The pair's walk is the one walk whose share with no rail, less the tenth who
+  never walk far (demand-mode.md 4.3), is the pack's share. Their
   loads join each purpose's in the purpose filter; their legs, rail and walking join the market's
-  summary, by purpose (`part_summary` after its first eight numbers: four a purpose), so a weekend
-  scales each purpose's by its own factor (T-1229).
+  summary, by purpose.
 - **In selections and the trip explorer** (T-1229). A bubble selection's blocks (`selection`, after
   the commutes') hold them by purpose (errands, social, school, university, airport, medical) and
   far zone: legs a day, rail legs and walking legs, a residents' end by people and an activity end by

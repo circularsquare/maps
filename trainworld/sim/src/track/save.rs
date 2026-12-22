@@ -28,9 +28,8 @@ use decode::decode_read_at;
 /// TWT4 (T-104) is the oldest format read (TWT2 and TWT3 stopped loading, T-1146). A line carries
 /// its whole-line train allocation; derived frequencies are not saved for allocated lines. A line
 /// saved without one (a flag of 0, then its trains per hour) is given trains from them when the
-/// network is derived (`TrackWorld::allocate_unallocated`). An edge may carry the points it was
-/// drawn through (tracks | 8, then count and points like PIs, no radius; `EdgeData::thru`): kept
-/// so such an edge reshapes from its clicks, and written back as long as it is unchanged.
+/// network is derived (`TrackWorld::allocate_unallocated`). An old edge may carry drawn-through
+/// points (tracks | 8, then count and points like PIs, no radius): read and dropped on load, never written.
 /// Optional trailing blocks follow the lines: `LUI1` (line numbers and symbols) and, when the
 /// player linked stations, `LNK1` (T-197: count, then node pairs in the dense ids). A save without
 /// them loads with none. An edge's flags `| 32` marked a crossover's diagonal (T-338; never written now, and read as a plain piece limited to
@@ -339,7 +338,7 @@ const fn ro(
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [Block; 72] = [
+pub const BLOCKS: [Block; 73] = [
     rw(b"LUI1", blocks::early::write_lui1, blocks::early::read_lui1),
     rw(b"LNK1", blocks::early::write_lnk1, blocks::early::read_lnk1),
     rw(b"LAU1", blocks::early::write_lau1, blocks::early::read_lau1),
@@ -412,6 +411,7 @@ pub const BLOCKS: [Block; 72] = [
     ro(b"LLT1", blocks::late::read_llt1),
     rw(b"LLG1", blocks::late::write_llg1, blocks::late::read_llg1),
     rw(b"LPN1", blocks::late::write_lpn1, blocks::late::read_lpn1),
+    rw(b"LEK1", blocks::late::write_lek1, blocks::late::read_lek1),
 ];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen
@@ -481,6 +481,17 @@ const _: () = assert!(LEVEL >= MET_PAIRS_LEVEL);
 /// lines that take a passing stretch's side track without stopping there again once on load (no new bytes).
 pub const THROUGH_TRACK_LEVEL: u32 = 104;
 const _: () = assert!(LEVEL >= THROUGH_TRACK_LEVEL);
+/// T-7202: first level whose `LEK1` rows include headway lines as well as count lines; saves below it
+/// search every line's whole-gap end stands once on load (`Network::end_k_old`, no new bytes).
+pub const END_GAPS_LEVEL: u32 = 108;
+const _: () = assert!(LEVEL >= END_GAPS_LEVEL);
+/// Older Manual plain bus stops predate BRT station snapping.
+pub const BUS_STATIONS_LEVEL: u32 = 109;
+const _: () = assert!(LEVEL >= BUS_STATIONS_LEVEL);
+/// First level where unpicked stops moved onto passing tracks built after their lines; saves below it move them once on
+/// load (`move_off_through_tracks`, no new bytes).
+pub const LOCALS_OUT_LEVEL: u32 = 110;
+const _: () = assert!(LEVEL >= LOCALS_OUT_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.
@@ -804,8 +815,7 @@ fn one_way_default(net: &Network, l: usize) -> bool {
     net.line_bus[l].is_some() || net.line_ferry[l].is_some()
 }
 
-/// T-3953: the frame of network bytes written as TWT7, None for any other magic (for tests of what was written).
-#[cfg(test)]
+/// T-3953: the frame of network bytes written as TWT7, None for any other magic.
 pub(crate) fn twt7_frame(bytes: &[u8]) -> Option<super::frame::FrameKind> {
     if bytes.len() < 20 || &bytes[..4] != MAGIC_TWT7 {
         return None;
@@ -813,6 +823,11 @@ pub(crate) fn twt7_frame(bytes: &[u8]) -> Option<super::frame::FrameKind> {
     let mut r = R(bytes, 20);
     r.u().ok()?;
     super::frame::FrameKind::from_u8(r.u().ok()? as u8)
+}
+
+/// True when `bytes` are already in the Mercator world frame (TWT6 or TWT7 with frame 2).
+pub(crate) fn is_merc(bytes: &[u8]) -> bool {
+    bytes.len() >= 4 && (&bytes[..4] == MAGIC_TWT6 || twt7_frame(bytes) == Some(super::frame::FrameKind::Merc))
 }
 
 /// T-3949: where a network's bytes end before their `LBN1` (written last, whenever the bundles are known), for tests

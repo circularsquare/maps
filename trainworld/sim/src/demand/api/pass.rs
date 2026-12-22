@@ -77,7 +77,7 @@ impl DemandApi {
         let (mo, l, od_sub) = with_skims(g, p, &self.want, |sk| {
             let er = ExpSrc::Skims(sk, p);
             // T-3892: the ferry fans' costs, only while any line is a ferry
-            let fans = if self.ferry.is_empty() { None } else { CommuteFans::new(g, p, sk, &self.ferry) };
+            let fans = if self.ferry.is_empty() { None } else { CommuteFans::new(g, p, sk, &self.ferry, |x| sk.slot[x] != u32::MAX) };
             let mut mo = mode_choice_rows(&self.z, &self.gr, sz, er, &sk.walk, &sk.walk_max, g.n_st, p, &self.nr, self.part, fans.as_ref());
             // the trips home: the same station pairs reversed
             let s = g.n_st;

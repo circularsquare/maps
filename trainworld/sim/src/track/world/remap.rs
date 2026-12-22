@@ -261,7 +261,7 @@ impl TrackRemap {
     }
 
     /// One end-station place `(piece, key, End(i))` remapped as `(new_piece, new_key, new_along, flipped)`.
-    fn end(&self, piece: u32, key: u8, i: u8) -> Option<(u32, u8, Where, bool)> {
+    pub(crate) fn end(&self, piece: u32, key: u8, i: u8) -> Option<(u32, u8, Where, bool)> {
         match self {
             Self::Split { edge, new_edge, .. } if piece == *edge && i == 1 => {
                 Some((*new_edge, key, Where::End(1), false))
@@ -283,6 +283,18 @@ impl TrackRemap {
             }
             _ => None,
         }
+    }
+
+    /// Map each split-off piece back to its pre-cut piece id.
+    pub(crate) fn cut_roots(splits: &[(u32, u32)], cuts: &[Self]) -> std::collections::HashMap<u32, u32> {
+        let mut root = std::collections::HashMap::new();
+        for (edge, new_edge) in splits.iter().copied().chain(cuts.iter().filter_map(|c| match *c {
+            Self::Split { edge, new_edge, .. } => Some((edge, new_edge)),
+            _ => None,
+        })) {
+            root.insert(new_edge, root.get(&edge).copied().unwrap_or(edge));
+        }
+        root
     }
 
     /// A platform carried across the remap; returns whether it changed.

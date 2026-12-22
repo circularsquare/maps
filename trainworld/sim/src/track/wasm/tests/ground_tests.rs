@@ -23,27 +23,30 @@ fn terrain_block(lon: f64, lat: f64, class: u8) -> Vec<u8> {
 fn terrain_reprices_blueprints_and_spares_bored_tunnels() {
     // T-1270: 3 km at ground and 3 km at -2, then a mountain grid lands under both
     let mut a = api();
-    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
+    let oy = 5000.0;
+    let ends: Vec<f64> = free(0.0, oy).iter().chain(free(3000.0, oy).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
-    let deep: Vec<f64> = [0.0, 0.0, 0.0, 2000.0, -2.0, 0.0, 0.0, 3000.0, 2000.0, -2.0].to_vec();
+    let deep: Vec<f64> = [0.0, 0.0, 0.0, oy + 2000.0, -2.0, 0.0, 0.0, 3000.0, oy + 2000.0, -2.0].to_vec();
     assert_eq!(a.add_route(&deep, &[], 2, false), 0, "{}", a.issues());
     let before = a.blueprint_cost();
-    assert!((before - (3.0 * 37.5 + 3.0 * 120.0)).abs() < 1e-6, "{before}");
-    let ll = a.to_lonlat(1500.0, 1000.0);
+    let want_before = 3.0 * 37.5 + 3.0 * 120.0;
+    assert!((before - want_before).abs() < want_before * 1e-6, "{before}");
+    let ll = a.to_lonlat(1500.0, oy + 1000.0);
     assert!(!a.add_terrain(b"TWT1"));
     assert!(a.add_terrain(&terrain_block(ll[0], ll[1], 3)));
     let after = a.blueprint_cost();
-    assert!((after - (3.0 * 262.5 + 3.0 * 120.0)).abs() < 1e-6, "{after}");
+    let want_after = 3.0 * 262.5 + 3.0 * 120.0;
+    assert!((after - want_after).abs() < want_after * 1e-6, "{after}");
     let rows = a.blueprint_cost_items();
     // T-1839: track rows carry the terrain class in the fifth field, the ground's part is no row
     let hilly: f64 = rows.chunks_exact(7).filter(|r| r[0] == 0.0 && r[4] == 3.0).map(|r| r[6]).sum();
-    assert!((hilly - 3.0 * 262.5).abs() < 1e-6 &&!rows.chunks_exact(7).any(|r| r[0] == 6.0), "{rows:?}");
-    assert!((rows.chunks_exact(7).map(|r| r[6]).sum::<f64>() - after).abs() < 1e-6);
+    assert!((hilly - 3.0 * 262.5).abs() < (3.0 * 262.5) * 1e-6 && !rows.chunks_exact(7).any(|r| r[0] == 6.0), "{rows:?}");
+    assert!((rows.chunks_exact(7).map(|r| r[6]).sum::<f64>() - after).abs() < after * 1e-6);
     // the tool's preview prices the same and says how much ground it crosses in each class
-    let more: Vec<f64> = free(0.0, -1000.0).iter().chain(free(2000.0, -1000.0).iter()).copied().collect();
+    let more: Vec<f64> = free(0.0, oy - 1000.0).iter().chain(free(2000.0, oy - 1000.0).iter()).copied().collect();
     let out = a.preview_route(&more, &[], 2, false);
     assert_eq!(out[0], 1.0);
-    assert!((out[1] - 2.0 * 262.5).abs() < 1e-6 && (out[4] - 3.5).abs() < 1e-9, "{:?}", &out[..5]);
+    assert!((out[1] - 2.0 * 262.5).abs() < (2.0 * 262.5) * 1e-6 && (out[4] - 3.5).abs() < 1e-9, "{:?}", &out[..5]);
     let g = a.preview_ground();
     // T-1887: then over water
     assert!(g[3] > 1999.0 && g[0] < 1.0 && g[4] == 0.0, "{g:?}");
@@ -58,16 +61,17 @@ fn terrain_blocks_under_and_drop_keep_what_edges_stand_on() {
     // T-2901: a blueprint across two blocks reports both; a block under it cannot be dropped, and one
     // not under it can
     let mut a = api();
-    let ll = a.to_lonlat(0.0, 0.0);
+    let origin = a.from_lonlat(-73.985, 40.758);
+    let ll = a.to_lonlat(origin[0], origin[1]);
     let block = |lon: f64, lat: f64| crate::track::cost::block_key(lon, lat);
     let k0 = block(ll[0], ll[1]);
     // from the origin to the next block east: well over the 0.015 degrees left to 74 W's east side
     let east = a.w.net.frame().from_lonlat(ll[0].floor() + 1.2, ll[1]);
-    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(east.0, east.1).iter()).copied().collect();
+    let ends: Vec<f64> = free(origin[0], origin[1]).iter().chain(free(east.0, east.1).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let k1 = block(ll[0].floor() + 1.2, ll[1]);
     assert!(k0 != k1);
-    let under = a.terrain_blocks_under(true);
+    let under = a.terrain_blocks_under();
     assert!(under.contains(&k0) && under.contains(&k1), "{under:?}");
     assert!(a.add_terrain(&terrain_block(ll[0], ll[1], 3)));
     assert!(a.add_terrain(&terrain_block(ll[0], ll[1] + 5.0, 3)));
@@ -87,7 +91,7 @@ fn terrain_blocks_under_and_drop_keep_what_edges_stand_on() {
     assert!(a.set_terrain_index(&idx));
     assert!(!a.set_terrain_index(b"TWI"));
     assert_eq!(a.take_terrain_wanted(), vec![k1], "k0 is installed, k1 is listed and not");
-    assert_eq!(a.terrain_blocks_under(true), vec![k1], "k0 is not listed in this index");
+    assert_eq!(a.terrain_blocks_under(), vec![k1], "k0 is not listed in this index");
 }
 
 /// Road tiles over the box of network points `(x0, y0)`-`(x1, y1)`: a road running north-south every
@@ -117,14 +121,19 @@ fn add_road_grid(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64, every: i3
 fn roads_charge_ground_track_and_stay_through_splits_and_loads() {
     // T-1929: 3 km at ground and 3 km at +1, then roads every ~92 m (200 units) land under both
     let mut a = api();
-    let ground: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
+    let o = a.from_lonlat(-73.985, 40.758);
+    let (ox, oy) = (o[0], o[1]);
+    let k = a.w.net.k_at(oy);
+    let ground: Vec<f64> = free(ox, oy).iter().chain(free(ox + 3000.0 * k, oy).iter()).copied().collect();
     assert_eq!(a.add_route(&ground, &[], 2, false), 0, "{}", a.issues());
-    let high = [0.0, 0.0, 0.0, -1000.0, 1.0, 0.0, 0.0, 3000.0, -1000.0, 1.0];
+    let kh = a.w.net.k_at(oy - 1000.0 * k);
+    let high = [0.0, 0.0, ox, oy - 1000.0 * k, 1.0, 0.0, 0.0, ox + 3000.0 * kh, oy - 1000.0 * k, 1.0];
     assert_eq!(a.add_route(&high, &[], 2, false), 0, "{}", a.issues());
     let before = a.blueprint_cost();
-    assert!((before - 3.0 * (37.5 + 75.0)).abs() < 1e-6, "{before}");
+    let want_before = 3.0 * (37.5 + 75.0);
+    assert!((before - want_before).abs() < want_before * 1e-6, "{before}");
     a.w.net.take_repriced();
-    add_road_grid(&mut a, -500.0, -1500.0, 3500.0, 1500.0, 200);
+    add_road_grid(&mut a, ox - 500.0 * k, oy - 1500.0 * k, ox + 3500.0 * k, oy + 1500.0 * k, 200);
     // T-2230: only edge prices changed, so no line's rows are read again; the crossings added tile
     // by tile are a whole pass's over every tile, to the bit; the viaduct keeps none
     assert!(!a.w.net.repriced());
@@ -148,17 +157,18 @@ fn roads_charge_ground_track_and_stay_through_splits_and_loads() {
     assert!(road.len() == 1 && road[0][5] == crossings && (road[0][6] - crossings * ROAD_CROSSING_COST).abs() < 1e-9, "{rows:?}");
     assert!((rows.chunks_exact(7).map(|r| r[6]).sum::<f64>() - after).abs() < 1e-6);
     // the tool's preview counts them on the ground and not on a viaduct
-    let more: Vec<f64> = free(0.0, 1000.0).iter().chain(free(2000.0, 1000.0).iter()).copied().collect();
+    let km = a.w.net.k_at(oy + 1000.0 * k);
+    let more: Vec<f64> = free(ox, oy + 1000.0 * k).iter().chain(free(ox + 2000.0 * km, oy + 1000.0 * k).iter()).copied().collect();
     let out = a.preview_route(&more, &[], 2, false);
     let g = a.preview_ground();
     assert!(out[0] == 1.0 && (20.0..=24.0).contains(&g[5]) && (g[6] - g[5] * ROAD_CROSSING_COST).abs() < 1e-9, "{g:?}");
-    assert!((out[1] - (2.0 * 37.5 + g[6])).abs() < 1e-6, "{:?}", &out[..5]);
-    let up = [0.0, 0.0, 0.0, 1000.0, 1.0, 0.0, 0.0, 2000.0, 1000.0, 1.0];
+    assert!((out[1] - (2.0 * 37.5 + g[6])).abs() < (2.0 * 37.5 + g[6]) * 1e-6, "{:?}", &out[..5]);
+    let up = [0.0, 0.0, ox, oy + 1000.0 * k, 1.0, 0.0, 0.0, ox + 2000.0 * k, oy + 1000.0 * k, 1.0];
     a.preview_route(&up, &[], 2, false);
     assert_eq!(a.preview_ground()[5], 0.0);
     // a station splitting the ground track keeps every crossing
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.node_level[a.w.net.edge_a[e as usize] as usize] == 0).unwrap();
-    assert_eq!(a.add_station(2, e, 1530.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, e, ox + 1530.0 * k, oy, 200, "Mid".into()), 0, "{}", a.issues());
     let split: f64 = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).map(|e| crate::track::roads::charge(a.w.net.edge_vert(e), a.w.net.edge_roads(e)).0).sum();
     assert_eq!(split, crossings);
     // constructing pays them; a save loaded keeps the tiles in force

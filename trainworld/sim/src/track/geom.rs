@@ -245,7 +245,7 @@ pub enum GeomIssue {
     RadiusTooSmall(usize),
     /// The ramp on this leg is longer than the leg (leg index, shortest ramp per level in m).
     RampTooShort(usize, u16),
-    /// A vertex level outside -3..+3.
+    /// A vertex level outside the levels its kind may use.
     LevelRange(usize),
 }
 
@@ -508,7 +508,7 @@ impl Ramps {
 
     /// A piece's ramps from its stored length per level (0: before T-3027) and its kind.
     pub fn of(ramp: u16, kind: TrackKind) -> Ramps {
-        let floor = kind.ramp_floor();
+        let floor = kind.spec().ramp_floor;
         if ramp == 0 {
             Ramps { per_level: RAMP_PER_LEVEL, floor: floor.min(RAMP_PER_LEVEL), old: true }
         } else {

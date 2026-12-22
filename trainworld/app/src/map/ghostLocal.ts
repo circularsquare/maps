@@ -5,6 +5,7 @@
 // where those ramps reach the far end or the route differs (map/trackDraw.ts `localAs`). Checks and price always
 // come from the worker.
 
+import { trackLook } from "../game/trackKinds";
 import type { PreviewAnswer } from "../workers/clockClient";
 import { lngLatToPack, packToLngLat } from "../game/coords";
 import { getWorldFrame } from "../game/cities";
@@ -92,8 +93,8 @@ export function facing(o: Leave, sx: number, sy: number, ex: number, ey: number)
 }
 
 /** What a laid ghost needs besides its ends: the drawing tool's settings as its route request gives them
- * (`routeReq`; `kind` as `set_route_kind`). */
-export interface TangentSpec { level: number; design: number; hsr: boolean; kind: number; tracks: number; spacing: number; tram: boolean }
+ * (`routeReq`; `kind` is the simulation id). */
+export interface TangentSpec { level: number; design: number; kind: number; tracks: number; spacing: number }
 
 /** The plane a ghost is laid in from the page's local units, and back; the world's projection. */
 export interface Plane { pack(lx: number, ly: number): { x: number; y: number }; local(x: number, y: number): [number, number]; merc: boolean }
@@ -131,7 +132,7 @@ function lay(code: Sim, o: Leave, ex: number, ey: number, ez: number, s: Tangent
   // the heading in the track model's plane: a step along `dir` a thousandth of the way, carried over
   const q = plane.pack(o.lx + dir[0] * span * 1e-3, o.ly + dir[1] * span * 1e-3);
   const th = Math.atan2(q.y - p0.y, q.x - p0.x);
-  const out = code.ghost_tangent(p0.x, p0.y, th, p1.x, p1.y, s.level, plane.merc, s.design, s.kind, s.hsr, s.tracks, s.spacing, o.startRows ?? noRows);
+  const out = code.ghost_tangent(p0.x, p0.y, th, p1.x, p1.y, s.level, plane.merc, s.design, s.kind, trackLook(s) === "hsr", s.tracks, s.spacing, o.startRows ?? noRows);
   if (out.length < 11) return null;
   const member = !!out[4], b = 6 + out[5], nv = out[b + 3];
   const verts = new Float64Array(nv * 4);
@@ -175,5 +176,6 @@ function lay(code: Sim, o: Leave, ex: number, ey: number, ez: number, s: Tangent
 
 /** A laid ghost's strokes: drawn from the sim's laid tracks (`ghost_tangent`). */
 export function laidStrokes(a: PreviewAnswer, s: TangentSpec) {
-  return strokesFromPreview(a.pts, !a.ok, a.speeds, true, undefined, a.lanes ?? (s.tracks === 1 ? 0 : 255), s.hsr, s.tram, !!a.member);
+  const look = trackLook(s);
+  return strokesFromPreview(a.pts, !a.ok, a.speeds, true, undefined, a.lanes ?? (s.tracks === 1 ? 0 : 255), look === "hsr", look === "tram", !!a.member);
 }

@@ -2,9 +2,10 @@
 //! limits and profiles per demand level; stop times, round trip, trains needed; the capacity pass;
 //! and the trips the renderer draws.
 //!
-//! Split into `service/{build,eras,lattice}.rs` (T-5111) plus `bends`, `check` and `tripkey`.
+//! Split into `service/{build,eras,lattice}.rs` (T-5111) plus `bends` and `tripkey`.
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 use super::capacity::Capacity;
 use super::derived::DEntry;
@@ -15,7 +16,6 @@ use super::params::*;
 use super::profile::{self, Hold, Profile};
 
 pub mod bends;
-pub mod check;
 pub mod tripkey;
 
 mod build;
@@ -84,9 +84,8 @@ pub struct Run {
     /// reversal is a run end's own turn, `Network::end_turns`, standing 0 s and holding no extra terminus).
     /// Not stops: the profile leaves them out of `arr`/`dep`.
     pub ends: Vec<(u32, f64, f64, bool)>,
-    /// T-5200: on a non-exact open line whose run leaves its starting terminus without a crossover
-    /// and passes back through that terminus on its opposite platform before the next stop,
-    /// `(node_idx, stop_s)` where the train also stops for `dwell` on the return pass.
+    /// Where the train stands again at its first stop for `dwell` (`Network::own_platform_again`), as
+    /// `(node_idx, stop_s)`.
     pub end_back: Option<(u32, f64)>,
     /// T-5543: the shunts it reverses in (`Network::shunts`), each the index into `segs` of its way back: it and the
     /// entry before run only the stretch next to their switch (`window`).
@@ -105,8 +104,8 @@ pub struct Run {
     pub prof: [Profile; SLOTS],
     /// T-3346 stage 2 (`timing`): per slot, the train-by-train variants of this run's timetable,
     /// at most `timing::MAX_VARS`; a trip's `var` k > 0 runs `vars[slot][k - 1]`. Empty where every
-    /// train runs `prof`.
-    pub vars: [Vec<Variant>; SLOTS],
+    /// train runs `prof`. Shared (`Arc`, T-7316) so `LineSvcs::make_mut` copies pointers, not variants.
+    pub vars: [Arc<Vec<Variant>>; SLOTS],
     /// Per slot, each weekday departure's `var` by its place in the day (`Dep`'s place), sorted by
     /// place; a place not listed runs `prof`.
     pub pattern: [Vec<(u32, u8)>; SLOTS],
@@ -233,11 +232,6 @@ pub struct LineSvc {
     /// both laps traverse in the same direction, used to space lap 1 half a headway after lap 0
     /// there. `None` for circles (no shared same-direction track) and open/one-way lines.
     pub loop_meet: Option<[f64; 2]>,
-    /// T-3931: per slot and run, whole headways more its trains stand at the end of that run, so
-    /// the one whose own timetable runs longest still makes its next departure there (headway lines,
-    /// `timing::own_ends`). In the round trip and each trip's length, never in the departure
-    /// pattern (a whole headway moves no departure). Derived, never saved.
-    pub end_wait: [[f64; 2]; SLOTS],
     pub trains: [u32; SLOTS],
     /// Per slot: capacity delay over the round trip.
     pub delay: [f64; SLOTS],
@@ -253,6 +247,7 @@ pub struct LineSvc {
     pub boat: super::ferry::Boat,
     /// T-5565: a bus line's bus size (Standard for any other line).
     pub bus_size: super::bus::BusSize,
+    pub brt: bool,
     /// T-3346 stage 2: the pattern the runs' variants were worked out for (`timing::retime`, as
     /// `Lattice::timing_key`); a trip takes one only while the line still runs it.
     pub timed: Option<TimingKey>,
@@ -477,13 +472,13 @@ impl LineSvc {
     }
     /// T-1067, T-4052: the most riders waiting at stop `k` of run `run`: a platform side's `WAITING_CAP` at a
     /// station or a port; at a bus line's stop, which has no platform, `BUS_STOP_WAITING`, or `BRT_STATION_WAITING`
-    /// at a BRT station.
+    /// for a BRT line at a BRT station.
     pub fn waiting_cap(&self, net: &Network, run: usize, k: usize) -> f64 {
         use super::boarding::{BRT_STATION_WAITING, BUS_STOP_WAITING, WAITING_CAP};
         let Some(plan) = self.bus.as_ref().filter(|_| !self.ferry) else { return WAITING_CAP };
         let n = plan.stops.len();
         let at = plan.stops.get(if run == 0 { k } else { n.wrapping_sub(1 + k) }).and_then(|s| s.station);
-        if at.is_some_and(|s| net.is_brt_station(s)) { BRT_STATION_WAITING } else { BUS_STOP_WAITING }
+        if self.brt && at.is_some_and(|s| net.is_brt_station(s)) { BRT_STATION_WAITING } else { BUS_STOP_WAITING }
     }
 }
 
@@ -497,6 +492,19 @@ impl LineSvc {
     pub fn stop_to_stop(&self, run: usize, level: usize) -> Vec<f64> {
         let p = &self.runs[run].prof[level];
         (0..p.arr.len()).map(|i| if i == 0 { 0.0 } else { p.arr[i] - p.dep[i - 1] }).collect()
+    }
+    /// T-7192: whether slot `lev` of line `l` is an eligible count-line own-end slot (judged only
+    /// by `timing::search_end_k`): unpaced, non-daily, non-mixed, sharing no merge with another
+    /// line, with at least 2 trains.
+    pub(crate) fn count_own_end_slot(&self, net: &Network, cap: &super::capacity::Capacity, l: usize, lev: usize) -> bool {
+        self.running && !self.is_loop() && !self.one_way && l < net.line_count()
+            && !net.auto_at(l, lev).is_some_and(|a| a > 0)
+            && net.line_trains[l].is_some()
+            && net.daily_of(l).is_none()
+            && net.line_pace_of(l as u32)[lev] <= 0.0
+            && net.mixed(l, lev).is_none()
+            && net.trains_at(l, lev) > 1
+            && !cap.shares_merge(net, l as u32)
     }
     /// Seconds a trip of this direction is drawn: run, then the closing stand.
     pub fn trip_len(&self, net: &Network, line: u32, run: usize, level: usize) -> f64 {
@@ -515,21 +523,43 @@ impl LineSvc {
             v => r.vars[level].get(v as usize - 1).map_or(&r.prof[level], |x| &x.prof),
         }
     }
+    /// T-7202: stored whole-gap overtake wait at run `r`'s end in slot `lev` (s), at the slot's
+    /// weekday rate (`Network::weekday_tph`); exactly 0.0 when none is stored or the rate is 0.
+    pub fn gaps_s(&self, net: &Network, l: usize, lev: usize, r: usize) -> f64 {
+        let Some([k0, k1]) = net.end_k_of(l)[lev] else { return 0.0 };
+        let k = [k0, k1][r];
+        if k == 0 {
+            return 0.0;
+        }
+        let tph = net.weekday_tph(l, lev);
+        if tph > 0.0 { k as f64 * (3600.0 / tph) } else { 0.0 }
+    }
+    /// T-7202: turnaround at run `r`'s end plus its stored overtake wait (s).
+    pub fn end_stand(&self, net: &Network, l: usize, lev: usize, r: usize) -> f64 {
+        self.close_stand(net, l as u32, r) + self.gaps_s(net, l, lev, r)
+    }
+    /// T-7202: trains of line `l` busy in slot `lev` at rate `tph` (trains/h) and round trip `trip`
+    /// (s), counting standing overtake-wait trains whole (`k`) and scaling the rest by `tph / 3600`.
+    /// With no stored gaps this is `tph * trip / 3600.0`.
+    pub fn busy_trains(&self, net: &Network, l: usize, lev: usize, trip: f64, tph: f64) -> f64 {
+        let k = net.end_k_of(l)[lev].map_or(0, |[a, b]| a + b);
+        if k == 0 {
+            return tph * trip / 3600.0;
+        }
+        let gap = if let Some(hw) = net.auto_at(l, lev).filter(|&a| a > 0) {
+            hw as f64
+        } else {
+            let n = net.trains_at(l, lev) as f64;
+            if (k as f64) < n { trip / n } else { 0.0 }
+        };
+        let run = (trip - k as f64 * gap).max(0.0);
+        tph * run / 3600.0 + k as f64
+    }
     /// `trip_len` for a trip with variant `var`: a train that ran its own timetable still takes
     /// its next departure as the slot's would, standing less at the end where it waited longer on
-    /// the way, down to `params::TURN_MIN_S` (T-3346 stage 2); with the end's `end_wait` on
-    /// (snapped to whole headways at the current rate so a stand kept slightly over by T-4442
-    /// never pushes a `var == 0` train past its next departure when `split == 0`).
+    /// the way, down to `params::TURN_MIN_S` (T-3346 stage 2); with the end's stored overtake wait on.
     pub fn trip_len_var(&self, net: &Network, line: u32, run: usize, level: usize, var: u8) -> f64 {
-        let mut ew = self.end_wait[level][run];
-        if ew > 0.0 {
-            let tph = net.line_tph.get(line as usize).map_or(0.0, |t| t[level] as f64);
-            if tph > 0.0 {
-                let hw = 3600.0 / tph;
-                ew = ((ew / hw + 1e-6).floor() * hw).min(ew);
-            }
-        }
-        let mean = self.trip_len(net, line, run, level) + ew;
+        let mean = self.trip_len(net, line, run, level) + self.gaps_s(net, line as usize, level, run);
         if var == 0 {
             return mean;
         }
@@ -541,9 +571,34 @@ impl LineSvc {
     pub fn stand_left(&self, t: &Trip) -> Option<f64> {
         Some(t.next? - t.draw - self.prof_of(t.run as usize, t.level as usize, t.var).duration)
     }
-    /// `round_trip_of` at slot `lev`, with its ends' `end_wait`.
-    pub fn round_trip_at(&self, lev: usize, a: f64, b: f64, stand: [f64; 2]) -> f64 {
-        self.round_trip_of(a, b, stand) + self.end_wait[lev][0] + self.end_wait[lev][1]
+    /// `round_trip_of` at slot `lev`, with its ends' stored whole-gap stand (`Network::line_end_k`):
+    /// on a headway slot, `base + k * kept_headway`; on a count slot with `k < N`,
+    /// `base * N / (N - k)`. With no gaps, returns `base` untouched.
+    pub fn round_trip_at(&self, net: &Network, l: usize, lev: usize, a: f64, b: f64, stand: [f64; 2]) -> f64 {
+        let base = self.round_trip_of(a, b, stand);
+        let Some([k0, k1]) = net.end_k_of(l)[lev] else { return base };
+        let k = k0 as f64 + k1 as f64;
+        if k == 0.0 {
+            return base;
+        }
+        if let Some(hw) = net.auto_at(l, lev).filter(|&a| a > 0) {
+            base + k * hw as f64
+        } else {
+            let n = net.trains_at(l, lev) as f64;
+            if k < n {
+                base * n / (n - k)
+            } else {
+                base
+            }
+        }
+    }
+    /// Re-solve `round_trip` for every worked slot from current profiles.
+    pub fn resolve(&mut self, net: &Network, l: usize) {
+        let stand = self.close_stands(net, l as u32);
+        for lev in net.slots() {
+            let (a, b) = (self.runs[0].prof[lev].duration, self.runs[1].prof[lev].duration);
+            self.round_trip[lev] = self.round_trip_at(net, l, lev, a, b, stand);
+        }
     }
     pub fn after(&self, r: usize) -> usize {
         if self.is_loop() { r } else { 1 - r }
@@ -614,7 +669,7 @@ impl LineSvc {
     }
     /// The round trip from each run's duration: a one-way loop's lap, twice a two-way loop's
     /// longer lap, or both runs and their turnarounds.
-    fn round_trip_of(&self, a: f64, b: f64, stand: [f64; 2]) -> f64 {
+    pub(crate) fn round_trip_of(&self, a: f64, b: f64, stand: [f64; 2]) -> f64 {
         if self.one_way { a + stand[0] } else if self.is_loop() { 2.0 * (a + stand[0]).max(b + stand[1]) } else { a + b + (stand[0] + stand[1]) }
     }
     /// Trains a round trip needs at `tph` each way; a two-way loop's count is even, the same each way.
@@ -655,6 +710,9 @@ pub struct Trip {
     /// `hand_over`); None when the train leaves service there (T-245: a selected train is
     /// followed onto its next trip).
     pub next: Option<f64>,
+    /// That departure's run, slot and variant, read only when `next` is set: both runs of a line can leave in the same
+    /// second, so the time alone doesn't name the trip (`takes`).
+    pub next_prof: (u8, u8, u8),
     /// T-3346 stage 2: the timetable variant it runs (`LineSvc::prof_of`), 0 for the slot's.
     /// Every reader takes it from here.
     pub var: u8,
@@ -663,6 +721,13 @@ pub struct Trip {
     /// T-4545: when its train is ready at the far end with that move undone (`end` before any move). `hand_over` pairs
     /// trains by it and by the unmoved departures, so a move never brings a train into service or sends one away.
     pub ready: f64,
+}
+
+impl Trip {
+    /// Whether this trip's train runs `t`, a trip of the same line and the same trip list, next (`hand_over`).
+    pub fn takes(&self, t: &Trip) -> bool {
+        self.next == Some(t.draw) && self.next_prof.0 == t.run
+    }
 }
 
 /// What `update` recomputed.
@@ -679,9 +744,61 @@ pub struct ServiceDirty {
     pub demand: Vec<u32>,
 }
 
+/// Shared list of line services (T-7237): read through indexing/iterators, written only through
+/// `make_mut` / `set_arc` so any held snapshot stays intact and a missed writer won't compile.
+#[derive(Clone, Debug, Default)]
+pub struct LineSvcs(Vec<Arc<LineSvc>>);
+
+impl LineSvcs {
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+    #[inline]
+    pub fn get(&self, i: usize) -> Option<&LineSvc> {
+        self.0.get(i).map(Arc::as_ref)
+    }
+    #[inline]
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &LineSvc> + DoubleEndedIterator {
+        self.0.iter().map(Arc::as_ref)
+    }
+    #[inline]
+    pub fn get_arc(&self, i: usize) -> Option<&Arc<LineSvc>> {
+        self.0.get(i)
+    }
+    #[inline]
+    pub fn make_mut(&mut self, i: usize) -> &mut LineSvc {
+        Arc::make_mut(&mut self.0[i])
+    }
+    #[inline]
+    pub fn set_arc(&mut self, i: usize, ls: Arc<LineSvc>) {
+        self.0[i] = ls;
+    }
+    pub fn resize_default(&mut self, len: usize) {
+        if len > self.0.len() {
+            let empty = Arc::new(LineSvc::default());
+            self.0.resize(len, empty);
+        } else {
+            self.0.truncate(len);
+        }
+    }
+}
+
+impl std::ops::Index<usize> for LineSvcs {
+    type Output = LineSvc;
+    #[inline]
+    fn index(&self, i: usize) -> &LineSvc {
+        &self.0[i]
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Service {
-    pub lines: Vec<LineSvc>,
+    pub lines: LineSvcs,
     pub cap: Capacity,
     /// Per line, the patterns it ran before recent changes, oldest first (T-206). Never saved:
     /// kept only while trains of an old pattern may still be drawn, then pruned.
@@ -746,6 +863,20 @@ pub struct Span {
 }
 
 impl Service {
+    /// What `before_edit` reads the old trains from here, beside `Network::line_tables`: the services and the moves. Every
+    /// field is named: a new one is kept (`RunSnap`) if an edit moves what the old trains read of it, else `_`.
+    #[deny(unused_variables)]
+    pub(crate) fn line_state(&self) -> (LineSvcs, Vec<Moves>) {
+        let Service {
+            lines, moves,
+            // an edit's train work leaves these to `note_changes` and the clock worker, so the reading sees them as they stand
+            eras: _, shifts: _, cal: _,
+            cap: _, pairs: _, changed: _, changed_all: _, kept_changed: _, kept_all: _, timing_memo: _, timing_keys: _,
+            spaced: _, timing_held: _, moved: _, spans: _, taken_spans: _, recut_only: _,
+        } = self;
+        (lines.clone(), moves.clone())
+    }
+
     /// T-4132: the next `timing::retime` works every line out again, as from a load.
     pub fn forget_timing(&mut self) {
         self.timing_keys.clear();
@@ -832,8 +963,11 @@ impl Service {
 
     /// Every line's local time again, after the time zone table changed (T-309).
     pub fn reshift(&mut self, net: &Network) {
-        for (l, ls) in self.lines.iter_mut().enumerate() {
-            ls.shift = if ls.ok { net.line_shift(l as u32) } else { 0.0 };
+        for l in 0..self.lines.len() {
+            let want = if self.lines[l].ok { net.line_shift(l as u32) } else { 0.0 };
+            if self.lines[l].shift != want {
+                self.lines.make_mut(l).shift = want;
+            }
         }
     }
 
@@ -1111,7 +1245,7 @@ impl Service {
                         let stand = ls.close_stand(net, l as u32, r).min(super::params::TURN_MIN_S);
                         (ready.max(draw + ls.prof_of(r, lev as usize, var).duration + stand), ready)
                     };
-                    out.push(Trip { row: lattice::row_of_place(place), line: l as u32, run: r as u8, level: lev, dep: d, draw, end, hw, next: None, var, moved: moved as f32, ready });
+                    out.push(Trip { row: lattice::row_of_place(place), line: l as u32, run: r as u8, level: lev, dep: d, draw, end, hw, next: None, next_prof: (0, 0, 0), var, moved: moved as f32, ready });
                 }
             }
             seg_start = seg_end;
@@ -1212,6 +1346,7 @@ impl Service {
             } else if let Some(w) = wait.pop_front() {
                 trips[w].end = t.draw;
                 trips[w].next = Some(t.draw);
+                trips[w].next_prof = (t.run, t.level, t.var);
             } else if !exempt_until.is_some_and(|until| time < until)
                 && caps.as_ref().is_some_and(|c| *count >= c[t.row][t.level as usize]) {
                 dropped[i] = true;

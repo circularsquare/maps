@@ -177,6 +177,13 @@ export function addSummary(s: number[], v: ArrayLike<number>) {
   for (const k of [1, 2, 3, 5, 10, 11, 12, 13]) s[k] += v[k] ?? 0;
 }
 
+/** A zone's period as one row of four numbers a purpose, `n` purposes in `PURPOSE_KEYS` order: trips, by rail, walking,
+ * no way. Work's come from its commutes' summary, the rest are its everyday layer's `kind_totals`, 0 for one it lacks. */
+export function purposeRows(commutes: ArrayLike<number>, kinds: ArrayLike<number> | undefined, n: number): number[] {
+  const rows = [...[1, 2, 3, 13].map((k) => commutes[k] ?? 0), ...Array.from(kinds ?? [])];
+  return Array.from({ length: 4 * n }, (_, i) => rows[i] ?? 0);
+}
+
 function solveBare(a: DemandApi, e: EverydayApi | null) {
   const f0 = new Float32Array(0), u0 = new Uint32Array(0);
   a.set_network(f0, u0, u0, f0, f0, f0);
@@ -189,12 +196,8 @@ function solveBare(a: DemandApi, e: EverydayApi | null) {
     const own = Array.from(a.summary(q)), s = own.slice();
     const v = e?.summary(q);
     if (v) addSummary(s, v);
-    const p = new Array(3 * keys.length).fill(0);
-    for (let k = 0; k < 3; k++) p[k] = own[1 + k] ?? 0;
-    const kt = e?.kind_totals(q);
-    if (kt) for (let k = 0; k < Math.min(kt.length, 3 * (keys.length - 1)); k++) p[3 + k] = kt[k];
     figures.summary.push(s);
-    figures.parts.push(p);
+    figures.parts.push(purposeRows(own, e?.kind_totals(q), keys.length));
   }
   return { a, e, figures };
 }

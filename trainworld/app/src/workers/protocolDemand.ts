@@ -1,7 +1,6 @@
 // The network as demand sees it (T-025 -> T-026) and re-exports of the demand worker protocol.
 
 import type { Level } from "../game/types";
-import type { FrameSpec } from "../game/frame";
 import type { FareArea } from "../game/fareCurve";
 
 /**
@@ -18,8 +17,6 @@ export interface NetworkSnapshot {
   /** increases with every snapshot; a newer one replaces an older one */
   version: number;
   city: string;
-  /** the frame the stations' x, y are in (T-125): the loaded game's */
-  frame: FrameSpec;
   stations: SnapshotStation[];
   lines: SnapshotLine[];
   /** The player's fare curve (game/fareCurve.ts): its first stretch as a base and rate, and its nodes. */
@@ -34,13 +31,13 @@ export interface SnapshotStation {
   /** the track model's node id; stable while the station exists */
   id: number;
   name: string;
-  /** world metres east and north of the frame's origin (the snapshot's `frame`, game/frame.ts) */
+  /** world Mercator metres */
   x: number;
   y: number;
   level: Level;
   /** platform length, m */
   platform: number;
-  /** its station complex among the snapshot's stations (T-161, game/complexes.ts with the
+  /** its station complex among the snapshot's stations (T-161, sim/src/track/complexes.rs with the
    * player's links): stations with the same number are one complex, and demand lets riders change
    * between any two of them on foot. Absent in snapshots made before T-161: no complexes. */
   complex?: number;
@@ -101,7 +98,7 @@ export interface SnapshotLine {
    * sim `ferry::Boat::cars`) */
   cars: number;
   /** T-1464, a bus line: per stop, the stretch of route whose homes walk to the route and ride
-   * from that stop, x, y flat in the snapshot's frame (empty at a station) */
+   * from that stop, x, y flat in world metres (empty at a station) */
   catches?: number[][];
   /** T-842: per period, run and stop (`[(period * 2 + run) * n + k]`, each run's stops in its
    * travel order), the share of the period's riders there with a train due within their tolerance

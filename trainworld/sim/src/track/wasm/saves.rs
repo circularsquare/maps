@@ -61,15 +61,29 @@ fn stop_every_pass(net: &mut Network, changed: &mut Vec<u32>) {
 /// save made before a way rule changed: legs that split and join again now run one way) through its
 /// same stops by a way that runs, as the single affected-line pass moves broken lines. A line
 /// with no such way is left as it was, broken. Adds the lines changed to `changed`.
-fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
-    for l in 0..net.line_count() as u32 {
-        let back_ok = net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.path.iter().all(|&p| net.dir_ok(p)));
-        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || (net.line_path(l).iter().all(|&p| net.dir_ok(p)) && back_ok) {
+fn reroute_against_ways(w: &mut TrackWorld, changed: &mut Vec<u32>) {
+    for l in 0..w.net.line_count() as u32 {
+        let net = &w.net;
+        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
+            continue;
+        }
+        let unbuilt_turn = |run_stops: &[u32], path: &[crate::track::net::PathEntry]| {
+            net.stop_reversals(run_stops, path).into_iter().any(|k| {
+                let p = path[k - 1];
+                !run_stops.contains(&net.path_nodes(p).1) && net.platform_turn(p) && !net.turn_point(p)
+            })
+        };
+        let own = net.line_run_stops(l);
+        let path_ok = net.line_path(l).iter().all(|&p| net.dir_ok(p)) && !unbuilt_turn(&own[0], net.line_path(l));
+        let back_ok = net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_none_or(|b| {
+            b.path.iter().all(|&p| net.dir_ok(p)) && !unbuilt_turn(&own[1], &b.path)
+        });
+        if path_ok && back_ok {
             continue;
         }
         let mut d = net.line_data(l).unwrap();
-        if crate::track::net::CycleInput::on_track(net, l, &mut d) {
-            if net.set_line(l, Some(d)).is_ok() {
+        if crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(w.was_built(l))) {
+            if w.net.set_line(l, Some(d)).is_ok() {
                 changed.push(l);
             }
         }
@@ -112,11 +126,37 @@ fn enters_passing_side(net: &Network, l: u32, path: &[crate::track::net::PathEnt
     false
 }
 
+/// Whether `new` runs on other tracks than `old` but over the same pieces, in the same order and directions.
+fn only_tracks_differ(old: &LineData, new: &LineData) -> bool {
+    fn paths(d: &LineData) -> [&[crate::track::net::PathEntry]; 2] {
+        [&d.path, d.back.as_ref().map_or(&[], |b| &b.path)]
+    }
+    let (old, new) = (paths(old), paths(new));
+    old != new && old.map(piece_dir_seq) == new.map(piece_dir_seq)
+}
+
+/// T-7403: the stops `outer_plat_ops` moves at every station with built passing tracks, for saves whose passing tracks
+/// were built after their lines. Returns the lines moved.
+fn move_off_through_tracks(w: &mut TrackWorld) -> Vec<u32> {
+    w.derive_pending();
+    let stations: Vec<u32> = (0..w.net.node_count() as u32).filter(|&n| w.net.station_passing_state(n) == 2).collect();
+    let mut moved = vec![];
+    for op in w.outer_plat_ops(&stations) {
+        let Op::Line { id, data: Some(d) } = op else { continue };
+        if w.net.line_data(id).is_some_and(|old| only_tracks_differ(&old, &d)) && w.net.set_line(id, Some(d)).is_ok() {
+            moved.push(id);
+        }
+    }
+    moved
+}
+
 /// T-7194: route rail lines in older saves again once on load when a stored path takes a passing
 /// stretch's side track without stopping on that piece, keeping the new route only where it visits
-/// the same pieces in the same order and directions.
-fn reroute_off_passing_sides(net: &mut Network, changed: &mut Vec<u32>) {
-    for l in 0..net.line_count() as u32 {
+/// the same pieces in the same order and directions. Returns the lines moved.
+fn reroute_off_passing_sides(w: &mut TrackWorld) -> Vec<u32> {
+    let mut changed = vec![];
+    for l in 0..w.net.line_count() as u32 {
+        let net = &w.net;
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_exact[l as usize] {
             continue;
         }
@@ -127,26 +167,19 @@ fn reroute_off_passing_sides(net: &mut Network, changed: &mut Vec<u32>) {
         }
         let old = net.line_data(l).unwrap();
         let mut d = old.clone();
-        if !crate::track::net::CycleInput::on_track(net, l, &mut d) {
+        if !crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(w.was_built(l))) {
             continue;
         }
-        let old_back = old.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
-        let new_back = d.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
-        if d.path == old.path && new_back == old_back {
-            continue;
-        }
-        if piece_dir_seq(&d.path) != piece_dir_seq(&old.path) || piece_dir_seq(new_back) != piece_dir_seq(old_back) {
-            continue;
-        }
-        if net.set_line(l, Some(d)).is_ok() {
+        if only_tracks_differ(&old, &d) && w.net.set_line(l, Some(d)).is_ok() {
             changed.push(l);
         }
     }
+    changed
 }
 
 /// T-6111 / T-6146 / T-6150: whether `path` steps between two opposite pieces at an unconverted node (2+ ports) on an
 /// Auto move that `connector(.., false)` now refuses (a hidden cross-rank, branch-single, or off-fan switch).
-pub(super) fn has_auto_off_track_step(net: &Network, path: &[crate::track::net::PathEntry]) -> bool {
+fn has_auto_off_track_step(net: &Network, path: &[crate::track::net::PathEntry]) -> bool {
     for w in path.windows(2) {
         let (e1, d1) = (crate::track::net::path_edge(w[0]), crate::track::net::path_dir(w[0]));
         let (e2, d2) = (crate::track::net::path_edge(w[1]), crate::track::net::path_dir(w[1]));
@@ -197,6 +230,20 @@ impl TrackApi {
         }
         lines
     }
+
+    /// Run a one-time load step that moves lines to other tracks, putting back any it left worse (`undo_worse`).
+    fn move_lines_once(&mut self, step: fn(&mut TrackWorld) -> Vec<u32>) {
+        let was = self.lines_before_repairs();
+        let moved = step(&mut self.w);
+        if moved.is_empty() {
+            return;
+        }
+        // Derive only (not `settle_net`), so neither moved nor unmoved lines re-route past the step's guard.
+        self.w.derive_pending();
+        if !self.undo_worse(&was, &moved).is_empty() {
+            self.w.derive_pending();
+        }
+    }
 }
 
 #[wasm_bindgen]
@@ -213,19 +260,23 @@ impl TrackApi {
         crate::progress::step("decoding the network");
         let level = std::mem::replace(&mut self.load_level, save::LEVEL);
         let (bytes, eras) = split_eras(bytes);
+        // One conversion path (`save::convert_frame`): legacy equirect/conic saves convert to Mercator before decoding.
+        let converted;
+        let bytes = if save::is_merc(bytes) {
+            bytes
+        } else {
+            let Ok(c) = save::convert_frame(bytes, FrameKind::Merc) else { return false };
+            converted = c;
+            &converted
+        };
         match save::decode_at(bytes, level) {
             Ok(mut net) => {
                 // saves made from a real network before T-1442 carry its untidy names
                 super::super::names::tidy_network(&mut net);
-                // T-3234: the masks in the save's frame, set before its one derive (set after it,
-                // they would derive and settle the whole network again)
+                // T-3234: set the masks before the one derive (set after it, they would derive and settle again)
                 let water = !self.rasters.is_empty() || self.world_water.is_some();
                 if water {
-                    let frame = net.frame();
-                    for r in &mut self.rasters {
-                        r.seen = pack_mask_in(frame, &r.mask, r.lon, r.lat);
-                    }
-                    net.set_water_mask(Box::new(self.mask_set_in(frame)));
+                    net.set_water_mask(Box::new(self.mask_set()));
                 } else {
                     std::mem::swap(&mut net.water_mask, &mut self.w.net.water_mask);
                 }
@@ -245,11 +296,6 @@ impl TrackApi {
                 self.mend = Default::default();
                 // T-3961: a save from before stations were anchors has its station nodes joined into anchors
                 self.w = TrackWorld::opened(net, level <= save::OLD_NODE_STATIONS);
-                let ran = if level < save::LOOPS_LEVEL || self.w.net.conns_old {
-                    self.running_before_repairs()
-                } else {
-                    Vec::new()
-                };
                 self.impact.clear();
                 self.touched.everything();
                 self.kept.everything();
@@ -284,7 +330,7 @@ impl TrackApi {
                 crate::progress::step("line repairs");
                 let was = self.lines_before_repairs();
                 let mut changed = vec![];
-                reroute_against_ways(&mut self.w.net, &mut changed);
+                reroute_against_ways(&mut self.w, &mut changed);
                 stop_every_pass(&mut self.w.net, &mut changed);
                 if !changed.is_empty() {
                     self.w.settle_net();
@@ -293,11 +339,11 @@ impl TrackApi {
                     // T-5420: only a line a repair moved has its runs joined again, each on its own so one
                     // that cannot be leaves the others joined; every other line with a stored return stays as
                     // saved (rule 2; a two-way line saved without a return gets the load fill).
-                    let mut joined = false;
+                    let mut plan = super::crossovers::Laid { load_repair: true, ..Default::default() };
                     for &l in &changed {
-                        joined |= self.write_cycle_runs(l, false, None);
+                        self.write_cycle_runs(l, false, &mut plan, &mut None);
                     }
-                    if joined {
+                    if !plan.ops.is_empty() {
                         self.w.settle_net();
                     }
                     let restored = self.undo_worse(&was, &changed);
@@ -320,11 +366,9 @@ impl TrackApi {
                     let broken = self.broken_by_joins(Network::settle_old_joins);
                     if !broken.is_empty() {
                         self.mend_old_cycles(false, &broken);
-                        link_broken.extend(broken);
-                        link_broken.sort_unstable();
-                        link_broken.dedup();
                     }
                 }
+                self.w.net.old_side_joins.clear();
                 if level < save::MEETING_JOINS_LEVEL {
                     self.w.net.meet_old_joins();
                 }
@@ -332,16 +376,17 @@ impl TrackApi {
                     self.w.net.pair_met_ends();
                 }
                 if level < save::THROUGH_TRACK_LEVEL {
-                    let was = self.lines_before_repairs();
-                    let mut moved = vec![];
-                    reroute_off_passing_sides(&mut self.w.net, &mut moved);
-                    if !moved.is_empty() {
-                        // Derive only (not `settle_net`), so neither moved nor unmoved lines re-route past the guard.
-                        self.w.derive_pending();
-                        if !self.undo_worse(&was, &moved).is_empty() {
-                            self.w.derive_pending();
-                        }
-                    }
+                    self.move_lines_once(reroute_off_passing_sides);
+                }
+                // (after the step above, so the lines passing through are on the through track already)
+                if level < save::LOCALS_OUT_LEVEL {
+                    self.move_lines_once(move_off_through_tracks);
+                }
+                if level < save::BUS_STATIONS_LEVEL {
+                    crate::track::bus::keep_hand_stops(&mut self.w.net);
+                }
+                if self.w.net.link_split_pairs() {
+                    self.w.derive_pending();
                 }
                 self.w.rebuild_service();
                 crate::progress::step("trains and stops");
@@ -382,7 +427,7 @@ impl TrackApi {
                         self.w.svc.shifts.clear();
                     }
                 }
-                self.record_stopped(ran, &link_broken);
+                self.w.load_built = None;
                 true
             }
             Err(_) => false,
@@ -390,13 +435,10 @@ impl TrackApi {
     }
 
     /// [kind, id, value] triples in display order. Kind 5 uses a station node, all others a line.
-    /// Kind 1 is reserved for growth in per mille.
+    /// Kind 0, the lines that stopped, is the app's (`stoppedOnLoad`); kind 1 is reserved for growth in per mille.
     pub fn load_changes(&self) -> Vec<u32> {
         let m = &self.mend;
         let mut out = Vec::new();
-        for &(line, _) in &m.stopped {
-            out.extend([0, line, 0]);
-        }
         for &line in &m.laid {
             out.extend([4, line, 0]);
         }
@@ -411,14 +453,6 @@ impl TrackApi {
     /// The lines the last load's one-time cycle mend mended (a save from before full cycles).
     pub fn load_mended(&self) -> Vec<u32> {
         self.mend.mended.clone()
-    }
-    /// The lines that ran in the last load's save but that its mend could not give a full cycle: they stop.
-    pub fn load_stopped(&self) -> Vec<u32> {
-        self.mend.stopped.iter().filter(|x| matches!(x.1, Some(Issue::NoWayBack { .. } | Issue::NoLapBack { .. }))).map(|x| x.0).collect()
-    }
-    /// T-6111: the lines that used a hidden cross-track link on an old save and could not be given crossovers on load.
-    pub fn load_stopped_links(&self) -> Vec<u32> {
-        self.mend.stopped_links.clone()
     }
     /// The save's bytes in another frame (`frame_kind` numbers), see `save::convert_frame`. Empty if
     /// the bytes are not a save.

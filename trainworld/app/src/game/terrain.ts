@@ -12,7 +12,7 @@ export const TERRAIN_NAMES = lazyTexts(["terrain.flat", "terrain.hills", "terrai
 /** what each class adds to the level's multiplier (sim `TERRAIN_SURCHARGE`, T-1890) */
 export const TERRAIN_SURCHARGES = [0, 0.5, 1.2, 3] as const;
 /** what water adds to track's multiplier at any level (sim `WATER_SURCHARGE`) */
-export const WATER_SURCHARGE = 2.5;
+export { WATER_SURCHARGE } from "./trackSpecs";
 export const TERRAIN_COLOURS = ["#d8d4c8", "#d9c08a", "#c99a5b", "#a8703e"] as const;
 
 /** T-2890: a terrain hex's width across its flats, in world widths on the mercator plane (sim

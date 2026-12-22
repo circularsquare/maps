@@ -333,6 +333,14 @@ class SharedRules(Rooted):
             self.assertTrue(wl.verdict(f"{at} {sub} mine", "mine")["gemini"], sub)
             for cmd, tree in ((f"{at} {sub} other", "mine"), (f"{at} {sub} mine", None), (f"{at} {sub} mine --force", "mine")):
                 self.assertFalse(wl.verdict(cmd, tree)["gemini"], cmd)
+        for ok in (f"{at} continue mine --take-deleted trainworld/sim/copy.rs",
+                   f"{at} continue mine --take-deleted trainworld/sim/a.rs --take-deleted trainworld/checks/b.mjs"):
+            self.assertTrue(wl.verdict(ok, "mine")["gemini"], ok)
+        for bad, tree in ((f"{at} continue mine --take-deleted", "mine"),
+                          (f"{at} continue mine --take-deleted ../x", "mine"),
+                          (f"{at} continue other --take-deleted trainworld/sim/a.rs", "mine"),
+                          (f"{at} rebase mine --take-deleted trainworld/sim/a.rs", "mine")):
+            self.assertFalse(wl.verdict(bad, tree)["gemini"], bad)
         for sub in ("finish", "remove", "new", "park", "land"):
             self.assertFalse(wl.verdict(f"{at} {sub} mine", "mine")["gemini"], sub)
         self.assertEqual(wl.verdict("node trainworld/checks/line-limit.mjs", "mine"), {"gemini": True, "claude": True})
@@ -441,6 +449,15 @@ class SharedRules(Rooted):
                     "timeout 60s python -S trainworld/tools/x.py", "cd .."):   # wrapper words Claude Code may drop
             self.assertIsNotNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
         self.assertIsNone(wl.claude_refusal(f"timeout 60 git apply -3 {patch}", deny, "mine"))
+
+    def test_delete_own_additions(self):
+        delete = "node trainworld/checks/agent-tree.mjs delete"
+        for prompt in (gemini_agent.PROMPT, claude_agent.PROMPT):
+            self.assertIn("git rm trainworld/<file>", prompt)
+            self.assertIn(delete + " {tree_name} trainworld/<file>", prompt)
+        self.assertEqual(wl.verdict(delete + " mine trainworld/a trainworld/b", "mine"), {"gemini": True, "claude": True})
+        for args in ("other trainworld/x", "mine", "mine trainworld/../x", "mine C:/trainworld/x"):
+            self.assertFalse(wl.verdict(f"{delete} {args}", "mine")["gemini"])
 
     def test_worker_hold_and_restore_across_runners(self):
         hold = 'powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Timeout 0'
@@ -630,10 +647,10 @@ class BriefCommands(Rooted):
                 words = cmd.split()
                 self.assertTrue(any(wl._codex_rule(words[:i], "allow") in rules for i in range(1, len(words) + 1)), cmd)
 
-    def build(self, ids="none", kind="tooling"):
+    def build(self, kind="tooling"):
         root = twpaths.main()
         Path(root, "TASKS.md").write_text("- T-1 [ ] Do a thing\n", encoding="utf-8")
-        a = argparse.Namespace(task="T-1", kind=kind, model="opus", tree="t1", port=6123, ids=ids,
+        a = argparse.Namespace(task="T-1", kind=kind, model="opus", tree="t1",
                                decisions=None, invariant=False, todo=None)
         return brief.build(a, str(root))
 
@@ -661,15 +678,16 @@ class BriefCommands(Rooted):
                 self.assertTrue(wl.agy_ok(cmd, **g), cmd)
 
     def test_every_command_the_brief_gives_is_allowed(self):
-        for ids in ("none", "T-2"):
-            text = self.build(ids)
-            cmds = re.findall(r"(?:\bpython|\bnode|venv/Scripts/python\.exe) trainworld/[\w/.-]+\.(?:py|mjs)"
-                              r"(?: continue [\w.-]+| \d+)?", text)
-            self.assertTrue(cmds)
-            for cmd in cmds:
-                self.assertEqual(wl.verdict(cmd, "t1"), {"gemini": True, "claude": True}, cmd)
-            self.assertNotIn("tasks.py", text.replace("Don't run tasks.py", ""))
-            self.assertIn("If a command you need is refused, please don't work around it", text)
+        self.assertIn("brief.py", wl.REFUSED_SCRIPTS)
+        self.assertFalse(any(wl.verdict("venv/Scripts/python.exe trainworld/tools/brief.py T-1", "t1").values()))
+        text = self.build()
+        cmds = re.findall(r"(?:\bpython|\bnode|venv/Scripts/python\.exe) trainworld/[\w/.-]+\.(?:py|mjs)"
+                          r"(?: continue [\w.-]+| \d+)?", text)
+        self.assertTrue(cmds)
+        for cmd in cmds:
+            self.assertEqual(wl.verdict(cmd, "t1"), {"gemini": True, "claude": True}, cmd)
+        self.assertNotIn("tasks.py", text.replace("Don't run tasks.py", ""))
+        self.assertIn("If a command you need is refused, please don't work around it", text)
 
     def test_the_gates_run_with_every_option(self):
         cmd = "node trainworld/checks/gates.mjs --change delete --deletes trainworld/notes/T-1.md"

@@ -18,11 +18,11 @@ pub(super) const DETOUR_TIME_S: f64 = 120.0;
 /// One stop-to-stop hop of a live run path.
 pub(in crate::track::wasm) type RunHop = (u32, u32, Vec<PathEntry>);
 
-fn split_run_hops(net: &Network, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<RunHop> {
+fn split_run_hops(net: &Network, stops: &[u32], own: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<RunHop> {
     if stops.len() < 2 || path.is_empty() {
         return vec![];
     }
-    let sn = net.stop_nodes_for(path, stops);
+    let sn = net.stop_nodes_for(path, own);
     let turns = net.stop_turns(&sn, path);
     let Some((at, stopped)) = net.match_run(&sn.nodes, stops, &turns, rules, path) else {
         return vec![];
@@ -70,10 +70,11 @@ impl TrackApi {
         let Some(d) = net.line_data(id) else { return out };
         let rules = net.line_rules(id);
         let fwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 0);
-        out.extend(split_run_hops(net, &fwd, &d.path, rules));
+        let own = net.line_run_stops(id);
+        out.extend(split_run_hops(net, &fwd, &own[0], &d.path, rules));
         if !(closed(&d.stops) && d.one_way) {
             if let Some((back_stops, back_path)) = net.back_run(id) {
-                out.extend(split_run_hops(net, &back_stops, &back_path, rules.for_run(1)));
+                out.extend(split_run_hops(net, &back_stops, &own[1], &back_path, rules.for_run(1)));
             }
         }
         out
@@ -91,11 +92,13 @@ impl TrackApi {
         if !self.snapshot_line_hops(id).iter().any(|h| !before_hops.contains(h) && hop_on_multi_track(net, h)) {
             return;
         }
-        let Some(inp) = CycleInput::line(net, id) else { return };
+        let Some(inp) = CycleInput::line(net, id, crate::track::net::View::Quickest) else { return };
         let Some(now) = net.route_cycle(&inp.runs()) else { return };
         let Some(best) = net.propose_cycle(&inp.runs(), &mut Candidates::default()).filter(|p| !p.laid.is_empty()) else { return };
         let len = |c: &Cycle| c.runs.iter().flatten().map(|&p| net.entry_len(p)).sum::<f64>();
-        if !is_detour(len(&now), now.cost_s, len(&best.cycle), best.cycle.cost_s) {
+        // (the search's own cost holds its platform leans, which no rider saves; track not laid yet has no other price)
+        let Some(now_s) = net.cycle_cost(&inp.runs(), &now.runs) else { return };
+        if !is_detour(len(&now), now_s, len(&best.cycle), best.cycle.cost_s) {
             return;
         }
         let via_xys = d.vias.iter().map(|v| net.edge_ok(v.piece).then(|| net.via_xy(v))).collect();
@@ -109,8 +112,8 @@ impl TrackApi {
             self.w.net.fit_kind(lid, &mut ld);
             self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()
         });
-        let after = verified.as_ref().and_then(|_| CycleInput::line(&self.w.net, id)).and_then(|inp| self.w.net.route_cycle(&inp.runs()));
-        let saved_s = after.map_or(0.0, |a| now.cost_s - a.cost_s);
+        let after = verified.as_ref().and_then(|_| CycleInput::line(&self.w.net, id, crate::track::net::View::Quickest)).and_then(|inp| self.w.net.cycle_cost(&inp.runs(), &self.w.net.route_cycle(&inp.runs())?.runs));
+        let saved_s = after.map_or(0.0, |after_s| now_s - after_s);
         let price: f64 = laid.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
         if let Some(inv) = verified {
             self.w.unsketch(inv);

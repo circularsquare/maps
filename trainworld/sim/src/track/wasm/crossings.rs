@@ -1,10 +1,9 @@
-//! Add a track (T-4024) and doubling up (T-708, kept for the tests' old quad).
+//! Add a track (T-4024).
 
 use super::*;
 use crate::track::addtrack::{added_track_way, Addition, Laying, NewTrack};
 use crate::track::ends::MEET_M;
 use crate::track::lateral::{ramp_lens, Shape, TrackEase};
-use crate::track::tracks::MAX_TRACKS;
 
 /// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, lines moved),
 /// each picked segment's piece ids and outcome (`None` when it takes a track, `Some(issue)` when skipped).
@@ -155,7 +154,7 @@ impl TrackApi {
         let net = &self.w.net;
         let mut out: Vec<(Vec<(u32, bool)>, Vec<u32>)> = vec![];
         for &e in edges {
-            if !net.edge_ok(e) || out.iter().any(|s| s.0.iter().any(|r| r.0 == e)) {
+            if !net.edge_ok(e) || net.edge_recs[e as usize].is_crossover() || out.iter().any(|s| s.0.iter().any(|r| r.0 == e)) {
                 continue;
             }
             out.push(net.track_segment(e));
@@ -171,14 +170,21 @@ impl TrackApi {
         let total = segs.len();
         if total == 0 {
             let edge = edges.iter().copied().find(|&e| self.w.net.edge_ok(e)).ok_or(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(0) })?;
+            self.w.net.can_add_track(edge)?;
             return Err(Issue::AddTrack { edge, why: "NoFit" });
         }
         // Carry the side across shared end nodes where the two segments run through (opposite port sides);
         // segments not reached start their own walk from the heading rule.
-        let first = segs[0].0[0].0;
+        let (first, first_rev) = segs[0].0[0];
         let left = match side {
             0 => self.roomier_left(first),
-            s => s > 0,
+            s => {
+                let l = s > 0;
+                match edges.first().copied().filter(|&e| self.w.net.edge_ok(e) && self.w.net.edge_recs[e as usize].is_crossover()) {
+                    Some(pick0) => l == (self.same_way(pick0, first) != first_rev),
+                    None => l,
+                }
+            }
         };
         let port_side = |node: u32, c: u32| -> Option<u8> {
             let p = self.w.net.ports_at(node);
@@ -551,12 +557,11 @@ impl TrackApi {
         let pt0 = &net.node_ports[n0 as usize];
         for &c in pt0.ends() {
             let (p, w0) = (c >> 1, (c & 1) as usize);
-            if !net.edge_ok(p)
+            if net.can_add_track(p).is_err()
                 || net.end_node(p, 1 - w0 as u32) != n1
                 || net.edge_kind[p as usize] != want_kind
                 || !net.platforms_on(p, 0.0).is_empty()
                 || net.host_run(p).is_some()
-                || (net.edge_tracks[p as usize] as usize) >= MAX_TRACKS
             {
                 continue;
             }
@@ -687,47 +692,6 @@ impl TrackApi {
 /// T-4024: how far the bar's Add a track looks for other track beside a segment, m.
 const ROOM_REACH_M: f64 = 40.0;
 
-#[cfg(test)]
-impl TrackApi {
-    // ---- doubling up (T-708): Add a track replaced it in the game (T-4024); the tests build old quad with it
-
-    /// Double up: an express pair beside double track, as blueprint, making it quad. One undoable
-    /// edit. The rules are in docs/track-and-service.md 6.1 ("Doubling up").
-    /// No crossovers go in (T-1688): the player places crossing track where it is wanted.
-    pub fn double_up(&mut self, edge: u32) -> u32 {
-        let (op, nn, ne) = match self.double_up_op(edge) {
-            Ok(v) => v,
-            Err(i) => return self.refuse(i),
-        };
-        let r = self.run(op);
-        if r != 0 {
-            self.release(&nn, &ne);
-        }
-        r
-    }
-
-    /// What `double_up` would add to the blueprint, US$M, or -1 when it would be refused
-    /// (`issue_kinds()` says why).
-    pub fn preview_double_up(&mut self, edge: u32) -> f64 {
-        let (op, nn, ne) = match self.double_up_op(edge) {
-            Ok(v) => v,
-            Err(i) => {
-                self.refuse(i);
-                return -1.0;
-            }
-        };
-        let r = self.w.trial(op);
-        self.release(&nn, &ne);
-        let cost = r.as_ref().map_or(-1.0, |r| r.cost_after - r.cost_before);
-        self.done(r.map(|mut r| {
-            r.dirty = Default::default();
-            r
-        }));
-        self.last = None;
-        cost
-    }
-}
-
 #[wasm_bindgen]
 impl TrackApi {
     /// T-3949: the pieces in a bundle, as threes: edge, bundle id, slot. Read with every state, so no geometry: the
@@ -741,180 +705,6 @@ impl TrackApi {
     }
 }
 
-#[cfg(test)]
-impl TrackApi {
-    /// The double-up edit on the left of the piece's own direction, else on its right where the
-    /// left is refused; the left's problems when both are.
-    ///
-    /// T-1678: the run stops short of a piece with a curve too tight for the pair beside it on
-    /// that side, a side that needs no such stop first; the selected piece having one refuses.
-    pub(super) fn double_up_op(&mut self, edge: u32) -> Result<(Op, Vec<u32>, Vec<u32>), Issue> {
-        self.double_up_try(edge, |a, op| a.w.trial(op.clone()).map(|_| ())).map(|(op, nn, ne, _)| (op, nn, ne))
-    }
-
-    /// `double_up_op`'s edits in the order it tries them, the first that `fits` takes, and the run's pieces it covers.
-    fn double_up_try(&mut self, edge: u32, mut fits: impl FnMut(&mut Self, &Op) -> Result<(), Vec<Issue>>) -> Result<(Op, Vec<u32>, Vec<u32>, Vec<u32>), Issue> {
-        let (full_run, full_nodes) = self.double_run(edge)?;
-        let at = full_run.iter().position(|r| r.0 == edge).unwrap_or(0);
-        let mut first_err = None;
-        for trim in [false, true] {
-            for side in [1.0, -1.0] {
-                let mut tight = vec![];
-                let (mut run, mut nodes) = (&full_run[..], &full_nodes[..]);
-                let (mut op, mut nn, mut ne) = self.double_side(run, nodes, side, &mut tight)?;
-                if tight.is_empty() == trim {
-                    self.release(&nn, &ne); // the first round tries whole runs, the second the rest
-                    continue;
-                }
-                if trim {
-                    self.release(&nn, &ne);
-                    if let Some(&(_, j)) = tight.iter().find(|t| t.0 == at) {
-                        first_err.get_or_insert(vec![Issue::Geom { edge, issue: GeomIssue::RadiusTooSmall(j) }]);
-                        continue;
-                    }
-                    let lo = tight.iter().map(|t| t.0).filter(|&t| t < at).max().map_or(0, |t| t + 1);
-                    let hi = tight.iter().map(|t| t.0).filter(|&t| t > at).min().unwrap_or(full_run.len());
-                    (run, nodes) = (&full_run[lo..hi], &full_nodes[lo..=hi]);
-                    (op, nn, ne) = self.double_side(run, nodes, side, &mut vec![])?;
-                }
-                match fits(self, &op) {
-                    Ok(()) => return Ok((op, nn, ne, run.iter().map(|r| r.0).collect())),
-                    Err(e) => {
-                        self.release(&nn, &ne);
-                        first_err.get_or_insert(e);
-                    }
-                }
-            }
-        }
-        // the left's own issues, through `refuse`'s single slot: the first stands for them all
-        let mut e = first_err.unwrap_or_default();
-        Err(if e.is_empty() { Issue::NoSuchEdge { edge } } else { e.swap_remove(0) })
-    }
-
-    /// The run a double-up covers: the pieces in order (edge, and whether it runs b to a) and the
-    /// nodes from end to end, starting from `edge`'s a end. It carries on through plain joints and
-    /// stations into double track, and stops at a junction, a track end, other track counts or track that has a pair beside it already.
-    pub(super) fn double_run(&self, edge: u32) -> Result<(Vec<(u32, bool)>, Vec<u32>), Issue> {
-        let net = &self.w.net;
-        if !net.edge_ok(edge) {
-            return Err(Issue::NoSuchEdge { edge });
-        }
-        if net.edge_tracks[edge as usize] != 2 {
-            return Err(Issue::Tracks { edge });
-        }
-        let kind = pair_kind(net.edge_kind[edge as usize]);
-        // T-3949: a pair in its bundle beside its middle
-        let doubled = |e: u32| self.pair_beside(e, net.edge_len[e as usize] / 2.0).is_some();
-        if doubled(edge) {
-            return Err(Issue::Alongside { edge });
-        }
-        let mut run = vec![(edge, false)];
-        let mut nodes = vec![net.edge_a[edge as usize], net.edge_b[edge as usize]];
-        // `back`: walking out of the a end, so pieces go in at the front
-        for back in [false, true] {
-            loop {
-                let (node, from) = if back { (nodes[0], run[0].0) } else { (*nodes.last().unwrap(), run.last().unwrap().0) };
-                let p = &net.ports_at(node);
-                if p.n != 2 || p.side[0] == p.side[1] {
-                    break;
-                }
-                let Some(&c) = p.ends().iter().find(|&&c| c >> 1 != from) else { break };
-                let e = c >> 1;
-                if run.iter().any(|r| r.0 == e) || net.edge_tracks[e as usize] != 2 || pair_kind(net.edge_kind[e as usize]) != kind || doubled(e) {
-                    break;
-                }
-                // c & 1 is the end of e at `node`: walking forward, e runs a to b when that is its a
-                let far = net.end_node(e, 1 - (c & 1));
-                if back {
-                    run.insert(0, (e, c & 1 == 0));
-                    nodes.insert(0, far);
-                } else {
-                    run.push((e, c & 1 == 1));
-                    nodes.push(far);
-                }
-            }
-        }
-        Ok((run, nodes))
-    }
-
-    /// `double_up_op` on one side: 1 left of the run's direction, -1 right. `tight` gets each
-    /// piece whose pair has a curve under the minimum radius, with that corner's index.
-    pub(super) fn double_side(&mut self, run: &[(u32, bool)], nodes: &[u32], side: f64, tight: &mut Vec<(usize, usize)>) -> Result<(Op, Vec<u32>, Vec<u32>), Issue> {
-        let scaled = self.w.net.frame().scaled();
-        let outer_m = outer_offset_at(2, self.route_pitch);
-        let offset = beside::pair_gap(self.route_pitch, outer_m, outer_m);
-        let shapes: Vec<Vec<Pi>> = run
-            .iter()
-            .map(|&(e, rev)| {
-                let mut d = self.editable(e).expect("a live edge");
-                if rev {
-                    d.pis.reverse();
-                    std::mem::swap(&mut d.a, &mut d.b);
-                }
-                vertices_of(&self.w.net, &d, &[])
-            })
-            .collect();
-        let last = nodes.len() - 1;
-        let (mut ops, mut nn, mut ne) = (vec![], vec![], vec![]);
-        // each node's partner on the express pair: None at a junction end, where it swings in
-        let mut beside: Vec<Option<(u32, f64, f64)>> = vec![];
-        for (i, &n) in nodes.iter().enumerate() {
-            let net = &self.w.net;
-            let ni = n as usize;
-            if i == last && n == nodes[0] {
-                beside.push(beside[0]); // a ring: back where it started
-                continue;
-            }
-            let end = i == 0 || i == last;
-            let ports = net.port_count(ni as u32);
-            if end && ports >= 3 {
-                beside.push(None);
-                continue;
-            }
-            let (x, y) = if i < last { express_end(&shapes[i], 0, side, offset, scaled) } else { express_end(&shapes[i - 1], 1, side, offset, scaled) };
-            if end {
-                if let Some(m) = loose_near(net, n, x, y) {
-                    beside.push(Some((m, net.node_x[m as usize], net.node_y[m as usize])));
-                    continue;
-                }
-            }
-            let m = self.w.net.alloc_node();
-            nn.push(m);
-            ops.push(Op::Node { id: m, data: Some(NodeData { x, y, level: self.w.net.node_level[ni], flying: false }) });
-            beside.push(Some((m, x, y)));
-        }
-        // T-3949: the run and its new pair are one bundle; carrying on a loose pair beside an end, that pair's
-        let met = [beside[0], beside[last]].into_iter().flatten().map(|o| end_bundle(&self.w.net, o.0)).find(|b| b.is_some());
-        let pair = match met {
-            Some(b) => [Bundle { id: b.id, slot: 1 - b.slot.min(1) }, b],
-            None => {
-                let id = self.w.net.new_bundle();
-                [Bundle { id, slot: 0 }, Bundle { id, slot: 1 }]
-            }
-        };
-        for &(e, _) in run {
-            if let Some(d) = self.w.net.edge_data(e).filter(|d| d.bundle != pair[0]) {
-                ops.push(Op::Edge { id: e, data: Some(EdgeData { bundle: pair[0], ..d }) });
-            }
-        }
-        for (i, verts) in shapes.iter().enumerate() {
-            let (a, b) = (beside[i], beside[i + 1]);
-            let Some((ex, _, _)) = express_verts(verts, 1, verts.len() - 2, scaled, side, offset, MIN_RADIUS, a.map(|o| (o.1, o.2, false)), b.map(|o| (o.1, o.2, false))) else {
-                self.release(&nn, &ne);
-                return Err(Issue::Geom { edge: run[i].0, issue: GeomIssue::ZeroLeg(0) });
-            };
-            if let Some(j) = geom::fit_in(&ex, scaled).issues.iter().find_map(|g| if let GeomIssue::RadiusTooSmall(j) = g { Some(*j) } else { None }) {
-                tight.push((i, j));
-            }
-            let id = self.w.net.alloc_edge();
-            ne.push(id);
-            let (na, nb) = (a.map_or(nodes[i], |o| o.0), b.map_or(nodes[i + 1], |o| o.0));
-            ops.extend(Op::lay(id, EdgeData { a: na, b: nb, tracks: Tracks::new(2), pis: ex[1..ex.len() - 1].to_vec(), built: false, off: false, thru: vec![], kind: pair_kind(self.w.net.edge_kind[run[i].0 as usize]), sep: false, day: 0, limit: 0, ramp: 0, bundle: pair[1] }));
-        }
-        Ok((Op::Batch(ops), nn, ne))
-    }
-}
-
 #[wasm_bindgen]
 impl TrackApi {
     /// Edges of high-speed track (T-817).
@@ -922,13 +712,6 @@ impl TrackApi {
         let net = &self.w.net;
         (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_hsr(e)).collect()
     }
-}
-
-/// The kind of the express pair beside a piece of `kind` (T-3166): its own, except street tram
-/// track, whose pair is off-street tram track. A run covers pieces of one such kind.
-#[cfg(test)]
-fn pair_kind(kind: TrackKind) -> TrackKind {
-    if kind == TrackKind::StreetTram { TrackKind::Tram } else { kind }
 }
 
 impl TrackApi {

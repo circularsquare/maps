@@ -30,6 +30,7 @@ impl IntercityApi {
             fare_zones: Default::default(),
             fare_per_km: 0.,
             fare_curve: vec![],
+            fare_limit: None,
             zone_fx: vec![],
             complex_in: vec![],
             ups_in: vec![],
@@ -44,7 +45,6 @@ impl IntercityApi {
             pier_in: (vec![], vec![]),
             tram_in: vec![],
             chunk: 0.,
-            far_chunks: true,
             served_comp: vec![],
             st_pat: StPattern::default(),
             win: vec![],
@@ -113,12 +113,12 @@ impl IntercityApi {
         let c_home = |ci: usize| {
             let cp = &self.cpairs[ci];
             let h = m.commutes[cp.c as usize].0 as usize;
-            (h, home_of(h, cp.ride))
+            (h, home_of(h, cp.trip.ride))
         };
         let e_home = |ei: usize| {
             let ep = &self.epairs[ei];
             let h = self.epair_zones(ep).0;
-            (h, home_of(h, ep.ride))
+            (h, home_of(h, ep.trip.ride))
         };
         // the stations whose route costs a zone's pairs read: its own access list for each kind of
         // pair ending there (a swapped pair's home list)
@@ -142,7 +142,7 @@ impl IntercityApi {
             for &ci in cs(z) {
                 let ci = ci as usize;
                 if c_swapped(ci) {
-                    let r = self.cpairs[ci].ride;
+                    let r = self.cpairs[ci].trip.ride;
                     ride |= r;
                     walk |= !r;
                 } else {
@@ -152,7 +152,7 @@ impl IntercityApi {
             for &ei in es(z) {
                 let ei = ei as usize;
                 if e_swapped(ei) {
-                    let r = self.epairs[ei].ride;
+                    let r = self.epairs[ei].trip.ride;
                     ride |= r;
                     walk |= !r;
                 } else {
@@ -556,9 +556,9 @@ impl IntercityApi {
                     let wc = zcol[w] as usize;
                     let swap = c_swapped(ci);
                     let (out, ret) = (n as f64 * TO_WORK[q] as f64, n as f64 * TO_HOME[q] as f64);
-                    let th = p.soften(pc.band_unsoftened(cp.band as usize), cp.car);
+                    let th = cp.trip.theta(&pc);
                     let (rail_c, sum) = if swap {
-                        let hcols = if cp.ride { hc_ride.get_or_insert_with(|| cols(home, false)) } else { hc_walk.get_or_insert_with(|| cols(home, false)) };
+                        let hcols = if cp.trip.ride { hc_ride.get_or_insert_with(|| cols(home, false)) } else { hc_walk.get_or_insert_with(|| cols(home, false)) };
                         rail_logsum_cols(hcols, p.fare_min, &self.access_cw[w], home, pc.beta, th, fx_of(h), &mut terms)
                     } else {
                         let b = &self.access_cw[z];
@@ -567,26 +567,9 @@ impl IntercityApi {
                     if sum <= 0. {
                         continue;
                     }
-                    // T-918: rail against the car on the cost ratio, as the local commutes; T-2216:
-                    // between two landmasses against the drive over a bridge that is not there, as
-                    // the local layer between land parts
-                    // T-4721: the walkers take their share of the three-way logit as the outings' do
-                    let tier_k = if cp.tiered { 1. - pc.walk_tier as f64 } else { 1. };
-                    let share_at = |rail_c: f32| {
-                        if cp.apart {
-                            return pc.bound_share(rail_c, cp.car, 0., 1.) as f64;
-                        }
-                        let ratio = pc.ratio_share(rail_c, cp.car) as f64;
-                        if cp.walk_e <= 0. {
-                            return ratio;
-                        }
-                        let util = (pc.mode_beta(cp.car) * (cp.car - rail_c) + pc.asc_rail).clamp(-80., 80.) as f64;
-                        let walk = cp.walk_e as f64;
-                        (1. - tier_k * walk / (util.exp() + 1. + walk)) * ratio
-                    };
-                    let frac = share_at(rail_c);
+                    let frac = cp.trip.rail_share(&pc, 1., rail_c);
                     c_frac[ci] = frac as f32;
-                    add(&mut rail_d, (out + ret) * (share_at(rail_c + step(h, 1.)) - frac), (out + ret) * frac, zkm(h, w));
+                    add(&mut rail_d, (out + ret) * (cp.trip.rail_share(&pc, 1., rail_c + step(h, 1.)) - frac), (out + ret) * frac, zkm(h, w));
                     let (ro, rr_) = (out * frac, ret * frac);
                     c_rail += ro + rr_;
                     c_cor[cp.corridor] += ro + rr_;
@@ -615,11 +598,8 @@ impl IntercityApi {
                     }
                 }
             }
-            // T-1175: the everyday outings to z across a zone line, chosen as the everyday layer
-            // chooses: the pair's walkers with no rail first (their weight against the car from
-            // that share), rail and the car splitting the rest on their cost ratio, rail taking
-            // its share of the walkers; out at the purpose's outward timing, home on the same
-            // station pairs reversed
+            // T-1175: the everyday outings to z across a zone line, chosen as the commutes; out at
+            // the purpose's outward timing, home on the same station pairs reversed
             if !es(z).is_empty() {
                 // (swapped as the commutes)
                 let (mut bc, mut hc_ride, mut hc_walk) = (None, None, None);
@@ -634,9 +614,9 @@ impl IntercityApi {
                     let ac = zcol[az] as usize;
                     let swap = e_swapped(ei);
                     let (out, ret) = (pair.trips as f64 * OUTWARD[k][q] as f64, pair.trips as f64 * RETURN[k][q] as f64);
-                    let th = p.soften(pe.band_unsoftened(ep.band as usize), ep.car);
+                    let th = ep.trip.theta(&pe);
                     let (rail_c, sum) = if swap {
-                        let hcols = if ep.ride { hc_ride.get_or_insert_with(|| cols(home, false)) } else { hc_walk.get_or_insert_with(|| cols(home, false)) };
+                        let hcols = if ep.trip.ride { hc_ride.get_or_insert_with(|| cols(home, false)) } else { hc_walk.get_or_insert_with(|| cols(home, false)) };
                         rail_logsum_cols(hcols, p.fare_min, &self.access_ew[az], home, pe.beta, th, fx_of(h), &mut terms)
                     } else {
                         let b = &self.access_ew[z];
@@ -645,21 +625,10 @@ impl IntercityApi {
                     if sum <= 0. {
                         continue;
                     }
-                    // T-3624: the purpose's weight on the car in the choice (the band's softening
-                    // above reads the plain car, a measure of the trip's length)
-                    let car = ep.car * crate::demand::purpose::ev(k).car_mul;
-                    // T-2216: between two landmasses no walkers, and rail against the drive over a
-                    // bridge that is not there, as the local layer between land parts
-                    let share_at = |rail_c: f32| {
-                        if ep.apart {
-                            return pe.bound_share(rail_c, car, 0., 1.) as f64;
-                        }
-                        let util = (pe.mode_beta(car) * (car - rail_c) + pe.asc_rail).clamp(-80., 80.) as f64;
-                        (1. - ep.walk_e as f64 / (util.exp() + 1. + ep.walk_e as f64)) * pe.ratio_share(rail_c, car) as f64
-                    };
-                    let frac = share_at(rail_c);
+                    let car_mul = crate::demand::purpose::ev(k).car_mul;
+                    let frac = ep.trip.rail_share(&pe, car_mul, rail_c);
                     e_frac[ei] = frac as f32;
-                    add(&mut rail_d, (out + ret) * (share_at(rail_c + step(h, 1.)) - frac), (out + ret) * frac, zkm(h, az));
+                    add(&mut rail_d, (out + ret) * (ep.trip.rail_share(&pe, car_mul, rail_c + step(h, 1.)) - frac), (out + ret) * frac, zkm(h, az));
                     let (ro, rr_) = (out * frac, ret * frac);
                     e_rail += ro + rr_;
                     e_walk_lost += (ro + rr_) * pair.walk as f64;

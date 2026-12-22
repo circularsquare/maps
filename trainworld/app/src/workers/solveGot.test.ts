@@ -1,4 +1,5 @@
-// T-7397: docs/memory-breakdown.md "What an edit replaces is let go": a replaced solve holds nothing its workers sent.
+// T-7397: docs/memory-breakdown.md "What an edit replaces is let go": a replaced solve holds nothing its workers sent,
+// nor its network (T-7423).
 // Run with: npm run test:ts --prefix trainworld/app src/workers/solveGot.test.ts
 
 import type { Result } from "./demandClientCores";
@@ -19,13 +20,13 @@ function arraysIn(x: unknown, seen = new Set<unknown>()): number {
 
 const ROUNDS = 3;
 const result = () => ({ seg: new Float32Array(4) }) as unknown as Result;
-function full(): { got: SolveGot } {
+function full(): { got: SolveGot; svc: object } {
   const got = newGot(ROUNDS);
   got.byRound[0] = got.byRound[0].map(result);
   got.results = got.byRound[0];
   got.clusterRes = new Map([["a", { byRound: [[result()]], published: 0 }]]);
   got.partsIn = new Map([["a:0:1", [result()]]]);
-  return { got };
+  return { got, svc: {} };
 }
 
 {
@@ -40,6 +41,13 @@ function full(): { got: SolveGot } {
   assert(arraysIn(old) === 0, "a replaced solve holds no typed array");
   assert(queued.length === periods && arraysIn(queued) === periods, "a list a queued publish took is still whole");
   assert(arraysIn(next) === periods + 2, "the newer solve keeps its own");
+}
+{
+  const old = full(), next = full(), svc = old.svc;
+  replaceSolve(old, next);
+  assert(old.svc === svc, "a replaced solve's network reads as before while something else holds it");
+  assert(!("value" in Object.getOwnPropertyDescriptor(old, "svc")!), "a replaced solve does not hold its network");
+  assert("value" in Object.getOwnPropertyDescriptor(next, "svc")!, "the solve in hand holds its own");
 }
 {
   const s = full(), had = arraysIn(s);

@@ -36,10 +36,9 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
 
 ### Track model (sim/src/track)
 
-- `frame.rs` gets a third kind, `Merc`: `x = R lon`, `y = R ln tan(pi/4 + lat/2)`, scale
+- The game uses `Merc` in `frame.rs`: `x = R lon`, `y = R ln tan(pi/4 + lat/2)`, scale
   `k = cosh(y / R)`. No origin: `x` and `y` are global, stored in f64 (a 1 mm step on a 20,000 km
-  coordinate is far inside f64's precision). New games use it; `Equirect` and `Lcc` stay for old
-  saves (below).
+  coordinate is far inside f64's precision). The app converts old `Equirect` and `Lcc` saves on load (below).
 - **Ground metres along the track.** `geom::fit` and the pieces it makes stay in plane units, but
   each piece carries its ground length. A straight piece is a rhumb line, and its ground length
   has a closed form (`R` times the latitude change over the cosine of its bearing; plane length
@@ -47,9 +46,7 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   bearing), so it is exact at any length. An arc's ground length is Simpson's rule on `1/k` over
   its ends and middle; across a 10 km curve at London `k` varies by 0.1%, so that is centimetres.
   A piece maps ground offsets to the plane (`Piece::at` takes ground metres, `at_plane` plane
-  ones); in the conic and legacy frames the map is the identity and every result is bit for bit
-  what it was. Every `s`
-  outside the geometry (edge length, profiles, capacity, stops, platforms, hold points, ramps,
+  ones). Every `s` outside the geometry (edge length, profiles, capacity, stops, platforms, hold points, ramps,
   costs, water spans, the run polylines the renderer samples) is ground metres, as it is now;
   `pos_at` takes a ground `s`. So `profile.rs`, `capacity.rs`, `service.rs`, `boarding.rs` and
   `cost.rs` keep their arithmetic.
@@ -93,7 +90,7 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   ramps over the main is again the one that crosses it), and every way set on a track of two or more (T-4770,
   `Tracks::mirror_ways`: an A A B B quad keeps its pairs on the other side). A line's entry on a track now running
   the other way takes that track's partner (`Network::rekeyed`), so it keeps to its pair. Every line the switch leaves broken is moved through its
-  same stops where it can be; rates are settled again; the undo history is dropped. Reported, each a click from its
+  same stops where it can be, and a line that was running takes built track first (R33); rates are settled again; the undo history is dropped. Reported, each a click from its
   place: pieces turned around and lines moved (fixed), lines left broken, junctions whose moves now cross flat where
   they did not and one-way track no train can use (to fix). The clock worker goes on as after a rebuilt model
   (`restart(.., "rebuilt")`). A real network started on the other side is switched the same way as it opens.
@@ -114,9 +111,9 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   since the legacy frame is 1.2% short at Philadelphia. Money already spent, fares and schedules do
   not move; quotes and run times do. Anita decided to convert on load, correcting anything that
   moves substantially where that is easy. The clock worker converts any save whose network is not
-  in the Mercator frame (`trackFrameKind` in `saveFile.ts`, TWT6 or TWT7 with frame 2; `TrackApi.convert_save_frame`) once, as it loads from the
-  autosave or a slot, or imports from a file, then writes the slot again (as TWT7 since T-3953); the old bytes are
-  kept under the hidden key `old-frame-<slot>`. Money, fleet, fares and the ledger are copied. No
+  in the Mercator frame (`isMercTrack` in `saveFile.ts`, TWT6 or TWT7 with frame 2; `TrackApi.convert_save_frame`) once, as it loads from the
+  autosave or a slot, or imports from a file. A slot's original is kept when the slot is rewritten as TWT7
+  (see [The old track model](architecture.md#format-and-compatibility)). Money, fleet, fares and the ledger are copied. No
   curve is newly refused: a set radius, which `fit_in` reads as ground metres, behaves as before.
 
 ### Demand packs and the market
@@ -128,7 +125,7 @@ like Toronto's. A Europe market later is a second market entry in the registry (
 world-sampler.md, open call 4); the registry's single `market` becomes a list then, not before.
 
 App code that compares world metres with a metre figure goes through `groundScale` or
-`groundDist` (`game/coords.ts`, T-306): station complexes (`buildComplexes` takes the scale),
+`groundDist` (`game/coords.ts`, T-306): station complexes (`Network::near_shapes` takes the scale),
 links' 1 km limit, the nearest station. `cityReach.ts` and the walks already measure in longitude
 and latitude. Float32 arrays that hold world metres (`commuterView`'s `cellsWorld`) are millions
 of metres in Mercator, too large for Float32, so they hold offsets from an anchor (next section,
@@ -201,7 +198,7 @@ player is looking.
   demand follows from the rest: each line's service periods (`Lattice::shift`: its departures laid
   out on its local hours), its boarding account (times of day, the busiest hours, the riders' kind
   of day, "today" from its local midnight), and money (each local time's lines settle by their own
-  period and day: fares from their own income per period, running costs at their own demand level).
+  period and day: fares from their own income per period, running costs from the trains each line runs).
 - **A line runs on the local time of its first stop's region.** A line from New York to Toronto is
   on one offset either way; a London to Paris line would be on London's. Simple, and a line's
   timetable has one clock, as a real one does.
@@ -275,8 +272,8 @@ player is looking.
   every zone has none and keeps Saturday and Sunday. On such days the line's boarding account reads
   that kind's riders (`TrackApi` `set_line_holidays`: the clock worker sends each line's days whose
   kind is not the day number's, with their kind, from yesterday to 8 days ahead), and its fares,
-  rides and points settle at that kind's rates: money groups split by local time and country.
-  Running costs do not depend on the kind of day. The demand views' Today follows the view
+  rides and points settle at that kind's rates, each line's by its own local time and country.
+  Each line's running costs follow the trains it runs that day in its own country (weekday or weekend ones). The demand views' Today follows the view
   centre's country, the line inspector its line's. Saturday, Sunday and a superholiday's days are
   worked out from the weekday's solve ([demand-timing.md](demand-timing.md)); the going-out and
   coming-back days need the market's one more column, the longer trips' lean. A superholiday's

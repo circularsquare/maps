@@ -26,11 +26,11 @@ import { effect } from "@preact/signals";
 import { type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
 import { buildMode } from "../game/buildMode";
-import { activeCity, worldFrameEpoch } from "../game/cities";
+import { activeCity } from "../game/cities";
 import { demandView } from "../game/demand";
 import { metresBetween } from "../game/frame";
 import { reachOn, reachPointer, toggleReach } from "./trackReach";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack, type RailAddPosition, type Tool } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, trackSettings, type RailAddPosition, type Tool } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -60,7 +60,6 @@ import { FerryDraw } from "./ferryDraw";
 import { BuildingDraw } from "./buildingDraw";
 import type { DrawTool } from "./drawTool";
 import { startBuildingFloors } from "./buildingFloors";
-import { perfOff } from "../perfFlags";
 import { type LngLatish, type Snap, type Spot, type Verdict, type Placed } from "./toolParts";
 import { nearTouch, touchConfirm, touchBack, touchStop, dragHandle, placeTouch } from "./toolTouch";
 import { autoPick } from "./stationAuto";
@@ -237,7 +236,7 @@ export class Tools {
     // T-2430: the trips near are asked for when the tool is picked and when the demand shown changes,
     // so the figure is in hand when the pointer gets to the track (and for trip-tool snapping)
     onLegsReady(() => { if (tool.peek() === "station") this.place(); });
-    effect(() => { demandView.value; activeCity.value; worldFrameEpoch.value; tool.value; askLegs(); });
+    effect(() => { demandView.value; activeCity.value; tool.value; askLegs(); });
     map.on("idle", () => {
       if (tool.peek() !== "station") return;
       warmStreetNames(map);
@@ -256,11 +255,6 @@ export class Tools {
       if (reachOn.peek()) this.hoverInput = null;
       else cameraMoved(this);
     });
-    // T-1778: the snap ring and ghost are in local units, stale once the draw anchor moves: taken again where the pointer rests
-    worldFrameEpoch.subscribe(() => {
-      const p = this.pointer;
-      if (p && this.followingPointer && !touchInput.peek()) this.move({ point: { x: p.px, y: p.py }, lngLat: { lng: p.lng, lat: p.lat } } as MapMouseEvent);
-    });
     // T-3441: a right click on empty map is Escape (a run ends, then the tool); a right drag is the map's own
     let rightDown: { x: number; y: number } | null = null;
     map.getContainer().addEventListener("mousedown", (e) => { rightDown = e.button === 2 ? { x: e.clientX, y: e.clientY } : null; }, true);
@@ -273,12 +267,12 @@ export class Tools {
       if (this.start) this.reset();
       else this.exit();
     });
-    effect(() => { buildLevel.value; autoRamp.value; highSpeed.value; tramTrack.value; quadTrack.value; moreTracks.value; singleTrack.value; designSpeed.value; flyoverSpeed.value; trackSpacing.value; buildWays.value; if (tool.peek() === "track" && this.start) this.real?.active ? this.real.again() : this.street?.active ? this.street.again() : requestPreview(this); });
+    effect(() => { buildLevel.value; autoRamp.value; trackSettings.value; quadTrack.value; moreTracks.value; singleTrack.value; designSpeed.value; flyoverSpeed.value; trackSpacing.value; buildWays.value; if (tool.peek() === "track" && this.start) this.real?.active ? this.real.again() : this.street?.active ? this.street.again() : requestPreview(this); });
     // T-1929: the worker prices road crossings from the basemap's own zoom 14 tiles; the ghost is
     // asked again when more of them land
     let roadsSent = false;
     const sendRoadTiles = () => {
-      if (!roadsSent && !perfOff("roads")) void roadTileTemplate(map).then((t) => {
+      if (!roadsSent) void roadTileTemplate(map).then((t) => {
         if (t && !roadsSent) client.post({ kind: "roadTiles", template: t });
         roadsSent ||= !!t;
       });
@@ -305,7 +299,7 @@ export class Tools {
       }
       this.place();
     }, () => this.place(), () => this.freeLevel(), () => ({ design: designSpeed.peek(), hsr: highSpeed.peek(), tracks: buildMode(true).count, spacing: trackSpacing.peek() }));
-    effect(() => { tool.value; tramTrack.value; snapStreets.value; snapRoads.value; snapRealTram.value; this.streetSwitch(); });
+    effect(() => { tool.value; trackSettings.value; snapStreets.value; snapRoads.value; snapRealTram.value; this.streetSwitch(); });
     effect(() => { besideOn.value; this.place(); });
     // T-1260: the touch control bar and the handle that drags the point being previewed
     this.touchHost = document.createElement("div");
@@ -413,7 +407,7 @@ export class Tools {
 
   /** T-2927: Ctrl is the free click only for rail; with Tram it flips the street snap */
   get freeClick() {
-    return this.noSnap && !tramTrack.peek();
+    return this.noSnap && trackSettings.peek().snaps === "rail";
   }
 
   /** T-2927: the street snap on while the track tool holds Tram, its switch flipped while Ctrl is held. */
@@ -421,8 +415,9 @@ export class Tools {
     if (!this.street) return;
     // T-3129: rail follows the roads with Snap to roads on and Ctrl not held
     // T-3069: with tram track snapping to the real network Ctrl does not bring the streets in
-    const tram = tramTrack.peek(), on = tool.peek() === "track" && (tram ? !snapRealTram.peek() && snapStreets.peek() !== this.noSnap : snapRoads.peek() && !this.noSnap);
-    const profile = tram ? "tram" : "rail";
+    const snaps = trackSettings.peek().snaps;
+    const on = tool.peek() === "track" && (snaps === "tram" ? !snapRealTram.peek() && snapStreets.peek() !== this.noSnap : snaps === "rail" && snapRoads.peek() && !this.noSnap);
+    const profile = snaps ?? "rail";
     if (on === this.street.isOn && (!on || profile === this.street.snapProfile)) return;
     this.street.setOn(on, profile);
     if (on && this.start) this.street.begin([this.start.lng, this.start.lat]);
@@ -448,8 +443,6 @@ export class Tools {
   /** T-4105: set while Auto's probe snaps, so the nearest track of either kind answers */
   autoProbe = false;
   autoPick(at?: { px: number; py: number; lng: number; lat: number }) { return autoPick(this, at); }
-  tramEdges: { edges: unknown; set: Set<number> } | null = null;
-  buswayEdges: { edges: unknown; set: Set<number> } | null = null;
   tramSpot(s: Snap | null | undefined): boolean { return tramSpot(this, s); }
   /** the platform length a new station gets at a spot: tram stops have their own (T-2926) */
   platFor(_s?: Snap | null): number { return stationOnTram.peek() ? buildTramPlatform.peek() : buildPlatform.peek(); }

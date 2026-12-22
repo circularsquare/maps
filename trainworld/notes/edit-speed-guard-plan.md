@@ -44,6 +44,10 @@
 
 **Call made mid-build, 12-20 19:50 (orchestrator, to t6558):** Your landing's rebase stopped on conflicts with T-7291, which just landed (it shrank the copied NYC fixture and deleted net/copy.rs): trainworld/checks/INDEX.md and trainworld/sim/src/track/wasm/tests/save_size_tests.rs. Resolve them keeping T-7291's smaller fixture and your hand-run guard, then node trainworld/checks/agent-tree.mjs continue t6558. Run agent_cargo.py save-size and gates.mjs --change tooling, and report Fate: done. The guard's stored list is refreshed by hand only when she says the next release is planned; don't run edit-size.mjs --write.
 
+**Call made mid-build, 12-21 09:27 (orchestrator, answering t6558c's question 1):** A: fix those four lines in save_size_tests.rs. It is a compile fix for calls that moved on master, so it is inside this task; pass None for the new copy_line arguments and change no expected value or threshold. Say in the report that the guard didn't compile on master since those landings, since nothing builds it by itself. Question: "save_size_tests.rs (cfg tw_save_size mod count, skipped by normal cargo test) fails to compile on master: c.a.svc_any moved to c.a.w.svc_any (lines 176, 236, 239) and a.copy_line now takes 6 args (None, None, None at line 249). The brief says change nothing in sim/. Options: (A) fix those 4 lines in save_size_tests.rs so node trainworld/checks/edit-size.mjs runs end-to-end and verifies the sim list (and run agent_cargo.py test), or (B) leave sim/ untouched and seed only worker into reach-known.json keeping sim entries verbatim. I would pick A because it is a 4-line compile fix in a cfg-gated t"
+
+**Call made mid-build, 12-21 09:43 (orchestrator, answering t6558c's question 2):** B: refresh both sides. The list says what grows with the save today, so entries from 12-20 that no longer hold are no use, and nothing lands or stops on it. In the report give the counts old and new, and the ten worst new simulation pairs with the function each sits in, so I can see whether a landing since 12-20 added whole-save work. Question: "edit-size.mjs --write ran both sim and worker cleanly: 26889 sim pairs + 1053 worker pairs (133 worker groups, 38 sim allocator report-only, 61 unstable windows). Because master changed since 12-20 (T-7291/T-7286/T-7238), sim has 1513 new pairs and 796 removed pairs vs HEAD reach-known.json (which --write shrank to 2999 sim groups and exited 1 on the 1513 new sim pairs). Options for reach-known.json: (A) keep HEAD 3078 sim groups verbatim and add only the 133 worker groups (1053 pairs) with sides [sim, worker] so sim entries are untouched until pre-release refresh, or (B) refresh both sim and "
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
@@ -73,8 +77,7 @@ come from the compiler (simulation) and from V8 (worker), so nobody places count
 ## The six gaps, fixed
 1. **Stale "expected on the list".** Landings 1, 2, 4-9 have landed (ARCHIVE.md:9, :377-506). The 8 track tables are read
    by piece, and `kept.rs` is incremental but for `lines_moved`. The stop rule in "Done" now names what grows on master today.
-2. **Wrong gate file.** gates.mjs runs in workers' trees too (gates.mjs:1-4). The count runs at landing only, as a step in
-   `agent-tree.mjs#testBeforeLock` beside the full Rust tests. gates.mjs is not edited.
+2. **Standalone command.** Neither the source gates nor the landing runner invokes the guard.
 3. **Two gates refuse the old layout.** `trackWriteGate` (gates.mjs:154-162) counts `TrackRec {` even in a pattern, so the
    copier goes in `wasm/tests/util.rs`, the one test file it already lets write raw track (gates.mjs:155). `unnamedNewTests`
    (track-rules.mjs:169-171) wants a rule row for each new `#[test]` under sim/src/track, so the guard's file joins `UNKEYED`
@@ -126,7 +129,7 @@ come from the compiler (simulation) and from V8 (worker), so nobody places count
   does), then the reads the worker makes for its patch from `take_track_changes` on (stateRows.ts:349). It closes after
   those reads, not at the answer.
 - **No false alarms.** One warm-up edit first. A fixed clock and no timers, so holds and sweeps run as often at each size.
-  Copies and hash order fixed by seed. Each size runs twice; a block whose two runs differ is reported as unstable, not
+  Copies are fixed. Each size runs twice; a block whose two runs differ is reported as unstable, not
   failed. Compaction (`maybe_compact`) runs only now and then: the test forces it once, counts it, lists it with its reason.
 - **The edits:** track in open ground; on from a built end; a branch off the busiest running piece; a station on built track
   and one beside a built station; a crossing over built track; a crossover between two built tracks; a flyover; a tail
@@ -135,7 +138,7 @@ come from the compiler (simulation) and from V8 (worker), so nobody places count
 
 ## The list and the one command
 - **The command:** `node trainworld/checks/edit-size.mjs` runs `agent_cargo.py save-size` and reads its exports. It prints
-  what grows, worst first (largest growth from two to four copies), and compares it with `checks/reach-known.json`. Every
+  what grows, worst first (largest growth from two to four copies), and compares block counters with `checks/reach-known.json`. Every
   checks/*.mjs runs for Neon already (worker_allowlist.py:291). edit-size.mjs owns the 1.5 and the 16 and passes them in
   (`TW_SIZE_RATIO`, `TW_SIZE_FLOOR`), so 3c reuses one copy.
 - **The list:** each entry has a side, file, function, the edits it grows on, and its owner task.
@@ -146,12 +149,15 @@ come from the compiler (simulation) and from V8 (worker), so nobody places count
     (Construct, New line, Delete line, Copy line; 12c for the owed train work after built edits, T-6567-plan.md:17-19).
     An entry with no owner says so, and the orchestrator files a task for it at landing.
   - Autosave and load are whole on purpose and aren't in the window.
-- **Where it runs:** at landing when the change touches `trainworld/sim/src/track/`; by hand; by T-6567 after each landing.
-  - **agent-tree.mjs is at 1,999 lines** (limit 2,000, line-limit.mjs:12, :27), so it gets one import. The step joins the
-    existing `runSteps([rustStep(...)])` array in `testBeforeLock` through `editSizeSteps(root, files)` in edit-size.mjs,
-    which returns no steps for other changes. It runs after the rebase and before landing.lock, so it holds no one up.
-  - If it takes longer than the full Rust tests in the same run, the builder reports both times and the orchestrator
-    decides whether it moves to a nightly run.
+- **When it runs** (Anita, a-2026-12-20-45). Run the command by hand when Anita explicitly says planning for the next
+  release has begun. This applies to the simulation and the future worker count. It never runs at landing.
+
+## Notes
+
+Only block counters enter the known list and decide whether the guard passes. Rust HashMap seeds vary between
+processes. Even when two repeats agree within a process, allocated bytes can change on the next run. Keep measuring
+and ranking byte growth to reveal whole-table clones. The first two runs agreed on all 26,172 block pairs but
+reported 37 and 42 allocation increases.
 
 ## What the player will see
 Nothing. No new player text and no changelog item.
@@ -173,7 +179,6 @@ or says why not.
 |---|---|---|
 | `UNKEYED` | track-rules.mjs:170 (`unnamedNewTests`), called at gates.mjs:188; track-rules.test.mjs:35 | track-rules.mjs |
 | trackWriteGate's util.rs exception | gates.mjs:155, run at gates.mjs:230 | gates.mjs (unchanged) |
-| `testBeforeLock` / `runSteps` | agent-tree.mjs:1672, :1903 / :1001, :697, :714 | agent-tree.mjs |
 | agent_cargo.py's commands | agent_cargo.py:1505 (`main`); worker_main_refusal :474-489 lets a new command through | agent_cargo.py |
 | `test_util` | wasm.rs:755; many tests, none changed | wasm/tests/util.rs |
 | `checks/reach-known.json` (new) | edit-size.mjs; notes/T-6567-plan.md:16, :151 | edit-size.mjs |
@@ -203,10 +208,10 @@ or says why not.
 - **T-6558:** trainworld/sim/src/track/wasm/tests/save_size_tests.rs#count (the `#[cfg(tw_save_size)]` part),
   trainworld/sim/Cargo.toml ([lints.rust] check-cfg), trainworld/tools/agent_cargo.py#main#save_size,
   trainworld/checks/edit-size.mjs#* (new), trainworld/checks/reach-known.json (new),
-  trainworld/checks/agent-tree.mjs#testBeforeLock, trainworld/checks/INDEX.md (generated), trainworld/docs/code-map.md
-- **3c:** trainworld/checks/edit-size.mjs#worker#editSizeSteps: V8 precise coverage of the worker's rows and patch code
+  trainworld/checks/INDEX.md (generated), trainworld/docs/code-map.md
+- **3c:** trainworld/checks/edit-size.mjs#worker: V8 precise coverage of the worker's rows and patch code
   against the WASM model, as incremental-state-rows.mjs runs it, on the cached copies, plus the byte lengths returned and
-  posted, by the same rule; the step also for `app/src/workers/`; reach-known.json's worker entries
+  posted, by the same rule, and reach-known.json's worker entries
 
 ## Estimate and builder
 Similar finished work (notes/agent-tokens.jsonl, landings.jsonl): T-6564 was 271 lines in 52 min, T-6562 162 lines in 56,

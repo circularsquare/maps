@@ -20,7 +20,7 @@
 
 import init, { TrackApi } from "../wasm/track/sim";
 import { NEW_GAME_FRAME } from "../game/cities";
-import { EARTH_R, frameKindNumber, type FrameSpec } from "../game/frame";
+import { EARTH_R } from "../game/frame";
 import { inRing, ringBox } from "../game/rings";
 import { realGraph, type RealGraph } from "../game/realGraph";
 import { keepUnlessRejected, patientFetch } from "./patientFetch";
@@ -35,12 +35,12 @@ export type ToRouter =
   /** the view: the graphs of the regions in it are fetched ahead of a click */
   | { kind: "view"; w: number; s: number; e: number; n: number }
   /** `ra`, `rb`: the snap radius at each click, ground m; `design` the target max speed, km/h (T-1290);
-   * `mode` the track type's kinds (T-3069: tram track is fitted as tram track, in the game's `frame`) */
-  | { kind: "route"; seq: number; a: [number, number]; b: [number, number]; ra: number; rb: number; tracks: number; level: number; tol: number; design: number; spacing?: number; mode: SnapMode; frame: FrameSpec }
+   * `mode` the track type's kinds (T-3069: tram track is fitted as tram track, in world metres) */
+  | { kind: "route"; seq: number; a: [number, number]; b: [number, number]; ra: number; rb: number; tracks: number; level: number; tol: number; design: number; spacing?: number; mode: SnapMode }
   /** T-2927: a street's line (lon, lat pairs) fitted as track of kind `track` (2, street tram) at `tol`
    * ground m; answered with a "fit". T-3129: with `rail`, a road's line fitted as rail track for that
    * target speed (km/h), curves as wide as the road allows (`TrackApi::trace_road`) */
-  | { kind: "trace"; seq: number; line: Float64Array; tol: number; track: number; level: number; frame: FrameSpec; rail?: { design: number; hsr: boolean; tracks: number; spacing?: number } }
+  | { kind: "trace"; seq: number; line: Float64Array; tol: number; track: number; level: number; rail?: { design: number; hsr: boolean; tracks: number; spacing?: number } }
   /** the route asked as `seq` is no longer wanted (the pointer left real track, the run ended): a
    * search or fit still running for it stops at its next look (T-1039) */
   | { kind: "drop"; seq: number }
@@ -609,9 +609,7 @@ function lineOf(legs: Leg[], start: Cand, end: Cand): { line: Float64Array; leng
 let api: TrackApi | null = null;
 const apiReady = (async () => {
   await init();
-  const a = new TrackApi(NEW_GAME_FRAME.lon, NEW_GAME_FRAME.lat, true);
-  a.set_empty_frame(frameKindNumber(NEW_GAME_FRAME.kind));
-  api = a;
+  api = new TrackApi(NEW_GAME_FRAME.lon, NEW_GAME_FRAME.lat, true);
 })();
 
 /** Work this long between looks at the messages, ms (T-754). */
@@ -619,33 +617,18 @@ const TRACE_SLICE_MS = 25;
 
 /** The fit in steps of a few ms, yielding every slice so a newer route request is seen; null
  *  once one has come. */
-/** T-2927: a TrackApi in a loaded game's own frame (an old save's may not be the new games'), for
- * corners in that game's plane metres */
-const framed = new Map<string, TrackApi>();
-function apiIn(f: FrameSpec): TrackApi {
-  const key = `${f.kind}:${f.lon}:${f.lat}`;
-  let a = framed.get(key);
-  if (!a) {
-    a = new TrackApi(f.lon, f.lat, true);
-    a.set_empty_frame(frameKindNumber(f.kind));
-    framed.set(key, a);
-  }
-  return a;
-}
-
-async function traceLatest(seq: number, line: Float64Array, tol: number, tracks: number, level: number, kind = -1, frame: FrameSpec | null = null, rail: { design: number; hsr: boolean; tracks: number; spacing?: number } | null = null, spacing = 4): Promise<Float64Array | null> {
+async function traceLatest(seq: number, line: Float64Array, tol: number, tracks: number, level: number, kind = -1, rail: { design: number; hsr: boolean; tracks: number; spacing?: number } | null = null, spacing = 4): Promise<Float64Array | null> {
+  const a = api!;
   let t;
   if (rail) {
-    const a = apiIn(frame ?? NEW_GAME_FRAME);
     a.set_design_speed(rail.design);
     a.set_track_spacing(rail.spacing ?? 4);
     t = a.trace_road(line, tol, rail.hsr, rail.tracks, level);
   } else if (kind >= 0) {
-    const a = apiIn(frame ?? NEW_GAME_FRAME);
     a.set_track_spacing(spacing);
     t = a.trace_kind(line, tol, kind, tracks, level);
   } else {
-    t = api!.trace_start(line, tol, tracks, level);
+    t = a.trace_start(line, tol, tracks, level);
   }
   try {
     let slice = performance.now();
@@ -737,7 +720,7 @@ async function handle(m: ToRouter) {
     if (m.mode === "tram") {
       // T-3069: tram track's own curves (`trace_kind`, down to its 18 m), close to the rail first
       for (const tol of TRAM_TOLS) {
-        out = await traceLatest(m.seq, line, tol, m.tracks, m.level, TRAM_KIND, m.frame, null, m.spacing ?? 4);
+        out = await traceLatest(m.seq, line, tol, m.tracks, m.level, TRAM_KIND, null, m.spacing ?? 4);
         if (!out || out.length >= 3) break;
       }
     } else {
@@ -754,7 +737,7 @@ async function handle(m: ToRouter) {
     await apiReady;
     if (m.seq !== latest) return;
     const t1 = performance.now();
-    const out = await traceLatest(m.seq, m.line, m.tol, 2, m.level, m.track, m.frame, m.rail ?? null);
+    const out = await traceLatest(m.seq, m.line, m.tol, 2, m.level, m.track, m.rail ?? null);
     if (!out) return;
     const ms = performance.now() - t1;
     if (out.length < 3) return post({ kind: "fit", seq: m.seq, pis: null, worst: 0, ms });

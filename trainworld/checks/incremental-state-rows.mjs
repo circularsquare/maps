@@ -12,7 +12,7 @@
 //     tokyo: lines timed train by train, T-3896, 12 seeds of 10 steps; asia: the 2,647-station Asia save, T-4113)
 // T-4113: the incremental read is the bounded one (workers/regions.ts): only records in the regions an edit dirtied,
 // the records it touched and those whose bulk numbers moved are read again, with the worker's platform lines and
-// complexes as the env, so their neighbour effects are covered. Every few steps a read with a focus (a rows state's)
+// the model's groups, so their neighbour effects are covered. Every few steps a read with a focus (a rows state's)
 // comes first and leaves regions dirty, which the read after must take. After each read the regions must be the
 // ones a fresh build from the same nodes and edges makes. CAP=n sets the regions' station cap, BUDGET=n the focus
 // budget (low here, so focus reads defer); the work line reports the records read again against the whole.
@@ -43,7 +43,6 @@ import init, { TrackApi } from '../app/src/wasm/track/sim.js';
 import { loadApp, REAL_SAVE, ARTIFACTS } from './lib.mjs';
 
 const { StateRows, upgradesOf, Regions, PlatformLines } = await loadApp("export { StateRows, upgradesOf } from '@app/src/workers/stateRows.ts'; export { Regions } from '@app/src/workers/regions.ts'; export { PlatformLines } from '@app/src/workers/platformLines.ts';");
-const NO_APART = new Set();
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 const { nearestNode, toLocal } = await loadApp("export { nearestNode } from '@app/src/map/snapIndex.ts'; export { toLocal } from '@app/src/map/geo.ts';");
 
@@ -57,18 +56,13 @@ const saveBytes = raw.subarray(8 + raw.readUInt32LE(4));
 
 if (process.env.CAP) StateRows.regionCap = Number(process.env.CAP);
 StateRows.focusBudget = Number(process.env.BUDGET ?? 200);
-/** T-4113: the worker's platform lines (one per model, as the worker keeps one) and complexes, beside the env */
+/** T-4113: the worker's platform lines (one per model, as the worker keeps one), beside the env */
 function envFor(api) {
   const pl = new PlatformLines();
   return {
     ...env,
     pl,
     platformLine: (a, id, x, y, platform) => pl.of(a, id, x, y, platform, 1),
-    complexInputs: (a) => {
-      const fl = a.station_links(), links = [];
-      for (let k = 0; k + 1 < fl.length; k += 2) links.push([String(fl[k]), String(fl[k + 1])]);
-      return { links, apart: NO_APART, buildings: [], kAt: () => 1, frame: 'flat' };
-    },
   };
 }
 const env = {
@@ -263,7 +257,7 @@ function makeModel(seed) {
     preview: (m) => { const [x, y] = nearby(m), [x2, y2] = nearby(m); api.preview_route(new Float64Array([...free(x, y), ...free(x2, y2)]), new Float64Array(), 2, false); return 0; },
     busLine: (m) => { const [x, y] = nearby(m); const ang = rnd() * 2 * Math.PI; return api.set_bus_line(api.new_line_id(), Float64Array.from([x, y, 1, x + Math.cos(ang) * 2500, y + Math.sin(ang) * 2500, 1]), 480, 600, 1200, 30, 120, 0x2d7dd2, 'Bus ' + Math.floor(rnd() * 99)); },
     busRoute: (m) => { const l = m.lines.filter((x) => x.bus); if (!l.length) return -1; const [x, y] = nearby(m); return api.set_bus_route(pick(l).id, Float64Array.from([x, y, 1, x + 2200, y - 900, 1])); },
-    fleet: () => { api.set_fleet(Math.floor(rnd() * 400)); return 0; },
+    fleet: () => { const fleets = api.fleets(); fleets[0] = Math.floor(rnd() * 400); api.set_fleets(fleets); return 0; },
     // T-4113: what only an edge's own calls answer (its one-way setting, its kind)
     oneWay: (m) => { const es = m.edges.filter((e) => e.tracks === 1); return es.length ? api.set_edge_oneway(pick(es).id, pick([0, 1, 2, 3])) : -1; },
     edgeKind: (m) => { const es = m.edges.filter((e) => !e.built); return es.length ? api.set_edges_kind(Uint32Array.from([pick(es).id, pick(es).id]), pick([1, 2, 3])) : -1; },
@@ -365,7 +359,7 @@ for (let seed = Number(process.env.FROM ?? 1); seed <= SEEDS; seed++) {
     const near = (x, y) => Math.abs(x - y) <= 1e-9 * Math.max(Math.abs(x), Math.abs(y), 1e-6);
     // (model A keeps the water under its nodes, B asks the mask every time; total_cost and built_cost
     // ask every time as well, in two passes; the quote is read from both, in step, after the rows)
-    const qA = A.api.blueprint_cost_items(), qB = B.api.blueprint_cost_items();
+    const qA = A.api.blueprint_quote(), qB = B.api.blueprint_quote();
     const kept = A.api.kept_check(env.periodHours);
     const dc = kept ? `T-4299: the kept money differs: ${kept}` : !near(cA[0], A.api.total_cost()) || !near(cA[1], A.api.built_cost()) ? `costs() ${cA} against total_cost ${A.api.total_cost()} and built_cost ${A.api.built_cost()}` : !Object.is(cA[0], cB[0]) || !Object.is(cA[1], cB[1]) ? `the models' costs differ: ${cA} against ${cB}` : qA.length !== qB.length || qA.some((v, i) => !Object.is(v, qB[i])) ? `the models' construct-all quotes differ: ${Array.from(qA).slice(0, 14)} against ${Array.from(qB).slice(0, 14)}` : null;
     if (dc) { failures++; console.log(`FAIL  seed ${seed} step ${step} ${kind}: ${dc}`); break; }

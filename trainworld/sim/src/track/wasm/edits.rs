@@ -104,7 +104,7 @@ impl TrackApi {
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
-        let before = self.w.svc.before_edit(&self.w.net, at);
+        let before = self.w.svc.before_edit(&self.w.net, at, None);
         let cash = self.spendable();
         let history = match mode.history {
             EditHistory::Recorded if self.join => HistoryMode::Off { with_edit: true },
@@ -146,8 +146,8 @@ impl TrackApi {
 
     /// T-4272: a station placed, track deleted, or line deleted on the map, answered from what it touches (`commit_local`): its services
     /// are owed, worked out after its answer (`settle_owed`), and the trains they need bought then, the cash going below
-    /// zero if short (her 11-25: "thats fine to make money go negative"). `Owed::pre` carries the pre-apply rates and
-    /// `Ahead` row of lines the op sets (T-6567); only one that sets schedules or weekend rows goes the whole way, as
+    /// zero if short (her 11-25: "thats fine to make money go negative"). `Owed::snap` keeps the pre-run line pointers,
+    /// moves, and flat rate tables (T-7316); only one that sets schedules or weekend rows goes the whole way, as
     /// does one sent among several edits of one player action (`join`); neither is refused
     /// for money either, so the ghost and every click keep one rule. It constructs nothing, so it charges no construction
     /// either way: a station on constructed track was charged the re-pricing of the pieces its split left ($0.001 to
@@ -174,48 +174,51 @@ impl TrackApi {
         }
     }
 
-    /// T-4272: what answered edits owe worked out as the whole path's edit would have: the trains running now noted
-    /// (`before_edit`, `note_changes`, from the game time now, as an edit with no lead takes effect), and the trains
-    /// the services need bought whatever the cash, which may go below zero as loan payments can. What they touched
-    /// waits in `owed_pending` for the next edit's result or `settle_owed`. Run first in every edit, undo, redo, trial
-    /// with services and reload, so each reads, pays and undoes as on the whole path.
+    /// T-4272/T-7316: what answered edits owe worked out as the whole path's edit would have: at the end of the run,
+    /// `TrackWorld` reads old trains from its pre-run snapshot only for changed lines (`before_edit`, `note_changes`,
+    /// at the game time the work began), and the trains the services need are bought whatever the cash, which may go
+    /// below zero as loan payments can. What they touched waits in `owed_pending` for the next edit's result or
+    /// `settle_owed`. Run first in every edit, undo, redo, trial with services and reload, so each reads, pays and
+    /// undoes as on the whole path.
     pub(super) fn pay_owed(&mut self) {
         debug_assert!(self.dry.is_none(), "a commit point without the dry guard");
         while self.pay_owed_step() {}
     }
 
-    /// T-4442: one piece of `pay_owed` (`TrackWorld::settle_owed_step`); whether more is left. The trains running are
-    /// noted in a piece of their own before the first, and kept through clicks owed together after it (which begin the
-    /// work again), so a run's trains are noted when its train work runs, as one click's are.
+    /// T-4442/T-7316: one piece of `pay_owed` (`TrackWorld::settle_owed_step_at`); whether more is left. The game time
+    /// is noted when the work begins and kept through clicks owed together after it; at the end, `TrackWorld` reads old
+    /// trains only for changed lines from its kept pre-run snapshot.
     fn pay_owed_step(&mut self) -> bool {
         self.settled_running |= self.w.owes_trains();
         // (another run's, worked out by a path that did not come here: `settle_owed_here`)
         let run = self.w.owed_run();
-        if self.owed_from.as_ref().is_some_and(|f| f.3 != run) {
+        if self.owed_from.as_ref().is_some_and(|f| f.1 != run) {
             self.owed_from = None;
         }
-        let mut had = None;
+        let mut rises: Option<Vec<(u32, u32, u32)>> = None;
         if self.w.owes() {
-            if self.owed_from.is_none() {
-                let at = self.now;
-                self.owed_from = Some((self.w.before_edit_owed(at), line_car_value(&self.w), at, run));
+            let at = match self.owed_from {
+                Some((at, _)) => at,
+                None => {
+                    let at = self.now;
+                    self.owed_from = Some((at, run));
+                    at
+                }
+            };
+            let Some(r) = self.w.settle_owed_step_at(at) else {
                 return true;
-            }
-            if self.w.settle_owed_step() {
-                return true;
-            }
-            let (before, cars, at, _) = self.owed_from.take().expect("noted as the work began");
-            self.w.svc.note_changes(&self.w.net, &before, at);
-            had = Some(cars);
+            };
+            self.owed_from = None;
+            rises = Some(r);
         }
         // (or what a path that did not come here first worked out: no trains noted then, `settle_owed_here`)
         let Some(d) = self.w.take_owed_done() else { return false };
         let fleet = self.fleet;
         let need = cars_needed(&self.w);
-        let trains: f64 = (0..FLEETS).map(|k| need[k].saturating_sub(fleet[k]) as f64 * CAR_PRICES[k]).sum();
+        let trains: f64 = (0..FLEETS).map(|k| need[k].saturating_sub(fleet[k]) as f64 * FLEET_ROWS[k].price).sum();
         if trains > 0.0 {
             self.cash -= trains;
-            self.trains_bought.extend(by_rise(&self.w, had.as_deref(), trains));
+            self.trains_bought.extend(by_rise(&self.w, rises.as_deref(), trains));
             for k in (0..FLEETS).filter(|&k| need[k] > fleet[k]) {
                 self.bought_fleets |= 1 << k;
             }
@@ -236,11 +239,10 @@ impl TrackApi {
         self.pay_owed_step()
     }
 
-    /// T-4442: the piece `settle_owed_step` runs next, for the clock worker's laps: 0 the trains running noted, then
-    /// 1 + `TrackWorld::owed_piece`.
+    /// T-4442/T-7316: the piece `settle_owed_step` runs next, for the clock worker's laps (`SETTLE_PIECES[0..=3]`:
+    /// services, weekend copy, rates and departures, timing).
     pub fn owed_piece(&self) -> u32 {
-        let run = self.w.owed_run();
-        if self.owed_from.as_ref().map_or(true, |f| f.3 != run) { 0 } else { 1 + self.w.owed_piece() }
+        self.w.owed_piece()
     }
 
     /// T-4272: the services answered edits owe, worked out (`pay_owed`): the clock worker's first step after their
@@ -300,10 +302,8 @@ impl TrackApi {
     /// T-4272: what the cars bought for owed services since the last call were, for the notice's noun: 1 trains (ordinary
     /// or high-speed cars), 2 trams, 3 buses, 4 boats; 1 when of more than one of those, 0 when none were bought.
     pub fn take_bought_vehicle(&mut self) -> u32 {
-        // by fleet: ordinary cars, high-speed cars, buses, boats, trams, small boats, large boats, articulated buses
-        const VEHICLE: [u32; FLEETS] = [1, 1, 3, 4, 2, 4, 4, 3];
         let f = std::mem::take(&mut self.bought_fleets);
-        let mut v = (0..FLEETS).filter(|&k| f & 1 << k != 0).map(|k| VEHICLE[k]);
+        let mut v = (0..FLEETS).filter(|&k| f & 1 << k != 0).map(|k| FLEET_ROWS[k].vehicle);
         match v.next() {
             None => 0,
             Some(x) => if v.all(|y| y == x) { x } else { 1 },
@@ -510,7 +510,7 @@ impl TrackApi {
     }
 
     pub(super) fn reshaped_inner(&self, id: u32, pis: &[f64], built_ok: bool) -> Result<Reshape, Issue> {
-        let Some(mut d) = self.editable(id) else { return Err(Issue::NoSuchEdge { edge: id }) };
+        let Some(mut d) = self.w.net.edge_data(id) else { return Err(Issue::NoSuchEdge { edge: id }) };
         if !built_ok && d.built {
             return Err(Issue::NodeInUse { node: d.a });
         }
@@ -522,7 +522,6 @@ impl TrackApi {
         }
         let old_radii = net.fit(&vertices_of(net, &d, &[])).radius;
         let old = std::mem::replace(&mut d.pis, next_pis);
-        d.thru.clear();
         // T-2927: street tram track shaped by hand no longer follows the street
         if d.kind == TrackKind::StreetTram {
             d.kind = TrackKind::Tram;
@@ -600,7 +599,7 @@ impl TrackApi {
             return None;
         }
         let (o, which) = p.ends().iter().map(|&c| (c >> 1, c & 1)).find(|&(o, _)| o != e)?;
-        if !net.edge_thru[o as usize].is_empty() || net.end_node(o, 1 - which) == node {
+        if net.end_node(o, 1 - which) == node {
             return None;
         }
         let od = net.edge_data(o)?;
@@ -622,26 +621,16 @@ impl TrackApi {
         (t > 0.0 && t < 1.0 && off < 0.05).then_some((o, which, od, far, t))
     }
 
-    pub(super) fn editable(&self, id: u32) -> Option<EdgeData> {
-        self.w.net.editable_edge(id)
-    }
-
-    /// An edge's PIs for editing (T-064): `[drawn through its points (T-079: 1, else 0), then per
-    /// PI (`EDGE_PI_N` numbers) x, y, set radius (0 = auto), level, the radius the fit uses (0 = no
-    /// curve), the curve's speed limit km/h (`vertex_kmh`), x, y of the middle of its curve, x, y of
-    /// its reshape square (`corner_spots`)]`. A T-079 edge lists the points it was drawn through, with
-    /// the curves they will make once it is reshaped (`editable`).
+    /// An edge's PIs for editing (T-064): per PI (`EDGE_PI_N` numbers) x, y, set radius (0 = auto),
+    /// level, the radius the fit uses (0 = no curve), the curve's speed limit km/h (`vertex_kmh`),
+    /// x, y of the middle of its curve, x, y of its reshape square (`corner_spots`).
     pub fn edge_pis(&self, id: u32) -> Vec<f64> {
-        let Some(mut d) = self.editable(id) else { return vec![] };
+        let Some(mut d) = self.w.net.edge_data(id) else { return vec![] };
         let net = &self.w.net;
-        let has_plan = if let Some((pis, kind)) = net.move_plan.edges.get(&id) {
+        if let Some((pis, kind)) = net.move_plan.edges.get(&id) {
             d.pis = pis.clone();
             d.kind = *kind;
-            d.thru.clear();
-            true
-        } else {
-            false
-        };
+        }
         let mut verts = vertices_of(net, &d, &[]);
         if let Some(&(x, y, lv)) = net.move_plan.nodes.get(&d.a) {
             if let Some(v) = verts.first_mut() {
@@ -655,7 +644,7 @@ impl TrackApi {
         }
         let f = net.fit_edge(id, &verts);
         let ramps: Vec<(f64, f64, f64)> = geom::ramp_limits(&f.vert, net.edge_ramps(id).old).collect();
-        let mut out = vec![(!has_plan && !net.edge_thru[id as usize].is_empty()) as u8 as f64];
+        let mut out = Vec::with_capacity(d.pis.len() * EDGE_PI_N);
         // T-1898: high-speed track's curves are labelled up to its own cap, not 160
         let top = d.kind.v_cap_on(&f.vert);
         let spots = net.corner_spots(id, &verts, &f);
@@ -675,7 +664,7 @@ impl TrackApi {
         if d.built {
             return self.refuse(Issue::NodeInUse { node: d.a });
         }
-        for p in d.pis.iter_mut().chain(d.thru.iter_mut()) {
+        for p in &mut d.pis {
             p.level = Lv::of_levels(level);
         }
         self.run(Op::Batch(Op::lay(id, d).to_vec()))
@@ -700,9 +689,46 @@ impl TrackApi {
         }
         match self.moved(node, x, y) {
             Ok((Op::Batch(v), _)) if v.is_empty() => self.noop(),
-            Ok((op, _)) => self.run(op),
+            Ok((op, _)) => self.run_move_nodes(&[node], op),
             Err(i) => self.refuse(i),
         }
+    }
+
+    pub(super) fn run_move_nodes(&mut self, nodes: &[u32], op: Op) -> u32 {
+        if !self.turnbacks_enabled() {
+            return self.run(op);
+        }
+        let mut touched = vec![];
+        for &n in nodes {
+            if self.w.net.station(n).is_some_and(|s| !s.built) {
+                if let Some((e, _)) = self.w.net.anchor_of(n) {
+                    if self.w.net.edge_built[e as usize] {
+                        touched.push(e);
+                    }
+                }
+                for &c in self.w.net.ports_at(n).ends() {
+                    let e = c >> 1;
+                    if self.w.net.edge_built[e as usize] {
+                        touched.push(e);
+                    }
+                }
+            }
+        }
+        if touched.is_empty() {
+            return self.run(op);
+        }
+        touched.sort_unstable();
+        touched.dedup();
+        let mut lines = self.w.net.lines_over(&touched);
+        lines.sort_unstable();
+        lines.dedup();
+        let mut waited = vec![];
+        for l in lines {
+            waited.extend(self.waits_for(l));
+        }
+        waited.sort_unstable();
+        waited.dedup();
+        self.commit_station_relay(vec![op], &touched, &waited, |a, o| a.run(o))
     }
 
     /// What `move_node` would do, without doing it: `[ok (1/0), cost change US$M, edges, then
@@ -798,7 +824,7 @@ impl TrackApi {
         }
         match self.moved_by(nodes, dx, dy) {
             Ok((Op::Batch(v), _)) if v.is_empty() => self.noop(),
-            Ok((op, _)) => self.run(op),
+            Ok((op, _)) => self.run_move_nodes(nodes, op),
             Err(i) => self.refuse(i),
         }
     }
@@ -960,7 +986,7 @@ impl TrackApi {
                         continue;
                     }
                     done.push(e);
-                    let Some(d) = self.editable(e) else { continue };
+                    let Some(d) = net.edge_data(e) else { continue };
                     shapes.push((e, vertices_of(net, &d, &[]), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                 }
             }
@@ -982,14 +1008,13 @@ impl TrackApi {
                     continue;
                 }
                 done.push(e);
-                let Some(mut d) = self.editable(e) else { continue };
+                let Some(mut d) = net.edge_data(e) else { continue };
                 if moving(net.end_node(e, 1 - which)) {
                     // both ends move: the whole stretch shifts
                     for p in &mut d.pis {
                         p.x = quant(p.x + dx);
                         p.y = quant(p.y + dy);
                     }
-                    d.thru.clear();
                     rigid.push(e);
                     shapes.push((e, vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                     ops.push(Op::Edge { id: e, data: Some(d) });
@@ -1043,7 +1068,6 @@ impl TrackApi {
                     made.reverse();
                 }
                 d.pis = v;
-                d.thru.clear();
                 let made: Vec<(usize, f64)> = made.into_iter().enumerate().filter_map(|(k, r)| r.map(|r| (k, r))).collect();
                 design_corners(net, &mut d, &moves, &made, cap);
                 let v_new = vertices_of(net, &d, &moves);
@@ -1196,7 +1220,7 @@ impl TrackApi {
             }
         }
         let fleet = self.fleet;
-        let before = self.w.svc.before_edit(&self.w.net, at);
+        let before = self.w.svc.before_edit(&self.w.net, at, None);
         let cash = self.spendable();
         match self.w.step_paid(redo, cash, &|w| trains_to_buy(w, fleet)) {
             Some(r) => self.settle(r, Some(&before)),
@@ -1323,17 +1347,14 @@ impl TrackApi {
     }
 }
 
-/// T-4272: each line's weekday trains at their busiest level times its cars, priced (US$M; 0 for a line not running): what
-/// `by_rise` shares trains bought by.
-fn line_car_value(w: &TrackWorld) -> Vec<f64> {
-    w.svc.lines.iter().enumerate().map(|(l, s)| if s.running && l < w.net.line_count() { (s.trains.iter().copied().max().unwrap_or(0) * s.cars) as f64 * CAR_PRICES[fleet_kind(&w.net, l)] } else { 0.0 }).collect()
-}
-
-/// T-4272: `trains` US$M bought for owed services, shared between the lines by how much their trains rose since `had`
-/// (`line_car_value`); all to no line (`u32::MAX`) where none rose or `had` is not known.
-fn by_rise(w: &TrackWorld, had: Option<&[f64]>, trains: f64) -> Vec<(u32, f64)> {
-    let rise: Vec<(u32, f64)> = had.map_or(vec![], |had| {
-        line_car_value(w).into_iter().enumerate().filter_map(|(l, v)| { let d = v - had.get(l).copied().unwrap_or(0.0); (d > 0.0).then_some((l as u32, d)) }).collect()
+/// T-4272/T-7316: `trains` US$M bought for owed services, shared between the changed lines whose cars rose
+/// (`rises`: `(line, old_cars, new_cars)`); all to no line (`u32::MAX`) where none rose or `rises` is not known.
+fn by_rise(w: &TrackWorld, rises: Option<&[(u32, u32, u32)]>, trains: f64) -> Vec<(u32, f64)> {
+    let rise: Vec<(u32, f64)> = rises.map_or(vec![], |rises| {
+        rises.iter().filter_map(|&(l, old, new)| {
+            let d = new.saturating_sub(old) as f64 * FLEET_ROWS[fleet_kind(&w.net, l as usize)].price;
+            (d > 0.0).then_some((l, d))
+        }).collect()
     });
     let all: f64 = rise.iter().map(|e| e.1).sum();
     if all <= 0.0 {

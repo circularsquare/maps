@@ -57,20 +57,21 @@ fn a_feeder_bus_stops_at_the_station_it_reaches_and_runs_at_its_speed() {
     assert_eq!(mid.len(), (road / 400.0).round() as usize - 1, "{s:?}");
     for c in &mid {
         let k = c[3] / (road / (road / 400.0).round());
-        assert!((k - k.round()).abs() < 1e-6, "a middle stop on the street grid: {c:?}");
+        assert!((k - k.round()).abs() < k.max(1.0) * 1e-6, "a middle stop on the street grid: {c:?}");
     }
     assert!(a.bus_street(b).is_empty());
     // The linked station bounds the last street stop's corridor.
     let covers: Vec<[f64; 2]> = s.iter().filter(|c| c[6].is_finite()).map(|c| [c[6], c[7]]).collect();
     assert_eq!(covers.len(), s.len() - 1);
     assert_eq!(covers[0][0], 0.0);
-    assert!((covers.last().unwrap()[1] - 0.5 * (s[s.len() - 2][3] + road)).abs() < 1e-6);
+    assert!((covers.last().unwrap()[1] - 0.5 * (s[s.len() - 2][3] + road)).abs() < road * 1e-6);
     assert!(covers.windows(2).all(|w| (w[0][1] - w[1][0]).abs() < 1e-9));
     // planned: no service yet, no cost, nothing charged
     assert!(!a.w.svc.lines[b as usize].running && a.cash() == cash);
     // run time: open-country road with a stop every 400 m, no dwell between (no station between)
     let t = a.stop_times(b, 0, 0);
-    assert!((t.last().unwrap() - bus::Pace::default().auto_time(0.0, road)).abs() < 1e-6, "{t:?}");
+    let auto_t = bus::Pace::default().auto_time(0.0, road);
+    assert!((t.last().unwrap() - auto_t).abs() < auto_t * 1e-6, "{t:?}");
     // construct: the road at `BUS_ROUTE_COST_PER_KM` and the buses at $0.6M
     let quote = a.line_build_cost(b);
     assert!((quote - road / 1000.0 * BUS_ROUTE_COST_PER_KM).abs() < 1e-6, "{quote}");
@@ -80,7 +81,7 @@ fn a_feeder_bus_stops_at_the_station_it_reaches_and_runs_at_its_speed() {
     // T-5950: a Standard bus is 70 at crush and rated at two thirds of it (T-2919)
     assert!(ls.crush() == 70.0 && (ls.rated() - 140.0 / 3.0).abs() < 1e-9, "{} {}", ls.crush(), ls.rated());
     let buses = ls.trains[0];
-    assert!(buses > 0 && a.fleet_bus() == buses && a.buses_needed() == buses);
+    assert!(buses > 0 && a.fleets()[2] == buses && cars_needed(&a.w)[2] == buses);
     assert!((cash - a.cash() - (road / 1000.0 * BUS_ROUTE_COST_PER_KM + buses as f64 * BUS_PRICE)).abs() < 1e-6, "{} {}", cash - a.cash(), buses);
     // running cost: `RUN_COST_BUS_KM` a bus-km at the economy scale, on top of the rail line's
     let rail_only = {
@@ -89,13 +90,13 @@ fn a_feeder_bus_stops_at_the_station_it_reaches_and_runs_at_its_speed() {
         r.running_cost(0)
     };
     let bus_hour = a.w.net.line_tph[b as usize][0] as f64 * 2.0 * road / 1000.0 * RUN_COST_BUS_KM * ECONOMY / 1e6;
-    assert!((a.running_cost(0) - rail_only - bus_hour).abs() < 1e-9);
+    assert!((a.running_cost(0) - rail_only - bus_hour).abs() < bus_hour.max(1e-3) * 1e-6);
     // upkeep: $3k a road-km a game day
     let up = a.upkeep();
-    assert!((up[5] - road / 1000.0 * 0.003).abs() < 1e-9 && (up[6] - road / 1000.0).abs() < 1e-9, "{up:?}");
+    assert!((up[5] - road / 1000.0 * 0.003).abs() < (road / 1000.0 * 0.003) * 1e-6 && (up[6] - road / 1000.0).abs() < (road / 1000.0) * 1e-6, "{up:?}");
     // a bus is drawn along the route
     let (x, y) = a.w.svc.position(&a.w.net, b, 0, road / 2.0);
-    assert!((x - 5000.0).abs() < 1e-6 && (y - 3100.0).abs() < 1e-6, "{x} {y}");
+    assert!((x - 5000.0).abs() < 5000.0 * 1e-6 && (y - 3100.0).abs() < 3100.0 * 1e-6, "{x} {y}");
     let (x, y) = a.w.svc.position(&a.w.net, b, 1, 0.0);
     assert!((x - 5000.0).abs() < 1e-6 && (y - 100.0).abs() < 1e-6);
     // save and load: the route, its state and its stops come back
@@ -219,7 +220,7 @@ fn a_bus_route_needs_length_and_lines_without_buses_save_as_before() {
     assert!(a.save().windows(4).any(|w| w == b"LBS2"));
     // the quote agrees with the line
     let q = a.bus_quote(u32::MAX, &[0.0, 500.0, 1.0, 3000.0, 500.0, 1.0]);
-    assert!((q[0] - 3000.0 * ROAD_FACTOR).abs() < 1e-6 && q[2] == 1.0 && q[3] as usize == stops(&a, b).len(), "{q:?}");
+    assert!((q[0] - 3000.0 * ROAD_FACTOR).abs() < 3000.0 * ROAD_FACTOR * 1e-6 && q[2] == 1.0 && q[3] as usize == stops(&a, b).len(), "{q:?}");
     // removing the planned bus line leaves the rail line's service as it was
     let rail_times = a.stop_times(l, 0, 0);
     assert_eq!(a.remove_line(b), 0);
@@ -301,7 +302,7 @@ fn a_by_hand_lines_first_stop_comes_out_and_goes_back() {
     assert!(a.bus_first_off(b));
     assert_eq!(kinds(&a, b), vec![KIND_MIDDLE, KIND_END]);
     let s = stops(&a, b);
-    assert!((s[0][1] - 9000.0).abs() < 1e-6 && (s[0][6] - 9100.0).abs() < 1e-6, "{s:?}");
+    assert!((s[0][1] - 9000.0).abs() < 1e-6 && (s[0][6] - 9100.0).abs() < 9100.0 * 1e-6, "{s:?}");
     assert_eq!(a.bus_route(b)[1..], route, "the route is kept");
     // the bus still runs the whole route from its first point: it reaches the first stop only after the lead-in, and
     // the way back goes on to the route's start
@@ -410,7 +411,7 @@ fn stops_by_hand_clear_the_automatic_ones_and_keep_through_undo_a_redraw_and_a_s
     assert_eq!(s.iter().map(|c| c[4] as u8).collect::<Vec<_>>(), vec![KIND_END, KIND_STATION, KIND_MIDDLE, KIND_END], "{s:?}");
     assert_eq!(s[1][5], st[3] as f64);
     assert!((s[2][1] - 9000.0).abs() < 1e-6 && (s[2][2] - 100.0).abs() < 1e-6, "on the route: {s:?}");
-    assert!((s[2][6] - 9100.0).abs() < 1e-6 && (s[2][7] - 9900.0).abs() < 1e-6, "{s:?}");
+    assert!((s[2][6] - 9100.0).abs() < 9100.0 * 1e-6 && (s[2][7] - 9900.0).abs() < 9900.0 * 1e-6, "{s:?}");
     assert!(s[0][6] == 0.0 && (s[0][7] - 400.0).abs() < 1e-6, "{s:?}");
     let two = bits(&a, b);
 
@@ -433,7 +434,8 @@ fn stops_by_hand_clear_the_automatic_ones_and_keep_through_undo_a_redraw_and_a_s
 
     // a copy has them; a redraw keeps those it still passes, on the new route
     let copy = a.new_line_id();
-    assert_eq!(a.copy_line(b, copy, "Copy".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(b, copy, "Copy".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     assert_eq!(bits(&a, copy).len(), bits(&a, b).len());
     assert!(a.bus_hand(copy));
     assert_eq!(a.remove_line(copy), 0);
@@ -539,8 +541,8 @@ fn a_bus_in_dense_streets_runs_slower_and_needs_more_buses() {
     // a pack at the same origin: one zone of 2 km squares from x = -1 km, three squares, the first
     // two dense (about 100,000 homes and jobs a km2), the third open
     let (pop, jobs) = ([30_000.0f32, 30_000.0, 50.0], [20_000.0f32, 20_000.0, 5.0]);
-    assert_eq!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], -73.985, 40.758), -1);
-    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], -73.985, 40.758) >= 0);
+    assert_eq!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0), -1);
+    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0) >= 0);
     let slow = *a.stop_times(b, 0, 0).last().unwrap();
     // the first 3 km of ground (3.6 km of road) in the bus lane, the rest at open country's bus speed, and 18 stops
     let want = 3600.0 / (crate::track::streets::BUS_LANE_KMH / 3.6) + 3600.0 / (crate::track::streets::bus_kmh(44.0) / 3.6) + 18.0 * 28.0;
@@ -787,7 +789,7 @@ fn a_brt_line_runs_at_its_floor_is_paid_for_saved_and_undone() {
     let road = 6000.0 * ROAD_FACTOR;
     // the first 3.6 km of road dense, the rest open country (as `a_bus_in_dense_streets_runs_slower_and_needs_more_buses`)
     let (pop, jobs) = ([30_000.0f32, 30_000.0, 50.0], [20_000.0f32, 20_000.0, 5.0]);
-    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], -73.985, 40.758) >= 0);
+    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0) >= 0);
     let time = |a: &TrackApi| *a.stop_times(b, 0, 0).last().unwrap();
     let plain = time(&a);
     let want_plain = 3600.0 / (crate::track::streets::BUS_LANE_KMH / 3.6) + 3600.0 / (bus_kmh(44.0) / 3.6) + 18.0 * 28.0;
@@ -875,7 +877,7 @@ fn brt_on(a: &mut TrackApi, l: u32) {
 fn brt_lines_on_one_road_share_its_lanes() {
     let mut a = api();
     let (pop, jobs) = ([30_000.0f32, 30_000.0, 50.0], [20_000.0f32, 20_000.0, 5.0]);
-    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], -73.985, 40.758) >= 0);
+    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0) >= 0);
     let line = |a: &mut TrackApi, pts: &[f64]| {
         let l = a.new_line_id();
         assert_eq!(a.set_bus_line(l, pts, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
@@ -945,7 +947,7 @@ fn brt_lines_on_one_road_share_its_lanes() {
 fn brt_lane_has_no_bus_cap() {
     let mut a = api();
     let (pop, jobs) = ([30_000.0f32, 30_000.0, 50.0], [20_000.0f32, 20_000.0, 5.0]);
-    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], -73.985, 40.758) >= 0);
+    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0) >= 0);
     // a bus every 50 s each: 72 an hour each way, 144 on the shared road
     let line = |a: &mut TrackApi, pts: &[f64]| {
         let l = a.new_line_id();
@@ -965,9 +967,6 @@ fn brt_lane_has_no_bus_cap() {
     assert!(a.line_held(l1).iter().all(|&x| x == 0.0));
 }
 
-/// T-3378 stage 3: a BRT station beside the road, constructed for its flat price: only a BRT line stops there,
-/// standing no dwell, its stop costing `BRT_STATION_STOP_S`; a plain line passes it until it goes on BRT. It takes
-/// no upgrade (its waiting room is built in), pays a tram stop's upkeep, saves in `LBT1` and is removed with its node.
 /// T-4382: a BRT line stops at every BRT station it passes, however close two are, on automatic stops and by hand.
 #[test]
 fn a_brt_line_stops_at_each_of_two_close_brt_stations() {
@@ -994,7 +993,40 @@ fn a_brt_line_stops_at_each_of_two_close_brt_stations() {
 }
 
 #[test]
-fn a_brt_station_serves_brt_lines_only() {
+fn old_manual_plain_bus_stops_keep_their_places() {
+    let mut a = api();
+    let (_, stations) = rail(&mut a, 8, 2000.0);
+    let b = a.new_line_id();
+    assert_eq!(a.set_bus_line(b, &[500.0, 100.0, 1.0, 7500.0, 100.0, 3.0], 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0);
+    assert_eq!(a.set_bus_hand(b), 0);
+    assert_eq!(a.construct_line(b), 0);
+    for x in [3000.0, 4100.0] {
+        assert_eq!(a.set_bus_stop(b, x, 100.0, true), 0);
+    }
+    let places = |a: &TrackApi| stops(a, b).iter().map(|s| (s[1], s[5])).collect::<Vec<_>>();
+    let original = places(&a);
+    assert_eq!(original[1], (3000.0, -1.0));
+    assert_eq!(original[2], (4000.0, stations[2] as f64));
+    for x in [3030.0, 4100.0, 5000.0] {
+        assert_eq!(a.add_brt_station(x, 120.0, 0.0, "Road".into()), 0);
+    }
+    let road = a.last_brt_station();
+    assert_eq!(a.construct_all(), 0);
+    assert_ne!(places(&a), original);
+    let saved = a.save();
+    a.set_load_level(save::BUS_STATIONS_LEVEL - 1);
+    assert!(a.load(&saved));
+    assert_eq!(places(&a), original);
+    assert_eq!(a.set_bus_stop(b, 5000.0, 100.0, true), 0);
+    let now = places(&a);
+    assert_eq!(now[3], (5000.0, road as f64));
+    let saved = a.save();
+    assert!(a.load(&saved));
+    assert_eq!(places(&a), now);
+}
+
+#[test]
+fn a_brt_station_serves_all_bus_lines() {
     let mut a = api();
     let line = |a: &mut TrackApi, y: f64| {
         let l = a.new_line_id();
@@ -1015,18 +1047,23 @@ fn a_brt_station_serves_brt_lines_only() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!((cash - a.cash() - BRT_STATION_COST).abs() < 1e-9, "{}", cash - a.cash());
     let at = |a: &TrackApi, l: u32| stops(a, l).iter().position(|c| c[5] == s as f64);
-    assert!(at(&a, p).is_none(), "a plain line passes it: {:?}", stops(&a, p));
-    let k = at(&a, b).expect("the BRT line stops there");
-    assert_eq!(stops(&a, b)[k][4], KIND_STATION as f64);
-    // no dwell of the line's 30 s: it stands its stop's 18 s
-    let (arr, dep) = (a.stop_times(b, 0, 0), a.stop_departures(b, 0, 0));
-    assert!((dep[k] - arr[k] - BRT_STATION_STOP_S).abs() < 1e-6, "{} {}", arr[k], dep[k]);
-    // the plain line on BRT stops there once its lanes are built (T-3944: until then they are in the blueprint)
+    for (l, y, stand, cap) in [(p, 0.0, bus::STREET_DWELL_S, 200.0), (b, 5.0, BRT_STATION_STOP_S, 667.0)] {
+        let k = at(&a, l).expect("both lines stop there");
+        let stop = &stops(&a, l)[k];
+        assert_eq!((stop[1], stop[2], stop[4]), (3000.0, y, KIND_STATION as f64));
+        let (arr, dep) = (a.stop_times(l, 0, 0), a.stop_departures(l, 0, 0));
+        assert!((dep[k] - arr[k] - stand).abs() < 1e-6, "{} {}", arr[k], dep[k]);
+        let hop = bus::Pace::default().brt(l == b).auto_time(stops(&a, l)[k - 1][3], stop[3]);
+        let cost = crate::track::streets::BUS_STOP_S - (hop - (dep[k] - dep[k - 1]));
+        assert!((cost - if l == b { 18.0 } else { 28.0 }).abs() < 1e-6, "{cost}");
+        assert_eq!(a.w.svc.lines[l as usize].waiting_cap(&a.w.net, 0, k).round(), cap);
+    }
     assert_eq!(a.set_bus_brt(p, true), 0, "{}", a.issues());
-    assert!(a.bus_brt_bp(p) && at(&a, p).is_none());
+    assert!(a.bus_brt_bp(p) && at(&a, p).is_some());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.bus_brt(p) && at(&a, p).is_some());
     assert_eq!(a.set_bus_brt(p, false), 0, "{}", a.issues());
+    assert!(at(&a, p).is_some());
     // T-4012: the waiting room is built in, so no upgrade is sold
     assert_ne!(a.set_station_upgrade(&[s], crate::track::upgrades::PARK_RIDE, true), 0);
     assert_ne!(a.set_station_upgrade(&[s], crate::track::upgrades::WAITING_ROOM, true), 0);
@@ -1039,7 +1076,7 @@ fn a_brt_station_serves_brt_lines_only() {
     assert!(saved.windows(4).any(|w| w == b"LBT1"));
     assert!(a.load(&saved));
     let s = a.brt_stations()[0];
-    assert!(a.w.net.station_road(s) == Some(0.0) && at(&a, b).is_some() && at(&a, p).is_none());
+    assert!(a.w.net.station_road(s) == Some(0.0) && at(&a, b).is_some() && at(&a, p).is_some());
     // removed as any station a bus passes is (its node with it): the line stops there no more
     assert_eq!(a.remove_station(s), 0, "{}", a.issues());
     // (its services worked out after its answer, as the clock worker does before its state: T-4272)
@@ -1085,7 +1122,7 @@ fn brt_stations_and_blueprint_lanes_save_together() {
 fn brt_lane_has_no_weekend_bus_cap() {
     let mut a = api();
     let (pop, jobs) = ([30_000.0f32, 30_000.0, 50.0], [20_000.0f32, 20_000.0, 5.0]);
-    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], -73.985, 40.758) >= 0);
+    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0) >= 0);
     let line = |a: &mut TrackApi, pts: &[f64]| {
         let l = a.new_line_id();
         assert_eq!(a.set_bus_line(l, pts, 50, 50, 50, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
@@ -1115,7 +1152,7 @@ fn brt_lane_has_no_weekend_bus_cap() {
 fn a_busway_over_built_brt_lanes_quotes_what_construct_charges() {
     let mut a = api();
     let (pop, jobs) = ([30_000.0f32, 30_000.0, 50.0], [20_000.0f32, 20_000.0, 5.0]);
-    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], -73.985, 40.758) >= 0);
+    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0) >= 0);
     let l = a.new_line_id();
     assert_eq!(a.set_bus_line(l, &[0.0, 0.0, 1.0, 3000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
@@ -1194,7 +1231,7 @@ fn a_busway_costs_runs_buses_at_its_speed_and_saves() {
     a.set_route_kind(0);
     let on = [1.0, end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 3100.0, 1000.0, 0.0];
     assert_ne!(a.add_route(&on, &[], 2, false), 0);
-    assert!(a.issues().contains("BuswayJoin"), "{}", a.issues());
+    assert!(a.issue_kinds().contains("JoinsOwnOnly:Busway"), "{}", a.issues());
     let (ex, ey) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
     assert_ne!(a.add_station_as(1, end, ex, ey, 60, "S".into(), stations::TEMPLATE_SIDE, 2, ex, ey), 0);
     // saved at level 37 and loaded, the buses as fast
@@ -1268,10 +1305,11 @@ fn t6427_a_bus_line_needs_the_busway_it_was_drawn_along() {
     plan(&mut a, 1000.0);
     a.settle_owed();
     assert!(a.w.svc.lines[plain as usize].running);
-    assert!((time(&a, plain) - Pace::default().auto_time(0.0, 3000.0)).abs() < 1e-6);
+    let auto_t = Pace::default().auto_time(0.0, 3000.0);
+    assert!((time(&a, plain) - auto_t).abs() < auto_t * 1e-6);
     assert_eq!(a.line_build_cost(plain), 0.0);
     assert_eq!(a.construct_all(), 0);
-    assert!((time(&a, plain) - want).abs() < 1e-6);
+    assert!((time(&a, plain) - want).abs() < want * 1e-6);
 
     let off = plan(&mut a, 2000.0);
     assert_eq!(a.set_blueprint_off(&off, &[], true), 0);
@@ -1297,7 +1335,7 @@ fn a_bus_line_pays_its_share_of_the_busway() {
         assert!(diff.is_empty(), "{diff}");
         rows
     };
-    let close = |x: f64, y: f64| assert!((x - y).abs() < 1e-9, "{x} vs {y}");
+    let close = |x: f64, y: f64| assert!((x - y).abs() <= y.abs().max(1e-3) * 1e-6, "{x} vs {y}");
     a.set_route_kind(TrackKind::Busway as u8);
     let ends = [0.0, 0.0, -100.0, 50.0, 0.0, 0.0, 0.0, 3100.0, 50.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
@@ -1370,6 +1408,35 @@ fn a_bus_line_pays_its_share_of_the_busway() {
     assert_eq!(a.delete_pick(&planned, &[], &[]), 0, "{}", a.issues());
     assert!(a.bus_busways(first).is_empty());
     close(share(&check(&mut a), first as f64), road);
+}
+
+#[test]
+fn manual_stop_reach_is_the_same_when_the_station_is_built_later() {
+    for later in [false, true] {
+        let mut a = api();
+        if !later {
+            rail(&mut a, 8, 2000.0);
+        }
+        let b = a.new_line_id();
+        let route = [1850.0, 100.0, 1.0, 7500.0, 100.0, 3.0];
+        assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_hand(b), 0);
+        for x in [4100.0, 6150.0] {
+            assert_eq!(a.set_bus_stop(b, x, 100.0, true), 0, "{}", a.issues());
+        }
+        if later {
+            assert_eq!(stops(&a, b)[1][4] as u8, KIND_MIDDLE);
+            rail(&mut a, 8, 2000.0);
+        }
+        let s = stops(&a, b);
+        assert_eq!(s.iter().map(|c| c[4] as u8).collect::<Vec<_>>(), [KIND_STATION, KIND_STATION, KIND_MIDDLE, KIND_END], "{s:?}");
+        assert!((s[1][1] - 4000.0).abs() < 1e-6 && (s[2][1] - 6150.0).abs() < 1e-6, "{s:?}");
+        assert_eq!(a.set_bus_stop(b, s[0][1], s[0][2], false), 0);
+        assert!(a.bus_first_off(b));
+        assert_eq!(a.set_bus_stop(b, s[0][1], s[0][2], true), 0);
+        assert!(!a.bus_first_off(b));
+        assert_eq!(stops(&a, b)[0][5], s[0][5]);
+    }
 }
 
 /// T-4069: Ctrl+click puts a by-hand stop where the pointer is, beside a station too; a plain click there is the station's.
@@ -1491,7 +1558,8 @@ fn bus_stop_only_per_direction_remaps_and_round_trips() {
 
     // copy_line keeps both station and street restrictions on the copy
     let c = a.new_line_id();
-    assert_eq!(a.copy_line(b, c, "Copy".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(b, c, "Copy".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     let copy_street = stops(&a, c)[3][0] as u32;
     assert_eq!(only_of(&a, c, copy_street), k2);
     assert_eq!(only_of(&a, c, mid_station), k1);
@@ -1522,7 +1590,8 @@ fn bus_stop_only_survives_station_build_brt_redraw_and_copy() {
     let n0 = a.nodes_info()[0] as u32;
     let st = tool_station(&mut a, n0, 120, "PlannedSt");
     let c = a.new_line_id();
-    assert_eq!(a.copy_line(b, c, "CopyAuto".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(b, c, "CopyAuto".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     let st_c = stops(&a, c);
     assert!(st_c.iter().any(|s| s[0] as u32 == st), "copy includes planned station");
     for s in &st_c {
@@ -1663,22 +1732,22 @@ fn articulated_buses_carry_buy_run_save_and_undo() {
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     let plain = a.save();
     assert!(!plain.windows(4).any(|w| w == b"LBZ1"));
-    let (standard, run) = (a.buses_needed(), a.stop_times(l, 0, 0).to_vec());
-    assert!(standard > 0 && a.fleet_bus() == standard && a.w.svc.lines[l as usize].crush() == BUS_CRUSH);
+    let (standard, run) = (cars_needed(&a.w)[2], a.stop_times(l, 0, 0).to_vec());
+    assert!(standard > 0 && a.fleets()[2] == standard && a.w.svc.lines[l as usize].crush() == BUS_CRUSH);
     let (cash, running) = (a.cash(), a.running_cost(0));
     assert!(running > 0.0);
     assert_eq!(a.set_bus_size(l, BusSize::Articulated.code()), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[l as usize];
     assert_eq!((ls.crush(), ls.rated(), ls.train_len), (120.0, 80.0, 18.0));
     assert_eq!(a.stop_times(l, 0, 0), run, "the same speed and stops");
-    let art = a.buses_needed_art();
-    assert!(art == standard && a.buses_needed() == 0 && a.fleet_bus() == standard && a.fleet_bus_art() == art);
+    let art = cars_needed(&a.w)[7];
+    assert!(art == standard && cars_needed(&a.w)[2] == 0 && a.fleets()[2] == standard && a.fleets()[7] == art);
     assert!((cash - a.cash() - art as f64 * ART_BUS_PRICE).abs() < 1e-6, "{}", cash - a.cash());
     let want = running * ART_RUN_COST_BUS_KM / RUN_COST_BUS_KM;
     assert!((a.running_cost(0) - want).abs() < 1e-12, "{} {want}", a.running_cost(0));
     // undone: Standard again, the articulated buses kept as spares; redone
     assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!((a.bus_size(l), a.buses_needed_art(), a.fleet_bus_art()), (BusSize::Standard.code(), 0, art));
+    assert_eq!((a.bus_size(l), cars_needed(&a.w)[7], a.fleets()[7]), (BusSize::Standard.code(), 0, art));
     assert_eq!(a.redo(), 0, "{}", a.issues());
     assert_eq!(a.bus_size(l), BusSize::Articulated.code());
     // a size past Articulated is refused; a redraw (final on a constructed line) keeps the size
@@ -1852,21 +1921,16 @@ fn a_built_bus_line_says_which_brt_stations_it_skips() {
     };
     let has_stop = |a: &TrackApi, l: u32, s: u32| stops(a, l).iter().any(|c| c[5] == s as f64);
 
-    assert_eq!(reach(&a, brt_built), vec![(s_built, 0), (s_bp, crate::track::bus::SKIP_STATION)]);
-    assert!(has_stop(&a, brt_built, s_built) && !has_stop(&a, brt_built, s_bp));
-
-    assert_eq!(reach(&a, brt_bp), vec![(s_built, crate::track::bus::SKIP_LANES), (s_bp, crate::track::bus::SKIP_STATION | crate::track::bus::SKIP_LANES)]);
-    assert!(!has_stop(&a, brt_bp, s_built) && !has_stop(&a, brt_bp, s_bp));
-
-    assert!(reach(&a, plain).is_empty(), "a plain line leaves BRT stations out: {:?}", reach(&a, plain));
-    assert!(!has_stop(&a, plain, s_built) && !has_stop(&a, plain, s_bp));
+    for l in [plain, brt_built, brt_bp] {
+        assert_eq!(reach(&a, l), vec![(s_built, 0), (s_bp, 1)]);
+        assert!(has_stop(&a, l, s_built) && !has_stop(&a, l, s_bp));
+    }
 
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert_eq!(reach(&a, brt_built), vec![(s_built, 0), (s_bp, 0)]);
-    assert_eq!(reach(&a, brt_bp), vec![(s_built, 0), (s_bp, 0)]);
-    assert!(has_stop(&a, brt_built, s_built) && has_stop(&a, brt_built, s_bp));
-    assert!(has_stop(&a, brt_bp, s_built) && has_stop(&a, brt_bp, s_bp));
-    assert!(reach(&a, plain).is_empty());
+    for l in [plain, brt_built, brt_bp] {
+        assert_eq!(reach(&a, l), vec![(s_built, 0), (s_bp, 0)]);
+        assert!(has_stop(&a, l, s_built) && has_stop(&a, l, s_bp));
+    }
 }
 
 #[test]

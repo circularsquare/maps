@@ -224,6 +224,7 @@ impl TrackApi {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::track::tests;
 
     fn route(a: &mut TrackApi, y: f64) {
         let ends = [0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 2000.0, y, 0.0];
@@ -238,6 +239,73 @@ mod tests {
             let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
             d(p).total_cmp(&d(q))
         }).unwrap()
+    }
+
+    #[test]
+    fn t7290_facing_buffers_need_a_saved_passage() {
+        let mut a = TrackApi::new(0.0, 0.0, true);
+        let [l, p, q, r] = [-1000.0, 0.0, 230.0, 1230.0].map(|x| tests::node(&mut a.w, x, 0.0, 0));
+        tests::edge(&mut a.w, l, p, &[], 0).unwrap();
+        tests::edge(&mut a.w, q, r, &[], 0).unwrap();
+        for n in [p, q] {
+            tests::station(&mut a.w, n, 200);
+        }
+        let mut b = TrackApi::new(0.0, 0.0, true);
+        assert!(b.load(&a.save()), "{}", b.issues());
+        assert_eq!(b.w.net.demand_rows().0.of, [0, 1]);
+        assert!(b.station_links().is_empty());
+
+        b.set_cash(1e9);
+        assert_eq!(b.link_stations(p, q), 0, "{}", b.issues());
+        assert!(a.load(&b.save()), "{}", a.issues());
+        assert_eq!(a.station_links(), [p, q]);
+        assert_eq!(a.w.net.demand_rows().0.of, [0, 0]);
+    }
+
+    fn curved_anchor() -> (TrackApi, u32) {
+        let mut a = TrackApi::new(0.0, 0.0, true);
+        let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 4000.0, 0.0];
+        assert_eq!(a.add_route(&ends, &[4000.0, 0.0, 1000.0, 0.0], 2, false), 0, "{}", a.issues());
+        let n = station(&mut a, 3707.1, 292.9);
+        (a, n)
+    }
+
+    #[test]
+    fn t7290_anchor_across_a_joint() {
+        let (mut a, n) = curved_anchor();
+        let (edge, mid) = a.w.net.anchor_of(n).unwrap();
+        let node = a.w.net.alloc_node();
+        let new_edge = a.w.net.alloc_edge();
+        a.w.apply(Op::Split { edge, s: mid + 40.0, node, new_edge }).unwrap();
+        let net = &a.w.net;
+        let (piece, mid) = net.anchor_of(n).unwrap();
+        assert_eq!(piece, edge);
+        let past = mid + 100.0 - net.edge_len[edge as usize];
+        assert!(past > 0.0);
+        let (x, y, _) = crate::track::geom::pos_at(net.edge_pieces(new_edge), past);
+        let line = building::platform_line(net, n);
+        let tip = line.last().unwrap();
+        assert!((tip[0] - x).hypot(tip[1] - y) < 1e-6);
+    }
+
+    #[test]
+    fn t7290_anchor_follows_its_curve() {
+        let (mut a, n) = curved_anchor();
+        let net = &a.w.net;
+        let (piece, mid) = net.anchor_of(n).unwrap();
+        let line = building::platform_line(net, n);
+        for (p, s) in [(line[0], mid - 100.0), (*line.last().unwrap(), mid + 100.0)] {
+            let (x, y, _) = crate::track::geom::pos_at(net.edge_pieces(piece), s);
+            assert!((p[0] - x).hypot(p[1] - y) < 1e-6);
+        }
+        // The other platform starts 48 m outside the tangent's tip, over 50 m outside the curve.
+        let (x, y, th) = crate::track::geom::pos_at(net.edge_pieces(piece), mid);
+        let [p, q] = [100.0, 1100.0].map(|d| {
+            tests::node(&mut a.w, x + d * th.cos() + 48.0 * th.sin(), y + d * th.sin() - 48.0 * th.cos(), 0)
+        });
+        tests::edge(&mut a.w, p, q, &[], 0).unwrap();
+        tests::station(&mut a.w, p, 200);
+        assert!(!a.w.net.complexes(|_| true).same(n, p));
     }
 
     /// T-3962: the partition demand reads and `complex_of` agree, by distance, by a link and by a building; a

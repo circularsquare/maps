@@ -6,7 +6,8 @@ and the tree_guard.py --worker hook refuses, part by part as the shell splits th
     python trainworld/tools/worker_allowlist.py "write_file(<path>)" --tree <name>    Gemini file rules
 
 These rules guard against a worker's accidents, not malice (Anita 12-07). A worker starts only the programs on the list
-(no rm, mv, cp, sed -i, find, node -e or python -c), and inside them two things are refused:
+(no shell rm, mv, cp, sed -i, find, node -e or python -c). Use git rm for tracked files and agent-tree.mjs delete
+for untracked additions. Inside these programs two things are refused:
   - writes into the folders every tree shares (JUNCTIONS) or the bookkeeping docs. Python's writes are the venv's write
     guard's (twpaths.guard: only the tree, the scratch folder and the temp folder), so python runs only as the venv's
     python.exe and never with -S, on the scripts and -m modules py_runs names. Native programs have no guard, so they keep
@@ -19,8 +20,8 @@ These rules guard against a worker's accidents, not malice (Anita 12-07). A work
     tools/ops (but bench_hold.ps1 in those forms) and tools/aws, cores.py but list, or claim or release under the own tree's name, agent_cargo.py's shared-seed and other-tree forms, and pipeline scripts but their
     tests and PIPELINE_READS (the rest start world builds, whose native programs write packs outside the write guard).
     AWS, raw cargo, 8800, smoke, commits and pushes are rendered from one deny-data source here (agy_deny_rules,
-    claude_deny_rules). agent-tree.mjs checks its own worker commands (workerRefusal): rebase, continue and
-    restore <own tree> trainworld/<file> ...
+    claude_deny_rules). agent-tree.mjs checks its own worker commands (workerRefusal): rebase, continue
+    [--take-deleted trainworld/<file> ...] and restore|delete <own tree> trainworld/<file> ...
 """
 import json
 import re
@@ -32,7 +33,7 @@ import twpaths   # the maps root the rules name, asked at each use
 
 TW = Path(__file__).resolve().parent.parent
 CHECKS = TW / "checks"
-# Only restore takes arguments after the worker's tree name.
+# Astra deletes with its patch tool.
 AGENT_TREE = "agent-tree.mjs"
 TREE_SUBCOMMANDS = ("rebase", "continue")
 TREE_RESTORE = "restore"
@@ -306,12 +307,14 @@ def agy_checks(sep, safe, tree):
 
 
 def agy_tree_allow(sep, tree):
-    """Own-tree operations, with at least one relative file for restore."""
+    """Own-tree operations with relative file arguments."""
     if not tree:
         return []
     script = _path_lit(f"trainworld/checks/{AGENT_TREE}", sep)
-    return [rf"command(regex:node {script} ({'|'.join(TREE_SUBCOMMANDS)}) {_lit(tree)})",
-            rf"command(regex:node {script} {TREE_RESTORE} {_lit(tree)}( trainworld({sep}{_SEG_CI})+)+)"]
+    rel = rf"trainworld({sep}{_SEG_CI})+"
+    return [rf"command(regex:node {script} rebase {_lit(tree)})",
+            rf"command(regex:node {script} continue {_lit(tree)}( --take-deleted {rel})*)",
+            rf"command(regex:node {script} ({TREE_RESTORE}|delete) {_lit(tree)}( {rel})+)"]
 
 
 def _agy_py(sep):

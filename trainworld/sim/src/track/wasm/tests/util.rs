@@ -144,6 +144,21 @@ pub(crate) fn tool_station(a: &mut TrackApi, n: u32, platform: u16, name: &str) 
     a.last_stations()[0]
 }
 
+/// T-6267: a line of three rows in a game of three at the default hours, built and run.
+pub(crate) fn three_row_line() -> (TrackApi, u32) {
+    let mut a = api_bare();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(5000.0, 0.0)), &[2500.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    let nodes = a.nodes_info();
+    let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
+    let s0 = tool_station(&mut a, n0, 200, "West");
+    let s1 = tool_station(&mut a, n1, 200, "East");
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 3, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_eq!(a.construct_all(), 0);
+    assert_eq!(a.line_period_count(id), 3);
+    (a, id)
+}
+
 /// Set an old-save node station at node `n` and load it as a save does (`home_saved`), for tests that exercise the
 /// saved node-station shape.
 pub(crate) fn old_node_station(a: &mut TrackApi, n: u32, platform: u16, name: &str) {
@@ -565,7 +580,7 @@ fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
         if d.bundle.is_some() {
             d.bundle.id += b_off;
         }
-        for p in d.pis.iter_mut().chain(&mut d.thru) {
+        for p in &mut d.pis {
             p.x += dx;
         }
         net.set_edge(e + e_off, Some(d)).expect("copy edge");

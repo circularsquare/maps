@@ -2,13 +2,15 @@
 // (`demandFeed`), on this thread's own world; the clock settles and saves them, and the page hears the stamps of what they
 // include and the points the score is made from (`workedFigures`).
 // Rule: what is paid is a function of (this world, the fed figures, the money terms, this thread's zone outlines); a line
-// the page holds as changed is paid what it earned on a world before it was first held (notes/T-5494-design-v2.md 2).
+// the page holds as changed is paid the fares and points it earned on a world before it was first held
+// (notes/T-5494-design-v2.md 2).
 
 import { DAY_KINDS, PLAIN_KIND } from "../game/days";
 import { PERIODS } from "../game/periods";
 import { forgetIncomeLines, incomeFor, keptEqual, termsOf, type Income, type LineMoney, type MoneyTerms } from "../game/moneyRules";
 import { forgetShareLines, lineSharesFor, upkeepSharesFor, type LineShares } from "../game/regionRules";
-import { assemble, coverFor, covered, dayPoints, forgetPointLines, runPricesOf, type CoverLine, type LinePoints, type RunPrices } from "../game/pointsRules";
+import { assemble, coverFor, covered, dayPoints, forgetPointLines, runPricesOf, type CoverLine, type LinePoints } from "../game/pointsRules";
+import type { RunPrices } from "../game/runningCost";
 import { goalsDue } from "../game/goalRules";
 import { onZonesIn, zonesIn } from "../game/zonePlace";
 import { sameBuilt } from "../game/worldDiff";
@@ -23,9 +25,8 @@ import { panicState } from "./clockPanic";
 import type { ClockState } from "./protocol";
 import type { DemandFeed, FedLine, WorkedFigures } from "./protocolWorked";
 
-/** a line's income as worked out at one moment: `at` the lower of this world's version and the page's then */
-type Entry = { at: number; refs: (LineMoney | undefined)[] };
-const NO_MONEY: LineMoney = { perHour: [], rides: [] };
+/** a line's income and points as worked out at one moment: `at` the lower of this world's version and the page's then */
+type Entry = { at: number; refs: (LineMoney | undefined)[]; points: LinePoints[number] | undefined };
 const ZERO = PERIODS.map(() => 0);
 
 const fresh = () => ({
@@ -66,8 +67,6 @@ const runNow = () => keptRun(cs.prices as RunPrices)!;
 export function forgetWorked() {
   clearTimeout(st.timer);
   st = fresh();
-  cs.incomePerHour = DAY_KINDS.map(() => PERIODS.map(() => 0));
-  cs.ridesPerHour = DAY_KINDS.map(() => PERIODS.map(() => 0));
   cs.lineIncome = new Map(); // T-715: which regions' fares were paid from
   cs.lineRides = new Map();
   cs.lineShares = new Map();
@@ -151,8 +150,7 @@ function work(fed: boolean) {
   const full = pointsNow(w, zl);
   const cov = coverFor(w, r, inc[0], dv0, sh, st.coverLast);
   st.coverLast = cov.next;
-  const pts = covered(full, cov.cover);
-  pay(inc, w.version, fed);
+  const pts = pay(inc, covered(full, cov.cover), w.version, fed);
   cs.lineShares = sh;
   cs.upkeepRegions = upkeepSharesFor(w, t);
   cs.linePoints = new Map(pts.map((x) => [x.line, x.regions]));
@@ -215,24 +213,24 @@ function pointsNow(w: WorldView, zl: number): LinePoints {
   return out;
 }
 
-/** The income paid, into the clock's tables: each line's own, but a line held as changed (`pending`, first held at world
- * version F) the newest entry made before F, so a half-done answer is never paid (T-2773). An entry is stamped with the
+/** The income paid, into the clock's tables, and the points paid (returned): each line's own, but a line held as changed
+ * (`pending`, first held at world version F) the newest entry made before F, so a half-done answer is never paid (T-2773). An entry is stamped with the
  * lowest page world it can stand for: a feed's figures the page's world then, others this world (an edit's world with
  * the figures before it, which the page never held the line on). Entries go only by what a feed said: a line not held
  * keeps its newest entry at or below the page's world and the newer; a held one its stand-in and its newest. */
-function pay(inc: Income[], version: number, fed: boolean) {
-  const perHour = inc.map((i) => [...i.perHour]), rides = inc.map((i) => [...i.rides]);
+function pay(inc: Income[], pts: LinePoints, version: number, fed: boolean): LinePoints {
+  const points = new Map(pts.map((x) => [x.line, x]));
   const ids: string[] = [], live = new Set<string>();
   inc.forEach((i, d) => { if (inc.indexOf(i) === d) for (const id of i.lines.keys()) if (!live.has(id)) { live.add(id); ids.push(id); } });
   for (const id of [...st.held.keys()]) if (!live.has(id)) st.held.delete(id);
   const at = fed ? Math.min(version, st.pageWorld) : version;
   const lineIncome = new Map<number, number[][]>(), lineRides = new Map<number, number[][]>();
   for (const id of ids) {
-    const refs = inc.map((i) => i.lines.get(id));
+    const num = Number(id), refs = inc.map((i) => i.lines.get(id)), own = points.get(num);
     let list = st.held.get(id);
     if (!list) st.held.set(id, (list = []));
     const last = list[list.length - 1];
-    if (!last || last.refs.some((x, d) => x !== refs[d])) list.push({ at, refs });
+    if (!last || last.points !== own || last.refs.some((x, d) => x !== refs[d])) list.push({ at, refs, points: own });
     const first = st.pending.get(id);
     let stand: Entry | undefined;
     if (first !== undefined) for (let k = list.length - 1; k >= 0 && !stand; k--) if (list[k].at < first) stand = list[k];
@@ -243,21 +241,13 @@ function pay(inc: Income[], version: number, fed: boolean) {
       for (let k = list.length - 1; k >= 0; k--) if (list[k].at <= st.pageWorld) { keep = k; break; }
       list.splice(0, keep);
     }
-    const money = (d: number) => {
-      const cur = refs[d], old = stand?.refs[d] ?? NO_MONEY;
-      if (!cur || !stand) return cur ?? null;
-      for (let p = 0; p < perHour[d].length; p++) {
-        perHour[d][p] += (old.perHour[p] ?? 0) - (cur.perHour[p] ?? 0);
-        if (rides[d][p] !== undefined) rides[d][p] += (old.rides[p] ?? 0) - (cur.rides[p] ?? 0);
-      }
-      return old;
-    };
-    const kinds = inc.map((_, d) => money(d));
-    lineIncome.set(Number(id), kinds.map((m) => m?.perHour ?? ZERO));
-    lineRides.set(Number(id), kinds.map((m) => m?.rides ?? ZERO));
+    const kinds = stand?.refs ?? refs;
+    lineIncome.set(num, kinds.map((m) => m?.perHour ?? ZERO));
+    lineRides.set(num, kinds.map((m) => m?.rides ?? ZERO));
+    if (stand?.points) points.set(num, stand.points);
+    else if (stand) points.delete(num);
   }
-  cs.incomePerHour = perHour;
-  cs.ridesPerHour = rides;
   cs.lineIncome = lineIncome;
   cs.lineRides = lineRides;
+  return [...points.values()];
 }

@@ -3,9 +3,9 @@
 // curve labelled with its speed. While dragging, the clock worker previews the new
 // shape as a trial edit (the same check an edit gets, one request in flight); letting go commits
 // it as one undoable edit, Escape puts the square back. Constructed track cannot be reshaped (SPEC
-// 6.4). Track drawn while the track ran through the clicked points (T-079) shows its clicks as
-// the squares; its first reshape makes them corners like on any other track.
+// 6.4).
 
+import { trackLook } from "../game/trackKinds";
 import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { lngLatToPack, packToLngLat } from "../game/coords";
@@ -44,25 +44,18 @@ export interface EdgePi {
   sy: number;
 }
 
-export interface EdgePis {
-  /** drawn while the track ran through the clicks (T-079): the PIs are those clicks, and the
-   * curves are what the first reshape will make */
-  legacy: boolean;
-  pis: EdgePi[];
-}
-
 /** `TrackApi.edge_pis` in objects. */
-export function parseEdgePis(d: Float64Array): EdgePis {
+export function parseEdgePis(d: Float64Array): EdgePi[] {
   const pis: EdgePi[] = [];
-  for (let i = 1; i + 10 <= d.length; i += 10)
+  for (let i = 0; i + 10 <= d.length; i += 10)
     pis.push({ x: d[i], y: d[i + 1], radius: d[i + 2], level: d[i + 3], used: d[i + 4], kmh: d[i + 5], mx: d[i + 6], my: d[i + 7], sx: d[i + 8], sy: d[i + 9] });
-  return { legacy: d[0] === 1, pis };
+  return pis;
 }
 
 const toInput = (p: EdgePi): PiInput => ({ x: p.x, y: p.y, level: p.level as Level, radius: p.radius });
 
 function edgePreviewStrokes(a: PreviewAnswer, bad: boolean, d: TrackEdge | undefined) {
-  return strokesFromPreview(a.pts, bad, a.speeds, false, a.marks, a.lanes ?? (d?.tracks === 1 ? 0 : 255), !!d?.hsr, !!d?.kind, !!a.member);
+  return strokesFromPreview(a.pts, bad, a.speeds, false, a.marks, a.lanes ?? (d?.tracks === 1 ? 0 : 255), !!d?.hsr, trackLook(d ?? {}) === "tram", !!a.member);
 }
 
 export class EdgeEditor {
@@ -73,7 +66,7 @@ export class EdgeEditor {
   private edge = -1;
   private version = -1;
   private loading = false;
-  private shape: EdgePis = { legacy: false, pis: [] };
+  private pis: EdgePi[] = [];
   /** the grab's offsets from the pointer: `ox, oy` to the PI, `sox, soy` to its square */
   private drag: { i: number; moved: boolean; from: EdgePi; ox: number; oy: number; sox: number; soy: number } | null = null;
   private preview: PreviewAnswer | null = null;
@@ -109,10 +102,10 @@ export class EdgeEditor {
     if (this.drag) return;
     this.loading = e >= 0;
     this.place();
-    const shape = e >= 0 ? parseEdgePis((await queryClock({ what: "edgePis", edge: e })) ?? new Float64Array(0)) : { legacy: false, pis: [] };
+    const pis = e >= 0 ? parseEdgePis((await queryClock({ what: "edgePis", edge: e })) ?? new Float64Array(0)) : [];
     if (this.edge !== e || this.version !== v || this.drag) return;
     this.loading = false;
-    this.shape = shape;
+    this.pis = pis;
     this.place();
   }
 
@@ -121,7 +114,7 @@ export class EdgeEditor {
     const d = this.drag;
     if (!d) return false;
     this.drag = null;
-    this.shape.pis[d.i] = d.from;
+    this.pis[d.i] = d.from;
     this.client.dropPreview();
     this.endPreview();
     return true;
@@ -146,7 +139,7 @@ export class EdgeEditor {
     const r = this.map.getContainer().getBoundingClientRect();
     const ll = this.map.unproject([e.clientX - r.left, e.clientY - r.top]);
     const down = lngLatToPack(ll.lng, ll.lat);
-    const from = { ...this.shape.pis[i] };
+    const from = { ...this.pis[i] };
     this.drag = { i, moved: false, from, ox: from.x - down.x, oy: from.y - down.y, sox: from.sx - down.x, soy: from.sy - down.y };
     this.map.dragPan.disable();
     setGrabbing(true);
@@ -157,7 +150,7 @@ export class EdgeEditor {
     const r = this.map.getContainer().getBoundingClientRect();
     const ll = this.map.unproject([e.clientX - r.left, e.clientY - r.top]);
     const p = lngLatToPack(ll.lng, ll.lat);
-    const pis = this.shape.pis;
+    const pis = this.pis;
     const d = this.drag;
     pis[d.i] = { ...pis[d.i], x: p.x + d.ox, y: p.y + d.oy, sx: p.x + d.sox, sy: p.y + d.soy };
     this.drag.moved = true;
@@ -181,7 +174,7 @@ export class EdgeEditor {
     if (d.moved && edge >= 0) {
       const pv = this.preview, e = world.peek()?.edges.find((x) => x.id === edge);
       const strokes = pv?.ok && pv.pts.length >= 6 ? edgePreviewStrokes(pv, false, e) : null;
-      await dragAhead(strokes, e?.built ? [] : [edge], () => edit({ op: "edgePis", edge, pis: this.shape.pis.map(toInput), design: designSpeed.peek(), hsr: highSpeed.peek() }));
+      await dragAhead(strokes, e?.built ? [] : [edge], () => edit({ op: "edgePis", edge, pis: this.pis.map(toInput), design: designSpeed.peek(), hsr: highSpeed.peek() }));
     }
     this.endPreview();
   }
@@ -211,7 +204,7 @@ export class EdgeEditor {
     // hidden while a node of the stretch is being dragged (map/nodeDrag.ts): they would be stale
     const ed = this.edge >= 0 ? world.peek()?.edges.find((x) => x.id === this.edge) : undefined;
     const on = !this.loading && !!ed && this.target() === this.edge && !live.nodeDrag?.dragging && !edgeOff(ed);
-    const pis = on ? this.shape.pis : [];
+    const pis = on ? this.pis : [];
     for (let i = 0; i < pis.length; i++) {
       const [x, y] = this.overlay.toScreen(...this.squareLocal(pis, i));
       const m = this.mark(i);
@@ -221,21 +214,18 @@ export class EdgeEditor {
       placeAt(m, x, y);
     }
     for (let i = pis.length; i < this.marks.length; i++) this.marks[i].style.display = "none";
-    // curve labels: from the preview while dragging (local units), else the stretch's own (a
-    // T-079 stretch shows none until it is reshaped: its curves are not the ones listed)
+    // curve labels: from the preview while dragging (local units), else the stretch's own
     const pv = this.drag ? this.preview : null;
     const labels: CurveLabel[] = !on
       ? []
       : pv
         ? slowestFirst(rampLabels(pv.ramps), curveLabels(pv.verts))
-        : this.shape.legacy
-          ? []
-          : slowestFirst(this.shape.pis
-              .filter((c) => curveLabelled(c.used, c.kmh))
-              .map((c) => {
-                const [x, y] = this.local({ x: c.mx, y: c.my });
-                return { x, y, kmh: c.kmh };
-              }));
+        : slowestFirst(this.pis
+            .filter((c) => curveLabelled(c.used, c.kmh))
+            .map((c) => {
+              const [x, y] = this.local({ x: c.mx, y: c.my });
+              return { x, y, kmh: c.kmh };
+            }));
     this.labels.place(labels, (x, y) => this.overlay.toScreen(x, y), this.overlay.cssW, this.overlay.cssH);
     if (pv && !pv.ok && this.drag) {
       const [x, y] = this.overlay.toScreen(...this.squareLocal(pis, this.drag.i));

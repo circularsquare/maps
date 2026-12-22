@@ -38,8 +38,7 @@ impl Sampling {
     }
 }
 
-/// What a level sets: the everyday sampling and `Params::commute_chunk` (T-874) while chunks
-/// are on.
+/// What a level sets: the everyday sampling and `Params::commute_chunk` (T-874).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lod {
     pub level: u32,

@@ -429,6 +429,8 @@ def post(data):
 
 PROTECTED = re.compile(r"/(?:trainworld|isochrone)/(?:app|sim|pipeline|checks)/", re.I)
 OPEN_SUFFIXES = (".md", ".txt")          # a check index or a README is bookkeeping, not code
+# The world data orchestrator keeps borders.json and the like by hand (docs/orchestrator-world.md).
+PIPELINE_SETTINGS = re.compile(r"/(?:trainworld|isochrone)/pipeline/.*\.json$", re.I)
 ALLOW_MINUTES = 30
 SUBAGENT_OPEN = re.compile(r"^/(?:artifacts/|[^/]+/(?:notes|docs)/)", re.I)
 SHELL_WRITES = re.compile(r"\bsed\s+(?:-[a-z]*i|--in-place)|\bperl\s+-[a-z]*i|\btee\b|\bSet-Content\b|\bAdd-Content\b"
@@ -439,7 +441,7 @@ PROTECTED_TOKEN = re.compile(r"(?:trainworld|isochrone)[/\\](?:app|sim|pipeline|
 
 def _is_protected(path):
     p = "/" + str(path).replace("\\", "/").lstrip("/")
-    return bool(PROTECTED.search(p)) and not p.lower().endswith(OPEN_SUFFIXES)
+    return bool(PROTECTED.search(p)) and not p.lower().endswith(OPEN_SUFFIXES) and not PIPELINE_SETTINGS.search(p)
 
 
 LANDING = re.compile(r"^\s*(?:\S*(?:node|python(?:\.exe)?)(?:\s+-\S+)*\s+)?(?:\S*[/\\])?(?:agent-tree\.mjs|snap8800\.py)\b|^\s*git\b", re.I)
@@ -532,17 +534,53 @@ def copy_guard(data):
     return True
 
 
+BROWSER_TOOL = re.compile(r"mcp__(?:Claude_Browser|claude-in-chrome|computer-use)__")
+# node running checks/play.mjs or look.mjs; reading or grepping them is fine.
+OPENS_GAME = re.compile(r"(?:^|[\s;&|(/\\])(node)(?:\.exe)?\s+(?:-\S+\s+)*['\"]?(?:[^\s'\"]*[/\\])?(?:play|look)\.mjs\b", re.I)
+# Text a command only writes, such as a brief: a Bash heredoc or a PowerShell here-string.
+HERE_TEXT = re.compile(r"<<-?\s*(['\"]?)(\w+)\1.*?\n\s*\2\b|@(['\"])\r?\n.*?\n\3@", re.S)
+
+
+def _opens_game(cmd):
+    cmd = HERE_TEXT.sub(" ", cmd)
+    masked = _mask_quotes(cmd)
+    return any(masked[m.start(1):m.end(1)] == m.group(1) for m in OPENS_GAME.finditer(cmd))
+
+
+def browser_guard(data):
+    """An orchestrator's main conversation doesn't open the game or a browser (her 12-21): a subagent does, and
+    saves a picture. True when it refused."""
+    if data.get("agent_id"):
+        return False
+    name = data.get("tool_name", "")
+    ti = data.get("tool_input") or {}
+    if name in ("Bash", "PowerShell"):
+        hit = isinstance(ti, dict) and _opens_game(ti.get("command") or "")
+    else:
+        hit = bool(BROWSER_TOOL.match(name))
+    if not hit or not _orchestrator_session(data.get("session_id") or "no session"):
+        return False
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason":
+            "Orchestrators don't open the game or a browser (Anita 12-21). Start a subagent with the question, and "
+            "look at the picture it saves.",
+    }}))
+    return True
+
+
 def code_guard(data):
-    """PreToolUse: refuse an orchestrator's own edits to code, its subagents' edits outside notes, and its
-    subagents' recursive copies. Anything unexpected allows. A builder (tw-builder) writes code in its own tree, by
-    its own guard (trainworld/tools/builder.py)."""
+    """PreToolUse: refuse an orchestrator's own edits to code and its own use of a browser, its subagents' edits
+    outside notes, and its subagents' recursive copies. Anything unexpected allows. A builder (tw-builder) writes code
+    in its own tree, by its own guard (trainworld/tools/builder.py)."""
     sub = bool(data.get("agent_id"))
     sid = data.get("session_id", "")
     name = data.get("tool_name", "")
     ti = data.get("tool_input") or {}
     if not sid or not isinstance(ti, dict) or data.get("agent_type") == "tw-builder":
         return
-    if copy_guard(data):
+    if copy_guard(data) or browser_guard(data):
         return
     if name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         path = ti.get("file_path") or ti.get("notebook_path") or ""
@@ -554,7 +592,7 @@ def code_guard(data):
         return
     if not hit:
         return
-    if not any(sid in orch for _, _, orch, _, _ in handoffs()):
+    if not _orchestrator_session(sid):
         return
     try:
         if time.time() - (STATE_DIR / f"{sid}.allow-code").stat().st_mtime < ALLOW_MINUTES * 60:

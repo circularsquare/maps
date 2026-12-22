@@ -180,7 +180,7 @@ SYSTEM_PROMPT = (
 
 PROMPT = (
     'You are Claude agent "{name}", one of the trainworld orchestrator\'s code agents, running unattended.\n\n'
-    + gemini_agent.WORKER_RULES + "\n"
+    + gemini_agent.WORKER_RULES + "\n" + gemini_agent.WORKER_DELETE + "\n"
     + """- Grep `TASKS.md` for your task id rather than reading it; exclude `i18n/` when grepping.
 - In Bash, name paths inside your tree from the tree root: no `../` and no `/c/...`. The exceptions take main-tree paths: your scratch-folder scripts, `git -C <another tree> diff|log|show ...` and `git apply [-3] <patch under artifacts/trainworld/>`. Read a file outside your tree (artifacts, the main TASKS.md, data/, other trees) with the Read or Grep tool by its main-tree path.
 - Run commands from the tree root without `cd`, and never `cd` before git. No shell variables, `$?`, PIPESTATUS, loops or `sleep`: wait on a log with `node trainworld/checks/wait.mjs <file> <pattern> <seconds>`, and read exit codes from the tool result.
@@ -244,6 +244,7 @@ def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_confi
     else:
         cmd += ["--disallowedTools", *DISALLOWED_TOOLS, "--append-system-prompt", SYSTEM_PROMPT]
     cmd += ["--output-format", "json"]
+    effort = effort or worker_models.claude_effort(model)
     if effort:
         cmd += ["--effort", effort]
     return cmd
@@ -403,7 +404,7 @@ def run(a):
         "task": a.task,
         "model": a.model,
         "account": a.account,
-        "effort": a.effort or None,
+        "effort": a.effort or worker_models.claude_effort(a.model) or None,
         "timeout": a.timeout,
         "game_arg": a.game,
         "banner_task": getattr(a, "banner_task", None),

@@ -19,12 +19,12 @@ globalThis.location ??= new URL('http://localhost/');
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 
 // each field's shape: entries per station / line / stop / route node (2 a stop), times a factor; 'view' = made for the
-// view (frame, fare), 'part' = a piece of a variable-length group, 'skip' = never sent to a solve
+// view (fare), 'part' = a piece of a variable-length group, 'skip' = never sent to a solve
 const SHAPE = {
-  frame: 'view', fare: 'view',
+  fare: 'view',
   stXY: ['station', 2], complex: ['station', 1], ups: ['station', 1], fz: ['station', 1],
   passages: 'part', apart: 'part', borders: 'skip',
-  lineN: ['line', 1], tph: ['line', 3], cars: ['line', 1], ferry: ['line', 1], tram: ['line', 1], pierLines: ['line', 1], on: ['line', 2],
+  lineN: ['line', 1], tph: ['line', 3], cars: ['line', 1], ferry: ['line', 1], tram: ['line', 1], on: ['line', 2],
   stops: ['stop', 1], back: ['stop', 1], streetStops: ['stop', 1], catchN: ['stop', 1], catchXY: 'part', times: ['stop', 6],
   hopKm: ['node', 1], fareW: ['node', 1], baseW: ['node', 1], fzDist: ['node', 1], span: ['node', 3], gaps: ['node', 3], islands: ['node', 1], fzPassOff: 'part', fzPass: 'part',
   fareS: ['station', 1], baseS: ['station', 1],
@@ -48,7 +48,6 @@ try {
   const zeros = (T, n) => new T(n);
   const set = (T, n, at, v = 1) => { const a = zeros(T, n); for (const i of at) a[i] = v; return a; };
   const n = {
-    frame: { lon: -73.93, lat: 40.67 },
     stXY: Float32Array.from({ length: 2 * S }, (_, i) => (i % 2 ? 0 : 3000 * (i / 2))),
     complex: Uint32Array.from({ length: S }, (_, i) => i),
     ups: set(Uint8Array, S, [2, 3]), fz: set(Uint32Array, S, [2, 3], 7),
@@ -64,7 +63,7 @@ try {
     islands: set(Uint32Array, nodes, [6, 7], 9),
     fareW: new Float32Array(nodes).fill(1.5), baseW: new Float32Array(nodes).fill(1.25),
     catchN: set(Uint32Array, nStops, [3, 4], 2), catchXY: Float32Array.from([6000, 0, 6100, 0, 6000, 10, 6100, 10]),
-    ferry: set(Uint8Array, 3, [1]), tram: set(Uint8Array, 3, [1]), pierLines: set(Uint8Array, 3, [1]), streetStops: set(Uint8Array, nStops, [3, 4]),
+    ferry: set(Uint8Array, 3, [1]), tram: set(Uint8Array, 3, [1]), streetStops: set(Uint8Array, nStops, [3, 4]),
     fzDist: set(Uint8Array, nodes, [6, 7, 8]),
     fzPassOff: Uint32Array.from({ length: nodes + 1 }, (_, r) => (r <= 6 ? 0 : Math.min(2, r - 6))), fzPass: Uint32Array.from([7, 7]),
     fareS: new Float32Array(S).fill(1.5), baseS: new Float32Array(S).fill(1.25),

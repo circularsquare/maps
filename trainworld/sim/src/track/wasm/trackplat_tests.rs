@@ -5,7 +5,7 @@ use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::capacity::ResKind;
 use crate::track::net::{entry, path_key, PlatformAt, StationData};
-use crate::track::wasm::test_util::api_no_auto as api;
+use crate::track::wasm::test_util::{api_no_auto as api, draw_xo};
 use crate::track::wasm::test_util::scenes::{chain_with_tracks, Chain};
 
 /// Single approaches let all three middle tracks reach both end stations through the 3x1 fan.
@@ -32,7 +32,7 @@ fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
 
 fn set_line(a: &mut TrackApi, stops: &[u32], piece: u32, slot: u32) -> (u32, u32) {
     let id = line(a, stops);
-    let r = a.add_line_via(id, piece, slot, 0.5);
+    let r = a.add_line_via_at(id, piece, slot, 0.5, 0, 0, -1, -1, None);
     if r == 0 && slot == 0 {
         let back_hop = (stops.len() - 2) as u32;
         return (id, a.add_line_via_at(id, piece, slot, 0.5, 1, back_hop, -1, -1, None));
@@ -59,10 +59,11 @@ fn platforms_at(a: &TrackApi, n: u32, line: u32) -> (usize, Vec<bool>) {
     (res, pts)
 }
 
-/// The first line lays the turnbacks shared by the lines under test.
-fn build(a: &mut TrackApi, ends: [u32; 2]) {
-    a.auto_turnbacks = true;
-    line(a, &ends);
+/// The crossovers a line needs to run on the two-way track and stop at the station too: off it eastbound, onto it
+/// westbound, both between the waypoint and the station.
+fn build(a: &mut TrackApi) {
+    draw_xo(a, 2730.0, 4.0, 2860.0, -4.0);
+    draw_xo(a, 2670.0, 0.0, 2580.0, 4.0);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
 }
 
@@ -77,7 +78,7 @@ fn t4035_station_on_home_piece_on_three_tracks() {
     let st = StationData { platform: 200, name: "M".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
     crate::track::tests::set_old_station(&mut a.w, m, st);
     a.w.reload();
-    build(&mut a, ends);
+    build(&mut a);
     assert_eq!(a.w.net.station_tracks(m), 2, "priced on its two platforms' tracks");
 
     let (past, n) = set_line(&mut a, &ends, ps[0], 0);
@@ -128,7 +129,7 @@ fn t4035_anchor_on_three_tracks() {
     let st = StationData { platform: 200, name: "S".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
     assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());
     assert_eq!(a.w.net.stops_cut_on(e).collect::<Vec<_>>(), vec![s]);
-    build(&mut a, ends);
+    build(&mut a);
     let (past, n) = set_line(&mut a, &ends, ps[0], 0);
     assert_eq!(n, 0, "{}", a.issues());
     a.settle_owed();
@@ -143,6 +144,8 @@ fn t4035_anchor_on_three_tracks() {
     let ls = &a.w.svc.lines[stop as usize];
     assert!(ls.ok && ls.runs.iter().all(|r| r.stop_s.len() == 3 && !r.passes(1)), "both runs stop at the anchor");
     assert_eq!(platforms_at(&a, s, stop), (2, vec![true, true]));
+    // (a load works out the rates the last edit still owes)
+    a.settle_owed();
     let mut b = api();
     assert!(b.load(&a.save()));
     assert_eq!(b.w.net.station_data(s), a.w.net.station_data(s));

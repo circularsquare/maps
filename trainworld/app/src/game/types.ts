@@ -43,6 +43,8 @@ export type Tph = Record<Demand, number>;
 // ---------- the save: player inputs ----------
 
 export interface StationInput {
+  complex?: number;
+  dots?: number;
   id: StationId;
   /** the track model's node id */
   num: number;
@@ -76,8 +78,9 @@ export interface StationInput {
   line?: ArrayLike<number>;
   /** T-2194: a port, for ferries (no track or platform), and its berth, longitude and latitude */
   port?: [number, number];
-  /** T-3378: a BRT station beside a road (no track), where only BRT lines stop */
+  /** T-3378: a BRT station beside a road (no track), where any bus line can stop */
   brt?: true;
+  kind?: number;
   /** a tram stop: tram track's own 20-80 m platform (T-2926) */
   tram?: true;
   /** T-3332: a one-track station: 1 on double track (`oneHeading` its trains' way, rad, counter-clockwise from east), 2 on single track, where trains cannot pass */
@@ -140,6 +143,7 @@ export interface TrackEdge {
   /** T-3137 C4: the stored way (`ClockEdge.setWay`) and the automatic one (`autoWay`); absent 0 */
   setWay?: 1 | 2 | 3;
   autoWay?: 1 | 2;
+  crossover?: boolean;
   lengthM: number;
   /** build cost, US$ */
   cost: number;
@@ -250,6 +254,7 @@ export interface KeepInput {
 export interface BuildingInput {
   id: number;
   name: string;
+  members: StationId[];
   /** corners, x, y pairs, world units, in the order drawn */
   corners: number[];
 }
@@ -455,7 +460,7 @@ export interface MovePlanEdge {
   root: number;
   off: boolean;
   tracks: number;
-  /** raw TrackKind from sim (0 rail, 1 hsr, 2 tram, 3 street tram, 4 busway) */
+  /** raw TrackKind from the simulation */
   kind: number;
   /** pack metres, x, y, z triples */
   pts: Float64Array;

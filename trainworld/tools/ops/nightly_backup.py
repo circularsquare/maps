@@ -4,7 +4,7 @@
     venv\\Scripts\\python.exe trainworld/tools/ops/nightly_backup.py status [--dest DIR] [--wake]
 
 Two real copies of last night's world data (never hard links to live files):
-  - Disk:  %USERPROFILE%\\backups\\trainworld\\current\\  (overwritten/deleted files move to old/<stamp>/, keep 7)
+  - Disk:  %USERPROFILE%\\backups\\trainworld\\current\\  (overwritten/deleted files move to old/<stamp>/, keep 3)
   - Drive: gdrive:trainworld-backup/current/            (same layout, plus Drive-only raw/sources/terrain, keep 7)
 
 One-time Google Drive sign-in (Anita, in any terminal):
@@ -47,6 +47,7 @@ import shared_lock  # noqa: E402
 import twpaths  # noqa: E402
 
 KEEP = 7
+DISK_KEEP = 3
 STALE_S = 30 * 3600
 STAMP_FMT = "%Y%m%d-%H%M%S"
 DEFAULT_REMOTE = "gdrive:trainworld-backup"
@@ -167,7 +168,7 @@ def _drive_signed_in(remote, log_fh=None):
     return rname in {ln.strip() for ln in r.stdout.splitlines()}
 
 
-def _prune_disk_old(dest, keep=KEEP):
+def _prune_disk_old(dest, keep=DISK_KEEP):
     old = dest / "old"
     if not old.is_dir():
         return []

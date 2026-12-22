@@ -1,0 +1,121 @@
+// docs/code-map.md "Map, rendering and strokes" — CPU and shader must agree on each stored place.
+import "./testLocation";
+import { PLACE_SCALE, PLACE_STRIDE, placeAt, placeKeys, placeLodError, placeReach, placeRests, placeZoom } from "./linePlace";
+import { BAND_SHARE, looksAt, placeRow } from "./bandConstants";
+import { lineRampPx } from "./strokeWidth";
+import { placeShader } from "./testPlaces";
+import { StrokeBuilder } from "./trackStrokes";
+
+function assert(ok: unknown, label: string): asserts ok {
+  if (!ok) throw new Error(label);
+}
+
+// A row past 15 bits and across a texture row boundary.
+const row = 40215;
+const table = new Int16Array((row + 1) * PLACE_STRIDE);
+const base = row * PLACE_STRIDE;
+const keys = [13, 14, 15, 15.9, 16.1, 17.2, 18.5];
+for (let k = 0; k < keys.length; k++) {
+  table[base + k * 2] = k * 321 - 200;
+  table[base + k * 2 + 1] = 1100 - k * k;
+  table[base + 14 + k] = Math.round(k * PLACE_SCALE / 6);
+}
+table[base + 21] = 3 * PLACE_SCALE;
+assert(placeKeys(table, row).join() === keys.join(), "swap keys");
+assert(placeKeys(table, -1).join() === "13,14,15,17.2,18.5", "fixed keys");
+{
+  const rows = new Int16Array(3 * PLACE_STRIDE);
+  const error = () => placeLodError(rows, 0, 1, 2, 0.5, [1, 2, 3], 0.25, 1);
+  assert(!error(), "constant places");
+  for (let k = 0; k < 3; k++) {
+    for (const word of [2 * k, 2 * k + 1, 14 + k]) {
+      rows[PLACE_STRIDE + word] = PLACE_SCALE / 2;
+      assert(error() === (k + 1) * (word >= 14 ? 0.125 : 0.5), "place bend or width step");
+      rows[2 * PLACE_STRIDE + word] = PLACE_SCALE;
+      assert(!error(), "linear places");
+    }
+  }
+}
+const shader = placeShader(table).placeAt;
+for (const zoom of [10, ...keys, 13.5, 14.25, 15.7, 15.99, 16, 16.02, 16.4, 18, 20]) {
+  const cpu = placeAt(table, row, zoom), gpu = shader(-1, row, zoom);
+  assert(cpu.every((v, i) => Math.abs(v - gpu[i]) < 1e-9), "place mismatch at " + zoom);
+  assert(placeAt(table, -1, zoom).every(v => v === 0) && shader(0, row, zoom).every((v: number) => v === 0), "missing place");
+}
+for (const [i, zoom] of keys.entries()) {
+  const [x, y, width] = placeAt(table, row, zoom);
+  assert(x * PLACE_SCALE === table[base + i * 2] && y * PLACE_SCALE === table[base + i * 2 + 1], "wrong move");
+  assert(width * PLACE_SCALE === table[base + 14 + i], "wrong width");
+  for (const d of [-1e-7, 1e-7]) assert(Math.abs(width - placeAt(table, row, zoom + d)[2]) < 1e-6, "width step");
+}
+{
+  // Three points with a place in each view, the second only out of line in Traffic's.
+  const rows = new Int16Array(6 * PLACE_STRIDE);
+  for (let r = 0; r < 6; r++) {
+    for (let k = 0; k < 14; k++) rows[r * PLACE_STRIDE + k] = r % 2 * (500 + 90 * k) + (r === 3 ? 700 : 0);
+    for (let k = 14; k < 21; k++) rows[r * PLACE_STRIDE + k] = r % 2 * 40 * k;
+    rows[r * PLACE_STRIDE + 21] = 3 * PLACE_SCALE;
+  }
+  for (const look of [0, 1]) for (const point of [0, 2, 4]) for (const zoom of [13, 14.3, 15.95, 16.05, 17, 19]) {
+    const cpu = placeAt(rows, point, zoom, look), gpu = placeShader(rows, look).placeAt(-2, point, zoom);
+    assert(cpu.every((v, i) => Math.abs(v - gpu[i]) < 1e-9), `views differ at ${zoom}`);
+    assert(cpu.some((v) => v !== 0) === (look === 1), "each view reads its own row");
+  }
+  const error = (looks: number) => placeLodError(rows, 0, 2, 4, 0.5, [1, 1, 1], 0.25, looks);
+  assert(error(1) === 0 && error(2) > 0, "a point out of line in either view is kept");
+  assert(placeRests(rows, 0, 1) && !placeRests(rows, 0, 2), "a point rests only where it does in every view");
+}
+{
+  // Two lines on tracks 4 m apart in one bundle: the second is stored a slot from the first at each key up to the swap.
+  const swap = 16.3, perM = (zoom: number) => 2 ** zoom / 78271.5 / lineRampPx(zoom, 1, 1);
+  const two = new Int16Array(2 * PLACE_STRIDE);
+  for (const row of [0, 1]) two[row * PLACE_STRIDE + 21] = Math.round((swap - 13) * PLACE_SCALE);
+  for (const [k, zoom] of [13, 14, 15, swap - 0.1].entries()) two[PLACE_STRIDE + 2 * k] = Math.round((BAND_SHARE - 4 * perM(zoom)) * PLACE_SCALE);
+  for (let zoom = 13; zoom <= swap - 0.1; zoom += 0.05) {
+    const gap = 4 * perM(zoom) + placeAt(two, 1, zoom)[0] - placeAt(two, 0, zoom)[0];
+    assert(Math.abs(gap - BAND_SHARE) < 0.002, `bundled neighbours ${gap} line widths apart at ${zoom}`);
+  }
+  // At any line size the places are read where size 1 sees the ground as many line widths wide.
+  for (const size of [0.5, 1, 1.3, 2]) for (let zoom = 12; zoom <= 20; zoom += 0.05) {
+    const at = placeZoom(zoom, size), ground = 4 * perM(zoom) / size;
+    if (size === 1) assert(at === zoom, "size 1 reads at the screen's own zoom");
+    else assert(at === 13 ? ground <= 4 * perM(13) + 1e-6 : Math.abs(4 * perM(at) - ground) < 1e-6, `size ${size} reads zoom ${at} at ${zoom}`);
+    const gap = ground + placeAt(two, 1, at)[0] - placeAt(two, 0, at)[0];
+    if (zoom >= 13 && at > 13 && at <= swap - 0.1) assert(Math.abs(gap - BAND_SHARE) < 0.002, `bundled neighbours ${gap} line widths apart at ${zoom}, size ${size}`);
+  }
+}
+{
+  // No row moves farther than the reach, also once an edit has added rows to the same buffer.
+  const arena = new Int16Array(40 * PLACE_STRIDE);
+  for (let row = 0; row < 40; row++) {
+    for (let k = 0; k < 14; k++) arena[row * PLACE_STRIDE + k] = Math.round(Math.sin(row * 7 + k * 3) * (row === 33 ? 9000 : 2000));
+    arena[row * PLACE_STRIDE + 21] = (2.5 + (row % 7) * 0.25) * PLACE_SCALE;
+  }
+  const reaches = [];
+  for (const rows of [30, 40, 30]) {
+    const part = new Int16Array(arena.buffer, 0, rows * PLACE_STRIDE);
+    for (let zoom = 10; zoom <= 20; zoom += 0.05) for (let row = 0; row < rows; row++) {
+      const [x, y] = placeAt(part, row, zoom);
+      assert(Math.hypot(x, y) <= placeReach(part, zoom) + 1e-9, `row ${row} of ${rows} moves past the reach at ${zoom}`);
+    }
+    reaches.push(placeReach(part, 16));
+  }
+  assert(reaches[1] > reaches[0] && placeReach(new Int16Array(), 14) === 0, "the reach grows with added rows, and is 0 for none");
+}
+const pts = [0, 0, 0, 3, 0, 0, 6, 0, 0, 6.01, 0, 0];
+const rows = new Int16Array(4 * PLACE_STRIDE);
+for (let i = 0; i < 4; i++) rows[i * PLACE_STRIDE] = i * PLACE_SCALE;
+const both = new Int16Array(8 * PLACE_STRIDE);
+for (let i = 0; i < 8; i++) both[i * PLACE_STRIDE] = ((i >> 1) + 10 * (i % 2)) * PLACE_SCALE;
+for (const [looks, places] of [[1, rows], [2, both]] as const) for (const reverse of [false, true]) {
+  const builder = new StrokeBuilder(true, 0.1);
+  builder.add(pts, 0, 0, 0, reverse, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, places);
+  const s = builder.keepLine();
+  assert(s.count === 2 && s.places?.length === 3 * looks * PLACE_STRIDE, "keep one place per surviving point");
+  for (const i of [0, 1]) for (const side of [0, 1]) {
+    const expected = (reverse ? [3, 1, 0] : [0, 1, 3])[i + side];
+    assert(looksAt(s.band!, i, side) === looks, "an end says how many places it has");
+    for (let look = 0; look < looks; look++)
+      assert(placeAt(s.places, placeRow(s.band!, i, side), 13, look)[0] === expected + 10 * look, "reversal moved a point");
+  }
+}

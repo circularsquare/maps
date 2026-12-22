@@ -6,8 +6,12 @@
 // moment: the crowd left by the last train to leave it plus the riders who have arrived since.
 
 import { signal } from "@preact/signals";
+import { BOATS, boatOf, type Boat } from "./boats";
+import { BUSES, busSizeOf, type BusSize } from "./buses";
 import type { DemandView } from "./demand";
-import { profileLine, profileRun } from "../map/profiles";
+import { run0Stretch, runCarry, runStops } from "./lineRuns";
+import type { LineStats } from "./types";
+import { nextTrip, profileLine, profileRun } from "../map/profiles";
 
 /** Bumped each time an hour of the account arrives, so panels that ask the worker for a line's
  * day in the account ask again (T-230). */
@@ -224,20 +228,15 @@ export const BOAT_CARS = 2;
 /** A car's length, m. */
 export const CAR_M = 20;
 
+/** Car-equivalent rider capacity of a line's vehicle: boats from BOATS, buses from BUSES, rail/tram from cars. */
+export function vehicleCarCapacity(line: { bus?: { ferry?: { boat?: Boat }; size?: BusSize }; cars: number }): number {
+  return line.bus?.ferry ? BOATS[boatOf(line.bus)].cars : line.bus ? BUSES[busSizeOf(line.bus)].cars : line.cars;
+}
+
 /** Seats, riders at the rated load and at crush of a train of `cars` cars, or of a bus (T-2919: its size's share of a
  * car, game/buses.ts `BUSES`, so its crowding reads as a train's) or boat (`BOAT_CARS`). */
 export function capacity(cars: number): { seats: number; rated: number; crush: number } {
   return { seats: SEATS_PER_CAR * cars, rated: RATED_PER_CAR * cars, crush: CRUSH_PER_CAR * cars };
-}
-
-/** The train gauge (T-2186): half full when every seat is taken, 1 at the rated load, then a
- * second band from 1 to 2 at crush; 2 = packed to crush. */
-export function gauge(aboard: number, cars: number): number {
-  const { seats, rated, crush } = capacity(cars);
-  if (aboard <= seats) return seats > 0 ? (0.5 * Math.max(0, aboard)) / seats : 0;
-  if (aboard <= rated) return 0.5 + (0.5 * (aboard - seats)) / (rated - seats);
-  if (aboard < crush - 0.5 && crush > rated) return Math.min(1.99, 1 + (aboard - rated) / (crush - rated));
-  return 2;
 }
 
 /** The platform lengths a player can set, m, a car apart. */
@@ -292,44 +291,65 @@ export function nextLeavingAt(h: BoardHour, node: number, t: number): number {
   return best;
 }
 
-/** Per trip of the hour, its train's stand at the terminal before its next departure (T-1785),
- * four numbers the train shader reads: the stand's start and end (s from the epoch, the platform
- * event's, so train and platform flow together), the next trip's first load in `h.loads` (-1 when
- * that trip is in a later hour), and then the riders the train leaves with by the platform (-1
- * none). All -1 where the trip has no next departure or its platform no event for it.
- * `nexts`: per trip, its train's next departure from the epoch (NaN none). */
-export function trainStands(h: BoardHour, trips: Float32Array, nexts: Float32Array | null): Float32Array {
-  const n = trips.length / 2, out = new Float32Array(Math.max(1, n) * 4).fill(-1);
-  if (!nexts) return out;
+/** Per trip of the hour, its train's stand at its last stop before its next departure (T-1785), four numbers
+ * (`standLoad`): the stand's start and end (s from the epoch, the platform event's, so train and platform flow
+ * together), the riders it comes in with who may stay on (0 unless its run carries on into the next, `runCarry`), and
+ * the riders it leaves with. A next trip in a later hour has no loads yet: a train that carries on holds its riders,
+ * another takes the platform's. With no platform event the change waits for the departure. All 0 with no next trip.
+ * `ends` and `nexts`: per trip, when its train's next trip leaves (s from the epoch) and that trip's
+ * profile (NaN none), as `nextTrip` reads them. */
+export function trainStands(h: BoardHour, trips: Float32Array, ends: Float32Array | null, nexts: Float32Array | null, lineOf: (line: number) => { stops: string[]; st: LineStats } | null): Float32Array {
+  const n = trips.length / 2, out = new Float32Array(Math.max(1, n) * 4);
+  if (!ends || !nexts) return out;
   const Q = h.queues;
+  // each line and run's first and last stretch, and whether its riders stay on past its last stop
+  const ways = new Map<number, { first: number; last: number; ridesOn: boolean } | null>();
+  const wayOf = (profile: number) => {
+    const line = profileLine(profile), run = profileRun(profile), key = line * 2 + run;
+    let way = ways.get(key);
+    if (way === undefined) {
+      const l = lineOf(line), back = l?.st.backRun;
+      way = l && {
+        first: run0Stretch(l.stops, back, run, 0),
+        last: run0Stretch(l.stops, back, run, runStops(l.stops, back, run).length - 2),
+        ridesOn: runCarry(l.st, l.stops.length, run).ridesOn,
+      };
+      ways.set(key, way);
+    }
+    return way;
+  };
   // each line and run's first stop: the lowest offset along run 0 for run 0, the highest for run 1
   const firstStop = new Map<number, number>();
   for (let q = 0; q < h.queueCount; q++) {
     const b = q * QUEUE_STRIDE, key = Q[b + 1] * 2 + Q[b + 2], was = firstStop.get(key);
     if (was === undefined || (Q[b + 2] === 0 ? Q[b + 3] < Q[was * QUEUE_STRIDE + 3] : Q[b + 3] > Q[was * QUEUE_STRIDE + 3])) firstStop.set(key, q);
   }
-  const tripAt = new Map<string, number>();
-  // by line direction and departure: a trip's slot and variant are its profile's (map/profiles.ts)
-  for (let i = 0; i < n; i++) tripAt.set(`${profileLine(trips[i * 2]) * 2 + profileRun(trips[i * 2])}|${Math.round(trips[i * 2 + 1])}`, i);
   for (let i = 0; i < n; i++) {
-    const next = nexts[i];
-    if (!Number.isFinite(next)) continue;
-    const prof = trips[i * 2], line = profileLine(prof), run = 1 - profileRun(prof);
-    const q = firstStop.get(line * 2 + run);
-    if (q === undefined) continue;
-    const b = q * QUEUE_STRIDE, first = Q[b + 8], end = first + Q[b + 9];
-    let e = first;
-    while (e < end && h.events[e * 2] < next - 0.5) e++;
-    if (e >= end || h.events[e * 2] > next + 0.5) continue;
-    const stop = stoppedAt(h, e);
-    out[i * 4] = stop;
-    out[i * 4 + 1] = h.events[e * 2];
-    // the next trip: the other run's, at any slot and variant
-    const j = tripAt.get(`${line * 2 + run}|${Math.round(next)}`);
-    if (j !== undefined && h.offs[j * 2] >= 0) out[i * 4 + 2] = h.offs[j * 2];
-    out[i * 4 + 3] = boardedBy(h, q, e);
+    const next = nexts[i], leaves = ends[i];
+    if (Number.isNaN(next)) continue;
+    const from = wayOf(trips[i * 2]), to = wayOf(next);
+    if (!from || !to) continue;
+    const q = firstStop.get(profileLine(next) * 2 + profileRun(next)) ?? -1, b = q * QUEUE_STRIDE;
+    let e = q < 0 ? 0 : Q[b + 8];
+    const end = q < 0 ? 0 : e + Q[b + 9];
+    while (e < end && h.events[e * 2] < leaves - 0.5) e++;
+    const event = e < end && h.events[e * 2] <= leaves + 0.5;
+    const kept = from.ridesOn ? tripLoad(h, i, from.last) ?? 0 : 0;
+    const j = nextTrip(trips, ends, nexts, i);
+    out[i * 4] = event ? stoppedAt(h, e) : leaves;
+    out[i * 4 + 1] = event ? h.events[e * 2] : leaves;
+    out[i * 4 + 2] = kept;
+    out[i * 4 + 3] = (j >= 0 ? tripLoad(h, j, to.first) : null) ?? (event && !from.ridesOn ? boardedBy(h, q, e) : kept);
   }
   return out;
+}
+
+/** Riders aboard trip `i`'s train at `t` (s from the epoch) once it is at its last stop, from `trainStands`: from those
+ * it keeps to those it leaves with, evenly over the stand. The train shader (`TRAIN_VS`) works out the same. */
+export function standLoad(stands: Float32Array | null, i: number, t: number): number {
+  if (!stands) return 0;
+  const [from, until, kept, leaves] = stands.subarray(i * 4, i * 4 + 4);
+  return kept + (leaves - kept) * Math.min(1, Math.max(0, (t - from) / Math.max(until - from, 1)));
 }
 
 /** Riders aboard trip `i` of the hour on stretch `s` (run 0's numbering), or null if the trip has

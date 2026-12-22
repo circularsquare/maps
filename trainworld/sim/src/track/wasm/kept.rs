@@ -202,13 +202,19 @@ pub(super) struct Kept {
     extra_key: u64,
     /// each station building's members as last worked out (`building::members`, a pass over the stations), by its place in
     /// `Network::buildings`: worked out again when the buildings change, or for a station named that is or was a member
-    members: Vec<Vec<u32>>,
+    pub(super) members: Vec<Vec<u32>>,
+    near: Vec<[u32; 2]>,
+    links: Vec<[u32; 2]>,
+    apart: Vec<[u32; 2]>,
+    /// Lowest station id for the map and dots respectively.
+    pub(super) groups: BTreeMap<u32, [u32; 2]>,
+    pub(super) complex_epoch: u32,
     empty: Fx,
 }
 
 impl Default for Kept {
     fn default() -> Self {
-        Kept { edges: vec![], nodes: vec![], lines: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, spreads: Arc::default(), held: BTreeSet::new(), fleet: [0; FLEETS], running: [0.0; DAY_ROWS * 5], hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), bus_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], empty: Fx::default() }
+        Kept { edges: vec![], nodes: vec![], lines: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, spreads: Arc::default(), held: BTreeSet::new(), fleet: [0; FLEETS], running: [0.0; DAY_ROWS * 5], hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), bus_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], near: vec![], links: vec![], apart: vec![], groups: BTreeMap::new(), complex_epoch: 0, empty: Fx::default() }
     }
 }
 
@@ -502,12 +508,12 @@ fn units_key(w: &TrackWorld, l: usize, weight: f64, ways: &Ways) -> u64 {
 /// line `li`'s rows of `profile_meta` but their first phase: per profile (run, slot, variant) its phase count, trip
 /// seconds and path length, zeros where it has none
 fn meta_rows_of(w: &TrackWorld, li: usize) -> Vec<[f32; 3]> {
-    let l = &w.svc.lines[li];
+    let Some(l) = w.svc_geom(li as u32) else { return vec![[0.0; 3]; 2 * SLOTS * PROFILE_VARS] };
     let mut out = Vec::with_capacity(2 * SLOTS * PROFILE_VARS);
     for r in 0..2 {
         for k in 0..SLOTS {
             for v in 0..PROFILE_VARS {
-                out.push(if l.ok && w.net.slot_worked(k) && (v == 0 || v <= l.runs[r].vars[k].len()) {
+                out.push(if w.net.slot_worked(k) && (v == 0 || v <= l.runs[r].vars[k].len()) {
                     [l.prof_of(r, k, v as u8).phases.len() as f32, l.trip_len_var(&w.net, li as u32, r, k, v as u8) as f32, l.runs[r].len as f32]
                 } else {
                     [0.0; 3]
@@ -595,7 +601,7 @@ impl Kept {
         }
         if self.all {
             let hours = std::mem::take(&mut self.hours);
-            *self = Kept { all: false, mask: n.mask_epoch(), gen: self.gen + 1, ..Kept::default() };
+            *self = Kept { all: false, mask: n.mask_epoch(), gen: self.gen + 1, complex_epoch: self.complex_epoch + 1, ..Kept::default() };
             self.whole(w, run_factor, hours);
             return;
         }
@@ -606,7 +612,8 @@ impl Kept {
         noted.sort_unstable();
         noted.dedup();
         let extras = std::mem::take(&mut self.extras);
-        if edges.is_empty() && nodes.is_empty() && noted.is_empty() && !extras {
+        let joins = n.links != self.links || n.apart != self.apart;
+        if edges.is_empty() && nodes.is_empty() && noted.is_empty() && !extras && !joins {
             if !full {
                 return;
             }
@@ -702,6 +709,7 @@ impl Kept {
         if !noted.is_empty() {
             self.fleets_and_running(w, run_factor);
         }
+        let first = unit_edges.len();
         self.lines_noted(w, &noted, &mut unit_edges, &mut unit_nodes);
         self.platforms_noted(w, &noted, &nodes);
         self.meta_noted(w, &noted);
@@ -712,14 +720,65 @@ impl Kept {
         self.pairs_at(n, &at);
         // (a station's upgrade upkeep moves with its own record, or a passage's or building's part: `extras`; a station
         // named may join or leave a building)
-        let mut named = nodes.clone();
+        // At a junction the platform follows the edge used by the most lines.
+        for &e in &unit_edges[first..] {
+            if let Some(ends) = self.e.get(e as usize).and_then(|e| e.ends) {
+                nodes.extend(ends.into_iter().filter(|&v| n.port_count(v) > 2));
+            }
+        }
+        let mut named = nodes;
         let k = named.len();
-        self.extras(w, &mut named);
+        let buildings = self.extras(w, &mut named);
+        self.groups_named(n, Some(&named[..k]), joins || buildings);
         unit_nodes.extend(&named[k..]);
         if !self.hours.is_empty() {
             self.shares_named(w, &noted, unit_edges, unit_nodes);
         }
         self.weighed.clear();
+    }
+
+    fn groups_named(&mut self, n: &Network, named: Option<&[u32]>, joins: bool) {
+        let only = named.map(|ids| ids.iter().copied().filter(|&v| n.is_station(v) || self.groups.contains_key(&v)).collect::<BTreeSet<_>>());
+        let stations: Vec<_> = if let Some(ids) = &only {
+            if ids.is_empty() && !joins { return; }
+            let mut stations: BTreeSet<_> = self.groups.keys().copied().collect();
+            for &v in ids {
+                if n.is_station(v) { stations.insert(v); } else { stations.remove(&v); }
+            }
+            stations.into_iter().collect()
+        } else {
+            (0..n.node_count() as u32).filter(|&v| n.is_station(v)).collect()
+        };
+        if only.as_ref().is_none_or(|ids| !ids.is_empty()) {
+            self.near.retain(|pair| only.as_ref().is_some_and(|ids| pair.iter().all(|v| !ids.contains(v))));
+            self.near.extend(n.near_pairs(&stations, only.as_ref()));
+        }
+        self.links.clone_from(&n.links);
+        self.apart.clone_from(&n.apart);
+        let cx = n.grouped(&stations, &self.near, Some(&self.members));
+        let dots = n.grouped(&stations, &self.near, None);
+        let next: BTreeMap<_, _> = stations.into_iter().zip(cx).zip(dots).map(|((v, c), d)| (v, [c, d])).collect();
+        if next == self.groups { return; }
+        self.complex_epoch += 1;
+        // A remaining member may keep its number but lose the station that supplied its name.
+        if !self.flags_all {
+            let mut moved = BTreeSet::new();
+            for (from, to) in [(&self.groups, &next), (&next, &self.groups)] {
+                for (v, group) in from {
+                    if to.get(v) != Some(group) {
+                        moved.extend(group.iter().copied().enumerate());
+                    }
+                }
+            }
+            for (v, group) in self.groups.iter().chain(&next) {
+                if group.iter().copied().enumerate().any(|key| moved.contains(&key)) { self.flag_nodes.push(*v); }
+            }
+        }
+        self.groups = next;
+    }
+
+    pub(super) fn peek_flag_nodes(&self) -> Vec<u32> {
+        if self.flags_all { vec![u32::MAX] } else { self.flag_nodes.clone() }
     }
 
     /// The parts of `w` worked out from nothing (`TrackApi::kept_check`'s twin).
@@ -755,6 +814,7 @@ impl Kept {
         self.flags_all = true;
         let mut all: Vec<u32> = (0..self.n.len() as u32).collect();
         self.extras(w, &mut all);
+        self.groups_named(n, None, true);
         if !self.hours.is_empty() {
             self.units_all(w);
         }
@@ -1024,7 +1084,7 @@ impl Kept {
         let mut running = [0.0; DAY_ROWS * 5];
         for (k, r) in running.iter_mut().enumerate() {
             let row = (k / 5).min(DAY_ROWS - 1);
-            *r = super::money::running_cost_with(w, run_factor, row, w.net.period_slot()[k % 5], f64::NAN);
+            *r = super::money::running_cost_with(w, run_factor, row, w.net.period_slot()[k % 5]);
         }
         self.running = running;
     }
@@ -1162,7 +1222,7 @@ impl Kept {
     /// Each station's upgrade upkeep (`upgrade_upkeep_by_node`) where its own upgrades, a passage's half or a building's
     /// share moved; those whose figure moved go in `nodes` (their share units). The passages and buildings are read whole
     /// (a building's members are a pass over the stations) while there are any and something was named.
-    fn extras(&mut self, w: &TrackWorld, nodes: &mut Vec<u32>) {
+    fn extras(&mut self, w: &TrackWorld, nodes: &mut Vec<u32>) -> bool {
         let n = &w.net;
         if self.up_of.len() < self.n.len() {
             self.up_of.resize(self.n.len(), 0.0);
@@ -1177,7 +1237,8 @@ impl Kept {
         }
         // the buildings' members: all of them when the buildings changed, else those a station named can join or leave
         let key = Self::extras_key(n);
-        if key != self.extra_key || self.members.len() != n.buildings.len() {
+        let changed = key != self.extra_key || self.members.len() != n.buildings.len();
+        if changed {
             self.members = n.buildings.iter().map(|b| b.as_ref().map_or(vec![], |b| crate::track::building::members(n, &b.corners))).collect();
         } else {
             for (k, b) in n.buildings.iter().enumerate() {
@@ -1223,6 +1284,7 @@ impl Kept {
             if u > 0.0 { self.up.insert(v, u); } else { self.up.remove(&v); }
         }
         self.extra = parts.into_keys().collect();
+        changed
     }
 
     // ---- the shares (`line_upkeep_periods`)
@@ -1539,4 +1601,65 @@ impl Kept {
         self.up.iter().flat_map(|(&n, &u)| [n as f64, u]).collect()
     }
 
+}
+
+#[wasm_bindgen]
+impl TrackApi {
+    /// A click cuts every distance pair across the two sides, unless another path still joins the ends.
+    pub fn remove_join(&mut self, a: u32, b: u32, drawn: &[u32]) -> u32 {
+        self.kept_now();
+        let apart = self.kept.cut_pairs(&self.w.net, a, b, drawn);
+        self.issues.clear();
+        self.separate(a, b, &apart)
+    }
+}
+
+impl Kept {
+    fn cut_pairs(&self, net: &Network, a: u32, b: u32, drawn: &[u32]) -> Vec<u32> {
+        use crate::track::{building, complexes::polyline_gap};
+
+        let Some(&[group, ..]) = self.groups.get(&a) else { return vec![] };
+        let inside = |v| self.groups.get(&v).is_some_and(|g| g[0] == group);
+        if !inside(b) { return vec![]; }
+        let clicked = |x, y| (x == a && y == b) || (x == b && y == a);
+        let mut edges = HashMap::<u32, Vec<u32>>::new();
+        let mut join = |x, y| {
+            edges.entry(x).or_default().push(y);
+            edges.entry(y).or_default().push(x);
+        };
+        let floors = self.members.iter().flat_map(|m| m.windows(2));
+        for p in drawn.chunks_exact(2).chain(self.links.iter().map(|p| p.as_slice())).chain(floors) {
+            if !clicked(p[0], p[1]) && inside(p[0]) && inside(p[1]) {
+                join(p[0], p[1]);
+            }
+        }
+        // Touching boxes have no drawn bridge. Even a separated pair can still touch.
+        let mut lines = HashMap::new();
+        let apart: BTreeSet<_> = self.apart.iter().copied().collect();
+        let mut candidates = vec![];
+        for &[x, y] in &self.near {
+            if !inside(x) || !inside(y) { continue; }
+            for v in [x, y] {
+                lines.entry(v).or_insert_with(|| building::platform_line(net, v));
+            }
+            let scale = |v: u32| net.k_at(net.node_y[v as usize]);
+            if polyline_gap(&lines[&x], &lines[&y]) <= building::TOUCH_M * (scale(x) + scale(y)) {
+                join(x, y);
+            }
+            if !apart.contains(&[x, y]) { candidates.push([x, y]); }
+        }
+        let mut side = BTreeSet::new();
+        let mut stack = vec![a];
+        while let Some(v) = stack.pop() {
+            if side.insert(v) {
+                if let Some(next) = edges.get(&v) { stack.extend(next); }
+            }
+        }
+        if side.contains(&b) {
+            return if candidates.iter().any(|&[x, y]| clicked(x, y)) { vec![a, b] } else { vec![] };
+        }
+        candidates.retain(|[x, y]| side.contains(x) != side.contains(y));
+        candidates.sort_unstable();
+        candidates.into_iter().flatten().collect()
+    }
 }

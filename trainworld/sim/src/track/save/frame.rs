@@ -15,11 +15,16 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     let mut net = decode(bytes)?;
     // T-3974: a save from before bundles has them found by the load's rule, which leaves out its old crossover diagonals
     // (`loaded_crossovers`); the bytes written below keep neither, so the bundles are found here and written (`LBN1`)
-    if !net.bundles_known {
+    if !net.bundles_known || net.unmarked_crossovers {
         net.touch_all();
         let t = net.take_touch();
         net.derive(&t);
-        super::super::legacy::find_bundles(&mut net);
+        if !net.bundles_known {
+            super::super::legacy::find_bundles(&mut net);
+        }
+        if std::mem::take(&mut net.unmarked_crossovers) {
+            net.mark_laid_crossovers();
+        }
     }
     if net.frame_kind == to {
         return Ok(encode(&net));
@@ -55,9 +60,6 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         }
         let s = net.edge_pis[e];
         for p in &mut net.pis.data[s.off as usize..(s.off + s.len) as usize] {
-            (p.x, p.y) = at(p.x, p.y);
-        }
-        for p in &mut net.edge_thru[e] {
             (p.x, p.y) = at(p.x, p.y);
         }
     }

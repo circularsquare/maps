@@ -3,12 +3,15 @@
 // and its dialog. Nothing shows unless the server's `trainworldCommunity` is on (game/community.ts). Names reach the
 // page only through Preact's text and the canvas's fillText, never as HTML.
 
+import { shareRelease } from "../game/release";
+import { ReleaseTag } from "./ReleaseTag";
 import { FindInput } from "./FindInput";
 import { composing } from "../game/keys";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CITIES, zoneCountry } from "../game/cities";
 import { ALL_COUNTRIES, REGION_REALMS, realmName, regionOf } from "../game/realms";
 import { accountOpen, accountState, boardsOpen, boardSetting, loadBoardSetting, session, shareableSlot } from "../game/account";
+import { endSaveRun, loadingSave, runSave, SaveSays } from "./saveRun";
 import { bookmarks, setBookmarked, SEARCH_MAX, TITLE_MAX, communityOn, communityNewestOn, communityPagesOn, communitySearchOn, communityOpen, copyName, currentShare, fetchShare, fetchShares, linkedShare, loadDrawing, releaseDrawing, myShares, newSeed, openSharedView, refreshMyShares, reportShare, setLiked, setViewTrips, shareAgain, shareAsk, shareTick, sharedWhen, viewedRow, viewedShare, sharesLeft, shareLink, sharePhase, shareGame, stopSharing, viewTrips, type ReportReason, type ShareRow, type ShareView } from "../game/community";
 import { shareCopyTip } from "../game/lineageTip";
 import { saveSlotsState } from "../workers/clockClient";
@@ -238,13 +241,11 @@ function Detail({ row, onBack, onChange }: { row: ShareRow; onBack: () => void; 
     setSending(false);
   };
   const likeLabel = row.liked ? t("community.unlike") : t("community.like");
-  const [opening, setOpening] = useState(false);
-  // T-3257: the page reloads into the network, kept nowhere until saved, under a name saying whose it is
-  const openView = async () => {
+  const id = "share:" + row.id;
+  const opening = loadingSave(id);
+  const openView = () => {
     setMsg("");
-    setOpening(true);
-    const why = await openSharedView(row, copyName(row) || (row.city ? cityName(row.city) : "") || t("savesPanel.copyMark"));
-    if (why !== "") { setMsg(why ?? ""); setOpening(false); }
+    return runSave(id, () => openSharedView(row, copyName(row) || (row.city ? cityName(row.city) : "") || t("savesPanel.copyMark")));
   };
   return <div class="cm-detail">
     <div class="cm-detail-head">
@@ -252,16 +253,16 @@ function Detail({ row, onBack, onChange }: { row: ShareRow; onBack: () => void; 
       <div class="cm-detail-who">
         <Heading row={row} />
         <PointsLine row={row} />
-        <div class="small muted num">{t("savesPanel.lines", { count: row.lines })} · {t("savesPanel.stations", { count: row.stations })}</div>
+        <div class="small muted num">{t("savesPanel.lines", { count: row.lines })} · {t("savesPanel.stations", { count: row.stations })}<ReleaseTag release={shareRelease(row)} /></div>
       </div>
       <div class="cm-detail-acts">
-        {row.mine && <button type="button" class="btn text cm-share-again" onClick={() => setMsg(shareAgain(row))}><Icon.share />{t("community.again")}</button>}
+        {row.mine && <button type="button" class="btn text cm-share-again" onClick={() => { endSaveRun(); setMsg(shareAgain(row)); }}><Icon.share />{t("community.again")}</button>}
         {/* T-3851: off, View loads the network alone (no demand), in seconds; remembered */}
         {row.copy && <label class="check cm-trips-tick">
           <input type="checkbox" checked={viewTrips.value} disabled={opening} onChange={(e) => setViewTrips((e.target as HTMLInputElement).checked)} />
           <span>{t("community.viewTrips")}</span>
         </label>}
-        {row.copy && <button type="button" class="btn text cm-open-copy" disabled={opening} onClick={() => void openView()}><Icon.copy />{opening ? t("leaderboard.loading") : t("community.openCopy")}</button>}
+        {row.copy && <button type="button" class="btn text cm-open-copy" disabled={opening} onClick={() => void openView()}><Icon.copy />{t("community.openCopy")}</button>}
         <CopyLink id={row.id} />
         <BookmarkButton id={row.id} />
         {!row.mine && (reported
@@ -270,6 +271,7 @@ function Detail({ row, onBack, onChange }: { row: ShareRow; onBack: () => void; 
         <button type="button" class={"btn text cm-like" + (row.liked || row.mine ? " on" : "")} disabled={row.mine} aria-label={likeLabel} aria-pressed={!!row.liked} data-tip={row.mine ? t("community.errOwn") : undefined} onClick={like}><Icon.heart /><span class="num">{row.likes}</span></button>
       </div>
     </div>
+    <SaveSays id={id} />
     {reporting && <ReportAsk busy={sending} onCancel={() => setReporting(false)} onSubmit={(r) => void report(r)} />}
     {msg && <p class="acct-msg bad">{msg}</p>}
     <div class="cm-canvas-box">
@@ -327,7 +329,7 @@ function Browse() {
   const lands = [...new Set(mine.map((id) => zoneCountry(id)?.toLowerCase() ?? "").filter(Boolean))];
   const areas = [...new Set(mine.map(regionOf).filter((r): r is string => !!r))];
   const change = (r: ShareRow) => { setPicked(r); setRows((all) => all && all.map((x) => (x.id === r.id ? r : x))); };
-  if (picked) return <Detail key={picked.id} row={picked} onBack={() => setPicked(null)} onChange={change} />;
+  if (picked) return <Detail key={picked.id} row={picked} onBack={() => { endSaveRun(); setPicked(null); }} onChange={change} />;
   if (linked || linkWait) return <p class="small muted">{t("leaderboard.loading")}</p>;
   const list = rows ?? [], total = paged ? count : list.length, pages = Math.max(1, Math.ceil(total / PAGE)), shown = paged ? list : list.slice(page * PAGE, (page + 1) * PAGE);
   const views: [ShareView, string][] = [["random", t("community.random")], ...(communityNewestOn() ? [["newest", t("community.newest")] as [ShareView, string]] : []), ["top", t("community.biggest")], ["liked", t("community.mostLiked")], ...(bookmarks.value.length || view === "bookmarked" ? [["bookmarked", t("community.bookmarked")] as [ShareView, string]] : [])];
@@ -362,7 +364,7 @@ const ALL_CITIES: ReadonlySet<string> = new Set(CITIES.map((c) => c.id));
 
 export function Community() {
   const open = communityOpen.value && communityOn();
-  return <Modal open={open} onClose={() => (communityOpen.value = false)} title={t("community.heading")} cls="community-panel" head={<><ShareButton upload /><CommunityLinks /></>}>
+  return <Modal open={open} onClose={() => { endSaveRun(); communityOpen.value = false; }} title={t("community.heading")} cls="community-panel" head={<><ShareButton upload /><CommunityLinks /></>}>
     {open && <Browse />}
   </Modal>;
 }

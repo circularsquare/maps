@@ -69,9 +69,9 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   only while the breakdown is open. By kind shows track
   by priced level, single, double or high-speed, land or water and ramps (charged at the dearer end), stations,
   junction switches, flyovers and flat crossings, with lengths, counts and prices from the track
-  model. Each row reads one line, "3.7 km viaduct (+2)" and its price, and its hover is the price worked out, one item a line: "Base cost $90M per km", then "Length × 3.7 km", "Viaduct × 1.3", "Over water × 2", "Hills × 1.25", "Single track × 0.6" or "High-speed track × 1.5" for each factor that is not 1, and "= $430M" [T-1839]. Track rows are split by level, track type, water and terrain class (the sixth quote field, `blueprint_cost_items`; ramps are not told apart, being charged at the dearer end; there is no separate terrain row); stations, junctions, flyovers, crossings, cars, buses, passages and upgrades keep their own rows with the same kind of hover, and the roads crossed at ground level are one "Road crossings" row, "12 road crossings" (hover "Base cost $10M per road crossing", "Road crossings × 12", "= $72M") [T-1929, T-2017]. The fleet quote previews the constructed service, so lines started together include their
-  resulting delays, without changing the game. The quote, and a planned line's Construct price in
-  its panel, are asked of the clock worker only while a panel shows them, 250 ms after the last
+  model. Each row reads one line, "3.7 km viaduct (+2)" and its price, and its hover is the price worked out, one item a line: "Base cost $90M per km", then "Length × 3.7 km", "Viaduct × 1.3", "Over water × 2", "Hills × 1.25", "Single track × 0.6" or "High-speed track × 1.5" for each factor that is not 1, and "= $430M" [T-1839]. Track rows are split by level, track type, water and terrain class (the ground field of each `blueprint_quote` row; ramps are not told apart, being charged at the dearer end; there is no separate terrain row); stations, junctions, flyovers, crossings, cars, buses, passages and upgrades keep their own rows with the same kind of hover, and the roads crossed at ground level are one "Road crossings" row, "12 road crossings" (hover "Base cost $10M per road crossing", "Road crossings × 12", "= $72M") [T-1929, T-2017]. The fleet quote previews the constructed service, so lines started together include their
+  resulting delays, without changing the game. Panels ask the clock worker for the total or the
+  Construct price of a line, station, port, piece or move only while showing it, 250 ms after the last
   edit (`game/quotes.ts`, T-1171). The worker quotes using the ground already loaded. While roads,
   terrain or water masks are loading, the total and Construct prices show an estimate such as
   "~$1.2B". Panels ask again when the price changes or loading finishes. Only Construct waits
@@ -129,8 +129,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   Reach hides the ordinary track hover tag. While reach colors are shown, no Track display button is lit.
   Leaving restores the saved choice. Where rail strokes overlap, the nearest center wins.
   The search follows one-way track and joins, including
-  blueprints, and allows turns at served platforms and track ends where the routing tables permit them.
-  It excludes shunts and stub turns. Unreachable track is grey. The ramp runs linearly from pink at
+  blueprints, and turns back, shunts and makes stub turns wherever a train with a stop there could, by the router's own steps.
+  Unreachable track is grey. The ramp runs linearly from pink at
   zero to yellow at 300 m, then logarithmically through orange at 1 km, red at 3 km, dark red at 10 km, purple at 30 km and blue
   at 100 km to green from 300 km.
   The second row: coloured mode icons (`ModeIcons` over `trackTypeIcons()`) for **Regular**, **High speed**, **Tram** or **Busway** track [T-255, T-817, T-2926, T-3378, T-7067: Busway hides the snaps but beside, the count buttons and the ramp switch, and gives the snaps and count back when another type is picked; on a phone the type button shows the picked type's icon in its colour and opens the icon group above the bar], then three icon buttons, **Single track** (one line), **Double track** (two lines)
@@ -183,7 +183,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   track's steps, never elevation ("Level", "Level +1", "Levels go from −30 to +30."; "ground
   level" is one of them) [T-2226, reversing T-526].
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
-  **Train station** (the default), **Tram stop**, **BRT station** and **Port**, remembered per browser (`build.stationKind`);
+  **Train station** (the default), **Tram stop**, **Bus station** and **Port**, remembered per browser (`build.stationKind`);
   on a phone one button showing the picked kind, which opens the four above the bar. **Station length** (the label left out on a phone) and its stepper, then the four template buttons **Side platforms**,
   **Island platform**, **Single platform** and **Side platforms on outer tracks** (T-3963, T-3979, T-5166, T-6316, track-and-service.md "Station templates"; `build.template`; hovering
   **Island platform** in a Y between diverging tracks of the same family and level auto-snaps a tapering wedge across
@@ -192,7 +192,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   with Side platforms, Island platform or Side platforms on outer tracks picked, once the game has a piece of 3 or more tracks, the track count stepper
   (**2 platforms** to 16, hover "Platforms the station covers", or **3 tracks** to 16 under Outer with no count tooltip, picking Outer at 2 setting it to 4; `build.stationTracks`, T-4774, T-6316; picking 3 or more tracks in the
   track bar sets it to that count until stepped manually, T-5160); under **Single platform** (once shown) it stays in place, greyed [T-5251]. They apply
-  to a train station or tram stop (and stay active under **Auto** [T-5251]); under BRT station or Port they stay in place, greyed [T-5033]. Each
+  to a train station or tram stop (and stay active under **Auto** [T-5251]); under Bus station or Port they stay in place, greyed [T-5033]. Each
   kind places only its own: a train station snaps to train track only (never tram track), a tram stop to tram track only,
   and on open ground a train station brings regular or high-speed track (the track bar's high speed) and a tram stop tram
   track, whatever type the track tool has picked [T-4010]. Tram stops and train stations each keep their own length (tram
@@ -260,7 +260,7 @@ mouse moving again takes it back).
   between one-way and two-way, or restore automatic direction where available. In the selection bar,
   tap a row's arrow to pick that track alone or tap the picked track's arrow to pick the whole place.
 - **Stations**: on track, a tap shows the platform ghost and its tag, a second tap or confirm
-  places it. On open ground the first tap is the platform's end and the next places it toward that tap; a BRT station
+  places it. On open ground the first tap is the platform's end and the next places it toward that tap; a bus station
   or a port is placed by one tap (T-3999). After
   it is placed no ghost shows there until the finger moves or taps elsewhere [T-1756].
 - **Delete**: a tap shows what would go (drawn red, its name in the tag); confirm or a second tap
@@ -292,6 +292,12 @@ mouse moving again takes it back).
 
 Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The geometry is in [track-and-service.md](track-and-service.md) 6.1.
 
+- **Joining track** [T-7341]. The track tool snaps to pieces and ends in its join group. Train and tram
+  track can join each other. Drawing either over a busway crosses it, and a busway snaps only to another
+  busway. The station tool matches the station's track family. Drawing beside track can follow any kind.
+  The browser remembers one track type in `build.type`. The bar gets its choices from `TRACK_TYPES` in
+  `game/trackKinds.ts`. The simulation supplies the kinds, prices and join groups in `game/trackSpecs.ts`
+  (`agent_cargo.py test write_track_specs --ignored`). Previews and edits send the same `track` number.
 - **Drawing beside track** [T-1685, T-1721]: with the beside switch on and the track tool in hand, a
   faint blue band 40 px either side of all track, blueprint or built, marks where drawing snaps beside
   it. A start clicked in the band on open ground (further than the 8 px that joins track) goes on
@@ -446,7 +452,8 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   A click takes only the answer for its own spot [T-830].
   Before the first answer the page draws a stand-in without figures [T-4143]. From track it draws an arc leaving
   along the track toward the pointer, otherwise a straight line, with heights from the start's level to the end's.
-  The first answer replaces it.
+  From a track's end it starts on the rails as drawn there, which a station may have pushed apart, and to open ground
+  each rail eases to the tool's spacing by the pointer [T-7247]. The first answer replaces it.
 - **Waiting** [T-1039]: when a click has waited on the clock worker more than 300 ms, or no answer has come for the
   ghost for 300 ms, a small spinner leads the tag.
 - **Placed blueprint track** is drawn as blue rails ([ui-map.md](ui-map.md) "Lines and track").
@@ -508,7 +515,7 @@ counting 0.6 of its distance and 4 m more (T-4716; before, 3 times as far and 30
 and a click on a street under it lands on the street; where that road
 has no path from the active end, it lands on the nearest other road within 100 m that has one, each
 metre further from the click counting as 3 m of road (T-2467). The point stays where it landed.
-A click, tap or drag onto another bus line's visible stop lands on that stop when the roads reach it (T-6446).
+A click, tap or drag onto another bus line's visible stop lands on it within 60 m if the roads reach it (T-6446).
 
 A route never runs straight off the roads (T-2451, T-2467). A click, the first included, is refused
 with a message at the map's bottom left where no road is within 100 m ("Too far from a road. Click
@@ -602,8 +609,8 @@ lighter; at most 16 of each.
   (planned or constructed line) a Stop spacing row follows with a stepper from 400 m to 100 km. Its first step,
   400 m, is the automatic placing (track-and-service.md 6.7, T-2947): the stops are about that far apart and
   every station and crossing is one. A click on the value takes a typed distance in the shown unit (anything
-  under 400 m is 400). Under Manual there is no row. When a constructed bus line passes BRT stations it cannot stop at
-  yet (unbuilt station, blueprint BRT lanes, or both), a muted note under Stops says why and what to build (`SkippedStations`,
+  under 400 m is 400). Under Manual there is no row. When a constructed bus line passes unbuilt bus stations,
+  a muted note under Stops says which stations it skips until construction (`SkippedStations`,
   hover lists names when more than one).
   Each step is one undoable edit, the map's stops and the list following at once, and the route tool's
   preview uses the line's stops.
@@ -611,14 +618,18 @@ lighter; at most 16 of each.
   keys (S or the panel's Edit stops button, shown while the line is manual; Enter or Stop editing ends it).
   The first time it starts from the route's two ends. A stop is the train editor's disc, and a hollow marker
   follows the pointer along the route. Stops go only on the route (T-2982): stations have no marker and take no
-  click. Within 200 m of where the route passes nearest a station the route can stop at (`STATION_REACH_M`) the
+  click. Within 120 m of the point on the route nearest a station the line can serve, the
   marker snaps to that point and the tag names the station; a click there adds the station's stop, on the route (on a
   Manual line, a station passed twice at least 1 km apart along the road snaps and takes a stop on each pass). Near a
-  skipped BRT station the marker does not snap, the tag names it and adds why buses do not stop there yet, and a click
+  skipped bus station the marker does not snap, the tag names it and says it is unbuilt, and a click
   adds a plain stop where clicked (which becomes the station's stop once built).
-  Away from stations, within 100 m of where the route passes nearest another bus line's stop that is within
+  Away from stations, within 60 m of where the route passes nearest another bus line's stop that is within
   100 m of the route (`BUS_XFER_M`, demand's station merge; T-2992), the marker snaps there and the tag names
-  that line, so the stop is one place with the other line's.
+  that line, so the stop is one place with the other line's. Outside both snaps the stop stays where clicked on
+  the route. The tag still names another line if its stop is within 100 m of the placed stop.
+  The marker skips a snap to another bus line if that would put the stop within 120 m of a station pass the line
+  can serve. On an open route the marker stays between the two end stops unless the first was removed, in which
+  case it can go back to the start of the route.
   Holding Ctrl (Cmd on a Mac) while placing (T-4069) turns both snaps off: the marker, and the stop, go where the
   route is nearest the pointer, within 8 px of it, and the stop is never a station's (`BusRoute::exact`, saved in
   `LBE1`; the Ctrl-placed point keeps that through a redraw). It still needs the route's road and stays 50 m
@@ -628,8 +639,8 @@ lighter; at most 16 of each.
   A click on the route adds a stop, a click on a stop takes it out, each one edit and one undo; the
   last stop stays and a line keeps two stops (T-4380). The route's start is a stop to begin with and comes out like another
   (the line still runs from it, its first stop is then the next one, `BusRoute::first_off`, saved in `LAF1`); a click on
-  the route's start puts it back. A BRT station within reach of another station is a stop of its own (T-4382): a stop
-  at one station holds off no other station's, and two BRT stations, or a BRT and a train station, are two stops
+  the route's start puts it back. A bus station within reach of another station is a stop of its own (T-4382): a stop
+  at one station holds off no other station's, and two bus stations, or a bus station and a train station, are two stops
   however close (train stations within 100 m of each other along the road are still one). On a loop (T-3123) the closing stop is the end, and the last stop between offers no removal
   (it has no tag and takes no click); on a route that loops back a stop on the way out is drawn on both passes,
   and a click on it takes out both. Choosing Auto (or any spacing) leaves Manual but the sim keeps the placed stops for the
@@ -792,7 +803,7 @@ switch on, the track tool follows the real network the layer draws.
 [T-065, T-311, T-312]
 
 - **A click draws the station at once** [T-2763, T-4146; `map/stationAhead.ts`, `game/pending.ts`]: the ghost's box
-  is drawn as the placed station (BRT and open-ground stations too, an open-ground one with its piece of track) until
+  is drawn as the placed station (bus and open-ground stations too, an open-ground one with its piece of track) until
   the network holding it is drawn, kept while other spots near are tried; a refusal takes it away with the notice.
   Not when the ghost is red or held.
 - **The ghost** is the platform's full box at its true length at every zoom: blue (`#2f6fe0` fill,
@@ -846,7 +857,7 @@ switch on, the track tool follows the real network the layer draws.
 - **Placement help** [T-312, T-412]: with the pointer snapped to track the tag says how far the
   spot is, in a straight line, from the station placed last in this session ("1.2 km from W 46th
   St"; nothing before the first), then roughly how many local trips there are within 1 km
-  (1 mile in US units; within 600 m, 1,970 ft, for a BRT station, the bus corridor `CORRIDOR_M`, T-4135): "12k trips within 1km", two significant figures from 50 up, the exact count below that ("1 trip", "0 trips"),
+  (1 mile in US units; within 600 m, 1,970 ft, for a bus station, the bus corridor `CORRIDOR_M`, T-4135): "12k trips within 1km", two significant figures from 50 up, the exact count below that ("1 trip", "0 trips"),
   over a thin bar of its size on a log scale, empty at 1,000 and full at 1M, ticks at 10k and 100k
   (`NEAR_BAR_*` in `map/tools.ts`) [T-2271]. The count is the day shown. It is the Homes and Destinations bubbles' legs (all purposes) over the cells whose centres
   are inside the circle, from the zone in view only; a trip with both ends inside counts twice.
@@ -854,7 +865,7 @@ switch on, the track tool follows the real network the layer draws.
   changes, so the count is there when the pointer reaches track; while a newer solve's legs are
   on their way the last ones received stay in use, and a failed ask is repeated 2 s later [T-2430].
   A refused spot shows only the reason. Two thin rings at 1 km and
-  2 km of ground distance (0.5 and 1 km for a tram stop, T-3001; one at 600 m for a BRT station), each labelled at its top, follow the spot under the ghost
+  2 km of ground distance (0.5 and 1 km for a tram stop, T-3001; one at 600 m for a bus station), each labelled at its top, follow the spot under the ghost
   (`stationRings` in `map/tools.ts`, an SVG layer, fixed grey ink at 35%).
 - **On open ground** [T-794, T-907; taken out by T-1820, back with T-3999 at players' asking; `map/stationFree.ts`]:
   with the pointer further than the snap radii from track and nodes, a ring marks the spot and the tag says "Click to
@@ -866,9 +877,9 @@ switch on, the track tool follows the real network the layer draws.
   refusal in red. The second click places both as one edit; the pointer within 8 px of the first end keeps the last
   heading. Esc, another tool or another kind drops the first end. By touch the first tap places the end and the next
   places the station toward it; the bar's cancel drops the end.
-- **BRT station** [T-3378, T-3999]: never on track. The ghost is a tram stop's box beside the bus route, busway or road the
-  station would take (track-and-service.md 6.7 "BRT stations"), the tag "BRT station" over the help; with neither
-  near, "Place BRT stations beside a road" in red. The ghost is also red, with the sim's reason, where the click's own edit would be refused
+- **Bus station** [T-3378, T-3999]: never on track. The ghost is a tram stop's box beside the bus route, busway or road the
+  station would take (track-and-service.md 6.7 "Bus stations"). With none of these
+  near, "Place bus stations beside a road" in red. The ghost is also red, with the sim's reason, where the click's own edit would be refused
   (`TrackApi::preview_brt_station`, T-4989). A click or tap places it at once.
 - **Port** [T-3999; `map/stationPort.ts`]: a port on no ferry line, found as the ferry tool finds one ("Drawing a
   ferry line"): the same ghost, tags and refusals, and a pointer on a port the network has, or a landing within 30 m of
@@ -878,7 +889,7 @@ switch on, the track tool follows the real network the layer draws.
 - **Auto** [T-4105; `map/stationAuto.ts`]: the first button of the kind group; a browser that never picked starts on Train station
   (the pick, Auto included, is remembered; with Train station the only kind left, Auto falls back to it). First match
   wins: track under the pointer (a train station, or a tram stop where no train track is within 4 px of the nearest), a
-  bus route or busway (a BRT station, beside the route or busway as the BRT station's own snap puts it, never beside
+  bus route or busway (a bus station, beside the route or busway as the bus station's own snap puts it, never beside
   another road) [T-5570], a shore the Port station would take, by its own check and reach, with or without a ferry route
   (a port) [T-5593]. "Under the pointer" is the station tool's reach for track, 15 px (for a route at most 400 m). With
   none of these, no ghost or tag shows and a click places nothing, with no message, also where the map for the shore check
@@ -1033,7 +1044,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   constructed and lists track and stations), the picked track's total length (its hover: "Length of the selected
   track", then the picked track's upkeep a day, once built for blueprint [T-3746]), and the
   actions in two rows [T-7067].
-  Top row: count, length, the track picture (with a + above and below whenever one whole place or one unbranched stretch is picked — a double-click, or Shift-click or box pieces running through each shared node, single track included — adding a track along every segment of it on that side as blueprint, on built track too, paid on Construct, with its price in the hover [T-4024, T-4085, T-7067, T-7157]), the seven level buttons tinted as in the track bar (the one all the picked
+  Top row: count, length, the track picture (with a + above and below whenever one whole place or one unbranched stretch is picked — a double-click, or Shift-click or box pieces running through each shared node, single track included, with crossovers left out of mixed selections — adding a track along every segment of it on that side as blueprint, on built track too, paid on Construct, with its price in the hover [T-4024, T-4085, T-7067, T-7157]), the seven level buttons tinted as in the track bar (the one all the picked
   track is on solid), coloured mode icons (`ModeIcons`) for **Regular**, **High speed** and **Tram**
   [T-1898, T-3108, T-7067; `kindPicked`, `TrackApi::set_edges_kind`] (the kind all of it is solid, none when
   mixed; High speed's hover gives its name and 1.5x price): every picked piece to that kind in one
@@ -1045,13 +1056,13 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   (its key too) becomes the track tool's as well, as if picked in the track bar (High speed with its top design
   speed, Regular with the speed before it), so the next track placed is laid the same way [T-2474]; a level
   no picked piece could take leaves the tool as it was. Then Add a point, the speedometer icon for **Speed limit**, and **Copy** ([below](#the-select-tool) "Copy", with `Icon.copyToSave`).
-  Bottom row: **Construct** with a wrench for a single blueprint piece (its price in the hover, "Construct for $77M", [T-7067]) or **Rebuild** with a wrench for built track, **Enable** (when any picked blueprint piece is off) or **Disable** (when none is off; one button matching the E key, T-2338, T-7067), and **Remove** (key Delete or Backspace). Clicking empty map or pressing Esc clears the selection. E acts on the pick with the Select tool only, so
+  Bottom row: **Construct** with a wrench for a single piece with blueprint track in it (a blueprint piece, or a built one with tracks added, where it builds and prices only those [T-7431; `construct` in `pickedState`]; its price in the hover, "Construct for $77M" [T-7067]), **Rebuild** with a wrench for built track, **Enable** (when any picked blueprint piece is off) or **Disable** (when none is off; one button matching the E key, T-2338, T-7067), and **Remove** (key Delete or Backspace). Clicking empty map or pressing Esc clears the selection. E acts on the pick with the Select tool only, so
   while plain selecting Disable's and Enable's hovers name no key [T-2397]; Delete and Esc act in both [T-3746]. The Build tab shows only "N disabled" while any blueprint is disabled, whatever the tool,
   and beside the blueprint total, in small muted type, what the disabled pieces would cost ("$1.54B
   disabled"; hover: the pieces and the exact sum, left out of the total, then "Double click to enable
-  them all", which switches every disabled piece on in one undoable edit) [T-1296, T-1420]: the clock's
-  `blueprintCost` (everything unbuilt, disabled pieces, their junctions and crossings in it) less the
-  quote's rows other than new cars.
+  them all", which switches every disabled piece on in one undoable edit) [T-1296, T-1420].
+  The Construct all quote gives the value left unbuilt after trial construction, so laying a
+  crossover again doesn't reduce the disabled price [T-7342].
   Disabling and enabling are one undoable edit each (Ctrl+Z). Esc clears the pick, then leaves the
   tool; leaving keeps it for plain selecting, and picking the tool keeps plain selecting's [T-3746]. Every tool bar and the selection bar are capped at 640 px wide (keeping
   260 px clear each side of the map, wrapping onto more rows where the map is narrower [T-841, T-7067]). On
@@ -1111,7 +1122,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   Construct, and waits for terrain, water and road tiles as Construct does. The notice says how many
   pieces were rebuilt ("9 of 12 pieces rebuilt to level +1. 3 could not change.").
 - **Remove** [T-829, T-6441; `TrackApi.delete_pick`]: everything picked goes in one edit, along with
-  any stations (or platforms on the removed tracks, and BRT stops beside selected busways) standing
+  any stations (or platforms on the removed tracks, and bus stations beside selected busways) standing
   on the selected track, and the nodes left bare. Blueprint goes at once (one undo) unless it is big
   (above) or takes a built station; constructed asks first, as for one piece ("Remove 3.1 km of
   built track and 2 built stations? Nothing is refunded."), and one undo brings blueprint back.
@@ -1194,7 +1205,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   junctions (T-3957, [track-and-service.md](track-and-service.md) 6.1). When it went
   past the pieces picked the notice says how far: "Set one way for 1.7 km, out to the junctions." ("Reversed 1.7 km
   of track, ...", "Set both ways for ...", "Set the automatic way for ..."). Any pick containing track adds **Add point**
-  (hover "Add a point to split a track segment (P)"). One blueprint piece also gets **Construct for $X** (the piece, built alone at its own price).
+  (hover "Add a point to split a track segment (P)"). One piece with blueprint track in it also gets **Construct** (that piece alone, at its own price).
 - **Shift+click while plain selecting** [T-3746; `selectAt` in `main.ts`, `BlueprintBox.shiftClick`]: with anything
   picked, Shift+click adds to the pick by the Select tool's own rule (the track between, a station, a picked piece
   taken out; [below](#the-select-tool) "Runs"), a line on the track or not; a Shift+click on nothing pickable keeps
@@ -1286,10 +1297,10 @@ running line's trains stop at then wins over one they do; then the nearest.
   (`TrackApi::marker_tiers`, overlaid with `TrackApi::loop_tiers`, E25); on entering stop editing
   the line's stops show immediately and other stations appear when the worker answers, and after an edit
   the last answer stands with only the stops changed (T-648), or whole while the stops are the ones it was for (T-4223). A click on a marker adds or removes a stop and
-  nothing else (T-3109, trains and trams alike): on a station that is no stop it is one edit (`insertStop`): the
+  nothing else (T-3109, trains and trams alike): on a station that is no stop it is one edit (`toggleStop`): the
   worker fits the station in where `TrackApi::add_stop` puts it, among the stops it holds then, and never turns
   the line around a loop (`TrackApi::add_stop`, T-3140, track-and-service.md "Only the right click turns an end"); on a stop it
-  takes out every visit of it (`setStops`), and a loop that loses its first stop closes again on its new first stop.
+  takes out every visit of it (`toggleStop`), and a loop that loses its first stop closes again on its new first stop.
   A **shift-click** (T-3711, mouse only; `oneWayStop`, `TrackApi::one_way_stop`) adds the station as a stop served
   one way only, or makes a stop one way, or serves a stop so made both ways again (track-and-service.md "One-way
   stops the player sets"); its stop list row and marker show it as any stop served one way. On a station on one-way

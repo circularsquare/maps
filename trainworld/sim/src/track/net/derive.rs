@@ -12,14 +12,15 @@ enum LineChecks { Watch, Over, Kept }
 impl Touch {
     pub(crate) fn is_empty(&self) -> bool {
         let Touch {
-            built_edges, built_nodes, built_lines, nodes, edges, stations, lines, schedules, weekend, backs, paths_changed, busways,
-            keeps, station_places, bus_routes, ports_before, spread_edges, joined,
+            built_edges, built_nodes, built_lines, nodes, edges, stations, lines, route_lines, schedules, weekend, backs, paths_changed, busways,
+            keeps, station_places, bus_routes, ports_before, spread_edges, joined, laid, cuts, op_cuts,
         } = self;
         built_edges.is_empty() && built_nodes.is_empty() && built_lines.is_empty()
-            && nodes.is_empty() && edges.is_empty() && stations.is_empty() && lines.is_empty()
+            && nodes.is_empty() && edges.is_empty() && stations.is_empty() && lines.is_empty() && route_lines.is_empty()
             && schedules.is_empty() && weekend.is_empty() && backs.is_empty() && !paths_changed
             && !busways && keeps.is_empty() && station_places.is_empty() && bus_routes.is_empty()
             && ports_before.is_empty() && spread_edges.is_empty() && joined.is_empty()
+            && laid.is_empty() && cuts.is_empty() && op_cuts.is_empty()
     }
 }
 
@@ -29,7 +30,7 @@ impl Network {
     }
 
     /// What a fitted shape's price reads along it: the spans over water, the terrain's, and (`on_roads`, track that
-    /// crosses roads at ground level) the roads it crosses (T-4542: also for Double up's price, `pair_price`).
+    /// crosses roads at ground level) the roads it crosses.
     pub(super) fn ground_along(&self, f: &geom::Fit, on_roads: bool) -> (Vec<[f64; 2]>, Vec<[f64; 3]>, Vec<[f64; 2]>) {
         let mut wet = vec![];
         cost::water_spans(f.len, |s| { let (x, y, _) = geom::pos_at(&f.pieces, s); (x, y) }, self.water_mask.as_ref(), &mut wet);
@@ -45,7 +46,7 @@ impl Network {
 
     pub fn take_touch(&mut self) -> Touch {
         let mut t = std::mem::take(&mut self.touch);
-        for v in [&mut t.built_edges, &mut t.built_nodes, &mut t.built_lines, &mut t.nodes, &mut t.edges, &mut t.stations, &mut t.lines, &mut t.schedules, &mut t.weekend, &mut t.backs, &mut t.spread_edges] {
+        for v in [&mut t.built_edges, &mut t.built_nodes, &mut t.built_lines, &mut t.nodes, &mut t.edges, &mut t.stations, &mut t.lines, &mut t.route_lines, &mut t.schedules, &mut t.weekend, &mut t.backs, &mut t.spread_edges] {
             v.sort_unstable();
             v.dedup();
         }
@@ -130,7 +131,7 @@ impl Network {
                 continue;
             }
             let f = self.fit_edge(e, &self.edge_vertices(e));
-            let (wet, ground, cross) = self.ground_along(&f, self.edge_kind[i].spec().road_crossings);
+            let (wet, ground, cross) = self.ground_along(&f, !self.edge_kind[i].spec().on_sight);
             self.edge_len[i] = f.len;
             self.edge_cost[i] = self.edge_price(i, &f.vert, &wet, &ground, &cross);
             self.edge_terrain[i] = self.terrain_spans.replace(self.edge_terrain[i], &ground);
@@ -180,6 +181,9 @@ impl Network {
             if self.node_ok(n) {
                 self.derive_node(n);
             }
+        }
+        if std::mem::take(&mut self.unmarked_branches) {
+            self.mark_old_branches();
         }
         // T-3137: single track's ways, then the compile: the touched pieces' tracks and their nodes' moves
         let mut seeds = nodes.clone();
@@ -596,10 +600,9 @@ impl Network {
         }
     }
 
-    /// T-3062: the tram tracks (0 to 2) of a crossing of edges `e1` and `e2`. At a flat crossing a tram
-    /// gives way to a train, and the map draws its stroke of the mark broken (a busway's as a tram's, T-3378).
+    /// The map breaks the stroke of tracks that give way (trams and busways).
     pub fn crossing_trams(&self, e1: u32, e2: u32) -> u8 {
-        [e1, e2].into_iter().filter(|&e| self.edge_kind[e as usize].spec().family != 0).count() as u8
+        [e1, e2].into_iter().filter(|&e| self.edge_kind[e as usize].spec().on_sight).count() as u8
     }
 
     pub(super) fn rebuild_edge_lines(&mut self) {

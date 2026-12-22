@@ -5,9 +5,8 @@ import { lineDraft, tool } from "../game/ui";
 import { gameStamp, queryClock } from "../workers/clockClient";
 import { clickWorld } from "./clickMap";
 import { pointerLocal } from "./pick";
-import { TRACK_EDGE_PX } from "./toolParts";
-import { edgeById } from "./trackSnap";
-import { pieceStrokes, railHit } from "./trackStrokes";
+import { edgeById, railAt } from "./trackSnap";
+import { pieceStrokes } from "./trackStrokes";
 import type { Tools } from "./tools";
 
 export interface DroppableXo {
@@ -60,14 +59,14 @@ export function xoAt(tk: Tools, px: number, py: number): DroppableXo | null {
   if (!items?.length) return null;
   const at = pointerLocal(tk.overlay, px, py);
   if (!at) return null;
-  const unit = at[2] / 1.25, laneOffPx = tk.overlay.renderer.laneOffPx;
+  const unit = at[2] / 1.25, rnd = tk.overlay.renderer;
   const byId = edgeById(tk, w);
   let best = Infinity, hit: DroppableXo | null = null;
   for (const item of items) {
     const e = byId.get(item.edge), pts = n.edgePts.get(item.edge);
     if (!e || !pts || pts.length < 6) continue;
-    const r = railHit(pts, e, at[0], at[1], unit, laneOffPx);
-    if (!r || r.px > TRACK_EDGE_PX || r.px >= best) continue;
+    const r = railAt(rnd, pts, e, at[0], at[1], unit);
+    if (!r || r.px >= best) continue;
     best = r.px;
     hit = item;
   }

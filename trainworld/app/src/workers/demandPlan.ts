@@ -17,14 +17,18 @@ export const PERIOD_COST: readonly number[] = [126, 125, 120, 120, 67];
 const PERIOD_COST_SUM = PERIOD_COST.reduce((a, b) => a + b, 0);
 
 /** T-3373 B stage 8: per-population measured costs kept in the save header (`[p0..p4 pass ms, open ms?, mem MB?]`; mem
- * is a copy's whole bytes, held and working) */
+ * is a copy's whole bytes, held and working). Each saved period is at least 1 ms. */
 export type SavedCosts = Record<string, number[]>;
+
+export function wholeRow(row: readonly number[]): boolean {
+  return row.length === PERIOD_COST.length && PERIOD_COST.every((_, q) => Number.isFinite(row[q]) && row[q] > 0);
+}
+
 /** T-3373 B stage 8: a unit's holder diff from a plan or re-deal */
 export interface RedealChange { unit: string; remove: number[]; add: number[] }
-/** Measured cost/memory/opening for one unit. `mem`: the bytes its open held; `work`: the bytes a holder's solve of it
- * takes on top (`noteWork`), which each copy costs too: a heavily built zone's solve took 640-670 MB on every worker
- * solving it beside 6 MB held (Belgrade), so copies counted by held bytes passed the Auto cap */
-export interface UnitMeasure { cost?: number[]; mem?: number; open?: number; work?: number }
+/** Opening a pack measures only `held`. Keep the whole `copy` from the save or solve because
+ * Belgrade holds just 6 MB but needs another 640-670 MB on each worker solving it. */
+export interface UnitMeasure { cost?: number[]; open?: number; held?: number; copy?: number }
 
 /**
  * T-3373 B (`?split=1`): the page's holding plan. Each unit has one or more solving holders (`holders`) and a
@@ -37,7 +41,6 @@ export class Holding {
   private cost = new Map<string, number>();
   private memEst = new Map<string, number>();
   private measured = new Map<string, UnitMeasure>();
-  /** Auto's share cap is on (`planRoom`): a zone whose working bytes no solve has measured is not copied yet */
   capped = false;
   private n: number;
   constructor(n: number) { this.n = n; }
@@ -49,25 +52,20 @@ export class Holding {
     this.measured.clear();
     if (!saved) return;
     for (const [id, v] of Object.entries(saved)) {
-      if (!Array.isArray(v) || v.length < PERIOD_COST.length) continue;
-      const cost = v.slice(0, PERIOD_COST.length).map((x) => (Number.isFinite(x) && x >= 0 ? x : 0));
+      if (!Array.isArray(v)) continue;
+      const cost = v.slice(0, PERIOD_COST.length);
+      if (!wholeRow(cost)) continue;
       const open = v.length >= 6 && Number.isFinite(v[5]) && v[5] >= 0 ? v[5] : undefined;
-      const mem = v.length >= 7 && Number.isFinite(v[6]) && v[6] > 0 ? v[6] * 2 ** 20 : undefined;
-      if (sum(cost) > 0 || open !== undefined || mem !== undefined) {
-        this.measured.set(id, { ...(sum(cost) > 0 ? { cost } : {}), ...(open !== undefined ? { open } : {}), ...(mem !== undefined ? { mem } : {}) });
-      }
+      const copy = v.length >= 7 && Number.isFinite(v[6]) && v[6] > 0 ? v[6] * 2 ** 20 : undefined;
+      this.measured.set(id, { cost, open, copy });
     }
   }
 
   /** T-3373 B stage 8: record measured pass ms per period, open ms, or memory bytes for a unit */
   noteMeasured(unit: string, data: { cost?: readonly number[]; mem?: number; open?: number }) {
     const cur = this.measured.get(unit) ?? {};
-    if (data.cost && data.cost.length === PERIOD_COST.length && sum(data.cost) > 0) cur.cost = data.cost.slice();
-    if (data.mem !== undefined && Number.isFinite(data.mem) && data.mem > 0) {
-      // a seeded mem is a copy's whole (`savedCosts`): what the open did not hold of it is the working part
-      cur.work ??= Math.max(0, (cur.mem ?? data.mem) - data.mem);
-      cur.mem = data.mem;
-    }
+    if (data.cost && wholeRow(data.cost)) cur.cost = data.cost.slice();
+    if (data.mem !== undefined && Number.isFinite(data.mem) && data.mem > 0) cur.held = data.mem;
     if (data.open !== undefined && Number.isFinite(data.open) && data.open >= 0) cur.open = data.open;
     this.measured.set(unit, cur);
   }
@@ -82,15 +80,18 @@ export class Holding {
     // cheapest first, so each worker ends at its costliest pass's unit
     for (const p of passes.sort((a, b) => a.ms - b.ms)) top[p.w] = p.unit;
     top.forEach((unit, w) => most.set(unit, Math.max(most.get(unit) ?? 0, work[w] ?? 0)));
-    for (const [unit] of solved) this.measured.get(unit)!.work = most.get(unit) ?? 0;
+    for (const [unit] of solved) {
+      const m = this.measured.get(unit)!;
+      const bytes = (m.held ?? this.memEst.get(unit) ?? 0) + (most.get(unit) ?? 0);
+      if (bytes > 0) m.copy = bytes;
+    }
   }
 
-  private unsized(m?: UnitMeasure) { return this.capped && m?.work === undefined ? { unsized: Infinity } : {}; }
+  private unsized(m?: UnitMeasure) { return this.capped && m?.copy === undefined ? { unsized: Infinity } : {}; }
 
-  /** the bytes a copy of `unit` takes: held (measured, else `fallback`) and working */
   private copyBytes(unit: string, fallback: number | undefined): number {
     const m = this.measured.get(unit);
-    return (m?.mem ?? fallback ?? this.memEst.get(unit) ?? 0) + (m?.work ?? 0);
+    return m?.copy ?? m?.held ?? fallback ?? this.memEst.get(unit) ?? 0;
   }
 
   /** T-3373 B stage 8: measured costs for all placed units, compact integer form for the save header */
@@ -98,10 +99,10 @@ export class Holding {
     const out: SavedCosts = {};
     for (const unit of this.of.keys()) {
       const m = this.measured.get(unit);
-      if (!m?.cost || sum(m.cost) <= 0) continue;
-      const row = m.cost.map((x) => Math.max(0, Math.round(x)));
+      if (!m?.cost) continue;
+      const row = m.cost.map((x) => Math.max(1, Math.round(x)));
       const open = m.open !== undefined ? Math.max(0, Math.round(m.open)) : 0;
-      const memMB = m.mem !== undefined ? Math.max(0, Math.round((m.mem + (m.work ?? 0)) / 2 ** 20)) : 0;
+      const memMB = Math.round((m.copy ?? 0) / 2 ** 20);
       if (memMB > 0) row.push(open, memMB);
       else if (open > 0) row.push(open);
       out[unit] = row;
@@ -115,7 +116,7 @@ export class Holding {
     for (const s of specs) {
       if (s.id === MARKET_UNIT) continue;
       const m = this.measured.get(s.id)?.cost, t = s.trips ?? this.cost.get(s.id) ?? 1;
-      if (m && sum(m) > 0 && t > 0) { measMs += sum(m); measTrips += t; }
+      if (m && t > 0) { measMs += sum(m); measTrips += t; }
     }
     const msPerTrip = measTrips > 0 ? measMs / measTrips : 1;
     let totalCityCost = 0;
@@ -124,8 +125,8 @@ export class Holding {
       if (s.id === MARKET_UNIT) continue;
       const m = this.measured.get(s.id);
       const t = Math.max(1, s.trips ?? this.cost.get(s.id) ?? 1);
-      const known = !!m?.cost && sum(m.cost) > 0;
-      const cost = known ? m!.cost!.slice() : PERIOD_COST.map((w) => (t * msPerTrip * w) / PERIOD_COST_SUM);
+      const known = !!m?.cost;
+      const cost = m?.cost?.slice() ?? PERIOD_COST.map((w) => (t * msPerTrip * w) / PERIOD_COST_SUM);
       totalCityCost += sum(cost);
       const mem = this.copyBytes(s.id, s.mem);
       out.push({ id: s.id, cost, mem, ...(m?.open !== undefined ? { open: m.open } : {}), ...(known ? {} : { guess: true }), ...this.unsized(m) });
@@ -133,9 +134,9 @@ export class Holding {
     const mkt = specs.find((s) => s.id === MARKET_UNIT);
     if (mkt) {
       const m = this.measured.get(MARKET_UNIT);
-      const known = !!m?.cost && sum(m.cost) > 0;
+      const known = !!m?.cost;
       const estTotal = totalCityCost > 0 ? (totalCityCost * MARKET_SHARE) / (1 - MARKET_SHARE) : msPerTrip;
-      const cost = known ? m!.cost!.slice() : PERIOD_COST.map((w) => (estTotal * w) / PERIOD_COST_SUM);
+      const cost = m?.cost?.slice() ?? PERIOD_COST.map((w) => (estTotal * w) / PERIOD_COST_SUM);
       const mem = this.copyBytes(MARKET_UNIT, mkt.mem);
       out.push({ id: MARKET_UNIT, cost, mem, ...(m?.open !== undefined ? { open: m.open } : {}), ...(known ? {} : { guess: true }), ...this.unsized(m) });
     }
@@ -145,7 +146,7 @@ export class Holding {
   /** each worker's load as placed, using measured costs when known else fallback trips (market counted at MARKET_SHARE before placed) */
   loads(): number[] {
     const load = new Array<number>(this.n).fill(0);
-    const hasMeasured = [...this.of.keys()].some((u) => { const c = this.measured.get(u)?.cost; return c && sum(c) > 0; });
+    const hasMeasured = [...this.of.keys()].some((u) => !!this.measured.get(u)?.cost);
     if (hasMeasured) {
       const specs = [...this.of.keys()].map((id) => ({ id }));
       const units = this.buildUnits(specs);
@@ -368,7 +369,7 @@ export interface PlanUnit {
   open?: number;
   /** `cost` is worked out from trips (`MARKET_SHARE` for the market), none of its passes measured */
   guess?: boolean;
-  /** Infinity while no solve has measured the working bytes a copy takes: a capped plan then makes no copy of it */
+  /** Infinity keeps Auto from copying a unit until a save or solve supplies a whole copy size. */
   unsized?: number;
 }
 

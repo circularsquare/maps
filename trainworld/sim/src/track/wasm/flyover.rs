@@ -96,6 +96,10 @@ fn walk(net: &Network, from: u32, first: u32, side: u8, max: f64, ok: impl Fn(u3
         }
         let s = net.port_s(n, e << 1 | u32::from(!fwd));
         segs.push((e, fwd, len, s));
+        if let Some((n, at)) = net.next_blueprint_node(e, s, fwd) {
+            len += (at - s).abs();
+            return Walk { segs, len, stop: Some((n, len)) };
+        }
         len += if fwd { net.edge_len[e as usize] - s } else { s };
         let m = net.end_node(e, u32::from(fwd));
         let p = &net.node_ports[m as usize];
@@ -280,7 +284,7 @@ fn build_flyover(
     }
     leg_tracks.recs_mut()[0].end[1] = leg_j3_id;
     let pis = shape[1..shape.len() - 1].to_vec();
-    ops.extend(Op::lay(leg, EdgeData { a: j, b: j3, tracks: leg_tracks, pis, built: false, off: false, thru: vec![], kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: stored_ramp, bundle: Default::default() }));
+    ops.extend(Op::lay(leg, EdgeData { a: j, b: j3, tracks: leg_tracks, pis, built: false, off: false, kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: stored_ramp, bundle: Default::default() }));
     let (pt, lt, base) = joined;
     let mut conns = base.clone();
     conns.push((plain_id.min(*pt), plain_id.max(*pt)));
@@ -460,7 +464,7 @@ impl TrackApi {
         let mut aims: Vec<(f64, f64)> = (0..).map(|s| v_aim - AIM_STEP * s as f64).take_while(|&v| v >= 2.0 * AIM_STEP).map(|v| (v, design_radius(v))).filter(|&(_, r)| r > leg_min).collect();
         aims.push(((A_LAT * leg_min).sqrt() * 3.6, leg_min));
         let mut alloc: Option<(u32, u32, u32)> = None;
-        // T-6484: try all aimed speeds at `ramp_aim_floor` (160 m) first; only if nothing fits,
+        // T-6484: try all aimed speeds at `ramp_aim` (160 m) first; only if nothing fits,
         // retry the aimed speeds at `ramp_floor` (120 m) with a fresh `RAMP_TRIES` budget.
         for tight in [false, true] {
             let mut tries = 0;
@@ -469,9 +473,9 @@ impl TrackApi {
                     break;
                 }
                 let ramp_m = if tight {
-                    kind.ramp_floor() as u16
+                    kind.spec().ramp_floor as u16
                 } else {
-                    ramp_for(aim_kmh.min(kind.spec().v_cap_kmh), kind.ramp_aim_floor())
+                    ramp_for(aim_kmh.min(kind.spec().v_cap_kmh), kind.spec().ramp_aim)
                 };
                 let stored = super::draw::stored_ramp(ramp_m, kind);
             let ramps = geom::Ramps::of(stored, kind);
@@ -512,10 +516,12 @@ impl TrackApi {
                 let fit = set_radii(&mut v, scaled, cap, floor).ok_or(grow)?;
                 let mut hits = vec![];
                 let mut s_x = f64::MAX;
-                for &(e, fwd, _, start) in &main.segs {
+                for &(e, fwd, s0, start) in &main.segs {
                     hits.clear();
                     crate::track::cross::intersect_alignments(&fit.pieces, net.edge_pieces(e), false, &mut hits);
-                    s_x = hits.iter().filter(|h| if fwd { h.1 >= start } else { h.1 <= start }).map(|h| h.0).filter(|&s| s > SHARED_NODE_CLEAR + 5.0).fold(s_x, f64::min);
+                    // (the walk can stop at a blueprint node partway along the piece)
+                    let ahead = 0.0..=main.len - s0;
+                    s_x = hits.iter().filter(|h| ahead.contains(&if fwd { h.1 - start } else { start - h.1 })).map(|h| h.0).filter(|&s| s > SHARED_NODE_CLEAR + 5.0).fold(s_x, f64::min);
                 }
                 if s_x == f64::MAX {
                     return Err(None);

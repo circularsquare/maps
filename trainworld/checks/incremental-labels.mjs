@@ -7,8 +7,8 @@
 //   node trainworld/checks/incremental-labels.mjs [seeds]      (from the maps root)
 import { loadApp } from './lib.mjs';
 
-const { NameIndex, labelGroups, linesAt, ComplexBuilder, buildComplexes } = await loadApp(
-  "export { NameIndex, labelGroups, linesAt } from '@app/src/map/labelNames.ts'; export { ComplexBuilder } from '@app/src/game/complexBuilder.ts'; export { buildComplexes } from '@app/src/game/complexes.ts';");
+const { NameIndex, labelGroups, linesAt, GroupIndex } = await loadApp(
+  "export { NameIndex, labelGroups, linesAt } from '@app/src/map/labelNames.ts'; export { GroupIndex } from '@app/src/game/complexes.ts';");
 
 const SEEDS = Number(process.argv[2] ?? 30);
 let fails = 0, steps = 0, patched = 0, fulls = 0, opsTotal = 0;
@@ -28,13 +28,12 @@ function diff(list, want) {
 
 for (let seed = 1; seed <= SEEDS; seed++) {
   const rnd = rng(seed * 104729);
-  const kAt = () => 1;
   let nextId = 1, nextLine = 1;
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const make = () => {
     const cl = Math.floor(rnd() * 10), x = cl * 3000 + (rnd() - 0.5) * 500, y = (cl % 3) * 2500 + (rnd() - 0.5) * 500;
     const id = String(nextId++);
-    return { id, num: nextId, name: pick(NAMES), lng: 100 + x / 1e5, lat: 30 + y / 1e5, x, y, level: 0, length: 80 + 20 * Math.floor(rnd() * 8), built: rnd() < 0.7, upgrades: rnd() < 0.15 ? 1 : 0, heading: rnd() * 6.28 };
+    return { id, num: Number(id), complex: cl, name: pick(NAMES), lng: 100 + x / 1e5, lat: 30 + y / 1e5, x, y, level: 0, length: 80 + 20 * Math.floor(rnd() * 8), built: rnd() < 0.7, upgrades: rnd() < 0.15 ? 1 : 0, heading: rnd() * 6.28 };
   };
   let st = Array.from({ length: 120 + Math.floor(rnd() * 200) }, make);
   let lines = [];
@@ -44,7 +43,8 @@ for (let seed = 1; seed <= SEEDS; seed++) {
     return { id: String(nextLine++), num: nextLine, letter: 'A', name: 'L', colour: '#000000', stops, tph: { high: 1, medium: 1, low: 1 } };
   };
   for (let i = 0; i < 12; i++) lines.push(mkLine());
-  const cxb = new ComplexBuilder(), idx = new NameIndex();
+  let prev = new Map();
+  const groups = new GroupIndex("complex"), idx = new NameIndex();
   let mirror = [];
   for (let step = 0; step < 150; step++) {
     const batch = rnd() < 0.2 ? 1 + Math.floor(rnd() * 4) : 1;
@@ -61,7 +61,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
       else if (q < 0.74) { const i = Math.floor(rnd() * st.length); st = st.map((s, j) => j === i ? { ...s, length: 80 + 20 * Math.floor(rnd() * 8), heading: rnd() * 6.28 } : s); }
       else if (q < 0.8) { st = st.map((s) => ({ ...s })); } // equal objects
       else if (q < 0.83) { const m = Math.min(st.length - 1, 1 + Math.floor(rnd() * 30)); st = st.filter((_, j) => j >= m); }
-      else if (q < 0.9) { const i = Math.floor(rnd() * st.length); const to = pick(st); st = st.map((s, j) => j === i ? { ...s, x: to.x + (rnd() - 0.5) * 40, y: to.y + (rnd() - 0.5) * 40 } : s); } // onto another station
+      else if (q < 0.9) { const i = Math.floor(rnd() * st.length); const to = pick(st); st = st.map((s, j) => j === i ? { ...s, complex: to.complex, x: to.x + (rnd() - 0.5) * 40, y: to.y + (rnd() - 0.5) * 40 } : s); } // onto another station
     }
     for (let b = 0; b < batch && !linesSame; b++) {
       const q = rnd();
@@ -73,13 +73,19 @@ for (let seed = 1; seed <= SEEDS; seed++) {
     }
     // stations or lines named by a stop may be gone: stops are ids, not checked against the stations, as in the app
     const useSt = st, useLines = lines;
-    const cx = cxb.update(useSt, [], kAt, 'flat');
+    const now = new Map(useSt.map(s => [s.id, s]));
+    const changes = [...new Set([...prev.keys(), ...now.keys()])].filter(id => prev.get(id) !== now.get(id));
+    const cx = groups.patch(changes.map(id => [id, now.get(id)]));
+    prev = now;
+    const fresh = new GroupIndex("complex").update(useSt);
+    for (const [id, c] of fresh.of) if (cx.of.get(id) !== c || cx.members.get(c)?.join() !== fresh.members.get(c).join()) throw Error('group mismatch');
+    if (cx.of.size !== fresh.of.size || cx.members.size !== fresh.members.size) throw Error('stale group');
     const plan = idx.plan(useSt, useLines, cx, 1);
     let patch = { full: false, ops: [] };
     if (plan) patch = idx.apply(plan, cx);
     steps++;
     if (plan) { if (patch.full) fulls++; else { patched++; opsTotal += patch.ops.length; } }
-    const want = labelGroups(useSt, linesAt(useLines), buildComplexes(useSt, [], kAt));
+    const want = labelGroups(useSt, linesAt(useLines), fresh);
     let d = diff(idx.list, want);
     if (!d) {
       if (patch.full) mirror = idx.list.map((g) => g.uid);

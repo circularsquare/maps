@@ -52,6 +52,17 @@ impl Where {
     }
 }
 
+/// `lines` as a flag per line, of `n`.
+pub(crate) fn line_flags(n: usize, lines: &[u32]) -> Vec<bool> {
+    let mut on = vec![false; n];
+    for &l in lines {
+        if let Some(x) = on.get_mut(l as usize) {
+            *x = true;
+        }
+    }
+    on
+}
+
 impl Capacity {
     /// What resource `r` is listed under, each once.
     fn spots(&self, r: usize) -> Vec<(u8, u32)> {
@@ -171,9 +182,25 @@ impl Capacity {
                 v.extend_from_slice(w.get(TAG, l));
             }
         }
+        #[cfg(test)]
+        crate::track::scans::count("cap.read", v.len());
         v.sort_unstable();
         v.dedup();
         v
+    }
+
+    /// How full resource `r` is per slot on the rates in `net.line_tph`, which need not be those `rho` was solved on.
+    pub(crate) fn rho_on(&self, net: &Network, r: usize) -> [f64; SLOTS] {
+        solve_one(self.users_of(r), net, &mut vec![], self.tag[r], self.res[r].kind, &self.plans[r]).0
+    }
+
+    /// What `read` answers about `lines` from the resources they use (T-7313: a question about some lines reads no
+    /// other). In test builds the answer is compared with the one read from every resource.
+    pub(crate) fn read_lines<T: PartialEq>(&self, lines: &[u32], read: impl Fn(&[u32]) -> T) -> T {
+        let out = read(&self.resources_of_lines(lines.iter().copied(), false));
+        #[cfg(test)]
+        assert!(out == read(&(0..self.res.len() as u32).collect::<Vec<_>>()), "the answer about some lines differs from the whole pass");
+        out
     }
 
     /// Tests: the kept lists are what a fresh pass over the resources gives.

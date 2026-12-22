@@ -300,6 +300,17 @@ fn hop(sc: &mut Scratch, limits: &[[f64; 2]], a: f64, b: f64, zones: &[(f64, f64
     segment(&sc.iv, &mut sc.fw, &mut sc.bend, t, out, br)
 }
 
+/// What a leg of `m` metres charged `s` seconds at line speed loses to starting and braking at `br`, where its train
+/// stands at both ends and runs `short` metres less than the leg; never below zero.
+pub fn stand_loss(m: f64, s: f64, short: f64, br: f64) -> f64 {
+    let run = m - short;
+    if run <= 0.0 || s <= 0.0 {
+        return 0.0;
+    }
+    let time = with_scratch(|sc| segment(&[(0.0, run, m / s)], &mut sc.fw, &mut sc.bend, 0.0, &mut Sink(None), br));
+    (time - s).max(0.0)
+}
+
 /// How near a crawl speed's added time comes to its hold's delay, seconds.
 const CRAWL_TOL_S: f64 = 0.01;
 
@@ -1005,6 +1016,21 @@ mod tests {
         // Reaches top speed on a long run.
         let p = run(&top(), &[0.0, 10000.0], &[], &[0.0, 0.0], &[]);
         assert!((v_max(&p.phases, 0.0, 10000.0) - V_TOP).abs() < 1e-9);
+    }
+
+    #[test]
+    fn stand_loss_is_the_hop_minus_its_line_speed_time() {
+        let v = 160.0 / 3.6;
+        for (m, short) in [(392.0, 0.0), (392.0, 60.0), (5000.0, 0.0)] {
+            let hop = run(&[[0.0, v]], &[0.0, m - short], &[], &[0.0, 0.0], &[]).duration;
+            let lost = stand_loss(m, m / v, short, BRAKE);
+            assert!((lost - (hop - m / v)).abs() < 1e-9, "{m} m, {short} m short: {lost} s, hop {hop} s");
+        }
+        let lost = stand_loss(392.0, 392.0 / v, 0.0, BRAKE);
+        assert!((25.0..35.0).contains(&lost), "{lost} s");
+        // A leg its two stands meet over, and one slower than the train would run it, lose nothing.
+        assert_eq!((stand_loss(100.0, 5.0, 100.0, BRAKE), stand_loss(0.0, 0.0, 0.0, BRAKE)), (0.0, 0.0));
+        assert_eq!(stand_loss(100.0, 10.0, 90.0, BRAKE), 0.0);
     }
 
     #[test]

@@ -6,6 +6,7 @@
 // A junction's dot is a link to the junction's inspector, where a flyover can be built (T-080).
 // Hovering a dot says what it means (T-099). The dots sit under the demand views' canvas.
 
+import { isTram } from "../game/trackKinds";
 import { t, tNumber } from "../i18n";
 import { effect } from "@preact/signals";
 import { capacityKind } from "../game/capacityKinds";
@@ -18,15 +19,12 @@ import { hoverAt } from "./demandHover";
 import { hoverHeld } from "../game/blurHold";
 import { nearestNode } from "./snapIndex";
 import type { Overlay } from "./overlay";
-import { perfOff } from "../perfFlags";
 import type { Map as MlMap } from "maplibre-gl";
 import { BoxGrid, MIN_LABEL_ZOOM, tipBeside } from "./labelLayout";
 import { kAtY } from "./geo";
 import { PlaceThrottle } from "./moving";
 import { hidden, nodeOff } from "./visibility";
 
-/** ?perfOff=markers (T-045, measurement only). */
-const NO_MARKERS = perfOff("markers");
 /** the dot's diameter, CSS px */
 const DOT = 16;
 /** room kept clear round a shown dot, CSS px, zoomed out and from zoom 14 */
@@ -162,7 +160,7 @@ export class CapacityMarkers {
       el.className = "cap-mark";
       el.innerHTML = capacityDot(m.rho, !!m.held);
       const node = nearestNode(w, m.x, m.y, "track");
-      const tip = capacityTip(m, level, node && (node.kind === 2 || node.kind === 3) ? "tram" : "train");
+      const tip = capacityTip(m, level, node && isTram(node) ? "tram" : "train");
       const junction = m.kind === 4 ? junctions[i] : null;
       if (junction !== null) el.classList.add("link");
       const point = (e: MouseEvent) => {
@@ -207,7 +205,7 @@ export class CapacityMarkers {
 
   place() {
     const zoom = this.map.getZoom();
-    const show = this.visible && zoom >= MIN_LABEL_ZOOM && !NO_MARKERS;
+    const show = this.visible && zoom >= MIN_LABEL_ZOOM;
     this.box.style.display = show ? "" : "none";
     if (!show) {
       this.tip.style.display = "none";
@@ -289,5 +287,5 @@ export function nearestJunction(w: WorldView, x: number, y: number): number | nu
 /** Whether a capacity spot is on tram track (T-3067): the nearest track node is a tram's. */
 export function tramSpot(w: WorldView, x: number, y: number): boolean {
   const n = nearestNode(w, x, y, "track");
-  return !!n && (n.kind === 2 || n.kind === 3);
+  return !!n && isTram(n);
 }

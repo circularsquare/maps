@@ -269,7 +269,9 @@ levels:
    per line and the barred departures' next stops, at most two, else the whole line, and the T-4064 bars, `Bar`), with its own strategy over the
    departures left; one with no other departure has none, and the alighting there leads nowhere
    for this destination. A rider may still ride out on one line and back on another (another line
-   from the stop upstream, or one parallel to the full line), as any change is allowed. A rider leaving
+   from the stop upstream, or one parallel to the full line), as any change is allowed. Once every such
+   arrival has settled another way, nobody can reach the change node: it takes no more lines and is never
+   settled (`Search::closed`, T-7442). A rider leaving
    a train may walk to another station within 300 m straight line and board there (walk at its
    weight). **A trip may start with the same walk** (T-3718, Anita 2026-11-18), so the way home
    mirrors the way out: from its station to another within 300 m or of its complex, station
@@ -316,7 +318,7 @@ levels:
    platform walks nothing, platforms 80 m apart cost 2.0 perceived minutes, 120 m 3.0 and a linked
    pair 1 km apart 25, each with the fixed 2. **In a station building** (T-2220, T-2276) the fixed
    minutes count `upgrades::BUILDING_CHANGE` (0.5): the clock worker sets `upgrades::IN_BUILDING` in
-   the snapshot upgrades of each building's members (game/buildings.ts, never saved), and a boarding
+   the snapshot upgrades of each building's members (`building::members`, never saved), and a boarding
    at such a station pays 1 fixed minute (`Graph::change_f`; the first boarding's take-back alike;
    any transfer fare whole), and its waits count as in a waiting room (`wait_factor`, 0.8). Walks
    are whole: cut too, they made a building's effect hang on which platforms its outline took in.
@@ -397,15 +399,15 @@ levels:
    start fixed by the zone and block, each pair drawn carrying its draws' trips and the rest
    skipped. Each block's trips stay exact and the deal depends on trips alone, never on rail's
    costs, so crowding rounds and timetable changes deal the same pairs and an edit re-deals only
-   the blocks whose zones' trips it changed. `?perfOff=chunks` solves every pair. The pair bound
+   the blocks whose zones' trips it changed. The pair bound
    keeps the pair count near what a 2.5 km walk edge gave (counts: notes/T-090.md). What a pair
    reads about its destination is packed in visiting order, its egress list padded to 6 with
    weight-0 entries. An origin first lists its pairs within the bound, zone by zone, then takes
    them eight at a time in SIMD lanes (`lanes.rs`, T-036: wasm SIMD in the browser, SSE2
    natively), logsum, drive, logit and the spread of each pair's rail trips onto its egress
    stations in one pass. Each lane does the scalar expressions in their order, a pad adds exactly
-   0, and every sum keeps the pairs' order, so the results are those of one pair at a time to the
-   bit (the trip explorer's `pair_choice` computes one pair alone). Rail trips go back onto access
+   0, and every sum keeps the pairs' order. `in_zone_choice` (`kernel/choice.rs`) takes the same steps
+   for one pair alone: the outings and the trip explorer call it. Rail trips go back onto access
    stations once per origin subzone and are kept by station pair (over the stations in the city's
    access lists only, since no other station starts or ends a commute: a city a few stations reach
    keeps a few rows, not the whole network's, T-398), and by subzone and access
@@ -454,10 +456,9 @@ levels:
    read (from `till_er`, filled the same way per band), and none where the egress entries with a
    refused pair carry at most `WALK_SLIVER` of the lane's weight; the lane's logsum is scaled by
    the share kept, loaded as usual and the refused pairs taken off again, or, where most are
-   refused, the kept pairs loaded alone (f32 would lose too much in the taking off). The everyday
-   pass looks each pair's station pairs up once into a bit each for its three passes, the bits
-   first with no branch per pair and the sums only where one is refused; the pair choice
-   (`walk_kept`) and the trip explorer skip the refused pairs in their own loops. Long trips
+   refused, the kept pairs loaded alone (f32 would lose too much in the taking off).
+   `in_zone_choice` looks each pair's station pairs up once into a bit each, the bits
+   first with no branch per pair and the sums only where one is refused. Long trips
    between cities and the everyday outings across a zone line do not apply it.
 
 #### Loading and crowding

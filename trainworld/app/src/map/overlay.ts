@@ -20,21 +20,13 @@ import { watchGraphics } from "../game/loading";
 import type { DrawOptions, NetworkRenderer } from "./renderer";
 import { anchor, EARTH_C, toLocal } from "./geo";
 import { cameraFrom, clipToCss, mercToCss, sizeCanvasLike, type Camera } from "./gl";
-import { perfOff } from "../perfFlags";
 import { cameraMoving } from "../game/ui";
-
-/** ?perfOff=overlay (T-045, measurement only): skip the WebGL draw. */
-const NO_DRAW = perfOff("overlay");
-/** ?perfOff=moving (T-1207, measurement only): nothing waits while the camera moves. */
-const THROTTLE = !perfOff("moving");
 
 /** Frame interval while the window is visible but does not have focus. */
 const UNFOCUSED_MS = 100;
 /** Whether the network's canvas is multisampled: only below pixel ratio 3, the screen's own as well as the one drawn
- * at (T-955; T-3497: a 3x phone drawn at a capped 2 had it back; ?perfOff=msaa turns it off everywhere, to measure) */
-export const msaaHere = (drawn: number) => drawn < 3 && (devicePixelRatio || 1) < 3 && !perfOff("msaa");
-/** ?perfOff=stillThrottle (T-1640, measurement only): redraw every frame while the clock runs. */
-const STILL_THROTTLE = !perfOff("stillThrottle");
+ * at (T-955; T-3497: a 3x phone drawn at a capped 2 had it back) */
+export const msaaHere = (drawn: number) => drawn < 3 && (devicePixelRatio || 1) < 3;
 /** A redraw due sooner than this is a frame, not a timer. */
 const FULL_RATE_MS = 17;
 /** A view of the network drawn into another canvas (T-1289, ui/inspector/ComplexMap.tsx). */
@@ -106,9 +98,6 @@ export class Overlay {
   onMovingFrame: ((gapMs: number) => void) | null = null;
   private lastMapFrame = 0;
   private lastOpt: DrawOptions | null = null;
-  /** T-1640: while the camera is still, redraw only as often as something visible moves
-   * (`NetworkRenderer.stillWaitMs`); off, every frame as before */
-  throttle = STILL_THROTTLE;
 
   constructor(
     private map: MlMap,
@@ -164,7 +153,7 @@ export class Overlay {
     // MapLibre restores its style after a lost context without custom layers (T-953)
     map.on("style.load", addCamera);
     map.on("movestart", () => {
-      if (THROTTLE) this.moving = this.renderer.moving = cameraMoving.now = true;
+      this.moving = this.renderer.moving = cameraMoving.now = true;
     });
     // the frame after the move: every placer places in full again
     map.on("moveend", () => {
@@ -218,11 +207,11 @@ export class Overlay {
     clock.tick();
     const opt = this.lastOpt = this.options();
     // the snapshot first, so the main draw leaves the renderer's picking state as the map's
-    if (this.snap && !NO_DRAW && !gl.isContextLost()) this.drawSnapshot(this.snap, opt);
+    if (this.snap && !gl.isContextLost()) this.drawSnapshot(this.snap, opt);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    if (!NO_DRAW && !gl.isContextLost()) this.renderer.draw(this.cam, clock.now(), this.map.getZoom(), this.map.getPixelRatio(), opt);
+    if (!gl.isContextLost()) this.renderer.draw(this.cam, clock.now(), this.map.getZoom(), this.map.getPixelRatio(), opt);
     this.lastDrawnMatrix = this.camMatrix;
     const now = performance.now();
     this.drawMs.push(now - a);
@@ -318,7 +307,7 @@ export class Overlay {
     }
     // Nothing visible moves faster than this: the next draw waits (T-1640). The game minute still
     // turns on time, and the camera moving or a snapshot drawing take every frame.
-    const still = this.throttle && !this.moving && !this.snap && !this.afterDraw && this.renderer.net ? this.stillWait() : 0;
+    const still = !this.moving && !this.snap && !this.afterDraw && this.renderer.net ? this.stillWait() : 0;
     if (this.focused && still <= FULL_RATE_MS) return this.frameNow();
     if (this.slowTimer) return;
     if (this.focused) {

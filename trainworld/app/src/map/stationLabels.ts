@@ -13,7 +13,7 @@
 import type { FeatureCollection } from "geojson";
 import type { GeoJSONSource, Map as MlMap } from "maplibre-gl";
 import { complexes } from "../game/complexView";
-import { complexChanges } from "../game/complexBuilder";
+import { complexChanges } from "../game/complexes";
 import { ascendingBy, worldDiff } from "../game/worldDiff";
 import { PATCH_MODE } from "../game/patchMode";
 import type { StationId, StationInput, WorldView } from "../game/types";
@@ -21,7 +21,6 @@ import { NameIndex, labelGroups, linesAt, type NameGroup, type NameOp } from "./
 import { anchor, toLocal } from "./geo";
 import type { Overlay } from "./overlay";
 import { PlaceThrottle } from "./moving";
-import { perfOff } from "../perfFlags";
 import { BoxGrid, MIN_LABEL_ZOOM, BUS_NAME_ZOOM, labelFont, type LabelFont, TRAM_NAME_ZOOM, labelPadding } from "./labelLayout";
 import { styleUp } from "./styleReady";
 import { plainBoxHalfPx } from "./stationGeometry";
@@ -37,9 +36,6 @@ import { complexTitle } from "../game/complexLead";
 
 /** a station building's name goes in its cross-hall from here in (the floor's full zoom) */
 const FLOOR_FULL_ZOOM = 14;
-
-/** ?perfOff=labels (T-045, measurement only): DOM labels never placed. */
-const NO_LABELS = perfOff("labels");
 
 interface Label {
   el: HTMLDivElement;
@@ -179,7 +175,7 @@ export class StationLabels {
   /** The invisible copy of the names, above every basemap layer. */
   private addShadow() {
     const map = this.map;
-    if (map.getLayer(SHADOW) || perfOff("shadow")) return;
+    if (map.getLayer(SHADOW)) return;
     // The basemap's own label font, so the glyphs exist on its glyph server.
     const font = map.getStyle().layers.find((l) => l.type === "symbol" && (l.layout as any)?.["text-font"])?.layout as any;
     if (!map.getSource(SHADOW)) map.addSource(SHADOW, { type: "geojson", data: this.shadow });
@@ -256,7 +252,7 @@ export class StationLabels {
   private take(w: WorldView, plan: ReturnType<NameIndex["plan"]>, cx: ReturnType<typeof complexes.peek>, painted: boolean) {
     const stations = w.save.stations;
     // a station building's name and outline (T-2219)
-    const bk = (w.save.buildings ?? []).map((b) => `${b.id}:${b.name}:${b.corners.join(",")}`).join("|");
+    const bk = (w.save.buildings ?? []).map((b) => `${b.id}:${b.name}:${b.corners.join(",")}:${b.members.join(",")}`).join("|");
     if (bk !== this.bldSeen && !plan) {
       this.bldSeen = bk;
       this.needsPlacement = true;
@@ -379,7 +375,7 @@ export class StationLabels {
 
   place() {
     const zoom = this.map.getZoom();
-    const show = this.visible && zoom >= MIN_LABEL_ZOOM && !NO_LABELS;
+    const show = this.visible && zoom >= MIN_LABEL_ZOOM;
     if (show !== this.shown) {
       this.shown = show;
       this.box.style.display = show ? "" : "none";

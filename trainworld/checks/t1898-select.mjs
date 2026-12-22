@@ -49,11 +49,11 @@ try {
   const packPerPx = () => page.evaluate(() => { const m = window.tw.map, c = m.getCenter(), a = m.project(c), b = m.unproject([a.x + 100, a.y]), p = window.tw.lngLatToPack(c.lng, c.lat), q = window.tw.lngLatToPack(b.lng, b.lat); return Math.hypot(q.x - p.x, q.y - p.y) / 100; });
   const notice = () => page.evaluate(async () => (await import('/src/game/world.ts')).notice.value?.text ?? '');
   const edgePis = (edge) => page.evaluate(async (edge) => Array.from(await (await import('/src/workers/clockClient.ts')).queryClock({ what: 'edgePis', edge })), edge);
-  // the slowest curve of an edge, km/h (edge_pis: flag, then x, y, set radius, level, radius used, km/h, middle x, y, square x, y)
+  // the slowest curve of an edge, km/h (edge_pis: x, y, set radius, level, radius used, km/h, middle x, y, square x, y)
   const slowest = async (edge) => {
     const d = await edgePis(edge);
     let kmh = Infinity, r = 0, set = 0;
-    for (let k = 1; k + 10 <= d.length; k += 10) if (d[k + 4] > 0 && d[k + 5] < kmh) [kmh, r, set] = [d[k + 5], d[k + 4], d[k + 2]];
+    for (let k = 0; k + 10 <= d.length; k += 10) if (d[k + 4] > 0 && d[k + 5] < kmh) [kmh, r, set] = [d[k + 5], d[k + 4], d[k + 2]];
     return { kmh, r, set };
   };
   const drag = async (x, y, dx, dy, shot, release = true) => {
@@ -190,16 +190,17 @@ try {
   // 3: 320 km/h
   await page.evaluate(async () => { const ui = await import('/src/game/ui.ts'); ui.setTrackType('hsr'); ui.designSpeed.value = 320; });
   const hs = await page.evaluate(async (o) => {
+    const { TRACK_SPECS } = await import('/src/game/trackSpecs.ts');
     const tw = window.tw, c = tw.client;
     const ids = () => new Set(tw.world.value.edges.map((e) => e.id));
     const q0 = { x: o.x - 2000, y: o.y - 2500 }, q1 = { x: o.x + 1000, y: o.y - 2500 };
     let b = ids();
-    let a = await c.edit({ op: 'route', from: { kind: 'free', ...q0, level: 0 }, to: { kind: 'free', ...q1, level: 0 }, pis: [], tracks: 2, through: true, design: 320, hsr: true });
+    let a = await c.edit({ op: 'route', from: { kind: 'free', ...q0, level: 0 }, to: { kind: 'free', ...q1, level: 0 }, pis: [], tracks: 2, through: true, design: 320, track: TRACK_SPECS.highSpeed.id });
     if (!a.ok) return { err: 'straight ' + a.issues.join() };
     const straight = tw.world.value.edges.find((e) => !b.has(e.id)).id, joint = a.node;
     b = ids();
     const off = 15 * Math.PI / 180;
-    a = await c.edit({ op: 'route', from: { kind: 'node', node: joint }, to: { kind: 'free', x: q1.x + 5000 * Math.cos(off), y: q1.y - 5000 * Math.sin(off), level: 0 }, pis: [], tracks: 2, through: true, design: 320, hsr: true });
+    a = await c.edit({ op: 'route', from: { kind: 'node', node: joint }, to: { kind: 'free', x: q1.x + 5000 * Math.cos(off), y: q1.y - 5000 * Math.sin(off), level: 0 }, pis: [], tracks: 2, through: true, design: 320, track: TRACK_SPECS.highSpeed.id });
     if (!a.ok) return { err: 'curve ' + a.issues.join() };
     const curve = tw.world.value.edges.find((e) => !b.has(e.id)).id;
     return { straight, curve, joint };
@@ -208,8 +209,8 @@ try {
   await setTool('select');
   const s0 = await slowest(hs.curve);
   report(s0.kmh >= 319 && s0.set > 7000, 'the curve is drawn for 320 km/h', `${s0.kmh.toFixed(0)} km/h, radius ${s0.r.toFixed(0)} m (set ${s0.set.toFixed(0)})`);
-  const midOf = async () => { const d = await edgePis(hs.curve); return screenOf({ x: d[7], y: d[8] }); };
-  await jump(await page.evaluate(async (e) => { const d = Array.from(await (await import('/src/workers/clockClient.ts')).queryClock({ what: 'edgePis', edge: e })); return window.tw.packToLngLat(d[7], d[8]); }, hs.curve), 14);
+  const midOf = async () => { const d = await edgePis(hs.curve); return screenOf({ x: d[6], y: d[7] }); };
+  await jump(await page.evaluate(async (e) => { const d = Array.from(await (await import('/src/workers/clockClient.ts')).queryClock({ what: 'edgePis', edge: e })); return window.tw.packToLngLat(d[6], d[7]); }, hs.curve), 14);
   await page.waitForTimeout(1500);
   await page.mouse.move(5, 5);
   await page.waitForTimeout(300);
@@ -220,7 +221,7 @@ try {
   await page.evaluate(async (e) => { (await import('/src/game/ui.ts')).selection.value = { kind: 'track', edge: e }; }, hs.curve);
   await page.waitForTimeout(1200);
   for (const [name, sign, px, ok] of [['sharper', 1, 15, (k) => k >= 300], ['gentler', -1, 15, (k) => k >= 319], ['much sharper', 1, 40, (k) => k > 165 && k < 319]]) {
-    const d = await edgePis(hs.curve), m = await midOf(), p = await screenOf({ x: d[1], y: d[2] }), l = Math.hypot(p.x - m.x, p.y - m.y) || 1;
+    const d = await edgePis(hs.curve), m = await midOf(), p = await screenOf({ x: d[0], y: d[1] }), l = Math.hypot(p.x - m.x, p.y - m.y) || 1;
     const sq = (await visible('.tool-marks > .pi-mark.drag')).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
     if (!sq || Math.hypot(sq.x - p.x, sq.y - p.y) > 3) { report(false, `the corner dragged ${name}`, 'no corner square at the PI'); continue; }
     await drag(sq.x, sq.y, (sign * px * (p.x - m.x)) / l, (sign * px * (p.y - m.y)) / l, `hsr-bend-${name.replace(' ', '-')}.png`);

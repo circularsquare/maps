@@ -2,6 +2,7 @@
 // click is one end of the platform, the second sets only its direction, and the station lays its own straight piece
 // of track, the set station length plus FREE_MARGIN_M at each end, at the level and of the track type picked.
 
+import { TRACK_TYPES } from "../game/trackKinds";
 import { t as tr } from "../i18n";
 import type { MapMouseEvent } from "maplibre-gl";
 import { EARTH_R } from "../game/frame";
@@ -94,7 +95,7 @@ function piece(h: Free, phi: number) {
   const [lng0, lat0] = toLngLat(h.lx, h.ly);
   const cos = Math.cos((lat0 * Math.PI) / 180), deg = 180 / Math.PI;
   // T-5447: a tram stop's piece takes the track bar's count as a station's does
-  const level = buildLevel.peek(), tracks = Math.max(2, buildMode(true).count), z = level * 8, tt = tram() ? "tram" : trackType.peek() === "hsr" ? "hsr" : "regular";
+  const level = buildLevel.peek(), tracks = Math.max(2, buildMode(true).count), z = level * 8, tt = tram() ? "tram" : trackType.peek() === "hsr" ? "hsr" : 2;
   // ground metres east and north of the first end to lng, lat
   const at = (e: number, n: number): [number, number] => [lng0 + (e / (EARTH_R * cos)) * deg, lat0 + (n / EARTH_R) * deg];
   const ce = Math.cos(phi), sn = Math.sin(phi);
@@ -105,7 +106,7 @@ function piece(h: Free, phi: number) {
   const line = new Float32Array([ax, ay, z, bx, by, z]);
   const ways = [new Float32Array([mx, my, z, bx, by, z]), new Float32Array([mx, my, z, ax, ay, z])];
   const pa = lngLatToPack(...a), pb = lngLatToPack(...b);
-  const stationAt: StationAt = { kind: "free", x0: pa.x, y0: pa.y, x1: pb.x, y1: pb.y, level, tracks, hsr: tt === "hsr", tram: tt === "tram" };
+  const stationAt: StationAt = { kind: "free", x0: pa.x, y0: pa.y, x1: pb.x, y1: pb.y, level, tracks, track: TRACK_TYPES[tt].kind.id };
   const key = `${JSON.stringify(stationAt)}:${plat}:${world.peek()?.version}:${anchor().version}`;
   const hit = ans?.key === key ? ans.drawn : undefined;
   // Capture the drawn rails once here so `freeClick` can clear `ans` before calling `p.track(false)`.

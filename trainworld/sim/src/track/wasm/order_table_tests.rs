@@ -6,7 +6,8 @@ pub(crate) fn city_loop(through: bool) -> (TrackApi, u32, [u32; 5], u32) {
     use crate::track::wasm::test_util::scenes::*;
     use crate::track::wasm::test_util::{at_node, ends, free};
     let (loop_tracks, template, count) = if through { (2, TEMPLATE_ISLAND, 2) } else { (1, TEMPLATE_SINGLE, 0) };
-    let s = teardrop(TeardropShape { loop_tracks, ..Default::default() });
+    // (the hop table has no shunts, so no pair may turn in one)
+    let s = teardrop(TeardropShape { loop_tracks, ..Default::default() }.short_tail());
     let mut a = s.a;
     if through {
         let branch = ends(at_node(&a, s.junction), free(1000.0, -1200.0));
@@ -57,9 +58,9 @@ fn round_trip(table: &mut HopTable, net: &Network, a: u32, b: u32) -> f64 {
         for j in 0..2 {
             for k in 0..2 {
                 for l in 0..2 {
-                    let out = table.hop(net, (a, i), (b, j), i == l, f64::INFINITY);
-                    let back = table.hop(net, (b, k), (a, l), k == j, f64::INFINITY);
-                    best = best.min(out + back + table.turn((b, j), k, true, false) + table.turn((a, l), i, true, false));
+                    let out = table.hop(net, (a, i), (b, j), i == l, f64::INFINITY).secs;
+                    let back = table.hop(net, (b, k), (a, l), k == j, f64::INFINITY).secs;
+                    best = best.min(out + back + table.turn((b, j), k, true, false).secs + table.turn((a, l), i, true, false).secs);
                 }
             }
         }
@@ -78,7 +79,7 @@ fn check_pairs(mut a: TrackApi, id: u32, stops: &[u32]) -> usize {
             let runs = CycleRuns {
                 runs: [&[x, y], &[y, x]], line: Some(id), tram: net.stops_tram(&[x, y]),
                 one_way: false, turn_s: TurnCosts::line(net, id), exact: [&[], &[]],
-                vias: [&[], &[]], lap: LapMode::Either, no_partway: false,
+                vias: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: crate::track::net::View::Planned,
             };
             let cycle = net.route_cycle(&runs);
             if let Some(c) = &cycle {
@@ -86,9 +87,10 @@ fn check_pairs(mut a: TrackApi, id: u32, stops: &[u32]) -> usize {
                 let stubs: Vec<_> = path.iter().zip(path.iter().cycle().skip(1))
                     .filter(|&(&p, &q)| net.stub_move_ok(p, q))
                     .map(|(&p, &q)| (net.path_nodes(p).1, net.turns_back(p, q))).collect();
-                let shunts = [0, 1].map(|r| net.shunts(net.shunt_m(runs.runs[0]), runs.runs[r], &c.runs[r]));
-                if !stubs.is_empty() || shunts.iter().any(|s| !s.is_empty()) {
-                    eprintln!("{} ({x}) to {} ({y}): stub (node, reversal) {stubs:?}, shunts by run {shunts:?}",
+                // (the table leaves out what a train loses standing between its stops)
+                let stands = [0, 1].map(|r| net.price_visits(&runs, [&c.runs[0], &c.runs[1]], r).2);
+                if !stubs.is_empty() || stands.iter().any(|s| !s.is_empty()) {
+                    eprintln!("{} ({x}) to {} ({y}): stub (node, reversal) {stubs:?}, stands between stops by run {stands:?}",
                         net.station_name(x), net.station_name(y));
                     skipped += 1;
                     continue;
@@ -101,7 +103,7 @@ fn check_pairs(mut a: TrackApi, id: u32, stops: &[u32]) -> usize {
             if expected.is_finite() { checked += 1; }
         }
     }
-    eprintln!("T6283 {stops:?}: {checked} routed pairs checked, {skipped} stub/shunt pairs skipped");
+    eprintln!("T6283 {stops:?}: {checked} routed pairs checked, {skipped} with a stub or a stand between stops skipped");
     checked
 }
 
@@ -112,7 +114,15 @@ fn pair_scenes(check: impl Fn(TrackApi, u32, &[u32]) -> usize) {
     let s = single_loop();
     assert!(check(s.a, s.line, &[s.west, s.east]) > 0);
     for through in [false, true] {
-        let (a, id, stops, _) = city_loop(through);
+        use crate::track::wasm::test_util::{at_node, ends, free, node_near, scenes::*};
+        let (mut a, id, stops, _) = city_loop(through);
+        // Trains turn at Far's one platform, so its pairs with the loop have no stand between stops.
+        let west = ends(at_node(&a, node_near(&a, 0.0, 0.0)), free(-1000.0, 0.0));
+        assert_eq!(a.add_route(&west, &[], 1, false), 0, "{}", a.issues());
+        let e = piece_near(&a, -700.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, -700.0, 0.0, 120, "Far".into(), TEMPLATE_SINGLE, 0, -700.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let stops = [&[station_named(&a, "Far")], &stops[..]].concat();
         assert!(check(a, id, &stops) > 0, "no eligible city loop pair, through={through}");
     }
 }
@@ -139,7 +149,7 @@ fn t7101_far_hop_searches_its_heading_once() {
                     if y == x { continue; }
                     for to_side in 0..2 {
                         for fresh in [false, true] {
-                            let t = table.hop(net, (x, side), (y, to_side), fresh, f64::INFINITY);
+                            let t = table.hop(net, (x, side), (y, to_side), fresh, f64::INFINITY).secs;
                             row.push(((x, side), (y, to_side), fresh, t));
                         }
                     }
@@ -149,7 +159,7 @@ fn t7101_far_hop_searches_its_heading_once() {
                 max_added = max_added.max(added);
                 let after = table.searches;
                 for &(from, to, fresh, t) in &row {
-                    assert_eq!(table.hop(net, from, to, fresh, f64::INFINITY), t);
+                    assert_eq!(table.hop(net, from, to, fresh, f64::INFINITY).secs, t);
                 }
                 assert_eq!(table.searches, after, "repeat queries for ({x}, {side}) searched again");
                 results.extend(row);
@@ -166,7 +176,7 @@ fn t7101_far_hop_searches_its_heading_once() {
         HopTable::prepare(&mut fresh_a.w, fresh_id, &fresh_stops, f64::INFINITY);
         let net = &fresh_a.w.net;
         let table = fresh_a.w.order_table.as_deref_mut().unwrap();
-        let actual = table.hop(net, from, to, fresh, f64::INFINITY);
+        let actual = table.hop(net, from, to, fresh, f64::INFINITY).secs;
         assert_eq!(actual, expected, "hop {from:?} -> {to:?} fresh={fresh}");
     }
 
@@ -186,7 +196,7 @@ fn t7101_far_hop_searches_its_heading_once() {
                 if y == x { continue; }
                 for to_side in 0..2 {
                     for fresh in [false, true] {
-                        let got = table.hop(net, (x, side), (y, to_side), fresh, tight);
+                        let got = table.hop(net, (x, side), (y, to_side), fresh, tight).secs;
                         if !got.is_finite() { saw_miss = true; }
                     }
                 }

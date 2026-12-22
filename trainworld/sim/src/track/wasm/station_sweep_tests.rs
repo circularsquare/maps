@@ -10,7 +10,7 @@ fn kinked(y: f64) -> (TrackApi, [u32; 2]) {
     }
     let e = [a.new_edge_id(), a.new_edge_id()];
     for k in 0..2 {
-        let op = lay_piece(&a.w.net, e[k], EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() });
+        let op = lay_piece(&a.w.net, e[k], EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: false, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() });
         let r = a.w.apply(op);
         assert!(r.is_ok(), "y {y}: {:?}", r.err());
     }

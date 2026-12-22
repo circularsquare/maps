@@ -294,6 +294,7 @@ impl DemandApi {
             base_at: vec![],
             fare_zones: FareZones::default(),
             fare_curve: vec![],
+            fare_limit: None,
             open_ms: 0.0,
             complex_in: vec![],
             ups_in: vec![],

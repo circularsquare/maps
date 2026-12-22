@@ -546,8 +546,10 @@ def new(a):
     with open(run / "prompt.md", "w", encoding="utf-8", newline="\n") as f:
         f.write(claude_agent.worker_prompt(a.name, tree, a.tree, a.task, brief, launch_rule(run) + "\n" + GAME))
     gemini_agent.save_json(state_path, state)
+    effort = worker_models.claude_effort(a.model)
     print(f"Builder run {run}. Start it with the Agent tool:\n"
-          f"  subagent_type: {AGENT_TYPE}\n  model: {a.model}\n  description: {a.name}: {a.task or 'no task'}\n"
+          f"  subagent_type: {AGENT_TYPE}\n  model: {a.model}\n" + (f"  effort: {effort}\n" if effort else "")
+          + f"  description: {a.name}: {a.task or 'no task'}\n"
           "  prompt:\n" + "".join(f"    {line}\n" for line in agent_prompt(run, tree).splitlines())
           + "Message it while it runs, or resume it once it has stopped, with SendMessage to the agent id the call returns.")
     return 0

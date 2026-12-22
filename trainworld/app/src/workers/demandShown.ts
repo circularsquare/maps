@@ -91,7 +91,7 @@ export interface Snapshot {
    * newest network's clusters to be made as the main pool makes them (absent with `again`) */
   zones?: { id: CityId; box: Box; level: number; day: boolean }[];
   marketZones?: Float64Array | null;
-  flags?: { whole: boolean; oneMarket: boolean; wide: boolean };
+  flags?: { oneMarket: boolean };
   /** its arrays' bytes, and the ms to copy them */
   bytes: number;
   ms: number;
@@ -238,7 +238,7 @@ export class ShownStore {
   /** the newest whole snapshot's zones, market zones and flags */
   zones: Snapshot["zones"] = [];
   marketZones: Float64Array | null = null;
-  flags: Snapshot["flags"] = { whole: false, oneMarket: false, wide: false };
+  flags: Snapshot["flags"] = { oneMarket: false };
   /** per version, each solving worker's whole snapshot's ms and bytes, as it came, and the bytes of its views and network
    * ids not kept since the store held the same (`shared`) */
   private got = new Map<number, Map<number, Sent>>();
@@ -376,7 +376,7 @@ export class ShownStore {
     if (!this.pops.size || !this.zones?.length) return null;
     // (every period of every population: each solving worker sends its own, T-4277)
     if (![...this.pops.values()].every((e) => e.pop.periods.every(Boolean))) return null;
-    return { gen: this.gen, pops: [...this.pops.values()].map((e) => e.pop), zones: this.zones, marketZones: this.marketZones, flags: this.flags ?? { whole: false, oneMarket: false, wide: false } };
+    return { gen: this.gen, pops: [...this.pops.values()].map((e) => e.pop), zones: this.zones, marketZones: this.marketZones, flags: this.flags ?? { oneMarket: false } };
   }
 
   /** the periods any population is held for */

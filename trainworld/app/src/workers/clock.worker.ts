@@ -1,3 +1,4 @@
+import { setPlaces, checkPlaceLayout } from "../map/linePlace";
 // The clock worker (SPEC 6.5, 7; T-025): owns the network (the track model's `TrackApi`, T-040),
 // applies edits, runs profiles and the capacity pass, and sends the main thread what it draws:
 // track polylines, keyframes (shared phase tables) and each game hour's trips (the hourly
@@ -13,7 +14,7 @@ import { isCity, zonesTouching } from "../game/cities";
 import { setDataBase } from "../game/dataBase";
 import { dataFilesFrom } from "../game/dataFiles";
 import { blocksTouching } from "../game/terrainBlocks";
-import { M_PER_DEG } from "../game/frame";
+import { M_PER_DEG, MERC_FRAME_KIND, mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { editViolations, invariants } from "../game/invariants";
 import { strengths } from "../game/moneyTiming";
@@ -23,22 +24,23 @@ import { setDrawParams } from "../map/trackStrokes";
 import { checkStrides, railsByPiece } from "./railPolylines";
 import { sameNumbers } from "../same";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
-import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
+import { isBorderPair, isMercTrack, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { loadFailKey } from "../game/loadText";
-import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saveConverted, saves } from "./slots";
+import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saves } from "./slots";
 import { setBetaChannel } from "../game/trackBuild";
 import { setPublished } from "../game/localExtras";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
-import { bookCharge, buildSnapshot, demandState, editSteps, groundK, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
-import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, FOLD_SPLIT, holdClip, freeEnds, issues, MOVE_REFUSED, newLineShape, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
+import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
+import { apply, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, newLineShape, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
-import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
+import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
-import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState } from "./clockMain";
+import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
+import { whenPlaced, type PlacePass } from "./linePlaces";
 import { bookTrains, canSettle, gameNow, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
 import { regionEntries } from "./ledgerStore";
 import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
@@ -47,7 +49,7 @@ import { mapPatch, namePatch, patchMiss, sendOutside } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole } from "./clockPost";
-import { AUTOSAVE_MS, cs, editWaitsBehind, lapped, lappedAsync, waitedFor, wallNow, frameSpec, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
+import { AUTOSAVE_MS, cs, editWaitsBehind, lapped, lappedAsync, waitedFor, wallNow, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
 import { startInvariants } from "./clockInvariants";
@@ -121,6 +123,13 @@ function rowsSoon() {
 // longer in hand is dropped (the message that ran the follow-up may open another, whose restart clears riders)
 // (T-4281: a question kept so is answered empty, as one the model cannot answer is)
 whenStateWent((msgs) => { for (const k of msgs) enqueue(k.m, k.game); });
+// in the queue and once the game is open, so never inside a load or an edit
+whenPlaced((pass) => { cs.messages = cs.messages.then(() => ready).then(() => placesCame(pass)).catch((err) => queueError(err, "line places")); }); // i18n-ignore: diagnostics
+function placesCame(pass: PlacePass) {
+  if (!cs.api) return;
+  if (followUp) return whenNoneWaits(() => placesCame(pass));
+  if (takePlaces(pass)) later({ net: true, name: false, service: false, trips: false, path: false, early: false, at: performance.now() }, () => {}, () => {}, null, 0);
+}
 onmessage = (e: MessageEvent<ToClock>) => {
   const msg = e.data;
   if (msg.kind === "freezeTrace") {
@@ -255,6 +264,7 @@ async function dispatch(msg: ToClock) {
   msgBegan = wallNow();
   if (msg.kind === "init") {
     setPublished(!!msg.published);
+    setPlaces(!!msg.places);
     if (msg.beta !== undefined) setBetaChannel(msg.beta);
     initSlotChannel();
     if (msg.patch) postCfg.patchMode = msg.patch;
@@ -288,10 +298,11 @@ async function dispatch(msg: ToClock) {
       const drawParams = Array.from(TrackApi.draw_params());
       setDrawParams(drawParams);
       checkStrides(TrackApi.polyline_strides());
+      checkPlaceLayout(TrackApi.line_place_layout());
       void viewMasks(); // the view sent before the track model was up
       void worldWaterIntoModel();
       void terrainIndexIntoModel();
-      send({ kind: "ready", initMs: performance.now() - t0, frame: frameSpec(), drawParams });
+      send({ kind: "ready", initMs: performance.now() - t0, drawParams });
       // The last game, unless the page asked for a new one (T-029).
       saves.testPage = !!(msg.fresh || msg.testPage);
       cs.guideWanted = msg.guide === true;
@@ -367,8 +378,8 @@ async function dispatch(msg: ToClock) {
               if (panicked === null) console.error("real network did not load:", err);
               return;
             }
-            if (isPanic(err)) send({ kind: "loaded", from: "new", clock: START_CLOCK, error: SAVE_PANIC, why: afterLoadPanic(err), frame: frameSpec(), game });
-            else send({ kind: "loaded", from: "new", clock: START_CLOCK, error: (console.error("real network did not load:", err), loadFailKey(String(err))), frame: frameSpec(), game });
+            if (isPanic(err)) send({ kind: "loaded", from: "new", clock: START_CLOCK, error: SAVE_PANIC, why: afterLoadPanic(err), game });
+            else send({ kind: "loaded", from: "new", clock: START_CLOCK, error: (console.error("real network did not load:", err), loadFailKey(String(err))), game });
           }
         }
         const empty = msg.game && { ...msg.game, real: undefined };
@@ -380,7 +391,7 @@ async function dispatch(msg: ToClock) {
       if (stored) {
         try {
           const converted = await loadGame(stored.bytes, "autosave");
-          if (converted && saves.activeLease) await saveConverted(saves.activeSlot, stored, converted);
+          if (converted && saves.activeLease) { saves.dirty = true; await autosave(); }
           return;
         } catch (err) {
           // T-2820: first, so a panic's stopped model is out of the way of everything below
@@ -448,7 +459,7 @@ async function dispatch(msg: ToClock) {
   }
   if (msg.kind === "stay") return await stay();
   if (panicState.modelDown) {
-    if (msg.kind === "import" || msg.kind === "newGame") return send({ kind: "loaded", from: "file", clock: gameNow(), frame: frameSpec(), error: MODEL_DOWN, game });
+    if (msg.kind === "import" || msg.kind === "newGame") return send({ kind: "loaded", from: "file", clock: gameNow(), error: MODEL_DOWN, game });
     if (msg.kind === "saveSlot") {
       if (msg.action === "save") send({ kind: "savedByHand", error: MODEL_DOWN });
       if (msg.action === "delete" && msg.key === saves.activeSlot) send({ kind: "left", error: MODEL_DOWN });
@@ -463,7 +474,7 @@ async function dispatch(msg: ToClock) {
   if (!cs.api) return failAnswer(msg, []);
   // T-3734: a message made in a game no longer in hand (a queued stop edit) is dropped here; an edit is
   // answered as refused with nothing to say, so nothing waits on it
-  if ((msg.kind === "edit" || msg.kind === "demandFeed") && msg.game !== undefined && msg.game !== game) {
+  if ((msg.kind === "edit" || msg.kind === "demandFeed" || msg.kind === "trafficWidths") && msg.game !== undefined && msg.game !== game) {
     if (msg.kind === "edit") send({ kind: "edited", seq: msg.seq, ok: false, issues: [], charge: 0 });
     return;
   }
@@ -492,7 +503,7 @@ async function dispatch(msg: ToClock) {
 };
 
 let maskedRoute = "";
-const routeKey = (r: RouteAsk) => `${cs.trackVersion}|${JSON.stringify([r.from, r.to, r.pis, r.tracks, !!r.through, designOf(r), r.flyover ?? null, r.spacing ?? null, r.ways ?? null, !!r.hsr, !!r.tram, !!r.street, r.street ? r.streetLine ?? null : null, !!r.ramp, r.beside ?? null, r.pick ?? null])}`;
+const routeKey = (r: RouteAsk) => `${cs.trackVersion}|${JSON.stringify([r.from, r.to, r.pis, r.tracks, !!r.through, designOf(r), r.flyover ?? null, r.spacing ?? null, r.ways ?? null, r.track ?? 0, r.streetLine ?? null, !!r.ramp, r.beside ?? null, r.pick ?? null])}`;
 
 /** An answer for a message the track model could not work out, so nothing waits on it for ever. */
 function failAnswer(msg: ToClock, issues: string[] = ["Internal"]) { // i18n-ignore
@@ -674,13 +685,16 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   if (msg.op.op === "pasteClip") {
     const c = await readClip(msg.op.key);
     if (!c || !saves.activeLease) return void send({ kind: "edited", seq: msg.seq, ok: false, issues: [c ? "ClipNotHere" : "ClipGone"], charge: 0 }); // i18n-ignore
-    holdClip(c);
-    await parkedOn(masksForClip(c.bytes));
+    const conv = isMercTrack(c.bytes) ? c.bytes : TrackApi.convert_save_frame(c.bytes, MERC_FRAME_KIND);
+    const clip = conv.length ? { ...c, bytes: conv } : c;
+    holdClip(clip);
+    await parkedOn(masksForClip(clip.bytes));
   }
   await parkedOn(worldWaterIntoModel());
   await parkedOn(masksFor(msg.op));
-  if (msg.op.op === "construct" || msg.op.op === "constructAll" || msg.op.op === "constructLine" || msg.op.op === "rebuild") {
-    const missing = await parkedOn(groundForBlueprint());
+  const ground = groundForBlueprint(msg.op);
+  if (ground) {
+    const missing = await parkedOn(ground);
     if (missing) return void send({ kind: "edited", seq: msg.seq, ok: false, issues: [missing], charge: 0 });
   }
   const a = cs.api!;
@@ -727,7 +741,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // nothing in or does not read goes now; one a newer build wrote waits
   if (msg.op.op === "pasteClip") {
     if (r === 0) notePasted(msg.op.key);
-    else if (r !== CLIP_NEWER && r !== CLIP_GONE) void deleteClips([msg.op.key]);
+    else if (why?.[0] !== "ClipNewer" && why?.[0] !== "ClipGone") void deleteClips([msg.op.key]);
   }
   refusedLast = r === 0 ? -1 : msg.seq;
   if (msg.op.op === "route") routeEnded(msg.seq, r === 0 ? node : undefined);
@@ -739,7 +753,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   const charge = r === 0 ? charged ?? a.last_charge() : 0;
   const op = msg.op, seq = msg.seq;
   // Capture refusal issues synchronously before `later()` yields so a preview in between cannot clobber them.
-  const editIssues = r === 0 ? why ?? [] : r === DROP_REFUSED ? ["DropStop"] : r === VIA_REFUSED ? viaWhy() : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(); // i18n-ignore
+  const editIssues = why ?? (r === 0 ? [] : issues());
   for (const v of editViolations(msg.op.op, msg.seq, r, editIssues, skipped)) invariants.event(v);
   // The first read can search for a shorter route. Post the line first, but read before yielding to another edit.
   const readOffer = () => {
@@ -766,17 +780,20 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // follow at once)
   const tP = performance.now();
   let settled = false;
-  const patch = service || named || msg.rows ? undefined : mapPatch(a, [], TRAITS[op.op].lineStops ? undefined : () => { settled = settleOwedNow(); }, cs.timing);
+  // A new line needs settled services for a full map patch. Its word and panel rows can go ahead.
+  const owedRows = TRAITS[op.op].rowsFirst && a.owes();
+  const skipPatch = service || named || msg.rows || owedRows;
+  const patch = skipPatch ? undefined : mapPatch(a, [], TRAITS[op.op].lineStops ? undefined : () => { settled = settleOwedNow(); }, cs.timing);
   cs.timing.patch = performance.now() - tP;
   if (!patch) cs.timing.noPatch = 1;
-  if (import.meta.env.DEV && !patch && !service && !named && !msg.rows) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
+  if (import.meta.env.DEV && !patch && !skipPatch) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
   send({ kind: "applied", seq, word, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
   crossoverOffer = readOffer();
   markEdited();
   if (line !== undefined) { newLineShape(op, line); newLineFare(op, line); }
   // T-3581: a line deleted or brought back by an undo or redo has its fare multiple dropped or given back in the
   // state this edit sends, not only at the next network for demand
-  if (op.op === "removeLine" || op.op === "undo" || op.op === "redo") tidyLineFares(a);
+  if (op.op === "removeLine" || op.op === "undo" || op.op === "redo") tidyLineFares(a, op.op === "removeLine" ? op.line : undefined);
   if (op.op === "undo" || op.op === "redo") tidyStationFares(a);
   if (charge > 0) bookCharge(seq, charge, trainCharge ?? a.last_train_charge());
   forget();
@@ -1058,6 +1075,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     if (msg.arrive) cs.api!.set_arrivals(msg.arrive, msg.day);
     stepBoarding();
   },
+  trafficWidths: takeTrafficWidths,
   transfers: (msg) => {
     // T-554: when riders changing lines reach their next platform; the account is unchanged.
     // T-1810: the same transfers again change nothing drawn, and while new riders are still being
@@ -1083,7 +1101,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   debugCash: (msg) => {
     if (!import.meta.env.DEV) return;
     cs.api!.set_cash(msg.cash);
-    if (msg.fleet) { cs.api!.set_fleet(cs.api!.cars_needed()); cs.api!.set_fleet_fast(cs.api!.cars_needed_fast()); }
+    if (msg.fleet) cs.api!.set_fleets(cs.api!.fleet_needed());
     sendMoney();
   },
   flipSide: (msg) => {
@@ -1117,7 +1135,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     }
     const r = at.kind === "node" ? (p ? a.preview_station_as(1, at.node, 0, 0, msg.platform, p.template, p.count, p.x, p.y) : a.preview_station(1, at.node, 0, 0, msg.platform))
       : at.kind === "edge" ? a.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform)
-      : (a.set_route_kind(at.tram ? 3 : 0), a.set_route_hsr(!!at.hsr), a.preview_free_station(freeEnds(at), at.tracks, msg.platform));
+      : a.preview_free_station(freeEnds(a, at), at.tracks, msg.platform);
     const way = at.kind === "edge" ? platformWayLocal(a.preview_platform_way()) : undefined;
     let drawn: { rails: Float32Array[]; offs: Float64Array } | undefined;
     if (at.kind === "free" && r === 0) {
@@ -1218,7 +1236,7 @@ function platformWayLocal(raw: Float64Array): Float32Array | undefined {
   if (raw.length <= ptBase + 1) return undefined;
   // T-5827: offsets from a point of the way itself, as world positions (millions of m) lose 0.5 m in float32
   const cx = raw[ptBase], cy = raw[ptBase + 1];
-  const wl = platformWayLine(raw, cx, cy, groundK(cy))?.line;
+  const wl = platformWayLine(raw, cx, cy, mercK(cy))?.line;
   if (!wl) return undefined;
   const midIdx = ((PLATFORM_POINTS - 1) >> 1) * 2;
   const [mx, my] = packLocal(cx + wl[midIdx], cy + wl[midIdx + 1]);

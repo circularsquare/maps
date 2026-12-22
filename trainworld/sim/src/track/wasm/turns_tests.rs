@@ -72,11 +72,21 @@ fn junction_turnback(far_gap: f64, forks: bool) -> (TrackApi, u32, u32) {
     let onward = a.route_pieces[0];
     for y in [-700.0, 700.0] {
         extend(&mut a, near, 900.0, y, 1);
-        if forks {
+    }
+    if !forks {
+        extend(&mut a, joint, 5500.0, 400.0, 2);
+    }
+    assert_eq!(a.add_station(3, onward, 4800.0, 0.0, 200, "D".into()), 0, "{}", a.issues());
+    for (p, name) in [(1500.0, "A"), (2770.0, "C")] {
+        assert_eq!(a.add_station(3, approach, p, 0.0, 200, name.into()), 0, "{}", a.issues());
+    }
+
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    if forks {
+        // Not built yet: trains would shunt on a built branch, and the line would need no crossover.
+        for y in [-700.0, 700.0] {
             extend(&mut a, far, 5100.0, y, 1);
         }
-    }
-    if forks {
         // Shihoro's old Auto connections let both singles meet all four tracks.
         let net = &a.w.net;
         let mut conns = net.conns_at(far).to_vec();
@@ -97,15 +107,7 @@ fn junction_turnback(far_gap: f64, forks: bool) -> (TrackApi, u32, u32) {
         conns.dedup();
         ops.push(Op::Conns { node: far, conns });
         assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
-    } else {
-        extend(&mut a, joint, 5500.0, 400.0, 2);
     }
-    assert_eq!(a.add_station(3, onward, 4800.0, 0.0, 200, "D".into()), 0, "{}", a.issues());
-    for (p, name) in [(1500.0, "A"), (2770.0, "C")] {
-        assert_eq!(a.add_station(3, approach, p, 0.0, 200, name.into()), 0, "{}", a.issues());
-    }
-
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let (start, end) = (node_near(&a, 1500.0), node_near(&a, 3000.0));
     a.set_auto_crossovers(true);
     add_line(&mut a, 0, start, end);
@@ -189,6 +191,123 @@ fn t6390_a_line_turns_back_past_the_platform() {
     let thru_b = no_room_stops(net, [&[st_a, st_b, st_c], &[st_c, st_b, st_a]], &all, rev_b);
     assert_ne!(thru_b.0, thru_b.1, "reversal at non-end stop B must not name a turnback: {thru_b:?}");
     assert_eq!(no_room_stops(net, [&[st_a, st_c], &[st_c, st_a]], &all, rev_b), (st_c, st_c));
+}
+
+/// What the router quotes a new line over `stops` and back for one more crossover, without the charge each new one
+/// carries, and that crossover; `skip` names ones it may not lay.
+fn turn_quote(a: &TrackApi, stops: &[u32], skip: &[Candidate]) -> (f64, Candidate) {
+    use crate::track::net::{LapMode, TurnCosts};
+    let back: Vec<u32> = stops.iter().rev().copied().collect();
+    let runs = CycleRuns {
+        runs: [stops, &back], vias: [&[], &[]], one_way: false, tram: false, line: None,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned,
+    };
+    let p = a.w.net.propose_cycle(&runs, &mut Candidates { disabled: skip.to_vec(), ..Candidates::default() }).expect("a cycle closes");
+    assert_eq!(p.laid.len(), 1, "one crossover left to lay: {:?}", p.laid);
+    (p.cycle.cost_s - crate::track::params::XO_TIE_S, p.laid[0])
+}
+
+fn route_secs(a: &TrackApi, l: u32) -> f64 {
+    let net = &a.w.net;
+    let inp = crate::track::net::CycleInput::line(net, l, View::Planned).unwrap();
+    net.cycle_cost(&inp.runs(), &[net.line_path(l).to_vec(), net.back_path(l).unwrap()]).unwrap()
+}
+
+/// What line 0's trains run and stand between their two ends, out and back, s.
+fn clock_secs(a: &TrackApi) -> f64 {
+    a.w.svc.lines[0].runs.iter().map(|r| r.free.duration).sum()
+}
+
+/// `double` with a crossover drawn before one end and one drawn just past the other (W where `west`), and line 0 on it.
+fn turn_past_an_end(west: bool, auto: bool) -> TrackApi {
+    let (mut a, w, es) = double(false);
+    let drawn = if west {
+        [[3000.0, -2.0, 2850.0, 2.0], [720.0, 2.0, 570.0, -2.0]]
+    } else {
+        [[1000.0, 2.0, 1150.0, -2.0], [3280.0, -2.0, 3430.0, 2.0]]
+    };
+    for [x0, y0, x1, y1] in drawn {
+        draw_xo(&mut a, x0, y0, x1, y1);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.set_auto_crossovers(auto);
+    a.auto_turnbacks = auto;
+    add_line(&mut a, 0, w, es);
+    assert!(!a.line_broken(0) && a.runs_join(0));
+    a
+}
+
+/// T-7404: a turn past the platform is quoted from where the train stops, with its crossover at a crossover's speed.
+/// T-7436: it is priced as the timetable runs it, so a crossover before the platform is laid where that is quicker.
+#[test]
+fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A")]);
+    // C leaves no room for a crossover before B.
+    let mut place = |x: f64, len: u16, name: &str| {
+        let e = edge_at(&a, x);
+        assert_eq!(a.add_station(3, e, x, 0.0, len, name.into()), 0, "{}", a.issues());
+        node_near(&a, x)
+    };
+    place(2685.0, 200, "C");
+    let b = place(3000.0, 400, "B");
+    let fork = on(edge_at(&a, 3700.0), 3700.0, 0.0);
+    assert_eq!(a.add_route(&[fork, free(5500.0, 900.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    draw_xo(&mut a, 1800.0, 2.0, 1650.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (quote, xo) = turn_quote(&a, &[stations[0], b], &[]);
+    assert_eq!(xo.place, Place::PastStop(b));
+    a.set_auto_crossovers(true);
+    add_line(&mut a, 0, stations[0], b);
+    assert!(!a.line_broken(0) && a.runs_join(0));
+    let laid = route_secs(&a, 0);
+    assert!((laid - quote).abs() < 4.0, "quoted {quote:.2} s, laid {laid:.2} s");
+
+    for west in [false, true] {
+        let (mut past, new) = (turn_past_an_end(west, false), turn_past_an_end(west, true));
+        let (past_s, new_s) = (clock_secs(&past), clock_secs(&new));
+        let (past_price, new_price) = (route_secs(&past, 0), route_secs(&new, 0));
+        let seen = format!("west {west}: past the platform {past_s:.1} s, priced {past_price:.1}; {new_s:.1} s, priced {new_price:.1}");
+        let before = if west { singles_in(&new, 860.0, 1310.0) } else { singles_in(&new, 2690.0, 3140.0) };
+        assert_eq!((singles(&past).len(), singles(&new).len(), before.len()), (2, 3, 1), "{seen}");
+        assert!(new_s < past_s - crate::track::params::XO_TIE_S && new_price < past_price - crate::track::params::XO_TIE_S, "{seen}");
+
+        // An exact line's trains run on through that platform: no dwell there, nor braking to it and starting again.
+        let mut data = past.w.net.line_data(0).unwrap();
+        data.exact = true;
+        past.w.net.set_line(0, Some(data)).unwrap();
+        past.w.reload();
+        let (clock, price) = (past_s - clock_secs(&past), past_price - route_secs(&past, 0));
+        assert!(price > 30.0 && (price - clock).abs() < 4.0, "exact saves {clock:.1} s, priced {price:.1}; {seen}");
+    }
+}
+
+/// T-7404: which crossover is laid goes by running time, however many stops lean off its platforms.
+#[test]
+fn t7404_leans_do_not_choose_the_crossover_laid() {
+    let mut at = vec![(500.0, "W".to_string()), (3000.0, "A".to_string())];
+    at.extend((0..5).map(|i| (4400.0 + 1400.0 * i as f64, format!("S{i}"))));
+    at.extend([(11_400.0, "B".to_string()), (14_500.0, "E".to_string())]);
+    let at: Vec<(f64, &str)> = at.iter().map(|(x, n)| (*x, n.as_str())).collect();
+    let scenes::Straight { mut a, stations } = scenes::straight(4, 15_000.0, &at);
+    // The express can only turn on the inner tracks. At A the outer ones turn farther out.
+    for [x0, y0, x1, y1] in [[1000.0, 2.0, 850.0, -2.0], [14_000.0, -2.0, 14_150.0, 2.0], [3400.0, 2.0, 3250.0, -2.0], [3750.0, 6.0, 3550.0, -6.0]] {
+        draw_xo(&mut a, x0, y0, x1, y1);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (express, local) = (0, 1);
+    assert_eq!(a.set_line_with_trains(express, &[stations[0], stations[8]], 4, 2, 0, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", a.issues());
+    assert!(a.runs_join(express));
+    let stops = &stations[1..8];
+    let (quick, xo) = turn_quote(&a, stops, &[]);
+    let (slow, other) = turn_quote(&a, stops, &[xo]);
+    let b = stations[7];
+    a.set_auto_crossovers(true);
+    assert_eq!(a.set_line_with_trains(local, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(local) && a.runs_join(local));
+    let net = &a.w.net;
+    let into_b = |l: u32| net.line_path(l).iter().find(|&&p| net.path_nodes(p).1 == b).map(|&p| net.entry_track(p));
+    assert_eq!(into_b(local), into_b(express), "the inner crossover is laid: {quick:.2} s {xo:?}, then {slow:.2} s {other:?}, laid {:.2} s", route_secs(&a, local));
+    assert!((5.0..15.0).contains(&(slow - quick)), "{quick:.2} s {xo:?}, then {slow:.2} s {other:?}");
 }
 
 #[test]
@@ -863,6 +982,9 @@ fn t7112_crossover_keeps_automatic_leg_ways() {
     assert!(!a.line_broken(l) && net.check_line(l).is_ok(), "{:?}", net.check_line(l));
     let back = net.back_path(l).unwrap();
     assert!(net.line_path(l).iter().chain(&back).any(|&p| path_edge(p) == xo), "line turns over crossover {xo}");
+    // T-7219 branch-way checks (folded into R55's existing test; R55 is at MAX_TESTS = 5).
+    t7219_branches_on_single_keep_existing_ways();
+    t7219_siding_on_merged_leg_keeps_merge_and_stem_ways();
 }
 
 #[test]
@@ -918,4 +1040,493 @@ fn t7112_arrival_turn_over_a_two_way_single() {
     assert!(net.stubs_use_single(fwd.iter().copied().rev()), "stubs_use_single accepts the outbound arrival-flavour path");
     assert!(net.stubs_use_single(back.iter().copied().rev()), "stubs_use_single accepts the return path");
     assert!(net.stubs_use_single(back.iter().chain(fwd).copied().rev()), "stubs_use_single accepts the turn at W across back -> fwd");
+}
+
+fn t7219_branches_on_single_keep_existing_ways() {
+    use crate::track::wasm::stations::TEMPLATE_SINGLE;
+    use crate::track::wasm::test_util::{ends, mid_of};
+    let east_way = |a: &TrackApi, e: u32| -> u8 {
+        let net = &a.w.net;
+        let (na, nb) = (net.end_node(e, 0) as usize, net.end_node(e, 1) as usize);
+        if net.node_x[nb] > net.node_x[na] { 1 } else { 2 }
+    };
+    let on_piece = |a: &TrackApi, x: f64, y: f64| -> [f64; 5] {
+        let e = scenes::piece_near(a, x, y);
+        let n = &a.w.net;
+        let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, y).0);
+        [2.0, e as f64, px, py, 0.0]
+    };
+    // Both automatic one-way legs ([0, 0]) and player-set one-way legs ([2, 1]).
+    for ways in [[0, 0], [2, 1]] {
+        let (mut a, _, _) = split_singles_scene(ways);
+        let check_existing = |a: &TrackApi, skip: &[u32], label: &str| {
+            for e in singles(a) {
+                if skip.contains(&e) {
+                    continue;
+                }
+                let upper = mid_of(a, e).1 > 0.0;
+                let want = if upper { 3 - east_way(a, e) } else { east_way(a, e) };
+                assert_eq!(a.w.net.edge_way(e), want, "{label} (ways={ways:?}): leg piece {e} (upper={upper}) changed way");
+            }
+        };
+        check_existing(&a, &[], "premise");
+
+        // 1. Siding to a bare end off the lower eastbound single.
+        let p = on_piece(&a, 600.0, -12.0);
+        assert_eq!(a.add_route(&ends(p, free(900.0, -150.0)), &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let siding = scenes::piece_near(&a, 750.0, -80.0);
+        check_existing(&a, &[siding], "after siding");
+        assert_eq!(a.w.net.edge_way(siding), east_way(&a, siding), "siding takes the single's eastbound way");
+        // T-7253: a branch the player explicitly set one-way ends an automatic single run there (while player-set
+        // halves stay as set); returning the branch to automatic restores the single's automatic way.
+        assert_eq!(a.set_edge_oneway(siding, 3 - east_way(&a, siding)), 0, "{}", a.issues());
+        if ways == [0, 0] {
+            let lower_w = scenes::piece_near(&a, 400.0, -12.0);
+            let lower_e = scenes::piece_near(&a, 900.0, -12.0);
+            assert_eq!(a.w.net.edge_way(lower_w), 0, "one-way branch ends automatic run (west half two-way)");
+            assert_eq!(a.w.net.edge_way(lower_e), 0, "one-way branch ends automatic run (east half two-way)");
+            assert_eq!(a.set_edge_oneway(siding, 0), 0, "{}", a.issues());
+        }
+        check_existing(&a, &[siding], "after restoring siding to automatic (or on set legs)");
+        assert_eq!(a.delete_edge(siding), 0, "{}", a.issues());
+        check_existing(&a, &[], "after deleting siding");
+
+        // 2. Terminus branch (siding with station at its bare end) off the lower eastbound single.
+        let p = on_piece(&a, 600.0, -12.0);
+        assert_eq!(a.add_route(&ends(p, free(950.0, -180.0)), &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let term_edge = scenes::piece_near(&a, 780.0, -96.0);
+        let term_node = node_near(&a, 950.0);
+        assert_eq!(a.add_station_as(1, term_node, 950.0, -180.0, 100, "Term".into(), TEMPLATE_SINGLE, 0, 950.0, -190.0), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        check_existing(&a, &[term_edge], "after terminus branch");
+        assert_eq!(a.w.net.edge_way(term_edge), 0, "terminus branch runs two-way");
+        assert_eq!(a.delete_pick(&[term_edge], &[], &[]), 0, "{}", a.issues());
+        assert!(!a.w.net.edge_ok(term_edge), "terminus branch deleted");
+        check_existing(&a, &[], "after deleting terminus branch");
+
+        // 3. Bypass leg between two points on the lower eastbound single.
+        let p0 = on_piece(&a, 450.0, -12.0);
+        let p1 = on_piece(&a, 950.0, -12.0);
+        assert_eq!(a.add_route(&ends(p0, p1), &[700.0, -60.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let bypass = scenes::piece_near(&a, 700.0, -60.0);
+        check_existing(&a, &[bypass], "after bypass");
+        assert_eq!(a.w.net.edge_way(bypass), east_way(&a, bypass), "bypass takes the single's eastbound way");
+        assert_eq!(a.delete_edge(bypass), 0, "{}", a.issues());
+        check_existing(&a, &[], "after deleting bypass");
+    }
+
+    // Plan check fix: at a fork where one through end is set and the other automatic, the branch reads the through end
+    // on the opposite side of the node from the branch end (the stem trains run through to and from the branch).
+    let (mut a, _, _) = split_singles_scene([0, 0]);
+    let p = on_piece(&a, 600.0, -12.0);
+    assert_eq!(a.add_route(&ends(p, free(900.0, -150.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let siding = scenes::piece_near(&a, 750.0, -80.0);
+    let west = scenes::piece_near(&a, 400.0, -12.0);
+    let east = scenes::piece_near(&a, 900.0, -12.0);
+    // Siding leaves eastbound, so the opposite-side stem is `west`. Setting `west` to two-way (3) makes `siding`
+    // two-way even while `east` stays automatic one-way.
+    assert_eq!(a.set_edge_oneway(west, 3), 0, "{}", a.issues());
+    assert_eq!(a.edge_oneway(west), 3);
+    assert_eq!(a.edge_oneway(east), 0, "set way stops at the fork");
+    assert_eq!(a.w.net.edge_way(east), east_way(&a, east), "east stays automatic one-way");
+    assert_eq!(a.w.net.edge_way(siding), 0, "siding reads its opposite-side stem (west, set two-way)");
+    // Reversing `west` to westbound (opposite of east's automatic eastbound) flips `siding` to westbound.
+    let west_wb = 3 - east_way(&a, west);
+    assert_eq!(a.set_edge_oneway(west, west_wb), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_way(siding), 3 - east_way(&a, siding), "siding reads west's set westbound way");
+}
+
+fn t7219_siding_on_merged_leg_keeps_merge_and_stem_ways() {
+    use crate::track::wasm::stubturn_tests::all_ways;
+    use crate::track::wasm::test_util::{at_node, ends};
+    let east_way = |a: &TrackApi, e: u32| -> u8 {
+        let net = &a.w.net;
+        let (na, nb) = (net.end_node(e, 0) as usize, net.end_node(e, 1) as usize);
+        if net.node_x[nb] > net.node_x[na] { 1 } else { 2 }
+    };
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let m = node_near(&a, 400.0);
+    // Extend the eastbound (south) track as leg A + stem C straight to (1200, 0).
+    a.set_route_join(&[400.0, -2.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, m), free(1200.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let a_whole = scenes::piece_near(&a, 800.0, 0.0);
+    // Extend the westbound (north) track as leg B merging into the middle of A at (800, 0) (marking B at the merge).
+    a.set_route_join(&[400.0, 2.0, f64::NAN, f64::NAN]);
+    assert_eq!(
+        a.add_route(&ends(at_node(&a, m), [2.0, a_whole as f64, 800.0, 0.0, 0.0]), &[600.0, 40.0, 0.0, 0.0], 1, false),
+        0,
+        "{}",
+        a.issues()
+    );
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let leg_a = scenes::piece_near(&a, 600.0, 0.0);
+    let leg_b = scenes::piece_near(&a, 600.0, 40.0);
+    let stem = scenes::piece_near(&a, 1000.0, 0.0);
+    assert_eq!(a.w.net.edge_way(leg_a), east_way(&a, leg_a), "premise: leg A eastbound");
+    assert_eq!(a.w.net.edge_way(leg_b), 3 - east_way(&a, leg_b), "premise: leg B westbound");
+    assert_eq!(a.w.net.edge_way(stem), 0, "premise: merged stem two-way");
+
+    // Lay a siding off the middle of leg A: neither leg B nor the stem may change way.
+    a.set_route_join(&[]);
+    let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(leg_a), a.w.net.project(leg_a, 600.0, 0.0).0);
+    assert_eq!(a.add_route(&ends([2.0, leg_a as f64, px, py, 0.0], free(750.0, -140.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let a_w = scenes::piece_near(&a, 500.0, 0.0);
+    let a_e = scenes::piece_near(&a, 700.0, 0.0);
+    let siding = scenes::piece_near(&a, 680.0, -70.0);
+    assert_eq!(a.w.net.edge_way(a_w), east_way(&a, a_w), "leg A west stays eastbound");
+    assert_eq!(a.w.net.edge_way(a_e), east_way(&a, a_e), "leg A east stays eastbound");
+    assert_eq!(a.w.net.edge_way(leg_b), 3 - east_way(&a, leg_b), "leg B stays westbound");
+    assert_eq!(a.w.net.edge_way(stem), 0, "stem stays two-way");
+    assert_eq!(a.w.net.edge_way(siding), east_way(&a, siding), "siding takes leg A's eastbound way");
+
+    // Edit matches a fresh reload, and an old body-level-16 save marks the siding (not a_e) and gets the same ways.
+    let raw = a.save();
+    let mut reloaded = api();
+    assert!(reloaded.load(&raw));
+    assert_eq!(all_ways(&a), all_ways(&reloaded), "ways after siding on merged leg match reload");
+    let old = crate::track::save::encode_at_level(&a.w.net, 16);
+    let mut from_old = api();
+    assert!(from_old.load(&old));
+    assert_eq!(all_ways(&a), all_ways(&from_old), "body level 16 save of merged leg + siding gets the same ways");
+
+    assert_eq!(a.delete_edge(siding), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_way(leg_b), 3 - east_way(&a, leg_b), "leg B stays westbound after delete");
+    assert_eq!(a.w.net.edge_way(stem), 0, "stem stays two-way after delete");
+
+    // Also lay a siding off the middle of leg B (the marked leg): leg A, leg B and the stem all keep their ways.
+    let (bx, by, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(leg_b), a.w.net.project(leg_b, 600.0, 40.0).0);
+    assert_eq!(a.add_route(&ends([2.0, leg_b as f64, bx, by, 0.0], free(750.0, 180.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let b_w = scenes::piece_near(&a, 500.0, 20.0);
+    let b_e = scenes::piece_near(&a, 700.0, 20.0);
+    let siding_b = scenes::piece_near(&a, 680.0, 110.0);
+    assert_eq!(a.w.net.edge_way(a_w), east_way(&a, a_w), "leg A west stays eastbound with siding on leg B");
+    assert_eq!(a.w.net.edge_way(b_w), 3 - east_way(&a, b_w), "leg B west stays westbound");
+    assert_eq!(a.w.net.edge_way(b_e), 3 - east_way(&a, b_e), "leg B east stays westbound");
+    assert_eq!(a.w.net.edge_way(stem), 0, "stem stays two-way with siding on leg B");
+    assert_eq!(a.w.net.edge_way(siding_b), 3 - east_way(&a, siding_b), "siding on leg B takes leg B's westbound way");
+    let raw_b = a.save();
+    let mut reloaded_b = api();
+    assert!(reloaded_b.load(&raw_b));
+    assert_eq!(all_ways(&a), all_ways(&reloaded_b), "ways after siding on leg B match reload");
+    assert_eq!(a.delete_edge(siding_b), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_way(a_w), east_way(&a, a_w), "leg A stays eastbound after deleting leg B siding");
+    assert_eq!(a.w.net.edge_way(stem), 0, "stem stays two-way after deleting leg B siding");
+}
+
+/// A double along y = 0 with a joint at each of `xs`, its pieces `two_way` (by index) running both ways on both tracks,
+/// auto crossovers off.
+fn jointed_double(xs: &[f64], two_way: &[usize]) -> TrackApi {
+    use crate::track::wasm::test_util::{at_node, auto_off, ends};
+    let mut a = api();
+    auto_off(&mut a);
+    let mut from = free(xs[0], 0.0);
+    for &x in &xs[1..] {
+        assert_eq!(a.add_route(&ends(from, free(x, 0.0)), &[], 2, false), 0, "{x}: {}", a.issues());
+        from = at_node(&a, a.route_end());
+    }
+    // (every piece in one call: a way spreads along the track over pieces the call doesn't name)
+    let (mut edges, mut slots, mut ways) = (vec![], vec![], vec![]);
+    for i in 0..xs.len() - 1 {
+        edges.extend([edge_at(&a, (xs[i] + xs[i + 1]) * 0.5); 2]);
+        slots.extend([0, 1]);
+        ways.extend([if two_way.contains(&i) { 3 } else { 0 }; 2]);
+    }
+    assert_eq!(a.set_tracks_way(&edges, &slots, &ways), 0, "{}", a.issues());
+    a
+}
+
+/// A station with an 80 m platform beside each track, or beside the south one alone.
+fn stand(a: &mut TrackApi, x: f64, south_only: bool) -> u32 {
+    let e = edge_at(a, x);
+    let (template, count, y) = if south_only { (scenes::TEMPLATE_SINGLE, 1, -2.0) } else { (scenes::TEMPLATE_SIDE, 2, 0.0) };
+    assert_eq!(a.add_station_as(3, e, x, 0.0, 80, format!("S{x}"), template, count, x, y), 0, "{x}: {}", a.issues());
+    a.last_stations()[0]
+}
+
+fn planned<'a>(runs: [&'a [u32]; 2], lap: crate::track::net::LapMode) -> CycleRuns<'a> {
+    CycleRuns {
+        runs, vias: [&[], &[]], one_way: false, tram: false, line: None,
+        turn_s: crate::track::net::TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        exact: [&[], &[]], lap, no_partway: false, is_exact: false, view: View::Planned,
+    }
+}
+
+/// R33: the search and every reader of a stored route agree on which steps rely on unbuilt track.
+#[test]
+fn t7359_planned_cycle_past_agrees_with_search() {
+    t7359_ordinary_move_shared_with_a_past_walk();
+    t7359_shunt_before_an_unbuilt_station();
+    t7359_both_laps_close_on_a_past_turn();
+    t7359_unbuilt_station_on_a_two_way_leg();
+    t7359_unbuilt_station_before_the_first_one_way_leg();
+}
+
+/// Case A: a stub walk past unbuilt U and S runs the two-way track that a planned line T - S runs as ordinary track.
+fn t7359_ordinary_move_shared_with_a_past_walk() {
+    use crate::track::net::{LapMode, RouteCost};
+    let mut a = jointed_double(&[0.0, 700.0, 1600.0, 3000.0], &[1]);
+    let t = stand(&mut a, 900.0, false);
+    draw_xo(&mut a, 2000.0, -2.0, 2080.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let u = stand(&mut a, 1150.0, false);
+    let s = stand(&mut a, 1400.0, true);
+    let net = &a.w.net;
+    assert!(!net.station_built(u) && !net.station_built(s));
+    let (r0, r1) = ([t, s], [s, t]);
+    let cr = planned([&r0, &r1], LapMode::Either);
+    let cy = net.route_cycle(&cr).expect("T - S routes");
+    let all: Vec<PathEntry> = cy.runs.iter().flatten().copied().collect();
+    let shared: Vec<_> = all.windows(2).filter(|w| net.path_nodes(w[0]).1 == u && net.stub_move_ok(w[0], w[1])).collect();
+    assert!(!shared.is_empty(), "the line passes U on a stub walk's own move");
+    assert!(shared.iter().all(|w| net.move_ok(w[0], w[1]) && !net.stub_move_past(w[0], w[1])), "ordinary moves are never past");
+    assert!(!cy.past && !net.cycle_past(&cr, &cy.runs));
+    let rank = net.cycle_rank(&cr, &cy.runs).unwrap();
+    assert!(!RouteCost::new(false, rank.secs + 60.0).better_than(rank, 0.0), "a slower detour does not beat it");
+}
+
+/// Cases B and D: a line turns past E in a shunt that reverses before unbuilt U, whose platform stands on the other
+/// track only, so the walk on past U is what offers the shunt's first leg as a stub move.
+fn t7359_shunt_before_an_unbuilt_station() {
+    use crate::track::net::LapMode;
+    let mut a = jointed_double(&[0.0, 6000.0], &[]);
+    let [_, w, es, _] = [400.0, 2100.0, 3900.0, 5600.0].map(|x| stand(&mut a, x, false));
+    draw_xo(&mut a, 1940.0, 2.0, 1830.0, -2.0);
+    draw_xo(&mut a, 4060.0, -2.0, 4170.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    add_line(&mut a, 0, w, es);
+    assert!(a.w.svc.lines[0].running, "{}", a.issues());
+    let u = stand(&mut a, 4450.0, true);
+    assert!(!a.w.net.station_built(u) && !a.w.net.line_broken[0]);
+    let input = CycleInput::line(&a.w.net, 0, View::Planned).unwrap();
+    let cy = a.w.net.route_cycle(&input.runs()).expect("W - E routes");
+    let net = &a.w.net;
+    assert!(!net.cycle_past(&input.runs(), &cy.runs), "the shunt never reaches U");
+    let back = &cy.runs[1];
+    let e = net.shunt_m(&[w, es]);
+    let &[(k, m)] = net.shunt_spans(e, &[es, w], back).as_slice() else { panic!("run 1 turns past E in one shunt") };
+    assert_eq!(net.path_nodes(back[k - 1]).1, u, "the shunt's leg ends at U");
+    assert!(net.stub_move_past(back[k - m - 1], back[k - m]), "a walk past U offers the way in too");
+    assert!(!cy.past && !a.rests_on_unbuilt(0) && a.waited_ends(0, None).is_empty());
+    // Case D: U is a stop of run 0 alone. No track lays such a line's shunt, so U is put on its stored run by hand.
+    let (r0, r1) = ([w, u, es], [es, w]);
+    let paths = [&cy.runs[0][..], &back[..]];
+    assert!(net.paths_past([&r0, &r0], paths, false), "a stop of run 1's own at U is no shunt");
+    assert!(!net.cycle_past(&planned([&r0, &r1], LapMode::Either), &cy.runs), "run 0's stop does not end run 1's shunt");
+    a.w.net.line_runs[0][0].insert(1, crate::track::net::RunStop::auto(u));
+    assert_eq!(a.w.net.line_run_stops(0), [r0.to_vec(), r1.to_vec()]);
+    assert!(!a.rests_on_unbuilt(0) && a.waited_ends(0, None).is_empty());
+    // An edit's snapshot reads planned lines alone.
+    a.w.net.station_mut(w).unwrap().built = false;
+    assert!(!a.w.net.line_constructed(0));
+    assert_eq!(a.w.net.frozen_past(), [false]);
+}
+
+/// R27: a two-way double with W and A on the north track, M and B on the south. A train from B crosses to A only by
+/// shunting onto the piece that ends at M, where that run doesn't stop: its reversal is a shunt, whichever run it is.
+#[test]
+fn t7435_a_run_shunts_onto_a_piece_ending_at_a_stop_it_skips() {
+    let mut a = jointed_double(&[0.0, 4000.0], &[0]);
+    let mut stop = |x: f64, y: f64| {
+        let e = edge_at(&a, x);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, format!("S{x}"), scenes::TEMPLATE_SINGLE, 1, x, y), 0, "{x}: {}", a.issues());
+        a.last_stations()[0]
+    };
+    let [w, m, s, b] = [(400.0, 2.0), (1100.0, -2.0), (2400.0, 2.0), (3300.0, -2.0)].map(|(x, y)| stop(x, y));
+    let west = draw_xo(&mut a, 700.0, 2.0, 800.0, -2.0);
+    let mid = draw_xo(&mut a, 1900.0, -2.0, 2000.0, 2.0);
+    let east = draw_xo(&mut a, 2800.0, 2.0, 2900.0, -2.0);
+    // Only trains towards B may take the outer two, so the way back from B to A is the middle one, met from behind.
+    assert_eq!(a.set_edges_oneway(&[west, mid, east], &[1, 3, 1]), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (calls, skips) = ([w, m, s, b], [b, s, w]);
+    for (l, runs, rows) in [(0, [&calls[..], &skips], [w, m, s, b]), (1, [&skips[..], &calls], [b, s, m, w])] {
+        add_line(&mut a, l, runs[0][0], runs[1][0]);
+        let mut d = a.w.net.line_data(l).unwrap();
+        d.runs = runs.map(|run| run.iter().map(|&n| crate::track::net::RunStop::auto(n)).collect());
+        assert!(CycleInput::on_track(&a.w.net, l, &mut d, View::Planned), "line {l} routes");
+        assert_eq!(d.stops, rows, "line {l} lists M in either case");
+        assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "line {l}: {}", a.issues());
+        assert!(!a.line_broken(l) && a.w.svc.lines[l as usize].running, "line {l}: {}", a.issues());
+        let net = &a.w.net;
+        assert_eq!(net.line_run_stops(l), runs.map(<[u32]>::to_vec), "line {l}");
+        let r = l as usize ^ 1;
+        let path = a.stored_paths(l)[r];
+        let shunts = net.shunts(net.shunt_m(&rows), &skips, path);
+        let k = shunts.into_iter().find(|&k| net.path_nodes(path[k - 1]).1 == m).unwrap_or_else(|| panic!("line {l} shunts towards M: {path:?}"));
+        let (from, to) = net.line_windows(l, r, path)[k].expect("a window");
+        assert!(to - from < net.edge_len[path_edge(path[k]) as usize] - 1.0, "line {l} is drawn turning short of M");
+        assert!(net.stop_places(l, r as u8, &skips, path).is_some(), "line {l}'s stops are found on its path");
+    }
+}
+
+/// R27: past W the track runs on to a dead end. A train turns a train length plus 40 m past the crossover there, however
+/// far the end is and whether or not the crossover cuts the track yet, and at the end itself where that comes sooner.
+#[test]
+fn t7443_a_train_turns_past_a_switch_before_a_dead_end() {
+    for (w, tail) in [(2500.0, 2330.0), (220.0, 50.0)] {
+        let secs = [false, true].map(|cut| {
+            let mut a = jointed_double(&[0.0, w + 1500.0], &[]);
+            let stops = [w, w + 1000.0].map(|x| stand(&mut a, x, false));
+            if !cut {
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            }
+            draw_xo(&mut a, w - 60.0, 2.0, w - 170.0, -2.0);
+            draw_xo(&mut a, w + 1060.0, -2.0, w + 1170.0, 2.0);
+            if cut {
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            }
+            let what = format!("tail {tail} m, cut {cut}");
+            assert_eq!(a.w.net.edge_recs[edge_at(&a, w - 20.0) as usize].blueprint_nodes().is_empty(), cut, "{what}");
+            add_line(&mut a, 0, stops[0], stops[1]);
+            let net = &a.w.net;
+            assert!(!a.line_broken(0) && net.check_line(0).is_ok(), "{what}: {}", a.issues());
+
+            let e = net.shunt_m(&stops);
+            let path = net.line_path(0);
+            let &[k] = net.path_reversals(path).as_slice() else { panic!("{what}: run 0 turns once, {path:?}") };
+            let run = &a.w.svc.lines[0].runs[0];
+            assert_eq!(run.shunts.contains(&(k as u32)), tail > e, "{what}");
+            let (x, _) = a.w.svc.position(net, 0, 0, run.node_s[k]);
+            assert!((x - (tail - e).max(0.0)).abs() < 1.0, "{what}: turns at {x:.0} m");
+            // (a click names the track end where the train turns at it, else the switch)
+            let named = crate::track::wasm::route_search::turn_nodes(net, &net.line_data(0).unwrap());
+            let named_x = net.node_x[named[0] as usize];
+            assert!(named.len() == 1 && (named_x - if tail > e { tail } else { 0.0 }).abs() < 1.0, "{what}: names {named_x:.0} m");
+            // (the way in is drawn from the switch to where the train turns, the way back from there)
+            let wins = net.line_windows(0, 0, path);
+            let piece_from = net.node_x[net.edge_a[path_edge(path[k]) as usize] as usize];
+            let ([from, to], back) = (wins[k - 1].map(|w| [w.0, w.1]).unwrap(), wins[k].unwrap().0);
+            for (got, want) in [(from, x), (to, tail), (back, x)] {
+                assert!((piece_from + got - want).abs() < 1.0, "{what}: drawn {from:.0}..{to:.0} m in, back from {back:.0} m, turns at {x:.0} m");
+            }
+
+            let secs = route_secs(&a, 0);
+            let cy = net.route_cycle(&CycleInput::line(net, 0, View::Planned).unwrap().runs()).unwrap();
+            assert!((cy.cost_s - secs).abs() < 1e-6, "{what}: the router asks {:.3} s, its path costs {secs:.3} s", cy.cost_s);
+            secs
+        });
+        assert!((secs[0] - secs[1]).abs() < 0.1, "tail {tail} m: {secs:?} s");
+    }
+    t7443_a_track_end_is_a_turn_of_its_own();
+}
+
+/// A stub in two pieces that ends inside a shunt's reach is no place for the shunt, which takes the other branch. A turn
+/// at its end is that end's own, never a shunt gone wrong, and one between its pieces is a shunt too short.
+fn t7443_a_track_end_is_a_turn_of_its_own() {
+    use crate::track::shunt::Reversal;
+    use crate::track::tests::{edge, node, single, world};
+
+    let mut w = world();
+    let [west, switch, joint, east] = [-240.0, 0.0, 121.0, 1000.0].map(|x| node(&mut w, x, 0.0, 0));
+    let [mid, stub_end] = [(160.0, 8.0), (180.0, 16.0)].map(|(x, y)| node(&mut w, x, y, 0));
+    let approach = edge(&mut w, west, switch, &[], 0).unwrap();
+    let first = single(&mut w, switch, joint, &[], 0).unwrap();
+    let stub = single(&mut w, joint, mid, &[(140.0, 0.0)], 0).unwrap();
+    single(&mut w, mid, stub_end, &[], 0).unwrap();
+    let main = single(&mut w, joint, east, &[], 0).unwrap();
+    let net = &w.net;
+    let arrival = net.piece_tracks(approach).map(|t| net.track_entry(t, 0)).find(|&p| net.track_of(p).is_some()).unwrap();
+    let h = net.shunts_from(arrival).find(|&p| path_edge(p) == first).unwrap();
+    let onto = |e: u32| net.shunt_next(h, View::AsBuilt).find(|&p| path_edge(p) == e).unwrap();
+    assert_eq!(net.shunt_next(h, View::AsBuilt).next(), Some(onto(stub)), "premise: the walk meets the stub first");
+    let (legs, rem) = net.shunt_walk(h, 240.0, &[], |_| false).expect("the shunt takes the long leg");
+    assert_eq!(legs, [h, onto(main)]);
+    assert!((rem - 119.0).abs() < 1e-6);
+    let to_end = net.shunt_next(onto(stub), View::AsBuilt).next().unwrap();
+    for (e, legs, want) in [
+        (240.0, vec![h, onto(main)], Reversal::Shunt { span: 2, rem }),
+        (240.0, vec![h, onto(stub), to_end], Reversal::Other),
+        (240.0, vec![h, onto(stub)], Reversal::ShortShunt),
+        // (an old save's: a 100 m shunt would turn before the joint, and the train ran on to the end)
+        (100.0, vec![h, onto(main)], Reversal::Other),
+    ] {
+        let k = legs.len() + 1;
+        let path: Vec<_> = std::iter::once(arrival).chain(legs.iter().copied()).chain(legs.iter().rev().map(|&p| net.shunt_back(p).unwrap())).collect();
+        assert!(net.path_runs(&path));
+        assert_eq!(net.reversal(e, &[], &path, k), want, "{e} m, {legs:?}");
+        assert_eq!(net.shunts(e, &[], &path) == [k], matches!(want, Reversal::Shunt { .. }));
+        assert_eq!(net.shunt_short(e, &[], &path), (want == Reversal::ShortShunt).then_some(k));
+    }
+}
+
+/// Case C: both laps of a two-way end loop turn at First over a crossover beyond unbuilt U.
+fn t7359_both_laps_close_on_a_past_turn() {
+    use crate::track::net::{LapMode, PastStep};
+    let s = scenes::teardrop_tail();
+    let (mut a, first, k) = (s.a, s.first, s.k);
+    crate::track::wasm::test_util::auto_off(&mut a);
+    // Without its tail the only way to turn at First is the crossover.
+    let tail = scenes::piece_near(&a, 200.0, 0.0);
+    assert_eq!(a.delete_edge(tail), 0, "{}", a.issues());
+    draw_xo(&mut a, 1500.0, -2.0, 1580.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let u = stand(&mut a, 1100.0, false);
+    let net = &a.w.net;
+    let stops = [first, s.mid, k, s.mid, first];
+    let cr = planned([&stops, &stops], LapMode::Balloon);
+    let cy = net.route_cycle(&cr).expect("both laps route");
+    assert!(cy.past && net.cycle_past(&cr, &cy.runs));
+    let (mut joins, mut stations) = (vec![], vec![]);
+    net.for_each_past_step(cr.runs, [&cy.runs[0], &cy.runs[1]], |station, step| {
+        stations.extend(station);
+        if let PastStep::Stub { from, to } = step {
+            if to.1 == 0 {
+                joins.push((from, to));
+            }
+        }
+        false
+    });
+    joins.dedup();
+    assert_eq!(joins, [0, 1].map(|r| ((r, cy.runs[r].len() - 1), (r, 0))), "each lap closes onto itself on a past turn");
+    assert!(stations.iter().all(|&n| n == u));
+}
+
+/// Case E: First's turn runs past unbuilt U on a two-way piece between one-way ones, where the move past U is ordinary.
+fn t7359_unbuilt_station_on_a_two_way_leg() {
+    let mut a = jointed_double(&[0.0, 700.0, 1600.0, 3000.0], &[1]);
+    let (first, second) = (stand(&mut a, 300.0, false), stand(&mut a, 2700.0, false));
+    draw_xo(&mut a, 2000.0, -2.0, 2080.0, 2.0);
+    draw_xo(&mut a, 2380.0, 2.0, 2460.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    add_line(&mut a, 0, first, second);
+    assert!(a.w.svc.lines[0].running, "{}", a.issues());
+    assert!(!a.rests_on_unbuilt(0));
+    let u = stand(&mut a, 1150.0, false);
+    assert!(!a.w.net.station_built(u) && !a.w.net.line_broken[0]);
+    let net = &a.w.net;
+    for path in a.stored_paths(0) {
+        assert!(path.windows(2).all(|w| net.path_nodes(w[0]).1 != u || !net.stub_move_past(w[0], w[1])), "the move past U is ordinary");
+    }
+    assert!(a.rests_on_unbuilt(0));
+    assert_eq!(a.waited_ends(0, None), [first]);
+    assert_eq!(a.waited_ends(0, Some(&[u])), [first]);
+    assert!(a.waited_ends(0, Some(&[second])).is_empty());
+}
+
+/// Case F: U stands on the two-way track between the crossover and the joint where First's wrong-way leg starts, so no
+/// stub move touches U.
+fn t7359_unbuilt_station_before_the_first_one_way_leg() {
+    let mut a = jointed_double(&[0.0, 1000.0, 3000.0], &[1]);
+    let (first, second) = (stand(&mut a, 300.0, false), stand(&mut a, 2700.0, false));
+    draw_xo(&mut a, 2000.0, -2.0, 2080.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    add_line(&mut a, 0, first, second);
+    assert!(a.w.svc.lines[0].running && !a.rests_on_unbuilt(0), "{}", a.issues());
+    let u = stand(&mut a, 1400.0, false);
+    assert!(!a.w.net.station_built(u) && !a.w.net.line_broken[0]);
+    let net = &a.w.net;
+    for path in a.stored_paths(0) {
+        assert!(path.windows(2).all(|w| net.path_nodes(w[0]).1 != u || !net.stub_move_ok(w[0], w[1])), "no stub move at U");
+    }
+    assert!(a.rests_on_unbuilt(0));
+    assert_eq!(a.waited_ends(0, None), [first]);
+    assert_eq!(a.waited_ends(0, Some(&[u])), [first]);
 }

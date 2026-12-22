@@ -176,9 +176,9 @@ test('a route approval keeps the other lines and cannot approve changed stops or
 });
 
 test('the app frame and row layouts load in Node without a browser', async () => {
-  const { trackFrameKind, frameKindNumber, NEW_GAME_FRAME, ...layout } = await loadSaveLayout();
-  assert.equal(typeof trackFrameKind, 'function');
-  assert.ok(Number.isInteger(frameKindNumber(NEW_GAME_FRAME.kind)));
+  const { isMercTrack, MERC_FRAME_KIND, ...layout } = await loadSaveLayout();
+  assert.equal(typeof isMercTrack, 'function');
+  assert.ok(Number.isInteger(MERC_FRAME_KIND));
   assert.ok(structuredClone(layout).LINE_INFO_STRIDE > layout.LINE_COL.length);
 });
 

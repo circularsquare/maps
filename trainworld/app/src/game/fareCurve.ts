@@ -192,6 +192,18 @@ export const MAX_KM = 5000;
 /** T-3303: the most a node of the curve (or the transfer fare) can charge, curve US$: 400 times a US start's
  * $2.50 base. A typed 90 billion otherwise reached every money sum and the demand solve as it was. */
 export const FARE_MAX = 1000;
+export const FARE_LIMIT = {
+  base: 500,
+  perKm: 5,
+};
+
+// Between the points both prices are straight. Kind multiples apply only above the base.
+export function passesLimit(nodes: FareNode[], baseMul: number, restMul = baseMul): boolean {
+  const base = nodes[0]?.[1] ?? 0;
+  const over = (km: number, fare: number) => base * baseMul + (fare - base) * restMul > FARE_LIMIT.base + FARE_LIMIT.perKm * km;
+  return nodes.some(([k, v]) => over(k, v)) || over(MAX_KM, fareAt(nodes, MAX_KM));
+}
+
 /** A fare held between 0 and `FARE_MAX`; not a number is 0. */
 const capFare = (v: number): number => (Number.isNaN(v) ? 0 : Math.min(FARE_MAX, Math.max(0, v)));
 

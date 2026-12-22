@@ -114,6 +114,9 @@ export function trackBuilt(e: { built: boolean; plannedSlots?: number[] }, slot?
   return e.built && !(slot !== undefined && e.plannedSlots?.includes(slot));
 }
 
+/** Whether piece `e` has track for Construct to build: a blueprint piece, or constructed track with tracks added to it. */
+export const hasBlueprint = (e: { built: boolean; plannedSlots?: number[] }) => !e.built || !!e.plannedSlots?.length;
+
 /** The question for a delete: a big one says how much goes. */
 export function removeQuestion(what: string, built: boolean, big: boolean): { text: string; yes: string; no: string } {
   if (!big) return { text: t("remove.question", { what, built }), yes: t("remove.yes"), no: t("remove.no") };

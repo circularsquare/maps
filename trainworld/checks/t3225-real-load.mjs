@@ -31,6 +31,9 @@ for (const city of cities) {
     await page.click('.start-menu .new-game-mode [data-mode="sandbox"]');
     await page.selectOption('.start-menu .new-game-real select', city);
     if (SHOTS && city === cities[0]) await page.screenshot({ path: join(OUT, 'sheet.png') });
+    const failBefore = await page.evaluate(() => {
+      try { return JSON.parse(localStorage.getItem('tw-open-failures') ?? 'null')?.count ?? 0; } catch { return 0; }
+    });
     const t0 = await page.evaluate(() => {
       window.__t = {};
       const t = performance.now();
@@ -45,7 +48,18 @@ for (const city of cities) {
       document.querySelector('.start-menu .new-game-start').click();
       return t;
     });
-    await page.waitForFunction(key => window.__t?.[key] !== undefined, until, { timeout: 900000, polling: 1000 });
+    await page.waitForFunction(({ key, failBefore }) => {
+      if (window.__t?.[key] !== undefined) return true;
+      try { return (JSON.parse(localStorage.getItem('tw-open-failures') ?? 'null')?.count ?? 0) > failBefore; } catch { return false; }
+    }, { key: until, failBefore }, { timeout: 900000, polling: 1000 });
+    const openFail = await page.evaluate(({ key, failBefore }) => {
+      if (window.__t?.[key] !== undefined) return null;
+      try {
+        const f = JSON.parse(localStorage.getItem('tw-open-failures') ?? 'null');
+        return (f?.count ?? 0) > failBefore ? f.recent?.[0] ?? {} : null;
+      } catch { return {}; }
+    }, { key: until, failBefore });
+    if (openFail) throw new Error(`open failed: ${openFail.why ?? openFail.error ?? 'unknown'}`);
     Object.assign(row, await page.evaluate(() => {
       const w = window.tw.world.value;
       return { ...Object.fromEntries(Object.entries(window.__t).map(([k, v]) => [k, +(v / 1000).toFixed(1)])),

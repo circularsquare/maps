@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { changedFiles, isTest, lineLimitIn, lineLimitMessage, sourcePairs } from './line-limit.mjs';
 import { deletesIn } from './deletes.mjs';
-import { checkDoc, MAX_TESTS, parseDoc, pointerFile, RUST_QUOTED, unnamedNewTests, unpointedNewTests, wordCount } from './track-rules.mjs';
+import { checkDoc, checksTrackRules, MAX_TESTS, parseDoc, pointerFile, RUST_QUOTED, TRACK_RULES, unnamedNewTests, unpointedNewTests, wordCount } from './track-rules.mjs';
 import { pythonExe } from './cores.mjs';
 import { owners, unplanned } from './overlap.mjs';
 import { maps } from './twpaths.mjs';
@@ -173,9 +173,9 @@ function docGate(dir, files, into) {
 }
 
 function trackRulesGate(dir, files, into) {
-  if (!files.some((f) => /^trainworld\/(sim\/src\/|app\/src\/|docs\/track-rules\.md$)/.test(f))) return false;
+  if (!checksTrackRules(files)) return false;
   const root = path.join(dir, 'trainworld');
-  const docFile = path.join(root, 'docs', 'track-rules.md');
+  const docFile = path.join(dir, TRACK_RULES);
   const text = fs.existsSync(docFile) ? fs.readFileSync(docFile, 'utf8') : null;
   const bad = text === null ? ['docs/track-rules.md missing'] : checkDoc(text, root);
   if (bad.length) {

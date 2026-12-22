@@ -7,9 +7,9 @@
 //! keeps the drawn loop: one platform track both ways, the single-track section cut there (capacity.rs).
 
 use super::net::conns::EndAt;
-use super::net::{EdgeData, Network, PlatformAt};
+use super::net::{EdgeData, EndsState, Network, PlatformAt};
 use super::params::TrackKind;
-use super::tracks::{Join, TrackRec, Tracks};
+use super::tracks::{TrackRec, Tracks};
 use super::world::{Op, TrackWorld};
 
 /// Margin past a station's spread push for `passing.rs#legacy_windows` and `addtrack.rs#station_stretch`, and Add a
@@ -52,17 +52,29 @@ pub(crate) fn crossover(net: &Network, e: u32) -> bool {
     net.is_crossover_single(e)
 }
 
+/// Station `n` is on track with a platform each way.
+fn both_platforms(net: &Network, n: u32) -> bool {
+    net.node_ok(n)
+        && net.platform_len(n) != 0
+        && !net.one_track(n)
+        && net.station_data(n).is_some_and(|d| d.berth.is_none() && d.road.is_none())
+        && net.node_platforms(n).count() >= 2
+}
+
+fn single(net: &Network, e: u32) -> bool {
+    net.edge_ok(e) && net.edge_recs[e as usize].n() == 1
+}
+
+fn two_way_single(net: &Network, e: u32) -> bool {
+    single(net, e) && !crossover(net, e) && net.edge_kind[e as usize] != TrackKind::Busway && !matches!(net.edge_way(e), 1 | 2)
+}
+
 /// Station `n` stands on two-way single track with a platform each way: its loop is only drawn.
 pub fn wants_loop(net: &Network, n: u32) -> bool {
-    if !net.node_ok(n) || net.platform_len(n) == 0 || net.one_track(n) {
+    if !both_platforms(net, n) {
         return false;
     }
-    let Some(d) = net.station_data(n) else { return false };
-    if d.berth.is_some() || d.road.is_some() || net.node_platforms(n).count() < 2 {
-        return false;
-    }
-    let single = |e: u32| net.edge_ok(e) && net.edge_recs[e as usize].n() == 1;
-    let two_way = |e: u32| single(e) && !crossover(net, e) && net.edge_kind[e as usize] != TrackKind::Busway && !matches!(net.edge_way(e), 1 | 2);
+    let (single, two_way) = (|e: u32| single(net, e), |e: u32| two_way_single(net, e));
     let ports_two_way = || {
         let ends = net.node_ports[n as usize].ends();
         ends.iter().all(|&c| single(c >> 1)) && ends.iter().any(|&c| two_way(c >> 1))
@@ -72,6 +84,27 @@ pub fn wants_loop(net: &Network, n: u32) -> bool {
         Some((e, super::net::Where::End(_))) => two_way(e) || ports_two_way(),
         None => ports_two_way(),
     }
+}
+
+/// `wants_loop` for a load. In a save a 0.4 build wrote, also a station where double track becomes two-way single:
+/// its single side takes the loop, so the double does not close to a point between the platforms. Never on later saves,
+/// whose placed track must not move, and only where station and track are built alike with none planned, so a double
+/// still in the blueprint gives nobody free built track.
+fn wants_old_loop(net: &Network, n: u32) -> bool {
+    if wants_loop(net, n) {
+        return true;
+    }
+    if !net.legacy_04 || !both_platforms(net, n) {
+        return false;
+    }
+    let p = net.ports_at(n);
+    if p.n != 2 || p.side[0] == p.side[1] {
+        return false;
+    }
+    let [a, b] = [p.end[0] >> 1, p.end[1] >> 1];
+    let double = |e: u32| net.edge_ok(e) && net.edge_recs[e as usize].n() == 2;
+    let alike = |e: u32| net.edge_built[e as usize] == net.station_built(n) && !net.edge_recs[e as usize].any_planned();
+    ((two_way_single(net, a) && double(b)) || (double(a) && two_way_single(net, b))) && alike(a) && alike(b)
 }
 
 /// Station `n` stands on a passing loop: its platforms are on a short piece of double track (no longer than the
@@ -157,8 +190,8 @@ pub(crate) fn passing_loop_end(net: &Network, piece: u32) -> bool {
                 // A through station can have a loop laid only on its single-track approach.
                 // The double beyond the station counts for pricing, not for this turn.
                 let ports = &net.ports_at(n);
-                if ports.n != 2 || ports.side[0] == ports.side[1] || net.node_platforms(n).count() < 2
-                    || !matches!(net.home_of(n), Some((h, super::net::Where::End(end))) if h == e && end as u32 == w) {
+                // The station's own piece can be either side: its home is the lower id where both are double.
+                if ports.n != 2 || ports.side[0] == ports.side[1] || net.node_platforms(n).count() < 2 {
                     return false;
                 }
                 let len = pieces.iter().map(|&p| net.edge_len[p as usize]).sum::<f64>();
@@ -246,7 +279,8 @@ fn anchors_reaching(net: &Network, e: u32, run: f64, wants: &dyn Fn(u32) -> bool
 /// The stretches of piece `e`, from end a, m, that the stations `wants` names keep or get double: from a station at
 /// an end its platform's reach and `run`, around an anchor its platform and `run` each side, followed across
 /// the joints its platform runs on over (`anchors_reaching`), extending `push_margin` past any spread push on `e`. Run
-/// together where less than `MIN_WINDOW_M` is left between, and out to an end where less than `CUT_ROOM_M` is.
+/// together where less than `MIN_WINDOW_M` is left between, and out to an end where less than `CUT_ROOM_M` is. Each
+/// stops at a blueprint node (`stop_at_blueprint`).
 pub fn station_windows(net: &Network, e: u32, run: f64, push_margin: f64, wants: &dyn Fn(u32) -> bool) -> Vec<(f64, f64)> {
     let len = net.edge_len[e as usize];
     let mut keep: Vec<(f64, f64)> = vec![];
@@ -261,7 +295,8 @@ pub fn station_windows(net: &Network, e: u32, run: f64, push_margin: f64, wants:
                     b = b.max(p.s[1] + p.l[1] + push_margin);
                 }
             }
-            keep.push((a.max(0.0), b.min(len)));
+            let from = if which == 0 { 0.0 } else { len };
+            keep.push(stop_at_blueprint(net, e, from, (a.max(0.0), b.min(len))));
         }
     }
     for (m, (mut a, mut b)) in anchors_reaching(net, e, run, wants) {
@@ -271,18 +306,37 @@ pub fn station_windows(net: &Network, e: u32, run: f64, push_margin: f64, wants:
                 b = b.max(p.s[1] + p.l[1] + push_margin);
             }
         }
-        keep.push((a.max(0.0), b.min(len)));
+        // from its middle, or from the end its platform runs on over
+        let from = match net.anchor_of(m) {
+            Some((home, mid)) if home == e => mid,
+            _ if net.platform_walk(m).iter().flatten().flat_map(|s| &s.hops).any(|h| h.piece == e && h.end == 1) => len,
+            _ => 0.0,
+        };
+        keep.push(stop_at_blueprint(net, e, from, (a.max(0.0), b.min(len))));
     }
-    merge_windows(len, keep)
+    merge_windows(net, e, keep)
 }
 
-pub(crate) fn merge_windows(len: f64, mut keep: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+/// Stretch `(a, b)` of piece `e`, laid out both ways from `from` on it, stopped at the first blueprint node each way as
+/// at a junction, and run out to one less than `CUT_ROOM_M` past its end.
+pub(crate) fn stop_at_blueprint(net: &Network, e: u32, from: f64, (a, b): (f64, f64)) -> (f64, f64) {
+    let back = net.next_blueprint_node(e, from, false).filter(|n| a < n.1 + CUT_ROOM_M);
+    let on = net.next_blueprint_node(e, from, true).filter(|n| b > n.1 - CUT_ROOM_M);
+    (back.map_or(a, |n| n.1), on.map_or(b, |n| n.1))
+}
+
+/// The stretches `keep` of piece `e` in order, run together and out to its ends (`station_windows`), but never over ground
+/// none of them holds past a blueprint node.
+pub(crate) fn merge_windows(net: &Network, e: u32, mut keep: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    let len = net.edge_len[e as usize];
+    let node_in = |a: f64, b: f64| net.edge_recs[e as usize].blueprint_nodes().iter().any(|n| (a..=b).contains(&n.chainage()));
     keep.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut out: Vec<(f64, f64)> = vec![];
     for w in keep {
-        let (a, b) = snap_window(len, w);
+        let to = snap_window(len, w);
+        let (a, b) = (if node_in(to.0, w.0) { w.0 } else { to.0 }, if node_in(w.1, to.1) { w.1 } else { to.1 });
         match out.last_mut() {
-            Some(k) if a < k.1 + MIN_WINDOW_M => k.1 = k.1.max(b),
+            Some(k) if a <= k.1 || a < k.1 + MIN_WINDOW_M && !node_in(k.1, a) => k.1 = k.1.max(b),
             _ => out.push((a, b)),
         }
     }
@@ -295,9 +349,9 @@ pub(crate) fn snap_window(len: f64, (a, b): (f64, f64)) -> (f64, f64) {
 }
 
 /// The stations whose loops piece `e` is to take: an anchor whose platform reaches it, a station at either end
-/// (`wants_loop`).
+/// (`wants_old_loop`).
 fn loop_stations(net: &Network, e: u32) -> Vec<u32> {
-    let wants = |n: u32| net.platform_len(n) > 0 && wants_loop(net, n);
+    let wants = |n: u32| net.platform_len(n) > 0 && wants_old_loop(net, n);
     let ends = (0..2u32).map(|w| net.end_node(e, w)).filter(|&n| wants(n));
     ends.chain(anchors_reaching(net, e, loop_run_out(net.edge_kind[e as usize]), &wants).into_iter().map(|x| x.0)).collect()
 }
@@ -315,25 +369,49 @@ impl LoopPlan {
     }
 }
 
-/// The loops stations `stations` (each `wants_loop`) call for, one plan per piece: an anchor's piece, a node's
-/// two-way single pieces. Worked out before any is laid, so a node station's pieces each keep their stretch from it.
-pub fn loop_plans(net: &Network, stations: &[u32]) -> Vec<LoopPlan> {
+/// The loops stations `stations` (each `wants`: `wants_loop`, or a load's `wants_old_loop`) call for, one plan per piece:
+/// an anchor's piece, a node's two-way single pieces. Worked out before any is laid, so a node station's pieces each
+/// keep their stretch from it.
+pub fn loop_plans(net: &Network, stations: &[u32], wants: fn(&Network, u32) -> bool) -> Vec<LoopPlan> {
     let mut pieces: Vec<u32> = vec![];
     for &n in stations {
         pieces.extend(station_pieces(net, n));
     }
     pieces.sort_unstable();
     pieces.dedup();
-    let wants = |n: u32| wants_loop(net, n);
     pieces
         .into_iter()
         .filter(|&e| net.edge_ok(e) && net.edge_recs[e as usize].n() == 1 && !crossover(net, e) && !matches!(net.edge_way(e), 1 | 2))
         .map(|e| {
             let run = loop_run_out(net.edge_kind[e as usize]);
-            LoopPlan { edge: e, wins: station_windows(net, e, run, run, &wants) }
+            LoopPlan { edge: e, wins: station_windows(net, e, run, run, &|n| wants(net, n)) }
         })
         .filter(|p| !p.wins.is_empty())
         .collect()
+}
+
+/// `plans` (by piece, as `loop_plans` returns them) in groups to be laid each in one edit: the pieces of one of
+/// `stations` go together, so no half of a station is laid against single track on its other side.
+fn loop_groups(net: &Network, plans: Vec<LoopPlan>, stations: &[u32]) -> Vec<Vec<LoopPlan>> {
+    let mut first: Vec<usize> = (0..plans.len()).collect();
+    let find = |first: &[usize], mut i: usize| {
+        while first[i] != i {
+            i = first[i];
+        }
+        i
+    };
+    for &n in stations {
+        let on: Vec<usize> = station_pieces(net, n).iter().filter_map(|e| plans.binary_search_by_key(e, |p| p.edge).ok()).collect();
+        for w in on.windows(2) {
+            let (a, b) = (find(&first, w[0]), find(&first, w[1]));
+            first[a.max(b)] = a.min(b);
+        }
+    }
+    let mut groups: std::collections::BTreeMap<usize, Vec<LoopPlan>> = Default::default();
+    for (i, p) in plans.into_iter().enumerate() {
+        groups.entry(find(&first, i)).or_default().push(p);
+    }
+    groups.into_values().collect()
 }
 
 /// Piece `p`'s tracks (`single`) as a loop's double (R3, `laid_beside`): the old track keeps its key, joins (a join to
@@ -344,7 +422,7 @@ pub fn loop_plans(net: &Network, stations: &[u32]) -> Vec<LoopPlan> {
 /// blueprint beside it, the old one running both ways until Construct (T-4520).
 fn loop_tracks(net: &Network, p: u32, single: &Tracks, hold: bool) -> Tracks {
     let r = single.recs()[0];
-    let join = r.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
+    let join = r.join;
     let key = if r.key == 0 { 1 } else { 0 };
     // T-6551: widening 1 -> 2 clears the old single's end ids (as `rebuild`'s `1 -> 2+` does) so `store_joins_ops`
     // replaces any 1-to-2 fan with clean 1-to-1 joins at the loop's ends.
@@ -455,7 +533,7 @@ pub(crate) fn loop_link_ops(net: &Network, nodes: &[u32], doubled: &[u32]) -> Ve
 /// `only`, `set`); the old track stays where it lies and the new one is laid beside it (R3, `laid_beside`).
 pub(crate) fn extend_tracks(single: &Tracks, target: &Tracks) -> Tracks {
     let r = single.recs()[0];
-    let join = r.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
+    let join = r.join;
     // T-6551: widening 1 -> 2 clears both end ids so `store_joins` replaces any 1-to-2 fan at either end.
     let end = [0; 2];
     let key = if r.key == 0 { 1 } else { 0 };
@@ -486,8 +564,8 @@ impl TrackWorld {
         let (mut ops, mut fresh) = (vec![], (vec![], vec![]));
         let mut ids = vec![e; bounds.len() - 1];
         for (i, &s) in cuts.iter().enumerate().rev() {
-            let (node, new_edge) = (self.net.alloc_node(), self.net.alloc_edge());
-            fresh.0.push(node);
+            let node = self.net.pick_split_node(e, s, &mut fresh.0);
+            let new_edge = self.net.alloc_edge();
             fresh.1.push(new_edge);
             ops.push(Op::Split { edge: e, s, node, new_edge });
             ids[i + 1] = new_edge;
@@ -510,75 +588,108 @@ impl TrackWorld {
             .collect()
     }
 
-    /// T-3971 (07-saves 9): every station saved on two-way single track with a platform each way, its passing loop only
-    /// drawn, gets the loop as real track, free, before the service is worked out: per piece its splits, then its parts
-    /// made double, each with an edit's follow-ups (`apply_rerouted`: the anchors onto both tracks, the lines onto the
-    /// track running their way, their returns routed again). A piece whose loop leaves a line that ran unable to is put
-    /// back as it was. Every line keeps the rates it was loaded with. T-4932: every loop's end nodes (both newly laid
-    /// and any already saved as `Auto`) get explicit track end ids and saved pairs (`loop_link_ops`). How many pieces
-    /// took loops.
-    pub fn lay_old_loops(&mut self) -> usize {
-        let stations: Vec<u32> = (0..self.net.node_count() as u32).filter(|&n| wants_loop(&self.net, n)).collect();
-        let mut laid = 0;
-        let mut laid_parts: Vec<u32> = vec![];
-        if !stations.is_empty() {
-            let plans = loop_plans(&self.net, &stations);
-            // (an edit's follow-ups can make lines of their own, twins/shares: the rates are kept of the lines there are)
-            let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l)).map(|l| (l, self.net.line_tph[l as usize])).collect();
-            for p in &plans {
-                // (a few seconds: not a counted step, which would show a converting stretch of its own)
-                crate::progress::step("old passing loops");
-                let ran: Vec<u32> = self.net.lines_on_edge(p.edge).iter().copied().filter(|&l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
-                let (splits, parts, fresh) = self.loop_splits(p);
-                let inv = if splits.is_empty() {
-                    None
-                } else {
-                    match self.apply_rerouted(Op::Batch(splits), true) {
-                        Ok((inv, _, _)) => Some(inv),
-                        Err(_) => {
-                            fresh.0.iter().for_each(|&n| self.net.release_node(n));
-                            fresh.1.iter().for_each(|&e| self.net.release_edge(e));
-                            continue;
-                        }
-                    }
+    /// The ops laying `plans`' loops in one edit: the splits, then every part made double (`loop_edges`, `free` as there)
+    /// with its ends' track end ids and node pairs (`loop_link_ops`, T-4932). Empty edges where they cannot be laid.
+    /// Also the node and edge ids the splits take, for the caller to give back where the edit is not made.
+    pub(crate) fn loop_edit(&mut self, plans: &[LoopPlan], free: &dyn Fn(&Network, u32) -> bool) -> (Vec<Op>, Vec<Op>, (Vec<u32>, Vec<u32>)) {
+        let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
+        for p in plans {
+            let (s, q, f) = self.loop_splits(p);
+            splits.extend(s);
+            parts.extend(q);
+            fresh.0.extend(f.0);
+            fresh.1.extend(f.1);
+        }
+        if parts.is_empty() {
+            return (splits, vec![], fresh);
+        }
+        let Ok((inv, _, _)) = self.apply_and_derive_trial(Op::Batch(splits.clone())) else { return (splits, vec![], fresh) };
+        let mut edges = self.loop_edges(&parts, free);
+        if let Ok((inv2, _, _)) = self.apply_and_derive_trial(Op::Batch(edges.clone())) {
+            let nodes: Vec<u32> = parts.iter().flat_map(|&p| [self.net.edge_a[p as usize], self.net.edge_b[p as usize]]).collect();
+            let links = loop_link_ops(&self.net, &nodes, &parts);
+            self.unsketch(inv2);
+            for op in links {
+                let slot = match &op {
+                    Op::Edge { id, .. } => edges.iter_mut().find(|o| matches!(o, Op::Edge { id: i, .. } if i == id)),
+                    _ => None,
                 };
-                // a station not built yet on built track gets its second track in the blueprint, paid with the station
-                let edges = self.loop_edges(&parts, &|net, part| loop_stations(net, part).iter().all(|&n| net.station_built(n)));
-                let inv2 = self.apply_rerouted(Op::Batch(edges), true).ok().map(|x| x.0);
-                if inv2.is_some() && ran.iter().all(|&l| self.net.check_line(l).is_ok()) {
-                    laid += 1;
-                    laid_parts.extend(&parts);
-                    continue;
-                }
-                for inv in [inv2, inv].into_iter().flatten() {
-                    let _ = self.apply_rerouted(inv, false);
-                }
-                fresh.0.iter().for_each(|&n| self.net.release_node(n));
-                fresh.1.iter().for_each(|&e| self.net.release_edge(e));
-            }
-            for (l, r) in rates {
-                if self.net.line_ok(l) {
-                    self.net.line_tph[l as usize] = r;
+                match slot {
+                    Some(slot) => *slot = op,
+                    None => edges.push(op),
                 }
             }
         }
-        // T-4932: link every loop end node (newly laid and any saved real loop still on Auto joins)
-        let mut loop_pieces = laid_parts.clone();
-        for n in 0..self.net.node_count() as u32 {
-            if on_loop(&self.net, n, false) {
-                match self.net.anchor_of(n) {
-                    Some((e, _)) => loop_pieces.extend(loop_run(&self.net, e, false)),
-                    None => loop_pieces.extend(self.net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)),
-                }
+        self.unsketch(inv);
+        (splits, edges, fresh)
+    }
+
+    /// T-3971 (07-saves 9): every station saved on two-way single track with a platform each way, its passing loop only
+    /// drawn (`wants_old_loop`), gets the loop as real track, free, before the service is worked out: all the pieces of a
+    /// station in one edit (`loop_groups`, `loop_edit`). In a save a 0.4 build wrote the new tracks bend past the
+    /// platforms as new track does (`EndsState::PushFree`), not by the ramps that save drew. Every line keeps the rates it
+    /// was loaded with. How many pieces took loops.
+    pub fn lay_old_loops(&mut self) -> usize {
+        let stations: Vec<u32> = (0..self.net.node_count() as u32).filter(|&n| wants_old_loop(&self.net, n)).collect();
+        if stations.is_empty() {
+            return 0;
+        }
+        let plans = loop_plans(&self.net, &stations, wants_old_loop);
+        // (an edit's follow-ups can make lines of their own, twins/shares: the rates are kept of the lines there are)
+        let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l)).map(|l| (l, self.net.line_tph[l as usize])).collect();
+        let ends = self.net.ends_state;
+        if self.net.legacy_04 {
+            self.net.ends_state = EndsState::PushFree;
+        }
+        let mut laid = 0;
+        for group in loop_groups(&self.net, plans, &stations) {
+            // (a few seconds: not a counted step, which would show a converting stretch of its own)
+            crate::progress::step("old passing loops");
+            if self.lay_old_group(&group) {
+                laid += group.len();
             }
         }
-        if !loop_pieces.is_empty() {
-            let nodes: Vec<u32> = loop_pieces.iter().filter(|&&e| self.net.edge_ok(e)).flat_map(|&e| [self.net.edge_a[e as usize], self.net.edge_b[e as usize]]).collect();
-            let link_ops = loop_link_ops(&self.net, &nodes, &laid_parts);
-            if !link_ops.is_empty() {
-                let _ = self.apply_rerouted(Op::Batch(link_ops), true);
+        self.net.ends_state = ends;
+        for (l, r) in rates {
+            if self.net.line_ok(l) {
+                self.net.line_tph[l as usize] = r;
             }
         }
         laid
+    }
+
+    /// One of `lay_old_loops`' groups laid with an edit's follow-ups (`apply_rerouted`: the anchors onto both tracks, the
+    /// lines onto the track running their way, their returns routed again). Put back as it was, and false, where it is
+    /// refused or leaves a line that ran unable to.
+    fn lay_old_group(&mut self, group: &[LoopPlan]) -> bool {
+        // (every piece at the stations, not only those widened: a line on the double side can turn at one)
+        let mut at: Vec<u32> = group.iter().flat_map(|p| loop_stations(&self.net, p.edge)).flat_map(|n| station_pieces(&self.net, n)).collect();
+        at.sort_unstable();
+        at.dedup();
+        let mut ran: Vec<u32> = at.iter().flat_map(|&e| self.net.lines_on_edge(e).iter().copied()).collect();
+        ran.sort_unstable();
+        ran.dedup();
+        ran.retain(|&l| self.net.line_ok(l) && self.net.check_line(l).is_ok());
+        // a station not built yet on built track gets its second track in the blueprint, paid with the station
+        let (splits, edges, fresh) = self.loop_edit(group, &|net, part| loop_stations(net, part).iter().all(|&n| net.station_built(n)));
+        let mut undo = vec![];
+        let mut ok = !edges.is_empty();
+        for ops in [splits, edges] {
+            if ok && !ops.is_empty() {
+                match self.apply_rerouted(Op::Batch(ops), true) {
+                    Ok((inv, _, _)) => undo.push(inv),
+                    Err(_) => ok = false,
+                }
+            }
+        }
+        if ok && ran.iter().all(|&l| self.net.check_line(l).is_ok()) {
+            return true;
+        }
+        for inv in undo.into_iter().rev() {
+            let _ = self.apply_rerouted(inv, false);
+        }
+        fresh.0.iter().for_each(|&n| self.net.release_node(n));
+        fresh.1.iter().for_each(|&e| self.net.release_edge(e));
+        false
     }
 }

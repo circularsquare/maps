@@ -1,9 +1,10 @@
 //! T-195: the trip explorer's query. One trip between two points, as the commute model sees it in
 //! one solved period: the two places' subzones, the walk share, the drive, the rail logsum over
 //! access and egress stations, the logit between them, and the routes the rail riders take
-//! through the period's strategies. Every number is the model's own: the choice is computed with
-//! the same expressions and in the same order as `kernel::mode_choice` (so the same f32 results),
-//! on the period's own graph (its last crowding round's costs), and the routes are walked through
+//! through the period's strategies. Every number is the model's own: the choice is
+//! `kernel::in_zone_choice`, on the period's own graph (its last crowding round's costs) and with
+//! the ferry fans' share in its chances (an ordinary rider's cost of rail is the one shown), and
+//! the routes, an ordinary rider's too, are walked through
 //! the same strategies `kernel::assign` loads. Nothing here changes any state: a query between
 //! solves, like the demand views' (SPEC 4.4, docs/demand.md "The trip explorer").
 //!
@@ -51,12 +52,8 @@ pub const WALK_FURTHER: u32 = 5;
 pub const RIDE_TOO_SHORT: u8 = 0;
 pub const RIDE_TRIED: u8 = 1;
 pub const RIDE_NONE: u8 = 2;
-const fn ride_state(by_ride: bool, has_rides: bool) -> u8 {
-    if by_ride { RIDE_TRIED } else if has_rides { RIDE_TOO_SHORT } else { RIDE_NONE }
-}
 
-/// The model's choice for one (origin subzone, destination subzone) pair in a period, computed as
-/// `kernel::mode_choice` computes it.
+/// The model's choice for one (origin subzone, destination subzone) pair in a period.
 pub(crate) struct PairChoice {
     /// Walking's share of all trips (T-558: walking the whole way by the two zones' distance).
     pub pw: f32,
@@ -68,14 +65,14 @@ pub(crate) struct PairChoice {
     pub park: f32,
     /// The drive's whole cost at that mean, perceived minutes.
     pub road: f32,
-    /// `RAIL_OFFERED`, `WALKS_TOO_LONG` or `NO_ROUTE`.
+    /// `RAIL_OFFERED`, `WALKS_TOO_LONG`, `NO_ROUTE` or `WALK_FURTHER`.
     pub why: u32,
     /// The cheapest perceived walk at each end (the logsum's offsets).
     pub m_u: f32,
     pub m_v: f32,
     /// The home end's drive to a station (T-910): `RIDE_TOO_SHORT`, `RIDE_TRIED` or `RIDE_NONE`.
     pub ride: u8,
-    /// The rail cost the logsum over station pairs gives (perceived minutes).
+    /// The rail cost the logsum over station pairs gives an ordinary rider (perceived minutes).
     pub rail: f32,
     /// Utility of rail against a driver who parks free, and rail's share of all trips
     /// (`Params::car_choice`).
@@ -87,7 +84,7 @@ pub(crate) struct PairChoice {
     #[cfg_attr(not(test), allow(dead_code))]
     pub walk_lost: f32,
     /// (access entry, egress entry, share of the trip's rail riders) over every station pair
-    /// (`Subzones::acc_st` entries).
+    /// (`Subzones::acc_st` entries); none where the walks are too long.
     pub pairs: Vec<(usize, usize, f32)>,
     /// T-2214: the two ends are on two land parts: no car and no walk, the rest no way serves.
     pub apart: bool,
@@ -105,278 +102,131 @@ fn walk_cost(api: &DemandApi, i: usize, j: usize) -> f32 {
     api.gr.walk_cost_pair(&api.z, i, j)
 }
 
-/// The quickest of a trip's station pairs (access entries `ru` of `u`, egress entries `rv` of `v`)
-/// in real minutes, as the walking rule counts them (T-2265); infinite with none routed.
-fn quickest_min(sz: &Subzones, p: &Params, sk: &Skims, u: usize, v: usize, ru: std::ops::Range<usize>, rv: std::ops::Range<usize>) -> f32 {
-    let s = sk.s;
-    if sk.walk.len() != s * s {
-        return f32::INFINITY;
-    }
+/// The quickest of a trip's station pairs in real minutes, as the walking rule counts them (T-2265);
+/// infinite with none routed.
+fn quickest_min(c: &ChoiceIn) -> f32 {
     let mut best = f32::INFINITY;
-    for ka in ru {
-        let a = sz.acc_st[ka] as usize;
-        for kb in rv.clone() {
-            let t = sz.acc_st[kb] as usize;
-            let w = sk.walk[a * s + t];
-            if a != t && w != u16::MAX && sk.r[a * s + t].is_finite() {
-                best = best.min(walked(sz, p, u, ka) + w as f32 + walked(sz, p, v, kb));
+    for (&a, &x) in c.start.st.iter().zip(c.start.walk) {
+        for (&t, &y) in c.end.st.iter().zip(c.end.walk) {
+            let at = a as usize * c.sk.s + t as usize;
+            let w = c.sk.walk[at];
+            if a != t && w != u16::MAX && c.sk.r[at].is_finite() {
+                best = best.min(x + w as f32 + y);
             }
         }
     }
-    best / p.walk_eq_m(1.0)
+    best / c.p.walk_eq_m(1.0)
 }
 
-/// The choice for subzones `u` (home) and `v` (work) with period parameters `p` and strategies
-/// `sk` (searched at least towards `v`'s egress stations). Same expressions, same order, same
-/// f32 results as `kernel::mode_choice`'s pair loop.
-pub(crate) fn pair_choice(api: &DemandApi, sz: &Subzones, p: &Params, sk: &Skims, u: usize, v: usize) -> PairChoice {
-    let z = &api.z;
-    let s = sk.s;
+/// What a commute and an outing differ in, for `choice`.
+struct Trip<'a> {
+    /// metres the drive is priced over
+    d: f32,
+    /// the squared distance the band is picked by (T-710)
+    band_d2: f32,
+    /// whether it is long enough to drive to a station (T-371)
+    long: bool,
+    /// walking the whole way: metres for the walking rule, perceived cost, and its share with no rail
+    walk_on: f32,
+    walk_cost: f32,
+    no_rail: f32,
+    /// the purpose's weight on the car (T-3624)
+    car_mul: f32,
+    /// as `ChoiceIn` has them
+    fans: Option<&'a FanCosts>,
+    fan_share: f32,
+    fans_as_all: bool,
+}
+
+/// The choice for subzones `u` (home) and `v` (work) with period parameters `p`, strategies `sk`
+/// (searched at least towards `v`'s egress stations) and the ferry fans' costs, as
+/// `kernel::mode_choice` makes it eight pairs at a time.
+pub(crate) fn pair_choice(api: &DemandApi, sz: &Subzones, p: &Params, sk: &Skims, fans: Option<&FanCosts>, u: usize, v: usize) -> PairChoice {
+    let (z, gr) = (&api.z, &api.gr);
     let (i, j) = (sz.zone[u] as usize, sz.zone[v] as usize);
-    // T-710: the zone pair's distance band, as `mode_choice` takes it
-    let (th, off) = p.band(p.band_of_d2(z.d2_m(i, j)));
-    let ends = |r: std::ops::Range<usize>| {
-        let m = sz.acc_w[r.clone()].iter().cloned().fold(f32::INFINITY, f32::min);
-        (r, m)
-    };
-    // T-371: a long commute's home end walks or rides
-    let by_ride = !sz.ride(u).is_empty() && ride_offered(z, p, i, j);
-    let (ru, m_u) = ends(if by_ride { sz.acc_off[u] as usize..sz.acc_off[u + 1] as usize } else { sz.walk(u) });
-    let (rv, m_v) = ends(sz.walk(v));
-    let acc_e = |k: usize, m: f32| fast_exp(-th * (sz.acc_w[k] - m));
-    // `station_exp`: exp(-theta (r - offset)), 0 where there is no route and on the diagonal
-    let er = |a: usize, t: usize| {
-        let r = sk.r[a * s + t];
-        if a == t || !r.is_finite() { 0.0 } else { fast_exp(-th * (r - off)) }
-    };
-    // the origin's row of the logsum, at the destination's egress stations only
-    let mut ssum = 0.0f32;
-    let mut pairs = Vec::with_capacity(ru.len() * rv.len());
-    for kt in rv.clone() {
-        let t = sz.acc_st[kt] as usize;
-        let mut a_row = 0.0f32;
-        for ka in ru.clone() {
-            a_row += acc_e(ka, m_u) * er(sz.acc_st[ka] as usize, t);
-        }
-        let eg = acc_e(kt, m_v);
-        ssum += a_row * eg;
-        for ka in ru.clone() {
-            pairs.push((ka, kt, acc_e(ka, m_u) * er(sz.acc_st[ka] as usize, t) * eg));
-        }
-    }
     let d = ((sz.cx[u] - sz.cx[v]).powi(2) + (sz.cy[u] - sz.cy[v]).powi(2)).sqrt();
-    // T-2214: between two land parts no car and no walk; the drive priced is the bridge that is not
-    // there (straight x `road_detour`), rail's bound
-    let apart = sz.apart(u, v);
-    let df = if apart { p.road_detour } else { p.drive_factor(i, j) };
-    // T-1059: the station pairs taking longer than walking there are no option
-    let routed = ssum >= 1e-30;
-    // T-3888: every pair, for the walk tier, whom the rule refuses none
-    let (ssum_all, pairs_all) = (ssum, pairs.clone());
-    let direct = d * api.gr.walk_factor(i, j);
-    if p.walk_rule_at(direct) && sk.walk.len() == s * s && !apart {
-        let acc: Vec<(u32, f32, f32, u32)> = ru.clone().map(|k| (sz.acc_st[k], acc_e(k, m_u), walked(sz, p, u, k), k as u32)).collect();
-        let eg: Vec<(u32, f32, f32, u32)> = rv.clone().map(|k| (sz.acc_st[k], acc_e(k, m_v), sz.acc_d[k], k as u32)).collect();
-        let kept = walk_kept(&acc, &eg, er, &sk.walk, s, direct);
-        if kept < 1.0 {
-            ssum *= kept;
-            for e in pairs.iter_mut() {
-                let (a, t) = (sz.acc_st[e.0] as usize, sz.acc_st[e.1] as usize);
-                if !walk_ok(walked(sz, p, u, e.0), sk.walk[a * s + t], sz.acc_d[e.1], direct) {
-                    e.2 = 0.0;
-                }
-            }
-        }
-    }
-    let drive_min = p.drive_min_f(d, df, p.place_min_per_km(zone_density(z, i)), p.place_min_per_km(zone_density(z, j)));
-    let (fixed, paid, free) = p.park_parts(z, j);
-    let rk = d * 0.001 * df;
-    let car = p.car_drive(drive_min, rk);
-    // T-854: and parking at the home end
-    let road_free = car + fixed + sz.home_park[u];
-    let park = fixed + (1.0 - free) * paid + sz.home_park[u];
-    let road = car + park;
-    let cw = if apart { NO_WALK } else { walk_cost(api, i, j) };
-    let b_u = if by_ride { sz.bound_min(p, u) } else { m_u };
-    let why = if m_v > p.pair_walk_max - b_u {
-        WALKS_TOO_LONG
-    } else if !routed {
-        NO_ROUTE
-    } else if ssum < 1e-30 {
-        WALK_FURTHER
-    } else {
-        RAIL_OFFERED
-    };
-    let bt = p.mode_beta(road_free);
-    let uw = bt * (road_free - cw) + p.asc_walk();
-    // T-3888: the walk tier rides where the rule refuses every pair too (`Params::tier_choice`)
-    let t = if apart || ssum_all < 1e-30 || why == WALKS_TOO_LONG { 0.0 } else { p.tier_at(cw) };
-    let rail_all = m_u + m_v + p.fare_min - fast_ln(ssum_all) / th + off;
-    let (rail, util, r_car, r_main) = if why == RAIL_OFFERED || t > 0.0 {
-        // (where the rule keeps no pair, the cost shown is the tier's)
-        let kept = why == RAIL_OFFERED;
-        let rail = if kept { m_u + m_v + p.fare_min - fast_ln(ssum) / th + off } else { rail_all };
-        let util = bt * (road_free - rail) + p.asc_rail;
-        if apart {
-            let r = p.bound_share(rail, road_free, paid, free);
-            (rail, util, r, r)
-        } else {
-            let m = if kept { p.car_choice(util, uw, bt, paid, free, rail, road_free) } else { 0.0 };
-            (rail, util, p.tier_choice(t, kept, util, uw, bt, paid, free, rail, rail_all, road_free), if t > 0.0 { (1.0 - t) * m } else { m })
-        }
-    } else {
-        (f32::INFINITY, f32::NEG_INFINITY, 0.0, 0.0)
-    };
+    let walk_cost = if sz.apart(u, v) { NO_WALK } else { walk_cost(api, i, j) };
     // the zone pair's walking with no rail, of which rail takes its share (`mode_choice`)
-    let w_none = if cw < NO_WALK { api.nr.split(&api.gr, p, i, j, (api.gr.base(z, i) + api.gr.key(z, j)) as usize) } else { 0.0 };
-    let r = r_car;
-    // each station pair's share of the rail riders: the rest's on the pairs kept, the tier's on all
-    let r_tier = r - r_main;
-    let pairs: Vec<(usize, usize, f32)> = pairs
-        .into_iter()
-        .zip(&pairs_all)
-        .map(|((a, tt, w), &(_, _, wa))| {
-            let mut f = match (why == RAIL_OFFERED, r > 0.0) {
-                (true, true) => r_main / r * (w / ssum),
-                (true, false) => w / ssum,
-                _ => 0.0,
-            };
-            if r_tier > 0.0 {
-                f += r_tier / r * (wa / ssum_all);
-            }
-            (a, tt, f)
-        })
-        .collect();
-    let walk_lost = r * w_none;
-    let pw = w_none - walk_lost;
-    let ride = ride_state(by_ride, !sz.ride(u).is_empty());
-    let quick = quickest_min(sz, p, sk, u, v, ru, rv);
-    PairChoice { pw, d_m: d, drive_min, park, road, why, m_u, m_v, ride, rail, util, r, quick, walk_lost, pairs, apart }
+    let no_rail = if walk_cost < NO_WALK { api.nr.split(gr, p, i, j, (gr.base(z, i) + gr.key(z, j)) as usize) } else { 0.0 };
+    let t = Trip { d, band_d2: z.d2_m(i, j), long: ride_offered(z, p, i, j), walk_on: d * gr.walk_factor(i, j), walk_cost, no_rail, car_mul: 1.0, fans, fan_share: super::purpose::WORK_ROW.fan_share, fans_as_all: true };
+    choice(api, sz, p, sk, u, v, &t)
 }
 
 /// The everyday layer's choice (T-586, T-201) for purpose inputs `ev`, home subzone `u` and
-/// activity subzone `v`, outward: the same expressions and order as `EverydayApi::pass`, on the
-/// subzone pair's mean distance (the cells' when no sample joins them), with the cells' own walk
-/// share, of which rail takes its share as the views have it. With `cells` (`cell_subzones`), the
-/// two cells' own distance and walk factor.
-pub(crate) fn everyday_choice(ev: &TripInputs, sz: &Subzones, sk: &Skims, u: usize, v: usize, cells_m: f32, cells: bool) -> PairChoice {
-    let api = ev.engine;
-    let p = ev.p;
+/// activity subzone `v`, outward, with period parameters `p`: on the subzone pair's mean distance
+/// (the cells' when no sample joins them), as `EverydayApi::pass`, with the cells' own walk share,
+/// of which rail takes its share as the views have it. With `cells` (`cell_subzones`), the two
+/// cells' own distance and walk factor.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn everyday_choice(ev: &TripInputs, sz: &Subzones, p: &Params, sk: &Skims, fans: Option<&FanCosts>, u: usize, v: usize, cells_m: f32, cells: bool) -> PairChoice {
+    let (d, walk_factor) = if cells { (cells_m, ev.walk_factor_cells) } else { (ev.pair.map_or(cells_m, |x| x.0), ev.walk_factor) };
+    let walk_on = d * walk_factor;
+    let t = Trip { d, band_d2: d * d, long: d >= p.ride_min_km * 1000.0, walk_on, walk_cost: p.walk_trip_cost(walk_on / 1000.0), no_rail: ev.no_rail, car_mul: ev.car_mul, fans, fan_share: ev.fan_share, fans_as_all: false };
+    choice(ev.engine, sz, p, sk, u, v, &t)
+}
+
+fn choice(api: &DemandApi, sz: &Subzones, p: &Params, sk: &Skims, u: usize, v: usize, t: &Trip) -> PairChoice {
     let z = &api.z;
-    let s = sk.s;
     let (i, j) = (sz.zone[u] as usize, sz.zone[v] as usize);
-    let distance = if cells { cells_m } else { ev.pair.map_or(cells_m, |x| x.0) };
-    let walk_factor = if cells { ev.walk_factor_cells } else { ev.walk_factor };
-    // T-710: the pair's distance band, as the everyday pass takes it
-    let (th, off) = p.band(p.band_of_d2(distance * distance));
-    let ends = |r: std::ops::Range<usize>| {
-        let m = sz.acc_w[r.clone()].iter().cloned().fold(f32::INFINITY, f32::min);
-        (r, m)
+    let band = p.band(p.band_of_d2(t.band_d2));
+    let ride = if sz.ride(u).is_empty() { RIDE_NONE } else if t.long { RIDE_TRIED } else { RIDE_TOO_SHORT };
+    let by_ride = ride == RIDE_TRIED;
+    let ru = if by_ride { sz.acc_off[u] as usize..sz.acc_off[u + 1] as usize } else { sz.walk(u) };
+    let rv = sz.walk(v);
+    let ways = |x: usize, r: &std::ops::Range<usize>| {
+        let m = sz.acc_w[r.clone()].iter().copied().fold(f32::INFINITY, f32::min);
+        let w: Vec<f32> = r.clone().map(|k| fast_exp(-band.0 * (sz.acc_w[k] - m))).collect();
+        let walk: Vec<f32> = r.clone().map(|k| walked(sz, p, x, k)).collect();
+        (m, w, walk)
     };
-    let by_ride = distance >= p.ride_min_km * 1000.0 && !sz.ride(u).is_empty();
-    let (ru, m_u) = ends(if by_ride { sz.acc_off[u] as usize..sz.acc_off[u + 1] as usize } else { sz.walk(u) });
-    let (rv, m_v) = ends(sz.walk(v));
-    let acc_e = |k: usize, m: f32| fast_exp(-th * (sz.acc_w[k] - m));
-    let er = |a: usize, t: usize| {
-        let r = sk.r[a * s + t];
-        if a == t || !r.is_finite() { 0.0 } else { fast_exp(-th * (r - off)) }
-    };
-    // T-1059: station pairs taking longer than walking there are no option, as the pass has it
-    let walk_on = distance * walk_factor;
-    // T-2214: on two land parts, as the pass has it
+    let ((m_u, w_u, walk_u), (m_v, w_v, walk_v)) = (ways(u, &ru), ways(v, &rv));
+    // T-2214: between two land parts no car and no walk; the drive priced is the bridge that is not
+    // there (straight x `road_detour`), rail's bound
     let apart = sz.apart(u, v);
-    let rule = p.walk_rule_at(walk_on) && sk.walk.len() == s * s && !apart;
-    let keep = |ka: usize, kb: usize| !rule || walk_ok(walked(sz, p, u, ka), sk.walk[sz.acc_st[ka] as usize * s + sz.acc_st[kb] as usize], walked(sz, p, v, kb), walk_on);
-    let logsum = |a: &std::ops::Range<usize>, ma: f32, out: &mut Vec<(usize, usize, f32)>| {
-        let w = |ka: usize, kb: usize| acc_e(ka, ma) * acc_e(kb, m_v) * er(sz.acc_st[ka] as usize, sz.acc_st[kb] as usize);
-        let at = out.len();
-        let mut all = 0.0f32;
-        for ka in a.clone() {
-            for kb in rv.clone() {
-                let c = w(ka, kb);
-                all += c;
-                out.push((ka, kb, c));
-            }
-        }
-        // T-2307: a sliver refused is let be, as the pass has it (`WALK_SLIVER`)
-        let (mut sum, mut bad) = (0.0f32, 0.0f32);
-        for e in &mut out[at..] {
-            if keep(e.0, e.1) {
-                sum += e.2;
-            } else {
-                bad += e.2;
-                e.2 = 0.0;
-            }
-        }
-        if bad <= WALK_SLIVER * all {
-            for e in &mut out[at..] {
-                e.2 = w(e.0, e.1);
-            }
-            sum = all;
-        }
-        (sum, all)
-    };
-    let mut pairs = Vec::with_capacity(ru.len() * rv.len());
-    let (sum, all) = logsum(&ru, m_u, &mut pairs);
-    let density = |k: usize| p.place_min_per_km(zone_density(z, k));
     let f = if apart { p.road_detour } else { p.drive_factor(i, j) };
-    let drive_min = p.drive_min_f(distance, f, density(i), density(j));
+    let drive_min = p.drive_min_f(t.d, f, p.place_min_per_km(zone_density(z, i)), p.place_min_per_km(zone_density(z, j)));
+    let car = p.car_drive(drive_min, t.d * 0.001 * f);
     let (fixed, paid, free) = p.park_parts(z, j);
-    let car = p.car_drive(drive_min, distance * 0.001 * f);
-    let road_free = car + fixed + sz.home_park[u];
+    // T-854: and parking at the home end
     let park = fixed + (1.0 - free) * paid + sz.home_park[u];
-    // T-3624: the purpose's weight on the car, as the pass has it (`park` stays the parking alone)
-    let cm = ev.car_mul;
-    let (road_free, paid) = (road_free * cm, paid * cm);
-    let road = (car + park) * cm;
-    let cw = p.walk_trip_cost(walk_on / 1000.0);
+    let c = ChoiceIn {
+        p,
+        sk,
+        band,
+        start: ChoiceEnd { st: &sz.acc_st[ru.clone()], w: &w_u, min: m_u, walk: &walk_u, most: f32::INFINITY },
+        end: ChoiceEnd { st: &sz.acc_st[rv.clone()], w: &w_v, min: m_v, walk: &walk_v, most: f32::INFINITY },
+        walk_on: t.walk_on,
+        walk_cost: t.walk_cost,
+        apart,
+        road: (car + fixed + sz.home_park[u]) * t.car_mul,
+        paid: paid * t.car_mul,
+        free,
+        fans: t.fans,
+        fan_share: t.fan_share,
+        fans_as_all: t.fans_as_all,
+    };
+    let mut pc = PairChoice { pw: t.no_rail, d_m: t.d, drive_min, park, road: (car + park) * t.car_mul, why: WALKS_TOO_LONG, m_u, m_v, ride, rail: f32::INFINITY, util: f32::NEG_INFINITY, r: 0.0, quick: quickest_min(&c), walk_lost: 0.0, pairs: vec![], apart };
     let b_u = if by_ride { sz.bound_min(p, u) } else { m_u };
-    let why = if b_u + m_v > p.pair_walk_max {
-        WALKS_TOO_LONG
-    } else if all < 1e-30 {
+    if b_u + m_v > p.pair_walk_max {
+        return pc;
+    }
+    let mut buf = ChoiceBuf::default();
+    let out = in_zone_choice(&c, &mut buf);
+    pc.why = if out.all < 1e-30 {
         NO_ROUTE
-    } else if sum < 1e-30 {
+    } else if !out.kept {
         WALK_FURTHER
     } else {
         RAIL_OFFERED
     };
-    let (mut rail, mut util, mut r) = (f32::INFINITY, f32::NEG_INFINITY, 0.0f32);
-    let w_none = ev.no_rail;
-    // T-3888: the walk tier rides where the rule keeps no pair too, on every pair, as the pass has it
-    let t = if apart || all < 1e-30 || why == WALKS_TOO_LONG { 0.0 } else { p.tier_at(cw) };
-    let kept = why == RAIL_OFFERED;
-    let mut r_t = 0.0f32;
-    if kept || t > 0.0 {
-        let rail_k = if kept { m_u + m_v + p.fare_min - fast_ln(sum) / th + off } else { f32::INFINITY };
-        let rail_all = if t > 0.0 { m_u + m_v + p.fare_min - fast_ln(all) / th + off } else { rail_k };
-        let bt = p.mode_beta(road_free);
-        let uw = bt * (road_free - cw) + p.asc_walk();
-        let u_k = bt * (road_free - rail_k) + p.asc_rail;
-        r = if apart { p.bound_share(rail_k, road_free, paid, free) } else { p.tier_choice(t, kept, u_k, uw, bt, paid, free, rail_k, rail_all, road_free) };
-        if t > 0.0 {
-            r_t = t * p.ratio_mix(rail_all, road_free, paid, free);
-        }
-        // (where the rule keeps no pair, the cost shown is the tier's)
-        rail = if kept { rail_k } else { rail_all };
-        util = bt * (road_free - rail) + p.asc_rail;
-    }
-    // each station pair's share of the trip's rail riders: the rest's on the pairs kept, the tier's
-    // on every pair
-    let w_all = |ka: usize, kb: usize| acc_e(ka, m_u) * acc_e(kb, m_v) * er(sz.acc_st[ka] as usize, sz.acc_st[kb] as usize);
-    for e in pairs.iter_mut() {
-        let main = if !kept {
-            0.0
-        } else if r > 0.0 && r_t > 0.0 {
-            (r - r_t) / r * (e.2 * (1.0 / sum))
-        } else {
-            e.2 * (1.0 / sum)
-        };
-        e.2 = main + if r_t > 0.0 { r_t / r * (w_all(e.0, e.1) / all) } else { 0.0 };
-    }
-    let walk_lost = r * w_none;
-    let ride = ride_state(by_ride, !sz.ride(u).is_empty());
-    let quick = quickest_min(sz, p, sk, u, v, ru, rv);
-    PairChoice { pw: w_none - walk_lost, d_m: distance, drive_min, park, road, why, m_u, m_v, ride, rail, util, r, quick, walk_lost, pairs, apart }
+    // (where the rule keeps no pair, the cost shown is the walk tier's)
+    pc.rail = if out.kept { out.rail } else { out.rail_all };
+    pc.util = p.mode_beta(c.road) * (c.road - pc.rail) + p.asc_rail;
+    pc.r = out.pr;
+    pc.walk_lost = out.pr * t.no_rail;
+    pc.pw = t.no_rail - pc.walk_lost;
+    pc.pairs = ru.enumerate().flat_map(|(a, ka)| rv.clone().enumerate().map(move |(b, kb)| (a, ka, b, kb))).map(|(a, ka, b, kb)| (ka, kb, out.pair_share(&c, &buf, a, b))).collect();
+    pc
 }
 
 /// One leg of a route: a ride (kind 1) from boarding to alighting route node, or a walk between
@@ -495,6 +345,19 @@ pub(crate) fn routes(g: &Graph, sk: &Skims, p: &Params, a: usize, t: usize, min_
             let m = at * mb;
             for l in legs.iter_mut() {
                 l.base_mul = m;
+            }
+        }
+    }
+    if g.fare_curve.limit.is_some() {
+        for (_, legs) in &mut out {
+            let Some(first) = legs.first() else { continue };
+            let rides = legs.iter().filter(|l| l.kind == 1);
+            let km = rides.clone().map(|l| l.km).sum();
+            let rest = rides.map(|l| l.fare).sum();
+            let factor = g.fare_curve.held(g.fare_curve.base * first.base_mul, rest, km);
+            for l in legs {
+                l.base_mul *= factor;
+                l.fare *= factor;
             }
         }
     }
@@ -801,8 +664,17 @@ impl DemandApi {
         // T-720: the trip is the two cells' own; the subzones' answer is what the views count
         let cz = self.cell_subzones(p, o, u, d, v);
         // strategies towards the destination's egress stations only (each search is independent,
-        // so they are the model's, T-119)
+        // so they are the model's, T-119), and for the ferry fans towards the ports
+        let (ferry, searched) = match m {
+            Model::Commute => (&self.ferry[..], &self.want),
+            Model::Everyday(ev) => (ev.ferry, &ev.searched),
+        };
         let mut want = vec![false; g.n_st];
+        for (&l, &st) in g.rn_line.iter().zip(&g.rn_station) {
+            if ferry.get(l as usize).copied().unwrap_or(false) {
+                want[st as usize] = true;
+            }
+        }
         for k in grouped.walk(v) {
             want[grouped.acc_st[k] as usize] = true;
         }
@@ -811,11 +683,15 @@ impl DemandApi {
         }
         let sk = skims_for(g, p, &want);
         let cells_m = h[6] as f32;
-        let choose = |zs: &Subzones, a: usize, b: usize, cells: bool| match m {
-            Model::Commute => pair_choice(self, zs, p, &sk, a, b),
-            Model::Everyday(ev) => everyday_choice(ev, zs, &sk, a, b, cells_m, cells),
+        let fans = match m {
+            Model::Commute => CommuteFans::new(g, p, &sk, ferry, |x| searched[x]).map(|c| c.fc),
+            Model::Everyday(_) => FanCosts::new(g, p, &sk, ferry, |x| searched[x]),
         };
-        let gc = choose(grouped, u, v, false);
+        let choose = |zs: &Subzones, p: &Params, a: usize, b: usize, cells: bool| match m {
+            Model::Commute => pair_choice(self, zs, p, &sk, fans.as_ref(), a, b),
+            Model::Everyday(ev) => everyday_choice(ev, zs, p, &sk, fans.as_ref(), a, b, cells_m, cells),
+        };
+        let gc = choose(grouped, p, u, v, false);
         h[37] = gc.pw as f64;
         h[38] = gc.r as f64;
         h[39] = if gc.apart { 0.0 } else { (1.0 - gc.pw - gc.r).max(0.0) as f64 };
@@ -823,7 +699,7 @@ impl DemandApi {
         // the rides the two cells take are the home subzone's, its parking at home included
         let ride_home_park = grouped.home_park[u];
         let (sz, u, v) = (&cz, 0, 1);
-        let pc = choose(sz, u, v, true);
+        let pc = choose(sz, p, u, v, true);
         let rail = pc.r;
         h[7] = pc.d_m as f64;
         h[8] = pc.pw as f64;
@@ -854,10 +730,7 @@ impl DemandApi {
         // take is read with the limits on walks lifted, the trip's own chances left as they are
         let lifted = matches!(pc.why, WALKS_TOO_LONG | WALK_FURTHER).then(|| {
             let pf = Params { pair_walk_max: f32::INFINITY, walk_rule: 0.0, ..p.clone() };
-            match m {
-                Model::Commute => pair_choice(self, sz, &pf, &sk, u, v),
-                Model::Everyday(ev) => everyday_choice(&TripInputs { p: &pf, ..**ev }, sz, &sk, u, v, cells_m, true),
-            }
+            choose(sz, &pf, u, v, true)
         });
         let pc = match lifted {
             Some(c) if c.why == RAIL_OFFERED => {

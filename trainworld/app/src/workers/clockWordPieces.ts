@@ -50,10 +50,10 @@ export function pieceWordBefore(api: TrackApi, op: EditOp, _posted: Posted): unk
 
 export function pieceWord(api: TrackApi, op: EditOp, _answer: Applied, posted: Pick<Posted, "posts" | "edges">, before?: unknown): Partial<EditWord> | undefined {
   const known = syncKnown(posted);
-  if (op.op === "oneWay" || op.op === "oneWays") {
+  if (op.op === "oneWays") {
     // (the page has the end nodes from its guess; a double track's way is 0, which draws nothing)
     const edges: NonNullable<EditWord["edges"]> = [];
-    for (const id of op.op === "oneWay" ? [op.edge] : op.edges) edges.push({ edge: id, oneWay: api.edge_way(id) as 0 | 1 | 2 });
+    for (const id of op.edges) edges.push({ edge: id, oneWay: api.edge_way(id) as 0 | 1 | 2 });
     return { edges };
   }
   if (op.op === "edgesKind") {

@@ -25,7 +25,7 @@ const { NetworkRenderer, pick, trackAt, discAt, startClock, CapacityMarkers, sel
   export { HOME_ANCHOR, toLngLat } from '@app/src/map/geo.ts';`);
 startClock(0).setRunning(false);
 const F = a => new Float32Array(a);
-const strokes = (ys, colours, edges = colours) => ({ count: ys.length, seg: F(ys.flatMap(y => [-30, y, 30, y])), colour: new Uint32Array(colours), edge: new Uint32Array(edges) });
+const strokes = (ys, colours, edges = colours) => ({ count: ys.length, seg: F(ys.flatMap(y => [-30, y, 30, y])), colour: new Uint32Array(colours), edge: new Uint32Array(edges), flags: new Float32Array(ys.length) });
 const n = {
   stations: F([0, 0, 0, 3, 0, 0]), stationIds: ['under', 'over'], stationCount: 2,
   lines: strokes([0, 3], [1, 2]), track: strokes([0, 3], [10, 20]),

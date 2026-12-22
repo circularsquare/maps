@@ -1,6 +1,5 @@
 use super::super::bus::keep::{KeepLink, KeptStop};
-use super::super::frame::FrameKind;
-use super::super::geom::Lv;
+use super::super::geom::{Lv, Pi};
 use super::super::moves::{self, Move, MoveKind};
 use super::super::net::{EdgeData, LineData, NodeData, StationData, ALIGHT_ONLY, BOARD_ONLY};
 use super::*;
@@ -35,14 +34,14 @@ fn t6392_a_saved_stop_in_neither_run_loads_in_run_1() {
 
 /// A small network with a station, an edge and a line, in the world frame.
 fn sample() -> Vec<u8> {
-    let mut net = Network::new_in(FrameKind::Merc, -73.985, 40.758, true);
+    let mut net = Network::new(-73.985, 40.758, true);
     for x in [0.0f64, 1000.0] {
         let n = net.alloc_node();
         net.set_node(n, Some(NodeData { x, y: 0.0, level: Lv::of(0), flying: false })).unwrap();
         net.set_station(n, Some(StationData { platform: 2, name: format!("S{x}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None })).unwrap();
     }
     let e = net.alloc_edge();
-    net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+    net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     let l = net.alloc_line();
     let path = vec![net.entry_for(e, 0)];
     net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None })).unwrap();
@@ -293,4 +292,34 @@ fn t7190_decode_clears_path_and_back_with_gone_entry() {
     assert!(decoded2.line_back[l as usize].is_none(), "back gone entry must clear back");
     assert_eq!(decoded2.line_stops(l), stops.as_slice(), "stops kept");
     assert!(decoded2.line_breaks(l).is_empty(), "{:?}", decoded2.line_breaks(l));
+
+    // T-7288: `pis_in` skips an old save's drawn-through points list and returns only the PIs.
+    let mut net3 = Network::new(-73.985, 40.758, true);
+    let a = net3.alloc_node();
+    net3.set_node(a, Some(NodeData { x: 100.0, y: 200.0, level: Lv::of(0), flying: false })).unwrap();
+    let expected = vec![
+        Pi { x: 350.0, y: 240.0, radius: 300.0, level: Lv::of(0) },
+        Pi { x: 700.0, y: 500.0, radius: 150.0, level: Lv::of(1) },
+    ];
+    let mut w = W(vec![]);
+    w.u(expected.len() as u64);
+    let (mut px, mut py) = (100.0, 200.0);
+    for p in &expected {
+        w.mm(p.x - px);
+        w.mm(p.y - py);
+        (px, py) = (p.x, p.y);
+        w.u((p.radius / QUANT).round() as u64);
+        w.i(p.level.fifths() as i64);
+    }
+    w.u(2);
+    w.mm(150.0);
+    w.mm(25.0);
+    w.i(Lv::of(0).fifths() as i64);
+    w.mm(200.0);
+    w.mm(110.0);
+    w.i(Lv::of(1).fifths() as i64);
+    let mut r = R(&w.0, 0);
+    let got = decode::pis_in(&mut r, &net3, a as usize, true, w.0.len(), true).unwrap();
+    assert_eq!(got, expected);
+    assert_eq!(r.1, w.0.len());
 }

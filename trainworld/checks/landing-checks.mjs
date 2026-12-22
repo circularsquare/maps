@@ -1,17 +1,19 @@
 // Landing checks and the corresponding worker commands for a tree.
 // node trainworld/checks/landing-checks.mjs <tree dir> [--task T-1,T-2]
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pythonExe } from './cores.mjs';
-import { parseDeletes } from './deletes.mjs';
+import { deletionSource, parseDeletes } from './deletes.mjs';
+import { checksTrackRules, TRACK_RULES } from './track-rules.mjs';
 import { saveLoadReason } from './held-saves.mjs';
 import { git } from './lib/tree-files.mjs';
 import { treeFiles } from './overlap.mjs';
 import { maps } from './twpaths.mjs';
 
-const simFile = files => files.find(f => f.startsWith('trainworld/sim/'));
-export const touchesSim = files => Boolean(simFile(files));
+const simFile = f => f.startsWith('trainworld/sim/');
+export const touchesSim = files => files.some(simFile);
 
 export function gateDeletes(dir, tasks) {
   for (const task of tasks) {
@@ -24,16 +26,72 @@ export function gateDeletes(dir, tasks) {
 const py = 'venv/Scripts/python.exe';
 const cargo = 'trainworld/tools/agent_cargo.py';
 const wasm = `${py} ${cargo} wasm`;
+const checkTools = new Set([cargo, 'trainworld/tools/twpaths.py', 'trainworld/tools/progress.py', 'trainworld/tools/win_pin.py']);
+const appFile = f => f.startsWith('trainworld/app/');
+const pipelineFile = f => f.startsWith('trainworld/pipeline/');
 
-export function landingChecks({ dir, files, base = 'master', head, tasks = [], deletes = gateDeletes(dir, tasks) }) {
+export function worldTables(dir) {
+  const r = spawnSync(pythonExe(), ['trainworld/tools/rebuildq.py', 'tables'], {
+    cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 30e3,
+  });
+  return new Set(r.status === 0 ? r.stdout.split(/\r?\n/).filter(Boolean).map(p => 'trainworld/' + p) : []);
+}
+
+// Publication compares the whole sim tree. Rust's pass stamp covers that same tree,
+// while typecheck and pipeline tests read world tables without a stamp.
+export function restarts(paths, own, tables, deletes = false) {
+  const app = own.some(appFile), pipeline = own.some(pipelineFile);
+  const tooling = pipeline || own.some(f => /^trainworld\/(tools|board)\//.test(f));
+  return paths.find(file => {
+    if (own.includes(file) || (deletes && deletionSource(file))) return true;
+    if (file === TRACK_RULES) return checksTrackRules(own);
+    if (simFile(file) || checkTools.has(file) || file === 'trainworld/pipeline/readsave.py') return true;
+    if (file.endsWith('.md') || /^trainworld\/(notes|docs|wiki|changelog)\//.test(file)) return false;
+    if (!file.startsWith('trainworld/')) return !file.includes('/');
+    if (tables.has(file)) return pipeline || (app && appFile(file));
+    if (/^trainworld\/(tools|board|mcp|research)\//.test(file) || (pipelineFile(file) && /\.(py|ps1)$/.test(file))) return tooling;
+    return true;
+  });
+}
+
+// Ruff judges only what the tree changed: the .py files it touched, and only the diagnostics those files did not already
+// have at the merge base (so an old tree is not stopped by errors master fixed since).
+export function ruffOwn(dir, tw, ruff, into) {
+  const root = path.join(dir, 'trainworld');
+  const base = git(dir, 'merge-base', 'HEAD', into);
+  const rels = tw.map(f => f.slice('trainworld/'.length));
+  if (!rels.length) return { ok: true, out: '' };
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
+  const json = (r) => { try { return JSON.parse(r.stdout || '[]'); } catch { return null; } };
+  const r = spawnSync(ruff, ['check', '--output-format', 'json', '--no-cache', ...rels], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+  if (r.error) return { ok: false, out: String(r.error.message) };
+  if (r.status === 0) return { ok: true, out: '' };
+  const now = json(r);
+  if (!now) return { ok: false, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-40).join('\n') };
+  const key = (d) => `${path.relative(root, d.filename).replace(/\\/g, '/')}|${d.code}`;
+  const had = new Map();
+  for (const rel of new Set(now.map((d) => key(d).split('|')[0]))) {
+    let text = null;
+    try { text = execFileSync('git', ['-C', dir, 'show', `${base}:trainworld/${rel}`], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* new file: nothing was there */ }
+    if (text === null) continue;
+    const b = spawnSync(ruff, ['check', '--output-format', 'json', '--no-cache', '--stdin-filename', rel, '-'], { cwd: root, input: text, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+    for (const d of json(b) ?? []) { const k = `${rel}|${d.code}`; had.set(k, (had.get(k) ?? 0) + 1); }
+  }
+  // per file and rule, the first N diagnostics are the old ones; any beyond that the tree added
+  const seen = new Map();
+  const added = now.filter((d) => { const k = key(d); const n = (seen.get(k) ?? 0) + 1; seen.set(k, n); return n > (had.get(k) ?? 0); });
+  if (!added.length) return { ok: true, out: '' };
+  return { ok: false, out: added.slice(0, 40).map((d) => `${key(d).split('|')[0]}:${d.location?.row}:${d.location?.column}: ${d.code} ${d.message}`).join('\n') };
+}
+export function landingChecks({ dir, files, compile = false, base = 'master', head, tasks = [], deletes = gateDeletes(dir, tasks) }) {
   const present = fs.existsSync(dir);
   files ??= present ? treeFiles(dir) : [];
-  const sim = simFile(files);
-  const app = files.find(f => f.startsWith('trainworld/app/'));
+  const sim = files.find(simFile);
+  const app = files.find(appFile);
   const python = files.filter(f => /^trainworld\/(pipeline|tools)\/.*\.py$/.test(f));
   const lint = python.filter(f => fs.existsSync(path.join(dir, f)));
-  const pipeline = python.find(f => f.startsWith('trainworld/pipeline/'));
-  const held = sim && saveLoadReason(dir, head ? base : git(dir, 'merge-base', base, 'HEAD'), head);
+  const pipeline = python.find(pipelineFile);
+  const held = !compile && sim && saveLoadReason(dir, head ? base : git(dir, 'merge-base', base, 'HEAD'), head);
   const gates = ['trainworld/checks/gates.mjs'];
   if (deletes) {
     const rel = path.relative(dir, path.resolve(dir, deletes)).replaceAll('\\', '/');
@@ -45,10 +103,13 @@ export function landingChecks({ dir, files, base = 'master', head, tasks = [], d
   const appDir = path.join(dir, 'trainworld/app');
   const row = (label, when, why, worker, cmd, args, cwd = dir) =>
     ({ label, when, why: why || '', worker, cmd, args, cwd });
+  const gate = row('gates', 'preparing to report', present && 'every landing',
+    [`node ${gates.join(' ')}`], process.execPath, base === 'master' ? gates : [...gates, '--into', base]);
+  const script = path.join(dir, cargo);
+  if (compile) return [gate, row('rust compile', '', sim, [], pythonExe(), [script, 'check'])];
   return [
-    row('gates', 'preparing to report', present && 'every landing',
-      [`node ${gates.join(' ')}`], process.execPath, base === 'master' ? gates : [...gates, '--into', base]),
-    row('rust tests', 'sim/ changed', sim, [`${py} ${rust.join(' ')}`], pythonExe(), [...rust, '--force']),
+    gate,
+    row('rust tests', 'sim/ changed', sim, [`${py} ${rust.join(' ')}`], pythonExe(), [script, ...rust.slice(1), '--force']),
     row('typecheck', 'app/ changed (build WASM first if sim/ also changed)', app,
       [...(sim ? [wasm] : []), 'npm run check --prefix trainworld/app'],
       process.execPath, [path.join(appDir, 'node_modules/typescript/bin/tsc'), '--noEmit'], appDir),

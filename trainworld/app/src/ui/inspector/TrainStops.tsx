@@ -4,7 +4,7 @@
 // lets them off (`alight_shares` in sim/src/track/boarding.rs), so the figures agree with the
 // train's loads: arriving less getting off plus boarding is the load leaving.
 
-import { run0Stretch, runStops } from "../../game/lineRuns";
+import { run0Stretch, runCarry, runStops } from "../../game/lineRuns";
 import type { BoardHour } from "../../game/boarding";
 import { tripLoad } from "../../game/boarding";
 import { clock } from "../../game/clock";
@@ -12,7 +12,7 @@ import { t as tr } from "../../i18n";
 import { duration, exact as count, minutesText } from "../../game/format";
 import { periodAt, PERIODS } from "../../game/periods";
 import type { LineDemand } from "../../game/demand";
-import type { LineInput, LineStats } from "../../game/types";
+import type { LineInput } from "../../game/types";
 import { linesAtMap, stationNames, world } from "../../game/world";
 import { sortLines } from "../../game/placeLineOrder";
 import { profileS } from "../../map/networkEval";
@@ -23,17 +23,6 @@ import { live } from "../../map/live";
 
 /** Stops listed ahead of the train. */
 const AHEAD = 4;
-
-/** Whether run `r` receives riders staying aboard from another run (`fed`) and carries riders past
- * its last stop (`ridesOn`), matching `boarding.rs::line_carry`. */
-export function runCarry(st: LineStats | undefined, n: number, r: number): { fed: boolean; ridesOn: boolean } {
-  const ro = st?.runsOn;
-  if (!ro) return { fed: false, ridesOn: false };
-  const live = st.oneWay ? 1 : 2;
-  const fits = (p: number) => p >= 0 && p < live && st.stopS[p].length === (p === 0 ? n : st.backRun?.length ?? n);
-  const ok = (p: number) => fits(p) && fits(ro[p]);
-  return { ridesOn: ok(r), fed: (ok(0) && ro[0] === r) || (ok(1) && ro[1] === r) };
-}
 
 /** The share of the riders arriving at each stop of run `r` who get off there, in period `p`
  * (travel order): demand's alightings over the riders it has arriving, the day's where none

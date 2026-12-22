@@ -1613,9 +1613,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
     for iso in isos3:
         units = [u for u in st["units"] if u.iso == iso]
         # a country no metro reached, so not in the plan's state (T-788); or one with its own zone
-        # rules, read afresh since the state's units predate gb_units' de facto lines and gaps (T-897)
-        # (T-1191: `plan_units` keeps the state's: Natural Earth's land holds the Great Lakes, which
-        # fill_gaps would hand to Canada's shore units)
+        # rules and no `plan_units`, read afresh (T-897)
         if not units or (iso in ZONE_RULES and not ZONE_RULES[iso].get("plan_units")):
             europe, meta = europe_isos()
             whole = territory_whole(iso)

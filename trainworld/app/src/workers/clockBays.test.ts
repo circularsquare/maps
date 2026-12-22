@@ -6,7 +6,7 @@ for (const count of [1, 2]) {
   const model = {}, versions = new Uint32Array(1);
   const trips = new Float32Array(Array.from({ length: count }, (_, r) => {
     const profile = profileOf(0, r, 0);
-    return [profile, 0, 100, 100, profile, 100, 200, Infinity];
+    return [profile, 0, 100, profile, profile, 100, 200, NaN];
   }).flat());
   for (const base of [0, 3]) {
     const end = (group: number): TerminalEnd => ({ group, kind: 3, p: 120, thru: false, throat: 0, loop: true });

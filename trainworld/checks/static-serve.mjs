@@ -1,7 +1,7 @@
 // Static server with HTTP Range, as the site serves a production build: /assets/ cached for 4 h (T-4768: the preload's
 // copy of a worker script or WASM is the one the workers start from), everything else no-store. Used by
-// tools/perf_bench.mjs and checks/load-invariants.mjs, and alone for startup timing of a scratch production build
-// (checks/startup-timing.mjs): node trainworld/checks/static-serve.mjs <dir> <port>
+// tools/perf_bench.mjs and checks/load-invariants.mjs, and alone to serve a scratch production build:
+// node trainworld/checks/static-serve.mjs <dir> <port>
 // REQLOG=<file>: each request's status and path appended to it (tools/aws/bench.py lists the packs a machine lacked).
 import { createServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';

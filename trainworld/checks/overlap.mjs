@@ -5,7 +5,7 @@
 // and folders are refused at launch; an unknown name or stored bare path counts as the whole file).
 //   node trainworld/checks/overlap.mjs [--json]                       the clashes now (board/watch.py prints them as "clash:")
 //   node trainworld/checks/overlap.mjs launch <tree> [--files a,b#f]  why a new tree may not start (tasks.py launch); exit 1 when refused
-//   node trainworld/checks/overlap.mjs declare --files a,b#f          a plan's file list as --files takes it, as JSON (brief.py's launch line)
+//   node trainworld/checks/overlap.mjs declare --files a,b#f          a plan's file list as --files takes it, as JSON (brief.py)
 //   node trainworld/checks/overlap.mjs unplanned                      non-doc, non-test files/parts each declared board tree changed outside its --files, as JSON
 //   node trainworld/checks/overlap.mjs work <tree>...                 the named trees with work a landing would take, as JSON
 // agent-tree.mjs finish and land refuse up front when the main tree's dirty files meet the landing (mainBlockers).
@@ -230,25 +230,65 @@ function resolveDecl(fns, file, root, cache) {
   return unknown.length ? { parts: null, unknown } : { parts: new Set(fns), unknown: [] };
 }
 
-// A plan's file list as a launch's --files would take it: docs and the changelog dropped, each file once, a code file master
-// doesn't have or that names no functions held whole, and the names master's file never mentions left out: { files, left }. A name
-// it mentions but fileItems doesn't know (a const, a nested function) stays, so the launch counts the whole file.
+// Resolve against the same master snapshot used for function ownership, including files absent from the working tree.
 export function declarable(entries, root = twMaps()) {
-  const byFile = new Map();
-  const left = [];
-  for (const entry of entries) {
-    const { file, fns } = declEntry(entry);
-    if (isDoc(file) || file === CHANGELOG) continue;
-    const text = fns && masterText(root, file);
-    const words = new Set(text?.match(/[\w$]+/g));
-    const gone = text ? fns.filter((n) => n !== 'use' && !words.has(n)) : [];
-    for (const n of gone) left.push(`${file}#${n}`);
-    if (gone.length && gone.length === fns.length) continue;
-    const parts = text ? new Set(fns.filter((n) => !gone.includes(n))) : null;
-    byFile.set(file, byFile.has(file) ? unionParts(byFile.get(file), parts) : parts);
+  const tracked = new Set(), folders = new Set();
+  for (const row of git(root, 'ls-tree', '-rtz', 'master', '--', 'trainworld').split('\0')) {
+    if (!row) continue;
+    const [metadata, file] = row.split('\t');
+    (metadata.includes(' tree ') ? folders : tracked).add(file);
   }
-  const files = [...byFile].map(([file, parts]) => (parts ? [file, ...parts].join('#') : supportsParts(file) ? `${file}#*` : file));
-  return { files, left };
+  const byFile = new Map();
+  const refused = [], bare = [], added = [], left = [], tests = [], files = [];
+  for (const entry of entries) {
+    let { file, fns } = declEntry(entry);
+    if (isDoc(file) || file === CHANGELOG) continue;
+    const short = file.slice('trainworld/'.length);
+    if (!short.includes('/') && !tracked.has(file) && !folders.has(file)) {
+      bare.push(entry);
+      continue;
+    }
+    if (folders.has(file) || !path.posix.extname(file) || /(^|\/)\.\.?(\/|$)|\/\/|:|\/$/.test(file)) {
+      refused.push(entry);
+      continue;
+    }
+    if (!tracked.has(file) && !folders.has(path.posix.dirname(file))) {
+      const matches = [...tracked].filter((p) => p.endsWith('/' + short));
+      if (matches.length !== 1) {
+        refused.push(entry);
+        continue;
+      }
+      file = matches[0];
+    }
+    // A bare repeat in prose adds nothing to an explicit declaration, including #*.
+    const prior = byFile.get(file);
+    if (entry.includes('#')) {
+      const parts = fns && new Set(fns);
+      byFile.set(file, prior === undefined ? parts : unionParts(prior, parts));
+    } else if (!byFile.has(file)) byFile.set(file, undefined);
+  }
+  for (const entry of bare) {
+    const name = path.posix.basename(declEntry(entry).file);
+    if (![...byFile.keys()].some((p) => path.posix.basename(p) === name)) refused.push(entry);
+  }
+  for (const [file, parts] of byFile) {
+    if (isTest(file)) tests.push(file);
+    if (!tracked.has(file)) added.push(file);
+    if (tracked.has(file) && parts) {
+      const fns = [...parts];
+      const text = masterText(root, file);
+      if (text === null) throw new Error('Cannot read master:' + file);
+      const words = new Set(text.match(/[\w$]+/g));
+      const known = fns.filter((n) => n === 'use' || words.has(n));
+      if (known.length) {
+        for (const n of fns) if (!known.includes(n)) left.push(file + '#' + n);
+        files.push([file, ...known].join('#'));
+        continue;
+      }
+    }
+    files.push(supportsParts(file) ? file + '#*' : file);
+  }
+  return { files, left, refused, added, tests };
 }
 
 function ownerPartsFor(o, file, root, cache) {

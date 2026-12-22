@@ -42,13 +42,13 @@ impl Network {
         self.frame = Frame::new(kind, self.origin_lon, self.origin_lat);
     }
 
-    /// An empty network in the legacy equirectangular frame.
+    /// An empty network in the Mercator world frame.
     pub fn new(origin_lon: f64, origin_lat: f64, right_hand: bool) -> Network {
         Network {
             origin_lon,
             origin_lat,
-            frame_kind: FrameKind::Equirect,
-            frame: Frame::new(FrameKind::Equirect, origin_lon, origin_lat),
+            frame_kind: FrameKind::Merc,
+            frame: Frame::new(FrameKind::Merc, origin_lon, origin_lat),
             right_hand,
             node_alive: vec![],
             node_x: vec![],
@@ -76,7 +76,6 @@ impl Network {
             edge_day: vec![],
             edge_off: vec![],
             edge_pis: vec![],
-            edge_thru: vec![],
             edge_kind: vec![],
             edge_sep: vec![],
             edge_recs: vec![],
@@ -168,6 +167,8 @@ impl Network {
             line_daily: vec![],
             placing_rest: false,
             phases_placed: false,
+            line_end_k: vec![],
+            end_k_old: false,
             period_slot: PERIOD_SLOT_3,
             slot_list: slot_list(PERIOD_SLOT_3),
             rows_default: ROWS_MIN as u8,
@@ -217,10 +218,14 @@ impl Network {
             balloons_old: false,
             single_balloons_old: false,
             legacy_old: false,
+            legacy_04: false,
+            station_ways_old: false,
             axes_turned: [0; 2],
             faces_old: false,
             conns_old: false,
             links_old: false,
+            old_side_joins: vec![],
+            split_pair_ends: vec![],
             move_plan: MovePlan::default(),
         }
     }
@@ -478,7 +483,6 @@ impl Network {
         self.edge_day.push(0);
         self.edge_off.push(false);
         self.edge_pis.push(Span::default());
-        self.edge_thru.push(vec![]);
         self.edge_kind.push(TrackKind::Regular);
         self.edge_sep.push(false);
         self.edge_recs.push(Tracks::new(2));
@@ -578,19 +582,8 @@ impl Network {
     pub fn edge_data(&self, e: u32) -> Option<EdgeData> {
         self.edge_ok(e).then(|| {
             let i = e as usize;
-            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_recs[i].clone(), pis: self.pis.get(self.edge_pis[i]).to_vec(), built: self.edge_built[i], off: self.edge_off[i], thru: self.edge_thru[i].clone(), kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i], bundle: self.edge_bundle[i] }
+            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_recs[i].clone(), pis: self.pis.get(self.edge_pis[i]).to_vec(), built: self.edge_built[i], off: self.edge_off[i], kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i], bundle: self.edge_bundle[i] }
         })
-    }
-
-    /// An edge as an edit starts from it. One drawn while the track ran through the clicked
-    /// points (T-079) has those points as its PIs, auto radius, instead of the PIs that were
-    /// fitted through them: its first reshape cuts the corners at its clicks, like any track.
-    pub(crate) fn editable_edge(&self, id: u32) -> Option<EdgeData> {
-        let mut d = self.edge_data(id)?;
-        if !d.thru.is_empty() {
-            d.pis = std::mem::take(&mut d.thru);
-        }
-        Some(d)
     }
 
     /// T-3949: a new bundle's id.

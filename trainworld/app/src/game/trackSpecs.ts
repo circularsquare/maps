@@ -1,0 +1,32 @@
+// Generated from params.rs by app_tables.rs. Update with agent_cargo.py test write_track_specs --ignored.
+
+export const TRACK_SPECS = {
+  regular: { id: 0, name: "regular", family: 0, joinGroup: 0, lowestLevel: -30, vCapKmh: 160, minRadius: 25,
+    priceScale: 1, levelMult: [2.8, 2.4, 2.0, 1.6, 1.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0], terrain: 1, water: 1, upkeep: 1,
+    platform: [60, 400], quoteRows: [2, 1] },
+  highSpeed: { id: 1, name: "highSpeed", family: 0, joinGroup: 0, lowestLevel: -30, vCapKmh: 320, minRadius: 50,
+    priceScale: 1.5, levelMult: [2.7999999999999994, 2.4, 2.0, 1.6000000000000003, 1.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0], terrain: 1, water: 1, upkeep: 1.5,
+    platform: [60, 400], quoteRows: [3, 6] },
+  streetTram: { id: 2, name: "streetTram", family: 1, joinGroup: 0, lowestLevel: -30, vCapKmh: 60, minRadius: 18,
+    priceScale: 1, levelMult: [2.4, 2.0, 1.6, 1.2, 0.6, 0.1, 0.6, 1.1, 1.6, 2.1, 2.6], terrain: 0.25, water: 0.5, upkeep: 0.6,
+    platform: [20, 80], quoteRows: [5, 8] },
+  tram: { id: 3, name: "tram", family: 1, joinGroup: 0, lowestLevel: -30, vCapKmh: 75, minRadius: 18,
+    priceScale: 1, levelMult: [2.4, 2.0, 1.6, 1.2, 0.6, 0.5, 0.6, 1.1, 1.6, 2.1, 2.6], terrain: 0.25, water: 1, upkeep: 1,
+    platform: [20, 80], quoteRows: [4, 7] },
+  busway: { id: 4, name: "busway", family: 2, joinGroup: 1, lowestLevel: -30, vCapKmh: 60, minRadius: 12,
+    priceScale: 1, levelMult: [1.5999999999999999, 1.3333333333333333, 1.0666666666666667, 0.7999999999999999, 0.39999999999999997, 0.3333333333333333, 0.39999999999999997, 0.7333333333333334, 1.0666666666666667, 1.4, 1.7333333333333334], terrain: 0.25, water: 1, upkeep: 1,
+    platform: [20, 80], quoteRows: [9, 9] },
+  monorail: { id: 5, name: "monorail", family: 3, joinGroup: 2, lowestLevel: 0, vCapKmh: 80, minRadius: 30,
+    priceScale: 1, levelMult: [2.0999999999999996, 1.7999999999999998, 1.5, 1.2000000000000002, 0.75, 0.6, 0.75, 1.125, 1.5, 1.875, 2.25], terrain: 0.5, water: 1, upkeep: 1,
+    platform: [40, 120], quoteRows: [10, 13] },
+} as const;
+
+export const BASE_M_PER_KM = 75;
+export const SINGLE_TRACK_COST = 0.6;
+export const STATION_FIXED_M = 50;
+export const STATION_LEVEL_200 = [175.0, 150.0, 125.0, 100.0, 75.0, 25.0, 40.0, 55.0, 70.0, 85.0, 100.0] as const;
+export const SINGLE_STATION_COST = 0.7;
+export const WATER_COST = 2;
+export const WATER_SURCHARGE = 2.5;
+export const TRAM_STOP_UPKEEP = 50;
+export const HAND_STATION_REACH_M = 120;

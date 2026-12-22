@@ -5,7 +5,7 @@
 
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
 import type { TrackApi } from "../wasm/track/sim";
-import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, OLD_FRAME_PREFIX, OLD_MODEL_PREFIX, readStored, writeStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, makeRoom, lastSync, deleteClipsOf, type LoadConverted, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, withRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
 import type { FromClock, ToClock } from "./protocol";
 import { claim, editedHere, editedThere, fetchGame, GAP_MS, lastListFailure, listGames, newGameId, onTokenGone, removeSlot, sendDeletes, settle as settleCloud, splitOff, tieNew, tiedTo, upload, writeFetched, type CloudContext } from "./cloud";
 import { editOf, slotOrigins, syncedEditOf } from "./versions";
@@ -26,7 +26,7 @@ export interface SlotHost {
   roomFor<T>(make: () => Promise<T>, always: boolean): Promise<T>;
   /** T-3869: a failure for want of memory */
   outOfRoom(err: unknown): boolean;
-  loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new"): Promise<LoadConverted>;
+  loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new"): Promise<boolean>;
   /** `f` run in the game's own message queue, after the messages queued before it */
   inQueue(f: () => Promise<void>): Promise<void>;
   isPanic(err: unknown): boolean;
@@ -487,7 +487,10 @@ async function leaveNow(msg: Extract<ToClock, { kind: "leave" }>, opening: boole
     // its model may hold an empty network between steps, so it is let go as it is in storage
     if (opening) saves.switching = true;
     else if (!saves.testPage) await flushBeforeSwitch();
-    if (msg.pending && !await writePending(msg.pending)) throw new Error("Browser storage is unavailable. Download this game as a file to keep it.");
+    if (msg.pending) {
+      try { await writePending(msg.pending); }
+      catch { throw new Error("Browser storage is unavailable. Download this game as a file to keep it."); }
+    }
     saves.activeLease?.release();
     saves.activeLease = null;
     send({ kind: "left" });
@@ -585,8 +588,8 @@ export function autosave(): Promise<boolean> {
         // is out of room, with the demand caches dropped
         // T-3611: the lease may have been taken while the save was built, and the message saying so may not have
         // arrived: the write itself refuses a slot another tab saved since this one read it
-        const write = () => { if (saves.activeLease !== lease) throw new SlotTakenError(); return writeSlot(key, record, lastName, saves.seenEdit, clipsIn); };
-        const fresh = await write().catch(async (err) => { if (err instanceof SlotTakenError || !await makeRoom(err)) throw err; return write(); });
+        const write = () => { if (saves.activeLease !== lease) throw new SlotTakenError(); return writeSlot(key, record, lastName, saves.seenEdit, { drop: clipsIn }); };
+        const fresh = await withRoom(write);
         return { bytes, at, day, summary, edit, name, fresh };
       }, force);
       // T-1829: a slot this game had written found gone (the browser's storage cleared under it):
@@ -695,7 +698,7 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
         await host.roomFor(async () => {
           const [bytes, summary] = await Promise.all([saveBytes(), slotSummary()]);
           // i18n-ignore: a stored name or a developer diagnostic
-          await writeSlot(key, { bytes, at: Date.now(), day: Math.floor(gameNow() / 86400), city, name: msg.name?.trim() || "Saved game", ...summary, origin: saves.gameOrigin, edit: saves.editAt || undefined }, undefined, undefined, clips.keys);
+          await writeSlot(key, { bytes, at: Date.now(), day: Math.floor(gameNow() / 86400), city, name: msg.name?.trim() || "Saved game", ...summary, origin: saves.gameOrigin, edit: saves.editAt || undefined }, undefined, undefined, { drop: clips.keys });
         }, true).catch((err) => { throw host.outOfRoom(err) ? new Error(NO_MEMORY_TO_SAVE) : err; });
         saves.seenEdit = saves.editAt;
         void cloudAfterWrite(key, false, true); // T-988: a new game on the account
@@ -728,9 +731,9 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
         saves.viewing = saves.viewCard = null;
         heldFrom(stored);
         saves.saveFailure = undefined;
-        saves.dirty = saves.loadLowered;
+        saves.dirty = converted || saves.loadLowered;
         saves.savedAt = stored.at;
-        if (converted) await saveConverted(key, stored, converted);
+        if (converted) await autosave();
       } catch (err) { lease?.release(); throw err; }
     } else {
       const key = msg.key;
@@ -750,14 +753,4 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
     await publishSlots();
     slotChanges?.postMessage({ key: saves.activeSlot });
   } catch (err) { await publishSlots((err as Error).message); }
-}
-
-/** After a slot's save was converted on load: keep the old-format copy under a key the saves list
- * does not show, then write the slot in the new format. T-3953: the first copy from before the track rework stays
- * (a converter fixed later redoes it from the original). */
-export async function saveConverted(key: string, old: StoredSave, what: LoadConverted) {
-  if (what === "frame") await writeStored(OLD_FRAME_PREFIX + key, old);
-  else if (what === "model" && !(await readStored(OLD_MODEL_PREFIX + key).catch(() => null))) await writeStored(OLD_MODEL_PREFIX + key, old);
-  saves.dirty = true;
-  await autosave();
 }

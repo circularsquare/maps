@@ -89,6 +89,9 @@ fn routed<'a>(rows: &[&'a [f64]]) -> Vec<&'a [f64]> {
 pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
     let lv = a.line_polylines();
     let (all, pts) = unpack(&lv, LINE_STRIDE);
+    for row in &all {
+        assert!(row[7] - row[6] > SAME_S, "empty line row {row:?}");
+    }
     let rows = routed(&all);
     let (mut joins, mut out) = (0, vec![]);
     let mut by_piece: std::collections::HashMap<(u32, u32), Vec<&[f64]>> = std::collections::HashMap::new();
@@ -113,7 +116,7 @@ pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
         if k > 0 {
             let p = rows[k - 1];
             if p[0] == q[0] && p[1] == q[1] && p[13] == q[13] {
-                assert!(q[2] == p[2] + 1.0 || (q[2] == p[2] && q[3] == p[3]), "entries in order");
+                assert!(q[2] > p[2] || (q[2] == p[2] && q[3] == p[3]), "entries in order");
                 let (end, start) = (*row_pts(p, &pts).last().unwrap(), row_pts(q, &pts)[0]);
                 let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
                 if gap > JOIN_M {
@@ -443,6 +446,18 @@ fn double_track_with_islands_and_turnback_crossovers() {
     assert_eq!(mid.len(), 2);
     assert!((mid[0][13] - mid[1][13]).abs() > 3.0, "{mid:?}");
     assert!(mid[0][14] * mid[1][14] < 0.0, "{mid:?}");
+
+    // A station on the joint at M leaves an empty path entry between the drawn halves in both directions.
+    let mut s = crate::track::wasm::test_util::scenes::chain(api(), None);
+    let m = crate::track::wasm::test_util::tool_station(&mut s.a, s.nodes[2], 200, "M");
+    let l = line(&mut s.a, &[s.stations[0], m, s.stations[1]]);
+    check_i5(&s.a, "double through node station");
+    check_drawn_joins(&s.a, &[(l, 0, s.xm, s.my), (l, 1, s.my, s.xm)]);
+
+    // Turnback crossovers can split the original pieces at M.
+    line(&mut s.a, &[s.stations[0], m]);
+    line(&mut s.a, &[m, s.stations[1]]);
+    check_i5(&s.a, "double terminating at node station from both sides");
 }
 
 /// Line `l`'s rows of `a` and points: its stroke rows, and per stroke row the routed rows naming it.
@@ -875,7 +890,6 @@ fn t7008_double_cut_on_one_track_is_one_pair() {
     assert_eq!(xs.a.construct_all(), 0, "{}", xs.a.issues());
     xs.a.set_auto_crossovers(true);
     let xo = draw_xo(&mut xs.a, 450.0, 2.0, 520.0, -2.0);
-    let host = xs.a.w.net.crossover(xo).and_then(|r| r.only_host()).expect("crossover host");
     let line = xs.a.new_line_id();
     assert_eq!(xs.a.set_line_with_trains(line, &[xs.stations[0], xs.stations[1]], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", xs.a.issues());
     {
@@ -889,6 +903,7 @@ fn t7008_double_cut_on_one_track_is_one_pair() {
         }
     }
     assert_eq!(xs.a.construct_all(), 0, "{}", xs.a.issues());
+    let host = xs.a.w.net.crossover(xo).and_then(|r| r.only_host()).expect("crossover host");
     let lv = xs.a.line_polylines_of(&[line]);
     let (all, pts) = unpack(&lv, LINE_STRIDE);
     let strokes: Vec<&[f64]> = all.iter().copied().filter(|r| r[8] as u32 & LINE_STROKE != 0).collect();
@@ -1441,7 +1456,8 @@ fn t7183_four_track_row_cut_from_pair_pulls_to_pair_at_cut() {
     let piece = edge_over(&a, 4000.0);
     assert_eq!(net.edge_tracks[piece as usize], 4);
     let len = net.edge_len[piece as usize];
-    let station_s = 0.5 * len;
+    // (an automatic crossover may cut the piece short, so S1 need not stand at its middle)
+    let station_s = net.project(piece, 4000.0, 0.0).0;
     let lv = a.line_polylines_of(&[l]);
     let (all, _) = unpack(&lv, LINE_STRIDE);
     let raw = &lv[1 + all.len() * LINE_STRIDE..];

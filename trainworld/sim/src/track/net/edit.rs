@@ -4,12 +4,14 @@ use super::*;
 
 impl EdgeData {
     pub(crate) fn built_view(self) -> Option<Self> {
-        let Self { built: _, tracks: _, a: _, b: _, pis: _, kind: _, sep: _, limit: _, ramp: _, bundle: _, off: _, day: _, thru: _ } = self;
+        let Self { built: _, tracks: _, a: _, b: _, pis: _, kind: _, sep: _, limit: _, ramp: _, bundle: _, off: _, day: _ } = self;
         if !self.built {
             return None;
         }
+        // What an end's id or join changes for trains shows in the node's moves (`Derived::built_moved`).
         let mut laid = Tracks::from_recs(self.tracks.recs().iter().copied().filter(|t| !t.planned).map(|mut t| {
             t.end = [0; 2];
+            t.join = [Join::Auto; 2];
             t
         }).collect());
         if self.tracks.is_crossover() {
@@ -23,7 +25,7 @@ impl EdgeData {
         laid.set_eases(self.tracks.eases().iter().filter(|e| laid.recs().iter().any(|r| r.key == e.key)).cloned().collect());
         #[cfg(test)]
         assert!(laid.blueprint_nodes().is_empty());
-        Some(Self { tracks: laid, bundle: Bundle::NONE, off: false, day: 0, thru: vec![], ..self })
+        Some(Self { tracks: laid, bundle: Bundle::NONE, off: false, day: 0, ..self })
     }
 }
 
@@ -104,14 +106,26 @@ impl Network {
         let kind = |c: &u32| self.edge_kind[(c >> 1) as usize];
         ends.iter().map(kind).find(|k| k.spec().family == 0).or_else(|| ends.first().map(kind)).unwrap_or(TrackKind::Regular)
     }
+    /// The track family of a station stop (0 rail or not a track station, 1 tram, 2 bus, 3 monorail).
+    pub fn stop_family(&self, n: u32) -> u8 {
+        if self.node_ok(n) && self.platform_len(n) > 0 && self.station_berth(n).is_none() {
+            self.node_kind(n).spec().family
+        } else {
+            0
+        }
+    }
+    /// The highest track family among `stops`: trams also run on rail track, so a tram stop makes a tram line.
+    pub fn stops_family(&self, stops: &[u32]) -> u8 {
+        stops.iter().map(|&n| self.stop_family(n)).max().unwrap_or(0)
+    }
     /// T-3889: a station on tram track only: a tram stop.
     pub fn tram_stop(&self, n: u32) -> bool {
-        self.node_ok(n) && self.platform_len(n) > 0 && self.station_berth(n).is_none() && self.node_kind(n).spec().family == 1
+        self.stop_family(n) == 1
     }
     /// T-3889: stops with a tram stop among them: a tram line's, which may run on any track; a
     /// train line's run on rail track only.
     pub fn stops_tram(&self, stops: &[u32]) -> bool {
-        stops.iter().any(|&n| self.tram_stop(n))
+        self.stops_family(stops) == 1
     }
     /// Whether a path runs on tram track anywhere.
     pub fn path_tram(&self, path: &[PathEntry]) -> bool {
@@ -146,6 +160,14 @@ impl Network {
     /// on rail track only, so its route never uses tram track).
     pub fn line_tram(&self, l: u32) -> bool {
         self.stops_tram(self.line_stops(l))
+    }
+    /// The track kind whose car line `l` runs (`HighSpeed` when `line_fast`, else `FAMILY_CAR[stops_family]`).
+    pub fn line_car(&self, l: u32) -> TrackKind {
+        if self.line_fast[l as usize] {
+            TrackKind::HighSpeed
+        } else {
+            FAMILY_CAR[self.stops_family(self.line_stops(l)) as usize]
+        }
     }
     /// The edge is high-speed track.
     pub fn edge_hsr(&self, e: u32) -> bool {
@@ -206,10 +228,9 @@ impl Network {
         let l = self.edge_len[i];
         (d > 0.5).then(|| geom::s_speed(l, d))
     }
-    /// A line's trains' top speed, m/s: high-speed trains or ordinary ones (T-817), trams at the tram
-    /// track's 75 km/h wherever they run (T-3889).
+    /// A line's trains' top speed, m/s (`line_car`'s `v_cap`).
     pub fn line_top(&self, l: u32) -> f64 {
-        if self.line_fast[l as usize] { V_HSR } else if self.line_tram(l) { TrackKind::Tram.v_cap() } else { V_TOP }
+        self.line_car(l).v_cap()
     }
     /// A line's trains' top speed under the player's limit for the line (T-2987), m/s.
     pub fn line_run_top(&self, l: u32) -> f64 {
@@ -254,7 +275,8 @@ impl Network {
                 // T-4249: a station moved (a blueprint's node) is seen by the bus lines near where it was and is
                 if old.is_some() && self.platform_len(id) > 0 && (self.node_x[i], self.node_y[i]) != (d.x, d.y) {
                     let built = self.station_built(id);
-                    self.touch.station_places.extend([([self.node_x[i], self.node_y[i]], built), ([d.x, d.y], built)]);
+                    let brt = self.is_brt_station(id);
+                    self.touch.station_places.extend([([self.node_x[i], self.node_y[i]], built, brt), ([d.x, d.y], built, brt)]);
                 }
                 self.node_alive[i] = true;
                 self.node_x[i] = d.x;
@@ -355,7 +377,6 @@ impl Network {
                 self.edge_built[i] = d.built;
                 self.edge_off[i] = d.off && !d.built;
                 self.edge_pis[i] = self.pis.replace(self.edge_pis[i], &d.pis);
-                self.edge_thru[i] = d.thru;
                 self.edge_kind[i] = d.kind;
                 self.edge_sep[i] = d.sep;
                 self.edge_recs[i] = d.tracks;
@@ -382,7 +403,6 @@ impl Network {
                 self.edge_off[i] = false;
                 self.pis.free(self.edge_pis[i]);
                 self.edge_pis[i] = Span::default();
-                self.edge_thru[i] = vec![];
                 self.edge_kind[i] = TrackKind::Regular;
                 self.edge_sep[i] = false;
                 self.edge_recs[i] = Tracks::new(2);
@@ -434,14 +454,13 @@ impl Network {
     /// they were the old kind's defaults. Not on undo, which puts the old data back as it was.
     pub fn fit_kind(&self, id: u32, d: &mut LineData) {
         let Some(o) = self.line_data(id).filter(|o| o.bus.is_none() && o.ferry.is_none() && d.bus.is_none() && d.ferry.is_none()) else { return };
-        let (was, now) = (self.stops_tram(&o.stops), self.stops_tram(&d.stops));
+        let (was, now) = (self.stops_family(&o.stops), self.stops_family(&d.stops));
         if was == now {
             return;
         }
-        let kind = |t: bool| if t { TrackKind::Tram } else { TrackKind::Regular }.spec();
-        let (from, to) = (kind(was), kind(now));
-        d.fast &= !now;
-        if now && d.cars > 4 {
+        let (from, to) = (FAMILY_CAR[was as usize].spec(), FAMILY_CAR[now as usize].spec());
+        d.fast &= now == 0;
+        if now == 1 && d.cars > 4 {
             d.cars = 2;
         }
         if (d.dwell_s, d.turnaround_s) == (from.dwell_s, from.turnaround_s) {
@@ -503,7 +522,7 @@ impl Network {
                 if d.tph.iter().chain(&d.x.tph).any(|t| !t.is_finite() || *t < 0.0) || d.dwell_s < 0.0 || d.turnaround_s < 0.0 || (d.rows != 0 && !(ROWS_MIN..=ROWS_MAX).contains(&(d.rows as usize))) {
                     return Err(Issue::LineSchedule { line: id });
                 }
-                if d.fast && self.stops_tram(&d.stops) {
+                if d.fast && self.stops_family(&d.stops) != 0 {
                     return Err(Issue::LineSchedule { line: id });
                 }
                 let keeps_rates = old.as_ref().is_some_and(|o| o.same_service(&d));
@@ -598,6 +617,9 @@ impl Network {
                 self.line_weekend[i] = Weekend::default();
                 self.set_autospace(i, false);
                 self.set_daily(i, None);
+                if i < self.line_end_k.len() {
+                    self.line_end_k[i] = [None; SLOTS];
+                }
                 self.line_rows[i] = 0;
                 self.line_x[i] = Extra::default();
                 self.line_bus[i] = None;
@@ -612,7 +634,11 @@ impl Network {
                 self.line_free.push(id);
             }
         }
-        if before != self.line_data(id).and_then(|d| d.built_view(self, id, running)) {
+        let now = self.line_data(id);
+        if now.as_ref().is_some_and(|d| old.as_ref().is_none_or(|o| !o.same_route(d))) {
+            self.touch.route_lines.push(id);
+        }
+        if before != now.and_then(|d| d.built_view(self, id, running)) {
             self.touch.built_lines.push(id);
         }
         self.touch.lines.push(id);
@@ -732,19 +758,21 @@ impl Network {
         !reaches
     }
 
-    /// The blocks with a terrain file that the terrain samples of live edges fall in (only the
-    /// blueprint's with `blueprint`), ascending.
-    pub fn terrain_blocks_under(&self, blueprint: bool) -> Vec<i32> {
+    pub fn terrain_blocks_under(&self) -> Vec<i32> {
+        self.terrain_blocks_for(0..self.edge_count() as u32).into_iter().filter(|k| self.terrain.listed(*k)).collect()
+    }
+
+    // A build can ask before the terrain index arrives. Filter against it only after the download.
+    pub(crate) fn terrain_blocks_for(&self, edges: impl Iterator<Item = u32>) -> Vec<i32> {
         let mut seen = std::collections::HashSet::new();
         let frame = self.frame;
-        for e in 0..self.edge_count() as u32 {
+        for e in edges {
+            if !self.edge_ok(e) { continue; }
             let i = e as usize;
-            if self.edge_ok(e) && !(blueprint && self.edge_built[i]) {
-                let pieces = self.pieces.get(self.edge_pieces[i]);
-                cost::terrain_blocks(self.edge_len[i], |s| { let (x, y, _) = geom::pos_at(pieces, s); frame.to_lonlat(x, y) }, &mut seen);
-            }
+            let pieces = self.pieces.get(self.edge_pieces[i]);
+            cost::terrain_blocks(self.edge_len[i], |s| { let (x, y, _) = geom::pos_at(pieces, s); frame.to_lonlat(x, y) }, &mut seen);
         }
-        let mut out: Vec<i32> = seen.into_iter().filter(|k| self.terrain.listed(*k)).collect();
+        let mut out: Vec<i32> = seen.into_iter().collect();
         out.sort_unstable();
         out
     }
@@ -763,7 +791,7 @@ impl Network {
         for e in edges {
             let i = e as usize;
             // (as `derive`: a crossover's price has no crossings, and track off the ground keeps none)
-            if !self.edge_ok(e) || !self.edge_kind[i].spec().road_crossings || roads::off_ground(self.verts.get(self.edge_vert[i])) {
+            if !self.edge_ok(e) || self.edge_kind[i].spec().on_sight || roads::off_ground(self.verts.get(self.edge_vert[i])) {
                 continue;
             }
             let pieces = self.pieces.get(self.edge_pieces[i]);
@@ -841,7 +869,7 @@ impl Network {
     /// T-3961: what piece `e` would cost fitted as `f` (its kind and tracks as they are), the ground read along `f`.
     pub fn price_of_fit(&self, e: u32, f: &geom::Fit) -> f64 {
         let i = e as usize;
-        let (wet, ground, cross) = self.ground_along(f, self.edge_kind[i].spec().road_crossings);
+        let (wet, ground, cross) = self.ground_along(f, !self.edge_kind[i].spec().on_sight);
         self.price_at(i, f.len, &f.vert, &wet, &ground, &cross)
     }
 }

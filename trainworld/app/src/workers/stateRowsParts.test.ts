@@ -4,6 +4,8 @@
 // Run with: npx vite-node src/workers/stateRowsParts.test.ts
 import type { TrackApi } from "../wasm/track/sim";
 import {
+  complexSource,
+  shows,
   edgeSets,
   edgeSetsOf,
   nodeSets,
@@ -32,6 +34,8 @@ interface EdgeFlags {
 }
 
 interface NodeFlags {
+  complex?: number;
+  dots?: number;
   off?: boolean;
   named?: boolean;
   unbound?: boolean;
@@ -81,6 +85,7 @@ function makeFakeApi(edges: Map<number, EdgeFlags>, nodes: Map<number, NodeFlags
     station_fares: () => { wholeCalls++; return pairs(nodes, (n) => n.fare ?? 0); },
     station_upgrades: () => { wholeCalls++; return pairs(nodes, (n) => n.ups ?? 0); },
     station_upgrade_upkeep: () => { wholeCalls++; return pairs(nodes, (n) => (n.upUpkeepM && n.upUpkeepM > 0 ? n.upUpkeepM : 0)); },
+    station_groups: () => { wholeCalls++; return Uint32Array.from([...nodes].flatMap(([id, n]) => [id, n.complex ?? id, n.dots ?? id])); },
     node_flags_of: (want: Uint32Array) => {
       const out: number[] = [];
       for (const id of want) {
@@ -95,7 +100,7 @@ function makeFakeApi(edges: Map<number, EdgeFlags>, nodes: Map<number, NodeFlags
           n.onePlatform ? 1 : 0,
           n.fare ?? 0,
           n.ups ?? 0,
-          n.upUpkeepM ?? 0,
+          n.upUpkeepM ?? 0, n.complex ?? id, n.dots ?? id,
         );
       }
       return Float64Array.from(out);
@@ -131,6 +136,8 @@ function assertNodeSetsEqual(got: NodeSets, want: NodeSets, label: string) {
   sameSet(got.onePlatforms, want.onePlatforms, `${label}.onePlatforms`);
   sameMap(got.fares, want.fares, `${label}.fares`);
   sameMap(got.ups, want.ups, `${label}.ups`);
+  sameMap(got.complex, want.complex, label);
+  sameMap(got.dots, want.dots, label);
   sameMap(got.upUpkeep, want.upUpkeep, `${label}.upUpkeep`);
 }
 
@@ -160,6 +167,7 @@ function restrictNodeSets(whole: NodeSets, ids: readonly number[]): NodeSets {
     onePlatforms: fSet(whole.onePlatforms),
     fares: fMap(whole.fares),
     ups: fMap(whole.ups),
+    complex: fMap(whole.complex), dots: fMap(whole.dots),
     upUpkeep: fMap(whole.upUpkeep),
   };
 }
@@ -172,7 +180,7 @@ const edges = new Map<number, EdgeFlags>([
 ]);
 const nodes = new Map<number, NodeFlags>([
   [100, { off: true, named: true, unbound: true, one: 1, onePlatform: true, fare: 2, ups: 0b101, upUpkeepM: 0.25 }],
-  [200, { named: true, one: 2, ups: 0b010, upUpkeepM: 0.1 }],
+  [200, { complex: 100, dots: 100, named: true, one: 2, ups: 0b010, upUpkeepM: 0.1 }],
   [300, {}],
 ]);
 const fake = makeFakeApi(edges, nodes);
@@ -200,7 +208,7 @@ patchEdgeSets(eState, fake.api.edge_flags_of(Uint32Array.from(touchedEdges)), to
 assertEdgeSetsEqual(eState, edgeSets(fake.api), "patchEdgeSets after add/mutate/remove/delete");
 
 // 4. `patchNodeSets` parity: additions, upgrade changes, flag removals, and node deletion.
-nodes.set(300, { off: true, named: true, one: 1, fare: 4, ups: 0b111, upUpkeepM: 0.75 }); // add flags + upgrades
+nodes.set(300, { complex: 100, off: true, named: true, one: 1, fare: 4, ups: 0b111, upUpkeepM: 0.75 }); // add flags + upgrades
 nodes.set(100, { off: false, named: true, unbound: false, one: 2, onePlatform: false, fare: 0, ups: 0b100, upUpkeepM: 0.05 }); // change upgrades/upkeep & remove flags
 nodes.set(200, { named: false, one: 0, ups: 0, upUpkeepM: 0 }); // clear all flags and upgrades
 nodes.delete(200); // delete node completely
@@ -260,5 +268,22 @@ pieces.delete(1);
 patchTracks(1, false);
 pieces.set(1, { slot: 0, tracks: 1 });
 patchTracks(1, false);
+
+{
+  const port = { id: 1, name: "Pier", port: [1, 2] as [number, number], named: true as const };
+  const station = { id: 2, name: "Central" };
+  const other = { id: 3, name: "Market" };
+  const mixed = complexSource([other, port, station]);
+  assert(mixed.source === station && mixed.size === 2 && mixed.name === "Central", "older typed port cannot name stations");
+  const shown = shows(port, mixed.name);
+  assert(shown.name === "Pier" && shown.hub === "Central", "port keeps its own name alongside the complex name");
+  const own = { ...station, own: "Park" };
+  const lone = complexSource([port, own]);
+  assert(lone.size === 1 && lone.name === "Park" && shows(own, lone.name).hub === undefined, "one unbound station names the complex");
+  const dock = { ...port, id: 0, name: "Dock", named: undefined };
+  const ports = complexSource([dock, port]);
+  assert(ports.size === 0 && ports.source === port && shows(dock, ports.name).hub === "Pier", "ports alone share the typed name");
+  assert(complexSource([{ ...port, named: undefined }, dock]).source === dock, "oldest unnamed port wins");
+}
 
 console.log("stateRowsParts.test: ok");

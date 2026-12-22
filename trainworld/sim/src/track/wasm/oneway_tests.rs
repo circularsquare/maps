@@ -320,6 +320,14 @@ fn t7112_ways_after_an_edit_match_a_reload() {
     assert_eq!(a.add_route(&ends(at_node(&a, mid), at_node(&a, n1)), &[], 1, false), 0, "{}", a.issue_text());
     // Adding a siding at `mid` turns the upper leg from a passing-loop leg into a `crossover_across` piece.
     assert_eq!(a.add_route(&ends(at_node(&a, mid), free(1800.0, -120.0)), &[], 1, false), 0, "{}", a.issue_text());
+    // Adding a branch off the middle of the east trunk also matches a fresh reload.
+    let trunk_e = crate::track::wasm::test_util::scenes::piece_near(&a, 2250.0, 0.0);
+    assert_eq!(
+        a.add_route(&ends([2.0, trunk_e as f64, 2250.0, 0.0, 0.0], free(2450.0, 120.0)), &[], 1, false),
+        0,
+        "{}",
+        a.issue_text()
+    );
     let raw = a.save();
     let mut b = api();
     assert!(b.load(&raw));
@@ -840,6 +848,25 @@ fn t7253_sao_paulo_line2_reaches_its_middle_stop() {
     assert_eq!(all_ways(&a), all_ways(&b), "re-saving and reloading keeps identical ways");
 
     // 5. Toggling E1745 to automatic and back to 2 re-derives E1744 both ways and matches a reload at each step.
+    // T-7286: legacy Left/Right joins load as Auto; store the run's two double-track ends (1744.1, 1747.0) as Join::Link so E1744 derives 1 once E1745 is automatic.
+    let mut link_ops = vec![];
+    for (e, w, away) in [(1744u32, 1usize, false), (1747u32, 0usize, true)] {
+        let mut d = a.w.net.edge_data(e).unwrap();
+        d.tracks.set_join(w, crate::track::tracks::Join::Link);
+        let n = a.w.net.end_node(e, w as u32);
+        let eid = d.tracks.recs()[0].end[w];
+        let drop_ids: Vec<u32> = a.w.net.linked_ends(e << 1 | w as u32, 0).into_iter().filter_map(|(o, slot)| {
+            let (q, qw) = (o >> 1, (o & 1) as usize);
+            let sw = a.w.net.slot_ways(q).get(slot).copied().unwrap_or(0);
+            (a.w.net.edge_tracks[q as usize] >= 2 && !crate::track::ways::fits_single(away, qw, sw))
+                .then(|| a.w.net.edge_recs[q as usize].recs()[slot].end[qw])
+        }).collect();
+        let conns: Vec<(u32, u32)> = a.w.net.conns_at(n).iter().copied().filter(|&pr| !drop_ids.iter().any(|&oid| pr == (eid.min(oid), eid.max(oid)))).collect();
+        link_ops.push(super::test_util::lay_piece(&a.w.net, e, d));
+        link_ops.push(Op::Conns { node: n, conns });
+    }
+    assert_eq!(a.run(Op::Batch(link_ops)), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_way(1744), 0, "E1744 is still two-way after linking and before toggling E1745");
     assert_eq!(a.set_edge_oneway(1745, 0), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_way(1744), 1, "E1744 derives one-way when E1745 is automatic");
     let auto_saved = a.save();

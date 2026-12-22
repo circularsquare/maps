@@ -15,6 +15,9 @@ export const LINE_SCALE_MIN = 0.5, LINE_SCALE_MAX = 2;
 export const LINE_PX: [number, number][] = ([[9, 0.85], [12, 3.9], [15, 6.6]] as [number, number][]).map(([z, px]) => [z, px * LINE_VIEW_WIDTH]);
 /** Bare track's width on screen by zoom in the Line and Traffic views, CSS px, before its kind's scale. */
 export const TRACK_PX: [number, number][] = [[9, 0.4], [12, 1.8], [15, 3]];
+export const CASING_PX: [number, number][] = [[9, 0.6], [12, 2], [15, 2.4]];
+export const casingPx = (zoom: number, dpr: number, lineScale: number) => interp(zoom, CASING_PX) * dpr * lineScale;
+
 /** Each built track as a share of its ramp (Anita 12-02: "the thinner variant"), and each Line view line as a share of
  * its (12-07: "as thick as live", live's double-track width) */
 export const TRACK_K = 0.71, LINE_K = 1.24;
@@ -75,8 +78,8 @@ export interface ViewDifference {
   readonly predicate: (c: ViewParityCase) => boolean;
   readonly fields: readonly ViewParityField[];
 }
-/** Every intentional difference between Line view and Traffic view line drawing (T-6998). Enforced by both the
- * numeric parity loop and the source tag check in `strokeWidth.test.ts`. */
+/** Every intentional difference between map views in stroke drawing and renderer setup (T-6998, T-7060). Enforced by
+ * both the Line-vs-Traffic numeric parity loop and the source tag check in `strokeWidth.test.ts`. */
 export const VIEW_DIFFERENCES: readonly ViewDifference[] = [
   {
     key: "ridersWidth",
@@ -113,6 +116,12 @@ export const VIEW_DIFFERENCES: readonly ViewDifference[] = [
     reason: "Traffic view keeps the pale riders band behind parted tracks in lane mode 1 (Anita 10-19, settled a-2026-12-17-72).",
     predicate: (c) => !c.blueprint && c.mode === 1 && c.t > 0 && c.cap === 0,
     fields: ["drawn", "w", "cw", "innerGap", "wire", "flags"],
+  },
+  {
+    key: "trackOverlay",
+    reason: "Track overlays (Level, Speed, Profit, Direction, Reach) colour bare track at line width without line strokes, bands, or one-way chevrons, keeping the full inter-track stripe.",
+    predicate: () => false,
+    fields: [],
   },
 ];
 export interface WidthCase {
@@ -175,3 +184,15 @@ export const bpTrackPx = (wLine: number, dpr: number, grow: number) => {
   const { mid, rail } = bpRailsPx(wLine, dpr);
   return mid * (TRACK_K + (1 - TRACK_K) * grow) + 2 * rail;
 };
+
+/** Outer edge of one rail in CSS px. The blueprint casing pass draws the rails themselves. */
+export function railHalfPx(zoom: number, dpr: number, lineScale: number, lanes: { gap: number; share: number; grow: number; t: number }, blueprint: boolean, overlay: boolean) {
+  const line = lineRampPx(zoom, dpr, lineScale);
+  const ramp = blueprint ? line : trackRampPx(zoom, dpr, lineScale, overlay);
+  const core = blueprint ? bpTrackPx(line, dpr, lanes.grow) : TRACK_K * ramp;
+  const apart = lanes.share * lanes.gap * dpr * ramp / line;
+  const casing = blueprint ? 0 : casingPx(zoom, dpr, lineScale);
+  return (lineWidthEased(core, apart, 1, 0, lanes.t) + casing) / (2 * dpr);
+}
+
+export const railHitPx = (minPx: number, halfPx: number) => Math.max(minPx, halfPx);

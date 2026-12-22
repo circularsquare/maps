@@ -93,8 +93,6 @@ const TRANSFER_PX = 1.5, TRANSFER_DASH_WIDTHS = 4.5, TRANSFER_ALPHA = 0.5;
 const LIT_LINKS = 16;
 /** T-3890: the most stop marks lit at once (a place's stops, hovered or selected) */
 const LIT_STOPS = 32;
-/** a blueprint station's fill (rendererShaders.ts `BP_FILL`) */
-const BP_FILL = "vec3(0.663, 0.804, 0.953)";
 /** T-2991: an arrow's direction is taken over this many ground metres either side, so one at a
  * corner leans with the turn; how far its barbs reach past the route each side, device px at least
  * and as a share of the route's width */
@@ -214,6 +212,7 @@ uniform int u_only;          // -1 every line, -2 the selected line, -3 the dash
 uniform float u_dim;
 uniform float u_alpha;       // the corridor's
 uniform vec3 u_casing_rgb;
+uniform vec3 u_bp_mid;
 uniform vec3 u_rail_rgb;
 uniform float u_rail;        // a blueprint's rail beyond the colour, device px a side
 uniform float u_px_per_unit; // device px a local unit spans
@@ -290,7 +289,7 @@ void main() {
   v_dash = (u_pass == 1 && (flags & ${FLAG_FERRY | FLAG_TRANSFER}) != 0) || (lane && (!bp || (flags & ${FLAG_LANE_FREE}) != 0)) ? a_info.w * u_px_per_unit + ua : -1.0;
   v_alpha = faint * (u_pass == 2 ? u_alpha : (sel ? 1.0 : mute ? ${MUTE_ALPHA} : u_dim)) * (xfer ? (hotLink ? 1.0 : u_xfer_alpha) : 1.0);
   v_edge = lane && u_lane_kind == 0 ? u_lane_edge : 0.0;
-  if (lane) v_color = u_lane_kind == 0 ? ${BP_FILL} : u_lane_kind == 2 ? u_rail_rgb : u_lane_rgb;
+  if (lane) v_color = u_lane_kind == 0 ? u_bp_mid : u_lane_kind == 2 ? u_rail_rgb : u_lane_rgb;
   else if (u_pass == 0) v_color = bp ? u_rail_rgb : u_casing_rgb;
   else if (xfer) v_color = u_xfer_rgb;
   else {
@@ -476,7 +475,8 @@ export interface BusStyle {
   wLine: number;
   casing: number;
   wSel: number;
-  /** blueprint's rail colour and its share of a line's width (at least a pixel) */
+  /** blueprint's fill and rail colours, and the rail's share of a line's width (at least a pixel) */
+  bpMid: Float32Array;
   rail: Float32Array;
   railShare: number;
   sel: number;
@@ -566,7 +566,7 @@ export class BusLayer {
     this.gl = gl;
     this.segProg = compile(gl, SEG_VS, SEG_FS);
     this.stopProg = compile(gl, STOP_VS, STOP_FS);
-    this.su = uniforms(gl, this.segProg, [...PROJECT_UNIFORMS, "u_viewport", "u_width", "u_add", "u_extra", "u_pass", "u_sel", "u_hot", "u_lit", "u_lit_n", "u_only", "u_dim", "u_alpha", "u_casing_rgb", "u_rail_rgb", "u_rail", "u_px_per_unit", "u_track_rgb", "u_xfer", "u_xfer_w", "u_xfer_rgb", "u_xfer_alpha", "u_lit_links", "u_lit_links_n", "u_lane_kind", "u_lane_rgb", "u_lane_period", "u_lane_in", "u_lane_edge", "u_no_bp"]);
+    this.su = uniforms(gl, this.segProg, [...PROJECT_UNIFORMS, "u_viewport", "u_width", "u_add", "u_extra", "u_pass", "u_sel", "u_hot", "u_lit", "u_lit_n", "u_only", "u_dim", "u_alpha", "u_casing_rgb", "u_bp_mid", "u_rail_rgb", "u_rail", "u_px_per_unit", "u_track_rgb", "u_xfer", "u_xfer_w", "u_xfer_rgb", "u_xfer_alpha", "u_lit_links", "u_lit_links_n", "u_lane_kind", "u_lane_rgb", "u_lane_period", "u_lane_in", "u_lane_edge", "u_no_bp"]);
     this.pu = uniforms(gl, this.stopProg, [...PROJECT_UNIFORMS, "u_viewport", "u_r", "u_rail_rgb", "u_rings", "u_fill", "u_rim", "u_keep", "u_lit_stops", "u_lit_stops_n", "u_base", "u_no_bp"]);
     this.arrowProg = compile(gl, ARROW_VS, ARROW_FS);
     this.au = uniforms(gl, this.arrowProg, [...PROJECT_UNIFORMS, "u_viewport", "u_size", "u_every", "u_m_px", "u_clear", "u_sel", "u_hot", "u_dim", "u_casing_rgb", "u_no_bp"]);
@@ -962,6 +962,7 @@ export class BusLayer {
     gl.uniform1f(u.u_dim, s.dim);
     gl.uniform1f(u.u_extra, s.wSel * WIDTH_SHARE);
     gl.uniform3fv(u.u_casing_rgb, s.casingRgb);
+    gl.uniform3fv(u.u_bp_mid, s.bpMid);
     gl.uniform3fv(u.u_rail_rgb, s.rail);
     gl.uniform3fv(u.u_track_rgb, s.trackRgb);
     gl.uniform1f(u.u_rail, Math.max(1 * dpr, s.railShare * bus));

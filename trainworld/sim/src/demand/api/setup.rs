@@ -103,7 +103,7 @@ impl DemandApi {
         let unr_all = ns.unr_home.iter().sum();
         // read only above; z and gr hold what the solves need of it (T-1611)
         city.gravity = None;
-        Ok(DemandApi { city: Arc::new(city), residents, z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, shown: None, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fare_per_km: 0.0, fare_km: vec![], fare_mul: vec![], base_mul: vec![], base_at: vec![], fare_zones: FareZones::default(), fare_curve: vec![], open_ms: now_ms() - t0, complex_in: vec![], ups_in: vec![], passages_in: vec![], apart_in: vec![], span_in: vec![], gaps_in: vec![], islands_in: vec![], bus_in: (vec![], vec![]), tram_in: vec![], back_in: vec![], on_in: vec![], pier_in: (vec![], vec![]), ferry: vec![], same: 0, layout_same: false, reusable: false, lod: Lod::of(lod::FINE)?, part: (0, 1), len_base: std::cell::OnceCell::new() })
+        Ok(DemandApi { city: Arc::new(city), residents, z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, shown: None, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fare_per_km: 0.0, fare_km: vec![], fare_mul: vec![], base_mul: vec![], base_at: vec![], fare_zones: FareZones::default(), fare_curve: vec![], fare_limit: None, open_ms: now_ms() - t0, complex_in: vec![], ups_in: vec![], passages_in: vec![], apart_in: vec![], span_in: vec![], gaps_in: vec![], islands_in: vec![], bus_in: (vec![], vec![]), tram_in: vec![], back_in: vec![], on_in: vec![], pier_in: (vec![], vec![]), ferry: vec![], same: 0, layout_same: false, reusable: false, lod: Lod::of(lod::FINE)?, part: (0, 1), len_base: std::cell::OnceCell::new() })
     }
 
     /// `new` at a level of detail (T-1222, `lod::FINE` or `lod::COARSE`): the commute chunks
@@ -121,7 +121,7 @@ impl DemandApi {
     }
 
     /// The station complex of each station of the networks `set_network` is given from now on
-    /// (T-161): one number per station, equal numbers one complex (game/complexes.ts, with the
+    /// (T-161): one number per station, equal numbers one complex (sim/src/track/complexes.rs, with the
     /// player's links). Riders change between any two stations of a complex on foot, the walk
     /// costed by distance like any walking transfer. Empty (the default) or a list of another
     /// length: no complexes, only the walks within `xfer_walk_m`.
@@ -220,15 +220,6 @@ impl DemandApi {
     /// Empty: none.
     pub fn set_runs_on(&mut self, on: &[u32]) {
         self.on_in = on.to_vec();
-    }
-
-    /// T-874: commute zone pairs under the level's chunk (`Lod::chunk`) trips a period dealt in
-    /// chunks (`Params::commute_chunk`), or every pair solved (`?perfOff=chunks`).
-    pub fn set_chunked(&mut self, on: bool) {
-        let c = if on { self.lod.chunk } else { 0.0 };
-        if c != self.base.commute_chunk {
-            self.params_mut().commute_chunk = c;
-        }
     }
 
     /// Cells, zones, home -> work trips a day, the walk share of all trips with no rail at all,
@@ -427,6 +418,14 @@ impl DemandApi {
         Ok(())
     }
 
+    pub fn set_fare_limit(&mut self, usd: f32, usd_per_km: f32) {
+        let limit = Some((usd, usd_per_km));
+        if self.fare_limit != limit {
+            self.fare_limit = limit;
+            self.per.iter_mut().for_each(|p| *p = None);
+            self.same = 0;
+        }
+    }
     /// T-1801: the transfer fare, US$, paid on each boarding after a trip's first; after
     /// `set_fare_weight`, which it is weighed at.
     pub fn set_transfer_fare(&mut self, usd: f32) -> Result<(), String> {

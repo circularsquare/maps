@@ -164,13 +164,29 @@ impl TrackApi {
     /// T-4113: of the lines the model noted (`svc.take_changed`), those whose stamp moved since the last take (a bus
     /// or ferry line, or one gone, always), and the stamps taken now, for `keep_stamps`.
     pub(super) fn stamped(&self, a: &mut Ahead, limit: usize) {
+        fn push_rows(out: &mut Vec<f64>, l: u32, rows: Vec<f64>) {
+            out.extend([l as f64, rows.len() as f64]);
+            out.extend(rows);
+        }
         if self.stamps_off {
             a.out.clone_from(&a.noted);
             return;
         }
         if a.noted.first() == Some(&u32::MAX) {
             if a.out.is_empty() {
-                a.now = (0..self.w.net.line_count() as u32).map(|l| (l, self.live_stamp(l).map(|x| x.0))).collect();
+                // Size the whole handover once to avoid doubling a large save's buffer.
+                let mut drawn = Vec::new();
+                a.now = (0..self.w.net.line_count() as u32).map(|l| {
+                    let stamp = self.live_stamp(l).map(|(hash, rows)| {
+                        drawn.push((l, rows));
+                        hash
+                    });
+                    (l, stamp)
+                }).collect();
+                a.rows.reserve_exact(drawn.iter().map(|(_, rows)| 2 + rows.len()).sum());
+                for (l, rows) in drawn {
+                    push_rows(&mut a.rows, l, rows);
+                }
                 a.out.push(u32::MAX);
             }
             return;
@@ -181,8 +197,7 @@ impl TrackApi {
             if s.is_none() || self.stamps.get(l as usize).copied().flatten() != s {
                 a.out.push(l);
                 if let Some((_, rows)) = live {
-                    a.rows.extend([l as f64, rows.len() as f64]);
-                    a.rows.extend(rows);
+                    push_rows(&mut a.rows, l, rows);
                 }
             }
             a.now.push((l, s));
@@ -300,12 +315,17 @@ impl TrackApi {
         ids.iter().filter(|&&e| self.w.net.edge_ok(e)).flat_map(|&e| std::iter::once(e).chain(super::kept::edge_flags(&self.w.net, e))).collect()
     }
 
-    /// T-4299: per live node among `ids`, 9 numbers: id, off, named, unbound, one track (0, 1, 2), one platform, fare zone,
-    /// upgrades, upgrade upkeep a game day US$M (`kept::node_flags`, `station_upgrade_upkeep`).
+    pub fn peek_flag_nodes(&mut self) -> Vec<u32> {
+        self.kept_now();
+        self.kept.peek_flag_nodes()
+    }
+
+    /// T-4299: per live node among `ids`, 11 numbers: id, off, named, unbound, one track (0, 1, 2), one platform, fare zone,
+    /// upgrades, upgrade upkeep a game day US$M, complex, distance group.
     pub fn node_flags_of(&mut self, ids: &[u32]) -> Vec<f64> {
         self.kept_now();
         let n = &self.w.net;
-        ids.iter().filter(|&&v| n.node_ok(v)).flat_map(|&v| std::iter::once(v as f64).chain(super::kept::node_flags(n, v).map(|x| x as f64)).chain([self.kept.up_of(v)])).collect()
+        ids.iter().filter(|&&v| n.node_ok(v)).flat_map(|&v| std::iter::once(v as f64).chain(super::kept::node_flags(n, v).map(|x| x as f64)).chain([self.kept.up_of(v)]).chain(self.kept.groups.get(&v).map_or([v, v], |g| [g[0], g[1]]).map(f64::from))).collect()
     }
 
     /// T-4214: `take_touched` without taking: what the edits since the last take touched, for the page's clickable map

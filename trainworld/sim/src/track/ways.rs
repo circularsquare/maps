@@ -4,7 +4,7 @@
 //! past crossover ends, by the edit that sets it (`track_trace`, T-3957); a double's track takes a way
 //! of its own the same way, by its slot (T-4038, `set_tracks_way`).
 
-use super::net::{Join, Network, Side};
+use super::net::{Join, Network};
 
 pub(crate) fn fits_single(single_leaves: bool, end: usize, way: u8) -> bool {
     use super::compile::{WAY_AB, WAY_BA};
@@ -35,105 +35,10 @@ impl Network {
         self.edge_recs.get((c >> 1) as usize).map_or(Join::Auto, |t| t.single_join((c & 1) as usize))
     }
 
-    /// Single track `e`'s joins at a and b as file codes (`Join::code`), for tests.
-    #[cfg(test)]
-    pub fn join_codes(&self, e: u32) -> [u8; 2] {
-        [self.end_join(e << 1).code(), self.end_join(e << 1 | 1).code()]
-    }
-
-    /// Whether edge end `c` (`edge << 1 | end`) has a counted `Join::Left` or `Join::Right` join (a multi-track piece
-    /// lies across the node). Stays true when the joined track runs both ways.
-    pub fn side_join_applies(&self, c: u32) -> bool {
-        self.end_join(c).side().is_some() && self.join_applies(c)
-    }
-
-    /// Whether edge end `c` (`edge << 1 | end`) is joined by `Join::Left`/`Join::Right` to one track of a multi-track
-    /// piece across the node, and then whether trains run from the node into the piece there (else out of it into the
-    /// node). None when unjoined, when no multi-track piece is across, or when the joined track(s) carry trains both
-    /// ways (two-way, or two pieces across whose joined tracks disagree). Reads the joined track's real way
-    /// (`slot_ways`), not the running side alone (T-4039).
-    pub fn join_away(&self, c: u32) -> Option<bool> {
-        use super::compile::{WAY_AB, WAY_BA};
-        let side = self.end_join(c).side()?;
-        let p = &self.ports_at(self.end_node(c >> 1, c & 1));
-        let i = p.find(c >> 1, c & 1)?;
-        if p.n < 2 {
-            return None;
-        }
-        let (mut into, mut out) = (false, false);
-        for k in 0..p.n as usize {
-            if p.side[k] == p.side[i] {
-                continue;
-            }
-            let o = p.end[k];
-            let q = o >> 1;
-            let m = self.edge_tracks[q as usize] as usize;
-            if m < 2 {
-                continue;
-            }
-            // Looking out along `c`, piece `q` arrives at end `o & 1`: end b runs a -> b in the same direction
-            // (slot 0 is left), end a opposite (slot m - 1 is left).
-            let slot = if (side == Side::Left) == (o & 1 == 1) { 0 } else { m - 1 };
-            let way = self.slot_ways(q).get(slot).copied().unwrap_or(0);
-            let (arrive, leave) = if o & 1 == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
-            into |= way & arrive != 0;
-            out |= way & leave != 0;
-        }
-        match (into, out) {
-            (true, false) => Some(true),
-            (false, true) => Some(false),
-            _ => None,
-        }
-    }
-
-    /// T-4039: the `Join::Left`/`Join::Right` at edge end `c` whose track across the node carries `away` (from the
-    /// node into `c` when true, else out of `c` into the node). Reads the multi-track pieces across (`slot_ways`),
-    /// keeping `c`'s current side join when both sides carry `away`, and falling back to `join_for(away, right_hand)`.
-    pub fn join_for_end(&self, c: u32, away: bool) -> Join {
-        use super::compile::{WAY_AB, WAY_BA};
-        let p = &self.ports_at(self.end_node(c >> 1, c & 1));
-        let Some(i) = p.find(c >> 1, c & 1) else { return join_for(away, self.right_hand) };
-        let carries = |side: Side| -> bool {
-            for k in 0..p.n as usize {
-                if p.side[k] == p.side[i] {
-                    continue;
-                }
-                let o = p.end[k];
-                let q = o >> 1;
-                let m = self.edge_tracks[q as usize] as usize;
-                if m < 2 {
-                    continue;
-                }
-                let slot = if (side == Side::Left) == (o & 1 == 1) { 0 } else { m - 1 };
-                let way = self.slot_ways(q).get(slot).copied().unwrap_or(0);
-                let need = if away {
-                    if o & 1 == 1 { WAY_AB } else { WAY_BA }
-                } else if o & 1 == 1 {
-                    WAY_BA
-                } else {
-                    WAY_AB
-                };
-                if way & need != 0 {
-                    return true;
-                }
-            }
-            false
-        };
-        match (carries(Side::Left), carries(Side::Right)) {
-            (true, false) => Join::Left,
-            (false, true) => Join::Right,
-            (true, true) => match self.end_join(c) {
-                j @ (Join::Left | Join::Right) => j,
-                _ => join_for(away, self.right_hand),
-            },
-            (false, false) => join_for(away, self.right_hand),
-        }
-    }
-
     /// T-3297: the single track to reverse when the running side changes: every piece the player set
     /// one way (1 or 2) on a run (single, non-crossover pieces through 2-end nodes of two such pieces)
-    /// that meets double track where a join counts (`join_applies`) at any of its ends. Joins are
-    /// ground left or right and stay; on the other side their tracks carry the other way, so such a
+    /// that meets double track where a join counts (`join_applies`) at any of its ends. Linked tracks stay
+    /// paired to the same physical track; on the other running side those tracks carry the other way, so such a
     /// run's set way must turn round with them: a flyover's legs then still meet the tracks that run
     /// their way, and the leg that crosses the main is again the one that ramps over it.
     pub fn flip_reversals(&self) -> Vec<u32> {
@@ -152,7 +57,7 @@ impl Network {
                 let p = &self.node_ports[i as usize];
                 Some((p.end[0], p.end[1]))
             } else {
-                self.crossover_through(i)
+                self.branch_through(i, ThroughMode::Marks, &std::collections::HashSet::new())
             };
             let Some((ea, eb)) = pair else { continue };
             let (a, b) = (ea >> 1, eb >> 1);
@@ -189,43 +94,356 @@ impl Network {
         self.edge_ok(e) && self.edge_tracks[e as usize] == 1
     }
 
-    /// What the node at run end `c` says about the run's way.
-    fn end_vote(&self, c: u32, ignore: &std::collections::HashSet<(u32, usize)>) -> Vote {
-        let n = self.end_node(c >> 1, c & 1) as usize;
-        match self.port_count(n as u32) {
+    /// What the node at run end `c` says about the run's way. When `read_branches` is true, a branch end at a
+    /// `branch_through` node votes the way of the through end across from it (set way, else its run's `base_way`);
+    /// when false (computing `base_way`), branch ends say nothing so no cycle can form.
+    fn end_vote(&self, c: u32, ignore: &std::collections::HashSet<(u32, usize)>, read_branches: bool) -> Vote {
+        let n = self.end_node(c >> 1, c & 1);
+        match self.port_count(n) {
             // a stop at a bare end turns trains round (T-3386: a station inside a run does not decide its way)
-            1 => if self.platform_len(n as u32) > 0 { Vote::Both } else { Vote::None },
-            // double track or a crossover on: the run meets track that runs both ways, unless it
-            // continues one track of the double (T-3190)
-            _ => match self.end_join(c) {
-                Join::Loose => Vote::None,
-                // T-4067: linked by hand, the run takes the way of the tracks it is linked to
-                Join::Link => self.link_vote(c, ignore),
-                _ => self.join_away(c).map_or(Vote::Both, Vote::Joined),
-            },
+            1 => if self.platform_len(n) > 0 { Vote::Both } else { Vote::None },
+            _ => {
+                if let Some((ta, tb)) = self.branch_through(n, ThroughMode::Marks, ignore) {
+                    if c != ta && c != tb {
+                        if !read_branches {
+                            return Vote::None;
+                        }
+                        let p = &self.node_ports[n as usize];
+                        let (Some(ci), Some(ai)) = (p.find(c >> 1, c & 1), p.find(ta >> 1, ta & 1)) else {
+                            return Vote::Both;
+                        };
+                        let stem = if p.side[ai] != p.side[ci] { ta } else { tb };
+                        let (se, sw) = (stem >> 1, (stem & 1) as usize);
+                        let stem_way = match self.oneway_of(se) {
+                            w @ 1..=2 => w,
+                            3 => 0,
+                            _ => {
+                                let (run, closed) = self.run_through_in(se, ThroughMode::Marks, ignore);
+                                let bw = self.base_way(&run, closed, ignore);
+                                let f = run.iter().find(|&&(p, _)| p == se).map_or(true, |&(_, f)| f);
+                                match (bw, f) {
+                                    (1, true) | (-1, false) => 1,
+                                    (1, false) | (-1, true) => 2,
+                                    _ => 0,
+                                }
+                            }
+                        };
+                        return if stem_way == 0 {
+                            Vote::Both
+                        } else {
+                            Vote::Joined((stem_way == 1) == (sw == 1))
+                        };
+                    }
+                }
+                match self.end_join(c) {
+                    Join::Loose => Vote::None,
+                    // T-4067: linked to specific tracks, the run takes the way of the tracks it is linked to
+                    Join::Link => self.link_vote(c, ignore),
+                    Join::Auto => Vote::Both,
+                }
+            }
         }
     }
 
-    /// T-4067: what the tracks across the node that run end `c` is linked to (`linked_ends`) say about its way: trains
-    /// from the node into the run where they all bring trains in, out of it where they all take trains away, else
-    /// both; nothing where none is paired with it. A single track linked to is taken as running both ways (its own way
-    /// is still being worked out here); any 2+ track is read from `slot_ways` (unless in `ignore`, used only by the
-    /// one-time `store_old_votes` load step).
+    /// For saves and clips whose singles still carry legacy left/right joins (above `OLD_STATION_WAYS`),
+    /// compute each single-track run's direction using the 0.4/beta rule (`in_run`, `single_junction`,
+    /// `run_group`, `group_ways`, `run_way`) from `old_side_joins` while looking past game-laid crossovers
+    /// (`auto_turnbacks`), and store one-way results onto unset `TrackRec::way` for runs with an old side
+    /// join at one of their own ends (leaving bypasses, crossovers, two-way runs and set ways untouched).
+    pub(crate) fn store_old_side_ways(&mut self) -> bool {
+        if self.station_ways_old || self.old_side_joins.is_empty() {
+            return false;
+        }
+        let old_joins: std::collections::HashMap<u32, bool> = self.old_side_joins.iter().copied().collect();
+        let loaded_xo: std::collections::HashSet<u32> = self.loaded_crossovers.iter().copied().collect();
+        let auto_xo: std::collections::HashSet<u32> = self.auto_turnbacks.iter().copied().collect();
+        let is_xo = |e: u32| loaded_xo.contains(&e) || auto_xo.contains(&e) || self.is_crossover_single(e);
+        let in_run_04 = |e: u32| self.edge_ok(e) && self.edge_tracks[e as usize] == 1 && !is_xo(e);
+        let join_applies_04 = |c: u32| -> bool {
+            let p = &self.node_ports[self.end_node(c >> 1, c & 1) as usize];
+            let Some(i) = p.find(c >> 1, c & 1) else { return false };
+            let double = |k: usize| self.edge_tracks[(p.end[k] >> 1) as usize] == 2 && !is_xo(p.end[k] >> 1);
+            p.n >= 2 && (0..p.n as usize).any(|k| p.side[k] != p.side[i] && double(k))
+        };
+        let join_vote_04 = |c: u32| -> Vote {
+            use super::compile::{WAY_AB, WAY_BA};
+            let Some(&left) = old_joins.get(&c) else { return Vote::Both };
+            let p = &self.node_ports[self.end_node(c >> 1, c & 1) as usize];
+            let Some(i) = p.find(c >> 1, c & 1) else { return Vote::Both };
+            let (mut into, mut out, mut any) = (false, false, false);
+            for k in 0..p.n as usize {
+                if p.side[k] == p.side[i] {
+                    continue;
+                }
+                let o = p.end[k];
+                let q = o >> 1;
+                if self.edge_tracks[q as usize] != 2 || is_xo(q) {
+                    continue;
+                }
+                let qw = o & 1;
+                // Looking out of `q` across the node into `c`: `qw == 1` looks a->b (left=0, right=1); `qw == 0` looks b->a (left=1, right=0).
+                let slot = usize::from(left != (qw == 1));
+                let way = self.slot_ways(q).get(slot).copied().unwrap_or(0);
+                let (arrive, leave) = if qw == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
+                any = true;
+                into |= way & arrive != 0;
+                out |= way & leave != 0;
+            }
+            match (into, out) {
+                _ if !any => Vote::Both,
+                (true, false) => Vote::Joined(true),
+                (false, true) => Vote::Joined(false),
+                _ => Vote::Both,
+            }
+        };
+        let node_deg_04 = |n: u32| -> usize {
+            self.node_ports[n as usize].ends().iter().filter(|&&c| !auto_xo.contains(&(c >> 1))).count()
+        };
+        let end_vote_04 = |c: u32| -> Vote {
+            let n = self.end_node(c >> 1, c & 1);
+            match node_deg_04(n) {
+                1 => if self.platform_len(n) > 0 { Vote::Both } else { Vote::None },
+                _ => join_vote_04(c),
+            }
+        };
+        let run_through_04 = |e: u32| -> (Vec<(u32, bool)>, bool) {
+            let (mut ahead, mut behind) = (vec![(e, true)], vec![]);
+            let mut closed = false;
+            for back in [false, true] {
+                let (mut cur, mut at_b) = (e, !back);
+                loop {
+                    let n = self.end_node(cur, at_b as u32) as usize;
+                    let p = &self.node_ports[n];
+                    let here = cur << 1 | at_b as u32;
+                    let (mut other, mut count, mut here_side, mut other_side) = (None, 0usize, None, None);
+                    for k in 0..p.n as usize {
+                        let c = p.end[k];
+                        if auto_xo.contains(&(c >> 1)) {
+                            continue;
+                        }
+                        count += 1;
+                        if c == here {
+                            here_side = Some(p.side[k]);
+                        } else {
+                            other = Some(c);
+                            other_side = Some(p.side[k]);
+                        }
+                    }
+                    let Some(o) = other.filter(|_| count == 2 && (p.n == 2 || here_side != other_side)) else { break };
+                    if !in_run_04(o >> 1) {
+                        break;
+                    }
+                    if o >> 1 == e {
+                        closed = true;
+                        break;
+                    }
+                    let f = o & 1 == 0;
+                    if back { behind.push((o >> 1, !f)) } else { ahead.push((o >> 1, f)) }
+                    (cur, at_b) = (o >> 1, f);
+                }
+                if closed {
+                    break;
+                }
+            }
+            behind.reverse();
+            behind.extend(ahead);
+            (behind, closed)
+        };
+        let run_way_04 = |run: &[(u32, bool)], closed: bool| -> i8 {
+            if closed {
+                return 0;
+            }
+            let ends = Self::run_ends(run);
+            let mut way = 0i8;
+            let bare = ends.iter().any(|&(c, _)| node_deg_04(self.end_node(c >> 1, c & 1)) == 1);
+            if bare && run.iter().any(|&(p, _)| self.station_on_piece(p)) {
+                return 0;
+            }
+            for (c, start) in ends {
+                match end_vote_04(c) {
+                    Vote::None => {}
+                    Vote::Both => return 0,
+                    Vote::Joined(away) => {
+                        let w = if away == start { 1 } else { -1 };
+                        if way != 0 && way != w {
+                            return 0;
+                        }
+                        way = w;
+                    }
+                }
+            }
+            way
+        };
+        let single_junction_04 = |n: u32| -> bool {
+            let p = &self.node_ports[n as usize];
+            let mut count = 0usize;
+            self.node_ok(n)
+                && p.ends().iter().all(|&c| {
+                    if auto_xo.contains(&(c >> 1)) {
+                        true
+                    } else {
+                        count += 1;
+                        in_run_04(c >> 1)
+                    }
+                })
+                && count >= 3
+        };
+        let run_group_04 = |e: u32| -> Vec<(Vec<(u32, bool)>, bool)> {
+            let first = run_through_04(e);
+            let mut have: std::collections::HashSet<u32> = first.0.iter().map(|x| x.0).collect();
+            let mut runs = vec![first];
+            let mut i = 0;
+            while i < runs.len() {
+                if !runs[i].1 {
+                    for (c, _) in Self::run_ends(&runs[i].0) {
+                        let n = self.end_node(c >> 1, c & 1);
+                        if !single_junction_04(n) {
+                            continue;
+                        }
+                        for &o in self.node_ports[n as usize].ends() {
+                            if !auto_xo.contains(&(o >> 1)) && !have.contains(&(o >> 1)) {
+                                let r = run_through_04(o >> 1);
+                                have.extend(r.0.iter().map(|x| x.0));
+                                runs.push(r);
+                            }
+                        }
+                    }
+                }
+                i += 1;
+            }
+            runs
+        };
+        let group_ways_04 = |runs: &[(Vec<(u32, bool)>, bool)]| -> Option<Vec<i8>> {
+            if runs.len() < 2 || runs.iter().any(|r| r.1) {
+                return None;
+            }
+            let mut rel: Vec<i8> = vec![0; runs.len()];
+            let mut at: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();
+            rel[0] = 1;
+            let mut outer: Vec<(u32, bool, usize)> = vec![];
+            let mut queue = vec![0usize];
+            let run_of = |c: u32| runs.iter().position(|(run, _)| Self::run_ends(run).iter().any(|x| x.0 == c));
+            while let Some(r) = queue.pop() {
+                for (c, start) in Self::run_ends(&runs[r].0) {
+                    let n = self.end_node(c >> 1, c & 1);
+                    let arrive = |rel: i8| (rel == 1) != start;
+                    if !single_junction_04(n) {
+                        outer.push((c, start, r));
+                        continue;
+                    }
+                    let p = &self.node_ports[n as usize];
+                    let first_side = (0..p.n as usize).find(|&k| !auto_xo.contains(&(p.end[k] >> 1))).map(|k| p.side[k])?;
+                    if (0..p.n as usize).all(|k| auto_xo.contains(&(p.end[k] >> 1)) || p.side[k] == first_side) {
+                        return None;
+                    }
+                    let side = p.side[p.find(c >> 1, c & 1)?] == 1;
+                    let here = arrive(rel[r]) != side;
+                    match at.get(&n) {
+                        Some(&a) if a != here => return None,
+                        Some(_) => {}
+                        None => {
+                            at.insert(n, here);
+                            for k in 0..p.n as usize {
+                                let o = p.end[k];
+                                if auto_xo.contains(&(o >> 1)) {
+                                    continue;
+                                }
+                                let s = run_of(o)?;
+                                let ostart = Self::run_ends(&runs[s].0).iter().find(|x| x.0 == o)?.1;
+                                let want_arrive = here != (p.side[k] == 1);
+                                let orel = if want_arrive != ostart { 1 } else { -1 };
+                                if rel[s] == 0 {
+                                    rel[s] = orel;
+                                    queue.push(s);
+                                } else if rel[s] != orel {
+                                    return None;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if rel.contains(&0) {
+                return None;
+            }
+            let node = |c: u32| self.end_node(c >> 1, c & 1);
+            let joined = |c: u32| matches!(end_vote_04(c), Vote::Joined(_));
+            let mut votes: Vec<i8> = vec![];
+            for &(c, start, r) in &outer {
+                match end_vote_04(c) {
+                    Vote::Joined(away) => votes.push(if away == start { rel[r] } else { -rel[r] }),
+                    Vote::Both
+                        if !old_joins.contains_key(&c)
+                            && join_applies_04(c)
+                            && outer.iter().any(|&(o, _, _)| o != c && node(o) == node(c) && joined(o)) => {}
+                    _ => return None,
+                }
+            }
+            let g = *votes.first()?;
+            if votes.iter().any(|&v| v != g) {
+                return None;
+            }
+            Some(rel.iter().map(|&r| r * g).collect())
+        };
+
+        let all: Vec<u32> = (0..self.edge_count() as u32).collect();
+        let mut seen = std::collections::HashSet::new();
+        let mut to_store = vec![];
+        for &e in &all {
+            if !in_run_04(e) || seen.contains(&e) {
+                continue;
+            }
+            let runs = run_group_04(e);
+            let ways = group_ways_04(&runs).unwrap_or_else(|| runs.iter().map(|(run, closed)| run_way_04(run, *closed)).collect());
+            for ((run, _), way) in runs.iter().zip(ways) {
+                for &(p, f) in run {
+                    seen.insert(p);
+                    if self.oneway_of(p) != 0 {
+                        continue;
+                    }
+                    let infer = match (way, f) {
+                        (1, true) | (-1, false) => 1,
+                        (1, false) | (-1, true) => 2,
+                        _ => 0,
+                    };
+                    if infer == 0 {
+                        continue;
+                    }
+                    // Store only on runs that have an old side join at one of their own ends, so bypasses stay automatic.
+                    let (cur_run, closed) = self.run_through(p);
+                    if !closed && Self::run_ends(&cur_run).iter().any(|&(c, _)| old_joins.contains_key(&c)) {
+                        to_store.push((p, infer));
+                    }
+                }
+            }
+        }
+        let any = !to_store.is_empty();
+        for (p, w) in to_store {
+            self.edge_recs[p as usize].set_way(w);
+            self.touch.edges.push(p);
+        }
+        if any {
+            let moved = self.derive_ways(&all, &[]);
+            self.touch.edges.extend(moved);
+        }
+        any
+    }
+
+    /// T-4067: what the 2+ tracks across the node that run end `c` is linked to (`linked_ends`) say about its way:
+    /// trains from the node into the run where they all bring trains in, out of it where they all take trains away,
+    /// else both; nothing where no 2+ track is paired with it. Single-track pieces across are ignored; any 2+ track is
+    /// read from `slot_ways` (unless in `ignore`, used only by the one-time `store_old_votes` load step).
     fn link_vote(&self, c: u32, ignore: &std::collections::HashSet<(u32, usize)>) -> Vote {
         use super::compile::{WAY_AB, WAY_BA};
         let (mut into, mut out, mut any) = (false, false, false);
         let linked = self.linked_ends(c, 0);
         for &(o, slot) in &linked {
             let q = o >> 1;
-            if ignore.contains(&(q, slot)) {
+            if self.edge_tracks[q as usize] < 2 || ignore.contains(&(q, slot)) {
                 continue;
             }
             any = true;
-            let way = if self.edge_tracks[q as usize] == 1 {
-                WAY_AB | WAY_BA
-            } else {
-                self.slot_ways(q).get(slot).copied().unwrap_or(0)
-            };
+            let way = self.slot_ways(q).get(slot).copied().unwrap_or(0);
             // trains come into the node on a track running towards the piece end there
             let (arrive, leave) = if o & 1 == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
             into |= way & arrive != 0;
@@ -250,9 +468,7 @@ impl Network {
             if !self.in_run(e) || seen.contains(&e) || self.oneway_of(e) != 0 || self.edge_infer[e as usize] == 0 {
                 continue;
             }
-            // T-3672: the runs that take their way together (`run_group`) are pinned together, as they all ran
-            // both ways then
-            let run: Vec<u32> = self.run_group(e).into_iter().flat_map(|r| r.0.into_iter().map(|x| x.0)).collect();
+            let run: Vec<u32> = self.run_through(e).0.into_iter().map(|x| x.0).collect();
             seen.extend(run.iter().copied());
             if run.iter().any(|&p| self.station_on_piece(p)) {
                 pin.extend(run.into_iter().filter(|&p| self.oneway_of(p) == 0));
@@ -285,7 +501,7 @@ impl Network {
             loop {
                 let n = self.end_node(cur, fwd as u32);
                 let here = cur << 1 | fwd as u32;
-                let Some(o) = self.way_step(n, here) else { break };
+                let Some(o) = self.way_step(n, here, ThroughMode::Crossovers, &std::collections::HashSet::new()) else { break };
                 let (oe, ow) = (o >> 1, (o & 1) as usize);
                 if !ok(oe) || self.crossover_across(oe) || !seen.insert(oe) {
                     break;
@@ -360,6 +576,24 @@ impl Network {
         if n0 == n1 {
             return false;
         }
+        // At an all-single node where `s` is unmarked and another end on its side is marked, the stored mark says `s`
+        // is the through track there, not a crossover; unmarked nodes keep the shape test below.
+        for (end, n) in [(0usize, n0), (1usize, n1)] {
+            if self.edge_recs[s as usize].is_branch_end(end) {
+                continue;
+            }
+            let p = &self.ports_at(n);
+            let Some(i) = p.find(s, end as u32) else { continue };
+            if p.ends().iter().all(|&c| self.in_run(c >> 1))
+                && (0..p.n as usize).any(|k| {
+                    k != i
+                        && p.side[k] == p.side[i]
+                        && self.edge_recs[(p.end[k] >> 1) as usize].is_branch_end((p.end[k] & 1) as usize)
+                })
+            {
+                return false;
+            }
+        }
         let p = &self.ports_at(n0);
         let Some(i) = p.find(s, 0) else { return false };
         for k in 0..p.n as usize {
@@ -372,18 +606,42 @@ impl Network {
                 continue;
             }
             let mut at_b = c & 1 == 0;
-            loop {
+            for _ in 0..self.edge_count() {
                 let n = self.end_node(cur, at_b as u32);
                 if n == n1 {
                     return false;
                 }
-                if self.port_count(n) != 2 {
-                    break;
-                }
-                let np = &self.node_ports[n as usize];
                 let here = cur << 1 | at_b as u32;
-                let Some(&o) = np.ends().iter().find(|&&x| x != here) else { break };
-                if !self.in_run(o >> 1) {
+                let next = if self.port_count(n) == 2 {
+                    self.node_ports[n as usize].ends().iter().copied().find(|&x| x != here)
+                } else if self.node_ok(n) && self.port_count(n) >= 3 {
+                    let np = &self.node_ports[n as usize];
+                    if np.ends().iter().all(|&x| self.in_run(x >> 1)) {
+                        let mut unmarked = [usize::MAX; 2];
+                        let mut count = 0usize;
+                        for j in 0..np.n as usize {
+                            let x = np.end[j];
+                            if !self.edge_recs[(x >> 1) as usize].is_branch_end((x & 1) as usize) {
+                                if count < 2 {
+                                    unmarked[count] = j;
+                                }
+                                count += 1;
+                            }
+                        }
+                        if count == 2 && np.side[unmarked[0]] != np.side[unmarked[1]] {
+                            let (ua, ub) = (np.end[unmarked[0]], np.end[unmarked[1]]);
+                            if ua == here { Some(ub) } else if ub == here { Some(ua) } else { None }
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                let Some(o) = next else { break };
+                if !self.in_run(o >> 1) || o >> 1 == s {
                     break;
                 }
                 cur = o >> 1;
@@ -393,63 +651,66 @@ impl Network {
         true
     }
 
-    /// At a 3-end node with exactly one `crossover_across` single and the other two ends on opposite sides, those two
-    /// ends. Between single-track ends, a crossover or branch set one way (`oneway_of` 1 or 2) is a junction: the run
-    /// ends there.
-    fn crossover_through(&self, n: u32) -> Option<(u32, u32)> {
-        if !self.node_ok(n) || self.port_count(n) != 3 {
+    /// At a 3+-end node, the two non-branch ends on opposite sides when every other end is a branch end
+    /// (`crossover_across`, and under `Marks`/`MarksRaw` also stored branch marks at an all-single node; `Marks`
+    /// returns `None` where `merged_at` holds). Between single-track ends, a crossover or branch the player set
+    /// one way (`oneway_of` 1 or 2) is a junction: the run ends there so what the player set stays (T-7253).
+    fn branch_through(&self, n: u32, mode: ThroughMode, ignore: &std::collections::HashSet<(u32, usize)>) -> Option<(u32, u32)> {
+        if !self.node_ok(n) || self.port_count(n) < 3 {
             return None;
         }
+        let with_marks = mode != ThroughMode::Crossovers;
         let p = &self.node_ports[n as usize];
-        let mut xo = None;
-        for k in 0..3 {
-            if self.crossover_across(p.end[k] >> 1) {
-                if xo.is_some() {
-                    return None;
-                }
-                xo = Some(k);
+        if with_marks && !p.ends().iter().all(|&c| self.in_run(c >> 1)) {
+            return None;
+        }
+        let (mut a, mut b) = (None, None);
+        for k in 0..p.n as usize {
+            let c = p.end[k];
+            let branch = self.crossover_across(c >> 1)
+                || (with_marks && self.edge_recs[(c >> 1) as usize].is_branch_end((c & 1) as usize));
+            if branch {
+                continue;
+            }
+            if a.is_none() {
+                a = Some(k);
+            } else if b.is_none() {
+                b = Some(k);
+            } else {
+                return None;
             }
         }
-        let xo = xo?;
-        let (a, b) = match xo {
-            0 => (1, 2),
-            1 => (0, 2),
-            _ => (0, 1),
-        };
+        let (a, b) = (a?, b?);
         let single_host = self.edge_tracks[(p.end[a] >> 1) as usize] == 1 && self.edge_tracks[(p.end[b] >> 1) as usize] == 1;
-        if single_host && !matches!(self.oneway_of(p.end[xo] >> 1), 0 | 3) {
+        // T-7253: a crossover or branch the player set one way ends the single-track run there so what they set stays.
+        if single_host && (0..p.n as usize).any(|k| k != a && k != b && !matches!(self.oneway_of(p.end[k] >> 1), 0 | 3)) {
             return None;
         }
-        (p.side[a] != p.side[b]).then_some((p.end[a], p.end[b]))
-    }
-
-    /// At a 3-end node where one end is a `crossover_across` single other than `here` and the other two lie across from
-    /// each other, the end `here` carries on to.
-    fn past_crossover(&self, n: u32, here: u32) -> Option<u32> {
-        let (a, b) = self.crossover_through(n)?;
-        if a == here {
-            Some(b)
-        } else if b == here {
-            Some(a)
-        } else {
-            None
+        if p.side[a] == p.side[b] || (mode == ThroughMode::Marks && self.merged_at(n, ignore)) {
+            return None;
         }
+        Some((p.end[a], p.end[b]))
     }
 
     /// The end a track carries on to at node `n` from end `here`, or none: the other end at a 2-end node, else
-    /// past a crossover (`past_crossover`).
-    fn way_step(&self, n: u32, here: u32) -> Option<u32> {
+    /// across `branch_through`.
+    fn way_step(&self, n: u32, here: u32, mode: ThroughMode, ignore: &std::collections::HashSet<(u32, usize)>) -> Option<u32> {
         if self.port_count(n) == 2 {
             self.node_ports[n as usize].ends().iter().copied().find(|&c| c != here)
         } else {
-            self.past_crossover(n, here)
+            let (a, b) = self.branch_through(n, mode, ignore)?;
+            if a == here { Some(b) } else if b == here { Some(a) } else { None }
         }
     }
 
-    /// The run of single track through `e`: pieces (`in_run`) through 2-end nodes or past a single crossover
-    /// (`way_step`), as (piece, walked a to b) from one end to the other; whether it closes on itself.
+    /// The run of single track through `e`: pieces (`in_run`) through 2-end nodes or past branches and single
+    /// crossovers (`way_step`), as (piece, walked a to b) from one end to the other; whether it closes on itself.
     /// A `crossover_across` piece is a run of one.
-    fn run_through(&self, e: u32) -> (Vec<(u32, bool)>, bool) {
+    pub(super) fn run_through(&self, e: u32) -> (Vec<(u32, bool)>, bool) {
+        self.run_through_in(e, ThroughMode::Marks, &std::collections::HashSet::new())
+    }
+
+    fn run_through_in(&self, e: u32, mode: ThroughMode, ignore: &std::collections::HashSet<(u32, usize)>) -> (Vec<(u32, bool)>, bool) {
         if self.crossover_across(e) {
             return (vec![(e, true)], false);
         }
@@ -460,7 +721,7 @@ impl Network {
             loop {
                 let n = self.end_node(cur, at_b as u32);
                 let here = cur << 1 | at_b as u32;
-                let Some(o) = self.way_step(n, here) else { break };
+                let Some(o) = self.way_step(n, here, mode, ignore) else { break };
                 if !self.in_run(o >> 1) || self.crossover_across(o >> 1) {
                     break;
                 }
@@ -483,10 +744,10 @@ impl Network {
     }
 
     /// Each run of single track with a piece in `edges` or an end at `nodes` takes its way again:
-    /// one way where every join at its ends sends trains that way (at least one) and nothing says
+    /// one way where every join or branch vote at its ends sends trains that way (at least one) and nothing says
     /// both; both ways where it meets other track that runs both ways (a taper, a junction with no
-    /// join), ends at a station, or its joins disagree (T-3386: a station inside the run, or
-    /// at a join, leaves its way; a crossover is a run of one and does not end the run it joins).
+    /// join), ends at a station, or its votes disagree (T-3386: a station inside the run, or
+    /// at a join, leaves its way; a branch or crossover does not end the run it leaves).
     /// A bare end says nothing, unless a station is on the run (T-3647: a
     /// terminus branch). Returns the pieces whose way changed.
     pub(super) fn derive_ways(&mut self, edges: &[u32], nodes: &[u32]) -> Vec<u32> {
@@ -519,34 +780,40 @@ impl Network {
                 if seen.contains(&e) {
                     continue;
                 }
-                let runs = this.run_group(e);
-                let ways = this.group_ways(&runs, ignore).unwrap_or_else(|| runs.iter().map(|(run, closed)| this.run_way(run, *closed, ignore)).collect());
-                for ((run, _), way) in runs.iter().zip(ways) {
-                    for &(p, f) in run {
-                        seen.insert(p);
-                        let infer = match (way, f) {
-                            (1, true) | (-1, false) => 1,
-                            (1, false) | (-1, true) => 2,
-                            _ => 0,
-                        };
-                        let was = this.edge_way(p);
-                        this.edge_infer[p as usize] = infer;
-                        if this.edge_way(p) != was {
-                            changed.push(p);
-                        }
-                        if let Some(ex) = extra.as_deref_mut() {
-                            for end in 0..2 {
-                                let n = this.end_node(p, end);
-                                if this.node_ok(n) && this.port_count(n) >= 3 {
-                                    for &c in this.node_ports[n as usize].ends() {
-                                        let xo = c >> 1;
-                                        if this.in_run(xo) && this.stub_crossover(xo, 0) {
-                                            ex.push(xo);
-                                            for xend in 0..2 {
-                                                let xn = this.end_node(xo, xend);
-                                                if this.node_ok(xn) {
-                                                    ex.extend(this.node_ports[xn as usize].ends().iter().map(|&o| o >> 1).filter(|&o| this.in_run(o)));
-                                                }
+                let (run, closed) = this.run_through_in(e, ThroughMode::Marks, ignore);
+                let way = this.run_way(&run, closed, ignore);
+                for &(p, f) in &run {
+                    seen.insert(p);
+                    let infer = match (way, f) {
+                        (1, true) | (-1, false) => 1,
+                        (1, false) | (-1, true) => 2,
+                        _ => 0,
+                    };
+                    let was = this.edge_way(p);
+                    this.edge_infer[p as usize] = infer;
+                    if this.edge_way(p) != was {
+                        changed.push(p);
+                    }
+                    if let Some(ex) = extra.as_deref_mut() {
+                        for end in 0..2 {
+                            let n = this.end_node(p, end);
+                            if this.node_ok(n) && this.port_count(n) >= 3 {
+                                let ends = this.node_ports[n as usize].ends();
+                                let all_single = ends.iter().all(|&c| this.in_run(c >> 1));
+                                for &c in ends {
+                                    let o = c >> 1;
+                                    if !this.in_run(o) {
+                                        continue;
+                                    }
+                                    if all_single {
+                                        ex.push(o);
+                                    }
+                                    if this.stub_crossover(o, 0) {
+                                        ex.push(o);
+                                        for xend in 0..2 {
+                                            let xn = this.end_node(o, xend);
+                                            if this.node_ok(xn) {
+                                                ex.extend(this.node_ports[xn as usize].ends().iter().map(|&q| q >> 1).filter(|&q| this.in_run(q)));
                                             }
                                         }
                                     }
@@ -576,6 +843,15 @@ impl Network {
 
     /// One run's way by its own ends (`derive_ways`): 1 along its walk, -1 against it, 0 both ways.
     fn run_way(&self, run: &[(u32, bool)], closed: bool, ignore: &std::collections::HashSet<(u32, usize)>) -> i8 {
+        self.run_way_in(run, closed, ignore, true)
+    }
+
+    /// One run's base way (`run_way` with branch ends ignored, so reading it from a branch cannot cycle).
+    fn base_way(&self, run: &[(u32, bool)], closed: bool, ignore: &std::collections::HashSet<(u32, usize)>) -> i8 {
+        self.run_way_in(run, closed, ignore, false)
+    }
+
+    fn run_way_in(&self, run: &[(u32, bool)], closed: bool, ignore: &std::collections::HashSet<(u32, usize)>, read_branches: bool) -> i8 {
         if closed {
             return 0;
         }
@@ -588,8 +864,7 @@ impl Network {
             return 0;
         }
         for (c, start) in ends {
-            let other = if start { ends[1].0 } else { ends[0].0 };
-            let vote = if self.merged_leg(c, other, ignore) { Vote::None } else { self.end_vote(c, ignore) };
+            let vote = if self.merged_leg(c, ignore) { Vote::None } else { self.end_vote(c, ignore, read_branches) };
             match vote {
                 Vote::None => {}
                 Vote::Both => return 0,
@@ -605,156 +880,87 @@ impl Network {
         way
     }
 
-    /// T-5172: whether run end `c` joins one track of a multi-track piece (either legacy `Join::Left`/`Right`
-    /// or `Join::Link`), and whether trains leave the node into the run (`true`) or arrive from it (`false`).
+    /// T-5172: whether run end `c` is linked (`Join::Link`) to one track of a multi-track piece, and whether trains
+    /// leave the node into the run (`true`) or arrive from it (`false`).
     fn end_joined_away(&self, c: u32, ignore: &std::collections::HashSet<(u32, usize)>) -> Option<bool> {
-        match self.end_vote(c, ignore) {
+        let n = self.end_node(c >> 1, c & 1);
+        if self.port_count(n) < 2 || self.end_join(c) != Join::Link {
+            return None;
+        }
+        match self.link_vote(c, ignore) {
             Vote::Joined(away) => Some(away),
             _ => None,
         }
     }
 
-    /// T-3956: run end `c` is where two singles carried on from a double's two tracks merge again (her merge made
-    /// manually, notes/T-3956.md): a `single_junction` where another run comes in on the same side, and that run and
-    /// this one (whose other end is `other`) are joined at one node to tracks running opposite ways. Such an end says
-    /// nothing, so each leg keeps its track's way: trains leave on one and come back on the other.
-    fn merged_leg(&self, c: u32, other: u32, ignore: &std::collections::HashSet<(u32, usize)>) -> bool {
-        let n = self.end_node(c >> 1, c & 1);
-        let Some(mine) = self.end_joined_away(other, ignore) else { return false };
-        if !self.single_junction(n) {
+    /// Far end's `(node, joined_away)` for single end `c`, walking strictly away from `c`'s node past crossovers and
+    /// marked branches with the merge check off (`ThroughMode::MarksRaw`, so `merged_pair` cannot recurse).
+    fn leg_far_link(&self, c: u32, ignore: &std::collections::HashSet<(u32, usize)>) -> Option<(u32, bool)> {
+        let e = c >> 1;
+        if !self.in_run(e) || self.crossover_across(e) {
+            return None;
+        }
+        let mut cur = e;
+        let mut at_b = (c & 1) == 0;
+        for _ in 0..self.edge_count() {
+            let n = self.end_node(cur, at_b as u32);
+            let here = cur << 1 | at_b as u32;
+            let Some(o) = self.way_step(n, here, ThroughMode::MarksRaw, ignore) else {
+                let away = self.end_joined_away(here, ignore)?;
+                return Some((n, away));
+            };
+            if !self.in_run(o >> 1) || self.crossover_across(o >> 1) || o >> 1 == e {
+                return None;
+            }
+            cur = o >> 1;
+            at_b = (o & 1) == 0;
+        }
+        None
+    }
+
+    /// T-3956: one shape test for two singles coming into all-single 3+-end node `n` on the same side whose far ends
+    /// link to opposite-way tracks at one node. When `only` is `Some(c)`, checks whether `c` is one of those legs.
+    fn merged_pair(&self, n: u32, only: Option<u32>, ignore: &std::collections::HashSet<(u32, usize)>) -> bool {
+        if !self.node_ok(n) || self.port_count(n) < 3 {
             return false;
         }
-        let m = self.end_node(other >> 1, other & 1);
-        let p = &self.ports_at(n);
-        let Some(i) = p.find(c >> 1, c & 1) else { return false };
-        (0..p.n as usize).any(|k| {
-            if k == i || p.side[k] != p.side[i] {
-                return false;
+        let p = &self.node_ports[n as usize];
+        if !p.ends().iter().all(|&x| self.in_run(x >> 1)) {
+            return false;
+        }
+        if let Some(c) = only {
+            let Some(i) = p.find(c >> 1, c & 1) else { return false };
+            let Some((m, mine)) = self.leg_far_link(c, ignore) else { return false };
+            return (0..p.n as usize).any(|k| k != i && p.side[k] == p.side[i] && self.leg_far_link(p.end[k], ignore) == Some((m, !mine)));
+        }
+        for i in 0..p.n as usize {
+            let Some((m, mine)) = self.leg_far_link(p.end[i], ignore) else { continue };
+            for k in (i + 1)..p.n as usize {
+                if p.side[k] == p.side[i] && self.leg_far_link(p.end[k], ignore) == Some((m, !mine)) {
+                    return true;
+                }
             }
-            let (run, closed) = self.run_through(p.end[k] >> 1);
-            if closed {
-                return false;
-            }
-            Self::run_ends(&run).iter().any(|&(o, _)| o != p.end[k] && self.end_node(o >> 1, o & 1) == m && self.end_joined_away(o, ignore) == Some(!mine))
-        })
+        }
+        false
     }
 
-    /// T-3672: a node where three or more single-track pieces (`in_run`) meet and nothing else: one
-    /// leg of a split pair splitting again (a bypass beside a side platform).
-    fn single_junction(&self, n: u32) -> bool {
-        let p = &self.ports_at(n);
-        self.node_ok(n) && p.n >= 3 && self.crossover_through(n).is_none() && p.ends().iter().all(|&c| self.in_run(c >> 1))
+    /// Whether two singles on the same side of all-single fork `n` merge from opposite-way tracks at one node.
+    fn merged_at(&self, n: u32, ignore: &std::collections::HashSet<(u32, usize)>) -> bool {
+        self.merged_pair(n, None, ignore)
     }
 
-    /// The runs through `e`'s run and every run meeting it at a `single_junction`, transitively,
-    /// with whether each closes on itself; `e`'s first.
-    pub(super) fn run_group(&self, e: u32) -> Vec<(Vec<(u32, bool)>, bool)> {
-        let first = self.run_through(e);
-        let mut have: std::collections::HashSet<u32> = first.0.iter().map(|x| x.0).collect();
-        let mut runs = vec![first];
-        let mut i = 0;
-        while i < runs.len() {
-            if !runs[i].1 {
-                for (c, _) in Self::run_ends(&runs[i].0) {
-                    let n = self.end_node(c >> 1, c & 1);
-                    if !self.single_junction(n) {
-                        continue;
-                    }
-                    for &o in self.node_ports[n as usize].ends() {
-                        if !have.contains(&(o >> 1)) {
-                            let r = self.run_through(o >> 1);
-                            have.extend(r.0.iter().map(|x| x.0));
-                            runs.push(r);
-                        }
-                    }
-                }
-            }
-            i += 1;
-        }
-        runs
+    /// T-3956: run end `c` is one of the two merged legs at its node, so that end says nothing and each leg keeps its
+    /// track's way.
+    fn merged_leg(&self, c: u32, ignore: &std::collections::HashSet<(u32, usize)>) -> bool {
+        self.merged_pair(self.end_node(c >> 1, c & 1), Some(c), ignore)
     }
+}
 
-    /// T-3672: the ways of runs that meet at `single_junction`s (legs that split and join again, any
-    /// number of tracks), taken together: trains pass each such junction from the pieces on one side
-    /// to those on the other, which fixes every run's way against the others'; then the group runs
-    /// one way where every end it has elsewhere is a join that counts and all of them send trains
-    /// that way; an end left unjoined at double track where another of the group's ends is joined
-    /// says nothing. None (each run by its own ends, as before) for a lone run, a junction with nothing
-    /// on one side, ways that contradict round a loop, or any other end (bare, a station there, double
-    /// track or a crossover with no join).
-    fn group_ways(&self, runs: &[(Vec<(u32, bool)>, bool)], ignore: &std::collections::HashSet<(u32, usize)>) -> Option<Vec<i8>> {
-        if runs.len() < 2 || runs.iter().any(|r| r.1) {
-            return None;
-        }
-        // rel[r]: run r's walk against run 0's orientation, +1 or -1; at[n]: whether trains leave
-        // junction n by its side 1 (arrive by side 0)
-        let mut rel: Vec<i8> = vec![0; runs.len()];
-        let mut at: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();
-        rel[0] = 1;
-        // the ends elsewhere: (edge end, the run's start, run)
-        let mut outer: Vec<(u32, bool, usize)> = vec![];
-        let mut queue = vec![0usize];
-        let run_of = |c: u32| runs.iter().position(|(run, _)| Self::run_ends(run).iter().any(|x| x.0 == c));
-        while let Some(r) = queue.pop() {
-            for (c, start) in Self::run_ends(&runs[r].0) {
-                let n = self.end_node(c >> 1, c & 1);
-                // walking the run with orientation `rel`, trains arrive at this end's node
-                let arrive = |rel: i8| (rel == 1) != start;
-                if !self.single_junction(n) {
-                    outer.push((c, start, r));
-                    continue;
-                }
-                let p = &self.ports_at(n);
-                if self.one_sided(n) {
-                    return None;
-                }
-                let side = p.side[p.find(c >> 1, c & 1)?] == 1;
-                // trains arrive by side 0 when `at`; this end's arrival then says which
-                let here = arrive(rel[r]) != side;
-                match at.get(&n) {
-                    Some(&a) if a != here => return None,
-                    Some(_) => {}
-                    None => {
-                        at.insert(n, here);
-                        for k in 0..p.n as usize {
-                            let o = p.end[k];
-                            let s = run_of(o)?;
-                            let ostart = Self::run_ends(&runs[s].0).iter().find(|x| x.0 == o)?.1;
-                            // the other end arrives where its side says it must
-                            let want_arrive = here != (p.side[k] == 1);
-                            let orel = if want_arrive != ostart { 1 } else { -1 };
-                            if rel[s] == 0 {
-                                rel[s] = orel;
-                                queue.push(s);
-                            } else if rel[s] != orel {
-                                return None;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if rel.contains(&0) {
-            return None;
-        }
-        let node = |c: u32| self.end_node(c >> 1, c & 1);
-        let joined = |c: u32| matches!(self.end_vote(c, ignore), Vote::Joined(_));
-        let mut votes: Vec<i8> = vec![];
-        for &(c, start, r) in &outer {
-            match self.end_vote(c, ignore) {
-                Vote::Joined(away) => votes.push(if away == start { rel[r] } else { -rel[r] }),
-                // an end the player left unjoined (drawn zoomed out) at the double track another run of the
-                // group joins there, beside it: it says nothing, and trains take it the group's way
-                Vote::Both if self.end_join(c) == Join::Auto && self.join_applies(c) && outer.iter().any(|&(o, _, _)| o != c && node(o) == node(c) && joined(o)) => {}
-                _ => return None,
-            }
-        }
-        let g = *votes.first()?;
-        if votes.iter().any(|&v| v != g) {
-            return None;
-        }
-        Some(rel.iter().map(|&r| r * g).collect())
-    }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ThroughMode {
+    Crossovers,
+    MarksRaw,
+    Marks,
 }
 
 #[derive(Clone, Copy)]
@@ -763,9 +969,4 @@ enum Vote {
     Both,
     /// A join: whether trains run from the node into the run.
     Joined(bool),
-}
-
-/// The join (`TrackRec::join`) that sends trains from the node into the piece (`away`) or out of it.
-pub fn join_for(away: bool, right_hand: bool) -> Join {
-    if away == right_hand { Join::Right } else { Join::Left }
 }

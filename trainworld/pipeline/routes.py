@@ -514,7 +514,7 @@ def pack_parts(header, a, ways, extracts):
 
 def write_parts(city, part, block, dry=False):
     """`part` (the res-9 pack's cells') and the `parts` block into data/packs/<city>. A merged pack
-    takes them in its res-9 copy and, merged by merge_cells' rule, in itself (as nocar.py does);
+    takes them in its res-9 copy and, merged by merge_cells' rule, in itself;
     one whose merged cells would span two parts is merged again from the res-9 copy. `dry`: only
     say which it would be."""
     import built_dirs

@@ -137,8 +137,11 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   why in your report (her 12-10).
 - **A failing test** (her 12-14, replacing 12-10's): fix your own code and keep going. Changing a test's setup so it lays
   track the way the game does is fine too. Stop and ask only before you change a test's expected result, loosen or skip a
-  check, or change a rule (a Neon, Astra or Claude worker asks it with question.py and waits; a builder stops and reports), with the test, what it expected and
-  got, and your read of which is right.
+  check, or change a rule, that the plan does not already approve (a Neon, Astra or Claude worker asks it with question.py and waits; a builder stops and reports), with the test, what it expected and
+  got, and your read of which is right. List each changed expected result, old and new, in the report (her 12-21).
+  A run that stopped on your own typo or setup before it reached the code being tested may be repeated once. That is one
+  extra run per check, named in the report with what the slip was; any further run counts against the limit. A check that
+  fails the same way on master isn't yours: give master's result in the report and go on (her 12-21).
 - **Your own Vite** (your brief gives the port), restarted after app edits. 8800 is Anita's; no long sweeps against it.
 - **Git worktrees** only through `checks/agent-tree.mjs`: `git worktree remove --force` or deleting a tree folder deletes the shared
   `app/node_modules` and `data` for everyone. A rebase stopped on a conflict: decide the text, then `agent-tree.mjs continue <name>` (it stages resolved files).
@@ -181,11 +184,11 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   |---|---|
   | UI, text, CSS | typecheck + 1 screenshot (about 5 min); no benchmarks |
   | App logic | typecheck + 1 game run showing the fix; no benchmarks |
-  | Edit speed | the above + 1 `edit_bench` run on NYC, new build only |
-  | Trip figures, sim | Rust tests (the full suite, `agent_cargo.py test --full`, when the change moves routes or capacity: her 12-08); no figure diff in the tree: the orchestrator runs 1 on the real NYC save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds 1 `perf_bench` NYC run |
-  | Loading, memory | the above + 1 `perf_bench` NYC run, judged on bytes and memory first |
+  | Edit speed | the above + 1 count of the edits' work, `node trainworld/checks/edit-work.mjs <tree>` (about 30 s, New York, the tree against master; build the tree's WASM first), with its verdict in the report; no timed run |
+  | Trip figures, sim | Rust tests (the full suite, `agent_cargo.py test --full`, when the change moves routes or capacity: her 12-08); no figure diff in the tree: the orchestrator runs 1 on the real NYC save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds the same count (`edit-work.mjs`), no timed run |
+  | Loading, memory | the above + 1 `perf_bench` NYC run, judged on bytes and memory, never on seconds |
 
-  The benchmark runs in this table are the orchestrator's call: a worker asks for them in its report, and the orchestrator starts a builder (Sonnet, `builder.py new`) that runs them on the tree with the core hold (her 11-28; her 12-08: never from the orchestrator's own session), not a wait for a quiet machine:
+  The benchmark runs in this table are the orchestrator's call: a worker asks for them in its report, and the orchestrator starts a Helium worker (`gemini_agent.py start --model helium`) that runs them on the tree with the core hold (her 11-28; her 12-08: never from the orchestrator's own session), not a wait for a quiet machine:
   `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run ..."`
   (same for `edit_bench.mjs`).  No standing checks in your tree, except the save checks near a change to how saves are written or loaded. A standing check
   only for a bug that really happened and could quietly come back; first grep `checks/INDEX.md`. End your report with
@@ -193,6 +196,8 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
 - **Question what looks wrong** (her 12-15, after T-6665's design round patched around a rule it should have kept): when a
   rule, test, step or number seems pointless or wrong, first ask whether it is right before working around it or patching
   over it, and say which in your report.
+- **Think for yourself** (her 12-21): check what another agent or an old note told you against the code before you build on it. In a
+  diagnosis, say where your sources disagree with each other.
 - **Odd old numbers** (her 12-09, after T-5685's 45-minute reversal charge turned out to be an old ranking trick): if an
   old number or penalty looks like it could be a mistake or has no basis in reality, mention it in your report so it can
   be looked into; it may be one.
@@ -230,8 +235,8 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   bit-exact rule (her 11-24): a speedup that changes figures at all says so to her, with the shift on the real NYC save
   (total rail trips, the lines that move most) and the network shape that would show it worst. Aim to keep most lines'
   riders within 1% of before; no hard limit. A bigger shift is her call. Report all of `perf_bench`'s numbers from
-  the run your budget allows, not only the one you target. A single run is a sanity check (her 12-09): a figure at least
-  twice as bad goes to her at once; anything smaller is noted and left to the release run on all three saves. How to read it: notes/T-4025.md. She plays with Cores on Auto
+  the run your budget allows, not only the one you target. Seconds are judged only before a release, both builds in turns, as a sanity
+  check (her 12-21: "lets just time before releases ... and just try to count work"; one build differs from itself by up to 62%, notes/T-7306.md). How to read it: notes/T-4025.md. She plays with Cores on Auto
   (was "Use more cores" off) on purpose, as the median player with little memory: time big-save waits that way too. Both
   must work: test on Auto, and with a picked count too after a big change to loading or the workers (her 11-25). Her own Asia save
   (`artifacts/trainworld/perfbench/saves/asianita-day568.save`) is a stress test only. `edit_bench`: notes/T-4139.md.

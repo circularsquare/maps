@@ -5,7 +5,7 @@ import type { TrackApi } from "../wasm/track/sim";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
 import type { OuterGroup } from "../game/types";
 import { hexOf } from "../game/palette";
-import type { ComplexInputs } from "../game/complexBuilder";
+import { nameSource } from "../game/complexLead";
 import { runRowsOf, type RunRows } from "../map/runRows";
 import type { Taken } from "./regions";
 import { sameNumbers } from "../same";
@@ -101,9 +101,6 @@ export interface RowEnv {
   platformLine?(a: TrackApi, id: number, x: number, y: number, platform: number): PlatformLine | undefined;
   /** T-4214: the same right after an edit, with the edges it `changed` (their ends, null when gone), keeping nothing */
   platformLineNow?(a: TrackApi, id: number, x: number, y: number, platform: number, changed: ReadonlyMap<number, readonly [number, number] | null>): PlatformLine | undefined;
-  /** T-3288, T-4300: what the complexes of the station rows are made of besides them, for the one name their untyped
-   * members show (absent: every station is its own) */
-  complexInputs?(a: TrackApi): ComplexInputs;
 }
 
 /** What a line row holds that costs several model calls and changes only when the line's service or
@@ -166,7 +163,7 @@ export type LineOwn = Omit<LineRead, "i" | "id" | "ok" | "running" | "bus" | "pr
 /** a node's own calls (`nodeOwnOf`); `anchor`: the piece a station stands inside (T-4037) */
 export type NodeOwn = { port: boolean; brtStation: boolean; kind: number; oneHeading: number | undefined; anchor: number | undefined; anchorM: number | undefined; slotsOn: number | undefined; placeSlots: number[] | undefined; slots: number[] | undefined; slotOffs: number[] | undefined; plannedSlots: number[] | undefined; faces: number[] | undefined; legacy: boolean; line: Float32Array | undefined; lineOffs?: Float32Array };
 /** what a node row is made of beyond its `nodes_info` numbers and its own calls */
-export type NodeFields = { stationOff: boolean; upgrades: number; name: string; named: boolean; own: string; one: 0 | 1 | 2; onePlatform: boolean; fare: number; upgradeUpkeep: number };
+export type NodeFields = { complex?: number; dots?: number; stationOff: boolean; upgrades: number; name: string; named: boolean; own: string; one: 0 | 1 | 2; onePlatform: boolean; fare: number; upgradeUpkeep: number };
 
 /** T-4113: a bus or ferry line's row and the stops it adds to the nodes (each once, in order), kept until its route
  * or stops are in a region a read takes, or the model says it changed */
@@ -344,22 +341,20 @@ export function weekendOf(w: ArrayLike<number>): number[] {
   return w.length === 8 && (w[0] !== 100 || w[1] !== 0) ? Array.from(w) : [];
 }
 
-/** a station row, whose name folds with its complex's (`foldNames`; a port's never does) */
-export const isStation = (r: ClockNode | undefined): r is ClockNode => !!r && r.platform > 0 && !r.port;
+export const isStation = (r: ClockNode | undefined): r is ClockNode => !!r && r.platform > 0;
 
-/** a station row as the complexes take it, the same object while the row is */
-const geoOfRow = new WeakMap<ClockNode, StationGeo>();
-export type StationGeo = { id: string; x: number; y: number; heading: number; length: number; line?: Float32Array };
-export function rowGeo(r: ClockNode): StationGeo {
-  let g = geoOfRow.get(r);
-  if (!g) geoOfRow.set(r, (g = { id: String(r.id), x: r.x, y: r.y, heading: r.heading, length: r.platform, ...(r.line ? { line: r.line } : {}) }));
-  return g;
+type NameRow = Pick<ClockNode, "id" | "name" | "named" | "own" | "port">;
+
+/** Ports keep their own names. They can name a complex only when it has no stations. */
+export function complexSource(rows: readonly NameRow[]) {
+  const stations = rows.filter(r => !r.port);
+  const source = nameSource(stations.length ? stations : rows, r => r.id, r => !!r.named)!;
+  const size = stations.length;
+  return { source, size, name: (size === 1 && source.own) || source.name };
 }
 
-/** T-3288, T-3759: the name station row `r` shows, and its complex's beside it where that is another (`hub`); `complex`: the
- * name of its complex when that has more than one station (its name source's stored name) */
-export function shows(r: ClockNode, complex: string | undefined): { name: string; hub: string | undefined } {
-  const name = r.own || complex || r.name;
+export function shows(r: NameRow, complex: string | undefined): { name: string; hub: string | undefined } {
+  const name = r.port ? r.name : r.own || complex || r.name;
   return { name, hub: complex !== undefined && complex !== name ? complex : undefined };
 }
 
@@ -440,7 +435,16 @@ export function trackSets(a: TrackApi, ids?: Uint32Array) {
   return { bundles, offsets, ways, planned, loose, setSlots, spread, platNext, width };
 }
 
-/** the model's sets a node row reads, each read whole */
+function setGroups(s: { complex: Map<number, number>; dots: Map<number, number> }, id: number, c: number, d: number) {
+  if (c !== id) s.complex.set(id, c);
+  if (d !== id) s.dots.set(id, d);
+}
+
+export function groupFields(s: NodeSets, id: number) {
+  const complex = s.complex.get(id), dots = s.dots.get(id);
+  return { ...(complex !== undefined ? { complex } : {}), ...(dots !== undefined ? { dots } : {}) };
+}
+
 export function nodeSets(a: TrackApi, ups: Map<number, number>) {
   const offStations = new Set<number>(a.off_stations());
   const namedStations = new Set<number>(a.named_stations());
@@ -455,7 +459,9 @@ export function nodeSets(a: TrackApi, ups: Map<number, number>) {
   // T-3922: the upkeep of what is bought on each station, US$ a game day
   const uu = a.station_upgrade_upkeep(), upUpkeep = new Map<number, number>();
   for (let k = 0; k + 1 < uu.length; k += 2) upUpkeep.set(uu[k], uu[k + 1] * 1e6);
-  return { offStations, namedStations, unbound, ones, onePlatforms, fares, upUpkeep, ups };
+  const groups = { complex: new Map<number, number>(), dots: new Map<number, number>() }, g = a.station_groups();
+  for (let i = 0; i < g.length; i += 3) setGroups(groups, g[i], g[i + 1], g[i + 2]);
+  return { ...groups, offStations, namedStations, unbound, ones, onePlatforms, fares, upUpkeep, ups };
 }
 
 export type EdgeSets = ReturnType<typeof edgeSets>;
@@ -524,26 +530,31 @@ export function trackDifference(kept: TrackSets, whole: TrackSets): string | nul
   return kept.width.wide === whole.width.wide ? null : "wide";
 }
 
+type EdgeOwn = Pick<ClockEdge, "kind" | "setWay" | "autoWay" | "crossover">;
+
 /** an edge's row from its `edges_info` numbers at `ei[i]`, the sets and its own calls (T-4214: the one place a row is made) */
-export function edgeRow(id: number, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, kind: number, setWay: 0 | 1 | 2 | 3, autoWay: 0 | 1 | 2): ClockEdge {
+export function edgeRow(id: number, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, own: EdgeOwn): ClockEdge {
+  const { kind, setWay, autoWay, crossover } = own;
   const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id), pn = tk.platNext.get(id);
-  return { id, a: ei[i + EDGE_COL.a], b: ei[i + EDGE_COL.b], tracks: ei[i + EDGE_COL.tracks], built: ei[i + EDGE_COL.built] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay,
+  return { id, a: ei[i + EDGE_COL.a], b: ei[i + EDGE_COL.b], tracks: ei[i + EDGE_COL.tracks], built: ei[i + EDGE_COL.built] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay, ...(crossover ? { crossover } : {}),
     lengthM: ei[i + EDGE_COL.length], cost: ei[i + EDGE_COL.cost], vminKmh: ei[i + EDGE_COL.speed], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
     bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}),...(ss ? { setSlots: ss } : {}), ...(pn ? { platNext: pn } : {}), levelMin: ei[i + EDGE_COL.levelMin], levelMax: ei[i + EDGE_COL.levelMax] };
 }
 
-/** an edge's own calls: its kind, and on single track its way as set and as worked out */
-export function edgeOwn(a: TrackApi, id: number, tracks: number): { kind: number; setWay: 0 | 1 | 2 | 3; autoWay: 0 | 1 | 2 } {
+/** an edge's own calls: its kind, and on single track its crossover mark and ways */
+export function edgeOwn(a: TrackApi, id: number, tracks: number): EdgeOwn {
   const k = a.edge_kind(id);
   // T-3078: 1 is high speed, which is rail
-  return { kind: k >= 2 ? k : 0, setWay: (tracks === 1 ? a.edge_oneway(id) : 0) as 0 | 1 | 2 | 3, autoWay: (tracks === 1 ? a.edge_infer(id) : 0) as 0 | 1 | 2 };
+  return { kind: k >= 2 ? k : 0, crossover: tracks === 1 && a.edge_crossover(id),
+    setWay: (tracks === 1 ? a.edge_oneway(id) : 0) as 0 | 1 | 2 | 3, autoWay: (tracks === 1 ? a.edge_infer(id) : 0) as 0 | 1 | 2 };
 }
 
 /** whether kept row `r` is what `edgeRow` would make now */
-export function edgeSame(r: ClockEdge, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, kind: number, setWay: number, autoWay: number): boolean {
+export function edgeSame(r: ClockEdge, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, own: EdgeOwn): boolean {
+  const { kind, setWay, autoWay, crossover } = own;
   const id = ei[i], bs = tk.bundles.get(id), pt = tk.planned.get(id);
   return r.a === ei[i + EDGE_COL.a] && r.b === ei[i + EDGE_COL.b] && r.tracks === ei[i + EDGE_COL.tracks] && r.built === (ei[i + EDGE_COL.built] === 1) && r.off === s.offEdges.has(id) && r.hsr === s.hsrEdges.has(id) && r.kind === kind && r.oneWay === (s.oneWays.get(id) ?? 0)
-    && r.join === (s.joins.get(id) ?? 0) && r.limit === (s.limits.get(id) ?? 0) && r.ramp === (s.ramps.get(id) ?? 0) && r.setWay === setWay && r.autoWay === autoWay
+    && r.join === (s.joins.get(id) ?? 0) && r.limit === (s.limits.get(id) ?? 0) && r.ramp === (s.ramps.get(id) ?? 0) && r.setWay === setWay && r.autoWay === autoWay && Boolean(r.crossover) === Boolean(crossover)
     && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.spread ?? NO_OFFSETS, tk.spread.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
     && sameNumbers(r.loose ?? NO_OFFSETS, tk.loose.get(id) ?? NO_OFFSETS)
@@ -579,7 +590,7 @@ export function nodeRow(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<numb
   const { stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep } = f, { port, brtStation, kind, oneHeading, anchor, anchorM, slotsOn, placeSlots, slots, slotOffs, plannedSlots, faces, legacy, line, lineOffs } = o;
   const [lng, lat] = env.lngLat(ni[i + NODE_COL.x], ni[i + NODE_COL.y]);
   const berth = port ? a.port_berth(id) : null;
-  return { id, x: ni[i + NODE_COL.x], y: ni[i + NODE_COL.y], lng, lat, level: ni[i + NODE_COL.level], ports: ni[i + NODE_COL.ports], builtPorts: ni[i + NODE_COL.builtPorts], flying, ...(crosses ? { crosses: true as const } : {}), ...(geomCrosses ? { geomCrosses: true as const } : {}), ...(unusable ? { unusable } : {}), platform: ni[i + NODE_COL.platform], stationBuilt: ni[i + NODE_COL.built] === 1, stationOff, upgrades, ...(fare ? { fare } : {}), name, heading: ni[i + NODE_COL.heading], ...(named ? { named: true as const } : {}), ...(own ? { own } : {}), ...(line ? { line } : {}), ...(lineOffs ? { lineOffs } : {}), ...(kind ? { kind } : {}),
+  return { id, ...(f.complex !== undefined ? { complex: f.complex } : {}), ...(f.dots !== undefined ? { dots: f.dots } : {}), x: ni[i + NODE_COL.x], y: ni[i + NODE_COL.y], lng, lat, level: ni[i + NODE_COL.level], ports: ni[i + NODE_COL.ports], builtPorts: ni[i + NODE_COL.builtPorts], flying, ...(crosses ? { crosses: true as const } : {}), ...(geomCrosses ? { geomCrosses: true as const } : {}), ...(unusable ? { unusable } : {}), platform: ni[i + NODE_COL.platform], stationBuilt: ni[i + NODE_COL.built] === 1, stationOff, upgrades, ...(fare ? { fare } : {}), name, heading: ni[i + NODE_COL.heading], ...(named ? { named: true as const } : {}), ...(own ? { own } : {}), ...(line ? { line } : {}), ...(lineOffs ? { lineOffs } : {}), ...(kind ? { kind } : {}),
     ...(one ? { one } : {}), ...(oneHeading !== undefined ? { oneHeading } : {}), ...(onePlatform ? { onePlatform: true as const } : {}), ...(anchor !== undefined ? { anchor, anchorM } : {}), ...(slotsOn !== undefined ? { slotsOn } : {}), ...(placeSlots ? { placeSlots } : {}), ...(slots ? { slots } : {}), ...(slotOffs ? { slotOffs } : {}), ...(plannedSlots ? { plannedSlots } : {}), ...(faces ? { faces } : {}), ...(legacy ? { legacy: true as const } : {}), ...(upgradeUpkeep ? { upgradeUpkeep } : {}),
     ...(berth && berth.length === 2 ? { port: env.lngLat(berth[0], berth[1]) } : {}), ...(brtStation ? { brtStation: true as const } : {}) };
 }
@@ -587,7 +598,7 @@ export function nodeRow(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<numb
 /** whether kept row `r` is what `nodeRow` would make now from these */
 export function nodeSame(r: ClockNode, ni: ArrayLike<number>, i: number, f: NodeFields, o: NodeOwn): boolean {
   const flags = ni[i + NODE_COL.flags];
-  return r.x === ni[i + NODE_COL.x] && r.y === ni[i + NODE_COL.y] && r.level === ni[i + NODE_COL.level] && r.ports === ni[i + NODE_COL.ports] && r.builtPorts === ni[i + NODE_COL.builtPorts] && r.flying === ((flags & 1) === 1) && !!r.crosses === ((flags & 2) === 2) && !!r.geomCrosses === ((flags & 16) === 16)
+  return r.complex === f.complex && r.dots === f.dots && r.x === ni[i + NODE_COL.x] && r.y === ni[i + NODE_COL.y] && r.level === ni[i + NODE_COL.level] && r.ports === ni[i + NODE_COL.ports] && r.builtPorts === ni[i + NODE_COL.builtPorts] && r.flying === ((flags & 1) === 1) && !!r.crosses === ((flags & 2) === 2) && !!r.geomCrosses === ((flags & 16) === 16)
     && (r.unusable ?? 0) === ((flags >> 2) & 3) && r.platform === ni[i + NODE_COL.platform] && r.stationBuilt === (ni[i + NODE_COL.built] === 1) && r.stationOff === f.stationOff && r.upgrades === f.upgrades && r.name === f.name && !!r.named === f.named
     && (r.own ?? "") === f.own && Object.is(r.heading, ni[i + NODE_COL.heading]) && r.line === o.line && r.lineOffs === o.lineOffs && !!r.port === o.port && !!r.brtStation === o.brtStation && (r.kind ?? 0) === o.kind && (r.one ?? 0) === f.one
     && r.oneHeading === o.oneHeading && r.anchor === o.anchor && r.anchorM === o.anchorM && r.slotsOn === o.slotsOn && sameNumbers(r.placeSlots ?? NO_OFFSETS, o.placeSlots ?? NO_OFFSETS) && sameNumbers(r.slots ?? NO_OFFSETS, o.slots ?? NO_OFFSETS) && sameNumbers(r.slotOffs ?? NO_OFFSETS, o.slotOffs ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, o.plannedSlots ?? NO_OFFSETS) && sameNumbers(r.faces ?? NO_OFFSETS, o.faces ?? NO_OFFSETS) && !!r.legacy === o.legacy && !!r.onePlatform === f.onePlatform && (r.fare ?? 0) === f.fare && (r.upgradeUpkeep ?? 0) === f.upgradeUpkeep;
@@ -631,11 +642,11 @@ export function edgeSetsOf(a: TrackApi, ids: Uint32Array): EdgeSets {
   return s;
 }
 
-/** T-4299: `node_flags_of`'s rows (id, off, named, unbound, one track, one platform, fare zone, upgrades, upgrade upkeep)
+/** T-4299: `node_flags_of`'s rows (id, off, named, unbound, one track, one platform, fare zone, upgrades, upgrade upkeep, complex, dots)
  * into the sets, for `ids` */
 export function patchNodeSets(s: NodeSets, f: ArrayLike<number>, ids: readonly number[]) {
-  for (const id of ids) { s.offStations.delete(id); s.namedStations.delete(id); s.unbound.delete(id); s.ones.delete(id); s.onePlatforms.delete(id); s.fares.delete(id); s.ups.delete(id); s.upUpkeep.delete(id); }
-  for (let k = 0; k + 8 < f.length; k += 9) {
+  for (const id of ids) { s.offStations.delete(id); s.namedStations.delete(id); s.unbound.delete(id); s.ones.delete(id); s.onePlatforms.delete(id); s.fares.delete(id); s.ups.delete(id); s.upUpkeep.delete(id); s.complex.delete(id); s.dots.delete(id); }
+  for (let k = 0; k + 10 < f.length; k += 11) {
     const id = f[k];
     if (f[k + 1]) s.offStations.add(id);
     if (f[k + 2]) s.namedStations.add(id);
@@ -644,13 +655,14 @@ export function patchNodeSets(s: NodeSets, f: ArrayLike<number>, ids: readonly n
     if (f[k + 5]) s.onePlatforms.add(id);
     if (f[k + 6]) s.fares.set(id, f[k + 6]);
     if (f[k + 7]) s.ups.set(id, f[k + 7]);
+    setGroups(s, id, f[k + 9], f[k + 10]);
     if (f[k + 8] > 0) s.upUpkeep.set(id, f[k + 8] * 1e6);
   }
 }
 
 /** Node flag sets (including station upgrades) for `ids` alone via `node_flags_of`, matching `nodeSets` on those ids. */
 export function nodeSetsOf(a: TrackApi, ids: Uint32Array): NodeSets {
-  const s: NodeSets = { offStations: new Set(), namedStations: new Set(), unbound: new Set(), ones: new Map(), onePlatforms: new Set(), fares: new Map(), upUpkeep: new Map(), ups: new Map() };
+  const s: NodeSets = { complex: new Map(), dots: new Map(), offStations: new Set(), namedStations: new Set(), unbound: new Set(), ones: new Map(), onePlatforms: new Set(), fares: new Map(), upUpkeep: new Map(), ups: new Map() };
   patchNodeSets(s, a.node_flags_of(ids), []);
   return s;
 }

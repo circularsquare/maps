@@ -1,46 +1,36 @@
-// The kinds of track and what differs between them: a display copy of sim/src/track/params.rs
-// (`TrackKind`, `TRACK_SPECS`; T-2921 section 5), which owns the real table.
-
 import { fifths, LEVEL_MAX } from "./types";
+import { TRACK_SPECS, STATION_LEVEL_200 } from "./trackSpecs";
+export { TRACK_SPECS, TRAM_STOP_UPKEEP } from "./trackSpecs";
 
-export type TrackKind = "regular" | "highSpeed" | "streetTram" | "tram" | "busway";
+export type TrackKind = keyof typeof TRACK_SPECS;
+export type TrackSpec = typeof TRACK_SPECS[TrackKind];
 
-export interface TrackSpec {
-  /** the number a save stores in edge flags bits 8-10 (0 and 1 are also written as bit 6) */
-  id: number;
-  /** 0 rail, 1 tram (rail and tram join), 2 busway (T-3378: joins only busways) */
-  family: number;
-  vCapKmh: number;
-  minRadius: number;
-  /** price multiplier per level, index level + 5 (-5 to +5; `atLevel` past them), in the units of the sim's `LEVEL_MULT` */
-  levelMult: readonly number[];
-  /** what terrain (hills, mountains) and what water add to the level's multiplier are scaled by (high
-   * speed's are shown as a factor of their own instead; tram terrain T-3004) */
-  terrain: number;
-  water: number;
-  /** upkeep over ground rail's */
-  upkeep: number;
-  roadCrossings: boolean;
+const byId: readonly TrackSpec[] = Object.values(TRACK_SPECS);
+type Piece = { kind?: number; hsr?: boolean };
+export const kindOf = (e: Piece) => e.hsr ? TRACK_SPECS.highSpeed.id : e.kind ?? TRACK_SPECS.regular.id;
+export function specOf(e: Piece | number): TrackSpec {
+  const id = typeof e === "number" ? e : kindOf(e);
+  const spec = byId[id];
+  if (!spec || spec.id !== id) throw new Error(`Unknown track kind ${id}`);
+  return spec;
 }
+export const joins = (a: TrackSpec, b: TrackSpec) => a.joinGroup === b.joinGroup;
+export const isTram = (e: Piece) => specOf(e).family === TRACK_SPECS.tram.family;
 
-const LEVEL_MULT = [2.8, 2.4, 2.0, 1.6, 1.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0] as const;
-/** tram track's: rail's less 0.4 off the ground (sim `TRAM_MULT`) */
-const TRAM_MULT = [2.4, 2.0, 1.6, 1.2, 0.6, 0.5, 0.6, 1.1, 1.6, 2.1, 2.6] as const;
-/** high-speed track's price over regular's */
-export const HSR_COST = 1.5;
+// A busway shares tram strokes and design settings, but has its own joins and no street snap.
+export const TRACK_TYPES = {
+  2: { kind: TRACK_SPECS.regular, look: "rail", snaps: "rail", real: "rail", plain: false },
+  hsr: { kind: TRACK_SPECS.highSpeed, look: "hsr", snaps: "rail", real: "rail", plain: false },
+  tram: { kind: TRACK_SPECS.tram, look: "tram", snaps: "tram", real: "tram", plain: false },
+  busway: { kind: TRACK_SPECS.busway, look: "tram", snaps: null, real: null, plain: true },
+} as const;
+export type TrackType = keyof typeof TRACK_TYPES;
+export const drawingSpec = (type: TrackType, street = false) =>
+  street && TRACK_TYPES[type].snaps === "tram" ? TRACK_SPECS.streetTram : TRACK_TYPES[type].kind;
 
-export const TRACK_SPECS: Record<TrackKind, TrackSpec> = {
-  regular: { id: 0, family: 0, vCapKmh: 160, minRadius: 25, levelMult: LEVEL_MULT, terrain: 1, water: 1, upkeep: 1, roadCrossings: true },
-  highSpeed: { id: 1, family: 0, vCapKmh: 320, minRadius: 50, levelMult: LEVEL_MULT.map(m => m * HSR_COST), terrain: 1, water: 1, upkeep: HSR_COST, roadCrossings: true },
-  streetTram: { id: 2, family: 1, vCapKmh: 60, minRadius: 18, levelMult: TRAM_MULT.map((m, i) => (i === LEVEL_MAX ? 0.1 : m)), terrain: 0.25, water: 0.5, upkeep: 0.6, roadCrossings: false },
-  tram: { id: 3, family: 1, vCapKmh: 75, minRadius: 18, levelMult: TRAM_MULT, terrain: 0.25, water: 1, upkeep: 1, roadCrossings: false },
-  // T-3378: off-street tram track's prices times two thirds (US$25M a km at ground)
-  busway: { id: 4, family: 2, vCapKmh: 60, minRadius: 12, levelMult: TRAM_MULT.map((m) => (m * 2) / 3), terrain: 0.25, water: 1, upkeep: 1, roadCrossings: false },
-};
-
-
-/** a tram stop's upkeep a day, real US$ (sim `TrackSpec::station_upkeep`) */
-export const TRAM_STOP_UPKEEP = 50;
+const looks = byId.map(spec => Object.values(TRACK_TYPES).find(row => row.kind === spec)?.look
+  ?? (spec.family === TRACK_SPECS.tram.family ? TRACK_TYPES.tram.look : TRACK_TYPES[2].look));
+export const trackLook = (e: Piece) => looks[specOf(e).id];
 
 /** T-4711: a table by level's value (-5 to +5, index level + 5) at any level: past its ends its outermost step again for
  * each level further (sim `at_level`). */
@@ -57,8 +47,4 @@ export const blendLevels = (level: number, by: (whole: number) => number) => {
   const lo = Math.floor(fifths(level)), t = fifths(level) - lo;
   return t === 0 ? by(lo) : by(lo) * (1 - t) + by(lo + 1) * t;
 };
-/** Level multiplier of a kind at a level. */
-export const kindLevelMult = (k: TrackKind, level: number) => atLevel(TRACK_SPECS[k].levelMult, level);
-/** A 200 m station's part by level, US$M, beside its fixed part (sim `STATION_LEVEL_200`): 25 + 15 a level up, 50 + 25 a level down. */
-const STATION_LEVEL_200 = [175, 150, 125, 100, 75, 25, 40, 55, 70, 85, 100] as const;
 export const stationLevelPart = (level: number) => atLevel(STATION_LEVEL_200, level);

@@ -536,11 +536,13 @@ pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize
 }
 
 /// Which stop list a path hint in `autofill` / `autofill_in` was routed for:
-/// `Run0` goes through run 0's stand-ins; `Stops` is a path through `order`.
+/// `Run0` goes through run 0's stand-ins; `Stops` is a path through `order`. With no path, `Search` finds one on the
+/// track its view sees, and no hint searches as `View::Planned`.
 #[derive(Clone, Copy)]
 pub enum PathHint<'a> {
     Run0(&'a [PathEntry]),
     Stops(&'a [PathEntry]),
+    Search(crate::track::net::View),
 }
 
 pub(crate) fn return_lap(outward: &[RunStop]) -> Vec<RunStop> {
@@ -657,10 +659,12 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
         let rules = crate::track::net::StopRules { ones: &old_ones, ..crate::track::net::StopRules::NONE };
         let legs = net.legs(order, &old_ones);
         let passable: Vec<bool> = (0..order.len()).map(|j| !new_closed && j > 0 && j + 1 < order.len() && (legs[j] || (net.node_ok(order[j]) && net.way_limited(order[j])))).collect();
-        let (path0, use_run0) = match path_hint {
-            Some(PathHint::Run0(p)) if !p.is_empty() => (Some(p), true),
-            Some(PathHint::Stops(p)) if !p.is_empty() => (Some(p), false),
+        // `own` is the stops `path0` was routed through, which its reversals are found with (`run_stop_nodes`).
+        let (path0, use_run0, own) = match path_hint {
+            Some(PathHint::Run0(p)) if !p.is_empty() => (Some(p), true, if old0.is_empty() { order.to_vec() } else { old0.iter().map(|s| s.node).collect() }),
+            Some(PathHint::Stops(p)) if !p.is_empty() => (Some(p), false, order.to_vec()),
             _ => {
+                let view = if let Some(PathHint::Search(view)) = path_hint { view } else { crate::track::net::View::Planned };
                 let mut keep: [Vec<bool>; 2] = [
                     (0..order.len()).map(|j| !passable[j] || player_one(old0, old1, order[j])).collect(),
                     (0..order.len()).map(|j| !passable[j] || player_one(old1, old0, order[j])).collect(),
@@ -673,7 +677,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                 };
                 let route_keep = |k: &[Vec<bool>; 2]| {
                     let (r0, r1) = (list(&k[0], false), if new_closed { vec![] } else { list(&k[1], true) });
-                    net.plain_cycle([&r0, &r1], None, &[])
+                    net.plain_cycle([&r0, &r1], None, &[], view)
                 };
                 let mut cy = route_keep(&keep);
                 if let Some(ref mut cur) = cy {
@@ -686,7 +690,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                             let mut trial = keep.clone();
                             trial[r][j] = true;
                             let Some(c) = route_keep(&trial) else { continue };
-                            if best.as_ref().is_none_or(|b| c.cost_s < b.1.cost_s - 0.001) {
+                            if best.as_ref().is_none_or(|b| c.rank().better_than(b.1.rank(), 0.001)) {
                                 best = Some((r, c));
                             }
                         }
@@ -694,11 +698,11 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                     }
                 }
                 routed_p = cy.map(|c| { let [r0, r1] = c.runs; routed_r1 = r1; r0 });
-                (routed_p.as_deref(), false)
+                (routed_p.as_deref(), false, list(&keep[0], false))
             }
         };
         let match_path = |p0: &[PathEntry], ms: &[u32]| {
-            let sn = net.stop_nodes_for(p0, ms);
+            let sn = net.stop_nodes_for(p0, &own);
             let turns = net.stop_turns(&sn, p0);
             let (at, stopped) = if ms == order { net.match_run_passable(&sn.nodes, ms, &turns, rules, &sn.arr, &passable)? } else { net.match_run(&sn.nodes, ms, &turns, rules, &sn.arr)? };
             let rev_turns = net.path_turns(&sn, p0);
@@ -1039,9 +1043,9 @@ fn shared_order_differs(runs: &Runs) -> bool {
 }
 
 /// Re-split a simple rail line's runs via `autofill_in` using `path` as hint (a stored path the track no longer runs
-/// gives no hint); returns `Some(new_runs)` when any run's `(serves, node)` list changes (a station added/dropped or a
+/// gives none, and the search sees the track `view` does); returns `Some(new_runs)` when any run's `(serves, node)` list changes (a station added/dropped or a
 /// stand-in moved).
-pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], one_way: bool, path: Option<&[PathEntry]>, cx: &ComplexesOnce) -> Option<Runs> {
+pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], one_way: bool, path: Option<&[PathEntry]>, view: crate::track::net::View, cx: &ComplexesOnce) -> Option<Runs> {
     if exact || matches!(path, Some([])) || stops.len() < 2 || (stops_closed(stops) && (one_way || runs[1].is_empty())) {
         return None;
     }
@@ -1059,8 +1063,8 @@ pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], on
     if same_serves && !stops[1..stops.len() - 1].iter().any(|&st| net.node_ok(st) && net.way_limited(st)) {
         return None;
     }
-    let hint = path.filter(|p| net.path_runs(p)).map(PathHint::Run0);
-    let next = autofill_in(net, runs, stops, one_way, hint, cx);
+    let hint = path.filter(|p| net.path_runs(p)).map_or(PathHint::Search(view), PathHint::Run0);
+    let next = autofill_in(net, runs, stops, one_way, Some(hint), cx);
     let same = |a: &[RunStop], b: &[RunStop]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.serves == y.serves && x.node == y.node);
     (!(same(&next[0], &runs[0]) && same(&next[1], &runs[1]))).then_some(next)
 }
@@ -1074,10 +1078,11 @@ pub(crate) fn resplit_routed<T>(
     l: u32,
     d: &LineData,
     base: Option<[&[PathEntry]; 2]>,
+    view: crate::track::net::View,
     cx: &ComplexesOnce,
     mut route: impl FnMut(&LineData) -> Option<([Vec<PathEntry>; 2], T)>,
 ) -> Option<(Runs, [Vec<PathEntry>; 2], T)> {
-    let cand = resplit(net, &d.runs, d.exact, &d.stops, d.one_way, base.map(|b| b[0]), cx)?;
+    let cand = resplit(net, &d.runs, d.exact, &d.stops, d.one_way, base.map(|b| b[0]), view, cx)?;
     let mut trial = d.clone();
     trial.runs = cand.clone();
     let (cy_runs, extra) = route(&trial)?;
@@ -1088,20 +1093,23 @@ pub(crate) fn resplit_routed<T>(
             && net.path_runs(base[0])
             && (d.runs[1].is_empty() || (!base[1].is_empty() && net.path_runs(base[1])));
         if base_runs {
-            if let Some(base_cost) = CycleInput::of(net, l, d, true)
-                .and_then(|inp| net.cycle_cost(&inp.runs(), &[base[0].to_vec(), base[1].to_vec()]))
+            if let Some(base_rank) = CycleInput::of(net, l, d, view)
+                .and_then(|inp| net.cycle_rank(&inp.runs(), &[base[0].to_vec(), base[1].to_vec()]))
             {
                 trial.runs = settled.clone();
-                let cand_cost = CycleInput::of(net, l, &trial, true)
-                    .and_then(|inp| net.cycle_cost(&inp.runs(), &cy_runs));
+                let cand_rank = CycleInput::of(net, l, &trial, view)
+                    .and_then(|inp| net.cycle_rank(&inp.runs(), &cy_runs));
                 let laps = |r: [&[PathEntry]; 2]| if r[1].is_empty() { 1.0 } else { 2.0 };
-                if cand_cost.is_none_or(|c| c / laps([&cy_runs[0], &cy_runs[1]]) > base_cost / laps(base)) {
+                let per_lap = |rc: crate::track::net::RouteCost, r: [&[PathEntry]; 2]| {
+                    crate::track::net::RouteCost::new(rc.past, rc.secs / laps(r))
+                };
+                if cand_rank.is_none_or(|c| per_lap(base_rank, base).lt(per_lap(c, [&cy_runs[0], &cy_runs[1]]))) {
                     return None;
                 }
             }
         }
     }
-    resplit(net, &settled, d.exact, &d.stops, d.one_way, Some(&cy_runs[0]), cx).is_none().then_some((cand, cy_runs, extra))
+    resplit(net, &settled, d.exact, &d.stops, d.one_way, Some(&cy_runs[0]), view, cx).is_none().then_some((cand, cy_runs, extra))
 }
 
 /// Whether rail line `runs` share no common stop order, so demand packs the line as two one-way lines.

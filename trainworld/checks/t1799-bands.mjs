@@ -8,7 +8,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { GAME_NAVIGATION, ARTIFACTS, REAL_SAVE, launchChrome, importSave, collectErrors, GL } from './lib.mjs';
 
 const URL = process.argv[2] ?? 'http://localhost:6197/';
-/** more of the page's query, e.g. `perfOff=bandGap` */
+/** more of the page's query, e.g. `demandWorkers=2` */
 const MORE = process.argv[3] ? `&${process.argv[3]}` : '';
 const SAVES = [['shared', `${ARTIFACTS}t1305-shared/nyc_real.save`], ['real', REAL_SAVE]];
 const out = {};
@@ -130,7 +130,7 @@ for (const [name, file] of SAVES) {
       const r = tw.renderer, t = tw.clock.now();
       for (let k = 0; k < r.tripCount; k++) {
         const prof = r.trips[k * 2], dep = r.trips[k * 2 + 1] + r.tripsEpoch;
-        const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[k] + r.tripsEpoch : -Infinity, r.bandShiftM, r.sampleBand, r.bandOn, r.bandPitch);
+        const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[k] + r.tripsEpoch : -Infinity, r.trainLook);
         if (!at) continue;
         const [sx, sy] = tw.overlay.toScreen(at.x, at.y);
         if (sx < 0 || sy < 0 || sx > tw.overlay.cssW || sy > tw.overlay.cssH) continue;

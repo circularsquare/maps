@@ -52,7 +52,7 @@ failure. A different job cannot reuse the stage. Named runs settle fit only for 
   fresh name with `shared_lock.publish_dir`; checks/gates.mjs refuses a raw swap, T-6185) and never rewrites it in place (`open(..., "wb")` on the pack itself, `r+b`, `np.save` onto it).
   Freezes (`pipeline/freeze.py`), 8800's snapbuild, solve stages, backups and terrain-world in every build hold those files as hard links, so
   an in-place write changes the served game, the stage or the freeze too. Every writer today replaces (`packio.write`,
-  `put_arrays`, `merge_cells.write_stamp`, `nocar.append_array`, `realnet.py ship`, `joint_gravity`, `cross_everyday`, `market_zones`, `zone_outlines`,
+  `put_arrays`, `merge_cells.write_stamp`, `realnet.py ship`, `joint_gravity`, `cross_everyday`, `market_zones`, `zone_outlines`,
   `realgraph`, `world_terrain`'s blocks and its `index.bin`, since T-3372; `market_drives`' table).
 - A pack rebuild backs up to `data/work/pre-T###/` first; the backup goes, without asking, once a later
   state is checked clean. A rebuild-queue job deletes its own backup when it ends clean (the 2 newest backups
@@ -62,7 +62,7 @@ failure. A different job cannot reuse the stage. Named runs settle fit only for 
   `packs/place-index`, `data/built` minus `solve/`, `data/work` minus `pre-T*`, `target`, `zone_outlines_cache`, `shape_cache`, and
   `world_run/locks`, and `run_commit.PIPELINE_OUTPUTS`; plus `data/raw` minus `osm/` and `osmdata/`, `data/sources`,
   `data/terrain`, and `data/terrain-world-v2` to Drive only), moving replaced/deleted files into `old/<stamp>/` (keep
-  7). Restore from the maps root (packs from `current\freeze\packs` to `trainworld\data\packs` with no run live):
+  the newest 3 on disk and 7 on Drive). Restore from the maps root (packs from `current\freeze\packs` to `trainworld\data\packs` with no run live):
   missing folder with `rclone copy "%USERPROFILE%\backups\trainworld\current\<dir>" trainworld\<dir> --ignore-existing`
   (or `gdrive:trainworld-backup/current/...`); overwritten folder or older version from `old/<stamp>/` with
   `rclone copy "<backup>\<dir>" trainworld\<dir> --backup-dir <scratch>` (moves the bad live copy aside); single file
@@ -108,8 +108,9 @@ the run prints, and reports as a note, every file where an external copy is not 
 tree (a change not yet committed). Run it in the background and wait once for the process.
 
 **Code stands still while a job runs.** Jobs run from the checkout, and landings that touch
-`pipeline/` or `checks/` are refused while a job runs, except for `.mjs`, `.md` and the files runs
-write (`run_commit.OUTPUTS`). A queue job with a live running process or a world run holding a
+`pipeline/` (except `.md` and `run_commit.OUTPUTS`), `checks/` `.py` files,
+`checks/pack_gate_fleet.json` or `app/src/game/countryIncome.json` (compiled into the frozen
+`sim/` build via junction, `sim/src/demand/api.rs`) are refused while a job runs. A queue job with a live running process or a world run holding a
 `batch-*` lock waits out any landing already in progress before running steps.
 If a landing is refused, run `rebuildq.py pause` and finish again once the named work ends.
 
@@ -198,7 +199,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 
 - **Country inputs** (T-1979): at the run's start `pipeline/netget.py <ISO2>...` caches the national
   figures every planned row's build reads (World Bank employment and age shares, tertiary
-  enrolment, vulnerable employment; nocar's GDP and income groups), seconds when cached; a failure
+  enrolment, vulnerable and farm employment and rural people), seconds when cached; a failure
   only goes in the report's notes. Every network request a build makes (those, GHSL tiles,
   `build_city.fetch`, ArcGIS layers, Wikidata) goes through `netget.request`: a reset connection, a
   timeout, a 429 or a 5xx waits 5, 20, 60, 120 and 240 s and asks again, so a server's bad minute
@@ -315,7 +316,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   `country`. Each solve unit a gated pack joined is solved once. A unit covers one country's part
   of a group, or one solve region in countries such as China, India and Indonesia. Neighbours
   within 150 km take part with their factors held fixed (docs/zones.md 4). Before the snapshot,
-  the runner brings members to their work-from-home share, with the farm and family share by rural people where
+  the runner brings members to their work-from-home share, with the farm and family share where
   `borders.json` lists the country (T-6307, T-7041: `work_from_home.py`, one step per member
   that differs, none for a member at its share, never a `--fixed` pack: a res-9 member through `merge_cells --through`
   since the merge counts commuters, the others where they are; it scales both commute ends by (1 - share) / (1 - the
@@ -678,7 +679,9 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
     geoBoundaries at all: the territory whole (Hong Kong, Macau). Zones take units on the de facto lines: a unit
     held by another side goes to it (`DE_FACTO_TAKE`, Crimea to Russia: the plan state keeps such units as drawn,
     under the file's country) or is left out (`LEFT_OUT`, occupied Ukraine; docs/zones.md 2). `world_plan.py
-    --fresh` refuses to write a state that lacks a unit a `plan_units` country's rows hold (T-5776). A line drawn from a file (`LINES`: Israel and Palestine on COD-AB's Green Line) bounds
+    --fresh` refuses to write a state that lacks a unit a `plan_units` country's rows hold (T-5776). The plan state's
+    units are filled by the same rule and stamped with the `GB_CACHE` they were filled under; its readers refuse a
+    state with another stamp, and `world_plan.py refill` fills it again after a bump (T-7282). A line drawn from a file (`LINES`: Israel and Palestine on COD-AB's Green Line) bounds
     the built outlines themselves (`osm_units.line_cut`), since a build's outline is OSM's relations, not the extent.
   - **Extent.** A unit is in when half its people live in the metro's area, the larger share
     winning. A unit with half its people in an existing pack is taken, and an extent is cut along
@@ -753,7 +756,7 @@ sources. Each field comes from the row or a rule:
   only (a typed-in table, a survey, a fitted curve, an airport's judgement) stays out. A module
   without `plan_hooks` stops the config: add one, `{}` if nothing carries. The keys join on the
   config's first lookup in `CITIES` (`build_city.Cities`), since the modules import build_city.
-  After the build, `everyday_rates.py` takes a planned pack's country from its row (via `nocar.country_of`).
+  After the build, `everyday_rates.py` takes a planned pack's country from its row (via `plan_config.country_of`).
 
   | Module | Keys | For |
   |---|---|---|

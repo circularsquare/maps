@@ -31,7 +31,7 @@ export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, Clock
   const goneLines: number[] = [];
   const newLines: ClockLine[] = [];
   const index = new Map<number, number>();
-  const li = api.lines_info();
+  const li = api.lines_info_of(noted);
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) index.set(li[i], i);
   // While answered edits owe their services, what those say of a line (ok and running,
   // its return run's stops) is from before the edits, except a broken line, which reads as not running at once;

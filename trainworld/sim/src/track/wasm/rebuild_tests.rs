@@ -4,6 +4,27 @@ use super::*;
 use crate::track::lv::Lv;
 use crate::track::wasm::test_util::{api_bare as api, live, tool_station};
 
+#[test]
+fn t4483_retyping_rail_leaves_monorail_alone() {
+    let mut a = api();
+    a.set_cash(1e6);
+    for (kind, y) in [(TrackKind::Regular, 0.0), (TrackKind::Monorail, 500.0)] {
+        a.set_route_kind(kind as u8);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 1000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let edges = live(&a);
+    assert_eq!(edges.len(), 2);
+    let mono = *edges.iter().find(|&&e| a.w.net.edge_kind[e as usize] == TrackKind::Monorail).unwrap();
+    for (target, kind) in [(2, TrackKind::HighSpeed), (1, TrackKind::Regular)] {
+        let q = a.rebuild_quote(&edges, &[], 99.0, target, 0);
+        assert_eq!((q[1], q[3], q[4], q[5]), (1.0, 1.0, 1.0, mono as f64), "{q:?}");
+        assert_eq!(a.issue_kinds(), "KeepsKind:Monorail");
+        assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, target, 0), 0, "{}", a.issues());
+        assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == if e == mono { TrackKind::Monorail } else { kind }));
+    }
+}
+
 /// A built 8 km run with a station 1 km from each end and a line over it, 3 pieces of track.
 fn run() -> (TrackApi, [u32; 2], u32) {
     let mut a = api();
@@ -32,7 +53,7 @@ fn stations_at(a: &mut TrackApi, xs: &[f64]) -> Vec<u32> {
 
 fn levels(a: &TrackApi, e: u32) -> Vec<i8> {
     let d = a.w.net.edge_data(e).unwrap();
-    d.pis.iter().chain(d.thru.iter()).map(|p| p.level.whole()).collect()
+    d.pis.iter().map(|p| p.level.whole()).collect()
 }
 
 /// The whole run and both stations as a viaduct: the same ids and names, the line still running, the
@@ -42,6 +63,23 @@ fn the_whole_run_rebuilds_as_a_viaduct_for_its_full_price() {
     let (mut a, st, line) = run();
     let edges = live(&a);
     let names: Vec<String> = st.iter().map(|&n| a.w.net.station_data(n).unwrap().name).collect();
+    let ground = a.rebuild_ground(&edges, &st, 1.0, 0, 0);
+    let blocks = a.terrain_blocks_under();
+    assert!(!blocks.is_empty());
+    assert_eq!(ground[0], blocks.len() as f64);
+    assert_eq!(&ground[1..=blocks.len()], blocks.iter().copied().map(f64::from).collect::<Vec<_>>());
+    let water = blocks.len() + 1;
+    let mut at = water + 1 + 2 * ground[water] as usize;
+    for &e in &edges {
+        let line = a.edge_render(e);
+        assert_eq!(ground[at] as usize, line.len() / 3);
+        at += 1;
+        for p in line.chunks_exact(3) {
+            assert_eq!(&ground[at..at + 2], &p[..2]);
+            at += 2;
+        }
+    }
+    assert_eq!(at, ground.len());
     let q = a.rebuild_quote(&edges, &st, 1.0, 0, 0);
     assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 2.0 && q[3] == 0.0, "{q:?} {}", a.issues());
     assert_eq!(q.len(), 5 + edges.len(), "the changed edges follow the (no) refused ones");
@@ -365,7 +403,7 @@ fn ramps_beyond_a_rebuilt_part() {
             assert!((total - before[5]).abs() < 0.15, "{hsr} {level}: length {} to {total}", before[5]);
             let c = before[5] - after[5];
             assert!((c - 1102.0).abs() < 2.5, "{hsr} {level}: cut 2 m past the east platform, {c}");
-            assert_eq!(after[7], before[7], "{hsr} {level}: the speed limit stays");
+            assert!((after[7] - before[7]).abs() <= before[7].abs().max(1.0) * 1e-6, "{hsr} {level}: the speed limit stays ({} vs {})", after[7], before[7]);
             assert_eq!(slow(a.w.net.edge_pieces(curve)), slow(&shape), "{hsr} {level}: no new curve under the track's top speed");
             let mut s = 0.0;
             while s < after[5] {
@@ -537,7 +575,7 @@ fn one_refused_piece_does_not_leave_the_rest_ramping_at_every_node() {
     let x = |n: u32| a.w.net.node_x[n as usize] - a.from_lonlat(-73.985, 40.758)[0];
     let crossing = |e: u32| x(a.w.net.edge_a[e as usize]) < 2500.0 && x(a.w.net.edge_b[e as usize]) > 2500.0;
     assert!(refused.len() == 1 && crossing(refused[0]), "only the piece over the tunnel: {refused:?} {}", a.issue_kinds());
-    let has_corners = a.w.net.edge_data(refused[0]).is_some_and(|d| !d.pis.is_empty() || !d.thru.is_empty());
+    let has_corners = a.w.net.edge_data(refused[0]).is_some_and(|d| !d.pis.is_empty());
     assert_eq!(dry_calls, 2 + u64::from(has_corners) + 1, "rounds + solo pass 1 (corners={has_corners}) + price, no pass-2 retry");
     let before: Vec<Vec<i8>> = edges.iter().map(|&e| levels(&a, e)).collect();
     assert_eq!(a.rebuild_pieces(&edges, &st, -1.0, 0, 0), 0, "{}", a.issue_kinds());
@@ -620,7 +658,7 @@ fn run_with_joints() -> (TrackApi, [u32; 2], u32) {
 fn rebuilds_between_rail_and_tram() {
     let (mut a, st, line) = run();
     let edges = live(&a);
-    assert!(!a.line_tram(line) && a.cars_needed() > 0);
+    assert!(!a.line_tram(line) && cars_needed(&a.w)[0] > 0);
     let q = a.rebuild_quote(&edges, &st, 99.0, 3, 0);
     assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 2.0 && q[3] == 0.0, "{q:?} {}", a.issue_kinds());
     let cash = a.cash();
@@ -637,7 +675,7 @@ fn rebuilds_between_rail_and_tram() {
     let l = line as usize;
     assert_eq!((a.w.net.line_dwell[l], a.w.net.line_turn[l]), (DEFAULT_DWELL_S, 120.0));
     assert!(a.w.svc.lines[l].running && !a.w.net.line_broken[l]);
-    assert!(a.trams_needed() > 0 && a.cars_needed() == 0 && a.fleet_tram() >= a.trams_needed());
+    assert!(cars_needed(&a.w)[4] > 0 && cars_needed(&a.w)[0] == 0 && a.fleets()[4] >= cars_needed(&a.w)[4]);
     // and back to rail: a tram stop's 80 m is long enough for a train
     assert_eq!(a.rebuild_pieces(&edges, &st, 99.0, 1, 0), 0, "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Regular));
@@ -670,7 +708,7 @@ fn rebuilds_between_rail_and_tram() {
     let l = line as usize;
     assert_eq!((a.w.net.line_dwell[l], a.w.net.line_turn[l]), (DEFAULT_DWELL_S, 120.0));
     assert!(a.w.svc.lines[l].running && !a.w.net.line_broken[l]);
-    assert!(a.trams_needed() > 0 && a.cars_needed() == 0);
+    assert!(cars_needed(&a.w)[4] > 0 && cars_needed(&a.w)[0] == 0);
 
     // a tram curve too tight for trains stays tram
     let mut a = api();

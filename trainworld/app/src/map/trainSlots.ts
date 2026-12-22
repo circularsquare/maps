@@ -230,7 +230,7 @@ export const trainNamesTest = { drop: typeof location !== "undefined" && new URL
 
 /** A train table's values: its sources, in packed sample (or point, or phase) order, `per` numbers a texel each. */
 export interface SlotSrc {
-  srcs: readonly (Float32Array | Int32Array | undefined)[];
+  srcs: readonly (Float32Array | Int32Array | Int16Array | undefined)[];
   per: readonly number[];
   /** T-4314: values keyed per row (`rowKey`), avoiding a flat packed copy across every row on edits */
   rowMap?: ReadonlyMap<number, Float32Array>;
@@ -333,19 +333,18 @@ function upload(gl: WebGL2RenderingContext, kind: TexKind, width: number, a: num
  * Train table `k` (null: none yet) holding `src` in layout `L`'s slots: a key's slot written where it moved since `k`'s
  * last write, was blanked, or its values may differ from that write's: those `named` lists, where `k` was last written
  * from its `from`, else those found differing by comparing (`SlotTex.compared`); the whole table written
- * into a new texture when `k` cannot take `L` (too small, or last written under another fresh layout), or with
- * `?perfOff=keepGl`.
+ * into a new texture when `k` cannot take `L` (too small, or last written under another fresh layout).
  */
 export function putSlots(rnd: NetworkRenderer, k: SlotTex | null, kind: TexKind, width: number, L: SlotLayout, src: SlotSrc, named?: SlotNames | null): SlotTex {
   const gl = rnd.gl, comps = compsOf(kind);
   const sameSrc = src.rowMap ? k?.rowMap === src.rowMap : !k?.rowMap && k?.srcs.length === src.srcs.length && k.srcs.every((s, i) => s === src.srcs[i]);
-  if (k && rnd.keepGl && k.kind === kind && k.layout === L && !k.dirty && sameSrc) {
+  if (k && k.kind === kind && k.layout === L && !k.dirty && sameSrc) {
     k.wrote = new Set();
     k.compared = false;
     return k;
   }
   const rows = Math.max(1, Math.ceil(L.cap / width));
-  const fits = !!k && rnd.keepGl && k.kind === kind && k.rows >= rows;
+  const fits = !!k && k.kind === kind && k.rows >= rows;
   const whole = !fits || k!.layout.base !== L.base;
   if (!fits) {
     if (k) gl.deleteTexture(k.tex);

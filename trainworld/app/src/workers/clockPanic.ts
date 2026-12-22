@@ -3,9 +3,8 @@
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
 import { last_panic, TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { NEW_GAME_FRAME } from "../game/cities";
-import { frameKindNumber } from "../game/frame";
 import { timeZoneTable } from "../game/localTime";
-import { SAVE_DAMAGED, START_CASH, StorageReadError } from "./saveFile";
+import { FLEET_FIELDS, SAVE_DAMAGED, START_CASH, StorageReadError } from "./saveFile";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { letGoSlot, saves } from "./slots";
 import { TRAITS } from "./editTraits";
@@ -15,7 +14,7 @@ import { dropFollowUp, followUp, settleOwedNow } from "./clockFollowUp";
 import { blocksIn, groundState, masksIn, openNetwork, roadFeed, streetsIn } from "./clockGround";
 import { restart } from "./clockMain";
 import { renumberLineRecords } from "./clockEdits";
-import { bindCashSync, cs, gameNow, mode, send, setMode, syncFrame } from "./clockState";
+import { bindCashSync, cs, gameNow, mode, send, setMode } from "./clockState";
 import { forgetEnds } from "./clockRunEnds";
 import type { EditOp } from "./protocol";
 import { LINE_INFO_STRIDE } from "./infoRows";
@@ -37,13 +36,13 @@ export const SAVE_PANIC: MessageKey = "clockWorker.savePanic";
 const MAX_PANICS_PER_MINUTE = 3;
 const MAX_PANICS = 8;
 
-type Counts = { cash: number; fleet: number; fleetFast: number; fleetBus: number; fleetBusArt: number; fleetFerry: number; fleetFerrySmall: number; fleetFerryLarge: number; fleetTram: number };
+type Counts = { cash: number; fleets: Uint32Array };
 /** the network as of the last whole copy (`journal` holds the edits after it), and cash and fleet as of the last edit */
 type Kept = Counts & { net: Uint8Array; lineIds: Map<string, string> | null };
 export let kept: Kept | null = null;
 bindCashSync((cash) => { if (kept) kept.cash = cash; });
 function countsNow(a: TrackApi): Counts {
-  return { cash: a.cash(), fleet: a.fleet(), fleetFast: a.fleet_fast(), fleetBus: a.fleet_bus(), fleetBusArt: a.fleet_bus_art(), fleetFerry: a.fleet_ferry(), fleetFerrySmall: a.fleet_ferry_small(), fleetFerryLarge: a.fleet_ferry_large(), fleetTram: a.fleet_tram() };
+  return { cash: a.cash(), fleets: a.fleets() };
 }
 /** T-4713: the id each live line has after a load: a save numbers lines densely (sim save.rs), so a line deleted
  * earlier moves every later line down by one. null when the model cannot answer, so ids stay as they are. */
@@ -187,6 +186,8 @@ export function newModel(): TrackApi {
   cs.api = a;
   // T-3542: trips name profiles by map/profiles.ts's stride, the sim's `params::SLOTS`
   if (a.profile_slots() !== SLOTS) console.error("clock: map/profiles.ts SLOTS disagrees with sim/src/track/params.rs SLOTS", a.profile_slots()); // i18n-ignore
+  const fleets = a.fleets().length;
+  if (fleets !== FLEET_FIELDS.length) console.error("clock: saveFile.ts FLEET_FIELDS disagrees with money.rs FLEET_ROWS", fleets); // i18n-ignore
   // T-3346 stage 2: and each slot's train-by-train variants, the sim's `timing::PROFILE_VARS`
   if (a.profile_vars() !== PROFILE_VARS) console.error("clock: map/profiles.ts PROFILE_VARS disagrees with sim/src/track/timing.rs PROFILE_VARS", a.profile_vars()); // i18n-ignore
   demandState.xferSet = null;
@@ -196,8 +197,6 @@ export function newModel(): TrackApi {
   roadFeed.reset();
   // T-309: each region's local time, kept across loads
   a.set_time_zones(timeZoneTable());
-  a.set_empty_frame(frameKindNumber(NEW_GAME_FRAME.kind));
-  syncFrame();
   a.clear_water();
   a.set_cash(START_CASH);
   return a;
@@ -282,14 +281,7 @@ async function rebuildModel(old: TrackApi, fromKept: boolean): Promise<number> {
 
 function reopened(k: Kept, made: number) {
   const a = cs.api!;
-  a.set_fleet(k.fleet);
-  a.set_fleet_fast(k.fleetFast);
-  a.set_fleet_bus(k.fleetBus);
-  a.set_fleet_bus_art(k.fleetBusArt);
-  a.set_fleet_ferry(k.fleetFerry);
-  a.set_fleet_ferry_small(k.fleetFerrySmall);
-  a.set_fleet_ferry_large(k.fleetFerryLarge);
-  a.set_fleet_tram(k.fleetTram);
+  a.set_fleets(k.fleets);
   a.set_cash(k.cash);
   setMode(mode);
   if (made) settleOwedNow(); // what the edits made again owe: their trains are in the fleet already

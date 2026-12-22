@@ -1,0 +1,11 @@
+1. **`DestSearch::check_plain` still compares `Change::cut` and `Change::dist` by `to_bits()`.**
+   - Plan line 29 relaxes only `dist` and `offer` to `1e-4` and keeps `change` exact; it also never specifies shifting `cn[k].cut`/`dist` by `+ D_0(j)` on line 26.
+   - Master: [search.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/kernel/search.rs#L1332-L1333) packs `c.cut.to_bits()` and `c.dist.to_bits()` into `cn` and asserts `cn(a) == cn(b)`.
+   - What a test sees: `leaf_stations_leave_every_strategy_as_it_was` and any `TW_T2652_CHECK=1` run will panic with `T-2652: change nodes towards {dst}` on the first spliced destination with a change node (off by `D_0(j)` if unshifted, or 1–3 `f32` ULPs if shifted).
+
+2. **`IntercityApi::pass_searched_in` calls `DestSearch` directly without `skims_extend` and mixes `entries: bool` across destinations.**
+   - Plan omits `intercity/pass.rs` from Readers (lines 34–38), yet claims on line 14 that `pass_searched_in` (`Columns::Search`) gets the speedup automatically while gating `entry_cache` on `skims_extend` (line 27) and snapshotting `entry`/`entry_dep` only "(when `entries`)" (line 25).
+   - Master: [pass.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/pass.rs#L75) passes `Columns::Search(DestSearch::new(g, p))`, [pass.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/pass.rs#L186) orders zones by `x` (not by component), and [pass.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/pass.rs#L214-L222), [pass.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/pass.rs#L398), [pass.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/pass.rs#L773), [pass.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/pass.rs#L778) pass per-destination `entry_on[x]` / `need_entry`.
+   - What a player or test sees: if gated on `skims_extend`, `pass_searched_in` gets zero speedup; if enabled unconditionally and `EntrySnap` skips `entry`/`entry_dep` when `entries == false`, an `entries = true` call hitting a cache entry filled with `entries = false` silently prices and boards longer inter-city trips at plain waits instead of planned waits.
+
+MISSED: 2

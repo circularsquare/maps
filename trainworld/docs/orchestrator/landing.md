@@ -15,17 +15,14 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
 - **Every finished App or Python code task** gets one adversarial review before landing. Exempt: UI/CSS-only changes, text-only changes
   (a Neon text pass instead), docs and notes, and agent tooling or checks outside world data (world-data tooling writes shared data and
   gets the review). Her must-haves: track and stations, the demand model and trip choice, saves, money and fares, pipeline data joins.
-- **Sim work** has its one full review at "Code written" (the worker stops once its change compiles), with no second full one before
-  landing as a routine step:
-  1. Review that tree's diff at once (`claude_audit.py --tree <t>`; `gemini_audit.py` has no `--tree`, so write
-     `git -C .tw-trees/<t> diff <merge-base>` to a file and name it in the brief). The brief says: "Judge the code and any tests in the
-     change. Full test runs, notes, changelog items and DECISIONS entries come later; their absence is not a finding. If a finding's fix
-     would change a rule, formula or refusal the plan specifies, or add a fallback, start that finding with PLAN CHANGE: and repeat it
-     on the VERDICT line."
-  2. Settle each PLAN CHANGE first: a mid-build call at the top of the plan, a skip in the note, or a design round.
-  3. SendMessage the builder "review findings: <path>; fix them and report" with the output of
-     `venv/Scripts/python.exe trainworld/tools/brief.py <T> --closing --tree <t>`. For a worker, `resume <name> --note`
-     adds the closing steps automatically. At landing, the close check reads what was added after this review.
+- Run `venv/Scripts/python.exe trainworld/tools/close_check.py T-123 --review` in the background (add `--tree <name>` for a tree other than t123).
+  Sim workers report "Code written" before the closing full suite. The command runs both Helium reads together for that report
+  and gives them to the reviewer to judge. Add the row to notes/T-7323.md. At landing the close check reads what came after.
+- FIX sends the findings to the worker to verify. PASS resumes a "Code written" worker to finish or leaves a final report unread
+  for `agent-tree.mjs finish`. Send the printed message yourself for an Agent-tool builder. Settle PLAN CHANGE in the plan before
+  resuming by hand. A failed or incomplete review sends nothing. Choose `--reviewer opus|neon|astra` to retry a failed reviewer.
+- Use `--hold` for a fresh worker or a `--left` landing (review only), `--ask "<question>"` to force another look.
+  Screenshot and text reviews stay separate.
 - **The review checks the diff against the plan's readers list.** If a landed bug is ever traced to code an early review passed, tell her.
 - **Fix review findings when found**: a real finding gets a fix agent, batched by area; `notes/release-findings.md` holds only those not yet
   handed out. On an already-green multi-stage branch, land it and file the non-blocking findings as separate `[P1]` tasks instead of
@@ -52,8 +49,30 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
 `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2 --outcome "..." --change <kind>` (its header lists every
 option, the checks it runs and what it refuses; `--dry-run` first when unsure, `--coauthor` for a contributor's PR, `--and` for a round).
 
-- Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` on ten saves before
-  the lock and check that set's verdict again after rebase. Release prep checks all 40. Dry runs print the trigger.
+- Each tree rebases, rebuilds the wiki when needed and makes its finished commit before running the applicable
+  checks. An app tree waits for the main WASM before testing. Under `landing.lock`, checks stand if the tree
+  stayed clean at that commit and none of the paths master touched could affect this landing's checks
+  (`restarts` in `checks/landing-checks.mjs`). Otherwise the checks run
+  again. A changed simulation hash for a simulation landing releases the lock for another full run.
+  The fast-forward targets the verified commit id. Use `--skip-checks` only for a known failure on master.
+- **Simulation grouping trial until 12-24, T-7324** (three days from landing). Hold the first ready simulation
+  tree for at most 30 minutes to collect others. Send up to four together with `--and`. App trees never wait
+  for a group. Land a fix Anita is waiting for immediately. To stop the trial, send one simulation tree per call.
+  Start with two and check the log for one full run, one `master is now`, and a commit and ledger row per tree.
+- During the trial, a round lands trees without simulation changes first, individually. A lone simulation tree
+  uses its own build. With two or more, each rebases and passes its own gates and compile check. No simulation
+  tree in a group can use `--skip-checks`. The detached `.tw-trees/round-bench` stacks the commits in order,
+  tests the top outside the lock and publishes the whole chain in one fast-forward. Send approvals with their trees.
+- A failed tree is set aside. Read the final failures even when other trees landed. A failing combined check
+  must fail again on the top before a search by halves and one retry of the remaining group. An inconclusive search or another failure
+  leaves the simulation group unlanded. Retry conflicts against the new master. Before publication a retry
+  can reuse the bench. After publication use the `publishing` line to recover missing ledger rows, check
+  parked changelogs and approvals, then finish any outstanding WASM, removal and task steps. A failed ledger write
+  warns and archiving continues. If a tree gains edits after publication, `finish` names the files, keeps the tree
+  and archives the landed task. Inspect those files before removing it.
+- Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` on ten saves.
+  Approvals always recheck the verdict under the lock because the reference lives outside Git.
+  Release prep checks all 40. Dry runs print the trigger.
   A refusal lists losses, affected lines and the verdict file. Compare
   with `--new <main tree's app/src/wasm/track>` to see whether master already fails. The reference preserves routes
   from before T-6551 plus the approved changes recorded in its pin history. With approval for specific routes,
@@ -63,7 +82,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   reference. For an approved loss over 1 m, repeat `--rail-loss "<held.save>" --why "<decision and reason>"`
   per affected save. This updates only that save's rail total. Other failures still block landing.
   The landing writes approvals after master fast-forwards, while
-  it still holds the lock. Standalone `held-saves.mjs pin` accepts main or archived WASM with `--lines` for routes
+  it still holds the lock. Standalone `held-saves.mjs pin` takes one save per run (a repeated `--lines` keeps only the last) and accepts main or archived WASM with `--lines` for routes
   or `--stopped` for removals. It also accepts the same repeated `--rail-loss` and `--why` pairs.
   A missing rail total warns. Use `--rail` with master's WASM to fill only missing totals.
   Use `--all` only when Anita approves
@@ -78,9 +97,9 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   starting "Not done") or the task's notes have a "not done" heading. Land with `--left T-x "<what is left>"`, or file the rest and add
   `--rest T-y` (the archive line names it).
 - **The close check** starts for every open `--task` once finish validates the round. It runs alongside preparation.
-  All answers must pass before the first lock. A refusal can leave a tree rebased and its changelog parked for retry.
-  `tools/close_check.py` asks Neon (Opus when Neon fails) to read the goal, newest worker report, later agent reports, notes and diff.
-  When the task had a "Code written" review, it runs on the other model than the builder (Opus for Neon work) and also checks what was
+  Only trees with passing answers can enter the landing. A refusal can leave a tree rebased and its changelog parked for retry.
+  `tools/close_check.py` asks Neon (Opus when it fails) to read the goal, newest worker report, later agent reports, notes and diff.
+  When the task had a "Code written" review, it runs on the other model than the builder (Astra for Neon work, Opus when Astra fails) and also checks what was
   added after that review for new special cases, changed rules, or unplanned additions. `"not done: <item>"` blocks landing (`--rest T-y`
   adds T-y's Goal to the brief, as evidence for the reviewer, never bypassing a refusal), both reviewers failing refuses unless
   `--no-close-check "<why>"`, and the answer ends the archive line. A `--task`'s notes with a `## Deletes` block are the `--deletes` file
@@ -102,7 +121,8 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 - **What no gate catches**: a country rebuild updates `docs/data-register.md`.
 - Don't commit `notes/T-x.md` on master while a tree is open on T-x; it lands with the tree.
 - **The landing's NYC figure diff** (trainworld/CLAUDE.md budget table) and `perf_bench.mjs build` are yours:
-  `agent_cargo.py figures --zones nyc --save C:/Users/anita/projects/maps/artifacts/trainworld/scratch/fd5543/nyc.net --market "" --rounds 3 --lines <csv>`,
+  `agent_cargo.py figures --zones nyc --save C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7385/bus30.net --save-level 34 --market "," --rounds 3 --lines <csv>`
+  (extracted from `artifacts/trainworld/t3924/bus30.save`, 109 rail + 30 bus lines; take before and after on this same file),
   from Bash (pattern: `artifacts/trainworld/scratch/fdtrack/run5.sh`). Workers are refused `perf_bench.mjs build`: build both dists yourself
   and brief the bench worker with `compare <base dist> <tree dist>` only.
 - **Complexity**: note landings whose complexity line went up as one line in the day's summary.

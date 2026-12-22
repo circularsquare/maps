@@ -177,7 +177,7 @@ fn t6566_unbuilt_leader_cannot_discount_a_built_partner() {
     drag(&mut a, built, false);
     assert_eq!(a.w.net.held_members(built, None).0, [held, built]);
     assert!(a.w.net.station_planned(built) && a.w.net.fully_held(held));
-    let op = a.construct_batch(a.construct_ops(&[], &[built], &[])).unwrap();
+    let (op, _, _) = a.construct_batch(a.construct_ops(&[], &[built], &[])).unwrap();
     let trial = a.w.trial(op).unwrap();
     assert!(trial.built_after < trial.built_before);
     assert!(trial.rise.abs() < 1e-6, "shrink credited {}", trial.rise);
@@ -2221,7 +2221,7 @@ fn t6578_a_lost_curve_comes_back() {
     assert!(a.w.sketch(Op::Spread { node: st, pushes: vec![] }, false).is_ok());
     assert!(a.w.net.stored_spread(st).is_empty());
     assert_eq!(a.set_station_props(st, 220, "S".into()), 0, "{}", a.issues());
-    let full = a.w.net.compute_station_spread_full(st, false).1.unwrap();
+    let full = a.w.net.compute_station_spread(st, crate::track::net::SpreadAsk::default()).1.unwrap();
     assert!(!full.is_empty());
     assert_eq!(a.w.net.stored_spread(st), full);
 }

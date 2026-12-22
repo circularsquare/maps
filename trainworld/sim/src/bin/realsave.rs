@@ -35,7 +35,7 @@ use trainworld_sim::track::legacy;
 use trainworld_sim::track::names;
 use trainworld_sim::track::net::{EdgeData, LineData, Network, NodeData, PathEntry, StationData};
 use trainworld_sim::track::params::*;
-use trainworld_sim::track::frame::FrameKind;
+use trainworld_sim::track::frame::{merc_k, Frame};
 use trainworld_sim::track::save;
 use trainworld_sim::track::trace;
 use trainworld_sim::track::upgrades;
@@ -84,6 +84,13 @@ fn main() {
     let geoms = geo_j["lines"].as_array().unwrap();
 
     let mut net = Network::new(lon0, lat0, !args.iter().any(|a| a == "--left"));
+    let local_frame = Frame::equirect(lon0, lat0);
+    let merc_frame = net.frame();
+    let to_merc = |(x, y): (f64, f64)| {
+        let (lon, lat) = local_frame.to_lonlat(x, y);
+        merc_frame.from_lonlat(lon, lat)
+    };
+    let dist_m = |a: (f64, f64), b: (f64, f64)| (b.0 - a.0).hypot(b.1 - a.1) / merc_k((a.1 + b.1) * 0.5);
     let mut placed: Vec<(f64, f64)> = vec![];
     // per line: its node ids; per node: the station key it stands for
     let mut node_key: Vec<String> = vec![];
@@ -101,7 +108,7 @@ fn main() {
     if shared {
         let corr: Value = serde_json::from_str(&std::fs::read_to_string(first(format!("{city}_real_corridors.json"))).unwrap()).unwrap();
         let m = &corr["model"];
-        let xy = |p: &Value| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap());
+        let xy = |p: &Value| to_merc((p[0].as_f64().unwrap(), p[1].as_f64().unwrap()));
         for nd in m["nodes"].as_array().unwrap() {
             let (x, y) = xy(&nd["xy"]);
             let level = Lv::of(nd["level"].as_i64().unwrap() as i8);
@@ -155,7 +162,7 @@ fn main() {
                 full.push(b_xy);
                 let mut cum = vec![0.0];
                 for w in full.windows(2) {
-                    cum.push(cum.last().unwrap() + (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1));
+                    cum.push(cum.last().unwrap() + dist_m(w[0], w[1]));
                 }
                 // a point's distance along `full`, where it lies nearest
                 let arc_of = |p: (f64, f64)| -> f64 {
@@ -177,7 +184,7 @@ fn main() {
                 line.extend(inner.iter().copied());
                 line.push(lb);
                 let t = std::time::Instant::now();
-                let r = if inner.is_empty() { None } else { trace::trace(&line, false, TRACE_TOL_M, r_min, design, lv_a) };
+                let r = if inner.is_empty() { None } else { trace::trace(&line, true, TRACE_TOL_M, r_min, design, lv_a) };
                 trace_s += t.elapsed().as_secs_f64();
                 let mid: Vec<Pi> = match r {
                     Some(t) => {
@@ -192,7 +199,7 @@ fn main() {
                         let mut v = vec![];
                         let mut last = la;
                         for &p in &inner {
-                            if (p.0 - last.0).hypot(p.1 - last.1) > 30.0 && (p.0 - lb.0).hypot(p.1 - lb.1) > 30.0 {
+                            if dist_m(p, last) > 30.0 && dist_m(p, lb) > 30.0 {
                                 v.push(Pi::new(p.0, p.1, 0.0, lv_a).quantised());
                                 last = p;
                             }
@@ -302,7 +309,7 @@ fn main() {
                 pis = seq.into_iter().map(|(_, p)| p).collect();
             }
             let e = net.alloc_edge();
-            if net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis, built: true, off: false, thru: vec![], kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).is_err() {
+            if net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis, built: true, off: false, kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).is_err() {
                 refused += 1;
             } else if let Some(g) = ed["beside"].as_array() {
                 beside.entry(g[0].as_str().unwrap().to_string()).or_default().push((g[1].as_u64().unwrap(), e));
@@ -343,7 +350,7 @@ fn main() {
             break;
         }
         let stops: Vec<usize> = l["stops"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as usize).collect();
-        let xy = |p: &Value| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap());
+        let xy = |p: &Value| to_merc((p[0].as_f64().unwrap(), p[1].as_f64().unwrap()));
         // T-1303: the line routed over the real track (`realnet.py route`): its stations where the
         // routes reach the track, the track's heading there, per hop the real line or null, and a
         // level chosen on that geometry
@@ -374,9 +381,10 @@ fn main() {
         for k in 0..n {
             let (mut x, mut y) = pts[k];
             // another line's node already here (lines sharing a platform in GTFS): step aside
-            while placed.iter().any(|&(px, py)| (px - x).hypot(py - y) < 6.0) {
-                x += 8.0 * (-head[k].sin());
-                y += 8.0 * head[k].cos();
+            while placed.iter().any(|&p| dist_m(p, (x, y)) < 6.0) {
+                let step = 8.0 * merc_k(y);
+                x += step * (-head[k].sin());
+                y += step * head[k].cos();
             }
             placed.push((x, y));
             let id = net.alloc_node();
@@ -394,21 +402,22 @@ fn main() {
             let (a, b) = (nodes[k], nodes[k + 1]);
             let (ax, ay) = (net.node_x[a as usize], net.node_y[a as usize]);
             let (bx, by) = (net.node_x[b as usize], net.node_y[b as usize]);
-            let len = (bx - ax).hypot(by - ay);
+            let len = dist_m((ax, ay), (bx, by));
             // lead out of and into the station along its heading, so the track runs straight
             // through the platform; then the shape's points, those near the ends dropped
             let lead = (len / 4.0).min(80.0);
-            let lead_a = (ax + lead * head[k].cos(), ay + lead * head[k].sin());
-            let lead_b = (bx - lead * head[k + 1].cos(), by - lead * head[k + 1].sin());
+            let (ka, kb) = (merc_k(ay), merc_k(by));
+            let lead_a = (ax + lead * ka * head[k].cos(), ay + lead * ka * head[k].sin());
+            let lead_b = (bx - lead * kb * head[k + 1].cos(), by - lead * kb * head[k + 1].sin());
             let mut pis = vec![Pi::new(lead_a.0, lead_a.1, 0.0, level).quantised()];
             // T-1303: the real line between the two leads, traced as the track tool traces a snap
             let real = route.and_then(|r| r["hops"][k].as_array()).map(|h| h.iter().map(xy).collect::<Vec<_>>());
             let traced = real.and_then(|h| {
                 let mut line = vec![lead_a];
-                let (mut at, total) = (0.0, h.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum::<f64>());
+                let (mut at, total) = (0.0, h.windows(2).map(|w| dist_m(w[0], w[1])).sum::<f64>());
                 for (i, &p) in h.iter().enumerate() {
                     if i > 0 {
-                        at += (p.0 - h[i - 1].0).hypot(p.1 - h[i - 1].1);
+                        at += dist_m(p, h[i - 1]);
                     }
                     if at > lead + 10.0 && at < total - lead - 10.0 {
                         line.push(p);
@@ -417,7 +426,7 @@ fn main() {
                 line.push(lead_b);
                 let t = std::time::Instant::now();
                 // the design radius at 160 km/h, 320 for high-speed track (T-1290), or 75 for tram track (T-3514)
-                let r = trace::trace(&line, false, TRACE_TOL_M, r_min, design, level);
+                let r = trace::trace(&line, true, TRACE_TOL_M, r_min, design, level);
                 trace_s += t.elapsed().as_secs_f64();
                 r
             });
@@ -431,7 +440,7 @@ fn main() {
                     n_untraced += 1;
                     for p in g["hops"][k].as_array().unwrap() {
                         let (x, y) = xy(p);
-                        if (x - ax).hypot(y - ay) > lead + 30.0 && (x - bx).hypot(y - by) > lead + 30.0 {
+                        if dist_m((x, y), (ax, ay)) > lead + 30.0 && dist_m((x, y), (bx, by)) > lead + 30.0 {
                             pis.push(Pi::new(x, y, 0.0, level).quantised());
                         }
                     }
@@ -439,7 +448,7 @@ fn main() {
             }
             pis.push(Pi::new(lead_b.0, lead_b.1, 0.0, level).quantised());
             let e = net.alloc_edge();
-            net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis, built: true, off: false, thru: vec![], kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+            net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis, built: true, off: false, kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
             path.push(net.entry_for(e, 0));
         }
         let tph: Vec<f32> = l["tph"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
@@ -489,21 +498,7 @@ fn main() {
             }
         }
     }
-    // T-3233: settled in the game's Mercator frame and saved in it, so the game loads the save
-    // without converting it (a conversion drops the settled rates and the game settles again from
-    // scratch, 40 s and more for London). Ids are kept; outputs keep the pack's local frame.
-    let local_frame = net.frame();
-    // the save keeps live pieces only, in order: each edge's id after the round trip
-    let mut live_id = vec![u32::MAX; net.edge_count()];
-    let mut n_live = 0;
-    for e in 0..net.edge_count() as u32 {
-        if net.edge_ok(e) {
-            live_id[e as usize] = n_live;
-            n_live += 1;
-        }
-    }
-    let net = save::decode(&save::convert_frame(&save::encode(&net), FrameKind::Merc).expect("the save converts to the game's frame")).unwrap();
-    let merc_frame = net.frame();
+    // Outputs keep the pack's local frame for calibration/diagnostics.
     let local = |x: f64, y: f64| {
         let (lon, lat) = merc_frame.to_lonlat(x, y);
         local_frame.from_lonlat(lon, lat)
@@ -517,7 +512,7 @@ fn main() {
         for es in beside.values_mut() {
             es.sort_unstable();
             for w2 in es.windows(2) {
-                links.push((live_id[w2[0].1 as usize], live_id[w2[1].1 as usize], ((w2[1].0 - w2[0].0) % 2) as u8));
+                links.push((w2[0].1, w2[1].1, ((w2[1].0 - w2[0].0) % 2) as u8));
             }
         }
         legacy::lay_bundles(&mut w.net, &links);

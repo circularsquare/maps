@@ -169,7 +169,22 @@ impl Network {
         if let Some(r) = self.line_ferry.get(l as usize).and_then(|f| f.as_ref()) {
             return r.built && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s));
         }
-        self.line_path(l).iter().all(|&p| self.entry_built(p)) && self.back_built(l) && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s) && self.stop_platforms_built(l, s))
+        self.line_path(l).iter().all(|&p| self.entry_built(p)) && self.back_built(l) && self.stops_built(l)
+    }
+
+    /// `line_constructed` for a line as saved: a two-way line saved with no return ran back on its partner tracks.
+    pub(crate) fn saved_constructed(&self, l: u32) -> bool {
+        let path = self.line_path(l);
+        let no_return = !path.is_empty() && !self.line_runs_once(l) && !self.is_bus(l) && !self.is_ferry(l)
+            && self.line_back[l as usize].as_ref().is_none_or(|b| b.path.is_empty());
+        if !no_return {
+            return self.line_constructed(l);
+        }
+        path.iter().all(|&p| self.entry_built(p) && self.entry_built(self.reverse_entry(p))) && self.stops_built(l)
+    }
+
+    fn stops_built(&self, l: u32) -> bool {
+        self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s) && self.stop_platforms_built(l, s))
     }
 
     /// T-5066: whether every stop line `l` makes at constructed station `s` can run on constructed platforms
@@ -187,7 +202,8 @@ impl Network {
         let circle = stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle;
         let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
         let fwd_stops = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
-        let turns = self.stop_reversals(&fwd_stops, path);
+        let own = self.line_run_stops(l);
+        let turns = self.stop_reversals(&own[0], path);
         let Some((at, _)) = self.match_run(&nodes, &fwd_stops, &turns, rules, path) else { return true };
         let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
         let fwd = self.run_passes_as(path, &idx, circle, true);
@@ -198,7 +214,7 @@ impl Network {
                 None
             } else {
                 let rnodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
-                self.match_run(&rnodes, &rs, &self.stop_reversals(&rs, &b), rules, &b).map(|(ra, _)| {
+                self.match_run(&rnodes, &rs, &self.stop_reversals(&own[1], &b), rules, &b).map(|(ra, _)| {
                     let mut r = self.run_passes_as(&b, &ra.into_iter().map(|k| k as u32).collect::<Vec<_>>(), circle, true);
                     r.reverse();
                     r
@@ -250,7 +266,7 @@ impl Network {
     /// using `match_run` with run `r`'s stop rules.
     pub(crate) fn stop_places(&self, l: u32, r: u8, stops: &[u32], path: &[PathEntry]) -> Option<(Vec<usize>, Vec<usize>)> {
         let rules = if r == 0 { self.line_rules(l) } else { self.line_rules(l).for_run(1) };
-        let sn = self.stop_nodes_for(path, stops);
+        let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[r as usize]);
         let (at, _) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr)?;
         let pos = at.iter().map(|&k| sn.path_from(k)).collect();
         let end_of = at.iter().map(|&k| sn.path_to(k)).collect();
@@ -323,9 +339,14 @@ impl Network {
                 self.line_ok(l)
                     && self.line_bus.get(l as usize).map_or(true, |b| b.is_none())
                     && self.line_ferry.get(l as usize).map_or(true, |f| f.is_none())
-                    && self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()))
+                    && self.keeps_back_over(l, edges)
             })
             .collect()
+    }
+
+    /// Whether line `l` keeps a return run (`line_back`) over any of `edges` (sorted).
+    pub(crate) fn keeps_back_over(&self, l: u32, edges: &[u32]) -> bool {
+        self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()))
     }
 
     /// Lines whose forward path (`lines_on_edge`) or kept return run (`line_back`) runs over any of `edges` (sorted).
@@ -341,14 +362,13 @@ impl Network {
     /// whose own path runs over them: those keeping a routed return over one of them (`line_back`), and those stopping
     /// beside a one-way platform (`way_beside`).
     pub fn back_watch(&self, edges: &[u32]) -> Vec<u32> {
-        let over = |l: u32| self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()));
         let any_one_way = self.any_one_way();
         (0..self.line_count() as u32)
             .filter(|&l| {
                 self.line_ok(l)
                     && self.line_bus.get(l as usize).map_or(true, |b| b.is_none())
                     && self.line_ferry.get(l as usize).map_or(true, |f| f.is_none())
-                    && (over(l) || (any_one_way && self.line_beside[l as usize]))
+                    && (self.keeps_back_over(l, edges) ||(any_one_way && self.line_beside[l as usize]))
             })
             .collect()
     }
@@ -565,13 +585,84 @@ impl Network {
         geom::with_ramps(self.edge_ramps(e), || self.split_plan_in(e, s))
     }
 
-    pub(super) fn split_plan_in(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData, f64), Issue> {
+    /// Where a drawn end that cuts piece `e` at chainage `s` goes (T-3690, T-7411): `s` where the cut as it snaps is
+    /// `SPLIT_ROOM` clear of every junction on the piece, planned ones and its two ends alike; else the first such spot
+    /// `CUT_ROOM` or more in from the junction it is too near and from the next one. Err: that junction, where the cut
+    /// snaps onto it or the track to the next one has no such spot. A click on a ramp stays, for the caller to refuse.
+    pub(crate) fn cut_spot(&self, e: u32, s: f64) -> Result<f64, u32> {
         use crate::track::lateral::q64;
-        let v = self.edge_vertices(e);
-        let f = self.fit(&v);
-        let nodes = self.edge_recs[e as usize].blueprint_nodes();
-        let planned = nodes.iter().find(|b| b.s == q64(s));
-        let mut s = planned.map_or(s, |b| b.chainage());
+        /// Construct rounds each junction to the millimetre in x and y, which moves it up to 0.71 mm along the track.
+        const ROUNDING: f64 = 0.001;
+        let i = e as usize;
+        let len = self.edge_len[i];
+        if geom::on_ramp(self.edge_vert(e), s - 1.0, s + 1.0) {
+            return Ok(s);
+        }
+        let nodes = self.edge_recs[i].blueprint_nodes();
+        let next = nodes.partition_point(|b| b.chainage() <= s);
+        let lo = next.checked_sub(1).map_or((0.0, self.edge_a[i]), |k| (nodes[k].chainage(), nodes[k].node));
+        let hi = nodes.get(next).map_or((len, self.edge_b[i]), |b| (b.chainage(), b.node));
+        let room = |at: f64| (at - lo.0).min(hi.0 - at);
+        let clear = |at: f64| room(at) >= SPLIT_ROOM + ROUNDING;
+        let snapped = |s: f64| self.split_plan_at(e, s).map(|p| p.3);
+        let mut at = s;
+        if (SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s) {
+            match snapped(s) {
+                Ok(v) if !clear(v) => at = v,
+                _ => return Ok(s),
+            }
+            if let Some(m) = [lo, hi].iter().find(|m| q64(m.0) == q64(at)) {
+                return Err(m.1);
+            }
+        }
+        let (from, inward) = if at - lo.0 <= hi.0 - at { (lo, 1.0) } else { (hi, -1.0) };
+        let mut c = from.0 + inward * ((s - from.0) * inward).max(CUT_ROOM);
+        while room(c) >= CUT_ROOM - 1e-6 {
+            match snapped(c) {
+                Ok(at) if clear(at) => return Ok(c),
+                // The snap pulled it back to a curve's end: on past that.
+                Ok(at) if (at - from.0) * inward < SPLIT_ROOM + ROUNDING => c += inward,
+                _ => break,
+            }
+        }
+        Err(from.1)
+    }
+
+    /// Host stretch between chainages `lo` and `hi` on piece `e` without applying a split or sketch.
+    /// Returns the stretch's vertex list (both endpoints and interior PIs).
+    pub fn stretch_plan(&self, e: u32, lo: f64, hi: f64) -> Result<Vec<Pi>, Issue> {
+        use crate::track::lateral::q64;
+        if !self.edge_ok(e) {
+            return Err(Issue::NoSuchEdge { edge: e });
+        }
+        let len = self.edge_len[e as usize];
+        if lo < -1e-6 || hi > len + 1e-6 || hi <= lo {
+            return Err(Issue::SplitPoint { edge: e });
+        }
+        geom::with_ramps(self.edge_ramps(e), || {
+            let mut v = self.edge_vertices(e);
+            let min_r = self.edge_kind[e as usize].spec().min_radius;
+            let nodes = self.edge_recs[e as usize].blueprint_nodes();
+            let planned = |s: f64| nodes.iter().find(|b| b.s == q64(s)).map(|b| b.chainage());
+            let mut s_lo = 0.0;
+            if lo > 1e-6 {
+                let (_, _, p2, at) = self.cut_vertices(&v, lo, planned(lo), min_r, e)?;
+                v = p2;
+                s_lo = at;
+            }
+            if hi < len - 1e-6 {
+                let planned_hi = planned(hi).map(|ps| ps - s_lo);
+                let (_, p1, _, _) = self.cut_vertices(&v, hi - s_lo, planned_hi, min_r, e)?;
+                v = p1;
+            }
+            Ok(v)
+        })
+    }
+
+    fn cut_vertices(&self, v: &[Pi], s: f64, planned: Option<f64>, min_radius: f64, e: u32) -> Result<(NodeData, Vec<Pi>, Vec<Pi>, f64), Issue> {
+        use crate::track::lateral::q64;
+        let f = self.fit(v);
+        let mut s = planned.unwrap_or(s);
         let room = SPLIT_ROOM..=f.len - SPLIT_ROOM;
         if !room.contains(&s) {
             return Err(Issue::SplitPoint { edge: e });
@@ -580,7 +671,7 @@ impl Network {
         // fixed point without moving the cut to another one on a reshaped host.
         for p in &f.pieces {
             for b in [p.s0, p.s0 + p.len] {
-                if planned.map_or_else(|| (s - b).abs() < 2.0, |n| n.s == q64(b)) {
+                if planned.map_or_else(|| (s - b).abs() < 2.0, |ps| q64(ps) == q64(b)) {
                     s = b;
                 }
             }
@@ -624,7 +715,7 @@ impl Network {
             let r2 = fits((node.x, node.y), &pi2, (v[m + 1].x, v[m + 1].y), to_node(&pi2));
             let end = if s - piece.s0 < piece.s0 + piece.len - s { piece.s0 } else { piece.s0 + piece.len };
             if planned.is_none() && r1.min(r2) < 0.99 * rt && room.contains(&end) {
-                return self.split_plan_in(e, end);
+                return self.cut_vertices(v, end, None, min_radius, e);
             }
             let radius = |fit: f64, a, b| floor_mm(rt.min(fit) / piece.scale_mid(a, b, scaled));
             pi1.radius = radius(r1, 0.0, ds);
@@ -703,31 +794,33 @@ impl Network {
         for (part, s0, s1) in [(&mut p1, 0.0, s), (&mut p2, s, f.len)] {
             let want = geom::profile_between(&f.vert, s0, s1);
             if !geom::same_profile(&self.fit(part).vert, &want, 1.0) {
-                let held = crate::track::bridge::with_min_radius(self.edge_kind[e as usize].spec().min_radius, || crate::track::bridge::hold_ramps(part, scaled, &want));
+                let held = crate::track::bridge::with_min_radius(min_radius, || crate::track::bridge::hold_ramps(part, scaled, &want));
                 if let Some(v) = held {
                     *part = v;
                 }
             }
         }
+        Ok((node, p1, p2, s))
+    }
+
+    pub(super) fn split_plan_in(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData, f64), Issue> {
+        use crate::track::lateral::q64;
+        let v = self.edge_vertices(e);
+        let nodes = self.edge_recs[e as usize].blueprint_nodes();
+        let planned = nodes.iter().find(|b| b.s == q64(s)).map(|b| b.chainage());
+        let (node, p1, p2, s) = self.cut_vertices(&v, s, planned, self.edge_kind[e as usize].spec().min_radius, e)?;
         let i = e as usize;
         let (built, off, kind, sep) = (self.edge_built[i], self.edge_off[i], self.edge_kind[i], self.edge_sep[i]);
-        // A T-079 edge's clicked points go with the half they lie on; one at the split is the
-        // node now.
-        let (mut t1, mut t2) = (vec![], vec![]);
-        for p in &self.edge_thru[i] {
-            let sp = self.project(e, p.x, p.y).0;
-            if sp < s - 5.0 {
-                t1.push(*p);
-            } else if sp > s + 5.0 {
-                t2.push(*p);
-            }
-        }
         let (tracks, limit, ramp) = (&self.edge_recs[i], self.edge_limit[i], self.edge_ramp[i]);
-        let mut a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1[1..p1.len() - 1].to_vec(), built, off, thru: t1, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
-        let mut b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2[1..p2.len() - 1].to_vec(), built, off, thru: t2, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
+        let mut a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1[1..p1.len() - 1].to_vec(), built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
+        let mut b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2[1..p2.len() - 1].to_vec(), built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
         if let Some(bp) = nodes.iter().find(|x| x.s == q64(s)) {
             a.b = bp.node;
             b.a = bp.node;
+            // Raw state only (the 2nd Op::Split in a batch runs before derive): check the crossover mark directly.
+            // A tail merge carries the mark too, but its tail keeps automatic joins, as when drawn on a blueprint.
+            let linked = self.node_ports[bp.node as usize].ends().iter()
+                .any(|&c| self.edge_recs[(c >> 1) as usize].is_crossover() && self.merges_tail(c >> 1) != Some(true));
             // An edit can widen the host in the same batch that materialises this junction.
             let mut next = self.next_end;
             for (left, right) in a.tracks.recs_mut().iter_mut().zip(b.tracks.recs_mut()) {
@@ -735,8 +828,29 @@ impl Network {
                     || crate::track::tracks::BlueprintNode::fresh_ends(&mut next), |r| r.1);
                 left.end[1] = ids[0];
                 right.end[0] = ids[1];
+                if linked {
+                    left.join[1] = Join::Link;
+                    right.join[0] = Join::Link;
+                }
             }
         }
         Ok((node, a, b, s))
+    }
+
+    /// The nearest blueprint node past `s` on piece `e`, towards end b when `fwd`, and its chainage: a junction to
+    /// whatever walks or lays along `e`, though the piece runs on whole through it.
+    pub(crate) fn next_blueprint_node(&self, e: u32, s: f64, fwd: bool) -> Option<(u32, f64)> {
+        let mut nodes = self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| (b.node, b.chainage()));
+        if fwd { nodes.find(|b| b.1 > s) } else { nodes.rfind(|b| b.1 < s) }
+    }
+
+    /// The node for a cut of piece `e` at `s`: the blueprint node there, or a fresh one.
+    pub(crate) fn pick_split_node(&mut self, e: u32, s: f64, fresh: &mut Vec<u32>) -> u32 {
+        if let Some(b) = self.edge_recs[e as usize].blueprint_nodes().iter().find(|b| b.chainage() == s) {
+            return b.node;
+        }
+        let n = self.alloc_node();
+        fresh.push(n);
+        n
     }
 }

@@ -7,7 +7,7 @@
 // is well below that before, the rail trips a day after equal those of the undone network to the trip
 // (and the load's), a station is answered, and no console errors.
 // Usage (maps root): node trainworld/checks/t1205-memory.mjs [dev server url] [save]. QS adds URL
-// switches (QS=&perfOff=cap keeps every solving worker). The all-China save takes about 20 minutes. Run with
+// switches. The all-China save takes about 20 minutes. Run with
 // perfOff=keepSlack (T-4204: otherwise a worker over its need restarts only once the pool is short of memory) and
 // awayMs=0 (T-2757: and then only once the player is away); the script adds both.
 // Writes ../artifacts/trainworld/t1205/memory-LABEL.json.

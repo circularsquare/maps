@@ -42,8 +42,9 @@ try {
 
   // two blueprints: tram track west, regular east
   await page.evaluate(async () => {
+    const { TRACK_SPECS } = await import('/src/game/trackSpecs.ts');
     const { P } = window.__t, cl = window.tw.client;
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-1500, 0), level: 0 }, to: { kind: 'free', ...P(-300, 0), level: 0 }, pis: [], tracks: 2, tram: true, ramp: false });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-1500, 0), level: 0 }, to: { kind: 'free', ...P(-300, 0), level: 0 }, pis: [], tracks: 2, track: TRACK_SPECS.tram.id, ramp: false });
     await cl.edit({ op: 'route', from: { kind: 'free', ...P(300, 0), level: 0 }, to: { kind: 'free', ...P(1500, 0), level: 0 }, pis: [], tracks: 2 });
   });
   await wait(1000);
@@ -116,7 +117,8 @@ try {
   });
   check(B.hsr && B.quad && !B.single, 'B: high speed and quad are both on', JSON.stringify(B));
   await setTool('track');
-  await page.evaluate(async () => { const ui = await import('/src/game/ui.ts'); ui.buildLevel.value = 0; ui.autoRamp.value = false; });
+  // At ground the same road-crossing charge is added to both prices.
+  await page.evaluate(async () => { const ui = await import('/src/game/ui.ts'); ui.buildLevel.value = 1; ui.autoRamp.value = false; });
   await jump([0, 1000], 15);
   const [sx, sy] = await at([-1200, 1000]);
   const [ex, ey] = await at([1200, 1000]);
@@ -136,7 +138,9 @@ try {
   await page.mouse.move(ex, ey, { steps: 3 });
   const gq = await ghostCost();
   check(gq?.ok, 'B: the high-speed quad ghost is ok', JSON.stringify(gq));
-  check(/"hsr":true/.test(gq?.req ?? '') && /"quad":true/.test(gq?.req ?? ''), 'B: the preview asks for hsr and quad', gq?.req);
+  const specs = await page.evaluate(async () => (await import('/src/game/trackSpecs.ts')).TRACK_SPECS);
+  const req = JSON.parse(gq?.req || '{}');
+  check(req.track === specs.highSpeed.id && req.tracks === 4, 'B: the preview asks for hsr and quad', gq?.req);
   await shot('hsr-quad-ghost');
   // the same route as double, for the price
   await page.evaluate(async () => { (await import('/src/game/ui.ts')).setQuadTrack(false); });

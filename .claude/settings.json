@@ -122,6 +122,13 @@
       "Bash(where *)"
     ],
     "deny": [
+      "mcp__claude-artifacts",
+      "Artifact",
+      "ArtifactComments",
+      "ArtifactData",
+      "mcp__1a59c906-04da-521d-bda7-7f71b9f9e01c",
+      "mcp__computer-use",
+      "mcp__claude-in-chrome",
       "Bash(git worktree remove*)",
       "Bash(git * worktree remove*)",
       "Bash(git worktree add*)",
@@ -183,6 +190,7 @@
       "C:\\Users\\anita\\projects\\maps\\mapspam"
     ]
   },
+  "bashOutputMaxChars": 8000,
   "disableClaudeAiConnectors": true,
   "deniedMcpServers": [
     { "serverName": "aws-mcp" },
@@ -249,6 +257,16 @@
       },
       {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Users/anita/projects/maps/venv/Scripts/python.exe C:/Users/anita/projects/maps/.claude/hooks/orchestrator.py code-guard",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__(Claude_Browser|claude-in-chrome|computer-use)__.*",
         "hooks": [
           {
             "type": "command",

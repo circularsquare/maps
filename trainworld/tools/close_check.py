@@ -3,11 +3,12 @@ newest worker report, later agent reports, its notes and the tree's diff, and an
 
     venv\\Scripts\\python.exe trainworld/tools/close_check.py T-1 --tree <tree dir> [--notes notes/T-1.md] [--rest T-9] [--goal-ok <ask id>]
     venv\\Scripts\\python.exe trainworld/tools/close_check.py T-1 --tree <tree dir> --skip "<why>"
+    venv\\Scripts\\python.exe trainworld/tools/close_check.py T-1 --review [--tree name] [--hold] [--ask question]
 
 agent-tree.mjs finish runs it per --task before landing (also in a dry run). It writes the tree's diff against its merge
-base with master (game json left out) to artifacts/trainworld/gemini/close-<tree>-<id>.patch and the brief beside it,
-asks Neon (gemini_audit.py) and, when Neon fails or its quota is out, Claude Opus (claude_audit.py) once — or the other
-model than the builder (Opus first for Gemini-built work) when the task had a "Code written" review, adding the question
+base with master (unchanged game copies left out) to artifacts/trainworld/gemini/close-<tree>-<id>.patch and the brief beside it,
+asks Neon (gemini_audit.py), or Astra (codex_audit.py) for Gemini-built work whose task had a "Code written" review, and
+Claude Opus (claude_audit.py) once when that one fails or its quota is out. After such a review it adds the question
 of whether anything added after that review is a new special case, a changed rule, or not in the plan. The answer is
 in artifacts/trainworld/review/close-check-<id>-<date>.md. Exit 0: the last line printed is the sentence for tasks.py
 done --close-check. Only --goal-ok with her answered ask accepts a regression. Other missing items refuse even
@@ -21,6 +22,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -30,7 +32,11 @@ if HERE not in sys.path:
 sys.path.append(os.path.join(HERE, "..", "board"))
 sys.path.append(os.path.join(HERE, "..", "pipeline"))
 import asks  # noqa: E402
+import claude_audit  # noqa: E402
+import progress  # noqa: E402
 import reports  # noqa: E402
+import run_history  # noqa: E402
+import worker_models  # noqa: E402
 import goals  # noqa: E402
 import shared_lock  # noqa: E402
 import tasks  # noqa: E402
@@ -40,7 +46,15 @@ CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ANSWER = re.compile(r"^(done|not done: .+)$")
 REGRESSION = re.compile(r"not done: further away:\s+[A-Z]\d+\s+\S.*", re.I)
 TIMEOUT = "10m"
-PATCH_SPEC = ["--", "trainworld", ":(exclude,glob)trainworld/app/src/game/*.json"]
+REVIEW_TIMEOUT = "30m"
+
+
+def patch_spec(tree):
+    return ["--", "trainworld", *(f":(exclude){p}" for p in claude_audit.copied_unedited_game_json(Path(tree)))]
+
+
+def new_files(tree, spec):
+    return git(tree, "ls-files", "--others", "--exclude-standard", "-z", *spec).split("\0")[:-1]
 
 
 def git(tree, *args, env=None):
@@ -48,12 +62,12 @@ def git(tree, *args, env=None):
                           creationflags=CREATE_NO_WINDOW, check=True, env=env).stdout
 
 
-def tree_state(tree):
+def tree_state(tree, spec):
     """Hash the reviewed paths without staging anything in the worker's index."""
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"))
         git(tree, "read-tree", "HEAD", env=env)
-        git(tree, "add", "-A", *PATCH_SPEC, env=env)
+        git(tree, "add", "-A", *spec, env=env)
         return git(tree, "write-tree", "--prefix=trainworld/", env=env).strip()
 
 
@@ -61,8 +75,8 @@ def write_json(path, **data):
     shared_lock.write_atomic(path, json.dumps(data))
 
 
-def write_patch(tree, path, rev):
-    diff = git(tree, "diff", rev, *PATCH_SPEC)
+def write_patch(tree, path, rev, spec):
+    diff = git(tree, "diff", rev, *spec)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(diff)
     return bool(diff.strip())
@@ -79,15 +93,69 @@ def _newest_file(paths, after_ts=None):
     return max(hits)[1]
 
 
+def task_launches(root, tid):
+    return [row for row in run_history.jsonl(Path(root) / run_history.LAUNCHES) if tid in row.get("tasks", [])]
+
+
+def builder_launch(row):
+    return not (run_history.readonly_kind(row) or row.get("bench_only"))
+
+
+def builder_reports(r, tid):
+    by_name = {row["name"]: row for row in task_launches(r.root, tid)}
+    return [rec for rec in reports.Box(r.root).all()
+            if rec.get("task") == tid
+            and (rec.get("kind") in tasks.WORKER_KINDS or
+                 (rec.get("agent_type") == "tw-builder" and rec.get("kind") in ("handback", "final-text")))
+            and builder_launch(by_name.get(rec.get("name"), {}))]
+
+
+def verdict(path):
+    lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if lines and lines[-1] == "END OF ANSWER":
+        lines.pop()
+    changes, findings = [], []
+    for line in lines:
+        bare = tasks.bare(line).replace("__", "")
+        if re.search(r"(?<!no )(?<!not a )\bplan change\s*:(?!\s*none\b)", bare):
+            changes.append(line)
+        if re.match(r"\d+[.)]\s", bare):
+            findings.append(line)
+    result = lines[-1].removeprefix("VERDICT: ") if lines and lines[-1].startswith("VERDICT: ") else ""
+    return result, changes, findings
+
+
+def reviewed_patch(art, name, tid, since, *, any_stage=False):
+    """A finished read unlocks testing even when the orchestrator must settle its findings by hand."""
+    stages = ("code-written", "final") if any_stage else ("code-written",)
+    for stage in stages:
+        for out in sorted((art / "review").glob(f"{name}-{tid}-{stage}-*.md"), reverse=True):
+            if out.stat().st_mtime >= since and verdict(out)[0]:
+                stamp = out.stem.split("-")[-2]
+                return art / "gemini" / f"diff-{name}-{stamp}.patch"
+
+
+def review_pending(root, tid, name, *, any_stage=False):
+    """A fresh tree may acquire sim changes only after the runner hands it to the worker."""
+    launch = next((row for row in reversed(task_launches(root, tid))
+                   if row.get("tree") == name and builder_launch(row)), {})
+    since = run_history.iso_epoch(launch.get("t")) or 0
+    return not reviewed_patch(Path(root).parent / "artifacts/trainworld", name, tid, since, any_stage=any_stage)
+
+
 def code_written_info(r, tid, tree, maps):
     """When tid had a 'Code written' stop/review, return (builder, rev, review_patch); else None.
     Uses existing records only (no new store): the worker's Code written report (or *code-written*.md review file)
     against the tree's git log, or the review's saved patch file when the worker did not commit."""
     name = os.path.basename(os.path.normpath(tree))
-    recs = [x for x in reports.Box(r.root).all() if x.get("task") == tid and x.get("kind") in tasks.WORKER_KINDS]
+    recs = builder_reports(r, tid)
     cw = [x for x in recs if tasks.is_code_written(x)]
     final = [x for x in recs if not tasks.is_code_written(x)]
     art = os.path.join(maps, "artifacts", "trainworld")
+    if cw:
+        patch = reviewed_patch(Path(art), name, tid, run_history.iso_epoch(cw[-1].get("at")) or 0)
+        if patch:
+            return cw[-1]["kind"], None, str(patch)
     cw_file = None
     if not cw:
         pats = [os.path.join(art, d, f"*{k}*code-written*.md")
@@ -116,8 +184,8 @@ def code_written_info(r, tid, tree, maps):
 
 
 def reviewers_for(builder, has_cw):
-    """Opus reviews Neon builds. Neon reviews the rest."""
-    return list(reversed(REVIEWERS)) if has_cw and builder == "gemini" else list(REVIEWERS)
+    """A model never closes its own build: Astra checks Gemini's, Neon the rest. Opus steps in when that one fails."""
+    return list(REVIEWERS_OF_GEMINI if has_cw and builder == "gemini" else REVIEWERS)
 
 
 def task_lines(r, tid):
@@ -244,24 +312,29 @@ def answer_of(path):
 
 
 def run_tool(script, args):
-    """Runs a reviewer script; None when it exited 0, else why it failed."""
+    """None on success, otherwise the tool's last diagnostic."""
     try:
         p = subprocess.run([sys.executable, os.path.join(HERE, script), *args], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", creationflags=CREATE_NO_WINDOW)
     except OSError as e:
         return str(e)
-    return None if p.returncode == 0 else f"exit {p.returncode}: {(p.stderr or p.stdout).strip()[-300:]}"
+    return None if p.returncode == 0 else f"exit {p.returncode}: {' '.join((p.stderr or p.stdout).split())[-300:]}"
 
 
-def neon(brief, patch, out):
-    return run_tool("gemini_audit.py", ["--brief", brief, "--out", out, "--cwd", str(twpaths.maps()), "--timeout", TIMEOUT])
+def neon(brief, patch, out, timeout=TIMEOUT):
+    return run_tool("gemini_audit.py", ["--brief", brief, "--out", out, "--cwd", str(twpaths.maps()), "--timeout", timeout])
 
 
-def opus(brief, patch, out):
-    return run_tool("claude_audit.py", ["--model", "opus", "--brief", brief, "--diff", patch, "--out", out, "--timeout", TIMEOUT])
+def opus(brief, patch, out, timeout=TIMEOUT):
+    return run_tool("claude_audit.py", ["--model", "opus", "--brief", brief, "--diff", patch, "--out", out, "--timeout", timeout])
+
+
+def astra(brief, patch, out, timeout=TIMEOUT):
+    return run_tool("codex_audit.py", ["--brief", brief, "--out", out, "--cwd", str(twpaths.maps()), "--timeout", timeout])
 
 
 REVIEWERS = [("Neon", neon), ("Claude Opus", opus)]
+REVIEWERS_OF_GEMINI = [("Astra", astra), ("Claude Opus", opus)]
 
 
 def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=None, today=None, goal_ok=None,
@@ -278,20 +351,21 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
     gem = os.path.join(maps, "artifacts", "trainworld", "gemini")
     os.makedirs(gem, exist_ok=True)
     record = Path(gem) / f"close-{name}-{tid}-draft.json"
+    spec = patch_spec(tree)
     if draft:
         record.unlink(missing_ok=True)
-        state = tree_state(tree)
+        state = tree_state(tree, spec)
     elif rest is None and goal_ok is None and record.is_file():
         saved = json.loads(record.read_text(encoding="utf-8"))
-        if saved["state"] == tree_state(tree):
+        if saved["state"] == tree_state(tree, spec):
             return 0, saved["message"] + " (on the worker's report; tree unchanged)"
     suffix = "-draft" if draft else ""
     patch = os.path.join(gem, f"close-{name}-{tid}{suffix}.patch")
     brief = os.path.join(gem, f"close-{name}-{tid}-brief{suffix}.md")
     base = git(tree, "merge-base", "master", "HEAD").strip()
-    write_patch(tree, patch, base)
+    write_patch(tree, patch, base, spec)
 
-    untracked = list(filter(None, git(tree, "ls-files", "--others", "--exclude-standard", "-z", *PATCH_SPEC).split("\0")))
+    untracked = new_files(tree, spec)
     cw = code_written_info(r, tid, tree, maps)
     post_review = None
     if cw:
@@ -299,7 +373,7 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
         after_patch, has_after = None, False
         if rev:
             after_patch = os.path.join(gem, f"close-{name}-{tid}-after{suffix}.patch")
-            has_after = write_patch(tree, after_patch, rev=rev)
+            has_after = write_patch(tree, after_patch, rev, spec)
         post_review = (rev, after_patch, has_after, review_patch)
     try:
         write_brief(r, tid, tree, notes, patch, untracked, brief, post_review=post_review, rest=rest, draft=draft)
@@ -343,20 +417,165 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
                f"(the reason goes in the archive line).")
 
 
+def helium_reads(art, stem, context):
+    def read(kind):
+        path = art / "review" / f"{stem}-helium-{kind}.md"
+        why = run_tool("gemini_audit.py", ["--model", "helium", "--effort", "xhigh",
+                       "--brief", art / "gemini" / f"helium-code-{kind}.md", "--out", path,
+                       "--timeout", REVIEW_TIMEOUT, context])
+        if why or not path.is_file():
+            return None, f"Helium {kind} failed: {why or 'no answer'}"
+        return path, None
+
+    with ThreadPoolExecutor(2) as pool:
+        return list(pool.map(read, ("leftovers", "readers")))
+
+
+def act_on_review(r, tid, tree, rec, out, hold):
+    result, changes, findings = verdict(out)
+    if changes:
+        return 1, "\n".join([*changes, "Settle the plan before resuming. Nothing sent."])
+    if not re.fullmatch(r"PASS|FIX \d+(?:(?:, *| +)\d+)*", result):
+        return 2, "No final VERDICT: PASS or VERDICT: FIX <numbers>. Nothing sent."
+    fix = result.startswith("FIX")
+    details = [result, *findings] if fix else [result]
+    if hold:
+        details.append("Held. Nothing sent.")
+    elif not fix and not tasks.is_code_written(rec):
+        details.append("Passed, ready for finish.")
+    else:
+        note = (f"Review findings in {out}. Check each against the code, fix the real ones and name the others."
+                if fix else f"Review passed ({out}). Finish the tests, notes and changelog.")
+        if rec["kind"] not in tasks.WORKER_KINDS:
+            import brief
+            details.extend([f"Send to the builder: {note}", *brief.closing_lines(tree, tid)])
+        else:
+            why = run_tool(f"{rec['kind']}_agent.py", ["resume", rec["name"], "--note", note])
+            if why:
+                return 2, "\n".join([*details, f"Resume failed: {why}"])
+            reports.Box(r.root).mark_read(rec, "close_check", note)
+            details.append(f"Sent to {rec['name']} to {'check findings' if fix else 'finish'}.")
+    return 0, "\n".join(details)
+
+
+def review(r, tid, tree, *, ask=None, hold=False, reviewer=None, notes=None):
+    tree = Path(tree)
+    name = tree.name
+    if not (tree / ".git").exists():
+        return 2, f"Not reviewed: no such tree {tree}"
+    busy = run_history.busy_trees(r.root).get(name.lower())
+    if busy:
+        return 2, f"Not reviewed: wait for {busy}"
+    recs = builder_reports(r, tid)
+    if not recs:
+        return 2, f"Not reviewed: no builder report for {tid}"
+    rec = recs[-1]
+    refusal = reports.unfiled_refusal(r.root, [rec])
+    if refusal:
+        return 2, f"Not reviewed: {refusal}"
+    cw = tasks.is_code_written(rec)
+    if not cw and not hold:
+        left = tasks.open_work(r, tid, notes, str(tree))
+        if left:
+            return 2, f"Not reviewed: {left[0]}. Use --hold for a --left landing."
+
+    base = git(tree, "merge-base", "master", "HEAD").strip()
+    spec = patch_spec(tree)
+    new = new_files(tree, spec)
+    changed = git(tree, "diff", "--name-only", "--no-renames", "-z", base, *spec).split("\0") + new
+    sim = any(p.startswith("trainworld/sim/") for p in changed)
+    if ask is None:
+        if not sim and not any(p.startswith(("trainworld/app/", "trainworld/pipeline/")) for p in changed):
+            return 0, f"{tid}: no review due outside sim, app and pipeline."
+        if not cw and not review_pending(r.root, tid, name):
+            return 0, f"{tid}: already reviewed at Code written."
+
+    plan = tasks.plan_path(r, tid)
+    art = Path(r.root).parent / "artifacts/trainworld"
+    gem = art / "gemini"
+    gem.mkdir(parents=True, exist_ok=True)
+    (art / "review").mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d%H%M%S%f")
+    stem = f"{name}-{tid}-{stamp}"
+    patch = gem / f"diff-{name}-{stamp}.patch"
+    write_patch(tree, patch, base, spec)
+    context = f"Tree: {tree}\nDiff: {patch}\nPlan: {plan}"
+    if new:
+        context += "\nNew files to read in the tree: " + ", ".join(new)
+    model = rec.get("model") or rec["kind"]
+    who = reviewer or worker_models.display_name(worker_models.checker(model)).lower()
+    stage = "code-written" if cw else "final"
+    out = art / "review" / f"{name}-{tid}-{stage}-{stamp}-{who}.md"
+    brief = gem / f"{stem}-brief.md"
+    text = [*task_lines(r, tid), context, f"Notes: {tree / 'trainworld' / (notes or f'notes/{tid}.md')}",
+            "Adversarially check the diff against the plan, including every reader in its readers list.",
+            "Judge the code and any tests in the change. Full test runs, notes, changelog items and DECISIONS "
+            "entries come later; their absence is not a finding. If a finding's fix would change a rule, formula "
+            "or refusal the plan specifies, or add a fallback, start that finding with PLAN CHANGE: and repeat "
+            "it on the VERDICT line.",
+            "For each fix in the change, ask whether it treats the place a fault showed (one more case, guard, "
+            "flag or branch) instead of its cause; if so, start that finding with PATCH:, name the cause, and "
+            "the one rule or stored fact that would remove it."]
+    messages = []
+    with progress.Progress(f"{tid} review") as status:
+        if cw and sim:
+            status.label = "Helium reads"
+            for path, error in helium_reads(art, stem, context):
+                if error:
+                    messages.append(error)
+                else:
+                    text.append(f"Judge each finding in this Helium read: {path}")
+        if ask:
+            text.append(ask)
+        text.append("Number findings (1. ...). End with exactly VERDICT: PASS or VERDICT: FIX <numbers> "
+                    "(comma-separated), before any end marker.")
+        brief.write_text("\n\n".join(text), encoding="utf-8")
+        status.label = who
+        pending = out.with_suffix(".pending")
+        why = {"neon": neon, "opus": opus, "astra": astra}[who](brief, patch, pending, REVIEW_TIMEOUT)
+        if why or not pending.is_file():
+            return 2, "\n".join([*messages, f"{who} failed: {why or 'no answer'}. Nothing sent."])
+        shared_lock.replace_atomic(pending, out)
+    code, message = act_on_review(r, tid, tree, rec, out, hold)
+    builder = worker_models.display_name(model)
+    return code, "\n".join([*messages, f"{tid} ({builder}, {stage}): {who.title()} says {message}", f"Review: {out}"])
+
+
 def main(argv=None):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("id")
-    ap.add_argument("--tree", required=True, help="the worktree folder whose landing is checked")
+    ap.add_argument("--tree", help="worktree folder (review defaults to t<id> under .tw-trees)")
+    ap.add_argument("--review", action="store_true", help="review the builder report and resume when appropriate")
+    ap.add_argument("--hold", action="store_true", help="review without sending or marking read")
+    ap.add_argument("--ask", help="force a review with an extra question")
+    ap.add_argument("--reviewer", choices=("opus", "neon", "astra"))
     ap.add_argument("--notes")
     ap.add_argument("--result", type=Path, help="publish brief readiness and the final answer for finish")
     ap.add_argument("--draft", help="worker report to check once before handback")
     ap.add_argument("--builder", choices=("gemini", "claude", "codex"))
     ap.add_argument("--rest", help="open tasks holding the rest: their goals go into the brief as evidence (\"not done\" still refuses)")
-    review = ap.add_mutually_exclusive_group()
-    review.add_argument("--skip", help="no check; the reason goes in the archive line")
-    review.add_argument("--goal-ok", help="answered ask approving a goal regression")
+    closing = ap.add_mutually_exclusive_group()
+    closing.add_argument("--skip", help="no check; the reason goes in the archive line")
+    closing.add_argument("--goal-ok", help="answered ask approving a goal regression")
     a = ap.parse_args(argv)
+    if a.review:
+        if any((a.result, a.draft, a.builder, a.rest, a.skip, a.goal_ok)):
+            ap.error("--review cannot take closing options")
+        if not re.fullmatch(r"T-\d+", a.id, re.I):
+            ap.error("--review needs a task id like T-7")
+        tree = Path(a.tree or a.id.lower().replace("-", ""))
+        if not tree.is_absolute():
+            tree = twpaths.maps() / ".tw-trees" / tree if len(tree.parts) == 1 else tree.absolute()
+        try:
+            code, msg = review(tasks.Root(str(twpaths.main())), a.id.upper(), tree, ask=a.ask, hold=a.hold,
+                               reviewer=a.reviewer, notes=a.notes)
+        except (OSError, subprocess.CalledProcessError, tasks.PlanError) as exc:
+            code, msg = 2, f"Not reviewed: {exc}"
+        print(msg)
+        return code
+    if not a.tree or a.ask is not None or a.hold or a.reviewer:
+        ap.error("closing needs --tree and cannot take --ask, --hold or --reviewer")
     if bool(a.draft) != bool(a.builder):
         ap.error("--draft and --builder must be given together")
     if a.draft and any(v is not None for v in (a.rest, a.skip, a.goal_ok)):

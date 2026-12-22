@@ -11,10 +11,10 @@ export { levelAtStart, levelCode } from "./levelCode";
 
 /** A bus line's `lineCars` (T-1464): one car of this share of a train car's 20 m, narrower than a train's
  * (rendererShaders.ts); below 1, so it tells a bus from a train. T-5565: per bus size, Standard 12 m, Articulated 18 m
- * (`bus::BusSize::len_m`); the shader tells the size by it. */
+ * (`bus::BusSize::len_m`). */
 export const BUS_CAR = [0.6, 0.9] as const;
 /** T-2194: a ferry line's: below 0, a boat of this many train cars' 20 m, drawn as one pointed hull; T-3892: per
- * boat size, Small 25 m, Medium 35 m, Large 90 m (`ferry::Boat::len_m`). The shader tells the size by it. */
+ * boat size, Small 25 m, Medium 35 m, Large 90 m (`ferry::Boat::len_m`). */
 export const BOAT_CAR = [-1.25, -1.75, -4.5] as const;
 
 /** One 4 m pitch in a stroke byte. A double spread around an island needs up to 26 m. */
@@ -114,6 +114,7 @@ export interface Strokes<P extends Pts = Float32Array> {
   /** Contact pitch and slope change per bend, indexed by line ends. */
   bends?: Float32Array;
   bendGeneration?: number;
+  places?: Int16Array;
   /** line strokes, per segment, at its start and end (T-6077): its place among the knots of its line's Traffic section
    * (bandConstants.ts `SlotTable`), counted within its line: 3.25 a quarter of the way from knot 3 to knot 4, as the Line
    * view's band is there; -1 alone */
@@ -313,6 +314,8 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   bends?: Float32Array;
   /** Actual 20 m cars per train, indexed by line id; absent in old synthetic fixtures. */
   lineCars?: Float32Array;
+  /** Car-equivalent rider capacity per line, indexed by line id (`vehicleCarCapacity`); absent in old synthetic fixtures. */
+  lineCapacity?: Float32Array;
   /** T-7086, T-6477: per-line `WAY_HDR` header (throats, partner ways, past-stop walks) then way/walk offsets from
    * each row's end sample (lineTails.ts); absent: none */
   lineTail?: Float32Array;
@@ -368,6 +371,8 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   platforms?: Float64Array;
   /** T-3297: the side trains keep to, 1 right of their travel, -1 left (`ClockState.rightHand`); absent: 1 */
   keep?: number;
+  /** The riders' figures Traffic's places here were laid out for (`TrafficWidths.figures`); absent: Line view's places only */
+  placeFigures?: number;
   /** T-1029: the clock worker's number for this post, and `patch` when it was posted as changes to
    * the build numbered `patch.base` (`NetPatch`) */
   serial?: number;

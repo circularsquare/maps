@@ -3,13 +3,12 @@ import type { PurposeTrips } from "../../game/demand";
 import { capitalise, count } from "../../game/format";
 import { t, tList, tSeries } from "../../i18n";
 import { pctWhole } from "../../game/tripText";
-import { hourSpan, PERIODS } from "../../game/periods";
+import { hourSpan, PERIOD_HOURS, PERIODS } from "../../game/periods";
 import { shownDayPhrase } from "../../game/ui";
 import { purposeColour, purposeName, shownKey, type PurposeKey } from "../../game/purposes";
 import { Spinner } from "../Spinner";
 
 const LABELS = PERIODS.map((p) => hourSpan(p.from, p.to));
-const HOURS = PERIODS.map((p) => p.to - p.from);
 
 type Row = { key: PurposeKey; name: string; outward: number[]; returning: number[]; total: number };
 
@@ -41,11 +40,11 @@ function PurposePie({ rows, total, rail }: { rows: Row[]; total: number; rail: b
  * on one scale. Each bar's hover gives the count.
  */
 function Timing({ row, colour, rail }: { row: Row; colour: string; rail: boolean }) {
-  const max = Math.max(...row.outward.map((v, q) => v / HOURS[q]), ...row.returning.map((v, q) => v / HOURS[q]));
+  const max = Math.max(...row.outward.map((v, q) => v / PERIOD_HOURS[q]), ...row.returning.map((v, q) => v / PERIOD_HOURS[q]));
   const sumOut = row.outward.reduce((a, b) => a + b, 0), sumBack = row.returning.reduce((a, b) => a + b, 0);
   const tip = (dir: string, v: number, q: number, all: number) =>
-    t("purposeBreakdown.slotTip", { dir, span: LABELS[q], count: count(v), rail, perHour: count(v / HOURS[q]), share: pctWhole(all > 0 ? v / all : 0) });
-  const h = (v: number, q: number) => `${max > 0 ? 100 * (v / HOURS[q]) / max : 0}%`;
+    t("purposeBreakdown.slotTip", { dir, span: LABELS[q], count: count(v), rail, perHour: count(v / PERIOD_HOURS[q]), share: pctWhole(all > 0 ? v / all : 0) });
+  const h = (v: number, q: number) => `${max > 0 ? 100 * (v / PERIOD_HOURS[q]) / max : 0}%`;
   return <>
     <div class="purpose-mirror">
       {LABELS.map((_, q) => <div class="slot" key={q}>

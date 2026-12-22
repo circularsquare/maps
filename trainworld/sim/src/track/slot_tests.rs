@@ -4,6 +4,8 @@
 use super::bench::synth;
 use super::net::Network;
 use super::params::*;
+use super::wasm::test_util::{api_bare, live, three_row_line};
+use super::wasm::TrackApi;
 use super::world::{Op, TrackWorld};
 
 /// `build(slots)`, the three-row one built once and loaded from its save for each caller: the build
@@ -215,6 +217,66 @@ fn t3542_switch_up_copies_down_takes_most() {
     w.undo().unwrap().unwrap();
     assert_eq!((w.net.trains_of(count).unwrap(), w.net.auto_of(auto).unwrap()), five, "undo puts them back");
     assert_eq!(w.net.period_slot(), [0, 1, 2, 3, 4]);
+}
+
+/// `a`'s whole track with line `id`, copied into a new game of `periods` periods at the default hours: that game and
+/// the line there.
+fn copied_into(a: &mut TrackApi, id: u32, periods: u32) -> (TrackApi, u32) {
+    let clip = a.clip(&live(a), &a.line_stops(id));
+    let mut b = api_bare();
+    assert_eq!(b.set_game_periods(periods), 0, "{}", b.issue_kinds());
+    assert_eq!(b.paste(&clip, super::save::LEVEL), 0, "{}", b.issue_kinds());
+    let new = (0..b.w.net.line_count() as u32).find(|&l| b.line_exists(l)).expect("the line is pasted");
+    (b, new)
+}
+
+/// T-7430: a copied line whose periods and hours are the other game's follows that game, through its next switch too;
+/// one that differs in either keeps its own.
+#[test]
+fn t7430_a_copied_line_follows_a_game_like_its_own() {
+    for (game, other, same_hours, follows) in [(3, 3, true, true), (5, 5, true, true), (5, 3, true, false), (5, 5, false, false)] {
+        let what = format!("game {game} into {other}, same hours {same_hours}");
+        let (mut a, id) = three_row_line();
+        assert_eq!(a.set_game_periods(game), 0, "{what}");
+        if !same_hours {
+            assert_eq!(a.set_game_hours(vec![5, 10, 16, 20, 24]), 0, "{what}");
+        }
+        let (mut b, new) = copied_into(&mut a, id, other);
+        let own = if follows { 0 } else { game };
+        assert_eq!((b.line_period_count(new), b.line_periods_own(new)), (game, own), "{what}");
+        assert_eq!(b.line_hours(new), a.line_hours(id), "{what}");
+        assert_eq!(b.set_game_periods(4), 0, "{what}: {}", b.issue_kinds());
+        assert_eq!((b.line_period_count(new), b.line_periods_own(new)), (if follows { 4 } else { game }, own), "{what}: switched");
+    }
+}
+
+/// T-7430: a line copied into another game keeps its periods, hours, trains, headways and weekends, whatever either
+/// game's own periods and hours are.
+#[test]
+fn t7430_a_copied_line_keeps_its_schedule() {
+    // the source game's periods, the line's own (0: the game's), the other game's
+    for (game, own, other) in [(5, 0, 3), (4, 0, 5), (3, 0, 5), (3, 5, 4), (5, 3, 5)] {
+        for headways in [false, true] {
+            let what = format!("game {game}, line {own}, into {other}, headways {headways}");
+            let (mut a, id) = three_row_line();
+            assert_eq!(a.set_game_periods(game), 0, "{what}");
+            assert_eq!(a.set_game_hours(vec![5, 10, 16, 20, 24]), 0, "{what}");
+            assert_eq!(a.set_line_periods(id, own), 0, "{what}");
+            let n = a.line_period_count(id) as usize;
+            assert_eq!(a.set_line_row_trains(id, vec![5, 2, 4, 3, 1][..n].to_vec()), 0, "{what}: {}", a.issue_kinds());
+            assert_eq!(a.set_line_row_weekend(id, vec![4, 1, 3, 2, 1][..n].to_vec(), vec![]), 0, "{what}: {}", a.issue_kinds());
+            if headways {
+                assert_eq!(a.set_line_row_headways(id, vec![600, 1500, 720, 900, 1800][..n].to_vec()), 0, "{what}: {}", a.issue_kinds());
+            }
+            let (b, new) = copied_into(&mut a, id, other);
+            let read = |a: &TrackApi, l: u32| {
+                let d = a.w.net.line_data(l).unwrap();
+                (a.line_period_count(l), a.line_hours(l), (!headways).then(|| a.line_row_trains(l)), a.line_row_headways(l), d.weekend, d.x.weekend_counts)
+            };
+            assert_eq!(read(&b, new), read(&a, id), "{what}");
+            assert_eq!(b.game_periods(), other, "{what}: the other game's own periods stay");
+        }
+    }
 }
 
 /// T-3542: a line of three rows in a game of five joins its morning, midday and afternoon into one

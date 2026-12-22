@@ -3,6 +3,7 @@
 use super::*;
 use crate::track::derived::DEntry;
 use crate::track::runs::{serve_walk, stand_list, Visits};
+use crate::track::shunt::Reversal;
 
 pub(crate) struct FarEnd<'a> {
     pub approach: &'a [PathEntry],
@@ -102,7 +103,7 @@ impl TurnState {
     pub(super) fn reverse(self, net: &Network, p: PathEntry, own: bool, shunt: bool, ends: u8, first: bool) -> (Turn, Self) {
         let mut bits = self.0 & !FRESH;
         if !own {
-            if self.0 & FRESH != 0 && (shunt || net.turn_end(net.path_nodes(p).1) || net.platform_len(net.path_nodes(p).1) > 0) {
+            if self.0 & FRESH != 0 && (shunt || net.turn_end(net.path_nodes(p).1) || (net.platform_len(net.path_nodes(p).1) > 0 && !net.unbuilt_ahead(p))) {
                 bits |= ends & START;
                 if first { bits |= FRESH_USED0; }
                 return (Turn::RunEnd, Self(bits));
@@ -135,7 +136,7 @@ impl Network {
                 _ if edges.binary_search(&c.e2).is_ok() && edges.binary_search(&c.e1).is_err() => c.e2,
                 _ => c.e1,
             };
-            self.edge_kind[e as usize].ramp_floor().round() as u16
+            self.edge_kind[e as usize].spec().ramp_floor.round() as u16
         };
         Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap, ramp }
     }
@@ -256,12 +257,19 @@ impl Network {
         if let Some(p) = verts.iter().find(|p| !self.inside_world(p.x, p.y)) {
             out.push(Issue::OutsideWorld { x: p.x, y: p.y });
         }
-        let min_r = self.edge_kind[e as usize].spec().min_radius;
-        let f = geom::with_ramps(self.edge_ramps(e), || geom::fit_min(&verts, self.frame.scaled(), R_CAP, min_r));
+        let spec = self.edge_kind[e as usize].spec();
+        let f = geom::with_ramps(self.edge_ramps(e), || geom::fit_min(&verts, self.frame.scaled(), R_CAP, spec.min_radius));
+        if spec.lowest_level > Lv::MIN {
+            for (i, p) in verts.iter().enumerate() {
+                if (Lv::MIN..spec.lowest_level).contains(&p.level) {
+                    out.push(Issue::Geom { edge: e, issue: GeomIssue::LevelRange(i) });
+                }
+            }
+        }
         for &issue in &f.issues {
             out.push(Issue::Geom { edge: e, issue });
         }
-        self.tight_track(e, &f, min_r, out);
+        self.tight_track(e, &f, spec.min_radius, out);
         let vert = self.edge_vert(e);
         // T-3106: street tram track runs at ground level over the bridge its street has
         let street = self.edge_kind[e as usize] == TrackKind::StreetTram;
@@ -467,12 +475,22 @@ impl Network {
                 out.push(Issue::NodeHeading { node: n, edge: e });
             }
         }
-        // T-3378: a busway joins only busways, and holds no station (a BRT station stands beside it)
-        let busways = self.ports_at(n).ends().iter().filter(|&&c| self.edge_busway(c >> 1)).count();
-        if busways > 0 && busways < self.port_count(n) as usize {
-            out.push(Issue::BuswayJoin { node: n });
+        let mut lowest = u8::MAX;
+        let mut highest = TrackKind::Regular;
+        let mut busway = false;
+        for &c in self.ports_at(n).ends() {
+            let kind = self.edge_kind[(c >> 1) as usize];
+            let group = kind.spec().join_group;
+            lowest = lowest.min(group);
+            if group > highest.spec().join_group {
+                highest = kind;
+            }
+            busway |= kind.is_busway();
         }
-        let on_busway = busways > 0 || self.anchor_of(n).is_some_and(|(e, _)| self.edge_busway(e));
+        if lowest < highest.spec().join_group {
+            out.push(Issue::JoinsOwnOnly { node: n, kind: highest });
+        }
+        let on_busway = busway || self.anchor_of(n).is_some_and(|(e, _)| self.edge_busway(e));
         if on_busway && self.platform_len(i as u32) > 0 && self.station_berth(i as u32).is_none() && self.station_road(i as u32).is_none() {
             out.push(Issue::BuswayStation { node: n });
         }
@@ -577,8 +595,10 @@ impl Network {
 
     /// Check one run (forward or stored return): stops are stations with no adjacent duplicate, path entries are live
     /// non-busway tracks open to the line (`tram`: line has a tram stop), consecutive entries step on or reverse in a
-    /// shunt `shunt_m` in, ends match, and stops match the path under `rules`.
-    fn check_run(&self, l: u32, stops: &[u32], path: &[PathEntry], rules: StopRules, tram: bool, shunt_m: f64) -> Result<(Vec<u32>, Vec<usize>, Vec<usize>), Issue> {
+    /// shunt `shunt_m` in, ends match, and stops match the path under `rules`. `stops` are the line's rows for this run,
+    /// `own` the ones it makes (`run_stop_nodes`). Returns the path's nodes and each row's place among them.
+    #[allow(clippy::too_many_arguments)]
+    fn check_run(&self, l: u32, stops: &[u32], own: &[u32], path: &[PathEntry], rules: StopRules, tram: bool, shunt_m: f64) -> Result<(Vec<u32>, Vec<usize>), Issue> {
         // T-4374: each problem with the stops is its own issue, so a refusal says which
         if let Some(&s) = stops.iter().find(|&&s| !self.node_ok(s) || self.platform_len(s) == 0) {
             return Err(Issue::StopNotStation { line: l, node: s });
@@ -605,7 +625,7 @@ impl Network {
         if self.path_tram(path) && !tram {
             return Err(Issue::TramTrack { line: l });
         }
-        if self.shunt_short(shunt_m, stops, path).is_some() {
+        if self.shunt_short(shunt_m, own, path).is_some() {
             return Err(Issue::LinePath { line: l });
         }
         let mut nodes = Vec::with_capacity(path.len() + 1);
@@ -614,11 +634,11 @@ impl Network {
         if stops[0] != nodes[0] || *stops.last().unwrap() != *nodes.last().unwrap() {
             return Err(Issue::StopsOffPath { line: l });
         }
-        let turns = self.stop_reversals(stops, path);
+        let turns = self.stop_reversals(own, path);
         let Some((at, _)) = self.match_run(&nodes, stops, &turns, rules, path) else {
             return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
         };
-        Ok((nodes, at, turns))
+        Ok((nodes, at))
     }
 
     /// `check_line` for a rail line's stops and path, with `back` checked as stored (`once`: it runs
@@ -634,7 +654,8 @@ impl Network {
         let fwd = crate::track::runs::run_nodes(runs, stops, 0);
         let tram = self.stops_tram(stops) || self.stops_tram(&fwd) || back.is_some_and(|k| self.stops_tram(&k.stops));
         let e = self.shunt_m(stops);
-        let (nodes, at, _) = self.check_run(l, &fwd, path, rules, tram, e)?;
+        let own = super::cycle::stop_nodes_of(runs, once);
+        let (nodes, at) = self.check_run(l, &fwd, &own[0], path, rules, tram, e)?;
         // T-4772 (b4): a loop arrives at its first stop on the platform it leaves from, where two or more serve that way
         if stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
             return Err(Issue::LinePath { line: l });
@@ -646,21 +667,22 @@ impl Network {
             let Some(k) = back else {
                 return Err(if closed { Issue::NoLapBack { line: l } } else { Issue::NoWayBack { line: l } });
             };
-            if let Err(err) = self.check_run(l, &k.stops, &k.path, rules, tram, e) {
-                return Err(if closed { Issue::NoLapBack { line: l } } else { err });
-            }
+            let back_at = match self.check_run(l, &k.stops, &own[1], &k.path, rules, tram, e) {
+                Ok((_, back_at)) => back_at,
+                Err(err) => return Err(if closed { Issue::NoLapBack { line: l } } else { err }),
+            };
             if crate::track::runs::has_unserved(runs, stops) {
                 return Err(Issue::StopsOffPath { line: l });
             }
-            Some((k.stops.clone(), k.path.clone()))
+            Some((k, back_at))
         };
         let one = |s: &[u32]| s.iter().any(|&s| self.one_side(s).is_some() || self.by_track(s));
-        if one(stops) || one(&fwd) || back.as_ref().is_some_and(|b| one(&b.0)) {
-            self.check_one_track(l, stops, path, &at, back.as_ref().map(|b| (&b.0[..], &b.1[..])), rules)?;
+        if one(stops) || one(&fwd) || back.as_ref().is_some_and(|(k, _)| one(&k.stops)) {
+            self.check_one_track(l, stops, path, &at, back.as_ref().map(|(k, at)| (*k, &at[..])))?;
         }
         // The one-track issue says more. Load also checks an open line's outward run alone.
         if !self.cycle_lenient && (closed || !once) {
-            let return_path = back.as_ref().map_or(&[][..], |b| b.1.as_slice());
+            let return_path = back.as_ref().map_or(&[][..], |(k, _)| k.path.as_slice());
             if let Some((run, _)) = self.line_gap(runs, path, return_path) {
                 return Err(if closed && run == 1 { Issue::NoLapBack { line: l } } else { Issue::NoWayBack { line: l } });
             }
@@ -670,20 +692,13 @@ impl Network {
 
     /// T-3332: a line's stops at one-track stations on double track: each stopped at by at least one of
     /// its runs, and its ends (a loop's first stop too) arrived at on the platform's track. `at`
-    /// places run 0's stop nodes on `path`; `back` is run 1's stop nodes in its order and its path
-    /// (T-3348).
-    pub(super) fn check_one_track(&self, l: u32, stops: &[u32], path: &[PathEntry], at: &[usize], back: Option<(&[u32], &[PathEntry])>, rules: StopRules) -> Result<(), Issue> {
+    /// places run 0's stop nodes on `path`; `back` is run 1 (its stop nodes in its order, T-3348) and their places on
+    /// its path.
+    fn check_one_track(&self, l: u32, stops: &[u32], path: &[PathEntry], at: &[usize], back: Option<(&RoutedBack, &[usize])>) -> Result<(), Issue> {
         let circle = stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle;
-        let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
-        let fwd = self.run_passes(path, &idx, circle);
-        let rev_raw = match back {
-            Some((rs, b)) => {
-                let nodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
-                let ra = self.match_run(&nodes, rs, &self.stop_reversals(rs, b), rules, b).map(|m| m.0).ok_or(Issue::LinePath { line: l })?;
-                Some((rs, self.run_passes(b, &ra.into_iter().map(|k| k as u32).collect::<Vec<_>>(), circle)))
-            }
-            None => None,
-        };
+        let passes = |path: &[PathEntry], at: &[usize]| self.run_passes(path, &at.iter().map(|&k| k as u32).collect::<Vec<_>>(), circle);
+        let fwd = passes(path, at);
+        let rev_raw = back.map(|(k, back_at)| (&k.stops[..], passes(&k.path, back_at)));
         let n = stops.len();
         let turns = self.path_reversals(path);
         if rev_raw.as_ref().is_some_and(|(rs, _)| rs.len() != n) || self.exact_asymmetric(l) {
@@ -748,11 +763,23 @@ impl Network {
         ports == 1 || (ports > 1 && self.built_ports(n) == 1)
     }
 
-    /// T-5426: entry `p` arrives where a train may turn back: a track end (`turn_end`), or a station whose platform
-    /// serves the track it arrives on from that side.
-    pub fn turn_point(&self, p: PathEntry) -> bool {
+    /// Entry `p` arrives at an unbuilt station on built track: no platform is built there yet for running trains.
+    fn unbuilt_ahead(&self, p: PathEntry) -> bool {
+        let n = self.path_nodes(p).1;
+        self.platform_len(n) > 0 && !self.station_built(n) && self.entry_built(p)
+    }
+
+    /// Entry `p` arrives at a track end (`turn_end`) or a station whose platform serves the track it arrives on
+    /// from that side, regardless of whether the station is built.
+    pub fn platform_turn(&self, p: PathEntry) -> bool {
         let n = self.path_nodes(p).1;
         self.turn_end(n) || self.arrive_side(p).zip(self.entry_track(p)).is_some_and(|(side, t)| self.stop_point(n, side, t).is_some())
+    }
+
+    /// T-5426: entry `p` arrives where a train may turn back: a track end (`turn_end`), or a station whose platform
+    /// serves the track it arrives on from that side (except an unbuilt station on built track).
+    pub fn turn_point(&self, p: PathEntry) -> bool {
+        self.turn_end(self.path_nodes(p).1) || (!self.unbuilt_ahead(p) && self.platform_turn(p))
     }
 
     /// T-5426 (notes/T-5424-T-5426.md section 3.3): station `n` cannot turn a train: no train arriving at one of its
@@ -768,7 +795,7 @@ impl Network {
         };
         let mut arrive = ends.into_iter().flat_map(|(e, k)| self.piece_tracks(e).flat_map(move |t| (0..2).map(move |dir| with_part(self.track_entry(t, dir), k)))).flat_map(|p| self.windows_into(p));
         arrive.all(|p| {
-            let on = self.path_nodes(p).1 == n && self.entry_d(p).is_some() && self.turn_point(p);
+            let on = self.path_nodes(p).1 == n && self.entry_d(p).is_some() && self.platform_turn(p);
             !on || (self.edge_tracks[path_edge(p) as usize] < 2 && self.turns_from(p).next().is_none() && !self.stub_from(p).any(|q| self.turns_back(p, q)))
         })
     }
@@ -883,6 +910,30 @@ impl Network {
         out
     }
 
+    /// T-5200: the index into `path`'s nodes where a run that turns past its first stop comes back through it, on a
+    /// track with a platform, before the next stop it serves: its trains stand there again. An exact line stands only
+    /// where its player picked, and a circle's first stop is where its lap ends.
+    pub(crate) fn own_platform_again(&self, path: &[PathEntry], visits: &Visits, exact: bool, kind: LoopKind, built_only: bool) -> Option<usize> {
+        if exact || kind == LoopKind::Circle {
+            return None;
+        }
+        let home = self.home_side(*path.first()?)?;
+        let next = visits.entries().nth(1).map_or(path.len(), |k| k as usize);
+        (1..next).find(|&k| !self.turns_back(path[k - 1], path[k]) && self.back_home(home, path[k - 1], built_only))
+    }
+
+    /// The stop a run leaving on `out` starts at, and the side it leaves by.
+    pub(super) fn home_side(&self, out: PathEntry) -> Option<(u32, u8)> {
+        Some((self.path_nodes(out).0, self.leave_side(out)?))
+    }
+
+    /// Whether a train on `p` comes back to `home` (`home_side`) by the side it left by, on a track with a platform.
+    pub(super) fn back_home(&self, home: (u32, u8), p: PathEntry, built_only: bool) -> bool {
+        self.path_nodes(p).1 == home.0
+            && self.arrive_side(p) == Some(home.1)
+            && !self.no_platform_on(home.0, Some(home.1), p, built_only)
+    }
+
     pub(super) fn open_end_turns(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], visits: [&Visits; 2]) -> [Vec<(usize, Turn)>; 2] {
         let mut lent = [false; 2];
         std::array::from_fn(|r| {
@@ -906,7 +957,10 @@ impl Network {
             let Some(&(k, _)) = run.iter().find(|(_, t)| *t == Turn::RunEnd) else { continue };
             let path = paths[r];
             // Shunt legs retrace one track. Only the distance to the switch counts.
-            let span = self.shunt_span(path, k).unwrap_or(0);
+            let span = match self.reversal(self.shunt_m(c.runs[0]), c.runs[r], path, k) {
+                Reversal::Shunt { span, .. } => span,
+                _ => 0,
+            };
             let past = &path[..k - span];
             let reach = self.platform_reach(c.runs[r][0]);
             if past.iter().map(|&p| self.entry_len(p)).sum::<f64>() - reach > THROAT_MAX_M {

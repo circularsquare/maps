@@ -25,9 +25,9 @@ import { computed } from "@preact/signals";
 import { demandView, lineFiguresIn, lineLoadsFor, type DemandView } from "./demand";
 import { faresOf, lineFareMul, type Fares } from "./fareCurve";
 import { lineFares } from "./fareInEffect";
-import { trainKind } from "./format";
-import { boatOf, boatRunKm } from "./boats";
-import { busRunKm, busSizeOf } from "./buses";
+import { boatOf } from "./boats";
+import { busSizeOf } from "./buses";
+import { runPerKm } from "./runningCost";
 import { baseTrips, busUpkeepDay, lineGeo, moneyState, moneyTerms, moneyWorld, scalesOf, type MoneyTerms } from "./money";
 import { trainsADay } from "./periods";
 import { edgeUpkeep, lineRunFactor, nodeUpkeepOf } from "./regionMoney";
@@ -69,7 +69,7 @@ const FREE_RATIO = 1000;
 
 const zero = (): Money3 => ({ fares: 0, running: 0, upkeep: 0 });
 
-let memo: { shape: WorldView; t: MoneyTerms; dv: DemandView; run: string; out: StretchMoney } | null = null;
+let memo: { shape: WorldView; t: MoneyTerms; dv: WeakRef<DemandView>; run: string; out: StretchMoney } | null = null;
 /** Money by edge and stretch on the day shown; null until demand has an answer. Redone when the
  * network (`moneyWorld`), the fares, the day's demand or a line's trains change, not on every state. */
 export const stretchMoney = computed<StretchMoney | null>(() => {
@@ -78,9 +78,9 @@ export const stretchMoney = computed<StretchMoney | null>(() => {
   let run = [m.runCostTrainKm, m.runCostCarKm, m.hsRunCostTrainKm, m.hsRunCostCarKm, m.runCostBusKm, m.runCostArtBusKm, m.runCostBoatKm, m.runCostSmallBoatKm, m.runCostLargeBoatKm, m.economy].join();
   for (const l of w.save.lines) run += `|${l.tphP.join()},${w.lineStats[l.id]?.cars},${boatOf(w.lineStats[l.id]?.bus)},${busSizeOf(w.lineStats[l.id]?.bus)},${lineRunFactor(l.num)}`;
   for (const e of w.edges) if (e.built) run += `,${e.id}`;
-  if (memo && memo.shape === shape && memo.t === t && memo.dv === dv && memo.run === run) return memo.out;
+  if (memo && memo.shape === shape && memo.t === t && memo.dv.deref() === dv && memo.run === run) return memo.out;
   const out = stretchMoneyOf(w, t, dv, shape);
-  memo = { shape, t, dv, run, out };
+  memo = { shape, t, dv: new WeakRef(dv), run, out };
   return out;
 });
 
@@ -135,7 +135,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       if (s0?.length !== n) continue;
       const wt = weight.get(l.id) ?? 0;
       figs = Array.from({ length: n - 1 }, (_, j) => ({ fares: 0, running: 0, upkeep: 0, km: Math.abs(s0[j + 1] - s0[j]) / 1000, bare: !(wt > 0), noFigures: !dm }));
-      const running = (st.bus.ferry ? boatRunKm(m, boatOf(st.bus)) : busRunKm(m, busSizeOf(st.bus))) * E * wt * st.lapKm * lineRunFactor(l.num);
+      const running = runPerKm(m, st, st.cars) * E * wt * st.lapKm * lineRunFactor(l.num);
       const upkeep = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepDay(t, st.bus) * E : 0;
       busFigs.set(l.id, { figs, running, upkeep });
     } else {
@@ -147,9 +147,8 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       if (back) placedBack.set(l.id, back);
       if (!dm) dark.add(l.id);
       // running trains by length between its stops
-      const k = trainKind(m, st.fast, st.tram);
       // T-2669: at its countries' prices
-      const runDay = (k.runCostTrainKm + st.cars * k.runCostCarKm) * E * (weight.get(l.id) ?? 0) * st.lapKm * lineRunFactor(l.num);
+      const runDay = runPerKm(m, st, st.cars) * E * (weight.get(l.id) ?? 0) * st.lapKm * lineRunFactor(l.num);
       spread((back ? pieces.concat(back) : pieces).flat(), (s, sh) => (s.m.running += runDay * sh));
     }
     // fares, as `incomeFor` charges them, by stretch
@@ -286,7 +285,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
   }
   // track stretches: each part of an edge takes the amounts whose spans it overlaps, by its share of each
   const stretches: StretchFigures[] = [];
-  const parted = new Map<number, { cuts: number[]; figs: StretchFigures[] }>();
+  const parted: Parted = new Map();
   const { chains, cuts } = trackStretches(w);
   for (const chain of chains) {
     const fig: StretchFigures = { fares: 0, running: 0, upkeep: 0, km: 0, bare: true, noFigures: false };
@@ -323,21 +322,24 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
   const ratio = new Float32Array(edgeN + tail.length);
   ratio.set(head);
   ratio.set(tail, edgeN);
-  const stretchAt = (edge: number, m: number) => {
-    const q = parted.get(edge);
-    if (!q) return undefined;
-    let k = 0;
-    while (k < q.cuts.length && m >= q.cuts[k]) k++;
-    return q.figs[k];
-  };
   const buses: StretchMoney["buses"] = new Map();
   for (const [id, { figs }] of busFigs) {
     const r = new Float32Array(figs.length).fill(NO_PROFIT);
     figs.forEach((f, j) => (r[j] = ratioOf(f)));
     buses.set(Number(id), { stretches: figs, ratio: r });
   }
-  return { edges, stretches, stretchAt, ratio, edgeN, buses };
+  return { edges, stretches, stretchAt: stretchIn(parted), ratio, edgeN, buses };
 }
+
+type Parted = Map<number, { cuts: number[]; figs: StretchFigures[] }>;
+/** `StretchMoney.stretchAt` (made out here: a function made in `stretchMoneyOf` would keep the demand view it reads) */
+const stretchIn = (parted: Parted): StretchMoney["stretchAt"] => (edge, m) => {
+  const q = parted.get(edge);
+  if (!q) return undefined;
+  let k = 0;
+  while (k < q.cuts.length && m >= q.cuts[k]) k++;
+  return q.figs[k];
+};
 
 /** An amount placed on a line's span of an edge, metres from its end a. */
 interface Span { edge: number; from: number; to: number; line: string; m: Money3 }

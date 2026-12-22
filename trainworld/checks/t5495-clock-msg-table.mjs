@@ -53,10 +53,10 @@ for (const m of toClockSrc.matchAll(/\bkind:\s*"([^"]+)"/g)) {
   // Ignore the `kind: 0 | 1 | 2 | 3` field inside `rebuildQuote` (not a string literal anyway)
   protocolKinds.add(m[1]);
 }
-if (/\|\s*DemandFeed\b/.test(toClockSrc)) {
-  const dfMatch = protoWorked.match(/export interface DemandFeed\s*\{[\s\S]*?\bkind:\s*"([^"]+)"/);
-  assert.ok(dfMatch, 'DemandFeed kind not found in protocolWorked.ts');
-  protocolKinds.add(dfMatch[1]);
+for (const [, name] of toClockSrc.matchAll(/^ *\| ([A-Z]\w*);?\r?$/gm)) {
+  const found = (protoEdits + protoWorked).match(new RegExp(`export interface ${name}\\s*\\{[^}]*?\\bkind:\\s*"([^"]+)"`));
+  assert.ok(found, `${name}'s kind not found in protocolEdits.ts or protocolWorked.ts`);
+  protocolKinds.add(found[1]);
 }
 
 const queryStart = toClockSrc.indexOf('kind: "query"');

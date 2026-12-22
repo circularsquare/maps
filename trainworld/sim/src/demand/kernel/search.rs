@@ -150,6 +150,7 @@ pub struct FareCurve {
     pub min: Vec<f32>,
     pub base: f32,
     pub rate: f32,
+    pub limit: Option<(f32, f32)>,
     /// T-3740, T-3758: the fare zones, which take the curve's place on zone rides (`ZoneWork`); empty
     /// with none. `base` and `rate` are set whenever these are.
     pub zones: FareZones,
@@ -213,11 +214,23 @@ impl FareZones {
 }
 
 impl FareCurve {
+    pub fn held(&self, base: f32, rest: f32, km: f32) -> f32 {
+        if let Some((at, rate)) = self.limit {
+            let max = at + rate * km;
+            if base + rest > max {
+                return max / (base + rest);
+            }
+        }
+        1.0
+    }
+    pub(super) fn cuts(&self, m: f32, km: f32, kmw: f32, extra: f32) -> (f32, f32) {
+        let (base, rest) = (self.base * m, self.rate * kmw + extra);
+        let cut = self.held(base, rest, km) - 1.0;
+        (base * cut, rest * cut)
+    }
     pub fn is_line(&self) -> bool {
         self.km.len() < 2
     }
-    /// Whether every trip pays the straight line (no curve, no fare zones): its fare km are then
-    /// never needed.
     pub fn flat(&self) -> bool {
         self.is_line() && self.zones.is_empty()
     }
@@ -973,6 +986,8 @@ macro_rules! with_ids {
     };
 }
 
+pub(super) use with_ids;
+
 /// `trip_km` with each route node's fare km to the next stop given (`Graph::rn_km`'s layout).
 pub fn trip_km_on(g: &Graph, st: Strategy, dst: usize, hop_km: &[f32], km: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {
     with_ids!(st, |next, order| trip_km_in(g, st, dst, next, order, hop_km, km, dep))
@@ -1121,90 +1136,6 @@ pub fn base_extra(g: &Graph, mb: f32) -> f32 {
 pub fn fare_mul_of(km: f32, kmw: f32) -> f32 {
     if km > 0.0 { kmw / km } else { 1.0 }
 }
-
-/// The fare curve's extra on the trips towards `dst` (`col(src)` riders from each station), each
-/// trip's at its station pair's expected km (`trip_km`, already in `km`): the curve's part of the
-/// fare that the base and rate leave out, perceived minutes. It is added into `out` per route node
-/// by the km ridden from it, so each line a trip rides takes its share by km and none goes below
-/// its base and rate (T-1516): each trip's extra a km goes along its strategy as `assign` splits
-/// the riders and as `trip_km` counts the km. `q`: scratch.
-pub fn board_extra(g: &Graph, st: Strategy, dst: usize, col: impl Fn(usize) -> f32, km: &[f32], dep: &mut Vec<(u32, f32)>, q: &mut Vec<f32>, out: &mut [f32]) {
-    let hops = if g.rn_kmw.is_empty() { &g.rn_km } else { &g.rn_kmw };
-    with_ids!(st, |next, order| board_extra_in(g, st, dst, next, order, col, km, |src| g.fare_curve.extra(km[src]), hops, dep, q, out))
-}
-
-/// T-3578: the base multiplier's part of the trips towards `dst` (`base_extra` on each start
-/// station's multiplier in `mb`, `trip_base_mul`), into `out` as `board_extra` puts the curve's: by
-/// the plain km ridden from each route node, so a line at 0 still takes its share.
-#[allow(clippy::too_many_arguments)]
-pub fn board_base(g: &Graph, st: Strategy, dst: usize, col: impl Fn(usize) -> f32, km: &[f32], mb: &[f32], dep: &mut Vec<(u32, f32)>, q: &mut Vec<f32>, out: &mut [f32]) {
-    with_ids!(st, |next, order| board_extra_in(g, st, dst, next, order, col, km, |src| g.base_pair(src, dst) * base_extra(g, mb[src]), &g.rn_km, dep, q, out))
-}
-
-/// Each trip's `extra(src)` spread along its strategy by `hops` a km of its `km`.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn board_extra_in<I: Id>(g: &Graph, st: Strategy, dst: usize, next: &[I], order: &[I], col: impl Fn(usize) -> f32, km: &[f32], extra: impl Fn(usize) -> f32, hops: &[f32], dep: &mut Vec<(u32, f32)>, q: &mut Vec<f32>, out: &mut [f32]) {
-    let (s, n) = (g.n_st, g.n);
-    let end = n + st.change.len();
-    q.clear();
-    q.resize(end, 0.0);
-    let mut any = false;
-    for src in 0..s {
-        let f = col(src);
-        if f == 0.0 || src == dst || !(km[src] > 0.0) {
-            continue;
-        }
-        let x = f * extra(src);
-        if x != 0.0 {
-            q[src] = x / km[src];
-            any = true;
-        }
-    }
-    if !any {
-        return;
-    }
-    let on_train = |v: usize| (s..n).contains(&next[v].ix());
-    let hop = |r: usize| hops.get(r).copied().unwrap_or(0.0);
-    // the reverse of the settle order: every node is reached after all that feed it
-    for &id in order.iter().rev() {
-        let id = id.ix();
-        let v = q[id];
-        if v == 0.0 || id == dst {
-            continue;
-        }
-        if id < s || id >= n {
-            departures(g, st.board, st.change, st.share, id, dep);
-            let sum: f32 = dep.iter().map(|d| d.1).sum();
-            if !(sum > 0.0) {
-                continue;
-            }
-            for &(e, a) in dep.iter() {
-                let r = g.adj_to[e as usize] as usize - s;
-                let w = v * a / sum;
-                if on_train(s + r) {
-                    q[s + r] += w;
-                } else {
-                    // a boarding rides a stop first (T-1055)
-                    out[r] += w * hop(r);
-                    let nx = g.rn_next[r] as usize;
-                    if nx < end {
-                        q[nx] += w;
-                    }
-                }
-            }
-        } else {
-            let nx = next[id].ix();
-            if nx >= end {
-                continue;
-            }
-            if on_train(id) {
-                out[id - s] += v * hop(id - s);
-            }
-            q[nx] += v;
-        }
-    }
-}
-
 
 /// One destination's strategy, as a `Skims` slot holds it.
 pub struct DestStrategy {
@@ -1473,11 +1404,12 @@ impl<'a> DestSearch<'a> {
             // T-3758: under fare zones a trip's fare follows its rides (`ZoneWork`)
             let zoned = !curve.zones.is_empty();
             let bent = !curve.flat() && !zoned;
-            let weighed = bent && !q.g.rn_kmw.is_empty();
+            let need_km = bent || curve.limit.is_some();
+            let weighed = need_km && !q.g.rn_kmw.is_empty();
             if zoned {
                 self.zw.run(q.g, d.view(), dst, &q.g.rn_km, &q.g.rn_kmw, &mut self.dep);
             }
-            if bent {
+            if need_km {
                 trip_km(q.g, d.view(), dst, &mut self.km, &mut self.dep);
             }
             if weighed {
@@ -1511,7 +1443,13 @@ impl<'a> DestSearch<'a> {
                 // The first boarding is not a transfer; the trip's base fare is added later.
                 let x = if zoned { self.zw.extra_less_free(src, q.g.xfer_fare) } else if bent { curve.extra(self.km[src]) * if weighed { fare_mul_of(self.km[src], self.kmw[src]) } else { 1.0 } } else { 0.0 };
                 let change = q.p.change_at(q.g.change_f(src));
-                let b = if based || base_at { base_extra(q.g, q.g.base_pair(src, dst) * if based { self.mb[src] } else { 1.0 }) } else { 0.0 };
+                let m = if based || base_at { q.g.base_pair(src, dst) * if based { self.mb[src] } else { 1.0 } } else { 1.0 };
+                let mut b = if based || base_at { base_extra(q.g, m) } else { 0.0 };
+                if curve.limit.is_some() {
+                    let km = self.km[src];
+                    let (fixed, distance) = curve.cuts(m, km, if weighed { self.kmw[src] } else { km }, if zoned { self.zw.extra(src) } else { x });
+                    b += fixed + distance;
+                }
                 let b = if ends { b + self.ends[src] } else { b };
                 col.push(q.dist[src] - change + x + b);
                 if entries {
@@ -1627,8 +1565,8 @@ impl IdHeap {
 
 /// A change node being searched (`ChangeNodes`): its station, the line it was reached off and which
 /// of that line's departures it bars (`barred`), the least of its accepted lines' cost from boarding
-/// plus their spread (`cut`: a line costing that from boarding is never first), its cost, settled, its arrivals (a range of `Search::cn_feed`: the
-/// station's incoming edges off that line) and where its accepted departures' bits start in
+/// plus their spread (`cut`: a line costing that from boarding is never first), its cost, settled or closed (`Search::closed`), its arrivals (a range of `Search::cn_feed`: the
+/// station's incoming edges off that line, less settled ones passed by `closed`) and where its accepted departures' bits start in
 /// `Search::cn_bits`.
 pub(super) struct Change {
     pub(super) st: u32,
@@ -2532,14 +2470,7 @@ impl Search<'_> {
 
     /// `list_lines` in edge order (as `station_lines` and `change_lines` give them).
     fn list_by_edge(&mut self, head: u32) {
-        self.by_edge.clear();
-        let mut i = head;
-        while i != NONE {
-            let (d, f, r, nx) = self.lines_at[i as usize];
-            self.by_edge.push((self.edge_ix[r as usize], d, f, r));
-            i = nx;
-        }
-        self.by_edge_into_pl();
+        self.list_by_edge_kept(head, |_, _| true);
     }
 
     /// `by_edge` sorted into `pl` and `pk`.
@@ -2634,7 +2565,6 @@ impl Search<'_> {
         if self.lf_cand.len() > 1 {
             self.lf_cand.sort_unstable();
         }
-        // as `offer_line` joins them while the station waits in the queue
         // as `offer_line` joins them, while the station waits in the queue and after (its cost is
         // the last)
         let (mut cut, mut cur, mut nx) = (f32::INFINITY, f32::INFINITY, NONE);
@@ -2673,42 +2603,37 @@ impl Search<'_> {
         self.offer[r] = d;
         // T-4041: a line joins while its station waits in the queue, unless it is never first
         let spread = wait_spread(f, g.st_wait[from], false);
-        if !self.done[from] {
-            if d < self.cut[from] {
-                self.board[r >> 6] |= 1 << (r & 63);
-                self.cut[from] = self.cut[from].min(d + spread);
+        if d < self.cut[from] {
+            self.board[r >> 6] |= 1 << (r & 63);
+            self.cut[from] = self.cut[from].min(d + spread);
+            self.next[from] = (self.s + r) as u32;
+            if self.done[from] {
+                // offered after its station left the queue: it joins all the same (its cost and
+                // shares are made in `late_fix`)
+                self.joined[from] += 1;
+                self.st_head[from] = self.add_line(self.st_head[from], d, r);
+                self.late.push((from as u32, r as u32));
+            } else {
                 // the cost can rise as a slow line joins (`pool_cost`); the station keeps its
                 // place in the queue by the least
                 let cost = self.join_cost(from, r, d);
-                self.next[from] = (self.s + r) as u32;
                 if cost < self.dist[from] {
                     self.heap.push(cost - g.island_margin(from, self.p), from as u32);
                 }
                 self.dist[from] = cost;
             }
-            return;
         }
-        if d < self.cut[from] {
-            // a line that can be first, offered after its station left the queue: it joins all
-            // the same (its cost and shares are made in `late_fix`)
-            self.board[r >> 6] |= 1 << (r & 63);
-            self.cut[from] = self.cut[from].min(d + spread);
-            self.joined[from] += 1;
-            self.st_head[from] = self.add_line(self.st_head[from], d, r);
-            self.next[from] = (self.s + r) as u32;
-            self.late.push((from as u32, r as u32));
-        }
+        if !self.done[from] { return; }
         let (a, b) = self.cn_of[from];
         let i = self.edge_ix[r] as usize;
         for k in a as usize..b as usize {
             let c = &self.cn[k];
-            if c.done || !(d < c.cut) || self.bars(r, Bar { line: c.line, ban: c.ban, back: c.back, even: c.even }) { continue; }
+            if c.done || !(d < c.cut) || self.bars(r, Bar { line: c.line, ban: c.ban, back: c.back, even: c.even }) || self.closed(k) { continue; }
             let c = &mut self.cn[k];
             c.cut = c.cut.min(d + spread);
             c.n += 1;
             self.cn_bits[c.bits as usize + i / 64] |= 1 << (i % 64);
-            let head = self.cn[k].head;
-            self.cn[k].head = self.add_line(head, d, r);
+            self.cn[k].head = self.add_line(self.cn[k].head, d, r);
             let cost = if self.cn[k].n == 1 {
                 self.one_cost(from, r, d)
             } else {
@@ -3215,9 +3140,22 @@ impl Search<'_> {
         self.cn_of[v] = (first, self.cn.len() as u32);
     }
 
+    /// Whether change node `k` is settled, or closed (T-7442): riders come to it only from the
+    /// arrivals in its `feed` still unsettled, so once all of them have settled it takes no more
+    /// lines and is never settled.
+    #[inline]
+    fn closed(&mut self, k: usize) -> bool {
+        let c = &mut self.cn[k];
+        while c.feed.0 < c.feed.1 && self.done[self.g.rev_from[self.cn_feed[c.feed.0 as usize] as usize] as usize] {
+            c.feed.0 += 1;
+        }
+        c.done |= c.feed.0 == c.feed.1;
+        c.done
+    }
+
     pub(super) fn settle_change(&mut self, k: usize) {
         let g = self.g;
-        if self.cn[k].done { return; }
+        if self.cn[k].done || self.closed(k) { return; }
         self.cn[k].done = true;
         let id = (self.n + k) as u32;
         self.order.push(id);
@@ -3255,7 +3193,7 @@ impl Search<'_> {
         }
     }
 
-    /// This destination's change nodes, settled or not (an unsettled one is nobody's next node).
+    /// This destination's change nodes, settled or not (one closed or never settled is nobody's next node).
     pub(super) fn change_nodes(&self) -> ChangeNodes {
         let one = self.cn.iter().enumerate().all(|(k, c)| c.bits as usize == k) && self.cn_bits.len() == self.cn.len();
         ChangeNodes {

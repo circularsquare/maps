@@ -11,15 +11,19 @@ impl Capacity {
         for (i, w) in want.iter().enumerate() {
             slot[w.0 as usize] = i as u32;
         }
-        let (rates, retry) = self.fill_pass(net, want, lev, &slot, None);
-        if retry { self.fill_pass(net, want, lev, &slot, Some(&rates)).0 } else { rates }
+        let lines: Vec<u32> = want.iter().map(|w| w.0).collect();
+        self.read_lines(&lines, |rs| {
+            let (rates, retry) = self.fill_pass(net, want, lev, &slot, rs, None);
+            if retry { self.fill_pass(net, want, lev, &slot, rs, Some(&rates)).0 } else { rates }
+        })
     }
 
-    fn fill_pass(&self, net: &Network, want: &[(u32, f64)], lev: usize, slot: &[u32], first_rates: Option<&[f64]>) -> (Vec<f64>, bool) {
+    /// One pass of `fill` over the resources `rs`.
+    fn fill_pass(&self, net: &Network, want: &[(u32, f64)], lev: usize, slot: &[u32], rs: &[u32], first_rates: Option<&[f64]>) -> (Vec<f64>, bool) {
         let mut retry = false;
         // per limiting resource: utilisation from fixed lines, and per wanted line its share per train an hour
         let mut res: Vec<(f64, Vec<(u32, f64)>)> = vec![];
-        for r in (0..self.res.len()).filter(|&r| self.limits(r)) {
+        for r in rs.iter().map(|&r| r as usize).filter(|&r| self.limits(r)) {
             let (mut fixed, mut coef) = (0.0, vec![]);
             let single = self.res[r].kind == ResKind::SingleTrack;
             let rate = |u: &User| match slot[u.line as usize] {

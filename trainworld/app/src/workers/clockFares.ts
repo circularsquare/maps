@@ -10,7 +10,6 @@ import { EVERY, FARE_BASELINE, FARE_E, keepOwn, OLD_FARE_E, oldCurveFactor, oldI
 import { LEGACY_SAVE_CITY, type SaveHeader } from "./saveFile";
 import type { EditOp } from "./protocol";
 import { cs, startFares } from "./clockState";
-import { LINE_INFO_STRIDE } from "./infoRows";
 
 export { startFares };
 
@@ -69,10 +68,8 @@ export function cityFares(f: { byCity?: unknown; cityScales?: unknown }): Pick<F
 }
 /** T-3567: line `line`'s own fare multiple set to `mul` (1 clears it); false for no such line. */
 export function setLineFare(a: TrackApi, line: number, mul: number): boolean {
-  const own = { ...cs.fares.lines }, v = tidyLineFare(mul), li = a.lines_info();
-  let found = false;
-  for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) if (li[i] === line) { found = true; break; }
-  if (!found) return false;
+  if (!a.line_exists(line)) return false;
+  const own = { ...cs.fares.lines }, v = tidyLineFare(mul);
   // T-4253: refuse a higher multiple that pushes the line's base fare over FARE_MAX (old saves keep theirs on load)
   const cur = own[String(line)] ?? 1;
   const p = cs.lineFirstStops.get(line);
@@ -84,20 +81,24 @@ export function setLineFare(a: TrackApi, line: number, mul: number): boolean {
   cs.fares = Object.keys(own).length ? { ...rest, lines: own } : rest;
   return true;
 }
-/** T-3567: the lines' own fare multiples kept to lines that exist; called as the network
- * is sent to demand, so a deleted line's number never carries a multiple to a later line. Integer keys keep
- * ascending order in any object, so two of the same multiples compare equal as JSON. */
-export function tidyLineFares(a: TrackApi): void {
+/** A deleted line's fare stays available for undo until another line takes its id. */
+export function tidyLineFares(a: TrackApi, removed?: number): void {
   if (!cs.fares.lines && !goneLineFares.size) return;
-  const li = a.lines_info(), own: Record<string, number> = {}, had = cs.fares.lines ?? {};
-  for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
-    const key = String(li[i]), v = had[key] ?? goneLineFares.get(key);
-    if (v !== undefined) own[key] = v;
+  const had = cs.fares.lines ?? {};
+  const ids = removed === undefined ? [...Object.keys(had), ...goneLineFares.keys()] : [String(removed)];
+  const live = new Set(a.live_lines_of(Uint32Array.from(ids, Number)));
+  let own: Record<string, number> | undefined;
+  for (const id of ids) {
+    if (live.has(Number(id))) {
+      const v = goneLineFares.get(id);
+      if (v !== undefined && had[id] === undefined) (own ??= { ...had })[id] = v;
+      goneLineFares.delete(id);
+    } else if (had[id] !== undefined) {
+      goneLineFares.set(id, had[id]);
+      delete (own ??= { ...had })[id];
+    }
   }
-  // T-3581: a deleted line's multiple stays in hand for an undo that brings the line back
-  for (const id of Object.keys(own)) goneLineFares.delete(id);
-  for (const [id, v] of Object.entries(had)) if (!(id in own)) goneLineFares.set(id, v);
-  if (JSON.stringify(own) === JSON.stringify(had)) return;
+  if (!own) return;
   const { lines: _, ...rest } = cs.fares;
   cs.fares = Object.keys(own).length ? { ...rest, lines: own } : rest;
 }

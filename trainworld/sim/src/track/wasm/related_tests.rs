@@ -17,13 +17,7 @@ fn a_copied_express_runs_beside_its_local() {
     assert_eq!(a.set_line_with_trains(local, &[w, m, e], 12, 6, 3, 30.0, 180.0, 0, 0xff0000, "Local".into()), 0, "{}", a.issues());
     let express = a.new_line_id();
     assert_eq!(a.set_line_with_trains(express, &[w, e], 6, 3, 2, 30.0, 180.0, 0, 0xff0000, "Express".into()), 0, "{}", a.issues());
-    let ni = a.nodes_info();
-    let max = ni.chunks(10).map(|c| c[0] as usize).max().unwrap();
-    let mut cx = vec![u32::MAX; max + 1];
-    for c in ni.chunks(10).filter(|c| c[7] > 0.0) {
-        cx[c[0] as usize] = c[0] as u32;
-    }
-    let v = a.line_related(local, &cx);
+    let v = a.line_related(local);
     // one group: the express, beside, on the same track, over the whole line, three meetings
     assert_eq!((v[0], v[1], v[2], v[3]), (express as f64, 1.0, 1.0, 1.0), "{v:?}");
     assert!(v[4].abs() < 1.0 && (v[5] - 6000.0).abs() < 5.0, "{v:?}");
@@ -31,7 +25,7 @@ fn a_copied_express_runs_beside_its_local() {
     assert_eq!(v.len(), 17 + 3 * 5 + 2, "{v:?}"); // no own stops
     // the middle station: the local stops, the express passes
     assert_eq!((v[17 + 5 + 3], v[17 + 5 + 4]), (1.0, -1.0));
-    let back = a.line_related(express, &cx);
+    let back = a.line_related(express);
     assert_eq!((back[0], back[1]), (local as f64, 1.0));
-    assert!(a.line_related(99, &cx).is_empty());
+    assert!(a.line_related(99).is_empty());
 }

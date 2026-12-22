@@ -16,7 +16,7 @@ import { CAR_M, CRUSH_PER_CAR, PLATFORM_MAX_M, RATED_PER_CAR, type CrowdedStretc
 import { describeIssues } from "../../game/issues";
 import { complexOf } from "../../game/complexView";
 import { MAX_TYPED_VEHICLES, loopHalves, type LineInput, type LineStats, type StationInput } from "../../game/types";
-import { display, lineDraft, purposeFilter, relatedLines, selection, setDisplay, shownDayPhrase, tool, TRAM_PLATFORM } from "../../game/ui";
+import { display, inClickOrder, lineDraft, purposeFilter, relatedLines, selection, setDisplay, shownDayPhrase, tool, TRAM_PLATFORM } from "../../game/ui";
 import { purposeName } from "../../game/purposes";
 import { dailyRiders } from "../../map/trackHover";
 import { CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR } from "../../map/rendererShaders";
@@ -574,9 +574,10 @@ function RailLineInspector({ id }: { id: string }) {
   // T-3962: the stop whose track chip's list is open
   const [chipAt, setChipAt] = useState<number | null>(null);
   useEffect(() => setChipAt(null), [l?.num]);
-  // T-4259: the stations' names typed in boxes over the stops list, until Rename or Cancel; never while stops are edited
+  // T-4259, T-7402: the stations' names typed in boxes over the stops list, until Rename or Cancel; closed when the line changes or stop editing starts
   const [renaming, setRenaming] = useState(false);
-  useEffect(() => setRenaming(false), [l?.num, editingStops]);
+  useEffect(() => setRenaming(false), [l?.num]);
+  useEffect(() => { if (editingStops) setRenaming(false); }, [editingStops]);
   // T-3089: a row's station is lit on the map while the pointer is on it; a row that goes takes the light with it
   useEffect(() => () => setListHot(null), [l?.num, w?.version]);
   // T-3232: a stop click's guessed row goes with the world that holds it
@@ -814,6 +815,14 @@ function RailLineInspector({ id }: { id: string }) {
     return <>{viaRows}{passedRows}</>;
   };
   const onListDblClick = (e: MouseEvent) => { if (pending !== null && (e.target as Element).closest("li.adding")) void addPassed(pending); };
+  const openRename = () => {
+    if (!editingStops) return setRenaming(true);
+    inClickOrder(() => {
+      if (tool.peek() !== "line" || lineDraft.peek().line !== l.num) return;
+      live.tools?.exit();
+      setRenaming(true);
+    });
+  };
   // T-670: the stops editor sits at the top while stops are being edited, else after the day's figures
   const stopsBlock = (
     <>
@@ -831,8 +840,8 @@ function RailLineInspector({ id }: { id: string }) {
             <Icon.routeMarks />
           </button>
         )}
-        {!editingStops && !renaming && l.stops.length > 0 && (
-          <button class="btn icon mini rename-toggle" data-tip={tr("lineInspector.renameStations") + "\n" + tr("lineInspector.renamePaste")} aria-label={tr("lineInspector.renameStations")} onClick={() => setRenaming(true)}>
+        {!renaming && l.stops.length > 0 && (
+          <button class="btn icon mini rename-toggle" data-tip={tr("lineInspector.renameStations") + "\n" + tr("lineInspector.renamePaste")} aria-label={tr("lineInspector.renameStations")} onClick={openRename}>
             <Icon.rename />
           </button>
         )}
@@ -907,7 +916,7 @@ function RailLineInspector({ id }: { id: string }) {
             const hs = held.filter((h) => h.place === place), h0 = hs[0];
             return (
               <Alert tip={h0.tip}>
-                {h0.head}{h0.at ? <span class="place-link" onClick={() => { locateStation(h0.at!.lng, h0.at!.lat); selection.value = { kind: "station", station: h0.at!.id }; }}>{h0.name}</span> : h0.name}{h0.tail}
+                {h0.head}{h0.at ? <span class="place-link" onClick={() => { locateStation(h0.at!.lng, h0.at!.lat); selection.value = { kind: "station", station: h0.at!.id }; }}>{h0.name}</span> : <span>{h0.name}</span>}{h0.tail}
                 {hs.filter((h) => heldTrains(h.wait) > 0).map((h) => <div class="detail" data-tip={h.tip + "\n" + heldTip(vehicleOf(st))}>{tr("lineInspector.heldLevel", { level: rowLabel(h.rows, h.row), text: heldText(h.wait, vehicleOf(st)) })}</div>)}
               </Alert>
             );

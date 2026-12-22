@@ -12,7 +12,9 @@ import market_drives as M
 
 class RecipeChangeInAStep(unittest.TestCase):
     def build(self, step):
-        d = Path(tempfile.mkdtemp(prefix="drives-test-"))
+        temp = tempfile.TemporaryDirectory(prefix='drives-test-')
+        self.addCleanup(temp.cleanup)
+        d = Path(temp.name)
         rows = {k: {"lon": lon, "lat": 0.0, "road": 1, "country": "ES"} for k, lon in (("a", 0.0), ("b", 0.1))}
         (d / "rows.json").write_text(json.dumps(rows), encoding="utf-8")
         for f in (M.WATER_FILE, "grip4.npz", "ferries.npy"):

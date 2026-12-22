@@ -55,8 +55,8 @@ impl Network {
         }
     }
 
-    pub(crate) fn loose_end_reached(&self, piece: u32, mid: f64, keys: &[u8], reach: f64) -> Option<(bool, u32, f64)> {
-        self.platform_walk_from(piece, mid, keys, reach)?.into_iter().enumerate()
+    pub(crate) fn loose_end_reached(&self, piece: u32, mid: f64, keys: &[u8], reach: f64, over: bool) -> Option<(bool, u32, f64)> {
+        self.platform_walk_from(piece, mid, keys, reach, over)?.into_iter().enumerate()
             .flat_map(|(side, walk)| walk.stops.into_iter().map(move |stop| (side, stop)))
             .filter_map(|(side, stop)| {
                 let n = self.end_node(stop.piece, stop.end);
@@ -261,24 +261,6 @@ impl Network {
         } else {
             self.node_platforms[n as usize] = ids;
         }
-    }
-    /// A one-track station's platform to the node's other track (T-3332: the running side flipped, so its track now
-    /// carries the other way). Only legacy by-axis platforms flip here; by-track platforms stay on their track.
-    pub(crate) fn flip_one(&mut self, n: u32) {
-        let ids = self.node_platforms[n as usize].clone();
-        for p in ids {
-            if let Some(x) = self.platforms[p as usize].as_mut() {
-                if let PlatformPlace::Axis(against) = &mut x.place {
-                    *against = !*against;
-                }
-            }
-        }
-        let platforms = &self.platforms;
-        self.node_platforms[n as usize].sort_by_key(|&p| match platforms[p as usize].as_ref().map(|x| x.place) {
-            Some(PlatformPlace::Axis(false)) => 0u8,
-            Some(PlatformPlace::Axis(true)) => 1,
-            _ => 2,
-        });
     }
 
     pub fn station_data(&self, n: u32) -> Option<StationData> {
@@ -646,8 +628,7 @@ impl Network {
         v.dedup_by_key(|a| a.0);
         v
     }
-    /// The slot of track `t` across node `n`, from the left looking along the node's axis;
-    /// for an anchor or home-piece station, its slot on its home piece. None where `t` has no end at `n`.
+    /// The slot of track `t` on station `n`'s home piece (anchor or home-piece station); None otherwise.
     pub fn axis_slot(&self, n: u32, t: TrackId) -> Option<u8> {
         let tr = self.track(t);
         let e = tr.piece;
@@ -659,7 +640,7 @@ impl Network {
         if let Some((h, Where::End(_))) = self.home_of(n) {
             return self.edge_recs.get(h as usize)?.slot_of(self.home_track(n, t)?);
         }
-        self.axis_swap(n, e, slot)
+        None
     }
     /// Slot `s` on piece `e` as node `n`'s axis slot, or axis slot `s` as one on `e` (the map is its own inverse); None
     /// where `e` has no end at `n` or `s` is off it.
@@ -760,42 +741,6 @@ impl Network {
         }
         out
     }
-    /// T-4024: the slot (across node `m`, looking along its axis) of the track each of the station's two platforms
-    /// serves by the axis today (`stop_point`), None for a platform it does not have.
-    pub(crate) fn axis_platform_slots(&self, m: u32) -> [Option<u8>; 2] {
-        let net = self;
-        let p = &net.ports_at(m);
-        let mut out = [None; 2];
-        for k in 0..p.n as usize {
-            let c = p.end[k];
-            // trains arrive at the node there on tracks running toward its end `c & 1`
-            let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
-            for t in net.piece_tracks(c >> 1) {
-                if net.track(t).way & inn == 0 {
-                    continue;
-                }
-                let Some(sp) = net.stop_point(m, p.side[k], t) else { continue };
-                let i = match net.platform(sp.platform).map(|p| p.place) {
-                    Some(PlatformPlace::Axis(false)) => 0,
-                    Some(PlatformPlace::Axis(true)) => 1,
-                    _ => continue,
-                };
-                if out[i].is_none() {
-                    out[i] = net.axis_slot(m, t);
-                }
-            }
-        }
-        // a platform no arriving track stops at (a terminus's second, where trains arrive one way only) takes a
-        // track the other does not
-        let have = net.station_data(m).map_or(0, |d| d.one);
-        for i in 0..2 {
-            if out[i].is_none() && (have == 0 || have as usize == i + 1) && p.n > 0 {
-                let c = p.end[0];
-                out[i] = net.piece_tracks(c >> 1).filter_map(|t| net.axis_slot(m, t)).find(|s| out[1 - i] != Some(*s));
-            }
-        }
-        out
-    }
     /// T-4765: the ways stop node `n` serves (`platform_ways`), 0 for none.
     pub fn served_ways(&self, n: u32) -> u8 {
         self.platform_ways(n).iter().fold(0, |a, x| a | x.1)
@@ -869,9 +814,14 @@ impl Network {
             if j == 0 && k == 0 && !circle {
                 return self.first_stop_point_as(n, p, built_only).is_none();
             }
-            let t = self.entry_track(p).unwrap_or(TrackId(u32::MAX));
-            side.and_then(|s| self.stop_point_as(n, s, t, built_only)).is_none()
+            self.no_platform_on(n, side, p, built_only)
         }).collect()
+    }
+    /// Whether a train on `p`'s track coming to station `n` from `side` has no platform of its own there.
+    pub(super) fn no_platform_on(&self, n: u32, side: Option<u8>, p: PathEntry, built_only: bool) -> bool {
+        let t = self.entry_track(p).unwrap_or(TrackId(u32::MAX));
+        (self.by_track(n) || self.one_side(n).is_some())
+            && side.and_then(|s| self.stop_point_as(n, s, t, built_only)).is_none()
     }
     /// Where a run leaving station `n` on entry `p` stands there first, having turned (or a train arriving to turn
     /// there): by the side it leaves by, and where platforms name their tracks, on a track a train turning into `p`
@@ -1010,7 +960,8 @@ impl Network {
             let a = seen(self, n);
             if a != b {
                 let built = [a, b].iter().any(|x| x.is_some_and(|x| x.0));
-                self.touch.station_places.push(([self.node_x[n as usize], self.node_y[n as usize]], built));
+                let brt = [a, b].iter().any(|x| x.is_some_and(|x| x.1.is_some()));
+                self.touch.station_places.push(([self.node_x[n as usize], self.node_y[n as usize]], built, brt));
             }
         }
         let after = self.station_data(node).map(|d| StationData { id: self.station_of(node), ..d });
@@ -1139,7 +1090,7 @@ impl Network {
                 // a station has no walk to record what stops it: named here from the far node as the walk would
                 let other = self.end_node(e, 1 - which);
                 let keys: Vec<u8> = self.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
-                let meets = self.continues_across(e, 1 - which, &keys, &keys).err().unwrap_or(Meets::Joint);
+                let meets = self.continues_across(e, 1 - which, &keys, &keys, false, None).err().unwrap_or(Meets::Joint);
                 out.push(Issue::PlatformRoom { node: n, meets, at: other, room: room.max(0.0) as f32 });
             }
             if let Some((a, b)) = self.node_platform_span(n, e, which) {
@@ -1149,6 +1100,12 @@ impl Network {
                 for x in &self.crossings {
                     let s = if x.e1 == e { x.s1 } else if x.e2 == e { x.s2 } else { continue };
                     if crossing_hits_span(s, a, b) {
+                        out.push(Issue::PlatformCrossing { node: n });
+                    }
+                }
+                if !self.edge_recs[e as usize].blueprint_nodes().is_empty() {
+                    let keys: Vec<u8> = self.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+                    if self.bp_crossover_hits_span(e, a, b, &keys) {
                         out.push(Issue::PlatformCrossing { node: n });
                     }
                 }
@@ -1192,18 +1149,19 @@ impl Network {
         uniq_keys.sort_unstable();
         uniq_keys.dedup();
         let owned;
+        let over = self.over_crossovers(n);
         let clear = Self::platform_clear(self.platform_len(n));
         let (sides, covers): (&[PlatformSide; 2], &[PlatformCover]) = match idx.and_then(|x| x.walks.get(&n)) {
             Some((s, c)) => (s, c),
             None => {
                 let half = self.platform_len(n) as f64 / 2.0;
-                let Some(s) = self.platform_walk_from(e, mid, &uniq_keys, clear) else { return };
+                let Some(s) = self.platform_walk_from(e, mid, &uniq_keys, clear, over) else { return };
                 let c = self.cover_from(e, mid, half, uniq_keys.clone(), &s);
                 owned = (s, c);
                 (&owned.0, &owned.1)
             }
         };
-        out.extend(self.room_issue(n, e, mid, &uniq_keys, sides, clear));
+        out.extend(self.room_issue(n, e, mid, &uniq_keys, sides, clear, over));
         // another anchor's platform on the same tracks of a piece this one stands on
         let overlap = |other: u32| Issue::PlatformRoom { node: n, meets: Meets::Station, at: other, room: -1.0 };
         for span in covers {
@@ -1215,6 +1173,9 @@ impl Network {
                 if crossing_hits_span(s, span.from, span.to) {
                     out.push(Issue::PlatformCrossing { node: n });
                 }
+            }
+            if self.bp_crossover_hits_span(span.piece, span.from, span.to, &span.keys) {
+                out.push(Issue::PlatformCrossing { node: n });
             }
             // T-5067: single track is the only real unit; anchors on disjoint tracks of the same piece may overlap lengthwise
             if let Some(idx) = idx {
@@ -1235,21 +1196,80 @@ impl Network {
                 }
             }
         }
-        // T-5294: refuse placing an anchor platform on a crossover host piece if a crossover single spanning
-        // `(edge_a, edge_b)` touches or crosses any of this station's platform slots.
-        if self.edge_tracks[e as usize] >= 2 {
-            let recs = &self.edge_recs[e as usize];
-            let plat_slots: Vec<usize> = uniq_keys.iter().filter_map(|&k| recs.slot_of(k).map(|s| s as usize)).collect();
-            for c in self.crossovers_on(e) {
-                if let Some([ma, mb]) = self.crossed_slots(c, e) {
-                    let (lo, hi) = (ma.min(mb), ma.max(mb));
-                    if plat_slots.iter().any(|&ps| ps >= lo && ps <= hi) {
-                        out.push(Issue::PlatformCrossing { node: n });
-                        break;
+        // T-5294: refuse an anchor platform on a crossover host piece if a crossover spanning
+        // `(edge_a, edge_b)` touches or crosses any of this station's platform slots; a blueprint
+        // anchor skips built ones until Construct moves them.
+        if self.crossovers_across(e, &uniq_keys).into_iter().any(|c| !over || !self.edge_built[c as usize]) {
+            out.push(Issue::PlatformCrossing { node: n });
+        }
+    }
+
+    /// Whether stop node `n`'s platform walk passes over built crossovers (a blueprint station standing inside a piece).
+    pub(crate) fn over_crossovers(&self, n: u32) -> bool {
+        !self.station_built(n) && self.anchor_of(n).is_some()
+    }
+
+    /// Built crossovers that constructing blueprint station `n` will take out: those its platform walk
+    /// passed only because of `over`, plus any built crossovers spanning its home piece's platform tracks.
+    pub(crate) fn crossovers_in_way(&self, n: u32) -> Vec<u32> {
+        if !self.over_crossovers(n) {
+            return vec![];
+        }
+        let Some((e, mid)) = self.anchor_of(n) else { return vec![] };
+        let keys = self.anchor_keys(n, e);
+        let mut out = vec![];
+        if let Some(sides) = self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n)), true) {
+            for xo in sides.into_iter().flat_map(|s| s.passed_xos) {
+                if !out.contains(&xo) {
+                    out.push(xo);
+                }
+            }
+        }
+        for xo in self.crossovers_across(e, &keys) {
+            if self.edge_built[xo as usize] && !out.contains(&xo) {
+                out.push(xo);
+            }
+        }
+        out
+    }
+
+    /// Crossovers on `e` whose crossed slots touch or span any track in `keys`.
+    pub(crate) fn crossovers_across(&self, e: u32, keys: &[u8]) -> Vec<u32> {
+        if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 {
+            return vec![];
+        }
+        self.crossovers_on(e).map(|c| c >> 1).filter(|&xo| self.crossover_touches_keys(xo, e, keys)).collect()
+    }
+
+    /// Whether crossover `xo` touches or spans any track in `keys` on host piece `e`.
+    pub(crate) fn crossover_touches_keys(&self, xo: u32, e: u32, keys: &[u8]) -> bool {
+        let Some(run) = self.crossover(xo) else { return false };
+        let Some(step) = run.chain.iter().find(|s| s.piece == e) else { return true };
+        let sgn = if step.same_dir { 1.0 } else { -1.0 };
+        let (a, b) = (sgn * run.offs[0], sgn * run.offs[1]);
+        let (lo, hi) = (a.min(b) - 1e-3, a.max(b) + 1e-3);
+        let recs = &self.edge_recs[e as usize];
+        keys.iter().filter_map(|&k| recs.slot_of(k)).any(|sl| (lo..=hi).contains(&recs.slot_off_m(sl as usize)))
+    }
+
+    /// Whether any blueprint crossover on `piece` touches `keys` and overlaps `[from - 1.0, to + 1.0]`.
+    fn bp_crossover_hits_span(&self, piece: u32, from: f64, to: f64, keys: &[u8]) -> bool {
+        let bps = self.edge_recs[piece as usize].blueprint_nodes();
+        if bps.is_empty() { return false; }
+        for b in bps {
+            for &port in self.node_ports[b.node as usize].ends() {
+                let xo = port >> 1;
+                if self.edge_built[xo as usize] || !self.edge_recs[xo as usize].is_crossover() { continue; }
+                if let Some(run) = self.crossover(xo) {
+                    if run.chain.iter().any(|s| s.piece == piece && s.lo < to + 1.0 && from - 1.0 < s.hi)
+                        && self.crossover_touches_keys(xo, piece, keys)
+                    {
+                        return true;
                     }
                 }
             }
         }
+        false
     }
 
     pub(crate) fn anchor_keys(&self, n: u32, e: u32) -> Vec<u8> {
@@ -1275,16 +1295,16 @@ impl Network {
     /// along (side 0 toward `piece`'s a end): across each joint its tracks continue over (`continues_across`)
     /// while that joint lies nearer than `reach` (plus the platform reach of a station there), and the joint it stops
     /// at nearer than that. None where `piece` is not live.
-    pub(crate) fn platform_walk_from(&self, piece: u32, s: f64, keys: &[u8], reach: f64) -> Option<[PlatformSide; 2]> {
+    pub(crate) fn platform_walk_from(&self, piece: u32, s: f64, keys: &[u8], reach: f64, over: bool) -> Option<[PlatformSide; 2]> {
         if !self.edge_ok(piece) {
             return None;
         }
         let len = self.edge_len[piece as usize];
-        Some([(0u32, s), (1, len - s)].map(|(which, avail)| self.platform_walk_side(piece, which, avail, keys, reach)))
+        Some([(0u32, s), (1, len - s)].map(|(which, avail)| self.platform_walk_side(piece, which, avail, keys, reach, over)))
     }
 
     /// One side of `platform_walk_from`: from `avail` m short of `piece`'s end `which`, on across joints.
-    fn platform_walk_side(&self, piece: u32, which: u32, avail: f64, keys: &[u8], reach: f64) -> PlatformSide {
+    fn platform_walk_side(&self, piece: u32, which: u32, avail: f64, keys: &[u8], reach: f64, over: bool) -> PlatformSide {
         let mut side = PlatformSide::default();
         let mut pending = vec![(piece, which, avail, false, keys.to_vec(), keys.to_vec(), vec![piece])];
         while let Some((e, w, covered, flip, own, local, mut seen)) = pending.pop() {
@@ -1294,7 +1314,7 @@ impl Network {
                 continue;
             }
             let stop = |meets, own, keys| PlatformStop { piece: e, end: w, covered, meets, own, keys };
-            let groups = match self.continues_across(e, w, &own, &local) {
+            let groups = match self.continues_across(e, w, &own, &local, over, Some(&mut side.passed_xos)) {
                 Ok(groups) => groups,
                 Err(meets) => {
                     side.stops.push(stop(meets, own, local));
@@ -1326,7 +1346,7 @@ impl Network {
     /// each way, `platform_clear`) where its walk (`sides`) stops short: what it meets on the side short by more, and
     /// the longest platform that fits between the two stops where moving it clear of that would not fit it. None where
     /// it fits.
-    pub(crate) fn room_issue(&self, n: u32, piece: u32, mid: f64, keys: &[u8], sides: &[PlatformSide; 2], clear: f64) -> Option<Issue> {
+    pub(crate) fn room_issue(&self, n: u32, piece: u32, mid: f64, keys: &[u8], sides: &[PlatformSide; 2], clear: f64, over: bool) -> Option<Issue> {
         // a stop's node, the reach of a station there, and how far short of it the platform's clear end is
         let worst = |side: &PlatformSide| side.stops.iter().map(|s| {
             let node = self.end_node(s.piece, s.end);
@@ -1343,7 +1363,7 @@ impl Network {
         let (node, meets, short, spare) = stops[k]?;
         let other = stops[1 - k].or_else(|| {
             let avail = if k == 0 { self.edge_len[piece as usize] - mid } else { mid };
-            worst(&self.platform_walk_side(piece, 1 - k as u32, avail, keys, clear + short))
+            worst(&self.platform_walk_side(piece, 1 - k as u32, avail, keys, clear + short, over))
         });
         let room = other.map_or(-1.0, |(_, _, _, opposite)| {
             let r = (spare + opposite).max(0.0);
@@ -1357,7 +1377,7 @@ impl Network {
     pub(crate) fn platform_walk(&self, n: u32) -> Option<[PlatformSide; 2]> {
         let (e, mid) = self.anchor_of(n)?;
         let keys = self.anchor_keys(n, e);
-        self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n)))
+        self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n)), self.over_crossovers(n))
     }
 
     /// Distance (m) from anchor `n`'s middle toward `side` (0 toward its piece's a end) where the first planned
@@ -1375,7 +1395,7 @@ impl Network {
         if keys.is_empty() {
             return None;
         }
-        let sides = self.platform_walk_from(e, mid, &keys, half)?;
+        let sides = self.platform_walk_from(e, mid, &keys, half, self.over_crossovers(n))?;
         sides[side].hops.iter().filter(|hop| hop.covered < half).filter_map(|hop| {
             let hrecs = &self.edge_recs[hop.piece as usize];
             (!self.edge_built[hop.piece as usize] || hop.keys.iter().any(|&k| hrecs.recs().iter().any(|r| r.key == k && r.planned)))
@@ -1408,7 +1428,7 @@ impl Network {
             let Some((e, mid)) = self.anchor_of(n).filter(|&(e, _)| self.edge_ok(e)) else { continue };
             let keys = self.anchor_keys(n, e);
             let half = self.platform_len(n) as f64 / 2.0;
-            let Some(sides) = self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n))) else { continue };
+            let Some(sides) = self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n)), self.over_crossovers(n)) else { continue };
             let covers = self.cover_from(e, mid, half, keys, &sides);
             for c in &covers {
                 by_piece.entry(c.piece).or_default().push((n, c.from, c.to, c.keys.clone()));
@@ -1486,7 +1506,7 @@ impl Network {
         let Some((e, mid)) = self.anchor_of(n).filter(|&(e, _)| self.edge_ok(e)) else { return vec![] };
         let keys = self.anchor_keys_with(n, e, relaid);
         let half = self.platform_len(n) as f64 / 2.0;
-        let Some(sides) = self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n))) else { return vec![] };
+        let Some(sides) = self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n)), self.over_crossovers(n)) else { return vec![] };
         self.cover_from(e, mid, half, keys, &sides)
     }
 
@@ -1494,6 +1514,15 @@ impl Network {
     /// chainage (may lie off `e`), its track keys on `e`, its sorted anchor keys (`own`, index-aligned with `keys`),
     /// and whether `e` runs opposite to its anchor piece (`flip`).
     pub(crate) fn platforms_on(&self, e: u32, margin: f64) -> Vec<PlatformOn> {
+        self.platforms_on_with(e, margin, true)
+    }
+
+    /// Strict twin of `platforms_on`: no station's walk passes a crossover.
+    pub(crate) fn platforms_on_strict(&self, e: u32, margin: f64) -> Vec<PlatformOn> {
+        self.platforms_on_with(e, margin, false)
+    }
+
+    fn platforms_on_with(&self, e: u32, margin: f64, allow_over: bool) -> Vec<PlatformOn> {
         if !self.edge_ok(e) {
             return vec![];
         }
@@ -1508,7 +1537,7 @@ impl Network {
                 continue;
             }
             let reach = self.platform_len(n) as f64 / 2.0 + margin;
-            let Some(sides) = self.platform_walk_from(pe, mid, &own, reach) else { continue };
+            let Some(sides) = self.platform_walk_from(pe, mid, &own, reach, allow_over && self.over_crossovers(n)) else { continue };
             for hop in sides.into_iter().flat_map(|s| s.hops) {
                 if hop.piece == e && hop.covered < reach {
                     let mid_on_e = if hop.end == 0 { -hop.covered } else { len + hop.covered };
@@ -1532,7 +1561,7 @@ impl Network {
             let own = self.anchor_keys(n, pe);
             out.push((pe, PlatformOn { node: n, mid, keys: own.clone(), own: own.clone(), flip: false }));
             let half = self.platform_len(n) as f64 / 2.0;
-            let Some(sides) = self.platform_walk_from(pe, mid, &own, half) else { continue };
+            let Some(sides) = self.platform_walk_from(pe, mid, &own, half, self.over_crossovers(n)) else { continue };
             for hop in sides.into_iter().flat_map(|s| s.hops) {
                 if hop.covered < half {
                     let len = self.edge_len[hop.piece as usize];
@@ -1631,7 +1660,7 @@ impl Network {
         }
         let keys: Vec<u8> = self.edge_recs[cur_e as usize].recs().iter().map(|r| r.key).collect();
         // A plain joint with several peers cannot be encoded as one peer on the page.
-        let groups = self.continues_across(cur_e, which, &keys, &keys)?;
+        let groups = self.continues_across(cur_e, which, &keys, &keys, false, None)?;
         if groups.len() == 1 { Ok(groups[0].0) } else { Err(Meets::Joint) }
     }
 
@@ -1639,7 +1668,15 @@ impl Network {
         own.iter().position(|&k| k == anchor_key).and_then(|i| keys.get(i).copied())
     }
 
-    fn continues_across(&self, cur_e: u32, which: u32, own: &[u8], cur_keys: &[u8]) -> Result<Vec<PlatformGroup>, Meets> {
+    fn continues_across(
+        &self,
+        cur_e: u32,
+        which: u32,
+        own: &[u8],
+        cur_keys: &[u8],
+        over: bool,
+        passed_xos: Option<&mut Vec<u32>>,
+    ) -> Result<Vec<PlatformGroup>, Meets> {
         let other = self.end_node(cur_e, which);
         if self.platform_len(other) > 0 {
             return Err(Meets::Station);
@@ -1648,13 +1685,35 @@ impl Network {
         if ports < 2 {
             return Err(Meets::End);
         }
+        let built_xo_joint = over && {
+            let mut any_xo = false;
+            let all_built = self.ports_at(other).ends().iter().all(|&c| {
+                let e = c >> 1;
+                if self.is_crossover_single(e) {
+                    any_xo = true;
+                    self.edge_built[e as usize]
+                } else {
+                    true
+                }
+            });
+            any_xo && all_built
+        };
+        let mut used_over = false;
         let cur_recs = &self.edge_recs[cur_e as usize];
         let mut groups: Vec<PlatformGroup> = vec![];
         for (&anchor, &key) in own.iter().zip(cur_keys) {
             let slot = cur_recs.slot_of(key).ok_or(Meets::End)? as usize;
-            let (peer_e, peer_w, peer_slot) = self.track_step(cur_e, which as usize, slot, Through::OneToOne).ok_or_else(|| {
-                if self.has_track_partner(cur_e, which as usize, slot) { Meets::Junction } else { Meets::End }
-            })?;
+            let (peer_e, peer_w, peer_slot) = self.track_step(cur_e, which as usize, slot, Through::OneToOne)
+                .or_else(|| {
+                    let next = built_xo_joint.then(|| self.track_on_past_crossover(cur_e, which as usize, slot)).flatten();
+                    if next.is_some() {
+                        used_over = true;
+                    }
+                    next
+                })
+                .ok_or_else(|| {
+                    if self.has_track_partner(cur_e, which as usize, slot) { Meets::Junction } else { Meets::End }
+                })?;
             let peer_rec = self.edge_recs[peer_e as usize].recs().get(peer_slot).ok_or(Meets::End)?;
             if let Some(group) = groups.iter_mut().find(|g| (g.0, g.1) == (peer_e, peer_w as u32)) {
                 group.2.push(anchor);
@@ -1675,10 +1734,15 @@ impl Network {
             let nt = self.node_compiled(other);
             let mut mine: Vec<(f64, f64)> = Vec::with_capacity(cur_keys.len());
             let mut others: Vec<(f64, f64)> = Vec::new();
+            let mut skipped_xo: Vec<(f64, f64)> = Vec::new();
             for (a, b) in self.junction_moves(other) {
                 let (x, y) = (&nt.ends[a], &nt.ends[b]);
                 let (i, j) = (self.end_at(other, x).port as usize, self.end_at(other, y).port as usize);
                 let mv = if p.side[i] == 0 { (x.pos as f64, y.pos as f64) } else { (y.pos as f64, x.pos as f64) };
+                if built_xo_joint && (self.is_crossover_single(p.end[i] >> 1) || self.is_crossover_single(p.end[j] >> 1)) {
+                    skipped_xo.push(mv);
+                    continue;
+                }
                 let is_mine = (i == my_port && cur_keys.contains(&self.track(x.track).key)) || (j == my_port && cur_keys.contains(&self.track(y.track).key));
                 if is_mine {
                     mine.push(mv);
@@ -1689,6 +1753,19 @@ impl Network {
             for &m in &mine {
                 if others.iter().any(|&o| (m.0 - o.0) * (m.1 - o.1) < 0.0) {
                     return Err(Meets::Junction);
+                }
+                if skipped_xo.iter().any(|&o| (m.0 - o.0) * (m.1 - o.1) < 0.0) {
+                    used_over = true;
+                }
+            }
+        }
+        if used_over {
+            if let Some(passed) = passed_xos {
+                for &c in self.ports_at(other).ends() {
+                    let xo = c >> 1;
+                    if self.is_crossover_single(xo) && !passed.contains(&xo) {
+                        passed.push(xo);
+                    }
                 }
             }
         }
@@ -1772,6 +1849,7 @@ pub(crate) struct PlatformSide {
     pub hops: Vec<PlatformHop>,
     pub stops: Vec<PlatformStop>,
     pub(super) split: Option<PlatformStop>,
+    pub(crate) passed_xos: Vec<u32>,
 }
 
 impl PlatformSide {

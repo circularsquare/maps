@@ -180,14 +180,14 @@ def score(run, tg, top=15, say=print):
     # everyday rail and walk shares by purpose where a survey gives them (New York: NHTS)
     ev_rows = {}
     kt = run["day"].get("everyday_kinds") or []
-    wa = run["day"].get("everyday_walks_all") or []
-    if tg.get("everyday") and kt and wa:
+    if tg.get("everyday") and kt:
         num = den = 0.0
-        keys = run["day"]["everyday_keys"]  # the sim's kinds, in kt's order
+        keys = run["day"]["everyday_keys"]  # the sim's kinds, in kt's order: trips, rail, walking, no way each
+        if len(kt) != 4 * len(keys):
+            sys.exit(f"this run has {len(kt)} everyday figures for {len(keys)} purposes, not 4 each: run it again on this build")
         for k, m in tg["everyday"].items():
-            i = keys.index(k)
-            trips, rail = kt[3 * i], kt[3 * i + 1]
-            mr, mw = rail / max(trips, 1e-9), wa[i] / max(trips, 1e-9)
+            trips, rail, walk, _ = kt[4 * keys.index(k):][:4]
+            mr, mw = rail / max(trips, 1e-9), walk / max(trips, 1e-9)
             d2 = ((logit(mr) - logit(m["rail"])) ** 2 + (logit(mw) - logit(m["walk"])) ** 2) / 2
             num += m["w"] * d2
             den += m["w"]

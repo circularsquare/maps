@@ -1,3 +1,4 @@
+import { PLACE_COPY_ZOOM, PLACE_TEXTURE_WIDTH } from "./linePlace";
 // The renderer's stroke buffers and their level of detail, moved out of renderer.ts (T-2374).
 
 import { type Project } from "./stationGeometry";
@@ -6,20 +7,22 @@ import { pxPerUnitAt } from "./geo";
 import { chunkBoxes, chunkBoxesLater, mergeRanges, patchSignificance, patchSimplified, significance, simplified, simplifiedLater, visibleRanges, type ChunkBoxes } from "./strokeLod";
 import { StrokeGather, bindBands } from "./strokeGather";
 import { LANE_ONE, type Strokes } from "./networkTypes";
-import { BAND_STRIDE, BEND_FLOATS, BEND_ROW } from "./bandConstants";
+import { BAND_STRIDE, BEND_ROW } from "./bandConstants";
 import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, GATHER_PAD_PX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP } from "./rendererParts";
 import type { NetworkRenderer } from "./renderer";
 import { sameBytes } from "../same";
 
-export type TexKind = "r32f" | "rg32f" | "rgba32f" | "rgba8";
-const compsOf = (kind: TexKind) => (kind === "r32f" ? 1 : kind === "rg32f" ? 2 : 4);
+type TextureFormat = keyof typeof GL_FORMAT;
+export type TexKind = Exclude<TextureFormat, "rgba16i">;
+const compsOf = (kind: TextureFormat) => (kind === "r32f" ? 1 : kind === "rg32f" ? 2 : 4);
 
 export function texture(rnd: NetworkRenderer, data: ArrayBufferView, kind: TexKind, width: number, list = rnd.res): WebGLTexture {
   const gl = rnd.gl;
-  const comps = kind === "r32f" ? 1 : kind === "rg32f" ? 2 : 4;
+  const comps = compsOf(kind);
   const texels = Math.max(1, Math.ceil((data as Float32Array).length / comps));
   const height = Math.max(1, Math.ceil(texels / width));
-  const padded = kind === "rgba8" ? new Uint8Array(width * height * 4) : new Float32Array(width * height * comps);
+  const [ifmt, fmt, type, Ctor] = GL_FORMAT[kind];
+  const padded = new Ctor(width * height * comps);
   padded.set(data as any);
   const tex = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -28,19 +31,22 @@ export function texture(rnd: NetworkRenderer, data: ArrayBufferView, kind: TexKi
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-  if (kind === "r32f") gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, width, height, 0, gl.RED, gl.FLOAT, padded);
-  else if (kind === "rg32f") gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, width, height, 0, gl.RG, gl.FLOAT, padded);
-  else if (kind === "rgba32f") gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, padded);
-  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, padded);
+  gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, width, height, 0, fmt, type, padded);
   list.push({ del: () => gl.deleteTexture(tex) });
   return tex;
 }
 
 /** T-4262: a network texture kept from one network to the next, with room for more rows than it holds, and the
  * array last put in it (never written after: a later put compares against it). Texels past that array are 0. */
-export interface KeptTex { tex: WebGLTexture; kind: TexKind; width: number; rows: number; data: ArrayBufferView }
+export interface KeptTex { tex: WebGLTexture; kind: TextureFormat; width: number; rows: number; data: ArrayBufferView }
 
-const GL_FORMAT = { r32f: [0x822e, 0x1903, 0x1406], rg32f: [0x8230, 0x8227, 0x1406], rgba32f: [0x8814, 0x1908, 0x1406], rgba8: [0x8058, 0x1908, 0x1401] } as const;
+const GL_FORMAT = {
+  r32f: [0x822e, 0x1903, 0x1406, Float32Array],
+  rg32f: [0x8230, 0x8227, 0x1406, Float32Array],
+  rgba32f: [0x8814, 0x1908, 0x1406, Float32Array],
+  rgba8: [0x8058, 0x1908, 0x1401, Uint8Array],
+  rgba16i: [0x8d88, 0x8d99, 0x1402, Int16Array],
+} as const;
 
 /** a view's 32-bit words, or null where its bytes do not line up with them */
 const wordsOf = (v: ArrayBufferView) => (v.byteOffset % 4 === 0 && v.byteLength % 4 === 0 ? new Uint32Array(v.buffer, v.byteOffset, v.byteLength / 4) : null);
@@ -73,17 +79,17 @@ export function changedRows(a: ArrayBufferView, b: ArrayBufferView, rowWords: nu
  * and layout fit, with only the rows that differ from what it held written (`rows`, start and count pairs, when
  * the caller knows them; `data` the same array as last time: nothing changed), else a new one with room to grow.
  */
-export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: ArrayBufferView, kind: TexKind, width: number, rows?: readonly number[]): KeptTex {
+export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: ArrayBufferView, kind: TextureFormat, width: number, rows?: readonly number[]): KeptTex {
   const gl = rnd.gl, comps = compsOf(kind), len = (data as Float32Array).length;
   const need = Math.max(1, Math.ceil(Math.max(1, Math.ceil(len / comps)) / width));
-  const [ifmt, fmt, type] = GL_FORMAT[kind];
+  const [ifmt, fmt, type, Ctor] = GL_FORMAT[kind];
+  const rowBytes = width * comps * Ctor.BYTES_PER_ELEMENT;
   let spans: readonly number[];
-  if (k && k.kind === kind && k.width === width && need <= k.rows && rnd.keepGl) {
+  if (k && k.kind === kind && k.width === width && need <= k.rows) {
     if (data === k.data && !rows) return k;
-    // (a row of an rgba8 texture is `width` words, of a float one `width * comps`)
-    spans = rows ?? changedRows(k.data, data, kind === "rgba8" ? width : width * comps);
+    spans = rows ?? changedRows(k.data, data, rowBytes / 4);
   } else {
-    const room = need + Math.max(4, need >> 3);
+    const room = data === emptyPlace ? 1 : need + Math.max(4, need >> 3);
     const tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -91,14 +97,13 @@ export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: Array
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, width, room, 0, fmt, type, null);
-    rnd.gpuBytes.alloc += width * room * comps * (kind === "rgba8" ? 1 : 4);
+    rnd.gpuBytes.alloc += room * rowBytes;
     k = { tex, kind, width, rows: room, data };
     spans = [0, need];
   }
   const rowLen = width * comps;
   gl.bindTexture(gl.TEXTURE_2D, k.tex);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-  const Ctor = (kind === "rgba8" ? Uint8Array : Float32Array) as unknown as new (n: number) => Float32Array;
   for (let s = 0; s + 1 < spans.length; s += 2) {
     const r0 = spans[s], r1 = Math.min(k.rows, spans[s] + spans[s + 1]);
     // whole rows of `data`, then its last row and any rows past it padded with 0
@@ -114,18 +119,31 @@ export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: Array
   return k;
 }
 
-/** Only the source VAO owns the texture. Simplified and gathered draws use that same table. */
-export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, bends?: Float32Array) {
-  if (!bends?.length) return;
-  const old = v.bendTex;
-  const before = old?.data.byteLength ?? 0;
-  const rowBytes = BEND_ROW * BEND_FLOATS * 4, first = Math.floor(before / rowBytes);
-  const rows = old?.data.buffer === bends.buffer
-    ? before === bends.byteLength ? [] : [first, Math.ceil(bends.byteLength / rowBytes) - first]
-    : undefined;
-  v.bendTex = keepTexture(rnd, old ?? null, bends, "rgba32f", BEND_ROW, rows);
-  if (!old) v.res!.push({ del: () => rnd.gl.deleteTexture(v.bendTex!.tex) });
-  else if (old !== v.bendTex) rnd.gl.deleteTexture(old.tex);
+function appendedRows(old: KeptTex | undefined, data: Int16Array | Float32Array, width: number) {
+  if (old?.width !== width || old.data.buffer !== data.buffer) return undefined;
+  const before = old.data.byteLength;
+  if (before === data.byteLength) return [];
+  const rowBytes = width * compsOf(old.kind) * data.BYTES_PER_ELEMENT;
+  const first = Math.floor(before / rowBytes);
+  return [first, Math.ceil(data.byteLength / rowBytes) - first];
+}
+
+const emptyPlace = new Int16Array(4);
+/** Puts a line set's bend and place tables on the GPU. Its simplified and gathered draws read the same textures. */
+export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, { bends, places }: Strokes) {
+  const drawn = v === rnd.lines ? undefined : rnd.net?.lines;
+  const put = (tex: "bendTex" | "placeTex", data: Int16Array | Float32Array, net: ArrayBufferView | undefined, kind: TextureFormat, width: number) => {
+    // A table's buffer is only added to, so the network's texture has the rows of every earlier view of it.
+    if (data.buffer === net?.buffer) { v[tex] = rnd.lines![tex]; return; }
+    const prev = v[tex], now = keepTexture(rnd, prev ?? null, data, kind, width, appendedRows(prev, data, width));
+    v[tex] = now;
+    if (!prev) v.res!.push({ del: () => rnd.gl.deleteTexture(v[tex]!.tex) });
+    else if (prev !== now) rnd.gl.deleteTexture(prev.tex);
+  };
+  if (places?.length) put("placeTex", places, drawn?.places, "rgba16i", PLACE_TEXTURE_WIDTH);
+  // WebGL validates the integer sampler even when the shader skips the read, so the network's lines always have one.
+  else if (!drawn) put("placeTex", emptyPlace, undefined, "rgba16i", 1);
+  if (bends?.length) put("bendTex", bends, drawn?.bends, "rgba32f", BEND_ROW);
 }
 
 export function buffer(rnd: NetworkRenderer, data: ArrayBufferView, list = rnd.res): WebGLBuffer {
@@ -156,11 +174,10 @@ export function attrib(rnd: NetworkRenderer, prog: WebGLProgram, name: string, b
  * old buffers' `a_full` holds these values on the runs kept; `room` (a network's set, T-4262): its segments laid
  * out in slots with room between them (strokeSlots.ts; a number: that share of room, else `slotShare.room`), an edit's
  * written into the set's own buffers where it changed them, the set returned (new buffers only when the set outgrows
- * them). Without `room`, or with
- * `?perfOff=keepGl`: new buffers, the unchanged runs copied on the GPU from the old ones and only the new segments
+ * them). Without `room`: new buffers, the unchanged runs copied on the GPU from the old ones and only the new segments
  * uploaded. */
 export function strokes(rnd: NetworkRenderer, s: Strokes, list = rnd.res, from?: { old: StrokeVao; runs: Int32Array } | null, more?: { wmul?: Float32Array | null; full?: Float32Array | "later"; fullKept?: boolean; room?: boolean | number }): StrokeVao {
-  if (more?.room && rnd.keepGl && more.full !== "later") return slotted(rnd, s, list, from ?? null, more);
+  if (more?.room && more.full !== "later") return slotted(rnd, s, list, from ?? null, more);
   const gl = rnd.gl;
   const n = s.count;
   const patch = from && n && from.old.attribs?.length === STROKE_ATTRIBS.length && !from.old.layout ? from : null;
@@ -472,11 +489,12 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
   if (!s || !s.count) return null;
   let st = rnd.lodOf.get(s);
   if (!st) rnd.lodOf.set(s, (st = { boxes: null, speed: undefined, sig: null, sigAt: 0, working: false, bands: new Map(), making: null }));
-  if (rnd.strokeCull && !st.boxes && !st.boxesWorking) workBoxes(rnd, s, st, src);
-  if (!lines && rnd.strokeCull && rnd.strokeGather && !st.trackFull && !st.trackFullWorking) workTrackFull(rnd, s, st, src);
+  if (!st.boxes && !st.boxesWorking) workBoxes(rnd, s, st, src);
+  if (!lines && !st.trackFull && !st.trackFullWorking) workTrackFull(rnd, s, st, src);
   let vao = s, boxes = st.boxes, used: StrokeBand | null = null;
   const bz = Math.ceil(zoom + Math.log2(dpr) - 1e-6);
-  if (rnd.strokeLod && grow === 0 && bz < LOD_TOP_ZOOM && (st.sig && st.sigAt >= src.count || workLod(rnd, s, st, src))) {
+  const copies = !lines || !rnd.place || rnd.placeZoom <= PLACE_COPY_ZOOM;
+  if (grow === 0 && bz < LOD_TOP_ZOOM && copies && (st.sig && st.sigAt >= src.count || workLod(rnd, s, st, src))) {
     // the full set is drawn until the band is made (T-2403)
     const band = st.bands.get(bz) ?? workBand(rnd, s, st, src, bz, lines);
     if (band && band.vao.count < s.count) {
@@ -488,15 +506,16 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
       used = band;
     }
   }
-  if (!rnd.strokeCull || zoom < CULL_ZOOM || !boxes) return { vao, ranges: null };
+  if (zoom < CULL_ZOOM || !boxes) return { vao, ranges: null };
   const cull = (margin: number) => visibleRanges(boxes, vao.count, project, w, h, margin, cullLevel(zoom));
-  const ranges = cull(CULL_MARGIN_PX);
+  const near = CULL_MARGIN_PX + (lines ? rnd.placeReach * rnd.bandPx : 0);
+  const ranges = cull(near);
   if (!ranges) return { vao, ranges: null };
   const total = rangeTotal(ranges);
   if (!total) return { vao, ranges };
   const full = lines ? (used ? used.fu : rnd.linesFull) : (used ? used.fu : st.trackFull ?? null);
   // (the full set's segments as the slots they are in, T-4262; the gathered instances are read from the arrays)
-  if (!rnd.strokeGather || total > GATHER_MAX || (!lines && !full)) return { vao, ranges: mergeRanges(vao.layout ? slotRanges(vao.layout, ranges) : ranges, RANGE_GAP) };
+  if (total > GATHER_MAX || (!lines && !full)) return { vao, ranges: mergeRanges(vao.layout ? slotRanges(vao.layout, ranges) : ranges, RANGE_GAP) };
   let g = rnd.gathers.get(s);
   if (!g) rnd.gathers.set(s, (g = new StrokeGather(rnd.gl, (name) => rnd.strokeLoc[name])));
   const b = used?.strokes ?? src;
@@ -506,7 +525,7 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
   };
   const { uploads, perSegV } = rnd;
   if (!g.covers(cpu, ranges, uploads, perSegV)) {
-    const padded = cull(CULL_MARGIN_PX + GATHER_PAD_PX) ?? [0, vao.count];
+    const padded = cull(near + GATHER_PAD_PX) ?? [0, vao.count];
     const n = rangeTotal(padded);
     if (n <= GATHER_MAX) g.fill(cpu, padded, n, uploads, perSegV);
     else g.fill(cpu, ranges, total, uploads, perSegV);
@@ -664,64 +683,30 @@ function strokesLater(rnd: NetworkRenderer, s: Strokes, list: { del: () => void 
   const gl = rnd.gl, n = s.count, valuesOf = valuesFor(s, more);
   const bufs: WebGLBuffer[] = [];
   let bufIdx = 0;
-  if (rnd.keepGl) {
-    const layout = wholeLayout(n, n + Math.max(Math.floor(n * more.room), slotShare.min));
-    const items = wholeItems(layout);
-    let g0 = 0, q0 = 0;
-    return (deadline: number) => {
-      while (bufIdx <= FULL) {
-        if (bufIdx >= bufs.length) {
-          const buf = gl.createBuffer()!;
-          list.push({ del: () => gl.deleteBuffer(buf) });
-          gl.bindBuffer(gl.COPY_WRITE_BUFFER, buf);
-          gl.bufferData(gl.COPY_WRITE_BUFFER, Math.max(1, layout.cap) * BYTES[bufIdx], gl.STATIC_DRAW);
-          bufs.push(buf);
-          g0 = 0;
-          q0 = 0;
-        } else gl.bindBuffer(gl.COPY_WRITE_BUFFER, bufs[bufIdx]);
-        const get = valuesOf[bufIdx][0];
-        while (g0 < layout.cap) {
-          let q = q0;
-          const limit = g0 + BAND_SLICE;
-          while (q < items.length && items[q] < limit) q += 3;
-          const g1 = q < items.length ? items[q] : layout.cap;
-          gl.bufferSubData(gl.COPY_WRITE_BUFFER, g0 * BYTES[bufIdx], staged(bufIdx, get, g0, g1, items, q0, q));
-          g0 = g1;
-          q0 = q;
-          if (g0 < layout.cap && performance.now() > deadline) {
-            gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
-            return null;
-          }
-        }
-        bufIdx++;
-        if (bufIdx <= FULL && performance.now() > deadline) {
-          gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
-          return null;
-        }
-      }
-      gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
-      rnd.slotLayouts++;
-      return { ...vaoOf(rnd, bufs, list), count: n, drawn: layout.end, layout, wmulPlain: !more.wmul, wmulHeld: null };
-    };
-  }
-  let at = 0;
+  const layout = wholeLayout(n, n + Math.max(Math.floor(n * more.room), slotShare.min));
+  const items = wholeItems(layout);
+  let g0 = 0, q0 = 0;
   return (deadline: number) => {
     while (bufIdx <= FULL) {
       if (bufIdx >= bufs.length) {
         const buf = gl.createBuffer()!;
         list.push({ del: () => gl.deleteBuffer(buf) });
         gl.bindBuffer(gl.COPY_WRITE_BUFFER, buf);
-        if (!n) gl.bufferData(gl.COPY_WRITE_BUFFER, EMPTY[bufIdx](), gl.STATIC_DRAW);
-        else gl.bufferData(gl.COPY_WRITE_BUFFER, n * BYTES[bufIdx], gl.STATIC_DRAW);
+        gl.bufferData(gl.COPY_WRITE_BUFFER, Math.max(1, layout.cap) * BYTES[bufIdx], gl.STATIC_DRAW);
         bufs.push(buf);
-        at = 0;
+        g0 = 0;
+        q0 = 0;
       } else gl.bindBuffer(gl.COPY_WRITE_BUFFER, bufs[bufIdx]);
       const get = valuesOf[bufIdx][0];
-      while (at < n) {
-        const c = Math.min(BAND_SLICE, n - at);
-        gl.bufferSubData(gl.COPY_WRITE_BUFFER, at * BYTES[bufIdx], get(at, c));
-        at += c;
-        if (at < n && performance.now() > deadline) {
+      while (g0 < layout.cap) {
+        let q = q0;
+        const limit = g0 + BAND_SLICE;
+        while (q < items.length && items[q] < limit) q += 3;
+        const g1 = q < items.length ? items[q] : layout.cap;
+        gl.bufferSubData(gl.COPY_WRITE_BUFFER, g0 * BYTES[bufIdx], staged(bufIdx, get, g0, g1, items, q0, q));
+        g0 = g1;
+        q0 = q;
+        if (g0 < layout.cap && performance.now() > deadline) {
           gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
           return null;
         }
@@ -733,7 +718,8 @@ function strokesLater(rnd: NetworkRenderer, s: Strokes, list: { del: () => void 
       }
     }
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
-    return { ...vaoOf(rnd, bufs, list), count: n, wmulPlain: !more.wmul, wmulHeld: null };
+    rnd.slotLayouts++;
+    return { ...vaoOf(rnd, bufs, list), count: n, drawn: layout.end, layout, wmulPlain: !more.wmul, wmulHeld: null };
   };
 }
 

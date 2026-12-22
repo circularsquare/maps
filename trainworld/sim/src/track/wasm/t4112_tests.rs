@@ -7,7 +7,7 @@ const CUTS: [f64; 4] = [900.0, 3000.0, 5000.0, 6900.0];
 
 fn api((lon, lat): (f64, f64)) -> TrackApi {
     let mut a = TrackApi::new(lon, lat, true);
-    a.w = TrackWorld::new(Network::new_in(FrameKind::Merc, lon, lat, true));
+    a.w = TrackWorld::new(Network::new(lon, lat, true));
     a.set_cash(1e9);
     a
 }

@@ -3,10 +3,10 @@ import type { TrackApi } from "../wasm/track/sim";
 import { packStationUpgradeCost, packUpgradeCosts } from "../game/upgrades";
 import { lineProfile, type WaterDepth } from "./lineProfile";
 import type { ToClock } from "./protocol";
-import { busQuoteLL, complexOfNodes } from "./clockDemand";
+import { busQuoteLL } from "./clockDemand";
 import { addTrackAnswer, buildingQuoteAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
 import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints } from "./clockGround";
-import { linesPeriods, today } from "./clockMoney";
+import { linesPeriods, pastFares, today } from "./clockMoney";
 import { cs, editWaitsBehind, packLngLat, send, worldXY } from "./clockState";
 import { LINE_PT_STRIDE, LINE_STRIDE, packed, pathTail } from "./railPolylines";
 
@@ -68,6 +68,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineCrowdingDetail: (a, q) => a.line_crowding_detail(q.line, q.day),
   linesPeriods: (a, q) => linesPeriods(a, q.lines, q.day),
   today: () => today(),
+  pastFares: () => pastFares(),
   lineHeld: (a, q) => (q.weekend ? a.line_row_limits_rest(q.line) : a.line_row_held(q.line)),
   lineNudges: (a, q) => a.line_nudges(q.line, !!q.weekend),
   lineMoveCount: (a, q) => Float64Array.of(a.line_move_count(q.line)),
@@ -75,7 +76,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineDaily: (a, q) => a.line_daily_deps(q.line, !!q.weekend),
   trainRoom: (a, q) => a.train_room(q.line, q.run, q.dep),
   lineMarks: (a, q) => a.line_marks(q.line),
-  lineRelated: (a, q) => a.line_related(q.line, complexOfNodes()),
+  lineRelated: (a, q) => a.line_related(q.line),
   // T-2603: the line's timetable and chart, `TRIP_STRIDE` numbers a trip (`TrackApi.line_trips`, ui/inspector/lineTrips.ts)
   lineTrips: (a, q) => a.line_trips(q.line, q.t0, q.t1),
   // T-3346: a station's departures board, three numbers a departure (`TrackApi.station_departures`)
@@ -101,15 +102,21 @@ const QUERY_HANDLERS: QueryHandlers = {
   removalSpans: (_a, q) => removalSpansAnswer(q.edges, q.parts ?? [], q.stations, q.one, q.slots),
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),
   rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind, q.tracks),
-  blueprintQuote: (a) => new Float64Array([+quoteGroundIn(), ...a.blueprint_cost_items()]),
+  blueprintQuote: (a) => new Float64Array([+quoteGroundIn(), ...a.blueprint_quote()]),
   blueprintPieces: (a) => Float64Array.from(a.blueprint_piece_costs()),
   movePlanGroups: (a) => Float64Array.from(a.move_plan_groups()),
   constructCost: (a, { target, id }) => {
-    const ready = +quoteGroundIn();
     switch (target) {
-      case "line": return Float64Array.of(ready, ...a.line_costs(id), ...a.line_plan_info(id));
-      case "piece": return Float64Array.of(ready, a.piece_construct_cost(id));
-      case "move": return Float64Array.of(ready, a.move_plan_group_cost(id));
+      case "line": return Float64Array.of(+quoteGroundIn(a.line_ground(id)), ...a.line_costs(id), ...a.line_plan_info(id));
+      case "piece":
+      case "station": {
+        const edges = target === "piece" ? Uint32Array.of(id) : new Uint32Array();
+        const stations = target === "station" ? Uint32Array.of(id) : new Uint32Array();
+        const ready = quoteGroundIn(a.selection_ground(edges, stations));
+        const cost = a.construct_cost(edges, stations);
+        return cost === undefined ? new Float64Array() : Float64Array.of(+ready, cost);
+      }
+      case "move": return Float64Array.of(+quoteGroundIn(a.move_group_ground(id)), a.move_plan_group_cost(id));
     }
   },
   buildingQuote: (_a, q) => buildingQuoteAnswer(q.id, q.corners),

@@ -184,11 +184,12 @@ fn her_p1_station_stays_where_clicked_near_a_joint() {
 }
 
 /// T-5348 (her 12-08 Cromakill): a terminus on double track with a crossover past the platform and track continuing
-/// on to another station shunts `shunt_m` past the crossover instead of laying a new arrival-side crossover.
+/// on to another station shunts `shunt_m` past the crossover, with automatic crossovers off. With them on, a new
+/// crossover before the platform is laid where it saves more than `XO_TIE_S`, a drawn one past the end or not.
 #[test]
 fn her_t5348_turn_past_crossover() {
     use super::net::{path_edge, CycleInput};
-    use super::wasm::test_util::draw_xo;
+    use super::wasm::test_util::{api_no_auto, draw_xo};
 
     let singles = |a: &TrackApi| -> Vec<u32> {
         let net = &a.w.net;
@@ -224,7 +225,7 @@ fn her_t5348_turn_past_crossover() {
             let (w0, w1, _) = run.window(net, at);
             assert!((w1 - w0 - e).abs() < 1e-6, "{label} run {r}: way back drawn over E={e}: {w0}..{w1}");
         }
-        let ci = CycleInput::line(net, l).expect("CycleInput");
+        let ci = CycleInput::line(net, l, super::net::View::Planned).expect("CycleInput");
         let cr = ci.runs();
         let priced = net.cycle_cost(&cr, &paths).expect("cycle_cost");
         let cy = net.route_cycle(&cr).expect("route_cycle");
@@ -243,8 +244,7 @@ fn her_t5348_turn_past_crossover() {
         ("one-way facing + branch", false, true, true),
         ("two-way facing", true, true, false),
     ] {
-        let mut a = api_rich();
-        a.set_auto_crossovers(true);
+        let mut a = api_no_auto();
         assert_eq!(a.add_route(&[free(0.0, 0.0), free(6000.0, 0.0)].concat(), &[], 2, false), 0, "{label}: {}", a.issue_text());
         for (x, name) in [(400.0, "PW"), (2100.0, "W"), (3900.0, "E"), (5600.0, "PE")] {
             let e = scenes::piece_near(&a, x, 0.0);
@@ -281,17 +281,41 @@ fn her_t5348_turn_past_crossover() {
             assert_eq!(a.add_route(&ends([2.0, wb as f64, 1300.0, 0.0, 0.0], free(800.0, 400.0)), &[], 1, false), 0, "{label} west branch: {}", a.issue_text());
         }
         assert_eq!(a.construct_all(), 0, "{label}: {}", a.issue_text());
-        let (w, es) = (node_near(&a, 2100.0, 0.0), node_near(&a, 3900.0, 0.0));
-        let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issue_text());
+        let add_line = |a: &mut TrackApi| {
+            let (w, es) = (node_near(a, 2100.0, 0.0), node_near(a, 3900.0, 0.0));
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issue_text());
+            l
+        };
+        let bare = a.save();
+        let l = add_line(&mut a);
         check_shunts(&a, l, &drawn, if branch { 2 } else { 0 }, !two_way, label);
+
+        if label == "one-way facing" {
+            let secs = |a: &TrackApi, l: u32| {
+                let net = &a.w.net;
+                let input = CycleInput::line(net, l, super::net::View::Planned).unwrap();
+                net.cycle_cost(&input.runs(), &[net.line_path(l).to_vec(), net.back_path(l).unwrap()]).unwrap()
+            };
+            let mut auto = api_rich();
+            auto.set_auto_crossovers(true);
+            assert!(auto.load(&bare));
+            let new = add_line(&mut auto);
+            let net = &auto.w.net;
+            let mid = |&e: &u32| 0.5 * (net.node_x[net.edge_a[e as usize] as usize] + net.node_x[net.edge_b[e as usize] as usize]);
+            let mut xs: Vec<f64> = singles(&auto).iter().map(mid).collect();
+            xs.sort_by(f64::total_cmp);
+            let (past_s, new_s) = (secs(&a, l), secs(&auto, new));
+            let seen = format!("{label}: crossovers at {xs:.0?}, past the platforms {past_s:.1} s, before them {new_s:.1} s");
+            assert!(!auto.line_broken(new) && xs.len() == 4 && xs[1] > 2160.0 && xs[2] < 3840.0, "one new crossover before each platform; {seen}");
+            assert!(past_s - new_s > 2.0 * super::params::XO_TIE_S, "each saves more than a new crossover costs; {seen}");
+        }
     }
 
     // Layout 5: one-way trailing with stop 0 turnless (on one-way single track), pinning a fresh shunt after a turnless stop 0.
     {
         let label = "one-way trailing + stop 0 turnless";
-        let mut a = api_rich();
-        a.set_auto_crossovers(true);
+        let mut a = api_no_auto();
         assert_eq!(a.add_route(&[free(0.0, 0.0), free(5600.0, 0.0)].concat(), &[], 2, false), 0, "{label}: {}", a.issue_text());
         for (x, name) in [(300.0, "PW"), (1800.0, "E"), (5200.0, "PE")] {
             let e = scenes::piece_near(&a, x, 0.0);
@@ -320,10 +344,11 @@ fn her_t5348_turn_past_crossover() {
 
 /// T-5348 (her 12-09): a plain joint (piece boundary with no switch, station, or track end) inside `shunt_m` past a
 /// crossover must not end the room a shunt needs; the shunt walks through it and reverses `shunt_m` past the switch.
+/// Automatic crossovers are off: with them on, a quicker one before the platform is laid (`her_t5348_turn_past_crossover`).
 #[test]
 fn her_t5348_shunt_through_plain_joint() {
     use super::net::{path_edge, CycleInput};
-    use super::wasm::test_util::draw_xo;
+    use super::wasm::test_util::{api_no_auto, draw_xo};
 
     let singles = |a: &TrackApi| -> Vec<u32> {
         let net = &a.w.net;
@@ -334,8 +359,7 @@ fn her_t5348_shunt_through_plain_joint() {
         ("one-way facing through plain joint", true, false),
         ("one-way trailing through plain joint + branch", false, true),
     ] {
-        let mut a = api_rich();
-        a.set_auto_crossovers(true);
+        let mut a = api_no_auto();
         // Three contiguous double-track pieces with plain joints at x=1750 and x=4250 (80 m past crossovers at 1830/4170,
         // strictly inside shunt_m = 160 m).
         assert_eq!(a.add_route(&[free(0.0, 0.0), free(1750.0, 0.0)].concat(), &[], 2, false), 0, "{label} p1: {}", a.issue_text());
@@ -396,7 +420,7 @@ fn her_t5348_shunt_through_plain_joint() {
             let (w0, w1, _) = run.window(net, at);
             assert!((w1 - w0 - rem).abs() < 1e-6, "{label} run {r}: reversal leg drawn over rem={rem}: {w0}..{w1}");
         }
-        let ci = CycleInput::line(net, l).expect("CycleInput");
+        let ci = CycleInput::line(net, l, super::net::View::Planned).expect("CycleInput");
         let cr = ci.runs();
         let priced = net.cycle_cost(&cr, &paths).expect("cycle_cost");
         let cy = net.route_cycle(&cr).expect("route_cycle");

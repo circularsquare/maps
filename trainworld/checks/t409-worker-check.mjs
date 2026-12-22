@@ -4,7 +4,7 @@
 // two lines must solve as two clusters, and each line's loads, its city's figures and its part of
 // the market must equal those of the network holding that line alone, to the bit; the market's
 // rail is the two parts' added, its trips counted once. Then an edit to the Boston line, timed to
-// the worker's done, split and with the market's zones as one (`oneMarket`, `?perfOff=split`).
+// the worker's done, split and with the market's zones as one (`oneMarket`).
 // Run from the maps root: node trainworld/checks/t409-worker-check.mjs
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -53,6 +53,8 @@ const both = await solve(kb, 1, network(['bos', 'phl']));
 assert.equal(both.plan.solving.length, 2, `two clusters: ${JSON.stringify(both.plan.solving)}`);
 const nb = 2 * 4; // route nodes of a 4-stop line
 let walkersTaken = 0;
+// one figure (0 legs, 1 rail, 2 walking) of the market's rows between work's and the longer trips'
+const outings = (rows, of) => rows.slice(4, -4).reduce((s, v, i) => s + (i % 4 === of ? v : 0), 0);
 for (let q = 0; q < 5; q++) {
   const [B, b, p] = [both.results[q], bos.results[q], phl.results[q]];
   for (const f of ['seg', 'board', 'alight', 'loadOfCrush']) {
@@ -68,22 +70,18 @@ for (let q = 0; q < 5; q++) {
   assert.equal(m[2], mb[2] + mp[2], `period ${q} market rail`);
   assert.equal(m[1], mb[1], `period ${q} market trips once`);
   assert.equal(mb[1], mp[1]);
-  // the market's parts (marketParts.ts): longer trips, commutes, everyday legs across a zone line, then
-  // four per purpose; each block's rail is the parts' added, its walkers those with no rail (the same
-  // on any network) minus what each part's rail takes, the rest taken once
+  // the market's rows, one a purpose (demandProtocol.ts `intercityParts`): the rail is the parts' added, the rest
+  // but the walkers taken once
   const [P, Pb, Pp] = [B.intercityParts, b.intercityParts, p.intercityParts];
   // T-2527: the Boston line carries everyday rail across a zone line (the least over the periods is 0.8)
-  assert(Pb[5] > 0.1 && Pb[4] > 1000, `period ${q}: everyday rail across a zone line: ${Pb[5]} of ${Pb[4]} legs`);
+  assert(outings(Pb, 1) > 0.1 && outings(Pb, 0) > 1000, `period ${q}: everyday rail across a zone line: ${outings(Pb, 1)} of ${outings(Pb, 0)} legs`);
   // T-2573: and takes walkers (stops 2 and 3 serve Boston zone 597 and Providence zone 758, 2.5 km apart
-  // across the pack line; 1.5, 1.4 and 0.25 walking legs in periods 0-2)
-  walkersTaken += Pb[7] - Pb[6];
-  const walkAt = new Map([[6, 7], ...Array.from({ length: (P.length - 8) >> 2 }, (_, k) => [8 + 4 * k + 2, 8 + 4 * k + 3])]);
-  for (const base of walkAt.values()) assert(Object.is(Pb[base], Pp[base]), `period ${q} market parts[${base}] the same on any network`);
-  const railAt = (i) => (i < 6 ? i % 2 === 1 : i >= 8 && (i - 8) % 4 === 1);
-  same(P, P.map((_, i) => {
-    if (walkAt.has(i)) { const w = Pb[walkAt.get(i)]; return Math.max(0, w - ((w - Pb[i]) + (w - Pp[i]))); }
-    return railAt(i) ? Pb[i] + Pp[i] : Pb[i];
-  }), `period ${q} market parts`);
+  // across the pack line; 1.5, 1.4 and 0.25 walking legs in periods 0-2), whom the Philadelphia line leaves
+  walkersTaken += outings(Pp, 2) - outings(Pb, 2);
+  const but = (v) => v.filter((_, i) => i % 4 !== 2);
+  same(but(P), but(P.map((_, i) => (i % 4 === 1 ? Pb[i] + Pp[i] : Pb[i]))), `period ${q} market parts`);
+  // an upper bound only (0 passes too): the exact figure needs the walkers with no rail, which the results don't carry
+  P.forEach((v, i) => assert(i % 4 !== 2 || v <= Math.min(Pb[i], Pp[i]), `period ${q} market parts[${i}]: ${v} walkers with both lines, ${Pb[i]} and ${Pp[i]} with one`));
   // T-1008: the corridors with rail (row, rail, commute rail, of the six numbers a row demandProtocol.ts gives), each part's added up
   const railOf = (r) => { const m = new Map(); for (let i = 0; i < r.corridorRail.length; i += 6) m.set(r.corridorRail[i], [r.corridorRail[i + 1], r.corridorRail[i + 2]]); return m; };
   const [rB, rb, rp] = [railOf(B), railOf(b), railOf(p)];
@@ -93,8 +91,8 @@ for (let q = 0; q < 5; q++) {
 }
 assert(walkersTaken > 1, `the Boston line takes walkers: ${walkersTaken} walking legs`);
 out.figures = { periods: 5, lineLoadsCitySummariesMarketParts: 'identical', marketRail: both.results.map((r, q) => [r.intercitySummary[2], bos.results[q].intercitySummary[2], phl.results[q].intercitySummary[2]]),
-  // everyday legs across a zone line: rail (both, Boston's, Philadelphia's), walkers, walkers with no rail
-  marketEveryday: both.results.map((r, q) => [r.intercityParts[5], bos.results[q].intercityParts[5], phl.results[q].intercityParts[5], r.intercityParts[6], r.intercityParts[7]]) };
+  // everyday legs across a zone line: rail (both, Boston's, Philadelphia's), walkers
+  marketEveryday: both.results.map((r, q) => [...[r, bos.results[q], phl.results[q]].map((x) => outings(x.intercityParts, 1)), outings(r.intercityParts, 2)]) };
 // an edit to the Boston line: split, Philadelphia's cluster is kept
 const edit = network(['bos', 'phl'], { bos: [14, 10, 6], phl: [12, 10, 6] });
 const back = network(['bos', 'phl']);

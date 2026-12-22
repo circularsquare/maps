@@ -57,7 +57,7 @@ fn pair_wide(right_hand: bool, gap: f64, xn: &[f64], xs: &[f64]) -> (TrackApi, [
         let east_ab = a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < a.w.net.node_x[a.w.net.edge_b[e as usize] as usize];
         let stub_idx = if stub_west == east_ab { 0 } else { 2 };
         let slots = if a.w.net.right_hand { [0, 1] } else { [1, 0] };
-        let plan = a.plan_crossover(e, [lo, hi], slots, 3, true).expect("pair_wide turnback");
+        let plan = a.plan_crossover(e, [lo, hi], slots, 3, true, Fit::Normal).expect("pair_wide turnback");
         let stub_edge = plan.halves[stub_idx];
         let rh = a.w.net.right_hand;
         let mut ops = plan.ops;

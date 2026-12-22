@@ -25,7 +25,7 @@ import { clock, lineSeconds, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, tramTrack, viaTap, VIDEO } from "./game/ui";
+import { ask, buildLevel, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, trackSettings, viaTap, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { BAY_STRIDE } from "./map/terminalBays";
@@ -111,7 +111,6 @@ import { openings, startOpeningDay } from "./game/openingDay";
 import { startLineFigures } from "./game/lineFigures";
 import { startEditNote } from "./game/editNote";
 import { startBorderMults } from "./game/borderMults";
-import { perfOff } from "./perfFlags";
 import { fifths, type Selection } from "./game/types";
 import { anchor, kAtY, toLngLat, toLocal } from "./map/geo";
 import { Debug, perfText } from "./ui/Debug";
@@ -377,7 +376,7 @@ groupHover.subscribe(() => overlay.invalidate());
 live.map = map;
 live.overlay = overlay;
 effect(() => {
-  renderer.lineBands = display.value.lineBands && !perfOff("bands"); // T-1886
+  renderer.lineBands = display.value.lineBands; // T-1886
   overlay.invalidate();
 });
 watchReach();
@@ -646,8 +645,8 @@ map.on("load", () => {
   effect(() => setHillshade(map, display.value.hillshade)); // T-1270
   effect(() => setBusRoadHint(map, tool.value === "bus", display.value.busOneWay)); // T-2883
   effect(() => (townVersion.value, townChanged(map))); // T-3913
-  effect(() => setTramRoadHint(map, tool.value === "track" && tramTrack.value && snapStreets.value && !snapRealTram.value)); // T-2998
-  effect(() => setRailRoadHint(map, tool.value === "track" && !tramTrack.value && snapRoads.value)); // T-3129
+  effect(() => setTramRoadHint(map, tool.value === "track" && trackSettings.value.snaps === "tram" && snapStreets.value && !snapRealTram.value)); // T-2998
+  effect(() => setRailRoadHint(map, tool.value === "track" && trackSettings.value.snaps === "rail" && snapRoads.value)); // T-3129
   startTerrainTint(map); // T-1270 stage 3
   startRealNetwork(map); // T-682
   startRealStations(map, overlay); // T-3570
@@ -767,8 +766,7 @@ effect(() => {
   const s = selection.value, from = linking.value;
   if (from !== null && (tool.value !== "select" || !linkHolds(from, s))) linking.value = null;
 });
-if (!perfOff("hover")) // ?perfOff=hover: T-045 measurement only
-  map.on("mousemove", (e) => {
+map.on("mousemove", (e) => {
     if (e.originalEvent.buttons) return; // dragging the map: no hover
     if (touchInput.peek()) return; // the mouse events a browser makes of a tap (T-1260)
     if (tool.peek() === "trip") {
@@ -1003,12 +1001,11 @@ onTrackAhead((net) => {
   noteLoad("track in the page"); // i18n-ignore: diagnostics, not shown to players
 });
 
-onStationsAhead((frame, xy, fine, built, home, costs) => {
-  stationsAhead(frame, xy, fine, built, costs ?? null);
+onStationsAhead((xy, fine, built, home, costs) => {
+  stationsAhead(xy, fine, built, costs ?? null);
   // T-1539: the camera on the loading save's network now, so its cached figures can show before it is worked out
-  if (perfOff("cacheAhead")) return;
-  if (client.fitPending) fitAhead(frame, xy, home);
-  realmsAhead(frame, xy);
+  if (client.fitPending) fitAhead(xy, home);
+  realmsAhead(xy);
 });
 onNetAhead(netAhead);
 
@@ -1114,7 +1111,7 @@ if (DEBUG) {
       const gpu = r.probe(t, true);
       for (let i = 0; i < r.tripCount; i++) {
         const at = tripAt(n, src.data[i * 2], src.data[i * 2 + 1] + e, t, src.ends ? src.ends[i] + e : -Infinity,
-          0, undefined, 0, 0, src.bays, i * BAY_STRIDE);
+          undefined, src.bays, i * BAY_STRIDE);
         if (!at) continue;
         const [x, y, side] = at.row;
         const xyM = Math.hypot(gpu[i * 3] - x, gpu[i * 3 + 1] - y) / kAtY(y, n.anchor);

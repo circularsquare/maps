@@ -5,7 +5,7 @@
 
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
-import { activeCity, getWorldFrame, worldFrameEpoch, type CityId } from "../game/cities";
+import { activeCity, getWorldFrame, type CityId } from "../game/cities";
 import { cellModes, cityCells, demandView, type DemandView } from "../game/demand";
 import { count } from "../game/format";
 import { t } from "../i18n";
@@ -113,7 +113,6 @@ export function startAirportMarks(map: MlMap, overlay: Overlay) {
       && !cityOverview.peek() && sel !== "commuters";
   };
 
-  let epoch = -1;
   /** Ask for the airports of every zone on show not yet read from the current result. */
   const ensure = () => {
     if (!wanted() || !demandView.peek()) return;
@@ -166,12 +165,6 @@ export function startAirportMarks(map: MlMap, overlay: Overlay) {
     activeCity.value;
     demandView.value;
     shownDay.value;
-    if (worldFrameEpoch.value !== epoch) {
-      epoch = worldFrameEpoch.peek();
-      known.clear();
-      asked.clear();
-      tries.clear();
-    }
     ensure();
     refresh();
   });

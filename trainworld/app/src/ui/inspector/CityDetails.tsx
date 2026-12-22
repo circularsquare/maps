@@ -5,6 +5,7 @@
 
 import { type City, type CityId } from "../../game/cities";
 import { t as tr, tSpaced } from "../../i18n";
+import { complexTitle } from "../../game/complexLead";
 import { complexes } from "../../game/complexView";
 import { membersOf } from "../../game/complexes";
 import { cityDemandViews, demandView, ridesOf } from "../../game/demand";
@@ -112,7 +113,6 @@ export function PlacesNetwork({ ids, name, headed = true }: { ids: ReadonlySet<C
     .map(({ line, stations }) => ({ line, n: stations.reduce((s, id) => s + lineBoardingsAt(t.get(line.id), id), 0) }))
     .sort((a, b) => b.n - a.n)
     .slice(0, TOP);
-  // one row per complex (as the Stations tab), named after its member with most lines
   const cx = complexes.value, by = stationsToday.value, atMap = linesAtMap(w);
   const seen = new Set<string>();
   const stationRows: { lead: StationInput; n: number }[] = [];
@@ -156,8 +156,8 @@ export function PlacesNetwork({ ids, name, headed = true }: { ids: ReadonlySet<C
       <ul class="rows pick">
         {stationRows.slice(0, TOP).map(({ lead, n }) => (
           <li onClick={() => (selection.value = { kind: "station", station: lead.id })}>
-            <span class="grow">{lead.name}</span>
-            <span class="val" data-tip={known ? tr("cityDetails.stationBoardings", { count: count(n), station: lead.name }) : undefined}>{known ? count(n) : ""}</span>
+            <span class="grow">{complexTitle(lead)}</span>
+            <span class="val" data-tip={known ? tr("cityDetails.stationBoardings", { count: count(n), station: complexTitle(lead) }) : undefined}>{known ? count(n) : ""}</span>
           </li>
         ))}
       </ul>

@@ -1,7 +1,7 @@
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::PlatformAt;
-use crate::track::wasm::test_util::{api_rich_side as api, ends, free, mid_of, node_near, tool_station};
+use crate::track::wasm::test_util::{api_rich, api_rich_side as api, at_node, draw_xo, ends, free, mid_of, node_near, scenes, tool_station};
 
 #[test]
 fn t6491_added_tracks_join_free_tracks_they_line_up_with() {
@@ -39,6 +39,43 @@ fn t6491_added_tracks_join_free_tracks_they_line_up_with() {
             }
         }
     }
+    // Built case with a blueprint crossover on xm, then on my (T-7227).
+    use crate::track::wasm::test_util::draw_xo;
+    for rh in [true, false] {
+        for host_idx in [0, 1] {
+            let Scene { mut a, nodes: [w, x, _, y, _], xm, my, .. } =
+                test_util::scenes::chain_with_tracks(api(rh), [4, 2, 2, 4], None);
+            let wx = piece(&a, w, x, 4);
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            let host = [xm, my][host_idx];
+            let (mx, _, _) = geom::pos_at(a.w.net.edge_pieces(host), a.w.net.edge_len[host as usize] * 0.5);
+            draw_xo(&mut a, mx - 60.0, 2.0, mx + 60.0, -2.0);
+            assert_eq!(a.w.net.edge_recs[host as usize].blueprint_nodes().len(), 2, "blueprint crossover on host");
+            let mut twin = split_bp_twin(&a, rh);
+            let fan = a.w.net.conns_at(y).to_vec();
+            for (side, slot) in [(1, 0), (-1, 3)] {
+                let way = a.w.net.slot_way(wx, slot);
+                let old = a.w.net.conns_at(x).to_vec();
+                let pick_a = stretches_between(&a, x, y);
+                let pick_t = stretches_between(&twin, x, y);
+                let price = a.preview_add_track(&pick_a, side);
+                let t_price = twin.preview_add_track(&pick_t, side);
+                assert!((price[0] - t_price[0]).abs() < 1e-6, "rh={rh} host={host_idx} side={side}: price {price:?} vs twin {t_price:?}");
+                assert_eq!(a.add_track(&pick_a, side), 0, "{}", a.issues());
+                assert_eq!(twin.add_track(&pick_t, side), 0, "{}", twin.issues());
+                let net = &a.w.net;
+                let stretches = stretches_between(&a, x, y);
+                assert!(stretches.len() >= 4, "rh={rh} host={host_idx}: host split at crossover");
+                for &e in &stretches {
+                    assert_eq!(net.slot_way(e, slot), way, "rh={rh} host={host_idx} side={side}: piece {e} way");
+                }
+                let at_y = stretches.iter().copied().find(|&e| net.edge_b[e as usize] == y).expect("stretch at y");
+                assert_eq!(net.edge_recs[at_y as usize].recs()[slot].join[1], Join::Loose, "rh={rh} host={host_idx} side={side}: far end loose");
+                assert_eq!(net.conns_at(y), fan.as_slice(), "rh={rh} host={host_idx} side={side}: fan at y unchanged");
+                assert_eq!(net.conns_at(x).len(), old.len() + 1, "rh={rh} host={host_idx} side={side}: one new join at x");
+            }
+        }
+    }
 }
 
 #[test]
@@ -55,6 +92,30 @@ fn t6491_an_added_track_never_merges() {
     assert_eq!(pairs(&a), old);
     assert!(on_loop(&a.w.net, station, false));
     assert_eq!(a.w.net.station_build_price(station), price);
+    // Built case with a blueprint crossover on a double between singles (T-7227).
+    use crate::track::wasm::test_util::draw_xo;
+    let Scene { mut a, nodes: [_, x, _, y, _], my, .. } =
+        test_util::scenes::chain_with_tracks(api(true), [1, 2, 2, 1], None);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (mx, _, _) = geom::pos_at(a.w.net.edge_pieces(my), a.w.net.edge_len[my as usize] * 0.5);
+    draw_xo(&mut a, mx - 60.0, 2.0, mx + 60.0, -2.0);
+    assert_eq!(a.w.net.edge_recs[my as usize].blueprint_nodes().len(), 2);
+    let mut twin = split_bp_twin(&a, true);
+    let old_x = a.w.net.conns_at(x).to_vec();
+    let old_y = a.w.net.conns_at(y).to_vec();
+    let pick_a = stretches_between(&a, x, y);
+    let pick_t = stretches_between(&twin, x, y);
+    assert_eq!(a.add_track(&pick_a, 1), 0, "{}", a.issues());
+    assert_eq!(twin.add_track(&pick_t, 1), 0, "{}", twin.issues());
+    let stretches = stretches_between(&a, x, y);
+    let at_x = stretches.iter().copied().find(|&e| a.w.net.edge_a[e as usize] == x).unwrap();
+    let at_y = stretches.iter().copied().find(|&e| a.w.net.edge_b[e as usize] == y).unwrap();
+    assert_eq!(a.w.net.edge_recs[at_x as usize].recs()[0].join[0], Join::Loose, "near outer end loose");
+    assert_eq!(a.w.net.edge_recs[at_y as usize].recs()[0].join[1], Join::Loose, "far outer end loose");
+    assert_eq!(a.w.net.conns_at(x), old_x.as_slice(), "near joint pairs kept");
+    assert_eq!(a.w.net.conns_at(y), old_y.as_slice(), "far joint pairs kept");
+    assert_eq!(a.w.net.conns_at(x), twin.w.net.conns_at(x));
+    assert_eq!(a.w.net.conns_at(y), twin.w.net.conns_at(y));
 }
 
 #[test]
@@ -217,6 +278,7 @@ fn t4024_side_and_refusals() {
     assert!(a.w.net.by_track(st_w));
     t7157_a_bent_stretch_keeps_its_side();
     t7157_same_side_branches_do_not_carry_side();
+    t7345_crossovers_left_alone();
 }
 
 #[test]
@@ -359,7 +421,7 @@ fn t5591_split_turning_station_round_keeps_its_platforms() {
     let [_, _, m, _, _] = nodes;
     let st = StationData { platform: 200, name: "S".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
     crate::track::tests::set_old_station(&mut a.w, m, st);
-    a.w.reload();
+    a.w.reload_with(false, true);
     let l = line(&mut a, &[st_w, m, st_e]);
     assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
     let net = &a.w.net;
@@ -637,4 +699,473 @@ fn t7175_ramp_box_end_uses_nudged_cut() {
     let want_len = 2.0 * (100.0 + STATION_TRIM_MARGIN_M);
     assert!((net.edge_len[box_e as usize] - want_len).abs() <= 2.5 + 1e-3, "box len {} should be nudged within 2.5 m of {want_len}, not run to piece end", net.edge_len[box_e as usize]);
     assert_eq!(net.edge_tracks[box_e as usize], 3);
+}
+
+fn t7345_crossovers_left_alone() {
+    use crate::track::wasm::test_util::{draw_xo, scenes};
+
+    for (built, built_xo) in [(false, false), (true, true), (true, false)] {
+        let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+        a.set_auto_crossovers(false);
+        if built && !built_xo {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        draw_xo(&mut a, 1080.0, 2.0, 1200.0, -2.0);
+        draw_xo(&mut a, 2800.0, 2.0, 2920.0, -2.0);
+        let id = line(&mut a, &stations);
+        if built_xo {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        let status0 = (a.line_broken(id), a.w.svc.lines[id as usize].running);
+        assert!(!status0.0, "built={built}: line should start unbroken");
+
+        let mut all: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+        let (xos, mut main): (Vec<u32>, Vec<u32>) = all.iter().copied().partition(|&e| a.w.net.edge_recs[e as usize].is_crossover());
+        assert_eq!(xos.len(), 2, "built={built}: two crossovers");
+        if built && !built_xo {
+            assert_eq!(main.len(), 1, "built={built}: blueprint crossovers leave built host unsplit");
+            assert_eq!(a.w.net.edge_recs[main[0] as usize].blueprint_nodes().len(), 4, "built={built}: 4 blueprint nodes on host");
+        } else {
+            assert!(main.len() >= 3, "built={built}: main pieces split at crossovers");
+        }
+
+        let xo_before: Vec<_> = xos.iter().map(|&e| (e, a.w.net.edge_recs[e as usize].clone(), a.w.net.edge_cost[e as usize])).collect();
+
+        // Picked alone: refused with Crossover and nothing changes.
+        let xo0 = xos[0];
+        let p_xo = a.preview_add_track(&[xo0], 0);
+        assert_eq!(p_xo, vec![-1.0, 0.0, 0.0], "built={built}");
+        assert_eq!(a.issue_kinds(), "AddTrack:Crossover", "built={built}");
+        assert_ne!(a.add_track(&[xo0], 0), 0, "built={built}");
+        assert_eq!(a.issue_kinds(), "AddTrack:Crossover", "built={built}");
+        assert_eq!(a.w.net.edge_recs[xo0 as usize], xo_before[0].1, "built={built}");
+
+        // Two adds with crossovers in the pick: crossovers untouched and uncharged, line status kept.
+        let main_double: f64 = main.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum();
+        let check_marks = |a: &TrackApi, main: &[u32]| {
+            assert!(xos.iter().all(|&e| a.edge_crossover(e)));
+            assert!(main.iter().all(|&e| !a.edge_crossover(e)));
+        };
+        check_marks(&a, &main);
+        for want in [3u8, 4] {
+            let main_cost0: f64 = main.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum();
+            let bp0 = a.blueprint_cost();
+            let p_main = a.preview_add_track(&main, 0);
+            let p = a.preview_add_track(&all, 0);
+            assert_eq!(p, p_main, "built={built} want={want}: crossovers add nothing to preview");
+            assert_eq!(p.len(), 3, "built={built} want={want}: {p:?}");
+            assert!(p[0] > 0.0, "built={built} want={want}: {p:?}");
+            assert_eq!(&p[1..3], &[main.len() as f64, main.len() as f64], "built={built} want={want}: {p:?}");
+            assert_eq!(a.add_track(&all, 0), 0, "built={built} want={want}: {}", a.issues());
+            if built && !built_xo {
+                all = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+                main = all.iter().copied().filter(|&e| !a.w.net.edge_recs[e as usize].is_crossover()).collect();
+                assert!(main.len() >= 3, "built={built} want={want}: add_track splits host at blueprint nodes");
+            }
+            check_marks(&a, &main);
+            for &e in &main {
+                assert_eq!(a.w.net.edge_tracks[e as usize], want, "built={built} edge {e}");
+            }
+            for (e, rec0, cost0) in &xo_before {
+                assert_eq!(&a.w.net.edge_recs[*e as usize], rec0, "built={built} want={want} xo {e} record changed");
+                assert_eq!(a.w.net.edge_cost[*e as usize], *cost0, "built={built} want={want} xo {e} cost changed");
+                let net = &a.w.net;
+                for end in [0, 1] {
+                    let node = net.end_node(*e, end);
+                    let mut added = net.node_ports[node as usize].ends().iter().copied().filter(|p| main.contains(&(p >> 1))).map(|p| {
+                        let edge = p >> 1;
+                        let slot = net.edge_recs[edge as usize].slot_of(want - 1).unwrap() as usize;
+                        (edge, (p & 1) as usize, slot)
+                    });
+                    let (edge, at, slot) = added.next().unwrap();
+                    assert_eq!(net.track_partner(edge, at, slot), Some(added.next().unwrap()), "xo {e} end {end} want={want}");
+                }
+            }
+            let main_rise: f64 = main.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum::<f64>() - main_cost0;
+            assert!((main_rise - 0.4 * main_double).abs() < 1e-5, "built={built} want={want}: main rise {main_rise} vs 0.4 * {main_double}");
+            assert!((a.blueprint_cost() - bp0 - p[0]).abs() < 1e-5, "built={built} want={want}: bp rise vs preview");
+            assert_eq!((a.line_broken(id), a.w.svc.lines[id as usize].running), status0, "built={built} want={want}: line status changed");
+        }
+    }
+
+    // Crossover picked first: side follows the first picked piece's direction (both same-way and reversed).
+    for (rev_xo, want_slot) in [(false, 0usize), (true, 2usize)] {
+        let scenes::Straight { mut a, .. } = scenes::straight(2, 4000.0, &[]);
+        a.set_auto_crossovers(false);
+        if rev_xo {
+            draw_xo(&mut a, 1200.0, -2.0, 1080.0, 2.0);
+        } else {
+            draw_xo(&mut a, 1080.0, 2.0, 1200.0, -2.0);
+        }
+        let xo = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].is_crossover()).unwrap();
+        let main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_recs[e as usize].is_crossover()).unwrap();
+        assert_eq!(a.same_way(xo, main), !rev_xo, "rev_xo={rev_xo}");
+        assert_eq!(a.add_track(&[xo, main], 1), 0, "rev_xo={rev_xo}: {}", a.issues());
+        assert_eq!(new_keys(&a, main, &[0, 1]), vec![(2, want_slot)], "rev_xo={rev_xo}: side should follow leading crossover");
+        assert!(a.w.net.edge_recs[xo as usize].is_crossover() && a.w.net.edge_tracks[xo as usize] == 1);
+    }
+}
+
+fn split_bp_twin(a: &TrackApi, rh: bool) -> TrackApi {
+    let mut twin = api(rh);
+    assert!(twin.load(&a.save()), "{}", twin.issues());
+    twin.set_cash(a.cash());
+    let nodes: Vec<u32> = twin.w.net.dedges.bp_hosts.keys().copied().collect();
+    if !nodes.is_empty() {
+        let ops = twin.w.net.planned_splits(nodes);
+        assert!(twin.w.commit_local(Op::Batch(ops)).is_ok(), "twin planned_splits");
+        twin.settle_owed();
+    }
+    twin
+}
+
+fn stretches_between(a: &TrackApi, x: u32, y: u32) -> Vec<u32> {
+    let net = &a.w.net;
+    let lo = net.node_x[x as usize].min(net.node_x[y as usize]);
+    let hi = net.node_x[x as usize].max(net.node_x[y as usize]);
+    (0..net.edge_count() as u32)
+        .filter(|&e| {
+            net.edge_ok(e) && !net.edge_recs[e as usize].is_crossover() && {
+                let mx = 0.5 * (net.node_x[net.edge_a[e as usize] as usize] + net.node_x[net.edge_b[e as usize] as usize]);
+                mx > lo && mx < hi
+            }
+        })
+        .collect()
+}
+
+fn rail_samples(a: &TrackApi) -> Vec<(i64, i64)> {
+    let net = &a.w.net;
+    let mut pts = vec![];
+    for e in 0..net.edge_count() as u32 {
+        if !net.edge_ok(e) || net.edge_recs[e as usize].is_crossover() { continue; }
+        for r in net.edge_recs[e as usize].recs() {
+            let rail = net.rail(e, r.key);
+            let len = rail.len();
+            let steps = (len / 25.0).ceil().max(1.0) as usize;
+            for i in 0..=steps {
+                let (x, y, _) = rail.pos_at(len * i as f64 / steps as f64);
+                pts.push(((x * 100.0).round() as i64, (y * 100.0).round() as i64));
+            }
+        }
+    }
+    pts.sort_unstable();
+    pts.dedup();
+    pts
+}
+
+#[test]
+fn t7227_a_cut_host_edits_as_its_split_twin() {
+    use crate::track::wasm::test_util::{draw_xo, scenes};
+
+    // 1. Straight built track with island stations on each side of a drawn crossover and a running line.
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(300.0, "W"), (3700.0, "E")]);
+    let h0 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station_as(3, h0, 1300.0, 0.0, 200, "M1".into(), super::stations::TEMPLATE_ISLAND, 2, 1300.0, 0.0), 0, "{}", a.issues());
+    let st_w = a.last_stations()[0];
+    assert_eq!(a.add_station_as(3, h0, 2700.0, 0.0, 200, "M2".into(), super::stations::TEMPLATE_ISLAND, 2, 2700.0, 0.0), 0, "{}", a.issues());
+    let st_e = a.last_stations()[0];
+    let l = line(&mut a, &[stations[0], st_w, st_e, stations[1]]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(a.w.svc.lines[l as usize].running && !a.line_broken(l), "running line before crossover");
+    a.set_auto_crossovers(false);
+    draw_xo(&mut a, 1940.0, 2.0, 2060.0, -2.0);
+    let host = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_recs[e as usize].blueprint_nodes().is_empty())
+        .expect("host with blueprint nodes");
+    assert_eq!(a.w.net.edge_recs[host as usize].blueprint_nodes().len(), 2);
+    assert_eq!(a.w.net.anchor_of(st_w).map(|x| x.0), Some(host), "near island on host");
+    assert_eq!(a.w.net.anchor_of(st_e).map(|x| x.0), Some(host), "far island on host");
+    let before_save = a.save();
+    let mut twin = split_bp_twin(&a, true);
+
+    // Add track: drawn rails and edit_impact equal the twin's.
+    let pick_a: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_recs[e as usize].is_crossover()).collect();
+    let pick_t: Vec<u32> = (0..twin.w.net.edge_count() as u32).filter(|&e| twin.w.net.edge_ok(e) && !twin.w.net.edge_recs[e as usize].is_crossover()).collect();
+    assert_eq!(a.add_track(&pick_a, 1), 0, "{}", a.issues());
+    assert_eq!(twin.add_track(&pick_t, 1), 0, "{}", twin.issues());
+    assert_eq!(a.edit_impact(), twin.edit_impact(), "edit_impact matches twin");
+    assert_eq!(rail_samples(&a), rail_samples(&twin), "drawn rails after add_track match twin");
+    let edited_save = a.save();
+
+    // Undo gives the first save with its nodes on the host; redo gives the edited save.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), before_save, "undo restores save with blueprint nodes on host");
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), edited_save, "redo restores edited save");
+
+    // Remove the far station from the unsplit-host state: rails equal the twin's.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    let mut twin_rm = split_bp_twin(&a, true);
+    assert_eq!(a.remove_station(st_e), 0, "{}", a.issues());
+    assert_eq!(twin_rm.remove_station(st_e), 0, "{}", twin_rm.issues());
+    assert_eq!(rail_samples(&a), rail_samples(&twin_rm), "drawn rails after remove_station match twin");
+
+    // 2. Built single with a blueprint branch, made double: the line's routes equal the twin's.
+    let scenes::Straight { mut a, stations } = scenes::straight(1, 3000.0, &[(500.0, "W"), (2500.0, "E")]);
+    let l1 = line(&mut a, &stations);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    let h1 = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, 1500.0, 0.0).1 < 1.0 && a.w.net.edge_len[e as usize] > 500.0)
+        .expect("single piece at 1500");
+    let (h1_a, h1_b) = (a.w.net.edge_a[h1 as usize], a.w.net.edge_b[h1 as usize]);
+    let br = [2.0, h1 as f64, 1500.0, 0.0, 0.0, 0.0, 0.0, 2100.0, 600.0, 0.0];
+    assert_eq!(a.add_route(&br, &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_recs[h1 as usize].blueprint_nodes().len(), 1);
+    let mut twin1 = split_bp_twin(&a, true);
+    let save1 = a.save();
+    assert!(a.load(&save1), "{}", a.issues());
+    let pick_t1: Vec<u32> = stretches_between(&twin1, h1_a, h1_b)
+        .into_iter()
+        .filter(|&e| twin1.w.net.node_y[twin1.w.net.edge_a[e as usize] as usize].abs() < 1.0
+            && twin1.w.net.node_y[twin1.w.net.edge_b[e as usize] as usize].abs() < 1.0)
+        .collect();
+    assert_eq!(pick_t1.len(), 2, "both halves of h1 only");
+    assert_eq!(a.add_track(&[h1], 1), 0, "{}", a.issues());
+    assert_eq!(twin1.add_track(&pick_t1, 1), 0, "{}", twin1.issues());
+    for &e in &pick_t1 {
+        assert_eq!(a.w.net.edge_tracks[e as usize], 2, "cut world doubled piece {e}");
+        assert_eq!(twin1.w.net.edge_tracks[e as usize], 2, "twin doubled piece {e}");
+    }
+    assert_eq!(a.w.net.line_path(l1), twin1.w.net.line_path(l1), "forward path matches twin");
+    assert_eq!(a.w.net.back_path(l1), twin1.w.net.back_path(l1), "back path matches twin");
+    assert_eq!(a.w.net.line_runs(l1), twin1.w.net.line_runs(l1), "line runs match twin");
+
+    // 3. Moved built crossing past a blueprint crossover is not charged twice (MovePlanBefore.old_crossings_built).
+    let mut a = api(true);
+    let r_h: Vec<f64> = free(0.0, 0.0).iter().chain(free(4000.0, 0.0).iter()).copied().collect();
+    let r_v: Vec<f64> = free(2500.0, -1000.0).iter().chain(free(2500.0, 1000.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&r_h, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&r_v, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    draw_xo(&mut a, 1200.0, 2.0, 1320.0, -2.0);
+    let ns = node_near(&a, 2500.0, -1000.0);
+    let mut twin_mp = split_bp_twin(&a, true);
+    assert_eq!(a.move_node(ns, 2510.0, -1000.0), 0, "{}", a.issues());
+    assert_eq!(twin_mp.move_node(ns, 2510.0, -1000.0), 0, "{}", twin_mp.issues());
+    let cash_a0 = a.cash();
+    let cash_t0 = twin_mp.cash();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(twin_mp.construct_all(), 0, "{}", twin_mp.issues());
+    let spent_a = cash_a0 - a.cash();
+    let spent_t = cash_t0 - twin_mp.cash();
+    assert!((spent_a - spent_t).abs() < 1e-4, "moved built crossing charge {spent_a} vs twin {spent_t}");
+
+    // 4. Direct check of a b-to-a added run and joints past / at the cut.
+    use crate::track::ends::LaidEnds;
+    use crate::track::world::TrackRemap;
+    let mut laid = LaidEnds {
+        added: vec![vec![(5, true, 2)]],
+        joints: vec![(5, 120.0, 0), (5, 300.0, 0), (5, 300.0, 1), (5, 450.0, 1)],
+        ..Default::default()
+    };
+    let cut2 = TrackRemap::Split { edge: 5, new_edge: 12, len1: 300.0, c: 0, before: 1, shift: 1 };
+    let cut1 = TrackRemap::Split { edge: 5, new_edge: 11, len1: 200.0, c: 0, before: 0, shift: 0 };
+    laid.follow_cut(&cut2);
+    laid.follow_cut(&cut1);
+    assert_eq!(laid.added, vec![vec![(12, true, 2), (11, true, 2), (5, true, 2)]]);
+    assert_eq!(laid.joints, vec![(5, 120.0, 0), (12, 0.0, 0), (11, 100.0, 1), (12, 150.0, 1)]);
+}
+
+/// The pieces along y = 0, west to east.
+fn mains(a: &TrackApi) -> Vec<u32> {
+    let net = &a.w.net;
+    let on_axis = |n: u32| net.node_y[n as usize].abs() < 1.0;
+    let mut v: Vec<u32> = (0..net.edge_count() as u32)
+        .filter(|&e| net.edge_ok(e) && !net.edge_recs[e as usize].is_crossover() && on_axis(net.edge_a[e as usize]) && on_axis(net.edge_b[e as usize]))
+        .collect();
+    let mid = |e: u32| net.node_x[net.edge_a[e as usize] as usize] + net.node_x[net.edge_b[e as usize] as usize];
+    v.sort_by(|&p, &q| mid(p).total_cmp(&mid(q)));
+    v
+}
+
+#[track_caller]
+fn edits_as_split_twin(mut a: TrackApi, undoable: bool, edit: impl Fn(&mut TrackApi) -> u32) {
+    let save = a.save();
+    assert!(a.load(&save), "{}", a.issues());
+    a.set_cash(1e9);
+    assert!(!a.w.net.dedges.bp_hosts.is_empty(), "a host left whole at its blueprint node");
+    let before = a.save();
+    let mut twin = split_bp_twin(&a, true);
+    assert_eq!(edit(&mut twin), 0, "split twin: {}", twin.issue_kinds());
+    // (kept for the end, so a lost track shows by its rails first)
+    let (r, breaks) = TrackApi::collect_breaks(|| edit(&mut a));
+    assert_eq!(r, 0, "whole host: {}", a.issue_kinds());
+    let (got, want) = (rail_samples(&a), rail_samples(&twin));
+    assert!(got == want, "drawn rails differ from the split twin's: {} and {} samples, {} and {} pieces refused", got.len(), want.len(), a.last_skipped(), twin.last_skipped());
+    if undoable {
+        let after = a.save();
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert!(a.save() == before, "undo restores the whole host");
+        assert_eq!(a.redo(), 0, "{}", a.issues());
+        assert!(a.save() == after, "redo restores the edit");
+    }
+    assert!(breaks.is_empty(), "rails as the split twin's, but: {breaks:?}");
+}
+
+/// A built double 0..4000 with stations at 1000 and 3000 on one piece.
+fn built_double() -> (TrackApi, Vec<u32>) {
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(1000.0, "W"), (3000.0, "E")]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    a.set_auto_crossovers(false);
+    (a, stations)
+}
+
+fn double_with_crossover() -> (TrackApi, Vec<u32>) {
+    let (mut a, stations) = built_double();
+    draw_xo(&mut a, 1940.0, 2.0, 2060.0, -2.0);
+    (a, stations)
+}
+
+/// A blueprint single leaving the built track along y = 0 at `x`.
+fn draw_branch(a: &mut TrackApi, x: f64) {
+    let host = scenes::piece_near(a, x, 0.0);
+    let route = ends([2.0, host as f64, x, 0.0, 0.0], free(x + 600.0, 600.0));
+    assert_eq!(a.add_route(&route, &[], 1, false), 0, "{}", a.issues());
+}
+
+fn single_with_branch(x: f64) -> TrackApi {
+    let scenes::Straight { mut a, .. } = scenes::straight(1, 3000.0, &[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    draw_branch(&mut a, x);
+    a
+}
+
+fn place_side_station(a: &mut TrackApi) -> u32 {
+    let e = scenes::piece_near(a, 1000.0, 0.0);
+    a.add_station_as(3, e, 1000.0, 0.0, 120, "M".into(), super::stations::TEMPLATE_SIDE, 2, 1000.0, 0.0)
+}
+
+/// A flyover drawn south off a built double at 1000, a branch leaving north at `branch`; how many stayed flat. The main
+/// can stay whole here, so only the rails off it are compared with the split twin's.
+fn flyover_as_split_twin(branch: f64) -> u32 {
+    let scenes::Straight { mut a, .. } = scenes::straight(2, 5000.0, &[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    draw_branch(&mut a, branch);
+    assert!(!a.w.net.dedges.bp_hosts.is_empty(), "a host left whole at its blueprint node");
+    let mut twin = split_bp_twin(&a, true);
+    let draw = |a: &mut TrackApi| {
+        let host = scenes::piece_near(a, 1000.0, 0.0);
+        a.set_route_ramp(true);
+        let r = a.add_route(&ends([2.0, host as f64, 1000.0, 0.0, 0.0], free(3500.0, -1500.0)), &[], 2, true);
+        a.set_route_ramp(false);
+        assert_eq!(r, 0, "{}", a.issues());
+        let off_main: Vec<_> = rail_samples(a).into_iter().filter(|p| p.1.abs() > 300).collect();
+        (a.route_flyovers_flat(), off_main)
+    };
+    let (got, want) = (draw(&mut a), draw(&mut twin));
+    assert!(got == want, "{} and {} flat, {} and {} samples off the main", got.0, want.0, got.1.len(), want.1.len());
+    got.0
+}
+
+#[test]
+fn t7389_edits_near_blueprint_node_keep_all_track() {
+    let cases: [(&str, fn()); 15] = [
+        ("windows neither snap nor merge across a branch", || {
+            let kept = |x: f64, windows: fn(f64) -> Vec<(f64, f64)>| {
+                let a = single_with_branch(x);
+                let e = scenes::piece_near(&a, 1000.0, 0.0);
+                let (_, at) = a.w.net.next_blueprint_node(e, 0.0, true).expect("a host left whole");
+                assert!((at - x).abs() < 0.5, "branch at {at}");
+                assert_eq!(crate::track::loops::merge_windows(&a.w.net, e, windows(at)), windows(at), "branch at {at}");
+            };
+            kept(1500.0, |n| vec![(n - 100.0, n), (n + 8.0, n + 100.0)]);
+            kept(2994.0, |n| vec![(n - 100.0, n)]);
+            kept(6.0, |n| vec![(n, n + 100.0)]);
+        }),
+        ("platform track", || {
+            let (a, st) = double_with_crossover();
+            edits_as_split_twin(a, true, |a| a.add_platform_track(st[0], 1));
+        }),
+        ("passing tracks", || {
+            let (a, st) = double_with_crossover();
+            edits_as_split_twin(a, true, |a| a.add_passing_tracks(&st));
+        }),
+        ("passing tracks reaching a crossover", || {
+            let (mut a, st) = built_double();
+            draw_xo(&mut a, 1090.0, 2.0, 1190.0, -2.0);
+            edits_as_split_twin(a, true, |a| a.add_passing_tracks(&st[..1]));
+        }),
+        ("rebuild between stations", || {
+            let (a, _) = double_with_crossover();
+            edits_as_split_twin(a, false, |a| {
+                let (mut edges, mut parts) = (vec![], vec![]);
+                for e in mains(a) {
+                    let from = a.w.net.node_x[a.w.net.edge_a[e as usize] as usize];
+                    let marks = a.part_marks(e);
+                    let mut at: Vec<f64> = marks[1..].iter().map(|s| from + s).collect();
+                    at.insert(0, from);
+                    at.push(from + marks[0]);
+                    for (k, w) in at.windows(2).enumerate() {
+                        if (1000.0..3000.0).contains(&((w[0] + w[1]) / 2.0)) {
+                            edges.push(e);
+                            parts.push(k as u32);
+                        }
+                    }
+                }
+                a.rebuild_parts(&edges, &parts, &[], 99.0, 2, 0)
+            });
+        }),
+        ("double to single past passing stations", || {
+            let (mut a, _) = built_double();
+            draw_branch(&mut a, 2000.0);
+            // (a one-way branch would keep the split twin's west half double, `single_refusal`)
+            let branch = a.route_pieces[0];
+            assert_eq!(a.set_edge_oneway(branch, 3), 0, "{}", a.issues());
+            edits_as_split_twin(a, false, |a| a.rebuild_pieces(&mains(a), &[], 99.0, 0, 1));
+        }),
+        ("one track of a stretch deleted", || {
+            let (a, _) = double_with_crossover();
+            edits_as_split_twin(a, false, |a| a.delete_track_parts(&[scenes::piece_near(a, 500.0, 0.0)], &[0], &[0]));
+        }),
+        ("passing loop far from a branch", || edits_as_split_twin(single_with_branch(1500.0), true, place_side_station)),
+        ("passing loop reaching past a branch", || edits_as_split_twin(single_with_branch(1083.0), true, place_side_station)),
+        ("passing loop ending just short of a branch", || edits_as_split_twin(single_with_branch(1088.0), true, place_side_station)),
+        ("passing loop lengthened to a branch", || {
+            let scenes::Straight { mut a, .. } = scenes::straight(1, 3000.0, &[]);
+            assert_eq!(place_side_station(&mut a), 0, "{}", a.issues());
+            let m = a.last_stations()[0];
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            draw_branch(&mut a, 1110.0);
+            edits_as_split_twin(a, false, |a| a.set_station_props(m, 200, "M".into()));
+        }),
+        ("platform lengthened on a loop with a branch", || {
+            use super::offset_tests::{assert_rails_kept, snapshot_rails};
+            let mut a = api_rich();
+            for (from, to) in [(0.0, 900.0), (1300.0, 3000.0)] {
+                assert_eq!(a.add_route(&ends(free(from, 0.0), free(to, 0.0)), &[], 1, false), 0, "{}", a.issues());
+            }
+            let [west, east] = [900.0, 1300.0].map(|x| at_node(&a, node_near(&a, x, 0.0)));
+            assert_eq!(a.add_route(&ends(west, east), &[], 2, false), 0, "{}", a.issues());
+            assert_eq!(place_side_station(&mut a), 0, "{}", a.issues());
+            let m = a.last_stations()[0];
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            draw_branch(&mut a, 1200.0);
+            assert!(crate::track::loops::on_loop(&a.w.net, m, false) && !a.w.net.dedges.bp_hosts.is_empty());
+            let before = snapshot_rails(&a.w.net, 2.0);
+            // The west end wants more loop. A piece with a branch on it takes no joins, so the loop stays as it is,
+            // whether the longer platform is laid or refused.
+            let (_, breaks) = TrackApi::collect_breaks(|| a.set_station_props(m, 180, "M".into()));
+            assert_rails_kept("longer platform", &a.w.net, &before, 1.0);
+            assert!(breaks.is_empty(), "{breaks:?}");
+        }),
+        ("flyover off built track", || assert_eq!(flyover_as_split_twin(4500.0), 0, "laid, not flat")),
+        ("flyover with a branch just ahead", || { flyover_as_split_twin(1300.0); }),
+        ("single merged onto a tail", || {
+            let scenes::Chain { mut a, nodes, .. } = scenes::chain_with_tracks(api_rich(), [2, 1, 1, 1], None);
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            a.set_route_join(&[]);
+            draw_branch(&mut a, 3000.0);
+            edits_as_split_twin(a, true, |a| {
+                let tail = scenes::piece_near(a, 2400.0, 0.0);
+                a.add_route(&ends(at_node(a, nodes[1]), [2.0, tail as f64, 2400.0, 0.0, 0.0]), &[], 1, false)
+            });
+        }),
+    ];
+    // Each on its own thread, so one lost track doesn't hide the others.
+    let failed: Vec<&str> = cases.into_iter().filter(|c| std::thread::spawn(c.1).join().is_err()).map(|c| c.0).collect();
+    assert!(failed.is_empty(), "{failed:?}");
 }

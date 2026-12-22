@@ -20,12 +20,12 @@ import type { Overlay } from "./overlay";
 import { sizeAt } from "./stopMarkers";
 import { touchInput } from "./touch";
 import { halfFill, headingAtPlane } from "./halfDot";
-import { pickOnRoute, type RouteHit, type RoutePoint } from "./busStopPick";
+import { pickOnRoute, type Meeting, type RouteHit, type RoutePoint, type RoutePosition, type StopSpan } from "./busStopPick";
 
 /** The route takes a click this near, CSS px. */
 const ROUTE_SLOP_PX = 8;
 
-/** What is under the pointer: a point of the route (`name` the station whose stop it would be; `why` non-zero when skipped) */
+/** What is under the pointer: a point of the route (`name` the station whose stop it would be; `unbuilt` true when skipped) */
 type Hit =
   | { kind: "end" }
   | { kind: "stop"; x: number; y: number; name: string | undefined; oneWay?: boolean }
@@ -49,24 +49,28 @@ interface Item {
 const metres = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) => metresBetween(a.lng, a.lat, b.lng, b.lat);
 
 /** The point `k` of the way along route stretch `i`. */
-function routePoint(bus: ClockBus, i: number, k: number): RoutePoint {
+function routePoint(bus: ClockBus, i: number, k: number): RoutePosition {
   const r = bus.route, ll = bus.routeLL;
   return {
+    along: i + k,
     x: r[2 * i] + k * (r[2 * i + 2] - r[2 * i]), y: r[2 * i + 1] + k * (r[2 * i + 3] - r[2 * i + 1]),
     lng: ll[2 * i] + k * (ll[2 * i + 2] - ll[2 * i]), lat: ll[2 * i + 1] + k * (ll[2 * i + 3] - ll[2 * i + 1]),
   };
 }
 
-/** The stretch of a route (x, y flat, plane) nearest a plane point, and how far along it: as the sim's `Poly::project`. */
-function nearestOnRoute(r: number[], x: number, y: number): [number, number] {
-  let best = Infinity, at: [number, number] = [0, 0];
-  for (let i = 0; i + 3 < r.length; i += 2) {
-    const ax = r[i], ay = r[i + 1], dx = r[i + 2] - ax, dy = r[i + 3] - ay, l2 = dx * dx + dy * dy;
-    const k = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
-    const d = Math.hypot(ax + k * dx - x, ay + k * dy - y);
-    if (d < best) (best = d), (at = [i >> 1, k]);
+type Projection = { i: number; k: number; distance: number };
+const projection = (): Projection => ({ i: 0, k: 0, distance: Infinity });
+
+function projectSegment(r: number[], i: number, p: { x: number; y: number }, best: Projection) {
+  const x = p.x - r[i], y = p.y - r[i + 1], dx = r[i + 2] - r[i], dy = r[i + 3] - r[i + 1];
+  const l2 = dx * dx + dy * dy;
+  const k = l2 ? Math.max(0, Math.min(1, (x * dx + y * dy) / l2)) : 0;
+  const d = Math.hypot(k * dx - x, k * dy - y);
+  if (d < best.distance) {
+    best.i = i / 2;
+    best.k = k;
+    best.distance = d;
   }
-  return at;
 }
 
 export class BusStopMarkers {
@@ -78,15 +82,16 @@ export class BusStopMarkers {
   private bus: ClockBus | null = null;
   private items: Item[] = [];
   private pool: HTMLDivElement[] = [];
+  private span: StopSpan = { first: 0, last: Infinity };
   private merc = new Float64Array(0);
   private size = 0;
   private scratch: [number, number] = [0, 0];
   private names = new Map<string, string>();
-  /** each pass of the route within reach of a station, at its route point, with skip reason (`why`, 0 = stoppable) */
-  private reachOn: { p: RoutePoint; node: number; why: number }[] = [];
+  /** each pass of the route within reach of a station, at its route point, including unbuilt stations */
+  private reachOn: { p: RoutePoint; node: number; unbuilt: boolean }[] = [];
   /** T-2992: other bus lines' stops near enough the route to change at, each at the route's point
    * nearest it, with the line's name */
-  private meetOn: { p: RoutePoint; name: string }[] = [];
+  private meetOn: Meeting[] = [];
 
   constructor(private map: MlMap, private overlay: Overlay) {
     this.box = document.createElement("div");
@@ -128,15 +133,25 @@ export class BusStopMarkers {
       return;
     }
     const names = stationNames(world.peek()!);
+    const r = bus.route;
+    const closed = r.length >= 8 && r[0] === r[r.length - 2] && r[1] === r[r.length - 1];
+    const first = !closed && !bus.firstOff ? bus.stops[0] : undefined;
+    const last = !closed ? bus.stops[bus.stops.length - 1] : undefined;
+    const start = projection(), end = projection();
     const merc = new Float64Array(bus.routeLL.length);
     for (let i = 0; i + 1 < bus.routeLL.length; i += 2) {
       const [mx, my] = toMerc01(bus.routeLL[i], bus.routeLL[i + 1]);
       merc[i] = mx;
       merc[i + 1] = my;
+      // A station can move an end inward. Take the first and last occurrence on folded routes.
+      if (i === 0) continue;
+      if (first && first.station >= 0 && start.distance > 0) projectSegment(r, i - 2, first, start);
+      if (last && last.station >= 0 && end.distance > 0) projectSegment(r, r.length - 2 - i, last, end);
     }
+    this.span = { first: start.i + start.k, last: end.distance === Infinity ? Infinity : end.i + end.k };
     this.merc = merc;
     this.names = names;
-    this.reachOn = bus.reach.map((s) => ({ p: { x: s.x, y: s.y, lng: s.lng, lat: s.lat }, node: s.node, why: s.why }));
+    this.reachOn = bus.reach.map((s) => ({ p: { x: s.x, y: s.y, lng: s.lng, lat: s.lat }, node: s.node, unbuilt: s.unbuilt }));
     this.meetOn = [];
     const w = world.peek()!;
     for (const o of w.save.lines) {
@@ -144,8 +159,10 @@ export class BusStopMarkers {
       if (o.num === line || !ob || ob.ferry) continue;
       for (const s of ob.stops) {
         if (s.station >= 0) continue;
-        const p = routePoint(bus, ...nearestOnRoute(bus.route, s.x, s.y));
-        if (metres(p, s) <= BUS_XFER_M) this.meetOn.push({ p, name: o.name });
+        const at = projection();
+        for (let i = 0; i + 3 < r.length; i += 2) projectSegment(r, i, s, at);
+        const p = routePoint(bus, at.i, at.k);
+        if (metres(p, s) <= BUS_XFER_M) this.meetOn.push({ p, stop: s, name: o.name });
       }
     }
     const add = (lng: number, lat: number, on: boolean, hit: Hit, way?: Item["way"]) => {
@@ -156,8 +173,7 @@ export class BusStopMarkers {
       this.items.push({ mx, my, on, el, sx: 0, sy: 0, shown: false, hit, way });
     };
     // T-3123: a loop keeps one stop between its ends (on a route that loops back, maybe a stop on both passes)
-    const r = bus.route, between = bus.stops.slice(1, -1);
-    const closed = r.length >= 8 && r[0] === r[r.length - 2] && r[1] === r[r.length - 1];
+    const between = bus.stops.slice(1, -1);
     // key by point on the route so two passes of one station (>= 1 km apart) count as two stops, while a loop-back's two passes share one point
     const place = (s: ClockBus["stops"][number]) => `${Math.round(s.x)},${Math.round(s.y)}`;
     const lastOne = closed && new Set(between.map(place)).size === 1;
@@ -233,7 +249,7 @@ export class BusStopMarkers {
     if (best) return best.hit;
     const at = this.routeAt(px, py);
     if (!at) return null;
-    return pickOnRoute(bus.stops, this.reachOn, this.meetOn, this.names, routePoint(bus, ...at), exact);
+    return pickOnRoute(bus.stops, this.reachOn, this.meetOn, this.names, routePoint(bus, ...at), this.span, exact);
   }
 
   /** The pointer moved over the map: the follower along the route, the tag and the cursor. */
@@ -243,8 +259,8 @@ export class BusStopMarkers {
     this.ghost.style.display = this.ghostAt ? "" : "none";
     this.map.getCanvas().style.cursor = hit && hit.kind !== "end" ? "pointer" : "crosshair";
     if (!hit || hit.kind === "end") return this.hideTag();
-    const skipLine = hit.kind === "route" && hit.why
-      ? [t("stopMarkers.busSkip", { why: hit.why === 1 ? "station" : hit.why === 2 ? "lanes" : "both" })]
+    const skipLine = hit.kind === "route" && hit.unbuilt
+      ? [t("stopMarkers.busUnbuilt")]
       : [];
     const lines = hit.kind === "stop" ? [...(hit.name ? [hit.name] : []), ...(hit.oneWay ? [t("stopMarkers.oneWay")] : []), t("stopMarkers.remove")]
       : [...(hit.name ? [hit.name] : []), ...skipLine, t("stopMarkers.add"), ...(hit.snapped && !touchInput.peek() ? [t("stopMarkers.addExact")] : [])];
@@ -259,7 +275,7 @@ export class BusStopMarkers {
     const hit = this.pick(px, py, exact);
     if (this.line === null || !hit || hit.kind === "end") return;
     this.hideTag();
-    void edit({ op: "busHandStop", line: this.line, x: hit.x, y: hit.y, on: hit.kind !== "stop", ...(exact && hit.kind === "route" ? { exact: true } : {}) });
+    void edit({ op: "busHandStop", line: this.line, x: hit.x, y: hit.y, on: hit.kind !== "stop", ...(hit.kind === "route" && hit.exact ? { exact: true } : {}) });
   }
 
   private hideTag() {

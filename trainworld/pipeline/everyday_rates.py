@@ -98,8 +98,8 @@ def block(iso2):
 
 
 def country_of(cid, header):
-    import nocar
-    c = nocar.country_of(cid, header)
+    import plan_config
+    c = plan_config.country_of(cid, header)
     return "GB" if c.startswith("GB") else c
 
 

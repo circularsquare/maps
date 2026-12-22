@@ -333,7 +333,7 @@ impl Network {
             Some(PlatformAt::On { piece, key, face, .. }) if piece == e && key == k && face_laid(face))));
         if keys.is_empty() { return laid; }
         let half = self.platform_len(n) as f64 / 2.0;
-        let Some(sides) = self.platform_walk_from(e, mid, &keys, half) else { return laid };
+        let Some(sides) = self.platform_walk_from(e, mid, &keys, half, self.over_crossovers(n)) else { return laid };
         for (side, walk) in sides.into_iter().enumerate() {
             // Until tracks part, every key has the same chain and shifts the same group of rails.
             let chains = if walk.split.is_some() { keys.len() } else { 1 };

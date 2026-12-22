@@ -1,0 +1,4 @@
+# T-7060 plan
+
+**Call made mid-build, 12-20 23:56 (orchestrator, to t7060):** Review: C:\Users\anita\projects\maps\artifacts\trainworld\review\t7060-opus-review.md. One finding stands. The narrowest term is needed: with muted or thin lines (New York zoom 15.7 to 16.7) it is what keeps unused crossovers visible between a line's two tracks, and Anita decided 12-02 that crossovers are never hidden (DECISIONS.md, Map and UI). Put back 'const narrowest' and '|| G >= narrowest' as on master, tagged ridersWidth, with one comment line giving that reason, so the next clean-up doesn't remove it. If linesApart and apart can then no longer be one rule, keep them as master has them and say so. Also add paintCode and byOverlay to flagRe and tag those lines, and include pick.ts, rendererTrains.ts and oneWayMarks.ts in the source check if that stays under about 15 lines. Drawing must come out exactly as on master. Then the closing steps and report.
+

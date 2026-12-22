@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 19:06 (orchestrator, to t4484):** Review PASS (artifacts/trainworld/review/t4484-review.md, Neon): no findings to fix. Run your full Rust tests (agent_cargo.py test --full), npm run check, gates.mjs --change feature, write your notes and changelog item, and report. As always: ask before changing any test's expected result, loosening a check or changing a rule.
 
+**Call made mid-build, 12-21 02:11 (orchestrator, to t4484):** Your finished work is being landed: T-4483 is on master, and the rebase stopped on docs/track-and-service.md, docs/track-rules.md, notes/T-4335.md and sim/src/track/params.rs. Settle those four (master's text for anything T-4483 or another landing changed since, your additions on top; track rules stay within their word limits), then agent-tree.mjs continue t4484 until the rebase is done. Change nothing else. T-4485 (tree t4485) builds on yours, so say in the report which lines you settled by hand.
+
 Written against the t4335 tree (T-4483 built, rebased on master after 1efda34de; join rule R109). Paths are under `trainworld/sim/src/track/` unless they start with `app/`, `docs/` or `wiki/`. Line numbers in the readers are from that tree. Nothing here was run.
 
 **Differs from the task text, plainly:** the task names three facts to become row values (who gives way at a flat crossing, monorail's ramp length, street lead-ins). Two of them pick out the same kinds as the row's existing `road_crossings` flag (street tram, tram, busway: the kinds whose vehicles drive on sight like road traffic). So they become one field, `on_sight`, which replaces `road_crossings`, instead of two new booleans that would have to stay in step with it. The ramp lengths become two number fields.

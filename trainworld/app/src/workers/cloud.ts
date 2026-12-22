@@ -7,7 +7,7 @@
 // start menu before the worker starts, and downloads or deletes the account's other games.
 
 import { t } from "../i18n";
-import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
+import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
 export { newGameId };
 import { accountEditOf, assignOrigins, editOf, syncedEditOf, withoutForkTime } from "./versions";
 import { patientFetch, CLOUD_STALL_MS } from "./patientFetch";
@@ -197,8 +197,8 @@ export async function fetchGame(ctx: CloudContext, g: AccountGame): Promise<Fetc
  * what the slot held is kept as its `pull` backup first (T-1826). */
 export async function writeFetched(ctx: CloudContext, key: string, got: Fetched) {
   await backupBeforeReplace(key, got.stored);
-  await writeSlot(key, got.stored);
-  await writeSync(key, { id: got.id, acct: ctx.acct, rev: got.rev, syncedAt: got.stored.at, edit: editOf(got.stored), okAt: got.savedAt * 1000 });
+  const sync = { id: got.id, acct: ctx.acct, rev: got.rev, syncedAt: got.stored.at, edit: editOf(got.stored), okAt: got.savedAt * 1000 };
+  await withRoom(() => writeSlot(key, got.stored, undefined, undefined, { sync }));
 }
 
 /** The account's copy of `g` written into slot `key` (whose lock the caller holds); null if it could
@@ -208,24 +208,6 @@ export async function takeInto(ctx: CloudContext, key: string, g: AccountGame): 
   if (!got) return null;
   await writeFetched(ctx, key, got);
   return got.stored;
-}
-
-/** An account game not in this browser, downloaded into a new slot; its key, or null.
- * T-5215: in beta, a 0.4 account game (`is04AccountGame`) is cloned with a fresh origin and gameId so saving in beta
- * never overwrites the 0.4 copy on the server, while beta account games keep their id across save-level bumps. */
-export async function downloadGame(ctx: CloudContext, g: AccountGame, list: AccountList | null = null): Promise<string | null> {
-  const key = "slot-" + crypto.randomUUID();
-  if (isBetaChannel() && is04AccountGame(g)) {
-    const got = await fetchGame(ctx, g);
-    if (!got) return null;
-    const now = Date.now();
-    await writeSlot(key, { ...got.stored, at: now, origin: newGameId(), edit: now });
-    await writeSync(key, { id: newGameId(), acct: ctx.acct, rev: 0, syncedAt: 0 });
-    return key;
-  }
-  if (!await takeInto(ctx, key, g)) return null;
-  await stampAll(list); // T-2037: a game from before T-2037 joins its card's origin
-  return key;
 }
 
 /** The bytes of game `id`'s account backup of rev `rev`; null if it has gone. The route names a backup

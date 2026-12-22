@@ -4,9 +4,8 @@
 use super::*;
 use crate::track::wasm::test_util::api_bare as api;
 
-fn base(a: &TrackApi) -> (f64, f64) {
-    let p = a.from_lonlat(-73.985, 40.758);
-    (p[0], p[1])
+fn base(_a: &TrackApi) -> (f64, f64) {
+    (0.0, 0.0)
 }
 /// Open ground at level `l0` to open ground at `l1`, along x.
 fn ends(a: &TrackApi, from: f64, to: f64, l0: i8, l1: i8) -> [f64; 10] {
@@ -42,6 +41,26 @@ fn high_speed_track_at_320_gets_400_m_ramps_and_keeps_its_speed() {
     let spans: Vec<(f64, f64, f64)> = geom::ramp_spans(a.w.net.edge_vert(e0)).collect();
     assert_eq!(spans.len(), 1);
     assert!((spans[0].1 - spans[0].0 - 400.0).abs() < 1e-6, "{spans:?}");
+}
+
+#[test]
+fn t4484_monorail_ramps_aim_for_135_m_down_to_100() {
+    for room in [600.0, 100.0] {
+        let mut a = api();
+        a.set_route_kind(5);
+        let e = ends(&a, 0.0, room, 0, 1);
+        assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
+        let (slow, ramps) = built(&a);
+        if room == 600.0 {
+            assert_eq!(ramps, vec![135]);
+        }
+        assert!((slow - 80.0).abs() < 1e-6, "{slow}");
+    }
+    let mut a = api();
+    a.set_route_kind(5);
+    let e = ends(&a, 0.0, 95.0, 0, 1);
+    assert_eq!(a.preview_route(&e, &[], 2, false)[0], 0.0);
+    assert!(a.issue_kinds().contains("Geom:RampTooShort:100"), "{}", a.issue_kinds());
 }
 
 #[test]
@@ -194,7 +213,7 @@ fn a_curve_on_a_ramp_shows_the_lower_of_the_two() {
     // the curve's row in a preview (`preview_route`'s vertex rows) and in the built piece's `edge_pis`
     let curve_kmh = |pv: &[f64]| pv[5..5 + 4 * pv[3] as usize].chunks_exact(4).find(|r| r[2] > 0.0).map(|r| r[3]).unwrap();
     let ramp_kmh = |a: &TrackApi| a.preview_ramp_labels().chunks_exact(3).map(|r| r[2]).collect::<Vec<_>>();
-    let built_kmh = |a: &TrackApi| a.edge_pis(alive(a)[0])[6];
+    let built_kmh = |a: &TrackApi| a.edge_pis(alive(a)[0])[5];
     for (b, c, r, want, ramp) in [
         // 90 degrees at 700 m: the 188 m ramp lies on the curve
         ((1000.0, 0.0), (1000.0, 1000.0), 700.0, (1.1f64 * 700.0).sqrt() * 3.6, vec![]),

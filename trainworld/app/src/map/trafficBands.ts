@@ -1,8 +1,8 @@
 // Traffic-view rider-width bands (T-1799 stage 2, main-thread). Split from `lineBands.ts` so the
 // main thread can compute traffic bands without importing the worker-only corridor/band builder.
 
-import { RECIPE, TRAFFIC_PICK_DIV, bandAt, bandCount, copyAcross, copyBands, newBand, readSlotTable, sampleOnStroke, sectionKnots, strokeWalk, writeBandEnd, type SlotTable } from "./bandConstants";
-import type { Anchor } from "./geo";
+import { RECIPE, TRAFFIC_PICK_DIV, bandAt, bandCount, copyAcross, copyBands, newBand, readSlotTable, sectionKnots, writeBandEnd, type SlotTable } from "./bandConstants";
+import type { NetworkBuffers } from "./networkTypes";
 
 export { TRAFFIC_PICK_DIV };
 
@@ -15,7 +15,7 @@ export interface TrafficBands {
   pick: Int16Array;
 }
 
-interface TrafficStrokes { seg: Float32Array; colour: Uint32Array; edge: Uint32Array; stretch?: Float32Array; band?: Int16Array; knot?: Float32Array; count: number }
+interface TrafficStrokes { colour: Uint32Array; stretch?: Float32Array; band?: Int16Array; knot?: Float32Array; count: number }
 
 /** a table read once: its ribbons and line sections (`SlotTable`), each line's knots, and which lines read each ribbon */
 interface Parsed extends SlotTable { table: Float32Array; knots: Map<number, Int32Array>; ribLines: Map<number, number[]> | null }
@@ -85,13 +85,13 @@ const sameNums = (a: Float32Array, b: Float32Array) => a.length === b.length && 
 /**
  * The Traffic view's bands (T-1799 stage 2, T-6077): each segment's ends at their places among their line's knots
  * (`Strokes.knot`), each knot a mix of the ribbons it is in (`table`, ribbonSlots.ts), each ribbon's slots as wide as their
- * lines' riders on their stretch there (`width`, per segment, line widths), so a ribbon is their sum. `samples`,
- * `sampleStroke` and `anchor` as `NetworkBuffers`', `spans` its slots' bases (networkEval.ts `strokeSpans`). Null when no
- * line has a band.
+ * lines' riders on their stretch there (`width`, per segment, line widths), so a ribbon is their sum. A train sample is
+ * where the Line view has it on its stroke (`at`), `spans` its slots' bases (networkEval.ts `strokeSpans`). Null when no line
+ * has a band.
  * T-4153: with `patch.was`, copies unchanged segments and train samples from the last build and recomputes only the lines
  * whose segments, widths, knots or ribbons changed.
  */
-export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Float32Array, sampleStroke: Int32Array | undefined, spans: Int32Array, table?: Float32Array, anchor?: Anchor, patch?: TrafficBandsPatch): TrafficBands | null {
+export function trafficBands(L: TrafficStrokes, width: Float32Array, at: Pick<NetworkBuffers, "sampleCurve" | "sampleBand">, spans: Int32Array, table?: Float32Array, patch?: TrafficBandsPatch): TrafficBands | null {
   const n = L.count, LB = L.band, knot = L.knot, stretch = L.stretch;
   const none = () => { if (patch?.out) patch.out.cache = null; return null; };
   if (!table || table.length < 2 || !LB || bandCount(LB) < n || !knot || knot.length < n * 2) return none();
@@ -213,17 +213,17 @@ export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Fl
     if (!any) for (let i = 0; i < out.length; i++) if (out[i]) { any = true; break; }
   } else compute(0, n);
   if (!any) return none();
-  // T-6076: each train sample on its stroke, as the Line view's are (`sampleOnStroke`), with the Traffic view's shifts
-  const ns = samples.length / 2, sample = new Float32Array(ns * 2);
+  const curve = at.sampleCurve, metres = at.sampleBand, sample = new Float32Array(curve?.length ?? 0);
   const projectSlot = (first: number, count: number, strokeBase: number) => {
-    const w = strokeWalk(), qe = Math.min(ns, first + count);
-    for (let q = first; q < qe; q++) {
-      const rel = sampleStroke![q], f = rel + strokeBase;
-      if (rel >= 0 && f < n) sampleOnStroke(L, w, f, samples, q, first, qe, out, sample, q * 2, anchor);
+    for (let o = first * 2, oe = Math.min(sample.length, o + count * 2); o < oe; o += 2) {
+      const code = curve![o], s = strokeBase + Math.abs(code) - 1;
+      if (!code || s >= n) continue;
+      sample[o] = Math.sign(code) * (out[s * 2] + (out[s * 2 + 1] - out[s * 2]) * curve![o + 1]);
+      sample[o + 1] = metres![o + 1];
     }
   };
   const sampleSlots = new Map<number, [number, number]>();
-  if (patch && sampleStroke) {
+  if (patch) {
     const T = patch.lineTable, base = patch.backBase, sb = patch.strokeBase;
     for (let r = 0; r * 4 + 1 < T.length; r++) {
       const first = T[r * 4], c = T[r * 4 + 1];
@@ -237,7 +237,7 @@ export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Fl
         projectSlot(first, c, sb ? sb[r] ?? 0 : 0);
       }
     }
-  } else if (sampleStroke) {
+  } else {
     for (let u = 0; u < spans.length; u += 3) projectSlot(spans[u], spans[u + 1], spans[u + 2]);
   }
   if (patch?.out) patch.out.cache = { table, seg: out, pick, sample, widthOf, sampleSlots, parsed: P, placed };

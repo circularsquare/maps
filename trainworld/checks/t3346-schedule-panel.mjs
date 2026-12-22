@@ -8,10 +8,10 @@
 //   node trainworld/checks/t3346-schedule-panel.mjs [url] [shots dir]   (about two minutes; default localhost:6180)
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { GAME_NAVIGATION, ARTIFACTS, REAL_SAVE, GL, launchChrome, collectErrors, importSave, buildLine } from './lib.mjs';
+import { GAME_NAVIGATION, SHOTS, REAL_SAVE, GL, launchChrome, collectErrors, importSave, dismissLoadDialogs, buildLine } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6180/';
-const OUT = process.argv[3] ?? ARTIFACTS;
+const OUT = process.argv[3] ?? SHOTS;
 await mkdir(OUT, { recursive: true });
 let fail = 0;
 // T-3469: where the timetable's columns stand against the chart's time axis, in the page. Each column
@@ -53,7 +53,7 @@ try {
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await importSave(page, await readFile(REAL_SAVE));
   await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 4, undefined, { timeout: 120000 });
-  await page.waitForTimeout(4000);
+  await dismissLoadDialogs(page);
   await page.evaluate(async () => {
     let prof = null;
     try { prof = await import('/src/map/profiles.ts'); } catch {}
@@ -192,7 +192,9 @@ try {
       const w = tw.world.value, a = w.save.lines.find((l) => l.num === num);
       const nodes = a.stops.slice(0, 3).map((id) => w.save.stations.find((s) => s.id === id)?.num ?? Number(id));
       const r2 = await tw.client.edit({ op: 'addLine', stops: nodes, name: 'Short', colour: '#e07a1f' });
-      if (r2?.line !== undefined) await tw.client.edit({ op: 'setTrainCount', line: r2.line, trains: [6, 4, 2] });
+      if (!r2.ok) throw Error(JSON.stringify(r2.issues));
+      await tw.client.edit({ op: 'constructAll' });
+      await tw.client.edit({ op: 'setTrainCount', line: r2.line, trains: [6, 4, 2] });
       await new Promise((d) => setTimeout(d, 2500));
       const b = tw.world.value.save.lines.find((l) => l.num === r2?.line);
       return b ? { a: a.id, b: b.id, len: 0 } : null;
@@ -203,7 +205,7 @@ try {
   if (pick.pair) {
     const g = await S(async ({ w, tw }, pair) => {
       const ls = tw.world.value.save.lines, a = ls.find((l) => l.id === pair.a), b = ls.find((l) => l.id === pair.b);
-      await w.edit({ op: 'lineGroup', lines: [a.num, b.num], group: 'new' });
+      await w.edit({ op: 'groupMembers', lines: [a.num, b.num], groups: [], group: 'new', parent: 0 });
       await new Promise((r) => setTimeout(r, 1500));
       const gl = tw.world.value.save.lines.find((l) => l.id === pair.a);
       return { group: gl.group ?? null, a: a.name, b: b.name };
