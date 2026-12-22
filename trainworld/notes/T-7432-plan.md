@@ -1,5 +1,12 @@
 # T-7432 plan: stops at a question for Anita
 
+**Approved by Anita, 12-22: "ok lets build". These lines win over the text below (orchestrator)**
+- R33's new wording, exactly: "A touched line is routed again, and Auto stops at a new platform choose again; a new station or platform lays needed crossovers, which a built line uses once constructed." No other rule row changes.
+- When: at the edit that makes a platform built (Construct, or a platform placed already built), for running lines with an Auto stop at that station. Not when only the track is built, not at load, not for lines that only pass through. Platforms the player picked and track directions stay.
+- T-7404 has landed (21eebf061) with `built_up` in world/impact.rs. Re-read `op_info`, `affected_lines` and `rederive_ops` on master first. These lines get a `Why` of their own; the 1 s test gets no second condition.
+- New cases go inside existing tests R33 already names where they fit, since it has five; otherwise replace one it covers.
+- Left out: the loose track between two passing loops (T-7434), platforms added by themselves beside new track, and old saves at load.
+
 **Don't start the build yet.** The rules as written say the line stays on its old track, so changing that is her call. Read-only: nothing was built or run, and points marked (check) come from reading alone. I have no Write tool here, so this plan exists only in this reply. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
 
 Ask Anita: A player has a running line on one track, adds a second track beside it, gives the stations platforms on it, and constructs everything. Today the trains keep using the old track in both directions until the player removes and re-adds a stop. Should the game do that step for them: when a new platform is built, stops the player never set choose their platform again? I'd say yes. Tracks keep their directions, and platforms the player picked stay.
