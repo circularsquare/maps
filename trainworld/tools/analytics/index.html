@@ -43,6 +43,11 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 td { padding: 3px 0; border-bottom: 1px solid var(--line); }
 td:last-child { text-align: right; color: var(--dim); }
 .bar:hover rect:last-of-type { opacity: .8; }
+#versionwrap { overflow-x: auto; margin-bottom: 6px; }
+#versions { white-space: nowrap; }
+#versions th { font-size: 13px; font-weight: 600; color: var(--dim); }
+#versions th, #versions td { padding: 3px 0 3px 16px; text-align: right; }
+#versions td:first-child, #versions tr:first-child > :first-child { padding-left: 0; text-align: left; }
 
 .toggles { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 10px; }
 .seg { display: inline-flex; border: 1px solid var(--line); }
@@ -83,6 +88,10 @@ footer { margin-top: 36px; color: var(--faint); font-size: 12px; }
   </div>
   <div id="chartwrap"><svg id="chart" viewBox="0 0 820 300" role="img" aria-label="Browsers, new browsers and accounts per UTC day"></svg><div id="tip"></div></div>
   <div class="sub" id="chartnote"></div>
+
+  <h2>Players by version (UTC)</h2>
+  <div id="versionwrap"><table id="versions"></table></div>
+  <div class="sub" id="versionsNote"></div>
 
   <h2>Hours played per day (UTC)</h2>
   <div id="dayHours"></div>
@@ -457,6 +466,34 @@ function renderChart(list) {
   $("chartnote").textContent = `${n} ${n === 1 ? "day" : "days"} from ${list[0].day}. Days before 2026-11-07 have no browser counts. Accounts are the signed-in accounts that played that day.` + (hasAcc ? "" : " Accounts: not deployed yet.");
 }
 
+// ---- players and plays per version family, newest day first
+const SHARE_VERSION = "v0.5";
+let BUILDS = null; // build stamp to release name, as the feedback inbox keeps it
+// Live and beta stamps interleave, so a nearby release is no guide to an unlisted stamp.
+const family = (stamp) => /^v\d+\.\d+/.exec(BUILDS[stamp])?.[0] || "other";
+function renderVersions(data) {
+  if (!BUILDS) { $("versions").innerHTML = ""; $("versionsNote").textContent = "Could not load the list of versions."; return; }
+  const sumBy = (counts) => {
+    const by = {};
+    for (const [stamp, n] of Object.entries(counts)) by[family(stamp)] = (by[family(stamp)] || 0) + n;
+    return by;
+  };
+  const rows = data.days.slice(-14).reverse().map((d) => {
+    const players = sumBy(d.buildBrowsers), sum = Object.values(players).reduce((a, b) => a + b, 0);
+    // A browser with a known build is counted at least once, so a low sum means the server missed versions that day.
+    return { d, plays: sumBy(d.builds), players: sum > 0 && sum >= 0.9 * d.browsers ? players : null, sum };
+  });
+  const versions = [...new Set(rows.flatMap((r) => Object.keys(r.plays)))].sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
+  $("versions").innerHTML =
+    `<tr><th rowspan="2">Day</th><th rowspan="2">All players</th>${versions.map((v) => `<th colspan="2">${v}</th>`).join("")}<th rowspan="2">${SHARE_VERSION} share</th></tr>` +
+    `<tr>${versions.map(() => "<th>Players</th><th>Plays</th>").join("")}</tr>` +
+    rows.map(({ d, plays, players, sum }) => `<tr><td>${d.day}</td><td>${fmt(d.browsers)}</td>` +
+      versions.map((v) => `<td>${players ? fmt(players[v] || 0) : ""}</td><td>${fmt(plays[v] || 0)}</td>`).join("") +
+      `<td>${players ? Math.round((100 * (players[SHARE_VERSION] || 0)) / sum) + "%" : ""}</td></tr>`).join("");
+  $("versionsNote").textContent = "A player on two builds in one day counts once for each." +
+    (rows.some((r) => !r.players) ? " Players are blank on days when the server didn't record everyone's version." : "");
+}
+
 // ---- columns: hours played per day, and minutes played per 15 minutes (a 14-day series or an average day)
 function renderColumns(id, vals, unit, labelAt, tipAt, color, h, every, overlay) {
   const w = 820, m = { l: 52, r: 12, t: 22, b: 28 };
@@ -609,8 +646,10 @@ async function load() {
     if (r.status === 404) { showUnlock("The stats are off on this server (no admin key set)."); return; }
     if (!r.ok) throw new Error("HTTP " + r.status);
     const data = await r.json();
+    // read again each time, so a release published while the page is open gets its name
+    BUILDS = await fetch("../twfeedback/builds.json", { cache: "no-store" }).then((b) => b.json()).then((b) => b.builds).catch(() => BUILDS);
     $("err").textContent = "";
-    lastData = data; renderNow(data); renderCities(data); renderPlayed(data); renderLangs(data); renderCrashes(data); renderPlaytime(data); renderDayHours(data); renderQuarters(data);
+    lastData = data; renderNow(data); renderCities(data); renderPlayed(data); renderLangs(data); renderCrashes(data); renderPlaytime(data); renderDayHours(data); renderQuarters(data); renderVersions(data);
     if (JSON.stringify(data.days) !== JSON.stringify(days)) { days = data.days; renderChart(days); }
     $("upd").textContent = "Updated " + new Date().toISOString().slice(11, 19) + " UTC.";
   } catch (e) {
