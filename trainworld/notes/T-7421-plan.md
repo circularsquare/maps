@@ -1,5 +1,7 @@
 # T-7421 plan: the redraw's line widths, the other pictures and the full timing
 
+**Call made at landing, 12-22 06:05 (orchestrator):** in the overlap test, a crossing counts as one only where the two lines are half a slot clear of each other on both sides of it, and settled lines never count as crossing. It tightens the test, so two lines lying on each other can't pass as a crossing. The bar is 0.75 px with no length allowance; only the two Woodside pairs, within 50 m of that spot, are let through (T-7375's list). Timed 12-22: 52.5% of today's time on New York, 84.6% on Asia.
+
 **Calls made mid-build, 12-22 03:30-04:50 (orchestrator, to t7421):**
 - A place counts as agreeing, so a bundle may be cut there, only if both looks also have the lines in the same order.
 - Memory: the first set of frees only, not the different shape (one layout at a time), which pulls against T-7399.
