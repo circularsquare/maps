@@ -61,6 +61,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7201 [P3] {L:world-tooling} Landmarks the attractions list misses
   - Context: A player in Japan asked for Tottori Sand Dunes and Amanohashidate. Nature counts only for a few scenic classes; dunes, sandbars, gorges, waterfalls and caves are missed. Bangkok's Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missed the same way: their Wikidata classes reach no counted kind.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules.
+- T-7456 [P2] {L:world-tooling} The corridor file is remade while a server holds it
+  - Context: tools/corridor_file.mjs renames a .part file over app/src/game/market-corridors.bin. Windows refuses that while a test server has the file open, so six world runs on 12-22 ended failed with their solves fine. Her 12-22: "yeah we can have script overwrite". About 15 min.
+  - Goal: When the rename is refused, the script writes over the file in place and the run ends clean.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, batch 4 next
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), the Levant and Yemen (63M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
@@ -704,7 +707,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
   - Other: Review of T-7443, answer 4: artifacts/trainworld/review/t7443-T-7443-code-written-20261222091027003060-neon.md. vias.rs via_hits
-- T-7455 [P1] {L:track-rework} Five lines in 0.4 saves stop after loading
+- T-7455 [P1] {L:track-rework} Five lines in 0.4 saves stop after loading (taking, 2026-12-22, agent t7455)
   - Context: 25 public 0.4 saves on 6e86bb2fd: of about 4,480 lines that ran in 0.5.0.5, five stop (C02 L445, C06 L376, C13 L60, C15 L101, C16 L27), two of them new since 12-21. C13 also loses 214 m of track and C16 98 m. notes/T-7363.md has the places.
   - Goal: Those saves load with every line that ran in 0.5.0.5 still running and no track lost, or each exception is explained
   - Other: T-7363 is the survey

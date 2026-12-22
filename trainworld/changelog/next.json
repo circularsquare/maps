@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c991",
+      "text": "changed how many long trips people take: more over 300 km (23% more in the US, 36% more in Japan and Britain, 14% more in France), and fewer between 25 and 300 km outside Europe",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6732",
+      "by": "world data orch 0",
+      "at": "2026-12-22T17:33:49Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": false,
+      "note": "shipped in 0.5.0.4 and missed there; T-6732 (long-trip rate is one smooth curve, levels per country fitted to travel surveys)"
+    },
+    {
       "id": "c990",
       "text": "Trips are calculated faster on saves with many bus lines",
       "edited": null,
