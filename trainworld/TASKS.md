@@ -178,11 +178,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. The compiler then refuses a build that forgets one, and ten hand-copied rules get one owner. Neon, about 75 min.
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
   - Other: Plan: notes/T-7343-plan.md
-- T-7397 [P1] {L:edit-speed} {goal:P1} The game stays fast after an hour of play (taking, 2026-12-21, agent t7397)
+- T-7397 [P1] {L:edit-speed} {goal:P1} The game stays fast after an hour of play
   - Context: Her 12-21: 'people seem to be having issue with lag after abt an hour of playing'. Measured: over 75 minutes on a big beta save the page keeps 1 GB more memory and its freezes double. Three places keep old data after each edit, in 0.5.0.5 too: finished trip calculations, the click grids, the attraction and airport marks.
   - Goal: Frame time, edit time and memory after 75 minutes of play stay close to the first ten
   - Other: notes/T-7397.md
-- T-7414 [P1] {L:edit-speed} {after:T-7397} {goal:P1} Beta 0.5.0.6 with the lag and money fixes
+- T-7414 [P1] {L:edit-speed} {after:T-7397} {goal:P1} Beta 0.5.0.6 with the lag and money fixes (taking, 2026-12-21, agent t7414)
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
@@ -468,10 +468,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
   - Context: After T-7183's two landings, 3 drawn-gap places remain on her held saves (unpacked), all line 0 on pieces 520/518 (days 77, 99, 121; 2.71 px each): a single row meeting a pair stroke, not pair to pair (T-7188's report). Cause not yet found.
   - Goal: Those 3 places draw the line meeting its pair stroke at one point.
-- T-7408 [P1] {L:map-look} Shared lines draw as spikes on some Android phones (taking, 2026-12-21, agent t7408base)
-  - Context: 0.5 beta report 12-21, Adreno 650 phone: lines sharing track draw as dense spikes, lone lines are clean. Likely the packed line data or big shader struct added since 0.4.7.4, both still on master; not provable here. The PC report's spikes were another fault, fixed on master by T-7254.
-  - Goal: No line is drawn with spikes or rays, on phones or PCs
-  - Other: notes/T-7408-diagnosis.md; pictures artifacts/trainworld/feedback/1797880459-4a815cdb-1.webp, -2.webp
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network

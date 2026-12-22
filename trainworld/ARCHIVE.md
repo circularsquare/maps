@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7408 [P1] {L:map-look} Shared lines draw as spikes on some Android phones (2026-12-21): Attempted fix, cause unproven: per-piece stroke numbers are plain floats and the 33-value struct is gone. Pictures match the old code's on this PC but for grey station fills that also vary by themselves. A player's phone has to confirm it. Close check (Neon): done.
 - T-7407 [P1] {L:money} Money jumps by billions after a new intercity line (2026-12-21): Fare extras, base extras, crush load and the day lean keep the share of riders an edit's local result leaves (marketWindow.ts); other kinds of day scale by the same parts. On the Asia save a line's Saturday income holds at 474M instead of dropping to 400M until the full result; a test case on master turned 4,000 dollars into 393 million. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7133 [P3] {L:map-look} A tiny segment's round cap can draw a sideways spike (2026-12-21): Fixed by T-7254: a line's sideways shift is no longer carried on past the end of a very short segment. Found by T-7408's diagnosis and its plan, by reading.
 - T-6977 [P3] {L:track-rework} Very low speed limits can lose a turnback crossover (2026-12-21): No player can reach it: a track's speed limit can't be set under 40 km/h, and the loss starts under about 27. Found while folding the crossover rules (T-7396), confirmed by its review.

@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c967",
+      "text": "Attempted fix for lines on shared track drawing as spikes on some Android phones.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7408",
+      "by": "t7408",
+      "at": "2026-12-22T02:45:49Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
       "id": "c966",
       "text": "Fixed money jumping by huge amounts on weekends and holidays after changing an intercity line.",
       "edited": null,
