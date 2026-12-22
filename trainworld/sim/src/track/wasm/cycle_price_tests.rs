@@ -67,7 +67,7 @@ fn t6348_reversal_at_own_stop_out_of_order() {
     // stands for no stop, which costs it the braking and starting of P-Q and N-P.
     let running: f64 = paths.iter().flatten().map(|&e| net.entry_time(e)).sum();
     let price = net.cycle_cost(&cr, &paths).unwrap();
-    let half_shunt = net.shunt_m(cr.runs[0]) / 2.0;
+    let half_shunt = net.shunt_m(&cr.runs) / 2.0;
     let n_p = &north[north.iter().position(|&e| net.path_nodes(e).1 == n).unwrap() + 1..];
     let lost: f64 = [&south[..], n_p].into_iter().map(|leg| {
         let (mut m, mut limits) = (0.0, vec![]);

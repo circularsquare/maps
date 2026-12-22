@@ -1360,7 +1360,7 @@ impl Network {
     /// How far `c`'s unbounded cycle search reaches on existing track (T-7199). Loops search lap 0 only in each mode
     /// `c.lap` allows, keeping the deeper failure; either closing gives `Reach::Closes`.
     pub fn route_reach(&self, c: &CycleRuns) -> Option<Reach> {
-        let e = self.shunt_m(c.runs[0]);
+        let e = self.shunt_m(&c.runs);
         let starts = self.cycle_starts(*c.runs[0].first()?);
         HopBounds::with(self, |bounds| {
             let mut probe = |cr: &CycleRuns, circle: bool| -> Option<(usize, Reach)> {
@@ -1487,8 +1487,8 @@ impl Network {
         #[cfg(test)]
         crate::track::scans::note(crate::track::scans::Scan::RouteCycle);
         let base = cands.as_deref().cloned();
-        // (every lap shunts as far in as the line does: from its forward stops, as the line check and timing)
-        let e = self.shunt_m(c.runs[0]);
+        // (worked out before `lap` splits the runs: each lap alone would give its own)
+        let e = self.shunt_m(&c.runs);
         let (prop, disabled) = HopBounds::with(self, |bounds| {
             if !(c.one_way || stops_closed(c.runs[0])) {
                 self.search_one(c, false, &[], &[], base, cap, e, ub, cut, bounds)
@@ -1511,7 +1511,6 @@ impl Network {
                     let [r0, _] = l0.cycle.runs;
                     let [r1, _] = l1.cycle.runs;
                     let p = Proposal {
-                        shunt_m: e,
                         cycle: Cycle { runs: [r0, r1],
                             #[cfg(test)]
                             entries: [l0.cycle.entries[0].clone(), l1.cycle.entries[0].clone()],
@@ -1646,7 +1645,7 @@ impl Network {
                 }
             }
         }
-        Some((Proposal { shunt_m: e, cycle: Cycle { runs, #[cfg(test)] entries, cost_s: f.cost, past: f.past, capped: pass.capped }, laid: f.laid }, cands.map(|o| o.disabled).unwrap_or_default()))
+        Some((Proposal { cycle: Cycle { runs, #[cfg(test)] entries, cost_s: f.cost, past: f.past, capped: pass.capped }, laid: f.laid }, cands.map(|o| o.disabled).unwrap_or_default()))
     }
 
     /// Live line `l`'s own stop nodes run by run (`run_stop_nodes`).
@@ -1676,9 +1675,8 @@ impl Network {
             if stubs.is_empty() && !path.iter().any(|&p| cut(p).is_some()) {
                 continue;
             }
-            // (every lap shunts as far in as the search's: from run 0's stops)
             let spans = if path.windows(2).any(|w| self.turns_back(w[0], w[1])) {
-                self.shunt_spans(self.shunt_m(run_stops[0]), run_stops[r], path)
+                self.shunt_spans(self.shunt_m(&run_stops), run_stops[r], path)
             } else {
                 vec![]
             };
@@ -1771,7 +1769,7 @@ impl Network {
         if runs[0].is_empty() {
             return None;
         }
-        let e = self.shunt_m(c.runs[0]);
+        let e = self.shunt_m(&c.runs);
         if c.one_way || stops_closed(c.runs[0]) {
             return Some(
                 (0..2)

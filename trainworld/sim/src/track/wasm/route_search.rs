@@ -329,7 +329,8 @@ pub(super) fn stop_spread(net: &Network, d: &LineData, rules: StopRules) -> f64 
 /// The nodes where `d`'s path turns back, in order (T-797): a shunt's its switch (T-5543), where it leaves the
 /// line's way.
 pub(super) fn turn_nodes(net: &Network, d: &LineData) -> Vec<u32> {
-    let (own, path, e) = (crate::track::net::run_stop_nodes(d), &d.path, net.shunt_m(&d.stops));
+    let (own, path) = (crate::track::net::run_stop_nodes(d), &d.path);
+    let e = net.shunt_m(&own);
     net.path_reversals(path)
         .into_iter()
         .map(|k| match net.reversal(e, &own[0], path, k) {

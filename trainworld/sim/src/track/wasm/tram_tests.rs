@@ -499,7 +499,7 @@ fn t7231_a_blueprint_station_leaves_running_lines_alone() {
         let (mut a, l, spur) = her_r3_running_branch();
         let len0 = a.line_plan_info(l)[0];
         let rt0 = a.w.svc.lines[l as usize].round_trip[0];
-        let shunt_m = a.w.net.shunt_m(a.w.net.line_stops(l));
+        let shunt_m = a.w.net.shunt_m(&a.w.net.line_run_stops(l));
         let x = if inside { 2000.0 - shunt_m * 0.5 } else { 2000.0 - shunt_m - 120.0 };
         let e = scenes::piece_near(&a, x, 0.0);
         assert_eq!(a.add_station_as(3, e, x, 0.0, PLATFORM_MIN, "Bp".into(), stations::TEMPLATE_SINGLE, 0, x, -10.0), 0, "{tag}: {}", a.issues());

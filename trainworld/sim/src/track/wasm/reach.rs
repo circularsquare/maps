@@ -8,7 +8,7 @@ impl Network {
     // Initial exits are not entries. Returning to the start must still pay for the loop.
     fn reach_from(&self, starts: [PathEntry; 2], bounds: [f64; 2], tram: bool) -> Vec<[f64; 4]> {
         let mut dist = vec![[f64::INFINITY; 4]; self.d_slots()];
-        let shunt_m = self.shunt_m(&[]);
+        let shunt_m = self.shunt_m(&[&[] as &[u32]; 2]);
         let far = FarTurn { shunt_m, tram, mirror: &[] };
         let mut cache: HashMap<PathEntry, StepCache> = HashMap::new();
         for (seed, start) in starts.into_iter().enumerate() {

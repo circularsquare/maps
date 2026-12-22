@@ -129,7 +129,7 @@ fn her_r3_reverse_right_past_a_switch() {
     let stops = net.line_stops(l_east);
     assert!(net.shunt_at(stops, path, k) && net.free_turn(stops, path, k), "a shunt, needing no stop");
     let ls = a.w.svc.lines[l_east as usize].clone();
-    let e = net.shunt_m(net.line_stops(l_east));
+    let e = net.shunt_m(&net.line_run_stops(l_east));
     let run = &ls.runs[0];
     let at = run.shunts.first().map(|&k| k as usize).expect("the run reverses in a shunt");
     assert!((run.seg_len(at - 1) - e).abs() < 1e-6 && (run.seg_len(at) - e).abs() < 1e-6, "both legs run E = {e} m");
@@ -212,7 +212,7 @@ fn her_t5348_turn_past_crossover() {
             );
         }
         assert_eq!(singles(a).len(), drawn.len() + extra_singles, "{label}: no new crossover laid");
-        let e = net.shunt_m(net.line_stops(l));
+        let e = net.shunt_m(&net.line_run_stops(l));
         let ls = a.w.svc.lines[l as usize].clone();
         for r in 0..2 {
             let revs = net.path_reversals(&paths[r]);
@@ -404,7 +404,7 @@ fn her_t5348_shunt_through_plain_joint() {
         for &s in &drawn {
             assert!(used.contains(&s), "{label}: drawn crossover {s} used");
         }
-        let e = net.shunt_m(net.line_stops(l));
+        let e = net.shunt_m(&net.line_run_stops(l));
         let ls = a.w.svc.lines[l as usize].clone();
         for r in 0..2 {
             let revs = net.path_reversals(&paths[r]);

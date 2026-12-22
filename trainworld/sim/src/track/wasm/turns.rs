@@ -376,7 +376,7 @@ impl TrackApi {
                     let (start, facing, cap, turn) = if c.past_stop() {
                         let first = &cy.cycle.runs[0];
                         mirror = if i >= first.len() && crate::track::runs::stops_closed(runs.runs[0]) { net.mirror_of(first) } else { vec![] };
-                        let turn = FarTurn { shunt_m: cy.shunt_m, tram: runs.tram, mirror: &mirror };
+                        let turn = FarTurn { shunt_m: net.shunt_m(&runs.runs), tram: runs.tram, mirror: &mirror };
                         (self.far_start(&need), false, None, Some(turn))
                     } else {
                         let half = shared.then(|| net.entry_d(p).map(|d| net.d_window(d))).flatten().map(|(w0, w1, _)| (w1 - w0 - BRANCH_CLEAR - 2.0) * 0.5);
@@ -496,7 +496,7 @@ impl TrackApi {
                 back.entry((path_edge(q), path_part(q), 1 - path_dir(q))).or_insert_with(Vec::new).push(q);
             }
             let mut pieces = Vec::new();
-            let far = FarTurn { shunt_m: net.shunt_m(runs.runs[0]), tram: runs.tram, mirror: &[] };
+            let far = FarTurn { shunt_m: net.shunt_m(&runs.runs), tram: runs.tram, mirror: &[] };
             for (side, shunt) in [(end.past, Some(far)), (end.approach, None)] {
                 let mut distance = -end.reach;
                 for i in 0..side.len() {

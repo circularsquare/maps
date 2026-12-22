@@ -1457,7 +1457,7 @@ fn a_line_reversing_at_a_mid_stop_runs() {
     w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     let path = w.net.line_path(l).to_vec();
     let stops = w.net.line_stops(l).to_vec();
-    assert_eq!(w.net.shunts(w.net.shunt_m(&stops), &stops, &path).len(), 1, "{path:?}");
+    assert_eq!(w.net.shunts(w.net.shunt_m(&w.net.line_run_stops(l)), &stops, &path).len(), 1, "{path:?}");
     assert!(w.net.path_reversals(&path).iter().all(|&k| w.net.shunt_at(&stops, &path, k)), "{path:?}");
 }
 

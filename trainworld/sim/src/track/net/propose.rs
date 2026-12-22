@@ -101,7 +101,6 @@ impl Candidates {
 pub struct Proposal {
     pub cycle: Cycle,
     pub laid: Vec<Candidate>,
-    pub shunt_m: f64,
 }
 
 /// The candidates a cycle crossing `uses` (in order) lays, and what it costs over what a pass charged it: each laid

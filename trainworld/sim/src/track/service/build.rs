@@ -143,7 +143,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         return Some((run, false));
     }
     let served_nodes = visits.nodes(net, &psegs);
-    let shunt_m = net.shunt_m(net.line_stops(l));
+    let shunt_m = net.shunt_m(&c.runs);
     let shunt_spans = net.shunt_spans(shunt_m, &served_nodes, &psegs);
     let shunts: Vec<usize> = shunt_spans.iter().map(|&(k, _)| k).collect();
     run.shunts = shunts.iter().map(|&k| k as u32).collect();

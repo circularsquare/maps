@@ -88,11 +88,13 @@ impl Network {
         (min_plat / CAR_LEN).floor().max(1.0) as u32
     }
 
-    /// How far in from its switch a train of a line calling at `stops` reverses in a shunt (E), m: the longest train
-    /// its platforms take, with `BARE_END_CLEAR_M` clear of the switch behind it and again ahead of it. The line's own
-    /// stops alone, so the router, the check and timing agree whatever cars it runs, and no edit reads other lines.
-    pub fn shunt_m(&self, stops: &[u32]) -> f64 {
-        self.cars_fit(stops.iter().copied()) as f64 * CAR_LEN + 2.0 * BARE_END_CLEAR_M
+    /// How far in from its switch a train of a line reverses in a shunt (E), m: the longest train the platforms of both
+    /// `runs`' own stops (`run_stop_nodes`) take, with `BARE_END_CLEAR_M` clear of the switch behind it and again ahead of
+    /// it. The router, the check, timing and drawing all pass both runs, whichever run or lap they look at, so they agree
+    /// whatever cars the line runs. The trains fit in it, except on an exact line whose way back alone uses a shorter
+    /// stand-in platform: `rail_line` leaves that platform out of the train's length.
+    pub fn shunt_m(&self, runs: &[impl AsRef<[u32]>; 2]) -> f64 {
+        self.cars_fit(runs.iter().flat_map(|run| run.as_ref()).copied()) as f64 * CAR_LEN + 2.0 * BARE_END_CLEAR_M
     }
 
     pub(super) fn shunt_track(&self, from: u32, e: u32) -> bool {
@@ -510,8 +512,9 @@ impl Network {
     /// Per entry of the `path` of line `l`'s run `r`, the window of its piece it runs over (`path_window`),
     /// each shunt's reversal legs cut to their remaining stretch past intervening joints and switches.
     pub fn line_windows(&self, l: u32, r: usize, path: &[PathEntry]) -> Vec<Option<(f64, f64)>> {
-        let e = self.shunt_m(self.line_stops(l));
-        let sh: Vec<(usize, f64)> = self.each_shunt(e, &self.line_run_stops(l)[r], path).map(|(k, _, rem)| (k, rem)).collect();
+        let own = self.line_run_stops(l);
+        let e = self.shunt_m(&own);
+        let sh: Vec<(usize, f64)> = self.each_shunt(e, &own[r], path).map(|(k, _, rem)| (k, rem)).collect();
         path.iter()
             .enumerate()
             .map(|(i, &p)| {

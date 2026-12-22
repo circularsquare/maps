@@ -158,8 +158,7 @@ fn t6390_a_line_turns_back_past_the_platform() {
     add_line(&mut a, 0, stations[0], stations[2]);
     assert!(!a.line_broken(0) && a.runs_join(0), "the line turns back at B");
     let net = &a.w.net;
-    let stops = net.line_stops(0);
-    let run = net.shunt_m(stops);
+    let run = net.shunt_m(&net.line_run_stops(0));
     let xs = singles_in(&a, 3000.0, 3500.0);
     assert_eq!(xs.len(), 1, "crossover centres {:?}", singles(&a).iter().map(|&s| mid_x(&a, s)).collect::<Vec<_>>());
     let x = xs[0] as usize;
@@ -331,7 +330,7 @@ fn t6671_a_turnback_past_the_platform_steps_past_a_crossover() {
     add_line(&mut a, 0, stations[0], stations[2]);
     assert!(!a.line_broken(0) && a.runs_join(0), "the line turns back at B past the manual crossover");
     let net = &a.w.net;
-    let run = net.shunt_m(net.line_stops(0));
+    let run = net.shunt_m(&net.line_run_stops(0));
     let xs: Vec<u32> = singles_in(&a, 3000.0, 3500.0).into_iter().filter(|&s| s != manual).collect();
     assert_eq!(xs.len(), 1, "crossover centres {:?}", singles(&a).iter().map(|&s| mid_x(&a, s)).collect::<Vec<_>>());
     let x = xs[0];
@@ -367,7 +366,7 @@ fn t6671_node_station_turns_back_past_the_platform() {
     add_line(&mut a, 0, start, b_node);
     assert!(!a.line_broken(0) && a.runs_join(0), "the line turns back past node station B");
     let net = &a.w.net;
-    let run = net.shunt_m(net.line_stops(0));
+    let run = net.shunt_m(&net.line_run_stops(0));
     let xs = singles_in(&a, 3000.0, 3500.0);
     assert_eq!(xs.len(), 1, "crossover centres {:?}", singles(&a).iter().map(|&s| mid_x(&a, s)).collect::<Vec<_>>());
     let x = xs[0] as usize;
@@ -1310,7 +1309,7 @@ fn t7359_shunt_before_an_unbuilt_station() {
     let net = &a.w.net;
     assert!(!net.cycle_past(&input.runs(), &cy.runs), "the shunt never reaches U");
     let back = &cy.runs[1];
-    let e = net.shunt_m(&[w, es]);
+    let e = net.shunt_m(&input.runs);
     let &[(k, m)] = net.shunt_spans(e, &[es, w], back).as_slice() else { panic!("run 1 turns past E in one shunt") };
     assert_eq!(net.path_nodes(back[k - 1]).1, u, "the shunt's leg ends at U");
     assert!(net.stub_move_past(back[k - m - 1], back[k - m]), "a walk past U offers the way in too");
@@ -1359,12 +1358,47 @@ fn t7435_a_run_shunts_onto_a_piece_ending_at_a_stop_it_skips() {
         assert_eq!(net.line_run_stops(l), runs.map(<[u32]>::to_vec), "line {l}");
         let r = l as usize ^ 1;
         let path = a.stored_paths(l)[r];
-        let shunts = net.shunts(net.shunt_m(&rows), &skips, path);
+        let shunts = net.shunts(net.shunt_m(&net.line_run_stops(l)), &skips, path);
         let k = shunts.into_iter().find(|&k| net.path_nodes(path[k - 1]).1 == m).unwrap_or_else(|| panic!("line {l} shunts towards M: {path:?}"));
         let (from, to) = net.line_windows(l, r, path)[k].expect("a window");
         assert!(to - from < net.edge_len[path_edge(path[k]) as usize] - 1.0, "line {l} is drawn turning short of M");
         assert!(net.stop_places(l, r as u8, &skips, path).is_some(), "line {l}'s stops are found on its path");
     }
+    t7438_only_the_way_back_stops_at_the_shortest_platform();
+}
+
+/// A line W - M - E whose 80 m platform at M is on the westbound track alone. Past E its trains turn 120 m beyond the
+/// crossover, which is 150 m before a joint, whether or not a station stands on the track beyond.
+fn t7438_only_the_way_back_stops_at_the_shortest_platform() {
+    let turned = [true, false].map(|station_beyond| {
+        let mut a = jointed_double(&[0.0, 4320.0, 6000.0], &[]);
+        let mut stop = |x: f64, len: u16, template: u8, count: u8, y: f64| {
+            let e = edge_at(&a, x);
+            assert_eq!(a.add_station_as(3, e, x, 0.0, len, format!("S{x}"), template, count, x, y), 0, "{x}: {}", a.issues());
+            a.last_stations()[0]
+        };
+        let [w, es] = [2100.0, 3900.0].map(|x| stop(x, 200, scenes::TEMPLATE_SIDE, 2, 0.0));
+        let m = stop(3000.0, 80, scenes::TEMPLATE_SINGLE, 1, 2.0);
+        if station_beyond {
+            stop(5600.0, 200, scenes::TEMPLATE_SIDE, 2, 0.0);
+        }
+        draw_xo(&mut a, 1940.0, 2.0, 1830.0, -2.0);
+        draw_xo(&mut a, 4060.0, -2.0, 4170.0, 2.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let refused = a.set_line_with_trains(0, &[w, m, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()) != 0;
+        if refused || a.line_broken(0) || !a.w.svc.lines[0].running {
+            return None;
+        }
+        let net = &a.w.net;
+        assert_eq!(net.line_run_stops(0), [vec![w, es], vec![es, m, w]], "premise: only the way back stops at M");
+        let back = net.back_path(0).unwrap();
+        let &[k] = net.path_reversals(&back).as_slice() else { panic!("the way back turns once: {back:?}") };
+        let (x, _) = a.w.svc.position(net, 0, 1, a.w.svc.lines[0].runs[1].node_s[k]);
+        let drawn = net.line_windows(0, 1, &back)[k - 1].unwrap().1 + net.node_x[net.edge_a[path_edge(back[k - 1]) as usize] as usize];
+        let searched = net.route_cycle(&CycleInput::line(net, 0, View::Planned).unwrap().runs()).unwrap().cost_s;
+        Some([x, drawn, searched - route_secs(&a, 0)].map(f64::round))
+    });
+    assert_eq!(turned, [Some([4290.0, 4290.0, 0.0]); 2], "where trains turn, where that is drawn, and the search's cost over the stored route's");
 }
 
 /// R27: past W the track runs on to a dead end. A train turns a train length plus 40 m past the crossover there, however
@@ -1389,7 +1423,7 @@ fn t7443_a_train_turns_past_a_switch_before_a_dead_end() {
             let net = &a.w.net;
             assert!(!a.line_broken(0) && net.check_line(0).is_ok(), "{what}: {}", a.issues());
 
-            let e = net.shunt_m(&stops);
+            let e = net.shunt_m(&net.line_run_stops(0));
             let path = net.line_path(0);
             let &[k] = net.path_reversals(path).as_slice() else { panic!("{what}: run 0 turns once, {path:?}") };
             let run = &a.w.svc.lines[0].runs[0];

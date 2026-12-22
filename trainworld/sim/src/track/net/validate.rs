@@ -653,8 +653,8 @@ impl Network {
         }
         let fwd = crate::track::runs::run_nodes(runs, stops, 0);
         let tram = self.stops_tram(stops) || self.stops_tram(&fwd) || back.is_some_and(|k| self.stops_tram(&k.stops));
-        let e = self.shunt_m(stops);
         let own = super::cycle::stop_nodes_of(runs, once);
+        let e = self.shunt_m(&own);
         let (nodes, at) = self.check_run(l, &fwd, &own[0], path, rules, tram, e)?;
         // T-4772 (b4): a loop arrives at its first stop on the platform it leaves from, where two or more serve that way
         if stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
@@ -957,7 +957,7 @@ impl Network {
             let Some(&(k, _)) = run.iter().find(|(_, t)| *t == Turn::RunEnd) else { continue };
             let path = paths[r];
             // Shunt legs retrace one track. Only the distance to the switch counts.
-            let span = match self.reversal(self.shunt_m(c.runs[0]), c.runs[r], path, k) {
+            let span = match self.reversal(self.shunt_m(&c.runs), c.runs[r], path, k) {
                 Reversal::Shunt { span, .. } => span,
                 _ => 0,
             };
