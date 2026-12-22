@@ -1748,7 +1748,6 @@ pub mod conns;
 mod corridor;
 pub use corridor::{Run, Through, Win};
 mod xo_room;
-pub(crate) use xo_room::free_between;
 mod steps;
 pub(in crate::track) use steps::{ShuntRule, StepCache, StepKind, StepRules};
 mod cycle;

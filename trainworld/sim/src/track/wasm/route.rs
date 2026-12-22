@@ -300,7 +300,7 @@ impl TrackApi {
             if (geom::height_at(net.edge_vert(e), sc) - level.m()).abs() >= LEVEL_H - 1e-6 {
                 return false;
             }
-            if !super::crossovers::busy_spans(net, e, None, false).iter().any(|&(a, b)| sf >= a && sf <= b) {
+            if !net.busy_spans(e, None, Fit::Normal, false).iter().any(|&(a, b)| sf >= a && sf <= b) {
                 return false;
             }
             let (cx, cy, th) = geom::pos_at(net.edge_pieces(e), sc);
@@ -439,7 +439,7 @@ impl TrackApi {
                         return Some(self.crossover_ops(&req));
                     }
                 }
-                if super::crossovers::busy_spans(net, e, None, false).iter().any(|&(a, b)| a < hi && lo < b) {
+                if net.busy_spans(e, None, Fit::Normal, false).iter().any(|&(a, b)| a < hi && lo < b) {
                     return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
                 }
                 let same_or_unpicked = match (from, to) {
@@ -630,7 +630,7 @@ impl TrackApi {
                 }
                 // Same track along the bundle: refuse if it overlaps a station platform or lies collinearly along the bundle.
                 for seg in &cand.segs {
-                    if super::crossovers::busy_spans(net, seg.edge, None, false).iter().any(|&(lo, hi)| lo < seg.s1 && seg.s0 < hi) {
+                    if net.busy_spans(seg.edge, None, Fit::Normal, false).iter().any(|&(lo, hi)| lo < seg.s1 && seg.s0 < hi) {
                         return Some(Err(Issue::CrossoverOnPlatform { edge: seg.edge }));
                     }
                 }
@@ -798,7 +798,7 @@ impl TrackApi {
                     }
                     let Some(target) = target else { continue };
                     for seg in &segs {
-                        if super::crossovers::busy_spans(net, seg.edge, None, false).iter().any(|&(lo, hi)| lo < seg.s1 && seg.s0 < hi) {
+                        if net.busy_spans(seg.edge, None, Fit::Normal, false).iter().any(|&(lo, hi)| lo < seg.s1 && seg.s0 < hi) {
                             return Some(Err(Issue::CrossoverOnPlatform { edge: seg.edge }));
                         }
                     }

@@ -3,11 +3,10 @@
 //! and on through X onto `b`. The train reverses `shunt_m` in from X, so `h` and its way back each run that far, not
 //! their whole part: the router, the line check, timing, capacity and every reader of a run's windows take it from here.
 
-use super::geom;
 use super::net::{entry, part_field, path_dir, path_edge, path_key, path_part, with_field, with_part, Network, PathEntry, View};
 use super::pair_walk::placement::{pair_on, Walk};
-use super::params::{BARE_END_CLEAR_M, CAR_LEN, S_LEAST_V};
-use super::throat::{min_radius_s_len, THROAT_MAX_M};
+use super::params::{BARE_END_CLEAR_M, CAR_LEN};
+use super::throat::{Fit, THROAT_MAX_M};
 
 pub(in crate::track) const WALK_LEGS: usize = 16;
 
@@ -106,7 +105,7 @@ impl Network {
 
     /// Walk out from `(edge, start_s, fwd, slots)` up to `THROAT_MAX_M` along `walk`, invoking `visit` on each
     /// visited piece (plain or crossover host) until `visit` returns `Take` or `Stop`, `THROAT_MAX_M` is passed,
-    /// a cycle is hit, or `walk.step` ends. Both proposer (`far_cand`) and placer (`spot_on_side_ex`) use this walk.
+    /// a cycle is hit, or `walk.step` ends. Both proposer (`far_cand`) and placer (`spot_on_side`) use this walk.
     pub(in crate::track) fn walk_turnback_side<T>(
         &self,
         mut edge: u32,
@@ -154,7 +153,7 @@ impl Network {
         &self,
         mid_e: u32,
         slots: [usize; 2],
-        aggressive: bool,
+        fit: Fit,
         from_hi: Option<bool>,
     ) -> Option<((u32, usize, [usize; 2]), (u32, usize, [usize; 2]))> {
         if !self.is_crossover_host(mid_e) {
@@ -174,12 +173,7 @@ impl Network {
         let d01 = (self.track_off_at(mid_e, k1, len_mid) - self.track_off_at(mid_e, k0, 0.0)).abs();
         let d10 = (self.track_off_at(mid_e, k1, 0.0) - self.track_off_at(mid_e, k0, len_mid)).abs();
         let d = d01.max(d10);
-        let least = if aggressive {
-            min_radius_s_len(d, self.edge_kind[mid_e as usize].spec().min_radius)
-        } else {
-            geom::s_len(d, S_LEAST_V.min(self.v_cap(mid_e)))
-        };
-        if len_mid < least - 1e-6 {
+        if len_mid < fit.least_len(d, self.edge_kind[mid_e as usize].spec().min_radius) - 1e-6 {
             return None;
         }
         let (oa, oaw, oas) = pair_on(self, mid_e, 0, slots)?;

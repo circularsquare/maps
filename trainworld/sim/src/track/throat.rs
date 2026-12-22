@@ -2,9 +2,10 @@
 //! to their station's `ResKind::Terminus` rather than a track section.
 
 use super::derived::DEntry;
+use super::geom;
 use super::loops;
 use super::net::{Network, SPLIT_ROOM};
-use super::params::TrackKind;
+use super::params::{TrackKind, S_LEAST_V};
 
 /// Minimum S-curve crossover length (m) for lateral track spacing `d` and track kind's minimum curve radius `r_min`.
 pub(crate) fn min_radius_s_len(d: f64, r_min: f64) -> f64 {
@@ -14,8 +15,57 @@ pub(crate) fn min_radius_s_len(d: f64, r_min: f64) -> f64 {
 /// Standard platform clearance for turnouts and crossovers (m).
 pub(crate) const PLAT_TURNOUT_CLEAR: f64 = 5.0;
 
-/// Aggressive turnback platform clearance (m), just above `check_station` / `check_anchor`'s 1.0 m validator floor.
-pub(crate) const AGGRESSIVE_PLAT_CLEAR: f64 = 1.5;
+/// Tight crossover platform clearance (m), just above `check_station` / `check_anchor`'s 1.0 m validator floor.
+const TIGHT_PLAT_CLEAR: f64 = 1.5;
+
+/// Non-station node/flat-crossing clearance for auto crossovers, m.
+pub(crate) const BRANCH_CLEAR: f64 = 20.0;
+
+/// How tight a crossover may be. Every clearance and length that depends on it is answered here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fit {
+    Normal,
+    Tight,
+}
+
+impl Fit {
+    /// The order the placer tries them in.
+    pub(crate) const ORDER: [Fit; 2] = [Fit::Normal, Fit::Tight];
+
+    /// Clearance (m) from a platform on the crossover's own tracks, the widest this fit keeps from any platform.
+    pub(crate) fn own_plat_clear(self) -> f64 {
+        match self {
+            Fit::Normal => PLAT_TURNOUT_CLEAR,
+            Fit::Tight => TIGHT_PLAT_CLEAR,
+        }
+    }
+
+    /// Clearance (m) from a platform on the crossover's `own` tracks, or else on other tracks of its piece; None where
+    /// it may pass.
+    pub(crate) fn plat_clear(self, own: bool) -> Option<f64> {
+        match self {
+            _ if own => Some(self.own_plat_clear()),
+            Fit::Normal => Some(1.0),
+            Fit::Tight => None,
+        }
+    }
+
+    /// Clearance (m) from a piece end or blueprint node.
+    pub(crate) fn node_clear(self) -> f64 {
+        match self {
+            Fit::Normal => BRANCH_CLEAR,
+            Fit::Tight => SPLIT_ROOM,
+        }
+    }
+
+    /// Shortest S (m) moving a track `gap` m sideways on track with minimum curve radius `r_min`.
+    pub(crate) fn least_len(self, gap: f64, r_min: f64) -> f64 {
+        match self {
+            Fit::Normal => geom::s_len(gap, S_LEAST_V),
+            Fit::Tight => min_radius_s_len(gap, r_min),
+        }
+    }
+}
 
 /// Widen the search beyond the 2 m snap of a planned split.
 pub(crate) const SNAP_SLACK_M: f64 = 2.5;
@@ -24,7 +74,7 @@ pub(crate) const SNAP_SLACK_M: f64 = 2.5;
 pub(crate) fn turn_run_out(net: &Network, e: u32, kind: TrackKind, tracks: u8) -> f64 {
     let d = net.edge_recs[e as usize].pitch_m() * f64::from(tracks - 1);
     // Whole metres keep the quoted span on the split grid without trimming turnback room.
-    (AGGRESSIVE_PLAT_CLEAR + min_radius_s_len(d, kind.spec().min_radius) + SPLIT_ROOM + SNAP_SLACK_M).ceil()
+    (TIGHT_PLAT_CLEAR + min_radius_s_len(d, kind.spec().min_radius) + SPLIT_ROOM + SNAP_SLACK_M).ceil()
 }
 
 /// The longest stretch of 2+ track between a crossover and a stub end that is terminal throat, m (T-5049). Also where

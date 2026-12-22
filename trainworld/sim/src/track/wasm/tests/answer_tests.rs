@@ -304,7 +304,7 @@ fn t6565_blueprint_crossover_reads_as_its_split_twin() {
     let (mut a, _) = line_and_blueprint();
     let (mut twin, _) = line_and_blueprint();
     let e = edge_under(&a, 2000.0, 0.0);
-    let plan = twin.plan_crossover(e, [2000.0, 2150.0], [0, 1], 3, false).unwrap();
+    let plan = twin.plan_crossover(e, [2000.0, 2150.0], [0, 1], 3, false, Fit::Normal).unwrap();
     let (xo_t, n_t) = (plan.single, [plan.ends[0].0, plan.ends[1].0]);
     assert_eq!(twin.run_answered(Op::Batch(plan.ops)), 0, "{}", twin.issues());
     twin.settle_owed();
@@ -382,11 +382,11 @@ fn t6565_blueprint_crossover_reads_as_its_split_twin() {
     let (mut b, _) = line_and_blueprint();
     let (mut b_twin, _) = line_and_blueprint();
     let eb = edge_under(&b, 2000.0, 0.0);
-    let p1 = b_twin.plan_crossover(eb, [1500.0, 1650.0], [0, 1], 3, false).unwrap();
+    let p1 = b_twin.plan_crossover(eb, [1500.0, 1650.0], [0, 1], 3, false, Fit::Normal).unwrap();
     assert_eq!(b_twin.run_answered(Op::Batch(p1.ops)), 0, "{}", b_twin.issues());
     let eb2 = edge_under(&b_twin, 3000.0, 0.0);
     let s_off = b_twin.w.net.project(eb2, 3000.0, 0.0).0;
-    let p2 = b_twin.plan_crossover(eb2, [s_off, s_off + 150.0], [1, 0], 3, false).unwrap();
+    let p2 = b_twin.plan_crossover(eb2, [s_off, s_off + 150.0], [1, 0], 3, false, Fit::Normal).unwrap();
     assert_eq!(b_twin.run_answered(Op::Batch(p2.ops)), 0, "{}", b_twin.issues());
 
     let (xo1, _) = draw_crossover(&mut b, eb, [1500.0, 1650.0], [0, 1]);
@@ -402,7 +402,7 @@ fn t6565_blueprint_crossover_reads_as_its_split_twin() {
     // 6. A split crossover whose middle piece gains a blueprint branch heading toward its far end stays recognized.
     let (mut c, _) = line_and_blueprint();
     let ec = edge_under(&c, 2000.0, 0.0);
-    let pc = c.plan_crossover(ec, [2000.0, 2150.0], [0, 1], 3, true).unwrap();
+    let pc = c.plan_crossover(ec, [2000.0, 2150.0], [0, 1], 3, true, Fit::Normal).unwrap();
     let xo_c = pc.single;
     assert_eq!(c.run_answered(Op::Batch(pc.ops)), 0, "{}", c.issues());
     c.settle_owed();
@@ -543,7 +543,7 @@ fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
     let (mut a, _) = line_and_blueprint();
     let (mut twin, _) = line_and_blueprint();
     let e = edge_under(&a, 2000.0, 0.0);
-    let plan = twin.plan_crossover(e, [2000.0, 2150.0], [0, 1], 3, false).unwrap();
+    let plan = twin.plan_crossover(e, [2000.0, 2150.0], [0, 1], 3, false, Fit::Normal).unwrap();
     assert_eq!(twin.run_answered(Op::Batch(plan.ops)), 0, "{}", twin.issues());
     twin.settle_owed();
 
@@ -559,15 +559,15 @@ fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
     let e_right = edge_at_s(&a, e, 2500.0, &twin);
     let right_len = twin.w.net.edge_len[e_right as usize];
 
-    let spot_a_l = a.spot_on_piece(e, (1000.0, 2200.0), [0, 1], true, None).expect("left spot on blueprint host");
-    let spot_t_l = twin.spot_on_piece(e_left, (1000.0, twin.w.net.edge_len[e_left as usize]), [0, 1], true, None).expect("left spot on twin");
+    let spot_a_l = a.spot_on_piece(e, (1000.0, 2200.0), [0, 1], true, None, None, None, Fit::Normal).expect("left spot on blueprint host");
+    let spot_t_l = twin.spot_on_piece(e_left, (1000.0, twin.w.net.edge_len[e_left as usize]), [0, 1], true, None, None, None, Fit::Normal).expect("left spot on twin");
     assert_same_ends(&a, world_ends(&a, e, spot_a_l), world_ends(&twin, e_left, spot_t_l), "beside blueprint xo (left)");
 
-    let spot_a_r = a.spot_on_piece(e, (2000.0, 3000.0), [0, 1], false, None).expect("right spot on blueprint host");
-    let spot_t_r = twin.spot_on_piece(e_right, (0.0, right_len.min(850.0)), [0, 1], false, None).expect("right spot on twin");
+    let spot_a_r = a.spot_on_piece(e, (2000.0, 3000.0), [0, 1], false, None, None, None, Fit::Normal).expect("right spot on blueprint host");
+    let spot_t_r = twin.spot_on_piece(e_right, (0.0, right_len.min(850.0)), [0, 1], false, None, None, None, Fit::Normal).expect("right spot on twin");
     assert_same_ends(&a, world_ends(&a, e, spot_a_r), world_ends(&twin, e_right, spot_t_r), "beside blueprint xo (right)");
 
-    assert!(a.spot_on_piece(e, (2000.0, 2150.0), [0, 1], false, None).is_none(), "no auto xo inside blueprint xo stretch");
+    assert!(a.spot_on_piece(e, (2000.0, 2150.0), [0, 1], false, None, None, None, Fit::Normal).is_none(), "no auto xo inside blueprint xo stretch");
     assert_eq!(a.w.net.xo_room(e, (2000.0, 2150.0), [0, 1]), 0.0, "aggressive xo_room inside blueprint xo stretch is 0");
     let room_a_l = a.w.net.xo_room(e, (1000.0, 2150.0), [0, 1]);
     let room_t_l = twin.w.net.xo_room(e_left, (1000.0, twin.w.net.edge_len[e_left as usize]), [0, 1]);
@@ -589,14 +589,14 @@ fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
 
     let b_left = edge_at_s(&b, eb, sb - 500.0, &b_twin);
     let b_right = edge_at_s(&b, eb, sb + 500.0, &b_twin);
-    assert!(b.spot_on_piece(eb, (sb - 35.0, sb + 35.0), [0, 1], false, None).is_none(), "no auto xo across blueprint branch node");
+    assert!(b.spot_on_piece(eb, (sb - 35.0, sb + 35.0), [0, 1], false, None, None, None, Fit::Normal).is_none(), "no auto xo across blueprint branch node");
 
-    let sb_a_l = b.spot_on_piece(eb, (sb - 1000.0, sb + 35.0), [0, 1], true, None).expect("left spot beside blueprint branch");
-    let sb_t_l = b_twin.spot_on_piece(b_left, (sb - 1000.0, b_twin.w.net.edge_len[b_left as usize]), [0, 1], true, None).expect("left spot beside real branch");
+    let sb_a_l = b.spot_on_piece(eb, (sb - 1000.0, sb + 35.0), [0, 1], true, None, None, None, Fit::Normal).expect("left spot beside blueprint branch");
+    let sb_t_l = b_twin.spot_on_piece(b_left, (sb - 1000.0, b_twin.w.net.edge_len[b_left as usize]), [0, 1], true, None, None, None, Fit::Normal).expect("left spot beside real branch");
     assert_same_ends(&b, world_ends(&b, eb, sb_a_l), world_ends(&b_twin, b_left, sb_t_l), "beside blueprint branch (left)");
 
-    let sb_a_r = b.spot_on_piece(eb, (sb - 35.0, sb + 1000.0), [0, 1], false, None).expect("right spot beside blueprint branch");
-    let sb_t_r = b_twin.spot_on_piece(b_right, (0.0, 1000.0), [0, 1], false, None).expect("right spot beside real branch");
+    let sb_a_r = b.spot_on_piece(eb, (sb - 35.0, sb + 1000.0), [0, 1], false, None, None, None, Fit::Normal).expect("right spot beside blueprint branch");
+    let sb_t_r = b_twin.spot_on_piece(b_right, (0.0, 1000.0), [0, 1], false, None, None, None, Fit::Normal).expect("right spot beside real branch");
     assert_same_ends(&b, world_ends(&b, eb, sb_a_r), world_ends(&b_twin, b_right, sb_t_r), "beside blueprint branch (right)");
 
     // 3. stretch_plan matches the split twin's middle piece vertices (straight and curved).
@@ -643,7 +643,7 @@ fn add_bp_and_twin_xo(a: &mut TrackApi, twin: &mut TrackApi, e_a: u32, span: [f6
     });
     let e_t = edge_under(twin, (pts[0].0 + pts[1].0) * 0.5, (pts[0].1 + pts[1].1) * 0.5);
     let clicks_t = pts.map(|(x, y)| twin.w.net.project(e_t, x, y).0);
-    let plan = twin.plan_crossover(e_t, clicks_t, slots, 3, false).unwrap();
+    let plan = twin.plan_crossover(e_t, clicks_t, slots, 3, false, Fit::Normal).unwrap();
     let xo_t = plan.single;
     assert_eq!(twin.run_answered(Op::Batch(plan.ops)), 0, "{}", twin.issues());
     twin.settle_owed();
@@ -743,10 +743,10 @@ fn t7326_line_planned_first_then_blueprint_scissors() {
     let (mut twin, _, _) = built_terminal_corridor(4000.0);
     // Lay West scissors first so the line can turn at West, then turn auto turnbacks off so East waits for drawn scissors.
     let e_w = edge_under(&a, 500.0, 0.0);
-    let plan_w = a.plan_crossover(e_w, [250.0, 400.0], [0, 1], 3, true).unwrap();
+    let plan_w = a.plan_crossover(e_w, [250.0, 400.0], [0, 1], 3, true, Fit::Normal).unwrap();
     assert_eq!(a.run_answered(Op::Batch(plan_w.ops)), 0, "{}", a.issues());
     let e_wt = edge_under(&twin, 500.0, 0.0);
-    let plan_wt = twin.plan_crossover(e_wt, [250.0, 400.0], [0, 1], 3, true).unwrap();
+    let plan_wt = twin.plan_crossover(e_wt, [250.0, 400.0], [0, 1], 3, true, Fit::Normal).unwrap();
     assert_eq!(twin.run_answered(Op::Batch(plan_wt.ops)), 0, "{}", twin.issues());
     let e_a = edge_under(&a, 3500.0, 0.0);
     a.settle_owed();
@@ -793,11 +793,11 @@ fn running_terminal_corridor() -> (TrackApi, u32) {
     a.settle_owed();
     let e = edge_under(&a, 4500.0, 0.0);
     // Built scissors inside THROAT_MAX_M (450 m of East at 6000): 5560..5610 and 5680..5730.
-    let p1 = a.plan_crossover(e, [2560.0, 2610.0], [0, 1], 3, true).unwrap();
+    let p1 = a.plan_crossover(e, [2560.0, 2610.0], [0, 1], 3, true, Fit::Normal).unwrap();
     assert_eq!(a.run_answered(Op::Batch(p1.ops)), 0, "{}", a.issues());
     let e2 = edge_under(&a, 5705.0, 0.0);
     let s2 = a.w.net.project(e2, 5680.0, 0.0).0;
-    let p2 = a.plan_crossover(e2, [s2, s2 + 50.0], [1, 0], 3, true).unwrap();
+    let p2 = a.plan_crossover(e2, [s2, s2 + 50.0], [1, 0], 3, true, Fit::Normal).unwrap();
     assert_eq!(a.run_answered(Op::Batch(p2.ops)), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[s0, s1], 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
@@ -1184,7 +1184,7 @@ fn t6565_drawn_crossover_on_running_line_owes_nothing() {
     assert!((hover_cost - click_cost).abs() < 1e-6, "hover cost {hover_cost} != click cost {click_cost} (R36)");
 
     // Split twin via plan_crossover (real splits).
-    let plan = twin.plan_crossover(e, clicks, [0, 1], 3, false).unwrap();
+    let plan = twin.plan_crossover(e, clicks, [0, 1], 3, false, Fit::Normal).unwrap();
     assert_eq!(twin.run_answered(Op::Batch(plan.ops)), 0, "{}", twin.issues());
     twin.settle_owed();
 
@@ -1261,11 +1261,11 @@ fn t6565_drawn_crossover_on_running_line_owes_nothing() {
     let (xo_w, _) = draw_crossover(&mut t_bp, e_bp, [400.0, 550.0], [0, 1]);
     let (xo_e, _) = draw_crossover(&mut t_bp, e_bp, [3450.0, 3600.0], [1, 0]);
     assert!(!t_bp.owes_trains());
-    let pw = t_tw.plan_crossover(e_tw, [400.0, 550.0], [0, 1], 3, false).unwrap();
+    let pw = t_tw.plan_crossover(e_tw, [400.0, 550.0], [0, 1], 3, false, Fit::Normal).unwrap();
     assert_eq!(t_tw.run_answered(Op::Batch(pw.ops)), 0, "{}", t_tw.issues());
     let e_tw_r = edge_under(&t_tw, 3500.0, 0.0);
     let s_e_tw = t_tw.w.net.project(e_tw_r, 3450.0, 0.0).0;
-    let pe = t_tw.plan_crossover(e_tw_r, [s_e_tw, s_e_tw + 150.0], [1, 0], 3, false).unwrap();
+    let pe = t_tw.plan_crossover(e_tw_r, [s_e_tw, s_e_tw + 150.0], [1, 0], 3, false, Fit::Normal).unwrap();
     assert_eq!(t_tw.run_answered(Op::Batch(pe.ops)), 0, "{}", t_tw.issues());
     t_tw.settle_owed();
 

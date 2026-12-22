@@ -1,6 +1,7 @@
 //! Manual crossover planning along a 1+ piece bundle chain (`TrackApi::plan_manual_crossover`).
 
 use super::*;
+use crate::track::throat::min_radius_s_len;
 
 /// One host segment along a manual crossover's bundle chain (`TrackApi::plan_manual_crossover`).
 #[derive(Clone, Copy, Debug)]
@@ -153,7 +154,7 @@ impl TrackApi {
         }
 
         // 1. Pre-snap platform overlap (`CrossoverOnPlatform` takes precedence over `SplitPoint`, T-5156 / T-5173).
-        let busy_per: Vec<Vec<(f64, f64)>> = req.segs.iter().map(|s| busy_spans(net, s.edge, Some(s.slots), false)).collect();
+        let busy_per: Vec<Vec<(f64, f64)>> = req.segs.iter().map(|s| net.busy_spans(s.edge, Some(s.slots), Fit::Normal, false)).collect();
         for (seg, busy) in req.segs.iter().zip(&busy_per) {
             if busy.iter().any(|&(a, b)| a < seg.s1 && seg.s0 < b) {
                 return Err(Issue::CrossoverOnPlatform { edge: seg.edge });

@@ -518,7 +518,7 @@ fn t6934_platform_filled_part_offers_no_through_crossover() {
     assert_eq!(a.line_stops(l), vec![st_a, st_c]);
 
     // Lengthen B to 400 m: room either side is 21 m (>= tight ~19.6 m, so the old gate passed it), while
-    // `xo_room` (minus `AGGRESSIVE_PLAT_CLEAR` at both ends) is 18 m (< `xo_least`).
+    // `xo_room` (minus `Fit::Tight`'s platform clearance at both ends) is 18 m (< `xo_least`).
     assert_eq!(a.set_station_props(st_b, 400, "B".into()), 0, "{}", a.issues());
     let e_mid = edge_under(&a, 344.0, 0.0);
     let tight = geom::s_len(TRACK_PITCH_M, geom::curve_speed(crate::track::params::MIN_RADIUS));

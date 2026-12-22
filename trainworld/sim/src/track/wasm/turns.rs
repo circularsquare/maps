@@ -13,6 +13,7 @@
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
 use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, PastStep, Proposal, TurnNeed, View};
+use crate::track::throat::BRANCH_CLEAR;
 
 /// Whether path piece `e` counts as a crossover for a line's cleanup (R1).
 fn path_crossover(net: &Network, e: u32) -> bool {
@@ -401,10 +402,10 @@ impl TrackApi {
         let turn = path_dir(p) != path_dir(q);
         // On the approach the platform is at the exit of p. Past it the platform is at the entrance.
         let near_hi = (path_dir(p) == 1) ^ (turn && shunt.is_none());
-        let spot = [false, true].into_iter().find_map(|agg| {
-            self.spot_on_piece_ex(e, (w0, w1), slots, near_hi, None, None, shunt, agg).map(|s| (s, agg))
+        let spot = Fit::ORDER.into_iter().find_map(|fit| {
+            self.spot_on_piece(e, (w0, w1), slots, near_hi, None, None, shunt, fit).map(|s| (s, fit))
         });
-        let Some(([lo, hi], agg)) = spot else { return false };
+        let Some(([lo, hi], fit)) = spot else { return false };
         #[cfg(test)]
         if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
             let xr = self.w.net.xo_room(e, (w0, w1), slots);
@@ -412,7 +413,7 @@ impl TrackApi {
             assert!(xr >= xl, "lay_on_part laid a spot failing xo_room ({xr}) >= xo_least ({xl}) on edge {e} slots {slots:?}");
         }
         let clicks = if path_dir(p) == 0 { [lo, hi] } else { [hi, lo] };
-        let Ok(plan) = self.plan_crossover_ex(e, clicks, slots, 3, built && net.edge_built[e as usize], agg) else { return false };
+        let Ok(plan) = self.plan_crossover(e, clicks, slots, 3, built && net.edge_built[e as usize], fit) else { return false };
         self.lay_plan(plan, [path_key(p), path_key(q)], turn, out)
     }
 
@@ -482,29 +483,29 @@ impl TrackApi {
         });
         if let Some((_, mid_e, mid_far_w, mid_slots)) = x_host {
             // (as tight as its mate, which may have been fitted down to `min_radius`)
-            if self.lay_alongside(mid_e, mid_slots, facing == (mid_far_w == 1), built, true, out) {
+            if self.lay_alongside(mid_e, mid_slots, facing == (mid_far_w == 1), built, Fit::Tight, out) {
                 return true;
             }
         }
         // Even a tight fit beside the platform takes precedence over a normal fit beyond a merge.
         let Some(spot) = walks.iter().find_map(|&walk| {
-            [false, true].into_iter().find_map(|agg| self.spot_on_side_ex(need.station, e, s, fwd, slots, cap, turn, agg, walk))
+            Fit::ORDER.into_iter().find_map(|fit| self.spot_on_side(need.station, e, s, fwd, slots, cap, turn, fit, walk))
         }) else {
             return !facing && turn.is_none() && !need.is_terminal && self.lay_past_split(need.station, e, s, fwd, slots, built, out);
         };
         if spot.parallel_host {
-            return self.lay_alongside(spot.edge, spot.slots, facing != spot.toward_hi, built, spot.aggressive, out);
+            return self.lay_alongside(spot.edge, spot.slots, facing != spot.toward_hi, built, spot.fit, out);
         }
         let keys = spot.slots.map(|x| self.w.net.edge_recs[spot.edge as usize].recs()[x].key);
         let xo_built = built && self.w.net.edge_built[spot.edge as usize];
         let [lo, hi] = spot.span;
         let clicks = if facing == spot.toward_hi { [lo, hi] } else { [hi, lo] };
-        let Ok(plan) = self.plan_crossover_ex(spot.edge, clicks, spot.slots, 3, xo_built, spot.aggressive) else { return false };
+        let Ok(plan) = self.plan_crossover(spot.edge, clicks, spot.slots, 3, xo_built, spot.fit) else { return false };
         self.lay_plan(plan, keys, true, out)
     }
 
     fn lay_past_split(&mut self, station: u32, e: u32, s: f64, fwd: bool, slots: [usize; 2], built: bool, out: &mut Laid) -> bool {
-        let Some(spot) = [false, true].into_iter().find_map(|agg| self.spot_past_split(station, e, s, fwd, slots, agg)) else {
+        let Some(spot) = Fit::ORDER.into_iter().find_map(|fit| self.spot_past_split(station, e, s, fwd, slots, fit)) else {
             return false;
         };
         let net = &self.w.net;
@@ -516,9 +517,9 @@ impl TrackApi {
 
     /// Lay a two-way crossover single between `slots` of existing crossover host `mid_e` on its two nodes
     /// (`plan_parallel_crossover`); false where it does not fit.
-    fn lay_alongside(&mut self, mid_e: u32, slots: [usize; 2], from_hi: bool, built: bool, aggressive: bool, out: &mut Laid) -> bool {
+    fn lay_alongside(&mut self, mid_e: u32, slots: [usize; 2], from_hi: bool, built: bool, fit: Fit, out: &mut Laid) -> bool {
         let xo_built = built && self.w.net.edge_built[mid_e as usize];
-        let Some((ops, edges, key)) = self.plan_parallel_crossover(mid_e, slots, from_hi, 3, xo_built, aggressive) else { return false };
+        let Some((ops, edges, key)) = self.plan_parallel_crossover(mid_e, slots, from_hi, 3, xo_built, fit) else { return false };
         match self.w.sketch(Op::Batch(ops.clone()), false) {
             Ok(inv) => {
                 out.sketched.push(inv);

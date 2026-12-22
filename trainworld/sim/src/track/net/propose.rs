@@ -198,6 +198,7 @@ impl<'a> Pass<'a> {
     fn far_cand(&self, p: PathEntry, t2: TrackId, off: &Candidates) -> Option<(Candidate, f64)> {
         use crate::track::pair_walk::placement::{pair_on, Walk};
         use crate::track::shunt::WalkAction;
+        use crate::track::throat::Fit;
         let net = self.net;
         let (n, e, dir) = (net.path_nodes(p).1, path_edge(p), path_dir(p));
         let recs = &net.edge_recs[e as usize];
@@ -212,7 +213,7 @@ impl<'a> Pass<'a> {
             let r = &net.edge_recs[st.edge as usize].recs();
             let (k1, k2) = (r[st.slots[0]].key, r[st.slots[1]].key);
             let (a_key, b_key) = if st.fwd { (k1, k2) } else { (k2, k1) };
-            let (window, obs) = net.turn_step_window(&st, n, true);
+            let (window, obs) = net.turn_step_window(&st, n, Fit::Tight);
             if !st.host {
                 let gap = st.slots[0].abs_diff(st.slots[1]) as f64 * TRACK_PITCH_M;
                 let tight = geom::s_len(gap, geom::curve_speed(net.edge_kind[st.edge as usize].spec().min_radius));
@@ -230,7 +231,7 @@ impl<'a> Pass<'a> {
                     }
                 }
             } else if host_cand.is_none()
-                && net.parallel_host_slot_free(st.edge, st.slots, true, Some(!st.fwd)).is_some()
+                && net.parallel_host_slot_free(st.edge, st.slots, Fit::Tight, Some(!st.fwd)).is_some()
             {
                 if let Some((o, which, pair)) = pair_on(net, st.edge, st.fwd as u32, st.slots) {
                     let start = if which == 0 { 0.0 } else { net.edge_len[o as usize] };

@@ -5,7 +5,7 @@
 use super::*;
 use crate::track::pair_walk::placement::{any_steps, pair_on, split_pair, Walk};
 use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
-use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, PLAT_TURNOUT_CLEAR, THROAT_MAX_M};
+use crate::track::throat::{Fit, THROAT_MAX_M};
 
 /// One stretch visited by `Network::throat_walk`: its path entry on `slots[0]` (carrying piece, direction, anchor part
 /// and blueprint-node span), its far node, and its tracked slot pair.
@@ -29,26 +29,6 @@ impl TurnRoom {
     pub(in crate::track) fn fits(self, facing: bool, terminal: bool) -> bool {
         self.walk || self.mate[!facing as usize] || (!facing && !terminal && self.split)
     }
-}
-
-/// Disjoint obstacle-free chainage intervals `(a, b)` in `[0, len]` outside `busy`.
-pub(crate) fn free_between(len: f64, mut busy: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
-    busy.retain(|&(a, b)| b > 0.0 && a < len && b > a);
-    busy.sort_by(|x, y| x.0.total_cmp(&y.0));
-    let mut out = vec![];
-    let mut cur = 0.0;
-    for (a, b) in busy {
-        let a = a.max(0.0);
-        let b = b.min(len);
-        if a > cur + 1e-6 {
-            out.push((cur, a));
-        }
-        cur = cur.max(b);
-    }
-    if len > cur + 1e-6 {
-        out.push((cur, len));
-    }
-    out
 }
 
 impl Network {
@@ -117,7 +97,7 @@ impl Network {
 
     /// Forbidden chainage spans on piece `e` from its blueprint nodes (`node_clear` on each side,
     /// matching real piece ends) and any blueprint crossover whose host stretch lies on `e`.
-    pub(crate) fn blueprint_busy_spans(&self, e: u32, node_clear: f64, out: &mut Vec<(f64, f64)>) {
+    fn blueprint_busy_spans(&self, e: u32, node_clear: f64, out: &mut Vec<(f64, f64)>) {
         let bps = self.edge_recs[e as usize].blueprint_nodes();
         if bps.is_empty() {
             return;
@@ -144,54 +124,78 @@ impl Network {
         }
     }
 
-    /// T-5208: tight forbidden chainage spans on piece `e` for aggressive crossover fitting: only own-track platforms
-    /// (+ `AGGRESSIVE_PLAT_CLEAR`), `SPLIT_ROOM` at non-station end nodes and blueprint nodes (when `with_split_ends`),
-    /// blueprint crossover stretches, and ramps. Flat crossings and other-track platform spans are allowed (split points
-    /// still obey `split_blocked_by_other_platform`).
-    pub(crate) fn busy_spans_aggressive(&self, e: u32, slots: Option<[usize; 2]>, with_split_ends: bool) -> Vec<(f64, f64)> {
+    /// Forbidden chainage spans on piece `e` for a `fit` crossover between `slots` (or any track when `None`): its own
+    /// tracks' platforms (T-5173), and, where the game picks the spot (`auto`), also other tracks' platforms, piece ends,
+    /// blueprint nodes and crossover stretches, ramps and flat crossings. A tight fit may pass other tracks' platforms
+    /// and flat crossings (T-5208); its split points still obey `split_blocked_by_other_platform`.
+    pub(crate) fn busy_spans(&self, e: u32, slots: Option<[usize; 2]>, fit: Fit, auto: bool) -> Vec<(f64, f64)> {
         let len = self.edge_len[e as usize];
+        let plat_clear = |own: bool| if own || auto { fit.plat_clear(own) } else { None };
         let mut busy = vec![];
         for w in 0..2u32 {
             let m = self.end_node(e, w);
             let clear = if self.platform_len(m) > 0 {
-                self.slots_hit_station(m, e, slots).then(|| self.platform_reach(m) + AGGRESSIVE_PLAT_CLEAR)
-            } else if with_split_ends {
-                Some(SPLIT_ROOM)
+                plat_clear(self.slots_hit_station(m, e, slots)).map(|c| self.platform_reach(m) + c)
             } else {
-                None
+                auto.then(|| fit.node_clear())
             };
             if let Some(c) = clear {
                 busy.push(if w == 0 { (0.0, c) } else { (len - c, len) });
             }
         }
-        for p in self.platforms_on(e, AGGRESSIVE_PLAT_CLEAR) {
-            if p.hits_slots(self, e, slots) {
-                let c = self.platform_reach(p.node) + AGGRESSIVE_PLAT_CLEAR;
+        for p in self.platforms_on(e, fit.own_plat_clear()) {
+            if let Some(margin) = plat_clear(p.hits_slots(self, e, slots)) {
+                let c = self.platform_reach(p.node) + margin;
                 busy.push((p.mid - c, p.mid + c));
             }
         }
-        if with_split_ends {
-            self.blueprint_busy_spans(e, SPLIT_ROOM, &mut busy);
-            for (a, b) in self.ramp_spans(e) {
-                busy.push((a - 2.0, b + 2.0));
+        if auto {
+            self.blueprint_busy_spans(e, fit.node_clear(), &mut busy);
+            busy.extend(self.ramp_spans(e).into_iter().map(|(a, b)| (a - 2.0, b + 2.0)));
+            if fit == Fit::Normal {
+                let c = fit.node_clear();
+                for x in self.crossings.iter().filter(|x| matches!(x.kind, CrossKind::Flat(_))) {
+                    busy.extend([(x.e1, x.s1), (x.e2, x.s2)].into_iter().filter(|&(q, _)| q == e).map(|(_, s)| (s - c, s + c)));
+                }
             }
         }
         busy
     }
 
-    /// Shortest S-curve crossover length (m) the placer's aggressive pass allows between `slots` on piece `e`.
+    /// Disjoint chainage intervals `(a, b)` on piece `e` where an auto-placed `fit` crossover between `slots` may sit.
+    pub(crate) fn free_spans(&self, e: u32, slots: [usize; 2], fit: Fit) -> Vec<(f64, f64)> {
+        let len = self.edge_len[e as usize];
+        let mut busy = self.busy_spans(e, Some(slots), fit, true);
+        busy.retain(|&(a, b)| b > 0.0 && a < len && b > a);
+        busy.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let mut out = vec![];
+        let mut cur = 0.0;
+        for (a, b) in busy {
+            let a = a.max(0.0);
+            let b = b.min(len);
+            if a > cur + 1e-6 {
+                out.push((cur, a));
+            }
+            cur = cur.max(b);
+        }
+        if len > cur + 1e-6 {
+            out.push((cur, len));
+        }
+        out
+    }
+
+    /// Shortest S-curve crossover length (m) a tight fit allows between `slots` on piece `e`.
     pub(crate) fn xo_least(&self, e: u32, slots: [usize; 2]) -> f64 {
         let recs = &self.edge_recs[e as usize];
         let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
         let (r0, r1) = (self.rail(e, k0), self.rail(e, k1));
         let base_d = (r1.own - r0.own).abs();
-        let r_min = self.edge_kind[e as usize].spec().min_radius;
-        min_radius_s_len(base_d, r_min)
+        Fit::Tight.least_len(base_d, self.edge_kind[e as usize].spec().min_radius)
     }
 
-    /// Longest stretch (m) inside `window` of piece `e` where the placer's aggressive pass may put a crossover between
-    /// `slots`: inside one aggressive free span (`busy_spans_aggressive`, split ends included) with both ends at
-    /// allowed split points (`split_blocked_by_other_platform`). Zero on a crossover host or invalid slot pair.
+    /// Longest stretch (m) inside `window` of piece `e` where the placer may put a tight crossover between `slots`: inside
+    /// one of its `free_spans` with both ends at allowed split points (`split_blocked_by_other_platform`). Zero on a
+    /// crossover host or invalid slot pair.
     pub(crate) fn xo_room(&self, e: u32, window: (f64, f64), slots: [usize; 2]) -> f64 {
         if !self.edge_ok(e) || self.is_crossover_host(e) {
             return 0.0;
@@ -205,13 +209,12 @@ impl Network {
         if w1 <= w0 {
             return 0.0;
         }
-        let free = free_between(len, self.busy_spans_aggressive(e, Some(slots), true));
         let mut by_lo = self.other_platform_split_spans(e, Some(slots));
         let mut by_hi = by_lo.clone();
         by_lo.sort_by(|x, y| x.0.total_cmp(&y.0));
         by_hi.sort_by(|x, y| y.1.total_cmp(&x.1));
         let mut best: f64 = 0.0;
-        for (fa, fb) in free {
+        for (fa, fb) in self.free_spans(e, slots, Fit::Tight) {
             let (mut lo, mut hi) = (fa.max(w0), fb.min(w1));
             if hi <= lo {
                 continue;
@@ -233,7 +236,7 @@ impl Network {
         best
     }
 
-    /// Whether `window` of piece `e` has aggressive crossover room (`xo_room >= xo_least`, non-empty) for `slots`.
+    /// Whether `window` of piece `e` has tight crossover room (`xo_room >= xo_least`, non-empty) for `slots`.
     /// Checks the window length before `xo_room` so short windows skip `platforms_on` and `ramp_spans`.
     pub(in crate::track) fn xo_fits(&self, e: u32, window: (f64, f64), slots: [usize; 2]) -> bool {
         if !self.edge_ok(e) || self.is_crossover_host(e) {
@@ -286,8 +289,7 @@ impl Network {
 
     /// Nearest anchor station (other than `skip`) on piece `e` ahead of `start_s` in direction `fwd`, returning the
     /// chainage bound (`mid - clear` if `fwd`, `mid + clear` if `!fwd`) where its platform clearance begins
-    /// (`AGGRESSIVE_PLAT_CLEAR` on own-track platforms only when `aggressive`; else `PLAT_TURNOUT_CLEAR` on own tracks
-    /// and `1.0` m on other tracks of the same piece).
+    /// (`fit.plat_clear`).
     pub(in crate::track) fn anchor_obstacle(
         &self,
         e: u32,
@@ -295,20 +297,15 @@ impl Network {
         fwd: bool,
         skip: u32,
         slots: Option<[usize; 2]>,
-        aggressive: bool,
+        fit: Fit,
         view: View,
     ) -> Option<f64> {
         let mut best: Option<f64> = None;
-        let max_margin = if aggressive { AGGRESSIVE_PLAT_CLEAR } else { PLAT_TURNOUT_CLEAR };
-        for p in self.platforms_on(e, max_margin) {
+        for p in self.platforms_on(e, fit.own_plat_clear()) {
             if p.node == skip || (!view.planned_stations && !self.station_built(p.node)) {
                 continue;
             }
-            let hits = p.hits_slots(self, e, slots);
-            if aggressive && !hits {
-                continue;
-            }
-            let margin = if hits { max_margin } else { 1.0 };
+            let Some(margin) = fit.plat_clear(p.hits_slots(self, e, slots)) else { continue };
             let clear = self.platform_reach(p.node) + margin;
             if fwd && p.mid + clear > start_s {
                 let b = (p.mid - clear).max(start_s);
@@ -438,7 +435,7 @@ impl Network {
             None => self.stretch(edge, start_s, 0, fwd, key, view),
         };
         let far_s = if fwd { st.step.hi } else { st.step.lo };
-        if self.anchor_obstacle(edge, start_s, fwd, station, Some(slots), false, view).is_some_and(|obs| {
+        if self.anchor_obstacle(edge, start_s, fwd, station, Some(slots), Fit::Normal, view).is_some_and(|obs| {
             self.host_at(st.far, edge).is_none() || if fwd { obs < far_s - 1e-6 } else { obs > far_s + 1e-6 }
         }) {
             return;
@@ -538,9 +535,9 @@ impl Network {
     }
 
     /// Chainage window and nearest anchor-station obstacle on `step.edge` ahead of `step.start_s` in `step.fwd`.
-    pub(in crate::track) fn turn_step_window(&self, step: &WalkStep, station: u32, aggressive: bool) -> ((f64, f64), Option<f64>) {
+    pub(in crate::track) fn turn_step_window(&self, step: &WalkStep, station: u32, fit: Fit) -> ((f64, f64), Option<f64>) {
         let len = self.edge_len[step.edge as usize];
-        let obs = self.anchor_obstacle(step.edge, step.start_s, step.fwd, station, Some(step.slots), aggressive, View::Planned);
+        let obs = self.anchor_obstacle(step.edge, step.start_s, step.fwd, station, Some(step.slots), fit, View::Planned);
         let window = if step.fwd { (step.start_s, obs.unwrap_or(len)) } else { (obs.unwrap_or(0.0), step.start_s) };
         (window, obs)
     }
@@ -579,12 +576,12 @@ impl Network {
         }
         let host = self.is_crossover_host(edge);
         let step = WalkStep { edge, start_s, fwd, slots, dist, host };
-        let (window, obs) = self.turn_step_window(&step, station, true);
+        let (window, obs) = self.turn_step_window(&step, station, Fit::Tight);
         if !host {
             if self.xo_fits(edge, window, slots) || self.bp_parallel_fits(edge, window, slots) {
                 return true;
             }
-        } else if self.parallel_host_slot_free(edge, slots, true, None).is_some()
+        } else if self.parallel_host_slot_free(edge, slots, Fit::Tight, None).is_some()
             && self.host_room(edge, fwd as u32, slots, None)
         {
             return true;
@@ -640,7 +637,7 @@ impl Network {
         let walk = self.turn_walk_fits(station, e, start_s, fwd, slots, 0.0, 0, &mut seen);
         let mut last: Option<WalkStep> = None;
         self.walk_turnback_side::<()>(e, start_s, fwd, slots, Walk::Throat, |st| {
-            if self.anchor_obstacle(st.edge, st.start_s, st.fwd, station, Some(st.slots), true, View::Planned).is_some() {
+            if self.anchor_obstacle(st.edge, st.start_s, st.fwd, station, Some(st.slots), Fit::Tight, View::Planned).is_some() {
                 last = None;
                 WalkAction::Stop
             } else {
