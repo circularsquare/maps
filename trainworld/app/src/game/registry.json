@@ -55124,7 +55124,7 @@
       ],
       "place": 1665,
       "country": "TW",
-      "localTrips": 28025226.0,
+      "localTrips": 27966483.0,
       "realm": "taiwan"
     },
     {
@@ -55150,7 +55150,7 @@
       ],
       "place": 1673,
       "country": "TW",
-      "localTrips": 216693.0,
+      "localTrips": 215992.0,
       "realm": "taiwan"
     },
     {
@@ -55176,7 +55176,7 @@
       ],
       "place": 1706,
       "country": "TW",
-      "localTrips": 124496.0,
+      "localTrips": 123942.0,
       "realm": "taiwan"
     },
     {
@@ -80564,7 +80564,7 @@
       ],
       "place": 5414,
       "country": "TW",
-      "localTrips": 2565496.0,
+      "localTrips": 2583427.0,
       "realm": "taiwan"
     },
     {
@@ -80590,7 +80590,7 @@
       ],
       "place": 5415,
       "country": "TW",
-      "localTrips": 1614414.0,
+      "localTrips": 1628003.0,
       "realm": "taiwan"
     },
     {
@@ -80616,7 +80616,7 @@
       ],
       "place": 5420,
       "country": "TW",
-      "localTrips": 1019979.0,
+      "localTrips": 1032956.0,
       "realm": "taiwan"
     },
     {
@@ -98451,7 +98451,7 @@
       "place": 7341,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 10570571.0
+      "localTrips": 10025117.0
     },
     {
       "id": "hmh",
@@ -98477,7 +98477,7 @@
       "place": 7342,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 3458914.0
+      "localTrips": 3103811.0
     },
     {
       "id": "chj",
@@ -98503,7 +98503,7 @@
       "place": 7343,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 3524585.0
+      "localTrips": 3176303.0
     },
     {
       "id": "phy",
@@ -98529,7 +98529,7 @@
       "place": 7344,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 2675660.0
+      "localTrips": 2231467.0
     },
     {
       "id": "sny",
@@ -98555,7 +98555,7 @@
       "place": 7345,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 3017758.0
+      "localTrips": 2604277.0
     },
     {
       "id": "sch",
@@ -98581,7 +98581,7 @@
       "place": 7346,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 2823716.0
+      "localTrips": 2430666.0
     },
     {
       "id": "tco",
@@ -98607,7 +98607,7 @@
       "place": 7347,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 2768988.0
+      "localTrips": 2311677.0
     },
     {
       "id": "hut",
@@ -98633,7 +98633,7 @@
       "place": 7348,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 2627912.0
+      "localTrips": 2181558.0
     },
     {
       "id": "sjc",
@@ -98659,7 +98659,7 @@
       "place": 7349,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 2614242.0
+      "localTrips": 2372338.0
     },
     {
       "id": "woa",
@@ -98685,7 +98685,7 @@
       "place": 7350,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 2873435.0
+      "localTrips": 2493740.0
     },
     {
       "id": "bja",
@@ -98763,7 +98763,7 @@
       "place": 7354,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 2177924.0
+      "localTrips": 1923308.0
     },
     {
       "id": "kgg",
@@ -98789,7 +98789,7 @@
       "place": 7355,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 2225297.0
+      "localTrips": 1953597.0
     },
     {
       "id": "hej",
@@ -98815,7 +98815,7 @@
       "place": 7356,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 2262899.0
+      "localTrips": 2015393.0
     },
     {
       "id": "key",
@@ -98841,7 +98841,7 @@
       "place": 7357,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 2410914.0
+      "localTrips": 2130097.0
     },
     {
       "id": "sms",
@@ -98867,7 +98867,7 @@
       "place": 7358,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1678136.0
+      "localTrips": 1348495.0
     },
     {
       "id": "kie",
@@ -98893,7 +98893,7 @@
       "place": 7359,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1933680.0
+      "localTrips": 1635874.0
     },
     {
       "id": "peh",
@@ -98919,7 +98919,7 @@
       "place": 7362,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1541708.0
+      "localTrips": 1288197.0
     },
     {
       "id": "fie",
@@ -98997,7 +98997,7 @@
       "place": 7366,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1457507.0
+      "localTrips": 1181799.0
     },
     {
       "id": "hoe",
@@ -99023,7 +99023,7 @@
       "place": 7367,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1461992.0
+      "localTrips": 1235004.0
     },
     {
       "id": "nmp",
@@ -99049,7 +99049,7 @@
       "place": 7371,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1262441.0
+      "localTrips": 1088604.0
     },
     {
       "id": "kyx",
@@ -99075,7 +99075,7 @@
       "place": 7373,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1016155.0
+      "localTrips": 889725.0
     },
     {
       "id": "avi",
@@ -99257,7 +99257,7 @@
       "place": 7381,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1508347.0
+      "localTrips": 1325243.0
     },
     {
       "id": "pyg",
@@ -99283,7 +99283,7 @@
       "place": 7382,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1390773.0
+      "localTrips": 1168927.0
     },
     {
       "id": "kja",
@@ -99309,7 +99309,7 @@
       "place": 7383,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1082626.0
+      "localTrips": 950039.0
     },
     {
       "id": "pyx",
@@ -99335,7 +99335,7 @@
       "place": 7384,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1176036.0
+      "localTrips": 910776.0
     },
     {
       "id": "srw",
@@ -99361,7 +99361,7 @@
       "place": 7385,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1412223.0
+      "localTrips": 1338972.0
     },
     {
       "id": "hwn",
@@ -99387,7 +99387,7 @@
       "place": 7386,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1086011.0
+      "localTrips": 982134.0
     },
     {
       "id": "ksc",
@@ -99413,7 +99413,7 @@
       "place": 7387,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 1194152.0
+      "localTrips": 1086626.0
     },
     {
       "id": "pyc",
@@ -99439,7 +99439,7 @@
       "place": 7388,
       "country": "KP",
       "realm": "north-korea",
-      "localTrips": 982343.0
+      "localTrips": 921365.0
     },
     {
       "id": "aen",
@@ -115173,7 +115173,7 @@
       ],
       "place": 8561,
       "country": "TW",
-      "localTrips": 1204503.0,
+      "localTrips": 1217164.0,
       "realm": "taiwan"
     },
     {
@@ -115199,7 +115199,7 @@
       ],
       "place": 8562,
       "country": "TW",
-      "localTrips": 2134376.0,
+      "localTrips": 2147887.0,
       "realm": "taiwan"
     },
     {
@@ -115224,7 +115224,7 @@
       ],
       "place": 8563,
       "country": "TW",
-      "localTrips": 11794720.0,
+      "localTrips": 11804617.0,
       "realm": "taiwan"
     },
     {
@@ -115249,7 +115249,7 @@
       ],
       "place": 8564,
       "country": "TW",
-      "localTrips": 9296003.0,
+      "localTrips": 9300223.0,
       "realm": "taiwan"
     },
     {
@@ -115274,7 +115274,7 @@
       ],
       "place": 8565,
       "country": "TW",
-      "localTrips": 4656869.0,
+      "localTrips": 4689506.0,
       "realm": "taiwan"
     },
     {
@@ -115300,7 +115300,7 @@
       ],
       "place": 8566,
       "country": "TW",
-      "localTrips": 1403230.0,
+      "localTrips": 1422425.0,
       "realm": "taiwan"
     },
     {
