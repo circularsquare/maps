@@ -8,7 +8,7 @@ Her words (12-21 ~20:50): "we should prob get this memory leak fix out asap tbh.
 14:00 on 12-22. Everything is built, checked and waiting by then; publishing waits for her yes. She agreed to the plan at 21:00: "hotfix seems good." 0.5.1 stays a few days later with everything on
 master (notes/plan-0.5.1.md).
 
-It is cut from 0.5.0.5's own commit (9433eb1f5), not from master: master has hundreds of commits since, meant for 0.5.1's full round of checks.
+It is cut from 51ade46f3, the last commit of 0.5.0.5's release branch, not from master: master has hundreds of commits since, meant for 0.5.1's full round of checks. (Until 12-21 22:20 this said 9433eb1f5: that is the merge back into master, which also holds four game changes 0.5.0.5 never shipped: 9baa2425d fare limit, ed6f60828, f5b13ffd9, 13661bb03. Found by T-7414's builder.)
 
 ## What goes in
 
@@ -23,7 +23,7 @@ Not in: T-7408 (Android spikes, unproven), T-7409, anything that changes a save'
 ## Before it is offered to her
 
 1. The fixes land on master with their reviews.
-2. A tree from 9433eb1f5 with the fixes carried over by an Opus builder, on 0.5.0.5's own data freeze (T-7414).
+2. A tree from 51ade46f3 with the fixes carried over by an Opus builder, on 0.5.0.5's own data freeze (T-7414).
 3. On that tree: typecheck, the TypeScript tests, `agent_cargo.py test --full` only if sim/ changed, held saves, smoke, one perf_bench on New York
    (bytes and memory against 0.5.0.5).
 4. The 75-minute session again on that build, on the same save, overnight: memory kept and freezes at 75 minutes against notes/T-7397.md.

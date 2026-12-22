@@ -4,7 +4,7 @@ Written by the orchestrator, 12-21 21:55. The update's scope, checks and what wa
 
 ## Simplest model
 
-**Invariant: 0.5.0.6 is 0.5.0.5 (`9433eb1f5`) plus the named fixes and nothing else.** Tree t7414 starts at that commit, never at master. It is not landed on
+**Invariant: 0.5.0.6 is 0.5.0.5 (`51ade46f3`, the last commit of its release branch) plus the named fixes and nothing else.** Tree t7414 starts at that commit, never at master. It is not landed on
 master with `finish`: master already holds every fix. It becomes the release branch the build is made from.
 
 ## Changes, one commit-sized group each, in this order
@@ -50,9 +50,10 @@ As in T-7397 and T-7407: no scan added. Derived state: none new.
 - `npm run test:ts --prefix trainworld/app` for marketWindow, demandWorkerQuery, solveGot and cellIndex (the last two after group 3)
 - One game run of about 5 minutes on New York: load, draw a line, undo, open a marks view and the today panel twice; no page error, figures shown.
 - `node trainworld/checks/gates.mjs --change fix`, for what applies to a tree cut from an older commit.
-- For the report: `git diff --stat 9433eb1f5`, and for each fix one line on where it differs from master's version and why.
+- For the report: `git diff --stat 51ade46f3`, and for each fix one line on where it differs from master's version and why.
 
-The orchestrator runs the rest: held saves, smoke, `perf_bench` on New York, and the 75-minute session at night.
+The money fix can't be seen in a worker's game: that code can't open today's market packs. It is looked at on the release build, made with freeze
+20261220-192931 (orchestrator, 12-21). The orchestrator runs the rest: held saves, smoke, `perf_bench` on New York, and the 75-minute session at night.
 
 ## Estimate
 
