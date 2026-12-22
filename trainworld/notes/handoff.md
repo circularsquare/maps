@@ -1,8 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session b13149fe-c953-4c30-be9b-717375da2bef, name trainworld orchestrator 15, account 1 (app), since 2026-12-22 15:24
-Previous: session 0f1b9f4b-25fe-4017-82d2-e69edf0c4763, name trainworld orchestrator 16, handed over 2026-12-22 15:24, finishing in-flight work (landing T-7465, an 8800 build, the T-7470 plan)
-Updated: 2026-12-22 15:24
+Updated: 2026-12-22 15:34
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14 while she is home).** **Goals: trainworld/GOALS.md.** Live: **beta 0.5.0.6 (published 12-22 15:20)**, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full, one always a simplification. Opus builds by default until 12-25, all at medium effort (docs/orchestrator.md "Current settings"). Never mention Claude usage to her. No new modes before 0.5.1. World data is its own orchestrator (world data orch 0).
@@ -15,7 +14,7 @@ Updated: 2026-12-22 15:24
 - **t7473** (T-7473, timetable on phones): the phone fix is done. The missing line is the check's own setup; fewer trains on both lines, one run, gates.
 - **t7453** (T-7453, Warsaw gaps): no gaps, but more hidden track and three overlaps. Its proposal: a line has one slot in a bundle unless another line runs between its two tracks. I agree: file it as its own task, count the lines it splits in New York and Warsaw before any drawing, stop if New York's grow much. Then T-7453, then T-7451.
 - **t7229**: kept for T-7471 (the cleanup). Others with no agent: t7437 (old parked build, can go), t7347, t6366 (hers), t5900, t6846 (world data's), t7336, round-bench.
-**4. Next starts:** net/cycle.rs one at a time: T-7438, T-7471, T-7339 (decisions in scratch/orchestrator/t7339-decisions.txt) then T-7352, T-7460, T-7447 (planned). T-7466 (planned and checked) once T-7465 has landed. T-7313 (landing 4 of notes/T-7237-plan.md; brief.py needs `--files`) and T-7457 are free since T-7462 landed. T-7469 and T-5906 are planned and checked; T-7470's plan was running at the wind-down (rerun `plan2.sh 7470` if notes/T-7470-plan.md is missing), after T-7473. Also T-7472, T-7474 (Helium), T-7416, T-7420, T-7445, T-7467. T-7350's last step: add new-york-2-0.4.save to the held saves.
+**4. Next starts:** net/cycle.rs one at a time: T-7438, T-7471, T-7339 (decisions in scratch/orchestrator/t7339-decisions.txt) then T-7352, T-7460, T-7447 (planned). T-7466 (planned and checked) once T-7465 has landed. T-7313 (landing 4 of notes/T-7237-plan.md; brief.py needs `--files`) and T-7457 are free since T-7462 landed. T-7469 and T-5906 are planned and checked; T-7470's plan was running at the wind-down (rerun `plan2.sh 7470` if notes/T-7470-plan.md is missing), after T-7473. T-7476 (82 nightly check failures): read notes/T-7476.md first, at least 29 come from landings changing the files mid-pass. Also T-7472, T-7474 (Helium), T-7416, T-7420, T-7445, T-7467. T-7350's last step: add new-york-2-0.4.save to the held saves.
 **5. To put to her:** the wording and extras in notes/T-5906-plan.md ("Not traveling", "Nobody takes this route at this time of day") and notes/T-7469-plan.md, once their check's fixes are in; T-7433's purpose filter just before its landing 2; the planned line picture. Pausing cities (T-7459) is measured after 0.5.1, with a figure for track alone, which she was promised. T-4242 (weekends) is on hold by her word.
 **6. The redraw's order** (told her): T-7427, T-7461, T-7433, T-7450 (hover 3 ms), T-7376 (needs a plan), T-7399 (measure how far one edit carries), T-7302 turns it on only with her yes. 0.5.1 waits for none of it. She worried it goes in circles; notes/T-7437-compare.md answers it.
 **7. Before 0.5.1** (notes/plan-0.5.1.md, the merged beta, in a few days): T-7363's survey of old saves rerun; a quiet night for speed: re-save New York and Tokyo by notes/T-6596-plan.md's steps, then master against v0.4.7.4 in one session (perf_bench on nyc, tokyo, belgrade, edit_bench on New York), which settles T-6260, T-6804, T-6805, T-6807, T-6596; the 75-minute session; one New York riders comparison after T-7443, T-7442, T-7462 and T-7465 (scratch/fdtrack/run1222e.sh, last hash 72ed61b80145207d); consider a wider set for `held-saves.mjs --landing`.
@@ -25,7 +24,7 @@ Updated: 2026-12-22 15:24
 **Unchecked:** "I6 off-track pairs [(30048, 30050)]" on asianita; "I5 parted rails, 4 places, Line 1a" on caracas-day-45; Vicar Lane grey wedge z16.4 Leeds.
 **Paused:** T-6838, T-6275 (NYC packs).
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Task ids:** next free after T-7475 (world data shares the range).
+**Task ids:** next free after T-7476 (world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
