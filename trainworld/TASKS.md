@@ -178,7 +178,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
-- T-7462 [P2] {L:edit-speed} {goal:P1} Weekend settling after an edit covers only its lines (taking, 2026-12-22, agent t7462)
+- T-7462 [P2] {L:edit-speed} {goal:P1} Weekend settling after an edit covers only its lines
   - Context: Landing 3b of the plan. After an edit the weekend settle still goes through every line of the save, and the lines an edit touches are found twice. A new weekend service also starts from the saved weekend pace for every line.
   - Goal: An edit's weekend work grows with the lines it reaches, not with the save
   - Other: Plan: notes/T-7237-plan.md
@@ -468,6 +468,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
+- T-7466 [P3] {L:fares} {after:T-7465} Profit estimates count trains finishing after service ends
+  - Context: The game charges for trains still running after their service ends (T-7463: 13 of 175 US$M a day on a ferry save). The edit note, line profits, the profit view and the leaderboard's profit don't, so they are a little high. Wants one rate per line from the sim that every figure reads.
+  - Goal: Every profit figure takes off the same running cost the game charges
+  - Other: notes/T-7464-check.md lists who computes it
 - T-4248 [P4] {L:track-drawing} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
@@ -775,10 +779,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7464 [P2] {L:code-health} Profit figures count port upkeep and late trains
-  - Context: Code health 12-22, findings 1, 2, 4 and 10. The edit note's profit and the profit sent to the leaderboard leave out port upkeep and trains finishing after service ends, so they are too high. A pasted clip that can't be read gets the wrong message. Six edit messages nothing sends, and a few small copies, go.
+- T-7464 [P2] {L:code-health} Profit figures count port upkeep
+  - Context: Code health 12-22, findings 1, 2, 4 and 10. The edit note's profit and the profit sent to the leaderboard leave out port upkeep, so they are too high. A pasted clip that can't be read gets the wrong message. Six edit messages nothing sends, and a few small copies, go.
   - Goal: Profit shown and sent matches what the game charges, and a bad clip says so
-  - Other: notes/code-health-2026-12-22-workers.md, round A. About 80 min, Opus
+  - Other: Plan: notes/T-7464-plan.md. About 80 min, Opus
 - T-7465 [P2] {L:code-health} {after:T-7464} An hour's fares are worked out once per line
   - Context: Code health 12-22, findings 3 and 5. The hour's fares and rides are worked out three ways, for the total, the regions and each line, so they can disagree for a moment. About ten money functions in the sim have no caller in the game.
   - Goal: Total, region and line money come from the same numbers, about 95 lines fewer
