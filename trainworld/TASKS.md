@@ -705,6 +705,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder, read in the code, not reproduced: a branch that lands under 5 m from a planned junction, but not on it, is refused as too close to the end of a piece of track. Near a built junction it slides clear. A very short piece of track can refuse a branch the same way.
   - Goal: Planned and built junctions act the same, and a branch near one is laid
   - Other: Refusal SplitPoint; notes/T-7222.md after it lands; start with one failing test
+- T-7412 [P3] {L:track-rework} {after:T-7409} The timetable can mix up trains leaving at once
+  - Context: From T-7409's plan, by reading: two places in the timetable find a train's next trip by its time alone, so when both directions of a loop leave together they can pick the wrong train. They limit how early a train can be moved, and space trains apart. May shift automatic departures, so it needs the New York comparison.
+  - Goal: Each train is spaced against its own next trip
+  - Other: notes/T-7409-plan.md, Follow-up
+- T-7413 [P3] {L:track-rework} {after:T-7409} Loop trains look empty at their first station
+  - Context: From T-7409's plan, by reading: riders stay on a loop train through its first station, but the train is drawn emptying and filling again there. Rider counts and money are right.
+  - Goal: A train on a loop keeps its riders on screen through the first station
+  - Other: notes/T-7409-plan.md, Not asked for
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
