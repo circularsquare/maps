@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c971",
+      "text": "0.4 saves: tracks no longer pinch together in the middle of stations where single track meets single or double track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7350",
+      "by": "t7350",
+      "at": "2026-12-22T04:02:32Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c970",
       "text": "on full shared track, lines set by headway and lines set by train count now both run less often by the same rule, instead of the train counts being cut",
       "edited": null,
