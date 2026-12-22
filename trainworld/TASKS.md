@@ -395,7 +395,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7203 [P2] {L:passing-tracks} On full shared track both kinds of line give way
   - Context: Her 12-19 (a-2026-12-19-71): 'we ca have them behave consistently and both run a little less often.' Today, where shared track is full, a headway line keeps its trains and a train count line is the one cut back (notes/count-vs-headway-2026-12-19-audit.md). After T-7202 stores end waits once. Moves figures: NYC diff at landing.
   - Goal: Where shared track is full, headway and train count lines both run a little less often, by the same rule.
-- T-7403 [P1] {L:passing-tracks} Locals move onto passing tracks built after them
+- T-7403 [P1] {L:passing-tracks} Locals move onto passing tracks built after them (taking, 2026-12-21, agent t7403)
   - Context: natteru's save, Discord 12-21: Line 20 keeps the inner platforms it got before its 24 stations had passing tracks, so expresses queue behind it (IC1 loses 76 min a round trip). With its automatic platforms picked again it uses the passing track at 23 of 24, and IC1 loses 4 min. Platforms the player picked stay. Opus.
   - Goal: A stopping line with no platform picked uses the passing track, whichever was built first, old saves included
   - Other: Diagnosis: notes/discord-2026-12-21.md A.3, A.5
@@ -685,10 +685,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7380 [P3] {L:track-rework} Switching the driving side keeps running lines on built track (taking, 2026-12-21, agent t7380)
   - Context: From T-7352's plan, by reading. Switching the driving side routes every line again over any track, so a running line beside a quicker blueprint bypass can come back on it and stop, and the switch can't be undone. Neon, about 35 min. How: section 10 of notes/T-7352-plan.md.
   - Goal: Switching the driving side never moves a running line onto track that isn't built while a built way exists
-- T-7381 [P1] {L:track-rework} 0.4 saves saved again in the beta keep running (taking, 2026-12-21, agent t7381)
-  - Context: A 0.4 save saved again in the beta still holds which side of the double each split single joined, but master only reads that up to level 41. So lines stop on master (7 in the Singapore save, 4 more skip stops) and free second track is added. Needed before 0.5.1. Neon, about 70 min.
-  - Goal: A 0.4 save that was saved in the beta opens in 0.5.1 with every line that ran in the beta still running
-  - Other: Plan: notes/T-7381-plan.md
 - T-7388 [P3] {L:track-rework} A double click carries on past a crossover
   - Context: Her 12-21: 'yes but doesnt matter that much'. A double click on track selects the stretch but stops at the first crossover. Needs a plan.
   - Goal: A double click selects the whole stretch of track, crossovers included
