@@ -230,7 +230,7 @@ export const trainNamesTest = { drop: typeof location !== "undefined" && new URL
 
 /** A train table's values: its sources, in packed sample (or point, or phase) order, `per` numbers a texel each. */
 export interface SlotSrc {
-  srcs: readonly (Float32Array | Int32Array | undefined)[];
+  srcs: readonly (Float32Array | Int32Array | Int16Array | undefined)[];
   per: readonly number[];
   /** T-4314: values keyed per row (`rowKey`), avoiding a flat packed copy across every row on edits */
   rowMap?: ReadonlyMap<number, Float32Array>;

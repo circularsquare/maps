@@ -59,16 +59,45 @@ export function placeAt(table: Int16Array, row: number, zoom: number): [number, 
   return [read(i * 2, 2), read(i * 2 + 1, 2), read(widths + i, 1)];
 }
 
+/** Whether a row neither moves nor narrows its line at any zoom. */
+export function placeRests(table: Int16Array, row: number) {
+  for (let i = row * PLACE_STRIDE, end = i + swapAt; i < end; i++) if (table[i]) return false;
+  return true;
+}
+
+const fixed = keys.flatMap((_, i) => relative(i) ? [] : [i]);
+const reaches = new WeakMap<ArrayBufferLike, { rows: number; most: number[] }>();
+/** The farthest any row of `table` moves its line at `zoom`, line widths. A buffer's rows are only ever added to, so
+ * each is read once. The swap keys differ from row to row, so all between two fixed keys count. */
+export function placeReach(table: Int16Array, zoom: number) {
+  let r = reaches.get(table.buffer);
+  if (!r) reaches.set(table.buffer, (r = { rows: 0, most: keys.map(() => 0) }));
+  for (const rows = table.length / PLACE_STRIDE; r.rows < rows; r.rows++) {
+    const base = r.rows * PLACE_STRIDE;
+    for (let k = 0; k < keys.length; k++) r.most[k] = Math.max(r.most[k], Math.hypot(table[base + 2 * k], table[base + 2 * k + 1]));
+  }
+  let i = 0;
+  while (i < fixed.length - 2 && zoom > keys[fixed[i + 1]]) i++;
+  return Math.max(...r.most.slice(fixed[i], fixed[i + 1] + 1)) / PLACE_SCALE;
+}
+
+// (the swap keys lie between the third key and the sixth, so only a zoom between those reads the row's swap zoom; a
+// move's two words share a texel, as `PLACE_STRIDE` is even)
 export const PLACE_GLSL = `
 uniform highp isampler2D u_line_places;
 uniform bool u_places;
 uniform float u_place_zoom;
-float placeWord(int i) {
+ivec4 placeTexel(int i) {
   int pixel = i / 4;
-  return float(texelFetch(u_line_places, ivec2(pixel % ${PLACE_TEXTURE_WIDTH}, pixel / ${PLACE_TEXTURE_WIDTH}), 0)[i % 4]) / ${PLACE_SCALE}.0;
+  return texelFetch(u_line_places, ivec2(pixel % ${PLACE_TEXTURE_WIDTH}, pixel / ${PLACE_TEXTURE_WIDTH}), 0);
+}
+float placeWord(int i) {
+  return float(placeTexel(i)[i % 4]) / ${PLACE_SCALE}.0;
 }
 vec3 placeKey(int base, int k) {
-  return vec3(placeWord(base + 2*k), placeWord(base + 2*k + 1), placeWord(base + ${widths} + k));
+  int i = base + 2*k;
+  ivec4 move = placeTexel(i);
+  return vec3(float(move[i % 4]) / ${PLACE_SCALE}.0, float(move[i % 4 + 1]) / ${PLACE_SCALE}.0, placeWord(base + ${widths} + k));
 }
 float placeScale(float zoom) {
   return exp2(zoom - ${keys[0]}.0) / ${LINE_RAMP_GLSL};
@@ -76,7 +105,7 @@ float placeScale(float zoom) {
 vec3 placeAt(float mark, int row, float zoom) {
   if (mark >= 0.0) return vec3(0.0);
   int base = row * ${PLACE_STRIDE};
-  float swapZoom = ${keys[0]}.0 + placeWord(base + ${swapAt});
+  float swapZoom = zoom > ${keys[2].toFixed(1)} && zoom <= ${keys[5].toFixed(1)} ? ${keys[0]}.0 + placeWord(base + ${swapAt}) : 0.0;
   float lo = ${keys[0]}.0;
   float hi = ${keys[1]}.0;
   int k = 0;
@@ -85,9 +114,9 @@ ${keys.slice(2).map((z, i) => `  if (zoom > hi) { lo = hi; hi = ${relative(i + 2
   float t = clamp((placeScale(zoom) - from) / (placeScale(hi) - from), 0.0, 1.0);
   return mix(placeKey(base, k), placeKey(base, k+1), t);
 }
-vec2 placeOffset(vec2 move, vec2 dir, vec2 nrm) {
-  vec2 delta = a_seg.zw - a_seg.xy;
+/** A move (line widths east, south) on screen, for something going \`delta\` in local units and \`dir\` on screen. */
+vec2 placeOffset(vec2 move, vec2 delta, vec2 dir, vec2 nrm, float width) {
   vec2 axis = delta / max(length(delta), 1e-9);
-  return u_width.x * (dot(move, axis) * dir + dot(move, vec2(axis.y, -axis.x)) * nrm);
+  return width * (dot(move, axis) * dir + dot(move, vec2(axis.y, -axis.x)) * nrm);
 }
 `;

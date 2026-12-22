@@ -200,7 +200,7 @@ checked++;
     meta: new Float32Array([0, 2, 100, 100]),
     phases: new Float32Array([0, 0, 1, 0, 100, 100, 0, 0]),
   } as unknown as NetworkBuffers;
-  const at = tripAt(sn, 0, 0, 99, 200, 0, undefined, 0, 0, [0, -21, 0, -21], 0);
+  const at = tripAt(sn, 0, 0, 99, 200, undefined, [0, -21, 0, -21], 0);
   assert(at !== null, "tripAt near stop");
   // d = 99 m -> d-5 = 94 (on row, side = 2 m), d+5 = 104 (on walk, side = 0, already at railY):
   // single-step chord-end shift (matching GPU `shiftAt`) reduces the 11.3° raw skew (|dy/dx|=0.2) to < 0.3°.

@@ -1,8 +1,9 @@
 // docs/code-map.md "Map, rendering and strokes" — CPU and shader must agree on each stored place.
 import "./testLocation";
-import { PLACE_GLSL, PLACE_SCALE, PLACE_STRIDE, PLACE_TEXTURE_WIDTH, placeAt, placeKeys, placeLodError } from "./linePlace";
+import { PLACE_SCALE, PLACE_STRIDE, placeAt, placeKeys, placeLodError, placeReach } from "./linePlace";
 import { BAND_SHARE, placeRow } from "./bandConstants";
 import { lineRampPx } from "./strokeWidth";
+import { placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
 
 function assert(ok: unknown, label: string): asserts ok {
@@ -35,24 +36,7 @@ assert(placeKeys(table, -1).join() === "13,14,15,17.2,18.5", "fixed keys");
     }
   }
 }
-const source = PLACE_GLSL.slice(PLACE_GLSL.indexOf("float placeWord"), PLACE_GLSL.indexOf("vec2 placeOffset"))
-  .replace(/(float|vec3) (placeWord|placeKey|placeScale|placeAt)\(/g, "function $2(")
-  .replace(/\b(int|float) (\w+)\s*=/g, "let $2 =")
-  .replace(/\b(int|float) (\w+)/g, "$2")
-  .replace("i / 4", "Math.floor(i / 4)").replace("pixel /", "Math.floor(pixel /").replace("), 0)[", ")), 0)[");
-const shader = new Function("env", `with (env) {
-  ${source}
-  return placeAt;
-}`)({
-  float: Number, u_line_places: table,
-  ivec2: (x: number, y: number) => [x, y],
-  texelFetch: (a: Int16Array, [x, y]: number[]) => a.subarray((y * PLACE_TEXTURE_WIDTH + x) * 4),
-  vec3: (x: number, y = x, z = x) => [x, y, z],
-  mix: (a: number | number[], b: number | number[], t: number) =>
-    Array.isArray(a) ? a.map((x, i) => x + ((b as number[])[i] - x) * t) : a + ((b as number) - a) * t,
-  exp2: (x: number) => 2 ** x,
-  clamp: (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)),
-});
+const shader = placeShader(table).placeAt;
 for (const zoom of [10, ...keys, 13.5, 14.25, 15.7, 15.99, 16, 16.02, 16.4, 18, 20]) {
   const cpu = placeAt(table, row, zoom), gpu = shader(-1, row, zoom);
   assert(cpu.every((v, i) => Math.abs(v - gpu[i]) < 1e-9), "place mismatch at " + zoom);
@@ -74,6 +58,24 @@ for (const [i, zoom] of keys.entries()) {
     const gap = 4 * perM(zoom) + placeAt(two, 1, zoom)[0] - placeAt(two, 0, zoom)[0];
     assert(Math.abs(gap - BAND_SHARE) < 0.002, `bundled neighbours ${gap} line widths apart at ${zoom}`);
   }
+}
+{
+  // No row moves farther than the reach, also once an edit has added rows to the same buffer.
+  const arena = new Int16Array(40 * PLACE_STRIDE);
+  for (let row = 0; row < 40; row++) {
+    for (let k = 0; k < 14; k++) arena[row * PLACE_STRIDE + k] = Math.round(Math.sin(row * 7 + k * 3) * (row === 33 ? 9000 : 2000));
+    arena[row * PLACE_STRIDE + 21] = (2.5 + (row % 7) * 0.25) * PLACE_SCALE;
+  }
+  const reaches = [];
+  for (const rows of [30, 40, 30]) {
+    const part = new Int16Array(arena.buffer, 0, rows * PLACE_STRIDE);
+    for (let zoom = 10; zoom <= 20; zoom += 0.05) for (let row = 0; row < rows; row++) {
+      const [x, y] = placeAt(part, row, zoom);
+      assert(Math.hypot(x, y) <= placeReach(part, zoom) + 1e-9, `row ${row} of ${rows} moves past the reach at ${zoom}`);
+    }
+    reaches.push(placeReach(part, 16));
+  }
+  assert(reaches[1] > reaches[0] && placeReach(new Int16Array(), 14) === 0, "the reach grows with added rows, and is 0 for none");
 }
 const pts = [0, 0, 0, 3, 0, 0, 6, 0, 0, 6.01, 0, 0];
 const rows = new Int16Array(4 * PLACE_STRIDE);

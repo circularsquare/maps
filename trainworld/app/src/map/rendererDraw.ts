@@ -202,6 +202,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.bindTexture(gl.TEXTURE_2D, rnd.lines!.placeTex!.tex);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(u.u_line_places, units.places);
+  rnd.placeZoom = zoom;
   gl.uniform1f(u.u_place_zoom, zoom);
   gl.uniform1f(u.u_band_m, pxPerUnitAt(zoom) * kAtY(0) * dpr);
   gl.uniform1i(u.u_band_traffic, setup.trafficUniform); // view: ridersWidth
@@ -1079,6 +1080,12 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.activeTexture(gl.TEXTURE13);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.slevel);
     gl.uniform1i(rnd.trainU.u_slevel, 13);
+    // (bound with places off too: WebGL refuses a draw whose whole-number sampler finds the strokes' float texture)
+    gl.activeTexture(gl.TEXTURE15);
+    gl.bindTexture(gl.TEXTURE_2D, rnd.lines!.placeTex!.tex);
+    gl.uniform1i(rnd.trainU.u_line_places, 15);
+    gl.uniform1i(rnd.trainU.u_places, rnd.place ? 1 : 0);
+    gl.uniform1f(rnd.trainU.u_place_zoom, rnd.placeZoom);
     // every train but the selected; then the selected one's halo, round the whole consist as one
     // pill; then the selected train over it (T-242)
     gl.uniform2f(rnd.trainU.u_sel_trip, sel ? sel.profile : -1, sel ? sel.dep - rnd.tripEpoch : 0);

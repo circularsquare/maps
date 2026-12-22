@@ -546,8 +546,9 @@ void main() {
   vec2 axis0 = acrossAt(a_across.x, dir, nrm), axis1 = acrossAt(a_across.y, dir, nrm);
   vec2 offset0 = axis0 * e0.shift, offset1 = axis1 * e1.shift;
   if (placed) {
-    offset0 += placeOffset(p0.xy, dir, nrm);
-    offset1 += placeOffset(p1.xy, dir, nrm);
+    vec2 delta = a_seg.zw - a_seg.xy;
+    offset0 += placeOffset(p0.xy, delta, dir, nrm, u_width.x);
+    offset1 += placeOffset(p1.xy, delta, dir, nrm, u_width.x);
   }
   float u, fraction;
   vec2 corner = strokeCorner(track + (offset1 - offset0), along, side, q0, q1, u, fraction);
@@ -1540,24 +1541,33 @@ flat out float v_boat;
 ${LINE_SPREAD_GLSL}
 ${LINE_SHIFT_GLSL}
 ${trainBandGLSL(TEX_W)}
+${PLACE_GLSL}
 vec4 laneSample(int i) {
   vec4 lane = texelFetch(u_lane_tex, tc(i, ${TEX_W}), 0);
-  if (u_band_pitch > 0.0 && u_bands > 0.0) {
+  if (!u_places && u_band_pitch > 0.0 && u_bands > 0.0) {
     lane.yz += curveShift(curveTexel(2 * i)) + curveShift(curveTexel(2 * i + 1));
   }
   return lane;
 }
-vec4 laneAt(vec4 L, float d) {
+// a sample's stored place (linePlace.ts), between the two rows of its stroke that it lies between (bandConstants.ts \`placeRefs\`)
+vec3 placeSample(int i) {
+  vec3 ref = curveTexel(i).xyz;
+  return mix(placeAt(-ref.x, int(ref.x) - 1, u_place_zoom), placeAt(-ref.y, int(ref.y) - 1, u_place_zoom), ref.z);
+}
+vec4 laneAt(vec4 L, float d, out vec3 place) {
   float dd = clamp(d, 0.0, L.z);
   float i0 = clamp(floor(dd / L.w), 0.0, max(L.y - 2.0, 0.0));
   float f = clamp((dd - i0 * L.w) / max(min(L.w, L.z - i0 * L.w), 1e-3), 0.0, 1.0);
-  int si = int(L.x + i0);
-  return mix(laneSample(si), laneSample(si + (L.y > 1.5 ? 1 : 0)), f);
+  int si = int(L.x + i0), sj = si + (L.y > 1.5 ? 1 : 0);
+  place = u_places ? mix(placeSample(si), placeSample(sj), f) : vec3(0.0);
+  return mix(laneSample(si), laneSample(sj), f);
 }
 // T-2980, set in main: its drawn run (0 along L, 1 reversed on mirrored L)
 int g_run = 0;
 
-float shiftAt(vec4 lb, float side, float pxm) {
+float shiftAt(vec4 lb, float share, float side, float pxm) {
+  // with places \`lb.z\` is the metres to its line's stroke, which it goes over to as the line narrows into a slot
+  if (u_places) return mix(g_run == 0 ? side : -side, lb.z, share) * pxm;
   return (g_run == 0 ? side : -side) * pxm + lineShiftPx(u_bands > 0.0 ? 1.0 : 0.0, lb.y * u_bands, lb.z * u_bands_m, u_bands, 0.0, 1.0, 0.0, 1.0, u_bands, 0.0);
 }
 
@@ -1615,7 +1625,8 @@ void main() {
   if (u_detail) px.x = max(bus ? 2.8 * BUS_LEN * u_dpr : 2.0 * u_dpr, pitchM * (bus ? 1.2 : 1.0) * kM * u_px_per_unit - (tram ? 0.0 : max(1.5 * u_dpr, kM * u_px_per_unit)));
   // on its own track as double track parts (T-658): narrowing to its true 3 m, so two trains
   // passing never touch
-  vec4 lb = laneAt(Rc, dc);
+  vec3 pl, plb, plf;
+  vec4 lb = laneAt(Rc, dc, pl);
   float lane = u_lane * lb.x;
   px.y = mix(px.y, (tram ? 2.4 : 3.0) * kM * u_px_per_unit, lane);
   // Heading along the chord between the train's two real ends (as its bogies sit on the track), not
@@ -1636,11 +1647,19 @@ void main() {
   vec2 nrm = vec2(-sdir.y, sdir.x);
   // T-2182: its two ends each shifted by the band there, so a train easing sideways with its band
   // turns with it rather than sliding crabwise
-  vec4 lbb = laneAt(Rb, db), lbf = laneAt(Rf, df);
+  vec4 lbb = laneAt(Rb, db, plb), lbf = laneAt(Rf, df, plf);
   float pxm = kM * u_px_per_unit;
-  float shB = shiftAt(lbb, back.z, pxm), shF = shiftAt(lbf, front.z, pxm);
-  float shift = shiftAt(lb, p.z, pxm);
-  if (shB != shift || shF != shift) {
+  float shB = shiftAt(lbb, plb.z, back.z, pxm), shF = shiftAt(lbf, plf.z, front.z, pxm);
+  float shift = shiftAt(lb, pl.z, p.z, pxm);
+  // each of the three moved with its line there (u_bands: px a line width)
+  vec2 move = vec2(0.0);
+  if (u_places) {
+    vec2 chord = front.xy - back.xy;
+    move = placeOffset(pl.xy, chord, sdir, nrm, u_bands);
+    bs += placeOffset(plb.xy, chord, sdir, nrm, u_bands) - move;
+    fs += placeOffset(plf.xy, chord, sdir, nrm, u_bands) - move;
+  }
+  if (shB != shift || shF != shift || u_places) {
     bs += nrm * shB;
     fs += nrm * shF;
     vec2 sd = fs - bs;
@@ -1679,7 +1698,7 @@ void main() {
     k = clamp(k, -0.8 / halfq.y, 0.8 / halfq.y);
   }
   vec2 q = vec2(corner.x * halfq.x * (1.0 + halfq.y * abs(k)), corner.y < 0.0 ? min(0.0, ends) - halfq.y : max(0.0, ends) + halfq.y);
-  c.xy += (sdir * q.x + nrm * (q.y + shift)) / half_vp * c.w;
+  c.xy += (sdir * q.x + nrm * (q.y + shift) + move) / half_vp * c.w;
   gl_Position = c;
   v_uv = q;
   v_k = k;

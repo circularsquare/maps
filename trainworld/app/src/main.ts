@@ -1111,7 +1111,7 @@ if (DEBUG) {
       const gpu = r.probe(t, true);
       for (let i = 0; i < r.tripCount; i++) {
         const at = tripAt(n, src.data[i * 2], src.data[i * 2 + 1] + e, t, src.ends ? src.ends[i] + e : -Infinity,
-          0, undefined, 0, 0, src.bays, i * BAY_STRIDE);
+          undefined, src.bays, i * BAY_STRIDE);
         if (!at) continue;
         const [x, y, side] = at.row;
         const xyM = Math.hypot(gpu[i * 3] - x, gpu[i * 3 + 1] - y) / kAtY(y, n.anchor);

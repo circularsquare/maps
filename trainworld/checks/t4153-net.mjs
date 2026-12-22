@@ -273,7 +273,7 @@ function runOwedStopClick(api, target, stopId, standT, tag) {
       if (app.profileLine(prof) !== target.id) continue;
       const dep = savedTrips.trips[i * 2 + 1] + savedTrips.epoch;
       const end = savedTrips.ends[i] + savedTrips.epoch;
-      const at = app.tripAt(net, prof, dep, standT, end, bandM, net.sampleBand, bandOn, pitch, savedTrips.bays, i * app.BAY_STRIDE);
+      const at = app.tripAt(net, prof, dep, standT, end, { bandM, band: net.sampleBand, bandOn, pitch, place: null }, savedTrips.bays, i * app.BAY_STRIDE);
       if (!at) continue;
       const rowLen = net.lineTable[at.geo * 4 + 2];
       const d = at.gr === 0 ? at.s : rowLen - at.s;

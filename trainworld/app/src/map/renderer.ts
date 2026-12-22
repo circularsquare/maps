@@ -31,7 +31,8 @@ import { BridgeGather, PlatGather, StationGather, StationIndex } from "./station
 import { ParkingLots } from "./parkingLots";
 import { BuildingFloors } from "./buildingFloors";
 import { TrainGuard } from "./trainGuard";
-import { netIn, platformShapeAt, stationIndexOf } from "./networkEval";
+import { netIn, platformShapeAt, stationIndexOf, type PlaceLook, type TrainLook } from "./networkEval";
+import { placeReach, placesOn } from "./linePlace";
 import { BOATS } from "../game/boats";
 import { BUSES } from "../game/buses";
 import { BOAT_CAR, BUS_CAR, carsOf, F_BLUEPRINT, type NetworkBuffers, type Strokes } from "./networkTypes";
@@ -251,9 +252,21 @@ export class NetworkRenderer {
   get sampleBand(): Float32Array | undefined {
     return this.trafficBands?.sample ?? this.net?.sampleBand; // view: ridersRibbon
   }
+  /** the zoom the lines were last drawn at */
+  placeZoom = 0;
+  /** The stored places the lines were last drawn at (linePlace.ts); null while they are drawn by their bands or on their track. */
+  get place(): PlaceLook | null {
+    const table = this.net?.lines.places;
+    return placesOn && this.bandOn > 0 && table ? { table, zoom: this.placeZoom, width: this.bandPx / pxPerUnitAt(this.placeZoom) } : null;
+  }
+  /** How the trains were last drawn off their rails (`tripAt`). */
+  get trainLook(): TrainLook {
+    return { bandM: this.bandShiftM, band: this.sampleBand, bandOn: this.bandOn, pitch: this.bandPitch, place: this.place };
+  }
   /** Train culling and picking need the same conservative reach in ground metres. */
   get bandReach(): number {
-    const lines = this.net?.lines;
+    const lines = this.net?.lines, place = this.place;
+    if (place) return placeReach(place.table, place.zoom) * this.bandShiftM;
     if (!this.bandOn || !lines?.band) return 0;
     const [slot, m] = this.trafficBands ? [this.trafficReach, BAND_M_RANGE] : bandBounds(lines.band, lines.bends); // view: ridersRibbon
     return slot * this.bandShiftM + m * this.bandOn;
@@ -438,7 +451,7 @@ export class NetworkRenderer {
     this.selProg = compile(gl, SEL_VS, SEL_FS);
     this.selU = uniforms(gl, this.selProg, ["u_bbox", "u_css", "u_shapes", "u_count", "u_dpr", "u_height", "u_ink", "u_outline", "u_glow"]);
     this.selTex = texture(this, this.selData, "rgba32f", SEL_MAX * SEL_STRIDE, []);
-    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_curve", "u_curve_tail", "u_band_pitch", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_level_hide", "u_slevel", "u_tail", "u_tail_rows"]);
+    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_curve", "u_curve_tail", "u_band_pitch", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_level_hide", "u_slevel", "u_tail", "u_tail_rows", "u_line_places", "u_places", "u_place_zoom"]);
     this.timer = new GpuTimer(gl);
     this.tripBuf = gl.createBuffer();
     this.endBuf = gl.createBuffer();

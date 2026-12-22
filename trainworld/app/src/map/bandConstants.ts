@@ -1,4 +1,4 @@
-import { PLACE_STRIDE } from "./linePlace";
+import { PLACE_STRIDE, placeAt, placeRests } from "./linePlace";
 // Band layout constants, profile readers and the train samples' stroke reader shared between the clock worker
 // (`lineBands.ts`, `networkLines.ts`) and the main thread (`trafficBands.ts`, renderer, picking). Kept free of
 // worker-only imports so main-thread modules never pull `lineBands.ts` / `corridors.ts` into the UI bundle.
@@ -175,6 +175,21 @@ export function writePlace(b: Int16Array, segment: number, side: number, row: nu
 export function placeRow(b: Int16Array, segment: number, side: number) {
   const o = segment * BAND_STRIDE + side * END;
   return b[o + 3] < 0 ? startOf(b, o) : -1;
+}
+
+/** A segment's place `t` (0-1) along it at `zoom`, between its two ends' rows (`placeAt`'s numbers). */
+export function placeAlong(b: Int16Array, places: Int16Array, segment: number, t: number, zoom: number): [number, number, number] {
+  const p = placeAt(places, placeRow(b, segment, 0), zoom), q = placeAt(places, placeRow(b, segment, 1), zoom);
+  return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+}
+
+/** The same for the train shader (`placeSample`), a texel: each end's row plus 1, 0 where it never moves its line, and `t`. */
+export function placeRefs(out: Float32Array, at: number, b: Int16Array, places: Int16Array, segment: number, t: number) {
+  for (const side of [0, 1]) {
+    const row = placeRow(b, segment, side);
+    out[at + side] = row < 0 || placeRests(places, row) ? 0 : row + 1;
+  }
+  out[at + 2] = t;
 }
 
 export function copyBands(out: Int16Array, at: number, src: Int16Array, first: number, count: number, offset = 0) {

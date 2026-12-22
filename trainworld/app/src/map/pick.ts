@@ -493,7 +493,7 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
   if (trainsShown && !ov.renderer.trainsHidden) {
     const t = clock.now();
     const r = ov.renderer;
-    const trips = r.trips;
+    const trips = r.trips, look = r.trainLook;
     // the selected train is drawn over the others (T-242), so it is tried first
     const first = current?.kind === "train" ? r.tripIndex(current.profile, current.dep - r.tripsEpoch) : -1;
     const at = pointerLocal(ov, px, py);
@@ -508,7 +508,7 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
       if (marked && !tripMayBeNear(n, marked, prof, dep, t)) continue;
       const owner = profileLine(prof);
       if (hidden.lines.has(owner)) continue; // T-3420
-      const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.bandShiftM, r.sampleBand, r.bandOn, r.bandPitch, r.tripBays ?? undefined, i * BAY_STRIDE);
+      const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, look, r.tripBays ?? undefined, i * BAY_STRIDE);
       if (!at || r.tripOnOffLevel(at)) continue; // T-3560
       if (r.detailedTrains) {
         for (let car = 0; car < at.count; car++) {

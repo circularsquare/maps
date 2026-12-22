@@ -102,7 +102,7 @@ export async function onTrack(g, minutes = 10, previous) {
       if (!src) throw Error('Missing trips for hour ' + e);
       for (let i = 0; i < src.data.length / 2; i++) {
         const at = tw.tripAt(n, src.data[i * 2], src.data[i * 2 + 1] + e, t, src.ends ? src.ends[i] + e : -Infinity,
-          0, undefined, 0, 0, src.bays, 4 * i);
+          undefined, src.bays, 4 * i);
         if (!at || n.lineCars[at.line] < 0) continue;
         const road = roads.get(at.line), lineRuns = paths.get(at.line), rows = road ?? lineRuns?.[at.run];
         if (!rows?.length) throw Error('No path for line ' + at.line + ' run ' + at.run);

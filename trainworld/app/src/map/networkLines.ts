@@ -831,13 +831,16 @@ function entrySamples(lens: readonly number[], count: number, step: number): Int
   return ks;
 }
 
+/** Whether a line's strokes can be drawn off its track, so its trains are read off them. */
+const movesTrains = (c: LineEntry) => !!(c.slots || c.strokes.places?.length);
+
 /** T-4153: a run's samples made again entry by entry: on the first `upTo` entries (alike from the start of `was`'s)
  * copied from it, on an entry whose lane is one value all along filled with it (what each sample there works out to,
  * bit for bit), the rest sample by sample. T-6076: each sample's band is read off the stroke it is on (`sampleOnStroke`,
  * `xy` the samples' places from `first`), as the Traffic view's is. */
 function makeSamples(c: LineEntry, path: readonly number[], lens: number[], count: number, step: number, strokeOf: readonly number[], bus: boolean, drawn: ReadonlyMap<number, LanePoints<Float64Array>>, was: LineSamples | undefined, upTo: number, xy: Float64Array, first: number, wins: readonly number[] = NO_WINDOWS, cutsOf: ((j: number) => EntryCuts | null) | null = null): LineSamples {
   const n = path.length, ks = entrySamples(lens, count, step);
-  const rel = new Int32Array(count), lane = new Float32Array(count).fill(bus ? 0 : 1), band = new Float32Array(c.slots ? count * 2 : 0);
+  const rel = new Int32Array(count), lane = new Float32Array(count).fill(bus ? 0 : 1), band = new Float32Array(movesTrains(c) ? count * 2 : 0);
   const curve = new Float32Array(band.length);
   // (per entry, its first sample not copied from `was`)
   const from = band.length ? ks.slice(0, n) : null;
@@ -1409,7 +1412,7 @@ export function buildLines(
     // each train sample's stroke segment (run 0 resampled every `step` m) and lane, per line (T-1029);
     // and a return run's own samples, where it takes its own way back (T-3250, `backSlot`)
     const alikeSamples = (sm: LineSamples, path: readonly number[]) => {
-      const o = sm.c, n = Math.min(path.length, sm.path.length), banded = !!c!.slots;
+      const o = sm.c, n = Math.min(path.length, sm.path.length), banded = movesTrains(c!);
       if (banded !== !!sm.band.length || sm.bus !== !!l.bus) return 0;
       let j = 0;
       while (j < n && path[j] === sm.path[j] && sameEdge(path[j] >> 1) && c!.firstStroke[j] === o.firstStroke[j] && !c!.cuts[j] && !o.cuts[j] && sameWin(c!.windows, j, o.windows, j) && sameStroke(o.strokes, o.firstStroke[j], c!.strokes, c!.firstStroke[j])) j++;

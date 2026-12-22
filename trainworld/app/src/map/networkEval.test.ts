@@ -1,7 +1,12 @@
 // T-6088, T-7055: CPU and GPU train-positioning parity (`trainEval.ts` + `terminalBays.ts` vs `TRAIN_VS` / `PROBE_VS`).
 // Run with: npm run test:ts --prefix trainworld/app src/map/networkEval.test.ts
 import { rowWays, WAY_HDR } from "./lineTails";
-import { arriveS, lineAt, profileS, TRAIN_EVAL_GLSL, trainFrame } from "./networkEval";
+import { placeRefs, sampleOnStroke, strokeWalk } from "./bandConstants";
+import { kAtY } from "./geo";
+import { PLACE_SCALE, PLACE_STRIDE, placeAt } from "./linePlace";
+import { placeShader } from "./testPlaces";
+import { StrokeBuilder } from "./trackStrokes";
+import { arriveS, lineAt, profileS, TRAIN_EVAL_GLSL, trainFrame, tripAt, type TrainLook } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
 import { META_PER_LINE, PHASE_EPS_S, profileOf } from "./profiles";
 import { LINES_W, PROBE_VS, TEX_W, TRAIN_VS } from "./rendererShaders";
@@ -403,6 +408,104 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
           );
         }
       }
+    }
+  }
+}
+
+// 8. A line's stored places: its trains are on its stroke as drawn, and the shader puts them where `tripAt` does
+{
+  const K = kAtY(0), STEP_M = 25, zoom = 14.6, width = 9;
+  const profiles = [profileOf(0, 0, 0), profileOf(0, 1, 0)];
+  /** A line along `track` (local units, STEP_M apart), its rail `side` m left of run 0, its stroke along `stroke`, each point's place by `place` */
+  const build = (track: number[][], stroke: number[][], side: number, place: (i: number) => [number, number, number], reverse = false) => {
+    const count = track.length, len = (count - 1) * STEP_M;
+    const rows = new Int16Array(count * PLACE_STRIDE);
+    for (let i = 0; i < count; i++) {
+      const [x, y, share] = place(i).map((v) => Math.round(v * PLACE_SCALE)), o = i * PLACE_STRIDE;
+      // (more toward the next key, so a wrong key or zoom shows)
+      for (let k = 0; k < 7; k++) rows.set([x * (1 + k / 8), y * (1 + k / 8)], o + 2 * k), (rows[o + 14 + k] = share);
+      rows[o + 21] = 3 * PLACE_SCALE;
+    }
+    const builder = new StrokeBuilder(true);
+    builder.add(stroke.flatMap(([x, y]) => [x, y, 0]), 0, 0, 0, reverse, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, rows);
+    const lines = builder.build(), samples = Float32Array.from(track.flat());
+    const sampleBand = new Float32Array(count * 2), sampleCurve = new Float32Array(count * 2), walk = strokeWalk();
+    for (let i = 0; i < count; i++) sampleOnStroke(lines, walk, 0, samples, i, 0, count, null, sampleBand, i * 2, undefined, sampleCurve);
+    const meta = new Float32Array(META_PER_LINE);
+    for (const p of profiles) meta.set([0, 1, len, len], p * 4);
+    const n = {
+      samples, sampleSide: new Float32Array(count).fill(side), sampleBand, sampleCurve, lines, meta,
+      lineTable: Float32Array.of(0, count, len, STEP_M), phases: Float32Array.of(0, 0, 1, 0),
+    } as unknown as NetworkBuffers;
+    const look: TrainLook = { bandM: width / K, band: sampleBand, bandOn: 1, pitch: 0, place: { table: lines.places!, zoom, width } };
+    /** the stroke's ends as drawn */
+    const drawn = stroke.map(([x, y], i) => {
+      const [mx, my] = placeAt(rows, i, zoom);
+      return [x + mx * width, y + my * width];
+    });
+    return { n, look, len, drawn };
+  };
+  const distM = (x: number, y: number, line: number[][]) => {
+    let best = Infinity;
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [ax, ay] = line[i], dx = line[i + 1][0] - ax, dy = line[i + 1][1] - ay;
+      const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+      best = Math.min(best, Math.hypot(ax + u * dx - x, ay + u * dy - y));
+    }
+    return best / K;
+  };
+
+  // The train shader's own `placeSample` and `shiftAt`, over what the renderer uploads for them (`placeRefs`)
+  const shaderAt = ({ n, look, len }: ReturnType<typeof build>, gr: number, s: number) => {
+    const count = n.lineTable[1], refs = new Float32Array(count * 4), px = 3, glsl = placeShader(look.place!.table);
+    for (let i = 0; i < count; i++) if (n.sampleCurve![2 * i]) placeRefs(refs, i * 4, n.lines.band!, look.place!.table, Math.abs(n.sampleCurve![2 * i]) - 1, n.sampleCurve![2 * i + 1]);
+    const mix = (a: number | number[], b: number | number[], t: number): any => Array.isArray(a) ? a.map((v, k) => v + ((b as number[])[k] - v) * t) : a + ((b as number) - a) * t;
+    const sample = new Function("i", "curveTexel", "mix", "placeAt", "int", "u_place_zoom", glslBody(TRAIN_VS, "vec3 placeSample(").replace("vec3 ref", "let ref")) as
+      (i: number, texel: (i: number) => object, m: typeof mix, at: typeof glsl.placeAt, int: typeof Math.trunc, z: number) => number[];
+    const placeSample = (i: number) => sample(i, (k) => ({ xyz: { x: refs[k * 4], y: refs[k * 4 + 1], z: refs[k * 4 + 2] } }), mix, glsl.placeAt, Math.trunc, zoom);
+    const shiftAt = new Function("lb", "share", "side", "pxm", "g_run", "mix", "u_places", glslBody(TRAIN_VS, "float shiftAt(").replace(/return \(g_run[\s\S]*/, "")) as
+      (lb: { z: number }, share: number, side: number, pxm: number, run: number, m: typeof mix, on: boolean) => number;
+    const d = gr ? len - s : s;
+    const [p, b, f] = [d, d - 5, d + 5].map((x) => {
+      const [X, Y, side] = lineAt(n, 0, x), at = Math.max(0, Math.min(len, x)) / STEP_M, i = Math.min(Math.floor(at), count - 2);
+      const [mx, my, share] = mix(placeSample(i), placeSample(i + 1), at - i);
+      const z = mix(n.sampleBand![2 * i + 1], n.sampleBand![2 * i + 3], at - i);
+      return { x: X, y: Y, move: { x: mx, y: my }, shift: shiftAt({ z }, share, side, kAtY(Y) * px, gr, mix, true) };
+    });
+    // main's steps with a camera looking straight down: x right, y up
+    const chord = { x: f.x - b.x, y: f.y - b.y }, l = Math.hypot(chord.x, chord.y), dir = [chord.x / l, -chord.y / l], nrm = [-dir[1], dir[0]];
+    const moved = (q: typeof p) => dir.map((v, c) => glsl.placeOffset(q.move, chord, v, nrm[c], width * px));
+    const [mp, mb, mf] = [p, b, f].map(moved);
+    const bs = [b.x * px, -b.y * px].map((v, c) => v + mb[c] + nrm[c] * b.shift), fs = [f.x * px, -f.y * px].map((v, c) => v + mf[c] + nrm[c] * f.shift);
+    const sd = [fs[0] - bs[0], fs[1] - bs[1]], sl = Math.hypot(sd[0], sd[1]);
+    return [p.x + (mp[0] - sd[1] / sl * p.shift) / px, -(-p.y * px + mp[1] + sd[0] / sl * p.shift) / px];
+  };
+
+  const straight = Array.from({ length: 13 }, (_, i) => [i * STEP_M * K, 0]);
+  const turn = (2 * Math.PI) / 24, R = (STEP_M * K) / (2 * Math.sin(turn / 2));
+  const ring = (r: number) => Array.from({ length: 25 }, (_, i) => [r * Math.cos(i * turn), r * Math.sin(i * turn)]);
+  const wave = (share: number) => (i: number): [number, number, number] => [0.4 * Math.sin(i / 3), 0.8 - 0.05 * i, share];
+  const loop = (share: number) => (i: number): [number, number, number] => [0.5 * Math.sin(i * turn), 0.3 * Math.cos(i * turn), share];
+  const cases = [
+    // a single track, its stroke drawn 3 m left of the row its trains run on
+    ["single", build(straight, straight.map(([x, y]) => [x, y - 3 * K]), 3, wave(1)), 1],
+    ["single, stroke against it", build(straight, straight.map(([x, y]) => [x, y - 3 * K]), 3, wave(1), true), 1],
+    // a double as one stroke down its middle, each run's rail 2 m right of its travel
+    ["double in a slot", build(straight, straight, -2, wave(1)), 1],
+    ["double at full width", build(straight, straight, -2, wave(0)), 0],
+    ["loop", build(ring(R), ring(R - 3 * K), 0, loop(1)), 1],
+  ] as const;
+  for (const [name, c, share] of cases) for (const gr of [0, 1]) for (let s = 10; s < c.len - 10; s += 7) {
+    const at = tripAt(c.n, profiles[gr], 0, s, -Infinity, c.look)!, what = `${name}, run ${gr}, ${s} m`;
+    assert(at && at.gr === gr, what);
+    const off = distM(at.x, at.y, c.drawn);
+    // (at full width a train keeps to its own rail, 2 m beside the stroke)
+    assert(Math.abs(off - (share ? 0 : 2)) < 0.25, `${what}: ${off} m from its stroke as drawn`);
+    const [x, y] = shaderAt(c, gr, s);
+    assert(Math.hypot(at.x - x, at.y - y) < 1e-3, `${what}: the shader draws it at ${x}, ${y}, tripAt says ${at.x}, ${at.y}`);
+    if (!share) {
+      const own = tripAt(c.n, profiles[gr], 0, s)!, bare = lineAt(c.n, 0, at.gr ? c.len - s : s);
+      assert((own.y - bare[1]) * (gr ? -1 : 1) > 1.9 * K, `${what}: its rail is on its own side`);
     }
   }
 }

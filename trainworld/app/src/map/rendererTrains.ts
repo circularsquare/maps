@@ -2,7 +2,7 @@
 
 import { readBoardHour, trainStands } from "../game/boarding";
 import { linesById, world } from "../game/world";
-import { BEND_FLOATS, curveRefs } from "./bandConstants";
+import { BEND_FLOATS, curveRefs, placeRefs } from "./bandConstants";
 import { compile, uniforms } from "./gl";
 import { backBaseOf, strokeSpans } from "./networkEval";
 import type { NetPatch, NetworkBuffers } from "./networkTypes";
@@ -64,7 +64,7 @@ function trainNames(was: NetworkBuffers, n: NetworkBuffers, touched: EditTouched
     ...(cut ? {} : { bendAt: { keys: bendAt, from: [was.sampleBend] }, bends: { keys: paths, from: [was.bends] } }),
     phases: { keys: namedKeys(touched.phases, false), from: [was.phases] },
     stretch: { keys: namedKeys(patch.stretches, true), from: [was.sampleStretch] },
-    curve: patch.modes.lines === "whole" ? undefined : { keys: curve, from: [was.sampleCurve, was.lines.bends] },
+    curve: patch.modes.lines === "whole" ? undefined : { keys: curve, from: [was.sampleCurve, was.lines.places ?? was.lines.bends] },
     lane: { keys: lane, from: [was.sampleLane?.length ? was.sampleLane : undefined, was.sampleBand, was.sampleSide] },
   };
 }
@@ -145,30 +145,33 @@ export function planPhases(rnd: NetworkRenderer, meta: Float32Array): SlotLayout
 }
 
 /** Two texels per sample in the same slots, then the posted bends. Keeping both in
- * one texture leaves TRAIN_VS within WebGL2's sixteen vertex samplers. */
+ * one texture leaves TRAIN_VS within WebGL2's sixteen vertex samplers. With places, a texel per
+ * sample and no tail: the rows it names are in the strokes' own texture. */
 function curveTable(n: NetworkBuffers, S: SlotLayout, old?: ReadonlyMap<number, Float32Array>, changed?: ReadonlySet<number>): [TexKind, SlotLayout, SlotSrc] {
   const at = new Map<number, number>(), count = new Map<number, number>(), rows = new Map<number, Float32Array>();
-  const samples = n.sampleCurve, bands = n.lines.band, bends = n.lines.bends;
-  const base = backBaseOf(n.lineTable, n.meta);
+  const samples = n.sampleCurve, bands = n.lines.band, places = n.lines.places, bends = places ? undefined : n.lines.bends;
+  const base = backBaseOf(n.lineTable, n.meta), texels = places ? 1 : 2, floats = 4 * texels;
   for (const [key, a] of S.at) {
     const first = S.first.get(key)!, size = S.count.get(key)!;
-    at.set(key, a * 2);
-    count.set(key, size * 2);
+    at.set(key, a * texels);
+    count.set(key, size * texels);
     const kept = old?.get(key);
-    if (kept && kept.length === size * 8 && !changed?.has(key)) {
+    if (kept && kept.length === size * floats && !changed?.has(key)) {
       rows.set(key, kept);
       continue;
     }
-    if (!samples || !bands || !bends?.length) continue;
+    if (!samples || !bands || !(places ?? bends)?.length) continue;
     const start = n.sampleStrokeBase?.[(key >> 1) + (key & 1) * base] ?? 0;
-    const row = new Float32Array(size * 8);
+    const row = new Float32Array(size * floats);
     for (let i = 0; i < size; i++) {
-      const o = 2 * (first + i), code = samples[o];
-      if (code) curveRefs(row, i * 8, bands, start + Math.abs(code) - 1, samples[o + 1], Math.sign(code));
+      const o = 2 * (first + i), code = samples[o], segment = start + Math.abs(code) - 1;
+      if (!code) continue;
+      if (places) placeRefs(row, i * floats, bands, places, segment, samples[o + 1]);
+      else curveRefs(row, i * floats, bands, segment, samples[o + 1], Math.sign(code));
     }
     rows.set(key, row);
   }
-  const tail = S.cap * 2;
+  const tail = S.cap * texels;
   if (bends?.length) {
     at.set(-1, tail);
     count.set(-1, bends.length / BEND_FLOATS);
@@ -176,7 +179,7 @@ function curveTable(n: NetworkBuffers, S: SlotLayout, old?: ReadonlyMap<number, 
   }
   const end = tail + (count.get(-1) ?? 0);
   const cap = tail + Math.ceil((bends?.buffer.byteLength ?? 0) / (BEND_FLOATS * 4));
-  const src: SlotSrc = { srcs: [samples, bends], per: [], rowMap: rows };
+  const src: SlotSrc = { srcs: [samples, places ?? bends], per: [], rowMap: rows };
   const range = n.patch?.bendRanges?.lines;
   if (range && range.generation === n.lines.bendGeneration) src.append = { key: -1, start: range.start * BEND_FLOATS };
   return ["rgba32f", { ...S, at, count, end, cap, packed: false }, src];

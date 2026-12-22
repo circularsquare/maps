@@ -1,0 +1,37 @@
+// `PLACE_GLSL` run in JS, for the tests that hold it to its CPU twins.
+import { PLACE_GLSL, PLACE_TEXTURE_WIDTH } from "./linePlace";
+
+type Three = [number, number, number];
+const js = (s: string) => s
+  .replace(/^\/\*\*.*$/gm, "")
+  .replace(/(float|vec2|vec3|ivec4) (place\w+)\(/g, "function $2(")
+  .replace(/\b(int|float|vec2|ivec4) (\w+)\s*=/g, "let $2 =")
+  .replace(/\b(int|float|vec2) (\w+)/g, "$2")
+  .replace("i / 4", "Math.floor(i / 4)")
+  .replace(/pixel \/ (\d+)/, "Math.floor(pixel / $1)");
+
+/** The shader's `placeAt` over `table`, and one screen component of its `placeOffset` (`dir` and `nrm` that component). */
+export function placeShader(table: Int16Array) {
+  const at = PLACE_GLSL.indexOf("vec2 placeOffset");
+  const { placeAt, placeOffset } = new Function("env", `with (env) {
+    ${js(PLACE_GLSL.slice(PLACE_GLSL.indexOf("ivec4 placeTexel"), at))}
+    ${js(PLACE_GLSL.slice(at)).replace("delta / max(length(delta), 1e-9)", "unit(delta)")}
+    return { placeAt, placeOffset };
+  }`)({
+    float: Number, u_line_places: table,
+    ivec2: (x: number, y: number) => [x, y],
+    texelFetch: (a: Int16Array, [x, y]: number[]) => a.subarray((y * PLACE_TEXTURE_WIDTH + x) * 4),
+    vec2: (x: number, y: number) => ({ x, y }),
+    vec3: (x: number, y = x, z = x) => [x, y, z],
+    mix: (a: number | number[], b: number | number[], t: number) =>
+      Array.isArray(a) ? a.map((x, i) => x + ((b as number[])[i] - x) * t) : a + ((b as number) - a) * t,
+    exp2: (x: number) => 2 ** x,
+    clamp: (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)),
+    dot: (a: { x: number; y: number }, b: { x: number; y: number }) => a.x * b.x + a.y * b.y,
+    unit: ({ x, y }: { x: number; y: number }) => { const l = Math.max(Math.hypot(x, y), 1e-9); return { x: x / l, y: y / l }; },
+  });
+  return { placeAt, placeOffset } as {
+    placeAt: (mark: number, row: number, zoom: number) => Three;
+    placeOffset: (move: { x: number; y: number }, delta: { x: number; y: number }, dir: number, nrm: number, width: number) => number;
+  };
+}

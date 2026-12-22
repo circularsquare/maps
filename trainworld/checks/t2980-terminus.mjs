@@ -106,7 +106,7 @@ try {
           const n = r.net, out = [];
           for (let i = 0; i < r.tripCount; i++) {
             const prof = r.trips[i * 2], lag = r.tripLag(i), dep = r.trips[i * 2 + 1] + r.tripsEpoch + lag;
-            const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, 0, undefined, 0, 0, r.tripBays ?? undefined, i * 4);
+            const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, undefined, r.tripBays ?? undefined, i * 4);
             if (!at || !LINES.includes(n.lineIds[at.line])) continue;
             const L = n.meta[prof * 4 + 3], d = at.gr === 0 ? at.s : L - at.s;
             // id, run, m to its run's end, standing (past its run), -1 on partner way / 1 own row, lag
@@ -190,7 +190,7 @@ try {
           let stand = 0, waiting = 0;
           for (let i = 0; i < r.tripCount; i++) {
             const prof = r.trips[i * 2], lag = r.tripLag(i), dep = r.trips[i * 2 + 1] + r.tripsEpoch + lag;
-            const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, 0, undefined, 0, 0, r.tripBays ?? undefined, i * 4);
+            const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, undefined, r.tripBays ?? undefined, i * 4);
             if (!at || !LINES.includes(n.lineIds[at.line]) || at.run !== 1) continue;
             const L = n.meta[prof * 4 + 3];
             if (t - dep > arrive(n, prof)) stand++;
@@ -259,7 +259,7 @@ try {
           let standT = 0;
           for (let i = 0; i < r.tripCount; i++) {
             const prof = r.trips[i * 2], dep = r.trips[i * 2 + 1] + r.tripsEpoch + r.tripLag(i);
-            const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, 0, undefined, 0, 0, r.tripBays ?? undefined, i * 4);
+            const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, undefined, r.tripBays ?? undefined, i * 4);
             if (!at || !LINES.includes(n.lineIds[at.line])) continue;
             if (at.run === 1 && t - dep > arrive(n, prof)) standT++;
           }
