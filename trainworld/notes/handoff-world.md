@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 10:55
+Updated: 2026-12-22 11:55
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 16 (local_424258cd-8cd4-4c84-ba53-8d3f926e8066). Its track landings come first: it writes
@@ -19,8 +19,8 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    Zone fixes listed for Iran, Malaysia, South Africa and Uzbekistan need zones redrawn, so they wait for a redraw. Requeue a stopped job only after
    `rebuildq.py pause` (else the next one starts in the gap), and start the runner only through start_hidden.ps1 once the old one has ended.
    **Peru is accepted** (12-22 09:20, 7 km, solved with T-7440's placing: only farm workers stay home by rural people). Argentina and Chile
-   are too (10:55); Algeria and Morocco, then Nigeria follow by themselves with the same placing. Colombia and the other solved countries keep the old one until their next solve.
-   **Before the next publish: `world_run.py step @corridors`** (seconds). South Africa's, Colombia's, Peru's and Argentina's runs ended "failed" on 12-22 only because market-corridors.bin
+   (10:55), Algeria and Morocco (11:55) are too; Nigeria, the last of the 18, follows by itself with the same placing. Colombia and the other solved countries keep the old one until their next solve.
+   **Before the next publish: `world_run.py step @corridors`** (seconds). South Africa's, Colombia's, Peru's, Argentina's and Algeria's runs ended "failed" on 12-22 only because market-corridors.bin
    could not be replaced: the nightly checks' test server (standing.mjs, port 6183) held it open. Their solves are live, so the jobs were dropped.
    A later run ending the same way while those checks run is the same case (scratch/t5548-next/who_locks.ps1 <file> names the holder). If it
    repeats, the fix to propose to her: corridor_file.mjs writes over the file in place when the rename is refused.

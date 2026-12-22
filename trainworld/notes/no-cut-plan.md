@@ -165,6 +165,8 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
   trips to other zones and 6-19% inside (Cajamarca 19%, was 29%).
 - Argentina: 2.68 -> 2.59, 0.139 -> 0.112, 1.07 -> 0.60. Accepted 12-22 under her 0.09 rule (T-7440's placing).
 - Chile: 2.68 -> 2.68, 0.160 -> 0.144, 1.14 -> 0.79. Inside the board's range; not on the farm list.
+- Algeria: 2.24 -> 2.18, 0.141 -> 0.120, 1.81 -> 1.22. Accepted 12-22 under her 0.09 rule (T-7440's placing).
+- Morocco: 2.20 -> 2.11, 0.144 -> 0.117, 2.17 -> 1.26. Accepted 12-22 under her 0.09 rule (T-7440's placing).
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
