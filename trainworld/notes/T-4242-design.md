@@ -1,5 +1,7 @@
 # T-4242: weekend riders follow weekend trains
 
+**Measured since, 12-22 (notes/T-4242-measured.md; these win over the text below):** 2 of the 40 held saves have switched lines (12 of 1,850 lines: Korea and Sao Paulo), Helsinki has none. One line switched off at midday on New York takes 25% of a full calculation (not 15%), since that part of the day settles a round later.
+
 **Short version:** trips are only ever calculated for weekdays, and weekends are a scaled copy. I'd calculate weekends again only around lines that run on one kind of day and not the other.
 
 ## 1. What happens today
