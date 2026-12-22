@@ -106,7 +106,8 @@ All five are real losses of service, so all belong on the card.
 - `sim/src/track/wasm/lines.rs`: `line_plan_info` uses it
 - `sim/src/track/wasm/mend.rs`: `MendOut` keeps the note after the load
 - `sim/src/track/wasm/saves.rs`: `load`, `load_changes(ran)`
-- `app/src/workers/loadStopped.ts` → `ranInV04.ts`
+- `app/src/workers/loadStopped.ts`: renamed to the next one
+- `app/src/workers/ranInV04.ts`
 - `app/src/workers/clockMain.ts`: `restart`
 - `app/src/ui/ToolNotes.tsx`: two cases in `changeRows`
 - `app/src/i18n/messages/en.json`, `app/src/i18n/context.json`
