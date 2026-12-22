@@ -713,6 +713,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Space trains evenly guesses where a schedule period ends from any gap of 90 minutes, so a line that runs that rarely has every train held in place and nothing moves. Found by reading in the 12-22 patch survey. About 45 min.
   - Goal: Trains are held only at a real period's first and last trip
   - Other: notes/patch-survey-2026-12-22.md row 11. From T-7212, at_edge in auto.rs: read the periods, not the gap
+- T-7445 [P3] {L:track-rework} A few loaded lines keep routes twice as long
+  - Context: Three lines in 2 of 40 held 0.4 saves run up to twice as long as they need to after the first load, for example Polska L24 at 6,260 s against 3,257. One more repair after the joins are converted would find the shorter routes, but the order tried made 12 other lines slower.
+  - Goal: Those three lines load on their quick route and no held line gets slower
+  - Other: notes/T-7426.md. Day 324 L16, Polska L24 and L25. After T-7436, whose pricing may explain part
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
