@@ -520,7 +520,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7375 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Redraw 5, the places that still look wrong
   - Context: Landing 5: Herald Square, station boxes and nested pairs, from the plan's table of open pictures. Neon, about 80 min.
   - Goal: Each open picture in the plan is fixed or shown to Anita
-  - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
+  - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md. Two overlaps at zoom 15 for it: Hoboken (-74.0302, 40.7357) and Warsaw lines 5 and 6 (20.9871, 52.1803), notes/T-7428-plan.md.
 - T-7376 [P1] {L:track-drawing} {after:T-7374 and T-7375} {goal:L3} Redraw 5b, every test passes with it on
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
@@ -543,8 +543,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: Outline: notes/T-7373-plan.md, landing B; needs a short plan.
 - T-7428 [P1] {L:track-drawing} {after:T-7421} {goal:L3} Redraw 1c3, lines keep their order while you zoom
   - Context: In the new layout, zooms 13, 14 and 15 and the opened look each order a bundle's lines on their own, so lines pass over each other in between: 85 km of New York at 13.4 and 14.4, Woodside at 14.5, and at Times Square a line vanishes behind others at 15.6 as the bundle opens.
-  - Goal: No line passes over a neighbor or vanishes while zooming, except where their tracks really cross
-  - Other: Measured in notes/T-7421.md. Also there, cause unknown: Hoboken (180 m) and Warsaw lines 5 and 6 (160 m at zoom 15). Needs a plan.
+  - Goal: No line passes over a neighbor or vanishes while zooming, except in the 0.2 zoom where a bundle opens and their tracks lie the other way round
+  - Other: Plan: notes/T-7428-plan.md. Measured in notes/T-7421.md. Also there, cause unknown: Hoboken (180 m) and Warsaw lines 5 and 6 (160 m at zoom 15). Those two are T-7375's.
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -693,11 +693,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-7401 by its plan (12-21): a two-stop line on a single off a double already runs by going the wrong way on one track. T-7401 gives the crossover only to lines with no route. This offers it to running lines too when it saves over 20 s, as D1 says. About 40 min, Opus.
   - Goal: A running line through such a junction gets the crossover when that saves over 20 seconds
   - Other: Plan: last section of notes/T-7401-plan.md
-- T-7412 [P2] {L:track-rework} A train is spaced by its own next trip (taking, 2026-12-22, agent t7412)
-  - Context: From T-7409's plan, found by reading: when both ends of an ordinary line leave at the same time, the 90-second spacing, "Space trains evenly" and the limit on moving a train earlier can look up the wrong train's next trip, so a train can leave an end before it has stood its minute. Loops can't do this.
-  - Goal: Every arriving train stands its minute before its own next trip, however the game spaces trains
-  - Other: Plan: notes/T-7412-plan.md
-- T-7413 [P3] {L:track-rework} Loop trains look empty at their first station
+- T-7413 [P3] {L:track-rework} Loop trains look empty at their first station (taking, 2026-12-22, agent t7413)
   - Context: From T-7409's plan, by reading: riders stay on a loop train through its first station, but the train is drawn emptying and filling again there. Rider counts and money are right.
   - Goal: A train on a loop keeps its riders on screen through the first station
   - Other: notes/T-7409-plan.md, Not asked for

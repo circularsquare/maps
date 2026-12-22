@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c975",
+      "text": "fixed trains sometimes leaving the end of a line too soon after arriving, to keep clear of another line",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7412",
+      "by": "t7412",
+      "at": "2026-12-22T09:40:52Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c974",
       "text": "fixed the trip explorer showing a slightly low chance of taking transit on trips near a ferry",
       "edited": null,
