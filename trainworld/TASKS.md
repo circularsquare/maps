@@ -581,10 +581,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old saves still hold stations at track ends and junctions as nodes pinned to a piece of track (822 of 1,756 on the real New York save), and saves at levels 48-80 never merge theirs. Merging the last ones moves platforms up to half a length, against goal Track 1: ask her first.
   - Goal: Every station on track is stored one way, the station junction and family code is deleted, and no platform moves without her yes.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7441 [P2] {L:track-simplify} One rule for standing again at a line's own platform (taking, 2026-12-22, agent t7441)
-  - Context: The timetable alone decides when a train that turned past its platform stands at the opposite one. The router and the crossover quote don't know about it, so T-7436 needs that rule moved to one place first. No player change. About 40 min, Opus.
-  - Goal: One function says where a train stands again, and the timetable uses it
-  - Other: Plan: notes/T-7436-plan.md, landing 1. If any held-save line's timetable changes, stop
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -681,7 +677,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-7429 [P2] {L:track-rework} Loading a save keeps running lines off blueprint track
+- T-7429 [P2] {L:track-rework} Loading a save keeps running lines off blueprint track (taking, 2026-12-22, agent t7429)
   - Context: While a save loads, several steps can move a running line onto quicker blueprint track, so it stops until Construct. T-7422 stops the turnback repairs doing it, except for a line whose way back isn't stored or was just cleared. reroute_against_ways, reroute_off_passing_sides and two calls in world/load.rs still can. All by reading.
   - Goal: A line that ran when it was saved still runs after loading, whatever blueprint track lies beside it
   - Other: Shape: note once, before any repair, which lines ran (load already has running_before_repairs) and let every load step route those over built track only; plan_view then asks nothing again. Cases: artifacts/trainworld/review/t7422-T-7422-final-20261222050003457047-neon.md. Check with all 40 held saves. Needs a short plan.. One rule for this, T-7352 and T-7339: which lines ran is noted once, and every route call takes its view from that (patch survey row 2)
@@ -689,7 +685,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
-- T-7436 [P2] {L:track-rework} {after:T-7441} Turning past a platform is priced with its extra stop
+- T-7436 [P2] {L:track-rework} Turning past a platform is priced with its extra stop
   - Context: Traced on united Korea for T-7404: a train that turns past the platform runs out and back, brakes, and stands at the opposite platform. The router prices only the metres at line speed, about 80 s too little, so a crossover before the platform looks not worth its 20 s.
   - Goal: Such a line gets the crossover before the platform when it is quicker by the clock, about 90 s a round trip
   - Other: Plan: notes/T-7436-plan.md, landing 2. Cause: notes/T-7404.md
