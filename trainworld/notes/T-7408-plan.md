@@ -2,6 +2,8 @@
 
 **After the plan check, 12-21 (notes/T-7408-check.md, pass with fixes):** run the three tests with `npm run test:ts --prefix trainworld/app src/map/<name>.test.ts` (npx is refused). The tests also cut the shader source at `bool trafficLine` and `bool bpLine`, and slice other locals of `main`: when a local loses its type there, move those cut points too (the check lists the lines). Settled: no rented phone. One changelog item, worded as an attempt ("attempted fix for lines on shared track drawing as spikes on some Android phones").
 
+**Web search, 12-21 (orchestrator):** nothing found on this exact fault. The nearest: Adreno runs the vertex shader twice, once to sort shapes into tiles and once to draw, and any difference between the two shows as broken shapes; one report of exploding vertices on an Adreno 650 is with another driver (https://gitlab.freedesktop.org/mesa/mesa/-/issues/4738). Rewriting a buffer while the phone still draws from it is not the cause here: strokeGather.ts did that in v0.4.7.4 too, and it would break lone lines as well.
+
 **Status**
 - This does what she asked, and no goal in GOALS.md gets less true.
 - The cause is **not proven**. Nobody here has the phone, so the plan removes both suspects and leaves the code simpler either way.
