@@ -519,8 +519,7 @@ fn t6544_end_loop_one_way_track() {
     assert!(!b.line_one_way(id) && b.line_broken(id));
     assert_eq!(b.w.net.check_line(id), Err(crate::track::net::Issue::NoLapBack { line: id }));
     assert_eq!(b.w.net.line_path(id), saved);
-    assert_eq!(b.load_changes(), [0, id, 0]);
-    assert_eq!(b.load_stopped(), [id]);
+    assert!(b.load_changes().is_empty());
 }
 
 #[test]

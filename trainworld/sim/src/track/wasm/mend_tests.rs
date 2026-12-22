@@ -297,7 +297,6 @@ fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
     b.set_load_level(OLD_CYCLES);
     assert!(b.load(&bytes));
     assert_eq!(b.load_mended(), [0]);
-    assert!(b.load_stopped().is_empty());
     assert!(!b.line_broken(0) && b.w.net.check_line(0).is_ok());
     assert_eq!(b.w.net.line_stops(0), a.w.net.line_stops(0));
     assert_mended_trains(&b);
@@ -314,9 +313,7 @@ fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
     b.set_load_level(OLD_CYCLES);
     assert!(b.load(&a.save()));
     assert!(b.line_broken(0) && b.load_mended().is_empty());
-    assert!(b.mend.stopped.is_empty());
-    assert!(b.load_stopped().is_empty());
-    assert!(b.load_changes().is_empty(), "the disconnected line was already broken");
+    assert!(b.load_changes().is_empty(), "no crossover is laid for the disconnected line");
 }
 
 // Inspect the fill before TrackApi takes its list for the relay.

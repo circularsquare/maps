@@ -1,4 +1,4 @@
-//! Saves do not record which lines ran. On an old save, every strict failure gets one free
+//! A save's track bytes do not record which lines ran. On an old save, every strict failure gets one free
 //! mend off the undo history. After repairs, the edit's writer
 //! retries running lines whose returns failed the fill or whose routes changed, except those already mended.
 
@@ -12,9 +12,6 @@ pub(crate) struct MendOut {
     /// The lines mended, in id order.
     pub mended: Vec<u32>,
     pub laid: Vec<u32>,
-    pub stopped: Vec<(u32, Option<Issue>)>,
-    /// T-6111: lines broken by dropping old cross-track links that could not be mended with crossovers, which stop.
-    pub stopped_links: Vec<u32>,
     pub no_passing: Vec<u32>,
 }
 
@@ -63,59 +60,6 @@ fn pins(d: &LineData) -> Vec<RunStop> {
 impl TrackApi {
     pub(super) fn no_return(&self, l: u32) -> bool {
         matches!(self.w.net.check_line(l), Err(Issue::NoWayBack { .. } | Issue::NoLapBack { .. }))
-    }
-
-    // The first derive already applies today's middle-of-run step rules and requires a stored return.
-    // An old train could reverse onto the partner track, but still had to reach its saved stops.
-    fn ran_under_saved_rules(&self, l: u32) -> bool {
-        let net = &self.w.net;
-        let stops = net.line_stops(l);
-        let [out, back] = self.stored_paths(l);
-        if stops.len() < 2 || out.is_empty() || !stops.iter().all(|&s| net.node_ok(s) && net.station_built(s)) {
-            return false;
-        }
-        let mut old_move = net.cycle_lenient && self.no_return(l);
-        for path in [out, back] {
-            if !path.iter().all(|&p| net.edge_ok(path_edge(p)) && net.entry_d(p).is_some() && net.entry_built(p))
-            {
-                return false;
-            }
-            for k in (1..path.len()).filter(|&k| !net.steps_on_at(path, k)) {
-                let turn = net.cycle_lenient && net.platform_turn(path[k - 1]) && net.partner_entry(path[k - 1]) == Some(path[k]);
-                if !turn && !(net.conns_old && super::saves::has_auto_off_track_step(net, &path[k - 1..=k])) {
-                    return false;
-                }
-                old_move = true;
-            }
-        }
-        let reaches = |path: &[PathEntry], stops: &[u32]| {
-            let Some(&first) = path.first() else { return false };
-            let nodes: Vec<_> = std::iter::once(net.path_nodes(first).0).chain(path.iter().map(|&p| net.path_nodes(p).1)).collect();
-            crate::track::net::match_stops(&nodes, stops, &[]).is_some()
-        };
-        old_move && net.path_nodes(out[0]).0 == stops[0] && net.path_nodes(out[out.len() - 1]).1 == stops[stops.len() - 1]
-            && reaches(out, &crate::track::runs::run_nodes(net.line_runs(l), stops, 0))
-            && net.line_back[l as usize].as_ref().is_none_or(|b| reaches(back, &b.stops))
-    }
-
-    pub(super) fn running_before_repairs(&self) -> Vec<u32> {
-        let net = &self.w.net;
-        (0..net.line_count() as u32).filter(|&l| {
-            crate::track::service::build_line(net, l).running
-                || ((net.cycle_lenient || net.conns_old) && net.line_ok(l) && net.line_broken[l as usize]
-                    && !net.is_bus(l) && !net.is_ferry(l) && self.ran_under_saved_rules(l))
-        }).collect()
-    }
-
-    pub(super) fn record_stopped(&mut self, ran: Vec<u32>, link_broken: &[u32]) {
-        for l in ran {
-            if !self.w.svc.lines[l as usize].running {
-                self.mend.stopped.push((l, self.w.net.check_line(l).err()));
-                if link_broken.binary_search(&l).is_ok() {
-                    self.mend.stopped_links.push(l);
-                }
-            }
-        }
     }
 
     /// Close the lenient window first so a missing cycle counts as a failure too.

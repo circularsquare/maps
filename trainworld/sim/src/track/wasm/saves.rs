@@ -179,7 +179,7 @@ fn reroute_off_passing_sides(w: &mut TrackWorld) -> Vec<u32> {
 
 /// T-6111 / T-6146 / T-6150: whether `path` steps between two opposite pieces at an unconverted node (2+ ports) on an
 /// Auto move that `connector(.., false)` now refuses (a hidden cross-rank, branch-single, or off-fan switch).
-pub(super) fn has_auto_off_track_step(net: &Network, path: &[crate::track::net::PathEntry]) -> bool {
+fn has_auto_off_track_step(net: &Network, path: &[crate::track::net::PathEntry]) -> bool {
     for w in path.windows(2) {
         let (e1, d1) = (crate::track::net::path_edge(w[0]), crate::track::net::path_dir(w[0]));
         let (e2, d2) = (crate::track::net::path_edge(w[1]), crate::track::net::path_dir(w[1]));
@@ -296,11 +296,6 @@ impl TrackApi {
                 self.mend = Default::default();
                 // T-3961: a save from before stations were anchors has its station nodes joined into anchors
                 self.w = TrackWorld::opened(net, level <= save::OLD_NODE_STATIONS);
-                let ran = if level < save::LOOPS_LEVEL || self.w.net.conns_old {
-                    self.running_before_repairs()
-                } else {
-                    Vec::new()
-                };
                 self.impact.clear();
                 self.touched.everything();
                 self.kept.everything();
@@ -371,9 +366,6 @@ impl TrackApi {
                     let broken = self.broken_by_joins(Network::settle_old_joins);
                     if !broken.is_empty() {
                         self.mend_old_cycles(false, &broken);
-                        link_broken.extend(broken);
-                        link_broken.sort_unstable();
-                        link_broken.dedup();
                     }
                 }
                 self.w.net.old_side_joins.clear();
@@ -435,7 +427,6 @@ impl TrackApi {
                         self.w.svc.shifts.clear();
                     }
                 }
-                self.record_stopped(ran, &link_broken);
                 self.w.load_built = None;
                 true
             }
@@ -444,13 +435,10 @@ impl TrackApi {
     }
 
     /// [kind, id, value] triples in display order. Kind 5 uses a station node, all others a line.
-    /// Kind 1 is reserved for growth in per mille.
+    /// Kind 0, the lines that stopped, is the app's (`stoppedOnLoad`); kind 1 is reserved for growth in per mille.
     pub fn load_changes(&self) -> Vec<u32> {
         let m = &self.mend;
         let mut out = Vec::new();
-        for &(line, _) in &m.stopped {
-            out.extend([0, line, 0]);
-        }
         for &line in &m.laid {
             out.extend([4, line, 0]);
         }
@@ -465,14 +453,6 @@ impl TrackApi {
     /// The lines the last load's one-time cycle mend mended (a save from before full cycles).
     pub fn load_mended(&self) -> Vec<u32> {
         self.mend.mended.clone()
-    }
-    /// The lines that ran in the last load's save but that its mend could not give a full cycle: they stop.
-    pub fn load_stopped(&self) -> Vec<u32> {
-        self.mend.stopped.iter().filter(|x| matches!(x.1, Some(Issue::NoWayBack { .. } | Issue::NoLapBack { .. }))).map(|x| x.0).collect()
-    }
-    /// T-6111: the lines that used a hidden cross-track link on an old save and could not be given crossovers on load.
-    pub fn load_stopped_links(&self) -> Vec<u32> {
-        self.mend.stopped_links.clone()
     }
     /// The save's bytes in another frame (`frame_kind` numbers), see `save::convert_frame`. Empty if
     /// the bytes are not a save.

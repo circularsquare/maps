@@ -22,13 +22,14 @@ import { META_PER_LINE, profileOf } from "../map/profiles";
 import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
 import { forgetWorked } from "./clockWorked";
-import { moneyState } from "./clockMoney";
+import { lineDays, moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
 import { checkRows, DiagramIn, localLoads, netForPost, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
 import { sameBytes } from "../same";
 import { anchorSpec, applyRunFactors, cs, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncHolidays, wallNow, worldXY } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { stoppedOnLoad } from "./loadStopped";
 
 /** T-867: hours a day in each demand period, which weigh each line's trains a day for its upkeep share
  * (T-3542: `TrackApi.line_upkeep_periods`) */
@@ -839,7 +840,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   const load = reason !== "rebuilt" && saves.loadingInto !== "" ? cs.api : null;
   const conversion = source === "v0.4" ? load : null;
   const skipLegacy = cs.legacyAsked || !conversion;
-  const changes = conversion ? [...conversion.load_changes()] : [];
+  const changes = conversion ? [...stoppedOnLoad(conversion.lines_info(), lineDays), ...conversion.load_changes()] : [];
   send({ kind: "loaded", from, clock: t, converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), changes });
   // T-3734: a game started in the active slot itself is that slot's now, and the page hears so
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }

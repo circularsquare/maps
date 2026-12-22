@@ -360,9 +360,9 @@ fn save_net(raw: &[u8], save_level: u32, with_gaps: bool, gap_on: bool, auto: bo
     let mut api = TrackApi::new(0.0, 0.0, true);
     api.set_load_level(save_level);
     assert!(api.load(raw), "save failed to load");
-    let (mended, stopped) = (api.load_mended().len(), api.load_stopped().len());
-    if mended > 0 || stopped > 0 {
-        println!("load mend (level {save_level}): {mended} mended, {stopped} stopped");
+    let mended = api.load_mended().len();
+    if mended > 0 {
+        println!("load mend (level {save_level}): {mended} mended");
     }
     let [turned, other] = api.world().net.axes_turned;
     println!("node axes on load: {turned} stations turned, {other} nodes whose sides changed otherwise");
