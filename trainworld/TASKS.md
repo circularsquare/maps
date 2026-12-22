@@ -684,10 +684,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-7401 by its plan (12-21): a two-stop line on a single off a double already runs by going the wrong way on one track. T-7401 gives the crossover only to lines with no route. This offers it to running lines too when it saves over 20 s, as D1 says. About 40 min, Opus.
   - Goal: A running line through such a junction gets the crossover when that saves over 20 seconds
   - Other: Plan: last section of notes/T-7401-plan.md
-- T-7412 [P3] {L:track-rework} The timetable can mix up trains leaving at once
-  - Context: From T-7409's plan, by reading: two places in the timetable find a train's next trip by its time alone, so when both directions of a loop leave together they can pick the wrong train. They limit how early a train can be moved, and space trains apart. May shift automatic departures, so it needs the New York comparison.
-  - Goal: Each train is spaced against its own next trip
-  - Other: notes/T-7409-plan.md, Follow-up
+- T-7412 [P2] {L:track-rework} A train is spaced by its own next trip
+  - Context: From T-7409's plan, found by reading: when both ends of an ordinary line leave at the same time, the 90-second spacing, "Space trains evenly" and the limit on moving a train earlier can look up the wrong train's next trip, so a train can leave an end before it has stood its minute. Loops can't do this.
+  - Goal: Every arriving train stands its minute before its own next trip, however the game spaces trains
+  - Other: Plan: notes/T-7412-plan.md
 - T-7413 [P3] {L:track-rework} Loop trains look empty at their first station
   - Context: From T-7409's plan, by reading: riders stay on a loop train through its first station, but the train is drawn emptying and filling again there. Rider counts and money are right.
   - Goal: A train on a loop keeps its riders on screen through the first station
