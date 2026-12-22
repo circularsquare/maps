@@ -1099,8 +1099,10 @@ those who got on, less the load carried on.
     is never taken for the edit's; or, when no network came after the edit (it changed nothing demand
     reads), 8 s with no edit and no demand update. Both sides of a note are so settled.
     A switch of the shown day, or 5 minutes without settling, makes none. A network with no line
-    running counts as settled with 0 train trips at any moment, the game's load included, so a new
-    game's first line has a note however early it is built [T-2682]. While the zone in view is shown
+    running has 0 train trips and its edits wait the same way [T-7472]: moving an only line's end leaves
+    it planned until the end's crossover is built. Before the first edit it counts as settled at any
+    moment, the game's load included, so a new game's first line has a note however early it is
+    built [T-2682]. While the zone in view is shown
     coarse with its fine figures on the way (`refiningZone`, a zone's first solve) edits wait for
     those, up to a minute.
   - **Like with like** [T-2180]: while edits settle (`editsSettling`) no zone changes its level of

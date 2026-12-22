@@ -204,6 +204,9 @@ async function newGame() {
     const l = window.tw.world.value.save.lines[0];
     return (await import('/src/game/world.ts')).edit({ op: 'setStops', line: l.num, stops: l.stops.slice(0, -1).map(Number) });
   }));
+  // T-7472: with no line left the note still settles, on 0
+  const gone = await one(page, 'new', 'delete', null, () => page.evaluate(async (num) => (await import('/src/game/world.ts')).edit({ op: 'removeLine', line: num }), num));
+  if (gone) check('new delete: the only line deleted leaves no train trips', gone.n.trips.from > 0 && gone.n.trips.to === 0, `${fmt(gone.n.trips.from)} -> ${fmt(gone.n.trips.to)}`);
   await page.close();
 }
 

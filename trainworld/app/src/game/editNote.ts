@@ -220,9 +220,10 @@ export function startEditNote() {
     const idle = !w.save.lines.some((l) => w.lineStats[l.id]?.status === "running");
     if (updating || loading || held || !inc || !m || (!idle && (!dv?.final || !solvedForNow(w, dv)))) { laterTask("editNote", null); estimate(w, now); return; }
     // T-2658: not before a final solved with the edits in it (an older solve's final comes first while the
-    // edit waits for it); an edit no network came for (nothing demand reads) settles after NO_SOLVE_MS
+    // edit waits for it); an edit no network came for (nothing demand reads) settles after NO_SOLVE_MS. With
+    // nothing running too: an only line is planned for a moment while its moved end's crossover is built
     const atWorld = finalWorld.value, given = networkWorld.value;
-    if (pending && base && !idle && atWorld < editWorld && (given >= editWorld || now - pending.last < NO_SOLVE_MS)) {
+    if (pending && base && atWorld < editWorld && (given >= editWorld || now - pending.last < NO_SOLVE_MS)) {
       laterTask("editNote", null);
       estimate(w, now);
       if (given < editWorld) later(NO_SOLVE_MS - (now - pending.last) + 50);
