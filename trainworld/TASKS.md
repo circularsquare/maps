@@ -501,7 +501,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing A of its plan: trains, which trains are drawn, and the camera following one. About 75 min.
   - Goal: A train is on its line as drawn, and clicking or following it finds it there
   - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7374 [P1] {L:track-drawing} {after:T-7428} {goal:L3} Redraw 4, one layout holds Traffic's places too
+- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -521,19 +521,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7372's plan: line clicks and hover, one-way arrows, which lines are drawn at the screen's edge, and lines shown ahead of an edit read the stored line places. Behind the switch that is off.
   - Goal: A click and an arrow at one spot are on the line as drawn, and no line vanishes at the screen's edge
   - Other: Plan: notes/T-7372-plan.md, landing B.
-- T-7427 [P1] {L:track-drawing} {after:T-7372 and T-7428} {goal:L3} Redraw 3b, line sizes and pictures of the five places
+- T-7427 [P1] {L:track-drawing} {after:T-7372} {goal:L3} Redraw 3b, line sizes and pictures of the five places
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
   - Other: Outline: notes/T-7373-plan.md, landing B; needs a short plan.
-- T-7428 [P1] {L:track-drawing} {goal:L3} Redraw 1c3, lines keep their order while you zoom (taking, 2026-12-22, agent t7428)
-  - Context: In the new layout, zooms 13, 14 and 15 and the opened look each order a bundle's lines on their own, so lines pass over each other in between: 85 km of New York at 13.4 and 14.4, Woodside at 14.5, and at Times Square a line vanishes behind others at 15.6 as the bundle opens.
-  - Goal: No line passes over a neighbor or vanishes while zooming, except in the 0.2 zoom where a bundle opens and their tracks lie the other way round
-  - Other: Plan: notes/T-7428-plan.md. Measured in notes/T-7421.md. Also there, cause unknown: Hoboken (180 m) and Warsaw lines 5 and 6 (160 m at zoom 15). Those two are T-7375's.
 - T-7433 [P1] {L:track-drawing} {after:T-7374 and T-7425 and T-7427} {goal:L3} Redraw 4b, Traffic view draws from its places
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7374-plan.md, landing B
-- T-7437 [P2] {L:track-drawing} {after:T-7428} {goal:L3} Bundled lines cross where their tracks cross
+- T-7437 [P2] {L:track-drawing} {goal:L3} Bundled lines cross where their tracks cross
   - Context: One order is chosen at zoom 15 and copied further out (T-7428). At Jamaica it puts a crossing 450 m from where the tracks cross, and Mott Haven weaves. New York: count such places first, and try choosing the order at the widest zoom instead.
   - Goal: On New York, a line changes sides in a bundle only where its track does, or where lines join or leave
   - Other: Before T-7302. Pictures: artifacts/trainworld/review/t7428-jamaica-13.4.png, t7428-mott-haven-13.4.png. notes/T-7428.md. Needs a plan.
@@ -926,7 +922,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-7178 [P3] {L:borders} No-cut docs for the countries solved since December
   - Context: Country docs and data register rows still say the old reach. Solved so far: Ukraine, Turkey, Thailand, Myanmar, Cambodia, India, Pakistan, Haiti, Brazil, Indonesia, Egypt, Vietnam, Venezuela, Saudi Arabia, Canada (zones redrawn too); 18 more run from 12-21. Reaches and farm shares: notes/no-cut-plan.md, pipeline/borders.json. New sources: artifacts/trainworld/scratch/reach-next/findings.md.
   - Goal: Each country's doc and register row say its reach, the share where used, and the source.
-- T-7440 [P2] {L:borders} Only farm workers stay home by where rural people live
+- T-7440 [P2] {L:borders} Only farm workers stay home by where rural people live (taking, 2026-12-22, agent t7440)
   - Context: Half of farm, family and self-employed workers skip the commute, all placed by rural people. Where few are rural they pile up: 79% of Cajamarca's workers, 1% of Lima's. Her 12-22: "lets do this going forward in general". About 20 min.
   - Goal: Farm workers go by rural people, the rest evenly, from each country's next solve. Cajamarca near 51%, Lima near 13%.
   - Other: notes/T-7440.md
