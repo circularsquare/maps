@@ -93,8 +93,8 @@ export function carryGrids(was: NetworkBuffers | null, n: NetworkBuffers, check 
     if (grids.has(seg)) return;
     const old = a && grids.get(a.seg);
     const levels = patch && old && old.count === a?.count
-      ? CellLevels.carried(old, patch[name], () => seg, count)
-      : CellLevels.after(old, () => seg, count, reach);
+      ? CellLevels.carried(old, patch[name], seg, count)
+      : CellLevels.after(old, seg, count, reach);
     grids.set(seg, levels);
     const bad = check && patch ? levels.verify() : [];
     if (bad.length) console.error(`T-1030 check: the ${name} pick grid carried over differs from one built anew at ${bad.join(", ")}`);
@@ -111,7 +111,7 @@ function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reac
     return was.m;
   }
   let lv = grids.get(seg);
-  if (!lv || lv.count !== count) grids.set(seg, (lv = new CellLevels(() => seg, count)));
+  if (!lv || lv.count !== count) grids.set(seg, (lv = new CellLevels(seg, count)));
   const grid = timed("pick.level", () => lv.for(reach));
   if (!grid) return -1;
   let n = 0;
@@ -416,15 +416,15 @@ function rankLines(near: { num: number; i: number; d: number }[], size?: (num: n
 }
 
 /** The order of the last click on lines drawn over each other (its place in local units), while
- * clicks stay within CYCLE_PX of it (T-1907). */
-let cycle: { net: NetworkBuffers; x: number; y: number; order: { num: number; i: number }[]; edge: number } | null = null;
+ * clicks stay within CYCLE_PX of it (T-1907). Its network weakly: the next click may be many edits away. */
+let cycle: { net: WeakRef<NetworkBuffers>; x: number; y: number; order: { num: number; i: number }[]; edge: number } | null = null;
 const CYCLE_PX = 6;
 
 /** The click-again cycle over every route under the pointer: rail and tram lines (nearest first), then
  * bus and ferry routes, then the track under the rail ones. Undefined where one route or none is there. */
 function cycleShared(ov: Overlay, n: NetworkBuffers, px: number, py: number, slop: number, current: Selection, size?: (num: number, seg: number) => number): Selection | undefined {
   // a click by the last one, with one of its lines or its track selected, goes on round its order
-  const back = cycle && cycle.net === n ? ov.toScreen(cycle.x, cycle.y) : null;
+  const back = cycle?.net.deref() === n ? ov.toScreen(cycle.x, cycle.y) : null;
   const was = back && Math.hypot(px - back[0], py - back[1]) <= CYCLE_PX ? cycle : null;
   const at = !was ? -1 : current?.kind === "line" ? was.order.findIndex((x) => String(x.num) === current.line)
     : current?.kind === "track" && current.edge === was.edge ? was.order.length : -1;
@@ -439,7 +439,7 @@ function cycleShared(ov: Overlay, n: NetworkBuffers, px: number, py: number, slo
   if (ov.renderer.busesShown) for (const id of ov.renderer.buses.linesAt(ov, px, py, 16, (id) => order.some((x) => x.num === id))) order.push({ num: id, i: -1 });
   if (order.length > 1) {
     const here = ov.screenToLocal(px, py);
-    cycle = here ? { net: n, x: here[0], y: here[1], order, edge: rail.length ? n.lines.edge[rail[0].i] : -1 } : null;
+    cycle = here ? { net: new WeakRef(n), x: here[0], y: here[1], order, edge: rail.length ? n.lines.edge[rail[0].i] : -1 } : null;
     const cur = current?.kind === "line" ? order.findIndex((x) => String(x.num) === current.line) : -1;
     return { kind: "line", line: String(order[cur === 0 ? 1 : 0].num) };
   }

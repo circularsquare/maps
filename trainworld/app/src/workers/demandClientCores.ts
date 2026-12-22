@@ -18,6 +18,7 @@ import { bordersJson } from "../game/borderTable";
 import type { FareArea } from "../game/fareCurve";
 import { patientFetch } from "./patientFetch";
 import { PACE_SOLVE_MS } from "./demandLoadModel";
+import type { SolveGot } from "./solveGot";
 
 /** T-2136: one-place corridor rows kept with a cached result, the zone in view's first (about 80 kB each) */
 export const CACHED_ROWS = 16;
@@ -230,8 +231,7 @@ export interface Solve {
   svc: Service;
   /** per line, the first route node and stop count; `back`: run 1's stations where they differ (T-3348); `backOf`: parent line id of an asymmetric exact line's return one-way line (T-4897) */
   layout: { id: string; o: number; n: number; stops: string[]; back?: string[]; backOf?: string }[];
-  results: (Result | null)[];
-  byRound: (Result | null)[][];
+  got: SolveGot;
   published: number;
   /** performance.now(): the network arrived, was sent to the workers, the free-flow estimate and
    * the refined result were published */
@@ -321,18 +321,12 @@ export interface Solve {
    * `sentAt` if none); and, on a solve a newer network stopped (`restarts`), how long it had run, ms */
   restartFrom?: number;
   cutAfter?: number;
-  /** T-392: each cluster published ahead of the solve's final, by its cities: its results per
-   * round and period as they come in, the last round in from every worker, and when its final
-   * round was shown */
-  clusterRes?: Map<string, { byRound: (Result | null)[][]; published: number; at?: number; roundAt?: number[]; steps?: Step }>;
   /** T-402: the cluster in view, stepped through its rounds alone ahead of the rest (a solve with
-   * the barrier, `plan.ahead`): its cities and key in `clusterRes` */
+   * the barrier, `plan.ahead`): its cities and key in `got.clusterRes` */
   ahead?: { cities: CityId[]; key: string };
   /** T-2459: sent while the focus pool solved the zone in view, so the city view's zone's cluster
    * goes ahead of the zone in view's, whose focus figures then hold the clock's release */
   focused?: boolean;
-  /** T-1543: the parts of a period's result in so far, by cluster key, round and period */
-  partsIn?: Map<string, Result[]>;
   /** T-2045: a focus solve's lines with figures (`result.onlyLines`) */
   onlyLines?: Uint32Array;
 }

@@ -121,6 +121,7 @@ import { DemandClientMemory } from "./demandClientMemory";
 import { DemandClientPacks } from "./demandClientPacks";
 import { DemandClientPublish } from "./demandClientPublish";
 import { DemandClientSolve } from "./demandClientSolve";
+import { replaceSolve } from "./solveGot";
 
 export {
   coresMax,
@@ -173,7 +174,10 @@ export class DemandClient {
   version = 0;
   /** A previous game's final can stay on screen after the new game's load hold ends. */
   versionBeforeGame = 0;
-  cur: Solve | null = null;
+  private inHand: Solve | null = null;
+  /** the newest solve sent, the only one of the main pool's that holds what its workers sent (`replaceSolve`) */
+  get cur(): Solve | null { return this.inHand; }
+  set cur(s: Solve | null) { this.inHand = replaceSolve(this.inHand, s); }
   /** a service waiting for the pool to start */
   waiting: { svc: Service; arrivedAt: number } | null = null;
   lastKey = "";
@@ -307,7 +311,7 @@ export class DemandClient {
     effect(() => {
       gameStamp.value;
       // A failed pool skips the load hold and never takes the new game's network.
-      if (this.failed) this.pub.settled = null;
+      if (this.failed && this.pub.settled) this.pub.settled.day = null;
       this.pub.showSettled();
     });
     // T-1373: a superholiday's rush days near or gone redo the shown views with them or without
@@ -389,7 +393,7 @@ export class DemandClient {
     const open = [...this.packs.downloads].filter(([, d]) => d.end === undefined).map(([f, d]) => `${f} ${Math.round(d.got / 1024)}k ${s(d.at)}`);
     // T-3781: while round 0 is not published, the periods of it that came; each worker's last message and the
     // period it is in (a barrier solve's `unit` not yet ended by its result)
-    const r0 = c && c.published < 0 ? c.byRound[0].map((r, q) => (r ? q : -1)).filter((q) => q >= 0) : null;
+    const r0 = c && c.published < 0 ? c.got.byRound[0].map((r, q) => (r ? q : -1)).filter((q) => q >= 0) : null;
     const who = this.workers.map((_, k) => {
       const h = this.solver.heard[k], u = this.solver.inUnit[k];
       return `w${k} ${h ? `${h.kind} ${s(h.at)}` : "silent"}${u ? ` in r${u.round} p${u.period} ${s(u.at)}` : ""}`;
@@ -397,9 +401,9 @@ export class DemandClient {
     const parts = [
       `status ${this.status.slice(0, 120)}`,
       this.statusBefore ? `before ${this.statusBefore.slice(0, 60)}` : "", // i18n-ignore
-      c ? `solve v${c.version} came ${s(c.arrivedAt)} ago, sent ${c.sentAt ? s(c.sentAt) : "not yet"}, rounds ${c.roundAt?.length ?? 0}, final ${c.results.every((r) => r) ? "yes" : "no"}` : "no solve", // i18n-ignore
+      c ? `solve v${c.version} came ${s(c.arrivedAt)} ago, sent ${c.sentAt ? s(c.sentAt) : "not yet"}, rounds ${c.roundAt?.length ?? 0}, final ${c.got.results.every((r) => r) ? "yes" : "no"}` : "no solve", // i18n-ignore
       c ? `lines ${c.svc.lines.length}` : "", // i18n-ignore
-      r0 ? `round 0 periods in ${r0.join(",") || "none"} of ${c!.byRound[0].length}` : "", // i18n-ignore
+      r0 ? `round 0 periods in ${r0.join(",") || "none"} of ${c!.got.byRound[0].length}` : "", // i18n-ignore
       who.join(", "),
       this.pausedSnap ? `network held while paused ${s(this.pausedAt)}` : "", // i18n-ignore
       `focus ${this.asides.fpool?.alive ? "on" : "off"}`, // i18n-ignore
@@ -477,7 +481,7 @@ export class DemandClient {
   viewHasFinal(s: Solve): boolean {
     if (s.rough) return false;
     if (s.published >= HOLD_ROUND) return true;
-    const a = s.ahead, c = a && s.clusterRes?.get(a.key);
+    const a = s.ahead, c = a && s.got.clusterRes?.get(a.key);
     // T-2459: with the city view's zone's cluster ahead of the zone in view's, the zone in view's
     // focus figures settled
     if (this.selectedAhead(s) && [...this.packs.viewedSet()].every((id) => this.asides.focusFinal(id, s.svc))) return true;
@@ -521,7 +525,7 @@ export class DemandClient {
       } else if (s && s.published < ROUNDS) {
         if (s.published < HOLD_ROUND) {
           const solving = demandSolving.peek();
-          const aheadDone = s.ahead && (s.clusterRes?.get(s.ahead.key)?.published ?? -1) >= HOLD_ROUND ? new Set(s.ahead.cities) : null;
+          const aheadDone = s.ahead && (s.got.clusterRes?.get(s.ahead.key)?.published ?? -1) >= HOLD_ROUND ? new Set(s.ahead.cities) : null;
           const rest = s.cities.filter((id) => (solving?.has(id) ?? true) && !aheadDone?.has(id));
           if (rest.length) this.pub.unsettled = new Set(rest);
         }

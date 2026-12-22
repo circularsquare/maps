@@ -469,7 +469,7 @@ Network diagram (docs/ui-diagram.md).
 - `demand.worker.ts`: demand worker entry and dispatch
 - `demandWorkerState.ts`, `demandWorkerNet.ts`, `demandWorkerPacks.ts`, `demandWorkerMarket.ts`, `demandWorkerQuery.ts`, `demandWorkerTools.ts`, `demandWorkerAside.ts`, `demandWorkerPlan.ts`, `demandWorkerSolve.ts`: split worker handlers
 - `demandClient.ts`: pool coordinator and `submitNetwork`
-- `demandClientCores.ts`, `demandClientCache.ts`, `demandClientMemory.ts`, `demandClientPacks.ts`, `demandClientPublish.ts`, `demandClientSolve.ts`: split pool helpers
+- `demandClientCores.ts`, `demandClientCache.ts`, `demandClientMemory.ts`, `demandClientPacks.ts`, `demandClientPublish.ts`, `demandClientSolve.ts`, `solveGot.ts`: split pool helpers
 - `demandProtocol.ts`, `demandPack.ts`, `demandPlan.ts`, `demandSteps.ts`: messages, packed services, solve plans
 - `demandClusters.ts`, `cityReach.ts`: rider clusters and reachable city packs
 - `demandLod.ts`, `demandLodState.ts`, `deviceMemory.ts`, `liveMemory.ts`: fine/coarse LOD and memory sizing

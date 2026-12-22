@@ -460,7 +460,7 @@ const COUNTS = (t0) => {
   const solved = s?.periods ? s.periods.filter(Boolean).map((p) => p[1]) : null;
   return {
     lines: w.save.lines.length, stations: w.save.stations.length,
-    zones: s?.cities?.length ?? null, markets: s?.markets?.length ?? null, rounds: s?.byRound?.length ?? v.round ?? null,
+    zones: s?.cities?.length ?? null, markets: s?.markets?.length ?? null, rounds: (s?.got ?? s)?.byRound?.length ?? v.round ?? null, // (builds before T-7397 keep it on the solve)
     solves: mine.length, focusSolves: mine.filter((x) => d.client.fversions?.has(x.version)).length,
     periodsSolved: solved ? sum(solved) : null, periodsBusiest: solved?.length ? Math.max(...solved) : null, clustersSolved: s?.clusters?.[1] ?? null,
     periodMs: s?.periodMs ? Math.round(sum(s.periodMs.flat())) : null, setupMs: s?.setupMs ? Math.round(sum(s.setupMs)) : null,
@@ -522,7 +522,7 @@ async function runOnce(save, base, srv, label) {
       await page.evaluate(([c, z]) => { window.tw.map.jumpTo({ center: c, zoom: z }); }, [FOCUS.slice(0, 2), FOCUS[2]]);
     }
     const state = () => page.evaluate(() => { const d = window.twDemand, v = d?.view?.(), s = d?.log?.at(-1); return { marks: window.__b?.marks, round: v?.round, final: v?.final, version: v?.version, logV: s?.version, waiting: !!d?.client?.waiting, held: window.tw?.clock?.held?.peek(), capped: window.tw?.clock?.capped?.peek?.() ?? null, lines: window.tw?.world?.value?.save?.lines?.length, solves: d?.log?.length,
-      log: (d?.log ?? []).map((x) => ({ v: x.version, rough: !!x.rough, f: d.client.fversions?.has(x.version) ?? null, pub: x.published, rounds: x.byRound?.length, first: x.firstAt ? Math.round(x.firstAt) : null, refined: x.refinedAt ? Math.round(x.refinedAt) : null, arrived: Math.round(x.arrivedAt), zones: x.cities?.length, newZones: !!x.newZones })),
+      log: (d?.log ?? []).map((x) => ({ v: x.version, rough: !!x.rough, f: d.client.fversions?.has(x.version) ?? null, pub: x.published, rounds: (x.got ?? x).byRound?.length, first: x.firstAt ? Math.round(x.firstAt) : null, refined: x.refinedAt ? Math.round(x.refinedAt) : null, arrived: Math.round(x.arrivedAt), zones: x.cities?.length, newZones: !!x.newZones })),
       tag: document.querySelector('.status-tag, .statusTag, [class*=status]')?.textContent?.slice(0, 120) ?? null, now: Math.round(performance.now()),
       loads: (() => { const l = d?.start?.loads ?? []; return { n: l.length, open: l.filter((x) => x.openedAt).length, got: l.filter((x) => x.downloadedAt).length, waiting: l.filter((x) => !x.openedAt).map((x) => x.item).slice(0, 12) }; })(),
       mem: (() => { try { return d.client.memory().map((m) => [m.wasm, m.heap, m.aux ? 'aux' : '']); } catch { return null; } })(),

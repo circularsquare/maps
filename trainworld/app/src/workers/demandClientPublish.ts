@@ -87,14 +87,16 @@ export class DemandClientPublish {
    * and T-2605's put in). What is shown is these with a side job's over them (`sideOver`), so a side job's figures never
    * become the main pool's and go the moment they stop being wanted. */
   mainDays: DayDemand[] = demandByDay.peek();
-  settled: { svc: Service; day: DayDemand } | null = null;
+  /** the last final: its network, its workers' results (`refreshDays` reads them while a newer solve runs, which emptied the
+   * final's own), and its average day (none once the pool failed) */
+  settled: { version: number; svc: Service; layout: Solve["layout"]; res: Result[]; day: DayDemand | null } | null = null;
 
   showSettled() {
     settledDemand.value = this.settled && this.settled.svc === this.h.latest() && !gameLoadArmed() ? this.settled.day : null;
   }
 
-  private settle(svc: Service, days: DayDemand[]) {
-    this.settled = { svc, day: days[AVERAGE_DAY] };
+  private settle({ version, svc, layout }: Pick<Solve, "version" | "svc" | "layout">, res: Result[], days: DayDemand[]) {
+    this.settled = { version, svc, layout, res, day: days[AVERAGE_DAY] };
     this.showSettled();
   }
 
@@ -221,24 +223,22 @@ export class DemandClientPublish {
   }
 
   /** T-1373: when a superholiday's rush days come near or go, the shown final result's views again
-   * with them or without (the results are kept until a newer solve's final). */
+   * with them or without. */
   refreshDays() {
     const key = madeDays().join();
     if (!this.madeKey || key === this.madeKey) return;
     // (T-4307: a side job's figures were made for the kinds of day before; the main pool's show until its next result)
     this.h.asides.dropOverlay();
-    const shown = this.days[0].view;
-    const s = shown?.final ? this.h.log.find((x) => x.version === shown.version) : undefined;
-    const res = s?.results;
-    if (!s || !shown || !res?.length || res.some((r) => !r)) return;
+    const shown = this.days[0].view, s = this.settled;
+    if (!shown?.final || s?.version !== shown.version) return;
     this.madeKey = key;
     const round = shown.round;
     this.inOrder(async () => {
       if (this.days[0].view !== shown) return;
-      const days = await this.daysOf(s, s.layout, round, true, res as Result[]);
+      const days = await this.daysOf(s, s.layout, round, true, s.res);
       batch(() => {
         this.days = days;
-        this.settle(s.svc, days);
+        this.settle(s, s.res, days);
       });
     });
   }
@@ -269,7 +269,7 @@ export class DemandClientPublish {
     if (round >= 2) for (const k of [...this.pushed.keys()]) { const [v, r] = k.split(":"); if (Number(v) === s.version && Number(r) < round - 1) this.pushed.delete(k); }
     // T-232: a round before the final one is shown only when nothing final would be held instead
     const final = round >= ROUNDS && !s.rough;
-    const res = s.results as Result[];
+    const res = s.got.results as Result[];
     if (!final && !s.showEstimates) {
       if (s.newZones) this.fillNewZones(s, round, res);
       // T-324: lines new or changed since the shown result have no figures; theirs come from the
@@ -287,7 +287,7 @@ export class DemandClientPublish {
       // T-2045: the zones the focus pool has as far on keep its figures until this solve's final
       batch(() => {
         this.days = this.h.asides.withFocus(days, s, round, final);
-        if (final) this.settle(s.svc, days);
+        if (final) this.settle(s, res, days);
       });
       if (final) finalWorld.value = this.netWorld.get(s.svc) ?? -1;
       this.h.levels.lodShown(s.cities, this.h.asides.shownCoarse(s));
@@ -305,8 +305,6 @@ export class DemandClientPublish {
           this.uncovered.splice(0, k + 1);
           demandBehindFrom.value = this.uncovered[0]?.minute ?? null;
         }
-        // an older solve's figures are never read again (its svc and layout are); a few MB each
-        for (const o of this.h.log) if (o.version < s.version) (o.results = []), (o.byRound = []), (o.clusterRes = undefined);
         this.h.queries.aheadP.clear();
         this.cityVersion.clear();
         this.h.memCtrl.flushPendingCloses(s.version);

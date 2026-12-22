@@ -357,7 +357,7 @@ export class DemandQueries {
     const s = this.h.cur;
     // T-402: the zone in view's cluster solved ahead counts its own rounds (the workers tell which
     // rounds a question means by its zone)
-    const ahead = s?.ahead?.cities.includes(zone) ? s.clusterRes?.get(s.ahead.key)?.published ?? -1 : null;
+    const ahead = s?.ahead?.cities.includes(zone) ? s.got.clusterRes?.get(s.ahead.key)?.published ?? -1 : null;
     const published = ahead ?? s?.published ?? -1;
     // nothing shown yet (startup, no cache): asked of round 0, whose answer is in hand when it shows
     if (!dv) return s && published < 0 ? { version: s.version, round: 0, view: s.version, wait: true, solve: s, shown: -1 } : null;

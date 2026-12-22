@@ -302,6 +302,8 @@ export function buildStations(
   const { countsWas, counted } = lb;
   const onEdge = counted.counts;
   const served = counted.served;
+  /** what was kept for side `k` holds for this build's, or does once patched at the nodes `side` was */
+  const followsSide = (k: EdgeSide) => k === side || (!!side.touched && k === prevSide);
 
   // whether a line runs through each node, so a station's box covers it (one line width since T-190)
   // (T-4153: patched at the nodes whose edges changed and the ends of edges whose count of lines did; `linedNew` the nodes
@@ -309,7 +311,7 @@ export function buildStations(
   const kl = cache.lined;
   let lined: Set<number>, linedNew: Set<number> | null = new Set();
   if (kl && kl.side === side && kl.counts === onEdge) lined = kl.lined;
-  else if (kl && counted.edges && kl.counts === countsWas && (kl.side === side || side.from === kl.side)) {
+  else if (kl && counted.edges && kl.counts === countsWas && followsSide(kl.side)) {
     const ln = (lined = new Set(kl.lined)), changed = linedNew!;
     const look = (n: number) => {
       const v = nodeEnds.get(n)?.ids, has = !!v && v.some((id) => !!onEdge.get(id));
@@ -349,7 +351,7 @@ export function buildStations(
   /** T-4153: the nodes whose ways may differ from the last finished build's (null: any may) */
   let waysNew: Set<number> | null = new Set();
   if (kw && kw.side === side && kw.counts === onEdge) waysAt = kw.ways;
-  else if (kw && (kw.side === side || side.from === kw.side)) {
+  else if (kw && followsSide(kw.side)) {
     const wa = (waysAt = new Map(kw.ways)), changed = waysNew!;
     const resortAt = (n: number) => {
       const v = nodeEnds.get(n)?.ids;

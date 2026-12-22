@@ -45,6 +45,7 @@ import {
   type Service,
   type Solve,
 } from "./demandClientCores";
+import { emptyRounds, newGot } from "./solveGot";
 
 export class DemandClientSolve {
   private rough: { svc: Service; id: CityId } | null = null;
@@ -213,7 +214,7 @@ export class DemandClientSolve {
     const now = performance.now();
     // T-2793: its figures are this zone's riders alone: over a final result they are for the zone's own view, no line's
     const onFinal = !!demandView.peek()?.final;
-    this.h.cur = { version, svc, layout, results: PERIODS.map(() => null), byRound: Array.from({ length: ROUNDS + 1 }, () => PERIODS.map(() => null)), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.h.levels.coarseOf([id]), showEstimates: !shown && !onFinal, newZones: !shown && onFinal, rough: true };
+    this.h.cur = { version, svc, layout, got: newGot(ROUNDS), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.h.levels.coarseOf([id]), showEstimates: !shown && !onFinal, newZones: !shown && onFinal, rough: true };
     this.h.log.push(this.h.cur);
     if (this.h.log.length > 50) this.h.log.shift();
     demandUpdating.value = true;
@@ -267,7 +268,7 @@ export class DemandClientSolve {
       prev.cutAfter = Math.round(performance.now() - prev.sentAt);
       solveRestarted.value++;
     }
-    this.h.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, layout, results: PERIODS.map(() => null), byRound: Array.from({ length: ROUNDS + 1 }, () => PERIODS.map(() => null)), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.h.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(refresh ? { refresh: { shown: false } } : {}) };
+    this.h.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, layout, got: newGot(ROUNDS), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.h.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(refresh ? { refresh: { shown: false } } : {}) };
     this.h.log.push(this.h.cur);
     if (this.h.log.length > 50) this.h.log.shift();
     // (T-2188: the refresh shows nothing unless an edit waits for it, `showRefresh`)
@@ -609,6 +610,7 @@ export class DemandClientSolve {
       }
       return;
     }
+    const got = s.got;
     if (msg.part) {
       // T-1543: a part of a period's origins: the period goes on once every part is in, added up,
       // unless its worker's own result came first
@@ -616,14 +618,14 @@ export class DemandClientSolve {
       // (T-3373 B stage 6: a local result's parts and an edit's step's apart from the cluster's whole ones)
       const ckey = msg.cluster ? (msg.cluster.local ? "local:" : "") + msg.cluster.cities.join(",") : "";
       const key = `${ckey}${msg.cluster?.step ? ":step" : ""}:${msg.summary[0]}:${msg.period}`;
-      const m = (s.partsIn ??= new Map());
+      const m = (got.partsIn ??= new Map());
       const list = m.get(key) ?? [];
       m.set(key, list);
       list[msg.part[0]] = msg;
       if (list.filter(Boolean).length < msg.part[1]) return;
       m.delete(key);
       const round = msg.summary[0];
-      const had = msg.cluster ? s.clusterRes?.get(ckey)?.byRound[round]?.[msg.period] : s.byRound[round]?.[msg.period];
+      const had = msg.cluster ? got.clusterRes?.get(ckey)?.byRound[round]?.[msg.period] : got.byRound[round]?.[msg.period];
       if (!had) this.receive(i, addParts(list, cityAt()));
       return;
     }
@@ -634,9 +636,9 @@ export class DemandClientSolve {
       // (T-1733: a local result keyed apart from its cluster's whole one)
       const key = (msg.cluster.local ? "local:" : "") + msg.cluster.cities.join(",");
       const round = msg.summary[0];
-      const m = (s.clusterRes ??= new Map());
+      const m = (got.clusterRes ??= new Map());
       let e = m.get(key);
-      if (!e) m.set(key, (e = { byRound: Array.from({ length: ROUNDS + 1 }, () => PERIODS.map(() => null)), published: -1 }));
+      if (!e) m.set(key, (e = { byRound: emptyRounds(ROUNDS), published: -1 }));
       const res = e.byRound[round];
       // (T-1543: a worker's own result after the parts were shown changes nothing shown)
       if (!res || round <= e.published) return;
@@ -658,7 +660,7 @@ export class DemandClientSolve {
       this.h.checkHold(); // T-421
       return;
     }
-    const results = s.byRound[msg.summary[0]];
+    const results = got.byRound[msg.summary[0]];
     // (T-1543: a worker's own result after the parts were shown changes nothing shown)
     if (!results || msg.summary[0] <= s.published) return;
     results[msg.period] = msg;
@@ -667,8 +669,8 @@ export class DemandClientSolve {
     s.memBytes[i] = msg.memBytes;
     // Never publish a mixture of population/period rounds: fast workers may be ahead.
     for (let round = s.published + 1; round <= ROUNDS; round++) {
-      if (!s.byRound[round].every(Boolean)) break;
-      s.results = s.byRound[round];
+      if (!got.byRound[round].every(Boolean)) break;
+      got.results = got.byRound[round];
       s.published = round;
       (s.roundAt ??= [])[round] = performance.now();
       // T-4433: a round shown (a load's are) covers its zones, so a bare copy of one answers nothing from now on: on a phone,
@@ -678,7 +680,7 @@ export class DemandClientSolve {
       if (round < ROUNDS) for (const w of this.h.workers.slice(0, this.h.computeN)) w.postMessage({ kind: "go", version: s.version, round: round + 1, group: s.ahead ? 1 : 0 } satisfies ToDemand);
       this.h.pub.publish(s, round);
       if (round === ROUNDS && !s.rough) { this.h.memCtrl.refreshing = false; memoryResolve.value = false; this.h.memCtrl.lastStir = performance.now(); this.h.memCtrl.memSoon(); void this.h.memCtrl.measurePage(); }
-      if (round > 0) s.byRound[round - 1] = []; // release previous typed-array snapshots
+      if (round > 0) got.byRound[round - 1] = []; // release previous typed-array snapshots
     }
     this.h.bars.progress();
     this.h.checkHold();

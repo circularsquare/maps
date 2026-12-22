@@ -43,8 +43,8 @@ export function startAirportMarks(map: MlMap, overlay: Overlay) {
   box.className = "airport-marks";
   map.getContainer().appendChild(box);
   /** the airports of a zone and kind of day, and the demand result they were read from: their mode
-   * split moves with the network, so a new result asks again (T-674) */
-  const known = new Map<string, { at: DemandView; airports: Airport[] }>();
+   * split moves with the network, so a new result asks again (T-674). Held weakly, as in attractionMarks.ts */
+  const known = new Map<string, { at: WeakRef<DemandView>; airports: Airport[] }>();
   const asked = new Set<string>();
   const tries = new Map<string, number>();
   let marks: HTMLDivElement[] = [];
@@ -77,7 +77,7 @@ export function startAirportMarks(map: MlMap, overlay: Overlay) {
 
   const load = async (zone: CityId, focus: boolean, day: DemandDay) => {
     const key = `${zone}:${day}`, at = demandView.peek();
-    if (!at || known.get(key)?.at === at || asked.has(key)) return;
+    if (!at || known.get(key)?.at.deref() === at || asked.has(key)) return;
     asked.add(key);
     const [cells, modes] = await Promise.all([cityCells(focus ? undefined : zone), cellModes("airport", focus ? undefined : zone, true)]);
     asked.delete(key);
@@ -99,7 +99,7 @@ export function startAirportMarks(map: MlMap, overlay: Overlay) {
       n.push(modes.workNone[c]);
     }
     tries.delete(key);
-    known.set(key, { at, airports: cluster(lngs, lats, t, w, d, n) });
+    known.set(key, { at: new WeakRef(at), airports: cluster(lngs, lats, t, w, d, n) });
     refresh();
     if (demandView.peek() !== at) ensure();
   };

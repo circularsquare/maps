@@ -13,7 +13,7 @@ import { clock, lineSeconds } from "./clock";
 import { stationsById, world } from "./world";
 import { queryClock } from "../workers/clockClient";
 import { accountVersion, type CrowdedStretch } from "./boarding";
-import { demandView } from "./demand";
+import { demandView, type DemandView } from "./demand";
 import { linesPending, type PendingKind } from "./lineFigures";
 import { moneyState } from "./money";
 import { lineRunningADay } from "./profitEstimate";
@@ -332,7 +332,8 @@ function sameToday(a: LineToday, b: LineToday): boolean {
 
 const ASK_MS = 250;
 let users = 0, timer = 0, busy = false, askedAt = NaN, askedVersion = -1;
-let askedDv: unknown = null;
+/** weakly: with no panel asking, it would keep an old result's figures */
+let askedDv: WeakRef<DemandView> | null = null;
 
 /** `soon`: past the clock client's rest for panel reads (a stop edit's new count, the panel just opened; T-3801) */
 function ask(force = false, soon = force) {
@@ -343,11 +344,11 @@ function ask(force = false, soon = force) {
   // the income the worker holds as it answers came from this result (clockClient posts it on each new one)
   const dv = demandView.peek();
   // nothing moves while the clock stands, unless the network, the account or the demand result changed
-  if (!force && t === askedAt && v === askedVersion && dv === askedDv) return;
+  if (!force && t === askedAt && v === askedVersion && dv === (askedDv && askedDv.deref())) return;
   busy = true;
   askedAt = t;
   askedVersion = v;
-  askedDv = dv;
+  askedDv = dv && new WeakRef(dv);
   const service = new Map<string, { tph: number[]; cars: number }>();
   for (const [id, ld] of dv?.lines ?? []) if (ld.tph && ld.cars !== undefined) service.set(id, { tph: ld.tph, cars: ld.cars });
   void queryClock({ what: "today" }, soon).then((d) => {
