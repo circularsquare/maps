@@ -84,3 +84,5 @@ Simplest model: one definition of "these ends meet", using the double's stored r
 - Starts after T-7374.
 
 VERDICT: simplest
+
+**After step 1 (orchestrator, 12-22 13:48):** Warsaw's gaps are all half the double's own rail gap: 60 at 3.5 m, 14 at 2 m, 2 at 3.00 m, 2 at 2.15 m. The rule covers all four. Step 4 is built as `1 - (1 - ease_left) * (1 - share)`, and step 2's tolerance is 0.1 m.
