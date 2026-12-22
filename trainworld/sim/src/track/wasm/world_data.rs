@@ -39,14 +39,6 @@ impl TrackApi {
     pub fn line_shift(&self, line: u32) -> f64 {
         self.svc_line(line).map_or(0.0, |s| s.shift)
     }
-    /// The local times the running lines run on, seconds ahead of the game clock, each once,
-    /// ascending (T-309: money settles each one's hours by its own periods).
-    pub fn running_shifts(&self) -> Vec<f64> {
-        let mut v: Vec<f64> = self.w.svc.lines.iter().filter(|s| s.running).map(|s| s.shift).collect();
-        v.sort_by(f64::total_cmp);
-        v.dedup();
-        v
-    }
 
     /// The frame of the loaded network: 0 legacy equirectangular, 1 the Northeast conic (T-125),
     /// 2 the Mercator world (T-306).

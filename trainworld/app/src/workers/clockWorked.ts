@@ -27,7 +27,6 @@ import type { DemandFeed, FedLine, WorkedFigures } from "./protocolWorked";
 
 /** a line's income and points as worked out at one moment: `at` the lower of this world's version and the page's then */
 type Entry = { at: number; refs: (LineMoney | undefined)[]; points: LinePoints[number] | undefined };
-const NO_MONEY: LineMoney = { perHour: [], rides: [] };
 const ZERO = PERIODS.map(() => 0);
 
 const fresh = () => ({
@@ -68,8 +67,6 @@ const runNow = () => keptRun(cs.prices as RunPrices)!;
 export function forgetWorked() {
   clearTimeout(st.timer);
   st = fresh();
-  cs.incomePerHour = DAY_KINDS.map(() => PERIODS.map(() => 0));
-  cs.ridesPerHour = DAY_KINDS.map(() => PERIODS.map(() => 0));
   cs.lineIncome = new Map(); // T-715: which regions' fares were paid from
   cs.lineRides = new Map();
   cs.lineShares = new Map();
@@ -223,7 +220,6 @@ function pointsNow(w: WorldView, zl: number): LinePoints {
  * keeps its newest entry at or below the page's world and the newer; a held one its stand-in and its newest. */
 function pay(inc: Income[], pts: LinePoints, version: number, fed: boolean): LinePoints {
   const points = new Map(pts.map((x) => [x.line, x]));
-  const perHour = inc.map((i) => [...i.perHour]), rides = inc.map((i) => [...i.rides]);
   const ids: string[] = [], live = new Set<string>();
   inc.forEach((i, d) => { if (inc.indexOf(i) === d) for (const id of i.lines.keys()) if (!live.has(id)) { live.add(id); ids.push(id); } });
   for (const id of [...st.held.keys()]) if (!live.has(id)) st.held.delete(id);
@@ -245,23 +241,12 @@ function pay(inc: Income[], pts: LinePoints, version: number, fed: boolean): Lin
       for (let k = list.length - 1; k >= 0; k--) if (list[k].at <= st.pageWorld) { keep = k; break; }
       list.splice(0, keep);
     }
-    const money = (d: number) => {
-      const cur = refs[d], old = stand?.refs[d] ?? NO_MONEY;
-      if (!cur || !stand) return cur ?? null;
-      for (let p = 0; p < perHour[d].length; p++) {
-        perHour[d][p] += (old.perHour[p] ?? 0) - (cur.perHour[p] ?? 0);
-        if (rides[d][p] !== undefined) rides[d][p] += (old.rides[p] ?? 0) - (cur.rides[p] ?? 0);
-      }
-      return old;
-    };
-    const kinds = inc.map((_, d) => money(d));
+    const kinds = stand?.refs ?? refs;
     lineIncome.set(num, kinds.map((m) => m?.perHour ?? ZERO));
     lineRides.set(num, kinds.map((m) => m?.rides ?? ZERO));
     if (stand?.points) points.set(num, stand.points);
     else if (stand) points.delete(num);
   }
-  cs.incomePerHour = perHour;
-  cs.ridesPerHour = rides;
   cs.lineIncome = lineIncome;
   cs.lineRides = lineRides;
   return [...points.values()];

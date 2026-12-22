@@ -84,7 +84,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     // T-3921: it brakes as a tram, on the rail too
     let braking: Vec<f64> = l.runs.iter().flat_map(|r| r.free.phases.iter().filter(|p| p.a < 0.0).map(|p| p.a)).collect();
     assert!(!braking.is_empty() && braking.iter().all(|&b| b == -TRAM_BRAKE), "{braking:?}");
-    assert!(a.trams_needed() > 0 && a.cars_needed() == 0);
+    assert!(cars_needed(&a.w)[4] > 0 && cars_needed(&a.w)[0] == 0);
 
     let train = a.new_line_id();
     assert_ne!(a.set_line_with_trains(train, &[st[0], st[2]], 2, 1, 0, 30.0, 180.0, 0, 0, "Train".into()), 0);

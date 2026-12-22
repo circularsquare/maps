@@ -243,7 +243,7 @@ fn blueprint_construct_run() {
     assert!((total - a.last_charge()).abs() < 1e-8, "quote must include the actual fleet charge");
     assert!(a.blueprint_cost_items().is_empty());
     // Construction plus the trains its busiest schedule needs (T-028).
-    assert_eq!(a.fleet(), a.cars_needed());
+    assert_eq!(a.fleet(), cars_needed(&a.w)[0]);
     assert!((a.fleet() as f64 * CAR_PRICE - trains).abs() < 1e-9);
     // three stations at grade, 75 each (T-1267), 3 km of double track, and the two turnbacks: each a 58.13 m crossover
     // (single track, 0.6 of double's price) and the two junctions at its ends

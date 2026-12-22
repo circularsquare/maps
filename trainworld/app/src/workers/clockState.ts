@@ -51,8 +51,8 @@ export const rideHour = (per: number[][] | undefined, tl: number, kindOf?: KindO
 /** T-872: the holiday calendar (its own chunk, fetched once), and each line's country: its first
  * stop's zone's (`cityWithin`; "" outside every zone). Its holidays and own weekend decide
  * its kinds of day (T-262). */
-export let holidayData: HolidayData | null = null;
-export let lineCountries = new Map<number, string>();
+let holidayData: HolidayData | null = null;
+let lineCountries = new Map<number, string>();
 
 export function placeLineCountries() {
   lineCountries = new Map([...cs.lineFirstStops].map(([id, p]) => {
@@ -356,9 +356,7 @@ export const cs = {
   firstBuiltAt: null as [number, number] | null,
   moneyLag: 0,
   lineFirstStops: new Map<number, [number, number] | null>(),
-  incomePerHour: DAY_KINDS.map(() => PERIODS.map(() => 0)),
   lineIncome: new Map<number, number[][]>(),
-  ridesPerHour: DAY_KINDS.map(() => PERIODS.map(() => 0)),
   lineRides: new Map<number, number[][]>(),
   outlinesRead: Promise.resolve() as Promise<void>,
   holidaysSent: "",

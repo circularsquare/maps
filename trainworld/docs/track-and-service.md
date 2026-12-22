@@ -503,7 +503,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   value stays, `save::bump_tram_dwell`), 120 s turnaround and 2 cars of 20 m (1 to 4), brakes at 0.9 m/s²
   like a train (`TRAM_BRAKE`, T-3921: 0.8 first, raised for consistency; with the dwell matched a tram stop costs
   what a train's does at the same speed; real trams brake harder, about 1.2-1.3 m/s² in service), and uses
-  the tram fleet (`fleet_tram`, "Tram cars owned" in the Money tab, `fleetTram` in the save header), US$2M a car, running costs as
+  the tram fleet ("Tram cars owned" in the Money tab, `fleetTram` in the save header), US$2M a car, running costs as
   a train's. Demand counts a tram car as 0.75 of a car (docs/demand-worldwide.md).
 - **Street tram track** (T-2927, `TrackKind::StreetTram`): tram track on streets, 0.1x at ground, 60 km/h cap at ground (raised or sunk it is priced as tram track and takes tram track's 75 km/h cap, T-4438), 0.6x the
   upkeep of ground rail, a quarter of what hills add (T-3004) and half what water adds (T-2928). It may run at ground level over water (T-3106, "Water, bridges and ramps"). With Tram picked, Snap to
@@ -3086,7 +3086,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   a little and do not change the money (T-1069). A drawn crowd between two trains stops at 5,000 too.
 - **Local time** (T-309): a line's account runs on its own local time (`LineAccount::shift`): its
   hours, busiest hours, kind of day and "today" from its local midnight. The money settles each
-  line's running cost, and each local time's and country's fares, by their own period and day (`settle` in the clock worker).
+  line's running cost, fares and rides by its own period and day (`settle` in the clock worker).
 - **A day at a time**: worked out for a day of departures from 03:00, from empty platforms; a
   direction where anyone is still waiting when that day ends is run again from a day earlier, so
   the queue carries round. Departures are the drawn trips to the bit (`Service::run_deps`). While
@@ -3320,7 +3320,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   downloads whole for demand).
 - **Money**: US$0.1M a road-km (`BUS_ROUTE_COST_PER_KM`, a token since T-3856, was US$1M), paid on Construct with US$0.6M a bus, a fleet of its own with spares
   shared between bus lines (Articulated: US$0.9M a bus, US$8 a bus-km, `ART_BUS_PRICE`, `ART_RUN_COST_BUS_KM`, the
-  eighth fleet, `fleet_bus_art`, the save header's `fleetBusArt`); running US$6 a bus-km and upkeep US$30 a road-km a day off busways (real figures,
+  eighth fleet, the save header's `fleetBusArt`); running US$6 a bus-km and upkeep US$30 a road-km a day off busways (real figures,
   `ECONOMY` times in the game). BRT is paid and upkept only over its road **in town** (`streets::brt_in_town`: where a plain
   bus moves under BRT's floor, the car's local streets under about 41 km/h; trunk roads there too; `bus::Pace::town_m`
   at the pace's 100 m steps, none where no street grid reaches); out of town a BRT route costs what a plain one does
@@ -3525,7 +3525,7 @@ ports stations, a boat two cars). Code: `track/ferry.rs`, exports `wasm/ferry.rs
   fun over realism").
 - **Money**: a port US$10M, paid on Construct (a constructed line redrawn to a new port pays for it
   then), upkeep US$100 a day (US$10k a game day); boats as above, each size a fleet of its own (Medium the
-  fourth, `fleet_ferry`; Small and Large the sixth and seventh, `fleet_ferry_small`, `fleet_ferry_large`) with
+  fourth in `fleets()`; Small and Large the sixth and seventh) with
   spares shared between ferry lines; running cost real, `ECONOMY` times in the game. The route is free, and redrawing
   it is free; removing a ferry line leaves its ports and is undoable. The Construct quote lists ports as kind 12,
   boats of every size as kind 13 and the route's metres (free) as kind 14. A new ferry line starts at a boat every

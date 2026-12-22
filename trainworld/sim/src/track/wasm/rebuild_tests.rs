@@ -658,7 +658,7 @@ fn run_with_joints() -> (TrackApi, [u32; 2], u32) {
 fn rebuilds_between_rail_and_tram() {
     let (mut a, st, line) = run();
     let edges = live(&a);
-    assert!(!a.line_tram(line) && a.cars_needed() > 0);
+    assert!(!a.line_tram(line) && cars_needed(&a.w)[0] > 0);
     let q = a.rebuild_quote(&edges, &st, 99.0, 3, 0);
     assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 2.0 && q[3] == 0.0, "{q:?} {}", a.issue_kinds());
     let cash = a.cash();
@@ -675,7 +675,7 @@ fn rebuilds_between_rail_and_tram() {
     let l = line as usize;
     assert_eq!((a.w.net.line_dwell[l], a.w.net.line_turn[l]), (DEFAULT_DWELL_S, 120.0));
     assert!(a.w.svc.lines[l].running && !a.w.net.line_broken[l]);
-    assert!(a.trams_needed() > 0 && a.cars_needed() == 0 && a.fleet_tram() >= a.trams_needed());
+    assert!(cars_needed(&a.w)[4] > 0 && cars_needed(&a.w)[0] == 0 && a.fleets()[4] >= cars_needed(&a.w)[4]);
     // and back to rail: a tram stop's 80 m is long enough for a train
     assert_eq!(a.rebuild_pieces(&edges, &st, 99.0, 1, 0), 0, "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Regular));
@@ -708,7 +708,7 @@ fn rebuilds_between_rail_and_tram() {
     let l = line as usize;
     assert_eq!((a.w.net.line_dwell[l], a.w.net.line_turn[l]), (DEFAULT_DWELL_S, 120.0));
     assert!(a.w.svc.lines[l].running && !a.w.net.line_broken[l]);
-    assert!(a.trams_needed() > 0 && a.cars_needed() == 0);
+    assert!(cars_needed(&a.w)[4] > 0 && cars_needed(&a.w)[0] == 0);
 
     // a tram curve too tight for trains stays tram
     let mut a = api();

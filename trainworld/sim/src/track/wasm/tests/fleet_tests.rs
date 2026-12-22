@@ -233,7 +233,7 @@ fn headway_lines_follow_their_round_trip() {
     assert!(s.round_trip[0] / s.trains[0] as f64 <= h as f64 * 1.005 + 1e-6, "headway held");
     assert!(s.round_trip[0] / (s.trains[0] - 1) as f64 > h as f64 * 1.005, "and with the fewest trains");
     assert_eq!(a.line_auto(id), vec![h as f64, 0.0, 2.0 * h as f64]);
-    assert_eq!(a.fleet(), a.cars_needed(), "growing the fleet bought the cars");
+    assert_eq!(a.fleet(), cars_needed(&a.w)[0], "growing the fleet bought the cars");
 
     // a stop in the middle lengthens the round trip, and the count follows it
     let cash = a.cash();
@@ -302,9 +302,9 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     assert!((a.line_train_cost(id) - ordinary_quote * 1.5).abs() < 1e-9);
     assert_eq!(a.set_line_fast(id, false), 0);
     assert_eq!(a.construct_line(id), 0, "{}", a.issues());
-    let need = a.cars_needed();
+    let need = cars_needed(&a.w)[0];
     assert!(need > 0);
-    assert_eq!((a.fleet(), a.fleet_fast(), a.cars_needed_fast()), (need, 0, 0));
+    assert_eq!((a.fleet(), a.fleets()[1], cars_needed(&a.w)[1]), (need, 0, 0));
     let slow = a.stop_times(id, 0, 0)[1];
     let speeds = a.line_stretch_speeds(id);
     assert!((speeds[0] - 160.0).abs() < 1e-6 && (speeds[1] - 160.0).abs() < 1e-6 && speeds[2] == 0.0, "{speeds:?}");
@@ -312,8 +312,8 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     let cash = a.cash();
     assert_eq!(a.set_line_fast(id, true), 0, "{}", a.issues());
     assert!(a.line_fast(id));
-    let hs = a.cars_needed_fast();
-    assert_eq!((a.cars_needed(), a.fleet(), a.fleet_fast()), (0, need, hs));
+    let hs = cars_needed(&a.w)[1];
+    assert_eq!((cars_needed(&a.w)[0], a.fleet(), a.fleets()[1]), (0, need, hs));
     assert!((cash - a.cash() - hs as f64 * HS_CAR_PRICE).abs() < 1e-6, "paid {}", cash - a.cash());
     assert!(a.stop_times(id, 0, 0)[1] < slow * 0.75, "{} against {slow}", a.stop_times(id, 0, 0)[1]);
     let speeds = a.line_stretch_speeds(id);
@@ -326,13 +326,13 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     // back to ordinary trains and forward again: both kinds are owned, nothing is paid
     let cash = a.cash();
     assert_eq!(a.set_line_fast(id, false), 0);
-    assert_eq!((a.fleet(), a.fleet_fast(), a.cash()), (need, hs, cash));
+    assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, hs, cash));
     let tk = a.lines_info()[5] * 2.0 * len_km;
     assert!((a.running_cost(0) - (4.0 * tk + 2.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // the spare high-speed cars never serve an ordinary line that grows
     assert_eq!(a.set_train_counts(id, 6, 4, 2), 0, "{}", a.issues());
-    assert!((cash - a.cash() - (a.cars_needed() - need) as f64 * CAR_PRICE).abs() < 1e-6);
-    assert_eq!(a.fleet_fast(), hs);
+    assert!((cash - a.cash() - (cars_needed(&a.w)[0] - need) as f64 * CAR_PRICE).abs() < 1e-6);
+    assert_eq!(a.fleets()[1], hs);
     assert_eq!(a.set_line_fast(id, true), 0);
     // saves keep the kind; a save without the block loads as ordinary
     let bytes = a.save();
@@ -377,7 +377,7 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
     assert!(need > 0);
     assert_eq!(needed[0], 0);
     assert_eq!(needed[1], 0);
-    assert_eq!((a.fleet(), a.fleet_fast(), a.cars_needed(), a.cars_needed_fast()), (0, 0, 0, 0));
+    assert_eq!((a.fleet(), a.fleets()[1], cars_needed(&a.w)[0], cars_needed(&a.w)[1]), (0, 0, 0, 0));
     assert!((a.last_train_charge() - need as f64 * MONORAIL_CAR_PRICE).abs() < 1e-9, "paid {}", a.last_train_charge());
     assert!((train_row[5] - need as f64).abs() < 1e-9);
     // stretch speeds 80 with reason 0

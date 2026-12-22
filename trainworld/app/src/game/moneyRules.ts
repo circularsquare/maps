@@ -28,15 +28,13 @@ import type { MoneyState } from "../workers/protocol";
 export interface LineMoney {
   /** fare income per game hour in each period, US$M (the worker's fares taken today, T-293) */
   perHour: number[];
-  /** train rides per game hour in each period (T-565) */
+  /** train rides per game hour in each period, by the share of each period's passenger-km (T-565) */
   rides: number[];
 }
 
 export interface Income {
   /** fare income per game hour in each period, US$M */
   perHour: number[];
-  /** train rides per game hour in each period, by the share of each period's passenger-km (T-565) */
-  rides: number[];
   lines: Map<string, LineMoney>;
 }
 
@@ -76,19 +74,19 @@ export function keptFor<V>(by: WeakMap<object, PerRecord<string, V>>, dv: Demand
 }
 /** T-4284: what a running line's riders pay on one kind of day, from its own figures (its part of the base fares aside) */
 type IncomeOwn = { fares: Fares; share: number[]; pkmPaid: number[]; mul: number; fareX: number[] | undefined; riders: number };
-/** T-4284: a line's terms in one kind of day's income: `per` and `rode` added to the day's in line order (null: none; a line
+/** T-4284: a line's terms in one kind of day's income: `per` added to the day's in line order (null: none; a line
  * with no figures yet), `money` its entry; `own` with the base share, trips a boarding and economy its money was made at,
  * or `old` (its income as it last earned, read again from that day's last figures each time) */
-type IncomeLine = { own: IncomeOwn | null; old: boolean; based: number; tpb: number; x: number; per: number[] | null; rode: number[] | null; money: LineMoney };
+type IncomeLine = { own: IncomeOwn | null; old: boolean; based: number; tpb: number; x: number; per: number[] | null; money: LineMoney };
 /** T-4284: each line's terms kept per kind of day from the world last read and the line's own figures (`PerLine`): a line
  * neither the edit nor a new result touched costs its sums, and a few more when the network-wide terms moved; null for a
  * line that is not running */
 const incomeLinesBy = new Map<unknown, PerLine<IncomeLine | null>>();
 
 export function incomeFor(w: WorldView | null, m: MoneyTerms | null, dv: DemandView | null, prev: Income | undefined, kind: number): Income {
-  const perPeriod = PERIODS.map(() => 0), ridesPeriod = PERIODS.map(() => 0);
+  const perPeriod = PERIODS.map(() => 0);
   const lines = new Map<string, LineMoney>();
-  if (!w || !m) return { perHour: perPeriod, rides: ridesPeriod, lines };
+  if (!w || !m) return { perHour: perPeriod, lines };
   const x = m.economy;
   let boardings = 0;
   for (const l of w.save.lines) boardings += dv?.lines.get(l.id)?.ridersPerDay ?? 0;
@@ -106,11 +104,10 @@ export function incomeFor(w: WorldView | null, m: MoneyTerms | null, dv: DemandV
     if (e.own && (e.based !== based || e.tpb !== tripsPerBoarding || e.x !== x)) { const got = ownMoney(e.own, based, tripsPerBoarding, x); kept.put(l.id, got, dm); e = got; }
     // (each period one term a line, added in line order)
     if (e.per) for (let p = 0; p < e.per.length; p++) perPeriod[p] += e.per[p];
-    if (e.rode) for (let p = 0; p < e.rode.length; p++) ridesPeriod[p] += e.rode[p];
     lines.set(l.id, e.money);
   }
   kept.end();
-  return { perHour: perPeriod.map((v, p) => v / PERIOD_HOURS[p] / 1e6), rides: ridesPeriod.map((v, p) => v / PERIOD_HOURS[p]), lines };
+  return { perHour: perPeriod.map((v, p) => v / PERIOD_HOURS[p] / 1e6), lines };
 }
 /** A line's income terms on one kind of day (its money still to be made at its part of the base fares: `ownMoney`). */
 function incomeLine(w: WorldView, l: LineInput, dv: DemandView | null, m: MoneyTerms, prev: Income | undefined): IncomeLine | null {
@@ -122,10 +119,10 @@ function incomeLine(w: WorldView, l: LineInput, dv: DemandView | null, m: MoneyT
   // are now, so the line earns as it did; without carried figures (a cached result) it keeps its last income
   const loads = dv ? lineLoadsFor(dv, l.id, "all", l.stops, undefined, st.backRun?.length) : undefined;
   const old = dm && !loads ? prev?.lines.get(l.id) : undefined;
-  if (old) return { own: null, old: true, based: 0, tpb: 0, x: 0, per: old.perHour.map((v, p) => v * PERIOD_HOURS[p] * 1e6), rode: old.rides.map((v, p) => v * PERIOD_HOURS[p]), money: old };
+  if (old) return { own: null, old: true, based: 0, tpb: 0, x: 0, per: old.perHour.map((v, p) => v * PERIOD_HOURS[p] * 1e6), money: old };
   if (!dm || !loads || !runsFit(n, st)) {
     const zero = PERIODS.map(() => 0);
-    return { own: null, old: false, based: 0, tpb: 0, x: 0, per: null, rode: null, money: { perHour: zero.map((v, p) => v / PERIOD_HOURS[p] / 1e6), rides: zero.map((v, p) => v / PERIOD_HOURS[p]) } };
+    return { own: null, old: false, based: 0, tpb: 0, x: 0, per: null, money: { perHour: zero.map((v, p) => v / PERIOD_HOURS[p] / 1e6), rides: zero.map((v, p) => v / PERIOD_HOURS[p]) } };
   }
   const byId = stopsById(w), g = lineGeo(w, l, byId), km = g.km;
   // T-1277: a stretch pays its starting stop's fare scale (the base its boarding stop's, in `baseOf`)
@@ -153,15 +150,14 @@ function incomeLine(w: WorldView, l: LineInput, dv: DemandView | null, m: MoneyT
 function ownMoney(own: IncomeOwn, based: number, tpb: number, x: number): IncomeLine {
   // T-4284 stage 5: every line's money is made again whenever any line's part of the base moves, so no closures here
   const n = PERIODS.length, share = own.share, fareX = own.fareX, rides = own.riders * tpb;
-  const per = new Array<number>(n).fill(0), rode = new Array<number>(n).fill(0);
+  const per = new Array<number>(n).fill(0), ridesHour = new Array<number>(n).fill(0);
   for (let p = 0; p < share.length; p++) {
     per[p] = (faresFor(own.fares, based * share[p], own.pkmPaid[p], own.mul) + (fareX?.[p] ?? 0)) * x;
-    rode[p] = rides * share[p];
+    ridesHour[p] = (rides * share[p]) / PERIOD_HOURS[p];
   }
-  const perHour = new Array<number>(per.length), ridesHour = new Array<number>(rode.length);
+  const perHour = new Array<number>(per.length);
   for (let p = 0; p < per.length; p++) perHour[p] = per[p] / PERIOD_HOURS[p] / 1e6;
-  for (let p = 0; p < rode.length; p++) ridesHour[p] = rode[p] / PERIOD_HOURS[p];
-  return { own, old: false, based, tpb, x, per, rode, money: { perHour, rides: ridesHour } };
+  return { own, old: false, based, tpb, x, per, money: { perHour, rides: ridesHour } };
 }
 
 /** A line's mean base fare multiplier: the mean of its boardings' stops' scales and (when known) its

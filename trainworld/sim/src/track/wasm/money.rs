@@ -22,58 +22,12 @@ impl TrackApi {
     pub(super) fn spendable(&self) -> f64 {
         if self.unlimited { f64::INFINITY } else { self.cash }
     }
+    /// Vehicles owned, by fleet number (`FLEET_ROWS`).
     pub fn fleets(&self) -> Vec<u32> {
         self.fleet.to_vec()
     }
     pub fn set_fleets(&mut self, counts: &[u32]) {
         self.fleet = std::array::from_fn(|i| counts.get(i).copied().unwrap_or(0));
-    }
-    /// Cars owned (T-028).
-    pub fn fleet(&self) -> u32 {
-        self.fleet[0]
-    }
-    /// High-speed cars owned (T-817).
-    pub fn fleet_fast(&self) -> u32 {
-        self.fleet[1]
-    }
-    /// Buses owned (T-1464).
-    pub fn fleet_bus(&self) -> u32 {
-        self.fleet[2]
-    }
-    /// Buses the running bus lines need now (T-1464).
-    pub fn buses_needed(&self) -> u32 {
-        cars_needed(&self.w)[2]
-    }
-    /// Articulated buses owned (T-5565; `fleet_bus` is Standard's).
-    pub fn fleet_bus_art(&self) -> u32 {
-        self.fleet[7]
-    }
-    /// Articulated buses the running bus lines need now (T-5565).
-    pub fn buses_needed_art(&self) -> u32 {
-        cars_needed(&self.w)[7]
-    }
-    /// Boats owned (T-2193).
-    pub fn fleet_ferry(&self) -> u32 {
-        self.fleet[3]
-    }
-    /// Medium boats the running ferry lines need now (T-2193).
-    pub fn boats_needed(&self) -> u32 {
-        cars_needed(&self.w)[3]
-    }
-    /// Small boats owned (T-3892).
-    pub fn fleet_ferry_small(&self) -> u32 {
-        self.fleet[5]
-    }
-    /// Large boats owned (T-3892).
-    pub fn fleet_ferry_large(&self) -> u32 {
-        self.fleet[6]
-    }
-    /// Small and Large boats the running ferry lines need now (T-3892).
-    pub fn boats_needed_small(&self) -> u32 {
-        cars_needed(&self.w)[5]
-    }
-    pub fn boats_needed_large(&self) -> u32 {
-        cars_needed(&self.w)[6]
     }
     /// The `TrackKind` number of an edge (0 rail, 1 high speed, 2 street tram, 3 tram); 0 for none.
     pub fn edge_kind(&self, e: u32) -> u8 {
@@ -94,27 +48,10 @@ impl TrackApi {
         let s = k.spec();
         vec![s.dwell_s as f64, s.turnaround_s as f64, s.platform.0 as f64, s.platform.1 as f64, FLEET_ROWS[s.car.fleet].price, s.station_flat.is_some() as u8 as f64]
     }
-    /// Tram sections owned (T-2926).
-    pub fn fleet_tram(&self) -> u32 {
-        self.fleet[4]
-    }
-    /// Tram sections the running tram lines need now.
-    pub fn trams_needed(&self) -> u32 {
-        cars_needed(&self.w)[4]
-    }
-    /// Ordinary cars the running lines need now.
-    pub fn cars_needed(&self) -> u32 {
-        cars_needed(&self.w)[0]
-    }
-    /// T-4291: what the running lines need now of every fleet at once, by fleet number (`FLEET_ROWS`): one working out of
-    /// every line's weekends (a pass over the whole network's track limits) where each of those makes its own.
+    /// Vehicles the running lines need now, by fleet number (`FLEET_ROWS`).
     pub fn fleet_needed(&mut self) -> Vec<u32> {
         self.kept_now();
         self.kept.fleet().to_vec()
-    }
-    /// High-speed cars the running lines need now (T-817).
-    pub fn cars_needed_fast(&self) -> u32 {
-        cars_needed(&self.w)[1]
     }
     /// [price of a car US$M, running cost per car-km US$, economy scale, running cost per train-km
     /// US$, then a high-speed car's price, its car-km and train-km costs, upkeep a day per km of
@@ -155,7 +92,7 @@ impl TrackApi {
     /// direction times the line's length and cars, at the game's economy scale (T-081). T-3521: `level` 3
     /// to 5 is a weekend's (3 + level), each line at its own trains then (`Network::line_tph_on`).
     pub fn running_cost(&self, level: usize) -> f64 {
-        self.running_cost_in(level, f64::NAN)
+        running_cost_with(&self.w, &self.run_factor, (level / ROWS).min(DAY_ROWS - 1), ROW_SLOT[level % ROWS])
     }
     /// T-2669: each line's running cost over the world price list, as `[line id, factor]` pairs (its
     /// countries' prices, worked out by the app); a line not listed pays the world price. Replaces
@@ -177,22 +114,11 @@ impl TrackApi {
     pub fn line_run_factor(&self, line: u32) -> f64 {
         self.run_factor.get(line as usize).copied().unwrap_or(1.0)
     }
-    /// `running_cost` of the lines on one local time (`running_shifts`, T-309); NaN: every line.
-    pub fn running_cost_in(&self, level: usize, shift: f64) -> f64 {
-        // `level`: a row (high, medium, low), plus 3 for weekends
-        let (row, slot) = ((level / ROWS).min(DAY_ROWS - 1), ROW_SLOT[level % ROWS]);
-        self.running_cost_at(row, slot, shift)
-    }
     /// T-3542: `running_cost` in demand period `k % 5` (`PERIOD_HOURS`) on kind of day `k / 5`
     /// (weekdays, weekends): at the slot serving the period.
     pub fn running_cost_period(&mut self, k: usize) -> f64 {
         self.kept_now();
         self.kept.running((k / 5).min(DAY_ROWS - 1) * 5 + k % 5)
-    }
-    /// T-3542: `running_cost_period` of the lines on one local time, as `running_cost_in`.
-    pub fn running_cost_period_in(&self, k: usize, shift: f64) -> f64 {
-        let row = (k / 5).min(DAY_ROWS - 1);
-        self.running_cost_at(row, self.w.net.period_slot()[k % 5], shift)
     }
     /// Upkeep a game day (T-867): [total US$M, track US$M, stations US$M, route-km of constructed
     /// track, constructed stations, bus routes US$M, road-km of constructed bus route (T-1464), ports
@@ -300,24 +226,20 @@ impl TrackApi {
 }
 
 impl TrackApi {
-    /// The running lines' running cost per hour on kind of day `row` with each line at its rate in
-    /// slot `lev`, US$M (`running_cost`).
-    fn running_cost_at(&self, row: usize, lev: usize, shift: f64) -> f64 {
-        running_cost_with(&self.w, &self.run_factor, row, lev, shift)
-    }
     /// The upkeep shares from each line's weight (its trains a day), as `line_upkeep` gives them.
     fn upkeep_shares(&self, w: Vec<f64>) -> Vec<f64> {
         upkeep_shares_of(&self.w, w)
     }
 }
 
-/// `TrackApi::running_cost_at` with each line's price factor in `run_factor` (T-2669; 1 for a line not in it).
-pub(super) fn running_cost_with(world: &TrackWorld, run_factor: &[f64], row: usize, lev: usize, shift: f64) -> f64 {
+/// The running lines' running cost per hour on kind of day `row` with each line at its rate in slot `lev`, US$M, times
+/// its price factor in `run_factor` (T-2669; 1 for a line not in it).
+pub(super) fn running_cost_with(world: &TrackWorld, run_factor: &[f64], row: usize, lev: usize) -> f64 {
     {
         let n = &world.net;
         let (mut train_km, mut car_km) = ([0.0; FLEETS], [0.0; FLEETS]);
         for (l, s) in world.svc.lines.iter().enumerate() {
-            if s.running && (shift.is_nan() || s.shift == shift) {
+            if s.running {
                 // T-2669: priced in its countries' money, so a km costs the factor's share
                 let tk = n.line_tph_on(l, row, lev) as f64 * s.lap_m() / 1000.0 * run_factor.get(l).copied().unwrap_or(1.0);
                 let k = fleet_kind(n, l);
@@ -590,6 +512,12 @@ impl TrackApi {
         self.kept_now();
         let [total, built] = self.kept.costs(&self.w);
         (total - built).max(0.0)
+    }
+
+    /// Ordinary cars owned.
+    #[cfg(test)]
+    pub(super) fn fleet(&self) -> u32 {
+        self.fleet[0]
     }
 
     #[cfg(test)]

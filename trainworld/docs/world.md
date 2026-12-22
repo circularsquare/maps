@@ -272,7 +272,7 @@ player is looking.
   every zone has none and keeps Saturday and Sunday. On such days the line's boarding account reads
   that kind's riders (`TrackApi` `set_line_holidays`: the clock worker sends each line's days whose
   kind is not the day number's, with their kind, from yesterday to 8 days ahead), and its fares,
-  rides and points settle at that kind's rates: money groups split by local time and country.
+  rides and points settle at that kind's rates, each line's by its own local time and country.
   Each line's running costs follow the trains it runs that day in its own country (weekday or weekend ones). The demand views' Today follows the view
   centre's country, the line inspector its line's. Saturday, Sunday and a superholiday's days are
   worked out from the weekday's solve ([demand-timing.md](demand-timing.md)); the going-out and

@@ -502,7 +502,7 @@ fn reads(a: &mut TrackApi, now: f64, all: bool) {
     let _ = (a.one_track_stations(), a.one_platform_stations(), a.station_upgrades(), a.station_upgrade_upkeep(), a.named_stations(), a.unbound_stations());
     let _ = (a.edge_limits(), a.edge_ramps(), a.costs(), a.blueprint_piece_costs(), a.phases(), a.profile_meta(), a.guard_conflicts(), a.guard_singles());
     let _ = a.blueprint_quote();
-    let _ = (a.dirty_demand_lines(), a.demand_stations(), a.station_links(), a.link_charge(), a.cars_needed(), a.take_name_changes());
+    let _ = (a.dirty_demand_lines(), a.demand_stations(), a.station_links(), a.link_charge(), a.fleet_needed(),a.take_name_changes());
     for e in a.dirty_edges() {
         let _ = (a.edge_render(e), a.edge_render_speeds(e), a.edge_pis(e), a.edge_kind(e), a.edge_oneway(e), a.edge_way(e), a.edge_infer(e), a.edge_polyline(e, 2.0));
     }

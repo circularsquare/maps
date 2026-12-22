@@ -1084,7 +1084,7 @@ impl Kept {
         let mut running = [0.0; DAY_ROWS * 5];
         for (k, r) in running.iter_mut().enumerate() {
             let row = (k / 5).min(DAY_ROWS - 1);
-            *r = super::money::running_cost_with(w, run_factor, row, w.net.period_slot()[k % 5], f64::NAN);
+            *r = super::money::running_cost_with(w, run_factor, row, w.net.period_slot()[k % 5]);
         }
         self.running = running;
     }

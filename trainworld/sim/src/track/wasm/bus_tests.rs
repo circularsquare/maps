@@ -81,7 +81,7 @@ fn a_feeder_bus_stops_at_the_station_it_reaches_and_runs_at_its_speed() {
     // T-5950: a Standard bus is 70 at crush and rated at two thirds of it (T-2919)
     assert!(ls.crush() == 70.0 && (ls.rated() - 140.0 / 3.0).abs() < 1e-9, "{} {}", ls.crush(), ls.rated());
     let buses = ls.trains[0];
-    assert!(buses > 0 && a.fleet_bus() == buses && a.buses_needed() == buses);
+    assert!(buses > 0 && a.fleets()[2] == buses && cars_needed(&a.w)[2] == buses);
     assert!((cash - a.cash() - (road / 1000.0 * BUS_ROUTE_COST_PER_KM + buses as f64 * BUS_PRICE)).abs() < 1e-6, "{} {}", cash - a.cash(), buses);
     // running cost: `RUN_COST_BUS_KM` a bus-km at the economy scale, on top of the rail line's
     let rail_only = {
@@ -1732,22 +1732,22 @@ fn articulated_buses_carry_buy_run_save_and_undo() {
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     let plain = a.save();
     assert!(!plain.windows(4).any(|w| w == b"LBZ1"));
-    let (standard, run) = (a.buses_needed(), a.stop_times(l, 0, 0).to_vec());
-    assert!(standard > 0 && a.fleet_bus() == standard && a.w.svc.lines[l as usize].crush() == BUS_CRUSH);
+    let (standard, run) = (cars_needed(&a.w)[2], a.stop_times(l, 0, 0).to_vec());
+    assert!(standard > 0 && a.fleets()[2] == standard && a.w.svc.lines[l as usize].crush() == BUS_CRUSH);
     let (cash, running) = (a.cash(), a.running_cost(0));
     assert!(running > 0.0);
     assert_eq!(a.set_bus_size(l, BusSize::Articulated.code()), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[l as usize];
     assert_eq!((ls.crush(), ls.rated(), ls.train_len), (120.0, 80.0, 18.0));
     assert_eq!(a.stop_times(l, 0, 0), run, "the same speed and stops");
-    let art = a.buses_needed_art();
-    assert!(art == standard && a.buses_needed() == 0 && a.fleet_bus() == standard && a.fleet_bus_art() == art);
+    let art = cars_needed(&a.w)[7];
+    assert!(art == standard && cars_needed(&a.w)[2] == 0 && a.fleets()[2] == standard && a.fleets()[7] == art);
     assert!((cash - a.cash() - art as f64 * ART_BUS_PRICE).abs() < 1e-6, "{}", cash - a.cash());
     let want = running * ART_RUN_COST_BUS_KM / RUN_COST_BUS_KM;
     assert!((a.running_cost(0) - want).abs() < 1e-12, "{} {want}", a.running_cost(0));
     // undone: Standard again, the articulated buses kept as spares; redone
     assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!((a.bus_size(l), a.buses_needed_art(), a.fleet_bus_art()), (BusSize::Standard.code(), 0, art));
+    assert_eq!((a.bus_size(l), cars_needed(&a.w)[7], a.fleets()[7]), (BusSize::Standard.code(), 0, art));
     assert_eq!(a.redo(), 0, "{}", a.issues());
     assert_eq!(a.bus_size(l), BusSize::Articulated.code());
     // a size past Articulated is refused; a redraw (final on a constructed line) keeps the size

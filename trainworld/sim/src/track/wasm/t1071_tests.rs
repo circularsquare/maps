@@ -287,18 +287,18 @@ fn t3557_a_stepped_weekend_headway_is_run() {
 #[test]
 fn the_fleet_is_the_most_of_either_kind_of_day() {
     let (mut a, id) = line_api();
-    let cars = a.cars_needed();
+    let cars = cars_needed(&a.w)[0];
     assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
-    assert_eq!(a.cars_needed(), cars * 3, "six trains on a weekend, two on weekdays");
+    assert_eq!(cars_needed(&a.w)[0], cars * 3, "six trains on a weekend, two on weekdays");
     assert_eq!(a.set_train_counts(id, 1, 1, 1), 0, "{}", a.issues());
-    assert_eq!(a.cars_needed(), cars * 3, "a weekday cut keeps the weekend's six trains");
+    assert_eq!(cars_needed(&a.w)[0], cars * 3, "a weekday cut keeps the weekend's six trains");
     assert_eq!(a.set_line_weekend_counts(id, 1, 1, 1), 0, "{}", a.issues());
-    assert_eq!(a.cars_needed(), cars / 2, "one train every day");
+    assert_eq!(cars_needed(&a.w)[0], cars / 2, "one train every day");
     let (mut a, id) = line_api();
     assert_eq!(a.set_line_weekend_share(id, 200), 0, "{}", a.issues());
-    assert_eq!(a.cars_needed(), cars * 2, "twice the weekdays'");
+    assert_eq!(cars_needed(&a.w)[0], cars * 2, "twice the weekdays'");
     assert_eq!(a.set_line_weekend_counts(id, 1, 1, 0), 0, "{}", a.issues());
-    assert_eq!(a.cars_needed(), cars, "fewer at the weekend: the weekdays' fleet");
+    assert_eq!(cars_needed(&a.w)[0], cars, "fewer at the weekend: the weekdays' fleet");
 }
 
 /// Trips over six of local day `day`'s busiest hours, as `trips` gives them, as bits (a trip that
@@ -628,17 +628,17 @@ fn t7203_copy_and_construct_on_full_track_keep_counts_and_charge() {
     let count = own_caps(&a, x);
     assert_eq!(a.set_line_row_trains(x, count.clone()), 0, "{}", a.issues());
     let tph = |a: &TrackApi, l: u32| a.w.net.line_tph[l as usize][ROW_SLOT[0]] as f64;
-    let (alone, cost, cars) = (tph(&a, x), a.running_cost(0), a.cars_needed());
+    let (alone, cost, cars) = (tph(&a, x), a.running_cost(0), cars_needed(&a.w)[0]);
     let mid = station_midway(&mut a);
     let p = a.new_line_id();
     assert_eq!(a.set_line_with_trains(p, &[stops[0], mid, stops[2]], count[0], count[1], count[2], 30.0, 180.0, 0, 0, "P".into()), 0, "{}", a.issues());
     a.settle_owed();
-    assert_eq!((a.line_row_trains(p), a.cars_needed()), (count.clone(), cars), "planned: no trains yet");
+    assert_eq!((a.line_row_trains(p), cars_needed(&a.w)[0]), (count.clone(), cars), "planned: no trains yet");
     let quote = a.line_train_cost(p);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(quote > 0.0);
     assert!((a.last_train_charge() - quote).abs() < 1e-9, "{} charged, {quote} quoted", a.last_train_charge());
-    assert_eq!(a.cars_needed(), 2 * cars);
+    assert_eq!(cars_needed(&a.w)[0], 2 * cars);
     for l in [x, p] {
         assert_eq!(a.line_row_trains(l), count);
         assert!(count[0] > row_caps(&a, l)[0], "together past the shared track");
