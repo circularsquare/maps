@@ -178,7 +178,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
-- T-7462 [P2] {L:edit-speed} {goal:P1} Weekend settling after an edit covers only its lines (taking, 2026-12-22, agent t7462)
+- T-7462 [P2] {L:edit-speed} {goal:P1} Weekend settling after an edit covers only its lines
   - Context: Landing 3b of the plan. After an edit the weekend settle still goes through every line of the save, and the lines an edit touches are found twice. A new weekend service also starts from the saved weekend pace for every line.
   - Goal: An edit's weekend work grows with the lines it reaches, not with the save
   - Other: Plan: notes/T-7237-plan.md
@@ -783,6 +783,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health 12-22, findings 3 and 5. The hour's fares and rides are worked out three ways, for the total, the regions and each line, so they can disagree for a moment. About ten money functions in the sim have no caller in the game.
   - Goal: Total, region and line money come from the same numbers, about 95 lines fewer
   - Other: notes/code-health-2026-12-22-workers.md, round B. About 75 min, Opus
+- T-7468 [P3] {L:code-health} Three broken game checks are fixed or deleted
+  - Context: From T-7464: t3164 (one-way track no train can use), t3346 (schedule panel) and t2125 (profit after an edit) all fail. T-7464's review says from the code that its change can't cause them. t3346: a question about older stations covers the button. t2125: its new game ends with no line; look into that one first, it could be a real fault.
+  - Goal: Each check passes on master or is deleted because something else covers it
+  - Other: notes/T-7464.md. About 45 min
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it

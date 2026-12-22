@@ -1,5 +1,7 @@
 # T-7464 plan: round A of the workers code health
 
+**At landing (orchestrator, 12-22 14:45):** t3164, t3346 and t2125 fail in the tree. The review (artifacts/trainworld/review/t7464-T-7464-final-20261222141941582987-neon.md) finds from the code that this change can't cause any of them; master was not run. They are T-7468. Removing one deleted op name from tools/edit_bench.mjs is approved.
+
 The findings themselves, with files and lines: notes/code-health-2026-12-22-workers.md, 1, 2, 4 and 10.
 
 Build findings 1, 2, 4 and 10 of notes/code-health-2026-12-22-workers.md, and nothing else from it. The finder only read: check each claim against the code first, and drop one that is wrong with a line on why.
