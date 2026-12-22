@@ -340,3 +340,4 @@ Stalled: session ff571e64-be24-4ab7-8b2f-0c3b636b9d04, name world, hit its usage
 - 2026-12-22 14:50: orchestrator 16's twenty-first compaction. Anita's question was answered first; the handoff, docs and status were reread only at about 15:00, after two of her messages and one report. Nothing lost.
 - 2026-12-22 15:35: orchestrator 16 hands over by Anita's word (12-22 15:18), after 21 compactions, before a reboot. Handoff rewritten whole.
 - 12-22 17:45 (trainworld orchestrator 15): first compaction of this session (about 15:50, at 367k, automatic). The handoff was an hour old in places and missed two landings under way; the summary and the messages kept after it had them. Nothing lost. One slip: a bare `reports.py sweep` re-filed about 100 old reports and 12 old questions, undone the same minute.
+- 12-22 orch 15, compaction trial: compacted about 16:33, 17:2x and 18:1x; nothing lost or done twice so far.
