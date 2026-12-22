@@ -163,6 +163,8 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
   12-22: only farm workers by rural people, the rest evenly (T-7440). Peru, Nigeria, Argentina, Chile, Algeria and Morocco are solved with that. Colombia's La Vega has 76% (0.56M people), accepted.
 - Peru at 7 km with T-7440's placing: 2.65 -> 2.45, 0.136 -> 0.112, 0.90 -> 0.57. Accepted 12-22 under her 0.09 rule: zones now lose 20-40% of their
   trips to other zones and 6-19% inside (Cajamarca 19%, was 29%).
+- Argentina: 2.68 -> 2.59, 0.139 -> 0.112, 1.07 -> 0.60. Accepted 12-22 under her 0.09 rule (T-7440's placing).
+- Chile: 2.68 -> 2.68, 0.160 -> 0.144, 1.14 -> 0.79. Inside the board's range; not on the farm list.
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
