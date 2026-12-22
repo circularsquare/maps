@@ -471,12 +471,12 @@ impl Network {
             .sum()
     }
 
-    /// Per entry of line `l`'s `path` (calling at `stops`), the window of its piece it runs over (`path_window`),
+    /// Per entry of the `path` of line `l`'s run `r`, the window of its piece it runs over (`path_window`),
     /// each shunt's reversal legs cut to their remaining stretch past intervening joints and switches.
-    pub fn line_windows(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> Vec<Option<(f64, f64)>> {
+    pub fn line_windows(&self, l: u32, r: usize, path: &[PathEntry]) -> Vec<Option<(f64, f64)>> {
         let e = self.shunt_m(self.line_stops(l));
         let sh: Vec<(usize, f64)> = self
-            .shunts(e, stops, path)
+            .shunts(e, &self.line_run_stops(l)[r], path)
             .into_iter()
             .filter_map(|k| Some((k, self.shunt_len_at(e, path, k)?)))
             .collect();

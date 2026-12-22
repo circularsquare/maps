@@ -18,11 +18,11 @@ pub(super) const DETOUR_TIME_S: f64 = 120.0;
 /// One stop-to-stop hop of a live run path.
 pub(in crate::track::wasm) type RunHop = (u32, u32, Vec<PathEntry>);
 
-fn split_run_hops(net: &Network, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<RunHop> {
+fn split_run_hops(net: &Network, stops: &[u32], own: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<RunHop> {
     if stops.len() < 2 || path.is_empty() {
         return vec![];
     }
-    let sn = net.stop_nodes_for(path, stops);
+    let sn = net.stop_nodes_for(path, own);
     let turns = net.stop_turns(&sn, path);
     let Some((at, stopped)) = net.match_run(&sn.nodes, stops, &turns, rules, path) else {
         return vec![];
@@ -70,10 +70,11 @@ impl TrackApi {
         let Some(d) = net.line_data(id) else { return out };
         let rules = net.line_rules(id);
         let fwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 0);
-        out.extend(split_run_hops(net, &fwd, &d.path, rules));
+        let own = net.line_run_stops(id);
+        out.extend(split_run_hops(net, &fwd, &own[0], &d.path, rules));
         if !(closed(&d.stops) && d.one_way) {
             if let Some((back_stops, back_path)) = net.back_run(id) {
-                out.extend(split_run_hops(net, &back_stops, &back_path, rules.for_run(1)));
+                out.extend(split_run_hops(net, &back_stops, &own[1], &back_path, rules.for_run(1)));
             }
         }
         out

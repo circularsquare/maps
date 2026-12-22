@@ -55,14 +55,14 @@ pub fn made(d: &LineData) -> [&[RunStop]; 2] {
     [&d.runs[0], if line_runs_once(d) { &[] } else { &d.runs[1] }]
 }
 
-/// Each run's stop nodes as `CycleInput::of` and `Network::set_via_runs` read them:
-/// run 0's nodes; run 1 empty when a loop runs once (`line_runs_once`), run 0 reversed on a loop with no run 1,
-/// else run 1's nodes.
+/// The nodes each run itself stops at, in its order, which its reversals are found with (R27), by the router and every
+/// reader of its path. The line's rows (`run_nodes`, `RoutedBack::stops`) also list stops only the other run makes.
+/// Run 1 is empty when a loop runs once (`line_runs_once`) and run 0 reversed on a loop with no run 1.
 pub fn run_stop_nodes(d: &LineData) -> [Vec<u32>; 2] {
     stop_nodes_of(&d.runs, d.one_way)
 }
 
-fn stop_nodes_of(runs: &Runs, one_way: bool) -> [Vec<u32>; 2] {
+pub(super) fn stop_nodes_of(runs: &Runs, one_way: bool) -> [Vec<u32>; 2] {
     let is_loop = exact_closed(&runs[0]);
     let r0: Vec<u32> = runs[0].iter().map(|s| s.node).collect();
     let r1 = if is_loop && one_way {
@@ -1563,7 +1563,7 @@ impl Network {
         Some((Proposal { shunt_m: e, cycle: Cycle { runs, #[cfg(test)] entries, cost_s: f.cost, past: f.past, capped: pass.capped }, laid: f.laid }, cands.map(|o| o.disabled).unwrap_or_default()))
     }
 
-    /// Live line `l`'s stop nodes run by run, as its cycle search reads them (`run_stop_nodes`).
+    /// Live line `l`'s own stop nodes run by run (`run_stop_nodes`).
     pub fn line_run_stops(&self, l: u32) -> [Vec<u32>; 2] {
         stop_nodes_of(self.line_runs(l), self.line_one_way.get(l as usize).copied().unwrap_or(false))
     }

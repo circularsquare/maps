@@ -187,7 +187,8 @@ impl Network {
         let circle = stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle;
         let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
         let fwd_stops = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
-        let turns = self.stop_reversals(&fwd_stops, path);
+        let own = self.line_run_stops(l);
+        let turns = self.stop_reversals(&own[0], path);
         let Some((at, _)) = self.match_run(&nodes, &fwd_stops, &turns, rules, path) else { return true };
         let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
         let fwd = self.run_passes_as(path, &idx, circle, true);
@@ -198,7 +199,7 @@ impl Network {
                 None
             } else {
                 let rnodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
-                self.match_run(&rnodes, &rs, &self.stop_reversals(&rs, &b), rules, &b).map(|(ra, _)| {
+                self.match_run(&rnodes, &rs, &self.stop_reversals(&own[1], &b), rules, &b).map(|(ra, _)| {
                     let mut r = self.run_passes_as(&b, &ra.into_iter().map(|k| k as u32).collect::<Vec<_>>(), circle, true);
                     r.reverse();
                     r
@@ -250,7 +251,7 @@ impl Network {
     /// using `match_run` with run `r`'s stop rules.
     pub(crate) fn stop_places(&self, l: u32, r: u8, stops: &[u32], path: &[PathEntry]) -> Option<(Vec<usize>, Vec<usize>)> {
         let rules = if r == 0 { self.line_rules(l) } else { self.line_rules(l).for_run(1) };
-        let sn = self.stop_nodes_for(path, stops);
+        let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[r as usize]);
         let (at, _) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr)?;
         let pos = at.iter().map(|&k| sn.path_from(k)).collect();
         let end_of = at.iter().map(|&k| sn.path_to(k)).collect();

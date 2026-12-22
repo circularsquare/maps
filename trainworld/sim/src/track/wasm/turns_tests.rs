@@ -1284,6 +1284,44 @@ fn t7359_shunt_before_an_unbuilt_station() {
     assert_eq!(a.w.net.frozen_past(), [false]);
 }
 
+/// R27: a two-way double with W and A on the north track, M and B on the south. A train from B crosses to A only by
+/// shunting onto the piece that ends at M, where that run doesn't stop: its reversal is a shunt, whichever run it is.
+#[test]
+fn t7435_a_run_shunts_onto_a_piece_ending_at_a_stop_it_skips() {
+    let mut a = jointed_double(&[0.0, 4000.0], &[0]);
+    let mut stop = |x: f64, y: f64| {
+        let e = edge_at(&a, x);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, format!("S{x}"), scenes::TEMPLATE_SINGLE, 1, x, y), 0, "{x}: {}", a.issues());
+        a.last_stations()[0]
+    };
+    let [w, m, s, b] = [(400.0, 2.0), (1100.0, -2.0), (2400.0, 2.0), (3300.0, -2.0)].map(|(x, y)| stop(x, y));
+    let west = draw_xo(&mut a, 700.0, 2.0, 800.0, -2.0);
+    let mid = draw_xo(&mut a, 1900.0, -2.0, 2000.0, 2.0);
+    let east = draw_xo(&mut a, 2800.0, 2.0, 2900.0, -2.0);
+    // Only trains towards B may take the outer two, so the way back from B to A is the middle one, met from behind.
+    assert_eq!(a.set_edges_oneway(&[west, mid, east], &[1, 3, 1]), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (calls, skips) = ([w, m, s, b], [b, s, w]);
+    for (l, runs, rows) in [(0, [&calls[..], &skips], [w, m, s, b]), (1, [&skips[..], &calls], [b, s, m, w])] {
+        add_line(&mut a, l, runs[0][0], runs[1][0]);
+        let mut d = a.w.net.line_data(l).unwrap();
+        d.runs = runs.map(|run| run.iter().map(|&n| crate::track::net::RunStop::auto(n)).collect());
+        assert!(CycleInput::on_track(&a.w.net, l, &mut d, View::Planned), "line {l} routes");
+        assert_eq!(d.stops, rows, "line {l} lists M in either case");
+        assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "line {l}: {}", a.issues());
+        assert!(!a.line_broken(l) && a.w.svc.lines[l as usize].running, "line {l}: {}", a.issues());
+        let net = &a.w.net;
+        assert_eq!(net.line_run_stops(l), runs.map(<[u32]>::to_vec), "line {l}");
+        let r = l as usize ^ 1;
+        let path = a.stored_paths(l)[r];
+        let shunts = net.shunts(net.shunt_m(&rows), &skips, path);
+        let k = shunts.into_iter().find(|&k| net.path_nodes(path[k - 1]).1 == m).unwrap_or_else(|| panic!("line {l} shunts towards M: {path:?}"));
+        let (from, to) = net.line_windows(l, r, path)[k].expect("a window");
+        assert!(to - from < net.edge_len[path_edge(path[k]) as usize] - 1.0, "line {l} is drawn turning short of M");
+        assert!(net.stop_places(l, r as u8, &skips, path).is_some(), "line {l}'s stops are found on its path");
+    }
+}
+
 /// Case C: both laps of a two-way end loop turn at First over a crossover beyond unbuilt U.
 fn t7359_both_laps_close_on_a_past_turn() {
     use crate::track::net::{LapMode, PastStep};

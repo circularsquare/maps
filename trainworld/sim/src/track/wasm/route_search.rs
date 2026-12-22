@@ -153,13 +153,14 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
 
     let stops = &cur.stops;
     let path = &cur.path;
+    let own = net.line_run_stops(line);
     if closed(stops) {
         if !cur.balloon() {
             return vec![];
         }
         let fwd = crate::track::runs::run_nodes(&cur.runs, stops, 0);
         let n = fwd.len();
-        let sn = net.stop_nodes_for(path, &fwd);
+        let sn = net.stop_nodes_for(path, &own[0]);
         let Some((at, _)) = net.match_run(&sn.nodes, &fwd, &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr) else {
             return vec![];
         };
@@ -186,7 +187,7 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         let last = round.last().copied();
         let mut lap = end_path.to_vec();
         lap.extend(round);
-        let sn = net.stop_nodes_for(end_path, end_stops);
+        let sn = net.stop_nodes_for(end_path, &own[run as usize]);
         let k = sn.at[pk];
         let at = net.match_run(&sn.nodes, end_stops, &net.stop_turns(&sn, end_path), net.line_rules(line).for_run(run), &sn.arr)?.0;
         let branch = (0..n).rev().find(|&i| at[i] <= k)?;
@@ -230,7 +231,7 @@ pub(super) fn unturn_at(net: &Network, line: u32) -> Option<u32> {
         return None;
     }
     let fwd = crate::track::runs::run_nodes(net.line_runs(line), stops, 0);
-    let sn = net.stop_nodes_for(path, &fwd);
+    let sn = net.stop_nodes_for(path, &net.line_run_stops(line)[0]);
     let at = net.match_run(&sn.nodes, &fwd, &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr)?.0;
     // Skip any turnaround tail behind `fwd[0]` before the outbound stem begins.
     let start = (at[0]..at[1]).rfind(|&k| sn.nodes[k] == fwd[0]).unwrap_or(at[0]);
@@ -310,26 +311,28 @@ pub(super) fn slot_orders(old: &[u32], station: u32, balloon: bool) -> Vec<Vec<u
     out
 }
 
-/// The sum of the distances along `path` between every two of `stops`, as the line's trains run
+/// The sum of the distances along `d`'s path between every two of its stops, as the line's trains run
 /// it: smaller when a stop on a stretch run out and back is served on the pass nearer the rest
 /// of the line (T-1674). Infinite if the stops do not match the path.
-pub(super) fn stop_spread(net: &Network, stops: &[u32], path: &[PathEntry], rules: StopRules) -> f64 {
+pub(super) fn stop_spread(net: &Network, d: &LineData, rules: StopRules) -> f64 {
+    let path = &d.path;
     if path.is_empty() {
         return 0.0;
     }
-    let sn = net.stop_nodes_for(path, stops);
-    let Some((at, _)) = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), rules, &sn.arr) else { return f64::INFINITY };
+    let sn = net.stop_nodes_for(path, &crate::track::net::run_stop_nodes(d)[0]);
+    let Some((at, _)) = net.match_run(&sn.nodes, &d.stops, &net.stop_turns(&sn, path), rules, &sn.arr) else { return f64::INFINITY };
     let n = at.len() as f64;
     at.iter().enumerate().map(|(i, &k)| sn.off[k] * (2.0 * i as f64 - n + 1.0)).sum()
 }
 
-/// The nodes where a path over `stops` turns back, in order (T-797): a shunt's its switch (T-5543), where it leaves the
+/// The nodes where `d`'s path turns back, in order (T-797): a shunt's its switch (T-5543), where it leaves the
 /// line's way.
-pub(super) fn turn_nodes(net: &Network, stops: &[u32], path: &[PathEntry]) -> Vec<u32> {
+pub(super) fn turn_nodes(net: &Network, d: &LineData) -> Vec<u32> {
+    let (own, path) = (crate::track::net::run_stop_nodes(d), &d.path);
     net.path_reversals(path)
         .into_iter()
         .map(|k| {
-            if net.shunt_at(stops, path, k) {
+            if net.shunt_at(&own[0], path, k) {
                 net.path_nodes(path[k - net.shunt_span(path, k).unwrap_or(1)]).0
             } else {
                 net.path_nodes(path[k]).0

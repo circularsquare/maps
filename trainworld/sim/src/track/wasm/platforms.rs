@@ -183,7 +183,7 @@ fn platform_passes(net: &Network, id: u32, d: &LineData, stop: RunStop) -> Vec<(
     let mut passes = vec![];
     let mut check_run = |r: usize, path: &[PathEntry]| {
         let nodes: Vec<u32> = d.runs[r].iter().map(|s| s.node).collect();
-        for (pos, entry) in super::lines::pass_slots(net, id, path, &nodes, stop.node) {
+        for (pos, entry) in super::lines::pass_slots(net, id, path, &nodes, &nodes, stop.node) {
             if crate::track::runs::stand_at(net, &stand, entry).is_some() {
                 passes.push((r, pos));
             }
@@ -816,7 +816,7 @@ pub(super) fn beats_choice(
     let (Some(a), Some(b)) = (ld_old, ld_new) else { return i_new < i_old };
     let spread = |ld: &LineData| {
         let rr = ld.run_rules(net);
-        super::route_search::stop_spread(net, &ld.stops, &ld.path, ld.rules(&rr, id))
+        super::route_search::stop_spread(net, ld, ld.rules(&rr, id))
     };
     let held = *old_spread.get_or_insert_with(|| spread(a));
     let next = spread(b);

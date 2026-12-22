@@ -590,7 +590,7 @@ impl TrackApi {
             return vec![];
         }
         let fwd = crate::track::runs::run_nodes(&d.runs, stops, 0);
-        let sn = net.stop_nodes_for(path, &fwd);
+        let sn = net.stop_nodes_for(path, &net.line_run_stops(line)[0]);
         let must = net.stop_turns(&sn, path);
         let Some((at, _)) = net.match_run(&sn.nodes, &fwd, &must, net.line_rules(line), &sn.arr) else {
             return vec![];
@@ -618,7 +618,7 @@ impl TrackApi {
             return vec![];
         }
         let path = net.line_path(line);
-        let len: f64 = path.iter().zip(net.line_windows(line, net.line_stops(line), path)).map(|(&p, w)| w.map_or_else(|| net.edge_len[path_edge(p) as usize], |(a, b)| b - a)).sum();
+        let len: f64 = path.iter().zip(net.line_windows(line, 0, path)).map(|(&p, w)| w.map_or_else(|| net.edge_len[path_edge(p) as usize], |(a, b)| b - a)).sum();
         let Some((edges, stops, buses)) = self.line_parts(line) else { return vec![] };
         let ops = self.construct_ops(&edges, &stops, &buses);
         let is_xo = |o: &Op| matches!(*o, Op::Edge { id, .. } if net.is_crossover_single(id) || self.is_auto_turnback(id));
@@ -996,7 +996,7 @@ impl TrackApi {
     pub(super) fn click_snapshot(&self, id: u32) -> Option<(LineData, Vec<u32>, Vec<u32>)> {
         let d = self.preview_rail_line(id)?;
         let prev_app = crate::track::net::app_path(&d.path);
-        let prev_turns = turn_nodes(&self.w.net, &d.stops, &d.path);
+        let prev_turns = turn_nodes(&self.w.net, &d);
         Some((d, prev_app, prev_turns))
     }
 
@@ -1010,7 +1010,7 @@ impl TrackApi {
         self.last_click_tier = if r == 0 {
             snap.and_then(|(before, prev_app, prev_turns)| {
                 let ld = self.w.net.line_data(id)?;
-                added(&before, &ld).then(|| insert_tier(&self.w.net, &prev_app, &prev_turns, &ld.stops, &ld.path))
+                added(&before, &ld).then(|| insert_tier(&self.w.net, &prev_app, &prev_turns, &ld))
             }).unwrap_or((-1.0, -1.0))
         } else {
             (-1.0, -1.0)
@@ -1607,11 +1607,11 @@ fn served_both_ways(net: &Network, d: &LineData, station: u32, kept: crate::trac
     Some(crate::track::runs::RunStop { serves: if d.exact { node } else { station }, ..crate::track::runs::RunStop::auto(node) })
 }
 
-/// Tier 4 with the first new partway reversal node, else 1 if `app_path(new_path)` keeps `prev_app`, else 2.
-fn insert_tier(net: &Network, prev_app: &[u32], prev_turns: &[u32], new_stops: &[u32], new_path: &[PathEntry]) -> (f64, f64) {
-    match turn_nodes(net, new_stops, new_path).into_iter().find(|t| !prev_turns.contains(t)) {
+/// Tier 4 with the first new partway reversal node, else 1 if `app_path(new.path)` keeps `prev_app`, else 2.
+fn insert_tier(net: &Network, prev_app: &[u32], prev_turns: &[u32], new: &LineData) -> (f64, f64) {
+    match turn_nodes(net, new).into_iter().find(|t| !prev_turns.contains(t)) {
         Some(t) => (4.0, t as f64),
-        None if prev_app.is_empty() || crate::track::net::app_path(new_path).windows(prev_app.len()).any(|w| w == prev_app) => (1.0, -1.0),
+        None if prev_app.is_empty() || crate::track::net::app_path(&new.path).windows(prev_app.len()).any(|w| w == prev_app) => (1.0, -1.0),
         None => (2.0, -1.0),
     }
 }
@@ -1696,11 +1696,12 @@ fn refill(net: &Network, l: u32, d: &LineData, old: &Runs, order: &[u32], cx: &C
 /// Positions in `nodes` where `path` already passes `station` without stopping, and where
 /// inserting `station` still matches `path` without adding an unstopped reversal.
 /// Pairs each insert position with the `PathEntry` arriving at that pass; keeps every pass.
-pub(super) fn pass_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u32], station: u32) -> Vec<(usize, PathEntry)> {
+/// `own` is the stops of `nodes` the run itself makes (`run_stop_nodes`).
+pub(super) fn pass_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u32], own: &[u32], station: u32) -> Vec<(usize, PathEntry)> {
     if path.is_empty() || nodes.len() < 2 {
         return vec![];
     }
-    let sn = net.stop_nodes_for(path, nodes);
+    let sn = net.stop_nodes_for(path, own);
     let must = net.stop_turns(&sn, path);
     let rules = net.line_rules(id);
     let Some((at, _)) = net.match_run(&sn.nodes, nodes, &must, rules, &sn.arr) else {
@@ -1725,9 +1726,9 @@ pub(super) fn pass_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u3
 }
 
 /// Deduplicated insert positions from `pass_slots`.
-pub(super) fn passed_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u32], station: u32) -> Vec<usize> {
+fn passed_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u32], own: &[u32], station: u32) -> Vec<usize> {
     let mut out = vec![];
-    for (pos, _) in pass_slots(net, id, path, nodes, station) {
+    for (pos, _) in pass_slots(net, id, path, nodes, own, station) {
         if !out.contains(&pos) {
             out.push(pos);
         }
@@ -1743,7 +1744,7 @@ pub(super) fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> 
         return None;
     }
     let fwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 0);
-    passed_slots(net, id, &d.path, &fwd, station).into_iter().find_map(|pos| {
+    passed_slots(net, id, &d.path, &fwd, &crate::track::net::run_stop_nodes(d)[0], station).into_iter().find_map(|pos| {
         if pos == 0 || pos >= d.stops.len() || d.stops[pos - 1] == station || d.stops[pos] == station {
             return None;
         }

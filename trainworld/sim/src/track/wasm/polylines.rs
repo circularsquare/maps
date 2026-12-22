@@ -348,9 +348,8 @@ fn drawn_lines<'a>(api: &'a TrackApi, ids: &[u32]) -> (Vec<(u32, &'a LineSvc)>, 
     (lines, pieces)
 }
 
-/// One emitted spine of a rail line: its stops, piece path, derived entries, tracks, and per-entry stretches.
+/// One emitted spine of a rail line: its piece path, derived entries, tracks, and per-entry stretches.
 struct DrawnSpine {
-    stops: Vec<u32>,
     path: Vec<PathEntry>,
     d_entries: Vec<DEntry>,
     tracks: Vec<TrackId>,
@@ -370,7 +369,7 @@ fn line_spines(net: &Network, l: u32) -> [Option<DrawnSpine>; 2] {
         let d_entries: Vec<DEntry> = path.iter().map(|&p| net.d_entry(p)).collect::<Option<_>>()?;
         let stretches = spine_stretches(net, l, r, &stops, &path)?;
         let tracks = d_entries.iter().map(|&d| net.d_track(d.edge())).collect();
-        Some(DrawnSpine { stops, path, d_entries, tracks, stretches })
+        Some(DrawnSpine { path, d_entries, tracks, stretches })
     };
     let fwd = build(0, crate::track::runs::run_nodes(net.line_runs(l), net.line_stops(l), 0), net.line_path(l).to_vec());
     let back = if fwd.is_some() { net.back_run(l).and_then(|(s, p)| build(1, s, p)) } else { None };
@@ -1035,7 +1034,7 @@ pub(super) fn line_polylines_by<'a>(
             let mine = &s.tracks;
             let wrap = sp[1 - r].as_ref().map_or(mine, |o| &o.tracks);
             let (wrap_prev, wrap_next) = (wrap.last().copied(), wrap.first().copied());
-            let wins = net.line_windows(l, &s.stops, &s.path);
+            let wins = net.line_windows(l, r, &s.path);
             let app_entries = spine_app_entries(&s.path);
             let last_k = s.path.len() - 1;
             for (k, &p) in s.path.iter().enumerate() {

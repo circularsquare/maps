@@ -469,7 +469,7 @@ impl Network {
         let fwd_opt = crate::track::runs::run_nodes_opt(runs, stops, 0);
         let back_opt = crate::track::runs::run_nodes_opt(runs, stops, 1);
         let fwd: Vec<u32> = fwd_opt.iter().zip(stops).map(|(&m, &s)| m.unwrap_or(s)).collect();
-        let sn = self.stop_nodes_for(path, &fwd);
+        let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[0]);
         let turns = self.stop_turns(&sn, path);
         let Some((at, stopped)) = self.match_run(&sn.nodes, &fwd, &turns, rules, &sn.arr) else { return vec![] };
         let rev = self.path_turns(&sn, path);
@@ -513,7 +513,7 @@ impl Network {
             return None;
         }
         let fwd = crate::track::runs::run_nodes(runs, stops, 0);
-        let sn = self.stop_nodes_for(path, &fwd);
+        let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[0]);
         let (at, stopped) = self.match_run(&sn.nodes, &fwd, &self.stop_turns(&sn, path), rules, &sn.arr)?;
         if !stopped[j] || at[j] == 0 || at[j] + 1 >= sn.nodes.len() || self.path_turns(&sn, path).contains(&at[j]) {
             return None;

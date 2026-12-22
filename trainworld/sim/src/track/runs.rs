@@ -659,9 +659,10 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
         let rules = crate::track::net::StopRules { ones: &old_ones, ..crate::track::net::StopRules::NONE };
         let legs = net.legs(order, &old_ones);
         let passable: Vec<bool> = (0..order.len()).map(|j| !new_closed && j > 0 && j + 1 < order.len() && (legs[j] || (net.node_ok(order[j]) && net.way_limited(order[j])))).collect();
-        let (path0, use_run0) = match path_hint {
-            Some(PathHint::Run0(p)) if !p.is_empty() => (Some(p), true),
-            Some(PathHint::Stops(p)) if !p.is_empty() => (Some(p), false),
+        // `own` is the stops `path0` was routed through, which its reversals are found with (`run_stop_nodes`).
+        let (path0, use_run0, own) = match path_hint {
+            Some(PathHint::Run0(p)) if !p.is_empty() => (Some(p), true, if old0.is_empty() { order.to_vec() } else { old0.iter().map(|s| s.node).collect() }),
+            Some(PathHint::Stops(p)) if !p.is_empty() => (Some(p), false, order.to_vec()),
             _ => {
                 let view = if let Some(PathHint::Search(view)) = path_hint { view } else { crate::track::net::View::Planned };
                 let mut keep: [Vec<bool>; 2] = [
@@ -697,11 +698,11 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                     }
                 }
                 routed_p = cy.map(|c| { let [r0, r1] = c.runs; routed_r1 = r1; r0 });
-                (routed_p.as_deref(), false)
+                (routed_p.as_deref(), false, list(&keep[0], false))
             }
         };
         let match_path = |p0: &[PathEntry], ms: &[u32]| {
-            let sn = net.stop_nodes_for(p0, ms);
+            let sn = net.stop_nodes_for(p0, &own);
             let turns = net.stop_turns(&sn, p0);
             let (at, stopped) = if ms == order { net.match_run_passable(&sn.nodes, ms, &turns, rules, &sn.arr, &passable)? } else { net.match_run(&sn.nodes, ms, &turns, rules, &sn.arr)? };
             let rev_turns = net.path_turns(&sn, p0);

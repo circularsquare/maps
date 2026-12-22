@@ -308,9 +308,10 @@ impl Network {
             let runs_once = self.line_runs_once(l);
             let (stops, path) = (self.line_stops(l), self.line_path(l));
             let fwd_nodes = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
+            let own = self.line_run_stops(l);
             let fwd = (fwd_nodes.len() >= 2 && !path.is_empty())
                 .then(|| {
-                    let sn = self.stop_nodes_for(path, &fwd_nodes);
+                    let sn = self.stop_nodes_for(path, &own[0]);
                     let (at0, _) = self.match_run(&sn.nodes, &fwd_nodes, &self.stop_turns(&sn, path), self.line_rules(l), &sn.arr)?;
                     let st0 = if fwd_nodes.len() == stops.len() { stops.to_vec() } else { fwd_nodes };
                     Some((st0, path.to_vec(), at0))
@@ -323,7 +324,7 @@ impl Network {
                     if bs.len() < 2 || bp.is_empty() {
                         return None;
                     }
-                    let sn1 = self.stop_nodes_for(&bp, &bs);
+                    let sn1 = self.stop_nodes_for(&bp, &own[1]);
                     let (at1, _) = self.match_run(&sn1.nodes, &bs, &self.stop_turns(&sn1, &bp), self.line_rules(l).for_run(1), &sn1.arr)?;
                     Some((bs, bp, at1))
                 });
@@ -396,14 +397,15 @@ impl Network {
         }
         let (stops, path) = (self.line_stops(l), self.line_path(l));
         let fwd = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
-        let sn = self.stop_nodes_for(path, &fwd);
+        let own = self.line_run_stops(l);
+        let sn = self.stop_nodes_for(path, &own[0]);
         let matched = (fwd.len() >= 2).then(|| self.match_run(&sn.nodes, &fwd, &self.stop_turns(&sn, path), self.line_rules(l), &sn.arr)).flatten();
         let Some((at0, _)) = matched else { return vias.iter().copied().filter(|v| self.via_live(v)).collect() };
         let back = (!self.line_runs_once(l)).then(|| self.back_run(l)).flatten().and_then(|(bs, bp)| {
             if bs.len() < 2 {
                 return None;
             }
-            let sn1 = self.stop_nodes_for(&bp, &bs);
+            let sn1 = self.stop_nodes_for(&bp, &own[1]);
             let (at1, _) = self.match_run(&sn1.nodes, &bs, &self.stop_turns(&sn1, &bp), self.line_rules(l).for_run(1), &sn1.arr)?;
             Some((bs, bp, at1))
         });
