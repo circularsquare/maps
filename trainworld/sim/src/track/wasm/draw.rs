@@ -718,9 +718,9 @@ impl TrackApi {
         };
         let tracks = self.route_tracks;
         let op = self.finish_single_way(op, tracks);
-        self.w.manual_xo = self.route_is_crossover;
+        self.w.drawn_xos = if self.route_is_crossover { self.route_pieces.clone() } else { vec![] };
         let r = self.run_answered(op);
-        self.w.manual_xo = false;
+        self.w.drawn_xos.clear();
         let net = &self.w.net;
         self.route_ways = if r == 0 { self.route_pieces.iter().map(|&e| net.edge_way(e)).collect() } else { vec![] };
         if r != 0 {

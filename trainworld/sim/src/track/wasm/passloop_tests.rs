@@ -851,10 +851,12 @@ fn t7403_locals_use_passing_tracks_built_later() {
             let mut d = a.w.net.line_data(local).unwrap();
             for s in d.runs.iter_mut().flatten().filter(|s| s.node == st[1]) {
                 let inner = a.w.net.side_places(st[1], s.side).into_iter().find(|&p| Some(p) != s.place).unwrap();
-                (s.place, s.pin) = (Some(inner), pin);
+                (s.place, s.pin) = (Some(inner), Pin::Pinned);
             }
             d.sync_stops(&a.w.net);
+            // (routed with the platform picked, since an automatic stop would leave the express's track)
             assert!(crate::track::net::CycleInput::on_track(&a.w.net, local, &mut d, crate::track::net::View::of_built(true)));
+            d.runs.iter_mut().flatten().filter(|s| s.node == st[1]).for_each(|s| s.pin = pin);
             a.w.net.set_line(local, Some(d)).unwrap();
             assert_ne!(routes(a, local), out, "rh={rh}: the local is on the through track");
         };

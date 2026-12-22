@@ -162,9 +162,9 @@ fn t6362_station_over_built_and_planned_track() {
     assert!((j_quote - a.last_charge()).abs() < 1e-8);
     assert!(a.line_running(l));
 
-    // Passing tracks at a station with a mix: no line moves onto a planned track, and Construct all moves the
-    // stopping line onto the outer track once the passing tracks are built.
-    for (build_home, build_past) in [(true, false), (false, true)] {
+    // Passing tracks at a station on built track or a mix: a running line stays off the planned tracks (one not fully
+    // built may take them, T-7404), and Construct all moves the stopping line onto the outer track.
+    for (build_home, build_past) in [(true, false), (false, true), (true, true)] {
         let s = straight(2, 3000.0, &[(300.0, "W 2nd St"), (2700.0, "East")]);
         let mut a = s.a;
         for x in [1100.0, 2030.0] {
@@ -180,14 +180,15 @@ fn t6362_station_over_built_and_planned_track() {
         let mut to_build = vec![edge_at(&a, 300.0)];
         if build_home { to_build.push(home); }
         if build_past { to_build.push(past); }
-        assert_eq!(a.construct(&to_build, &[w2, av, east]), 0, "{}", a.issues());
+        let all = build_home && build_past;
+        // (all of it, with the crossovers the lines turn back on)
+        assert_eq!(if all { a.construct_all() } else { a.construct(&to_build, &[w2, av, east]) }, 0, "{}", a.issues());
+        assert_eq!(a.w.net.line_constructed(stop_l), all);
         assert_eq!(a.add_passing_tracks(&[av]), 0, "home={build_home} past={build_past}: {}", a.issues());
-        for &p in a.w.net.line_path(stop_l) {
-            let e = crate::track::net::path_edge(p);
-            if a.w.net.edge_built[e as usize] {
-                let k = crate::track::net::path_key(p);
-                let slot = a.w.net.edge_recs[e as usize].slot_of(k).unwrap() as usize;
-                assert!(!a.w.net.edge_recs[e as usize].recs()[slot].planned, "home={build_home} past={build_past}: line moved onto planned track on built piece {e}");
+        if all {
+            assert!(a.w.svc.lines[stop_l as usize].running && a.line_running(stop_l));
+            for &p in a.w.net.line_path(stop_l).iter().chain(&a.w.net.back_path(stop_l).unwrap()) {
+                assert!(a.w.net.entry_built(p), "running line moved onto planned track on piece {}", crate::track::net::path_edge(p));
             }
         }
         assert_eq!(a.construct_all(), 0, "home={build_home} past={build_past}: {}", a.issues());

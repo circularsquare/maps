@@ -95,7 +95,9 @@ impl TrackApi {
         let Some(now) = net.route_cycle(&inp.runs()) else { return };
         let Some(best) = net.propose_cycle(&inp.runs(), &mut Candidates::default()).filter(|p| !p.laid.is_empty()) else { return };
         let len = |c: &Cycle| c.runs.iter().flatten().map(|&p| net.entry_len(p)).sum::<f64>();
-        if !is_detour(len(&now), now.cost_s, len(&best.cycle), best.cycle.cost_s) {
+        // (the search's own cost holds its platform leans, which no rider saves; track not laid yet has no other price)
+        let Some(now_s) = net.cycle_cost(&inp.runs(), &now.runs) else { return };
+        if !is_detour(len(&now), now_s, len(&best.cycle), best.cycle.cost_s) {
             return;
         }
         let via_xys = d.vias.iter().map(|v| net.edge_ok(v.piece).then(|| net.via_xy(v))).collect();
@@ -109,8 +111,8 @@ impl TrackApi {
             self.w.net.fit_kind(lid, &mut ld);
             self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()
         });
-        let after = verified.as_ref().and_then(|_| CycleInput::line(&self.w.net, id, crate::track::net::View::Quickest)).and_then(|inp| self.w.net.route_cycle(&inp.runs()));
-        let saved_s = after.map_or(0.0, |a| now.cost_s - a.cost_s);
+        let after = verified.as_ref().and_then(|_| CycleInput::line(&self.w.net, id, crate::track::net::View::Quickest)).and_then(|inp| self.w.net.cycle_cost(&inp.runs(), &self.w.net.route_cycle(&inp.runs())?.runs));
+        let saved_s = after.map_or(0.0, |after_s| now_s - after_s);
         let price: f64 = laid.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
         if let Some(inv) = verified {
             self.w.unsketch(inv);

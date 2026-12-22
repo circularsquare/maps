@@ -1518,11 +1518,11 @@ impl TrackWorld {
 
     fn apply_checked_core(&mut self, op: Op, checked: bool, trial: Option<bool>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
         let (mend, trial) = (trial.unwrap_or(true), trial.is_some());
-        let manual_xo = if trial { false } else { std::mem::take(&mut self.manual_xo) };
+        let drawn_xos = if trial { vec![] } else { std::mem::take(&mut self.drawn_xos) };
         let info = checked.then(|| impact::op_info(&self.net, &op));
         let op_lines = info.as_ref().map(|i| i.lines.clone());
         let again = op.clone();
-        let (inv, t, der, edit_issues, rows) = self.apply_rerouted_inner(op, checked, trial, manual_xo, mend, info.clone())?;
+        let (inv, t, der, edit_issues, rows) = self.apply_rerouted_inner(op, checked, trial, &drawn_xos, mend, info.clone())?;
         let mut issues = if checked { self.check(&t, &der, op_lines.as_deref(), &der.checked) } else { vec![] };
         if issues.is_empty() && (!checked || edit_issues.is_empty()) {
             return Ok((inv, t, der, rows));
@@ -1551,7 +1551,7 @@ impl TrackWorld {
         if !issues.is_empty() {
             return Err(issues);
         }
-        self.apply_rerouted_inner(again, checked, trial, manual_xo, mend, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
+        self.apply_rerouted_inner(again, checked, trial, &drawn_xos, mend, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
     }
 
     /// The services an applied edit touched (`t`, `der`) worked out again: rebuilt, settled, placed and timed.

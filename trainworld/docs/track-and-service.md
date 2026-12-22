@@ -1809,8 +1809,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's
   platform in `LRS1`; `LPF2` and `LPF1` are read from older saves). Its stored path wins: after every edit (`apply_runs`), a load and a
   running-side switch (`settle_lines`) the picks are set again from where the path and the return run stop, so a pick follows its line, and one whose platform no longer serves that way goes. A pick steers
-  only a fresh route (a stop edit, a reroute): the cycle router leans toward the line's pick or least-used platform
-  by 1.5 s (`aimed_platform`, track-rules.md), and exact stops require their pinned platform track except at an end set to A (LRS1 flag 32 with an empty list), which keeps only its station and arrival side (R24). A loop's closing hop arrives on the platform it
+  only a fresh route (a stop edit, a reroute): the cycle router leans toward the platform the stop had, but by
+  1.5 s off one that more other lines run through than another; a stop with no platform yet leans by 1.5 s toward the
+  one fewest stop at too (`aimed_platform`, track-rules.md). While crossovers are laid, the lean
+  off platforms others run through only decides between equal plans (`RUN_THROUGH_LAYING_S`), so it never moves a
+  crossover; the lean toward the platform fewest stop at, or the running side where none do, stays 1.5 s (gap: a line at the station only on its way back isn't
+  counted, running through or stopping, `plat_uses`, T-7420), and exact stops require their pinned platform track except at an end set to A (LRS1 flag 32 with an empty list), which keeps only its station and arrival side (R24). A loop's closing hop arrives on the platform it
   leaves from (`closes_on_track`, checked by `check_route_with` where two or more serve that way). The return run is the
   partner lookup only where that stops at run 1's picks, else it is routed to them (`partner_return`). A way change
   never moves a line silently: the question lists it (above).

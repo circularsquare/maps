@@ -1127,6 +1127,8 @@ pub struct Touch {
     pub laid: crate::track::ends::LaidEnds,
     /// `apply_host_edit`'s own splits, so notes taken before the edit can follow them once.
     pub(crate) cuts: Vec<crate::track::world::TrackRemap>,
+    /// The splits in the op itself, made before those: for a note that hasn't counted them by reading the op.
+    pub(crate) op_cuts: Vec<crate::track::world::TrackRemap>,
 }
 
 /// What `derive` rebuilt.
@@ -1265,7 +1267,7 @@ pub struct Network {
     /// Read cache of the runs' one-way stops (`write_line_views`).
     pub line_ones: Vec<Vec<(u32, u8)>>,
     pub(super) line_beside: Vec<bool>,
-    /// Read cache of the runs' platform picks (`write_line_views`), read by `aimed_platform` and run matching.
+    /// Read cache of the runs' platform picks (`write_line_views`), read by `plat_uses` and run matching.
     pub line_plats: Vec<Vec<(u32, u8, u8)>>,
     pub load_table: LoadTable,
     /// T-4013: per line, its boarding-only and getting-off-only stops (`LineData::only`).

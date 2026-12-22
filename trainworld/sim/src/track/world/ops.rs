@@ -647,7 +647,7 @@ impl TrackWorld {
         visit(&self.net, &op, &mut nodes);
         let mut undo = UndoLog::default();
         undo.apply(self, op)?;
-        self.net.touch.cuts.clear();
+        self.net.touch.op_cuts = std::mem::take(&mut self.net.touch.cuts);
         let splits = self.net.planned_splits(nodes);
         if !splits.is_empty() {
             undo.apply(self, Op::Batch(splits))?;

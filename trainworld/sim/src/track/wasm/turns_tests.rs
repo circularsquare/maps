@@ -191,6 +191,80 @@ fn t6390_a_line_turns_back_past_the_platform() {
     assert_eq!(no_room_stops(net, [&[st_a, st_c], &[st_c, st_a]], &all, rev_b), (st_c, st_c));
 }
 
+/// What the router quotes a new line over `stops` and back for one more crossover, without the charge each new one
+/// carries, and that crossover; `skip` names ones it may not lay.
+fn turn_quote(a: &TrackApi, stops: &[u32], skip: &[Candidate]) -> (f64, Candidate) {
+    use crate::track::net::{LapMode, TurnCosts};
+    let back: Vec<u32> = stops.iter().rev().copied().collect();
+    let runs = CycleRuns {
+        runs: [stops, &back], vias: [&[], &[]], one_way: false, tram: false, line: None,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::Either, no_partway: false, view: View::Planned,
+    };
+    let p = a.w.net.propose_cycle(&runs, &mut Candidates { disabled: skip.to_vec(), ..Candidates::default() }).expect("a cycle closes");
+    assert_eq!(p.laid.len(), 1, "one crossover left to lay: {:?}", p.laid);
+    (p.cycle.cost_s - crate::track::params::XO_TIE_S, p.laid[0])
+}
+
+fn route_secs(a: &TrackApi, l: u32) -> f64 {
+    let net = &a.w.net;
+    let inp = crate::track::net::CycleInput::line(net, l, View::Planned).unwrap();
+    net.cycle_cost(&inp.runs(), &[net.line_path(l).to_vec(), net.back_path(l).unwrap()]).unwrap()
+}
+
+/// T-7404: a turn past the platform is quoted from where the train stops, with its crossover at a crossover's speed.
+#[test]
+fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A")]);
+    // C leaves no room for a crossover before B.
+    let mut place = |x: f64, len: u16, name: &str| {
+        let e = edge_at(&a, x);
+        assert_eq!(a.add_station(3, e, x, 0.0, len, name.into()), 0, "{}", a.issues());
+        node_near(&a, x)
+    };
+    place(2685.0, 200, "C");
+    let b = place(3000.0, 400, "B");
+    let fork = on(edge_at(&a, 3700.0), 3700.0, 0.0);
+    assert_eq!(a.add_route(&[fork, free(5500.0, 900.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    draw_xo(&mut a, 1800.0, 2.0, 1650.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (quote, xo) = turn_quote(&a, &[stations[0], b], &[]);
+    assert_eq!(xo.place, Place::PastStop(b));
+    a.set_auto_crossovers(true);
+    add_line(&mut a, 0, stations[0], b);
+    assert!(!a.line_broken(0) && a.runs_join(0));
+    let laid = route_secs(&a, 0);
+    assert!((laid - quote).abs() < 4.0, "quoted {quote:.2} s, laid {laid:.2} s");
+}
+
+/// T-7404: which crossover is laid goes by running time, however many stops lean off its platforms.
+#[test]
+fn t7404_leans_do_not_choose_the_crossover_laid() {
+    let mut at = vec![(500.0, "W".to_string()), (3000.0, "A".to_string())];
+    at.extend((0..5).map(|i| (4400.0 + 1400.0 * i as f64, format!("S{i}"))));
+    at.extend([(11_400.0, "B".to_string()), (14_500.0, "E".to_string())]);
+    let at: Vec<(f64, &str)> = at.iter().map(|(x, n)| (*x, n.as_str())).collect();
+    let scenes::Straight { mut a, stations } = scenes::straight(4, 15_000.0, &at);
+    // The express can only turn on the inner tracks. At A the outer ones turn farther out.
+    for [x0, y0, x1, y1] in [[1000.0, 2.0, 850.0, -2.0], [14_000.0, -2.0, 14_150.0, 2.0], [3400.0, 2.0, 3250.0, -2.0], [3750.0, 6.0, 3600.0, -6.0]] {
+        draw_xo(&mut a, x0, y0, x1, y1);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (express, local) = (0, 1);
+    assert_eq!(a.set_line_with_trains(express, &[stations[0], stations[8]], 4, 2, 0, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", a.issues());
+    assert!(a.runs_join(express));
+    let stops = &stations[1..8];
+    let (quick, xo) = turn_quote(&a, stops, &[]);
+    let (slow, other) = turn_quote(&a, stops, &[xo]);
+    let b = stations[7];
+    a.set_auto_crossovers(true);
+    assert_eq!(a.set_line_with_trains(local, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(local) && a.runs_join(local));
+    let net = &a.w.net;
+    let into_b = |l: u32| net.line_path(l).iter().find(|&&p| net.path_nodes(p).1 == b).map(|&p| net.entry_track(p));
+    assert_eq!(into_b(local), into_b(express), "the inner crossover is laid: {quick:.2} s {xo:?}, then {slow:.2} s {other:?}, laid {:.2} s", route_secs(&a, local));
+    assert!((5.0..15.0).contains(&(slow - quick)), "{quick:.2} s {xo:?}, then {slow:.2} s {other:?}");
+}
+
 #[test]
 fn t6671_a_turnback_past_the_platform_steps_past_a_crossover() {
     let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A"), (2860.0, "C"), (3000.0, "B")]);

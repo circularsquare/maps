@@ -1398,7 +1398,12 @@ fn t7334_built_route_first_through_construct_and_delete() {
     t7334_shunt_with_unbuilt_second_leg_not_taken();
     t7334_blueprint_platform_not_taken_over_built_platform();
     t7334_only_blueprint_way_left_waits_and_construct_starts();
-    t7334_kept_quickest_drawn_xo();
+    for (reload, auto) in [(false, false), (true, false), (false, true)] {
+        t7337_running_line_takes_drawn_crossover_when_constructed(reload, auto);
+    }
+    t7337_running_line_keeps_running_when_its_segment_gains_a_track();
+    t7337_construct_quote_counts_the_moved_line();
+    t7337_running_terminal_line_takes_drawn_scissors_when_constructed();
     t7380_side_switch_avoids_blueprint_partner_track();
     t7380_side_switch_keeps_running_line_on_built_route();
     t7380_side_switch_waits_where_only_blueprint_is_left();
@@ -1641,7 +1646,25 @@ fn t7334_only_blueprint_way_left_waits_and_construct_starts() {
     assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "constructing the line starts it");
 }
 
-fn t7334_kept_quickest_drawn_xo() {
+/// The tracks line `l` runs along, out and back, as each way's track keys (a piece cut in two counts once).
+fn ways_run(a: &TrackApi, l: u32) -> [Vec<u8>; 2] {
+    let back = a.w.net.back_path(l).unwrap_or_default();
+    [a.w.net.line_path(l), &back].map(|p| {
+        let mut keys: Vec<u8> = p.iter().map(|&e| crate::track::net::path_key(e)).collect();
+        keys.dedup();
+        keys
+    })
+}
+
+fn t7337_assert_runs_on_built_track(a: &mut TrackApi, l: u32) {
+    a.w.rebuild_service();
+    assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "the line keeps running");
+    let back = a.w.net.back_path(l).unwrap_or_default();
+    assert!(a.w.net.line_path(l).iter().chain(&back).all(|&p| a.w.net.entry_built(p)), "on built track both ways");
+}
+
+/// A running line from First (x = 200) to Second (x = 1600), with a crossover before Second and none at First.
+fn t7337_scene() -> (TrackApi, u32) {
     use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
     let mut a = api_rich();
     assert_eq!(route(&mut a, (0.0, 0.0), (2200.0, 0.0), 2), 0, "{}", a.issues());
@@ -1657,8 +1680,122 @@ fn t7334_kept_quickest_drawn_xo() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
     assert!(a.w.svc.lines[l as usize].running && a.line_crossovers(l).contains(&xo_far));
+    (a, l)
+}
+
+/// Construct all, charging what the blueprint's rows said.
+fn t7337_construct_all_as_quoted(a: &mut TrackApi) {
+    let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    let cash = a.cash();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let spent = cash - a.cash();
+    assert!((quote - spent).abs() < 1e-4, "quote {quote}, spent {spent}");
+}
+
+/// Construct all moves a running line onto a drawn crossover and buys its cars: it charges what the quote said.
+fn t7337_construct_quote_counts_the_moved_line() {
+    use crate::track::wasm::test_util::draw_xo;
+    let (mut a, l) = t7337_scene();
+    let mut d = a.w.net.line_data(l).unwrap();
+    (d.trains, d.tph) = (None, [30.0; 3]);
+    assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
     let drawn = draw_xo(&mut a, 380.0, 2.0, 460.0, -2.0);
-    assert!(a.line_crossovers(l).contains(&drawn), "running line moves onto quicker drawn crossover {drawn}");
+    // (so Construct buys every car the line needs after it)
+    a.fleet[0] = 0;
+    t7337_construct_all_as_quoted(&mut a);
+    assert!(a.line_crossovers(l).contains(&drawn) && a.fleet() > 0);
+}
+
+/// Scissors drawn at a running line's Terminal: it keeps turning on one platform, and turns on both once they are
+/// constructed. A planned line does so as they are drawn (`t7326_line_planned_first_then_blueprint_scissors`).
+fn t7337_running_terminal_line_takes_drawn_scissors_when_constructed() {
+    use super::answer_tests::{built_terminal_corridor, draw_crossover};
+    let (mut a, _, stops) = built_terminal_corridor(4000.0);
+    let west = edge_under(&a, 500.0, 0.0);
+    let plan = a.plan_crossover(west, [250.0, 400.0], [0, 1], 3, true, Fit::Normal).unwrap();
+    assert_eq!(a.run_answered(Op::Batch(plan.ops)), 0, "{}", a.issues());
+    a.settle_owed();
+    crate::track::wasm::test_util::auto_off(&mut a);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    let look = |a: &mut TrackApi| {
+        a.settle_owed();
+        let s = &a.w.svc.lines[l as usize];
+        (s.running, s.ends[0].places())
+    };
+    let first = look(&mut a);
+    let east = edge_under(&a, 3500.0, 0.0);
+    let len = a.w.net.edge_len[east as usize];
+    draw_crossover(&mut a, east, [len - 400.0, len - 250.0], [1, 0]);
+    draw_crossover(&mut a, east, [len - 600.0, len - 450.0], [0, 1]);
+    let drawn = look(&mut a);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!([first, drawn, look(&mut a)], [(true, 1), (true, 1), (true, 2)], "(runs, platforms at East): at first, drawn, constructed");
+}
+
+/// A quicker crossover drawn on a running line's track: the line stays on its route until the crossover is constructed,
+/// also when the game is saved and loaded in between (`reload`), and never takes an automatic one (`auto`).
+fn t7337_running_line_takes_drawn_crossover_when_constructed(reload: bool, auto: bool) {
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo};
+    let (mut a, l) = t7337_scene();
+    let (ways, trip) = (ways_run(&a, l), a.w.svc.lines[l as usize].round_trip[0]);
+    let mut drawn = draw_xo(&mut a, 380.0, 2.0, 460.0, -2.0);
+    if auto {
+        let end0 = a.w.net.edge_recs[drawn as usize].recs()[0].end[0];
+        a.placed_turnbacks.insert((drawn, end0), Default::default());
+        assert!(a.is_auto_turnback(drawn));
+    }
+    if reload {
+        let bytes = a.save();
+        a = api_rich();
+        assert!(a.load(&bytes), "{}", a.issues());
+        auto_off(&mut a);
+        let net = &a.w.net;
+        drawn = live(&a).into_iter().find(|&e| net.is_crossover_single(e) && !net.edge_built[e as usize]).expect("the drawn crossover");
+    }
+    t7337_assert_runs_on_built_track(&mut a, l);
+    assert_eq!(ways_run(&a, l), ways, "the same route while the crossover is planned");
+    assert!((a.w.svc.lines[l as usize].round_trip[0] - trip).abs() < 1e-6, "the same round trip while it is planned");
+
+    t7337_construct_all_as_quoted(&mut a);
+    assert!(a.w.net.edge_built[drawn as usize]);
+    t7337_assert_runs_on_built_track(&mut a, l);
+    let trip_now = a.w.svc.lines[l as usize].round_trip[0];
+    if auto {
+        assert_eq!(ways_run(&a, l), ways, "an automatic crossover moves no line");
+    } else {
+        assert!(a.line_crossovers(l).contains(&drawn), "the line turns on the constructed crossover");
+        assert!(trip_now < trip - 1.0, "round trip {trip} s before, {trip_now} s after");
+    }
+}
+
+/// A running line whose segment gains a track keeps running, and is on built track once that is constructed.
+fn t7337_running_line_keeps_running_when_its_segment_gains_a_track() {
+    use crate::track::wasm::test_util::{api_rich, at_node, draw_xo, ends, scenes};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (600.0, 0.0), 2), 0, "{}", a.issues());
+    let n600 = a.route_end();
+    assert_eq!(a.add_route(&ends(at_node(&a, n600), free(1200.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n1200 = a.route_end();
+    assert_eq!(a.add_route(&ends(at_node(&a, n1200), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    draw_xo(&mut a, 400.0, -2.0, 480.0, 2.0);
+    draw_xo(&mut a, 1400.0, 2.0, 1480.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    let stops = [station_at(&a, 200.0, 0.0), station_at(&a, 1600.0, 0.0)];
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+    t7337_assert_runs_on_built_track(&mut a, l);
+    let mid = edge_at(&a, 900.0, 0.0);
+    assert_eq!(a.add_track(&[mid], 1), 0, "{}", a.issues());
+    assert_eq!((a.w.net.edge_tracks[mid as usize], a.w.net.built_tracks(mid)), (3, 2));
+    t7337_assert_runs_on_built_track(&mut a, l);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.built_tracks(mid), 3);
+    t7337_assert_runs_on_built_track(&mut a, l);
 }
 
 /// Double track 0 to 2000 with a running line First to Second, a blueprint bypass (through y = `bypass_y`) round its middle

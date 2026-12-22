@@ -158,35 +158,20 @@ impl TrackWorld {
                 .map(|x| x.1)
         };
         let mut by_line: std::collections::BTreeMap<u32, Vec<(u32, u8, u8)>> = Default::default();
-        for &n in stations {
-            if !net.node_ok(n) || !net.is_station(n) || !net.by_track(n) {
-                continue;
-            }
-            let lines = rail_lines_at(net, n);
-            if lines.is_empty() {
-                continue;
-            }
+        let at: Vec<(u32, Vec<u32>)> = stations.iter().filter(|&&n| net.node_ok(n) && net.is_station(n) && net.by_track(n))
+            .map(|&n| (n, rail_lines_at(net, n))).collect();
+        let through = net.through_places(&at);
+        for &(n, ref lines) in &at {
             for side in 0..2u8 {
                 let Some(outer) = outer_for(n, side) else { continue };
+                let stopping = lines.iter().filter_map(|&l| {
+                    let stop = net.line_runs(l).iter().flatten().find(|s| s.node == n && s.side == side)?;
+                    Some((true, l, stop.place))
+                });
+                let passing = through.get(&n).into_iter().flatten().filter(|x| x.1 == side).map(|x| (false, x.0, x.2));
                 // each line this way: its rank (least is fastest; the first part is whether it stops this way), id and platform
-                let mut users: Vec<((bool, usize, bool), u32, Option<u8>)> = vec![];
-                for &l in &lines {
-                    let stop = net.line_runs(l).iter().flatten().find(|s| s.node == n && s.side == side);
-                    let place = if let Some(s) = stop {
-                        s.place
-                    } else {
-                        let path = net.line_path(l);
-                        let arrival = |ps: &[super::net::PathEntry]| ps.iter().copied().find(|&p| net.path_nodes(p).1 == n && net.arrive_side(p) == Some(side));
-                        let entry = arrival(path).or_else(|| match net.back_run(l) {
-                            Some((_, b)) => arrival(&b),
-                            None if net.line_runs_once(l) => None,
-                            None => path.iter().copied().find(|&p| net.path_nodes(p).0 == n && net.leave_side(p) == Some(side)).map(|p| net.reverse_entry(p)),
-                        });
-                        let Some(p) = entry else { continue };
-                        net.entry_track(p).and_then(|t| net.arrive_place(n, side, t))
-                    };
-                    users.push(((stop.is_some(), net.line_stops(l).len(), !net.line_fast[l as usize]), l, place));
-                }
+                let users: Vec<((bool, usize, bool), u32, Option<u8>)> = stopping.chain(passing)
+                    .map(|(stops, l, place)| ((stops, net.line_stops(l).len(), !net.line_fast[l as usize]), l, place)).collect();
                 let Some(fastest) = users.iter().map(|u| u.0).min() else { continue };
                 let faster_outside = users.iter().any(|u| u.0 == fastest && u.2 == Some(outer));
                 for &(rank, l, place) in &users {
@@ -352,7 +337,7 @@ impl TrackWorld {
 }
 
 /// The rail lines on the pieces station `n` stands on: its anchor's piece, or a node station's pieces.
-fn rail_lines_at(net: &Network, n: u32) -> Vec<u32> {
+pub(super) fn rail_lines_at(net: &Network, n: u32) -> Vec<u32> {
     let pieces: Vec<u32> = match net.anchor_of(n) {
         Some((e, _)) => vec![e],
         None => net.ports_at(n).ends().iter().map(|&c| c >> 1).collect(),

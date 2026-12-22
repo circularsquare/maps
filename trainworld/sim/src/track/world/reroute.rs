@@ -45,7 +45,7 @@ impl TrackWorld {
     /// `apply_and_derive`, and where `rerouted`, re-derives only affected rail lines in one pass (T-5417).
     /// Load-time callers (`loops.rs`, `passing.rs`) do not auto-mend pre-existing broken lines.
     pub(crate) fn apply_rerouted(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        let (inv, t, der, _, _) = self.apply_rerouted_inner(op, rerouted, false, false, false, None)?;
+        let (inv, t, der, _, _) = self.apply_rerouted_inner(op, rerouted, false, &[], false, None)?;
         Ok((inv, t, der))
     }
 
@@ -141,7 +141,7 @@ impl TrackWorld {
         apply(self, ops, inv, t, der)
     }
 
-    pub(super) fn apply_rerouted_inner(&mut self, op: Op, rerouted: bool, trial: bool, manual_xo: bool, allow_mend: bool, pre_info: Option<impact::OpInfo>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
+    pub(super) fn apply_rerouted_inner(&mut self, op: Op, rerouted: bool, trial: bool, drawn_xos: &[u32], allow_mend: bool, pre_info: Option<impact::OpInfo>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
         let watch = !trial || allow_mend;
         fn has_move_plan_op(op: &Op) -> bool {
             match op {
@@ -186,10 +186,11 @@ impl TrackWorld {
         };
         let mut pre = rerouted.then(|| {
             let info = pre_info.unwrap_or_else(|| impact::op_info(&self.net, &op));
-            (impact::Frozen::capture(&self.net, &info, manual_xo), info)
+            (impact::Frozen::capture(&self.net, &info, drawn_xos), info)
         });
         let outer = if rerouted { outer_stations(&op) } else { vec![] };
         let (mut inv, mut t, mut der) = self.apply_and_derive_inner(op, watch, !trial, rerouted)?;
+        if let Some((frozen, _)) = pre.as_mut() { frozen.follow_cuts(&self.net, &std::mem::take(&mut t.op_cuts)); }
         let laid = std::mem::take(&mut t.laid);
         let laid = rerouted.then_some(laid);
         let mut issues = vec![];
@@ -258,7 +259,7 @@ impl TrackWorld {
         let mut rows = vec![];
         if let Some((mut frozen, info)) = pre {
             let cx = crate::track::complexes::ComplexesOnce::new();
-            let (affected, pool) = self.affected_lines(&info, &t, &der, &frozen, manual_xo, allow_mend, &cx);
+            let (affected, pool) = self.affected_lines(&info, &t, &der, &frozen, drawn_xos, allow_mend, &cx);
             frozen.hold(&self.net, &pool);
             let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen, &cx, &der.checked);
             if !ops.is_empty() {

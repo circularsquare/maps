@@ -112,7 +112,7 @@ In wasm/tram_tests.rs, from the setup of `t7319_construct_station_alone_builds_w
 
 All `t7319_*`, `t7329_*` and `t7334_*` tests pass unchanged.
 
-**Scenes cost T-7334 nine runs, so keep them straight.** For the bypass, continue the double track in blueprint west of First from the end node at x = 0, with a drawn blueprint crossover on it. The turn beyond First hides the need, and it is track, so it is a last choice for a running line. It must be slower than the line's own turn, or drawing it moves the line at once (T-7337): in the first run, print both costs and move the crossover further out if needed. If a scene needs more than 2 tries, ask with question.py.
+**Scenes cost T-7334 nine runs, so keep them straight.** For the bypass, continue the double track in blueprint west of First from the end node at x = 0, with a drawn blueprint crossover on it. The turn beyond First hides the need, and it is track, so it is a last choice for a running line. If a scene needs more than 2 tries, ask with question.py.
 
 ## 6. Edit time and derived state
 - Construct and its quote sketch a second time only when a running line's turn passes a station being built, or in T-7329's case. Then at most two route searches per such line. Every other Construct does what it does now.

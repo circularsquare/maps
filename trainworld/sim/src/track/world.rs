@@ -608,8 +608,8 @@ pub struct TrackWorld {
     runs: u64,
     /// T-5417: lines affected by the last committed edit.
     pub(crate) impact: Vec<LineImpact>,
-    /// T-5417: one-shot flag set around `add_route` when the route is a player-drawn crossover.
-    pub(crate) manual_xo: bool,
+    /// T-5417, T-7337: the crossovers the player drew that the next edit lays or constructs, which lines may move onto.
+    pub(crate) drawn_xos: Vec<u32>,
     /// T-7192/T-7202: lines owed a `line_end_k` search in the next `retime` (set by `services_time`, `commit_recorded`, or old-save load).
     pub(crate) end_k_owed: Vec<u32>,
     /// Tests: whether edits and drop assert the rule checks (`invariants_tests.rs`; off for a test that breaks them on purpose).

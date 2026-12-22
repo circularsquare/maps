@@ -932,3 +932,118 @@ fn t7185_no_overtake_on_one_track() {
         );
     }
 }
+
+/// T-7404: a stop with no platform picked keeps off the track other lines run through on, a stop it already has too once
+/// its line is edited; a picked platform stays, and with no line running through the second local takes the free track.
+#[test]
+fn t7404_locals_keep_off_the_express_track() {
+    use crate::track::wasm::test_util::{api_rich_side, scenes::straight_on};
+    use crate::track::wasm::TrackApi;
+    for rh in [true, false] {
+        // Passing tracks at B, on a double A - B - D - C.
+        let scene = || {
+            let mut s = straight_on(api_rich_side(rh), 2, 8000.0, &[(500.0, "A"), (4000.0, "B"), (6000.0, "D"), (7500.0, "C")]);
+            assert_eq!(s.a.construct_all(), 0, "rh={rh}: {}", s.a.issue_text());
+            assert_eq!(s.a.set_station_upgrade(&[s.stations[1]], PASSING, true), 0, "rh={rh}: {}", s.a.issue_text());
+            assert_eq!(s.a.construct_all(), 0, "rh={rh}: {}", s.a.issue_text());
+            (s.a, [s.stations[0], s.stations[1], s.stations[2], s.stations[3]])
+        };
+        let draw = |a: &mut TrackApi, stops: &[u32]| {
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "rh={rh}: {}", a.issue_text());
+            l
+        };
+        // the platform beside the track a line is on at `n`, out and back
+        let tracks_at = |a: &TrackApi, l: u32, n: u32| -> [Option<u8>; 2] {
+            let net = &a.w.net;
+            let mut at = [None; 2];
+            for p in net.line_path(l).iter().copied().chain(net.back_path(l).unwrap()) {
+                if net.path_nodes(p).1 == n {
+                    let side = net.arrive_side(p).unwrap();
+                    at[side as usize] = net.entry_track(p).and_then(|t| net.arrive_place(n, side, t));
+                }
+            }
+            at
+        };
+        let pieces = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).count();
+
+        // Two locals with no express: one on each track.
+        let (mut plain, [st_a, st_b, st_d, st_c]) = scene();
+        let local = draw(&mut plain, &[st_a, st_b, st_c]);
+        let before = pieces(&plain);
+        let second = draw(&mut plain, &[st_a, st_b, st_c]);
+        let laid_plain = pieces(&plain) - before;
+        let (passing, through) = (tracks_at(&plain, local, st_b), tracks_at(&plain, second, st_b));
+        for side in 0..2 {
+            assert!(passing[side].is_some() && through[side].is_some() && passing[side] != through[side], "rh={rh} side {side}: {passing:?} {through:?}");
+        }
+
+        // An express drawn between them: every later local joins the first.
+        let (mut a, _) = scene();
+        assert_eq!(draw(&mut a, &[st_a, st_b, st_c]), local);
+        let express = draw(&mut a, &[st_a, st_c]);
+        assert_eq!(tracks_at(&a, express, st_b), through, "rh={rh}: the express runs through");
+        let before = pieces(&a);
+        let mut locals = vec![local, draw(&mut a, &[st_a, st_b, st_c])];
+        assert_eq!(pieces(&a) - before, laid_plain, "rh={rh}: the express makes the second local lay no crossover");
+        locals.push(draw(&mut a, &[st_a, st_b, st_c]));
+        assert_eq!(a.construct_all(), 0, "rh={rh}: {}", a.issue_text());
+        assert_eq!(tracks_at(&a, express, st_b), through, "rh={rh}: the express keeps the through track");
+        for &l in &locals {
+            assert_eq!(tracks_at(&a, l, st_b), passing, "rh={rh} line {l}: on the passing track");
+            for r in 0..2 {
+                let run = &a.w.svc.lines[l as usize].runs[r];
+                let k = run.nodes.iter().position(|&n| n == st_b).unwrap();
+                assert!(run.stop_holds[0][run.stop_at(k).unwrap().0] > 0.0, "rh={rh} line {l} run {r}: waits at B");
+            }
+        }
+
+        // The express drawn last: the second local moves only when it is edited, and only where its platform isn't picked.
+        for picked in [false, true] {
+            let express = draw(&mut plain, &[st_a, st_c]);
+            assert_eq!(tracks_at(&plain, second, st_b), through, "rh={rh}: drawing the express leaves the second local");
+            if picked {
+                for side in 0..2 {
+                    for place in [passing[side], through[side]] {
+                        assert_eq!(plain.platform_stop(second, st_b, side as u32, place.unwrap() as u32), 0, "rh={rh}: {}", plain.issue_text());
+                    }
+                }
+            }
+            let kept = [local, express].map(|l| plain.w.net.line_data(l).unwrap());
+            assert_eq!(plain.set_stops(second, &[st_a, st_b, st_d, st_c]), 0, "rh={rh}: {}", plain.issue_text());
+            assert_eq!(tracks_at(&plain, second, st_b), if picked { through } else { passing }, "rh={rh} picked {picked}: the edited local");
+            assert_eq!([local, express].map(|l| plain.w.net.line_data(l).unwrap()), kept, "rh={rh}: the other lines stay");
+            // back to the two locals alone
+            for l in [express, second] {
+                assert_eq!(plain.remove_line(l), 0, "rh={rh}: {}", plain.issue_text());
+            }
+            assert_eq!(draw(&mut plain, &[st_a, st_b, st_c]), second);
+        }
+
+        // Locals ending at B, once lines ending at each platform have had their crossovers laid.
+        let (mut ends, _) = scene();
+        for place in [passing[0], through[0]] {
+            let l = draw(&mut ends, &[st_a, st_b]);
+            if tracks_at(&ends, l, st_b)[0] != place {
+                assert_eq!(ends.platform_stop(l, st_b, 0, place.unwrap() as u32), 0, "rh={rh}: {}", ends.issue_text());
+            }
+            assert_eq!(tracks_at(&ends, l, st_b)[0], place, "rh={rh}: trains turn back at {place:?}");
+            assert_eq!(ends.construct_all(), 0, "rh={rh}: {}", ends.issue_text());
+            assert_eq!(ends.remove_line(l), 0, "rh={rh}: {}", ends.issue_text());
+        }
+        for (express, second) in [(false, through), (true, passing)] {
+            let mut lines = vec![];
+            if express {
+                lines.push(draw(&mut ends, &[st_a, st_c]));
+                assert_eq!(tracks_at(&ends, lines[0], st_b), through, "rh={rh}: the express runs through");
+            }
+            for want in [passing, second] {
+                lines.push(draw(&mut ends, &[st_a, st_b]));
+                assert_eq!(tracks_at(&ends, *lines.last().unwrap(), st_b)[0], want[0], "rh={rh} express {express}: a local ending at B");
+            }
+            for l in lines {
+                assert_eq!(ends.remove_line(l), 0, "rh={rh}: {}", ends.issue_text());
+            }
+        }
+    }
+}

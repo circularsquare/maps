@@ -599,10 +599,11 @@ impl TrackApi {
 
     // Construction can change both the train caps and the fleet needed on lines already running.
     fn construct_quote(&mut self, ops: Vec<Op>, bill: Option<&mut ConstructionBill>) -> Option<(EditResult, [u32; FLEETS])> {
-        let (op, laid, moved) = self.construct_batch(ops).ok()?;
-        let out = self.batch_quote(op, &moved, bill);
-        self.release(&laid.nodes, &laid.edges);
-        out
+        self.construct_with(ops, |a, op, laid, moved| {
+            let out = a.batch_quote(op, &moved, bill);
+            a.release(&laid.nodes, &laid.edges);
+            out
+        }).ok()?
     }
 
     pub(super) fn batch_cost(&mut self, op: Op) -> f64 {

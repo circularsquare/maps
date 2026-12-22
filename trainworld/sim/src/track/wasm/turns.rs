@@ -488,6 +488,7 @@ impl TrackApi {
         use crate::track::params::XO_TIE_S;
         let runs = inp.runs();
         let paths = cycle.runs.each_ref().map(Vec::as_slice);
+        let before = self.w.net.laid_rank(&runs, cycle);
         for end in self.w.net.far_end_turns(&runs, paths) {
             let net = &self.w.net;
             let mut back = std::collections::HashMap::new();
@@ -517,7 +518,8 @@ impl TrackApi {
                 let mark = out.mark();
                 if !self.lay_on_part(p, q, [a as usize, b as usize], shunt, built, out) { continue; }
                 if !self.on_dropped(inp.line_id(), &out.singles[mark[5]..]) {
-                    if let Some(after) = self.w.net.route_cycle(&runs).filter(|c| c.rank().better_than(cycle.rank(), XO_TIE_S)) {
+                    let net = &self.w.net;
+                    if let Some(after) = net.route_cycle(&runs).filter(|c| net.laid_rank(&runs, c).better_than(before, XO_TIE_S)) {
                         return Some(after);
                     }
                 }
@@ -638,8 +640,9 @@ impl TrackApi {
             let runs = inp.runs();
             let mut existing = self.existing_cycle(inp, out, known);
             if let Some(ex) = &existing {
-                if best_closed.is_none_or(|b| ex.rank().better_than(b, 1e-3)) {
-                    best_closed = Some(ex.rank());
+                let rank = self.w.net.laid_rank(&runs, ex);
+                if best_closed.is_none_or(|b| rank.better_than(b, 1e-3)) {
+                    best_closed = Some(rank);
                     mark_closed = out.mark();
                 }
                 if !ex.past {
@@ -666,7 +669,7 @@ impl TrackApi {
                     existing = self.existing_cycle(inp, out, known);
                 }
                 if let Some(after) = existing.and_then(|ex| self.lay_far_end(inp, &ex, built, out)) {
-                    best_closed = Some(after.rank());
+                    best_closed = Some(self.w.net.laid_rank(&runs, &after));
                     mark_closed = out.mark();
                     *known = Some((mark_closed, inp.clone(), Some(after)));
                     continue;

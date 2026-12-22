@@ -187,18 +187,30 @@ impl TrackApi {
     }
 
     fn construct_run_ops(&mut self, ops: Vec<Op>) -> u32 {
-        match self.construct_batch(ops) {
-            Ok((op, laid, moved)) => {
-                let r = self.commit(op, EditMode::charged_with(moved.value));
-                if r == 0 {
-                    self.placed_turnbacks.extend(laid.placed);
-                } else {
-                    self.release(&laid.nodes, &laid.edges);
-                }
-                r
+        let r = self.construct_with(ops, |a, op, laid, moved| {
+            let r = a.commit(op, EditMode::charged_with(moved.value));
+            if r == 0 {
+                a.placed_turnbacks.extend(laid.placed);
+            } else {
+                a.release(&laid.nodes, &laid.edges);
             }
-            Err(i) => self.refuse(i),
-        }
+            r
+        });
+        r.unwrap_or_else(|i| self.refuse(i))
+    }
+
+    /// `construct_batch`'s edit of `ops`, given to `run`: the act and its quote, so running lines take the drawn
+    /// crossovers it constructs in both (T-7337; automatic ones move no line, T-5417).
+    pub(super) fn construct_with<T>(&mut self, ops: Vec<Op>, run: impl FnOnce(&mut Self, Op, super::crossovers::Laid, super::crossovers::MovedCrossovers) -> T) -> Result<T, Issue> {
+        let drawn_xos = ops.iter().filter_map(|o| match o {
+            Op::Edge { id, data: Some(d) } if d.built && !self.w.net.edge_built[*id as usize] && d.tracks.is_crossover() && !self.is_auto_turnback(*id) => Some(*id),
+            _ => None,
+        }).collect();
+        let (op, laid, moved) = self.construct_batch(ops)?;
+        self.w.drawn_xos = drawn_xos;
+        let out = run(self, op, laid, moved);
+        self.w.drawn_xos.clear();
+        Ok(out)
     }
 
     /// The one edit Construct makes of `ops`, or the issue refusing it. T-5441: the blueprint quote trials this same

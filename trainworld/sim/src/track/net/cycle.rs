@@ -33,9 +33,11 @@ use super::validate::{Lends, Turn, TurnState};
 use crate::track::compile::TrackId;
 use crate::track::shunt::{FarTurn, LapBan};
 use crate::track::runs::{hop_targets, run_stands, serve_walk, stand_at, Stand, Visits};
+use crate::track::platgoal::{Aim, PlatUses};
 use crate::track::vias::HopVia;
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 #[path = "propose.rs"]
 mod propose;
@@ -506,6 +508,10 @@ pub fn quicker(a: (f64, usize), b: (f64, usize)) -> bool {
 /// smaller than any real path-cost difference, and non-negative so A*'s heuristic stays admissible.
 const AUTO_MOVE_TIE_S: f64 = 0.05;
 const UNAIMED_S: f64 = 1.5;
+/// `UNAIMED_S` for a platform others run through, where crossovers may be laid (T-7404): only between equal plans, so
+/// all of a line's stops together stay well under a second. A stop with no platform yet still leans in full, which
+/// keeps a first line on the running side's tracks.
+const RUN_THROUGH_LAYING_S: f64 = 0.002;
 const STAND_IN_TIE_S: f64 = 0.01;
 /// A turnout's branch side is slower, though a piece has one running time.
 const BEND_TIE_S: f64 = 1e-8;
@@ -621,9 +627,11 @@ fn distance_to(net: &Network, n: u32, [a, b]: StopNodes) -> f64 {
     if a == b { d } else { d.min(net.passage_m(n, b)) }
 }
 
+/// What searches on one unchanged network share: hop times, and the lines at each station's platforms.
 pub struct HopBounds {
     v_top: f64,
     times: HashMap<(StopNodes, StopNodes), Option<f64>>,
+    plats: HashMap<u32, Rc<PlatUses>>,
 }
 
 thread_local! {
@@ -633,7 +641,20 @@ thread_local! {
 impl HopBounds {
     fn new(net: &Network) -> Self {
         let v_top = net.edge_kind.iter().map(|k| k.spec().v_cap_kmh).fold(TrackKind::Regular.spec().v_cap_kmh, f64::max) / 3.6;
-        Self { v_top, times: HashMap::new() }
+        Self { v_top, times: HashMap::new(), plats: HashMap::new() }
+    }
+
+    /// The lines at the platforms of every station `layers` may stop at with no pick, stand-ins included.
+    fn plats_of(&mut self, net: &Network, layers: &[Layer]) -> HashMap<u32, Rc<PlatUses>> {
+        let mut nodes: Vec<u32> = layers.iter().filter_map(|l| match l {
+            Layer::Stop { stand, .. } if stand.pinned.is_none() => Some([stand.node, stand.serves]),
+            _ => None,
+        }).flatten().collect();
+        nodes.sort_unstable();
+        nodes.dedup();
+        let missing: Vec<u32> = nodes.iter().copied().filter(|n| !self.plats.contains_key(n)).collect();
+        self.plats.extend(net.plat_uses(&missing).into_iter().map(|(n, uses)| (n, Rc::new(uses))));
+        nodes.into_iter().map(|n| (n, Rc::clone(&self.plats[&n]))).collect()
     }
 
     /// Share one `HopBounds` cache across every cycle search and floor check on `net` during `f`.
@@ -775,8 +796,11 @@ struct Pass<'a> {
     lends: Vec<u8>,
     /// Each layer targets the next stop at either possible node, followed by the remaining hops and stands.
     aim: Vec<(StopNodes, f64)>,
+    plats: HashMap<u32, Rc<PlatUses>>,
     /// The fastest any track runs, m/s: straight-line distance at it never overstates running time.
     v_top: f64,
+    /// What an Auto stop at a platform more lines run through than another costs this search, s.
+    run_through_s: f64,
     /// How far in a shunt reverses (`Network::shunt_m`).
     shunt_m: f64,
     /// Each piece's corridor length, m (`corridor_run`), asked once.
@@ -805,8 +829,9 @@ impl<'a> Pass<'a> {
     }
 
     /// `prefs`: an Auto stop leans to the platform it has; off where crossovers may be laid, so none is laid just to
-    /// keep it. `c` is an open line's two runs, or one lap of a loop line (`one_way`), searched as a circle lap
-    /// (`circle`) or as a balloon lap. Its shunts reverse `shunt_m` in.
+    /// keep it, or to keep off a platform others run through (`RUN_THROUGH_LAYING_S`). `c` is an open line's two runs,
+    /// or one lap of a loop line (`one_way`), searched as a circle lap (`circle`) or as a balloon lap. Its shunts
+    /// reverse `shunt_m` in.
     #[allow(clippy::too_many_arguments)]
     fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize, shunt_m: f64, prefs: bool, any_room: bool, circle: bool, mirror: &[LapBan], fixed: &[Candidate], bounds: &mut HopBounds) -> Option<Pass<'a>> {
         let (mut layers, mut laps) = (vec![], vec![]);
@@ -822,6 +847,7 @@ impl<'a> Pass<'a> {
         let k0 = laps[0];
         let v_top = bounds.v_top;
         let aim = build_aim(net, c, &layers, k0, circle, bounds)?;
+        let plats = bounds.plats_of(net, &layers);
         let first_stop = layers.iter().position(|l| matches!(l, Layer::Stop { .. }))?;
         let last_stretch = layers.iter().enumerate().rev().filter(|(_, l)| matches!(l, Layer::Stop { .. })).nth(1).map_or(0, |(k, _)| k + 1);
         let kind = if circle { LoopKind::Circle } else if c.one_way { LoopKind::Balloon } else { LoopKind::None };
@@ -853,7 +879,9 @@ impl<'a> Pass<'a> {
             fixed: fixed.to_vec(),
             lends,
             aim,
+            plats,
             v_top,
+            run_through_s: if prefs { UNAIMED_S } else { RUN_THROUGH_LAYING_S },
             shunt_m,
             room: RefCell::default(),
             xo_room: RefCell::default(),
@@ -939,7 +967,9 @@ impl<'a> Pass<'a> {
 
     /// Whether a train arriving on `st` stops at `layer`, returning its tie-break penalty (s) if so:
     /// Pinned stops require exact `(node, side, place)`; Auto stops accept any serving platform of `node` (or `serves`
-    /// for a stand-in) with a tiny penalty for moving off their current `(side, place)`.
+    /// for a stand-in) with a tiny penalty for moving off their current `(side, place)`, and lean off a platform more
+    /// lines run through than another. Which one fewest stop at counts only where the stop has no platform yet, or
+    /// lines would swap as others come and go.
     fn stops(&self, st: PathEntry, layer: Layer) -> Option<f64> {
         let Layer::Stop { stand, pref } = layer else { return None };
         let (arr, side, place) = stand_at(self.net, &stand, st)?;
@@ -948,13 +978,15 @@ impl<'a> Pass<'a> {
             return Some(0.0);
         }
         let matches_pref = pref.is_none_or(|(pr_s, pr_pl)| side == pr_s && pr_pl.is_none_or(|pl| place.is_none_or(|x| x == pl)));
-        // (no platform of its own here: gentle tie-break toward the aimed platform, smaller than crossover differences)
-        let unaimed = if pref.is_none_or(|p| p.1.is_none()) && !self.net.aimed_platform(arr, side, st, self.c.line) { UNAIMED_S } else { 0.0 };
-        if serves != node {
-            Some(if arr == serves { unaimed } else if matches_pref { STAND_IN_TIE_S + unaimed } else { AUTO_MOVE_TIE_S })
-        } else {
-            Some(if matches_pref { unaimed } else { AUTO_MOVE_TIE_S })
-        }
+        let own_station = serves != node && arr == serves;
+        let moves = !matches_pref && !own_station;
+        let lean = match self.net.aimed_platform(&self.plats[&arr], arr, side, st, self.c.line) {
+            Aim::RunThrough => self.run_through_s,
+            Aim::Other if !moves && pref.is_none_or(|p| p.1.is_none()) => UNAIMED_S,
+            _ => 0.0,
+        };
+        let tie = if moves { AUTO_MOVE_TIE_S } else if serves != node && !own_station { STAND_IN_TIE_S } else { 0.0 };
+        Some(tie + lean)
     }
 
     /// Maps a served-layer count (`0..=layers.len()`) to `(run, stop, next, turn)` in `c.runs`.
@@ -1634,6 +1666,11 @@ impl Network {
             let hit = visits.entries().filter(|&k| k > 0).any(|k| self.waits_on_stop(c.view, runs[r][k as usize - 1]));
             hit
         })
+    }
+
+    /// What `cy`, a route of `c` on existing track, is judged by when crossovers are laid for it: without its leans.
+    pub fn laid_rank(&self, c: &CycleRuns, cy: &Cycle) -> RouteCost {
+        self.cycle_cost(c, &cy.runs).map_or(cy.rank(), |secs| RouteCost::new(cy.past, secs))
     }
 
     /// `cycle_cost` paired with `cycle_past` as a `RouteCost`.

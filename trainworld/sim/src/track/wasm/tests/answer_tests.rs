@@ -284,7 +284,7 @@ fn t6560_a_runs_clicks_undone_answered_put_back_the_run() {
 }
 
 /// Draw a manual crossover on piece `e` between chainages `clicks` and track `slots` via the player's route tool.
-fn draw_crossover(a: &mut TrackApi, e: u32, clicks: [f64; 2], slots: [usize; 2]) -> (u32, [u32; 2]) {
+pub(super) fn draw_crossover(a: &mut TrackApi, e: u32, clicks: [f64; 2], slots: [usize; 2]) -> (u32, [u32; 2]) {
     use crate::track::geom;
     let p = clicks.map(|s| geom::pos_at(a.w.net.edge_pieces(e), s));
     let route_ends = [2.0, e as f64, p[0].0, p[0].1, 0.0, 2.0, e as f64, p[1].0, p[1].1, 0.0];
@@ -653,7 +653,7 @@ fn add_bp_and_twin_xo(a: &mut TrackApi, twin: &mut TrackApi, e_a: u32, span: [f6
 
 /// Built double track from `(0, 0)` to `(len, 0)` (two pieces joined at `len * 0.5` so West's automatic scissors
 /// don't split the East host piece) with Terminal stations at both ends, constructed and settled.
-fn built_terminal_corridor(len: f64) -> (TrackApi, u32, [u32; 2]) {
+pub(super) fn built_terminal_corridor(len: f64) -> (TrackApi, u32, [u32; 2]) {
     let mut a = api();
     a.set_cash(6000.0);
     let mid = len * 0.5;
@@ -742,11 +742,12 @@ fn t7326_line_planned_first_then_blueprint_scissors() {
     let (mut a, _, stops) = built_terminal_corridor(4000.0);
     let (mut twin, _, _) = built_terminal_corridor(4000.0);
     // Lay West scissors first so the line can turn at West, then turn auto turnbacks off so East waits for drawn scissors.
+    // They are blueprint too: on constructed ones the line would run, and wait for Construct to take East's (T-7337).
     let e_w = edge_under(&a, 500.0, 0.0);
-    let plan_w = a.plan_crossover(e_w, [250.0, 400.0], [0, 1], 3, true, Fit::Normal).unwrap();
+    let plan_w = a.plan_crossover(e_w, [250.0, 400.0], [0, 1], 3, false, Fit::Normal).unwrap();
     assert_eq!(a.run_answered(Op::Batch(plan_w.ops)), 0, "{}", a.issues());
     let e_wt = edge_under(&twin, 500.0, 0.0);
-    let plan_wt = twin.plan_crossover(e_wt, [250.0, 400.0], [0, 1], 3, true, Fit::Normal).unwrap();
+    let plan_wt = twin.plan_crossover(e_wt, [250.0, 400.0], [0, 1], 3, false, Fit::Normal).unwrap();
     assert_eq!(twin.run_answered(Op::Batch(plan_wt.ops)), 0, "{}", twin.issues());
     let e_a = edge_under(&a, 3500.0, 0.0);
     a.settle_owed();
@@ -763,6 +764,7 @@ fn t7326_line_planned_first_then_blueprint_scissors() {
     twin.settle_owed();
     assert_eq!(a.w.svc.lines[l as usize].ends[0].places(), 1);
     assert!(a.w.svc.lines[l as usize].ends[0].missing_crossover);
+    assert!(!a.w.svc.lines[l as usize].running && !twin.w.svc.lines[l as usize].running, "the line is planned");
 
     add_bp_and_twin_xo(&mut a, &mut twin, e_a, [len_e - 400.0, len_e - 250.0], [1, 0]);
     add_bp_and_twin_xo(&mut a, &mut twin, e_a, [len_e - 600.0, len_e - 450.0], [0, 1]);
