@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c989",
+      "text": "Loading a save no longer moves running lines onto track that isn't constructed yet",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7429",
+      "by": "t7429",
+      "at": "2026-12-22T15:53:27Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c988",
       "text": "fixed trains running all the way to a distant dead end to reverse. They now reverse a train length plus 40 m past the switch, as on other track",
       "edited": null,
