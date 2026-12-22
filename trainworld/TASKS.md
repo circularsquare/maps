@@ -257,10 +257,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
-- T-7442 [P2] {L:solve-speed} Bus stops stop multiplying the calculating time (taking, 2026-12-22, agent t7442)
-  - Context: Her 12-22: any progress on bus heavy saves? Belgrade's 231 bus lines take the calculation from 6 to about 890 s. Counted: a fifth of the search prices changes nobody can still make. That is being cut now, with the same rider numbers. Then her halves idea is counted (up to 24% fewer searches).
-  - Goal: Belgrade with every bus line calculates at least twice as fast, with rail riders within 1%
-  - Other: Plan: notes/T-7442-plan.md. Measured: notes/T-7355.md. T-3993 is the mode choice half
+- T-7442 [P2] {L:solve-speed} Bus heavy saves search half as many destinations
+  - Context: Her 12-22 idea: search only half the destinations and count their trips double. Belgrade's 231 bus lines take the calculation from 6 to about 890 s; dropping changes nobody can still make took about a fifth off the search, with the same riders. Up to 24% fewer searches by estimate. Count first what it saves and how far riders move.
+  - Goal: Known whether halving saves at least 20% more on Belgrade with rail riders within 1%, then built or closed
+  - Other: Plan: notes/T-7442-plan.md, run 1b. Counts: notes/T-7442.md, notes/T-7355.md. T-3993 is the mode choice half
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
@@ -763,7 +763,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
-- T-5993 [P3] {L:demand-simplification} One tally layout for demand totals and counters
+- T-5993 [P3] {L:demand-simplification} One tally layout for demand totals and counters (taking, 2026-12-22, agent t5993)
   - Context: Market totals are position-coded lists, the trip counter has its own tallies, and weekend no-way and per-place outing counts are scaled by blended ratios instead of each purpose's.
   - Goal: One row per purpose (trips, rail, walk, no way) for city, market and place totals; weekend figures scaled per purpose; about 100 fewer lines
   - Other: Plan: notes/T-5993-plan.md, checked. notes/demand-simplification.md
