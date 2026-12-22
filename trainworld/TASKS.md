@@ -589,7 +589,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old saves still hold stations at track ends and junctions as nodes pinned to a piece of track (822 of 1,756 on the real New York save), and saves at levels 48-80 never merge theirs. Merging the last ones moves platforms up to half a length, against goal Track 1: ask her first.
   - Goal: Every station on track is stored one way, the station junction and family code is deleted, and no platform moves without her yes.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7426 [P2] {L:track-simplify} {goal:T3} Old saves keep a line's short route when joins convert
+- T-7426 [P2] {L:track-simplify} {goal:T3} Old saves keep a line's short route when joins convert (taking, 2026-12-22, agent t7426)
   - Context: On the first load of a save from v0.5.0.2 or earlier, line repairs lay turning crossovers against track joins that the next step removes. Day 324 L33 loses 768 s: the one line shown, of 1,848 in 40 saves. Every 0.4 save goes through this once with 0.5.1. Likely fix: convert the joins before the first repair, after checking which old cycles need their original joins to close.
   - Goal: L33 loads within 1% of its old running time with no diagonal joins, before 0.5.1 brings 0.4 players over
   - Other: Plan: notes/T-7426-plan.md. Cause: notes/T-7404.md
@@ -926,6 +926,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-7178 [P3] {L:borders} No-cut docs for the countries solved since December
   - Context: Country docs and data register rows still say the old reach. Solved so far: Ukraine, Turkey, Thailand, Myanmar, Cambodia, India, Pakistan, Haiti, Brazil, Indonesia, Egypt, Vietnam, Venezuela, Saudi Arabia, Canada (zones redrawn too); 18 more run from 12-21. Reaches and farm shares: notes/no-cut-plan.md, pipeline/borders.json. New sources: artifacts/trainworld/scratch/reach-next/findings.md.
   - Goal: Each country's doc and register row say its reach, the share where used, and the source.
+- T-7440 [P2] {L:borders} Only farm workers stay home by where rural people live
+  - Context: Half of farm, family and self-employed workers skip the commute, all placed by rural people. Where few are rural they pile up: 79% of Cajamarca's workers, 1% of Lima's. Her 12-22: "lets do this going forward in general". About 20 min.
+  - Goal: Farm workers go by rural people, the rest evenly, from each country's next solve. Cajamarca near 51%, Lima near 13%.
+  - Other: notes/T-7440.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
