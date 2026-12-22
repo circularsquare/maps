@@ -703,7 +703,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
   - Other: Plan: notes/T-7447-plan.md
-- T-7455 [P1] {L:track-rework} Every line that stops while loading is listed (taking, 2026-12-22, agent t7455)
+- T-7455 [P1] {L:track-rework} Every line that stops while loading is listed
   - Context: Probed 12-22: five lines in 0.4 saves can't run under today's rules, and two of them stop without the player being told, because the check for lines that ran misses routes that skipped stops. The save's money record shows which lines took fares. Trying other crossovers wouldn't help any of the five.
   - Goal: A line that took fares in the save and doesn't run after loading is always in the list the player sees
   - Other: Plan: notes/T-7455-plan.md. Causes: notes/T-7455.md
@@ -734,9 +734,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P3] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
-- T-7463 [P3] {L:timetables} A line's daily running cost follows its country's holidays (taking, 2026-12-22, agent t7463)
-  - Context: Found while planning T-7455, by reading: the running cost saved per line and day leaves out the country's holidays, which the money total right beside it counts. So on a holiday a line's own cost can differ from what is paid. clockMoney.ts, two calls.
-  - Goal: The daily figures of all lines add up to the running cost paid, holidays included
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
