@@ -517,15 +517,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
   - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7425 [P1] {L:track-drawing} {goal:L3} Redraw 2b2, clicks, arrows and edits follow it
-  - Context: Second landing of T-7372's plan: line clicks and hover, one-way arrows, which lines are drawn at the screen's edge, and lines shown ahead of an edit read the stored line places. Behind the switch that is off.
-  - Goal: A click and an arrow at one spot are on the line as drawn, and no line vanishes at the screen's edge
-  - Other: Plan: notes/T-7372-plan.md, landing B.
 - T-7427 [P1] {L:track-drawing} {goal:L3} Redraw 3b, line sizes and pictures of the five places
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
   - Other: Outline: notes/T-7373-plan.md, landing B; needs a short plan.
-- T-7433 [P1] {L:track-drawing} {after:T-7374 and T-7425 and T-7427} {goal:L3} Redraw 4b, Traffic view draws from its places
+- T-7433 [P1] {L:track-drawing} {after:T-7374 and T-7427} {goal:L3} Redraw 4b, Traffic view draws from its places
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7374-plan.md, landing B
