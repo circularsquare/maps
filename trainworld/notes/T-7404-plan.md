@@ -1,5 +1,7 @@
 # T-7404 plan: an unpicked stop keeps off the track other lines run through on
 
+**Calls made mid-build, 12-22 03:45-04:35 (orchestrator, to t7404):** tracing united Korea L105 found two faults. (1) `far_cand` quoted a turn beyond the crossover too cheap: it charged the crossover at full speed and left out the way from the stop to the platform's end and back. It now charges both, as ordinary plans do. (2) The new lean decided which crossover was laid. While track is laid the new lean is 0.002 s a stop, a tie-break; the older lean toward the running side stays as on master; the full 1.5 s applies afterwards, among platforms the line can reach. The approved rule wording is unchanged. L33 (day 324) is left unpinned: T-7426 fixes it.
+
 **Call made mid-build 12-21 22:45 (orchestrator):** a full-built, running local moved onto planned passing track and stopped (`rederive_ops` routes a `Bridged` line with `View::of_quickest`), which breaks R33. T-7337 removes exactly that, so it is built in this tree, after T-7404's own work, and lands with it. Also approved: a Bridged line's old route is priced on the pieces as they are after the edit, so a lean alone never moves it. A planned line may take drawn track; a running one never before Construct.
 
 **Anita approved the proposed 22-word wording on 12-21 ("picking platform rule: yes", a-2026-12-21-44), rerouted lines included. Plan check: PASS (notes/T-7404-check.md). T-7403 is on master.**
