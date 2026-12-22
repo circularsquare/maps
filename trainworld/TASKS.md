@@ -166,7 +166,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7313 [P2] {L:edit-speed} {goal:P1} Settling and timing after an edit cover only its lines
+- T-7313 [P2] {L:edit-speed} {goal:P1} Settling and timing after an edit cover only its lines (taking, 2026-12-22, agent t7313c)
   - Context: Landing 2 of notes/T-7237-plan.md landed 12-22: capacity reads only the asked lines' track (New York: a stop click 20% less work, a new line 41%). Left, in order: 3, train times settle over the edit's lines only; 3b, the same for weekends; 4, timing and gaps skip groups the edit didn't touch.
   - Goal: Settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
@@ -384,7 +384,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
-- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through (taking, 2026-12-22, agent t7404)
+- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through
   - Context: Her 12-21 yes (a-2026-12-21-42): 'yes sure. whatever makes it easier for players to create realistic sensible scheduling / pathing.' A second local drawn after the passing tracks takes the through track, since expresses running through aren't counted, and blocks them. Only lines drawn or edited; picked platforms stay.
   - Goal: A local drawn at a station with passing tracks stays off the track expresses run through on
   - Other: notes/T-7403-plan.md 'Not asked for' 2
@@ -541,6 +541,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: One order is chosen at zoom 15 and copied further out (T-7428). At Jamaica it puts a crossing 450 m from where the tracks cross, and Mott Haven weaves. New York: count such places first, and try choosing the order at the widest zoom instead.
   - Goal: On New York, a line changes sides in a bundle only where its track does, or where lines join or leave
   - Other: Before T-7302. Pictures: artifacts/trainworld/review/t7428-jamaica-13.4.png, t7428-mott-haven-13.4.png. notes/T-7428.md. Needs a plan.
+- T-7439 [P1] {L:track-drawing} {after:T-7372} Train cars scatter off their line at a sharp jog
+  - Context: On her New York save, cars between Woodside and Jamaica float off the line, up to thousands of pixels, in today's drawing too. Where the drawn line jogs by 48 to 91 degrees, the walk that ties a train to its line gets stuck. 11 train rows, 1,762 of 180,268 samples.
+  - Goal: Every train's cars stay together on its line
+  - Other: notes/T-7372.md 'Left'; pictures artifacts/trainworld/review/t7372-woodside-loose-cars-today.png. sampleOnStroke, strokeRange. Also ask what makes the jog itself.
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
