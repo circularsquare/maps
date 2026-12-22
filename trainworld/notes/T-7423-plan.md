@@ -1,5 +1,12 @@
 # T-7423 plan: old trip results let go once newer ones replace them
 
+**Plan check 12-22 (notes/T-7423-check.md): pass with fixes, VERDICT: simplest once these are in. They win over the steps below.**
+- **Item 1: no shared helper.** The five places are not one pattern. Four direct `WeakRef<DemandView>` changes, about two lines each; `today.ts` stays as it is. None of the cached answers holds the view.
+- **Item 2: `svc` is not dropped by hand.** Clearing it where `got` is cleared would crash a station click during an edit and several publishes that read it after an `await` (the check lists every reader). Instead the log stops owning old solves: whoever really uses a solve (current, focus, shown, cached, a publish under way) holds it itself, and the log keeps only what its readers need of the rest (a small record, or a WeakRef). Find what reads `log` first. If a reader finds a solve through the log by its version, that solve needs a real owner. If this grows past about 40 lines, leave item 2 out and say why.
+- **Item 3:** clear `platNet` before `syncNetwork`'s early return on track-only edits, and treat `StationGather.lastNet` and `PlatGather.lastNet` in the same file the same way.
+- **Item 4 is out:** the release leak check does no trip calculation, so it can't count these without new machinery.
+- **Checks:** name the TypeScript tests you run (one file a call, `src/workers/solveGot.test.ts` among them). The game run uses T-007-real-nyc.save: click a station while an edit is still calculating, then the panels.
+
 Written by the orchestrator 12-22 from artifacts/trainworld/scratch/t7414/leak.md (heap snapshots at 10, 25 and 40 minutes on the 0.5.0.6 build, reading by Neon). No plan check: app memory only, each fix named with its place. Line numbers are from the 0.5.0.6 tree: find each on master first.
 
 **Rule:** once a newer calculation or network has replaced an old one, only what still shows or uses the old one may hold it. Nothing keeps it just because it was the last thing computed.
@@ -24,7 +31,10 @@ Typecheck, the TypeScript tests, the release leak check on a build from the tree
 - trainworld/app/src/game/achievements.ts
 - trainworld/app/src/game/stretchMoney.ts
 - trainworld/app/src/game/stationUse.ts
-- trainworld/app/src/game/today.ts
 - trainworld/app/src/workers/demandClientSolve.ts
 - trainworld/app/src/workers/demandClient.ts
 - trainworld/app/src/map/stationCull.ts
+- trainworld/app/src/workers/demandClientCores.ts
+- trainworld/app/src/workers/demandAside.ts
+- trainworld/app/src/workers/demandQueries.ts
+- trainworld/app/src/workers/solveGot.ts
