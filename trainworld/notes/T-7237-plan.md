@@ -1,5 +1,7 @@
 # T-7237 plan: train work after an edit reads only the lines it reached (landing 12c)
 
+**T-7462 at landing (orchestrator, 12-22 14:40):** approved, beyond the plan: loading a save sets every daily-timetable line's weekend rate from its timetable (`note_weekend_pace`), as it already does for weekdays. Before, the first edit after a load corrected a stale saved rate on every line; now that an edit works only its own lines, the load has to. `reach-known.json` and one doc sentence are fine too. The first weekend settle after a load still works every line: T-7313.
+
 **Landing 3b (T-7462) after its review (orchestrator, 12-22 14:00):** approved: the first weekend settle after a load walks only the list when a saved weekend rate exists; `reshare_full` asks for the limits of the lines in question only; files outside the plan's list are capacity/places.rs, net.rs and capacity/limits.rs's reader.
 
 **Call made mid-build, 12-22 (orchestrator, to t7313), landing 2:** `resources_of_lines` sorts and dedups the asked lines' own resources; the bits go, since each call then costs with the save's size. `shared_caps_of` asks for paired limits only when some line is paired. `follow_targets` and `line_occ` had the same fault and are part of this landing.
