@@ -166,9 +166,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7313 [P2] {L:edit-speed} {goal:P1} Settling and timing after an edit cover only its lines
-  - Context: After an edit the weekend settle, and the timing and gap keys, still go through every line of the save. Landings 3b and 4 of the plan. 3b also makes a new weekend service start from the saved weekend pace for every line.
-  - Goal: An edit's settle and timing work grows with the lines it reaches, not with the save, weekends included
+- T-7313 [P2] {L:edit-speed} {after:T-7462} {goal:P1} Timing after an edit covers only its lines
+  - Context: Landing 4 of the plan, the last. After an edit the timing and gap keys still go through every line of the save. The weekend half is T-7462.
+  - Goal: An edit's timing work grows with the lines it reaches, not with the save
   - Other: Plan: notes/T-7237-plan.md
 - T-7397 [P1] {L:edit-speed} {goal:P1} Show the lag after an hour is gone
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
@@ -178,6 +178,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
+- T-7462 [P2] {L:edit-speed} {goal:P1} Weekend settling after an edit covers only its lines (taking, 2026-12-22, agent t7462)
+  - Context: Landing 3b of the plan. After an edit the weekend settle still goes through every line of the save, and the lines an edit touches are found twice. A new weekend service also starts from the saved weekend pace for every line.
+  - Goal: An edit's weekend work grows with the lines it reaches, not with the save
+  - Other: Plan: notes/T-7237-plan.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
