@@ -84,6 +84,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
+- T-7423 [P2] {L:loading} {goal:P1} Old trip results let go once newer ones replace them
+  - Context: What still builds up in a long session on 0.5.0.6, bounded: each edit keeps the replaced calculation's service data (3 MB, up to 50 of them), four panels each hold one old set of trip results (15 MB), and the zoomed-out station layer keeps the last network (9 MB). T-7397 missed these. Found in scratch/t7414/leak.md.
+  - Goal: An hour of editing keeps up to about 200 MB less memory, and the release leak check would catch these coming back.
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
