@@ -195,9 +195,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Between places no road joins, every trip transit doesn't win is called No route, even with a route drawn above it that is too slow or dear. Waits for Anita on the word: Not traveling when a route is shown.
   - Goal: The trip panel never says No route beside a route it draws
   - Other: Cause, choices and drafts: notes/T-5906.md. Then a label change in the trip panel
-- T-5902 [P3] {L:small-fixes} Achievements wait for final figures
-  - Context: Discord 12-07 (Max Xiong): Money train awarded from a brief profit spike while trips were calculating; a newly met achievement is awarded at once. Live and master. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
-  - Goal: An achievement is awarded only on figures after trips are calculated
 - T-6089 [P3] {L:small-fixes} Save panel drops two tooltips and says Save and Open
   - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
   - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open

@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c994",
+      "text": "fixed money train, string of pearls and yacht achievements being awarded from a brief profit spike while trips were calculating",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5902",
+      "by": "t5902",
+      "at": "2026-12-22T18:34:59Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    },
+    {
       "id": "c993",
       "text": "Fixed the running costs of ferries, articulated buses and lines on public holidays, which differed between line charts, regions and the money paid",
       "edited": null,
