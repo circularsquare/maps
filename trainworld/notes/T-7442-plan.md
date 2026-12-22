@@ -1,5 +1,10 @@
 # T-7442 plan: price a stop's lines when the search reaches it, and Anita's halves idea
 
+**After the count, 12-22 (notes/T-7442.md); this wins over everything below.**
+- Run 2 as planned (pricing at the turn) is not built: at most 41.9% of Belgrade's search could go, about 19% by estimate, and it moves riders.
+- **Built instead, now:** a change node is dropped once every arrival that could use it has settled: `offer_line` stops pricing lines for it, and `settle_change` never settles it. No new stored value, no change to any figure: the loads hashes must be identical on Belgrade with every bus and on New York with 10 buses. A different hash stops the build. Expected: about 19% off Belgrade's calculation.
+- Anita's halves idea (run 1b) is counted after that lands. The figure rows in "Tests, commands, budget" still hold.
+
 This is a plan only: I ran nothing, changed no file, and have no write tool here, so the orchestrator saves it over `trainworld/notes/T-7442-plan.md`. Paths are under `trainworld/sim/src/demand/kernel/` unless written whole.
 
 ## Context: read first
