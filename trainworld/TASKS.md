@@ -435,7 +435,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-7135 [P2] {L:map-look} Every panel finds a line stopping only going back
+- T-7135 [P2] {L:map-look} Every panel finds a line stopping only going back (taking, 2026-12-22, agent t7135)
   - Context: Her 12-19 on a-2026-12-19-5: 'yes please unite this'. After T-6979 the transfer bullets beside a stop in the line panel, the group panel's lines at each place and the city panel's top lines still read only outbound stops, so a line stopping only on its way back is missing there. Fold them onto T-6979's runsOf lookup.
   - Goal: The line, group and city panels list a line at every stop it serves either way, from one lookup
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
@@ -567,10 +567,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: 'compile something approximating a comprehensive list of cases', 'one of the most important things we can do now'. T-7363's sweep of 60 saves compared with 0.5.0.5, never with 0.4 itself. This opens each save in 0.4.7.4 and on master.
   - Goal: One table of cases with how many saves and lines meet each, how bad it is and what the player is told, plus each save's before and after
   - Other: notes/T-7363.md, notes/T-7455.md, artifacts/trainworld/scratch/t7363
-- T-7492 [P1] {L:releases} Every rule change a 0.4 save meets, from the code (taking, 2026-12-22, agent t7492)
-  - Context: The other half of T-7491: saves show only the cases they hold. Reading the code from 0.4.7.4 to master lists every conversion step, repair and changed rule, so the list also covers what no saved game we have contains.
-  - Goal: One list: each change, what the player sees, whether the update card tells them, whether a test or a save covers it, and what can go wrong
-  - Other: notes/T-7363.md, notes/T-7455.md, docs/track-rules.md, sim/save-levels
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -695,6 +691,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7339's game scene, 12-22: a crossover drawn beyond the station where trains turn, with a track joint between them, isn't built along with the station, so the running line would stop. The old filter had the same limit. Widening it must keep one end's Construct from building the other end's crossover (T-7338).
   - Goal: Constructing the station keeps the line running wherever the track joints lie, and still leaves the other end's crossover as a blueprint
   - Other: notes/T-7339.md; the old test stub_stop
+- T-7494 [P1] {L:track-rework} Find why each 0.4 line stops on 0.5
+  - Context: Her 12-22: 'this is the main issue. so i'd like a further breakdown of this. how many of these are understood cases and how many are not?' In the first 25 saves, 23 of 713 lines that ran in 0.4 don't run, in 10 saves. Only five lines were ever traced (T-7455), with three causes.
+  - Goal: Every stopped line has a named cause, grouped, with how many each has and what would make it run again
+  - Other: notes/T-7491.md, notes/T-7455.md, T-7460
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
