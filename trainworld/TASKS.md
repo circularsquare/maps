@@ -146,10 +146,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7229 [P2] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes (taking, 2026-12-22, agent t7229)
-  - Context: Built in tree t7229; 21 tests still fail. Design round 12-22: finish it, comparing planned windows last where two routes cost the same, after T-7443. About 100 minutes, Opus. An edit to a line that already runs still settles its neighbours.
+- T-7229 [P3] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes
+  - Context: Set aside 12-22 after three tries: at least seven places misread track that has a planned crossover on it, one of them storing stops in the wrong order. Some can already matter on master for crossovers the player draws. Needs the other design (splitting track while trains keep their places, 4-5 landings), after 0.5.1. The cleanup is T-7471.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
-  - Other: Plan: notes/T-7229-design2.md; landing 1 was T-7422
+  - Other: notes/T-7229-diagnosis3.md lists the places. Designs: notes/T-7229-design2.md, option 2. Tree t7229 kept until T-7471 lands
 - T-7231 [P2] {L:edit-speed} {after:T-7311} {goal:P1} An unbuilt station on built track leaves it uncut
   - Context: Three landings of notes/T-7231-plan.md, in order: 11b2a (was T-7312), trains' parts exist beside path parts; 11b2b (was T-7320), running lines run on them, starting with its 10 minute probe; 11b3, an unbuilt station stops cutting built track, after T-7219, T-4484 and T-4485. Neon, about 75, 85 and 80 min.
   - Goal: A station placed on a busy trunk is as fast as one on empty track, and changes no running line's delay before Construct, long wrong-way legs included (throat.rs, left by T-7319)
@@ -684,7 +684,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
-- T-7438 [P2] {L:track-rework} One length for trains reversing past a switch
+- T-7438 [P2] {L:track-rework} One length for trains reversing past a switch (taking, 2026-12-22, agent t7438)
   - Context: The router sizes a train reversing past a switch by the outward trip's stops; the last check, service and drawing use the whole line's. When the shortest platform is at a stop only the return makes, a good route can be refused. By reading, in review of T-7435.
   - Goal: Router, check, service and drawing read one stored length per line
   - Other: Five call sites of shunt_m: artifacts/trainworld/review/t7435-T-7435-code-written-20261222071355717492-neon.md answer 4. Failing test first.
@@ -787,6 +787,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7464: t3164 (one-way track no train can use), t3346 (schedule panel) and t2125 (profit after an edit) all fail. T-7464's review says from the code that its change can't cause them. t3346: a question about older stations covers the button. t2125: its new game ends with no line; look into that one first, it could be a real fault.
   - Goal: Each check passes on master or is deleted because something else covers it
   - Other: notes/T-7464.md. About 45 min
+- T-7471 [P3] {L:code-health} {after:T-7438} Crossover cuts share one function
+  - Context: The part of T-7229 that stands alone: one shared way to cut track for a crossover replaces five copies, about 350 lines fewer. Take it from tree t7229, without keeping automatic crossovers as plans. Nothing a player sees.
+  - Goal: Every crossover cuts track through one function, and no test's expected result changes
+  - Other: notes/T-7229-diagnosis3.md section 4. Tree t7229
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
