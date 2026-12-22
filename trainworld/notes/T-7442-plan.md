@@ -51,6 +51,8 @@ On the edge: the "most it could save" estimate is an extra part, but it is one s
 
 **Small bus lines get the worst of it.** With 8 destination stops, a line's load in a thinned round is off by about a third (one over the root of 8). Its last stretch reads empty or double. A bus at 60% of its rated load, doubled to 120%, is priced as if the ride were 3.5 times as long; at 60% there is no penalty.
 
+**Her follow-up, 12-22: a dropped station still counts as an origin, so could its trips stand in for the ones to it?** With half searched, trips between a dropped and a searched station have an answer one way, which could be read backwards; that covers about three quarters of pairs. Not covered: a quarter (dropped to dropped), and crowding, waits and one-way track that differ by direction. Keeping the last answer below has none of these gaps, so it stays first (orchestrator's reading, not counted).
+
 **The form that could work: search half, and let the other half keep its last answer.**
 - Round 1 searches half A and round 2 half B. The half not searched keeps its route costs and riders from the pass before. Rounds 0 and 3 search everything.
 - Nothing is doubled, every stop keeps full weight in the average, and rail stations need no exception.
