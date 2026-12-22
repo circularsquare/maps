@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c980",
+      "text": "A line copied to another save keeps all its schedule periods, hours and trains.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7430",
+      "by": "agent",
+      "at": "2026-12-22T11:33:28Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c979",
       "text": "added Construct to the selection bar for tracks added to built track or a built station",
       "edited": null,
