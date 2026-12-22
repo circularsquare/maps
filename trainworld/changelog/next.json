@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c962",
+      "text": "You can rename stations while editing a line's stops.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7402",
+      "by": "orch16",
+      "at": "2026-12-22T01:04:21Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
       "id": "c961",
       "text": "Switching the driving side no longer moves a running line onto blueprint track when built track serves its stops",
       "edited": null,
