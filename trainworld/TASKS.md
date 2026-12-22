@@ -257,7 +257,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
-- T-7442 [P2] {L:solve-speed} Bus heavy saves search half as many destinations
+- T-7442 [P2] {L:solve-speed} Bus heavy saves search half as many destinations (taking, 2026-12-22, agent t7442)
   - Context: Her 12-22 idea: search only half the destinations and count their trips double. Belgrade's 231 bus lines take the calculation from 6 to about 890 s; dropping changes nobody can still make took about a fifth off the search, with the same riders. Up to 24% fewer searches by estimate. Count first what it saves and how far riders move.
   - Goal: Known whether halving saves at least 20% more on Belgrade with rail riders within 1%, then built or closed
   - Other: Plan: notes/T-7442-plan.md, run 1b. Counts: notes/T-7442.md, notes/T-7355.md. T-3993 is the mode choice half
@@ -533,6 +533,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: With the new drawing on, finding the line under the pointer takes about 3 ms at zoom 15, against 0.2 ms without the wider search: every search reaches as far as the farthest moved line anywhere on the map. By reading: store the farthest move per map cell and skip cells out of reach. Before T-7302.
   - Goal: A hover at zoom 15 in New York takes well under 1 ms with the new drawing on
   - Other: notes/T-7375-plan.md 'The click', notes/T-7425.md
+- T-7451 [P2] {L:track-drawing} {after:T-7375} {goal:L3} A track looping back beside itself is bundled both ways
+  - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
+  - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
+  - Other: notes/T-7375.md, add_run in places/bundle.rs
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
