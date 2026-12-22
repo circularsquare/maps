@@ -4,6 +4,7 @@
 - Starts now, beside T-7374 (its bundle code is untouched there); the only shared file is places_tests.rs, so whichever lands second rebases it.
 - Onsu's save: the repo copy `artifacts/trainworld/held-saves/saves/trainsworld-seoul-day-26.save`. Copy saves and scratch scripts with `worker_copy.py`, not a shell copy.
 - The small test uses `pack_rows` with `straight` or `along`, as the test it copies does; `load_on_map_plane` is for saves.
+- Added 12-22, from T-7374's builder: `strays` in bundle.rs gives a line the metres of the nearest spine point, so its place stands still and then jumps (40 m at zoom 13). It takes the nearest place on the spine instead, with its own test, if that is about 20 lines; otherwise it is reported.
 - Herald Square and the station boxes are left as they are. The click's cost is T-7450. Traffic's overlap figures come from T-7374 and, if bad, are their own landing.
 
 **At the top**
