@@ -166,7 +166,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7313 [P2] {L:edit-speed} {goal:P1} Settling and timing after an edit cover only its lines
+- T-7313 [P2] {L:edit-speed} {goal:P1} Settling and timing after an edit cover only its lines (taking, 2026-12-22, agent t7313)
   - Context: Four landings of notes/T-7237-plan.md, in order: 2, capacity questions read only the asked lines' track; 3 (was T-7314), train times settle over the edit's lines only, Opus review; 3b (was T-7317), the same for weekends, Opus review; 4 (was T-7315), timing and gaps skip groups the edit didn't touch. Neon, 85, 80, 70 and 90 min. T-7316's review adds clamp_moves, spaced_pairs, lines_touched, trains_read and update_scoped's loop to the places that still read every line.
   - Goal: Capacity, settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
@@ -701,6 +701,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Discord 12-20: after adding a second track beside a running single track, trains keep running both ways on the old one until a stop is toggled. The old track stays two-way, and a new route is only taken when it is 1 s faster. Many players widen a first line this way. Needs a plan, after T-7404.
   - Goal: Constructing a second track beside a running single line moves the line onto both
   - Other: notes/discord-triage-2026-12-22.md item 5
+- T-7434 [P2] {L:track-rework} {after:T-7432} Doubling a single between passing loops connects both ends
+  - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
+  - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
+  - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
