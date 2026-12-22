@@ -573,7 +573,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7130 [P3] {L:releases} The live page check reads the entry script
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
-- T-7363 [P1] {L:releases} Convert every 0.4 save we hold, list what breaks (taking, 2026-12-22, agent t7363)
+- T-7363 [P1] {L:releases} Convert every 0.4 save we hold, list what breaks
   - Context: Her 12-21: 'we really wanna try converting with high success rate'. Today 40 held saves are checked, and only 10 at most landings. Gather every 0.4 save on this machine, players' reports included, plus community saves as the server's limit allows, convert each and list lines that stop, stations refused or squeezed, and track that moved. Group by cause.
   - Goal: One list of what still breaks when 0.4 saves convert, by cause and by how many saves, before 0.5.1
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
@@ -707,6 +707,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
   - Other: Review of T-7443, answer 4: artifacts/trainworld/review/t7443-T-7443-code-written-20261222091027003060-neon.md. vias.rs via_hits
+- T-7455 [P1] {L:track-rework} Five lines in 0.4 saves stop after loading
+  - Context: 25 public 0.4 saves on 6e86bb2fd: of about 4,480 lines that ran in 0.5.0.5, five stop (C02 L445, C06 L376, C13 L60, C15 L101, C16 L27), two of them new since 12-21. C13 also loses 214 m of track and C16 98 m. notes/T-7363.md has the places.
+  - Goal: Those saves load with every line that ran in 0.5.0.5 still running and no track lost, or each exception is explained
+  - Other: T-7363 is the survey
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -774,9 +778,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
   - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
-- T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy (taking, 2026-12-22, agent t6848)
-  - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
-  - Goal: A worker always reads the current plan for its task.
 - T-7454 [P2] {L:code-health} Delete Double up from the sim (taking, 2026-12-22, agent t7454)
   - Context: Add a track replaced Double up in the game (T-4024). Its old code, about 235 lines, stayed for three tests only. Found by the T-6455 read of 12-22.
   - Goal: The sim has no track laying code that only tests can reach through Double up; nothing changes for a player
