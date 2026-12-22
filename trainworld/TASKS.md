@@ -497,7 +497,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too
+- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too (taking, 2026-12-22, agent t7374)
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -521,10 +521,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7374-plan.md, landing B
-- T-7437 [P2] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back (taking, 2026-12-22, agent t7437b)
-  - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Fewer crossings overall is no aim. In the new drawing New York has about 13 to 22 such pairs within 300 m, by zoom. List them first: real or not.
+- T-7437 [P2] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back
+  - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Counted against today's drawing: 1,349-1,532 in New York became 11-16 at zooms 13.4 to 15, and 380 became 194 at 16.5. Worst: Vernon Blvd and Forest Hills at 16.5, one line across eight others for a track that moves 2.9 m.
   - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
-  - Other: Picture: artifacts/trainworld/scratch/t7437/t7437-before-after1.png. Built and stopped: tree t7437. Next idea: notes/T-7437-design2.md
+  - Other: notes/T-7437-compare.md (list and pictures). Stopped build: tree t7437; its idea: notes/T-7437-design2.md
 - T-7450 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Hovers and clicks find lines fast in the new drawing
   - Context: With the new drawing on, finding the line under the pointer takes about 3 ms at zoom 15, against 0.2 ms without the wider search: every search reaches as far as the farthest moved line anywhere on the map. By reading: store the farthest move per map cell and skip cells out of reach. Before T-7302.
   - Goal: A hover at zoom 15 in New York takes well under 1 ms with the new drawing on
@@ -533,6 +533,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
   - Other: notes/T-7375.md, add_run in places/bundle.rs
+- T-7453 [P2] {L:track-drawing} {goal:L3} Warsaw's new drawing has no gaps in a line
+  - Context: Anita's Warsaw save of day 382 opened with ?places=1 shows the red banner 'I5 drawn gap, found later: 22 places, worst line 3 S1 drawn 27.09 px apart (banded, z18.5)'. Never with today's drawing. Cause not looked into.
+  - Goal: That save opens with no drawn gap banner in the new drawing
+- T-7452 [P2] {L:track-drawing} {goal:L3} Side by side lines both show close up
+  - Context: In the new drawing at zoom 16.5, Douglaston (-73.7391, 40.7764) hides line 62 under 63 for 780 m, and Radburn (-74.1074, 40.9061) hides 101 under 102 for 576 m. Their tracks are side by side. notes/T-7437-compare.md
+  - Goal: At 16.5 both lines show at both places
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
