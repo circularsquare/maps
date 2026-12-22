@@ -28478,33 +28478,33 @@
       "country": "NG",
       "name": "Nigeria",
       "state": "live",
-      "label": "with cut 12-21",
+      "label": "",
       "reach": 5,
-      "packs_reach": null,
-      "chosen": false,
-      "measured": "2026-12-21T16:49:25.431904+00:00",
+      "packs_reach": 5.0,
+      "chosen": true,
+      "measured": "2026-12-22T17:49:27.941450+00:00",
       "packs": {
         "aba": [
-          384289,
-          1797485176839426100
+          369872,
+          1797960199625236900
         ],
         "abo": [
-          498169,
-          1797485177634145000
+          480221,
+          1797960200353378400
         ],
         "lag": [
           2314259,
           1797485102302492800
         ],
         "owe": [
-          1232679,
-          1797485176058490200
+          1209085,
+          1797960198843772000
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.9730661702968892,
+          "model": 2.8596831617278897,
           "kind": null,
           "cities": [],
           "source": null,
@@ -28512,14 +28512,14 @@
         },
         "far": {
           "real": null,
-          "model": 0.1324980143812269,
+          "model": 0.12243658040215237,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 0.7288432006032234,
+          "model": 0.2895321646004301,
           "source": null,
           "year": null,
           "kind": null
@@ -28531,6 +28531,37 @@
         "dense": 0.9013328881335119,
         "cars": null,
         "cars_year": null
+      },
+      "before": {
+        "live": {
+          "trips": {
+            "real": null,
+            "model": 2.9730661702968892,
+            "kind": null,
+            "cities": [],
+            "source": null,
+            "year": null
+          },
+          "far": {
+            "real": null,
+            "model": 0.1324980143812269,
+            "kind": null,
+            "source": null,
+            "year": null
+          },
+          "between": {
+            "real": null,
+            "model": 0.7288432006032234,
+            "source": null,
+            "year": null,
+            "kind": null
+          }
+        },
+        "measured": "2026-12-21T16:49:25.431904+00:00",
+        "reach": 5,
+        "chosen": false,
+        "label": "with cut 12-21",
+        "packs_reach": null
       },
       "accepted": {
         "trips": {
@@ -28558,7 +28589,7 @@
       },
       "accepted_chosen": false,
       "default_reach": null,
-      "held": false,
+      "held": true,
       "drift": [],
       "ranges": {
         "trips": [
@@ -28574,7 +28605,10 @@
           10
         ]
       },
-      "off": []
+      "off": [
+        "far",
+        "between"
+      ]
     }
   ]
 }
