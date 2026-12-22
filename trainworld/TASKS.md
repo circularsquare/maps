@@ -525,7 +525,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-7437.md. Needs a design first
 - T-7477 [P1] {L:track-drawing} {goal:L3} Zoomed in, every line sits exactly on its track
   - Context: Her 12-22, with pictures (artifacts/trainworld/review/line-drawing-2026-12-22/1 to 3): red and yellow lie off their track zoomed in, and one line is far thinner than the next. 'zoomed fully in every line should sit exactly on its track. nothing should be side by side. the zoomed in view should be trivial to show.' Likely the same cause as T-7453's gaps.
-  - Goal: In the new drawing, zoomed in close, no line is off its track, and lines alone on a track are all one width
+  - Goal: In the new drawing, zoomed in close, every line is on its track at one width; Traffic adds the faded ribbon behind
   - Other: Plan: notes/T-7477-plan.md
 - T-7478 [P1] {L:track-drawing} {after:T-7477} {goal:L3} Zoomed out, a line's two tracks draw as one line
   - Context: Her 12-22, with a picture (artifacts/trainworld/review/line-drawing-2026-12-22/4): green runs on both sides of yellow. 'when fully zoomed out they should be next to each other.' Replaces T-7453's proposal to split a line where another runs between its tracks.
@@ -680,10 +680,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
-- T-7438 [P2] {L:track-rework} One length for trains reversing past a switch (taking, 2026-12-22, agent t7438)
-  - Context: The router sizes a train reversing past a switch by the outward trip's stops; the last check, service and drawing use the whole line's. When the shortest platform is at a stop only the return makes, a good route can be refused. By reading, in review of T-7435.
-  - Goal: Router, check, service and drawing read one stored length per line
-  - Other: Five call sites of shunt_m: artifacts/trainworld/review/t7435-T-7435-code-written-20261222071355717492-neon.md answer 4. Failing test first. Tree t7438, paused 12-22 with code written: review, full Rust tests, changelog item, gates, held saves, New York figures
 - T-7445 [P3] {L:track-rework} A few loaded lines keep routes twice as long
   - Context: Three lines in 2 of 40 held 0.4 saves run up to twice as long as they need to after the first load, for example Polska L24 at 6,260 s against 3,257. One more repair after the joins are converted would find the shorter routes, but the order tried made 12 other lines slower.
   - Goal: Those three lines load on their quick route and no held line gets slower
@@ -775,7 +771,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7471 [P3] {L:code-health} {after:T-7438} Crossover cuts share one function
+- T-7471 [P3] {L:code-health} Crossover cuts share one function
   - Context: The part of T-7229 that stands alone: one shared way to cut track for a crossover replaces five copies, about 350 lines fewer. Take it from tree t7229, without keeping automatic crossovers as plans. Nothing a player sees.
   - Goal: Every crossover cuts track through one function, and no test's expected result changes
   - Other: notes/T-7229-diagnosis3.md section 4. Tree t7229
