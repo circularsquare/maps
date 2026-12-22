@@ -146,7 +146,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7228 [P2] {L:edit-speed} {goal:P1} Tail merges on running track stop reworking trains
+- T-7228 [P2] {L:edit-speed} {goal:P1} Tail merges on running track stop reworking trains (taking, 2026-12-21, agent t7228)
   - Context: A single merging onto a running line's built tail makes a blueprint node instead of a split. A flyover off a running double is shown to owe nothing. Estimate 50 minutes, builder Neon.
   - Goal: Drawing a merge onto a running line no longer redoes that line's trains, so edits on a busy line stay quick.
   - Other: Plan: notes/T-7228-plan.md
@@ -182,7 +182,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7414 [P1] {L:edit-speed} {after:T-7397} {goal:P1} Beta 0.5.0.6 with the lag and money fixes (taking, 2026-12-21, agent t7414)
+- T-7414 [P1] {L:edit-speed} {goal:P1} Beta 0.5.0.6 with the lag and money fixes (taking, 2026-12-21, agent t7414)
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
@@ -512,7 +512,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7370 [P1] {L:track-drawing} {goal:L3} Redraw 1b, the order in each bundle, in Rust (taking, 2026-12-21, agent t7370)
+- T-7370 [P1] {L:track-drawing} {goal:L3} Redraw 1b, the order in each bundle, in Rust
   - Context: Landing 1b: the order in each bundle, both looks and the zoom each bundle opens at: her bundling rule, yes 12-21 (goal L3, notes/line-bundles-2026-12-21.md). First timing stop. Places and widths: T-7398; edits: T-7399. Opus, about 110 min.
   - Goal: Every bundle has one steady order and one zoom where it opens, and the layout so far takes no longer than today's drawing
   - Other: Plan: notes/T-7370-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -885,7 +885,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7370's builder, 12-21, not confirmed: places_nyc_px_steps_and_single_owner (T-7379) reads TW_REAL_SAVE, but --save sets T6179_SAVE, so it always opens the default New York save. It may also skip converting the save to the map's plane, so its zooms could be at the wrong scale.
   - Goal: The test reads the save passed with --save, at the right scale
   - Other: sim/src/track/wasm/places_tests.rs; after T-7370 lands
-- T-7415 [P2] {L:checks} {after:T-7397} {goal:P1} A short check for memory leaks before each release
+- T-7415 [P2] {L:checks} {goal:P1} A short check for memory leaks before each release
   - Context: Her 12-21: 'make sure we dont release anything else with memory leak', then 'quick version of edit leak test seems okay before a release. maybe even quicker.' The leaks grow with each edit, not with time. A few quick edits on one big save, memory cleaned up and measured early and late, in as few edits as still show it.
   - Goal: A run of about two minutes before a release fails if edits leave memory behind
   - Other: Reuse scratch/t7397's scripts, inside perf_bench or edit_bench if it fits; must fail on 0.5.0.5; step goes in docs/orchestrator/publish.md
