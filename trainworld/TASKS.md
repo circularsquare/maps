@@ -485,7 +485,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
   - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
   - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').. Also tighten the drawn-gap check back to 1 px (T-7148, patch survey row 6) Before the switch: a line click takes 2.5-3 ms at zoom 15, bound its reach per grid cell (notes/T-7425.md).
-- T-7347 [P1] {L:track-drawing} {goal:L3} Lines thin gradually, and only near a real overlap
+- T-7347 [P1] {L:track-drawing} {goal:L3} Lines thin gradually, and only near a real overlap (taking, 2026-12-22, agent t7347)
   - Context: Her 12-22: 'i asked specifically for the sudden thickness to be fixed, and someone said that that would be easy and that theyd dothat.' Built 12-21 and she liked the Warsaw picture, then set aside because the first load got 5 times slower. Picked up again in tree t7347: widths only, and the slowdown fixed.
   - Goal: On 8800 a line alone is full width and narrows evenly over about 250 m before an overlap, with no longer load
   - Other: Plan: notes/T-7347-plan.md
@@ -523,6 +523,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
   - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
   - Other: notes/T-7437.md. Needs a design first
+- T-7477 [P1] {L:track-drawing} {goal:L3} Zoomed in, every line sits exactly on its track
+  - Context: Her 12-22, with pictures (artifacts/trainworld/review/line-drawing-2026-12-22/1 to 3): red and yellow lie off their track zoomed in, and one line is far thinner than the next. 'zoomed fully in every line should sit exactly on its track. nothing should be side by side. the zoomed in view should be trivial to show.' Likely the same cause as T-7453's gaps.
+  - Goal: In the new drawing, zoomed in close, no line is off its track, and lines alone on a track are all one width
+  - Other: Plan: notes/T-7477-plan.md
+- T-7478 [P1] {L:track-drawing} {after:T-7477} {goal:L3} Zoomed out, a line's two tracks draw as one line
+  - Context: Her 12-22, with a picture (artifacts/trainworld/review/line-drawing-2026-12-22/4): green runs on both sides of yellow. 'when fully zoomed out they should be next to each other.' Replaces T-7453's proposal to split a line where another runs between its tracks.
+  - Goal: Zoomed out in the new drawing, a line whose tracks run either side of another is drawn once, beside it
+  - Other: Plan: notes/T-7477-plan.md
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
