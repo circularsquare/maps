@@ -61,7 +61,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7201 [P3] {L:world-tooling} Landmarks the attractions list misses
   - Context: A player in Japan asked for Tottori Sand Dunes and Amanohashidate. Nature counts only for a few scenic classes; dunes, sandbars, gorges, waterfalls and caves are missed. Bangkok's Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missed the same way: their Wikidata classes reach no counted kind.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules.
-- T-7456 [P2] {L:world-tooling} The corridor file is remade while a server holds it
+- T-7456 [P2] {L:world-tooling} The corridor file is remade while a server holds it (taking, 2026-12-22, agent t7456)
   - Context: tools/corridor_file.mjs renames a .part file over app/src/game/market-corridors.bin. Windows refuses that while a test server has the file open, so six world runs on 12-22 ended failed with their solves fine. Her 12-22: "yeah we can have script overwrite". About 15 min.
   - Goal: When the rename is refused, the script writes over the file in place and the run ends clean.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, batch 4 next
@@ -504,11 +504,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7375 [P1] {L:track-drawing} {goal:L3} Redraw 5, a bundle takes in the tracks inside it
-  - Context: In the new drawing, a line whose two tracks run either side of another line is drawn on top of it: Warsaw 5 and 6 (20.9871, 52.1803). Onsu is side by side already. The bundle rule isn't written: its small test never showed the overlap on master. A new setup waits in scratch/t7375/first-rule-tests.txt. Hoboken is T-7451.
-  - Goal: Warsaw 5 and 6 and Onsu are drawn side by side at zoom 15, and Hoboken's cause is known
-  - Other: Plan: notes/T-7375-plan.md, checked. Whole design: notes/T-7302-build-plan.md
-- T-7376 [P1] {L:track-drawing} {after:T-7433 and T-7375} {goal:L3} Redraw 5b, every test passes with it on
+- T-7376 [P1] {L:track-drawing} {after:T-7433} {goal:L3} Redraw 5b, every test passes with it on
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
   - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
@@ -524,7 +520,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7374-plan.md, landing B
-- T-7437 [P1] {L:track-drawing} {after:T-7374 and T-7375} {goal:L3} Lines don't cross and cross straight back
+- T-7437 [P1] {L:track-drawing} {after:T-7374} {goal:L3} Lines don't cross and cross straight back
   - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Counted against today's drawing: 1,349-1,532 in New York became 11-16 at zooms 13.4 to 15, and 380 became 194 at 16.5. Worst: Vernon Blvd and Forest Hills.
   - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
   - Other: Plan: notes/T-7437-plan.md. notes/T-7437-compare.md (list and pictures). Stopped build: tree t7437; its idea: notes/T-7437-design2.md
@@ -532,7 +528,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: With the new drawing on, finding the line under the pointer takes about 3 ms at zoom 15, against 0.2 ms without the wider search: every search reaches as far as the farthest moved line anywhere on the map. By reading: store the farthest move per map cell and skip cells out of reach. Before T-7302.
   - Goal: A hover at zoom 15 in New York takes well under 1 ms with the new drawing on
   - Other: notes/T-7375-plan.md 'The click', notes/T-7425.md
-- T-7451 [P2] {L:track-drawing} {after:T-7375} {goal:L3} A track looping back beside itself is bundled both ways
+- T-7451 [P2] {L:track-drawing} {goal:L3} A track looping back beside itself is bundled both ways
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
   - Other: notes/T-7375.md, add_run in places/bundle.rs
