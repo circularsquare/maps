@@ -75,7 +75,6 @@ pub fn chain_order(tracks: &Tracks) -> Vec<usize> {
 pub struct StrandsStats {
     pub split_chains: usize,
     pub questions: u64,
-    pub squares: u64,
     pub hits: u64,
 }
 
@@ -254,7 +253,7 @@ pub fn strands(tracks: &mut Tracks) -> StrandsStats {
                 let reach = STRAND_REACH_M * k;
                 let tol = STRAND_TOL_M * k;
                 stats.questions += 1;
-                stats.squares += grid_ref.crossing(x, y, nx, ny, reach, tol, &mut hits) as u64;
+                grid_ref.crossing(x, y, nx, ny, reach, tol, &mut hits);
                 stats.hits += hits.len() as u64;
 
                 let mut twin: Option<(Hit, usize)> = None;
@@ -371,8 +370,26 @@ pub fn strands(tracks: &mut Tracks) -> StrandsStats {
     stats
 }
 
+/// The first of the rising `v` at or past `s`. A chain read in order passes the last answer, `near`, and is seldom far.
+fn first_from(v: &[f64], s: f64, near: Option<usize>) -> usize {
+    const STEPS: usize = 4;
+    if let Some(mut i) = near.map(|i| i.min(v.len())) {
+        for _ in 0..STEPS {
+            if i > 0 && v[i - 1] >= s {
+                i -= 1;
+            } else if i < v.len() && v[i] < s {
+                i += 1;
+            } else {
+                return i;
+            }
+        }
+    }
+    v.partition_point(|&v| v < s)
+}
+
 /// Length-weighted triangular smoothing over possibly uneven track positions `s_m`, with reflected
 /// ends so endpoints stay fixed (`f.mjs` `smooth`, generalized to uneven steps).
+#[inline(never)]
 pub fn smooth_weighted(v: &[f64], s_m: &[f64], r_m: f64) -> Vec<f64> {
     let n = v.len();
     if n < 3 || r_m <= 1e-9 {
@@ -615,13 +632,28 @@ impl Run {
 
     /// Index of the sampled place nearest ground distance `s` along the leading chain.
     pub fn place_near(&self, s: f64) -> usize {
+        self.place_from(s, None)
+    }
+
+    /// `place_near`, looked for from the place `near`.
+    pub fn place_from(&self, s: f64, near: Option<usize>) -> usize {
         let last = self.s_m.len() - 1;
-        let j = self.s_m.partition_point(|&v| v < s).min(last);
+        let j = first_from(&self.s_m, s, near).min(last);
         if j > 0 && s - self.s_m[j - 1] <= self.s_m[j] - s { j - 1 } else { j }
     }
 
     /// Interpolated fine spine `(x, y, nx, ny)` at ground distance `s` along the leading chain.
     pub fn spine_at_m(&self, s: f64) -> (f64, f64, f64, f64) {
+        self.spine_on(self.spine_from(s, None), s)
+    }
+
+    /// The first spine point at or past `s`, looked for from `near`.
+    pub fn spine_from(&self, s: f64, near: Option<usize>) -> usize {
+        first_from(&self.spine_s_m, s, near)
+    }
+
+    /// `spine_at_m`, where `next` is `spine_from` there.
+    pub fn spine_on(&self, next: usize, s: f64) -> (f64, f64, f64, f64) {
         let n = self.spine_s_m.len();
         if n == 0 {
             return (0.0, 0.0, 0.0, 0.0);
@@ -637,7 +669,7 @@ impl Run {
                 self.spine_ny[n - 1],
             );
         }
-        let idx = self.spine_s_m.partition_point(|&v| v < s).saturating_sub(1).min(n - 2);
+        let idx = next.saturating_sub(1).min(n - 2);
         let a = self.spine_s_m[idx];
         let b = self.spine_s_m[idx + 1];
         let f = if b > a { ((s - a) / (b - a)).clamp(0.0, 1.0) } else { 0.0 };
@@ -807,8 +839,6 @@ impl OwnerMap {
 pub struct BundleStats {
     pub questions: u64,
     pub places: u64,
-    pub squares: u64,
-    pub hits: u64,
     pub bundles: usize,
     pub bundle_km: f64,
     pub total_lines_in_bundles: usize,
@@ -1054,8 +1084,7 @@ fn eval_place_at(
     stats: &mut BundleStats,
 ) -> usize {
     stats.questions += 1;
-    stats.squares += grid.crossing(x, y, nx, ny, reach, tol, &mut arenas.raw_hits) as u64;
-    stats.hits += arenas.raw_hits.len() as u64;
+    grid.crossing(x, y, nx, ny, reach, tol, &mut arenas.raw_hits);
 
     let seen_lo = arenas.seen_pool.len() as u32;
     arenas.seen_pool.extend_from_slice(&arenas.raw_hits);

@@ -1,8 +1,6 @@
 use super::polylines::{line_polylines_in, LINE_PT_STRIDE, LINE_STRIDE};
 use super::{wasm_bindgen, TrackApi};
-
-const STRIDE: usize = 22;
-const SCALE: i16 = 1024;
+use crate::track::places::table::{SCALE, STRIDE};
 
 fn constant_place() -> [i16; STRIDE] {
     let mut row = [0; STRIDE];

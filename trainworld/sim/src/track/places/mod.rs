@@ -1,7 +1,7 @@
-//! Redraw 1a and 1b: line tracks, spatial neighbour search, bundle detection, each bundle's order, its
-//! two looks and the zoom between them, in the sim's plane.
+//! Where every line is drawn: line tracks, spatial neighbour search, bundle detection, each bundle's order,
+//! its two looks and the zoom between them, and the table of places they come to, in the sim's plane.
 //!
-//! Input is packed `line_polylines` rows (no `Network`), zoom levels, and per-zoom widths/gaps.
+//! Input is packed `line_polylines` rows (no `Network`) and the widths at each layout zoom.
 //! Ground-distance work (`chainsOf`, `wander`, `strands`) runs once per save; zoom-dependent
 //! neighbour queries run in the sim's Mercator plane with `merc_k(y)` converting ground metres.
 
@@ -9,8 +9,15 @@ pub mod bundle;
 pub mod near;
 pub mod order;
 pub mod slots;
+pub mod table;
 
 use crate::track::frame::WORLD_W;
+
+use bundle::{chain_order, find_bundles, strands, BundleParams, BundleResult};
+use near::{Grid, PolylineLayout, Tracks};
+use order::{order_bundles, BundleOrder, Nearer};
+use slots::{opening_zooms, own_looks, OwnLook, Piece};
+use table::Table;
 
 /// Constants kept from the L0 mock-up (`f.mjs` `P` and `rule.mjs`).
 pub const REACH_PX: f64 = 200.0;
@@ -127,4 +134,112 @@ pub fn far_step_m(zoom: f64) -> f64 {
 #[inline]
 pub fn sideways_tol_m(zoom: f64) -> f64 {
     1.5 * 2.0_f64.powf(15.0 - zoom)
+}
+
+/// The zooms with a layout of their own, nearest first: each keeps the order of the one before it, and the
+/// first is drawn from there in, since a slot has one width from zoom 15.
+pub const LAYOUT_ZOOMS: [f64; 3] = [15.0, 14.0, 13.0];
+
+/// What the drawing's widths are at a layout zoom (CSS px), all from the app (`strokeWidth.ts`, `bandConstants.ts`).
+#[derive(Clone, Copy, Debug)]
+pub struct Widths {
+    /// The width moves are stored in (`lineRampPx`).
+    pub line_px: f64,
+    /// Slot pitch per line in a bundle (`BAND_SHARE` of it).
+    pub slot_px: f64,
+    /// A line alone on its track (`LINE_K` of it).
+    pub lone_px: f64,
+}
+
+/// One layout zoom's bundles and their orders, one order per bundle.
+pub struct LaidZoom {
+    pub zoom: f64,
+    pub res: BundleResult,
+    pub orders: Vec<BundleOrder>,
+}
+
+/// Every bundle at every layout zoom, and what is drawn from them.
+pub struct Laid {
+    pub tracks: Tracks,
+    /// `chain_order`.
+    pub chains: Vec<usize>,
+    pub widths: [Widths; 3],
+    /// By `LAYOUT_ZOOMS`.
+    pub zooms: Vec<LaidZoom>,
+    /// The nearest layout's own-track looks and opening zooms, by bundle.
+    pub looks: Vec<OwnLook>,
+    pub opens: Vec<Vec<Piece>>,
+}
+
+impl Laid {
+    /// The zoom bundle `run` opens at round place `j`.
+    pub fn opens_at(&self, run: usize, j: usize) -> f64 {
+        let v = &self.opens[run];
+        v[v.partition_point(|p| p.from <= j) - 1].opens
+    }
+
+    /// Find the bundles of packed `line_polylines` rows, with nothing settled in them yet.
+    fn find(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3]) -> Laid {
+        let mut tracks = Tracks::from_polylines(polylines, layout);
+        let chains = chain_order(&tracks);
+        strands(&mut tracks);
+        let zooms: Vec<LaidZoom> = LAYOUT_ZOOMS
+            .iter()
+            .zip(&widths)
+            .map(|(&zoom, w)| {
+                let px_u = px_per_unit(zoom);
+                // 50 px squares walk ~8-12 squares across the 400 px (-200..+200) reach.
+                let grid = Grid::new(&tracks, 50.0 / px_u, JOIN_STEP_M, TOL_PX / px_u);
+                let params = BundleParams {
+                    zoom,
+                    px_u,
+                    slot_w_px: w.slot_px,
+                    fine_step_m: fine_step_m(zoom),
+                    far_step_m: far_step_m(zoom),
+                    sideways_tol_m: sideways_tol_m(zoom),
+                    s0_offset_m: 0.0,
+                };
+                let res = find_bundles(&tracks, &chains, &grid, &params);
+                let orders = vec![BundleOrder::default(); res.runs.len()];
+                LaidZoom { zoom, res, orders }
+            })
+            .collect();
+        let n = zooms[0].res.runs.len();
+        Laid { tracks, chains, widths, zooms, looks: vec![OwnLook::default(); n], opens: vec![Vec::new(); n] }
+    }
+
+    /// Settle the order, looks and opening zooms of the bundles `lists` (indices, by `LAYOUT_ZOOMS`).
+    fn settle(&mut self, lists: &[Vec<usize>; 3]) {
+        for (z, list) in lists.iter().enumerate() {
+            let (nearer, here) = self.zooms.split_at_mut(z);
+            let nearer = nearer.last().map(|n| Nearer { bundles: &n.res, orders: &n.orders });
+            let here = &mut here[0];
+            let orders = order_bundles(&self.tracks, &here.res, list, px_per_unit(here.zoom), nearer);
+            for (&r, o) in list.iter().zip(orders) {
+                here.orders[r] = o;
+            }
+        }
+        let (list, near) = (&lists[0], &self.zooms[0]);
+        let orders: Vec<BundleOrder> = list.iter().map(|&r| near.orders[r].clone()).collect();
+        let looks = own_looks(&self.tracks, &near.res, list, &orders);
+        let opens = opening_zooms(&self.tracks, &near.res, list, &orders, &looks, near.zoom, &self.widths[0]);
+        for ((&r, look), pieces) in list.iter().zip(looks).zip(opens) {
+            self.looks[r] = look;
+            self.opens[r] = pieces;
+        }
+    }
+}
+
+/// Lay out every line of packed `line_polylines` rows. `widths` goes with `LAYOUT_ZOOMS`.
+pub fn lay_out(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3]) -> Laid {
+    let mut laid = Laid::find(polylines, layout, widths);
+    let all = [0, 1, 2].map(|z: usize| (0..laid.zooms[z].res.runs.len()).collect());
+    laid.settle(&all);
+    laid
+}
+
+/// Where every line is drawn: the rows with points added where a place bends, and the place table.
+pub fn place_lines(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3]) -> Table {
+    let laid = lay_out(polylines, layout, widths);
+    table::write(&laid, &table::places(&laid), polylines, layout)
 }

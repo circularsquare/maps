@@ -32,6 +32,8 @@ pub struct Stroke {
     pub is_blueprint: bool,
     pub x: Vec<f64>,
     pub y: Vec<f64>,
+    /// The track's own points where `x` and `y` are eased onto a double's middle, else empty.
+    pub own: Vec<(f64, f64)>,
     pub cum_m: Vec<f64>,
     pub tot_m: f64,
     pub chain: u32,
@@ -52,7 +54,7 @@ pub struct Chain {
     pub tot_m: f64,
 }
 
-/// A loose-end joint that lost the mate race in `chainsOf`.
+/// Two stroke ends that meet and lost the mate race in `chainsOf`: no chain runs on through them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tie {
     pub a_stroke: usize,
@@ -65,7 +67,38 @@ pub struct Tie {
 pub struct Tracks {
     pub strokes: Vec<Stroke>,
     pub chains: Vec<Chain>,
+    /// By stroke end (`2 * stroke + end`): the number of the point where it meets others, if it does.
+    pub meets: Vec<Option<usize>>,
     pub ties: Vec<Tie>,
+}
+
+impl Stroke {
+    /// The track's own point at vertex `k`.
+    #[inline]
+    pub fn own_at(&self, k: usize) -> (f64, f64) {
+        self.own.get(k).copied().unwrap_or((self.x[k], self.y[k]))
+    }
+
+    /// Ground metres of vertex `k` along the stroke's chain.
+    #[inline]
+    pub fn chain_m(&self, k: usize) -> f64 {
+        self.chain_off_m + if self.chain_dir > 0 { self.cum_m[k] } else { self.tot_m - self.cum_m[k] }
+    }
+
+    /// How far the stroke is eased off its own track `chain_m` metres along its chain (plane units).
+    pub fn lift_at(&self, chain_m: f64) -> (f64, f64) {
+        if self.own.is_empty() {
+            return (0.0, 0.0);
+        }
+        let on = chain_m - self.chain_off_m;
+        let m = if self.chain_dir > 0 { on } else { self.tot_m - on };
+        let k = self.cum_m.partition_point(|&v| v <= m).clamp(1, self.x.len() - 1) - 1;
+        let (a, b) = (self.cum_m[k], self.cum_m[k + 1]);
+        let f = if b > a { ((m - a) / (b - a)).clamp(0.0, 1.0) } else { 0.0 };
+        let by = |k: usize| (self.x[k] - self.own[k].0, self.y[k] - self.own[k].1);
+        let (p, q) = (by(k), by(k + 1));
+        (p.0 + (q.0 - p.0) * f, p.1 + (q.1 - p.1) * f)
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -109,24 +142,6 @@ fn cum_plane_len(x: &[f64], y: &[f64]) -> Vec<f64> {
         cum.push(acc);
     }
     cum
-}
-
-fn stroke_normals(x: &[f64], y: &[f64]) -> (Vec<f64>, Vec<f64>) {
-    let n = x.len();
-    let mut nx = vec![0.0; n];
-    let mut ny = vec![0.0; n];
-    for k in 0..n {
-        let a = k.saturating_sub(1);
-        let b = (k + 1).min(n - 1);
-        let dx = x[b] - x[a];
-        let dy = y[b] - y[a];
-        let h = dx.hypot(dy);
-        if h > 1e-12 {
-            nx[k] = -dy / h;
-            ny[k] = dx / h;
-        }
-    }
-    (nx, ny)
 }
 
 fn end_tangent(x: &[f64], y: &[f64], end: u8) -> (f64, f64, f64) {
@@ -271,74 +286,86 @@ fn insert_plane_cuts(x: &mut Vec<f64>, y: &mut Vec<f64>, cum_plane: &[f64], cuts
     *y = ny;
 }
 
-/// Ease single-track strokes laterally onto the double's middle at joints (`rule.mjs` `DD`).
-fn ease_singles_to_doubles(strokes: &mut [Stroke], joints: &[Joint]) {
-    let mut adj: Vec<Vec<(u8, usize, u8)>> = vec![Vec::new(); strokes.len()];
+/// The first of the group `a` is in, where `up` leads each member towards it.
+pub(super) fn root(up: &mut [usize], mut a: usize) -> usize {
+    while up[a] != a {
+        up[a] = up[up[a]];
+        a = up[a];
+    }
+    a
+}
+
+/// By stroke end (`2 * stroke + end`): the point where it meets others, if it does. Ends at one point share a number,
+/// also where two of them meet only through a third.
+fn meeting_points(strokes: usize, joints: &[Joint]) -> Vec<Option<usize>> {
+    let mut up: Vec<usize> = (0..2 * strokes).collect();
+    let mut met = vec![false; up.len()];
     for j in joints {
-        adj[j.a].push((j.ae, j.b, j.be));
-        adj[j.b].push((j.be, j.a, j.ae));
+        let [a, b] = [2 * j.a + j.ae as usize, 2 * j.b + j.be as usize].map(|e| {
+            met[e] = true;
+            root(&mut up, e)
+        });
+        up[a.max(b)] = a.min(b);
+    }
+    (0..up.len()).map(|e| met[e].then(|| root(&mut up, e))).collect()
+}
+
+/// Ease the ends that meet at a double onto its middle (`rule.mjs` `DD`). A point where ends meet has one place, the
+/// end of its first double, and every end there goes straight towards it, so no two are drawn wider apart than they lie.
+fn ease_onto_doubles(strokes: &mut [Stroke], meets: &[Option<usize>]) {
+    let end_at = |s: &Stroke, end: usize| {
+        let k = if end == 0 { 0 } else { s.x.len() - 1 };
+        (s.x[k], s.y[k])
+    };
+    let mut place: Vec<Option<(f64, f64)>> = vec![None; meets.len()];
+    for (e, p) in meets.iter().enumerate() {
+        if let Some(p) = p.filter(|_| strokes[e / 2].is_double) {
+            place[p].get_or_insert(end_at(&strokes[e / 2], e % 2));
+        }
     }
 
-    // Read target double flags and endpoints before mutating so stroke order cannot affect results.
-    let orig: Vec<(bool, [(f64, f64); 2])> = strokes
-        .iter()
-        .map(|s| (s.is_double, [(s.x[0], s.y[0]), (s.x[s.x.len() - 1], s.y[s.y.len() - 1])]))
-        .collect();
-
-    for (s_idx, s) in strokes.iter_mut().enumerate() {
-        if s.is_double || adj[s_idx].is_empty() {
+    for (i, s) in strokes.iter_mut().enumerate() {
+        let to = [0, 1].map(|end| {
+            let (at, to) = (end_at(s, end), place[meets[2 * i + end]?]?);
+            ((to.0 - at.0).hypot(to.1 - at.1) / merc_k(at.1) >= 0.05).then_some(to)
+        });
+        if to == [None; 2] {
             continue;
         }
-        let n0 = s.x.len();
-        let (nx0, ny0) = stroke_normals(&s.x, &s.y);
-        let cum0 = cum_plane_len(&s.x, &s.y);
-        let tot0 = *cum0.last().unwrap_or(&0.0);
-
-        let mut active: Vec<(u8, f64)> = Vec::new();
+        let cum = cum_plane_len(&s.x, &s.y);
+        let tot = cum[cum.len() - 1];
+        // The shift at each end and how far in it reaches, never past the other end, which has a place of its own.
+        let by = [0, 1].map(|end| {
+            let (at, to) = (end_at(s, end), to[end]?);
+            let d = (to.0 - at.0, to.1 - at.1);
+            Some((d, (d.0.hypot(d.1) / DD_SLOPE).min(tot)))
+        });
         let mut cuts: Vec<f64> = Vec::new();
-        for &(end, to_idx, to_end) in &adj[s_idx] {
-            if !orig[to_idx].0 {
-                continue;
-            }
-            let k_end = if end == 0 { 0 } else { n0 - 1 };
-            let (tx, ty) = orig[to_idx].1[to_end as usize];
-            let g_plane = (tx - s.x[k_end]) * nx0[k_end] + (ty - s.y[k_end]) * ny0[k_end];
-            if g_plane.abs() / merc_k(s.y[k_end]) < 0.05 {
-                continue;
-            }
-            active.push((end, g_plane));
-            let ease_len = g_plane.abs() / DD_SLOPE;
-            if ease_len > 1e-3 && ease_len < tot0 - 1e-3 {
-                cuts.push(if end == 0 { ease_len } else { tot0 - ease_len });
+        for (end, (_, len)) in by.iter().enumerate().filter_map(|(end, b)| Some((end, (*b)?))) {
+            if len < tot - 1e-3 {
+                cuts.push(if end == 0 { len } else { tot - len });
             }
         }
-        if active.is_empty() {
-            continue;
-        }
-
         cuts.sort_by(f64::total_cmp);
         cuts.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
-        insert_plane_cuts(&mut s.x, &mut s.y, &cum0, &cuts);
+        insert_plane_cuts(&mut s.x, &mut s.y, &cum, &cuts);
 
-        let n = s.x.len();
-        let (nx, ny) = stroke_normals(&s.x, &s.y);
-        let cum_plane = cum_plane_len(&s.x, &s.y);
-        let tot_plane = *cum_plane.last().unwrap_or(&0.0);
-        let mut own = vec![0.0_f64; n];
-        for &(end, g_plane) in &active {
-            let sign = g_plane.signum();
-            let g_abs = g_plane.abs();
-            for k in 0..n {
-                let dist = if end == 0 { cum_plane[k] } else { tot_plane - cum_plane[k] };
-                let u = (g_abs - DD_SLOPE * dist).max(0.0) * sign;
-                if u.abs() > own[k].abs() {
-                    own[k] = u;
-                }
+        s.own = s.x.iter().copied().zip(s.y.iter().copied()).collect();
+        let cum = cum_plane_len(&s.x, &s.y);
+        let last = cum.len() - 1;
+        for (end, (d, len)) in by.iter().enumerate().filter_map(|(end, b)| Some((end, (*b)?))) {
+            for k in 0..=last {
+                let far = if end == 0 { cum[k] } else { cum[last] - cum[k] };
+                let w = (1.0 - far / len).max(0.0);
+                s.x[k] += d.0 * w;
+                s.y[k] += d.1 * w;
             }
         }
-        for k in 0..n {
-            s.x[k] += nx[k] * own[k];
-            s.y[k] += ny[k] * own[k];
+        // To the digit, so a chain that runs on has no gap there.
+        for (k, to) in [(0, to[0]), (last, to[1])] {
+            if let Some(to) = to {
+                (s.x[k], s.y[k]) = to;
+            }
         }
         s.cum_m = cum_ground_m(&s.x, &s.y);
         s.tot_m = *s.cum_m.last().unwrap_or(&0.0);
@@ -384,12 +411,12 @@ impl Tracks {
     /// canonicalized strokes, joints, chains, and loose-end ties. Order- and direction-independent.
     pub fn from_polylines(buf: &[f64], layout: PolylineLayout) -> Tracks {
         if buf.is_empty() {
-            return Tracks { strokes: vec![], chains: vec![], ties: vec![] };
+            return Tracks { strokes: vec![], chains: vec![], meets: vec![], ties: vec![] };
         }
         let n_rows = buf[0] as usize;
         let pts_start = 1 + n_rows * layout.row_stride;
         if n_rows == 0 || buf.len() < pts_start {
-            return Tracks { strokes: vec![], chains: vec![], ties: vec![] };
+            return Tracks { strokes: vec![], chains: vec![], meets: vec![], ties: vec![] };
         }
 
         let mut strokes = Vec::with_capacity(n_rows);
@@ -449,6 +476,7 @@ impl Tracks {
                 is_blueprint: (flags & layout.flag_blueprint) != 0,
                 x,
                 y,
+                own: Vec::new(),
                 cum_m,
                 tot_m,
                 chain: 0,
@@ -479,7 +507,8 @@ impl Tracks {
                 .then_with(|| (x.1.a, x.1.ae, x.1.b, x.1.be).cmp(&(y.1.a, y.1.ae, y.1.b, y.1.be)))
         });
 
-        ease_singles_to_doubles(&mut strokes, &joints);
+        let meets = meeting_points(strokes.len(), &joints);
+        ease_onto_doubles(&mut strokes, &meets);
 
         let mut mate: Vec<Option<(usize, u8)>> = vec![None; strokes.len() * 2];
         let mut ties = Vec::new();
@@ -538,7 +567,7 @@ impl Tracks {
             chains.push(Chain { line: real_line, real_line, parts, x, y, cum_m, tot_m });
         }
 
-        Tracks { strokes, chains, ties }
+        Tracks { strokes, chains, meets, ties }
     }
 
     /// Total track length in kilometres.

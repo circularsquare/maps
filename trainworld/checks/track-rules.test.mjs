@@ -35,7 +35,12 @@ test('only newly added track tests outside exempt modules need a name', () => {
   assert.deepEqual(unnamedNewTests([
     added, pair('old.rs', '', moved), pair('service/tests.rs', '#[test] fn service() {}'),
     pair('capacity/tests.rs', '#[test] fn capacity() {}'), pair('gap_pass_tests.rs', '#[test] fn gap() {}'),
-  ], [{ check: '`x.rs` `named`' }]), [{ file: added.file, name: 'missing' }]);
+    pair('places/table.rs', '#[test] fn drawn() {}'), pair('net/places.rs', '#[test] fn track_places() {}'),
+    pair('places.rs', '#[test] fn track_file() {}'),
+  ], [{ check: '`x.rs` `named`' }]), [
+    { file: added.file, name: 'missing' }, { file: 'trainworld/sim/src/track/net/places.rs', name: 'track_places' },
+    { file: 'trainworld/sim/src/track/places.rs', name: 'track_file' },
+  ]);
 });
 
 test('new Rust tests outside track and bin cite a whole heading directly above their attributes', t => {

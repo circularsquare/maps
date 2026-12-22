@@ -5,12 +5,13 @@
 //! on its track, pushed only as far as its neighbours need. Offsets are along the bundle's normal.
 
 use crate::track::frame::merc_k;
+use crate::track::params::TRACK_PITCH_M;
 
 use super::bundle::{smooth_weighted, BundleResult, Run};
-use super::near::Tracks;
+use super::near::{root, Tracks};
 use super::order::{middles_px, place_len_m, BundleOrder};
 use super::{
-    px_per_unit, CENTRE_M, CENTRE_PX, OPEN_COMPARE_ZOOM, OPEN_FIRST_ZOOM, OPEN_LAST_ZOOM, OPEN_LINK_PX,
+    px_per_unit, Widths, CENTRE_M, CENTRE_PX, OPEN_COMPARE_ZOOM, OPEN_FIRST_ZOOM, OPEN_LAST_ZOOM, OPEN_LINK_PX,
     OPEN_SHARE, OWN_SAME_M, SAME_TRACK_M, SIDE_RAMP_PX,
 };
 
@@ -32,13 +33,27 @@ pub fn bundled_middles(run: &Run, order: &BundleOrder, layout_px_u: f64, px_u: f
     out
 }
 
+/// The share left at `per_m` px a metre of an ease onto a double, `len_px` long there: it goes as the double's two
+/// rails are drawn apart (`strokeWidth.ts` `lineGrowth` and `lineSpreadPx`).
+pub fn ease_left(len_px: f64, per_m: f64, lone_px: f64) -> f64 {
+    let apart = ((7.0 * TRACK_PITCH_M * per_m / lone_px - 4.0) / 3.0).clamp(0.0, 1.0);
+    (1.0 - apart).min(0.5 * lone_px / len_px)
+}
+
+/// Where a track is drawn on its own (px off the spine): `d` off it, and what is left of its `ease`.
+fn drawn_px(d: f64, ease: (f64, f64), per_m: f64, px_u: f64, lone_px: f64) -> f64 {
+    if ease.1 < 1e-9 { d * px_u } else { (d + ease.0 * ease_left(ease.1 * px_u, per_m, lone_px)) * px_u }
+}
+
 /// A line's track at one place of a bundle, or two of its tracks nearer than `OWN_SAME_M`.
 #[derive(Clone, Copy, Debug)]
 pub struct OwnGroup {
     pub chain: u32,
     pub real_line: u32,
-    /// Offset of the track (plane units).
+    /// Offset of the track, before easing (plane units).
     pub d: f64,
+    /// How far easing moves it across the bundle, and in all (plane units).
+    ease: (f64, f64),
     /// Ground metres to the nearest place where this one and the next in the order change sides.
     pub turn_m: f64,
 }
@@ -48,7 +63,15 @@ pub struct OwnTrack {
     pub chain: u32,
     /// Index in the place's groups.
     pub group: u32,
-    pub d: f64,
+    d: f64,
+    ease: (f64, f64),
+}
+
+impl OwnTrack {
+    /// Where the track is drawn before any push (px off the spine).
+    pub fn at_px(&self, per_m: f64, px_u: f64, lone_px: f64) -> f64 {
+        drawn_px(self.d, self.ease, per_m, px_u, lone_px)
+    }
 }
 
 /// The order of a bundle's tracks zoomed in: as they lie, and on a shared track by where each comes from
@@ -67,20 +90,30 @@ impl OwnLook {
         &self.groups[self.group_from[j]..self.group_from[j + 1]]
     }
 
+    /// Groups at the places before `j`.
+    pub fn groups_from(&self, j: usize) -> usize {
+        self.group_from[j]
+    }
+
+    /// Groups at every place together.
+    pub fn groups_len(&self) -> usize {
+        self.groups.len()
+    }
+
     pub fn tracks_at(&self, j: usize) -> &[OwnTrack] {
         &self.tracks[self.track_from[j]..self.track_from[j + 1]]
     }
 
     /// Where each group at place `j` is drawn (px off the spine), at `px_u` px per plane unit.
-    pub fn places_px(&self, j: usize, per_m: f64, px_u: f64, slot_w_px: f64, out: &mut Vec<f64>) {
+    pub fn places_px(&self, j: usize, per_m: f64, px_u: f64, w: &Widths, out: &mut Vec<f64>) {
         let v = self.groups_at(j);
         out.clear();
-        out.extend(v.iter().map(|g| g.d * px_u));
+        out.extend(v.iter().map(|g| drawn_px(g.d, g.ease, per_m, px_u, w.lone_px)));
         side_by_side(out, |i| {
             if v[i].real_line == v[i + 1].real_line {
                 0.0
             } else {
-                slot_w_px * (v[i].turn_m * per_m / SIDE_RAMP_PX).min(1.0)
+                w.slot_px *(v[i].turn_m * per_m / SIDE_RAMP_PX).min(1.0)
             }
         });
     }
@@ -178,14 +211,18 @@ fn own_look(tracks: &Tracks, run: &Run, order: &BundleOrder) -> OwnLook {
         let same = OWN_SAME_M * merc_k(run.y[j]);
         for q in hits {
             let real_line = tracks.chains[q.chain as usize].real_line;
+            // The bundle was found on the eased tracks. Zoomed in, the lines go back to the tracks themselves.
+            let by = tracks.strokes[q.stroke as usize].lift_at(q.chain_m);
+            let ease = (by.0 * run.nx[j] + by.1 * run.ny[j], by.0.hypot(by.1));
+            let d = q.d - ease.0;
             let at = look.groups[from..]
                 .iter()
-                .position(|g| g.real_line == real_line && (g.chain == q.chain || (g.d - q.d).abs() < same))
+                .position(|g| g.real_line == real_line && (g.chain == q.chain || (g.d - d).abs() < same))
                 .unwrap_or_else(|| {
-                    look.groups.push(OwnGroup { chain: q.chain, real_line, d: q.d, turn_m: f64::INFINITY });
+                    look.groups.push(OwnGroup { chain: q.chain, real_line, d, ease, turn_m: f64::INFINITY });
                     look.groups.len() - 1 - from
                 });
-            look.tracks.push(OwnTrack { chain: q.chain, group: at as u32, d: q.d });
+            look.tracks.push(OwnTrack { chain: q.chain, group: at as u32, d, ease });
         }
         look.group_from.push(look.groups.len());
         look.track_from.push(look.tracks.len());
@@ -309,8 +346,9 @@ pub fn opening_zooms(
     orders: &[BundleOrder],
     looks: &[OwnLook],
     layout_zoom: f64,
-    slot_w_px: f64,
+    w: &Widths,
 ) -> Vec<Vec<Piece>> {
+    let slot_w_px = w.slot_px;
     let layout_px_u = px_per_unit(layout_zoom);
     let px_u = px_per_unit(OPEN_COMPARE_ZOOM);
     let mut index = vec![usize::MAX; bundles.runs.len()];
@@ -335,14 +373,14 @@ pub fn opening_zooms(
         let mut part_r: Vec<usize> = Vec::with_capacity(n);
         for (a, b, lines) in order.stretches(n) {
             for j in a..b {
-                look.places_px(j, per_m, px_u, slot_w_px, &mut own);
+                look.places_px(j, per_m, px_u, w, &mut own);
                 // How far the two looks lie apart, and the furthest a track lies off the bundle's middle.
                 let (mut off, mut out) = (0.0f64, 0.0f64);
                 for t in look.tracks_at(j) {
                     let line = tracks.chains[t.chain as usize].line;
                     let slot = lines.iter().position(|&l| l == line).expect("a track's line is in the order");
                     off = off.max((own[t.group as usize] - middle[j] - slot_px(slot, lines.len(), slot_w_px)).abs());
-                    out = out.max((t.d * px_u - middle[j]).abs());
+                    out = out.max((t.at_px(per_m, px_u, w.lone_px) - middle[j]).abs());
                 }
                 let is_calm = off < slot_w_px;
                 if j == 0 || (is_calm && !calm_r[j - 1]) {
@@ -366,13 +404,6 @@ pub fn opening_zooms(
 
     // Parts of two bundles that a track runs straight on between open together.
     let mut up: Vec<usize> = (0..bare.len()).collect();
-    fn root(up: &mut [usize], mut a: usize) -> usize {
-        while up[a] != a {
-            up[a] = up[up[a]];
-            a = up[a];
-        }
-        a
-    }
     let owners = &bundles.owners;
     for ch in (0..tracks.chains.len()).filter(|&ch| member[ch]) {
         let mut last: Option<(usize, usize)> = None;
