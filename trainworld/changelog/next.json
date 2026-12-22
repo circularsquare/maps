@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c969",
+      "text": "fixed trains on loop lines seeming to turn back or disappear at the first station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7409",
+      "by": "t7409",
+      "at": "2026-12-22T03:09:51Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c968",
       "text": "drawing a branch from a station with a junction just past its platform starts the branch at that junction, where it was refused before",
       "edited": null,

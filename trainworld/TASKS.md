@@ -396,7 +396,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
-- T-7203 [P2] {L:passing-tracks} On full shared track both kinds of line give way (taking, 2026-12-21, agent t7203)
+- T-7203 [P2] {L:passing-tracks} On full shared track both kinds of line give way
   - Context: Her 12-19 (a-2026-12-19-71): 'we ca have them behave consistently and both run a little less often.' Today, where shared track is full, a headway line keeps its trains and a train count line is the one cut back (notes/count-vs-headway-2026-12-19-audit.md). After T-7202 stores end waits once. Moves figures: NYC diff at landing.
   - Goal: Where shared track is full, headway and train count lines both run a little less often, by the same rule.
 - T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through
@@ -696,19 +696,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-7401 by its plan (12-21): a two-stop line on a single off a double already runs by going the wrong way on one track. T-7401 gives the crossover only to lines with no route. This offers it to running lines too when it saves over 20 s, as D1 says. About 40 min, Opus.
   - Goal: A running line through such a junction gets the crossover when that saves over 20 seconds
   - Other: Plan: last section of notes/T-7401-plan.md
-- T-7409 [P2] {L:track-rework} Followed trains turn back at a loop's first station
-  - Context: 0.5 beta report 12-21, a Yamanote loop: trains of both directions turn back at the first station; run one way, they vanish there. Likely only a train you follow or select: at a lap's end the game looks for its next trip in the other direction. Live has it too.
-  - Goal: Trains on a loop line run on past the first station, both ways
-  - Other: notes/T-7409-diagnosis.md; report 1797865086-60989dff
 - T-7411 [P3] {L:track-rework} {goal:T4} Branches drawn near a planned junction are refused
   - Context: From T-7222's builder, read in the code, not reproduced: a branch that lands under 5 m from a planned junction, but not on it, is refused as too close to the end of a piece of track. Near a built junction it slides clear. A very short piece of track can refuse a branch the same way.
   - Goal: Planned and built junctions act the same, and a branch near one is laid
   - Other: Refusal SplitPoint; notes/T-7222.md after it lands; start with one failing test
-- T-7412 [P3] {L:track-rework} {after:T-7409} The timetable can mix up trains leaving at once
+- T-7412 [P3] {L:track-rework} The timetable can mix up trains leaving at once
   - Context: From T-7409's plan, by reading: two places in the timetable find a train's next trip by its time alone, so when both directions of a loop leave together they can pick the wrong train. They limit how early a train can be moved, and space trains apart. May shift automatic departures, so it needs the New York comparison.
   - Goal: Each train is spaced against its own next trip
   - Other: notes/T-7409-plan.md, Follow-up
-- T-7413 [P3] {L:track-rework} {after:T-7409} Loop trains look empty at their first station
+- T-7413 [P3] {L:track-rework} Loop trains look empty at their first station
   - Context: From T-7409's plan, by reading: riders stay on a loop train through its first station, but the train is drawn emptying and filling again there. Rider counts and money are right.
   - Goal: A train on a loop keeps its riders on screen through the first station
   - Other: notes/T-7409-plan.md, Not asked for
