@@ -11,7 +11,7 @@ import { lineRunFactor } from "../../game/regionMoney";
 import { t as tr, tList, tNumber, tSeries } from "../../i18n";
 import { tipKeys } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
-import { lineBoardingsAt, peakLoadText, today, useToday } from "../../game/today";
+import { peakLoadText, today, useToday } from "../../game/today";
 import { CAR_M, CRUSH_PER_CAR, PLATFORM_MAX_M, RATED_PER_CAR, type CrowdedStretch } from "../../game/boarding";
 import { describeIssues } from "../../game/issues";
 import { complexOf } from "../../game/complexView";
@@ -28,9 +28,9 @@ import { repeatedEdge } from "../../game/repeatTrack";
 import { brokenIssueText, faultText, routeFaults, showFault } from "../../game/routeFaults";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
 import { shown as pendingShown } from "../../game/pending";
-import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, setLineCars, stepLineCars, pendingCars, world, linesById, linesByNum, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
+import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, setLineCars, stepLineCars, pendingCars, world, linesById, linesByNum, rowCount, fleetOf } from "../../game/world";
 import { CUTS_DEFAULT, periodAt, rowAt } from "../../game/periods";
-import { sortByLine } from "../../game/placeLineOrder";
+import { linesStoppingAt } from "../../game/placeLineOrder";
 import { live } from "../../map/live";
 import { setListHot } from "../../map/hovered";
 import { Alert, Chip, Icon, Row, Segmented, shakeEl, Stepper, SwapLabel } from "../widgets";
@@ -269,24 +269,12 @@ function selfTransfer(l: LineInput, i: number): boolean {
   return l.stops.some((s, j) => Math.abs(j - i) > 1 && members.has(s) && !seam(i, j) && !seam(j, i));
 }
 
-/** The lines stopping at stop `i`'s complex (T-549), on Default busiest there first by their boardings in the
- * past 24 hours, the line itself where it comes back there (T-1391), leaving out `drawn` (line
- * numbers drawn beside the line there, T-1168). */
+/** The lines stopping at stop `i`'s complex (T-549, in `linesStoppingAt`'s order), the line itself where it comes back
+ * there (T-1391), leaving out `drawn` (line numbers drawn beside the line there, T-1168). */
 export function transferLines(l: LineInput, i: number, drawn?: ReadonlySet<number>, noSelf = false): LineInput[] {
   const w = world.value;
-  const members = new Set(complexOf(l.stops[i]));
-  const d = today.value;
-  const riders = (o: LineInput) => [...members].reduce((n, s) => n + lineBoardingsAt(d.get(o.id), s), 0);
   if (!w) return [];
-  // T-4125: the lines stopping in the complex from the stations' index, in the save's order (as a scan of every line)
-  const at = lineIndicesAt(w), idx = new Set<number>();
-  for (const s of members) for (const k of at.get(s) ?? []) idx.add(k);
-  const self = w.save.lines.findIndex((o) => o.id === l.id);
-  if (self >= 0) idx.add(self);
-  const busiest = [...idx].sort((a, b) => a - b).map((k) => w.save.lines[k])
-    .filter((o) => !drawn?.has(o.num) && (o.id !== l.id || (!noSelf && selfTransfer(l, i))))
-    .map((o) => ({ o, n: riders(o) })).sort((a, b) => b.n - a.n);
-  return sortByLine(busiest, (x) => x.o, (x) => x.n).map((x) => x.o);
+  return linesStoppingAt(w, complexOf(l.stops[i]), (o) => !drawn?.has(o.num) && (o.id !== l.id || (!noSelf && selfTransfer(l, i))));
 }
 
 /** T-1786: bullets in two rows, the first row the longer; T-2016: each row on its own, so a pill above a

@@ -720,8 +720,8 @@ line panel's own remove button works as before.
   run alike soon are nearer; each crossing against a neighbouring row costs as much as 8 rows of
   likeness, so the order changes where that pays. The rows are ordered down, then up (so the order
   a meeting needs reaches back up the branches before it), then down again against both neighbours.
-- **Marks**: in a named row a white pill where a line stops, one elongated pill over lines
-  stopping side by side, a passed station's pill with its outline at 40%. Lines outside the group
+- **Marks**: in a named row a white pill where a line stops (on its way back only too, where a click
+  adds the stop on the way out), one elongated pill over lines stopping side by side, a passed station's pill with its outline at 40%. Lines outside the group
   stopping there are drawn as the related lines view's crossing bars but 2 px, across only the
   lines with a place in the row and 10 px past them, up to 6 (past 2 the row and pill grow to fit),
   and their bullets after the name (busiest two, or up to 6 in two rows where

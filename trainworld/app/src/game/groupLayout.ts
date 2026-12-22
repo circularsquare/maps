@@ -12,7 +12,7 @@
 import { pillHeight, ROUND_MAX, TALL_MAX } from "./relatedLayout";
 
 /** One place on a line's path, in path order: a stop or a station it passes. */
-export interface PathPlace { key: string; station: string; stop: boolean; /** the stop's index in its line's stops, -1 for a station passed */ index: number }
+export interface PathPlace { key: string; station: string; stop: boolean; /** the stop's index in its line's stops, -1 for a station passed on the way out */ index: number }
 export interface GroupLineIn { num: number; places: PathPlace[] }
 export interface GroupCell { station: string; stop: boolean; index: number; key: string; /** a key stop: its row is named */ named: boolean }
 export interface GroupRow {
@@ -70,12 +70,14 @@ const AHEAD = 60, CROSS = 8;
 /** Orderings tried per row at most; past it the order holds. */
 const MAX_TRIES = 5040;
 
-/** A line's places from its stops and the stations it passes (`[gap, node]`, gap i after stop i). */
-export function pathPlaces(stops: readonly string[], passed: readonly { gap: number; node: number }[], key: (station: string) => string): PathPlace[] {
-  const out: PathPlace[] = [];
+/** A line's places on its way out, from its stops and the stations it passes (`[gap, node]`, gap i after stop i); one it
+ * passes and stops at on its way back (`back`) is a stop. */
+export function pathPlaces(stops: readonly string[], passed: readonly { gap: number; node: number }[], key: (station: string) => string, back?: readonly string[]): PathPlace[] {
+  const out: PathPlace[] = [], served = new Set(back?.map(key));
+  const pass = (station: string): PathPlace => ({ key: key(station), station, stop: served.has(key(station)), index: -1 });
   stops.forEach((s, i) => {
     out.push({ key: key(s), station: s, stop: true, index: i });
-    for (const p of passed) if (p.gap === i) out.push({ key: key(String(p.node)), station: String(p.node), stop: false, index: -1 });
+    for (const p of passed) if (p.gap === i) out.push(pass(String(p.node)));
   });
   return out;
 }

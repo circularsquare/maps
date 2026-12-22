@@ -310,7 +310,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `routeFaults.ts`: route fault queries shared by the map, line panel and Issues list, and dismissed gaps
 - `colourPick.ts`, `lineColour.ts`, `lineShape.ts`, `lineShapeState.ts`, `lineLetter.ts`: line colours, shapes, fallback chips
 - `lineGroups.ts`, `handOrder.ts`, `groupsClosed.ts`, `groupLayout.ts`: line groups, manual order, group diagram layout
-- `placeLineOrder.ts`: the order of the lines at a station, stop, track or junction (Settings' Sort lines by)
+- `placeLineOrder.ts`: the lines stopping at a place either way, and the order of the lines at a station, stop, track or junction (Settings' Sort lines by)
 - `lineVisibility.ts`, `linesView.ts`, `listScope.ts`, `lineRunning.ts`: visibility, tab filters/scope, running lines
 - `northUp.ts`, `relatedLines.ts`, `relatedLayout.ts`, `turnedLine.ts`, `repeatTrack.ts`: diagram orientation, related/looped/repeated lines
 - `carryLoads.ts`, `openingDay.ts`: load carryover, opening day

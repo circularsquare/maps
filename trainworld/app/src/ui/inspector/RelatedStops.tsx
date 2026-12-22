@@ -10,7 +10,8 @@ import { BAR, LINE, ROUND_MAX, TALL_MAX, barOffset, layoutStopS, pillHeight, rel
 import type { LineInput } from "../../game/types";
 import { selection } from "../../game/ui";
 import { t } from "../../i18n";
-import { linesByNum, stationNames, world } from "../../game/world";
+import { complexOf } from "../../game/complexView";
+import { linesAtMap, linesByNum, stationNames, world } from "../../game/world";
 import { useClockQuery } from "../useClockQuery";
 import { tracePhase } from "../../game/freezeTrace";
 import { oneWaySide, oneWayTip } from "./stopOnly";
@@ -92,8 +93,10 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
   const byNum = linesByNum(w), names = stationNames(w);
   const stopName = (line: number, stop: number) => names.get(byNum.get(line)?.stops[line === l.num && turnRows ? turnRows[stop]?.i ?? -1 : stop] ?? "") ?? "";
   const addAt = (line: number, stop: number) => { const s = byNum.get(line)?.stops[stop]; return s && adder ? adder(s) : null; };
+  const atMap = linesAtMap(w);
+  const stopsAt = (line: number, stop: number) => complexOf(l.stops[turnRows ? turnRows[stop].i : stop]).some((s) => atMap.get(s)?.some((o) => o.num === line));
   const lay = tracePhase("stop-diagram-layout", () => relatedLayout(groups, {
-    line: l.num, stopS: turnRows ? turnRows.map((r) => stopS[r.i] - (r.lead ? lap : 0)) : stopS, width: geo.width, loop, flip, sideStop: (line, stop) => addAt(line, stop) !== null,
+    line: l.num, stopS: turnRows ? turnRows.map((r) => stopS[r.i] - (r.lead ? lap : 0)) : stopS, width: geo.width, loop, flip, stopsAt, sideStop: (line, stop) => addAt(line, stop) !== null,
     rowY: geo.rows.length ? (i) => (geo.rows[i] ?? geo.rows[geo.rows.length - 1]).y : undefined,
     lineName: (n) => byNum.get(n)?.name ?? "",
     stopName,

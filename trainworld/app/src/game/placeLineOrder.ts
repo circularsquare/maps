@@ -2,11 +2,11 @@
 // order and passed through here, which leaves it be on Default; a picked order's ties keep the list's own.
 
 import { MODE_RANK } from "./modes";
-import { today } from "./today";
-import type { LineInput, LineStats } from "./types";
+import { lineBoardingsAt, today } from "./today";
+import type { LineInput, LineStats, WorldView } from "./types";
 import { display } from "./ui";
 import { modeOf } from "./vehicle";
-import { world } from "./world";
+import { lineIndicesAt, world } from "./world";
 
 /** Line names in natural order ("2" before "10"). One collator for every comparison: localeCompare
  * with options builds one per call (T-348). */
@@ -33,3 +33,12 @@ export function sortByLine<T>(items: readonly T[], lineOf: (x: T) => LineInput, 
 }
 
 export const sortLines = (lines: readonly LineInput[], riders?: (l: LineInput) => number): LineInput[] => sortByLine(lines, (l) => l, riders);
+
+/** The lines `keep` takes that stop at any of `stations` either way, on Default busiest there first by their boardings
+ * in the past 24 hours, a tie in the save's order. */
+export function linesStoppingAt(w: WorldView, stations: Iterable<string>, keep: (l: LineInput) => boolean): LineInput[] {
+  const at = lineIndicesAt(w), day = today.value, n = new Map<number, number>();
+  for (const s of new Set(stations)) for (const k of at.get(s) ?? []) n.set(k, (n.get(k) ?? 0) + lineBoardingsAt(day.get(w.save.lines[k].id), s));
+  const busiest = [...n].map(([k, boardings]) => ({ l: w.save.lines[k], k, boardings })).filter((x) => keep(x.l)).sort((a, b) => b.boardings - a.boardings || a.k - b.k);
+  return sortByLine(busiest, (x) => x.l, (x) => x.boardings).map((x) => x.l);
+}

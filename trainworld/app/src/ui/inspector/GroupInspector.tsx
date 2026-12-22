@@ -20,13 +20,12 @@ import { byHand, handOrder } from "../../game/handOrder";
 import { ColourPicker } from "../ColourPicker";
 import { GroupPill } from "../GroupPill";
 import { LINE, ROUND_MAX, TALL_MAX, barOffset, pillHeight } from "../../game/relatedLayout";
-import { countedStops } from "../../game/lineRuns";
 import { today, useToday } from "../../game/today";
 import { count } from "../../game/format";
 import type { LineInput, WorldView } from "../../game/types";
 import { selection } from "../../game/ui";
-import { sortByLine } from "../../game/placeLineOrder";
-import { busStopsById, edit, stationNames, stopsById, world } from "../../game/world";
+import { linesStoppingAt } from "../../game/placeLineOrder";
+import { busStopsById, edit, lineIndicesAt, stationNames, stopsById, world } from "../../game/world";
 import { drawnReversed } from "../../game/northUp";
 import { scrollerOf } from "../scroller";
 import type { EditOp } from "../../workers/protocol";
@@ -143,21 +142,14 @@ export function GroupInspector({ group }: { group: number }) {
   };
   const copy = async (l: LineInput) => { setCopying(false); await edit({ op: "copyLine", line: l.num }); };
 
+  const ins = ls.map((l) => ({ num: l.num, places: pathPlaces(l.stops, w.lineStats[l.id]?.passed ?? [], rowKey, w.lineStats[l.id]?.backRun) }));
   // lines outside the group stopping at each place, ordered as the line panel's bullets
   const inGroup = new Set(ls.map((l) => l.id));
-  const d = today.value;
-  const outside = new Map<string, { l: LineInput; n: number }[]>();
-  for (const o of w.save.lines) {
-    if (inGroup.has(o.id)) continue;
-    const at = new Map<string, number>();
-    countedStops(o.stops, w.lineStats[o.id]?.backRun).forEach((s, k) => { const key = rowKey(s); at.set(key, (at.get(key) ?? 0) + (d.get(o.id)?.stops[k] ?? 0)); });
-    for (const [key, n] of at) (outside.get(key) ?? outside.set(key, []).get(key)!).push({ l: o, n });
-  }
-  const across = (key: string) => sortByLine((outside.get(key) ?? []).sort((a, b) => b.n - a.n), (x) => x.l, (x) => x.n).map((x) => x.l);
-
-  const ins = ls.map((l) => ({ num: l.num, places: pathPlaces(l.stops, w.lineStats[l.id]?.passed ?? [], rowKey) }));
-  const keys = [...new Set(ins.flatMap((x) => x.places.map((p) => p.key)))];
-  const crossN = new Map(keys.map((k) => [k, (outside.get(k) ?? []).length]));
+  const stopsOf = new Map(ins.flatMap((x) => x.places.map((p) => [p.key, [] as string[]])));
+  for (const s of lineIndicesAt(w).keys()) stopsOf.get(rowKey(s))?.push(s);
+  const outside = new Map([...stopsOf].map(([key, stops]) => [key, linesStoppingAt(w, stops, (l) => !inGroup.has(l.id))]));
+  const across = (key: string) => outside.get(key) ?? [];
+  const crossN = new Map([...outside].map(([key, lines]) => [key, lines.length]));
   const at = stopsById(w);
   const ups = ls.map((l) => { const p = l.stops; return drawnReversed(at.get(p[0]), at.get(p[p.length - 1]), p.length > 2 && p[0] === p[p.length - 1]); });
   // T-2016: each line's bullet width, so a two-character pill sits as snugly beside its neighbours
@@ -286,12 +278,15 @@ export function GroupInspector({ group }: { group: number }) {
                   const B = tipBullet(l.letter, l.colour, shapeOf(l.id));
                   const [x0, x1] = hitOf(k, r), x = lay.xs[k][r];
                   const hit = <rect class="hit" x={x0} y={row.y - row.h / 2} width={x1 - x0} height={row.h} />;
-                  if (!c.stop) {
+                  const dot = row.named
+                    ? <circle class="dot" cx={x} cy={row.y} r={PILL / 2 - 1.5} fill={l.colour} />
+                    : <rect class="dot" x={x - BAR / 2 - 1} y={row.y - TICK / 2 - 1} width={BAR + 2} height={TICK + 2} fill={l.colour} />;
+                  if (c.index < 0) {
                     const tip = rail ? t("groupInspector.addStop", { line: B, station: nm(c.station) }) : t("groupInspector.passesStation", { line: B, station: nm(c.station) });
                     return (
                       <g class={"group-cell" + (rail ? " edit" : "")} data-tip={tip} onClick={rail ? () => void change({ op: "stopPassed", line: l.num, station: Number(c.station) }) : undefined}>
                         {hit}
-                        {row.named
+                        {c.stop ? dot : row.named
                           ? <rect class="pill pass" x={x - PILL / 2} y={row.y - PILL / 2} width={PILL} height={PILL} rx={PILL / 2} />
                           : <rect class="ghost" x={x - BAR / 2 - 1} y={row.y - TICK / 2} width={BAR + 2} height={TICK} />}
                       </g>
@@ -316,9 +311,7 @@ export function GroupInspector({ group }: { group: number }) {
                   return (
                     <g class={"group-cell" + (keep ? "" : " edit")} data-tip={tip} onClick={keep ? undefined : click}>
                       {hit}
-                      {row.named
-                        ? <circle class="dot" cx={x} cy={row.y} r={PILL / 2 - 1.5} fill={l.colour} />
-                        : <rect class="dot" x={x - BAR / 2 - 1} y={row.y - TICK / 2 - 1} width={BAR + 2} height={TICK + 2} fill={l.colour} />}
+                      {dot}
                     </g>
                   );
                 })}
