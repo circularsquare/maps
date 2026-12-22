@@ -84,7 +84,7 @@ No call disappears. What disappears is each caller's choice of list, and the cop
 - **Drawing, through `line_windows`:** wasm/lines.rs:621, wasm/polylines.rs:1037, wasm/snapshot.rs:415.
 - **Callers of `check_route_with`:** validate.rs:559; perdir.rs:643, 646; save/migrate_runs.rs:117; world/load.rs:113, 120, 149, 209, 371, 391, 436; wasm/onetrack.rs:236, 284.
   - load.rs:120 checks the outward run alone, so a two-way loop there gets run 0's length only. The worst result is one extra route search at load.
-- **Tests that call it:** her_cases_tests.rs:132, 214, 383; tests.rs:1460; wasm/order_table_tests.rs:90; wasm/tram_tests.rs:502; wasm/turns_tests.rs:162, 291, 327, 1270, 1319, 1349. Only the argument changes, never an expected result.
+- **Tests that call it:** trainworld/sim/src/track/her_cases_tests.rs:132, 214, 383; trainworld/sim/src/track/tests.rs:1460; wasm/order_table_tests.rs:90; wasm/tram_tests.rs:502; wasm/turns_tests.rs:162, 291, 327, 1270, 1319, 1349. Only the argument changes, never an expected result.
 
 ## Deletes
 - `Proposal.shunt_m` and both places that fill it.
@@ -149,7 +149,7 @@ R27 already names five tests, the limit. The new scenes go in a helper called fr
 - trainworld/sim/src/track/wasm/reach.rs#reach_from
 - trainworld/docs/track-and-service.md
 
-No new files or production functions. Test files: wasm/turns_tests.rs (one new helper), her_cases_tests.rs, tests.rs, wasm/order_table_tests.rs, wasm/tram_tests.rs.
+No new files or production functions. Test files: trainworld/sim/src/track/wasm/turns_tests.rs (one new helper), trainworld/sim/src/track/her_cases_tests.rs, trainworld/sim/src/track/tests.rs, trainworld/sim/src/track/wasm/order_table_tests.rs, trainworld/sim/src/track/wasm/tram_tests.rs.
 
 ## Estimate
 **60-75 minutes, Opus, one landing, no split.** Similar finished work: T-7441 took 53 min (+22/-28 lines). T-7435 took about 100 min from launch to landing (+98/-91), review included. This is closer to T-7441, plus the two scenes and about 14 min for the tree's held saves. Master's held-saves run is another 14 min and can go beside it.
