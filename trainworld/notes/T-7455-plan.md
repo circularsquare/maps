@@ -1,5 +1,7 @@
 # T-7455 plan: every line that stopped while loading is listed
 
+**After the review (orchestrator, 12-22):** passed. Two stale wordings in loop_way_tests.rs and mend_tests.rs fixed as the review named them, nothing else changed.
+
 **The orchestrator's calls, 12-22 (after the check, notes/T-7455-check.md; these win).**
 - In the fallback list every line whose `broken` is 1; no stop count (`lines_info` has none, and a broken bus line would be missed). Change that test case to match.
 - After the Rust exports go: `agent_cargo.py wasm`, then the app's typecheck and the game run.
