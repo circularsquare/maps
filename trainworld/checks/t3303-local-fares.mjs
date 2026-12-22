@@ -58,7 +58,7 @@ try {
   await page.waitForTimeout(3000);
   const out = await page.evaluate((fv) => {
     const s = window.twDemand.log.find((x) => x.version === fv);
-    const steps = Array.from(s?.clusterRes?.values() ?? []).reduce((n, e) => n + (e.steps?.shown.length ?? 0), 0);
+    const steps = Array.from(s?.got.clusterRes?.values() ?? []).reduce((n, e) => n + (e.steps?.shown.length ?? 0), 0);
     const days = window.twDemand.days();
     let lines = 0;
     for (const d of days) lines += d.view?.lines.size ?? 0;

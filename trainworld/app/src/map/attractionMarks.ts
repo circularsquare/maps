@@ -107,8 +107,9 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
   });
   /** each zone's attractions (by index into `all`) with the cell the demand layer gave them */
   const cellsOf = new Map<CityId, Map<number, number>>();
-  /** each zone's attractions' legs by mode on a day, and the result they were read from */
-  const modesOf = new Map<string, { at: DemandView; modes: Map<number, Modes> }>();
+  /** each zone's attractions' legs by mode on a day, and the result they were read from (weakly: a zone not visited again
+   * would keep an old result's figures, about 15 MB) */
+  const modesOf = new Map<string, { at: WeakRef<DemandView>; modes: Map<number, Modes> }>();
   const asked = new Set<string>();
   const marks: { el: HTMLDivElement; path: SVGPathElement; kind: number; mx: number; my: number; t: string; gone: boolean; lng: number; lat: number }[] = [];
   let shown: number[] = [];
@@ -140,7 +141,7 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
 
   const load = async (zone: CityId, focus: boolean, day: DemandDay) => {
     const key = `${zone}:${day}`, at = demandView.peek();
-    if (!at || !all.n || modesOf.get(key)?.at === at || asked.has(key)) return;
+    if (!at || !all.n || modesOf.get(key)?.at.deref() === at || asked.has(key)) return;
     asked.add(key);
     const [cells, modes] = await Promise.all([cityCells(focus ? undefined : zone), cellModes("attractions", focus ? undefined : zone)]);
     asked.delete(key);
@@ -148,7 +149,7 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     if (!cellsOf.has(zone)) cellsOf.set(zone, placeIn(zone, cells.xy, cells.n));
     const out = new Map<number, Modes>();
     for (const [i, c] of cellsOf.get(zone)!) out.set(i, { train: modes.workRail[c], walk: modes.workWalk[c], drive: modes.workDrive[c], none: modes.workNone[c] });
-    modesOf.set(key, { at, modes: out });
+    modesOf.set(key, { at: new WeakRef(at), modes: out });
     if (demandView.peek() !== at) ensure();
   };
 

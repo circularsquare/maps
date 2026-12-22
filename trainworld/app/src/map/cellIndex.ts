@@ -267,15 +267,22 @@ interface CarriedFrom {
   tooMany?: boolean;
 }
 
+/** The items' boxes (x0, y0, x1, y1 each), or what makes them when a level is first built. An array that exists already is
+ * given as itself: a function made beside an older network would keep that network for as long as this grid lives. */
+type Boxes = ArrayLike<number> | (() => ArrayLike<number>);
+
 /** Only complete levels can answer a query or be carried over an edit. */
 export class CellLevels {
   private static jobs: { owner: CellLevels; level: number; rank: number; build: Generator<void, CellIndex>; started?: boolean }[] = [];
   private static timer: ReturnType<typeof setTimeout> | undefined;
   private levels: (Grid | "asked" | undefined)[] = [];
-  private boxes: ArrayLike<number> | null = null;
   private from: CarriedFrom | null = null;
   /** Snap readers need exact cells immediately, including batches like hidden track marks. */
-  constructor(private box: () => ArrayLike<number>, readonly count: number, private now = false) {}
+  constructor(private box: Boxes, readonly count: number, private now = false) {}
+
+  private get boxes(): ArrayLike<number> {
+    return typeof this.box === "function" ? (this.box = this.box()) : this.box;
+  }
 
   // Scans on repeated moves can starve idle callbacks (T-1861), so all levels share one timer budget.
   private static slice() {
@@ -308,7 +315,7 @@ export class CellLevels {
     }
     if (this.levels[L]) return;
     this.levels[L] = "asked";
-    const build = CellIndex.build(this.boxes ??= this.box(), this.count, CELL_SIDES[L]);
+    const build = CellIndex.build(this.boxes, this.count, CELL_SIDES[L]);
     CellLevels.timer ??= setTimeout(CellLevels.slice, 0);
     let at = jobs.length;
     while (at > min && jobs[at - 1].rank > rank) at--;
@@ -326,7 +333,7 @@ export class CellLevels {
     return dropped;
   }
 
-  static after(old: CellLevels | undefined, box: () => ArrayLike<number>, count: number, reach?: number): CellLevels {
+  static after(old: CellLevels | undefined, box: Boxes, count: number, reach?: number): CellLevels {
     const out = new CellLevels(box, count);
     old?.retire();
     if (!count) return out;
@@ -347,7 +354,7 @@ export class CellLevels {
     if (L < 0 || !(reach >= 0)) return null;
     const had = this.level(L);
     if (had) return had;
-    if (this.now) return (this.levels[L] = CellIndex.whole(this.boxes ??= this.box(), this.count, CELL_SIDES[L]));
+    if (this.now) return (this.levels[L] = CellIndex.whole(this.boxes, this.count, CELL_SIDES[L]));
     this.queue(L);
     if (L + 1 < CELL_SIDES.length) {
       const coarser = this.level(L + 1);
@@ -386,10 +393,10 @@ export class CellLevels {
   /**
    * T-1030: these items' grids carried over from `old`'s, the set before an edit, instead of built
    * again: `runs` (start, count, old start or -1, as `NetPatch`) make the new items from the old;
-   * `itemBox(i)` writes new item i's box where `box()` would build all of them. Each level is carried
+   * `itemBox(i)` writes new item i's box where `box` would build all of them. Each level is carried
    * when a query first asks for it; one whose added items pass a share of the whole is built anew.
    */
-  static carried(old: CellLevels, runs: Int32Array, box: () => ArrayLike<number>, count: number, itemBox?: (i: number, out: Float64Array, at: number) => void): CellLevels {
+  static carried(old: CellLevels, runs: Int32Array, box: Boxes, count: number, itemBox?: (i: number, out: Float64Array, at: number) => void): CellLevels {
     const pending = old.retire();
     const out = new CellLevels(box, count);
     // edits with no query between: the older set's levels are carried now, so only one older set
@@ -460,7 +467,7 @@ export class CellLevels {
         if (mapped.live > 0) extras.push({ grid: e.grid, ids: mapped.ids, live: mapped.live });
       }
     }
-    const all = f.itemBox ? null : (this.boxes ??= this.box());
+    const all = f.itemBox ? null : this.boxes;
     // a grid of items by their numbers in this set
     const gridOf = (ids: Int32Array): Extra => {
       const b = all ? (all instanceof Float32Array ? new Float32Array(ids.length * 4) : new Float64Array(ids.length * 4)) : new Float64Array(ids.length * 4);
@@ -503,7 +510,7 @@ export class CellLevels {
     for (let L = 0; L < CELL_SIDES.length; L++) {
       const g = this.level(L);
       if (!(g instanceof PatchedIndex)) continue;
-      const all = (this.boxes ??= this.box());
+      const all = this.boxes;
       const fresh = CellIndex.whole(all, this.count, CELL_SIDES[L]);
       for (let s = 0; s < samples && this.count; s++) {
         const i = Math.floor((s * this.count) / samples);

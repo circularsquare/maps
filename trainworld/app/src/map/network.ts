@@ -13,6 +13,7 @@ import { bandWork, newBandState, type BandLine, type BandState } from "./lineBan
 import { newSlotState, type SlotState, type SlotStroke } from "./ribbonSlots";
 import {
   buildEdges,
+  cutEdgeLinks,
   drawFrom,
   drawSetSince,
   edgeDiff,
@@ -63,6 +64,7 @@ import { patchSplits, splitsWhole, type SplitState } from "./terminalBays";
 
 export {
   bandWork,
+  cutEdgeLinks,
   drawFrom,
   drawSetSince,
   netLaps,

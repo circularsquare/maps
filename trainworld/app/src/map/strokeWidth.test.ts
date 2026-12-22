@@ -974,6 +974,22 @@ const extrapBody = STROKE_VS.slice(extrapFrom, extrapTo).replace(/^\s*float\s+/g
 const extrapFn = new Function("along", "len", "q0", "q1", "abs", "max", "mix", `${extrapBody}\nreturn { ext, ua, u, we };`) as (
   along: number, len: number, q0: number, q1: number, abs: typeof Math.abs, max: typeof Math.max, mx: typeof mix,
 ) => { ext: number; ua: number; u: number; we: number };
+const shiftLine = /\n  float shiftAt = (along \+ [^;]+);/.exec(STROKE_VS)?.[1], denomLine = /\n  float denom = ([^;]+);/.exec(STROKE_VS)?.[1];
+assert(shiftLine && denomLine, "STROKE_VS missing the shift's carry over the caps");
+/** how far along its change from end a to end b a stroke's sideways shift is at a cap's outer edge, `turn` px of change */
+const shiftAt = new Function("along", "ext", "len", "turn", "q0", "q1", "abs", "max", "dot", `const denom = ${denomLine}; return ${shiftLine};`)
+  .bind(null) as (along: number, ext: number, len: number, turn: number, q0: number, q1: number, abs: typeof Math.abs, max: typeof Math.max, dot: (a: number, b: number) => number) => number;
+const shiftOf = (along: number, len: number, turn: number, q0: number, q1: number) => shiftAt(along, extrapFn(along, len, q0, q1, Math.abs, Math.max, mix).ext, len, turn, q0, q1, Math.abs, Math.max, (a, b) => a * b);
+// T-7133: a shift within a tiny segment never throws a cap off its track, and a gentle one still meets the next segment
+for (const q of [2, 10, 30, 45]) for (const turn of [0, 0.5, -3, 20, 60]) {
+  for (const len of [0, 0.01, 0.5, 1, 4, 40, 200]) for (const along of [0, 1]) {
+    const past = Math.abs((shiftOf(along, len, turn, q, q) - along) * turn);
+    assert(past <= q / 4 + 1e-9, `cap ${past} px sideways past its end: len=${len} shift change=${turn} width=${q}`);
+  }
+  const len = 10 * Math.abs(turn) + 1, v0 = shiftOf(0, len, turn, q, q), v1 = shiftOf(1, len, turn, q, q);
+  const step = Math.abs(mix(v0, v1, (q / 2) / (len + q)) * turn);
+  assert(step < 0.01 * q, `a gentle shift steps ${step} px at its joint: shift change=${turn} width=${q}`);
+}
 let taperCases = 0;
 for (const kind of kinds) for (const zoom of [14, 15, 16, 17, 18]) {
   const lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes, ramp = lineRampPx(zoom, 1, 1);
@@ -1011,7 +1027,7 @@ for (const kind of kinds) for (const zoom of [14, 15, 16, 17, 18]) {
         innerGap: mix(mix(s.d0.innerGap, s.d1.innerGap, v0.u), mix(s.d0.innerGap, s.d1.innerGap, v1.u), lam),
         wire: mix(atV0.wire, atV1.wire, lam),
         offset: mix(atV0.offset, atV1.offset, lam),
-        shift: mix(mix(s.d0.shift, s.d1.shift, v0.u), mix(s.d0.shift, s.d1.shift, v1.u), lam),
+        shift: mix(...([0, 1].map((along) => mix(s.d0.shift, s.d1.shift, shiftOf(along, len, s.d1.shift - s.d0.shift, s.d0.w, s.d1.w))) as [number, number]), lam),
         uAt,
       };
     };

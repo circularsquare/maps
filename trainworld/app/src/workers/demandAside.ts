@@ -28,6 +28,7 @@ import { ROUNDS, OPEN_MS_PER_MB, unitsLeft, OPEN_CITY_MS, GUESS_BYTES } from "./
 import { packService, periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { GROW_ROOM, MEM_BASE, MEM_WORKER } from "./demandClientCores";
 import type { DemandClient, Result, Service, Solve } from "./demandClient";
+import { newGot, replaceSolve } from "./solveGot";
 
 /** T-4220 (?debug=1, `twDemand.client.asides.asideLog`): a side job decided. `version` its own, `on` the running whole solve's,
  * `held` whether its network was held behind that solve (else that solve's own); `at` and `endAt` performance.now() */
@@ -636,8 +637,10 @@ export class DemandAside {
 
   /** One pool for the zone in view and the city view's zone, shared with refinement. */
   fpool: FocusPool | null = null;
-  /** its solve in hand */
-  fsolve: Solve | null = null;
+  private focusInHand: Solve | null = null;
+  /** its solve in hand, the only one of the focus pool's that holds what its workers sent (`replaceSolve`) */
+  get fsolve(): Solve | null { return this.focusInHand; }
+  set fsolve(s: Solve | null) { this.focusInHand = replaceSolve(this.focusInHand, s); }
   /** per zone, the focus solve its figures are shown from and those figures (its lines alone, for
    * putting in again over the load's own estimates) */
   fshown = new Map<CityId, { s: Solve; ests: DayDemand[]; round: number }>();
@@ -818,7 +821,7 @@ export class DemandAside {
     for (const id of [view, early ? null : this.h.packs.selectedZone()]) {
       if (!id || !need?.has(id)) continue;
       if (this.cached(id)) {
-        const ahead = s?.ahead?.cities.includes(id) ? s.clusterRes?.get(s.ahead.key)?.published ?? -1 : -1;
+        const ahead = s?.ahead?.cities.includes(id) ? s.got.clusterRes?.get(s.ahead.key)?.published ?? -1 : -1;
         if (s && !s.rough && s.svc === svc && s.cities.includes(id) && Math.max(s.published, ahead) >= 0) continue;
         if (!held || !this.cached(held)) {
           const asked = this.focusAsked(id);
@@ -863,7 +866,7 @@ export class DemandAside {
     const { net, layout, ids } = packService(svc);
     const version = ++this.h.version;
     const now = performance.now();
-    const s: Solve = { version, svc, layout, results: PERIODS.map(() => null), byRound: Array.from({ length: ROUNDS + 1 }, () => PERIODS.map(() => null)), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.h.levels.levelFor(id) === LOD_COARSE ? [id] : [], showEstimates: true, rough: true, barrier: true };
+    const s: Solve = { version, svc, layout, got: newGot(ROUNDS), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.h.levels.levelFor(id) === LOD_COARSE ? [id] : [], showEstimates: true, rough: true, barrier: true };
     this.fsolve = s;
     this.fversions.add(version);
     this.h.log.push(s);
@@ -888,38 +891,38 @@ export class DemandAside {
     const s = this.fsolve;
     if (msg.kind !== "result" || !s || msg.version !== s.version) return;
     if (msg.onlyLines && !s.onlyLines) s.onlyLines = msg.onlyLines;
-    const round = msg.summary[0];
+    const round = msg.summary[0], got = s.got;
     if (msg.part) {
       // T-1543's parts, added up as the main pool's are
       const key = `:${round}:${msg.period}`;
-      const m = (s.partsIn ??= new Map());
+      const m = (got.partsIn ??= new Map());
       const list = m.get(key) ?? [];
       m.set(key, list);
       list[msg.part[0]] = msg;
       if (list.filter(Boolean).length < msg.part[1]) return;
       m.delete(key);
-      if (!s.byRound[round]?.[msg.period]) this.focusMessage(i, addParts(list));
+      if (!got.byRound[round]?.[msg.period]) this.focusMessage(i, addParts(list));
       return;
     }
-    const results = s.byRound[round];
+    const results = got.byRound[round];
     if (!results || round <= s.published) return;
     results[msg.period] = msg;
     for (let r = s.published + 1; r <= ROUNDS; r++) {
-      if (!s.byRound[r].every(Boolean)) break;
-      s.results = s.byRound[r];
+      if (!got.byRound[r].every(Boolean)) break;
+      got.results = got.byRound[r];
       s.published = r;
       // (T-2533: with a cached result shown its round 0 answers the zone's questions; the rounds after would only take
       // the cores from the main pool's solve)
       if (r < ROUNDS && !this.cached(s.cities[0])) this.fpool?.go(s.version, r + 1);
       this.publishFocus(s, r);
-      if (r > 0) s.byRound[r - 1] = [];
+      if (r > 0) got.byRound[r - 1] = [];
     }
   }
 
   /** A round of the focus solve: the zone's figures and its lines' shown, alone while nothing else is,
    * else put in the shown result, as a cluster solved ahead is (T-402). */
   private publishFocus(s: Solve, round: number) {
-    const id = s.cities[0], final = round >= ROUNDS, res = s.results as Result[];
+    const id = s.cities[0], final = round >= ROUNDS, res = s.got.results as Result[];
     if (this.frefine === id) return this.publishRefine(s, round, res);
     const pool = this.fpool;
     const lines = s.onlyLines ? Array.from(s.onlyLines, (l) => s.layout[l]).filter(Boolean) : s.layout;

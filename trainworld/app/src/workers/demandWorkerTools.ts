@@ -13,6 +13,7 @@ import { comeMax, type DemandNetwork, type ExactParts } from "./demandProtocol";
 import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf } from "./exactSum";
 import { clusterView } from "./demandClusters";
 import { ShownPop } from "./demandShown";
+import { applyWindow } from "./marketWindow";
 import { disturbed, NONE } from "./demandWorkerNet";
 import { addSummary } from "./demandWorkerPacks";
 import { marketFigures, purposeParts, zonePops } from "./demandWorkerMarket";
@@ -269,9 +270,17 @@ function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobClust
   // A plain sum, so parts add; the loads added below (`extra`, `delta`) carry no such riders
   const arriveSum = beforeHold(ctx, cs, q, pick);
   for (let k = 0; k < jobNodes; k++) arriveSum[k] = Math.max(0, arriveSum[k] - board[k]);
-  if (extra) for (let k = 0; k < jobNodes; k++) { seg[k] += extra[k]; board[k] += extra[jobNodes + k]; alight[k] += extra[2 * jobNodes + k]; }
-  // (less a window's old loads, which can pass a node's own)
-  if (delta?.[0]) { const d = delta[0]; for (let k = 0; k < jobNodes; k++) { seg[k] = Math.max(0, seg[k] + termOf(d[k])); board[k] = Math.max(0, board[k] + termOf(d[jobNodes + k])); alight[k] = Math.max(0, alight[k] + termOf(d[2 * jobNodes + k])); } }
+  const parts = purposeParts(q, jobNodes, cs, hasMarket, pick);
+  if (extra) {
+    const at = hasMarket ? (parts.keys.length - 1) * jobNodes : -1;
+    for (const [b, [all, of]] of ([[seg, parts.seg], [board, parts.board], [alight, parts.alight]] as const).entries())
+      for (let k = 0; k < jobNodes; k++) { const x = extra[b * jobNodes + k]; all[k] += x; if (at >= 0) of[at + k] += x; }
+  }
+  if (delta?.[0]) {
+    const own = (read: (a: Reader) => Float32Array, step?: number) => sumAll(ctx, cs, read, undefined, 0, (a) => kindOf(a) === "market" && (!pick || pick(a)), step);
+    const market = { seg: own((a) => a.seg(q)), loadOfCrush: own((a) => a.load_of_crush(q), CRUSH_SCALE), fareX: own((a) => a.fare_extra(q), FARE_SCALE), baseX: own((a) => a.base_extra(q), FARE_SCALE) };
+    applyWindow({ seg, board, alight, loadOfCrush, fareX, baseX, parts }, market, delta);
+  }
   for (let k = 0; k < jobNodes; k++) arriveSum[k] += board[k];
   const board32 = asF32(board), arrive = asF32(arriveSum);
   const citySummary = Object.fromEntries(ids.map((id) => [id, Array.from(zp.get(id)!.a!.summary(q))])) as Record<CityId, number[]>;
@@ -291,24 +300,6 @@ function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobClust
   }, [0, 0, 0, 0]);
   const im = intercitySummary;
   const fareSense: [number, number, number, number] = [ls[0], (im[10] ?? 0) * marketFareWeight(n.fare.scales), reach(ls[0], ls[1], ls[2], ls[3]), reach(im[10] ?? 0, im[11] ?? 0, im[2] ?? 0, im[12] ?? 0)];
-  const parts = purposeParts(q, jobNodes, cs, hasMarket, pick);
-  if (extra && hasMarket) {
-    const at = (parts.keys.length - 1) * jobNodes;
-    for (let k = 0; k < jobNodes; k++) { parts.seg[at + k] += extra[k]; parts.board[at + k] += extra[jobNodes + k]; parts.alight[at + k] += extra[2 * jobNodes + k]; }
-  }
-  // (the commutes to work, each everyday purpose to its own, the rest to the longer trips, as `purposeParts`)
-  if (delta?.[0] && hasMarket) {
-    const N = jobNodes, [all, com, ...ev] = delta, last = parts.keys.length - 1, kinds = Math.min(ev.length, last - 1);
-    const into = [parts.seg, parts.board, parts.alight];
-    // (each part held at 0 or more, as the totals above: T-3600, a line switched off read -1,042 riders)
-    for (let b = 0; b < 3; b++) for (let k = 0; k < N; k++) {
-      const to = into[b];
-      let rest = termOf(all[b * N + k]);
-      if (com) { const x = termOf(com[b * N + k]); to[k] = Math.max(0, to[k] + x); rest -= x; }
-      for (let i = 0; i < kinds; i++) { const j = (1 + i) * N + k, x = termOf(ev[i][b * N + k]); to[j] = Math.max(0, to[j] + x); rest -= x; }
-      to[last * N + k] = Math.max(0, to[last * N + k] + rest);
-    }
-  }
   // T-260: each city's trips, rail and walked trips by purpose, `parts.keys` order less the
   // market, so the main thread can work out a weekend's mode split
   const local = parts.keys.length - (hasMarket ? 1 : 0);

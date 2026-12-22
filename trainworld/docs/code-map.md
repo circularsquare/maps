@@ -469,7 +469,7 @@ Network diagram (docs/ui-diagram.md).
 - `demand.worker.ts`: demand worker entry and dispatch
 - `demandWorkerState.ts`, `demandWorkerNet.ts`, `demandWorkerPacks.ts`, `demandWorkerMarket.ts`, `demandWorkerQuery.ts`, `demandWorkerTools.ts`, `demandWorkerAside.ts`, `demandWorkerPlan.ts`, `demandWorkerSolve.ts`: split worker handlers
 - `demandClient.ts`: pool coordinator and `submitNetwork`
-- `demandClientCores.ts`, `demandClientCache.ts`, `demandClientMemory.ts`, `demandClientPacks.ts`, `demandClientPublish.ts`, `demandClientSolve.ts`: split pool helpers
+- `demandClientCores.ts`, `demandClientCache.ts`, `demandClientMemory.ts`, `demandClientPacks.ts`, `demandClientPublish.ts`, `demandClientSolve.ts`, `solveGot.ts`: split pool helpers
 - `demandProtocol.ts`, `demandPack.ts`, `demandPlan.ts`, `demandSteps.ts`: messages, packed services, solve plans
 - `demandClusters.ts`, `cityReach.ts`: rider clusters and reachable city packs
 - `demandLod.ts`, `demandLodState.ts`, `deviceMemory.ts`, `liveMemory.ts`: fine/coarse LOD and memory sizing
@@ -477,7 +477,7 @@ Network diagram (docs/ui-diagram.md).
 - `demandProgress.ts`, `demandLoadModel.ts`, `demandQueries.ts`, `demandView.ts`: loading bar model, query routing, caches
 - `demandCache.ts`, `cacheWrite.worker.ts`: IndexedDB cache and off-thread writer
 - `demandSums.ts`, `demandSums.worker.ts`, `selectionMerge.ts`, `exactSum.ts`: off-thread sums and order-independent summation
-- `demandAttractions.ts`, `marketParts.ts`, `netDigest.ts`, `demandTrace.ts`: attractions, market day-kinds, digests, tracing
+- `demandAttractions.ts`, `marketParts.ts`, `marketWindow.ts`, `netDigest.ts`, `demandTrace.ts`: attractions, market day-kinds, an edit's market window on the figures, digests, tracing
 
 #### Other workers and helpers
 

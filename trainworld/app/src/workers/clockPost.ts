@@ -2,7 +2,7 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, worldToLocal, EARTH_C, localToMerc, WORLD_ANCHOR, toLngLat, makeAnchor, toMerc01, type Anchor } from "../map/geo";
-import { drawSetSince, localEdges, localNetwork, pointsSetSince, writesOf } from "../map/network";
+import { cutEdgeLinks, drawSetSince, localEdges, localNetwork, pointsSetSince, writesOf } from "../map/network";
 import { DrawMap, type DrawnEdge, type NetworkBuffers } from "../map/networkTypes";
 import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
@@ -306,6 +306,7 @@ export function netForPost(n: NetworkBuffers<Float64Array>, scratch?: NetworkBuf
   // T-5837: now that `wasDraw` has been diffed, fold `n.edgeDraw`'s O(|dirty|) delta into its base Map
   if (n.edgeDraw instanceof DrawMap) n.edgeDraw.commit();
   posted.net = { ...n, patch: undefined };
+  cutEdgeLinks(pts, draw);
   if (postCfg.patchMode === "check") checkPosted(n, out);
   return out;
 }

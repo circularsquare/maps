@@ -223,7 +223,7 @@ export class DemandProgress {
     const allLoaded = job.items.every(loaded);
     // (T-402: or, when the load's zones are all in the cluster solved ahead, that cluster's round;
     // T-421: a game load's, once the zone in view has its final)
-    const aheadRes = s?.ahead && job.cities.every((id) => s.ahead!.cities.includes(id)) ? s.clusterRes?.get(s.ahead.key) : undefined;
+    const aheadRes = s?.ahead && job.cities.every((id) => s.ahead!.cities.includes(id)) ? s.got.clusterRes?.get(s.ahead.key) : undefined;
     const ahead = aheadRes ? aheadRes.published ?? -1 : -1;
     const ofJob = !!s && job.version !== undefined && s.version === job.version;
     const solved = !preNet && (!needsSolve || (ofJob && (Math.max(s.published, ahead) >= doneRound || (!!this.h.hold && this.h.viewHasFinal(s)))));
@@ -278,7 +278,7 @@ export class DemandProgress {
       let solve = 0;
       if (needsSolve) {
         const a = this.h.hold && s?.ahead && [...this.h.packs.viewedSet()].every((id) => s.ahead!.cities.includes(id));
-        const rounds = !ofJob ? null : a ? s.clusterRes?.get(s.ahead!.key) ?? null : s;
+        const rounds = !ofJob ? null : a ? s.got.clusterRes?.get(s.ahead!.key) ?? null : s;
         const passes = rounds && passesLeft({ start: s!.sentAt, roundAt: rounds.roundAt, published: rounds.published }, doneRound, pace.later, now);
         const model = solveMs(stops ?? 0, sn?.size ?? job.cities.length, n, doneRound) * pace.solve;
         solve = passes ?? (ofJob ? leftOf(model, now - s!.sentAt) : model);

@@ -366,8 +366,7 @@ export interface EdgeSide {
   /** the last build's edges as given (rows, points, speeds), and each id's index in them; the current build's once it
    * finishes */
   input: { rows: readonly ClockEdge[]; parts: readonly Float64Array[]; speedParts: readonly (ArrayLike<number> | undefined)[] | undefined; rails: readonly (EdgeRails | undefined)[] | undefined; idx: Int32Array };
-  /** patched from this side, at these nodes */
-  from?: EdgeSide;
+  /** the nodes it was patched at, from the build before's side; none when made whole */
   touched?: Set<number>;
 }
 const noInput: EdgeSide["input"] = { rows: [], parts: [], speedParts: undefined, rails: undefined, idx: new Int32Array(0) };
@@ -408,7 +407,7 @@ export function patchSide(prev: EdgeSide, edges: readonly ClockEdge[], diff: Edg
     ids.sort((x, y) => diff.idx[x] - diff.idx[y]);
     at.set(n, nodeEnds(n, ids, edgeEnds));
   }
-  return { edgeEnds, at, input: noInput, from: prev, touched };
+  return { edgeEnds, at, input: noInput, touched };
 }
 
 /** T-4153: how the edges differ from the last build's: `rows`, ids whose row is new or whose points' numbers changed;
@@ -515,6 +514,12 @@ export function drawSetSince(draw: ReadonlyMap<number, DrawnEdge<Float64Array>>,
     m = f.base;
   }
   return out;
+}
+/** `pts` and `draw` were posted, so no later post walks back past them: their own links go, and with them the older maps,
+ * which each map's link would otherwise keep, one an edit */
+export function cutEdgeLinks(pts: ReadonlyMap<number, Float64Array>, draw: ReadonlyMap<number, DrawnEdge<Float64Array>> | undefined) {
+  ptsFrom.delete(pts);
+  if (draw) drawFrom.delete(draw);
 }
 
 export interface LoopKept extends Pick<EdgesBuildResult, "edgePts" | "edgeDraw" | "ramps"> {

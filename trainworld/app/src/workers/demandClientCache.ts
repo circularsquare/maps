@@ -42,6 +42,7 @@ import {
   type StoredDemand,
 } from "./demandCache";
 import { CACHED_ROWS, keyOf, missingStationFootprints, serviceFromSnapshot, type Service, type Solve } from "./demandClientCores";
+import { noGot } from "./solveGot";
 
 export interface CacheLog {
   at: number;
@@ -219,7 +220,7 @@ export class DemandClientCache {
     const wanted = this.h.packs.wantsMarket(svc);
     // a solve entry for it, so its layout and zones are known as a shown solve's are (T-324, T-325);
     // first in the log, so the newest solve stays last
-    this.h.log.unshift({ version: CACHE_VERSION, svc, layout: packService(svc).layout, results: [], byRound: [], published: stored.round, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities, markets: Object.keys(stored.packs ?? {}).filter(isMarket).map(marketZone).filter((id) => wanted.includes(id)), showEstimates: false });
+    this.h.log.unshift({ version: CACHE_VERSION, svc, layout: packService(svc).layout, got: noGot(), published: stored.round, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities, markets: Object.keys(stored.packs ?? {}).filter(isMarket).map(marketZone).filter((id) => wanted.includes(id)), showEstimates: false });
     this.cachedCities = new Set(cities);
     this.cachedHash = hash;
     this.cachedModes = stored.modes ?? null;
