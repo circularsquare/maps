@@ -174,7 +174,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7414 [P1] {L:edit-speed} {goal:P1} Beta 0.5.0.6 with the lag and money fixes (taking, 2026-12-22, agent t7414-shader)
+- T-7414 [P1] {L:edit-speed} {goal:P1} Beta 0.5.0.6 with the lag and money fixes
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
@@ -505,7 +505,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing A of its plan: trains, which trains are drawn, and the camera following one. About 75 min.
   - Goal: A train is on its line as drawn, and clicking or following it finds it there
   - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7373 [P1] {L:track-drawing} {goal:L3} Redraw 3, the game draws from the new places
+- T-7373 [P1] {L:track-drawing} {goal:L3} Redraw 3, the game draws from the new places (taking, 2026-12-22, agent t7373)
   - Context: Landing 3, reshaped 12-22: a worker of its own does the whole layout on load and after an edit, and frees its memory when idle; changed lines draw on their track until then. Behind the switch.
   - Goal: With the switch on, New York and Warsaw draw the new way in the real game
   - Other: Plan: notes/T-7373-plan.md. Shape: notes/T-7399-options.md, pick 4. Whole design: notes/T-7302-build-plan.md.
@@ -533,14 +533,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
   - Other: Outline: notes/T-7373-plan.md, landing B; needs a short plan.
-- T-7428 [P1] {L:track-drawing} {goal:L3} Redraw 1c3, lines keep their order while you zoom
+- T-7428 [P1] {L:track-drawing} {goal:L3} Redraw 1c3, lines keep their order while you zoom (taking, 2026-12-22, agent t7428)
   - Context: In the new layout, zooms 13, 14 and 15 and the opened look each order a bundle's lines on their own, so lines pass over each other in between: 85 km of New York at 13.4 and 14.4, Woodside at 14.5, and at Times Square a line vanishes behind others at 15.6 as the bundle opens.
   - Goal: No line passes over a neighbor or vanishes while zooming, except in the 0.2 zoom where a bundle opens and their tracks lie the other way round
   - Other: Plan: notes/T-7428-plan.md. Measured in notes/T-7421.md. Also there, cause unknown: Hoboken (180 m) and Warsaw lines 5 and 6 (160 m at zoom 15). Those two are T-7375's.
-- T-7431 [P2] {L:track-drawing} Tracks added to a built station offer Construct (taking, 2026-12-22, agent t7431)
-  - Context: Discord 12-21: tracks added to a built station are blueprint, but clicking them offers no Construct, only a greyed out Rebuild: the bar counts the whole piece as built (ui/Blueprint.tsx). The sim can already build them.
-  - Goal: Clicking a built piece with added blueprint tracks shows Construct, and it builds them
-  - Other: notes/discord-triage-2026-12-22.md item 4
 - T-7433 [P1] {L:track-drawing} {after:T-7374 and T-7425 and T-7427} {goal:L3} Redraw 4b, Traffic view draws from its places
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating

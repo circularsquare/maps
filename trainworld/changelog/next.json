@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c979",
+      "text": "added Construct to the selection bar for tracks added to built track or a built station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7431",
+      "by": "t7431",
+      "at": "2026-12-22T10:49:53Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c978",
       "text": "fixed trains on loop lines looking empty at the line's first station",
       "edited": null,
