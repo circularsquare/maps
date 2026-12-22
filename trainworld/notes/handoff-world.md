@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 07:30
+Updated: 2026-12-22 07:45
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 16 (local_424258cd-8cd4-4c84-ba53-8d3f926e8066). Its track landings come first: it writes
@@ -19,8 +19,11 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    Zone fixes listed for Iran, Malaysia, South Africa and Uzbekistan need zones redrawn, so they wait for a redraw. Requeue a stopped job only after
    `rebuildq.py pause` (else the next one starts in the gap), and start the runner only through start_hidden.ps1 once the old one has ended.
    **Peru is held** (blocks publishing) at 5 and at 7 km: the farm and family rule keeps 79% of Cajamarca's workers home (no-cut-plan.md). Her call:
-   a-2026-12-22-3 (place only farm workers by rural people, or keep the rule). A helper prepares scratch/pe-back/pe_back.py to put Peru back; run it
-   once Argentina and Chile end, with the queue paused. Nigeria (t5548-ng) is held for the same answer.
+   a-2026-12-22-3 (place only farm workers by rural people, or keep the rule). Job t5548-pe-back puts Peru back
+   (about 40 min, after Argentina and Chile): scratch/pe-back/pe_back.py swaps 133 files, then after.cmd runs register, drives and the
+   corridor file. Never run pe_back.py without register, and solve or rebuild no Peru zone meanwhile. Afterwards show_fit.py PE should give
+   2.653, 0.136, 0.897 and not held. The 7 km version is kept in scratch/pe-back/seven: the same job with `seven` for `src` brings it back.
+   Leave borders.json at PE 7. Nigeria (t5548-ng) is held for the same answer.
    **Before the next publish: `world_run.py step @corridors`** (seconds). South Africa's and Colombia's runs ended "failed" on 12-22 only because market-corridors.bin
    could not be replaced: the nightly checks' test server (standing.mjs, port 6183) held it open. Their solves are live, so the jobs were dropped.
    A later run ending the same way while those checks run is the same case (scratch/t5548-next/who_locks.ps1 <file> names the holder). If it
