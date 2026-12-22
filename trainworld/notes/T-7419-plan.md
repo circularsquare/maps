@@ -6,3 +6,5 @@
 
 **Call made mid-build, 12-22 05:24 (orchestrator, to t7419):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t7419-T-7419-code-written-20261222052141827435-neon.md). Finish the tests, notes and changelog.
 
+**Call made mid-build, 12-22 05:24 (orchestrator, to t7419):** The review passed with no findings. You have a fresh game on this tree: load the save with 'node trainworld/checks/play.mjs reload trainworld/T-007-real-nyc.save' (path from the tree root), then do your three steps once. It passes if points stays at one value while pend is 'change' and by moves; also give what it reads after the final. If the game isn't there, say so in the report and stop: don't start one. Then your closing steps, and report Fate: done if it passes. DECISIONS.md:327 is mine to change at landing.
+
