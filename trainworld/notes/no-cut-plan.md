@@ -145,6 +145,7 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
 - Taiwan: 2.81 -> 2.80, 0.174 -> 0.144, 2.43 -> 1.64 (census 1.57). Accepted 12-21.
 - North Korea: 2.60 -> 2.31, 0.148 -> 0.107, 5.24 -> 2.67. Accepted 12-21 under her 0.09 rule, freeze 20261221-194851.
 - Malaysia: 2.76 -> 2.67, 0.177 -> 0.172, 2.21 -> 2.37. Accepted 12-21.
+- Bangladesh: 2.64 -> 2.45, 0.184 -> 0.144, 9.09 -> 4.63. Accepted 12-21.
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
