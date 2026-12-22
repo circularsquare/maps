@@ -7,7 +7,7 @@ use crate::track::frame::merc_k;
 
 use super::near::{seg_cells, Chain, Grid, Hit, Tracks};
 use super::{
-    CLUSTER_EPS_PX, COS_MIN, FAR_EXTRA_PX, FAR_PAD_M, FAR_PAD_PX, FILL_PX, JOIN_STEP_M,
+    leave_reach_px, CLUSTER_EPS_PX, COS_MIN, FILL_PX, JOIN_STEP_M,
     MIN_CHAIN_PX, MIN_RUN_PX, OWN_COS_MIN, OWN_LINK_PX, OWN_MAX_D_PX, REACH_PX, REFINE_MARGIN_M,
     SAME_TRACK_D_PX, SHORT_PX, SPINE_M, SPINE_PX, STRAND_EPS_M, STRAND_GAP_M, STRAND_MIN_M,
     STRAND_MORE_M, STRAND_REACH_M, STRAND_STEP_M, STRAND_STRIDE, STRAND_TOL_M, STRAY_MARGIN_PX,
@@ -585,10 +585,12 @@ pub struct Run {
     pub spine_ny: Vec<f64>,
     /// Member chain indices (sorted) at each sampled place `0..n`.
     pub mem: Vec<Vec<usize>>,
+    /// Where the members' tracks lie at each sampled place `0..n`.
+    pub hits: Vec<Vec<Hit>>,
     /// Per-line profiles (sorted by `line`).
     pub lines: Vec<RunLine>,
-    /// Ground metres along the leading chain for `far` (includes already-asked places up to
-    /// `REFINE_MARGIN_M` beyond both ends of the run so 1b `orders` never asks again).
+    /// Ground metres along the leading chain for `far` (includes already-asked places past both ends
+    /// of the run, out to `leave_reach_px`, so `order` never asks again).
     pub far_s_m: Vec<f64>,
     /// `PURE` neighbour hits seen at each place in `far_s_m` (including owned tracks).
     pub far: Vec<Vec<Hit>>,
@@ -604,6 +606,18 @@ impl Run {
         } else {
             self.s_m[self.s_m.len() - 1] - self.s_m[0]
         }
+    }
+
+    /// px per ground metre at the bundle's mid latitude.
+    pub fn per_m(&self, px_u: f64) -> f64 {
+        (px_u * merc_k(0.5 * (self.y[0] + self.y[self.y.len() - 1]))).max(1e-9)
+    }
+
+    /// Index of the sampled place nearest ground distance `s` along the leading chain.
+    pub fn place_near(&self, s: f64) -> usize {
+        let last = self.s_m.len() - 1;
+        let j = self.s_m.partition_point(|&v| v < s).min(last);
+        if j > 0 && s - self.s_m[j - 1] <= self.s_m[j] - s { j - 1 } else { j }
     }
 
     /// Interpolated fine spine `(x, y, nx, ny)` at ground distance `s` along the leading chain.
@@ -683,16 +697,7 @@ impl Run {
         if n == 0 || s < self.s_m[0] - 1e-6 || s > self.s_m[n - 1] + 1e-6 {
             return Vec::new();
         }
-        let idx = self.s_m.partition_point(|&v| v < s);
-        let j = if idx == 0 {
-            0
-        } else if idx >= n {
-            n - 1
-        } else if (s - self.s_m[idx - 1]) <= (self.s_m[idx] - s) {
-            idx - 1
-        } else {
-            idx
-        };
+        let j = self.place_near(s);
         self.lines.iter().filter(|rl| !rl.d_px[j].is_nan()).map(|rl| rl.line).collect()
     }
 }
@@ -1684,11 +1689,10 @@ fn add_run(
         run_hits.push(v);
     }
 
-    // Keep already-asked `PURE` neighbour reads at least `max(FAR_PAD_PX, FAR_PAD_M + FAR_EXTRA_PX)`
-    // beyond both ends of the run so 1b `orders` never asks again.
+    // Keep already-asked `PURE` neighbour reads past both ends of the run so `order` never asks again.
     let y_mid = 0.5 * (y[0] + y[n - 1]);
     let per_m = (params.px_u * merc_k(y_mid)).max(1e-9);
-    let far_pad_m = (FAR_PAD_PX / per_m).max(FAR_PAD_M + FAR_EXTRA_PX / per_m);
+    let far_pad_m = leave_reach_px(per_m) / per_m;
     let s_start_far = s_m[0] - far_pad_m;
     let s_end_far = s_m[n - 1] + far_pad_m;
     let mut far_lo = j0;
@@ -1823,6 +1827,7 @@ fn add_run(
         spine_nx: curve.nx[k0..=k1].to_vec(),
         spine_ny: curve.ny[k0..=k1].to_vec(),
         mem: mem_out,
+        hits: run_hits,
         lines: line_map.into_values().collect(),
         far_s_m,
         far,

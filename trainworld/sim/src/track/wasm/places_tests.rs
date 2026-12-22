@@ -1,10 +1,15 @@
-//! Tests for redraw 1a (`places::near`, `places::bundle`, `wasm::bundles`).
+//! Tests for redraw 1a and 1b (`places::*`, `wasm::bundles`).
+
+use std::collections::BTreeMap;
 
 use super::*;
 use crate::track::places::bundle::{chain_order, find_bundles, strands, BundleParams, BundleResult};
 use crate::track::places::near::{Grid, Hit, Tracks};
+use crate::track::places::order::{cheapest_sides, order_bundles, BundleOrder, Nearer};
+use crate::track::places::slots::{bundled_middles, opening_zooms, own_looks, slot_px, OwnLook, Piece};
 use crate::track::places::{
-    far_step_m, fine_step_m, px_per_unit, sideways_tol_m, JOIN_STEP_M, REACH_PX, TOL_PX,
+    far_step_m, fine_step_m, px_per_unit, sideways_tol_m, JOIN_STEP_M, REACH_PX, STRAND_STRIDE, TOL_PX,
+    TURN_COST,
 };
 use crate::track::wasm::bundles::{bundle_probe, LINE_LAYOUT};
 use crate::track::wasm::polylines::{LINE_BLUEPRINT, LINE_PAIR, LINE_PT_STRIDE, LINE_STRIDE};
@@ -132,6 +137,12 @@ fn assert_order_and_dir_invariant(buf: &[f64], zoom: f64) {
         });
     }
     assert!(checked > 0);
+
+    let (a, b) = (lay_out(buf), lay_out(&scrambled));
+    for (za, zb) in a.zooms.iter().zip(&b.zooms) {
+        assert_eq!(za.orders, zb.orders, "orders or their cuts differed at z{}", za.zoom);
+    }
+    assert_eq!(a.opens, b.opens, "opening zooms differed");
 }
 
 fn edge_over_y(a: &TrackApi, x: f64, y: f64) -> u32 {
@@ -195,9 +206,9 @@ fn places_chains_hits_and_strands_independent_of_row_direction_on_curve() {
     assert_eq!(t_sym.ties.len(), 1, "symmetric loop with incoming stroke should leave one loose-end tie");
     assert_order_and_dir_invariant(&sym, 15.0);
 
-    // Also check `bundle_probe` returns all 18 header fields + 4 per zoom.
+    // Also check `bundle_probe` returns all 24 header fields + 4 per zoom.
     let res = bundle_probe(&buf, &[15.0, 14.0, 13.0], &[6.864, 5.928, 4.992], &[1.0, 0.89, 0.75]);
-    assert_eq!(res.len(), 18 + 3 * 4);
+    assert_eq!(res.len(), 24 + 3 * 4);
     assert!(res[0] > 4.0, "expected >4 km for two curved lines, got {}", res[0]);
     assert_eq!(res[1] as usize, Tracks::from_polylines(&buf, LINE_LAYOUT).chains.len());
     assert!(res[3] > 0.0 && res[4] > 0.0 && res[5] > 0.0);
@@ -694,4 +705,397 @@ fn places_nyc_px_steps_and_single_owner() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("; "));
+}
+
+/// One zoom's bundles and their orders.
+struct LaidZoom {
+    zoom: f64,
+    res: BundleResult,
+    orders: Vec<BundleOrder>,
+}
+
+/// The layout so far: 15, then 14 and 13, each keeping the order of the one before.
+struct Laid {
+    tracks: Tracks,
+    zooms: Vec<LaidZoom>,
+    /// Zoom 15's own-track looks and opening zooms, by bundle.
+    looks: Vec<OwnLook>,
+    opens: Vec<Vec<Piece>>,
+}
+
+impl Laid {
+    /// The layout a map zoom is drawn from.
+    fn at(&self, zoom: f64) -> &LaidZoom {
+        &self.zooms[if zoom >= 14.75 { 0 } else if zoom >= 13.75 { 1 } else { 2 }]
+    }
+
+    fn opens_at(&self, run: usize, j: usize) -> f64 {
+        let v = &self.opens[run];
+        v[v.partition_point(|p| p.from <= j) - 1].opens
+    }
+}
+
+fn lay_out(buf: &[f64]) -> Laid {
+    let mut tracks = Tracks::from_polylines(buf, LINE_LAYOUT);
+    strands(&mut tracks);
+    let chains = chain_order(&tracks);
+    let mut zooms: Vec<LaidZoom> = Vec::new();
+    for zoom in [15.0, 14.0, 13.0] {
+        let res = run_bundles_zoom(&tracks, &chains, zoom, fine_step_m(zoom), far_step_m(zoom), 0.0);
+        let list: Vec<usize> = (0..res.runs.len()).collect();
+        let nearer = zooms.last().map(|z| Nearer { bundles: &z.res, orders: &z.orders });
+        let orders = order_bundles(&tracks, &res, &list, px_per_unit(zoom), nearer);
+        zooms.push(LaidZoom { zoom, res, orders });
+    }
+    let near = &zooms[0];
+    let list: Vec<usize> = (0..near.res.runs.len()).collect();
+    let looks = own_looks(&tracks, &near.res, &list, &near.orders);
+    let opens = opening_zooms(&tracks, &near.res, &list, &near.orders, &looks, 15.0, slot_w_px_for(15.0));
+    Laid { tracks, zooms, looks, opens }
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_order_puts_a_line_on_the_side_it_leaves_to() {
+    let trunk = [(0.0, 0.0, 0.0), (2000.0, 0.0, 0.0), (3000.0, 0.0, 0.0)];
+    let up = [(0.0, 0.0, 0.0), (2000.0, 0.0, 0.0), (2800.0, 200.0, 0.0)];
+    let down = [(0.0, 0.0, 0.0), (2000.0, 0.0, 0.0), (2800.0, -200.0, 0.0)];
+    // Left of a bundle running east is north, the higher side.
+    for (leaves, line, want) in [(&up, 1, [2, 1]), (&up, 2, [1, 2]), (&down, 1, [1, 2]), (&down, 2, [2, 1])] {
+        let laid = lay_out(&pack_rows(&[(3 - line, 0, &trunk), (line, 0, leaves)]));
+        for z in &laid.zooms {
+            assert_eq!(z.res.runs.len(), 1);
+            assert!(z.res.runs[0].nx[0].abs() < 0.1 && z.res.runs[0].ny[0] > 0.9, "the bundle runs east");
+            assert_eq!(z.orders[0].cuts, vec![0]);
+            assert_eq!(z.orders[0].lines, vec![want.to_vec()], "line {line} at z{}", z.zoom);
+        }
+    }
+
+    // Each of two lines comes in on one side and leaves on the other: they change sides once, where the tracks cross.
+    let buf = pack_rows(&[
+        (1, 0, &[(-800.0, 204.0, 0.0), (0.0, 4.0, 0.0), (900.0, 4.0, 0.0), (1100.0, -4.0, 0.0), (2000.0, -4.0, 0.0), (2800.0, -204.0, 0.0)]),
+        (2, 0, &[(-800.0, -204.0, 0.0), (0.0, -4.0, 0.0), (900.0, -4.0, 0.0), (1100.0, 4.0, 0.0), (2000.0, 4.0, 0.0), (2800.0, 204.0, 0.0)]),
+    ]);
+    let laid = lay_out(&buf);
+    let z = &laid.zooms[0];
+    assert_eq!(z.res.runs.len(), 1);
+    let o = &z.orders[0];
+    assert_eq!(o.lines, vec![vec![2, 1], vec![1, 2]]);
+    assert_eq!(o.side_changes, 1);
+    let x = z.res.runs[0].x[o.cuts[1]];
+    assert!((x - 1000.0).abs() <= 15.0, "changed sides at x={x:.0}, the tracks cross at 1000");
+    assert_order_and_dir_invariant(&buf, 15.0);
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_order_sides_cost_the_least_of_every_combination() {
+    let total = |cost: &[[f64; 2]], sides: &[usize]| -> f64 {
+        cost.iter().zip(sides).map(|(c, &s)| c[s]).sum::<f64>()
+            + sides.windows(2).filter(|w| w[0] != w[1]).count() as f64 * TURN_COST
+    };
+    let mut lists: Vec<Vec<[f64; 2]>> = vec![
+        vec![[0.0, 1.0]],
+        vec![[0.0, 1.0], [1.0, 0.0]],
+        vec![[0.0, 1.1], [1.1, 0.0]],
+        vec![[0.0, 3.0], [1.0, 0.0], [0.0, 3.0]],
+        vec![[2.0, 0.0], [0.0, 1.0], [0.0, 1.0], [3.0, 0.0]],
+    ];
+    let mut seed = 7u32;
+    for n in 1..=11 {
+        lists.push(
+            (0..n)
+                .map(|_| {
+                    [0, 1].map(|_| {
+                        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                        f64::from(seed >> 24) / 100.0
+                    })
+                })
+                .collect(),
+        );
+    }
+    for cost in &lists {
+        let n = cost.len();
+        let got = total(cost, &cheapest_sides(cost, TURN_COST));
+        let best = (0..1usize << n)
+            .map(|bits| total(cost, &(0..n).map(|i| bits >> i & 1).collect::<Vec<_>>()))
+            .fold(f64::INFINITY, f64::min);
+        assert!((got - best).abs() < 1e-9, "{got} against {best} for {cost:?}");
+    }
+}
+
+/// Three lines round a 1,200 m curve: two all the way, a third that comes in at 600 m and goes at 1,800 m.
+fn curve_with_a_line_joining() -> Vec<f64> {
+    let r0 = 1200.0_f64;
+    let arc = |off: &dyn Fn(f64) -> f64| -> Vec<(f64, f64, f64)> {
+        (0..=240)
+            .map(|i| {
+                let s = f64::from(i) * 10.0;
+                let (st, ct) = (s / r0).sin_cos();
+                ((r0 + off(s)) * st, r0 - (r0 + off(s)) * ct, 0.0)
+            })
+            .collect()
+    };
+    let out = |s: f64| 8.0 + 0.25 * (600.0 - s).max(s - 1800.0).max(0.0);
+    pack_rows(&[(1, 0, &arc(&|_| 0.0)), (2, 0, &arc(&|_| 4.0)), (3, 0, &arc(&out))])
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_slots_bundled_lines_are_one_slot_apart() {
+    let laid = lay_out(&curve_with_a_line_joining());
+    let mut checked = 0usize;
+    for step in 0..=20 {
+        let zoom = 13.0 + 0.2 * f64::from(step);
+        let (px_u, slot) = (px_per_unit(zoom), slot_w_px_for(zoom));
+        let z = laid.at(zoom);
+        assert_eq!(z.res.runs.len(), 1);
+        let (run, order) = (&z.res.runs[0], &z.orders[0]);
+        let middle = bundled_middles(run, order, px_per_unit(z.zoom), px_u);
+        for (a, b, lines) in order.stretches(run.s_m.len()) {
+            // Each line's drawn points every 10 m of the stretch, clear of the cuts.
+            let (s0, s1) = (run.s_m[a] + 60.0, run.s_m[b - 1] - 60.0);
+            let drawn: Vec<Vec<(f64, f64)>> = (0..lines.len())
+                .map(|i| {
+                    let mut v = Vec::new();
+                    let mut s = s0;
+                    while s < s1 {
+                        let j = run.s_m.partition_point(|&q| q <= s) - 1;
+                        let f = (s - run.s_m[j]) / (run.s_m[j + 1] - run.s_m[j]);
+                        let d = middle[j] + (middle[j + 1] - middle[j]) * f + slot_px(i, lines.len(), slot);
+                        let (x, y, nx, ny) = run.spine_at_m(s);
+                        v.push((x * px_u + nx * d, y * px_u + ny * d));
+                        s += 10.0;
+                    }
+                    v
+                })
+                .collect();
+            for w in drawn.windows(2) {
+                for p in &w[0][1.min(w[0].len())..w[0].len().max(1) - 1] {
+                    let apart = w[1]
+                        .windows(2)
+                        .map(|q| {
+                            let (dx, dy) = (q[1].0 - q[0].0, q[1].1 - q[0].1);
+                            let f = (((p.0 - q[0].0) * dx + (p.1 - q[0].1) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+                            (q[0].0 + dx * f - p.0).hypot(q[0].1 + dy * f - p.1)
+                        })
+                        .fold(f64::INFINITY, f64::min);
+                    assert!((apart - slot).abs() < 0.02 * slot, "z{zoom:.1}: {apart:.2} px apart, a slot is {slot:.2}");
+                    checked += 1;
+                }
+            }
+        }
+    }
+    assert!(checked > 2000, "{checked} places checked");
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_own_look_moves_only_lines_without_room() {
+    // Two lines on one track, and a third 20 m north: one bundle at zoom 15, with room between the tracks at 17.
+    let buf = pack_rows(&[
+        (1, 0, &[(0.0, 0.0, 0.0), (1500.0, 0.0, 0.0)]),
+        (2, 0, &[(0.0, 0.0, 0.0), (1500.0, 0.0, 0.0)]),
+        (3, 0, &[(0.0, 20.0, 0.0), (1500.0, 20.0, 0.0)]),
+    ]);
+    let laid = lay_out(&buf);
+    let z = &laid.zooms[0];
+    assert_eq!(z.res.runs.len(), 1);
+    let (run, slot, px_u) = (&z.res.runs[0], slot_w_px_for(17.0), px_per_unit(17.0));
+    let mut at = Vec::new();
+    for j in 0..run.s_m.len() {
+        laid.looks[0].places_px(j, run.per_m(px_u), px_u, slot, &mut at);
+        let groups = laid.looks[0].groups_at(j);
+        let lines: Vec<u32> = groups.iter().map(|g| g.real_line).collect();
+        assert_eq!(lines, z.orders[0].lines_at(j), "a shared track keeps the bundle's order");
+        assert!((at[2] - groups[2].d * px_u).abs() < 1e-9, "a line with room stays on its track");
+        assert!((at[1] - at[0] - slot).abs() < 1e-9, "side by side on one track");
+        assert!((at[0] + at[1] - (groups[0].d + groups[1].d) * px_u).abs() < 1e-9, "either side of that track");
+    }
+    assert_order_and_dir_invariant(&buf, 15.0);
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_order_reads_past_the_bundle_to_where_two_lines_part() {
+    for (one, two, want) in [(0.25, 0.1, [2, 1]), (0.1, 0.25, [1, 2])] {
+        // Lines 1 and 2 leave line 3 on one track, are out of its bundle about 480 m on, and part 600 m after that.
+        let past = |slope: f64| [(0.0, 3.0, 0.0), (4000.0, 3.0, 0.0), (5100.0, 168.0, 0.0), (7500.0, 168.0 + 2400.0 * slope, 0.0)];
+        let (a, b) = (past(one), past(two));
+        let laid = lay_out(&pack_rows(&[(1, 0, &a), (2, 0, &b), (3, 0, &[(0.0, 0.0, 0.0), (12000.0, 0.0, 0.0)])]));
+        let z = laid.at(13.0);
+        let r = z.res.runs.iter().position(|r| r.lines.len() == 3).expect("the three lines share a bundle at z13");
+        let run = &z.res.runs[r];
+        let end = run.x[run.x.len() - 1];
+        assert!((4400.0..4600.0).contains(&end), "the bundle ends at x={end:.0}");
+        let alone = order_bundles(&laid.tracks, &z.res, &[r], px_per_unit(13.0), None);
+        for (how, order) in [("z13 by itself", &alone[0]), ("z13 after 15 and 14", &z.orders[r])] {
+            let v = order.lines_at(0);
+            assert_eq!(v[0], 3, "{how}: both leave to the north of line 3");
+            assert_eq!(v[1..], want, "{how}: ordered by where they part");
+        }
+    }
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_order_is_the_same_whichever_line_has_the_lower_number() {
+    // Two lines leave line 3 to the north and go on together. The one that turns off first, and so is out of
+    // the bundle first, lies 3 m south of the other until then: only the vote on where they part puts it north.
+    for east in [1.0, -1.0] {
+        let row = |v: [(f64, f64); 3]| v.map(|(x, y)| (x * east, y, 0.0));
+        let (outer, inner) = (row([(0.0, 0.0), (600.0, 0.0), (1200.0, 180.0)]), row([(0.0, 3.0), (700.0, 3.0), (1300.0, 183.0)]));
+        for (out_line, in_line) in [(1, 2), (2, 1)] {
+            let through = [(0.0, 0.0, 0.0), (6000.0 * east, 0.0, 0.0)];
+            let laid = lay_out(&pack_rows(&[(out_line, 0, &outer), (in_line, 0, &inner), (3, 0, &through)]));
+            let z = &laid.zooms[0];
+            let r = z.res.runs.iter().position(|r| r.lines.len() == 3).expect("the three lines share a bundle");
+            let run = &z.res.runs[r];
+            let stays = |line: u32| run.lines[run.lines.binary_search_by_key(&line, |l| l.line).unwrap()].d_px.iter().filter(|d| !d.is_nan()).count();
+            assert!(stays(out_line) < stays(in_line), "{} and {} places in the bundle", stays(out_line), stays(in_line));
+            let j = run.x.iter().position(|x| (x.abs() - 300.0).abs() < 50.0).expect("a place before the turn");
+            let mut south_to_north = z.orders[r].lines_at(j).to_vec();
+            if run.ny[j] < 0.0 {
+                south_to_north.reverse();
+            }
+            assert_eq!(south_to_north, [3, in_line, out_line], "going {east}, first out is line {out_line}");
+        }
+    }
+}
+
+/// A real save on the plane the map draws, as the app loads it.
+fn load_on_map_plane(path: &str) -> TrackApi {
+    let (level, raw) = crate::track::wasm::mend::mend_tests::save_net(path).unwrap_or_else(|| panic!("missing {path}"));
+    let moved = TrackApi::convert_save_frame(&raw, 2);
+    let mut a = TrackApi::new(0.0, 0.0, true);
+    a.set_load_level(level);
+    assert!(a.load(if moved.is_empty() { &raw } else { &moved }), "{path} loads");
+    a
+}
+
+/// Pairs of lines that change sides within `radius_m` of a point at `zoom`, following each track from
+/// one bundle on into the next, with each bundle drawn in the look it has at that zoom.
+fn side_changes_near(laid: &Laid, zoom: f64, at: (f64, f64), radius_m: f64) -> Vec<(u32, u32, f64, f64)> {
+    let z = laid.at(zoom);
+    let k = crate::track::frame::merc_k(at.1);
+    let owners = &z.res.owners;
+    let mut out = Vec::new();
+    for (c, ch) in laid.tracks.chains.iter().enumerate() {
+        let mut was: BTreeMap<u32, f64> = BTreeMap::new();
+        let mut k0 = 0;
+        let mut gap = 0usize;
+        // The last bundle and its normal there, and whether this one reads the other way from the first. Sides
+        // are a bundle's own, not the track's: a track can double back inside a bundle, where nothing crosses.
+        let mut last: Option<(i32, f64, f64)> = None;
+        let mut way = 1.0;
+        for slot in 0..owners.len[c] {
+            let s = (slot as f64 * owners.step_m).min(ch.tot_m);
+            let (x, y) = ch.pos_at(s, &mut k0);
+            let r = owners.owner[owners.base[c] + slot];
+            gap = if r < 0 { gap + 1 } else { 0 };
+            if (x - at.0).hypot(y - at.1) > radius_m * k || gap > 20 {
+                was.clear();
+            }
+            if r < 0 {
+                continue;
+            }
+            let run = &z.res.runs[r as usize];
+            let j = run.place_near(owners.own_s[owners.base[c] + slot]);
+            if last.is_some_and(|(q, nx, ny)| q != r && nx * run.nx[j] + ny * run.ny[j] < 0.0) {
+                way = -way;
+            }
+            last = Some((r, run.nx[j], run.ny[j]));
+            if (x - at.0).hypot(y - at.1) > radius_m * k {
+                continue;
+            }
+            let open = zoom >= 15.0 && laid.opens_at(r as usize, j) <= zoom;
+            let lines: Vec<u32> = if open {
+                laid.looks[r as usize].groups_at(j).iter().map(|g| g.real_line).collect()
+            } else {
+                z.orders[r as usize].lines_at(j).iter().map(|l| l % STRAND_STRIDE).collect()
+            };
+            let Some(me) = lines.iter().position(|&l| l == ch.real_line) else { continue };
+            let mut now: BTreeMap<u32, f64> = BTreeMap::new();
+            for (i, &l) in lines.iter().enumerate().filter(|x| *x.1 != ch.real_line) {
+                let side = if i > me { way } else { -way };
+                now.entry(l).and_modify(|v| *v = if *v == side { side } else { 0.0 }).or_insert(side);
+            }
+            for (&l, &side) in &now {
+                if was.get(&l).is_some_and(|&w| w * side < 0.0) {
+                    out.push((ch.real_line.min(l), ch.real_line.max(l), x, y));
+                }
+            }
+            was.extend(now);
+        }
+    }
+    out
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+#[ignore]
+fn places_nyc_woodside_is_one_bundle_until_it_opens() {
+    let path = std::env::var("T6179_SAVE")
+        .unwrap_or_else(|_| format!("{}/../T-007-real-nyc.save", env!("CARGO_MANIFEST_DIR")));
+    let api = load_on_map_plane(&path);
+    let laid = lay_out(&api.line_polylines());
+    let at = api.from_lonlat(-73.9012, 40.745);
+    let at = (at[0], at[1]);
+    for z in &laid.zooms {
+        let turns: usize = z.orders.iter().map(|o| o.side_changes).sum();
+        let pairs: usize = z.orders.iter().map(|o| o.pairs).sum();
+        println!("z{}: bundles={} pairs={pairs} side changes={turns}", z.zoom, z.res.runs.len());
+    }
+
+    // The bundle with the most lines at the station.
+    let z = &laid.zooms[0];
+    let k = crate::track::frame::merc_k(at.1);
+    let (r, j) = z
+        .res
+        .runs
+        .iter()
+        .enumerate()
+        .flat_map(|(r, run)| (0..run.s_m.len()).map(move |j| (r, j)))
+        .filter(|&(r, j)| (z.res.runs[r].x[j] - at.0).hypot(z.res.runs[r].y[j] - at.1) < 100.0 * k)
+        .max_by_key(|&(r, j)| (z.orders[r].lines_at(j).len(), usize::MAX - r, usize::MAX - j))
+        .expect("a bundle at Woodside");
+    let opens = laid.opens_at(r, j);
+    println!("Woodside: bundle {r}, {} lines, opens at {opens:.2}", z.orders[r].lines_at(j).len());
+    assert_eq!(z.orders[r].lines_at(j).len(), 17, "Woodside's lines are one bundle");
+    assert!(opens > 16.0 && opens < 17.0, "closed at 16 and open at 17, opens at {opens:.2}");
+    for zoom in [14.0, 15.0, 16.0] {
+        let v = side_changes_near(&laid, zoom, at, 1000.0);
+        assert!(v.is_empty(), "z{zoom}: lines cross within 1 km of Woodside: {v:?}");
+    }
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+#[ignore]
+fn places_warsaw_lone_line_stays_out_of_bundles() {
+    let path = std::env::var("T6179_SAVE").expect("pass the Warsaw day-382 save with --save");
+    let api = load_on_map_plane(&path);
+    let laid = lay_out(&api.line_polylines());
+    let at = api.from_lonlat(20.9604, 52.2193);
+    let k = crate::track::frame::merc_k(at[1]);
+    let z = &laid.zooms[0];
+
+    // Line 4 is the green one, alone on its track where it crosses al. Prymasa.
+    let mut near = 0usize;
+    for (c, ch) in laid.tracks.chains.iter().enumerate().filter(|(_, ch)| ch.real_line == 4) {
+        ch.for_each_sample(10.0, false, |s, x, y, _, _| {
+            if (x - at[0]).hypot(y - at[1]) < 60.0 * k {
+                near += 1;
+                assert!(!z.res.owners.is_owned(c, s), "the lone green line is in a bundle {s:.0} m along");
+            }
+        });
+    }
+    assert!(near > 0, "line 4 passes Zachodnia");
+
+    let mut zooms: Vec<f64> = laid.opens.iter().flatten().map(|p| p.opens).collect();
+    zooms.sort_by(f64::total_cmp);
+    println!("Warsaw opening zooms, {} pieces (the design note has 15.5-16.3):", zooms.len());
+    for share in [0, 10, 25, 50, 75, 90, 100] {
+        println!("  {share}%: {:.2}", zooms[(zooms.len() - 1) * share / 100]);
+    }
 }

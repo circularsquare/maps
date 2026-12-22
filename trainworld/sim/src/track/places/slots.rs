@@ -1,0 +1,421 @@
+//! Where a bundle's lines are drawn at a zoom, in its two looks, and the zoom it goes from one to the
+//! other (`g.mjs` `draw`, `inLook`, `spread`, `bareZoom` and `pieces`).
+//!
+//! Bundled: side by side in the bundle's order round its smoothed middle. On their own tracks: each line
+//! on its track, pushed only as far as its neighbours need. Offsets are along the bundle's normal.
+
+use crate::track::frame::merc_k;
+
+use super::bundle::{smooth_weighted, BundleResult, Run};
+use super::near::Tracks;
+use super::order::{middles_px, place_len_m, BundleOrder};
+use super::{
+    px_per_unit, CENTRE_M, CENTRE_PX, OPEN_COMPARE_ZOOM, OPEN_FIRST_ZOOM, OPEN_LAST_ZOOM, OPEN_LINK_PX,
+    OPEN_SHARE, OWN_SAME_M, SAME_TRACK_M, SIDE_RAMP_PX,
+};
+
+/// Offset of slot `i` of `n` from the bundle's middle (px).
+#[inline]
+pub fn slot_px(i: usize, n: usize, slot_w_px: f64) -> f64 {
+    (i as f64 + 0.5 - 0.5 * n as f64) * slot_w_px
+}
+
+/// The bundled look's middle at each place (px off the spine, at `px_u` px per plane unit), for a layout made at `layout_px_u`.
+pub fn bundled_middles(run: &Run, order: &BundleOrder, layout_px_u: f64, px_u: f64) -> Vec<f64> {
+    let k = px_u / layout_px_u;
+    let r_m = CENTRE_M.max(CENTRE_PX / run.per_m(px_u));
+    let raw: Vec<f64> = middles_px(run).into_iter().map(|d| d * k).collect();
+    let mut out = Vec::with_capacity(raw.len());
+    for (a, b, _) in order.stretches(raw.len()) {
+        out.extend(smooth_weighted(&raw[a..b], &run.s_m[a..b], r_m));
+    }
+    out
+}
+
+/// A line's track at one place of a bundle, or two of its tracks nearer than `OWN_SAME_M`.
+#[derive(Clone, Copy, Debug)]
+pub struct OwnGroup {
+    pub chain: u32,
+    pub real_line: u32,
+    /// Offset of the track (plane units).
+    pub d: f64,
+    /// Ground metres to the nearest place where this one and the next in the order change sides.
+    pub turn_m: f64,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct OwnTrack {
+    pub chain: u32,
+    /// Index in the place's groups.
+    pub group: u32,
+    pub d: f64,
+}
+
+/// The order of a bundle's tracks zoomed in: as they lie, and on a shared track by where each comes from
+/// or goes to, else as in the bundle.
+#[derive(Clone, Debug, Default)]
+pub struct OwnLook {
+    groups: Vec<OwnGroup>,
+    group_from: Vec<usize>,
+    tracks: Vec<OwnTrack>,
+    track_from: Vec<usize>,
+}
+
+impl OwnLook {
+    /// Groups at place `j`, from the lowest offset to the highest.
+    pub fn groups_at(&self, j: usize) -> &[OwnGroup] {
+        &self.groups[self.group_from[j]..self.group_from[j + 1]]
+    }
+
+    pub fn tracks_at(&self, j: usize) -> &[OwnTrack] {
+        &self.tracks[self.track_from[j]..self.track_from[j + 1]]
+    }
+
+    /// Where each group at place `j` is drawn (px off the spine), at `px_u` px per plane unit.
+    pub fn places_px(&self, j: usize, per_m: f64, px_u: f64, slot_w_px: f64, out: &mut Vec<f64>) {
+        let v = self.groups_at(j);
+        out.clear();
+        out.extend(v.iter().map(|g| g.d * px_u));
+        side_by_side(out, |i| {
+            if v[i].real_line == v[i + 1].real_line {
+                0.0
+            } else {
+                slot_w_px * (v[i].turn_m * per_m / SIDE_RAMP_PX).min(1.0)
+            }
+        });
+    }
+}
+
+/// Move `d` the least in total so that each stays at least `gap(i)` below the next, in this order.
+fn side_by_side(d: &mut [f64], gap: impl Fn(usize) -> f64) {
+    // Take the gaps out, and what is left to do is to pool the ones out of order.
+    let mut pools: Vec<(f64, usize)> = Vec::with_capacity(d.len());
+    let mut at = 0.0;
+    for i in 0..d.len() {
+        if i > 0 {
+            at += gap(i - 1);
+        }
+        let mut c = (d[i] - at, 1usize);
+        while let Some(&(s, n)) = pools.last() {
+            if s / (n as f64) < c.0 / c.1 as f64 {
+                break;
+            }
+            c = (c.0 + s, c.1 + n);
+            pools.pop();
+        }
+        pools.push(c);
+    }
+    let mut i = 0;
+    at = 0.0;
+    for (s, n) in pools {
+        for _ in 0..n {
+            if i > 0 {
+                at += gap(i - 1);
+            }
+            d[i] = s / n as f64 + at;
+            i += 1;
+        }
+    }
+}
+
+/// Two tracks' sides along a bundle: `(place, side, whether they change sides there)`, side 1 where the
+/// second lies higher. A stretch together ends where either leaves.
+struct PairSides {
+    lines: [u32; 2],
+    last: usize,
+    side: i8,
+    /// First place of the stretch on one track not settled yet.
+    open: Option<usize>,
+    sides: Vec<(usize, i8, bool)>,
+    /// Sides asked for so far, in place order.
+    read: usize,
+}
+
+impl PairSides {
+    /// Settle the places on one track up to `self.last`; `next` is the side after them, 0 for none.
+    fn close(&mut self, next: i8, run: &Run, order: &BundleOrder) {
+        let Some(from) = self.open.take() else { return };
+        let to = self.last;
+        if self.side == 0 {
+            let side = if next != 0 {
+                next
+            } else {
+                let v = order.lines_at((from + to) / 2);
+                let rank = |l: u32| v.iter().position(|&x| x == l);
+                match (rank(self.lines[0]), rank(self.lines[1])) {
+                    (Some(a), Some(b)) if b < a => -1,
+                    _ => 1,
+                }
+            };
+            self.sides.push((from, side, false));
+            self.side = side;
+        } else if next != 0 && next != self.side {
+            let mid = 0.5 * (run.s_m[from] + run.s_m[to]);
+            let j = from + run.s_m[from..=to].partition_point(|&s| s < mid);
+            self.sides.push((j, next, true));
+            self.side = next;
+        }
+    }
+
+    fn side_at(&mut self, j: usize) -> i8 {
+        while self.read + 1 < self.sides.len() && self.sides[self.read + 1].0 <= j {
+            self.read += 1;
+        }
+        self.sides[self.read].1
+    }
+}
+
+/// The zoomed-in order of the bundles `list`, one look each. `orders` goes with `list`.
+pub fn own_looks(tracks: &Tracks, bundles: &BundleResult, list: &[usize], orders: &[BundleOrder]) -> Vec<OwnLook> {
+    list.iter().zip(orders).map(|(&r, o)| own_look(tracks, &bundles.runs[r], o)).collect()
+}
+
+fn own_look(tracks: &Tracks, run: &Run, order: &BundleOrder) -> OwnLook {
+    let n = run.s_m.len();
+    let mut look = OwnLook { group_from: vec![0], track_from: vec![0], ..Default::default() };
+    for (j, hits) in run.hits.iter().enumerate() {
+        let from = look.groups.len();
+        let same = OWN_SAME_M * merc_k(run.y[j]);
+        for q in hits {
+            let real_line = tracks.chains[q.chain as usize].real_line;
+            let at = look.groups[from..]
+                .iter()
+                .position(|g| g.real_line == real_line && (g.chain == q.chain || (g.d - q.d).abs() < same))
+                .unwrap_or_else(|| {
+                    look.groups.push(OwnGroup { chain: q.chain, real_line, d: q.d, turn_m: f64::INFINITY });
+                    look.groups.len() - 1 - from
+                });
+            look.tracks.push(OwnTrack { chain: q.chain, group: at as u32, d: q.d });
+        }
+        look.group_from.push(look.groups.len());
+        look.track_from.push(look.tracks.len());
+    }
+
+    let mut chains: Vec<u32> = look.groups.iter().map(|g| g.chain).collect();
+    chains.sort_unstable();
+    chains.dedup();
+    let local: Vec<usize> = look.groups.iter().map(|g| chains.binary_search(&g.chain).unwrap()).collect();
+    let mut pair_of = vec![u32::MAX; chains.len() * chains.len()];
+    let mut pairs: Vec<PairSides> = Vec::new();
+
+    for j in 0..n {
+        let at = look.group_from[j]..look.group_from[j + 1];
+        let same = SAME_TRACK_M * merc_k(run.y[j]);
+        for i in at.clone() {
+            for k in at.clone() {
+                let (a, b) = (local[i], local[k]);
+                if a >= b {
+                    continue;
+                }
+                let id = &mut pair_of[a * chains.len() + b];
+                if *id == u32::MAX {
+                    *id = pairs.len() as u32;
+                    let lines = [chains[a], chains[b]].map(|c| tracks.chains[c as usize].line);
+                    pairs.push(PairSides { lines, last: j, side: 0, open: None, sides: Vec::new(), read: 0 });
+                }
+                let p = &mut pairs[*id as usize];
+                if p.last + 1 < j {
+                    p.close(0, run, order);
+                    p.side = 0;
+                }
+                let d = look.groups[k].d - look.groups[i].d;
+                if d.abs() > same {
+                    let side = if d > 0.0 { 1 } else { -1 };
+                    p.close(side, run, order);
+                    if p.side != side {
+                        p.sides.push((j, side, p.side != 0));
+                        p.side = side;
+                    }
+                } else if p.open.is_none() {
+                    p.open = Some(j);
+                }
+                p.last = j;
+            }
+        }
+    }
+    let mut turned = vec![false; n];
+    for p in &mut pairs {
+        p.close(0, run, order);
+        for &(j, _, _) in &p.sides {
+            turned[j] = true;
+        }
+    }
+
+    // Sort each place's groups by those sides. The order holds until a pair turns or a track comes or goes.
+    let mut ranked: Vec<usize> = Vec::new();
+    let mut was: Vec<usize> = Vec::new();
+    let mut new_at: Vec<u32> = Vec::new();
+    let mut wins: Vec<usize> = Vec::new();
+    for j in 0..n {
+        let at = look.group_from[j]..look.group_from[j + 1];
+        let here = &local[at.clone()];
+        if turned[j] || was != here {
+            wins.clear();
+            wins.resize(here.len(), 0);
+            for i in 0..here.len() {
+                for k in 0..here.len() {
+                    if here[i] < here[k] {
+                        let p = &mut pairs[pair_of[here[i] * chains.len() + here[k]] as usize];
+                        wins[if p.side_at(j) > 0 { k } else { i }] += 1;
+                    }
+                }
+            }
+            let g = &look.groups[at.clone()];
+            ranked.clear();
+            ranked.extend(0..here.len());
+            ranked.sort_by(|&p, &q| wins[p].cmp(&wins[q]).then_with(|| g[p].d.total_cmp(&g[q].d)));
+            was.clear();
+            was.extend_from_slice(here);
+        }
+
+        let mut sorted: Vec<OwnGroup> = ranked.iter().map(|&i| look.groups[at.start + i]).collect();
+        for i in 0..ranked.len().saturating_sub(1) {
+            let (a, b) = (here[ranked[i]], here[ranked[i + 1]]);
+            let p = &pairs[pair_of[a.min(b) * chains.len() + a.max(b)] as usize];
+            sorted[i].turn_m = p
+                .sides
+                .iter()
+                .filter(|x| x.2)
+                .map(|x| (run.s_m[j] - 0.5 * (run.s_m[x.0 - 1] + run.s_m[x.0])).abs())
+                .fold(f64::INFINITY, f64::min);
+        }
+        new_at.clear();
+        new_at.resize(ranked.len(), 0);
+        for (to, &i) in ranked.iter().enumerate() {
+            new_at[i] = to as u32;
+        }
+        look.groups[at].copy_from_slice(&sorted);
+        for t in &mut look.tracks[look.track_from[j]..look.track_from[j + 1]] {
+            t.group = new_at[t.group as usize];
+        }
+    }
+    look
+}
+
+/// A part of a bundle that goes from the bundled look to the lines' own tracks as one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Piece {
+    pub from: usize,
+    /// The zoom it opens at.
+    pub opens: f64,
+}
+
+/// The zoom each piece of the bundles `list` opens at, by bundle. `orders` and `looks` go with `list`;
+/// `layout_zoom` is 15, since a slot has one width from there in.
+pub fn opening_zooms(
+    tracks: &Tracks,
+    bundles: &BundleResult,
+    list: &[usize],
+    orders: &[BundleOrder],
+    looks: &[OwnLook],
+    layout_zoom: f64,
+    slot_w_px: f64,
+) -> Vec<Vec<Piece>> {
+    let layout_px_u = px_per_unit(layout_zoom);
+    let px_u = px_per_unit(OPEN_COMPARE_ZOOM);
+    let mut index = vec![usize::MAX; bundles.runs.len()];
+    let mut member = vec![false; tracks.chains.len()];
+
+    // By bundle and place: whether the two looks agree there within one slot, and which part it is in.
+    let mut calm: Vec<Vec<bool>> = Vec::with_capacity(list.len());
+    let mut part: Vec<Vec<usize>> = Vec::with_capacity(list.len());
+    let mut starts: Vec<(usize, usize)> = Vec::new();
+    // By part: each place's zoom and the metres it stands for.
+    let mut bare: Vec<Vec<(f64, f64)>> = Vec::new();
+    let mut own: Vec<f64> = Vec::new();
+
+    for (at, ((&r, order), look)) in list.iter().zip(orders).zip(looks).enumerate() {
+        index[r] = at;
+        let run = &bundles.runs[r];
+        let n = run.s_m.len();
+        let per_m = run.per_m(px_u);
+        let middle = bundled_middles(run, order, layout_px_u, px_u);
+        let len_m = place_len_m(&run.s_m);
+        let mut calm_r: Vec<bool> = Vec::with_capacity(n);
+        let mut part_r: Vec<usize> = Vec::with_capacity(n);
+        for (a, b, lines) in order.stretches(n) {
+            for j in a..b {
+                look.places_px(j, per_m, px_u, slot_w_px, &mut own);
+                // How far the two looks lie apart, and the furthest a track lies off the bundle's middle.
+                let (mut off, mut out) = (0.0f64, 0.0f64);
+                for t in look.tracks_at(j) {
+                    let line = tracks.chains[t.chain as usize].line;
+                    let slot = lines.iter().position(|&l| l == line).expect("a track's line is in the order");
+                    off = off.max((own[t.group as usize] - middle[j] - slot_px(slot, lines.len(), slot_w_px)).abs());
+                    out = out.max((t.d * px_u - middle[j]).abs());
+                }
+                let is_calm = off < slot_w_px;
+                if j == 0 || (is_calm && !calm_r[j - 1]) {
+                    starts.push((at, j));
+                    bare.push(Vec::new());
+                }
+                calm_r.push(is_calm);
+                part_r.push(bare.len() - 1);
+                // The bundle keeps its width as the map grows, so a track is at its edge at one zoom.
+                let half_px = 0.5 * slot_w_px * lines.len() as f64;
+                let zoom = if out > 0.0 { OPEN_COMPARE_ZOOM + (half_px / out).log2() } else { f64::INFINITY };
+                bare.last_mut().unwrap().push((zoom, len_m[j]));
+            }
+        }
+        calm.push(calm_r);
+        part.push(part_r);
+        for t in &look.tracks {
+            member[t.chain as usize] = true;
+        }
+    }
+
+    // Parts of two bundles that a track runs straight on between open together.
+    let mut up: Vec<usize> = (0..bare.len()).collect();
+    fn root(up: &mut [usize], mut a: usize) -> usize {
+        while up[a] != a {
+            up[a] = up[up[a]];
+            a = up[a];
+        }
+        a
+    }
+    let owners = &bundles.owners;
+    for ch in (0..tracks.chains.len()).filter(|&ch| member[ch]) {
+        let mut last: Option<(usize, usize)> = None;
+        for slot in owners.base[ch]..owners.base[ch] + owners.len[ch] {
+            if owners.owner[slot] < 0 {
+                continue;
+            }
+            let r = owners.owner[slot] as usize;
+            if let Some((o, was)) = last {
+                if o != r && index[o] != usize::MAX && index[r] != usize::MAX {
+                    let gap_m = (slot - was - 1) as f64 * owners.step_m;
+                    let ends = [(o, was), (r, slot)].map(|(q, s)| (index[q], bundles.runs[q].place_near(owners.own_s[s])));
+                    if gap_m * bundles.runs[o].per_m(layout_px_u) < OPEN_LINK_PX && ends.iter().all(|&(q, j)| !calm[q][j]) {
+                        let [a, b] = ends.map(|(q, j)| root(&mut up, part[q][j]));
+                        up[a] = b;
+                    }
+                }
+            }
+            last = Some((r, slot));
+        }
+    }
+
+    let mut joined: Vec<Vec<(f64, f64)>> = vec![Vec::new(); bare.len()];
+    for (p, v) in bare.iter().enumerate() {
+        joined[root(&mut up, p)].extend_from_slice(v);
+    }
+    let opens: Vec<f64> = joined
+        .iter_mut()
+        .map(|v| {
+            v.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+            let share = OPEN_SHARE * v.iter().map(|x| x.1).sum::<f64>();
+            let mut m = 0.0;
+            let zoom = v.iter().find(|x| {
+                m += x.1;
+                m >= share
+            });
+            zoom.map_or(OPEN_LAST_ZOOM, |x| x.0.clamp(OPEN_FIRST_ZOOM, OPEN_LAST_ZOOM))
+        })
+        .collect();
+
+    let mut out: Vec<Vec<Piece>> = vec![Vec::new(); list.len()];
+    for (p, &(at, from)) in starts.iter().enumerate() {
+        out[at].push(Piece { from, opens: opens[root(&mut up, p)] });
+    }
+    out
+}

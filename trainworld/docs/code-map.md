@@ -66,6 +66,8 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `passing.rs`: passing tracks as real track (sides, cuts, platforms, old-save conversion)
 - `perdir.rs`: per-direction stops (one-track/one-way)
 - `places/mod.rs`, `places/near.rs`, `places/bundle.rs`: redraw 1a line tracks, segment-level grid search, `wander` and `strands`
+- `places/order.rs`: redraw 1b, the one order of the lines in each bundle: each pair's side per shared stretch, and the places it changes
+- `places/slots.rs`: redraw 1b, where a bundle's lines are drawn at a zoom, side by side or on their own tracks, and the zoom each piece of it opens at
 - `platgoal.rs`: platform places, picks and the cycle router's platform lean
 - `profile.rs`: run-time speed profiles along paths
 - `related.rs`: lines beside or crossing a line
@@ -94,7 +96,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `boarding.rs`: boarding, arrivals, transfers, holidays
 - `bridges.rs`: bridge and ramp shaping
 - `buildings.rs`: station building edits
-- `bundles.rs`: redraw 1a timing/count export (`bundle_probe`)
+- `bundles.rs`: redraw 1a and 1b timing/count export (`bundle_probe`)
 - `bus.rs`: bus line exports
 - `copy.rs`: copy/paste network clips
 - `crossings.rs`: grade crossing and junction queries
