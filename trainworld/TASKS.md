@@ -689,7 +689,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: While a save loads, several steps can move a running line onto quicker blueprint track, so it stops until Construct. T-7422 stops the turnback repairs doing it, except for a line whose way back isn't stored or was just cleared. reroute_against_ways, reroute_off_passing_sides and two calls in world/load.rs still can. All by reading.
   - Goal: A line that ran when it was saved still runs after loading, whatever blueprint track lies beside it
   - Other: Shape: note once, before any repair, which lines ran (load already has running_before_repairs) and let every load step route those over built track only; plan_view then asks nothing again. Cases: artifacts/trainworld/review/t7422-T-7422-final-20261222050003457047-neon.md. Check with all 40 held saves. Needs a short plan.
-- T-7432 [P2] {L:track-rework} Trains use both tracks after a single is doubled
+- T-7432 [P2] {L:track-rework} Trains use both tracks after a single is doubled (taking, 2026-12-22, agent t7432)
   - Context: Discord 12-20: after adding a second track beside a running single track, trains keep running both ways on the old one until a stop is toggled. The old track stays two-way, and a new route is only taken when it is 1 s faster. Many players widen a first line this way. Needs a plan, after T-7404.
   - Goal: Constructing a second track beside a running single line moves the line onto both
   - Other: notes/discord-triage-2026-12-22.md item 5
