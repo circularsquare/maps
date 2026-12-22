@@ -90,16 +90,30 @@ const body = /vec4 bandEnd\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
 assert(body?.includes("texelFetch"), "missing stroke bend lookup");
 const shaderEnd = new Function("env", "with (env) {\n" + body!
   .replace(/\b(int|float|vec2|vec3|vec4) (?=\w+ =)/g, "let ")
-  .replace(/base\.w \/ (\d+)/, "Math.trunc(base.w / $1)") + "\n}") as (env: object) => { x: number; y: number; z: number; w: number };
+  .replace(/counts \/ (\d+)/, "Math.trunc(counts / $1)") + "\n}") as (env: object) => { x: number; y: number; z: number; w: number };
+// The words as the GPU hands them over (normalized 16-bit in 32-bit floats), through the shader's own decoder.
+const wordExpr = /vec4 bandWords\(vec4 v\) \{ return ([^;]+); \}/.exec(STROKE_VS)?.[1], startExpr = /int bandStart\(vec4 ref\) \{ return ([^;]+); \}/.exec(STROKE_VS)?.[1];
+assert(wordExpr && startExpr && !/\bin ivec/.test(STROKE_VS), "STROKE_VS reads band words through one decoder and declares no signed integer attribute");
+const shaderWord = new Function("v", "round", `return ${wordExpr};`) as (v: number, round: typeof Math.round) => number;
+const shaderStart = new Function("ref", "int", `return ${startExpr};`) as (ref: { x: number; y: number }, int: typeof Math.trunc) => number;
+const block = (b: Int16Array, i: number) => {
+  const word = (k: number) => shaderWord(Math.fround(Math.max(b[i + k] / 32767, -1)), Math.round);
+  return { x: word(0), y: word(1), z: word(2), w: word(3) };
+};
 function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: number) {
-  const block = (i: number) => ({ x: b[i], y: b[i + 1], z: b[i + 2], w: b[i + 3] });
-  const start = side * BAND_END;
+  const base = block(b, side * BAND_END), ref = block(b, side * BAND_END + 4);
   return shaderEnd({
-    base: block(start), ref: block(start + 4), pitch, widthRamp, u_stroke_bends: bends, float: Number,
+    base, ramp: { x: ref.z, y: ref.w }, start: shaderStart(ref, Math.trunc), pitch, widthRamp, u_stroke_bends: bends, int: Math.trunc,
     abs: Math.abs, vec4: (x: number, y: number, z: number, w: number) => ({ x, y, z, w }),
     ivec2: (x: number, y: number) => x + Math.trunc(y) * BEND_ROW,
     texelFetch: (table: Float32Array, i: number) => ({ rgb: { x: table[i * BEND_FLOATS], y: table[i * BEND_FLOATS + 1], z: table[i * BEND_FLOATS + 2] } }),
   });
+}
+for (const start of [0, 1, 0x7fff, 0x8000, 0x8001, 0xffff, 0x10000, 0x1ffff, 2 ** 30 - 1]) for (const side of [0, 1]) {
+  const b = newBand(1), o = side * BAND_END;
+  writePlace(b, 0, side, start);
+  assert(placeRow(b, 0, side) === start && shaderStart(block(b, o + 4), Math.trunc) === start && block(b, o).w === -1, `CPU and shader read start ${start} alike`);
+  assert(b[o + 4] >= 0 && b[o + 5] >= 0, `start ${start} has a negative word`);
 }
 {
   assert(KNOT === 9 && BAND_STRIDE === 22, "pool counts and rail offsets fit in knots and both band ends");
@@ -112,7 +126,7 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
     [{ weight: 1, bends: [{ at: -8, delta: 2, count: 4 }, { at: 14, delta: -1, count: 2 }, { at: 18, delta: 0.5, count: 1 }] }],
     Array.from({ length: 4 }, () => ({ weight: 0.25, bends: Array.from({ length: 31 }, (_, i) => ({ at: i + 11, delta: 1, count: 2 })) })),
   ]);
-  // The first contact has a nonzero high word and a negative low word. Its neighbour starts on the next row.
+  // The first contact has a nonzero high word and a full low word. Its neighbour starts on the next row.
   const table = new Array<number>(BEND_FLOATS * 0x1ffff).fill(0);
   const write = bendWriter(table, { profile, first: 3, count: 4, base: 0 });
   const bands = newBand(3);
@@ -275,7 +289,7 @@ const shaderShift = new Function("bandOn", "slotPx", "midPx", "lineW", "pairEdge
   bandOn: number, slotPx: number, midPx: number, lineW: number, pairEdgePx: number, capScale: number, doubleMidPx: number, growth: number, loneW: number, count: number, member: typeof ribbonMember,
   abs: typeof Math.abs, sign: typeof Math.sign, spread: typeof lineSpreadPx,
 ) => number;
-assert(STROKE_VS.includes("shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap, railOff * 16.0 * u_band_m, shiftGrowth, c.loneW, n);"),
+assert(STROKE_VS.includes("shift += lineShiftPx(bandOn, u_width.x * (tBand ? tShift : slot), band.y * u_band_m, u_width.x, tBand ? 0.0 : pairEdge, tBand ? 1.0 : bandCap, railOff * 16.0 * u_band_m, shiftGrowth, loneW, n);"),
   "STROKE_VS must call lineShiftPx verbatim");
 assert(oneWayMarksSrc.includes("loneW, a_more.w))") && oneWayMarksSrc.includes("nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0, a_along * u_band_m, lineGrowth("),
   "oneWayMarks chevron shader must call lineShiftPx verbatim");
@@ -344,9 +358,9 @@ for (const offs of bundles) {
 // each line's colour fills its slot less the casing's pixel (BAND_GAP_PX) whatever its track (tram, rail, high speed):
 // no bare track down the middle of thin tram bands, no high-speed band over its neighbours. Read from STROKE_VS's own
 // `lineK`, the kind it passes `bandWidth`.
-const kFrom = STROKE_VS.indexOf("  bool trafficLine"), kTo = STROKE_VS.indexOf("\n", STROKE_VS.indexOf("  float lineK ="));
+const kFrom = STROKE_VS.indexOf("  trafficLine ="), kTo = STROKE_VS.indexOf("\n", STROKE_VS.indexOf("  lineK ="));
 assert(kFrom > 0 && kTo > kFrom && STROKE_VS.includes("bandWidth(lineK, bandOut)"), "STROKE_VS no longer sizes a line's band by lineK");
-const lineKOf = new Function("env", `with (env) {\n${STROKE_VS.slice(kFrom, kTo).replace(/^\s*(bool|float)\s+/gm, "let ")}\nreturn lineK;\n}`) as (env: object) => number;
+const lineKOf = new Function("env", `with (env) {\nlet trafficLine, builtLine, tk, lineK;\n${STROKE_VS.slice(kFrom, kTo).replace(/^\s*(bool|float)\s+/gm, "let ")}\nreturn lineK;\n}`) as (env: object) => number;
 for (const [tram, hsr] of [[false, false], [true, false], [false, true]]) {
   // (no `lfd` here: a built line's scale never reads its piece's track count, T-6066)
   const env = (traffic: number) => ({ mix: (a: number, b: number, t: number) => a + (b - a) * t, u_kind: 1, u_band_traffic: traffic, tram, hsr, turnback: false, bpShape: false, bpLine: false, u_lanes: { z: 0 }, u_hsr: { x: HSR_WIDTH[0][1] } });

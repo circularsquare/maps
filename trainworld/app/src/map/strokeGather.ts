@@ -7,16 +7,14 @@ import { BAND_ATTRS, BAND_STRIDE } from "./bandConstants";
 
 export function bindBands(gl: WebGL2RenderingContext, buf: WebGLBuffer, loc: (name: string) => number, start?: number) {
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  BAND_ATTRS.forEach(({ name, offset, normalized, size }) => {
+  BAND_ATTRS.forEach(({ name, offset, size }) => {
     const l = loc(name);
     if (l < 0) return;
     if (start === undefined) {
       gl.enableVertexAttribArray(l);
       gl.vertexAttribDivisor(l, 1);
     }
-    const bytes = ((start ?? 0) * BAND_STRIDE + offset) * 2;
-    if (normalized) gl.vertexAttribPointer(l, size!, gl.SHORT, true, BAND_STRIDE * 2, bytes);
-    else gl.vertexAttribIPointer(l, 4, gl.SHORT, BAND_STRIDE * 2, bytes);
+    gl.vertexAttribPointer(l, size, gl.SHORT, true, BAND_STRIDE * 2, ((start ?? 0) * BAND_STRIDE + offset) * 2);
   });
 }
 

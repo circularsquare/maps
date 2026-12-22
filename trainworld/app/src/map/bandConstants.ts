@@ -78,11 +78,12 @@ export const COUNT_RANGE = SCALE / COUNT_SCALE;
 /** Rail offset range stored per segment end in `a_rail_off` (Int16 normalized: ~0.5 mm steps; island doubles reach ~13 m). */
 export const RAIL_OFF_RANGE_M = 16;
 export const BAND_STRIDE = RAIL_OFF + 2;
+/** All read as normalized floats: some Android phones likely misread signed 16-bit integer attributes (notes/T-7408.md). */
 export const BAND_ATTRS = [
-  { name: "a_start", offset: 0 }, { name: "a_start_ref", offset: 4 },
-  { name: "a_end", offset: END }, { name: "a_end_ref", offset: END + 4 },
-  { name: "a_across", offset: AXES, normalized: true, size: 4 },
-  { name: "a_rail_off", offset: RAIL_OFF, normalized: true, size: 2 },
+  { name: "a_start", offset: 0, size: 4 }, { name: "a_start_ref", offset: 4, size: 4 },
+  { name: "a_end", offset: END, size: 4 }, { name: "a_end_ref", offset: END + 4, size: 4 },
+  { name: "a_across", offset: AXES, size: 4 },
+  { name: "a_rail_off", offset: RAIL_OFF, size: 2 },
 ];
 
 const STEP = Math.PI / SCALE, MIN_NORMAL = 0.05;
@@ -156,10 +157,12 @@ export const FIXED_PITCH = 0;
 export const BAND_UNIT = BAND_RANGE / SCALE, BAND_M_UNIT = BAND_M_RANGE / SCALE;
 export const newBand = (count: number) => new Int16Array(count * BAND_STRIDE);
 export const bandCount = (b: Int16Array) => b.length / BAND_STRIDE;
-const startOf = (b: Int16Array, o: number) => ((b[o + 5] << 16) | (b[o + 4] & 0xffff)) >>> 0;
+// 15 bits a word, never negative: a normalized -32768 reads the same as -32767.
+const WORD = SCALE + 1;
+const startOf = (b: Int16Array, o: number) => b[o + 4] + b[o + 5] * WORD;
 function setStart(b: Int16Array, o: number, start: number) {
-  b[o + 4] = start;
-  b[o + 5] = start >>> 16;
+  b[o + 4] = start % WORD;
+  b[o + 5] = Math.floor(start / WORD);
 }
 
 // Negative bend count reserves the same reference words for a place row.
@@ -316,9 +319,11 @@ export function writeTrackTangent(b: Int16Array, segment: number, side: 0 | 1, x
 }
 
 export const TRACK_TANGENT_GLSL = `
-${BAND_ATTRS.map(({ name, normalized, size = 4 }) => `${normalized ? "in vec" : "in ivec"}${size} ${name};`).join("\n")}
+${BAND_ATTRS.map(({ name, size }) => `in vec${size} ${name};`).join("\n")}
+vec4 bandWords(vec4 v) { return round(v * ${SCALE}.0); }
+int bandStart(vec4 ref) { return int(ref.x) + int(ref.y) * ${WORD}; }
 vec2 trackTangent(float along) {
-  return vec2(along < 0.5 ? a_start.xy : a_end.xy) / ${SCALE}.0;
+  return bandWords(along < 0.5 ? a_start : a_end).xy / ${SCALE}.0;
 }`;
 
 /** One texel per end, relative to the posted stroke arena, shared by train and chevron uploads. */
@@ -344,12 +349,12 @@ float widthRamp(float lowCm, float highCm, float pitch) {
   if (pitch == 0.0) return highCm < 0.0 ? ${LOSS.toFixed(4)} : 0.0;
   return ${LOSS.toFixed(4)} * clamp((pitch * ${CM}.0 - lowCm) / (abs(highCm) - lowCm), 0.0, 1.0);
 }
-vec4 bandEnd(ivec4 base, ivec4 ref, float pitch) {
-  vec4 band = vec4(float(base.x) / ${SCALE}.0 * ${BAND_RANGE}.0, float(base.y) / ${SCALE}.0 * ${BAND_M_RANGE}.0, widthRamp(float(ref.z), float(ref.w), pitch), 0.0);
-  if (pitch == ${FIXED_PITCH}.0 || base.w == 0) return band;
-  int start = (ref.y << 16) | (ref.x & 65535);
-  int a = base.w / ${RADIX}, n = a + base.w % ${RADIX};
-  float t = float(base.z) / ${SCALE}.0;
+vec4 bandEnd(vec4 base, vec2 ramp, int start, float pitch) {
+  vec4 band = vec4(base.x / ${SCALE}.0 * ${BAND_RANGE}.0, base.y / ${SCALE}.0 * ${BAND_M_RANGE}.0, widthRamp(ramp.x, ramp.y, pitch), 0.0);
+  int counts = int(base.w);
+  if (pitch == ${FIXED_PITCH}.0 || counts == 0) return band;
+  int a = counts / ${RADIX}, n = a + counts % ${RADIX};
+  float t = base.z / ${SCALE}.0;
   for (int k = 0; k < n; k++) {
     int i = start + k;
     vec3 bend = ${fetch};
@@ -367,8 +372,7 @@ vec4 bandEnd(ivec4 base, ivec4 ref, float pitch) {
 }
 vec2 curveShift(vec4 part) {
   if (part.y == 0.0 || part.w == 0.0) return vec2(0.0);
-  int start = int(part.x);
-  return part.w * bandEnd(ivec4(0, 0, int(part.z), int(part.y)), ivec4(start & 65535, start >> 16, 0, 0), u_band_pitch).xy;
+  return part.w * bandEnd(vec4(0.0, 0.0, part.z, part.y), vec2(0.0), int(part.x), u_band_pitch).xy;
 }`;
 
 export const BAND_GLSL = `uniform highp sampler2D u_stroke_bends;

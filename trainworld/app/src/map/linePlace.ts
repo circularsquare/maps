@@ -57,9 +57,9 @@ float placeWord(int i) {
 vec3 placeKey(int base, int k) {
   return vec3(placeWord(base + 2*k), placeWord(base + 2*k + 1), placeWord(base + ${widths} + k));
 }
-vec3 placeAt(ivec4 endData, ivec4 ref, float zoom) {
-  if (endData.w >= 0) return vec3(0.0);
-  int base = ((ref.y << 16) | (ref.x & 65535)) * ${PLACE_STRIDE};
+vec3 placeAt(float mark, int row, float zoom) {
+  if (mark >= 0.0) return vec3(0.0);
+  int base = row * ${PLACE_STRIDE};
   float swapZoom = ${keys[0]}.0 + placeWord(base + ${swapAt});
   float lo = ${keys[0]}.0;
   float hi = ${keys[1]}.0;

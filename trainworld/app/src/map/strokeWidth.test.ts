@@ -37,22 +37,20 @@ const endFnMatch = /StrokeEnd strokeEnd\(([^)]+)\)\s*\{([\s\S]*?)\n\}/.exec(STRO
 assert(endFnMatch, "STROKE_VS missing strokeEnd function");
 const endParams = endFnMatch[1].split(",").map((s) => s.trim().split(/\s+/).pop()!).join(", ");
 const endBody = endFnMatch[2].replace(/^\s*(const float|bool|float|int|vec2|vec3|vec4)\s+/gm, "let ");
-const from = STROKE_VS.indexOf("  bool bpLine"), e1At = STROKE_VS.indexOf("  StrokeEnd e1 ="), to = STROKE_VS.indexOf("\n", e1At);
+const from = STROKE_VS.indexOf("  bpLine ="), e1At = STROKE_VS.indexOf("  StrokeEnd e1 ="), to = STROKE_VS.indexOf("\n", e1At);
 assert(from > 0 && e1At > from && to > e1At, "STROKE_VS no longer has the bpLine..e1 slice");
 const body = STROKE_VS.slice(from, to)
-  .replace(/^\s*(const float|bool|float|int|vec2|vec3|vec4|StrokeCtx|StrokeEnd)\s+/gm, "let ")
+  .replace(/^\s*(const float|bool|float|int|vec2|vec3|vec4|StrokeEnd)\s+/gm, "let ")
   .replace(/\{ gl_Position = [^;]*; return; \}/g, "return null;");
+// what main shares with `strokeEnd` at file scope: declared here when the slice sets it, else given by `env`
+const fileScope = /\nbool ([^;]+);\nint ([^;]+);\nfloat ([^;]+);\nstruct StrokeEnd/.exec(STROKE_VS);
+assert(fileScope, "STROKE_VS missing the file-scope values above StrokeEnd");
+const fileNames = fileScope.slice(1).join(", ").split(", ");
+const mainText = STROKE_VS.slice(STROKE_VS.indexOf("void main()"));
+for (const name of fileNames) assert(new RegExp(`\\n  ${name} = `).test(mainText) && !new RegExp(`\\b(bool|int|float) ${name}\\b|, ${name} = `).test(mainText), `main must set the file-scope \`${name}\`, never a local of that name`);
+const sliceSets = fileNames.filter((name) => new RegExp(`\\n  ${name} = `).test("\n" + body));
 const markFrom = STROKE_VS.indexOf("  vec3 rail ="), markTo = STROKE_VS.indexOf("\n  // T-1125:");
 assert(markFrom > to && markTo > markFrom, "STROKE_VS missing stripe/wire block");
-const StrokeCtx = (
-  hsr: boolean, bpLine: boolean, bpTrack: boolean, bpShape: boolean, bareOpen: boolean, trafficLine: boolean, builtLine: boolean,
-  road: boolean, ghost: boolean, shared: boolean, tBand: boolean, casing: boolean, full: boolean, hsrFill: boolean, trafficBand: boolean,
-  lm: number, lfm: number, G: number, t: number, tk: number, lt: number, core: number, wl: number,
-  bandOn: number, wmul: number, muteW: number, extra: number, cas: number, look: number, lane_off: number, loneW: number, growth: number, bandCap: number,
-) => ({
-  hsr, bpLine, bpTrack, bpShape, bareOpen, trafficLine, builtLine, road, ghost, shared, tBand, casing, full, hsrFill, trafficBand,
-  lm, lfm, G, t, tk, lt, core, wl, bandOn, wmul, muteW, extra, cas, look, lane_off, loneW, growth, bandCap,
-});
 const StrokeEnd = (w: number, cw: number, lineWidth: number, pairW: number, pairEdge: number, innerGap: number, midCw: number, faint: number, shift: number) =>
   ({ w, cw, lineWidth, pairW, pairEdge, innerGap, midCw, faint, shift });
 const marksClean = STROKE_VS.slice(markFrom, markTo)
@@ -64,6 +62,7 @@ const marksClean = STROKE_VS.slice(markFrom, markTo)
   .replace(/v_stripe\.w = /g, "v_stripe_w = ");
 type Drawn = { core: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; flags: number; midT: number; bandA: number; shift: number; e0: ReturnType<typeof StrokeEnd>; e1: ReturnType<typeof StrokeEnd> } | null;
 const drawnOf = new Function("env", `with (env) {
+let ${sliceSets.join(", ")};
 function strokeEnd(${endParams}) {
 ${endBody}
 }
@@ -76,8 +75,8 @@ return { core, w: e.w, cw: e.cw, lineWidth: e.lineWidth, lane_off, pairW: e.pair
 }`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 // where a stroke is drawn across, px left of its polyline, by the shader's one line that moves it (bands aside)
-const LANE_SHIFT = "  if (c.lm > 1) shift -= (c.lm == 2 ? 1.0 : -1.0) * lv * c.lane_off;";
-assert(STROKE_VS.includes(LANE_SHIFT), "STROKE_VS no longer moves a lane by `lv * c.lane_off` alone");
+const LANE_SHIFT = "  if (lm > 1) shift -= (lm == 2 ? 1.0 : -1.0) * lv * lane_off;";
+assert(STROKE_VS.includes(LANE_SHIFT), "STROKE_VS no longer moves a lane by `lv * lane_off` alone");
 const acrossOf = (d: NonNullable<Drawn>, mode: number, lane: number) => (mode > 1 ? -(mode === 2 ? 1 : -1) * lane * d.lane_off : 0);
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -91,7 +90,7 @@ const shaderGrowth = new Function("G", "partAt", "clamp", growthBody) as (G: num
 const shaderSpread = new Function("g", "growth", "W", "ribbon", "max", spreadBody) as (g: number, growth: number, W: number, ribbon: number, max: typeof Math.max) => number;
 const glsl = {
   abs: Math.abs, pairExtra, mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidth, gl_VertexID: 0,
-  StrokeCtx, StrokeEnd, lineShiftPx,
+  StrokeEnd, lineShiftPx,
   lineWidthEased: (baseW: number, lt: number, muteW: number, extra: number, t: number, cap: number) => shaderWidthEased(baseW, lt, muteW, extra, t, cap, mix, Math.min),
   lineGrowth: (G: number, partAt: number) => shaderGrowth(G, partAt, clamp),
   lineSpreadPx: (g: number, growth: number, W: number, ribbon: number) => shaderSpread(g, growth, W, ribbon, Math.max),
@@ -105,6 +104,7 @@ const quiet = {
   u_places: false, u_place_zoom: 0, vec3: () => ({ x: 0, y: 0, z: 0 }),
   placeAt: () => ({ z: 0 }), placeBand: (p: { z: number }) => ({ x: 0, y: 0, z: p.z * (1 - BAND_SHARE), w: 0 }),
   u_band: 0, u_band_pitch: 0, a_across: { x: 0, y: 0, z: 0, w: 0 }, a_rail_off: { x: 0, y: 0 }, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ x: 0, w: 0, z: 0 }),
+  bandWords: (v: unknown) => v, bandStart: () => 0,
   a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
   u_paint: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0,
   striped: false, busway: false, road: false, hsr: false,
@@ -195,7 +195,7 @@ type Kind = { name: string; tram?: boolean; hsr?: boolean };
 type Look = { kind: number; width: number; overlay?: boolean; blueprint?: boolean; ghost?: boolean; casing?: number; bp: Bp; tram?: boolean; hsr?: number; rail?: (z: number) => number; oneHsr?: number; layer?: (w: number) => number };
 const kinds: Kind[] = [{ name: "rail" }, { name: "tram", tram: true }, { name: "high speed", hsr: true }];
 const pairBody = /float pairExtra\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
-const LINE_SHIFT_CALL = "shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap, railOff * 16.0 * u_band_m, shiftGrowth, c.loneW, n);";
+const LINE_SHIFT_CALL = "shift += lineShiftPx(bandOn, u_width.x * (tBand ? tShift : slot), band.y * u_band_m, u_width.x, tBand ? 0.0 : pairEdge, tBand ? 1.0 : bandCap, railOff * 16.0 * u_band_m, shiftGrowth, loneW, n);";
 assert(pairBody && STROKE_VS.includes(LINE_SHIFT_CALL), "missing pair edge / lineShiftPx adjustment");
 const shaderPair = new Function("lonePx", "linePx", "gapPx", "n", "max", "abs", pairBody);
 for (let i = 100; i <= 150; i++) for (const k of kinds) {
