@@ -178,9 +178,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. The compiler then refuses a build that forgets one, and ten hand-copied rules get one owner. Neon, about 75 min.
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
   - Other: Plan: notes/T-7343-plan.md
-- T-7397 [P1] {L:edit-speed} {goal:P1} The game stays fast after an hour of play
-  - Context: Her 12-21: 'people seem to be having issue with lag after abt an hour of playing'. Measured: over 75 minutes on a big beta save the page keeps 1 GB more memory and its freezes double. Three places keep old data after each edit, in 0.5.0.5 too: finished trip calculations, the click grids, the attraction and airport marks.
-  - Goal: Frame time, edit time and memory after 75 minutes of play stay close to the first ten
+- T-7397 [P1] {L:edit-speed} {goal:P1} Show the lag after an hour is gone
+  - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
+  - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
 - T-7414 [P1] {L:edit-speed} {after:T-7397} {goal:P1} Beta 0.5.0.6 with the lag and money fixes (taking, 2026-12-21, agent t7414)
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.

@@ -14,7 +14,7 @@ It is cut from 0.5.0.5's own commit (9433eb1f5), not from master: master has hun
 
 | Task | What it does for players | Where it stands |
 |---|---|---|
-| T-7397 | The game stops slowing down over a long session | being built on master (started 20:55), then carried over |
+| T-7397 | The game stops slowing down over a long session | on master (a0009ab22), reviewed; being carried over (T-7414, tree t7414) |
 | T-7407 | Money no longer jumps by billions after an intercity change | on master (77c41b39f); its review says it carries over cleanly, all but changelog/next.json |
 | T-7254's one formula | No long spikes on wide lines when zoomed out (PC report 12-21) | on master; only the formula, if it can be taken alone |
 
