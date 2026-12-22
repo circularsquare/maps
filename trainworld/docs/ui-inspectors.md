@@ -1082,8 +1082,8 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   only the setting; "Rename all stations" changes it and binds or unbinds every station (each keeping the
   name it shows), one undo, which leaves the setting as chosen. The map labels every distinct name a complex's stations show. A line group's name
   typed in its title stays even when it equals its first line's name.
-- **Rename stations** [T-4259, from omi-key's PR 35, `ui/inspector/RenameStops.tsx`]: in a rail line's panel, while its
-  stops are not being edited, an icon button after "Stops" (hover "Rename stations", then how a paste fills the boxes)
+- **Rename stations** [T-4259, from omi-key's PR 35, `ui/inspector/RenameStops.tsx`; T-7402]: in a rail line's panel,
+  an icon button after "Stops" (shown while editing stops too; pressing it there ends stop editing first; hover "Rename stations", then how a paste fills the boxes)
   turns the stops list into a box per station, in the list's order, each filled with the name it shows; a bound station
   stands for its complex, so the bound stations of one complex share a box. The boxes follow the line as it is now and
   keep what was typed by station, so a station deleted meanwhile takes only its own box. A paste of several lines into
