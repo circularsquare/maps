@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::wasm::test_util::{at_node, edge_at, ends, scenes::TEMPLATE_SIDE};
+use crate::track::wasm::test_util::{at_node, edge_at, ends, scenes::{TEMPLATE_ISLAND, TEMPLATE_SIDE}};
 
 impl TrackApi {
     fn blueprint_node_ops(&mut self, e: u32, s: f64, tip: (f64, f64)) -> (u32, Vec<Op>) {
@@ -1289,7 +1289,7 @@ fn t6565_drawn_crossover_on_running_line_owes_nothing() {
     assert_eq!(routes(&t_bp, lid), routes(&t_tw, lid));
     assert_eq!(t_bp.line_summary(lid), t_tw.line_summary(lid));
 
-    // 4. line_plan_info reports 1.0 when only drawn blueprint crossovers (plus their blueprint-node splits) remain.
+    // 4. line_plan_info reports 1.0 when only drawn blueprint crossovers remain.
     let mut c = api();
     c.set_cash(1e9);
     assert_eq!(c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0);
@@ -1315,17 +1315,18 @@ fn t7227_one_drawn_leg_gets_its_x() {
     let (mut twin, _, stops_t) = built_terminal_corridor(4000.0);
     assert_eq!(stops, stops_t);
 
-    // Draw ONE crossover leg at East; on `a` it sits as blueprint nodes on the unsplit host.
+    // Draw ONE crossover leg at East; on `a` it has planned junctions on the whole host.
     add_bp_and_twin_xo(&mut a, &mut twin, e, [1400.0, 1550.0], [0, 1]);
     assert!(!a.owes_trains(), "drawing one crossover leg must not owe train work");
     assert_eq!(a.w.net.edge_recs[e as usize].blueprint_nodes().len(), 2);
 
     // Adding a line lays the second Terminal scissors leg as an X sharing the exact same two nodes.
-    let l = a.new_line_id();
+    let (l, len) = (a.new_line_id(), a.w.net.edge_len[e as usize]);
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
     assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
     a.settle_owed();
     twin.settle_owed();
+    assert_eq!((a.w.net.edge_recs[e as usize].blueprint_nodes().len(), a.w.net.edge_len[e as usize]), (2, len), "the second leg leaves the host whole");
 
     let check_x = |api: &TrackApi, label: &str| {
         let legs = api.w.svc.lines[l as usize].ends[0].alt.expect(label).legs.expect(label);
@@ -1347,6 +1348,126 @@ fn t7227_one_drawn_leg_gets_its_x() {
     }
     assert_eq!(a.cash(), twin.cash());
     assert_eq!(a.line_summary(l), twin.line_summary(l));
+    assert_same_pieces(&a, &twin);
+    legs_on_the_other_pair_share_a_drawn_crossovers_nodes();
+    terminal_bought_over_a_drawn_leg_makes_its_junctions_real();
+    a_load_repair_leaves_a_drawn_leg_planned();
+}
+
+/// Both networks hold the same pieces, by width and length, and no planned junction.
+fn assert_same_pieces(a: &TrackApi, twin: &TrackApi) {
+    let [pa, pt] = [a, twin].map(|api| {
+        let net = &api.w.net;
+        assert!(net.dedges.bp_hosts.is_empty(), "built, every junction is real");
+        let mut v: Vec<(u8, f64)> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).map(|e| (net.edge_tracks[e as usize], net.edge_len[e as usize])).collect();
+        v.sort_by(|x, y| x.0.cmp(&y.0).then(x.1.total_cmp(&y.1)));
+        v
+    });
+    assert!(pa.len() == pt.len() && pa.iter().zip(&pt).all(|(x, y)| x.0 == y.0 && (x.1 - y.1).abs() <= 0.5), "{pa:?} vs {pt:?}");
+}
+
+/// The crossovers between the same two nodes as `xo`, itself among them.
+fn crossovers_sharing(a: &TrackApi, xo: u32) -> Vec<u32> {
+    let net = &a.w.net;
+    let nodes = |x: u32| {
+        let (p, q) = (net.edge_a[x as usize], net.edge_b[x as usize]);
+        (p.min(q), p.max(q))
+    };
+    (0..net.edge_count() as u32).filter(|&x| net.edge_ok(x) && net.crossover(x).is_some() && nodes(x) == nodes(xo)).collect()
+}
+
+/// Four tracks with platforms on 2 and 3 only, and a drawn crossover on 0 and 1 that takes West's whole throat: both
+/// legs of West's scissors, on 2 and 3, lie along it.
+fn legs_on_the_other_pair_share_a_drawn_crossovers_nodes() {
+    let setup = || {
+        let mut a = api();
+        a.set_cash(6000.0);
+        // (joined in the middle, so the scissors the game splits East's piece for leave West's whole)
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let joint = crate::track::wasm::test_util::node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, joint), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let stops = [(0.0, 1000.0, "W"), (4000.0, 3000.0, "E")].map(|(x, on, name)| {
+            let n = crate::track::wasm::test_util::node_near(&a, x, 0.0);
+            assert_eq!(a.add_station_as(1, n, x, 0.0, 80, name.into(), TEMPLATE_ISLAND, 4, x, 0.0), 0, "{}", a.issues());
+            let (st, e) = (a.last_stations()[0], edge_under(&a, on, 0.0));
+            assert_eq!(a.set_tracks_way(&[e, e], &[2, 3], &[2, 1]), 0, "{}", a.issues());
+            let bare = [0, 1].map(|slot| a.w.net.edge_recs[e as usize].recs()[slot].key);
+            let mut sd = a.w.net.station_data(st).unwrap();
+            sd.at.0.retain(|p| !matches!(p, crate::track::net::PlatformAt::On { key, .. } if bare.contains(key)));
+            assert_eq!(a.run(Op::Station { node: st, data: Some(sd) }), 0, "{}", a.issues());
+            st
+        });
+        crate::track::tests::terminals_at_dead_ends(&mut a.w);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.settle_owed();
+        (a, stops)
+    };
+    let ((mut a, stops), (mut twin, _)) = (setup(), setup());
+    let e = edge_under(&a, 300.0, 0.0);
+    let (xo_a, xo_t) = add_bp_and_twin_xo(&mut a, &mut twin, e, [110.0, 560.0], [0, 1]);
+
+    let l = a.new_line_id();
+    for (api, xo) in [(&mut a, xo_a), (&mut twin, xo_t)] {
+        assert_eq!(api.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", api.issues());
+        api.settle_owed();
+        assert_eq!(crossovers_sharing(api, xo).len(), 3, "both legs lie along the drawn crossover");
+    }
+    let planned = [a.w.net.edge_a[xo_a as usize], a.w.net.edge_b[xo_a as usize]].map(|n| a.w.net.blueprint_host(n).is_some());
+    assert_eq!(planned, [true; 2], "the drawn crossover's junctions stay planned");
+    assert_eq!(a.line_summary(l), twin.line_summary(l));
+    assert_ways_and_alt_match(&a, &twin, l);
+    for api in [&mut a, &mut twin] {
+        assert_eq!(api.construct_all(), 0, "{}", api.issues());
+        api.settle_owed();
+    }
+    assert_eq!((a.cash(), a.line_summary(l)), (twin.cash(), twin.line_summary(l)));
+    assert_same_pieces(&a, &twin);
+}
+
+fn terminal_bought_over_a_drawn_leg_makes_its_junctions_real() {
+    use crate::track::upgrades::TERMINAL;
+    let (mut a, e, stops) = built_terminal_corridor(4000.0);
+    assert_eq!(a.set_station_upgrade(&[stops[1]], TERMINAL, false), 0, "{}", a.issues());
+    let (drawn, _) = draw_crossover(&mut a, e, [1400.0, 1550.0], [0, 1]);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(a.line_turns(l).iter().any(|n| n.station == stops[1]) && a.line_crossovers(l).contains(&drawn), "the line turns at East on the drawn leg");
+    assert_eq!((crossovers_sharing(&a, drawn).len(), a.w.net.edge_recs[e as usize].blueprint_nodes().len()), (1, 2));
+    assert_eq!(a.set_station_upgrade(&[stops[1]], TERMINAL, true), 0, "{}", a.issues());
+    a.settle_owed();
+    let legs = crossovers_sharing(&a, drawn);
+    assert_eq!(legs.len(), 2, "the Terminal lays the other leg over the drawn one");
+    assert_eq!(legs.iter().filter(|&&x| a.w.net.edge_built[x as usize]).count(), 1, "and builds it at once");
+    assert!(a.w.net.dedges.bp_hosts.is_empty(), "so the junctions it ends at are real");
+}
+
+/// A running line turns at East on a built crossover, a second one is drawn nearer the platform, and East's Terminal
+/// has no scissors, as in a save from before the game laid them. The missing leg would lie over the drawn one.
+fn a_load_repair_leaves_a_drawn_leg_planned() {
+    use crate::track::upgrades::TERMINAL;
+    let (mut a, e, stops) = built_terminal_corridor(4000.0);
+    assert_eq!(a.set_station_upgrade(&[stops[1]], TERMINAL, false), 0, "{}", a.issues());
+    draw_crossover(&mut a, e, [1400.0, 1550.0], [0, 1]);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    build(&mut a);
+    let near = edge_under(&a, 3700.0, 0.0);
+    let (drawn, _) = draw_crossover(&mut a, near, [50.0, 200.0], [0, 1]);
+    crate::track::wasm::test_util::auto_off(&mut a);
+    assert_eq!(a.set_station_upgrade(&[stops[1]], TERMINAL, true), 0, "{}", a.issues());
+    a.set_auto_crossovers(true);
+    a.settle_owed();
+    assert!(a.line_running(l) && a.w.net.line_constructed(l), "the line runs before the load");
+    let host = |a: &TrackApi| (crossovers_sharing(a, drawn), a.w.net.edge_recs[near as usize].blueprint_nodes().len(), a.w.net.edge_len[near as usize]);
+    let was = host(&a);
+    assert_eq!((was.0.as_slice(), was.1), (&[drawn][..], 2));
+
+    a.relay_load_lines(vec![l]);
+    a.w.rebuild_service();
+    assert!(a.line_running(l) && a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "the line runs after the load, on built track");
+    assert!(!a.w.net.edge_built[drawn as usize], "the drawn crossover is still planned");
+    assert_eq!(host(&a), was, "no leg over it, its junctions still planned and its piece whole");
 }
 
 #[test]
@@ -1650,7 +1771,7 @@ fn t7227_no_room_leaves_the_host_whole() {
     assert!(a.w.net.edge_ok(e), "host piece must stay unsplit");
     assert_eq!(a.w.net.edge_recs[e as usize].blueprint_nodes().len(), 2, "both blueprint nodes must remain");
 
-    // Finding 4 (review 2): reach ensure_terminal_scissors's pending_split rollback via on_dropped.
+    // A leg laid on the planned junctions through a spot the player dropped is taken back.
     let (mut d, _, stops_d) = built_terminal_corridor(4000.0);
     let ld = d.new_line_id();
     assert_eq!(d.set_line_with_trains(ld, &stops_d, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "L".into()), 0, "{}", d.issues());
@@ -1677,11 +1798,10 @@ fn t7227_no_room_leaves_the_host_whole() {
     let sb = d.w.net.project(e_east, pb[0], pb[1]).0;
     draw_crossover(&mut d, e_east, [sa.min(sb), sa.max(sb)], [0, 1]);
     assert_eq!(d.w.net.edge_recs[e_east as usize].blueprint_nodes().len(), 2);
-    // Re-setting stops runs ensure_terminal_scissors -> realizes blueprint nodes -> hits on_dropped -> rolls back split.
     assert_eq!(d.set_stops(ld, &stops_d), 0, "{}", d.issues());
     d.settle_owed();
-    assert!(d.w.net.edge_ok(e_east), "on_dropped rollback must keep host piece whole");
-    assert_eq!(d.w.net.edge_recs[e_east as usize].blueprint_nodes().len(), 2, "on_dropped rollback must keep both blueprint nodes");
+    assert!(d.w.net.edge_ok(e_east), "the host piece stays whole");
+    assert_eq!(d.w.net.edge_recs[e_east as usize].blueprint_nodes().len(), 2, "both blueprint nodes stay");
 }
 
 #[test]
@@ -1830,15 +1950,18 @@ fn t7227_undo_auto_x_keeps_other_blueprint_node() {
     // Blueprint branch near e's a end (x = 2600 on 2000..4000), and one drawn crossover leg near e's b end.
     let br = [2.0, e as f64, 2600.0, 0.0, 0.0, 0.0, 0.0, 2200.0, 500.0, 0.0];
     assert_eq!(a.add_route(&br, &[], 2, false), 0, "{}", a.issues());
-    draw_crossover(&mut a, e, [1400.0, 1550.0], [0, 1]);
-    assert_eq!(a.w.net.edge_recs[e as usize].blueprint_nodes().len(), 3, "branch + 2 crossover blueprint nodes");
+    let (drawn, _) = draw_crossover(&mut a, e, [1400.0, 1550.0], [0, 1]);
+    let host = |a: &TrackApi| (a.w.net.edge_recs[e as usize].blueprint_nodes().len(), a.w.net.edge_len[e as usize]);
+    let before = host(&a);
+    assert_eq!(before.0, 3, "branch + 2 crossover blueprint nodes");
     a.settle_owed();
     let save_before = a.save();
 
-    // Add a line so the game lays the X (materialising the crossover's 2 nodes), then undo and redo.
+    // Add a line so the game lays the X, then undo and redo.
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
     a.settle_owed();
+    assert_eq!(host(&a), before, "the X leaves all 3 junctions planned");
     let save_after_line = a.save();
     assert_eq!(a.undo(), 0, "{}", a.issues());
     a.settle_owed();
@@ -1849,57 +1972,138 @@ fn t7227_undo_auto_x_keeps_other_blueprint_node() {
     assert_eq!(a.redo(), 0, "{}", a.issues());
     a.settle_owed();
     assert_eq!(a.save(), save_after_line, "redo must restore the exact line + X save");
+
+    // Dropping the game's leg takes that leg alone.
+    assert_eq!(crossovers_sharing(&a, drawn).len(), 2);
+    let [(ax, ay), (bx, by)] = [a.w.net.edge_a[drawn as usize], a.w.net.edge_b[drawn as usize]].map(|n| (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]));
+    assert_eq!(a.drop_auto_crossover(l, (ax + bx) * 0.5, (ay + by) * 0.5), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(crossovers_sharing(&a, drawn), [drawn], "the drawn leg stays");
+    assert_eq!(host(&a), before, "the host is as before");
     t7227_branch_construct_keeps_auto_joins();
+}
+
+/// Two-way track, `width` side by side to 2000 and single from there to 8000, and a line over it all.
+fn wide_to_single(width: u8) -> (TrackApi, u32, u32) {
+    use crate::track::wasm::test_util::{api_rich, scenes};
+    let scenes::Chain { mut a, nodes, stations, .. } = scenes::chain_with_tracks(api_rich(), [width, 1, 1, 1], None);
+    a.set_route_join(&[]);
+    let wide = scenes::piece_near(&a, 1000.0, 0.0);
+    for slot in 0..width {
+        assert_eq!(a.set_tracks_way(&[wide], &[slot], &[3]), 0, "{}", a.issues());
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    (a, nodes[1], l)
+}
+
+fn build(a: &mut TrackApi) {
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    a.take_settled_running();
+}
+
+/// A single from track `slot` of `wide_to_single`'s wide piece at `joint` to `to` on the tail.
+fn merge(a: &mut TrackApi, joint: u32, slot: usize, to: [f64; 5]) -> u32 {
+    use crate::track::wasm::test_util::scenes;
+    let (wide, tail) = (scenes::piece_near(a, 1900.0, 0.0), scenes::piece_near(a, 2400.0, 0.0));
+    let len = a.w.net.edge_len[wide as usize];
+    let route = ends(at_node(a, joint), to);
+    let pick = [wide as f64, slot as f64, len, tail as f64, 0.0, 400.0];
+    a.set_route_pick(&pick);
+    let hover = a.preview_route(&route, &[], 1, false);
+    assert_eq!(hover[0], 1.0, "{}", a.issues());
+    let before = a.blueprint_cost();
+    a.set_route_pick(&pick);
+    assert_eq!(a.add_route(&route, &[], 1, false), 0, "{}", a.issues());
+    assert!((a.blueprint_cost() - before - hover[1]).abs() < 1e-6, "hover price is the click's (R36)");
+    let single = a.route_pieces[0];
+    assert!(a.w.net.host_run(single).is_some_and(|r| r.tail), "read as a merge");
+    single
+}
+
+fn on_tail(a: &TrackApi) -> [f64; 5] {
+    [2.0, crate::track::wasm::test_util::scenes::piece_near(a, 2400.0, 0.0) as f64, 2400.0, 0.0, 0.0]
+}
+
+/// The track of a two-wide `wide_to_single` that doesn't carry on into the tail.
+fn free_slot(a: &TrackApi, joint: u32) -> usize {
+    let net = &a.w.net;
+    let end = |x: f64| {
+        let e = crate::track::wasm::test_util::scenes::piece_near(a, x, 0.0);
+        e << 1 | u32::from(net.edge_b[e as usize] == joint)
+    };
+    1 - net.linked_slot(end(2400.0), 0, end(1900.0)).expect("the tail carries on one track")
+}
+
+#[test]
+fn t7422_a_joint_keeps_planned_junctions_planned() {
+    use crate::track::tracks::Join;
+    use crate::track::wasm::test_util::{lay_piece, node_near, scenes};
+
+    for other in [false, true] {
+        // 1. A crossover from the joint at 3000 onto a double a line runs on.
+        let (mut a, l) = running_terminal_corridor();
+        let (joint, e) = (node_near(&a, 3000.0, 0.0), edge_under(&a, 4500.0, 0.0));
+        let branch = |a: &mut TrackApi, e: u32, x: f64| {
+            let route = ends([2.0, e as f64, x, 0.0, 0.0], free(x + 1000.0, -1000.0));
+            assert_eq!(a.add_route(&route, &[], 2, false), 0, "{}", a.issues());
+        };
+        if other {
+            branch(&mut a, e, 4000.0);
+        }
+        let len = a.w.net.edge_len[e as usize];
+        let mid = a.w.net.project(e, 3150.0, 0.0).0;
+        a.set_route_pick(&[e as f64, 0.0, 0.0, e as f64, 1.0, mid]);
+        assert_eq!(a.add_route(&ends(at_node(&a, joint), [2.0, e as f64, 3150.0, 0.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
+        let xo = a.route_pieces[0];
+        assert!(a.w.net.crossover(xo).is_some());
+        assert_eq!(a.w.net.edge_recs[e as usize].blueprint_nodes().len(), 1 + usize::from(other), "other={other}: planned junctions stay planned");
+        assert_eq!(a.w.net.edge_len[e as usize], len, "other={other}: the host stays whole");
+        assert!(!a.owes_trains(), "other={other}: a crossover from a joint owes no train work");
+        assert_eq!(a.construct(&[xo], &[]), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(a.w.net.crossover(xo).is_some() && a.w.svc.lines[l as usize].running);
+        let ends_at = |a: &TrackApi| [a.w.net.edge_a[xo as usize], a.w.net.edge_b[xo as usize]].map(|n| a.w.net.blueprint_host(n).is_none());
+        assert_eq!(ends_at(&a), [true; 2], "other={other}: built, its junctions are real");
+        assert_eq!(a.w.net.dedges.bp_hosts.len(), usize::from(other), "other={other}: the branch's junction is still planned");
+
+        // 2. A merge from a loose end of a running double.
+        let (mut b, joint, _) = wide_to_single(2);
+        build(&mut b);
+        let slot = free_slot(&b, joint);
+        let wide = scenes::piece_near(&b, 1900.0, 0.0);
+        let w = usize::from(b.w.net.edge_b[wide as usize] == joint);
+        let mut d = b.w.net.edge_data(wide).unwrap();
+        d.tracks.recs_mut()[slot].join[w] = Join::Loose;
+        assert_eq!(b.run_answered(lay_piece(&b.w.net, wide, d)), 0, "{}", b.issues());
+        b.settle_owed();
+        if other {
+            branch(&mut b, wide, 1000.0);
+        }
+        let to = on_tail(&b);
+        merge(&mut b, joint, slot, to);
+        assert_ne!(b.w.net.edge_recs[wide as usize].recs()[slot].join[w], Join::Loose, "the merge joins the loose end");
+        assert_eq!(b.w.net.edge_recs[wide as usize].blueprint_nodes().len(), usize::from(other), "other={other}: the double stays whole");
+        assert!(!b.owes_trains(), "other={other}: a merge onto a loose end owes no train work");
+    }
+
+    // 3. Taking away a move trains make at the joint still owes train work.
+    let (mut c, _) = running_terminal_corridor();
+    let e = edge_under(&c, 4500.0, 0.0);
+    let w = usize::from(c.w.net.edge_b[e as usize] == node_near(&c, 3000.0, 0.0));
+    let mut d = c.w.net.edge_data(e).unwrap();
+    d.tracks.recs_mut()[0].join[w] = Join::Loose;
+    assert_eq!(c.run_answered(lay_piece(&c.w.net, e, d)), 0, "{}", c.issues());
+    assert!(c.owes_trains(), "a join trains run through is a change to built track");
 }
 
 #[test]
 fn t7228_merge_and_flyover_on_a_running_line_owe_nothing() {
     use crate::track::net::{path_dir, path_key};
-    use crate::track::wasm::test_util::{api_rich, scenes};
+    use crate::track::wasm::test_util::scenes;
 
-    // Two-way track, `width` side by side to 2000 and single from there to 8000, and a line over it all.
-    let setup = |width: u8| {
-        let scenes::Chain { mut a, nodes, stations, .. } = scenes::chain_with_tracks(api_rich(), [width, 1, 1, 1], None);
-        a.set_route_join(&[]);
-        let wide = scenes::piece_near(&a, 1000.0, 0.0);
-        for slot in 0..width {
-            assert_eq!(a.set_tracks_way(&[wide], &[slot], &[3]), 0, "{}", a.issues());
-        }
-        let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
-        (a, nodes[1], l)
-    };
-    let build = |a: &mut TrackApi| {
-        assert_eq!(a.construct_all(), 0, "{}", a.issues());
-        a.settle_owed();
-        a.take_settled_running();
-    };
-    // A single from track `slot` of the wide piece at `joint` to `to` on the tail.
-    let merge = |a: &mut TrackApi, joint: u32, slot: usize, to: [f64; 5]| {
-        let (wide, tail) = (scenes::piece_near(a, 1900.0, 0.0), scenes::piece_near(a, 2400.0, 0.0));
-        let len = a.w.net.edge_len[wide as usize];
-        let route = ends(at_node(a, joint), to);
-        let pick = [wide as f64, slot as f64, len, tail as f64, 0.0, 400.0];
-        a.set_route_pick(&pick);
-        let hover = a.preview_route(&route, &[], 1, false);
-        assert_eq!(hover[0], 1.0, "{}", a.issues());
-        let before = a.blueprint_cost();
-        a.set_route_pick(&pick);
-        assert_eq!(a.add_route(&route, &[], 1, false), 0, "{}", a.issues());
-        assert!((a.blueprint_cost() - before - hover[1]).abs() < 1e-6, "hover price is the click's (R36)");
-        let single = a.route_pieces[0];
-        assert!(a.w.net.host_run(single).is_some_and(|r| r.tail), "read as a merge");
-        single
-    };
-    let on_tail = |a: &TrackApi| [2.0, scenes::piece_near(a, 2400.0, 0.0) as f64, 2400.0, 0.0, 0.0];
-    let free_slot = |a: &TrackApi, joint: u32| {
-        let net = &a.w.net;
-        let end = |x: f64| {
-            let e = scenes::piece_near(a, x, 0.0);
-            e << 1 | u32::from(net.edge_b[e as usize] == joint)
-        };
-        1 - net.linked_slot(end(2400.0), 0, end(1900.0)).expect("the tail carries on one track")
-    };
+    let setup = wide_to_single;
 
     // 1. A merge onto the running line's single track, against one drawn while all of it was a blueprint.
     let ((mut a, joint, l), (mut twin, joint_t, l_t)) = (setup(2), setup(2));

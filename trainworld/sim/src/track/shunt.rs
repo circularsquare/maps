@@ -20,6 +20,14 @@ pub(in crate::track) struct WalkStep {
     pub host: bool,
 }
 
+/// A stretch of piece `edge` between two nodes that a crossover lies along: its chainages and the nodes there, a to b.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::track) struct XoStretch {
+    pub edge: u32,
+    pub span: [f64; 2],
+    pub nodes: [u32; 2],
+}
+
 /// Control returned by a caller's per-piece visitor in `Network::walk_turnback_side`.
 pub(in crate::track) enum WalkAction<T> {
     Continue,
@@ -145,68 +153,93 @@ impl Network {
         None
     }
 
-    /// T-5181 / T-5462: whether existing crossover host `mid_e` can host another crossover single between `slots` on
-    /// the same `(n1, n2)` nodes: a parallel one (4+ tracks) overlapping or sharing no track with the singles there,
-    /// or, where `from_hi` gives its diagonal (`n1` on `slots[1]` where true, else on `slots[0]`), the opposing leg of
-    /// an X scissors on the same pair as the one single there.
-    pub(in crate::track) fn parallel_host_slot_free(
-        &self,
-        mid_e: u32,
-        slots: [usize; 2],
-        fit: Fit,
-        from_hi: Option<bool>,
-    ) -> Option<((u32, usize, [usize; 2]), (u32, usize, [usize; 2]))> {
-        if !self.is_crossover_host(mid_e) {
-            return None;
+    /// The stretch crossover `x` lies along where that is one piece: the whole of it, or the part between planned junctions.
+    pub(in crate::track) fn crossover_stretch(&self, x: u32) -> Option<XoStretch> {
+        let run = self.crossover(x)?;
+        let &[st] = run.chain.as_slice() else { return None };
+        let lo = u32::from(!st.same_dir);
+        Some(XoStretch { edge: st.piece, span: [st.lo, st.hi], nodes: [self.end_node(x, lo), self.end_node(x, 1 - lo)] })
+    }
+
+    /// The stretches of piece `e` that crossovers lie along (`crossover_stretch`), a to b.
+    pub(in crate::track) fn crossover_stretches(&self, e: u32) -> Vec<XoStretch> {
+        let mut out: Vec<XoStretch> = vec![];
+        let planned = self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node);
+        for n in std::iter::once(self.edge_a[e as usize]).chain(planned) {
+            for &c in self.node_ports[n as usize].ends() {
+                let (x, far) = (c >> 1, self.end_node(c >> 1, 1 - (c & 1)));
+                if x == e || self.edge_tracks[x as usize] != 1 || (far != self.edge_b[e as usize] && self.host_at(far, e).is_none()) {
+                    continue;
+                }
+                let st = self.crossover_stretch(x).filter(|st| st.edge == e && st.nodes[0] == n);
+                out.extend(st.filter(|st| !out.iter().any(|o| o.nodes == st.nodes)));
+            }
         }
-        let recs = &self.edge_recs[mid_e as usize];
+        out
+    }
+
+    /// The nearest crossover stretch of `step`'s piece within `window` and the throat that takes another crossover
+    /// (`parallel_host_slot_free`) with room past it for `turn`.
+    pub(in crate::track) fn stretch_spot(
+        &self, step: &WalkStep, window: (f64, f64), fit: Fit, from_hi: Option<bool>, turn: Option<FarTurn<'_>>,
+    ) -> Option<XoStretch> {
+        let mut all = self.crossover_stretches(step.edge);
+        if !step.fwd {
+            all.reverse();
+        }
+        all.into_iter().find(|st| {
+            let [lo, hi] = st.span;
+            lo >= window.0 - 1e-6 && hi <= window.1 + 1e-6
+                && step.dist + (if step.fwd { lo } else { hi } - step.start_s).abs() <= THROAT_MAX_M + 1e-6
+                && self.parallel_host_slot_free(st, step.slots, fit, from_hi)
+                && self.host_room(st, step.fwd as u32, step.slots, turn)
+        })
+    }
+
+    /// T-5181 / T-5462: whether crossover stretch `st` can take another crossover single between `slots` on its two
+    /// nodes: a parallel one (4+ tracks) overlapping or sharing no track with the singles there, or, where `from_hi`
+    /// gives its diagonal (its first node on `slots[1]` where true, else on `slots[0]`), the opposing leg of an X
+    /// scissors on the same pair as the one single there.
+    pub(in crate::track) fn parallel_host_slot_free(&self, st: &XoStretch, slots: [usize; 2], fit: Fit, from_hi: Option<bool>) -> bool {
+        let (e, [lo, hi]) = (st.edge, st.span);
+        let recs = &self.edge_recs[e as usize];
         let n = recs.n() as usize;
-        if slots[0] == slots[1] || slots[0] >= n || slots[1] >= n || !self.ramp_spans(mid_e).is_empty() {
-            return None;
+        if slots[0] == slots[1] || slots[0] >= n || slots[1] >= n || self.ramp_spans(e).into_iter().any(|(a, b)| a < hi && lo < b) {
+            return false;
         }
-        let (n1, n2) = (self.edge_a[mid_e as usize], self.edge_b[mid_e as usize]);
-        if !self.node_ok(n1) || !self.node_ok(n2) {
-            return None;
-        }
-        let len_mid = self.edge_len[mid_e as usize];
         let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
-        let d01 = (self.track_off_at(mid_e, k1, len_mid) - self.track_off_at(mid_e, k0, 0.0)).abs();
-        let d10 = (self.track_off_at(mid_e, k1, 0.0) - self.track_off_at(mid_e, k0, len_mid)).abs();
-        let d = d01.max(d10);
-        if len_mid < fit.least_len(d, self.edge_kind[mid_e as usize].spec().min_radius) - 1e-6 {
-            return None;
+        let d01 = (self.track_off_at(e, k1, hi) - self.track_off_at(e, k0, lo)).abs();
+        let d10 = (self.track_off_at(e, k1, lo) - self.track_off_at(e, k0, hi)).abs();
+        if hi - lo < fit.least_len(d01.max(d10), self.edge_kind[e as usize].spec().min_radius) - 1e-6 {
+            return false;
         }
-        let (oa, oaw, oas) = pair_on(self, mid_e, 0, slots)?;
-        let (ob, obw, obs) = pair_on(self, mid_e, 1, slots)?;
-        let (oaw, obw) = (oaw as usize, obw as usize);
-        let end_ok = |e: u32, w: usize, s: usize| {
-            self.edge_recs[e as usize]
-                .recs()
-                .get(s)
-                .is_some_and(|r| r.join[w].is_link() && r.end[w] != 0)
-        };
-        if !end_ok(oa, oaw, oas[0]) || !end_ok(oa, oaw, oas[1]) || !end_ok(ob, obw, obs[0]) || !end_ok(ob, obw, obs[1]) {
-            return None;
+        // (at a planned junction the piece carries on as itself, and its ends there always have ids)
+        let ends_ok = (0..2u32).all(|w| {
+            self.host_at(st.nodes[w as usize], e).is_some()
+                || pair_on(self, e, w, slots).is_some_and(|(o, ow, os)| {
+                    let recs = self.edge_recs[o as usize].recs();
+                    os.iter().all(|&s| recs.get(s).is_some_and(|r| r.join[ow as usize].is_link() && r.end[ow as usize] != 0))
+                })
+        });
+        if !ends_ok {
+            return false;
         }
         let (nlo, nhi) = (slots[0].min(slots[1]), slots[0].max(slots[1]));
         let x_n1 = from_hi.map(|hi| slots[hi as usize]);
         let mut x_mate = false;
-        for c in self.crossovers_on(mid_e) {
-            let [ma, mb] = self.crossed_slots(c, mid_e)?;
+        for c in self.crossovers_between(e, st.nodes) {
+            let Some([ma, mb]) = self.crossed_slots(c, e) else { return false };
             let (elo, ehi) = (ma.min(mb), ma.max(mb));
             if nhi < elo || nlo > ehi {
                 continue;
             }
             if x_mate || (elo, ehi) != (nlo, nhi) || x_n1.is_none_or(|x| x == ma) {
-                return None;
+                return false;
             }
             x_mate = true;
         }
         // (an X leg follows its mate's S, so it may lie on any host; a parallel single copies the host's one straight piece)
-        if !x_mate && (n < 4 || self.edge_pieces(mid_e).len() != 1) {
-            return None;
-        }
-        Some(((oa, oaw, oas), (ob, obw, obs)))
+        x_mate || (n >= 4 && self.edge_pieces(e).iter().filter(|p| p.s0 < hi - 1e-6 && lo + 1e-6 < p.s0 + p.len).count() == 1)
     }
 
     /// Before the crossover splits the piece there is no shunt entry to walk.

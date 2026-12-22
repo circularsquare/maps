@@ -1402,6 +1402,22 @@ fn t7334_built_route_first_through_construct_and_delete() {
     t7380_side_switch_avoids_blueprint_partner_track();
     t7380_side_switch_keeps_running_line_on_built_route();
     t7380_side_switch_waits_where_only_blueprint_is_left();
+    t7422_load_repair_keeps_running_line_on_built_route();
+}
+
+/// A load repair routes the line again with crossovers allowed or not, and either way leaves the quicker bypass alone.
+fn t7422_load_repair_keeps_running_line_on_built_route() {
+    for crossovers in [true, false] {
+        let (mut a, l, bypass) = t7380_bypass_scene(true, 80.0);
+        if !crossovers {
+            crate::track::wasm::test_util::auto_off(&mut a);
+        }
+        assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "runs on the slower built arc");
+        a.relay_load_lines(vec![l]);
+        a.w.rebuild_service();
+        assert!(bypass.iter().all(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_built[e as usize]), "the bypass stays blueprint");
+        assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "the line keeps running, crossovers {crossovers}");
+    }
 }
 
 fn t7334_construct_keeps_running_line_on_built_route_over_quicker_blueprint_bypass() {

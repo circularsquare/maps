@@ -295,7 +295,11 @@ impl TrackApi {
         let mut moved = false;
         for op in &ops {
             match op {
-                Op::Edge { id, data: Some(_) } => edges.push(*id),
+                // Building it cuts, and so prices again, the piece its planned junctions are on.
+                Op::Edge { id, data: Some(d) } => {
+                    edges.push(*id);
+                    edges.extend([d.a, d.b].into_iter().filter_map(|n| net.blueprint_host(n)).map(|h| h.0));
+                }
                 Op::Split { edge, new_edge, .. } => edges.extend([*edge, *new_edge]),
                 Op::Station { node, data: Some(_) } => nodes.push(*node),
                 Op::Node { id, data: Some(_) } => {

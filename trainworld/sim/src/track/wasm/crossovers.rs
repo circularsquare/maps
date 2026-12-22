@@ -8,7 +8,7 @@
 use super::*;
 use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
 use crate::track::pair_walk::placement::{split_pair, Walk};
-use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
+use crate::track::shunt::{FarTurn, WalkAction, WalkStep, XoStretch, WALK_LEGS};
 use crate::track::throat::{SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use manual_crossover::{invert_map, ChainSeg, ManualCrossoverReq, NodeEnd, XoEnd};
 pub(super) use turns::CycleInput;
@@ -102,8 +102,8 @@ pub(super) struct TurnbackSpot {
     pub slots: [usize; 2],
     /// True when the turning stop lies past `span[1]` (toward `b`), false when before `span[0]` (toward `a`).
     pub toward_hi: bool,
-    /// T-5181: true when reusing an existing 4+ track crossover host piece for a parallel crossover on a disjoint track pair.
-    pub parallel_host: bool,
+    /// T-5181: the crossover stretch it shares, for a parallel crossover on a disjoint track pair of 4+ tracks.
+    pub alongside: Option<XoStretch>,
     pub fit: Fit,
 }
 
@@ -788,19 +788,17 @@ impl TrackApi {
         let net = &self.w.net;
         let mut parallel_cand: Option<TurnbackSpot> = None;
         let found = net.walk_turnback_side(edge, start_s, fwd, slots, walk, |st| {
-            let len = net.edge_len[st.edge as usize];
             let (window, obs) = net.turn_step_window(&st, station, fit);
             if !st.host {
                 let remain = (THROAT_MAX_M - st.dist).max(0.0);
                 let near_limit = Some(if st.fwd { st.start_s + remain } else { st.start_s - remain });
                 if let Some(span) = self.spot_on_piece(st.edge, window, st.slots, !st.fwd, near_limit, want_cap, turn, fit) {
-                    return WalkAction::Take(TurnbackSpot { edge: st.edge, span, slots: st.slots, toward_hi: !st.fwd, parallel_host: false, fit });
+                    return WalkAction::Take(TurnbackSpot { edge: st.edge, span, slots: st.slots, toward_hi: !st.fwd, alongside: None, fit });
                 }
-            } else if parallel_cand.is_none()
-                && net.parallel_host_slot_free(st.edge, st.slots, fit, None).is_some()
-                && net.host_room(st.edge, st.fwd as u32, st.slots, turn)
-            {
-                parallel_cand = Some(TurnbackSpot { edge: st.edge, span: [0.0, len], slots: st.slots, toward_hi: !st.fwd, parallel_host: true, fit });
+            }
+            if parallel_cand.is_none() {
+                parallel_cand = net.stretch_spot(&st, window, fit, None, turn)
+                    .map(|xs| TurnbackSpot { edge: st.edge, span: xs.span, slots: st.slots, toward_hi: !st.fwd, alongside: Some(xs), fit });
             }
             if obs.is_some() { WalkAction::Stop } else { WalkAction::Continue }
         });
@@ -953,47 +951,6 @@ impl TrackApi {
             }
         }
         rec
-    }
-
-    /// T-5181 / T-5462: lay a crossover single alongside existing crossover host `mid_e` between its endpoints without
-    /// splitting it: parallel on a disjoint track pair (`slots`, 4+ tracks), or the opposing leg of an X scissors.
-    fn plan_parallel_crossover(
-        &mut self,
-        mid_e: u32,
-        slots: [usize; 2],
-        from_hi: bool,
-        way: u8,
-        built: bool,
-        fit: Fit,
-    ) -> Option<(Vec<Op>, Vec<u32>, (u32, u32))> {
-        let ((oa, oaw, oas), (ob, obw, obs)) = self.w.net.parallel_host_slot_free(mid_e, slots, fit, Some(from_hi))?;
-        let mid_data = self.w.net.edge_data(mid_e)?;
-        let (n1, n2) = (mid_data.a, mid_data.b);
-        // (centred between its two tracks, left looking along it, as `plan_crossover` lays one)
-        let (len, net) = (self.w.net.edge_len[mid_e as usize], &self.w.net);
-        let off = |slot: usize, s: f64| net.track_off_at(mid_e, net.edge_recs[mid_e as usize].recs()[slot].key, s);
-        let (off_a, off_b) = if from_hi { (-off(slots[0], len), -off(slots[1], 0.0)) } else { (off(slots[0], 0.0), off(slots[1], len)) };
-        let end_n1 = self.w.net.edge_recs[oa as usize].recs()[oas[if from_hi { 1 } else { 0 }]].end[oaw];
-        let end_n2 = self.w.net.edge_recs[ob as usize].recs()[obs[if from_hi { 0 } else { 1 }]].end[obw];
-        let single_id = self.w.net.next_end;
-        let single = self.w.net.alloc_edge();
-        let (a_node, b_node) = if from_hi { (n2, n1) } else { (n1, n2) };
-        let mut pis = mid_data.pis.clone();
-        if from_hi {
-            pis.reverse();
-        }
-        let data = crossover_single_data(a_node, b_node, pis, single_id, off_a, off_b, way, built, mid_data.kind, mid_data.ramp);
-        let mut conns1 = self.w.net.conns_at(n1).to_vec();
-        let mut conns2 = self.w.net.conns_at(n2).to_vec();
-        if from_hi {
-            conns2.push((end_n2, single_id));
-            conns1.push((end_n1, single_id + 1));
-        } else {
-            conns1.push((end_n1, single_id));
-            conns2.push((end_n2, single_id + 1));
-        }
-        let ops = [Op::lay(single, data), [Op::Conns { node: n1, conns: conns1 }, Op::Conns { node: n2, conns: conns2 }]].concat();
-        Some((ops, vec![single], (single, single_id)))
     }
 
     /// T-4798 / T-5049 / T-5415: run a rail stop/platform/via edit (`Op::Line`),
@@ -1306,7 +1263,7 @@ impl TrackApi {
             for l in lines {
                 let built = self.line_turns(l).iter().filter(|n| stations.contains(&n.station)).all(|n| self.w.net.station_built(n.station));
                 self.ensure_terminal_scissors(l, built, &mut laid);
-                self.write_cycle_runs(l, false, Some((&mut laid, &mut None)));
+                self.write_cycle_runs(l, false, &mut laid, &mut None);
             }
         } else {
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);

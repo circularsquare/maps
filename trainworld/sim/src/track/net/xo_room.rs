@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::track::pair_walk::placement::{any_steps, pair_on, split_pair, Walk};
-use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
+use crate::track::shunt::{FarTurn, WalkAction, WalkStep, XoStretch, WALK_LEGS};
 use crate::track::throat::{Fit, THROAT_MAX_M};
 
 /// One stretch visited by `Network::throat_walk`: its path entry on `slots[0]` (carrying piece, direction, anchor part
@@ -567,13 +567,19 @@ impl Network {
         })
     }
 
-    /// Whether existing crossover host `e` has room past its far switch `w` for `turn`'s shunt (always true for
-    /// non-far turns).
-    pub(in crate::track) fn host_room(&self, e: u32, w: u32, slots: [usize; 2], turn: Option<FarTurn<'_>>) -> bool {
-        turn.is_none_or(|t| pair_on(self, e, w, slots).is_some_and(|(o, which, pair)| {
-            let start = if which == 0 { 0.0 } else { self.edge_len[o as usize] };
-            self.far_turn_run(o, start, 1 - which as usize, pair, t).is_some()
-        }))
+    /// Whether crossover stretch `st` has room past its far switch `w` for `turn`'s shunt (always true for non-far turns).
+    pub(in crate::track) fn host_room(&self, st: &XoStretch, w: u32, slots: [usize; 2], turn: Option<FarTurn<'_>>) -> bool {
+        turn.is_none_or(|t| self.stretch_far_run(st, w, slots, t).is_some())
+    }
+
+    /// The track a train reverses on past far switch `w` of crossover stretch `st`, as (its piece, its end at the
+    /// switch, `slots` there), and how far in it reverses (`far_turn_run`).
+    pub(in crate::track) fn stretch_far_run(
+        &self, st: &XoStretch, w: u32, slots: [usize; 2], turn: FarTurn<'_>,
+    ) -> Option<((u32, u32, [usize; 2]), f64)> {
+        let n = st.nodes[w as usize];
+        let next @ (o, which, pair) = self.next_pair_at(n, st.edge, w, slots)?;
+        Some((next, self.far_turn_run(o, self.port_s(n, o << 1 | which), 1 - which as usize, pair, turn)?))
     }
 
     /// Chainage window and nearest anchor-station obstacle on `step.edge` ahead of `step.start_s` in `step.fwd`.
@@ -584,33 +590,6 @@ impl Network {
         (window, obs)
     }
 
-    /// Upper bound for a parallel crossover on a 4+-track piece holding a blueprint crossover on a disjoint pair.
-    fn bp_parallel_fits(&self, edge: u32, window: (f64, f64), slots: [usize; 2]) -> bool {
-        let recs = &self.edge_recs[edge as usize];
-        let bps = recs.blueprint_nodes();
-        if recs.n() < 4 || bps.is_empty() {
-            return false;
-        }
-        let least = self.xo_least(edge, slots);
-        let keys = [recs.recs()[slots[0]].key, recs.recs()[slots[1]].key];
-        for b in bps {
-            for &port in self.node_ports[b.node as usize].ends() {
-                let xo = port >> 1;
-                if !self.edge_recs[xo as usize].is_crossover() {
-                    continue;
-                }
-                if let Some(run) = self.crossover(xo) {
-                    if run.chain.iter().any(|s| s.piece == edge && s.hi > window.0 && s.lo < window.1 && s.hi - s.lo >= least - 1e-6)
-                        && !self.crossover_touches_keys(xo, edge, &keys)
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-        false
-    }
-
     fn turn_walk_fits(&self, station: u32, edge: u32, start_s: f64, fwd: bool, slots: [usize; 2], dist: f64, leg: usize, seen: &mut Vec<u32>) -> bool {
         let len = self.edge_len[edge as usize];
         if self.edge_tracks[edge as usize] < 2 || !(0.0..=len).contains(&start_s) {
@@ -619,13 +598,7 @@ impl Network {
         let host = self.is_crossover_host(edge);
         let step = WalkStep { edge, start_s, fwd, slots, dist, host };
         let (window, obs) = self.turn_step_window(&step, station, Fit::Tight);
-        if !host {
-            if self.xo_fits(edge, window, slots) || self.bp_parallel_fits(edge, window, slots) {
-                return true;
-            }
-        } else if self.parallel_host_slot_free(edge, slots, Fit::Tight, None).is_some()
-            && self.host_room(edge, fwd as u32, slots, None)
-        {
+        if (!host && self.xo_fits(edge, window, slots)) || self.stretch_spot(&step, window, Fit::Tight, None, None).is_some() {
             return true;
         }
         if obs.is_some() {
@@ -660,7 +633,7 @@ impl Network {
         let mate_for = |f: bool| {
             self.throat_walk(station, e, start_s, fwd, slots, None, View::Planned, |branch| {
                 let last = branch.last()?;
-                let (x, mid_e, w, pair, _) = self.crossover_at_node_info(
+                let (x, mid_e, ..) = self.crossover_at_node_info(
                     last.far_node,
                     path_edge(last.entry),
                     u32::from(path_dir(last.entry) == 0),
@@ -668,9 +641,7 @@ impl Network {
                     Some(f),
                     View::Planned,
                 )?;
-                (self.crossover(x).is_some_and(|r| r.chain.len() == 1 && r.chain[0].piece == mid_e)
-                    && self.host_room(mid_e, w, pair, None))
-                    .then_some(())
+                self.crossover_stretch(x).is_some_and(|st| st.edge == mid_e).then_some(())
             })
             .is_some()
         };

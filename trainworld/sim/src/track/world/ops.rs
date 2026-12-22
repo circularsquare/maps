@@ -597,8 +597,8 @@ impl TrackWorld {
         spread_issues
     }
 
-    /// Whole-piece records and station positions still refer to the unsplit host. Finish the
-    /// batch before splitting, and only materialise nodes that existed before it (undo restores plans).
+    /// A planned junction becomes real when a piece ending at it is built, or when its own host is edited or cut
+    /// elsewhere. Whole-piece records and station positions still refer to the unsplit host, so the op finishes first.
     pub(super) fn apply_host_edit(&mut self, op: Op) -> Result<Op, Issue> {
         use crate::track::net::{Network, PlatformAt, Where};
         fn visit(net: &Network, op: &Op, nodes: &mut Vec<u32>) {
@@ -609,7 +609,12 @@ impl TrackWorld {
             };
             match op {
                 Op::Batch(v) => v.iter().for_each(|o| visit(net, o, nodes)),
-                Op::Edge { id, data: Some(d) } if net.edge_ok(*id) && !net.edge_recs[*id as usize].blueprint_nodes().is_empty() => {
+                Op::Edge { id, data: Some(d) } if !net.edge_ok(*id) || !net.edge_built[*id as usize] => {
+                    if d.built {
+                        nodes.extend([d.a, d.b]);
+                    }
+                }
+                Op::Edge { id, data: Some(d) } if !net.edge_recs[*id as usize].blueprint_nodes().is_empty() => {
                     let old = &net.edge_recs[*id as usize];
                     if old.recs().iter().map(|r| r.key).ne(d.tracks.recs().iter().map(|r| r.key))
                         || net.edge_data(*id).and_then(EdgeData::built_view) != d.clone().built_view() {
@@ -639,9 +644,7 @@ impl TrackWorld {
             }
         }
         let mut nodes = vec![];
-        if !self.net.dedges.bp_hosts.is_empty() {
-            visit(&self.net, &op, &mut nodes);
-        }
+        visit(&self.net, &op, &mut nodes);
         let mut undo = UndoLog::default();
         undo.apply(self, op)?;
         self.net.touch.cuts.clear();

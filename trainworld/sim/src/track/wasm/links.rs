@@ -476,12 +476,6 @@ impl TrackApi {
                 }
             }
         }
-        // Split the updated records so the host and its stations keep their new halves.
-        if !net.dedges.bp_hosts.is_empty() {
-            let nodes = edges.iter().copied().filter(|&e| net.edge_ok(e) && !net.edge_built[e as usize])
-                .flat_map(|e| [net.edge_a[e as usize], net.edge_b[e as usize]]);
-            ops.extend(net.planned_splits(nodes));
-        }
         if !applying.is_empty() {
             ops.push(Op::MovePlan(remaining));
         }

@@ -8,8 +8,10 @@ impl EdgeData {
         if !self.built {
             return None;
         }
+        // What an end's id or join changes for trains shows in the node's moves (`Derived::built_moved`).
         let mut laid = Tracks::from_recs(self.tracks.recs().iter().copied().filter(|t| !t.planned).map(|mut t| {
             t.end = [0; 2];
+            t.join = [Join::Auto; 2];
             t
         }).collect());
         if self.tracks.is_crossover() {

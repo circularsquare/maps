@@ -404,14 +404,12 @@ impl TrackApi {
                 let (lo, hi) = (sa.min(sb), sa.max(sb));
                 if let (Some(a), Some(b)) = (from, to) {
                     if n >= 2 && a != b {
-                        let req = super::crossovers::ManualCrossoverReq {
-                            segs: vec![super::crossovers::ChainSeg { edge: e, fwd: sa <= sb, s0: lo, s1: hi, slots: [a, b] }],
-                            ends: [
-                                super::crossovers::XoEnd::Split { edge: e, s: sa, slot: a },
-                                super::crossovers::XoEnd::Split { edge: e, s: sb, slot: b },
-                            ],
-                        };
-                        return Some(self.crossover_ops(&req));
+                        let segs = vec![super::crossovers::ChainSeg { edge: e, fwd: sa <= sb, s0: lo, s1: hi, slots: [a, b] }];
+                        let ends = [
+                            super::crossovers::XoEnd::Split { edge: e, s: sa, slot: a },
+                            super::crossovers::XoEnd::Split { edge: e, s: sb, slot: b },
+                        ];
+                        return Some(self.crossover_ops(segs, ends));
                     }
                 }
                 if net.busy_spans(e, None, Fit::Normal, false).iter().any(|&(a, b)| a < hi && lo < b) {
@@ -598,8 +596,7 @@ impl TrackApi {
                             s1 = inv[s1];
                         }
                     }
-                    let req = super::crossovers::ManualCrossoverReq { segs: cand.segs, ends: [end0, end1] };
-                    return Some(self.crossover_ops(&req));
+                    return Some(self.crossover_ops(cand.segs, [end0, end1]));
                 }
                 // Same track along the bundle: refuse if it overlaps a station platform or lies collinearly along the bundle.
                 for seg in &cand.segs {
@@ -629,8 +626,8 @@ impl TrackApi {
     }
 
     /// T-3974 / T-5121: lay a manually drawn crossover via `plan_manual_crossover` and populate route-tool state.
-    fn crossover_ops(&mut self, req: &super::crossovers::ManualCrossoverReq) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
-        let plan = self.plan_manual_crossover(req, false)?;
+    fn crossover_ops(&mut self, segs: Vec<super::crossovers::ChainSeg>, ends: [super::crossovers::XoEnd; 2]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+        let plan = self.plan_manual_crossover(&super::crossovers::ManualCrossoverReq { segs, ends, way: 0, fit: Fit::Normal }, false)?;
         self.route_pieces = vec![plan.single];
         self.route_junctions = plan.ends.to_vec();
         self.route_end = plan.ends[1].0;

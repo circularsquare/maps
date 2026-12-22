@@ -1082,21 +1082,22 @@ impl Network {
         self.crossover(e).is_some()
     }
 
-    /// Crossovers whose sole host piece is `h`, as their edge ends at `h`'s `a` end.
+    /// Crossovers whose sole host piece is the whole of `h`, as their edge ends at `h`'s `a` end.
     pub(crate) fn crossovers_on(&self, h: u32) -> impl Iterator<Item = u32> + '_ {
-        let ok = self.edge_ok(h) && self.edge_tracks[h as usize] >= 2;
-        let (n1, n2) = if ok { (self.edge_a[h as usize], self.edge_b[h as usize]) } else { (0, 0) };
-        let ends: &[u32] = if ok && self.node_ok(n1) && self.node_ok(n2) {
-            self.node_ports[n1 as usize].ends()
-        } else {
-            &[]
-        };
+        let nodes = if self.edge_ok(h) { [self.edge_a[h as usize], self.edge_b[h as usize]] } else { [0, 0] };
+        self.crossovers_between(h, nodes)
+    }
+
+    /// Crossovers beside piece `h` alone from its end or planned junction `n1` to `n2`, as their edge ends at `n1`.
+    pub(crate) fn crossovers_between(&self, h: u32, [n1, n2]: [u32; 2]) -> impl Iterator<Item = u32> + '_ {
+        let ok = self.edge_ok(h) && self.edge_tracks[h as usize] >= 2 && self.node_ok(n1) && self.node_ok(n2);
+        let ends: &[u32] = if ok { self.node_ports[n1 as usize].ends() } else { &[] };
         ends.iter().copied().filter(move |&c| {
             let s = c >> 1;
             s != h
                 && self.edge_tracks[s as usize] == 1
                 && self.end_node(s, 1 - (c & 1)) == n2
-                && self.crossover(s).and_then(|r| r.only_host()) == Some(h)
+                && self.crossover(s).is_some_and(|r| matches!(r.chain.as_slice(), [st] if st.piece == h))
         })
     }
 
@@ -1109,10 +1110,14 @@ impl Network {
         self.linked_ends(c, slot).into_iter().find_map(|(o, sl)| (o == to).then_some(sl))
     }
 
-    /// Slots of host `h` that crossover end `c` (at `h`'s `a` end) lands on, at `h`'s `a` and `b` ends.
+    /// Slots of host `h` that a crossover beside it lands on, `c` the crossover's end nearest `h`'s `a`: there, then at
+    /// its other end.
     pub(crate) fn crossed_slots(&self, c: u32, h: u32) -> Option<[usize; 2]> {
         let at = |w: u32| {
-            self.linked_ends(c ^ w, 0).into_iter().find_map(|(ce, oslot)| self.linked_slot(ce, oslot, h << 1 | w))
+            let n = self.end_node(c >> 1, (c & 1) ^ w);
+            self.linked_ends(c ^ w, 0).into_iter()
+                .flat_map(|(ce, oslot)| self.linked_ends_at(n, ce, oslot))
+                .find_map(|(o, slot)| (o == h << 1 | w).then_some(slot))
         };
         Some([at(0)?, at(1)?])
     }

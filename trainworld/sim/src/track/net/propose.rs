@@ -286,7 +286,7 @@ impl<'a> Pass<'a> {
     /// The outward diagonal puts the train on the leaving track before it reverses.
     /// The caller prices the reversal. Only the run beyond the S can be wrong-way.
     fn far_cand(&self, p: PathEntry, t2: TrackId, off: &Candidates) -> Option<(Candidate, f64)> {
-        use crate::track::pair_walk::placement::{pair_on, Walk};
+        use crate::track::pair_walk::placement::Walk;
         use crate::track::shunt::WalkAction;
         use crate::track::throat::Fit;
         let net = self.net;
@@ -320,23 +320,20 @@ impl<'a> Pass<'a> {
                         return if !off.disabled.contains(&cand) { WalkAction::Take((cand, cost)) } else { WalkAction::Stop };
                     }
                 }
-            } else if host_cand.is_none()
-                && net.parallel_host_slot_free(st.edge, st.slots, Fit::Tight, Some(!st.fwd)).is_some()
-            {
-                if let Some((o, which, pair)) = pair_on(net, st.edge, st.fwd as u32, st.slots) {
-                    let start = if which == 0 { 0.0 } else { net.edge_len[o as usize] };
-                    if let Some(run) = net.far_turn_run(o, start, 1 - which as usize, pair, self.far_turn()) {
-                        let part = net.anchors_by_record(st.edge).iter().filter(|a| a.1 < 1e-6).count() as u32;
-                        let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: 0, s1_dm: (len * 10.0).round() as i32, place: Place::PastStop(n), short: false };
-                        if !off.disabled.contains(&cand) {
-                            let v = net.v_cap(st.edge).max(1.0);
-                            let ok2 = net.edge_recs[o as usize].recs()[pair[1]].key;
-                            let away = with_part(entry(o, ok2, which), net.enter_part(o, which));
-                            let slow = crate::track::stubturn::slow_metres(&[(run, net.track_of(away).is_none())])[0];
-                            let cost = (2.0 * (st.dist + len + run) + len) / v + crate::track::stubturn::wrong_way_extra_s(slow, v);
-                            host_cand = Some((cand, cost));
-                        }
-                    }
+            }
+            let stretch = if host_cand.is_none() { net.stretch_spot(&st, window, Fit::Tight, Some(!st.fwd), None) } else { None };
+            if let Some((xs, ((o, which, pair), run))) = stretch.and_then(|xs| Some((xs, net.stretch_far_run(&xs, toward as u32, st.slots, self.far_turn())?))) {
+                let [s0, s1] = xs.span;
+                let part = net.anchors_by_record(st.edge).iter().filter(|a| a.1 < s0 + 1e-6).count() as u32;
+                let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, place: Place::PastStop(n), short: false };
+                if !off.disabled.contains(&cand) {
+                    let v = net.v_cap(st.edge).max(1.0);
+                    let ok2 = net.edge_recs[o as usize].recs()[pair[1]].key;
+                    let away = with_part(entry(o, ok2, which), if o == st.edge { part } else { net.enter_part(o, which) });
+                    let slow = crate::track::stubturn::slow_metres(&[(run, net.track_of(away).is_none())])[0];
+                    let ahead = st.dist + (if st.fwd { s0 } else { s1 } - st.start_s).abs();
+                    let cost = (2.0 * (ahead + s1 - s0 + run) + s1 - s0) / v + crate::track::stubturn::wrong_way_extra_s(slow, v);
+                    host_cand = Some((cand, cost));
                 }
             }
             let node = net.end_node(st.edge, toward as u32);

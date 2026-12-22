@@ -34,6 +34,10 @@ pub(in crate::track::wasm) enum XoEnd {
 pub(in crate::track::wasm) struct ManualCrossoverReq {
     pub segs: Vec<ChainSeg>,
     pub ends: [XoEnd; 2],
+    /// The crossover's own way: 0 (single track's default) where drawn, 3 (set to both) where the game lays it.
+    pub way: u8,
+    /// How near its own tracks' platforms it may lie.
+    pub fit: Fit,
 }
 
 /// What a crossover on a bundle needs to end at an existing node: the piece past the node that the bundle carries on
@@ -181,7 +185,7 @@ impl TrackApi {
         }
 
         // 1. Pre-snap platform overlap (`CrossoverOnPlatform` takes precedence over `SplitPoint`, T-5156 / T-5173).
-        let busy_per: Vec<Vec<(f64, f64)>> = req.segs.iter().map(|s| net.busy_spans(s.edge, Some(s.slots), Fit::Normal, false)).collect();
+        let busy_per: Vec<Vec<(f64, f64)>> = req.segs.iter().map(|s| net.busy_spans(s.edge, Some(s.slots), req.fit, false)).collect();
         for (seg, busy) in req.segs.iter().zip(&busy_per) {
             if busy.iter().any(|&(a, b)| a < seg.s1 && seg.s0 < b) {
                 return Err(Issue::CrossoverOnPlatform { edge: seg.edge });
@@ -656,7 +660,7 @@ impl TrackApi {
         wire_crossover_end(&self.w.net, &bp_hosts, &mut emap, &mut conns_a, &mut next_id, end0.node, end0.bp, end0.outer.0, end0.outer.1, end0.host.0, end0.host.1, &end0.slot_map, end0.outer.2, single_id);
         wire_crossover_end(&self.w.net, &bp_hosts, &mut emap, &mut conns_b, &mut next_id, end1.node, end1.bp, end1.outer.0, end1.outer.1, end1.host.0, end1.host.1, &end1.slot_map, end1.outer.2, single_id + 1);
         let pis = single_verts[1..single_verts.len() - 1].to_vec();
-        let data = crossover_single_data(end0.node, end1.node, pis, single_id, off_a, off_b, 0, built, single_kind, ramp);
+        let data = crossover_single_data(end0.node, end1.node, pis, single_id, off_a, off_b, req.way, built, single_kind, ramp);
         let verts = self.crossover_s_along(&single_fit.pieces, single_fit.len, [end0.nd.level, end1.nd.level], [off_a, off_b]);
 
         let mut ops = super::draw::order_cut_ops(&self.w.net, pre_ops, &plans);
