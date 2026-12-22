@@ -93,6 +93,17 @@ export function pinSelf({ mask = null, priority = 'below_normal', ioPriority = '
   }
 }
 
+/** cores.py alive(): whether process `pid` runs and started by `since` (epoch seconds; a lock file's mtime) or exactly at `born`.
+ * null when Python can't say. */
+export function ownerAlive(pid, since, born) {
+  const r = spawnSync(pythonExe(),
+    ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import cores; print(int(cores.alive(sys.argv[2], born=sys.argv[3] or None, since=sys.argv[4] or None)))',
+      TREE, String(pid), born || '', String(since ?? '')],
+    { encoding: 'utf8', windowsHide: true, timeout: 5000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  const out = r.error || r.status !== 0 ? '' : r.stdout.trim();
+  return out === '1' ? true : out === '0' ? false : null;
+}
+
 /** A claim of `n` cores that is taken and given back as the process starts and stops working (T-5048). */
 function lease(name, n) {
   const ledger = (args) => new Promise((done) => {

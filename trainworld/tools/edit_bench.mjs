@@ -44,8 +44,9 @@
 // Steady numbers: it claims cores in the root ledger (cores.py) and pins the Chrome and its workers to them, holds
 // a lock so two benches never run together, and records how busy those cores were before it started (`loaded`).
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync, unlinkSync } from 'node:fs';
 import { cpus } from 'node:os';
+import { ownerAlive } from '../checks/cores.mjs';
 import { setReadyWait } from '../checks/lib/ready.mjs';
 import { join, resolve } from 'node:path';
 import { TREE, MAPS, TREE_NAME, refuseReferenceInTree, noiseWatch, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
@@ -68,16 +69,14 @@ const log = (...a) => console.log(...a);
 
 // ------------------------------------------------------------------------------------------ cores, lock, load
 
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
-
 /** one bench at a time: waits (up to 40 minutes) for a live holder, takes over a dead one's lock */
 async function takeLock() {
   mkdirSync(HOME, { recursive: true });
   const until = Date.now() + 40 * 60000;
   for (;;) {
-    let holder = null;
-    try { holder = JSON.parse(readFileSync(LOCK, 'utf8')); } catch { /* none */ }
-    if (!holder || !alive(holder.pid)) break;
+    let holder = null, written;
+    try { holder = JSON.parse(readFileSync(LOCK, 'utf8')); written = statSync(LOCK).mtimeMs / 1000; } catch { holder = null; }
+    if (!holder || ownerAlive(holder.pid, written) === false) break;
     if (Date.now() > until) throw new Error('another edit bench (pid ' + holder.pid + ') held the lock for 40 minutes');
     log('waiting for the edit bench of pid ' + holder.pid + ' (' + holder.what + ')');
     await sleep(15000);

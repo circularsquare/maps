@@ -108,11 +108,11 @@ def _cores():
     return cores
 
 
-def _pid_alive(pid):
+def _pid_alive(pid, since=None):
     if not isinstance(pid, int) or pid <= 0:
         return False
     try:
-        return bool(_cores().alive(pid))
+        return bool(_cores().alive(pid, since=since))
     except Exception:
         return False
 
@@ -170,35 +170,40 @@ def master_sim_info(maps):
         return (None, None)
 
 
-def _marker_pid(path, read_only):
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-    pid = data.get("pid") if isinstance(data, dict) else None
+def _live_owner(path, stale_sec, read_only):
+    """The pid in lock or marker `path` while its owner lives, -1 while it can't be read (being written; with read_only,
+    whatever is unclear), None once it is free. The owner started before the file's last write, or its id was reused."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            written = os.fstat(f.fileno()).st_mtime  # age and pid of the one file opened: a new owner can replace it any time
+            data = json.load(f)
+        pid = data.get("pid") if isinstance(data, dict) else None
+    except FileNotFoundError:
+        return None
+    except ValueError:
+        pid = -1
+    except OSError:
+        pid = -1
+        try:
+            written = os.stat(path).st_mtime
+        except OSError:
+            return -1 if read_only else None
     if read_only and (type(pid) is not int or pid <= 0):
-        raise ValueError("invalid marker pid")
-    return pid
+        return -1
+    age = time.time() - written
+    if pid == -1:
+        return -1 if age < 10.0 else None
+    return pid if pid and age < stale_sec and _pid_alive(pid, written) else None
 
 
 def _lock_live(lock_path, stale_sec, *, read_only=False):
-    try:
-        st = os.stat(lock_path)
-    except FileNotFoundError:
-        return False
-    except OSError:
-        return read_only
-    age = time.time() - st.st_mtime
-    try:
-        pid = _marker_pid(lock_path, read_only)
-    except (OSError, ValueError):
-        return read_only or age < 10.0
-    if pid and age < stale_sec and _pid_alive(pid):
+    if _live_owner(lock_path, stale_sec, read_only) is not None:
         return True
-    if read_only:
-        return False
-    try:
-        os.remove(lock_path)
-    except OSError:
-        pass
+    if not read_only:
+        try:
+            os.remove(lock_path)
+        except OSError:
+            pass
     return False
 
 
@@ -240,27 +245,13 @@ def _live_readers(readers_dir, exclude_pid=None, *, read_only=False):
     except FileNotFoundError:
         return []
     live = []
-    now = time.time()
     for name in names:
-        if not name.endswith(".json"):
+        if not name.endswith(".json") or name == f"{exclude_pid}.json":
             continue
         p = os.path.join(readers_dir, name)
-        try:
-            age = now - os.stat(p).st_mtime
-        except OSError:
-            if read_only:
-                raise
-            continue
-        try:
-            pid = _marker_pid(p, read_only)
-        except (OSError, ValueError):
-            if read_only or age < 10.0:
-                live.append(-1)
-            continue
-        if pid == exclude_pid:
-            continue
-        if pid and age < READER_STALE_SEC and _pid_alive(pid):
-            live.append(pid)
+        owner = _live_owner(p, READER_STALE_SEC, read_only)
+        if owner is not None:
+            live.append(owner)
         elif not read_only:
             try:
                 os.remove(p)

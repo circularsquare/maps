@@ -156,7 +156,7 @@ def worker_lines(rows, procs, now_t, cap=8):
 def landing_line(work):
     """landing.lock's holder and the owed WASM rebuild markers (data/work/wasm-rebuild/<pid>.json), with whether each owner
     lives. The lock's full rules (45-minute staleness, waits) stay in checks/agent-tree.mjs; this only names who holds."""
-    alive = run_history._pid_alive
+    alive = run_history.lock_owner_alive
     path = os.path.join(work, "landing.lock")
     if not os.path.exists(path):
         lock = "landing.lock free"
@@ -166,7 +166,7 @@ def landing_line(work):
             lock = "landing.lock being written or unreadable"
         elif j.get("until"):
             lock = f"merge window for {j.get('tree')} until {str(j['until'])[11:16]} UTC ({j.get('why', '')})"
-        elif j.get("pid") and alive(j["pid"]):
+        elif alive(path, j.get("pid")):
             lock = f"landing.lock held by pid {j['pid']} since {j.get('since', '?')}"
         else:
             lock = (f"landing.lock left by pid {j.get('pid')} (gone) since {j.get('since', '?')}: "
@@ -175,7 +175,7 @@ def landing_line(work):
     for p in sorted(glob.glob(os.path.join(work, "wasm-rebuild", "*.json"))):
         stem = os.path.splitext(os.path.basename(p))[0]
         if stem.isdigit():
-            owed.append(f"pid {stem}" + ("" if alive(int(stem)) else " (gone)"))
+            owed.append(f"pid {stem}" + ("" if alive(p, stem) else " (gone)"))
     return f"landing: {lock}; " + (f"WASM rebuild owed by {', '.join(owed)}" if owed else "no WASM rebuild owed")
 
 

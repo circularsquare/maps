@@ -34,6 +34,7 @@
 // is a fresh headless Chrome with its own profile and by default 3 demand workers whatever the cores, so the work counts compare
 // however busy the machine is; the cores claimed in cores.py only decide how fast it goes.
 import { spawn, spawnSync } from 'node:child_process';
+import { ownerAlive } from '../checks/cores.mjs';
 import { progress } from '../checks/lib/progress.mjs';
 import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync, rmSync, cpSync, utimesSync, linkSync, copyFileSync, mkdirSync as mkdirLock, rmdirSync, readdirSync as ls } from 'node:fs';
 import { cpus } from 'node:os';
@@ -123,15 +124,15 @@ function simFiles(tree) {
  * every sim source touched inside the lock, so it is newer than whatever the last build left. */
 function withWasmLock(label, fn) {
   const lock = join(HOME, 'wasm.lock');
-  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
   const started = Date.now();
   for (;;) {
     try { mkdirLock(lock); writeFileSync(join(lock, 'owner'), process.pid + ' ' + label); break; } catch (e) {
       if (e.code !== 'EEXIST') throw e;
-      let owner = '';
-      try { owner = readFileSync(join(lock, 'owner'), 'utf8'); } catch { /* being made or removed */ }
+      const file = join(lock, 'owner');
+      let owner = '', written;
+      try { owner = readFileSync(file, 'utf8'); written = statSync(file).mtimeMs / 1000; } catch { owner = ''; /* being made or removed */ }
       const pid = Number(owner.split(' ')[0]);
-      if (pid && !alive(pid)) { rmSync(lock, { recursive: true, force: true }); continue; }
+      if (pid && ownerAlive(pid, written) === false) { rmSync(lock, { recursive: true, force: true }); continue; }
       if (Date.now() - started > 90 * 60000) throw new Error('waited 90 minutes for the WASM build lock held by ' + owner);
       console.log('waiting for the WASM build lock held by ' + (owner || '?'));
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20000);

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commitWipAndFlattenMerges, ffMerge, preflight, settleText, stageResolved, trackRulesNotice, workerRefusal } from './agent-tree.mjs';
+import { pythonExe } from './cores.mjs';
 import { restarts, worldTables } from './landing-checks.mjs';
 import { gitRaw } from './lib/tree-files.mjs';
 import { RUST_QUOTED } from './track-rules.mjs';
@@ -151,6 +152,31 @@ test('dry rounds never land and each non-simulation turn releases its lock', asy
   };
   assert.deepEqual(round(false), names.map(n => 'land ' + n));
   assert.deepEqual(round(true), []);
+});
+
+test('an old WASM marker is skipped while its owner lives and deleted once its id is reused', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wasm-marker-'));
+  const env = { TW_PYTHON: pythonExe(), TW_TEST_ROOT: root, PYTHONPATH: root };
+  const previous = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  t.after(() => {
+    for (const [k, v] of Object.entries(previous)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  Object.assign(process.env, env);
+  const { wasmMarkers } = await import('./agent-tree.mjs?wasm-marker');
+  const marker = path.join(root, 'trainworld/data/work/wasm-rebuild', `${process.pid}.json`);
+  fs.mkdirSync(path.dirname(marker), { recursive: true });
+  fs.writeFileSync(marker, JSON.stringify({ pid: process.pid, t: 1 }));
+  const old = new Date(Date.now() - 50 * 60e3);
+  fs.utimesSync(marker, old, old);
+  // this process is younger than the marker, so Python is told it started long before
+  const site = path.join(root, 'sitecustomize.py');
+  fs.writeFileSync(site, `import sys\nsys.path.insert(0, ${JSON.stringify(repo)})\nimport cores\ncores.born = lambda pid: 0.0\n`);
+  assert.deepEqual(wasmMarkers(), []);
+  assert.ok(fs.existsSync(marker));
+  fs.rmSync(site);
+  assert.deepEqual(wasmMarkers(), []);
+  assert.equal(fs.existsSync(marker), false);
 });
 
 test('continue stages only resolved conflicts and checks the staged version on retry', (t) => {

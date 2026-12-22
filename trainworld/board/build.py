@@ -300,13 +300,13 @@ def _task_for_tree(tree, raw_agents, tasks_by_id):
     return ""
 
 
-def _landing_items(root, alive_fn, procs, raw_agents, tasks_by_id):
+def _landing_items(root, procs, raw_agents, tasks_by_id):
     lock_path = Path(root) / "data" / "work" / "landing.lock"
     try:
         lock = json.loads(lock_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    if not isinstance(lock, dict) or lock.get("until") or not lock.get("pid") or not alive_fn(lock["pid"]):
+    if not isinstance(lock, dict) or lock.get("until") or not run_history.lock_owner_alive(lock_path, lock.get("pid")):
         return []
     tree = str(lock.get("tree") or "").strip()
     if not tree and procs:
@@ -470,10 +470,9 @@ def _agent_doing(a, tasks_by_id):
     return str(a.get("no_task") or "")
 
 
-def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_data, root=TW, alive_fn=None, procs=None,
+def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_data, root=TW, procs=None,
                   runs=None, ends=None):
     """Display-only unified list of everything being worked on across the 8 approved stages (T-6008)."""
-    check_alive = alive_fn or run_history._pid_alive
     if procs is None:
         procs = process_lines() or []
     open_trees = {
@@ -483,7 +482,7 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
     }
 
     items = []
-    items.extend(_landing_items(root, check_alive, procs, raw_agents, tasks_by_id))
+    items.extend(_landing_items(root, procs, raw_agents, tasks_by_id))
     items.extend(_measuring_items(cores_data, procs, open_trees, raw_agents, tasks_by_id))
     items.extend(_review_items(procs, raw_agents, tasks_by_id))
     items.extend(_helper_items(root, tasks_by_id))

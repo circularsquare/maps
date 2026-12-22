@@ -123,7 +123,7 @@ class RunningNowTests(unittest.TestCase):
 
         running = build.build_running(
             live_agents, raw_agents, self.tasks_by_id, wt, cores_data,
-            root=self.root, alive_fn=lambda p: p == alive_pid, procs=procs,
+            root=self.root, procs=procs,
         )
         by_task = {r["task"]: r for r in running if r.get("task")}
         helpers_only = [r for r in running if not r.get("task")]
@@ -161,7 +161,7 @@ class RunningNowTests(unittest.TestCase):
         lock.parent.mkdir(parents=True, exist_ok=True)
         lock.write_text(json.dumps({"pid": os.getpid(), "since": "2026-12-09T16:00:00Z"}), encoding="utf-8")
         running = build.build_running([], [], self.tasks_by_id, [], None,
-                                      root=self.root, alive_fn=lambda p: p == os.getpid(), procs=[])
+                                      root=self.root, procs=[])
         self.assertEqual(running, [])
 
     def test_helpers_cli_add_list_end(self):
@@ -283,7 +283,7 @@ class RunningNowTests(unittest.TestCase):
         live_agents = build.filter_live_agents(raw_agents, root=self.root, alive_fn=lambda p: p == alive_pid)
         running = build.build_running(
             live_agents, raw_agents, self.tasks_by_id, [], None,
-            root=self.root, alive_fn=lambda p: p == alive_pid, procs=[],
+            root=self.root, procs=[],
         )
         by_name = {it["name"]: it for it in running}
         self.assertEqual(by_name["t101"]["doing"], "Building task.")

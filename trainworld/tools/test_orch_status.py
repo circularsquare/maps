@@ -113,7 +113,7 @@ class LandingLineTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.work = Path(self.tmp.name)
-        self.alive = mock.patch.object(handoff.run_history, "_pid_alive", side_effect=lambda pid: int(pid) == 7)
+        self.alive = mock.patch.object(handoff.run_history, "lock_owner_alive", side_effect=lambda path, pid: int(pid) == 7)
         self.alive.start()
 
     def tearDown(self):

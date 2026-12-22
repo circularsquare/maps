@@ -246,11 +246,6 @@ def _parse_pid(pid):
     return pid if pid > 0 else None
 
 
-def _pid_alive(pid):
-    pid = _parse_pid(pid)
-    return bool(pid) and _cores().alive(pid)
-
-
 def born(pid):
     pid = _parse_pid(pid)
     return _cores().born(pid) if pid else None
@@ -261,6 +256,15 @@ def same_process(pid, born=None, since=None):
     if not pid or (born is None and since is None):
         return False
     return _cores().alive(pid, born=born, since=since)
+
+
+def lock_owner_alive(path, pid):
+    """Whether process `pid`, named by lock file `path`, wrote it and still runs. For display: shared_lock.lock_file_live
+    also has the age limits."""
+    try:
+        return same_process(pid, since=os.path.getmtime(path))
+    except OSError:
+        return False
 
 
 def run_alive(r, pid_alive=None):

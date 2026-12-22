@@ -48,7 +48,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pinSelf } from './cores.mjs';
+import { ownerAlive, pinSelf } from './cores.mjs';
 import { MARK } from './lib/progress.mjs';
 import { parseApproval, preparePins } from './held-saves.mjs';
 import { startCloseChecks, joinCloseChecks } from './lib/close-checks.mjs';
@@ -140,13 +140,12 @@ function seedFresh(ref = 'master') {
   return Boolean(st && st.sim && st.sim === masterSim);
 }
 function seedLockLive() {
-  let st;
-  try { st = fs.statSync(seedLock); } catch { return false; }
-  const age = Date.now() - st.mtimeMs;
-  let j = null;
+  let j = null, mtime;
   try { j = JSON.parse(fs.readFileSync(seedLock, 'utf8')); } catch { /* being written */ }
+  try { mtime = fs.statSync(seedLock).mtimeMs; } catch { return false; }
+  const age = Date.now() - mtime;
   if (!j) return age < 10e3;
-  if (j.pid && age < SEED_LOCK_STALE_MS && pidAlive(j.pid)) return true;
+  if (j.pid && age < SEED_LOCK_STALE_MS && pidAlive(j.pid, mtime / 1000)) return true;
   try { fs.rmSync(seedLock, { force: true }); } catch { /* gone */ }
   return false;
 }
@@ -175,12 +174,12 @@ function waitSeedReaders(waitMs = 30e3) {
     let live = 0;
     for (const n of names) {
       const p = path.join(seedReadersDir, n);
-      let age;
-      try { age = Date.now() - fs.statSync(p).mtimeMs; } catch { continue; }
-      let j = null;
+      let j = null, mtime;
       try { j = JSON.parse(fs.readFileSync(p, 'utf8')); } catch { /* being written */ }
+      try { mtime = fs.statSync(p).mtimeMs; } catch { continue; }
+      const age = Date.now() - mtime;
       if (!j) { if (age < 10e3) live++; continue; }
-      if (j.pid && age < SEED_READER_STALE_MS && pidAlive(j.pid)) live++;
+      if (j.pid && age < SEED_READER_STALE_MS && pidAlive(j.pid, mtime / 1000)) live++;
       else { try { fs.rmSync(p, { force: true }); } catch { /* gone */ } }
     }
     if (!live) return true;
@@ -1122,7 +1121,8 @@ const landingLock = path.join(workDir, 'landing.lock');
 const LOCK_STALE_MIN = 45;
 // T-5149: on Windows, process.kill(pid, 0) uses OpenProcess without checking GetExitCodeProcess, so an exited process
 // whose handle another process still holds reports alive and stalls locks. Fast-path self and ESRCH/EPERM, then ask
-// cores.alive(pid) (OpenProcess + GetExitCodeProcess == STILL_ACTIVE) with windowsHide so no console window flashes.
+// cores.alive (OpenProcess + GetExitCodeProcess == STILL_ACTIVE). Windows also reuses ids, so a lock's reader passes since, the
+// file's mtime read after its text: the owner started before it, and touches a marker it holds long (its own since would expire).
 function pidAlive(pid, since, born) {
   const n = Number(pid);
   if (!Number.isInteger(n) || n <= 0) return false;
@@ -1136,17 +1136,8 @@ function pidAlive(pid, since, born) {
     if (!since) return true;
   }
   if (!since && process.platform !== 'win32') return true;
-  const r = spawnSync(
-    pythonExe(),
-    ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import cores; print(int(cores.alive(int(sys.argv[2]), born=sys.argv[3] or None, since=sys.argv[4] or None)))',
-      maps, String(n), born || '', String(since ?? '')],
-    { cwd: maps, encoding: 'utf8', windowsHide: true, timeout: 5000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } },
-  );
-  if (!r.error && r.status === 0) {
-    const out = (r.stdout ?? '').trim();
-    if (out === '1') return true;
-    if (out === '0') return false;
-  }
+  const known = ownerAlive(n, since, born);
+  if (known !== null) return known;
   const t = spawnSync('tasklist', ['/FI', `PID eq ${n}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
   if (!t.error && t.status === 0) return new RegExp(`,"${n}",`).test(t.stdout ?? '');
   return true;
@@ -1156,14 +1147,14 @@ function readLock() {
   try { raw = fs.readFileSync(landingLock, 'utf8'); st = fs.statSync(landingLock); } catch { return null; }
   let j = null;
   try { j = JSON.parse(raw); } catch { /* being written, or broken */ }
-  return { raw, j, age: Date.now() - st.mtimeMs };
+  return { raw, j, mtime: st.mtimeMs };
 }
 // The lock's live holder, or null when it is free, a dead or 45-minute-old landing's, or a window past its time.
 function liveHolder(l = readLock()) {
   if (!l) return null;
-  if (!l.j) return l.age < 10e3 ? { pid: '?', since: 'now' } : null;
+  if (!l.j) return Date.now() - l.mtime < 10e3 ? { pid: '?', since: 'now' } : null;
   if (l.j.until) return Date.parse(l.j.until) > Date.now() ? l.j : null;
-  return l.j.pid && l.age < LOCK_STALE_MIN * 60e3 && pidAlive(l.j.pid) ? l.j : null;
+  return pidAlive(l.j.pid, l.mtime / 1000) ? l.j : null;
 }
 const holderText = (h) => (h.until ? `a merge window for ${h.tree} until ${h.until.slice(11, 16)} UTC (${h.why})` : `a landing, pid ${h.pid} since ${h.since}`);
 const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -1303,12 +1294,13 @@ export function wasmMarkers() {
   const out = [];
   for (const n of names) {
     const p = path.join(wasmDir, n);
-    let age, j = null;
-    try { age = Date.now() - fs.statSync(p).mtimeMs; } catch { continue; }
+    let mtime, j = null;
     try { j = JSON.parse(fs.readFileSync(p, 'utf8')); } catch { /* being written */ }
-    if (!j) { if (age < 10e3) out.push({ pid: Number(n.slice(0, -5)), t: 0, since: 'now' }); continue; }
-    if (!pidAlive(j.pid)) { try { fs.rmSync(p, { force: true }); } catch { /* a reader has it open */ } continue; }
-    if (age < LOCK_STALE_MIN * 60e3) out.push(j);
+    try { mtime = fs.statSync(p).mtimeMs; } catch { continue; }
+    if (!j) { if (Date.now() - mtime < 10e3) out.push({ pid: Number(n.slice(0, -5)), t: 0, since: 'now' }); continue; }
+    // an old marker is only skipped: its live owner can't write it again (touchMarker)
+    if (ownerAlive(j.pid, mtime / 1000) === false) { try { fs.rmSync(p, { force: true }); } catch { /* a reader has it open */ } }
+    else if (Date.now() - mtime < LOCK_STALE_MIN * 60e3) out.push(j);
   }
   return out.sort((a, b) => a.t - b.t || a.pid - b.pid);
 }

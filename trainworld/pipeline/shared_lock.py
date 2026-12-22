@@ -282,31 +282,36 @@ def read_json(path):
     return json.loads(read_bytes(path).decode("utf-8"))
 
 
-def pid_alive(pid):
-    """Whether process `pid` runs (the core ledger's check, cores.py at the maps root)."""
+def pid_alive(pid, since=None):
+    """Whether process `pid` runs, and with `since` started by then (the core ledger's check, cores.py at the maps root)."""
     if not pid:
         return False
     if str(checkout.MAPS) not in sys.path:
         sys.path.append(str(checkout.MAPS))
     import cores
-    return cores.alive(int(pid))
+    return cores.alive(int(pid), since=since)
 
 
 def lock_file_live(path, limit_s=45 * 60):
     """A {pid, since} lock file (landing.lock, snapbuild.lock, a WASM rebuild marker) whose owner lives and that is under
-    limit_s old; one being written (unreadable, under 10 s old) counts. A merge window (landing.lock with no pid) does not."""
+    limit_s old; one being written (unreadable, under 10 s old) counts. A merge window (landing.lock with no pid) does not.
+    Windows reuses ids, so the owner must have started before the file's last write. That is its mtime, not `since`: an
+    owner that waits long touches its marker."""
     path = Path(path)
     try:
-        age = time.time() - path.stat().st_mtime
-    except OSError:
-        return False
-    try:
-        pid = json.loads(path.read_text(encoding="utf-8")).get("pid")
+        with open(path, encoding="utf-8") as f:
+            written = os.fstat(f.fileno()).st_mtime  # age and pid of the one file opened: a new owner can replace it any time
+            pid = json.load(f).get("pid")
     except FileNotFoundError:
         return False
-    except (OSError, ValueError, AttributeError):
-        return age < 10
-    return age <= limit_s and pid_alive(pid)
+    except (ValueError, AttributeError):
+        return time.time() - written < 10
+    except OSError:
+        try:
+            return time.time() - path.stat().st_mtime < 10
+        except OSError:
+            return False
+    return time.time() - written <= limit_s and pid_alive(pid, written)
 
 
 def wait_landing(root, say=None):

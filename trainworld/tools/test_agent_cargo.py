@@ -4,6 +4,7 @@ Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_agent_cargo.py
 """
 import io
+import json
 import os
 import subprocess
 import sys
@@ -815,6 +816,25 @@ class WorkerCargoTests(unittest.TestCase):
             self.assertEqual(os.path.normcase(agent_cargo.cargo_exe({"PATH": d})), os.path.normcase(str(exe)))
             with self.assertRaises(SystemExit):
                 agent_cargo.cargo_exe({"PATH": os.path.join(d, "none")})
+
+
+class LockOwnerTests(unittest.TestCase):
+    def test_a_marker_replaced_by_a_live_owner_while_it_is_read(self):
+        """T-7486: the age and the pid come from the one file opened."""
+        with tempfile.TemporaryDirectory() as d:
+            marker = Path(d) / "1.json"
+
+            def replaced(*args, **kw):
+                marker.write_text(json.dumps({"pid": os.getpid()}), encoding="utf-8")
+                return open(*args, **kw)
+
+            for live in (lambda: agent_cargo._lock_live(str(marker), agent_cargo.LOCK_STALE_SEC),
+                         lambda: agent_cargo._live_readers(d) == [os.getpid()]):
+                marker.write_text(json.dumps({"pid": 99999999}), encoding="utf-8")
+                os.utime(marker, (1000, 1000))
+                with mock.patch.object(agent_cargo, "open", replaced, create=True):
+                    self.assertTrue(live())
+                self.assertTrue(marker.exists())
 
 
 if __name__ == "__main__":
