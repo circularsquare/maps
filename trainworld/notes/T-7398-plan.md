@@ -1,5 +1,7 @@
 # T-7398 plan: redraw 1c, every line's place stored once
 
+**Call made mid-build, 12-22 01:59 (orchestrator, to t7398-time):** The code changed after your timing: the builder took waste out of the table (notes/T-7398.md in the tree has the step table and the output hashes). Repeat the whole measurement the same way: rebuild first (the tree's WASM still holds the builder's timers), then time.mjs nyc and asia, one repeat of a save only if its rounds differ by more than 20%. Then run C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7398/steps.mjs nyc and asia only if it works on a build without timers, and compare the printed hashes with the notes; if it can't, say so. Rewrite timing.md with the new figures on top and the old ones below as 'before'. Say plainly whether either median is over 100%.
+
 **Plan check 12-21 (notes/T-7398-check.md): PASS.** Starts once T-7370 is on master. Widths are T-7421.
 
 Written against tree t7370 as built. T-7370 was still uncommitted at 22:03, so launch after it lands and re-read its names first.
