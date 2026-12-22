@@ -576,7 +576,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7482 [P1] {L:releases} Beta saves join the main game's list in 0.5.1
   - Context: Her 12-22: 'i think beta saves would ideally just be merged into the main game when we release 0.5.1', and on Copy from beta: 'i dont think we should be able to copy from beta to non beta'. Beta saves live apart, in the browser and the account. A later beta is newer than the main game again.
   - Goal: Opening 0.5.1 lists a player's beta saves beside their others, none lost; Copy from beta is gone, and an older game never offers a newer beta's saves
-  - Other: Picture: artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/copy-from-beta.png. notes/T-5215.md
+  - Other: Picture: artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/copy-from-beta.png. notes/T-5215.md, notes/T-7482.md
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -708,9 +708,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
   - Goal: A line that stops while any save loads is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
-- T-7479 [P1] {L:track-rework} Her 0.4 and 0.5.0.5 saves open right on 8800
-  - Context: Her 12-22 report of a pinch at 48th Av was a copy already converted by 0.5.0.5 (her words: 'i did not actually open the 0.4 save'). Being checked: that the 0.4 file opens straight, and why 8800 called the 0.5.0.5 save newer.
-  - Goal: The 0.4 file opens with straight track at 48th Av, and saves from the 0.5 betas open in 0.5.1
 - T-7480 [P2] {L:track-rework} Track coloring shows what its colors mean (taking, 2026-12-22, agent t7480)
   - Context: Her 12-22: 'for the track coloring tool, i'd like to have a little color bar legend at the bottom left like in this area' (its note, 'Coloring track by distance'; artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/track-colour-panel.png).
   - Goal: The note at the bottom left has a small color bar with the distances at its ends
