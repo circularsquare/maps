@@ -257,7 +257,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
-- T-7442 [P2] {L:solve-speed} Bus stops stop multiplying the calculating time
+- T-7442 [P2] {L:solve-speed} Bus stops stop multiplying the calculating time (taking, 2026-12-22, agent t7442)
   - Context: Her 12-22: any progress on bus heavy saves? Belgrade's 231 bus lines take the calculation from 6 to about 890 s. Searches grow 4 times, the time of each about 60: every line reaching a stop reprices all its lines. First a count of how much could go, then the build; her halves idea is counted second.
   - Goal: Belgrade with every bus line calculates at least twice as fast, with rail riders within 1%
   - Other: Plan: notes/T-7442-plan.md. Measured: notes/T-7355.md. T-3993 is the mode choice half
@@ -529,11 +529,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7374-plan.md, landing B
-- T-7437 [P2] {L:track-drawing} {goal:L3} Bundled lines cross where their tracks cross (taking, 2026-12-22, agent t7437)
-  - Context: One order is chosen at zoom 15 and copied further out (T-7428). At Jamaica it puts a crossing 450 m from where the tracks cross, and Mott Haven weaves. New York: count such places first, and try choosing the order at the widest zoom instead.
+- T-7437 [P3] {L:track-drawing} {goal:L3} Bundled lines cross where their tracks cross
+  - Context: Her 12-22 on the pictures: 'the number of crossings currently is not that bad looking'. So master's order stays and this no longer holds up the new drawing. A first build cleaned up Jamaica but tangled Woodside (401 crossings in New York against 261). Only a small change that fixes Jamaica and leaves Woodside straight is worth it.
   - Goal: On New York, a line changes sides in a bundle only where its track does, or where lines join or leave
-  - Other: Before T-7302. Pictures: artifacts/trainworld/review/t7428-jamaica-13.4.png, t7428-mott-haven-13.4.png. notes/T-7428.md. Needs a plan.
-- T-7439 [P1] {L:track-drawing} Train cars scatter off their line at a sharp jog (taking, 2026-12-22, agent t7439)
+  - Other: Picture: artifacts/trainworld/scratch/t7437/t7437-before-after1.png. Built and stopped: tree t7437. Next idea: notes/T-7437-design2.md
+- T-7439 [P1] {L:track-drawing} Train cars scatter off their line at a sharp jog
   - Context: On her New York save, cars between Woodside and Jamaica float off the line, up to thousands of pixels, in today's drawing too. Where the drawn line jogs by 48 to 91 degrees, the walk that ties a train to its line gets stuck. 11 train rows, 1,762 of 180,268 samples.
   - Goal: Every train's cars stay together on its line
   - Other: notes/T-7372.md 'Left'; pictures artifacts/trainworld/review/t7372-woodside-loose-cars-today.png. sampleOnStroke, strokeRange. Also ask what makes the jog itself.
