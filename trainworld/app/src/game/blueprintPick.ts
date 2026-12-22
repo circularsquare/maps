@@ -10,7 +10,7 @@ import { metresBetween } from "./frame";
 import { describeIssues } from "./issues";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import { setOneWays, setTrackWays } from "./oneWay";
-import { confirmRemove, isBigDelete, lineEffects } from "./remove";
+import { confirmRemove, hasBlueprint, isBigDelete, lineEffects } from "./remove";
 import type { Level, TrackEdge, WorldView } from "./types";
 import { checkPatches, edgeOf, sameBuilt, worldDiff } from "./worldDiff";
 import { ask, asksOneTrack, buildLevel, selection, selectMode, selectScope, setTrackType, tool } from "./ui";
@@ -423,9 +423,10 @@ export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some:
   return { all: ts.length > 0 && ts.every((x) => x.dir !== null), some: ts.some((x) => x.dir !== null) };
 }
 
-/** What the picked pieces are now: how many are switched off, their track's length, and the one
- * elevation all of it is on (null when mixed or ramped). */
-const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, level: null as Level | null, hsr: 0, regular: 0, tram: 0, places: 0, placeM: 0 };
+/** What the picked pieces are now: how many are switched off, their track's length, the one elevation all of it is on
+ * (null when mixed or ramped), and `construct`, the piece the bar's Construct builds: a pick of one piece with
+ * blueprint track in it, itself built or not. */
+const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, level: null as Level | null, hsr: 0, regular: 0, tram: 0, places: 0, placeM: 0, construct: null as number | null };
 export const pickedState = computed(() => {
   const w = world.value, p = bpPicked.value;
   // (T-4150 stage 2: with nothing picked, nothing of the world is read)
@@ -463,7 +464,9 @@ export const pickedState = computed(() => {
     else if (isTram(e)) tram++;
   }
   for (const id of p.stations) if (stations.get(id)?.off) off++;
-  return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, level: level ?? null, hsr, regular, tram, places, placeM };
+  const only = p.edges.length === 1 && !p.stations.length ? edges.get(p.edges[0]) : undefined;
+  const construct = only && hasBlueprint(only) ? only.id : null;
+  return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, level: level ?? null, hsr, regular, tram, places, placeM, construct };
 });
 
 /** T-1898: track that can be high-speed or regular (`TrackApi::set_edges_kind`, and T-3059's rebuild for built track).

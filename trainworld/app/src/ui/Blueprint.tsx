@@ -213,13 +213,10 @@ export function BlueprintPick() {
   );
 }
 
-function ConstructPiece() {
-  const p = bpPicked.value, w = world.value;
-  const e = p.edges.length === 1 && !p.stations.length ? w?.edges.find((x) => x.id === p.edges[0]) : undefined;
-  const q = useConstructQuote("piece", e && !e.built ? e.id : null);
-  if (!e || e.built) return null;
+function ConstructPiece({ id }: { id: number }) {
+  const q = useConstructQuote("piece", id);
   const construct = async () => {
-    const a = await edit({ op: "construct", edges: [e.id], stations: [] }, false, false, "click");
+    const a = await edit({ op: "construct", edges: [id], stations: [] }, false, false, "click");
     if (a.ok) say(t("trackInspector.constructed", { price: money(a.charge * 1e6) }));
   };
   return (
@@ -314,9 +311,10 @@ export function BlueprintBar() {
           <button class="btn text" data-tip={t("blueprint.copyTip")} onClick={() => { copying.value = bpPicked.peek(); savesOpen.value = true; }}><Icon.copyToSave /><span class="bp-label">{t("blueprint.copy")}</span></button>
         </div>
         <div class="bp-row bp-actions">
-          {s.built ? (
+          {s.construct !== null && <ConstructPiece id={s.construct} />}
+          {s.built && (
             <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>
-          ) : <ConstructPiece />}
+          )}
           {!s.built && (s.off > 0 ? (
             <button class="btn text" data-tip={tipKeys(t("blueprint.enableTip", { keyed: keys, key: switchKey }))} onClick={() => void switchPicked(false)}><Icon.switchOn /><span class="bp-label">{t("blueprint.enable")}</span></button>
           ) : (
