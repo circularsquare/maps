@@ -29,7 +29,7 @@ Updated: 2026-12-22 11:00
 - **T-7406** is T-7401's second half.
 - **Compaction trial** (docs/orchestrator.md "Your own cycling"): she can't approve the settings changer's hook until about 12-22 14:00; don't check context size, just update this file now and then.
 - **Landed since her bedtime (12-21 22:20):** T-7203, 7350, 7401, 7228, 7415, 7343, 7411, 7423, 7398, 5991, 5992, 7412, 7422, 7413, 7419, 7421, 7431, 7430, 7373, 7313 landing 2, 7404 with 7337. New York riders: 5991 and 7412 identical, 5992 moves three lines by under 0.01 a day. Last push 12-22 07:23; push at 50 unpushed.
-- **T-7363:** 25 public saves converted on master 5079011e7 (scratch/t7363/community-results.json): 7 saves lose 10 lines that ran in the beta (C15 2, C13 2, C02 2, C23, C07, C06, C10), 11 gain track, **C02 loses 12.7 m, look at it first**, C08 and C01 take over 300 s in every build. A Helium run repeats it on master and adds it to review/convert-survey-2026-12-21.md. Its survey.mjs reads the WASM in tree t7363: keep the tree.
+- **T-7363:** on 12-21, 7 of 25 public saves lost 10 lines that ran in the beta and C02 lost 12.7 m (scratch/t7363/community-results.json). **Rerunning on 6e86bb2fd since 11:06** (Helium, t7363, about 75 min of saves; survey-results-1222.json, then its tree's notes/T-7363.md). Its first start was refused for `--out`, which a rule about git's `--output` also matches: leave the flag off. **T-4242**: an Opus design is being written (notes/T-4242-design.md), options for her before any build.
 - **Settings changer** asks her itself for one more test of the four denied tool groups and the skills.
 **5. Models:** every Claude started from the tools runs Opus 5.6; an Opus builder started with the Agent tool takes only the short name, so check which one it runs. world data orch 0 is on 5.5.
 **6. Speed for 0.5.1:** no fair pair against 0.4.7 exists (review/speed-051-stock-1221.md). On a quiet night: re-save New York and Tokyo by notes/T-6596-plan.md's steps, then one paired session of master against v0.4.7.4: perf_bench on nyc, tokyo, belgrade and edit_bench on New York; it settles T-6260, T-6804, T-6805 and what is left of T-6807 and T-6596. Also the 40 held saves and the smoke.
@@ -41,7 +41,7 @@ Updated: 2026-12-22 11:00
 **Paused:** T-6838, T-6275 (NYC packs).
 **Trees kept, no agent:** t7347, t7363, t6366 (hers), t5900 (the 0.4.7.4 backport, until 0.5.1), t6846 (world data's), t7336.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Task ids:** next free after T-7449 (world data shares the range).
+**Task ids:** next free after T-7450 (world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
