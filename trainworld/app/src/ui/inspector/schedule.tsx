@@ -346,7 +346,8 @@ function LevelName({ v, lineId, runs, n, r, stops, flip, ends, vehicle, hours, o
           onKeyDown={onOpen ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onOpen(); } } : undefined}
         />
       )}
-      {rowLabel(n, r)}
+      {/* its own element: a page translator moves a bare text node, and a dot appearing later is inserted before it */}
+      <span>{rowLabel(n, r)}</span>
     </span>
   );
 }
