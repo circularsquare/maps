@@ -574,7 +574,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
 - T-7482 [P1] {L:releases} Beta saves join the main game's list in 0.5.1
-  - Context: Her 12-22: 'i think beta saves would ideally just be merged into the main game when we release 0.5.1', and on Copy from beta: 'i dont think we should be able to copy from beta to non beta'. Beta saves live apart in the browser, on the account too (channel mark). A later beta is newer than the main game again.
+  - Context: Her 12-22: 'i think beta saves would ideally just be merged into the main game when we release 0.5.1', and on Copy from beta: 'i dont think we should be able to copy from beta to non beta'. Beta saves live apart, in the browser and the account. A later beta is newer than the main game again.
   - Goal: Opening 0.5.1 lists a player's beta saves beside their others, none lost; Copy from beta is gone, and an older game never offers a newer beta's saves
   - Other: Picture: artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/copy-from-beta.png. notes/T-5215.md
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
