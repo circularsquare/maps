@@ -170,6 +170,10 @@ impl TrackApi {
         src.touch_all();
         let t = src.take_touch();
         src.derive(&t);
+        if src.store_old_side_ways() {
+            let t = src.take_touch();
+            src.derive(&t);
+        }
         if src.links_old {
             src.store_linked_ends();
         }

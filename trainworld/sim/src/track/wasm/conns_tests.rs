@@ -728,7 +728,7 @@ fn t7286_old_side_joins_convert_to_link_on_load() {
     legacy[idx_d1] |= 2; // d1 end a: Right
     legacy[idx_d3] |= 1 << 2; // d3 end b: Left
 
-    // 1. Legacy side join codes load as Join::Auto, keeping stored fan pairs, automatic way (0), and running line.
+    // 1. Legacy side join codes load as Join::Auto, keeping stored fan pairs, storing the joined one-way direction, and keeping the line running.
     let mut b = api_rich_side(true);
     b.set_load_level(crate::track::save::LEVEL);
     assert!(b.load(&legacy), "legacy side-join save loads cleanly");
@@ -746,7 +746,7 @@ fn t7286_old_side_joins_convert_to_link_on_load() {
     let d3_links: Vec<_> = b.w.net.linked_ends(d3_b << 1 | 1, 0).into_iter().filter(|&(o, _)| b.w.net.edge_tracks[(o >> 1) as usize] >= 2).collect();
     assert_eq!(d1_links.len(), 2, "d1 keeps its stored pairs");
     assert_eq!(d3_links.len(), 2, "d3 keeps its stored pairs");
-    assert_eq!([b.w.net.edge_way(d1_b), b.w.net.edge_way(pass_b), b.w.net.edge_way(d3_b)], [0, 0, 0]);
+    assert_eq!([b.w.net.edge_way(d1_b), b.w.net.edge_way(pass_b), b.w.net.edge_way(d3_b)], [1, 1, 1]);
     let joins = b.join_edges();
     let code_of = |e: u32| joins.chunks_exact(2).find(|c| c[0] == e).map_or(0, |c| c[1]);
     assert_eq!(code_of(d1_b), 0, "Auto end reports 0 join code");
@@ -980,14 +980,18 @@ fn t7360_04_split_singles_keep_direction_and_spacing() {
     assert_eq!(b.w.net.oneway_of(s_bot_b), 0, "south leg now automatic");
     assert_eq!(b.w.net.edge_way(s_bot_b), bot_way_before_auto, "automatic way keeps paired one-way direction");
 
-    // Control: the same !keep_ways bytes loaded at level 42 (above LEGACY_04_LEVEL) must NOT run Part A.
+    // Beta level (42, above LEGACY_04_LEVEL): same !keep_ways bytes store the same directions as level 41 (T-7381).
     let mut ctrl = api_rich_side(true);
     ctrl.set_load_level(crate::track::save::LEGACY_04_LEVEL + 1);
-    assert!(ctrl.load(&bytes), "level-42 control loads");
+    assert!(ctrl.load(&bytes), "level-42 beta save loads");
+    let ctrl_j0 = node_near(&ctrl, 2000.0, 0.0);
     let ctrl_bot = ctrl.w.net.anchor_of(st_by_name(&ctrl, "Bot")).expect("ctrl Bot").0;
     let ctrl_top = ctrl.w.net.anchor_of(st_by_name(&ctrl, "Top")).expect("ctrl Top").0;
-    assert_eq!(ctrl.w.net.oneway_of(ctrl_bot), 0, "level-42 control leaves south leg automatic");
-    assert_eq!(ctrl.w.net.oneway_of(ctrl_top), 0, "level-42 control leaves north leg automatic");
+    assert!(matches!(ctrl.w.net.oneway_of(ctrl_bot), 1 | 2), "level-42 south leg stored one-way");
+    assert!(matches!(ctrl.w.net.oneway_of(ctrl_top), 1 | 2), "level-42 north leg stored one-way");
+    let ctrl_bot_leaves = (ctrl.w.net.edge_way(ctrl_bot) == 1) == (ctrl.w.net.edge_a[ctrl_bot as usize] == ctrl_j0);
+    let ctrl_top_leaves = (ctrl.w.net.edge_way(ctrl_top) == 1) == (ctrl.w.net.edge_a[ctrl_top as usize] == ctrl_j0);
+    assert!(ctrl_bot_leaves && !ctrl_top_leaves, "level-42 legs run opposite ways at j0");
 
     // Case 2: directions already set before load -> directions untouched, double still 4 m wide at both splits.
     let (bytes_set, saved_south_ow, saved_north_ow) = build_and_save(true);
@@ -1454,6 +1458,370 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
         assert_eq!(b.w.net.edge_way(sw_b), 0, "main west leg runs two-way when bypass has bare siding");
         assert!(matches!(b.w.net.oneway_of(nl_b), 1 | 2), "plain north leg still stores one-way");
     }
+    t7381_beta_split_singles_and_auto_crossovers();
+    t7381_paste_beta_split_clip_keeps_directions();
+}
+
+/// T-7381: saves written by 0.5 betas (e.g. level 105) still carry legacy side-join codes and get the same
+/// one-way directions as level 41 (plain split, spur, siding, bypass); game-laid crossovers (`auto_turnbacks`)
+/// are looked past while unmarked crossovers leave the legs automatic; a player two-way pin (3) stays 3;
+/// level 18 (`OLD_STATION_WAYS`) stores nothing.
+fn t7381_beta_split_singles_and_auto_crossovers() {
+    use crate::track::tracks::Join;
+
+    let on_edge = |e: u32, x: f64, y: f64| -> [f64; 5] { [2.0, e as f64, x, y, 0.0] };
+    let patch_side_codes = |a: &mut TrackApi, auto_xos: &[u32], single_codes: &[(u32, Option<u8>, Option<u8>)]| -> Vec<u8> {
+        for e in 0..a.w.net.edge_count() as u32 {
+            if !a.w.net.edge_ok(e) || a.w.net.edge_tracks[e as usize] != 1 {
+                continue;
+            }
+            for r in a.w.net.edge_recs[e as usize].recs_mut() {
+                r.join = [Join::Auto, Join::Auto];
+                if r.way != 3 {
+                    r.way = 0;
+                }
+            }
+        }
+        for &(e, c0, c1) in single_codes {
+            if c0.is_some() {
+                a.w.net.edge_recs[e as usize].set_join(0, Join::Loose);
+            }
+            if c1.is_some() {
+                a.w.net.edge_recs[e as usize].set_join(1, Join::Loose);
+            }
+        }
+        a.w.net.auto_turnbacks = auto_xos.to_vec();
+        let encode = |api: &TrackApi| crate::track::save::encode(&api.w.net);
+        let base = encode(a);
+        let mut bytes = base.clone();
+        for &(e, c0, c1) in single_codes {
+            let toggle_end = if c0.is_some() && c1.is_some() {
+                0
+            } else if c0.is_some() {
+                1
+            } else {
+                0
+            };
+            let was = a.w.net.edge_recs[e as usize].single_join(toggle_end);
+            let alt = if was == Join::Loose { Join::Auto } else { Join::Loose };
+            a.w.net.edge_recs[e as usize].set_join(toggle_end, alt);
+            let toggled = encode(a);
+            a.w.net.edge_recs[e as usize].set_join(toggle_end, was);
+            assert_eq!(base.len(), toggled.len(), "joins byte stays present for e{e}");
+            let diffs: Vec<usize> = (0..base.len()).filter(|&i| base[i] != toggled[i]).collect();
+            assert_eq!(diffs.len(), 1, "single joins byte differs for e{e}");
+            let code4 = c0.unwrap_or(0) | (c1.unwrap_or(0) << 2);
+            bytes[diffs[0]] = (bytes[diffs[0]] & !0x0f) | code4;
+        }
+        bytes
+    };
+    let code_at = |api: &TrackApi, e: u32, n: u32, code: u8| -> (Option<u8>, Option<u8>) {
+        if api.w.net.edge_a[e as usize] == n { (Some(code), None) } else { (None, Some(code)) }
+    };
+
+    // 1. Plain split at level 105 vs level 41, plus level 18 (stores nothing) and player two-way pin (3 stays 3).
+    {
+        let mut a = api_rich_side(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let j0 = node_near(&a, 2000.0, 0.0);
+        let j1 = node_near(&a, 4000.0, 0.0);
+        super::test_util::scenes::legs(&mut a, j0, j1, 3000.0, 200.0, [2, 1]);
+        let singles: Vec<u32> = (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
+            .collect();
+        let south = singles.iter().copied().find(|&e| super::test_util::mid_of(&a, e).1 < 0.0).expect("south");
+        let north = singles.iter().copied().find(|&e| e != south).expect("north");
+        let (s0, s1) = if a.w.net.edge_a[south as usize] == j0 { (Some(2), Some(1)) } else { (Some(1), Some(2)) };
+        let (n0, n1) = if a.w.net.edge_a[north as usize] == j0 { (Some(1), Some(2)) } else { (Some(2), Some(1)) };
+        let bytes = patch_side_codes(&mut a, &[], &[(south, s0, s1), (north, n0, n1)]);
+
+        let load_ways = |lvl: u32| -> (u8, u8, bool, bool) {
+            let mut b = api_rich_side(true);
+            b.set_load_level(lvl);
+            assert!(b.load(&bytes), "level {lvl} loads");
+            let j0_b = node_near(&b, 2000.0, 0.0);
+            let ss: Vec<u32> = (0..b.w.net.edge_count() as u32)
+                .filter(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 1)
+                .collect();
+            let sb = ss.iter().copied().find(|&e| super::test_util::mid_of(&b, e).1 < 0.0).expect("south");
+            let nb = ss.iter().copied().find(|&e| e != sb).expect("north");
+            let s_leaves = (b.w.net.edge_way(sb) == 1) == (b.w.net.edge_a[sb as usize] == j0_b);
+            let n_leaves = (b.w.net.edge_way(nb) == 1) == (b.w.net.edge_a[nb as usize] == j0_b);
+            (b.w.net.oneway_of(sb), b.w.net.oneway_of(nb), s_leaves, n_leaves)
+        };
+        let (s41, n41, sl41, nl41) = load_ways(crate::track::save::LEGACY_04_LEVEL);
+        let (s105, n105, sl105, nl105) = load_ways(105);
+        assert!(matches!(s105, 1 | 2) && matches!(n105, 1 | 2), "level 105 stores both legs");
+        assert_eq!((s105, n105, sl105, nl105), (s41, n41, sl41, nl41), "level 105 matches level 41");
+        assert!(sl105 && !nl105, "legs run opposite ways at j0");
+
+        let (s18, n18, _, _) = load_ways(crate::track::save::OLD_STATION_WAYS);
+        assert_eq!((s18, n18), (0, 0), "level 18 stores nothing");
+
+        // Player-pinned two-way (way = 3) on south leg stays 3 at level 105.
+        a.w.net.edge_recs[south as usize].set_way(3);
+        let bytes_pin = patch_side_codes(&mut a, &[], &[(south, s0, s1), (north, n0, n1)]);
+        let mut p = api_rich_side(true);
+        p.set_load_level(105);
+        assert!(p.load(&bytes_pin), "pinned-3 level 105 loads");
+        let ss: Vec<u32> = (0..p.w.net.edge_count() as u32)
+            .filter(|&e| p.w.net.edge_ok(e) && p.w.net.edge_tracks[e as usize] == 1)
+            .collect();
+        let sb = ss.iter().copied().find(|&e| super::test_util::mid_of(&p, e).1 < 0.0).expect("south");
+        let nb = ss.iter().copied().find(|&e| e != sb).expect("north");
+        assert_eq!(p.w.net.oneway_of(sb), 3, "player two-way pin (3) stays 3");
+        assert_eq!(p.w.net.edge_way(sb), 0, "pinned-3 leg runs two-way");
+        assert!(matches!(p.w.net.oneway_of(nb), 1 | 2), "unpinned north leg still stores one-way");
+    }
+
+    // 2. Spur with station & bare-end siding at level 105: same automatic two-way result as level 41.
+    for with_station in [true, false] {
+        let mut a = api_rich_side(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let j0 = node_near(&a, 2000.0, 0.0);
+        let j1 = node_near(&a, 4000.0, 0.0);
+        super::test_util::scenes::legs(&mut a, j0, j1, 3000.0, 200.0, [2, 1]);
+        let singles: Vec<u32> = (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
+            .collect();
+        let south = singles.iter().copied().find(|&e| super::test_util::mid_of(&a, e).1 < 0.0).expect("south");
+        let north = singles.iter().copied().find(|&e| e != south).expect("north");
+        let (mx, my) = super::test_util::mid_of(&a, south);
+        assert_eq!(a.add_route(&ends(on_edge(south, mx, my), free(mx + 600.0, my - 300.0)), &[], 1, false), 0, "{}", a.issues());
+        let bare_n = node_near(&a, mx + 600.0, my - 300.0);
+        let spur = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && (a.w.net.edge_a[e as usize] == bare_n || a.w.net.edge_b[e as usize] == bare_n))
+            .expect("spur");
+        let branch_n = if a.w.net.edge_a[spur as usize] == bare_n { a.w.net.edge_b[spur as usize] } else { a.w.net.edge_a[spur as usize] };
+        let s_west = piece(&a, j0, branch_n);
+        let s_east = piece(&a, branch_n, j1);
+        if with_station {
+            let (sx, sy) = super::test_util::mid_of(&a, spur);
+            assert_eq!(a.add_station(2, spur, sx, sy, 120, "Spur".into()), 0, "{}", a.issues());
+        }
+        let (sw0, sw1) = code_at(&a, s_west, j0, 2);
+        let (se0, se1) = code_at(&a, s_east, j1, 1);
+        let (nl0, nl1) = if a.w.net.edge_a[north as usize] == j0 { (Some(1), Some(2)) } else { (Some(2), Some(1)) };
+        let bytes = patch_side_codes(&mut a, &[], &[(s_west, sw0, sw1), (s_east, se0, se1), (north, nl0, nl1)]);
+
+        let mut b = api_rich_side(true);
+        b.set_load_level(105);
+        assert!(b.load(&bytes), "level-105 spur/siding loads");
+        let j0_b = node_near(&b, 2000.0, 0.0);
+        let j1_b = node_near(&b, 4000.0, 0.0);
+        let bare_b = node_near(&b, mx + 600.0, my - 300.0);
+        let spur_b = (0..b.w.net.edge_count() as u32)
+            .find(|&e| b.w.net.edge_ok(e) && (b.w.net.edge_a[e as usize] == bare_b || b.w.net.edge_b[e as usize] == bare_b))
+            .expect("spur");
+        let branch_b = if b.w.net.edge_a[spur_b as usize] == bare_b { b.w.net.edge_b[spur_b as usize] } else { b.w.net.edge_a[spur_b as usize] };
+        assert_eq!(b.w.net.oneway_of(piece(&b, j0_b, branch_b)), 0, "with_station={with_station}: south west stays auto");
+        assert_eq!(b.w.net.oneway_of(piece(&b, branch_b, j1_b)), 0, "with_station={with_station}: south east stays auto");
+        assert_eq!(b.w.net.oneway_of(spur_b), 0, "with_station={with_station}: spur stays auto");
+        assert!(matches!(b.w.net.oneway_of(piece(&b, j0_b, j1_b)), 1 | 2), "with_station={with_station}: north leg stored");
+    }
+
+    // 3. Bypass at level 105: main leg pieces (including middle) stored one-way, bypass stays automatic.
+    {
+        let mut a = api_rich_side(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let j0 = node_near(&a, 2000.0, 0.0);
+        let j1 = node_near(&a, 4000.0, 0.0);
+        super::test_util::scenes::legs(&mut a, j0, j1, 3000.0, 200.0, [2, 1]);
+        let singles: Vec<u32> = (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
+            .collect();
+        let south = singles.iter().copied().find(|&e| super::test_util::mid_of(&a, e).1 < 0.0).expect("south");
+        let north = singles.iter().copied().find(|&e| e != south).expect("north");
+        let slen = a.w.net.edge_len[south as usize];
+        let (p1x, p1y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(south), slen * 0.3);
+        let (p2x, p2y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(south), slen * 0.7);
+        assert_eq!(
+            a.add_route(&ends(on_edge(south, p1x, p1y), on_edge(south, p2x, p2y)), &[3000.0, -350.0, 0.0], 1, false),
+            0,
+            "{}",
+            a.issues()
+        );
+        let m1 = node_near(&a, p1x, p1y);
+        let m2 = node_near(&a, p2x, p2y);
+        let s_west = piece(&a, j0, m1);
+        let s_east = piece(&a, m2, j1);
+        let (sw0, sw1) = code_at(&a, s_west, j0, 2);
+        let (se0, se1) = code_at(&a, s_east, j1, 1);
+        let (nl0, nl1) = if a.w.net.edge_a[north as usize] == j0 { (Some(1), Some(2)) } else { (Some(2), Some(1)) };
+        let bytes = patch_side_codes(&mut a, &[], &[(s_west, sw0, sw1), (s_east, se0, se1), (north, nl0, nl1)]);
+
+        let mut b = api_rich_side(true);
+        b.set_load_level(105);
+        assert!(b.load(&bytes), "level-105 bypass loads");
+        let j0_b = node_near(&b, 2000.0, 0.0);
+        let j1_b = node_near(&b, 4000.0, 0.0);
+        let m1_b = node_near(&b, p1x, p1y);
+        let m2_b = node_near(&b, p2x, p2y);
+        let between_b: Vec<u32> = (0..b.w.net.edge_count() as u32)
+            .filter(|&e| {
+                b.w.net.edge_ok(e)
+                    && ((b.w.net.edge_a[e as usize] == m1_b && b.w.net.edge_b[e as usize] == m2_b)
+                        || (b.w.net.edge_a[e as usize] == m2_b && b.w.net.edge_b[e as usize] == m1_b))
+            })
+            .collect();
+        let bypass_b = between_b
+            .iter()
+            .copied()
+            .find(|&e| b.w.net.edge_recs[e as usize].is_branch_end(0) && b.w.net.edge_recs[e as usize].is_branch_end(1))
+            .expect("bypass");
+        let s_mid_b = between_b.iter().copied().find(|&e| e != bypass_b).expect("s_mid");
+        assert!(matches!(b.w.net.oneway_of(piece(&b, j0_b, m1_b)), 1 | 2), "west leg stored");
+        assert!(matches!(b.w.net.oneway_of(s_mid_b), 1 | 2), "middle leg stored");
+        assert!(matches!(b.w.net.oneway_of(piece(&b, m2_b, j1_b)), 1 | 2), "east leg stored");
+        assert_eq!(b.w.net.oneway_of(bypass_b), 0, "bypass stays automatic");
+        assert!(matches!(b.w.net.edge_way(bypass_b), 1 | 2), "bypass derives one-way from main leg");
+    }
+
+    // 4. Crossover between two split legs: game-laid (`auto_turnbacks`) lets both legs store one-way;
+    // the exact same crossover without the automatic mark leaves both legs automatic.
+    {
+        let mut a = api_rich_side(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let j0 = node_near(&a, 2000.0, 0.0);
+        let j1 = node_near(&a, 4000.0, 0.0);
+        super::test_util::scenes::legs(&mut a, j0, j1, 3000.0, 200.0, [2, 1]);
+        let singles: Vec<u32> = (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
+            .collect();
+        let south = singles.iter().copied().find(|&e| super::test_util::mid_of(&a, e).1 < 0.0).expect("south");
+        let north = singles.iter().copied().find(|&e| e != south).expect("north");
+        let slen = a.w.net.edge_len[south as usize];
+        let nlen = a.w.net.edge_len[north as usize];
+        let (sx, sy, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(south), slen * 0.35);
+        let (nx, ny, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(north), nlen * 0.65);
+        assert_eq!(a.add_route(&ends(on_edge(south, sx, sy), on_edge(north, nx, ny)), &[], 1, false), 0, "{}", a.issues());
+        let m_s = node_near(&a, sx, sy);
+        let m_n = node_near(&a, nx, ny);
+        let xo = piece(&a, m_s, m_n);
+        let s_w = piece(&a, j0, m_s);
+        let s_e = piece(&a, m_s, j1);
+        let n_w = piece(&a, j0, m_n);
+        let n_e = piece(&a, m_n, j1);
+        let (sw0, sw1) = code_at(&a, s_w, j0, 2);
+        let (se0, se1) = code_at(&a, s_e, j1, 1);
+        let (nw0, nw1) = code_at(&a, n_w, j0, 1);
+        let (ne0, ne1) = code_at(&a, n_e, j1, 2);
+        let codes = [(s_w, sw0, sw1), (s_e, se0, se1), (n_w, nw0, nw1), (n_e, ne0, ne1)];
+
+        let bytes_auto = patch_side_codes(&mut a, &[xo], &codes);
+        let bytes_manual = patch_side_codes(&mut a, &[], &codes);
+
+        let mut ba = api_rich_side(true);
+        ba.set_load_level(105);
+        assert!(ba.load(&bytes_auto), "auto-crossover save loads");
+        let (j0_a, j1_a, ms_a, mn_a) = (node_near(&ba, 2000.0, 0.0), node_near(&ba, 4000.0, 0.0), node_near(&ba, sx, sy), node_near(&ba, nx, ny));
+        for (e, label) in [(piece(&ba, j0_a, ms_a), "s_w"), (piece(&ba, ms_a, j1_a), "s_e"), (piece(&ba, j0_a, mn_a), "n_w"), (piece(&ba, mn_a, j1_a), "n_e")] {
+            assert!(matches!(ba.w.net.oneway_of(e), 1 | 2), "auto crossover: {label} stored one-way");
+        }
+        assert_eq!(ba.w.net.oneway_of(piece(&ba, ms_a, mn_a)), 0, "auto crossover itself stays automatic");
+
+        let mut bm = api_rich_side(true);
+        bm.set_load_level(105);
+        assert!(bm.load(&bytes_manual), "unmarked-crossover save loads");
+        let (j0_m, j1_m, ms_m, mn_m) = (node_near(&bm, 2000.0, 0.0), node_near(&bm, 4000.0, 0.0), node_near(&bm, sx, sy), node_near(&bm, nx, ny));
+        for (e, label) in [(piece(&bm, j0_m, ms_m), "s_w"), (piece(&bm, ms_m, j1_m), "s_e"), (piece(&bm, j0_m, mn_m), "n_w"), (piece(&bm, mn_m, j1_m), "n_e")] {
+            assert_eq!(bm.w.net.oneway_of(e), 0, "unmarked crossover: {label} stays automatic");
+        }
+    }
+
+    // 5. Helsinki day-121 shape: when a player set the joined track of a double two-way (way = 3),
+    // `join_vote_04` reads `slot_ways(q)` and leaves the split single meeting that track automatic two-way
+    // so a two-way line over it keeps running, while the leg meeting the one-way track still stores one-way.
+    {
+        let mut a = api_rich_side(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let j0 = node_near(&a, 2000.0, 0.0);
+        let j1 = node_near(&a, 4000.0, 0.0);
+        super::test_util::scenes::legs(&mut a, j0, j1, 3000.0, 200.0, [2, 1]);
+        let dbl_w = piece(&a, node_near(&a, 0.0, 0.0), j0);
+        let dbl_e = piece(&a, j1, node_near(&a, 6000.0, 0.0));
+        let singles: Vec<u32> = (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
+            .collect();
+        let south = singles.iter().copied().find(|&e| super::test_util::mid_of(&a, e).1 < 0.0).expect("south");
+        let north = singles.iter().copied().find(|&e| e != south).expect("north");
+        // Set slot 0 (north/westbound track) of both doubles to two-way (3), matching Helsinki day-121 (`ways=[3,1]`).
+        for &d in &[dbl_w, dbl_e] {
+            a.w.net.edge_recs[d as usize].recs_mut()[0].way = 3;
+        }
+        let (s0, s1) = if a.w.net.edge_a[south as usize] == j0 { (Some(2), Some(1)) } else { (Some(1), Some(2)) };
+        let (n0, n1) = if a.w.net.edge_a[north as usize] == j0 { (Some(1), Some(2)) } else { (Some(2), Some(1)) };
+        let bytes = patch_side_codes(&mut a, &[], &[(south, s0, s1), (north, n0, n1)]);
+
+        let mut b = api_rich_side(true);
+        b.set_load_level(93);
+        assert!(b.load(&bytes), "level-93 two-way-double save loads");
+        let ss: Vec<u32> = (0..b.w.net.edge_count() as u32)
+            .filter(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 1)
+            .collect();
+        let sb = ss.iter().copied().find(|&e| super::test_util::mid_of(&b, e).1 < 0.0).expect("south");
+        let nb = ss.iter().copied().find(|&e| e != sb).expect("north");
+        assert_eq!(b.w.net.oneway_of(nb), 0, "leg joining two-way track stays automatic");
+        assert_eq!(b.w.net.edge_way(nb), 0, "leg joining two-way track runs two-way");
+        assert!(matches!(b.w.net.oneway_of(sb), 1 | 2), "leg joining one-way track still stores one-way");
+    }
+}
+
+/// T-7381: pasting a blueprint clip copied in 0.4 or a beta (with legacy side-join codes, level 105)
+/// pastes both split singles one-way and opposite.
+fn t7381_paste_beta_split_clip_keeps_directions() {
+    use crate::track::tracks::Join;
+
+    let mut a = api_rich_side(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j0 = node_near(&a, 2000.0, 0.0);
+    let j1 = node_near(&a, 4000.0, 0.0);
+    super::test_util::scenes::legs(&mut a, j0, j1, 3000.0, 200.0, [2, 1]);
+    let singles: Vec<u32> = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
+        .collect();
+    let south = singles.iter().copied().find(|&e| super::test_util::mid_of(&a, e).1 < 0.0).expect("south");
+    let north = singles.iter().copied().find(|&e| e != south).expect("north");
+    for &leg in &[south, north] {
+        for r in a.w.net.edge_recs[leg as usize].recs_mut() {
+            r.join = [Join::Loose, Join::Loose];
+            r.way = 0;
+        }
+    }
+    let base = a.save();
+    let mut bytes = base.clone();
+    let s_code = if a.w.net.edge_a[south as usize] == j0 { 2u8 | (1 << 2) } else { 1u8 | (2 << 2) };
+    let n_code = if a.w.net.edge_a[north as usize] == j0 { 1u8 | (2 << 2) } else { 2u8 | (1 << 2) };
+    for &(leg, code4) in &[(south, s_code), (north, n_code)] {
+        a.w.net.edge_recs[leg as usize].set_join(0, Join::Auto);
+        let toggled = a.save();
+        a.w.net.edge_recs[leg as usize].set_join(0, Join::Loose);
+        assert_eq!(base.len(), toggled.len());
+        let diffs: Vec<usize> = (0..base.len()).filter(|&i| base[i] != toggled[i]).collect();
+        assert_eq!(diffs.len(), 1);
+        bytes[diffs[0]] = (bytes[diffs[0]] & !0x0f) | code4;
+    }
+
+    let mut dst = api_rich_side(true);
+    assert_eq!(dst.paste(&bytes, 105), 0, "paste beta clip: {}", dst.issues());
+    let j0_d = node_near(&dst, 2000.0, 0.0);
+    let pasted_singles: Vec<u32> = (0..dst.w.net.edge_count() as u32)
+        .filter(|&e| dst.w.net.edge_ok(e) && dst.w.net.edge_tracks[e as usize] == 1)
+        .collect();
+    assert_eq!(pasted_singles.len(), 2, "two split singles pasted");
+    let sb = pasted_singles.iter().copied().find(|&e| super::test_util::mid_of(&dst, e).1 < 0.0).expect("south");
+    let nb = pasted_singles.iter().copied().find(|&e| e != sb).expect("north");
+    assert!(matches!(dst.w.net.oneway_of(sb), 1 | 2), "pasted south leg stored one-way");
+    assert!(matches!(dst.w.net.oneway_of(nb), 1 | 2), "pasted north leg stored one-way");
+    let s_leaves = (dst.w.net.edge_way(sb) == 1) == (dst.w.net.edge_a[sb as usize] == j0_d);
+    let n_leaves = (dst.w.net.edge_way(nb) == 1) == (dst.w.net.edge_a[nb as usize] == j0_d);
+    assert!(s_leaves && !n_leaves, "pasted legs run opposite ways at j0");
 }
 
 #[path = "join_tests.rs"]

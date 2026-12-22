@@ -219,6 +219,7 @@ impl Network {
             single_balloons_old: false,
             legacy_old: false,
             legacy_04: false,
+            station_ways_old: false,
             axes_turned: [0; 2],
             faces_old: false,
             conns_old: false,

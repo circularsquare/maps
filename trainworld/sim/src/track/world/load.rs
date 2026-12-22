@@ -44,7 +44,7 @@ impl TrackWorld {
         self.net.touch_all();
         let t = self.net.take_touch();
         self.net.derive(&t);
-        if load && self.net.legacy_04 && self.net.store_04_split_ways() {
+        if load && self.net.store_old_side_ways() {
             self.derive_pending();
         }
         self.net.faces_onto_pieces();
@@ -147,9 +147,11 @@ impl TrackWorld {
             if std::mem::take(&mut self.net.legacy_old) {
                 self.net.mark_legacy_stations();
             }
-            self.net.legacy_04 = false;
         }
         self.settle_net();
+        if load {
+            self.net.legacy_04 = false;
+        }
     }
 
     /// T-7245: drop any trackless station (BRT station or ferry port) saved on a rail line,
@@ -282,7 +284,7 @@ impl TrackWorld {
     fn store_missing_ends(&mut self) {
         use crate::track::ends::LaidEnds;
 
-        if self.net.store_split_pairs() {
+        if self.net.legacy_04 && self.net.store_split_pairs() {
             self.derive_pending();
         }
         let all: Vec<u32> = (0..self.net.edge_count() as u32).collect();

@@ -145,17 +145,19 @@ impl Network {
         }
     }
 
-    /// T-7360: for 0.4 saves (`OLD_STATION_WAYS < level <= LEGACY_04_LEVEL`), compute each single-track run's
-    /// direction using the exact v0.4.7.4 rule (`lanes.rs`: `in_run`, `single_junction`, `run_group`, `group_ways`,
-    /// `run_way`) from `old_side_joins`, and store one-way results onto unset `TrackRec::way` for runs with an old
-    /// side join at one of their own ends (leaving bypasses, crossovers, two-way runs and set ways untouched).
-    pub(crate) fn store_04_split_ways(&mut self) -> bool {
-        if self.old_side_joins.is_empty() {
+    /// For saves and clips whose singles still carry legacy left/right joins (above `OLD_STATION_WAYS`),
+    /// compute each single-track run's direction using the 0.4/beta rule (`in_run`, `single_junction`,
+    /// `run_group`, `group_ways`, `run_way`) from `old_side_joins` while looking past game-laid crossovers
+    /// (`auto_turnbacks`), and store one-way results onto unset `TrackRec::way` for runs with an old side
+    /// join at one of their own ends (leaving bypasses, crossovers, two-way runs and set ways untouched).
+    pub(crate) fn store_old_side_ways(&mut self) -> bool {
+        if self.station_ways_old || self.old_side_joins.is_empty() {
             return false;
         }
         let old_joins: std::collections::HashMap<u32, bool> = self.old_side_joins.iter().copied().collect();
         let loaded_xo: std::collections::HashSet<u32> = self.loaded_crossovers.iter().copied().collect();
-        let is_xo = |e: u32| loaded_xo.contains(&e) || self.is_crossover_single(e);
+        let auto_xo: std::collections::HashSet<u32> = self.auto_turnbacks.iter().copied().collect();
+        let is_xo = |e: u32| loaded_xo.contains(&e) || auto_xo.contains(&e) || self.is_crossover_single(e);
         let in_run_04 = |e: u32| self.edge_ok(e) && self.edge_tracks[e as usize] == 1 && !is_xo(e);
         let join_applies_04 = |c: u32| -> bool {
             let p = &self.node_ports[self.end_node(c >> 1, c & 1) as usize];
@@ -163,15 +165,45 @@ impl Network {
             let double = |k: usize| self.edge_tracks[(p.end[k] >> 1) as usize] == 2 && !is_xo(p.end[k] >> 1);
             p.n >= 2 && (0..p.n as usize).any(|k| p.side[k] != p.side[i] && double(k))
         };
-        let join_away_04 = |c: u32| -> Option<bool> {
-            let &left = old_joins.get(&c)?;
-            join_applies_04(c).then_some((!left) == self.right_hand)
+        let join_vote_04 = |c: u32| -> Vote {
+            use super::compile::{WAY_AB, WAY_BA};
+            let Some(&left) = old_joins.get(&c) else { return Vote::Both };
+            let p = &self.node_ports[self.end_node(c >> 1, c & 1) as usize];
+            let Some(i) = p.find(c >> 1, c & 1) else { return Vote::Both };
+            let (mut into, mut out, mut any) = (false, false, false);
+            for k in 0..p.n as usize {
+                if p.side[k] == p.side[i] {
+                    continue;
+                }
+                let o = p.end[k];
+                let q = o >> 1;
+                if self.edge_tracks[q as usize] != 2 || is_xo(q) {
+                    continue;
+                }
+                let qw = o & 1;
+                // Looking out of `q` across the node into `c`: `qw == 1` looks a->b (left=0, right=1); `qw == 0` looks b->a (left=1, right=0).
+                let slot = usize::from(left != (qw == 1));
+                let way = self.slot_ways(q).get(slot).copied().unwrap_or(0);
+                let (arrive, leave) = if qw == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
+                any = true;
+                into |= way & arrive != 0;
+                out |= way & leave != 0;
+            }
+            match (into, out) {
+                _ if !any => Vote::Both,
+                (true, false) => Vote::Joined(true),
+                (false, true) => Vote::Joined(false),
+                _ => Vote::Both,
+            }
+        };
+        let node_deg_04 = |n: u32| -> usize {
+            self.node_ports[n as usize].ends().iter().filter(|&&c| !auto_xo.contains(&(c >> 1))).count()
         };
         let end_vote_04 = |c: u32| -> Vote {
             let n = self.end_node(c >> 1, c & 1);
-            match self.node_ports[n as usize].n {
+            match node_deg_04(n) {
                 1 => if self.platform_len(n) > 0 { Vote::Both } else { Vote::None },
-                _ => join_away_04(c).map_or(Vote::Both, Vote::Joined),
+                _ => join_vote_04(c),
             }
         };
         let run_through_04 = |e: u32| -> (Vec<(u32, bool)>, bool) {
@@ -183,7 +215,21 @@ impl Network {
                     let n = self.end_node(cur, at_b as u32) as usize;
                     let p = &self.node_ports[n];
                     let here = cur << 1 | at_b as u32;
-                    let Some(&o) = p.ends().iter().find(|&&c| c != here).filter(|_| p.n == 2) else { break };
+                    let (mut other, mut count, mut here_side, mut other_side) = (None, 0usize, None, None);
+                    for k in 0..p.n as usize {
+                        let c = p.end[k];
+                        if auto_xo.contains(&(c >> 1)) {
+                            continue;
+                        }
+                        count += 1;
+                        if c == here {
+                            here_side = Some(p.side[k]);
+                        } else {
+                            other = Some(c);
+                            other_side = Some(p.side[k]);
+                        }
+                    }
+                    let Some(o) = other.filter(|_| count == 2 && (p.n == 2 || here_side != other_side)) else { break };
                     if !in_run_04(o >> 1) {
                         break;
                     }
@@ -209,7 +255,7 @@ impl Network {
             }
             let ends = Self::run_ends(run);
             let mut way = 0i8;
-            let bare = ends.iter().any(|&(c, _)| self.node_ports[self.end_node(c >> 1, c & 1) as usize].n == 1);
+            let bare = ends.iter().any(|&(c, _)| node_deg_04(self.end_node(c >> 1, c & 1)) == 1);
             if bare && run.iter().any(|&(p, _)| self.station_on_piece(p)) {
                 return 0;
             }
@@ -230,7 +276,17 @@ impl Network {
         };
         let single_junction_04 = |n: u32| -> bool {
             let p = &self.node_ports[n as usize];
-            self.node_ok(n) && p.n >= 3 && p.ends().iter().all(|&c| in_run_04(c >> 1))
+            let mut count = 0usize;
+            self.node_ok(n)
+                && p.ends().iter().all(|&c| {
+                    if auto_xo.contains(&(c >> 1)) {
+                        true
+                    } else {
+                        count += 1;
+                        in_run_04(c >> 1)
+                    }
+                })
+                && count >= 3
         };
         let run_group_04 = |e: u32| -> Vec<(Vec<(u32, bool)>, bool)> {
             let first = run_through_04(e);
@@ -245,7 +301,7 @@ impl Network {
                             continue;
                         }
                         for &o in self.node_ports[n as usize].ends() {
-                            if !have.contains(&(o >> 1)) {
+                            if !auto_xo.contains(&(o >> 1)) && !have.contains(&(o >> 1)) {
                                 let r = run_through_04(o >> 1);
                                 have.extend(r.0.iter().map(|x| x.0));
                                 runs.push(r);
@@ -276,7 +332,8 @@ impl Network {
                         continue;
                     }
                     let p = &self.node_ports[n as usize];
-                    if (0..p.n as usize).all(|k| p.side[k] == p.side[0]) {
+                    let first_side = (0..p.n as usize).find(|&k| !auto_xo.contains(&(p.end[k] >> 1))).map(|k| p.side[k])?;
+                    if (0..p.n as usize).all(|k| auto_xo.contains(&(p.end[k] >> 1)) || p.side[k] == first_side) {
                         return None;
                     }
                     let side = p.side[p.find(c >> 1, c & 1)?] == 1;
@@ -288,6 +345,9 @@ impl Network {
                             at.insert(n, here);
                             for k in 0..p.n as usize {
                                 let o = p.end[k];
+                                if auto_xo.contains(&(o >> 1)) {
+                                    continue;
+                                }
                                 let s = run_of(o)?;
                                 let ostart = Self::run_ends(&runs[s].0).iter().find(|x| x.0 == o)?.1;
                                 let want_arrive = here != (p.side[k] == 1);
@@ -338,7 +398,7 @@ impl Network {
             for ((run, _), way) in runs.iter().zip(ways) {
                 for &(p, f) in run {
                     seen.insert(p);
-                    if self.oneway_of(p) != 0 || self.crossover_across(p) {
+                    if self.oneway_of(p) != 0 {
                         continue;
                     }
                     let infer = match (way, f) {

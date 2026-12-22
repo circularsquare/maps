@@ -1494,12 +1494,14 @@ pub struct Network {
     pub legacy_old: bool,
     /// Save written by a 0.4 build (`OLD_STATION_WAYS < level <= LEGACY_04_LEVEL`). Never saved.
     pub legacy_04: bool,
+    /// Save or clip at `OLD_STATION_WAYS` (18) or below, where `pin_station_runs` pins station runs two-way. Never saved.
+    pub station_ways_old: bool,
     /// A save or clip below `save::STORED_JOINS_LEVEL` still using its original joins. Never saved.
     pub conns_old: bool,
     /// Below `save::LINKED_ENDS_LEVEL` until the first resettle or paste.
     pub links_old: bool,
     /// Legacy Left/Right side joins decoded from older saves (`edge << 1 | end`, `left`), used only by the load pair
-    /// repair (`pair_window`/`off_track_in`) and 0.4 split-direction migration (`store_04_split_ways`),
+    /// repair (`pair_window`/`off_track_in`) and split-direction migration (`store_old_side_ways`),
     /// then cleared right after. Never saved.
     pub old_side_joins: Vec<(u32, bool)>,
     /// T-7360: `(node, end_id)` of single ends paired by `store_split_pairs`, marked `Join::Link` after load repairs. Never saved.

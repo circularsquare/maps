@@ -67,6 +67,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     net.single_balloons_old = level > super::LEGACY_04_LEVEL && level < super::TWO_WAY_END_LEVEL;
     net.legacy_old = level < super::LEGACY_LEVEL;
     net.legacy_04 = level > super::OLD_STATION_WAYS && level <= super::LEGACY_04_LEVEL;
+    net.station_ways_old = level <= super::OLD_STATION_WAYS;
     net.conns_old = level < super::STORED_JOINS_LEVEL;
     net.links_old = level < super::LINKED_ENDS_LEVEL;
     net.end_k_old = level < super::END_GAPS_LEVEL;
