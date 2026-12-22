@@ -166,7 +166,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7313 [P2] {L:edit-speed} {goal:P1} Settling and timing after an edit cover only its lines (taking, 2026-12-22, agent t7313c)
+- T-7313 [P2] {L:edit-speed} {goal:P1} Settling and timing after an edit cover only its lines
   - Context: Landing 2 of notes/T-7237-plan.md landed 12-22: capacity reads only the asked lines' track (New York: a stop click 20% less work, a new line 41%). Left, in order: 3, train times settle over the edit's lines only; 3b, the same for weekends; 4, timing and gaps skip groups the edit didn't touch.
   - Goal: Settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
@@ -585,10 +585,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old saves still hold stations at track ends and junctions as nodes pinned to a piece of track (822 of 1,756 on the real New York save), and saves at levels 48-80 never merge theirs. Merging the last ones moves platforms up to half a length, against goal Track 1: ask her first.
   - Goal: Every station on track is stored one way, the station junction and family code is deleted, and no platform moves without her yes.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7426 [P2] {L:track-simplify} {goal:T3} Old saves keep a line's short route when joins convert (taking, 2026-12-22, agent t7426)
-  - Context: On the first load of a save from v0.5.0.2 or earlier, line repairs lay turning crossovers against track joins that the next step removes. Day 324 L33 loses 768 s: the one line shown, of 1,848 in 40 saves. Every 0.4 save goes through this once with 0.5.1. Likely fix: convert the joins before the first repair, after checking which old cycles need their original joins to close.
-  - Goal: L33 loads within 1% of its old running time with no diagonal joins, before 0.5.1 brings 0.4 players over
-  - Other: Plan: notes/T-7426-plan.md. Cause: notes/T-7404.md
 - T-7441 [P2] {L:track-simplify} One rule for standing again at a line's own platform (taking, 2026-12-22, agent t7441)
   - Context: The timetable alone decides when a train that turned past its platform stands at the opposite one. The router and the crossover quote don't know about it, so T-7436 needs that rule moved to one place first. No player change. About 40 min, Opus.
   - Goal: One function says where a train stands again, and the timetable uses it
@@ -689,7 +685,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-7429 [P2] {L:track-rework} {after:T-7426} Loading a save keeps running lines off blueprint track
+- T-7429 [P2] {L:track-rework} Loading a save keeps running lines off blueprint track
   - Context: While a save loads, several steps can move a running line onto quicker blueprint track, so it stops until Construct. T-7422 stops the turnback repairs doing it, except for a line whose way back isn't stored or was just cleared. reroute_against_ways, reroute_off_passing_sides and two calls in world/load.rs still can. All by reading.
   - Goal: A line that ran when it was saved still runs after loading, whatever blueprint track lies beside it
   - Other: Shape: note once, before any repair, which lines ran (load already has running_before_repairs) and let every load step route those over built track only; plan_view then asks nothing again. Cases: artifacts/trainworld/review/t7422-T-7422-final-20261222050003457047-neon.md. Check with all 40 held saves. Needs a short plan.. One rule for this, T-7352 and T-7339: which lines ran is noted once, and every route call takes its view from that (patch survey row 2)
@@ -701,7 +697,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
-- T-7436 [P2] {L:track-rework} {after:T-7441 and T-7426} Turning past a platform is priced with its extra stop
+- T-7436 [P2] {L:track-rework} {after:T-7441} Turning past a platform is priced with its extra stop
   - Context: Traced on united Korea for T-7404: a train that turns past the platform runs out and back, brakes, and stands at the opposite platform. The router prices only the metres at line speed, about 80 s too little, so a crossover before the platform looks not worth its 20 s.
   - Goal: Such a line gets the crossover before the platform when it is quicker by the clock, about 90 s a round trip
   - Other: Plan: notes/T-7436-plan.md, landing 2. Cause: notes/T-7404.md
@@ -709,7 +705,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The router sizes a train reversing past a switch by the outward trip's stops; the last check, service and drawing use the whole line's. When the shortest platform is at a stop only the return makes, a good route can be refused. By reading, in review of T-7435.
   - Goal: Router, check, service and drawing read one stored length per line
   - Other: Five call sites of shunt_m: artifacts/trainworld/review/t7435-T-7435-code-written-20261222071355717492-neon.md answer 4. Failing test first.
-- T-7443 [P2] {L:track-rework} Trains can reverse past a switch on a dead-end track
+- T-7443 [P2] {L:track-rework} Trains can reverse past a switch on a dead-end track (taking, 2026-12-22, agent t7443)
   - Context: A train may not turn back partway along a stretch that ends at a dead end, so it runs to the end first: 2.4 km and 100 s a round trip in one test. R27 has no such exception; it came in with T-5543 as an implementation choice. Found building T-7229.
   - Goal: A train turns back a train length past a switch on any built track, and a short stub still turns at its end
   - Other: notes/T-7229-diagnosis2.md 1 and 2. shunt_back, far_turn_run, shunt_short in shunt.rs. Can move routes on held saves: list them. After T-7438 or before, not beside
