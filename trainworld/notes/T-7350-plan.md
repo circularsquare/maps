@@ -136,9 +136,9 @@ ramps; a save of level 18 or lower whose single only becomes two-way late in the
 - `trainworld/docs/test-scenes.md` ("Her saves": the two New York saves)
 - One changelog item, area track, fix: "0.4 saves: stations on single track open with straight platforms"
 
-New tests go in wasm/passloop_tests.rs, after its last test about old loops and not at the end of the file: T-7403 adds a test there and lands first (12-21).
-
 ## Tests
+
+New tests go in wasm/passloop_tests.rs, after its last test about old loops and not at the end of the file: T-7403 adds a test there and lands first (12-21).
 
 - **Real saves** (ignored test, `artifacts/trainworld/scratch/t7350/fetched/`): load `new-york-2-0.4.save` at level 41. At 48th Av, Fresh
   Pond Road and Middle Village, both pieces are double and their tracks are 4 m apart at every 5 m along the 200 m platforms and
