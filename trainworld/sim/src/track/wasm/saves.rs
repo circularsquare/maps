@@ -125,10 +125,36 @@ fn enters_passing_side(net: &Network, l: u32, path: &[crate::track::net::PathEnt
     false
 }
 
+/// Whether `new` runs on other tracks than `old` but over the same pieces, in the same order and directions.
+fn only_tracks_differ(old: &LineData, new: &LineData) -> bool {
+    fn paths(d: &LineData) -> [&[crate::track::net::PathEntry]; 2] {
+        [&d.path, d.back.as_ref().map_or(&[], |b| &b.path)]
+    }
+    let (old, new) = (paths(old), paths(new));
+    old != new && old.map(piece_dir_seq) == new.map(piece_dir_seq)
+}
+
+/// T-7403: the stops `outer_plat_ops` moves at every station with built passing tracks, for saves whose passing tracks
+/// were built after their lines. Returns the lines moved.
+fn move_off_through_tracks(w: &mut TrackWorld) -> Vec<u32> {
+    w.derive_pending();
+    let stations: Vec<u32> = (0..w.net.node_count() as u32).filter(|&n| w.net.station_passing_state(n) == 2).collect();
+    let mut moved = vec![];
+    for op in w.outer_plat_ops(&stations) {
+        let Op::Line { id, data: Some(d) } = op else { continue };
+        if w.net.line_data(id).is_some_and(|old| only_tracks_differ(&old, &d)) && w.net.set_line(id, Some(d)).is_ok() {
+            moved.push(id);
+        }
+    }
+    moved
+}
+
 /// T-7194: route rail lines in older saves again once on load when a stored path takes a passing
 /// stretch's side track without stopping on that piece, keeping the new route only where it visits
-/// the same pieces in the same order and directions.
-fn reroute_off_passing_sides(net: &mut Network, changed: &mut Vec<u32>) {
+/// the same pieces in the same order and directions. Returns the lines moved.
+fn reroute_off_passing_sides(w: &mut TrackWorld) -> Vec<u32> {
+    let net = &mut w.net;
+    let mut changed = vec![];
     for l in 0..net.line_count() as u32 {
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_exact[l as usize] {
             continue;
@@ -143,18 +169,11 @@ fn reroute_off_passing_sides(net: &mut Network, changed: &mut Vec<u32>) {
         if !crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_quickest(net.line_constructed(l))) {
             continue;
         }
-        let old_back = old.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
-        let new_back = d.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
-        if d.path == old.path && new_back == old_back {
-            continue;
-        }
-        if piece_dir_seq(&d.path) != piece_dir_seq(&old.path) || piece_dir_seq(new_back) != piece_dir_seq(old_back) {
-            continue;
-        }
-        if net.set_line(l, Some(d)).is_ok() {
+        if only_tracks_differ(&old, &d) && net.set_line(l, Some(d)).is_ok() {
             changed.push(l);
         }
     }
+    changed
 }
 
 /// T-6111 / T-6146 / T-6150: whether `path` steps between two opposite pieces at an unconverted node (2+ ports) on an
@@ -209,6 +228,20 @@ impl TrackApi {
             lines.retain(|&l| self.w.net.check_line(l).is_err());
         }
         lines
+    }
+
+    /// Run a one-time load step that moves lines to other tracks, putting back any it left worse (`undo_worse`).
+    fn move_lines_once(&mut self, step: fn(&mut TrackWorld) -> Vec<u32>) {
+        let was = self.lines_before_repairs();
+        let moved = step(&mut self.w);
+        if moved.is_empty() {
+            return;
+        }
+        // Derive only (not `settle_net`), so neither moved nor unmoved lines re-route past the step's guard.
+        self.w.derive_pending();
+        if !self.undo_worse(&was, &moved).is_empty() {
+            self.w.derive_pending();
+        }
     }
 }
 
@@ -350,16 +383,11 @@ impl TrackApi {
                     self.w.net.pair_met_ends();
                 }
                 if level < save::THROUGH_TRACK_LEVEL {
-                    let was = self.lines_before_repairs();
-                    let mut moved = vec![];
-                    reroute_off_passing_sides(&mut self.w.net, &mut moved);
-                    if !moved.is_empty() {
-                        // Derive only (not `settle_net`), so neither moved nor unmoved lines re-route past the guard.
-                        self.w.derive_pending();
-                        if !self.undo_worse(&was, &moved).is_empty() {
-                            self.w.derive_pending();
-                        }
-                    }
+                    self.move_lines_once(reroute_off_passing_sides);
+                }
+                // (after the step above, so the lines passing through are on the through track already)
+                if level < save::LOCALS_OUT_LEVEL {
+                    self.move_lines_once(move_off_through_tracks);
                 }
                 if level < save::BUS_STATIONS_LEVEL {
                     crate::track::bus::keep_hand_stops(&mut self.w.net);

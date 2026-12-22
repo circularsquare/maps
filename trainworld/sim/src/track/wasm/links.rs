@@ -208,9 +208,7 @@ impl TrackApi {
             return Err(Issue::NothingToConstruct);
         }
         let net = &self.w.net;
-        // T-3972: stations whose planned passing tracks are being built now move unpicked stopping lines onto their
-        // outer platforms when a through line passes them (respecting T-4772 platform picks and leaving Add-a-track
-        // stations without through lines untouched)
+        // T-3972: the stations whose planned passing tracks are built now (`Op::Outer`)
         let mut pass_st: Vec<u32> = vec![];
         let mut clear_st: Vec<u32> = vec![];
         for o in &ops {
@@ -226,7 +224,7 @@ impl TrackApi {
         pass_st.sort_unstable();
         pass_st.dedup();
         if !pass_st.is_empty() {
-            ops.push(Op::Outer { stations: pass_st, through: true });
+            ops.push(Op::Outer { stations: pass_st });
         }
         clear_st.retain(|&n| !self.w.net.crossovers_in_way(n).is_empty());
         if clear_st.is_empty() {

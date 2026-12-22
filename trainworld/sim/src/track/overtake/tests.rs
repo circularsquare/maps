@@ -466,11 +466,11 @@ fn passing_tracks_not_reoffered_and_local_moves_to_outer() {
     assert!(tl.is_some() && te.is_some() && tl != te, "local and express use different tracks at mid: local={tl:?} express={te:?}");
 }
 
-/// T-3972 (Finding 2): Construct does not move a lone stopping line (no through line) onto the outer track when
-/// building planned tracks, and does not override an explicit platform pick on already-built passing tracks when
-/// another station is constructed later.
+/// Construct moves a lone stopping line (no through line) onto the outer track when building planned tracks (T-7403),
+/// and does not override an explicit platform pick on already-built passing tracks when another station is constructed
+/// later (T-3972).
 #[test]
-fn construct_preserves_lone_stopping_line_and_existing_picks() {
+fn construct_moves_a_lone_stopping_line_and_keeps_existing_picks() {
     let (w, n, local, express) = shinkansen();
     let mut a = crate::track::wasm::TrackApi::of_world(w);
     let mid = n[2];
@@ -483,7 +483,7 @@ fn construct_preserves_lone_stopping_line_and_existing_picks() {
     let outer_place = crate::track::runs::runs_places(a.w.net.line_runs(local)).iter().find(|x| x.0 == mid && x.1 == 0).unwrap().2;
     let inner_place = a.w.net.side_places(mid, 0).into_iter().find(|&p| p != outer_place).unwrap();
     assert_eq!(a.platform_stop(local, mid, 0, inner_place as u32), 0, "{}", a.issue_text());
-    // Without a through line (remove express), Construct at n[4] leaves the lone stopping line on its inner platform
+    // Without a through line (remove express), Construct at n[4] moves the lone stopping line to the outer platform
     assert_eq!(a.remove_line(express), 0, "{}", a.issue_text());
     let other = n[4];
     assert_eq!(a.add_passing_tracks(&[other]), 0, "{}", a.issue_text());
@@ -491,7 +491,8 @@ fn construct_preserves_lone_stopping_line_and_existing_picks() {
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     assert_settled(&a.w, local);
     let place_other = crate::track::runs::runs_places(a.w.net.line_runs(local)).iter().find(|x| x.0 == other && x.1 == 0).unwrap().2;
-    assert_eq!(place_other, inner_other, "lone stopping line without through line stays on its inner platform");
+    let outer_other = a.w.net.side_places(other, 0).into_iter().find(|&p| p != inner_other).unwrap();
+    assert_eq!(place_other, outer_other, "lone stopping line without through line moves to the passing platform");
     let place_mid = crate::track::runs::runs_places(a.w.net.line_runs(local)).iter().find(|x| x.0 == mid && x.1 == 0).unwrap().2;
     assert_eq!(place_mid, inner_place, "existing explicit platform pick at mid kept across later Construct");
 }

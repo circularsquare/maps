@@ -623,3 +623,128 @@ fn t7194_old_express_moves_to_the_through_track() {
         assert_eq!(net.back_path(local), cur.w.net.back_path(local), "{tag}: local back path unchanged");
     }
 }
+
+/// T-7403: a local with no platform picked takes the passing track whether it was drawn before or after the tracks, so an
+/// express drawn later passes it; taking Construct's edit back restores it. A save below `LOCALS_OUT_LEVEL` has such a local moved
+/// once on load, unless the player picked its platform or the express runs on the passing track. A line stopping one way
+/// only counts as passing the other way.
+#[test]
+fn t7403_locals_use_passing_tracks_built_later() {
+    use crate::track::net::{path_key, PathEntry};
+    use crate::track::runs::{runs_places, Pin};
+    use crate::track::save::{LEVEL, THROUGH_TRACK_LEVEL};
+    use crate::track::wasm::test_util::{api_rich_side, scenes::straight_on};
+    let routes = |a: &TrackApi, l: u32| -> [Vec<PathEntry>; 2] { [a.w.net.line_path(l).to_vec(), a.w.net.back_path(l).unwrap()] };
+    for rh in [true, false] {
+        let scene = || {
+            let mut s = straight_on(api_rich_side(rh), 2, 8000.0, &[(500.0, "A"), (4000.0, "B"), (7500.0, "C")]);
+            assert_eq!(s.a.construct_all(), 0, "rh={rh}: {}", s.a.issues());
+            (s.a, [s.stations[0], s.stations[1], s.stations[2]])
+        };
+        let passing = |a: &mut TrackApi, b: u32| {
+            assert_eq!(a.set_station_upgrade(&[b], upgrades::PASSING, true), 0, "rh={rh}: {}", a.issues());
+        };
+        let construct = |a: &mut TrackApi| assert_eq!(a.construct_all(), 0, "rh={rh}: {}", a.issues());
+
+        // The local first, then the tracks, then the express.
+        let (mut a, st) = scene();
+        let local = line(&mut a, &st);
+        passing(&mut a, st[1]);
+        let before = a.w.net.line_data(local).unwrap();
+        // Construct clears the player's undo, so its edit is taken back by its inverse, as the quote's trial is.
+        let (op, _, _) = a.construct_batch(a.construct_all_ops()).unwrap();
+        let (inv, _, _) = a.w.apply_rerouted(op, true).unwrap();
+        assert_ne!(a.w.net.line_runs(local), &before.runs, "rh={rh}: Construct moves the local");
+        a.w.apply_rerouted(inv, false).unwrap();
+        assert_eq!(a.w.net.line_data(local).unwrap(), before, "rh={rh}: undoing Construct restores the local");
+        construct(&mut a);
+        let express = line(&mut a, &[st[0], st[2]]);
+
+        // The same with the tracks first.
+        let (mut b, st_b) = scene();
+        passing(&mut b, st_b[1]);
+        construct(&mut b);
+        let (local_b, express_b) = (line(&mut b, &st_b), line(&mut b, &[st_b[0], st_b[2]]));
+        construct(&mut b);
+        assert_eq!((st, local, express), (st_b, local_b, express_b));
+        // Piece ids follow the order things were laid, so each step is compared by its end positions and track slot.
+        let on_map = |a: &TrackApi, l: u32| {
+            let at = |n: u32| [a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]].map(|v| v.round() as i64);
+            routes(a, l).map(|run| run.into_iter().map(|p| { let (m, n) = a.w.net.path_nodes(p); (at(m), at(n), path_key(p)) }).collect::<Vec<_>>())
+        };
+        assert_eq!(on_map(&a, local), on_map(&b, local), "rh={rh}: local as with the tracks first");
+        assert_eq!(on_map(&a, express), on_map(&b, express), "rh={rh}: express as with the tracks first");
+        assert_eq!(a.w.net.line_runs(local), b.w.net.line_runs(local), "rh={rh}: same platforms");
+
+        let place = |a: &TrackApi, side: u8| runs_places(a.w.net.line_runs(local)).into_iter().find(|x| x.0 == st[1] && x.1 == side).unwrap().2;
+        for r in 0..2 {
+            let net = &a.w.net;
+            assert_ne!(routes(&a, local)[r], routes(&a, express)[r], "rh={rh} run {r}: the express runs on the through track");
+            let old = runs_places(&before.runs).into_iter().find(|x| x.0 == st[1] && x.1 == r as u8).unwrap().2;
+            assert!(net.side_places(st[1], r as u8).len() == 2 && place(&a, r as u8) != old, "rh={rh} side {r}: the local left the through track");
+            let hold = a.w.svc.lines[local as usize].runs[r].stop_holds[0][1];
+            assert!(hold > 0.0, "rh={rh} run {r}: the local waits at B, got {hold}");
+        }
+
+        // Old saves: the local's stops back on the through platforms, automatic or picked.
+        let load = |raw: &[u8], level: u32| {
+            let mut x = api_rich_side(rh);
+            x.set_load_level(level);
+            assert!(x.load(raw), "rh={rh}: load at {level}");
+            x
+        };
+        let out = routes(&load(&a.save(), LEVEL), local);
+        let put_inside = |a: &mut TrackApi, pin: Pin| {
+            let mut d = a.w.net.line_data(local).unwrap();
+            for s in d.runs.iter_mut().flatten().filter(|s| s.node == st[1]) {
+                let inner = a.w.net.side_places(st[1], s.side).into_iter().find(|&p| Some(p) != s.place).unwrap();
+                (s.place, s.pin) = (Some(inner), pin);
+            }
+            d.sync_stops(&a.w.net);
+            assert!(crate::track::net::CycleInput::on_track(&a.w.net, local, &mut d, crate::track::net::View::of_built(true)));
+            a.w.net.set_line(local, Some(d)).unwrap();
+            assert_ne!(routes(a, local), out, "rh={rh}: the local is on the through track");
+        };
+        for pin in [Pin::Auto, Pin::Pinned] {
+            let mut old = load(&a.save(), LEVEL);
+            put_inside(&mut old, pin);
+            let inside = routes(&old, local);
+            let raw = old.save();
+            assert_eq!(routes(&load(&raw, LEVEL), local), inside, "rh={rh} {pin:?}: this level leaves it");
+            let want = if pin == Pin::Auto { &out } else { &inside };
+            assert_eq!(&routes(&load(&raw, THROUGH_TRACK_LEVEL), local), want, "rh={rh} {pin:?}: an older save");
+        }
+
+        // An express already on the passing track: the local stays on the through track.
+        let mut old = load(&a.save(), LEVEL);
+        let mut ex = old.w.net.line_data(express).unwrap();
+        ex.path = out[0].clone();
+        ex.back.as_mut().unwrap().path = out[1].clone();
+        old.w.net.set_line(express, Some(ex)).unwrap();
+        put_inside(&mut old, Pin::Auto);
+        let inside = routes(&old, local);
+        let loaded = load(&old.save(), THROUGH_TRACK_LEVEL);
+        assert_eq!(routes(&loaded, express), out, "rh={rh}: the express stays on the passing track");
+        assert_eq!(routes(&loaded, local), inside, "rh={rh}: the local stays out of its way");
+
+        // Two equal locals and a line stopping at B one way only: they leave the through track the way it passes, and
+        // stay the way all three stop.
+        let (mut c, st) = scene();
+        let locals = [line(&mut c, &st), line(&mut c, &st)];
+        let skips = line(&mut c, &st);
+        assert_eq!(c.one_way_stop(skips, st[1]), 0, "rh={rh}: {}", c.issues());
+        passing(&mut c, st[1]);
+        let at_b = |a: &TrackApi, l: u32| -> [Option<u8>; 2] {
+            let places = runs_places(a.w.net.line_runs(l));
+            [0, 1].map(|side| places.iter().find(|x| x.0 == st[1] && x.1 == side).map(|x| x.2))
+        };
+        let was = locals.map(|l| at_b(&c, l));
+        let passes = at_b(&c, skips).iter().position(|p| p.is_none()).expect("the third line passes B one way");
+        construct(&mut c);
+        for (l, was) in locals.into_iter().zip(was) {
+            let now = at_b(&c, l);
+            assert!(was[passes].is_some() && now[passes].is_some() && now[passes] != was[passes], "rh={rh} line {l}: moves where the third passes, {was:?} -> {now:?}");
+            assert_eq!(now[1 - passes], was[1 - passes], "rh={rh} line {l}: stays where all three stop");
+        }
+    }
+}

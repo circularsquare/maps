@@ -188,7 +188,7 @@ impl TrackWorld {
             let info = pre_info.unwrap_or_else(|| impact::op_info(&self.net, &op));
             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
         });
-        let outer = if rerouted { outer_stations(&op) } else { [vec![], vec![]] };
+        let outer = if rerouted { outer_stations(&op) } else { vec![] };
         let (mut inv, mut t, mut der) = self.apply_and_derive_inner(op, watch, !trial, rerouted)?;
         let laid = std::mem::take(&mut t.laid);
         let laid = rerouted.then_some(laid);
@@ -268,14 +268,12 @@ impl TrackWorld {
                 }
             }
             let mut aff_ids: Vec<u32> = affected.iter().map(|x| x.0).collect();
-            for (i, stations) in outer.iter().enumerate().filter(|(_, s)| !s.is_empty()) {
-                let oops = self.outer_plat_ops(stations, i == 1);
-                if !oops.is_empty() {
-                    aff_ids.extend(oops.iter().filter_map(|o| match *o { Op::Line { id, .. } => Some(id), _ => None }));
-                    if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(oops), watch, !trial) {
-                        merge_derived(&mut t, &mut der, t2, der2);
-                        inv = Op::Batch(vec![inv2, inv]);
-                    }
+            let oops = self.outer_plat_ops(&outer);
+            if !oops.is_empty() {
+                aff_ids.extend(oops.iter().filter_map(|o| match *o { Op::Line { id, .. } => Some(id), _ => None }));
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(oops), watch, !trial) {
+                    merge_derived(&mut t, &mut der, t2, der2);
+                    inv = Op::Batch(vec![inv2, inv]);
                 }
             }
             aff_ids.sort_unstable();
@@ -650,18 +648,19 @@ fn only_lost_gone_tracks(net: &Network, node: u32, next: &StationData) -> bool {
     kept_ok && lost_gone
 }
 
-/// T-5871: outer-platform stations (`Op::Outer`, by `through`) marked by `op`.
-pub(super) fn outer_stations(op: &Op) -> [Vec<u32>; 2] {
-    fn walk(op: &Op, outer: &mut [Vec<u32>; 2]) {
+/// T-5871: the stations `op` marks (`Op::Outer`), sorted.
+pub(super) fn outer_stations(op: &Op) -> Vec<u32> {
+    fn walk(op: &Op, outer: &mut Vec<u32>) {
         match op {
-            Op::Outer { stations, through } => outer[usize::from(*through)].extend(stations),
+            Op::Outer { stations } => outer.extend(stations),
             Op::Batch(v) => v.iter().for_each(|o| walk(o, outer)),
             _ => {}
         }
     }
-    let mut outer = [vec![], vec![]];
+    let mut outer = vec![];
     walk(op, &mut outer);
-    outer.iter_mut().for_each(|v| { v.sort_unstable(); v.dedup(); });
+    outer.sort_unstable();
+    outer.dedup();
     outer
 }
 

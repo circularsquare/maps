@@ -1069,10 +1069,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     detours up to 8 segments / 5 km where the slower run stops inside and rejoins the same track (T-4858). A move that
     lands farther across a node than the straightest one costs the router 1e-8 s, so where routes tie, trains keep the
     straight track (a save from before this routes each rail line that takes a passing stretch's side track without
-    stopping there again once on load), `outer_plat_ops` (reading `Network::passes_beside`: another track the same way, parting before and
-    meeting after, up to 4 nodes each way) separates strictly slower stopping lines onto outer platforms at shared-stop
-    passing stations as a step of the edit that lays or builds the passing tracks, once it has settled the lines' stops,
-    and the map's `trainGuard` keys occupancy by track so trains on separate tracks of the same piece pass freely. Old saves' `PASSING` bit is
+    stopping there again once on load). When passing tracks enter service, a stop with no platform picked goes on the
+    passing track if its line is the only one there or a faster line shares the way, unless that faster line already
+    runs on the passing track (`outer_plat_ops`, a step of that edit; faster is a line passing without stopping, then
+    fewest stops, then Fast trains; a passing track is one with another track the same way beside it, parting before and
+    meeting after, up to 4 nodes each way, `Network::passes_beside`). A save from before this has the same done once on
+    load at every station with built passing tracks (T-7403), and
+    the map's `trainGuard` keys occupancy by track so trains on separate tracks of the same piece pass freely. Old saves' `PASSING` bit is
     cleared on load and laid free as real track where it fits, keeping the original cuts to preserve routes
     (`TrackWorld::lay_old_passing`). The save update card names stations that lost their passing tracks.
     A tram stop has the

@@ -488,6 +488,10 @@ const _: () = assert!(LEVEL >= END_GAPS_LEVEL);
 /// Older Manual plain bus stops predate BRT station snapping.
 pub const BUS_STATIONS_LEVEL: u32 = 109;
 const _: () = assert!(LEVEL >= BUS_STATIONS_LEVEL);
+/// First level where unpicked stops moved onto passing tracks built after their lines; saves below it move them once on
+/// load (`move_off_through_tracks`, no new bytes).
+pub const LOCALS_OUT_LEVEL: u32 = 110;
+const _: () = assert!(LEVEL >= LOCALS_OUT_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.
