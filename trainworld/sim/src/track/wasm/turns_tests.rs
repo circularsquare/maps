@@ -72,11 +72,21 @@ fn junction_turnback(far_gap: f64, forks: bool) -> (TrackApi, u32, u32) {
     let onward = a.route_pieces[0];
     for y in [-700.0, 700.0] {
         extend(&mut a, near, 900.0, y, 1);
-        if forks {
+    }
+    if !forks {
+        extend(&mut a, joint, 5500.0, 400.0, 2);
+    }
+    assert_eq!(a.add_station(3, onward, 4800.0, 0.0, 200, "D".into()), 0, "{}", a.issues());
+    for (p, name) in [(1500.0, "A"), (2770.0, "C")] {
+        assert_eq!(a.add_station(3, approach, p, 0.0, 200, name.into()), 0, "{}", a.issues());
+    }
+
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    if forks {
+        // Not built yet: trains would shunt on a built branch, and the line would need no crossover.
+        for y in [-700.0, 700.0] {
             extend(&mut a, far, 5100.0, y, 1);
         }
-    }
-    if forks {
         // Shihoro's old Auto connections let both singles meet all four tracks.
         let net = &a.w.net;
         let mut conns = net.conns_at(far).to_vec();
@@ -97,15 +107,7 @@ fn junction_turnback(far_gap: f64, forks: bool) -> (TrackApi, u32, u32) {
         conns.dedup();
         ops.push(Op::Conns { node: far, conns });
         assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
-    } else {
-        extend(&mut a, joint, 5500.0, 400.0, 2);
     }
-    assert_eq!(a.add_station(3, onward, 4800.0, 0.0, 200, "D".into()), 0, "{}", a.issues());
-    for (p, name) in [(1500.0, "A"), (2770.0, "C")] {
-        assert_eq!(a.add_station(3, approach, p, 0.0, 200, name.into()), 0, "{}", a.issues());
-    }
-
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let (start, end) = (node_near(&a, 1500.0), node_near(&a, 3000.0));
     a.set_auto_crossovers(true);
     add_line(&mut a, 0, start, end);
@@ -1319,6 +1321,96 @@ fn t7435_a_run_shunts_onto_a_piece_ending_at_a_stop_it_skips() {
         let (from, to) = net.line_windows(l, r, path)[k].expect("a window");
         assert!(to - from < net.edge_len[path_edge(path[k]) as usize] - 1.0, "line {l} is drawn turning short of M");
         assert!(net.stop_places(l, r as u8, &skips, path).is_some(), "line {l}'s stops are found on its path");
+    }
+}
+
+/// R27: past W the track runs on to a dead end. A train turns a train length plus 40 m past the crossover there, however
+/// far the end is and whether or not the crossover cuts the track yet, and at the end itself where that comes sooner.
+#[test]
+fn t7443_a_train_turns_past_a_switch_before_a_dead_end() {
+    for (w, tail) in [(2500.0, 2330.0), (220.0, 50.0)] {
+        let secs = [false, true].map(|cut| {
+            let mut a = jointed_double(&[0.0, w + 1500.0], &[]);
+            let stops = [w, w + 1000.0].map(|x| stand(&mut a, x, false));
+            if !cut {
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            }
+            draw_xo(&mut a, w - 60.0, 2.0, w - 170.0, -2.0);
+            draw_xo(&mut a, w + 1060.0, -2.0, w + 1170.0, 2.0);
+            if cut {
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            }
+            let what = format!("tail {tail} m, cut {cut}");
+            assert_eq!(a.w.net.edge_recs[edge_at(&a, w - 20.0) as usize].blueprint_nodes().is_empty(), cut, "{what}");
+            add_line(&mut a, 0, stops[0], stops[1]);
+            let net = &a.w.net;
+            assert!(!a.line_broken(0) && net.check_line(0).is_ok(), "{what}: {}", a.issues());
+
+            let e = net.shunt_m(&stops);
+            let path = net.line_path(0);
+            let &[k] = net.path_reversals(path).as_slice() else { panic!("{what}: run 0 turns once, {path:?}") };
+            let run = &a.w.svc.lines[0].runs[0];
+            assert_eq!(run.shunts.contains(&(k as u32)), tail > e, "{what}");
+            let (x, _) = a.w.svc.position(net, 0, 0, run.node_s[k]);
+            assert!((x - (tail - e).max(0.0)).abs() < 1.0, "{what}: turns at {x:.0} m");
+            // (a click names the track end where the train turns at it, else the switch)
+            let named = crate::track::wasm::route_search::turn_nodes(net, &net.line_data(0).unwrap());
+            let named_x = net.node_x[named[0] as usize];
+            assert!(named.len() == 1 && (named_x - if tail > e { tail } else { 0.0 }).abs() < 1.0, "{what}: names {named_x:.0} m");
+            // (the way in is drawn from the switch to where the train turns, the way back from there)
+            let wins = net.line_windows(0, 0, path);
+            let piece_from = net.node_x[net.edge_a[path_edge(path[k]) as usize] as usize];
+            let ([from, to], back) = (wins[k - 1].map(|w| [w.0, w.1]).unwrap(), wins[k].unwrap().0);
+            for (got, want) in [(from, x), (to, tail), (back, x)] {
+                assert!((piece_from + got - want).abs() < 1.0, "{what}: drawn {from:.0}..{to:.0} m in, back from {back:.0} m, turns at {x:.0} m");
+            }
+
+            let secs = route_secs(&a, 0);
+            let cy = net.route_cycle(&CycleInput::line(net, 0, View::Planned).unwrap().runs()).unwrap();
+            assert!((cy.cost_s - secs).abs() < 1e-6, "{what}: the router asks {:.3} s, its path costs {secs:.3} s", cy.cost_s);
+            secs
+        });
+        assert!((secs[0] - secs[1]).abs() < 0.1, "tail {tail} m: {secs:?} s");
+    }
+    t7443_a_track_end_is_a_turn_of_its_own();
+}
+
+/// A stub in two pieces that ends inside a shunt's reach is no place for the shunt, which takes the other branch. A turn
+/// at its end is that end's own, never a shunt gone wrong, and one between its pieces is a shunt too short.
+fn t7443_a_track_end_is_a_turn_of_its_own() {
+    use crate::track::shunt::Reversal;
+    use crate::track::tests::{edge, node, single, world};
+
+    let mut w = world();
+    let [west, switch, joint, east] = [-240.0, 0.0, 121.0, 1000.0].map(|x| node(&mut w, x, 0.0, 0));
+    let [mid, stub_end] = [(160.0, 8.0), (180.0, 16.0)].map(|(x, y)| node(&mut w, x, y, 0));
+    let approach = edge(&mut w, west, switch, &[], 0).unwrap();
+    let first = single(&mut w, switch, joint, &[], 0).unwrap();
+    let stub = single(&mut w, joint, mid, &[(140.0, 0.0)], 0).unwrap();
+    single(&mut w, mid, stub_end, &[], 0).unwrap();
+    let main = single(&mut w, joint, east, &[], 0).unwrap();
+    let net = &w.net;
+    let arrival = net.piece_tracks(approach).map(|t| net.track_entry(t, 0)).find(|&p| net.track_of(p).is_some()).unwrap();
+    let h = net.shunts_from(arrival).find(|&p| path_edge(p) == first).unwrap();
+    let onto = |e: u32| net.shunt_next(h, View::AsBuilt).find(|&p| path_edge(p) == e).unwrap();
+    assert_eq!(net.shunt_next(h, View::AsBuilt).next(), Some(onto(stub)), "premise: the walk meets the stub first");
+    let (legs, rem) = net.shunt_walk(h, 240.0, &[], |_| false).expect("the shunt takes the long leg");
+    assert_eq!(legs, [h, onto(main)]);
+    assert!((rem - 119.0).abs() < 1e-6);
+    let to_end = net.shunt_next(onto(stub), View::AsBuilt).next().unwrap();
+    for (e, legs, want) in [
+        (240.0, vec![h, onto(main)], Reversal::Shunt { span: 2, rem }),
+        (240.0, vec![h, onto(stub), to_end], Reversal::Other),
+        (240.0, vec![h, onto(stub)], Reversal::ShortShunt),
+        // (an old save's: a 100 m shunt would turn before the joint, and the train ran on to the end)
+        (100.0, vec![h, onto(main)], Reversal::Other),
+    ] {
+        let k = legs.len() + 1;
+        let path: Vec<_> = std::iter::once(arrival).chain(legs.iter().copied()).chain(legs.iter().rev().map(|&p| net.shunt_back(p).unwrap())).collect();
+        assert!(net.path_runs(&path));
+        assert_eq!(net.reversal(e, &[], &path, k), want, "{e} m, {legs:?}");
+        assert_eq!(net.shunts(e, &[], &path) == [k], matches!(want, Reversal::Shunt { .. }));
+        assert_eq!(net.shunt_short(e, &[], &path), (want == Reversal::ShortShunt).then_some(k));
     }
 }
 

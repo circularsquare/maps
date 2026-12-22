@@ -3,6 +3,7 @@
 use super::*;
 use crate::track::derived::DEntry;
 use crate::track::runs::{serve_walk, stand_list, Visits};
+use crate::track::shunt::Reversal;
 
 pub(crate) struct FarEnd<'a> {
     pub approach: &'a [PathEntry],
@@ -951,7 +952,10 @@ impl Network {
             let Some(&(k, _)) = run.iter().find(|(_, t)| *t == Turn::RunEnd) else { continue };
             let path = paths[r];
             // Shunt legs retrace one track. Only the distance to the switch counts.
-            let span = self.shunt_span(path, k).unwrap_or(0);
+            let span = match self.reversal(self.shunt_m(c.runs[0]), c.runs[r], path, k) {
+                Reversal::Shunt { span, .. } => span,
+                _ => 0,
+            };
             let past = &path[..k - span];
             let reach = self.platform_reach(c.runs[r][0]);
             if past.iter().map(|&p| self.entry_len(p)).sum::<f64>() - reach > THROAT_MAX_M {

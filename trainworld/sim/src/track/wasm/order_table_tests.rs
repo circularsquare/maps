@@ -6,7 +6,8 @@ pub(crate) fn city_loop(through: bool) -> (TrackApi, u32, [u32; 5], u32) {
     use crate::track::wasm::test_util::scenes::*;
     use crate::track::wasm::test_util::{at_node, ends, free};
     let (loop_tracks, template, count) = if through { (2, TEMPLATE_ISLAND, 2) } else { (1, TEMPLATE_SINGLE, 0) };
-    let s = teardrop(TeardropShape { loop_tracks, ..Default::default() });
+    // (the hop table has no shunts, so no pair may turn in one)
+    let s = teardrop(TeardropShape { loop_tracks, ..Default::default() }.short_tail());
     let mut a = s.a;
     if through {
         let branch = ends(at_node(&a, s.junction), free(1000.0, -1200.0));

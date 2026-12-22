@@ -95,7 +95,7 @@ fn anchors(a: &TrackApi) -> Vec<u32> {
 #[test]
 fn t4811_a_loop_terminal_sends_run_1_round_the_loop() {
     use crate::track::wasm::test_util::scenes::{piece_near, TeardropShape};
-    let (s, b) = super::turn_tests::teardrop_with(TeardropShape { loop_tracks: 1, ..TeardropShape::default() });
+    let (s, b) = super::turn_tests::teardrop_with(TeardropShape { loop_tracks: 1, ..TeardropShape::default() }.short_tail());
     let (mut a, a0, m, loop_back) = (s.a, s.first, s.mid, s.loop_back);
     // the loop one way round from the junction, piece by piece (K's station splits the arc)
     let net = &a.w.net;

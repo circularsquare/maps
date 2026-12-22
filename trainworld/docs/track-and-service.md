@@ -1928,8 +1928,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   remaining stretch, drawn, timed and booked on those tracks. The first reversal after a run end's stop
   is that stop's turn and costs nothing more (including a fresh shunt); a shunt runs against a track's
   way only between that reversal and the crossover next to it (`wrong_cost` skips the crossover move of
-  a shunt). None where the stretch before a station or track end is shorter than E, ends at a
-  track end, or ends at a stop of the run; nowhere else. A station at a track end that is no stop of the
+  a shunt). None where the stretch before a station or track end is shorter than E, or ends at a stop of
+  the run; nowhere else. A track end nearer than E is itself where the train turns. A station at a track end that is no stop of the
   line is turned at the same way, without stopping (T-3595: so building on from a loose end a line turns
   at, to a station, never leaves it nowhere to turn; Network::turn_end). An edit that builds past a
   line's track end routes the line again through its same stops in the same edit, never with more turns

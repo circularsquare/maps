@@ -1559,13 +1559,14 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
     for n in [t, m, br] {
         station(&mut w, n, 200);
     }
-    // One-way stub crossover near X so trains turn at bare end X via stub turn while X--T keeps double-track capacity.
+    // One-way stub crossover near X, too near it for a shunt, so trains turn at bare end X via stub turn while X--T keeps
+    // double-track capacity.
     {
         let mut api = crate::track::wasm::TrackApi::new(-73.985, 40.758, w.net.right_hand);
         api.set_cash(1e9);
         std::mem::swap(&mut api.w, &mut w);
         let slots = if api.w.net.right_hand { [0, 1] } else { [1, 0] };
-        let plan = api.plan_crossover(e0, [250.0, 420.0], slots, 3, true, super::throat::Fit::Normal).expect("headshunt crossover");
+        let plan = api.plan_crossover(e0, [220.0, 390.0], slots, 3, true, super::throat::Fit::Normal).expect("headshunt crossover");
         assert_eq!(api.commit(Op::Batch(plan.ops), super::wasm::EditMode::free(false)), 0, "{}", api.issue_text());
         std::mem::swap(&mut api.w, &mut w);
     }

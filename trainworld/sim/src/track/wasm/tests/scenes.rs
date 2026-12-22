@@ -392,6 +392,8 @@ pub(crate) fn teardrop_tail_len(stem_len: f64) -> TeardropTail {
 /// How `teardrop` lays scene 8; the default is `teardrop_tail`.
 #[derive(Clone, Copy)]
 pub(crate) struct TeardropShape {
+    /// The single tail from `tail_end` to `tail_joint`: under a train length plus 40 m, trains turn at its end.
+    pub tail_len: f64,
     /// From `tail_joint` to `junction`.
     pub stem_len: f64,
     /// Tracks on the loop and its legs; on a single loop K has one platform, and its station splits the arc there.
@@ -402,7 +404,14 @@ pub(crate) struct TeardropShape {
 
 impl Default for TeardropShape {
     fn default() -> Self {
-        Self { stem_len: 3600.0, loop_tracks: 2, loop_scale: 1.0 }
+        Self { tail_len: 400.0, stem_len: 3600.0, loop_tracks: 2, loop_scale: 1.0 }
+    }
+}
+
+impl TeardropShape {
+    /// The same places with the single tail too short for a shunt, so the turn west of First is at the track's end.
+    pub fn short_tail(self) -> Self {
+        Self { tail_len: 100.0, stem_len: self.stem_len + self.tail_len - 100.0, ..self }
     }
 }
 
@@ -430,11 +439,11 @@ pub(crate) fn one_way_legs(a: &mut TrackApi, west: u32, east: u32, x: f64, gap: 
 }
 
 pub(crate) fn teardrop(shape: TeardropShape) -> TeardropTail {
-    let TeardropShape { stem_len, loop_tracks, loop_scale: s } = shape;
-    let jx = 400.0 + stem_len;
+    let TeardropShape { tail_len, stem_len, loop_tracks, loop_scale: s } = shape;
+    let jx = tail_len + stem_len;
     let mut b = Build::new("teardrop_tail");
-    b.route(free(0.0, 0.0), free(400.0, 0.0), &[], 1);
-    let tail_joint = node_near(&b.a, 400.0, 0.0);
+    b.route(free(0.0, 0.0), free(tail_len, 0.0), &[], 1);
+    let tail_joint = node_near(&b.a, tail_len, 0.0);
     b.route(at_node(&b.a, tail_joint), free(jx, 0.0), &[], 2);
     let junction = node_near(&b.a, jx, 0.0);
     // (the legs leave the junction straight, apart, as a branch leaves `y_junction`'s trunk; the arc is tangent to both)
