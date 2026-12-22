@@ -178,7 +178,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
-- T-7462 [P2] {L:edit-speed} {goal:P1} Weekend settling after an edit covers only its lines
+- T-7462 [P2] {L:edit-speed} {goal:P1} Weekend settling after an edit covers only its lines (taking, 2026-12-22, agent t7462)
   - Context: Landing 3b of the plan. After an edit the weekend settle still goes through every line of the save, and the lines an edit touches are found twice. A new weekend service also starts from the saved weekend pace for every line.
   - Goal: An edit's weekend work grows with the lines it reaches, not with the save
   - Other: Plan: notes/T-7237-plan.md
@@ -516,7 +516,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7433-plan.md, landing 2
-- T-7437 [P1] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back
+- T-7437 [P1] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back (taking, 2026-12-22, agent t7437c)
   - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Counted against today's drawing: 1,349-1,532 in New York became 11-16 at zooms 13.4 to 15, and 380 became 194 at 16.5. Worst: Vernon Blvd and Forest Hills.
   - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
   - Other: Plan: notes/T-7437-plan.md. notes/T-7437-compare.md (list and pictures). Stopped build: tree t7437; its idea: notes/T-7437-design2.md
@@ -684,10 +684,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
-- T-7436 [P2] {L:track-rework} Turning past a platform is priced with its extra stop (taking, 2026-12-22, agent t7436)
-  - Context: Traced on united Korea for T-7404: a train that turns past the platform runs out and back, brakes, and stands at the opposite platform. The router prices only the metres at line speed, about 80 s too little, so a crossover before the platform looks not worth its 20 s.
-  - Goal: Such a line gets the crossover before the platform when it is quicker by the clock, about 90 s a round trip
-  - Other: Plan: notes/T-7436-plan.md, landing 2. Cause: notes/T-7404.md
 - T-7438 [P2] {L:track-rework} One length for trains reversing past a switch
   - Context: The router sizes a train reversing past a switch by the outward trip's stops; the last check, service and drawing use the whole line's. When the shortest platform is at a stop only the return makes, a good route can be refused. By reading, in review of T-7435.
   - Goal: Router, check, service and drawing read one stored length per line
@@ -700,11 +696,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
   - Goal: A player who doubles a line knows trains need crossovers to reach the new track
   - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
-- T-7447 [P3] {L:track-rework} {after:T-7436} A line refuses waypoints its trains never reach
+- T-7447 [P3] {L:track-rework} A line refuses waypoints its trains never reach
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
   - Other: Plan: notes/T-7447-plan.md
-- T-7460 [P2] {L:track-rework} {after:T-7436} A line turning at a track end gets a crossover
+- T-7460 [P2] {L:track-rework} A line turning at a track end gets a crossover
   - Context: Probed in T-7455: a line whose route turns back mid-line at a bare track end finds no way back, because the search offers crossovers only at stops and line ends. The track rules already allow both. One line in a public 0.4 save stops for it.
   - Goal: Such a line gets its crossover and runs, new or loaded
   - Other: notes/T-7455.md, first cause: net/cycle.rs and net/propose.rs

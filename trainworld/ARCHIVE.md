@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7436 [P2] {L:track-rework} Turning past a platform is priced with its extra stop (2026-12-22): 38 of 1,848 held lines change route: 30 quicker, 1 the same, 7 slower by up to 2%. Full suite 1,329 passed. Anita: no exception for a drawn crossover, D1 stays. notes/T-7436.md. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7455 [P1] {L:track-rework} Every line that stops while loading is listed (2026-12-22): 57 saves: 105 lines listed, 53 before, none left the list. The sim's guess from old routes is deleted. Full suite 1,324 passed, Neon review passed. notes/T-7455.md. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-5902 [P3] {L:small-fixes} Achievements wait for final figures (2026-12-22): The profit steps were still given at an edit's start and each game hour while trips were calculating. Real New York save: none in 106 s of calculating. Neon review FIX 1, 2 done. notes/T-5902.md. Close check (Neon): done.
 - T-7463 [P3] {L:timetables} A line's daily running cost follows its country's holidays (2026-12-22): Helsinki day-114 save: lines added up to 46 of 163 US$M paid a day before, to the last dollar after. Paid cost changes on holidays in games with several countries and for ferries and articulated buses with hours of no service. Neon review passed. notes/T-7463.md. Close check (Neon): done.
