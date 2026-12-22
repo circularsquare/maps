@@ -1,0 +1,29 @@
+1.
+VERDICT: simplest
+Replacing `PairSides::close`, `open`, `side`, and `side_in` ([slots.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/slots.rs#L156-L197), [order.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/order.rs#L53-L59)) with the existing `cheapest_sides` DP ([order.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/order.rs#L92-L115)) reuses one solver, leaves no old path, switch, or fallback, and avoids post-hoc repair. Raising `SAME_TRACK_M` to 5.5 m would suppress real long crosses 4 m apart, and keeping zoom-15 order everywhere pulls lines far off their tracks.
+
+2. edit time ok
+`own_look` runs inside `place_lines` in the background layout worker, not on the edit path ([mod.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/mod.rs#L218-L244)). It visits the same `(j, i, k)` pair loop ([slots.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/slots.rs#L236-L270)) plus one linear `cheapest_sides` pass per pair stretch, with no whole-world scan or skipped cache.
+
+3. derived state: none
+`OwnLook` is computed whole during each layout run and nothing is stored in saves or cached across edits ([mod.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/mod.rs#L218-L244), [slots.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/slots.rs#L79-L85)).
+
+4. visible: as asked
+The new drawing stays off by default (`?places=1`). With it on, suppressing short shallow crosses (≤ 5.5 m over, < 300 m long) matches Anita's 12-22 request ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L525)), with no new controls, player text, or changelog item.
+
+5. limits: ok
+Stop rules compare against step 1's counts on the same tree ([T-7437-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7437-plan.md#L125-L129)), with no fixed speed/memory numbers and no penalty, refusal, or test limit loosened. Zero rows added or rewritten in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L180).
+
+6. gaps: `places.json` in `artifacts/trainworld/scratch/t7437b/` is missing zoom `18.5`, `Forest Hills`, and `Mott Haven` ([places.json](file:///C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7437b/places.json#L2-L14)), so the worker cannot capture those shots without editing its copied `places.json` (and `grab.mjs` overwrites `strokes-nyc-new.json` and `shots/*-new.png` in place between "before" and "after" runs unless saved/renamed, [grab.mjs](file:///C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7437b/grab.mjs#L41-L60)).
+   - Readers & owners verified against master: `PairSides` ([slots.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/slots.rs#L156-L249)), `own_looks`/`own_look` ([mod.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/mod.rs#L19-L218), [slots.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/slots.rs#L200-L204)), `cheapest_sides` ([order.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/order.rs#L92-L366), [places_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/places_tests.rs#L9-L823)), `side_in` ([order.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/order.rs#L53), [slots.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/slots.rs#L12-L183)), `SAME_TRACK_M`, `turn_m`, `groups_at` all match the plan's table. Existing `places_own_look_keeps_the_bundles_order_on_a_shared_track` uses a 6 m shift (> 5.5 m) so it remains valid ([places_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/places_tests.rs#L976-L996)).
+   - Commands (`agent_cargo.py`, `worker_copy.py`, copied scratch `.mjs`, `gates.mjs --change fix`) are allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L271-L335); budget note correctly flags the two extra game loads for the brief ([T-7437-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7437-plan.md#L137)).
+   - New test in `wasm/places_tests.rs` is `UNKEYED` ([track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L154)) and cites the existing heading in [ui-map.md](file:///C:/Users/anita/projects/maps/trainworld/docs/ui-map.md#L248); fixture to copy and 2-run stop rule are present ([T-7437-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7437-plan.md#L112-L121)).
+   - Master's 12-22 count (194 at 16.5) matches [T-7437-compare.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7437-compare.md#L25); ignored tests use step 1 as baseline. Full-suite with `?places=1` on belongs to T-7376 ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L508)).
+
+## Goals
+
+goal L3 still untrue: the new drawing is still off for players and still leaves 5.5–11 m crosses, 15 join crosses at z13.4–15, overlaps, and gaps; held by T-7374, T-7375, T-7376, T-7427, T-7433, T-7450, T-7451, T-7452, T-7453, and T-7437 ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L500-L541), [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L31)).
+
+goal L3 further away: past ~zoom 16.8, a line whose track shifts up to 5.5 m past a neighbour and returns within 300 m is drawn off its track on the wrong side (up to ~34 px at zoom 18.5) even where both tracks have room without overlapping ([T-7437-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7437-plan.md#L8-L11)). No ask for T-7437 is in `trainworld/notes/asks.json` yet, so this fails until Anita answers the plan's `Ask Anita:` question (and if she only approves it temporarily, a follow-up task must be named and the gap kept out of the rules/docs as a rule).
+
+CHECK: FAIL
