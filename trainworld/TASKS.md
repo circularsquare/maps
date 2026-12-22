@@ -233,7 +233,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
-- T-4242 [P2] {L:timetables} Weekend riders follow weekend trains (taking, 2026-12-22, agent t4242)
+- T-4242 [P2] {L:timetables} Weekend riders follow weekend trains
   - Context: You, 11-25: decide once loads are faster (it makes loads 45-55% longer where weekends differ). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
 - T-3572 [P4] {L:accounts-server} Money and costs much higher on another device
@@ -257,10 +257,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
-- T-7442 [P2] {L:solve-speed} Bus heavy saves search half as many destinations (taking, 2026-12-22, agent t7442)
-  - Context: Her 12-22 idea: search only half the destinations and count their trips double. Belgrade's 231 bus lines take the calculation from 6 to about 890 s; dropping changes nobody can still make took about a fifth off the search, with the same riders. Up to 24% fewer searches by estimate. Count first what it saves and how far riders move.
-  - Goal: Known whether halving saves at least 20% more on Belgrade with rail riders within 1%, then built or closed
-  - Other: Plan: notes/T-7442-plan.md, run 1b. Counts: notes/T-7442.md, notes/T-7355.md. T-3993 is the mode choice half
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
@@ -505,7 +501,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7375 [P1] {L:track-drawing} {goal:L3} Redraw 5, a bundle takes in the tracks inside it
+- T-7375 [P1] {L:track-drawing} {goal:L3} Redraw 5, a bundle takes in the tracks inside it (taking, 2026-12-22, agent t7375)
   - Context: In the new drawing, a line whose two tracks run either side of another line is drawn on top of it: Warsaw 5 and 6 (20.9871, 52.1803). Onsu is side by side already. The bundle rule isn't written: its small test never showed the overlap on master. A new setup waits in scratch/t7375/first-rule-tests.txt. Hoboken is T-7451.
   - Goal: Warsaw 5 and 6 and Onsu are drawn side by side at zoom 15, and Hoboken's cause is known
   - Other: Plan: notes/T-7375-plan.md, checked. Whole design: notes/T-7302-build-plan.md
@@ -759,7 +755,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
-- T-5993 [P3] {L:demand-simplification} One tally layout for demand totals and counters (taking, 2026-12-22, agent t5993)
+- T-5993 [P3] {L:demand-simplification} One tally layout for demand totals and counters
   - Context: Market totals are position-coded lists, the trip counter has its own tallies, and weekend no-way and per-place outing counts are scaled by blended ratios instead of each purpose's.
   - Goal: One row per purpose (trips, rail, walk, no way) for city, market and place totals; weekend figures scaled per purpose; about 100 fewer lines
   - Other: Plan: notes/T-5993-plan.md, checked. notes/demand-simplification.md
