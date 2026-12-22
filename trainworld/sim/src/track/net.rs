@@ -1154,6 +1154,10 @@ pub struct Derived {
     /// T-6480: pieces whose drawn rails (spreads and end-node neighbours carrying lead ramps) may
     /// have moved. Sorted.
     pub rails: Vec<u32>,
+    /// The lines an edit has to rebuild, and those of them whose own track, stops or route it changed, both sorted: found
+    /// once, as each step of the edit applies (`TrackWorld::note_lines`). Empty on a trial.
+    pub(crate) lines: Vec<u32>,
+    pub(crate) own_lines: Vec<u32>,
 }
 
 pub struct Network {

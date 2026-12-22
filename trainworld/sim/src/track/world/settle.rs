@@ -313,7 +313,7 @@ impl TrackWorld {
     /// their sets and a set its pace where it still fits. Otherwise each pacing slows the lines a
     /// little and moves the next one's headways and set edges, and London's 130 lines at one merge
     /// never settle. `adopt`: take the pacing as it stands (a load's) and only note what it was
-    /// paced from.
+    /// paced from, each merge as full as the rates in `line_tph` make it (a load's weekend rates have no service yet).
     ///
     /// T-7313: only the lines in scope are paced. The lines at a merge share it, so its group is in scope whole or not
     /// at all; a group left out keeps its pace until an edit reaches it.
@@ -347,7 +347,8 @@ impl TrackWorld {
         let mut full: Vec<(usize, usize)> = vec![];
         for &r in &merges {
             if let Some(k) = cap.users_of(r).first().and_then(|u| at(u.line)) {
-                for lev in self.net.slots().filter(|&lev| cap.rho[r][lev] >= PACE_FULL_RHO) {
+                let rho = if adopt { cap.rho_on(&self.net, r) } else { cap.rho[r] };
+                for lev in self.net.slots().filter(|&lev| rho[lev] >= PACE_FULL_RHO) {
                     full.push((top(&mut root, k), lev));
                 }
             }
@@ -792,16 +793,60 @@ impl TrackWorld {
         if !self.net.any_weekend() {
             return vec![];
         }
-        (0..self.net.line_count())
-            .filter(|&l| self.net.line_ok(l as u32) && self.svc.lines.get(l).is_some_and(|s| s.ok))
-            .filter_map(|l| self.weekend_places(l).map(|c| (l, c)))
-            .collect()
+        self.weekend_own_of(0..self.net.line_count() as u32)
+    }
+
+    /// `weekend_own` of `lines`.
+    pub(super) fn weekend_own_of(&self, lines: impl IntoIterator<Item = u32>) -> Vec<(usize, [u32; 5])> {
+        lines.into_iter().map(|l| l as usize).filter(|&l| self.in_service(l)).filter_map(|l| self.weekend_places(l).map(|c| (l, c))).collect()
+    }
+
+    fn in_service(&self, l: usize) -> bool {
+        self.net.line_ok(l as u32) && self.svc.lines.get(l).is_some_and(|s| s.ok)
+    }
+
+    /// Whether line `l`'s own settings have it run other trains on weekends: its counts or headways, or its daily departures.
+    fn sets_weekend(&self, l: u32) -> bool {
+        let i = l as usize;
+        self.in_service(i) && (self.weekend_places(i).is_some() || self.net.daily_of(i).is_some_and(|d| d.has_weekend()))
+    }
+
+    /// T-5116: the weekend rates of `lines` that keep a daily timetable, from the timetable (`deps_on(WEEKEND)` falls back to
+    /// weekdays when "Same as weekdays" is selected), into `line_tph` while it holds the weekends'.
+    fn set_daily_weekend(&mut self, lines: impl IntoIterator<Item = u32>) {
+        let ps = self.net.period_slot();
+        for l in lines.into_iter().map(|l| l as usize) {
+            if !self.in_service(l) { continue; }
+            let Some(daily) = self.net.daily_of(l) else { continue };
+            let ls = &self.svc.lines[l];
+            self.net.line_tph[l] = daily.slot_tph(WEEKEND, ls.one_way, ls.daily_lead(), &ps);
+        }
+    }
+
+    /// T-7462: a load's weekends: the daily timetables' rates set, as `sync_daily_rates` sets the weekdays', since a later
+    /// settle sets only those in its scope; and what the saved weekend pacing goes with, noted as `pace_merges(true)` does for the weekdays'
+    /// (`pace_in_rest`): on the weekend trains (`own`), rates and pace, over the weekdays' service, whose round trips and
+    /// merge crossings weekends run too. Read before any edit moves a headway, or the edit would count as already paced for.
+    fn note_weekend_pace(&mut self, own: &[(usize, [u32; 5])]) {
+        let pace: Vec<_> = (0..self.net.line_count() as u32).map(|l| self.net.line_pace_rest_of(l)).collect();
+        let week = self.swap_in_weekend(own);
+        let week_pace = std::mem::replace(&mut self.net.line_pace, pace);
+        let week_pace_in = std::mem::take(&mut self.pace_in);
+        std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
+        self.set_daily_weekend(0..self.net.line_count() as u32);
+        self.pace_merges(true);
+        std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
+        self.pace_in_rest = std::mem::replace(&mut self.pace_in, week_pace_in);
+        self.net.line_pace = week_pace;
+        self.put_back_weekdays(week);
     }
 
     /// T-3521: the weekend service (`svc_rest`) follows an edit's rebuild of the weekdays'
     /// (`Service::update_scoped`, the same lines and track) on the weekends' rates and counts, so the
-    /// next weekend settle starts from it rather than working every line out again.
-    pub(super) fn mirror_weekend(&mut self, lines: &[u32], schedules: &[u32], cap_dirty: bool, edges: &[u32], nodes: &[u32], rails: &[u32]) {
+    /// next weekend settle starts from it rather than working every line out again. `scope`: the lines the edit's settle
+    /// works on, which hold every line the update reads the trains of.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn mirror_weekend(&mut self, scope: &Scope, lines: &[u32], schedules: &[u32], cap_dirty: bool, edges: &[u32], nodes: &[u32], rails: &[u32]) {
         // T-4431: the plans the weekdays' update just built, for the weekend copy to share where it builds them alike, as it
         // does their rebuilt lines (`Service::update_mirrored`)
         let donor = std::mem::take(&mut self.svc.cap.fresh);
@@ -811,7 +856,7 @@ impl TrackWorld {
         if self.svc_rest.is_none() {
             return;
         }
-        let own = self.weekend_own();
+        let own = self.weekend_own_of(scope.lines.iter().copied());
         let week = self.swap_in_weekend(&own);
         std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
         if let Some(rest) = self.svc_rest.as_mut() {
@@ -861,32 +906,36 @@ impl TrackWorld {
         self.settle_weekend_with(full, &[])
     }
 
-    fn settle_weekend_with(&mut self, full: bool, resolve: &[u32]) -> Vec<u32> {
+    /// T-7462: only the lines in scope are read and set. Every line is where the weekend service is made (the first line
+    /// with weekends of its own, the first settle after a load) and where the last such line goes.
+    pub(super) fn settle_weekend_with(&mut self, full: bool, resolve: &[u32]) -> Vec<u32> {
         let n = self.net.line_count();
-        let own = self.weekend_own();
-        let daily_rest: Vec<usize> = (0..n)
-            .filter(|&l| self.net.line_ok(l as u32) && self.svc.lines.get(l).is_some_and(|s| s.ok) && self.net.daily_of(l).is_some_and(|d| d.has_weekend()))
-            .collect();
-        if own.is_empty() && daily_rest.is_empty() && !self.net.rest_solved {
+        let every = 0..n as u32;
+        let scope = self.scope();
+        // a line anywhere with weekends of its own keeps them settled apart
+        let any = scope.lines.iter().any(|&l| self.sets_weekend(l)) || self.net.rest_solved && every.clone().any(|l| self.sets_weekend(l));
+        if !any && !self.net.rest_solved {
             self.svc_rest = None;
             return vec![];
         }
-        if self.weekend_as_saved && (!own.is_empty() || !daily_rest.is_empty()) {
+        if any && self.weekend_as_saved {
+            self.note_weekend_pace(&self.weekend_own());
             return vec![];
         }
         let before = (self.net.line_tph_rest.clone(), self.net.rest_solved);
-        if own.is_empty() && daily_rest.is_empty() {
+        // the weekend service as the last weekend settle and the edits since left it; at first
+        // (or after a load) the weekdays' worked out again on the weekend rates below
+        let kept = self.svc_rest.take().filter(|_| any && before.1);
+        let fresh = kept.is_none();
+        let walk: Vec<u32> = if fresh { every.collect() } else { scope.lines.clone() };
+        if !any {
             self.net.rest_solved = false;
             self.net.settle_kept_rest.clear();
-            self.svc_rest = None;
         } else {
+            let own = self.weekend_own_of(walk.iter().copied());
             let week_tph = self.net.line_tph.clone();
             let week_kept = std::mem::replace(&mut self.net.settle_kept, std::mem::take(&mut self.net.settle_kept_rest));
             let settled = self.net.rates_settled;
-            // the weekend service as the last weekend settle and the edits since left it; at first
-            // (or after a load) the weekdays' worked out again on the weekend rates below
-            let kept = self.svc_rest.take().filter(|_| before.1);
-            let fresh = kept.is_none();
             #[cfg(test)]
             if fresh {
                 crate::track::scans::count("stc.weekend_fresh", 1);
@@ -907,48 +956,26 @@ impl TrackWorld {
                     self.svc.lines.make_mut(i).resolve(&self.net, i);
                 }
             }
-            // T-5116: every exact daily line sets its weekend slot rates directly (`deps_on(WEEKEND)`
-            // falls back to weekdays when "Same as weekdays" is selected, overwriting any stale `line_tph_rest`)
-            let ps = self.net.period_slot();
-            for l in 0..n {
-                if !self.net.line_ok(l as u32) || !self.svc.lines.get(l).is_some_and(|s| s.ok) {
-                    continue;
-                }
-                if let Some(daily) = self.net.daily_of(l).cloned() {
-                    let ls = &self.svc.lines[l];
-                    self.net.line_tph[l] = daily.slot_tph(WEEKEND, ls.one_way, ls.daily_lead(), &ps);
-                }
-            }
+            // (every line's at the save's first weekend settle: later ones are set by the load and by edits reaching them)
+            self.set_daily_weekend(if before.1 { &scope.lines } else { &walk }.iter().copied());
             // the service (round trips, holds, how full each track is) on the weekends' rates before
             // the settle reads it: on the weekdays' a track full on weekdays held every line on it
             if fresh {
-                let moved: Vec<u32> = (0..n as u32).filter(|&l| self.net.line_tph[l as usize] != week_tph[l as usize] && self.svc.lines.get(l as usize).is_some_and(|s| s.ok)).collect();
+                let moved: Vec<u32> = walk.iter().copied().filter(|&l| self.net.line_tph[l as usize] != week_tph[l as usize] && self.svc.lines.get(l as usize).is_some_and(|s| s.ok)).collect();
                 if !moved.is_empty() { self.svc.update_scoped(&self.net, &[], &moved, true, Some((&[], &[], &[]))); }
                 // it holds the weekdays' trains: every line takes its weekend's now, as the settle steps only its scope
-                let all: Vec<u32> = (0..n as u32).collect();
-                self.even_loops(&all);
-                self.trains_from_counts(&all);
+                self.even_loops(&walk);
+                self.trains_from_counts(&walk);
             }
-            // T-3584: lines sharing track are paced on the weekends' headways too, from the weekdays'
-            // pacing at first
-            let (week_pace, week_pace_in) = (std::mem::take(&mut self.net.line_pace), std::mem::take(&mut self.pace_in));
-            if fresh {
-                self.net.line_pace = week_pace.clone();
-                self.pace_in = week_pace_in.clone();
-                // (after a load the save holds the weekends' pacing: a line out of scope keeps it)
-                if before.1 {
-                    let scope = self.scope();
-                    self.net.line_pace.resize(n, [0.0; SLOTS]);
-                    self.pace_in.resize(n, [PaceIn::default(); SLOTS]);
-                    for l in (0..n).filter(|&l| !scope.on[l]) {
-                        self.net.line_pace[l] = self.net.line_pace_rest_of(l as u32);
-                        self.pace_in[l] = self.pace_in_rest.get(l).copied().unwrap_or([PaceIn::default(); SLOTS]);
-                    }
-                }
+            // T-3584: lines sharing track are paced on the weekends' headways too, from the weekends' own
+            // pacing (a save's as its load noted it), at first from the weekdays'
+            let (pace, pace_in) = if before.1 {
+                let pace = (0..n as u32).map(|l| self.net.line_pace_rest_of(l)).collect();
+                (pace, std::mem::take(&mut self.pace_in_rest))
             } else {
-                self.net.line_pace = std::mem::take(&mut self.net.line_pace_rest);
-                self.pace_in = std::mem::take(&mut self.pace_in_rest);
-            }
+                (self.net.line_pace.clone(), self.pace_in.clone())
+            };
+            let (week_pace, week_pace_in) = (std::mem::replace(&mut self.net.line_pace, pace), std::mem::replace(&mut self.pace_in, pace_in));
             self.settle_edited = std::mem::take(&mut self.settle_edited_rest);
             self.settle_reshare = std::mem::take(&mut self.settle_reshare_rest);
             self.settle_counts(full);
@@ -980,7 +1007,7 @@ impl TrackWorld {
             self.net.rest_solved = true;
         }
         let on = |l: usize, t: &[[f32; SLOTS]], s: bool| if s { t.get(l).copied() } else { self.net.line_tph.get(l).copied() };
-        let moved: Vec<u32> = (0..n as u32).filter(|&l| on(l as usize, &before.0, before.1) != on(l as usize, &self.net.line_tph_rest, self.net.rest_solved)).collect();
+        let moved: Vec<u32> = walk.into_iter().filter(|&l| on(l as usize, &before.0, before.1) != on(l as usize, &self.net.line_tph_rest, self.net.rest_solved)).collect();
         // their weekend departures are drawn again
         self.svc.note_changed(&moved);
         moved
@@ -1295,7 +1322,7 @@ impl TrackWorld {
             let kept = |w: &TrackWorld, i: usize, lev: usize, trip: f64| w.net.settle_kept.contains(&(i as u32, lev, w.net.line_tph[i][lev].to_bits(), trip.to_bits(), w.net.kept_key(i, lev)));
             let mut new = vec![[false; SLOTS]; n];
             // what each line could run with the others' rates as they stand (T-679)
-            let most = if pass == 0 { self.svc.cap.line_limits(&self.net) } else { vec![] };
+            let most = if pass == 0 { self.svc.cap.line_limits_of(&self.net, true, &seeds.iter().map(|e| e.0).collect::<Vec<_>>()) } else { vec![] };
             for (j, &id) in ids.iter().enumerate() {
                 let i = id as usize;
                 let trip = self.drawn_trip(i);

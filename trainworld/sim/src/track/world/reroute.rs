@@ -27,13 +27,13 @@ impl TrackWorld {
             Ok(i) => i,
             Err(e) => {
                 let t = self.net.take_touch();
-                if note { self.note_lines(&t, &Default::default()); }
+                if note { self.note_lines(&t, &mut Default::default(), true); }
                 return Err(vec![e]);
             }
         };
         let t = self.net.take_touch();
-        let der = if check_back_watch { self.net.derive(&t) } else { self.net.derive_trial(&t) };
-        if note { self.note_lines_with(&t, &der, check_back_watch); }
+        let mut der = if check_back_watch { self.net.derive(&t) } else { self.net.derive_trial(&t) };
+        if note { self.note_lines(&t, &mut der, check_back_watch); }
         Ok((inv, t, der))
     }
 
@@ -680,7 +680,7 @@ pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Der
     for (v, w) in [
         (&mut t.built_edges, t2.built_edges), (&mut t.built_nodes, t2.built_nodes), (&mut t.built_lines, t2.built_lines),
         (&mut der.checked, der2.checked),
-        (&mut der.built_moved, der2.built_moved), (&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.route_lines, t2.route_lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut t.backs, t2.backs), (&mut t.spread_edges, t2.spread_edges), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways), (&mut der.moved, der2.moved), (&mut der.rails, der2.rails)] {
+        (&mut der.built_moved, der2.built_moved), (&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.route_lines, t2.route_lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut t.backs, t2.backs), (&mut t.spread_edges, t2.spread_edges), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways), (&mut der.moved, der2.moved), (&mut der.rails, der2.rails), (&mut der.lines, der2.lines), (&mut der.own_lines, der2.own_lines)] {
         v.extend(w);
         v.sort_unstable();
         v.dedup();

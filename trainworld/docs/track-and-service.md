@@ -2091,7 +2091,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   on both days, with capacity limited by the weekend track, rates in
   `Network::line_tph_rest`, `rest_solved`), on a weekend service kept between edits (`svc_rest`,
   following each edit's rebuild; not saved, worked out again at the first edit after a load); the
-  weekdays' figures and service are left to the bit. With no line's weekends other than 100% there
+  weekdays' figures and service are left to the bit. An edit settles and places the weekends of the lines sharing track
+  with what it touched, directly or through others, as it does their weekdays. With no line's weekends other than 100% there
   is no weekend settle and every day runs the weekday pattern. A weekend-only edit settles only the
   weekends (no weekday settle, no demand solve). The track limit a line's weekend count is capped by and the panel shows on
   weekends (`TrackWorld::weekend_limits`, T-4728) is the shortest headway with every other line's weekend rate
@@ -2102,7 +2103,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   count line needs more or fewer trains than its weekend fleet on the drawn round trip by more than the
   settle's swing bounds. A saved hold matching the line, slot and exact rate stays valid even
   outside those bounds, since rebuilding end waits can change the trip. A stale line and those
-  sharing its track settle their weekends again. Without the block every line
+  sharing its track settle their weekends again. A line on a daily timetable takes its weekend rates from
+  the timetable at the load. Without the block every line
   runs weekends at 100%. New rail lines start at 0 / 0 / 0 and each level is
   set on its own, so a line given trains at high alone stops at 20:00 (T-2123; the tutorial's last
   steps ask for trains at every level); bus lines start with buses at every level; zero means no new departures. The panel shows the integer allocation and resulting headway.
@@ -2138,9 +2140,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   counts as part of that pacing, not as a move. Without this London's 130 lines at one merge paced each
   other back and forth on every edit. A load takes the saved pacing and its sets as they are. On weekends the same
   pacing runs on the weekend counts and service (T-3584: inside `settle_weekend`, from the weekdays'
-  pacing at first, then kept beside `svc_rest`; saved in `LWP1`. At the first edit after a load the
-  lines it reaches start from the weekdays' pacing again, and the others keep their saved weekend pace), so
-  lines sharing track are paced from their weekend headways. A headway line there counts with its
+  pacing at first, then from their own; saved in `LWP1`, and a load takes it and its sets as they are,
+  as the weekdays'), so lines sharing track are paced from their weekend headways. A headway line there counts with its
   set headway and is never moved. Where a merge is full (98%, `PACE_FULL_RHO`) its count lines share
   it evenly: each that could run more often keeps the even share of their trains an hour together
   (a line left at its own headway counts at the rate it now runs, so the share is the same on every

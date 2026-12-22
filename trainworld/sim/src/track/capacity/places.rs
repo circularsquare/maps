@@ -189,6 +189,11 @@ impl Capacity {
         v
     }
 
+    /// How full resource `r` is per slot on the rates in `net.line_tph`, which need not be those `rho` was solved on.
+    pub(crate) fn rho_on(&self, net: &Network, r: usize) -> [f64; SLOTS] {
+        solve_one(self.users_of(r), net, &mut vec![], self.tag[r], self.res[r].kind, &self.plans[r]).0
+    }
+
     /// What `read` answers about `lines` from the resources they use (T-7313: a question about some lines reads no
     /// other). In test builds the answer is compared with the one read from every resource.
     pub(crate) fn read_lines<T: PartialEq>(&self, lines: &[u32], read: impl Fn(&[u32]) -> T) -> T {

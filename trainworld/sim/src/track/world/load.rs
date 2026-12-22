@@ -271,6 +271,7 @@ impl TrackWorld {
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;
         self.pace_in.clear();
+        self.pace_in_rest.clear();
         if self.net.pace_from_save {
             // T-3233: the save's rates were settled with its pacing; pacing again would move them
             self.sync_daily_rates();
@@ -295,9 +296,9 @@ impl TrackWorld {
         // T-3735: the weekends' too, where a save carried none (`LWP1`)
         if !self.net.rest_solved || self.net.line_phase_rest.is_empty() {
             let all: Vec<u32> = (0..self.net.line_count() as u32).collect();
-            self.place_weekend(&all);
+            self.place_weekend(&all, &[]);
         } else if !moved.is_empty() {
-            self.place_weekend(&moved);
+            self.place_weekend(&moved, &[]);
         }
         let old_load = std::mem::take(&mut self.net.end_k_old);
         if old_load {
@@ -582,7 +583,6 @@ impl TrackWorld {
         let mut to = crate::track::scans::start();
         let outer = self.settle_scope.replace(self.sharing_closure(&moved));
         self.settle_unpaced(false);
-        self.settle_scope = outer;
         if self.net.rest_solved {
             let rest: Vec<u32> = if old_load {
                 moved.iter().copied().filter(|&l| self.net.line_auto[l as usize].is_none()).collect()
@@ -592,10 +592,11 @@ impl TrackWorld {
             if !rest.is_empty() {
                 let w_moved = self.settle_weekend_for(&rest);
                 if !w_moved.is_empty() {
-                    self.place_weekend(&w_moved);
+                    self.place_weekend(&w_moved, &[]);
                 }
             }
         }
+        self.settle_scope = outer;
         self.svc.note_changed(&moved);
         #[cfg(test)]
         crate::track::scans::lap(&mut to, "rt.own_end_settle");
@@ -744,29 +745,38 @@ impl TrackWorld {
     /// weekend trains, on the weekends' rates, headways and pacing swapped in as `settle_weekend`
     /// swaps them. The service placed on is the weekdays': weekend trains run its timetables. Every
     /// other line keeps a copy of its weekday phases and splits, as it runs its weekday departures.
-    pub(super) fn place_weekend(&mut self, lines: &[u32]) {
+    ///
+    /// T-7462: only the lines in scope, which hold `lines` and every line sharing track with them, and those a nudge
+    /// moved (`nudged`) are read and written; every line where no weekend departures are kept yet.
+    pub(super) fn place_weekend(&mut self, lines: &[u32], nudged: &[u32]) {
         if self.clear_weekend_if_shared() {
             return;
         }
         let n = self.net.line_count();
-        let own: Vec<bool> = (0..n).map(|l| self.net.runs_own_weekend(l)).collect();
-        let before = (std::mem::take(&mut self.net.line_phase_rest), std::mem::take(&mut self.net.line_split_rest));
-        let copy = |net: &Network, own: &[bool], phase: &mut Vec<[f32; SLOTS]>, split: &mut Vec<[f32; SLOTS]>, from: &(Vec<[f32; SLOTS]>, Vec<[f32; SLOTS]>)| {
-            phase.resize(n, [0.0; SLOTS]);
-            split.resize(n, [0.5; SLOTS]);
-            for l in 0..n {
-                let (p, s) = if own[l] { (from.0.get(l), from.1.get(l)) } else { (None, None) };
-                phase[l] = p.copied().unwrap_or_else(|| net.line_phase_of(l as u32));
-                split[l] = s.copied().unwrap_or_else(|| net.line_split_of(l as u32));
+        let (mut phase, mut split) = (std::mem::take(&mut self.net.line_phase_rest), std::mem::take(&mut self.net.line_split_rest));
+        let mut walk: Vec<u32> = if phase.is_empty() { (0..n as u32).collect() } else { self.scope().lines.iter().chain(nudged).copied().filter(|&l| (l as usize) < n).collect() };
+        walk.sort_unstable();
+        walk.dedup();
+        let before: Vec<_> = walk.iter().map(|&l| (phase.get(l as usize).copied(), split.get(l as usize).copied())).collect();
+        phase.extend((phase.len()..n).map(|l| self.net.line_phase_of(l as u32)));
+        split.extend((split.len()..n).map(|l| self.net.line_split_of(l as u32)));
+        let own: Vec<bool> = walk.iter().map(|&l| self.net.runs_own_weekend(l as usize)).collect();
+        let share = |net: &Network, phase: &mut [[f32; SLOTS]], split: &mut [[f32; SLOTS]]| {
+            for (&l, &own) in walk.iter().zip(&own) {
+                let i = l as usize;
+                if !own {
+                    (phase[i], split[i]) = (net.line_phase_of(l), net.line_split_of(l));
+                }
                 // T-4510: the slots a player held on weekends stay where they were held
-                net.overlay_rest_holds(l as u32, &mut phase[l]);
+                net.overlay_rest_holds(l, &mut phase[i]);
             }
         };
-        let (mut phase, mut split) = (vec![], vec![]);
-        copy(&self.net, &own, &mut phase, &mut split, &before);
-        let todo: Vec<u32> = lines.iter().copied().filter(|&l| own.get(l as usize) == Some(&true)).collect();
+        share(&self.net, &mut phase, &mut split);
+        let todo: Vec<u32> = lines.iter().copied().filter(|l| walk.binary_search(l).is_ok_and(|k| own[k])).collect();
+        #[cfg(test)]
+        assert!(lines.iter().all(|&l| walk.binary_search(&l).is_ok() || !self.net.runs_own_weekend(l as usize)), "a line to place on weekends is outside the settle's scope");
         if !todo.is_empty() {
-            let counts = self.weekend_own();
+            let counts = self.weekend_own_of(walk.iter().copied());
             let week = self.swap_in_weekend(&counts);
             std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
             let paced = !self.net.line_pace_rest.is_empty();
@@ -785,15 +795,15 @@ impl TrackWorld {
             std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
             self.put_back_weekdays(week);
             // a line placed alongside (its spare time moved) that runs its weekday pattern keeps it
-            let placed = (phase, split);
-            let (mut p2, mut s2) = (vec![], vec![]);
-            copy(&self.net, &own, &mut p2, &mut s2, &placed);
-            (phase, split) = (p2, s2);
+            share(&self.net, &mut phase, &mut split);
         }
-        let moved: Vec<u32> = (0..n as u32).filter(|&l| {
-            let i = l as usize;
-            before.0.get(i) != phase.get(i) || before.1.get(i) != split.get(i)
-        }).filter(|&l| own[l as usize]).collect();
+        #[cfg(test)]
+        for l in (0..n as u32).filter(|&l| self.net.line_ok(l) && !self.net.runs_own_weekend(l as usize)) {
+            let mut p = self.net.line_phase_of(l);
+            self.net.overlay_rest_holds(l, &mut p);
+            assert!((phase[l as usize], split[l as usize]) == (p, self.net.line_split_of(l)), "line {l} runs its weekday departures on weekends but keeps others");
+        }
+        let moved: Vec<u32> = walk.iter().zip(&own).zip(&before).filter(|&((&l, &own), &was)| own && was != (Some(phase[l as usize]), Some(split[l as usize]))).map(|((&l, _), _)| l).collect();
         self.net.line_phase_rest = phase;
         self.net.line_split_rest = split;
         // their weekend departures are drawn again

@@ -1523,8 +1523,8 @@ impl TrackWorld {
         let _ = self.apply_raw(inv);
         let t2 = self.net.take_touch();
         let watch = !trial || mend;
-        let der2 = if watch { self.net.derive(&t2) } else { self.net.derive_trial(&t2) };
-        if !trial { self.note_lines_with(&t2, &der2, watch); }
+        let mut der2 = if watch { self.net.derive(&t2) } else { self.net.derive_trial(&t2) };
+        if !trial { self.note_lines(&t2, &mut der2, watch); }
         let before = self.check(&t, &der, op_lines.as_deref(), &der2.checked);
         let built_up: Vec<u32> = after_built.into_iter().filter(|&(e, n)| n > self.net.built_tracks(e)).map(|(e, _)| e).collect();
         issues.retain(|i| matches!(i, Issue::Geom { edge, .. } if built_up.contains(edge)) || !before.iter().any(|b| same_issue(i, b)));
@@ -1608,7 +1608,13 @@ impl TrackWorld {
             let service = super::service::ServiceDirty { rebuilt: all.clone(), recomputed: all.clone(), shared: vec![], demand: all.clone() };
             return Err(Dirty { edges: der.edges.clone(), nodes: der.nodes.clone(), crossings: der.crossings.clone(), lines: all, service });
         }
-        let (mut lines, mut cap_lines) = self.lines_touched(t, der);
+        let (mut lines, mut cap_lines) = (der.lines.clone(), der.own_lines.clone());
+        #[cfg(test)]
+        {
+            let now = self.lines_touched(t, der, true);
+            assert!(now.0.iter().all(|l| lines.binary_search(l).is_ok()) && now.1.iter().all(|l| cap_lines.binary_search(l).is_ok()),
+                "a line the edit touched was not kept as it applied: {now:?} against {lines:?} and {cap_lines:?}");
+        }
         if let Some(p) = &prev {
             for (v, w) in [(&mut lines, &p.lines), (&mut cap_lines, &p.cap_lines)] {
                 v.extend_from_slice(w);
@@ -1679,7 +1685,13 @@ impl TrackWorld {
                 v.dedup();
             }
         }
-        Ok(Begun { lines, cap_lines, changed, was_sharing, was_end_k, schedules, cap_dirty, cap_nodes, settles, has_settle, restored, svc, put, mixed: moved })
+        // the rescheduled lines themselves too: a bus or ferry line uses no capacity resource, so
+        // `svc.shared` never names it, and its new count would never be settled into a rate (T-3704)
+        let seeds: Vec<u32> = [&lines, &svc.rebuilt, &svc.recomputed, &svc.shared, &t.weekend, &schedules, &was_sharing].into_iter().flatten().copied().collect();
+        let scope = self.sharing_closure(&seeds);
+        #[cfg(test)]
+        crate::track::scans::count("tw.closure", scope.lines.len());
+        Ok(Begun { lines, cap_lines, changed, was_end_k, schedules, cap_dirty, cap_nodes, settles, has_settle, restored, svc, scope, was_sharing, put, mixed: moved })
     }
 
     /// `services_after`'s weekend copy of what `services_begin` rebuilt (`mirror_weekend`), which sets no rate either.
@@ -1687,7 +1699,7 @@ impl TrackWorld {
         #[cfg(test)]
         let _sw = crate::track::scans::scope("tw.services_weekend");
         if b.settles {
-            self.mirror_weekend(&b.lines, &b.schedules, b.cap_dirty, &der.edges, &b.cap_nodes, &der.rails);
+            self.mirror_weekend(&b.scope, &b.lines, &b.schedules, b.cap_dirty, &der.edges, &b.cap_nodes, &der.rails);
         }
     }
 
@@ -1702,21 +1714,12 @@ impl TrackWorld {
     fn services_settle(&mut self, b: &mut Begun, t: &super::net::Touch, snap: &RunSnap, edit: &EditAhead) {
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
-        let Begun { lines, cap_lines, changed, was_sharing, schedules, has_settle, restored, svc, .. } = b;
-        let (lines, changed, was_sharing, schedules) = (&*lines, &*changed, &*was_sharing, &*schedules);
+        let Begun { lines, cap_lines, changed, has_settle, restored, svc, scope, .. } = b;
+        let (lines, changed) = (&*lines, &*changed);
+        self.settle_scope = Some(scope.clone());
         if *has_settle {
             // T-752: a switch between counts and headways never buys or sells a train
             self.switching = edit.switch;
-            // the rescheduled lines themselves too: a bus or ferry line uses no capacity resource, so
-            // `svc.shared` never names it, and its new count would never be settled into a rate (T-3704)
-            let mut seeds = lines.clone();
-            seeds.extend(svc.rebuilt.iter().chain(&svc.recomputed).chain(&svc.shared).chain(&t.weekend).chain(schedules).chain(was_sharing).copied());
-            self.settle_scope = Some(self.sharing_closure(&seeds));
-            #[cfg(test)]
-            {
-                crate::track::scans::count("tw.closure", self.settle_scope.as_ref().map_or(0, |s| s.lines.len()));
-                crate::track::scans::lap(&mut t_step, "tw.closure");
-            }
             // the levels a line ran no trains at, or every level of a line the edit made (or brought back)
             self.settle_edited = snap.none_at(changed, 0);
             self.settle_edited_rest = snap.none_at(changed, 1);
@@ -1751,7 +1754,6 @@ impl TrackWorld {
                     self.settle_train_counts(false)
                 }
             };
-            self.settle_scope = None;
             self.settle_edited.clear();
             self.settle_edited_rest.clear();
             self.settle_reshare.clear();
@@ -1772,7 +1774,7 @@ impl TrackWorld {
         } else if !t.weekend.is_empty() {
             // T-3521: an edit of weekends alone settles only them, the weekdays left to the bit
             self.settle_edited_rest = snap.none_at(&t.weekend, 1);
-            svc.recomputed.extend(self.settle_weekend_for(&t.weekend));
+            svc.recomputed.extend(self.settle_weekend_with(false, &t.weekend));
             self.settle_edited_rest.clear();
             svc.recomputed.sort_unstable(); svc.recomputed.dedup();
             #[cfg(test)]
@@ -1793,10 +1795,11 @@ impl TrackWorld {
             direct.extend_from_slice(&t.weekend);
             direct.sort_unstable();
             direct.dedup();
-            self.place_weekend(&direct);
+            self.place_weekend(&direct, &edit.nudged);
             #[cfg(test)]
             crate::track::scans::lap(&mut t_step, "tw.place_weekend");
         }
+        self.settle_scope = None;
     }
 
     /// The rest of `services_end`: the timing, and what the edit touched.
@@ -1833,11 +1836,7 @@ impl TrackWorld {
     /// `bus::lines_touched`. `rebuild_all` (the twin tests compare with) takes every bus line and way back.
     /// Beside them, for `cap_lines`, those of them whose own track, stops or route the edit changed: not a line only
     /// renamed or given other cars, nor one rebuilt for standing by a one-way platform.
-    fn lines_touched(&self, t: &super::net::Touch, der: &super::net::Derived) -> (Vec<u32>, Vec<u32>) {
-        self.lines_touched_with(t, der, true)
-    }
-
-    fn lines_touched_with(&self, t: &super::net::Touch, der: &super::net::Derived, check_back_watch: bool) -> (Vec<u32>, Vec<u32>) {
+    fn lines_touched(&self, t: &super::net::Touch, der: &super::net::Derived, check_back_watch: bool) -> (Vec<u32>, Vec<u32>) {
         let mut lines: Vec<u32> = t.lines.clone();
         let mut own: Vec<u32> = t.route_lines.clone();
         for &e in &der.moved {
@@ -1906,13 +1905,10 @@ impl TrackWorld {
         }))
     }
 
-    pub(super) fn note_lines(&mut self, t: &super::net::Touch, der: &super::net::Derived) {
-        self.note_lines_with(t, der, true);
-    }
-
-    pub(super) fn note_lines_with(&mut self, t: &super::net::Touch, der: &super::net::Derived, check_back_watch: bool) {
-        let (lines, _) = self.lines_touched_with(t, der, check_back_watch);
-        self.svc.note_changed(&lines);
+    /// The lines a step of an edit touched, noted as changed and kept in `der` for its services (`services_begin`).
+    pub(super) fn note_lines(&mut self, t: &super::net::Touch, der: &mut super::net::Derived, check_back_watch: bool) {
+        (der.lines, der.own_lines) = self.lines_touched(t, der, check_back_watch);
+        self.svc.note_changed(&der.lines);
         // T-4231: a line whose weekend setting changed (percent or manual flag) must be re-read even
         // when its weekend rates and phases stay the same (e.g. small fleets whose rounded-up counts match).
         self.svc.note_changed(&t.weekend);

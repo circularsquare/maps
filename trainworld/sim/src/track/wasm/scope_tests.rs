@@ -460,36 +460,121 @@ fn t7313_capacity_reads_follow_the_edit() {
     assert_eq!(one, two, "resources read by a stop click grew with the save");
 }
 
+fn set_trains(w: &mut TrackWorld, id: u32, high: u32) {
+    w.apply(Op::TrainCounts { id, trains: Some([high, 2, 0]), tph: [6.0, 3.0, 0.0] }).unwrap();
+}
+
+/// Two networks that share nothing: two lines from one end, into one track at a merge (one to `m_x` straight on, one to a
+/// branch end at `br_x`), 4 trains each on weekdays and 3 on weekends, and a line of three stations of its own.
+fn merge_and_apart(m_x: f64, br_x: f64) -> (TrackWorld, [u32; 2], u32) {
+    use crate::track::net::Weekend;
+    use crate::track::tests::{edge, line, node, station, terminals_at_dead_ends, world};
+
+    let mut w = world();
+    let [t, j, m] = [0.0, 3000.0, m_x].map(|x| node(&mut w, x, 0.0, 0));
+    let br = node(&mut w, br_x, 1500.0, 0);
+    let [p, r, q] = [0.0, 3000.0, 6000.0].map(|x| node(&mut w, x, 20000.0, 0));
+    for (a, b, via) in [(t, j, vec![]), (j, m, vec![]), (j, br, vec![(3400.0, 0.0)]), (p, r, vec![]), (r, q, vec![])] {
+        edge(&mut w, a, b, &via, 0).unwrap();
+    }
+    for x in [t, m, br, p, r, q] { station(&mut w, x, 200); }
+    terminals_at_dead_ends(&mut w);
+    let ls = [br, m].map(|end| line(&mut w, &[t, end], [0.0; 3]));
+    let other = line(&mut w, &[p, r, q], [0.0; 3]);
+    set_trains(&mut w, other, 2);
+    for l in ls {
+        set_trains(&mut w, l, 4);
+    }
+    for id in ls {
+        w.apply(Op::Weekend { id, weekend: Weekend { share: 100, counts: Some([3, 2, 0]), headways: [0; 3] } }).unwrap();
+    }
+    (w, ls, other)
+}
+
+/// T-7462 (landing 3b of T-7237's plan): a stop click and a line's removal on one network leave the weekends of another as
+/// they were to the bit, and settled on their own; removing its last weekend line ends that.
+#[test]
+fn t7314b_weekend_elsewhere_stays() {
+    use crate::track::net::Weekend;
+    use crate::track::params::HIGH;
+    use crate::track::world::Local;
+
+    let (w, ls, other) = merge_and_apart(6000.0, 4400.0);
+    let bytes = crate::track::save::encode(&w.net);
+    let state = |w: &TrackWorld| {
+        let n = &w.net;
+        assert!(n.rest_solved, "the weekends are settled on their own");
+        ls.map(|l| [n.line_tph_rest[l as usize], n.line_pace_rest_of(l), n.line_phase_rest_of(l), n.line_split_rest_of(l)])
+    };
+    for (loaded, mut w) in [(false, w), (true, TrackWorld::new(crate::track::save::decode(&bytes).unwrap()))] {
+        let before = state(&w);
+        assert!(before.iter().all(|s| s[1][HIGH] > 0.0), "in step on weekends: {before:?}");
+        let mut d = w.net.line_data(other).unwrap();
+        d.stops.remove(1);
+        assert!(matches!(w.commit_local(Op::Line { id: other, data: Some(d) }), Ok(Local::Answered(_))), "a stop click is answered first");
+        w.settle_owed();
+        assert_eq!(state(&w), before, "a stop click elsewhere moved them (loaded: {loaded})");
+        w.apply(Op::Line { id: other, data: None }).unwrap();
+        assert_eq!(state(&w), before, "a line's removal elsewhere moved them (loaded: {loaded})");
+        w.apply(Op::Weekend { id: ls[0], weekend: Weekend::default() }).unwrap();
+        assert!(w.net.rest_solved, "one weekend line is left (loaded: {loaded})");
+        w.apply(Op::Line { id: ls[1], data: None }).unwrap();
+        assert!(!w.net.rest_solved, "no line is left with weekends of its own (loaded: {loaded})");
+    }
+}
+
+/// T-7462: two lines in step on weekends stay so when, after a load, an edit takes one a little out of the reach a new
+/// pacing would have (3%), as they do without the load: the load notes what the saved pacing goes with.
+#[test]
+fn t7462_weekend_pacing_holds_after_a_load() {
+    use crate::track::params::HIGH;
+
+    let (mut w, ls, other) = merge_and_apart(6600.0, 4400.0);
+    let every = |s: usize| [(); 2].map(|_| (0..86400).step_by(s).collect::<Vec<u32>>());
+    let daily = crate::track::daily::DailySchedule { deps: every(1200), weekend: Some(every(1800)) };
+    w.apply(Op::DailySchedule { id: other, daily: Some(std::rc::Rc::new(daily)) }).unwrap();
+    let timetabled = |w: &TrackWorld| w.net.line_tph_rest[other as usize];
+    let gap = |w: &TrackWorld| {
+        let [a, b] = ls.map(|l| w.svc.lines[l as usize].round_trip[HIGH]);
+        a.max(b) / a.min(b) - 1.0
+    };
+    let paced = |w: &TrackWorld| ls.map(|l| (w.net.line_pace_rest_of(l), w.net.line_tph_rest[l as usize]));
+    assert!((0.0255..0.03).contains(&gap(&w)), "within the pacing's reach: {}", gap(&w));
+    let before = paced(&w);
+    assert!(before[0].0[HIGH] > 0.0 && before[0].0[HIGH] == before[1].0[HIGH], "in step on weekends: {before:?}");
+
+    let quick = if w.svc.lines[ls[0] as usize].round_trip[HIGH] < w.svc.lines[ls[1] as usize].round_trip[HIGH] { ls[0] } else { ls[1] };
+    // (the save holds another weekend rate for the line apart than its timetable gives)
+    let rate = timetabled(&w);
+    w.net.line_tph_rest[other as usize][HIGH] += 1.0;
+    let bytes = crate::track::save::encode(&w.net);
+    w.net.line_tph_rest[other as usize] = rate;
+    let mut back = TrackWorld::new(crate::track::save::decode(&bytes).unwrap());
+    let loaded = timetabled(&back);
+    for w in [&mut w, &mut back] {
+        let was = w.svc.lines[quick as usize].round_trip[HIGH];
+        let mut d = w.net.line_data(quick).unwrap();
+        d.turnaround_s -= 2.0;
+        w.apply(Op::Line { id: quick, data: Some(d) }).unwrap();
+        let now = w.svc.lines[quick as usize].round_trip[HIGH];
+        assert!(now < was && now > was * 0.995 && gap(w) > 0.03, "a small step out of reach: {was} to {now} s, {}", gap(w));
+    }
+    assert_eq!(paced(&w).map(|p| p.0[HIGH]), before.map(|p| p.0[HIGH]), "no load: still in step");
+    assert_eq!(paced(&back), paced(&w), "after a load");
+    assert_eq!(timetabled(&back), loaded, "the first edit after a load moved a line it does not reach");
+    assert_eq!(loaded, rate, "a load runs a daily timetable's weekends as the timetable has them");
+}
+
 /// T-7313 (landing 3, T-7314 in its plan): two networks that share nothing, one with two count lines in step at a merge,
 /// weekends of their own included. A schedule edit on the other leaves their rates, pacing, trains and departures as they
 /// were to the bit, both where one's round trip has moved since it was paced and on the first edit after a load, which
 /// makes the weekend service again; and the lines one stop click's settle walks are as many at 1 and 2 copies of a city.
 #[test]
 fn t7314_settle_leaves_other_lines_alone() {
-    use crate::track::net::Weekend;
     use crate::track::params::HIGH;
-    use crate::track::tests::{edge, line, node, station, terminals_at_dead_ends, world};
     use crate::track::wasm::test_util::copied_city;
 
-    let mut w = world();
-    let [t, j, m] = [0.0, 3000.0, 6000.0].map(|x| node(&mut w, x, 0.0, 0));
-    let br = node(&mut w, 4400.0, 1500.0, 0);
-    let [p, q] = [0.0, 6000.0].map(|x| node(&mut w, x, 20000.0, 0));
-    for (a, b, via) in [(t, j, vec![]), (j, m, vec![]), (j, br, vec![(3400.0, 0.0)]), (p, q, vec![])] {
-        edge(&mut w, a, b, &via, 0).unwrap();
-    }
-    for x in [t, m, br, p, q] { station(&mut w, x, 200); }
-    terminals_at_dead_ends(&mut w);
-    let counts = |w: &mut TrackWorld, id: u32, n: u32| w.apply(Op::TrainCounts { id, trains: Some([n, 2, 0]), tph: [6.0, 3.0, 0.0] }).unwrap();
-    let ls = [br, m].map(|end| line(&mut w, &[t, end], [0.0; 3]));
-    let other = line(&mut w, &[p, q], [0.0; 3]);
-    counts(&mut w, other, 2);
-    for &l in &ls {
-        counts(&mut w, l, 4);
-    }
-    for &l in &ls {
-        w.apply(Op::Weekend { id: l, weekend: Weekend { share: 100, counts: Some([3, 2, 0]), headways: [0; 3] } }).unwrap();
-    }
+    let (mut w, ls, other) = merge_and_apart(6000.0, 4400.0);
     let state = |w: &TrackWorld| {
         let n = &w.net;
         ls.map(|l| {
@@ -508,11 +593,11 @@ fn t7314_settle_leaves_other_lines_alone() {
     let bytes = crate::track::save::encode(&w.net);
     w.svc.lines.make_mut(ls[0] as usize).round_trip[HIGH] *= 1.01;
     let left = state(&w);
-    counts(&mut w, other, 3);
+    set_trains(&mut w, other, 3);
     assert_eq!(state(&w), left, "an edit elsewhere paced them again");
 
     let mut w = TrackWorld::new(crate::track::save::decode(&bytes).unwrap());
-    counts(&mut w, other, 3);
+    set_trains(&mut w, other, 3);
     assert_eq!(state(&w), settled, "the first edit after a load moved them");
 
     let walked = |copies: usize| -> u64 {

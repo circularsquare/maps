@@ -422,6 +422,8 @@ struct Begun {
     has_settle: bool,
     restored: Option<(Vec<(u32, LineRates)>, Vec<u32>)>,
     svc: super::service::ServiceDirty,
+    /// The lines the pieces after read and write: those sharing track, directly or through others, with what was touched
+    scope: std::rc::Rc<Scope>,
     /// T-4442: the lines a run begun again after its settle put back (`put_back_run`), rescheduled with the rebuild
     put: Vec<u32>,
     /// T-3542: the lines whose hours fall into the slots otherwise (`mix_moved`), taken at the first piece
@@ -600,10 +602,8 @@ pub struct TrackWorld {
     /// T-3388: per line and level, what `pace_merges` last paced it from. Not saved: a load takes
     /// the saved pacing as it is.
     pace_in: Vec<[PaceIn; SLOTS]>,
-    /// T-3584: what the weekends' pacing (`Network::line_pace_rest`) was paced from, kept with
-    /// `svc_rest`. Not saved: at the first weekend settle after a load the lines in its scope start
-    /// from the weekdays' pacing (as every line does when weekends are first settled), and the
-    /// others keep their saved weekend pace.
+    /// T-3584: `pace_in` of the weekends' pacing (`Network::line_pace_rest`). Not saved: a load notes it from the saved
+    /// weekend pacing (`note_weekend_pace`).
     pace_in_rest: Vec<[PaceIn; SLOTS]>,
     /// T-4272: the services edits answered from what they touch left owed (`commit_local`, `settle_owed`)
     owed: Option<Owed>,
