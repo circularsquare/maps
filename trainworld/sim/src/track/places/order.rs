@@ -55,15 +55,6 @@ pub(super) fn stretch_of(cuts: &[usize], j: usize) -> usize {
     cuts.partition_point(|&c| c <= j).saturating_sub(1)
 }
 
-/// Which of two lines lies higher in the order `v`: 1 the second, -1 the first, 0 where one is not in it.
-pub(super) fn side_in(v: &[u32], first: u32, second: u32) -> i8 {
-    let at = |l: u32| v.iter().position(|&x| x == l);
-    match (at(first), at(second)) {
-        (Some(a), Some(b)) if a != b => if b > a { 1 } else { -1 },
-        _ => 0,
-    }
-}
-
 /// The side a lower line number takes when nothing else decides, 1 the higher, seen from the bundle's north-west end.
 fn free_side(run: &Run) -> i8 {
     let last = run.s_m.len() - 1;

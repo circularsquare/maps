@@ -79,6 +79,10 @@ pub const CENTRE_PX: f64 = 70.0;
 pub const CENTRE_M: f64 = 120.0;
 /// Two tracks of one line nearer than this are drawn once on their own tracks (ground metres).
 pub const OWN_SAME_M: f64 = 1.2;
+/// Zoomed in, two lines change sides and back within `OWN_BACK_M` only if their tracks go more than `OWN_OVER_M` past each
+/// other in between (ground metres). That is one line width in New York at zoom 16.5, and more than two tracks' spacing.
+pub const OWN_OVER_M: f64 = 5.5;
+pub const OWN_BACK_M: f64 = 300.0;
 /// Two lines on their own tracks close up over this far before they change sides.
 pub const SIDE_RAMP_PX: f64 = 60.0;
 pub const OPEN_COMPARE_ZOOM: f64 = 16.5;

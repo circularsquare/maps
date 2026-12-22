@@ -10,7 +10,7 @@ use crate::track::places::order::{cheapest_sides, BundleOrder};
 use crate::track::places::slots::{bundled_middles, slot_px};
 use crate::track::places::{
     self, far_step_m, fine_step_m, px_per_unit, sideways_tol_m, Laid, LaidZoom, Widths, JOIN_STEP_M, LAYOUT_ZOOMS,
-    REACH_PX, SAME_TRACK_M, STRAND_STRIDE, TOL_PX, TURN_COST,
+    OWN_BACK_M, OWN_OVER_M, REACH_PX, SAME_TRACK_M, STRAND_STRIDE, TOL_PX, TURN_COST,
 };
 use crate::track::wasm::bundles::LINE_LAYOUT;
 use crate::track::wasm::polylines::{LINE_BLUEPRINT, LINE_PAIR, LINE_PT_STRIDE, LINE_STRIDE, LINE_STROKE};
@@ -1201,6 +1201,92 @@ fn opened_swaps(laid: &Laid) -> [f64; 3] {
     out
 }
 
+/// A place where two tracks of a bundle change sides once it opens.
+#[derive(Debug)]
+struct OwnTurn {
+    lines: [u32; 2],
+    at: (f64, f64),
+    /// Metres since the same two last did, and how far the tracks went past each other in between (m, below 0 if they
+    /// never did).
+    back: Option<(f64, f64)>,
+}
+
+/// Every such place, and the furthest any two tracks lie apart where they are drawn the other way round (m).
+fn own_turns(laid: &Laid) -> (Vec<OwnTurn>, f64) {
+    struct Pair {
+        place: usize,
+        side: f64,
+        /// Metres along the bundle of the last change of side, and how far past each other since.
+        turn: Option<(f64, f64)>,
+    }
+    let (mut out, mut wrong_m) = (Vec::new(), 0.0_f64);
+    for (run, look) in laid.zooms[0].res.runs.iter().zip(&laid.looks) {
+        let mut pairs: BTreeMap<(u32, u32), Pair> = BTreeMap::new();
+        for j in 0..run.s_m.len() {
+            let v = look.groups_at(j);
+            for (i, low) in v.iter().enumerate() {
+                for high in v[i + 1..].iter().filter(|g| g.real_line != low.real_line) {
+                    let past_m = (high.d - low.d) / merc_k(run.y[j]);
+                    wrong_m = wrong_m.max(-past_m);
+                    let side = if low.chain < high.chain { 1.0 } else { -1.0 };
+                    let key = (low.chain.min(high.chain), low.chain.max(high.chain));
+                    let p = pairs.entry(key).or_insert(Pair { place: j, side, turn: None });
+                    if p.place + 1 < j {
+                        *p = Pair { place: j, side, turn: None };
+                    }
+                    if p.side != side {
+                        let s_m = 0.5 * (run.s_m[j - 1] + run.s_m[j]);
+                        out.push(OwnTurn {
+                            lines: [low.real_line.min(high.real_line), low.real_line.max(high.real_line)],
+                            at: (run.x[j], run.y[j]),
+                            back: p.turn.map(|(from, over)| (s_m - from, over)),
+                        });
+                        (p.side, p.turn) = (side, Some((s_m, f64::NEG_INFINITY)));
+                    }
+                    p.place = j;
+                    if let Some(t) = &mut p.turn {
+                        t.1 = t.1.max(past_m);
+                    }
+                }
+            }
+        }
+    }
+    (out, wrong_m)
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_own_look_ignores_a_short_shallow_cross() {
+    // Three lines share a track. A fourth beside them, 4 m north, goes over to their south for a while and comes back.
+    let straight = [(0.0, 0.0, 0.0), (3000.0, 0.0, 0.0)];
+    for (over, long, turns) in [(4.0, 200.0, false), (4.0, 600.0, true), (8.0, 200.0, true)] {
+        let (out, back) = (1000.0, 1000.0 + long);
+        let beside = [
+            (0.0, 4.0, 0.0), (out - 20.0, 4.0, 0.0), (out + 20.0, -over, 0.0),
+            (back - 20.0, -over, 0.0), (back + 20.0, 4.0, 0.0), (3000.0, 4.0, 0.0),
+        ];
+        for line in [1, 4] {
+            let others = [1, 2, 3, 4].into_iter().filter(|&l| l != line);
+            let mut rows: Vec<(u32, u32, &[(f64, f64, f64)])> = others.map(|l| (l, 0, &straight[..])).collect();
+            rows.push((line, 0, &beside));
+            let buf = pack_rows(&rows);
+            let laid = lay_out(&buf);
+            assert_eq!(laid.zooms[0].res.runs.len(), 1);
+            let (at, _) = own_turns(&laid);
+            let case = format!("line {line} goes {over} m over for {long} m");
+            assert_eq!(at.len(), if turns { 6 } else { 0 }, "{case}: {at:?}");
+            for t in &at {
+                assert!([out, back].iter().any(|x| (t.at.0 - x).abs() <= 25.0), "{case}, away from where the tracks cross: {t:?}");
+            }
+
+            let order = |laid: &Laid| -> Vec<Vec<u32>> {
+                (0..laid.zooms[0].res.runs[0].s_m.len()).map(|j| laid.looks[0].groups_at(j).iter().map(|g| g.real_line).collect()).collect()
+            };
+            assert_eq!(order(&laid), order(&lay_out(&scramble_polylines(&buf))), "{case}, rows shuffled and turned");
+        }
+    }
+}
+
 // docs/ui-map.md "High-speed track and lines sharing track"
 #[test]
 #[ignore]
@@ -2161,6 +2247,23 @@ fn places_real_save_settled_lines_dont_overlap() {
         "OTHER SIDE once open: {:.2} km where the tracks lie so, {:.2} km on one track between ends that lie two ways, {:.2} km on one track otherwise",
         opened[0], opened[1], opened[2]
     );
+    let (turns, wrong_m) = own_turns(&laid);
+    let mut short: Vec<(f64, f64, &OwnTurn)> =
+        turns.iter().filter_map(|t| t.back.filter(|b| b.0 < OWN_BACK_M).map(|(len_m, over_m)| (over_m, len_m, t))).collect();
+    short.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (barely, less) = (short.partition_point(|t| t.0 <= OWN_OVER_M), short.partition_point(|t| t.0 <= 2.0 * OWN_OVER_M));
+    println!(
+        "ONCE OPEN: {} changes of side; back within 300 m {}: {barely} up to 5.5 m over, {} up to 11 m, {} further; at most {wrong_m:.1} m on the wrong side",
+        turns.len(), short.len(), less - barely, short.len() - less
+    );
+    for (over_m, len_m, t) in &short[..barely] {
+        let at = api.to_lonlat(t.at.0, t.at.1);
+        println!("  {:?} at {:.5}, {:.5}: {len_m:.0} m, {over_m:.1} m over", t.lines, at[0], at[1]);
+    }
+    println!("PIECES at z15: {:?}", laid.opens.iter().flatten().fold(BTreeMap::new(), |mut n: BTreeMap<i64, u32>, p| {
+        *n.entry((p.opens * 10.0).round() as i64).or_default() += 1;
+        n
+    }));
     for zoom in LAYOUT_ZOOMS {
         println!("SIDE CHANGES along the tracks at z{zoom}: {}", side_changes_near(&laid, zoom, (0.0, 0.0), f64::INFINITY).len());
     }

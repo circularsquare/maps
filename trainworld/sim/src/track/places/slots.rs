@@ -9,10 +9,10 @@ use crate::track::params::TRACK_PITCH_M;
 
 use super::bundle::{smooth_weighted, BundleResult, Run};
 use super::near::{root, Tracks};
-use super::order::{middles_px, place_len_m, side_in, BundleOrder};
+use super::order::{cheapest_sides, middles_px, place_len_m, BundleOrder};
 use super::{
     px_per_unit, Widths, CENTRE_M, CENTRE_PX, OPEN_COMPARE_ZOOM, OPEN_FIRST_ZOOM, OPEN_LAST_ZOOM, OPEN_LINK_PX,
-    OPEN_SHARE, OWN_SAME_M, SAME_TRACK_M, SIDE_RAMP_PX,
+    OPEN_SHARE, OWN_BACK_M, OWN_OVER_M, OWN_SAME_M, SAME_TRACK_M, SIDE_RAMP_PX,
 };
 
 /// Offset from a bundle's middle of a slot `own` wide, where the slots are `all` wide together and those below it `before`.
@@ -146,8 +146,8 @@ impl OwnTrack {
     }
 }
 
-/// The order of a bundle's tracks zoomed in: as they lie, and on a shared track by where each comes from
-/// or goes to, else as in the bundle.
+/// The order of a bundle's tracks zoomed in: as they lie, but for short crosses that go over by little (`OWN_OVER_M`). On a
+/// shared track two keep the side they come from or go to, and change sides where the bundle does.
 #[derive(Clone, Debug, Default)]
 pub struct OwnLook {
     groups: Vec<OwnGroup>,
@@ -237,44 +237,35 @@ fn side_by_side(d: &mut [f64], gap: impl Fn(usize) -> f64) {
     }
 }
 
-/// Two tracks' sides along a bundle: `(place, side, whether they change sides there)`, side 1 where the
-/// second lies higher. A stretch together ends where either leaves.
+/// What two tracks pay per metre of shared track to lie the other way round than in the bundle: next to nothing beside a
+/// change of side, so it only settles where on the shared track they change.
+const SHARED_COST: f64 = 1e-3;
+
+/// Two tracks' sides along a bundle, side 1 where the second lies higher.
 struct PairSides {
-    lines: [u32; 2],
-    last: usize,
-    side: i8,
-    /// First place of the stretch on one track not settled yet.
-    open: Option<usize>,
-    sides: Vec<(usize, i8, bool)>,
+    /// First place of the stretch they are together on, and what each side costs at its places (ground metres).
+    from: usize,
+    cost: Vec<[f64; 2]>,
+    /// `(place, side, whether they change sides there)`, in place order.
+    sides: Vec<(usize, usize, bool)>,
     /// Sides asked for so far, in place order.
     read: usize,
 }
 
 impl PairSides {
-    /// Settle the places on one track up to `self.last`; `next` is the side after them, 0 for none.
-    fn close(&mut self, next: i8, order: &BundleOrder) {
-        let Some(from) = self.open.take() else { return };
-        let (to, [a, b]) = (self.last, self.lines);
-        if self.side == 0 {
-            let side = if next != 0 {
-                next
-            } else {
-                if side_in(order.lines_at((from + to) / 2), a, b) < 0 { -1 } else { 1 }
-            };
-            self.sides.push((from, side, false));
-            self.side = side;
-        } else if next != 0 && next != self.side {
-            // They change sides where the bundle has them the next way, so on the shared track nothing passes as the
-            // bundle opens. Where it never has, they do once off that track, which the caller sees.
-            let turn = (order.stretch_at(from)..=order.stretch_at(to)).find(|&c| side_in(&order.lines[c], a, b) == next);
-            if let Some(c) = turn {
-                self.sides.push((order.cuts[c].max(from), next, true));
-                self.side = next;
+    /// Settle the stretch together. A change costs half of `OWN_BACK_M`, so two of them nearer than that never pay for
+    /// tracks that could be drawn either way round in between.
+    fn settle(&mut self) {
+        let v = cheapest_sides(&self.cost, 0.5 * OWN_BACK_M);
+        for (i, &side) in v.iter().enumerate() {
+            if i == 0 || side != v[i - 1] {
+                self.sides.push((self.from + i, side, i > 0));
             }
         }
+        self.cost.clear();
     }
 
-    fn side_at(&mut self, j: usize) -> i8 {
+    fn side_at(&mut self, j: usize) -> usize {
         while self.read + 1 < self.sides.len() && self.sides[self.read + 1].0 <= j {
             self.read += 1;
         }
@@ -319,44 +310,46 @@ fn own_look(tracks: &Tracks, run: &Run, order: &BundleOrder) -> OwnLook {
     let mut pair_of = vec![u32::MAX; chains.len() * chains.len()];
     let mut pairs: Vec<PairSides> = Vec::new();
 
-    for j in 0..n {
-        let at = look.group_from[j]..look.group_from[j + 1];
-        let same = SAME_TRACK_M * merc_k(run.y[j]);
-        for i in at.clone() {
-            for k in at.clone() {
-                let (a, b) = (local[i], local[k]);
-                if a >= b {
-                    continue;
-                }
-                let id = &mut pair_of[a * chains.len() + b];
-                if *id == u32::MAX {
-                    *id = pairs.len() as u32;
-                    let lines = [chains[a], chains[b]].map(|c| tracks.chains[c as usize].line);
-                    pairs.push(PairSides { lines, last: j, side: 0, open: None, sides: Vec::new(), read: 0 });
-                }
-                let p = &mut pairs[*id as usize];
-                if p.last + 1 < j {
-                    p.close(0, order);
-                    p.side = 0;
-                }
-                let d = look.groups[k].d - look.groups[i].d;
-                if d.abs() > same {
-                    let side = if d > 0.0 { 1 } else { -1 };
-                    p.close(side, order);
-                    if p.side != side {
-                        p.sides.push((j, side, p.side != 0));
-                        p.side = side;
+    let len_m = place_len_m(&run.s_m);
+    // By chain: its line's place in the bundle's order.
+    let mut rank = vec![0; chains.len()];
+    for (from, to, lines) in order.stretches(n) {
+        for (r, &c) in rank.iter_mut().zip(&chains) {
+            *r = lines.iter().position(|&l| l == tracks.chains[c as usize].line).unwrap_or(usize::MAX);
+        }
+        for j in from..to {
+            let at = look.group_from[j]..look.group_from[j + 1];
+            let k_y = merc_k(run.y[j]);
+            for i in at.clone() {
+                for k in at.clone() {
+                    let (a, b) = (local[i], local[k]);
+                    if a >= b {
+                        continue;
                     }
-                } else if p.open.is_none() {
-                    p.open = Some(j);
+                    let id = &mut pair_of[a * chains.len() + b];
+                    if *id == u32::MAX {
+                        *id = pairs.len() as u32;
+                        pairs.push(PairSides { from: j, cost: Vec::new(), sides: Vec::new(), read: 0 });
+                    }
+                    let p = &mut pairs[*id as usize];
+                    if p.from + p.cost.len() < j {
+                        p.settle();
+                        p.from = j;
+                    }
+                    let d_m = (look.groups[k].d - look.groups[i].d) / k_y;
+                    let (second_higher, other_way) = if d_m.abs() <= SAME_TRACK_M {
+                        (rank[b] >= rank[a], SHARED_COST * len_m[j])
+                    } else {
+                        (d_m > 0.0, if d_m.abs() <= OWN_OVER_M { len_m[j] } else { f64::INFINITY })
+                    };
+                    p.cost.push(if second_higher { [other_way, 0.0] } else { [0.0, other_way] });
                 }
-                p.last = j;
             }
         }
     }
     let mut turned = vec![false; n];
     for p in &mut pairs {
-        p.close(0, order);
+        p.settle();
         for &(j, _, _) in &p.sides {
             turned[j] = true;
         }
@@ -377,7 +370,7 @@ fn own_look(tracks: &Tracks, run: &Run, order: &BundleOrder) -> OwnLook {
                 for k in 0..here.len() {
                     if here[i] < here[k] {
                         let p = &mut pairs[pair_of[here[i] * chains.len() + here[k]] as usize];
-                        wins[if p.side_at(j) > 0 { k } else { i }] += 1;
+                        wins[if p.side_at(j) == 1 { k } else { i }] += 1;
                     }
                 }
             }
