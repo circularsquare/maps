@@ -909,6 +909,25 @@ impl Network {
         out
     }
 
+    /// T-5200: the index into `path`'s nodes where a run that turns past its first stop comes back through it, on a
+    /// track with a platform, before the next stop it serves: its trains stand there again. An exact line stands only
+    /// where its player picked, and a circle's first stop is where its lap ends.
+    pub(crate) fn own_platform_again(&self, path: &[PathEntry], visits: &Visits, exact: bool, kind: LoopKind, built_only: bool) -> Option<usize> {
+        if exact || kind == LoopKind::Circle {
+            return None;
+        }
+        let &out = path.first()?;
+        let (home, side) = (self.path_nodes(out).0, self.leave_side(out)?);
+        let next = visits.entries().nth(1).map_or(path.len(), |k| k as usize);
+        (1..next).find(|&k| {
+            let p = path[k - 1];
+            self.path_nodes(p).1 == home
+                && self.arrive_side(p) == Some(side)
+                && !self.turns_back(p, path[k])
+                && !self.run_passes_as(path, &[k as u32], false, built_only)[0]
+        })
+    }
+
     pub(super) fn open_end_turns(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], visits: [&Visits; 2]) -> [Vec<(usize, Turn)>; 2] {
         let mut lent = [false; 2];
         std::array::from_fn(|r| {

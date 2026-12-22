@@ -7,7 +7,6 @@ use crate::track::capacity;
 use crate::track::derived::DEntry;
 use crate::track::geom;
 use crate::track::net::{CycleInput, CycleRuns, LoopKind, Network, PathEntry};
-use crate::track::compile::TrackId;
 use crate::track::params::*;
 use crate::track::profile::{self, Hold, Profile};
 use crate::track::runs::{reversals_ok, run_stands, serve_walk, service_rows};
@@ -133,30 +132,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
             run.pass.clear();
         }
     }
-    // T-5200: a non-exact open line leaving its starting terminus without a crossover (so it turns
-    // past the terminus and passes back through its opposite platform before the next stop) stops
-    // on that opposite platform too.
-    if !net.line_exact[l as usize] && on.kind != LoopKind::Circle && run.stop_idx.len() >= 2 && run.stop_idx[0] == 0 {
-        let start_node = run.nodes[0];
-        let next_idx = run.stop_idx[1] as usize;
-        if let Some(leave_side) = net.leave_side(psegs[0]) {
-            let has_plat = |p: PathEntry| {
-                if !net.by_track(start_node) && net.one_side(start_node).is_none() {
-                    return true;
-                }
-                let t = net.entry_track(p).unwrap_or(TrackId(u32::MAX));
-                net.stop_point_as(start_node, leave_side, t, on.running).is_some()
-            };
-            if let Some(k) = (1..next_idx).find(|&k| {
-                run.nodes[k] == start_node
-                    && !reversals.contains(&k)
-                    && net.arrive_side(psegs[k - 1]) == Some(leave_side)
-                    && has_plat(psegs[k - 1])
-            }) {
-                run.end_back = Some((k as u32, 0.0));
-            }
-        }
-    }
+    run.end_back = net.own_platform_again(&psegs, &visits, net.line_exact[l as usize], on.kind, on.running).map(|k| (k as u32, 0.0));
     run.turn = stopped.iter().zip(&run.stop_idx).map(|(&stop, &i)| stop && reversals.contains(&(i as usize))).collect();
     if on.detail == RailDetail::Stops {
         if !row_of.is_empty() {

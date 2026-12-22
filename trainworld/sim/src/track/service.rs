@@ -84,9 +84,8 @@ pub struct Run {
     /// reversal is a run end's own turn, `Network::end_turns`, standing 0 s and holding no extra terminus).
     /// Not stops: the profile leaves them out of `arr`/`dep`.
     pub ends: Vec<(u32, f64, f64, bool)>,
-    /// T-5200: on a non-exact open line whose run leaves its starting terminus without a crossover
-    /// and passes back through that terminus on its opposite platform before the next stop,
-    /// `(node_idx, stop_s)` where the train also stops for `dwell` on the return pass.
+    /// Where the train stands again at its first stop for `dwell` (`Network::own_platform_again`), as
+    /// `(node_idx, stop_s)`.
     pub end_back: Option<(u32, f64)>,
     /// T-5543: the shunts it reverses in (`Network::shunts`), each the index into `segs` of its way back: it and the
     /// entry before run only the stretch next to their switch (`window`).
