@@ -735,6 +735,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: yes. On full track a line can run less often than the headway typed in. The panel shows only the typed headway, in red. Lines set by train count already show the real one.
   - Goal: On full track, the panel shows both the headway you set and the one trains run at
   - Other: notes/T-7203-plan.md, Timetable panel. Wording goes to her
+- T-7473 [P2] {L:timetables} Shared track timetable misses a line, and overflows on phones
+  - Context: From T-7468's check t3346. With two running lines sharing track, the group timetable drew 55 trains of one line and none of the other, though both run. On a phone the row of timetable buttons is 247 px wider than the panel, so it scrolls sideways.
+  - Goal: Both lines' trains show in the group timetable, the phone panel fits, and t3346 passes
+  - Other: notes/T-7468.md, t3346. Find the missing line's cause first
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
@@ -783,7 +787,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health 12-22, findings 3 and 5. The hour's fares and rides are worked out three ways, for the total, the regions and each line, so they can disagree for a moment. About ten money functions in the sim have no caller in the game.
   - Goal: Total, region and line money come from the same numbers, about 95 lines fewer
   - Other: notes/code-health-2026-12-22-workers.md, round B. About 75 min, Opus
-- T-7468 [P3] {L:code-health} Three broken game checks are fixed or deleted (taking, 2026-12-22, agent t7468)
+- T-7468 [P3] {L:code-health} Three broken game checks are fixed or deleted
   - Context: From T-7464: t3164 (one-way track no train can use), t3346 (schedule panel) and t2125 (profit after an edit) all fail. T-7464's review says from the code that its change can't cause them. t3346: a question about older stations covers the button. t2125: its new game ends with no line; look into that one first, it could be a real fault.
   - Goal: Each check passes on master or is deleted because something else covers it
   - Other: notes/T-7464.md. About 45 min
@@ -791,6 +795,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The part of T-7229 that stands alone: one shared way to cut track for a crossover replaces five copies, about 350 lines fewer. Take it from tree t7229, without keeping automatic crossovers as plans. Nothing a player sees.
   - Goal: Every crossover cuts track through one function, and no test's expected result changes
   - Other: notes/T-7229-diagnosis3.md section 4. Tree t7229
+- T-7472 [P2] {L:code-health} Moving a line's stop shows zero trips for a moment
+  - Context: From T-7468's check t2125, New York: after moving an only line's end stop, the edit note said trips went from 659,772 to 0, though the network still showed 659,772. A guess: the note publishes while the new end's crossover is still being built. First find out whether the note corrects itself.
+  - Goal: After a stop edit the note settles on the network's real figures, and t2125 passes
+  - Other: notes/T-7468.md, t2125
+- T-7474 [P3] {L:code-health} Six game checks name stops by station number
+  - Context: T-7468 found checks t1965, t2018, t2682, t2794-mobile-memory, t2802 and t3264 build test lines from the nearest track point where the game expects a station number, so the line may never be made and the check tests nothing.
+  - Goal: Each of the six builds its line through the shared helper and passes, or is deleted
+  - Other: notes/T-7468.md. Pattern: buildLine in checks/lib.mjs. Helium
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
