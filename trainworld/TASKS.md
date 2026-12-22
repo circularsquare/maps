@@ -284,11 +284,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5692 [P3] {L:money} Rebuild after a crash skips that stretch's money
   - Context: Found in T-5630's reviews (artifacts/trainworld/gemini/t5630/, notes/T-5630.md Left): a panic rebuild resets the money position to the rebuilt clock, skipping fares and costs for that stretch (predates T-5630); since T-5630 a driving-side flip also skips up to 250 ms (about 25 game minutes at 100x). A fix keeps fares and costs together.
   - Goal: Money for a rebuild's stretch is paid once, fares and costs alike.
-- T-7407 [P1] {L:money} Money jumps by billions after a new intercity line
-  - Context: Reports 12-21, live and beta: a game went from 202.5 billion to 2.854 trillion yen in 14 days; another's fare income turned to minus 300 billion after a new line. Cause: after an edit, weekend and holiday fare extras are divided by the few riders left on a stretch, until trips are calculated. Planned and checked.
-  - Goal: An edit never makes a line's fares explode, on any day
-  - Other: notes/T-7407-plan.md, notes/T-7407-diagnosis.md
-- T-7419 [P3] {L:money} {after:T-7407} Riders on an edited line can briefly read too high
+- T-7419 [P3] {L:money} Riders on an edited line can briefly read too high
   - Context: From T-7407's builder, by reading: right after an edit, before the local result, a line's riders are scaled by riders now over riders before, so a line that had almost none can spike. Fares are held then; points may not be. Not seen in the game. Check first that points or money can really move.
   - Goal: An edited line's riders never spike while trips are calculated
   - Other: notes/T-7407.md
@@ -703,7 +699,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-7401 by its plan (12-21): a two-stop line on a single off a double already runs by going the wrong way on one track. T-7401 gives the crossover only to lines with no route. This offers it to running lines too when it saves over 20 s, as D1 says. About 40 min, Opus.
   - Goal: A running line through such a junction gets the crossover when that saves over 20 seconds
   - Other: Plan: last section of notes/T-7401-plan.md
-- T-7409 [P2] {L:track-rework} Followed trains turn back at a loop's first station (taking, 2026-12-21, agent t7409)
+- T-7409 [P2] {L:track-rework} Followed trains turn back at a loop's first station
   - Context: 0.5 beta report 12-21, a Yamanote loop: trains of both directions turn back at the first station; run one way, they vanish there. Likely only a train you follow or select: at a lap's end the game looks for its next trip in the other direction. Live has it too.
   - Goal: Trains on a loop line run on past the first station, both ways
   - Other: notes/T-7409-diagnosis.md; report 1797865086-60989dff
