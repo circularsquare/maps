@@ -61,9 +61,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7201 [P3] {L:world-tooling} Landmarks the attractions list misses
   - Context: A player in Japan asked for Tottori Sand Dunes and Amanohashidate. Nature counts only for a few scenic classes; dunes, sandbars, gorges, waterfalls and caves are missed. Bangkok's Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missed the same way: their Wikidata classes reach no counted kind.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules.
-- T-7456 [P2] {L:world-tooling} The corridor file is remade while a server holds it (taking, 2026-12-22, agent t7456)
-  - Context: tools/corridor_file.mjs renames a .part file over app/src/game/market-corridors.bin. Windows refuses that while a test server has the file open, so six world runs on 12-22 ended failed with their solves fine. Her 12-22: "yeah we can have script overwrite". About 15 min.
-  - Goal: When the rename is refused, the script writes over the file in place and the run ends clean.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, batch 4 next
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), the Levant and Yemen (63M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
@@ -538,9 +535,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
-  - Other: notes/T-5382-plan.md
+  - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
+- T-7459 [P2] {L:memory} Measure what pausing other cities would save
+  - Context: Her 12-22 idea: switch built cities off for a while. On copies of the North America and Asia saves, delete lines and stations outside New York and Tokyo, keep the track, and compare loading, memory after a reload and one edit. After 0.5.1, on a quiet machine.
+  - Goal: Loading and an edit's wait compared with and without the other cities, so she can decide on building it
+  - Other: notes/T-5382-pause-design.md section 8. About 60 min. Count lines crossing city borders too.
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -768,7 +769,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
   - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
-- T-7454 [P2] {L:code-health} Delete Double up from the sim (taking, 2026-12-22, agent t7454)
+- T-7454 [P2] {L:code-health} Delete Double up from the sim
   - Context: Add a track replaced Double up in the game (T-4024). Its old code, about 235 lines, stayed for three tests only. Found by the T-6455 read of 12-22.
   - Goal: The sim has no track laying code that only tests can reach through Double up; nothing changes for a player
   - Other: Plan: notes/T-7454-plan.md
