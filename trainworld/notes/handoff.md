@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 0f1b9f4b-25fe-4017-82d2-e69edf0c4763, name trainworld orchestrator 16, account 1 (app), since 2026-12-21 16:48
-Updated: 2026-12-22 06:25
+Updated: 2026-12-22 06:40
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (16 while she is away, back to 14 when she returns).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.5, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full (the launch refuses an eighth), one always a simplification. Her words today: scratch/orchestrator/her-words-orch{3,8,9,11,12,14,16}-2026-12-21.md. World data (world data orch 0) has 4 cores by day, 6 at night: Canada's full redraw is running; message it "pause for T-x", then "landed".
@@ -13,19 +13,17 @@ Updated: 2026-12-22 06:25
 **4. Running:**
 - **Opus builders (Agent tool, end with this session; resume with SendMessage to the id):**
   - **t7404** (T-7404 platform picks **and T-7337**; a3ab6d9d55c62ef31): far-turn quote fixed; while laying, suite passes; tracing only the lines that run longer (united Korea L112, 82, 135, 136; sandbox L25). Lines that only wait longer in converted saves are accepted (call in its plan); pins, L33 included, are in its report. Then Neon reviews the quote and the lean while laying, then land with `--task T-7404`; T-7337 closes too.
-  - **t7229** (T-7229, landing 2: a line's own turnback crossover stays planned until Edit stops ends; a1ac021536d4ece9f): reviewed; two fixes (calls in its plan), then closing steps, then read that small diff and land.
-  - **t7428** (T-7428, line order across zooms; ac387e9b19552bd2f) and **t7373** (T-7373, the game draws from the new layout; a8131950777ec12fc): started 05:50.
-- **Opus at medium effort (claude_agent.py, reports come to the inbox):**
-  - **t7430** (T-7430, copying a line between saves keeps its periods): started 05:40; then a Neon review, then land.
-- **From Discord, 12-22** (notes/discord-triage-2026-12-22.md): T-7431 landed; **T-7432** (trains stay on the old track after a single is doubled; many players) needs a plan after T-7404. Ctrl while drawing still snaps to track beside it (item 7.1): documented that way, a design question for her, not filed.
+  - **t7229** (T-7229, landing 2; a1ac021536d4ece9f): stopped. A line on built track that reverses at a planned crossover is refused (LinePath) where the blueprint twin runs. Neon diagnoses in its tree (t7229-diag, gemini_agent, to 07:35; brief scratch/orchestrator/diag-t7229.md): cause, whether master has it too, the smallest fix. Then resume the builder: that fix, point 3's rule (`since`), DBG prints out, closing steps, read the small diff, land.
+  - **t7428** (T-7428, line order across zooms; ac387e9b19552bd2f) and **t7373** (T-7373, the game draws from the new layout; a8131950777ec12fc): started 05:50. T-7373 is reviewed (one rule change, in its plan) and on its New York game run.
+- **From Discord, 12-22** (notes/discord-triage-2026-12-22.md): T-7431 landed; **T-7432** (trains stay on the old track after a single is doubled; many players) is being planned (Opus, then Neon's check; scratch/orchestrator/plan-t7432.log); if a rule says trains stay put, it goes to her. Ctrl while drawing still snaps to track beside it (item 7.1): documented that way, a design question for her, not filed.
 - **T-7350** landed 12-21, kept open for adding new-york-2-0.4.save to the held saves. Before 0.5.1: five held-save lines fail on master (game day 324: L5, L7, L26, L63, L85), probably T-7403's approved moves; pin them once T-7404 has landed. Consider a wider set for `held-saves.mjs --landing`: its 10 saves miss the ones T-7404 moves.
 - **T-7203's question for her, when she is home:** on full track, should a headway line's timetable panel also show the headway it actually runs?
-- Reports may miss the inbox: after each, `reports.py sweep --session <this id>`. Opus 5.6 runs at high effort (her yes); tell her how the medium effort builds compare (5992: one finding; 7412, 7413: none; 7419, 7431: none).
+- Reports may miss the inbox: after each, `reports.py sweep --session <this id>`. Opus 5.6 runs at high effort (her yes); tell her how the medium effort builds compare (5992: one finding; 7412, 7413: none; 7419, 7431, 7430: none).
 - **T-7397** (P1, lag after an hour): stays open until 0.5.0.6 is out and players' reports show it. T-7423 (leftovers) landed for 0.5.1; the 75-minute session before 0.5.1 shows its MB.
 - **T-7416** (locals that don't move): notes/T-7416-diagnosis.md names four places the move can be dropped; T-7404 may fix some, so after it lands run the one probe the diagnosis describes (a scratch test over natteru's, boblovespi's and the Shanghai save).
 - **T-7406** is T-7401's second half.
 - **Compaction trial** (docs/orchestrator.md "Your own cycling"): she can't approve the settings changer's hook until about 12-22 14:00; don't check context size, just update this file now and then.
-- **Landed since her bedtime (12-21 22:20):** T-7203, 7350, 7401, 7228, 7415, 7343, 7411, 7423, 7398, 5991, 5992, 7412, 7422, 7413, 7419, 7421, 7431. New York riders: 5991 and 7412 identical, 5992 moves three lines by under 0.01 a day. Last push 12-22 05:12; push at 50 unpushed.
+- **Landed since her bedtime (12-21 22:20):** T-7203, 7350, 7401, 7228, 7415, 7343, 7411, 7423, 7398, 5991, 5992, 7412, 7422, 7413, 7419, 7421, 7431, 7430. New York riders: 5991 and 7412 identical, 5992 moves three lines by under 0.01 a day. Last push 12-22 05:12; push at 50 unpushed.
 - **T-7363:** 25 public saves converted on master 5079011e7 (scratch/t7363/community-results.json): 7 saves lose 10 lines that ran in the beta (C15 2, C13 2, C02 2, C23, C07, C06, C10), 11 gain track, **C02 loses 12.7 m, look at it first**, C08 and C01 take over 300 s in every build. A Helium run repeats it on master and adds it to review/convert-survey-2026-12-21.md. Its survey.mjs reads the WASM in tree t7363: keep the tree.
 - **Settings changer** asks her itself for one more test of the four denied tool groups and the skills.
 **5. Models:** every Claude started from the tools runs Opus 5.6; an Opus builder started with the Agent tool takes only the short name, so check which one it runs. world data orch 0 is on 5.5.
