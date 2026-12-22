@@ -25,7 +25,7 @@ pub struct BundleOrder {
 impl BundleOrder {
     #[inline]
     pub fn stretch_at(&self, j: usize) -> usize {
-        self.cuts.partition_point(|&c| c <= j).saturating_sub(1)
+        stretch_of(&self.cuts, j)
     }
 
     #[inline]
@@ -47,6 +47,12 @@ impl BundleOrder {
             self.lines.push(v.to_vec());
         }
     }
+}
+
+/// The stretch place `j` is in, of those that begin at `cuts`.
+#[inline]
+pub(super) fn stretch_of(cuts: &[usize], j: usize) -> usize {
+    cuts.partition_point(|&c| c <= j).saturating_sub(1)
 }
 
 /// Which of two lines lies higher in the order `v`: 1 the second, -1 the first, 0 where one is not in it.

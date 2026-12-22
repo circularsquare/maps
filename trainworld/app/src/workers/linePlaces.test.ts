@@ -1,10 +1,10 @@
 // docs/architecture.md "Workers": with `?places=1` a layout shows only on the very rows it was made from.
 // Run with: npm run test:ts --prefix trainworld/app src/workers/linePlaces.test.ts
 import "../map/testLocation";
-import { PLACE_STRIDE, setPlaces } from "../map/linePlace";
+import { placeLooks, PLACE_STRIDE, setPlaces } from "../map/linePlace";
 import { sameBytes } from "../same";
-import { askPlaces, settlePass, whenPlaced, type PlaceAsk, type Placed, type PlacePass } from "./linePlaces";
-import type { LineRails } from "./protocol";
+import { askPlaces as askFor, placeFigures, setTrafficWidths, settlePass, whenPlaced, type PlaceAsk, type Placed, type PlacePass } from "./linePlaces";
+import type { ClockLine, LineRails, TrafficWidths } from "./protocol";
 import { drawnRows, joinLines, LINE_PT_STRIDE, LINE_STRIDE, lineRailsOf, linesById } from "./railPolylines";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -43,6 +43,10 @@ async function worker(n: number): Promise<FakeWorker> {
   return FakeWorker.made[n - 1];
 }
 
+/** Line 1 has two stretches, the others one. */
+const lines = [[1, 2, 3], [4, 5], [6, 7]].map((stops, i) => ({ id: i + 1, stops })) as ClockLine[];
+const askPlaces = (rails: ReadonlyMap<number, LineRails>) => askFor(rails, lines);
+
 /** `rails`' rows are laid out already, so a read of them starts nothing. */
 async function nothingOwed(rails: ReadonlyMap<number, LineRails>, why: string) {
   const made = FakeWorker.made.length;
@@ -57,7 +61,7 @@ function packedLine(id: number, y: number, xs: number[]): Float64Array {
   const rows: number[] = [], pts: number[] = [], east = xs[1] > xs[0];
   for (let k = 0; k + 1 < xs.length; k++) {
     const n = Math.round(Math.abs(xs[k + 1] - xs[k]) / 500) + 1;
-    rows.push(id, 0, k, id * 10 + k, 0, east ? 0 : 1, 0, Math.abs(xs[k + 1] - xs[k]), 0, k, 0, k, k + 1, -1, -1, pts.length / LINE_PT_STRIDE, n);
+    rows.push(id, 0, k, id * 10 + k, 0, east ? 0 : 1, 0, Math.abs(xs[k + 1] - xs[k]), 0, k, k, k, k + 1, -1, -1, pts.length / LINE_PT_STRIDE, n);
     for (let i = 0; i < n; i++) pts.push(xs[k] + (xs[k + 1] - xs[k]) * i / (n - 1), y, 0, 0, east ? 1 : -1, 0, 0);
   }
   assert(rows.length === (xs.length - 1) * LINE_STRIDE, "a line row's columns");
@@ -160,5 +164,51 @@ askPlaces(rails);
 const last = await worker(8);
 await nothingOwed(new Map(), "once every line is gone");
 assert(last.ended, "the last line's deletion ends the pass under way");
+
+// Riders' widths are laid out with the lines' rows as they are, and their number comes back with the places.
+const riders = (figures: number, widths: [number, number[]][]): TrafficWidths =>
+  ({ kind: "trafficWidths", game: 1, figures, widths: new Map(widths.map(([id, w]) => [id, Float32Array.from(w)])), plain: 0.75, faded: 0.25 });
+const both = railsOf(one, two), was = Array.from(both.values(), (lr) => lr.key);
+askPlaces(both);
+const plain = await worker(9);
+assert(!plain.ask.riders, "no riders are laid out before any come");
+plain.finish();
+for (const [id, lr] of settlePass(both, passes[4], world)) both.set(id, lr);
+assert(placeFigures === undefined, "Line view's places alone have no figures");
+setTrafficWidths(riders(1, [[1, [2, 4]], [2, [3]]]));
+askPlaces(both);
+const older = await worker(10);
+assert(older.ask.riders?.join() === "2,4,3", `each row has its stretch's width, not ${older.ask.riders?.join()}`);
+older.finish();
+// Newer widths replace that pass, and its answer still waiting to be taken. Line 2's are of other stretches.
+setTrafficWidths(riders(2, [[1, [2, 4]], [2, [3, 3]]]));
+askPlaces(both);
+const newer = await worker(11);
+assert(newer.ask.riders?.join() === "2,4,0.75", "a line with other stretches counts as one without figures");
+assert(!settlePass(both, passes[5], world).size && placeFigures === undefined && !newer.ended, "a pass of older widths is dropped");
+setTrafficWidths(riders(3, [[1, [1, 4]], [2, [3]]]));
+askPlaces(both);
+assert(newer.ended, "newer widths end the pass under way");
+(await worker(12)).finish();
+const wide = settlePass(both, passes[6], world);
+assert(wide.size === 2 && placeFigures === 3, "the figures' number comes back with the places");
+for (const [id, lr] of wide) {
+  assert(was.includes(lr.key), "a line placed for its riders keeps the sim's rows");
+  for (const row of drawnRows(lr)) assert(placeLooks(row.places!, row.pts.length / 3) === 2, "a place a point in each view");
+  both.set(id, lr);
+}
+await nothingOwed(both, "once the riders' places are taken");
+// A width no place can hold is told of once a layout.
+const warn = console.warn;
+let warned = 0;
+console.warn = () => { warned++; };
+setTrafficWidths(riders(4, [[1, [90, 90]], [2, [3]]]));
+askPlaces(both);
+(await worker(13)).finish();
+console.warn = warn;
+assert(warned === 1, `places past their limit are told of once, not ${warned} times`);
+setTrafficWidths(undefined);
+askPlaces(both);
+assert(placeFigures === undefined && !(await worker(14)).ask.riders, "a load clears the riders");
 
 console.log("linePlaces: a layout's life, what drops it and what it changes; ok");

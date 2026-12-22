@@ -3,7 +3,7 @@
 // them by less than a fraction of a pixel; closer in, only the chunks whose box touches the view are
 // drawn. Both keep the segments' order, which decides which line is drawn over which (T-190).
 
-import { BAND_END, BAND_SHARE, BAND_STRIDE, bandDiffers, copyBands, joinBand, newBand, placeRow, sameEnd } from "./bandConstants";
+import { BAND_END, BAND_SHARE, BAND_STRIDE, bandDiffers, copyBands, joinBand, looksAt, newBand, placeRow, sameEnd } from "./bandConstants";
 import { pxPerUnitAt } from "./geo";
 import { placeLodError } from "./linePlace";
 import { lineRampPx } from "./strokeWidth";
@@ -168,7 +168,7 @@ export function significance(s: Strokes, speed: Float32Array | null, sig: Float3
         const ex = px - t * dx, ey = py - t * dy;
         let d = ex * ex + ey * ey;
         if (places && band) {
-          const stray = placeLodError(places, rLo, placeRow(band, v, 0), rHi, t, LOD_KEY_SCALE, 1 - BAND_SHARE);
+          const stray = placeLodError(places, rLo, placeRow(band, v, 0), rHi, t, LOD_KEY_SCALE, 1 - BAND_SHARE, looksAt(band, v, 0));
           if (stray) d = (Math.sqrt(d) + stray) ** 2;
         }
         if (d > best) { best = d; m = v; }

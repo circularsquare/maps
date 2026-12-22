@@ -165,12 +165,15 @@ function setStart(b: Int16Array, o: number, start: number) {
   b[o + 5] = Math.floor(start / WORD);
 }
 
-// Negative bend count reserves the same reference words for a place row.
-export function writePlace(b: Int16Array, segment: number, side: number, row: number) {
+// A negative bend count reserves the same reference words for a point's first place row, and says how many it has.
+export function writePlace(b: Int16Array, segment: number, side: number, row: number, looks = 1) {
   const o = segment * BAND_STRIDE + side * END;
-  b[o + 3] = -1;
+  b[o + 3] = -looks;
   setStart(b, o, row);
 }
+
+/** `placeLooks` of a segment's end, 0 where it has no place. */
+export const looksAt = (b: Int16Array, segment: number, side: number) => Math.max(0, -b[segment * BAND_STRIDE + side * END + 3]);
 
 export function placeRow(b: Int16Array, segment: number, side: number) {
   const o = segment * BAND_STRIDE + side * END;
@@ -187,7 +190,7 @@ export function placeAlong(b: Int16Array, places: Int16Array, segment: number, t
 export function placeRefs(out: Float32Array, at: number, b: Int16Array, places: Int16Array, segment: number, t: number) {
   for (const side of [0, 1]) {
     const row = placeRow(b, segment, side);
-    out[at + side] = row < 0 || placeRests(places, row) ? 0 : row + 1;
+    out[at + side] = row < 0 || placeRests(places, row, looksAt(b, segment, side)) ? 0 : row + 1;
   }
   out[at + 2] = t;
 }
@@ -421,7 +424,7 @@ export function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: 
   if (x === y && p === q) return true;
   if (!x || !y) return false;
   const stride = counts < 0 ? PLACE_STRIDE : BEND_FLOATS;
-  const n = counts < 0 ? 1 : Math.floor(counts / RADIX) + counts % RADIX;
+  const n = counts < 0 ? -counts : Math.floor(counts / RADIX) + counts % RADIX;
   for (let k = 0; k < n * stride; k++) if (x[p * stride + k] !== y[q * stride + k]) return false;
   return true;
 }

@@ -68,7 +68,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `places/mod.rs`, `places/near.rs`, `places/bundle.rs`: `place_lines` (from packed rows to the place table); redraw 1a line tracks, segment-level grid search, `wander` and `strands`
 - `places/order.rs`: redraw 1b, the one order of the lines in each bundle: each pair's side per shared stretch and the places it changes, decided at zoom 15 (`order_bundles`) and copied to 14 and 13 (`carry_order`)
 - `places/slots.rs`: redraw 1b, where a bundle's lines are drawn at a zoom, side by side or on their own tracks, and the zoom each piece of it opens at
-- `places/table.rs`: redraw 1c, the place table: each point's row, the easing between places, joints, and the points added where a line bends
+- `places/table.rs`: redraw 1c, the place table: each point's row for Line view and, given riders' widths, one for Traffic, the easing between places, joints, and the points added where a line bends
 - `platgoal.rs`: platform places, picks and the cycle router's platform lean
 - `profile.rs`: run-time speed profiles along paths
 - `related.rs`: lines beside or crossing a line
@@ -342,7 +342,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `overlay.ts`, `gl.ts`: WebGL2 overlay canvas, frame loop, flat/globe projection
 - `webgl2.ts`, `graphicsInfo.ts`, `wasmSimd.ts`, `canvasRead.ts`: capability checks and PNG fallback
 - `renderer.ts`, `rendererParts.ts`, `rendererDraw.ts`, `rendererShaders.ts`, `rendererStrokes.ts`, `rendererSelect.ts`, `rendererHidden.ts`, `rendererTrains.ts`: WebGL2 track/station/train renderer, passes, shaders, strokes, selection/picking, visibility, train tables/trips (test: `strokeWidth.test.ts`, built stroke widths run from `STROKE_VS` itself)
-- `linePlace.ts`, `linePlace.test.ts`: with `?places=1`, each rail stroke end references its point's stored place. CPU and shader interpolate the same map-axis move and width share between zoom keys, independent of travel direction.
+- `linePlace.ts`, `linePlace.test.ts`: with `?places=1`, each rail stroke end references its point's stored places, Line view's row and then Traffic's if it has one. CPU and shader interpolate the same map-axis move and width share between zoom keys, independent of travel direction.
 - `strokeSlots.ts`, `strokeCache.ts`, `strokeLod.ts`, `strokeGather.ts`, `strokePost.ts`: GPU stroke slots, cache, LOD, gather, incremental posting
 - `stationCull.ts`, `trainCull.ts`: viewport culling and gather VAOs for stations, platforms, bridges, connectors and trains; spatial `stationAt()` picking
 - `network.ts`: worker buffer builder and `NetPatch` merge

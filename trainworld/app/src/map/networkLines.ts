@@ -1,16 +1,15 @@
-import { PLACE_STRIDE, placesOn } from "./linePlace";
+import { placeLooks, PLACE_STRIDE, placesOn } from "./linePlace";
 // Worker-only line strokes, band points, train sample tables, and per-segment train speed
 // builders. Extracted from `network.ts`.
 
 import { isTram } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
 import { vehicleCarCapacity } from "../game/boarding";
-import { backStretches, run0Stretch } from "../game/lineRuns";
 import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
-import { consecutiveRows, drawnRows, pairCrossovers, runsAgainstStroke, LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TURN } from "../workers/railPolylines";
+import { consecutiveRows, drawnRows, pairCrossovers, run0StretchOf, runsAgainstStroke, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TURN } from "../workers/railPolylines";
 import { mixAxis, writeAcross, KNOT, bandKnots, knotBand, sameBands, sampleOnStroke, strokeWalk, type BandKnots, type BandProfile, type StrokeSpan } from "./bandConstants";
 import { kAtY, WORLD_ANCHOR } from "./geo";
 import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
@@ -1184,7 +1183,7 @@ export function buildLines(
     const bp = dr.lpts.length >= 6 ? linePoints(dr, rev, prof, 0, whole ? [w0, w1] : undefined, base) : null;
     const p: ReturnType<typeof windowPoints> = bp ?? { pts: dr.lpts, lane: dr.lane, across: dr.across, mid: dr.mid };
     const wp = whole ? p : windowPoints(p.pts, p.lane, w0, w1, p.band, p.ease, p.knot, p.across, p.mid);
-    const places = row?.places && (whole ? row.places : sampleAlong(wp.pts, row.pts, row.places, 0, 1, PLACE_STRIDE));
+    const places = row?.places && (whole ? row.places : sampleAlong(wp.pts, row.pts, row.places, 0, 1, placeLooks(row.places, row.pts.length / 3) * PLACE_STRIDE));
     return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease, undefined, wp.knot, bp?.knots, wp.across, places ? undefined : wp.mid, places);
   };
   /** shares of a piece `len` m long `m` m from a, its ends exact */
@@ -1194,7 +1193,6 @@ export function buildLines(
    * row's stretch is counted from the first stop its trains serve (-1 where none runs it): spine and terminal rows count
    * their spine's stops, turn rows their run's, alt rows run 0's. */
   const planOf = (l: LineRow, lr: LineRails | undefined): SlotStroke[] => {
-    const lastStretch = Math.max(0, l.stops.length - 2);
     // (`SlotStroke.key`: stretch s by its first stop's node and how many times that node came earlier in the stops, so a
     // line through one station twice keeps two; -2 on a line with no stops). A faded row takes `stretch` -1. It keeps its key when
     // every row of the line is faded (a service still being worked out), so that does not renumber the line's ribbons; a
@@ -1216,14 +1214,9 @@ export function buildLines(
       }
       const drawn = drawnRows(lr);
       const lineFaded = drawn.length > 0 && drawn.every((q) => q.flags & LINE_FADED);
-      const back = l.backRun && backStretches(l.stops, l.backRun);
-      const lastBack = back ? back.length - 1 : lastStretch;
+      const stretchOf = run0StretchOf(l);
       for (const q of drawn) {
-        const len = edgeLen.get(q.piece) ?? 0, w0 = shareOf(q.from, len);
-        // Turnback rows beyond the terminus still belong to the run's last stretch.
-        const returning = q.run && !(q.flags & LINE_ALT);
-        const j = Math.min(q.stretch, returning ? lastBack : lastStretch);
-        const s = returning ? back?.[j] ?? run0Stretch(l.stops, undefined, 1, j) : j;
+        const len = edgeLen.get(q.piece) ?? 0, w0 = shareOf(q.from, len), s = stretchOf(q);
         if (q.pts.length < 6 || !edgesSeen.has(q.piece) || !(len > 0)) { strokes.push(NO_STROKE); continue; }
         const plan = stroke(q.piece, w0, Math.max(w0, shareOf(q.to, len)), q.dir === 1, s, (q.flags & LINE_FADED) !== 0, lineFaded);
         plan.drawn = q.pts;
@@ -1245,6 +1238,7 @@ export function buildLines(
         strokes.push(plan);
       }
     } else {
+      const lastStretch = Math.max(0, l.stops.length - 2);
       let stretch = 0, next = 1;
       l.path.forEach((p) => {
         const e = p >> 1, ec = edgesSeen.get(e), ends = edgeEnds.get(e);

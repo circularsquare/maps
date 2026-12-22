@@ -1,7 +1,7 @@
 // docs/code-map.md "Map, rendering and strokes" — CPU and shader must agree on each stored place.
 import "./testLocation";
-import { PLACE_SCALE, PLACE_STRIDE, placeAt, placeKeys, placeLodError, placeReach } from "./linePlace";
-import { BAND_SHARE, placeRow } from "./bandConstants";
+import { PLACE_SCALE, PLACE_STRIDE, placeAt, placeKeys, placeLodError, placeReach, placeRests } from "./linePlace";
+import { BAND_SHARE, looksAt, placeRow } from "./bandConstants";
 import { lineRampPx } from "./strokeWidth";
 import { placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
@@ -25,7 +25,7 @@ assert(placeKeys(table, row).join() === keys.join(), "swap keys");
 assert(placeKeys(table, -1).join() === "13,14,15,17.2,18.5", "fixed keys");
 {
   const rows = new Int16Array(3 * PLACE_STRIDE);
-  const error = () => placeLodError(rows, 0, 1, 2, 0.5, [1, 2, 3], 0.25);
+  const error = () => placeLodError(rows, 0, 1, 2, 0.5, [1, 2, 3], 0.25, 1);
   assert(!error(), "constant places");
   for (let k = 0; k < 3; k++) {
     for (const word of [2 * k, 2 * k + 1, 14 + k]) {
@@ -47,6 +47,23 @@ for (const [i, zoom] of keys.entries()) {
   assert(x * PLACE_SCALE === table[base + i * 2] && y * PLACE_SCALE === table[base + i * 2 + 1], "wrong move");
   assert(width * PLACE_SCALE === table[base + 14 + i], "wrong width");
   for (const d of [-1e-7, 1e-7]) assert(Math.abs(width - placeAt(table, row, zoom + d)[2]) < 1e-6, "width step");
+}
+{
+  // Three points with a place in each view, the second only out of line in Traffic's.
+  const rows = new Int16Array(6 * PLACE_STRIDE);
+  for (let r = 0; r < 6; r++) {
+    for (let k = 0; k < 14; k++) rows[r * PLACE_STRIDE + k] = r % 2 * (500 + 90 * k) + (r === 3 ? 700 : 0);
+    for (let k = 14; k < 21; k++) rows[r * PLACE_STRIDE + k] = r % 2 * 40 * k;
+    rows[r * PLACE_STRIDE + 21] = 3 * PLACE_SCALE;
+  }
+  for (const look of [0, 1]) for (const point of [0, 2, 4]) for (const zoom of [13, 14.3, 15.95, 16.05, 17, 19]) {
+    const cpu = placeAt(rows, point, zoom, look), gpu = placeShader(rows, look).placeAt(-2, point, zoom);
+    assert(cpu.every((v, i) => Math.abs(v - gpu[i]) < 1e-9), `views differ at ${zoom}`);
+    assert(cpu.some((v) => v !== 0) === (look === 1), "each view reads its own row");
+  }
+  const error = (looks: number) => placeLodError(rows, 0, 2, 4, 0.5, [1, 1, 1], 0.25, looks);
+  assert(error(1) === 0 && error(2) > 0, "a point out of line in either view is kept");
+  assert(placeRests(rows, 0, 1) && !placeRests(rows, 0, 2), "a point rests only where it does in every view");
 }
 {
   // Two lines on tracks 4 m apart in one bundle: the second is stored a slot from the first at each key up to the swap.
@@ -80,13 +97,17 @@ for (const [i, zoom] of keys.entries()) {
 const pts = [0, 0, 0, 3, 0, 0, 6, 0, 0, 6.01, 0, 0];
 const rows = new Int16Array(4 * PLACE_STRIDE);
 for (let i = 0; i < 4; i++) rows[i * PLACE_STRIDE] = i * PLACE_SCALE;
-for (const reverse of [false, true]) {
+const both = new Int16Array(8 * PLACE_STRIDE);
+for (let i = 0; i < 8; i++) both[i * PLACE_STRIDE] = ((i >> 1) + 10 * (i % 2)) * PLACE_SCALE;
+for (const [looks, places] of [[1, rows], [2, both]] as const) for (const reverse of [false, true]) {
   const builder = new StrokeBuilder(true, 0.1);
-  builder.add(pts, 0, 0, 0, reverse, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, rows);
+  builder.add(pts, 0, 0, 0, reverse, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, places);
   const s = builder.keepLine();
-  assert(s.count === 2 && s.places?.length === 3 * PLACE_STRIDE, "keep one place per surviving point");
+  assert(s.count === 2 && s.places?.length === 3 * looks * PLACE_STRIDE, "keep one place per surviving point");
   for (const i of [0, 1]) for (const side of [0, 1]) {
     const expected = (reverse ? [3, 1, 0] : [0, 1, 3])[i + side];
-    assert(placeAt(s.places, placeRow(s.band!, i, side), 13)[0] === expected, "reversal moved a point");
+    assert(looksAt(s.band!, i, side) === looks, "an end says how many places it has");
+    for (let look = 0; look < looks; look++)
+      assert(placeAt(s.places, placeRow(s.band!, i, side), 13, look)[0] === expected + 10 * look, "reversal moved a point");
   }
 }

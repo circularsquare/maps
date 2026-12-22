@@ -1,7 +1,7 @@
 //! WASM export for where lines are drawn (`places`).
 
 use crate::track::places::near::PolylineLayout;
-use crate::track::places::table::Table;
+use crate::track::places::table::{held, Table};
 use crate::track::places::{place_lines, Widths};
 
 use super::wasm_bindgen;
@@ -28,21 +28,26 @@ pub struct PlacedLines(Table);
 
 #[wasm_bindgen]
 impl PlacedLines {
+    /// `table::held` of the table, before it is taken.
+    pub fn held(&self) -> usize {
+        held(&self.0.places)
+    }
+
     /// The packed rows, with points added where a place bends.
     pub fn take_polylines(&mut self) -> Vec<f64> {
         std::mem::take(&mut self.0.polylines)
     }
 
-    /// One table row (`line_place_layout`) a point, in packed order.
+    /// A table row (`line_place_layout`) a point in packed order, or two with `riders`: Line view's, then Traffic's.
     pub fn take_places(&mut self) -> Vec<i16> {
         std::mem::take(&mut self.0.places)
     }
 }
 
 /// Where every line of packed `line_polylines` rows is drawn. `widths` holds a line's width, a slot in a bundle and a
-/// line alone (CSS px) at zooms 15, 14 and 13 in turn.
+/// line alone (CSS px) at zooms 15, 14 and 13 in turn, and `riders` each row's width in Traffic (line widths).
 #[wasm_bindgen]
-pub fn line_places(polylines: &[f64], widths: &[f64]) -> PlacedLines {
+pub fn line_places(polylines: &[f64], widths: &[f64], riders: Option<Vec<f64>>) -> PlacedLines {
     let at = |z: usize| Widths { line_px: widths[3 * z], slot_px: widths[3 * z + 1], lone_px: widths[3 * z + 2] };
-    PlacedLines(place_lines(polylines, LINE_LAYOUT, [at(0), at(1), at(2)]))
+    PlacedLines(place_lines(polylines, LINE_LAYOUT, [at(0), at(1), at(2)], riders.as_deref()))
 }

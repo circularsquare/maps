@@ -1,4 +1,4 @@
-import { PLACE_STRIDE } from "./linePlace";
+import { placeLooks, PLACE_STRIDE } from "./linePlace";
 // Stroke builder, track/preview stroke emitters, and track offset/spread/slot geometry shared
 // between the main thread (tools, previews, ghosts) and the clock worker (`networkEdges.ts`,
 // `networkLines.ts`). Kept free of worker-only imports (`lineBands`, `corridors`, `terminalBays`,
@@ -143,15 +143,15 @@ export class StrokeBuilder {
         writeRailOff(this.band, c, 1, sgn * mid[j]);
       }
       if (places) {
-        const table = this.places ??= [];
+        const table = this.places ??= [], looks = placeLooks(places, n), words = looks * PLACE_STRIDE;
         // Defer the last point until a short final segment can no longer replace it.
-        if (!replaced) table.push(...places.subarray(i * PLACE_STRIDE, (i + 1) * PLACE_STRIDE));
-        const row = table.length / PLACE_STRIDE - 1;
-        writePlace(this.band, c, 0, row);
-        if (c > first) writePlace(this.band, c - 1, 1, row);
+        if (!replaced) table.push(...places.subarray(i * words, (i + 1) * words));
+        const row = table.length / PLACE_STRIDE - looks;
+        writePlace(this.band, c, 0, row, looks);
+        if (c > first) writePlace(this.band, c - 1, 1, row, looks);
         if (k === n - 1) {
-          table.push(...places.subarray(j * PLACE_STRIDE, (j + 1) * PLACE_STRIDE));
-          writePlace(this.band, c, 1, row + 1);
+          table.push(...places.subarray(j * words, (j + 1) * words));
+          writePlace(this.band, c, 1, row + looks, looks);
         }
       }
       if (band) {

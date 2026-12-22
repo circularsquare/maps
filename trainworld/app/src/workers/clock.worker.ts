@@ -39,7 +39,7 @@ import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./cloc
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
-import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces } from "./clockMain";
+import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
 import { whenPlaced, type PlacePass } from "./linePlaces";
 import { bookTrains, canSettle, gameNow, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
 import { regionEntries } from "./ledgerStore";
@@ -474,7 +474,7 @@ async function dispatch(msg: ToClock) {
   if (!cs.api) return failAnswer(msg, []);
   // T-3734: a message made in a game no longer in hand (a queued stop edit) is dropped here; an edit is
   // answered as refused with nothing to say, so nothing waits on it
-  if ((msg.kind === "edit" || msg.kind === "demandFeed") && msg.game !== undefined && msg.game !== game) {
+  if ((msg.kind === "edit" || msg.kind === "demandFeed" || msg.kind === "trafficWidths") && msg.game !== undefined && msg.game !== game) {
     if (msg.kind === "edit") send({ kind: "edited", seq: msg.seq, ok: false, issues: [], charge: 0 });
     return;
   }
@@ -1075,6 +1075,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     if (msg.arrive) cs.api!.set_arrivals(msg.arrive, msg.day);
     stepBoarding();
   },
+  trafficWidths: takeTrafficWidths,
   transfers: (msg) => {
     // T-554: when riders changing lines reach their next platform; the account is unchanged.
     // T-1810: the same transfers again change nothing drawn, and while new riders are still being

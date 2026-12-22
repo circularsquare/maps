@@ -15,10 +15,82 @@ use super::{
     OPEN_SHARE, OWN_SAME_M, SAME_TRACK_M, SIDE_RAMP_PX,
 };
 
-/// Offset of slot `i` of `n` from the bundle's middle (px).
+/// Offset from a bundle's middle of a slot `own` wide, where the slots are `all` wide together and those below it `before`.
+#[inline]
+fn slot_mid(before: f64, own: f64, all: f64) -> f64 {
+    before + 0.5 * own - 0.5 * all
+}
+
+/// Offset of slot `i` of `n` from the bundle's middle where every slot is `slot_w_px` wide (px).
 #[inline]
 pub fn slot_px(i: usize, n: usize, slot_w_px: f64) -> f64 {
-    (i as f64 + 0.5 - 0.5 * n as f64) * slot_w_px
+    slot_mid(i as f64, 1.0, n as f64) * slot_w_px
+}
+
+/// Where a bundle's lines lie across it in one view, stretch by stretch.
+#[derive(Clone, Debug, Default)]
+pub struct Slots {
+    /// First place of each stretch over which neither the order nor a slot changes.
+    pub cuts: Vec<usize>,
+    /// Each stretch's lines, from the lowest to the highest, and their offsets from the bundle's middle (px).
+    pub lines: Vec<Vec<(u32, f64)>>,
+}
+
+impl Slots {
+    /// Every slot `slot_w_px` wide.
+    pub fn even(order: &BundleOrder, slot_w_px: f64) -> Slots {
+        let at = |v: &Vec<u32>| v.iter().enumerate().map(|(i, &l)| (l, slot_px(i, v.len(), slot_w_px))).collect();
+        Slots { cuts: order.cuts.clone(), lines: order.lines.iter().map(at).collect() }
+    }
+
+    /// Each slot as wide as its line is there. `wide` holds the strokes' widths, in line widths of `line_px`.
+    pub fn by_width(tracks: &Tracks, run: &Run, order: &BundleOrder, wide: &[f64], line_px: f64) -> Slots {
+        let n = run.s_m.len();
+        let row_of = |line: u32| run.lines.binary_search_by_key(&line, |l| l.line).expect("a bundle has its tracks' lines");
+        // A row of places for each of the bundle's lines.
+        let mut widths = vec![0.0f64; run.lines.len() * n];
+        for (j, hits) in run.hits.iter().enumerate() {
+            for h in hits {
+                let w = &mut widths[row_of(tracks.chains[h.chain as usize].line) * n + j];
+                *w = w.max(wide[h.stroke as usize]);
+            }
+        }
+        widths.chunks_exact_mut(n).for_each(fill_from_nearest);
+
+        let mut out = Slots::default();
+        for (a, b, lines) in order.stretches(n) {
+            let rows: Vec<&[f64]> = lines.iter().map(|&l| &widths[row_of(l) * n..][..n]).collect();
+            for j in a..b {
+                if j > a && rows.iter().all(|w| w[j] == w[j - 1]) {
+                    continue;
+                }
+                let all: f64 = rows.iter().map(|w| w[j]).sum();
+                let mut before = 0.0;
+                let mut here = Vec::with_capacity(lines.len());
+                for (&line, w) in lines.iter().zip(&rows) {
+                    here.push((line, slot_mid(before, w[j], all) * line_px));
+                    before += w[j];
+                }
+                // A line by itself in the bundle stays in its middle however wide it gets.
+                if j == a || out.lines.last() != Some(&here) {
+                    out.cuts.push(j);
+                    out.lines.push(here);
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Give each 0 the nearest value.
+fn fill_from_nearest(v: &mut [f64]) {
+    let known: Vec<usize> = (0..v.len()).filter(|&j| v[j] > 0.0).collect();
+    for (q, &p) in known.iter().enumerate() {
+        let from = if q == 0 { 0 } else { (known[q - 1] + p) / 2 + 1 };
+        let to = known.get(q + 1).map_or(v.len(), |&next| (p + next) / 2 + 1);
+        let w = v[p];
+        v[from..to].fill(w);
+    }
 }
 
 /// The bundled look's middle at each place (px off the spine, at `px_u` px per plane unit), for a layout made at `layout_px_u`.
@@ -104,18 +176,32 @@ impl OwnLook {
         &self.tracks[self.track_from[j]..self.track_from[j + 1]]
     }
 
-    /// Where each group at place `j` is drawn (px off the spine), at `px_u` px per plane unit.
-    pub fn places_px(&self, j: usize, per_m: f64, px_u: f64, w: &Widths, out: &mut Vec<f64>) {
+    /// Where each group at place `j` is drawn (px off the spine), at `px_u` px per plane unit. `wide` gives the room its
+    /// `i`th group takes beside another line's (px).
+    pub fn places_px(&self, j: usize, per_m: f64, px_u: f64, lone_px: f64, wide: impl Fn(usize) -> f64, out: &mut Vec<f64>) {
         let v = self.groups_at(j);
         out.clear();
-        out.extend(v.iter().map(|g| drawn_px(g.d, g.ease, per_m, px_u, w.lone_px)));
+        out.extend(v.iter().map(|g| drawn_px(g.d, g.ease, per_m, px_u, lone_px)));
         side_by_side(out, |i| {
             if v[i].real_line == v[i + 1].real_line {
                 0.0
             } else {
-                w.slot_px *(v[i].turn_m * per_m / SIDE_RAMP_PX).min(1.0)
+                0.5 * (wide(i) + wide(i + 1)) * (v[i].turn_m * per_m / SIDE_RAMP_PX).min(1.0)
             }
         });
+    }
+
+    /// Each group's width (px), from the strokes' own in `wide` (line widths of `line_px`). `run` is the look's bundle.
+    pub fn widths_px(&self, run: &Run, wide: &[f64], line_px: f64) -> Vec<f64> {
+        let mut out = vec![0.0f64; self.groups.len()];
+        for (j, hits) in run.hits.iter().enumerate() {
+            // `own_look` made a track of each hit, in this order.
+            for (t, h) in self.tracks_at(j).iter().zip(hits) {
+                let w = &mut out[self.group_from[j] + t.group as usize];
+                *w = w.max(wide[h.stroke as usize] * line_px);
+            }
+        }
+        out
     }
 }
 
@@ -371,7 +457,7 @@ pub fn opening_zooms(
         let mut part_r: Vec<usize> = Vec::with_capacity(n);
         for (a, b, lines) in order.stretches(n) {
             for j in a..b {
-                look.places_px(j, per_m, px_u, w, &mut own);
+                look.places_px(j, per_m, px_u, w.lone_px, |_| slot_w_px, &mut own);
                 let slot_of = |chain: u32| {
                     let line = tracks.chains[chain as usize].line;
                     lines.iter().position(|&l| l == line).expect("a track's line is in the order")

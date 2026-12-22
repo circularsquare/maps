@@ -66,6 +66,26 @@ function line(delta: number, count = 1, perKnot = 1): Strokes {
   pieces[0].strokes.places = new Int16Array(now.places!.buffer.byteLength / 2);
   const compact = sender.post("lines", pieces, 2, runs, 2);
   assert(compact.mode === "whole" && compact.strokes.bendGeneration === patch.bendRange.generation + 1, "place compaction");
+
+  // Traffic's places join Line view's: every line's pieces are new, and each point has two rows.
+  const laid = (id: number, looks: number) => {
+    const strokes = { ...line(0), band: newBand(1), bends: new Float32Array(), places: new Int16Array(2 * looks * PLACE_STRIDE) };
+    for (const side of [0, 1]) {
+      writePlace(strokes.band, 0, side, side * looks, looks);
+      for (let look = 0; look < looks; look++) strokes.places[(side * looks + look) * PLACE_STRIDE] = 100 * look + 10 * id + side;
+    }
+    return { strokes };
+  };
+  const ids = Array.from({ length: 1500 }, (_, i) => i + 1), after = new StrokeSender();
+  const before = after.post("lines", ids.map((id) => laid(id, 1)), ids.length, null, 0).strokes;
+  const two = after.post("lines", ids.map((id) => laid(id, 2)), ids.length, Int32Array.of(0, ids.length, -1), ids.length);
+  assert(two.mode === "whole", "all lines new is a whole post");
+  for (const [strokes, looks] of [[before, 1], [two.strokes, 2]] as const) for (const i of [0, 700, 1499]) for (const side of [0, 1]) {
+    const row = placeRow(strokes.band!, i, side);
+    for (let look = 0; look < looks; look++)
+      assert(strokes.places![(row + look) * PLACE_STRIDE] === 100 * look + 10 * (i + 1) + side, "every row is kept in each view");
+  }
+  assert(!sameBands(before.band!, 0, two.strokes.band!, 0, 1, before.places, two.strokes.places), "one view's places are not two's");
   setPlaces(false);
 }
 

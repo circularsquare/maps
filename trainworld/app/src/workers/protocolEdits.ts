@@ -382,6 +382,21 @@ export type EditOp =
   | { op: "undo"; after?: number }
   | { op: "redo"; after?: number };
 
+/** How wide Traffic draws each line, for its places with `?places=1`: in line widths, by line number and stretch of run
+ * 0. The network posted with those places says `figures` (`NetworkBuffers.placeFigures`). */
+export interface TrafficWidths {
+  kind: "trafficWidths";
+  /** `gameStamp`: another game's are dropped, and a load clears these */
+  game: number;
+  /** counts up with each message */
+  figures: number;
+  widths: ReadonlyMap<number, Float32Array>;
+  /** of a line without figures, and of one with other stretches than its figures */
+  plain: number;
+  /** of a stretch no trains run on yet */
+  faded: number;
+}
+
 export type ToClock =
   | { kind: "freezeTrace"; port: MessagePort }
   /** `pack`: the city pack's URL without extension (".../packs/nyc"), absolute. `fresh`: start a
@@ -501,6 +516,7 @@ export type ToClock =
   /** `platformTransfers` for the solve shown (T-554), packed for `TrackApi.set_transfers`
    * with line, run, stop and station node at each end, then daily riders */
   | { kind: "transfers"; packed: Float32Array }
+  | TrafficWidths
   /** write the autosave now if anything changed (the page is being hidden or closed) */
   | { kind: "flush"; finalizeLine?: number }
   /** T-988: the account the slots sync with (null: signed out, or no server); `settle` asks the

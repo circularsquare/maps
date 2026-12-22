@@ -516,6 +516,8 @@ export interface ClockRender {
   edgeRails?: (EdgeRails | undefined)[];
   /** T-5854: each rail line's drawn rows by line id (clock worker only); absent: lines drawn on their pieces */
   lineRails?: ReadonlyMap<number, LineRails>;
+  /** `NetworkBuffers.placeFigures` */
+  placeFigures?: number;
   /** keyframes (notes/T-040.md): phases (t, s, v, a), per profile (first, count, trip s, length
    * m), run 0 of each line resampled (x, y, world units), per line id (first sample, count,
    * length m, step m). Only service posts need phases and meta here. The network carries the full tables. */

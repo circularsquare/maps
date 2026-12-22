@@ -392,6 +392,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     ...(mb.oneWayTrack?.length ? { oneWayTrack: mb.oneWayTrack } : {}),
     edgePts: eb.edgePts,
     ...(eb.edgeDraw.size ? { edgeDraw: eb.edgeDraw } : {}),
+    ...(r.placeFigures !== undefined ? { placeFigures: r.placeFigures } : {}),
     serial,
     ...(patch ? { patch } : {}),
   };

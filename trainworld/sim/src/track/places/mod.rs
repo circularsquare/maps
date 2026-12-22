@@ -17,7 +17,7 @@ use bundle::{chain_order, find_bundles, strands, BundleParams, BundleResult};
 use near::{Grid, PolylineLayout, Tracks};
 use order::{carry_order, order_bundles, BundleOrder};
 use slots::{opening_zooms, own_looks, OwnLook, Piece};
-use table::Table;
+use table::{Table, View};
 
 /// Constants kept from the L0 mock-up (`f.mjs` `P` and `rule.mjs`).
 pub const REACH_PX: f64 = 200.0;
@@ -232,12 +232,16 @@ pub fn lay_out(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3]) -
     laid
 }
 
-/// Where every line is drawn: the rows with points added where a place bends, and the place table.
-pub fn place_lines(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3]) -> Table {
+/// Where every line is drawn: the rows with points added where a place bends, and the place table. With `riders`, each
+/// packed row's width in Traffic (line widths), the table has Traffic's places too. The bundles, their orders and the
+/// zooms they open at are the same in both views, so `riders` changes none of them.
+pub fn place_lines(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3], riders: Option<&[f64]>) -> Table {
     // The bundles are let go before the rows are written, which is when the most memory is held.
     let (tracks, places) = {
         let laid = lay_out(polylines, layout, widths);
-        let places = table::places(&laid);
+        let mut views = vec![View::line(&laid)];
+        views.extend(riders.map(|r| View::traffic(&laid, r)));
+        let places = table::places(&laid, &views);
         (laid.tracks, places)
     };
     table::write(&tracks, &widths, &places, polylines, layout)

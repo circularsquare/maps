@@ -14,8 +14,8 @@ import { terminalEnds } from "../map/terminalBays";
 import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
-import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineRails } from "./protocol";
-import { askPlaces, settlePass, type PlacePass } from "./linePlaces";
+import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineRails, TrafficWidths } from "./protocol";
+import { askPlaces, placeFigures, setTrafficWidths, settlePass, type PlacePass } from "./linePlaces";
 import { lineRailsOf, linesById,railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
@@ -80,6 +80,8 @@ let railRows: readonly ClockEdge[] = [];
 /** T-5853: the sim's drawn rows (`line_polylines`) per rail line, re-read for the lines whose row changed in the reads
  * since, with their places once a layout of these rows is in (`takePlaces`). */
 const lineRails = new Map<number, LineRails>();
+/** the lines `lineRails` was last read beside */
+let railLines: readonly ClockLine[] = [];
 let lineRailsRead = -1;
 /** T-4075: each line's run 0 bends (`bendsOf`), made with its `lineMerc` */
 const lineBends = new Map<number, Float32Array>();
@@ -141,6 +143,8 @@ export function forget(all = false) {
     pathsMoved.clear();
     dropped.clear();
     droppedBack.clear();
+    // (the next read is a whole one; rows kept over a load would keep Traffic's places with them)
+    lineRails.clear();
     pathsAllMoved = true;
     // (the model's list of lines that moved starts again with this: every line is sampled anew anyway)
     cs.api?.take_moved_lines();
@@ -497,16 +501,21 @@ function lineLists(a: TrackApi, lines: readonly ClockLine[]): ReadonlyMap<number
   }
   stateRows.stampedRows.clear();
   lineRailsRead = stateRows.readNumber;
-  askPlaces(lineRails);
+  askPlaces(lineRails, (railLines = lines));
   // (a copy: a network build part way through when the next state is read keeps the rows it began with)
   return new Map(lineRails);
 }
 
-/** Keep a finished layout's places. Whether any line is drawn elsewhere for it. */
+/** Keep a finished layout's places. Whether the page is owed them: a line is drawn elsewhere, or for newer riders. */
 export function takePlaces(pass: PlacePass): boolean {
-  const moved = settlePass(lineRails, pass, worldOf);
+  const figures = placeFigures, moved = settlePass(lineRails, pass, worldOf);
   for (const [id, lr] of moved) lineRails.set(id, lr);
-  return moved.size > 0;
+  return moved.size > 0 || figures !== placeFigures;
+}
+
+export function takeTrafficWidths(widths: TrafficWidths) {
+  setTrafficWidths(widths);
+  askPlaces(lineRails, railLines);
 }
 
 /** T-5853: the kept drawn rows per rail line, or null while behind the model. */
@@ -656,7 +665,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   if (postCfg.patchMode === "check") { const bad = platformLines.differs(edges, lines); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} from changes differ from whole ones`); }
   const tq3 = performance.now(); cs.timing.sLines = tq3 - tq2;
   const betweenAtLines = rowsBetween;
-  const lineRailsNow = rowsOnly ? undefined : lineLists(a, lines);
+  const lineRailsNow = rowsOnly ? undefined : { lineRails: lineLists(a, lines), placeFigures };
   if (!rowsOnly) cs.timing.sLineRails = performance.now() - tq3;
   const w = stateRows.work;
   cs.timing.sTake = w.takeMs;
@@ -766,7 +775,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
       edgeParts: world,
       edgeSpeedParts: speedParts,
       ...rails,
-      ...(lineRailsNow ? { lineRails: lineRailsNow } : {}),
+      ...lineRailsNow,
       phases,
       ...(rowsOnly ? {} : { tables: new Map(stateRows.phaseTablesLaid) }),
       meta,
@@ -816,6 +825,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   forgetWorked(); // the new network's income, shares and points are worked out once demand lands
   cs.api!.clear_riders(); // and its riders (T-164)
   demandState.xferSet = null;
+  setTrafficWidths(undefined);
   forget(true);
   keep();
   sendOpened();

@@ -514,7 +514,9 @@ Web first, so it can be shared as a link.
   `sim/.cargo/config.toml`, so both wasm-pack builds take it; Chrome 91, Firefox 89, Safari 16.4
   and later; T-036). Flat typed arrays, transferable between threads without copying. With `?places=1` the clock
   worker starts one more worker on its module after each change of lines' rows, which lays out where every line is
-  drawn and is then ended, giving its memory back (`workers/linePlaces.ts`, T-7373).
+  drawn and is then ended, giving its memory back (`workers/linePlaces.ts`, T-7373). Once it is told how wide Traffic
+  draws each line (`trafficWidths`), one layout gives each point a second place, Traffic's: the same bundles, orders and
+  opening zooms, with slots as wide as the lines. Nothing sends those widths yet (T-7433).
 - **Previews** [T-1039, `ClockClient.preview`]: the clock worker works out one preview (a ghost) at
   a time; a newer request replaces one waiting on the main thread and marks the one in flight
   unwanted (`previewStale`, outside the worker's queue), which is answered at once if it has not

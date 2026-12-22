@@ -64,6 +64,7 @@ export const CLOCK_MSG_CLASS: { readonly [K in ToClock["kind"]]: MsgClassifier<K
   // Wait: demand results, non-preview questions, and the page's new hour
   riders: "wait",
   transfers: "wait",
+  trafficWidths: "wait",
   demandFeed: "wait",
   epoch: (m, env) => (env?.parked ? "preQueue" : m.epoch >= (env?.epoch ?? Infinity) + EPOCH_OVERDUE_S ? "flush" : "wait"),
   query: (m) => (m.q.what === "removal" || m.q.what === "removalSpans" ? "preview" : "wait"),

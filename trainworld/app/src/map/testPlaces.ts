@@ -23,14 +23,14 @@ const js = (s: string) => s
   .replace(/pixel \/ (\d+)/, "Math.floor(pixel / $1)");
 
 /** The shader's `placeAt` and `placeBetween` over `table`, and one screen component of its `placeOffset` (`dir` and `nrm` that component). */
-export function placeShader(table: Int16Array) {
+export function placeShader(table: Int16Array, look = 0) {
   const at = PLACE_GLSL.indexOf("vec2 placeOffset");
   const { placeAt, placeBetween, placeOffset } = new Function("env", `with (env) {
     ${js(PLACE_GLSL.slice(PLACE_GLSL.indexOf("ivec4 placeTexel"), at))}
     ${js(PLACE_GLSL.slice(at)).replace("delta / max(length(delta), 1e-9)", "unit(delta)")}
     return { placeAt, placeBetween, placeOffset };
   }`)({
-    float: Number, int: Math.trunc, u_line_places: table,
+    float: Number, int: Math.trunc, u_line_places: table, u_place_look: look,
     ivec2: (x: number, y: number) => [x, y],
     texelFetch: (a: Int16Array, [x, y]: number[]) => a.subarray((y * PLACE_TEXTURE_WIDTH + x) * 4),
     vec2: (x: number, y: number) => ({ x, y }),
