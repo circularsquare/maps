@@ -655,9 +655,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
   - Plan: notes/T-7339-plan.md
   - Other: Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
-- T-7350 [P1] {L:track-rework} A 0.4 New York save joins the held saves
-  - Context: The fix is on master (12-21): all pieces of an old station get their loop in one edit, or none do; 151 stations in 3 of 42 saves change shape, no line stops. Left: new-york-2-0.4.save joins the held saves, pinned on master.
-  - Goal: A change that pinches or stops a line in that save fails the held-saves check
 - T-7352 [P2] {L:track-rework} {after:T-7339} Stop edits keep a running line on built track
   - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 105 min, after T-7339. Driving side: T-7380.
   - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists
