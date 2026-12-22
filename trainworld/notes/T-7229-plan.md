@@ -67,7 +67,7 @@ Landing 1's files are in notes/T-7422-plan.md; it landed 12-22 (426361bf2).
 - **Extend `t6889_turnback_laid_across_split_singles`:** both singles stay whole until built.
 - **Approved setup change:** tests that use `plan_crossover` as the really split twin commit it, then commit `planned_splits`, through one helper beside `split_twin`. `lay_test_turnback` and `oneleg_tests.rs` read the halves after the commit. Expected results stay. Stop and report any other that changes.
 
-**Production files**
+## Production files
 - trainworld/sim/src/track/wasm/crossovers.rs#plan_crossover#plan_crossover_across#PlannedCrossover#lay_test_turnback#assemble_crossover
 - trainworld/sim/src/track/wasm/manual_crossover.rs#plan_manual_crossover#wire_crossover_end
 - trainworld/sim/src/track/wasm/turns.rs#lay_join#split_planned
