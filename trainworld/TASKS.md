@@ -167,8 +167,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
 - T-7313 [P2] {L:edit-speed} {goal:P1} Settling and timing after an edit cover only its lines
-  - Context: Landing 2 of notes/T-7237-plan.md landed 12-22: capacity reads only the asked lines' track (New York: a stop click 20% less work, a new line 41%). Left, in order: 3, train times settle over the edit's lines only; 3b, the same for weekends; 4, timing and gaps skip groups the edit didn't touch.
-  - Goal: Settling and timing after an edit grow with the lines and groups it reached, weekends included
+  - Context: After an edit the weekend settle, and the timing and gap keys, still go through every line of the save. Landings 3b and 4 of the plan. 3b also makes a new weekend service start from the saved weekend pace for every line.
+  - Goal: An edit's settle and timing work grows with the lines it reaches, not with the save, weekends included
   - Other: Plan: notes/T-7237-plan.md
 - T-7397 [P1] {L:edit-speed} {goal:P1} Show the lag after an hour is gone
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
