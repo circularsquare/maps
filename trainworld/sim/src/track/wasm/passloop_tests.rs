@@ -271,6 +271,147 @@ fn t4932_node_station_both_sides_loop_pairs_straight_through_only() {
     }
 }
 
+/// Node station `n` stands on two double pieces whose tracks keep their place, 4 m apart, along its whole platforms and
+/// meet one to one across the node.
+fn assert_straight_platforms(net: &Network, n: u32, ctx: &str) {
+    use crate::track::params::TRACK_PITCH_M;
+    let half = net.platform_len(n) as f64 / 2.0;
+    let mut ends = vec![];
+    for &c in net.node_ports[n as usize].ends() {
+        let (e, w) = (c >> 1, c & 1);
+        let tracks = &net.edge_recs[e as usize];
+        assert_eq!(tracks.n(), 2, "{ctx}: piece {e} is double");
+        let from_node = |d: f64| if w == 0 { d } else { net.edge_len[e as usize] - d };
+        let keys = [tracks.recs()[0].key, tracks.recs()[1].key];
+        let at = |d: f64| keys.map(|k| net.track_off_at(e, k, from_node(d)));
+        let start = at(0.0);
+        for i in 0..=(half / 5.0) as usize {
+            let off = at(i as f64 * 5.0);
+            assert!(((off[0] - off[1]).abs() - TRACK_PITCH_M).abs() < 0.01, "{ctx}: piece {e} tracks at {off:?}, {} m from the node", i * 5);
+            assert!((0..2).all(|k| (off[k] - start[k]).abs() < 0.01), "{ctx}: piece {e} tracks bend from {start:?} to {off:?}, {} m from the node", i * 5);
+        }
+        ends.push(keys.map(|k| net.track_pos_at(e, k, from_node(0.0))));
+    }
+    assert_eq!(ends.len(), 2, "{ctx}");
+    for a in ends[0] {
+        assert_eq!(ends[1].iter().filter(|b| (a.0 - b.0).hypot(a.1 - b.1) < 0.05).count(), 1, "{ctx}: track end {a:?} against {:?}", ends[1]);
+    }
+    assert_eq!(net.conns_at(n).len(), 2, "{ctx}: joined one to one");
+}
+
+/// T-7350: a 0.4 save's node station between two singles (drawn the same way or opposite ways), or between double and
+/// single track, opens with a loop whose tracks are straight along the whole platforms. Where double meets single, no
+/// save from a later build gets one.
+#[test]
+fn t7350_old_node_stations_open_with_straight_platforms() {
+    use crate::track::save::{LEGACY_04_LEVEL, LEVEL};
+    for (tracks, opposite) in [(1, false), (1, true), (2, false), (2, true)] {
+        let ctx = format!("{tracks} tracks, opposite={opposite}");
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_cash(1e6);
+        // The single goes first: one drawn on from a double's end would be double too.
+        let (from, to) = if opposite { (2000.0, 4000.0) } else { (4000.0, 2000.0) };
+        assert_eq!(a.add_route(&[0.0, 0.0, from, 0.0, 0.0, 0.0, 0.0, to, 0.0, 0.0], &[], 1, false), 0, "{ctx}: {}", a.issues());
+        let mid = crate::track::wasm::test_util::node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.add_route(&[1.0, mid as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], &[], tracks, false), 0, "{ctx}: {}", a.issues());
+        for (x, name) in [(400.0, "W"), (3600.0, "E")] {
+            assert_eq!(a.add_station(2, piece_at(&a, x), x, 0.0, 200, name.into()), 0, "{ctx}: {}", a.issues());
+        }
+        assert_eq!(a.construct_all(), 0, "{ctx}: {}", a.issues());
+        // A limit of its own keeps the load from joining the two pieces under the station.
+        assert_eq!(a.set_edges_limit(&[piece_at(&a, 2200.0)], 80), 0, "{ctx}: {}", a.issues());
+        let [w, e] = [400.0, 3600.0].map(|x| station_near(&a, x));
+        let st = StationData { name: "Mid".into(), at: Default::default(), id: None, ..a.w.net.station_data(w).unwrap() };
+        crate::track::tests::set_old_station(&mut a.w, mid, st);
+        a.w.reload();
+        let mut lines = vec![line(&mut a, &[w, mid, e])];
+        if tracks == 2 {
+            // One that uses only the double and turns at the station.
+            lines.push(line(&mut a, &[w, mid]));
+            // The lines' turns are laid with them, in the blueprint.
+            assert_eq!(a.construct_all(), 0, "{ctx}: {}", a.issues());
+        }
+        let runs = |b: &TrackApi, l: u32| b.w.svc.lines[l as usize].running && !b.w.net.line_broken[l as usize];
+        for &l in &lines {
+            assert!(runs(&a, l), "{ctx}: line {l} runs before saving: {}", a.line_issue(l));
+        }
+        assert_eq!(a.w.net.edge_recs[piece_at(&a, 2050.0) as usize].n(), 1, "{ctx}: no loop before saving");
+        let newer = a.save();
+        // A 0.4 save has no ramps, end ids or joins at the node.
+        let ends = a.w.net.node_ports[mid as usize].ends().to_vec();
+        for c in ends {
+            let tracks = &mut a.w.net.edge_recs[(c >> 1) as usize];
+            tracks.set_eases(vec![]);
+            tracks.recs_mut().iter_mut().for_each(|r| r.end[(c & 1) as usize] = 0);
+        }
+        a.w.net.set_conns(mid, vec![]);
+        let old = a.save();
+        let load = |level: u32| {
+            let mut b = TrackApi::new(-73.985, 40.758, true);
+            b.set_load_level(level);
+            assert!(b.load(if level == LEGACY_04_LEVEL { &old } else { &newer }), "{ctx} level {level}");
+            assert!(b.w.net.anchor_of(mid).is_none(), "{ctx} level {level}: the station stays on its node");
+            for &l in &lines {
+                assert!(runs(&b, l), "{ctx} level {level}: line {l} runs: {}", b.line_issue(l));
+                assert_eq!(b.w.net.line_stops(l), a.w.net.line_stops(l), "{ctx} level {level}");
+            }
+            b
+        };
+        let b = load(LEGACY_04_LEVEL);
+        assert_straight_platforms(&b.w.net, mid, &ctx);
+        // The double beyond is the station's own piece, and the loop still counts as one a train can turn at.
+        assert!(crate::track::loops::passing_loop_end(&b.w.net, piece_at(&b, 2050.0)), "{ctx}: a loop for turns");
+        if tracks == 2 {
+            for level in [LEGACY_04_LEVEL + 1, LEVEL] {
+                let b = load(level);
+                assert_eq!(b.w.net.edge_recs[piece_at(&b, 2050.0) as usize].n(), 1, "{ctx} level {level}: nothing laid");
+            }
+        }
+    }
+}
+
+/// T-7350: Anita's New York with single track turning into double, as 0.4 saved it: straight platforms at the two
+/// stations on single track and at the one where double track ends, the line running as before. The same city already
+/// converted and saved by 0.5 keeps its track exactly.
+#[test]
+#[ignore = "requires the two New York saves in artifacts/trainworld/scratch/t7350/fetched"]
+fn t7350_her_single_to_double_stations() {
+    use crate::track::wasm::mend::mend_tests::{load_real, save_net};
+    let path = |f: &str| format!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t7350/fetched/{}"), f);
+    let saved = |f: &str| {
+        let (level, raw) = save_net(&path(f)).unwrap();
+        let mut net = crate::track::save::decode_at(&raw, level).unwrap();
+        net.touch_all();
+        let t = net.take_touch();
+        net.derive(&t);
+        (level, net)
+    };
+    let a = load_real(&path("new-york-2-0.4.save")).unwrap();
+    let (level, old) = saved("new-york-2-0.4.save");
+    assert_eq!(level, crate::track::save::LEGACY_04_LEVEL);
+    let net = &a.w.net;
+    for name in ["48th Av", "Fresh Pond Road", "Middle Village"] {
+        let n = (0..net.node_count() as u32).find(|&n| net.station_data(n).is_some_and(|d| d.name == name)).unwrap();
+        assert_straight_platforms(net, n, name);
+    }
+    assert!(a.w.svc.lines[0].running && !net.line_broken[0]);
+    assert_eq!(net.line_stops(0), old.line_stops(0));
+
+    let b = load_real(&path("new-york-2-converted.save")).unwrap();
+    let (_, old) = saved("new-york-2-converted.save");
+    let net = &b.w.net;
+    assert_eq!(net.edge_count(), old.edge_count());
+    for e in (0..old.edge_count() as u32).filter(|&e| old.edge_ok(e)) {
+        assert_eq!(net.edge_len[e as usize], old.edge_len[e as usize], "piece {e}");
+        for key in old.edge_recs[e as usize].recs().iter().map(|r| r.key) {
+            for i in 0..=20 {
+                let s = old.edge_len[e as usize] * i as f64 / 20.0;
+                assert_eq!(net.track_pos_at(e, key, s), old.track_pos_at(e, key, s), "piece {e} track {key} at {s}");
+            }
+        }
+    }
+}
+
 /// T-6571 / T-6574: a passing loop on single track (tram, rail and high speed, through and terminus) runs
 /// `loop_run_out(kind)` past each platform end so its bend stays off the platform, keeping full 4 m spacing
 /// (within 0.01 m) along the whole platform while every stored ease stays at or above the kind's least radius.
@@ -344,6 +485,18 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
                 .fold(cap * 3.6, f64::min);
             eprintln!("T-6571 loop {label} {plat} m: len={len:.1} m, min_gap={worst:.3} m, ease_speed={ease_kmh:.1} km/h");
         }
+    }
+
+    // T-7350: the switch to both platforms lays the same loop, at the price the panel showed.
+    {
+        let (mut a, st) = single_run(true, true);
+        let (cost, cash) = (a.station_tracks_cost(st[1]), a.cash());
+        assert_eq!(a.set_station_tracks(st[1], false), 0, "{}", a.issues());
+        assert!((cash - a.cash() - cost).abs() < 1e-8, "paid {}, shown {cost}", cash - a.cash());
+        let (e, _) = a.w.net.anchor_of(st[1]).unwrap();
+        let len = a.w.net.edge_len[e as usize];
+        assert!(a.w.net.edge_recs[e as usize].n() == 2 && (len - (200.0 + 2.0 * loop_run_out(TrackKind::Regular))).abs() < 2.5, "{len}");
+        assert_eq!(singles(&a).len(), 2, "single track each side of the loop");
     }
 
     // Terminus passing loop (station standing on a loose end node, finding 1): bends only past its platform.

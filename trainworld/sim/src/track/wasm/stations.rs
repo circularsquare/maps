@@ -969,44 +969,8 @@ impl TrackApi {
         let none = (vec![], vec![]);
         let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { return (ops, none) };
         let want: Vec<u32> = made.iter().copied().filter(|&n| crate::track::loops::wants_loop(&self.w.net, n)).collect();
-        let plans = crate::track::loops::loop_plans(&self.w.net, &want);
-        let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
-        for p in &plans {
-            let (s, q, f) = self.w.loop_splits(p);
-            splits.extend(s);
-            parts.extend(q);
-            fresh.0.extend(f.0);
-            fresh.1.extend(f.1);
-        }
-        let edges = match parts.is_empty() {
-            true => vec![],
-            false => match self.w.sketch(Op::Batch(splits.clone()), false) {
-                Ok(inv2) => {
-                    let mut e = self.w.loop_edges(&parts, &|_, _| false);
-                    // T-4932: join the loop's ends with explicit track end ids and node pairs
-                    if let Ok(inv3) = self.w.sketch(Op::Batch(e.clone()), false) {
-                        let nodes: Vec<u32> = parts.iter().flat_map(|&p| [self.w.net.edge_a[p as usize], self.w.net.edge_b[p as usize]]).collect();
-                        let links = crate::track::loops::loop_link_ops(&self.w.net, &nodes, &parts);
-                        self.w.unsketch(inv3);
-                        for op in links {
-                            match op {
-                                Op::Edge { id, data } => {
-                                    if let Some(slot) = e.iter_mut().find(|o| matches!(o, Op::Edge { id: i, .. } if *i == id)) {
-                                        *slot = Op::Edge { id, data };
-                                    } else {
-                                        e.push(Op::Edge { id, data });
-                                    }
-                                }
-                                other => e.push(other),
-                            }
-                        }
-                    }
-                    self.w.unsketch(inv2);
-                    e
-                }
-                Err(_) => vec![],
-            },
-        };
+        let plans = crate::track::loops::loop_plans(&self.w.net, &want, crate::track::loops::wants_loop);
+        let (splits, edges, fresh) = self.w.loop_edit(&plans, &|_, _| false);
         self.w.unsketch(inv);
         if edges.is_empty() {
             self.release(&fresh.0, &fresh.1);

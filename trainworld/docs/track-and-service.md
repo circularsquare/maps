@@ -869,7 +869,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   A platform lengthened past its loop extends the loop into the adjacent two-way single pieces in the same edit, keeping `loop_run_out` past each end (T-4977, T-6574; charged with the platform on a constructed station, and refused as usual where the single track cannot be extended). The platform
   switch to both tracks on single track lays it too (`set_station_tracks`). A saved station with its loop only drawn (from
   before) has it laid on load at `loop_run_out`, free where the station is built (a blueprint station's second track waits in the blueprint with it;
-  `TrackWorld::lay_old_loops`, after `pin_station_runs` too), its lines keeping their rates. Where a loop cannot be
+  `TrackWorld::lay_old_loops`, after `pin_station_runs` too), its lines keeping their rates. All the pieces of such a
+  station are doubled in one edit (`loop_edit`, the same as the station tool's), so its tracks don't meet in a point at the
+  station. In a save a 0.4 build wrote (T-7350, `Network::legacy_04`), a station where double track becomes two-way single
+  gets the second track on its single side too, and the new tracks bend only past the platform ends, except where the piece
+  ends too soon after the platform for the run-out. Where a loop cannot be
   laid (a cut on a ramp, or a line that ran would break), the station keeps the drawn loop: one platform track both ways,
   the single-track section cut there. An island on standalone single track (`lanes.len() == 1`, no parallel track or diverging Y leg) is refused (`IslandHere`); a single platform is the one-track station below.
   On standalone one-way single track every template places one platform (T-4675). For all track counts and parallel
