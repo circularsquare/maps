@@ -1,5 +1,7 @@
 # T-7380 plan: switching the driving side keeps running lines on built track
 
+**Call made mid-build, 12-21 18:40 and 19:15 (orchestrator, to t7380):** plan change from the code review's finding 1, approved. The re-split (`resplit`, `resplit_routed`, `autofill_in` in runs.rs) searches with the view it is passed (`PathHint::Search`), and the last loop of `flip_right_hand` re-splits a line that ran, on built track first, before routing it. No test of its own: the fault needs a stop only one run can serve plus a quicker blueprint route on one side, on a Settings action few use; the three scenes and held saves cover the loop it sits in.
+
 Written 12-21 by a read-only planner from master's code. Nothing was built, run or measured. Code paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
 
 **At the top**
