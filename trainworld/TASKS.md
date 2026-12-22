@@ -713,6 +713,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Traced on united Korea for T-7404: a train that turns past the platform runs out and back, brakes, and stands at the opposite platform. The router prices only the metres at line speed, about 80 s too little, so a crossover before the platform looks not worth its 20 s.
   - Goal: Such a line gets the crossover before the platform when it is quicker by the clock, about 90 s a round trip
   - Other: notes/T-7404.md. A new term in every route's price: needs a plan and a check on newly drawn lines first.
+- T-7438 [P2] {L:track-rework} {after:T-7435} One length for trains reversing past a switch
+  - Context: The router sizes a train reversing past a switch by the outward trip's stops; the last check, service and drawing use the whole line's. When the shortest platform is at a stop only the return makes, a good route can be refused. By reading, in review of T-7435.
+  - Goal: Router, check, service and drawing read one stored length per line
+  - Other: Five call sites of shunt_m: artifacts/trainworld/review/t7435-T-7435-code-written-20261222071355717492-neon.md answer 4. Failing test first.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
