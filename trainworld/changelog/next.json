@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c995",
+      "text": "Opening a v0.4 save now lists every line that stopped running.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7455",
+      "by": "t7455",
+      "at": "2026-12-22T18:46:02Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c994",
       "text": "fixed money train, string of pearls and yacht achievements being awarded from a brief profit spike while trips were calculating",
       "edited": null,

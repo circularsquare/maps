@@ -516,7 +516,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7433-plan.md, landing 2
-- T-7437 [P1] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back (taking, 2026-12-22, agent t7437c)
+- T-7437 [P1] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back
   - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Counted against today's drawing: 1,349-1,532 in New York became 11-16 at zooms 13.4 to 15, and 380 became 194 at 16.5. Worst: Vernon Blvd and Forest Hills.
   - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
   - Other: Plan: notes/T-7437-plan.md. notes/T-7437-compare.md (list and pictures). Stopped build: tree t7437; its idea: notes/T-7437-design2.md
@@ -704,10 +704,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
   - Other: Plan: notes/T-7447-plan.md
-- T-7455 [P1] {L:track-rework} Every line that stops while loading is listed
-  - Context: Probed 12-22: five lines in 0.4 saves can't run under today's rules, and two of them stop without the player being told, because the check for lines that ran misses routes that skipped stops. The save's money record shows which lines took fares. Trying other crossovers wouldn't help any of the five.
-  - Goal: A line that took fares in the save and doesn't run after loading is always in the list the player sees
-  - Other: Plan: notes/T-7455-plan.md. Causes: notes/T-7455.md
 - T-7460 [P2] {L:track-rework} {after:T-7436} A line turning at a track end gets a crossover
   - Context: Probed in T-7455: a line whose route turns back mid-line at a bare track end finds no way back, because the search offers crossovers only at stops and line ends. The track rules already allow both. One line in a public 0.4 save stops for it.
   - Goal: Such a line gets its crossover and runs, new or loaded
@@ -779,7 +775,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7464 [P2] {L:code-health} Profit figures count port upkeep
+- T-7464 [P2] {L:code-health} Profit figures count port upkeep (taking, 2026-12-22, agent t7464)
   - Context: Code health 12-22, findings 1, 2, 4 and 10. The edit note's profit and the profit sent to the leaderboard leave out port upkeep, so they are too high. A pasted clip that can't be read gets the wrong message. Six edit messages nothing sends, and a few small copies, go.
   - Goal: Profit shown and sent matches what the game charges, and a bad clip says so
   - Other: Plan: notes/T-7464-plan.md. About 80 min, Opus
