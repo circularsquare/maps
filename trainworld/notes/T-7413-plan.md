@@ -4,3 +4,5 @@
 
 **Call made mid-build, 12-22 04:53 (orchestrator, answering t7413's question 2):** Fine at this size, stationLife.ts included, as long as an ordinary line's faces and sounds stay exactly as before. Finish with the game run and report. Question: "T-7413 size check, since you set about 100 added lines: the diff is 121 added, 62 removed over 12 files. 31 of the added are the test you asked for, 11 are runCarry moved word for word from TrainStops.tsx to game/lineRuns.ts (so boarding.ts, the hover and the station faces can use the one copy), 3 are docs; that leaves about 76 new app lines against about 40 removed. No rider count, money or stored value touched. The code is written, typecheck and the test pass, and I do not expect it to grow. One file beyond the ones named earlier: map/stationLife.ts, which popped faces and sounds for every r"
 
+**Call made mid-build, 12-22 05:06 (orchestrator, to t7413):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t7413-T-7413-code-written-20261222050136773046-neon.md). Finish the tests, notes and changelog.
+
