@@ -174,7 +174,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7414 [P1] {L:edit-speed} {goal:P1} Beta 0.5.0.6 with the lag and money fixes
+- T-7414 [P1] {L:edit-speed} {goal:P1} Beta 0.5.0.6 with the lag and money fixes (taking, 2026-12-22, agent t7414-source)
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
@@ -505,15 +505,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7372 [P1] {L:track-drawing} {after:T-7398} {goal:L3} Redraw 2b, trains, clicks and arrows follow it
-  - Context: Landing 2b: trains, picking, hover, one-way marks, culling and edits shown ahead. Astra, about 120 min.
-  - Goal: A train, a click and an arrow at one spot are on the line as drawn
-  - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
+- T-7372 [P1] {L:track-drawing} {after:T-7421} {goal:L3} Redraw 2b, trains follow it
+  - Context: Landing A of its plan: trains, which trains are drawn, and the camera following one. About 75 min.
+  - Goal: A train is on its line as drawn, and clicking or following it finds it there
+  - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7373 [P1] {L:track-drawing} {after:T-7399} {goal:L3} Redraw 3, the game draws from the new places
   - Context: Landing 3: the clock worker calls the layout in slices, and edits patch it. Pictures of the five places from the real game. Astra, about 130 min.
   - Goal: With the switch on, New York and Warsaw draw the new way in the real game
   - Other: Plan: notes/T-7373-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7374 [P1] {L:track-drawing} {after:T-7373 and T-7372} {goal:L3} Redraw 4, Traffic view from the same places
+- T-7374 [P1] {L:track-drawing} {after:T-7373 and T-7425} {goal:L3} Redraw 4, Traffic view from the same places
   - Context: Landing 4. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Astra, about 140 min.
   - Goal: Traffic lines follow the same bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -537,6 +537,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-7398, whose plan has the text at its end: widths read from the stored places, the other pictures, and the full timing against today's drawing on New York and Asia. Opus, about 110 min. Needs its own plan.
   - Goal: No two lines overlap where there is room to draw them thinner, and the whole layout takes no longer than the drawing players have now
   - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7398-plan.md
+- T-7425 [P1] {L:track-drawing} {after:T-7372} {goal:L3} Redraw 2b2, clicks, arrows and edits follow it
+  - Context: Second landing of T-7372's plan: line clicks and hover, one-way arrows, which lines are drawn at the screen's edge, and lines shown ahead of an edit read the stored line places. Behind the switch that is off.
+  - Goal: A click and an arrow at one spot are on the line as drawn, and no line vanishes at the screen's edge
+  - Other: Plan: notes/T-7372-plan.md, landing B.
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
