@@ -228,6 +228,48 @@ impl Capacity {
         ix.most.clone()
     }
 
+    /// Per line and level, its fullest limiting resource: (utilisation, resource), or (0, MAX).
+    pub fn bottlenecks(&self, lines: usize) -> Vec<[(f64, u32); SLOTS]> {
+        self.bottlenecks_of(lines, &(0..lines as u32).collect::<Vec<_>>())
+    }
+
+    /// `bottlenecks` of the lines `want`; every other line reads (0, MAX).
+    pub fn bottlenecks_of(&self, lines: usize, want: &[u32]) -> Vec<[(f64, u32); SLOTS]> {
+        let asked = line_flags(lines, want);
+        self.read_lines(want, |rs| {
+            let mut out = vec![[(0.0, u32::MAX); SLOTS]; lines];
+            for r in rs.iter().map(|&r| r as usize).filter(|&r| self.limits(r)) {
+                for u in self.users_of(r).iter().filter(|u| asked[u.line as usize] && self.caps(r, u)) {
+                    let b = &mut out[u.line as usize];
+                    for lev in (0..SLOTS).filter(|&s| self.worked[s]) {
+                        if self.rho[r][lev] > b[lev].0 {
+                            b[lev] = (self.rho[r][lev], r as u32);
+                        }
+                    }
+                }
+            }
+            out
+        })
+    }
+
+    /// `line_limits_lone` of the lines `want`; every other line reads (infinity, MAX).
+    pub fn line_limits_of(&self, net: &Network, lone: bool, want: &[u32]) -> Vec<[(f64, u32); SLOTS]> {
+        let asked = line_flags(net.line_count(), want);
+        let mut out = vec![[(f64::INFINITY, u32::MAX); SLOTS]; asked.len()];
+        self.each_limit_of(net, lone, want, |l, lev, most, r| {
+            let b = &mut out[l as usize][lev];
+            if asked[l as usize] && most < b.0 {
+                *b = (most, r as u32);
+            }
+        });
+        #[cfg(test)]
+        {
+            let whole = self.line_limits_lone(net, lone);
+            assert!(want.iter().all(|&l| out[l as usize] == whole[l as usize]), "the limits of some lines differ from the whole pass");
+        }
+        out
+    }
+
     /// `each_limit` over the resources of the lines `want` only (`at` gets every line of those resources).
     pub(super) fn each_limit_of(&self, net: &Network, lone: bool, want: &[u32], mut at: impl FnMut(u32, usize, f64, usize)) {
         self.ensure_index(net.line_count());

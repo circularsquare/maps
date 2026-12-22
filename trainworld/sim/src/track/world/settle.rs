@@ -274,25 +274,15 @@ impl TrackWorld {
     pub(super) fn sharing_closure(&self, seeds: &[u32]) -> Vec<bool> {
         let n = self.net.line_count();
         let mut hit = vec![false; n];
-        for &l in seeds {
-            if (l as usize) < n { hit[l as usize] = true; }
-        }
+        let mut new = |l: u32| hit.get_mut(l as usize).is_some_and(|x| !std::mem::replace(x, true));
         let cap = &self.svc.cap;
-        loop {
-            let mut grew = false;
-            for r in 0..cap.res.len() {
-                let us = cap.users_of(r);
-                if us.iter().any(|u| (u.line as usize) < n && hit[u.line as usize]) {
-                    for u in us {
-                        if (u.line as usize) < n && !hit[u.line as usize] {
-                            hit[u.line as usize] = true;
-                            grew = true;
-                        }
-                    }
-                }
-            }
-            if !grew { break; }
+        let mut last: Vec<u32> = seeds.iter().copied().filter(|&l| new(l)).collect();
+        while !last.is_empty() {
+            let near = cap.resources_of_lines(last.into_iter(), false);
+            last = near.into_iter().flat_map(|r| cap.users_of(r as usize)).map(|u| u.line).filter(|&l| new(l)).collect();
         }
+        #[cfg(test)]
+        assert!((0..cap.res.len()).all(|r| cap.users_of(r).windows(2).all(|u| hit[u[0].line as usize] == hit[u[1].line as usize])), "a line outside the closure shares a resource with one inside");
         hit
     }
 
@@ -616,7 +606,8 @@ impl TrackWorld {
         let lines: Vec<usize> = (0..near.len()).filter(|&l| near[l] && ids.binary_search(&(l as u32)).is_err() && self.capped_line(l)).collect();
         if lines.is_empty() { return vec![]; }
         let most = self.svc.cap.line_limits(&self.net);
-        let paired = lines.iter().any(|&l| self.lone_level(l)).then(|| self.svc.cap.line_limits_lone(&self.net, false));
+        let lone: Vec<u32> = lines.iter().filter(|&&l| self.lone_level(l)).map(|&l| l as u32).collect();
+        let paired = (!lone.is_empty()).then(|| self.svc.cap.line_limits_of(&self.net, false, &lone));
         lines.into_iter().map(|l| {
             let tight = paired.as_ref().filter(|_| self.lone_level(l)).unwrap_or(&most);
             (l as u32, self.count_caps(l, &self.net.row_slots(l), &most[l], &tight[l]))
@@ -642,10 +633,10 @@ impl TrackWorld {
     /// that come down are taken (a count that keeps rising round after round is on shared track that
     /// fills up).
     fn auto_counts(&mut self, last: bool) -> bool {
-        let lines: Vec<usize> = (0..self.net.line_count()).filter(|&l| self.net.auto_of(l).is_some() && self.settled_line(l) && self.in_scope(l)).collect();
+        let lines: Vec<u32> = (0..self.net.line_count()).filter(|&l| self.net.auto_of(l).is_some() && self.settled_line(l) && self.in_scope(l)).map(|l| l as u32).collect();
         let mut moved = false;
-        let timed = super::overtake::passing_timed(&self.net, &self.svc.cap);
-        for l in lines {
+        let timed = super::overtake::passing_timed(&self.net, &self.svc.cap, &lines);
+        for l in lines.into_iter().map(|l| l as usize) {
             let (Some(auto), Some(old)) = (self.net.auto_of(l), self.net.trains_of(l)) else { continue };
             // T-752: a switch to headways keeps the trains the line has; T-849: a level with none
             // takes its headway's count, or a new line switched straight to headways never runs,
@@ -676,10 +667,10 @@ impl TrackWorld {
     /// so shorter headways below the limit never give fewer trains (T-7137). Over-full track (other
     /// lines' rates past its capacity) keeps them, held out of service (T-752).
     fn trim_auto(&mut self) -> bool {
-        let lines: Vec<usize> = (0..self.net.line_count()).filter(|&l| self.net.line_auto[l].is_some() && self.settled_line(l) && self.in_scope(l)).collect();
+        let lines: Vec<u32> = (0..self.net.line_count()).filter(|&l| self.net.line_auto[l].is_some() && self.settled_line(l) && self.in_scope(l)).map(|l| l as u32).collect();
         let mut trimmed = false;
-        let worst = self.svc.cap.bottlenecks(self.net.line_count());
-        for l in lines {
+        let worst = self.svc.cap.bottlenecks_of(self.net.line_count(), &lines);
+        for l in lines.into_iter().map(|l| l as usize) {
             let Some(mut counts) = self.net.trains_of(l) else { continue };
             let empty = match self.switching { Some((s, e)) if s == l as u32 => e, Some(_) | None => [true; 5] };
             let trip = self.drawn_trip(l);
@@ -1029,7 +1020,7 @@ impl TrackWorld {
             keep.iter_mut().for_each(|k| *k = [false; SLOTS]);
             #[cfg(test)]
             let mut tr = crate::track::scans::start();
-            let worst = self.svc.cap.bottlenecks(self.net.line_count());
+            let worst = self.svc.cap.bottlenecks_of(self.net.line_count(), &ids);
             #[cfg(test)]
             crate::track::scans::lap(&mut tr, "sc.bottlenecks");
             // The probe must use the fullness before any rates move.
@@ -1213,20 +1204,13 @@ impl TrackWorld {
     /// T-4239: per line of `who` (indices in `ids`), the others sharing a resource with it, sorted.
     fn sharing_mates(&self, ids: &[u32], who: &[usize]) -> Vec<Vec<usize>> {
         let cap = &self.svc.cap;
-        let mut mates: Vec<Vec<usize>> = vec![vec![]; who.len()];
-        for r in 0..cap.res.len() {
-            let us = cap.users_of(r);
-            for (q, &j) in who.iter().enumerate() {
-                if us.iter().any(|u| u.line == ids[j]) {
-                    mates[q].extend(us.iter().filter_map(|u| ids.binary_search(&u.line).ok()).filter(|&k| k != j));
-                }
-            }
-        }
-        for m in &mut mates {
+        who.iter().map(|&j| {
+            let near = cap.resources_of_lines(std::iter::once(ids[j]), false);
+            let mut m: Vec<usize> = near.into_iter().flat_map(|r| cap.users_of(r as usize)).filter_map(|u| ids.binary_search(&u.line).ok()).filter(|&k| k != j).collect();
             m.sort_unstable();
             m.dedup();
-        }
-        mates
+            m
+        }).collect()
     }
 
     /// T-3655: a line the edit gave other trains or another headway (`seeds`) on full track takes
@@ -1255,7 +1239,7 @@ impl TrackWorld {
         let mut under: Vec<[Option<f64>; SLOTS]> = vec![[None; SLOTS]; n];
         let mut turned = vec![[0u8; SLOTS]; n];
         for pass in 0..=RESHARE_PASSES {
-            let worst = self.svc.cap.bottlenecks(n);
+            let worst = self.svc.cap.bottlenecks_of(n, ids);
             // as `settle_counts` keeps it (T-1283)
             let kept = |w: &TrackWorld, i: usize, lev: usize, trip: f64| w.net.settle_kept.contains(&(i as u32, lev, w.net.line_tph[i][lev].to_bits(), trip.to_bits(), w.net.kept_key(i, lev)));
             let mut new = vec![[false; SLOTS]; n];
@@ -1283,9 +1267,10 @@ impl TrackWorld {
             // the lines on full track with the new ones or the group join them, and those on full
             // track with them in turn
             let cap = &self.svc.cap;
-            loop {
+            let mut joined: Vec<u32> = (0..n).filter(|&i| new[i].contains(&true) || group[i].contains(&true)).map(|i| i as u32).collect();
+            while !joined.is_empty() {
                 let mut more = vec![];
-                for r in (0..cap.res.len()).filter(|&r| cap.limits(r)) {
+                for r in cap.resources_of_lines(joined.into_iter(), false).into_iter().map(|r| r as usize).filter(|&r| cap.limits(r)) {
                     let us = cap.users_of(r);
                     for lev in self.net.slots().filter(|&lev| cap.rho[r][lev] >= FULL_RHO) {
                         if !us.iter().any(|u| cap.caps(r, u) && (u.line as usize) < n && (new[u.line as usize][lev] || group[u.line as usize][lev])) { continue; }
@@ -1298,7 +1283,7 @@ impl TrackWorld {
                         }
                     }
                 }
-                if more.is_empty() { break; }
+                joined = more.iter().map(|m| m.0 as u32).collect();
                 for (i, lev) in more { new[i][lev] = true; }
             }
             if !new.iter().flatten().any(|&x| x) {
@@ -1370,7 +1355,7 @@ impl TrackWorld {
         // (a few times: a round trip can still grow a little as others' rates fall, through the
         // order they meet in)
         for _ in 0..RESHARE_LOWER {
-            let worst = self.svc.cap.bottlenecks(n);
+            let worst = self.svc.cap.bottlenecks_of(n, ids);
             let was = self.net.line_tph.clone();
             let mut lowered = false;
             for &id in ids {
@@ -1390,7 +1375,7 @@ impl TrackWorld {
             SETTLE_UPDATES.with(|c| c.set(c.get() + 1));
             affected.extend(d.recomputed);
         }
-        let worst = self.svc.cap.bottlenecks(n);
+        let worst = self.svc.cap.bottlenecks_of(n, ids);
         for &id in ids {
             let i = id as usize;
             for lev in self.net.slots() {

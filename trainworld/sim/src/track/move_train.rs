@@ -103,7 +103,7 @@ impl TrackWorld {
     pub(super) fn line_occ(&self, l: u32, run: u8) -> f64 {
         let cap = &self.svc.cap;
         // (a following loss's users hold no place: the owner's `occ` is where its stretch ends)
-        (0..cap.res.len()).filter(|&r| !cap.is_follow(r)).flat_map(|r| cap.users_of(r)).filter(|u| u.line == l && u.run == run).map(|u| u.occ).fold(0.0, f64::max)
+        cap.resources_of_lines(std::iter::once(l), false).into_iter().map(|r| r as usize).filter(|&r| !cap.is_follow(r)).flat_map(|r| cap.users_of(r)).filter(|u| u.line == l && u.run == run).map(|u| u.occ).fold(0.0, f64::max)
     }
 
     /// Where the train of line `line` leaving at `dep` (its pattern's time, `Trip::dep`) running `run` may be moved to, and

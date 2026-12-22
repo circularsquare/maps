@@ -1654,15 +1654,11 @@ impl TrackWorld {
         let mut was_sharing = prev.as_ref().map_or(vec![], |p| p.was_sharing.clone());
         let mut was_end_k = prev.as_ref().map_or(vec![], |p| p.was_end_k.clone());
         let fresh: Vec<u32> = changed.iter().copied().filter(|l| prev.as_ref().map_or(true, |p| p.changed.binary_search(l).is_err())).collect();
-        if !fresh.is_empty() {
-            for r in 0..self.svc.cap.res.len() {
-                let us = self.svc.cap.users_of(r);
-                if us.iter().any(|u| fresh.binary_search(&u.line).is_ok()) {
-                    was_sharing.extend(us.iter().map(|u| u.line));
-                    if self.svc.cap.wait_point(r).is_some() || self.svc.cap.wire_kind(r) == 12 {
-                        was_end_k.extend(us.iter().map(|u| u.line));
-                    }
-                }
+        for r in self.svc.cap.resources_of_lines(fresh.iter().copied(), false).into_iter().map(|r| r as usize) {
+            let us = self.svc.cap.users_of(r);
+            was_sharing.extend(us.iter().map(|u| u.line));
+            if self.svc.cap.wait_point(r).is_some() || self.svc.cap.wire_kind(r) == 12 {
+                was_end_k.extend(us.iter().map(|u| u.line));
             }
         }
         let settles = cap_dirty || !lines.is_empty() || !schedules.is_empty();

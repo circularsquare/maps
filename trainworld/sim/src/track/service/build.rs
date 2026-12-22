@@ -1124,8 +1124,8 @@ impl Service {
     /// its delay to the run, so each run's duration moves by the change in its holds' delays; the
     /// profiles, most of a settle's cost, are not worked out.
     pub fn probe_trips(&self, net: &Network, lines: &[u32]) -> Vec<[f64; SLOTS]> {
-        let (delay, affected) = self.cap.probe(net, &self.lines, lines);
-        let holds = capacity::holds_with(&self.cap, &delay, &self.lines, Some(&affected));
+        let (moved, affected) = self.cap.probe(net, &self.lines, lines);
+        let holds = capacity::holds_with(&self.cap, &moved, &self.lines, Some(&affected));
         let total = |h: &[Hold], stops: &[f64]| h.iter().filter(|h| h.delay >= HOLD_MIN_S).map(|h| h.delay).sum::<f64>() + stops.iter().sum::<f64>();
         lines.iter().map(|&l| {
             let ls = &self.lines[l as usize];

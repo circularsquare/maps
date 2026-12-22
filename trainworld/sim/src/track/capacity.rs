@@ -201,22 +201,6 @@ impl Capacity {
         n
     }
 
-    /// Per line and level, its fullest limiting resource: (utilisation, resource), or (0, MAX).
-    pub fn bottlenecks(&self, lines: usize) -> Vec<[(f64, u32); SLOTS]> {
-        let mut out = vec![[(0.0, u32::MAX); SLOTS]; lines];
-        for r in (0..self.res.len()).filter(|&r| self.limits(r)) {
-            for u in self.users_of(r).iter().filter(|u| self.caps(r, u)) {
-                let b = &mut out[u.line as usize];
-                for lev in (0..SLOTS).filter(|&s| self.worked[s]) {
-                    if self.rho[r][lev] > b[lev].0 {
-                        b[lev] = (self.rho[r][lev], r as u32);
-                    }
-                }
-            }
-        }
-        out
-    }
-
     /// T-679: per line and level, the most trains an hour it can run with every other line's rate
     /// as it stands, and the limiting resource that sets it: (trains an hour, resource), or
     /// (infinity, MAX) where nothing limits it. `fill` cuts a line at the same rate.
@@ -879,6 +863,11 @@ fn inv_smooth_unit(target: f64) -> f64 {
 /// Adjacent non-scissors crossovers return nothing; networks without `Join::Link` singles return
 /// immediately after an O(edges) scan.
 pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
+    crossover_diamonds_on(net, &|_| true)
+}
+
+/// `crossover_diamonds` with either crossed piece one `hot` accepts: no other pair is looked at.
+fn crossover_diamonds_on(net: &Network, hot: &dyn Fn(u32) -> bool) -> Vec<CrossoverDiamond> {
     struct Xover {
         e: u32,
         track: TrackId,
@@ -921,7 +910,7 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
         if hi - lo <= 1.0 {
             continue;
         }
-        for (idx, h) in c.spans.iter().enumerate() {
+        for (idx, h) in c.spans.iter().enumerate().filter(|(_, h)| hot(c.e) || hot(h.piece)) {
             let recs = &net.edge_recs[h.piece as usize];
             for t in net.piece_tracks(h.piece) {
                 let Some(slot) = recs.slot_of(net.track(t).key) else { continue };
@@ -946,9 +935,12 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
     }
 
     // 2. Scissors crossings between pairs of crossovers sharing at least one host piece window
-    for i in 0..xovers.len() {
-        let c1 = &xovers[i];
-        for c2 in &xovers[i + 1..] {
+    let all: Vec<usize> = (0..xovers.len()).collect();
+    let hots: Vec<usize> = all.iter().copied().filter(|&i| hot(xovers[i].e)).collect();
+    for (i, c1) in xovers.iter().enumerate() {
+        // a cold one pairs with the hot ones after it alone
+        let with = if hot(c1.e) { &all } else { &hots };
+        for c2 in with[with.partition_point(|&j| j <= i)..].iter().map(|&j| &xovers[j]) {
             let Some((h1, h2)) = c1.spans.iter().find_map(|h1| {
                 c2.spans.iter().find(|h2| h2.piece == h1.piece && h1.lo < h2.hi && h2.lo < h1.hi).map(|h2| (h1, h2))
             }) else { continue };
@@ -1040,20 +1032,12 @@ fn append_diamond_crossings_where(net: &Network, lines: &LineSvcs, active: bool,
     }
 }
 
-/// T-5121 (Stage 4): per-track flat-crossing resources for crossover diamonds (`sel` accepts),
+/// T-5121 (Stage 4): per-track flat-crossing resources for crossover diamonds,
 /// loading only the crossed track(s) and never uncrossed tracks of the host bundle.
-fn build_crossover_diamonds(
-    net: &Network,
-    lines: &LineSvcs,
-    diamonds: &[CrossoverDiamond],
-    cand: &[u32],
-    sel: &dyn Fn(&CrossoverDiamond) -> bool,
-    cap: &mut Capacity,
-) {
+fn build_crossover_diamonds(net: &Network, lines: &LineSvcs, diamonds: &[CrossoverDiamond], cand: &[u32], cap: &mut Capacity) {
     let on_edge = piece_users(net, lines, cand);
     let mut users = vec![];
     for d in diamonds {
-        if !sel(d) { continue; }
         for (own, s_own, t_own, other, s_other, t_other) in [
             (d.e1, d.s1, d.track1.0, d.e2, d.s2, d.track2.0),
             (d.e2, d.s2, d.track2.0, d.e1, d.s1, d.track1.0),
@@ -1553,13 +1537,14 @@ impl Capacity {
     /// slower one's trains the faster one's reach their shared track (s): just ahead of a slower
     /// one (`follow_best`), or with passing stations their overtake plan's offset, with the plan's
     /// outcome (what every offset costs, T-3929) and where its stretch starts in each run (m:
-    /// slower, faster), where the offset is had. Only pairs with a line `want` takes (T-4281: a
-    /// plan's outcome is worked out at the rates now, and an edit's weekend placement swaps the
+    /// slower, faster), where the offset is had. Only pairs with a line of `lines`, ascending (T-4281:
+    /// a plan's outcome is worked out at the rates now, and an edit's weekend placement swaps the
     /// weekends' in, so every plan in the game was worked out again for the few it kept).
     #[allow(clippy::type_complexity)]
-    pub fn follow_targets(&self, net: &Network, lev: usize, want: impl Fn(u32) -> bool) -> Vec<((u32, u8), (u32, u8), f64, Option<(Arc<overtake::Outcome>, [f64; 2])>)> {
+    pub fn follow_targets(&self, net: &Network, lev: usize, lines: &[u32]) -> Vec<((u32, u8), (u32, u8), f64, Option<(Arc<overtake::Outcome>, [f64; 2])>)> {
+        let want = |l: u32| lines.binary_search(&l).is_ok();
         let mut out = vec![];
-        for r in (0..self.res.len()).filter(|&r| matches!(self.tag[r], Tag::Follow { .. })) {
+        for r in self.resources_of_lines(lines.iter().copied(), false).into_iter().map(|r| r as usize).filter(|&r| self.is_follow(r)) {
             let us = self.users_of(r);
             let Some(f) = us.iter().find(|u| u.owner) else { continue };
             let mut plan = self.plans[r].iter();
@@ -1612,7 +1597,7 @@ pub fn build(net: &Network, lines: &LineSvcs) -> Capacity {
     build_crossings(net, lines, &all, &|_| true, &mut cap);
     let diamonds = crossover_diamonds(net);
     if !diamonds.is_empty() {
-        build_crossover_diamonds(net, lines, &diamonds, &all, &|_| true, &mut cap);
+        build_crossover_diamonds(net, lines, &diamonds, &all, &mut cap);
     }
     build_follow(net, lines, &all, &mut cap);
     cap
@@ -1865,11 +1850,12 @@ impl Capacity {
         let sel = |x: &Crossing| flag(&he, x.e1) || flag(&he, x.e2);
         let c = cand(self, &mut net.crossings.iter().filter(|x| matches!(x.kind, CrossKind::Flat(_)) && sel(x)).flat_map(|x| [x.e1, x.e2]));
         build_crossings(net, lines, &c, &sel, self);
-        let diamonds = crossover_diamonds(net);
+        let diamonds = crossover_diamonds_on(net, &|e| flag(&he, e));
+        #[cfg(test)]
+        assert!(diamonds == crossover_diamonds(net).into_iter().filter(|d| flag(&he, d.e1) || flag(&he, d.e2)).collect::<Vec<_>>(), "the crossover diamonds near an edit differ from the whole pass");
         if !diamonds.is_empty() {
-            let dsel = |d: &CrossoverDiamond| flag(&he, d.e1) || flag(&he, d.e2);
-            let c = cand(self, &mut diamonds.iter().filter(|d| dsel(d)).flat_map(|d| [d.e1, d.e2]));
-            build_crossover_diamonds(net, lines, &diamonds, &c, &dsel, self);
+            let c = cand(self, &mut diamonds.iter().flat_map(|d| [d.e1, d.e2]));
+            build_crossover_diamonds(net, lines, &diamonds, &c, self);
         }
         let owners: Vec<u32> = (0..lines.len() as u32).filter(|&l| follow[l as usize]).collect();
         build_follow(net, lines, &owners, self);
@@ -1945,38 +1931,28 @@ impl Capacity {
 
     /// T-3542: what `update` with no track touched and `rescheduled` lines' rates moved would leave,
     /// leaving the capacity as it is (an edit's settle probes with it each round, `Service::probe_trips`,
-    /// where a clone of the whole capacity cost about half a millisecond a round in London): every
-    /// resource's delays as they would be, and per line whether it owns one that moved. A following
-    /// loss or a wait of a line no longer running, which `update` drops, has no delay.
-    pub fn probe(&self, net: &Network, lines: &LineSvcs, rescheduled: &[u32]) -> (Vec<[f64; SLOTS]>, Vec<bool>) {
+    /// where a clone of the whole capacity cost about half a millisecond a round in London): the
+    /// resources whose delays would move, in order, with those delays, and per line whether it owns one.
+    pub fn probe(&self, net: &Network, lines: &LineSvcs, rescheduled: &[u32]) -> (Vec<(u32, [f64; SLOTS])>, Vec<bool>) {
         let mut affected = vec![false; lines.len()];
-        let mut delay = self.delay.clone();
-        let mut rs = vec![false; lines.len()];
-        for &l in rescheduled {
-            if let Some(x) = rs.get_mut(l as usize) {
-                *x = true;
-            }
-        }
+        let mut moved = vec![];
         let mut streams = vec![];
-        for r in 0..self.res.len() {
-            let dead = matches!(self.tag[r], Tag::Follow { line } | Tag::Wait { line, .. } if !lines.get(line as usize).is_some_and(|l| l.running));
-            let new = if dead {
-                [0.0; SLOTS]
-            } else if !rescheduled.is_empty() && self.users_of(r).iter().any(|u| rs[u.line as usize]) {
-                solve_one(self.users_of(r), net, &mut streams, self.tag[r], self.res[r].kind, &self.plans[r]).1
-            } else {
-                continue;
-            };
-            if dead || new != delay[r] {
-                delay[r] = new;
-                for u in self.users_of(r) {
-                    if u.owner {
-                        affected[u.line as usize] = true;
-                    }
-                }
+        let near = self.resources_of_lines(rescheduled.iter().copied(), false);
+        #[cfg(test)]
+        {
+            let on = line_flags(lines.len(), rescheduled);
+            let gone = |r: usize| matches!(self.tag[r], Tag::Follow { line } | Tag::Wait { line, .. } if !lines.get(line as usize).is_some_and(|l| l.running));
+            assert!(near == (0..self.res.len()).filter(|&r| gone(r) || self.users_of(r).iter().any(|u| on[u.line as usize])).map(|r| r as u32).collect::<Vec<_>>(), "a probe reads other resources than the whole pass");
+        }
+        for r in near {
+            let i = r as usize;
+            let new = solve_one(self.users_of(i), net, &mut streams, self.tag[i], self.res[i].kind, &self.plans[i]).1;
+            if new != self.delay[i] {
+                moved.push((r, new));
+                self.users_of(i).iter().filter(|u| u.owner).for_each(|u| affected[u.line as usize] = true);
             }
         }
-        (delay, affected)
+        (moved, affected)
     }
 
     /// Drop dead users and keys once they are more than half of their vectors.
@@ -2037,11 +2013,12 @@ pub fn holds(cap: &Capacity, lines: &LineSvcs) -> Vec<LineHolds> {
 }
 
 pub fn holds_for(cap: &Capacity, lines: &LineSvcs, want: Option<&[bool]>) -> Vec<LineHolds> {
-    holds_with(cap, &cap.delay, lines, want)
+    holds_with(cap, &[], lines, want)
 }
 
-/// `holds_for` with each resource's delays from `delay` in place of the capacity's own (`probe`).
-pub fn holds_with(cap: &Capacity, delay: &[[f64; SLOTS]], lines: &LineSvcs, want: Option<&[bool]>) -> Vec<LineHolds> {
+/// `holds_for` with the delays `probe` gave for the resources `moved` in place of the capacity's own.
+pub fn holds_with(cap: &Capacity, moved: &[(u32, [f64; SLOTS])], lines: &LineSvcs, want: Option<&[bool]>) -> Vec<LineHolds> {
+    let delay_of = |r: usize| moved.binary_search_by_key(&(r as u32), |m| m.0).map_or(&cap.delay[r], |k| &moved[k].1);
     let wanted = |l: usize| want.map_or(true, |w| w.get(l).copied().unwrap_or(false));
     let mut out: Vec<LineHolds> = lines.iter().enumerate().map(|(l, ls)| {
         std::array::from_fn(|r| std::array::from_fn(|s| (vec![], if wanted(l) && cap.worked[s] { vec![0.0; ls.runs[r].stop_s.len()] } else { vec![] })))
@@ -2050,20 +2027,21 @@ pub fn holds_with(cap: &Capacity, delay: &[[f64; SLOTS]], lines: &LineSvcs, want
     let some: Option<Vec<u32>> = want.map(|w| cap.resources_of_lines((0..w.len() as u32).filter(|&l| w[l as usize]), true));
     let mut td: Vec<(u32, u8, u32, usize, f64, f64)> = vec![]; // (line, run, node, lev, at, delay) deduplicated across platform sets
     for r in some.unwrap_or_else(|| (0..cap.res.len() as u32).collect()).into_iter().map(|r| r as usize) {
+        let delay = delay_of(r);
         if let Tag::Follow { line } = cap.tag[r] {
             // T-2018: the loss as slower running over the whole stretch, never a stand between stops
             if !wanted(line as usize) { continue; }
             for u in cap.users_of(r).iter().filter(|u| u.owner) {
-                for lev in (0..SLOTS).filter(|&s| cap.worked[s] && delay[r][s] > 0.0) {
-                    out[u.line as usize][u.run as usize][lev].0.push(Hold { s: u.at, delay: delay[r][lev], span: (u.occ - u.at).max(0.0) });
+                for lev in (0..SLOTS).filter(|&s| cap.worked[s] && delay[s] > 0.0) {
+                    out[u.line as usize][u.run as usize][lev].0.push(Hold { s: u.at, delay: delay[lev], span: (u.occ - u.at).max(0.0) });
                 }
             }
             continue;
         }
         let is_term = cap.res[r].kind == ResKind::Terminus;
         for u in cap.users_of(r).iter().filter(|u| u.owner && wanted(u.line as usize)) {
-            for lev in (0..SLOTS).filter(|&s| cap.worked[s] && delay[r][s] > 0.0) {
-                let d = delay[r][lev];
+            for lev in (0..SLOTS).filter(|&s| cap.worked[s] && delay[s] > 0.0) {
+                let d = delay[lev];
                 if is_term {
                     td.push((u.line, u.run, cap.res[r].node, lev, u.at, d));
                 } else if u.stop >= 0 {
@@ -2087,6 +2065,7 @@ pub fn holds_with(cap: &Capacity, delay: &[[f64; SLOTS]], lines: &LineSvcs, want
 mod fill;
 mod limits;
 mod places;
+pub(crate) use places::line_flags;
 #[cfg(test)]
 pub(crate) use places::update_is_whole;
 

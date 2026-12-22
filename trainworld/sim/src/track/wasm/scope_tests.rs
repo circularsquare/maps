@@ -435,6 +435,31 @@ fn t7237b_owed_work_reads_only_changed_lines() {
     assert_eq!(del1, del2, "line delete before-reading grew with save size: 1 copy={del1}, 2 copies={del2}");
 }
 
+/// T-7313 (landing 2): on `copied_city`, the capacity questions of one stop click (`Capacity::resources_of_lines`) read
+/// the same number of list entries (repeats included) at 1 and 2 copies. What they answer is held to the whole pass in `Capacity::read_lines`.
+#[test]
+fn t7313_capacity_reads_follow_the_edit() {
+    use crate::track::wasm::test_util::copied_city;
+
+    let read = |copies: usize| -> u64 {
+        let mut a = copied_city(copies);
+        a.set_cash(1e9);
+        a.set_now(10.0 * 3600.0);
+        let l = (0..a.w.net.line_count() as u32)
+            .find(|&l| a.w.net.line_ok(l) && a.w.svc.lines[l as usize].running && !a.w.svc.lines[l as usize].is_bus() && a.w.net.line_stops(l).len() >= 3)
+            .expect("running rail line with >= 3 stops in copy 0");
+        let stop = a.w.net.line_stops(l)[1];
+        let _ = crate::track::scans::take_steps();
+        assert_eq!(a.toggle_stop(l, stop), 0, "{}", a.issues());
+        assert!(a.owes(), "stop click uses the owed path");
+        a.settle_owed();
+        crate::track::scans::take_steps().iter().filter(|s| s.name == "cap.read").map(|s| s.count).sum()
+    };
+    let (one, two) = (read(1), read(2));
+    assert!(one > 0, "the stop click asked the capacity nothing");
+    assert_eq!(one, two, "resources read by a stop click grew with the save");
+}
+
 /// T-7316 finding 1: deleting the only 5-row line collapses `period_slot` / `slot_list` / `line_mix`
 /// and runs `reslot` -> `seed_slots`; `RunSnap` must exchange those slot tables and weekend holds
 /// when reading old trains so the surviving line's trains, eras, and save match the whole-path twin.

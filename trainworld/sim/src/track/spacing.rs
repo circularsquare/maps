@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use super::capacity::ResKind;
+use super::capacity::{line_flags, ResKind};
 use super::net::{path_edge, Network};
 use super::overtake::Outcome;
 use super::params::{SLOTS, TERMINUS_MARGIN_S, TURN_MIN_S};
@@ -139,25 +139,12 @@ pub fn place(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32; 
             moved.push(l);
         }
     }
-    let cap = &svc.cap;
-    let mut mine = vec![false; net.line_count()];
-    for &l in lines {
-        if let Some(m) = mine.get_mut(l as usize) { *m = true; }
-    }
-    let mut others: Vec<u32> = vec![];
-    for r in 0..cap.res.len() {
-        let us = cap.users_of(r);
-        if !us.iter().any(|u| mine.get(u.line as usize).copied().unwrap_or(false)) {
-            continue;
-        }
-        for u in us {
-            if !mine[u.line as usize] && net.slots().any(|lev| svc.spare(net, u.line as usize, lev) >= 1.0) {
-                others.push(u.line);
-            }
-        }
-    }
+    let mine = line_flags(net.line_count(), lines);
+    let near = svc.cap.resources_of_lines(lines.iter().copied(), false);
+    let mut others: Vec<u32> = near.into_iter().flat_map(|r| svc.cap.users_of(r as usize)).map(|u| u.line).filter(|&o| !mine[o as usize]).collect();
     others.sort_unstable();
     others.dedup();
+    others.retain(|&o| net.slots().any(|lev| svc.spare(net, o as usize, lev) >= 1.0));
     let mut others_seeded = false;
     for &o in &others {
         if seed_split(net, svc, o, split) {
@@ -288,14 +275,11 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
     if todo.is_empty() {
         return vec![];
     }
-    let mut want = vec![false; net.line_count()];
-    for &l in &todo {
-        want[l as usize] = true;
-    }
+    let want = line_flags(net.line_count(), &todo);
     // the resources several lines meet at, by line of the ones to place: shared track, platforms,
     // junction moves
     let mut by_line: Vec<Vec<usize>> = vec![vec![]; net.line_count()];
-    for r in 0..cap.res.len() {
+    for r in cap.resources_of_lines(todo.iter().copied(), false).into_iter().map(|r| r as usize) {
         if !matches!(cap.res[r].kind, ResKind::Section | ResKind::SingleTrack | ResKind::Platform | ResKind::Junction) {
             continue;
         }
@@ -321,7 +305,7 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
         if !net.slot_worked(lev) {
             return vec![];
         }
-        cap.follow_targets(net, lev, |l| want[l as usize])
+        cap.follow_targets(net, lev, &todo)
     });
     // this line's run `ur` against line `v`'s run `vr`: how far behind (+) or ahead (-) it belongs,
     // and with passing stations their plan
