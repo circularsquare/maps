@@ -1,5 +1,11 @@
 # T-7429: loading a save keeps running lines off blueprint track
 
+**Calls made while it was built, 12-22 (orchestrator); they win over the text below.**
+- `Network::saved_constructed` (net/paths.rs) judges a two-way line saved with no return by its path and the partner tracks. `was_built` (world/load.rs) is the note's only reader.
+- The three new cases sit inside `t7334_built_route_first_through_construct_and_delete`, since R33 is at five tests. `reroute_against_ways` and `reroute_off_passing_sides` have no test: the review settled both by reading.
+- T-7426 closed without code, so the held saves were compared with plain master: no line of 1,848 changed.
+- Listing lines that stopped while loading for newer saves is Anita's question (a-2026-12-22-6), not built.
+
 **After the plan check, 12-22 (notes/T-7429-check.md, pass with fixes):**
 - `Frozen::capture` has a second caller, `Network::frozen_past` (impact.rs, tests only): it passes no note.
 - A two-way line with no stored return is judged on its own path reversed (`path.iter().rev().map(|&p| net.reverse_entry(p))`), open or closed, not on `return_path`, which is empty for a closed loop.
