@@ -279,7 +279,7 @@ impl Network {
         self.stub_shunt_out(p).chain(self.bp_through_from(p))
     }
 
-    fn shunt_out_ok(&self, p: PathEntry, q: PathEntry) -> bool {
+    pub(super) fn shunt_out_ok(&self, p: PathEntry, q: PathEntry) -> bool {
         self.stub_shunt_out_ok(p, q) || self.bp_through_from(p).any(|b| b == q)
     }
 

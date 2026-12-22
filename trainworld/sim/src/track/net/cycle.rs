@@ -56,16 +56,29 @@ pub fn made(d: &LineData) -> [&[RunStop]; 2] {
 /// run 0's nodes; run 1 empty when a loop runs once (`line_runs_once`), run 0 reversed on a loop with no run 1,
 /// else run 1's nodes.
 pub fn run_stop_nodes(d: &LineData) -> [Vec<u32>; 2] {
-    let is_loop = exact_closed(&d.runs[0]);
-    let r0: Vec<u32> = d.runs[0].iter().map(|s| s.node).collect();
-    let r1 = if line_runs_once(d) {
+    stop_nodes_of(&d.runs, d.one_way)
+}
+
+fn stop_nodes_of(runs: &Runs, one_way: bool) -> [Vec<u32>; 2] {
+    let is_loop = exact_closed(&runs[0]);
+    let r0: Vec<u32> = runs[0].iter().map(|s| s.node).collect();
+    let r1 = if is_loop && one_way {
         vec![]
-    } else if is_loop && d.runs[1].is_empty() {
+    } else if is_loop && runs[1].is_empty() {
         r0.iter().rev().copied().collect()
     } else {
-        d.runs[1].iter().map(|s| s.node).collect()
+        runs[1].iter().map(|s| s.node).collect()
     };
     [r0, r1]
+}
+
+/// One step of a round trip that relies on unbuilt track (`Network::for_each_past_step`); places are `(run, index)`.
+#[derive(Clone, Copy, Debug)]
+pub enum PastStep {
+    /// The stub move from one entry into the next, across the runs' join where the two runs or indices say so.
+    Stub { from: (usize, usize), to: (usize, usize) },
+    /// The shunt whose first in-leg is this entry.
+    Shunt { at: (usize, usize) },
 }
 
 /// A line's cycle to search, owned (`CycleRuns` borrows it).
@@ -1385,10 +1398,7 @@ impl Network {
         if cands.is_none() {
             c.assert_visits(self, [&prop.cycle.runs[0], &prop.cycle.runs[1]], &prop.cycle.entries, None);
             c.assert_price(prop.cycle.cost_s, self.cycle_cost(c, &prop.cycle.runs).unwrap(), None);
-            // Checked for built_only only: under Planned, paths_past flags normal moves that also appear in StubTurns::past (T-7319).
-            if c.view.built_only {
-                assert_eq!(prop.cycle.past, self.cycle_past(c, &prop.cycle.runs), "cycle_past mismatch for view {:?}", c.view);
-            }
+            assert_eq!(prop.cycle.past, self.cycle_past(c, &prop.cycle.runs), "cycle_past mismatch for view {:?}", c.view);
         }
         if let Some(off) = cands {
             for x in disabled {
@@ -1509,24 +1519,65 @@ impl Network {
         Some((Proposal { shunt_m: e, cycle: Cycle { runs, #[cfg(test)] entries, cost_s: f.cost, past: f.past, capped: pass.capped }, laid: f.laid }, cands.map(|o| o.disabled).unwrap_or_default()))
     }
 
-    /// Whether stored paths `[run0, run1]` for `stops` take any `past` step (stub move past an unbuilt
-    /// station/crossover, or shunt across an unbuilt station's cut). When `stations_only` is true, only stub moves
-    /// past an unbuilt station count (not ones past an unbuilt crossover alone).
-    pub fn paths_past(&self, stops: &[u32], paths: [&[PathEntry]; 2], stations_only: bool) -> bool {
-        let e = self.shunt_m(stops);
-        paths.iter().any(|&path| {
-            if path.windows(2).any(|w| {
-                self.stub_move_past(w[0], w[1])
-                    && (!stations_only || self.station(self.path_nodes(w[0]).1).is_some_and(|s| !s.built))
-            }) {
-                return true;
+    /// Live line `l`'s stop nodes run by run, as its cycle search reads them (`run_stop_nodes`).
+    pub fn line_run_stops(&self, l: u32) -> [Vec<u32>; 2] {
+        stop_nodes_of(self.line_runs(l), self.line_one_way.get(l as usize).copied().unwrap_or(false))
+    }
+
+    /// Visits each `past` step of the round trip `paths` (`[run0, run1]`, calling at `run_stops`) until `visit` returns
+    /// true: a stub move past an unbuilt station or crossover, or a shunt across an unbuilt station's cut. A shunt's own
+    /// moves are the shunt's, whichever stub walk offers them too, as `train_steps` runs them. A step is visited once for
+    /// each thing it passes: an unbuilt station the trip runs through, or none (a crossover, or a station on another branch).
+    pub fn for_each_past_step(
+        &self, run_stops: [&[u32]; 2], paths: [&[PathEntry]; 2], mut visit: impl FnMut(Option<u32>, PastStep) -> bool,
+    ) {
+        let is_loop = stops_closed(run_stops[0]);
+        let through = |&u: &u32| paths.iter().any(|path| path.iter().any(|&p| self.path_nodes(p).1 == u));
+        let cut = |p: PathEntry| Some(self.path_nodes(p).1).filter(|&n| self.at_cut(p) && self.station(n).is_some_and(|s| !s.built));
+        for (r, path) in paths.into_iter().enumerate() {
+            // Each lap of a loop closes onto itself; an open line's runs close onto each other.
+            let onto = if is_loop { r } else { 1 - r };
+            let step = |i: usize| {
+                if i + 1 < path.len() { Some(((r, i + 1), path[i + 1])) } else { paths[onto].first().map(|&q| ((onto, 0), q)) }
+            };
+            let stubs: Vec<_> = (0..path.len())
+                .filter_map(|i| step(i).filter(|&(_, q)| self.stub_move_past(path[i], q)).map(|(to, q)| (i, to, q)))
+                .collect();
+            if stubs.is_empty() && !path.iter().any(|&p| cut(p).is_some()) {
+                continue;
             }
-            path.iter().any(|&p| self.at_cut(p) && !self.station_built(self.path_nodes(p).1))
-                && path.windows(2).any(|w| self.turns_back(w[0], w[1]))
-                && self.shunt_spans(e, stops, path).into_iter().any(|(k, m)| {
-                    path[k - m..k - 1].iter().any(|&h| self.at_cut(h))
-                })
-        })
+            // (every lap shunts as far in as the search's: from run 0's stops)
+            let spans = if path.windows(2).any(|w| self.turns_back(w[0], w[1])) {
+                self.shunt_spans(self.shunt_m(run_stops[0]), run_stops[r], path)
+            } else {
+                vec![]
+            };
+            for &(k, m) in &spans {
+                for u in path[k - m..k - 1].iter().filter_map(|&h| cut(h)) {
+                    if visit(Some(u), PastStep::Shunt { at: (r, k - m) }) {
+                        return;
+                    }
+                }
+            }
+            for (i, to, q) in stubs {
+                let shunts = |&(k, m): &(usize, usize)| (k - m - 1..k + m - 1).contains(&i) || (i == k + m - 1 && self.shunt_out_ok(path[i], q));
+                if !spans.iter().any(shunts)
+                    && self.stub_move_passed(path[i], q).any(|u| visit(u.filter(through), PastStep::Stub { from: (r, i), to }))
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    /// Whether the round trip `paths` takes any `past` step (`for_each_past_step`); with `stations_only`, one past a station.
+    pub fn paths_past(&self, run_stops: [&[u32]; 2], paths: [&[PathEntry]; 2], stations_only: bool) -> bool {
+        let mut past = false;
+        self.for_each_past_step(run_stops, paths, |station, _| {
+            past = station.is_some() || !stations_only;
+            past
+        });
+        past
     }
 
     /// Whether `entry` waits on unbuilt track under `view` (last choice in the cycle search).
@@ -1554,7 +1605,7 @@ impl Network {
 
     /// Whether stored cycle `runs` takes any `past` step in `c.view`.
     pub fn cycle_past(&self, c: &CycleRuns, runs: &[Vec<PathEntry>; 2]) -> bool {
-        if c.view.planned_stations && self.paths_past(c.runs[0], [&runs[0], &runs[1]], false) {
+        if c.view.planned_stations && self.paths_past(c.runs, [&runs[0], &runs[1]], false) {
             return true;
         }
         if !c.view.built_only {

@@ -1101,3 +1101,185 @@ fn t7219_siding_on_merged_leg_keeps_merge_and_stem_ways() {
     assert_eq!(a.w.net.edge_way(a_w), east_way(&a, a_w), "leg A stays eastbound after deleting leg B siding");
     assert_eq!(a.w.net.edge_way(stem), 0, "stem stays two-way after deleting leg B siding");
 }
+
+/// A double along y = 0 with a joint at each of `xs`, its pieces `two_way` (by index) running both ways on both tracks,
+/// auto crossovers off.
+fn jointed_double(xs: &[f64], two_way: &[usize]) -> TrackApi {
+    use crate::track::wasm::test_util::{at_node, auto_off, ends};
+    let mut a = api();
+    auto_off(&mut a);
+    let mut from = free(xs[0], 0.0);
+    for &x in &xs[1..] {
+        assert_eq!(a.add_route(&ends(from, free(x, 0.0)), &[], 2, false), 0, "{x}: {}", a.issues());
+        from = at_node(&a, a.route_end());
+    }
+    // (every piece in one call: a way spreads along the track over pieces the call doesn't name)
+    let (mut edges, mut slots, mut ways) = (vec![], vec![], vec![]);
+    for i in 0..xs.len() - 1 {
+        edges.extend([edge_at(&a, (xs[i] + xs[i + 1]) * 0.5); 2]);
+        slots.extend([0, 1]);
+        ways.extend([if two_way.contains(&i) { 3 } else { 0 }; 2]);
+    }
+    assert_eq!(a.set_tracks_way(&edges, &slots, &ways), 0, "{}", a.issues());
+    a
+}
+
+/// A station with an 80 m platform beside each track, or beside the south one alone.
+fn stand(a: &mut TrackApi, x: f64, south_only: bool) -> u32 {
+    let e = edge_at(a, x);
+    let (template, count, y) = if south_only { (scenes::TEMPLATE_SINGLE, 1, -2.0) } else { (scenes::TEMPLATE_SIDE, 2, 0.0) };
+    assert_eq!(a.add_station_as(3, e, x, 0.0, 80, format!("S{x}"), template, count, x, y), 0, "{x}: {}", a.issues());
+    a.last_stations()[0]
+}
+
+fn planned<'a>(runs: [&'a [u32]; 2], lap: crate::track::net::LapMode) -> CycleRuns<'a> {
+    CycleRuns {
+        runs, vias: [&[], &[]], one_way: false, tram: false, line: None,
+        turn_s: crate::track::net::TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        exact: [&[], &[]], lap, no_partway: false, view: View::Planned,
+    }
+}
+
+/// R33: the search and every reader of a stored route agree on which steps rely on unbuilt track.
+#[test]
+fn t7359_planned_cycle_past_agrees_with_search() {
+    t7359_ordinary_move_shared_with_a_past_walk();
+    t7359_shunt_before_an_unbuilt_station();
+    t7359_both_laps_close_on_a_past_turn();
+    t7359_unbuilt_station_on_a_two_way_leg();
+    t7359_unbuilt_station_before_the_first_one_way_leg();
+}
+
+/// Case A: a stub walk past unbuilt U and S runs the two-way track that a planned line T - S runs as ordinary track.
+fn t7359_ordinary_move_shared_with_a_past_walk() {
+    use crate::track::net::{LapMode, RouteCost};
+    let mut a = jointed_double(&[0.0, 700.0, 1600.0, 3000.0], &[1]);
+    let t = stand(&mut a, 900.0, false);
+    draw_xo(&mut a, 2000.0, -2.0, 2080.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let u = stand(&mut a, 1150.0, false);
+    let s = stand(&mut a, 1400.0, true);
+    let net = &a.w.net;
+    assert!(!net.station_built(u) && !net.station_built(s));
+    let (r0, r1) = ([t, s], [s, t]);
+    let cr = planned([&r0, &r1], LapMode::Either);
+    let cy = net.route_cycle(&cr).expect("T - S routes");
+    let all: Vec<PathEntry> = cy.runs.iter().flatten().copied().collect();
+    let shared: Vec<_> = all.windows(2).filter(|w| net.path_nodes(w[0]).1 == u && net.stub_move_ok(w[0], w[1])).collect();
+    assert!(!shared.is_empty(), "the line passes U on a stub walk's own move");
+    assert!(shared.iter().all(|w| net.move_ok(w[0], w[1]) && !net.stub_move_past(w[0], w[1])), "ordinary moves are never past");
+    assert!(!cy.past && !net.cycle_past(&cr, &cy.runs));
+    let rank = net.cycle_rank(&cr, &cy.runs).unwrap();
+    assert!(!RouteCost::new(false, rank.secs + 60.0).better_than(rank, 0.0), "a slower detour does not beat it");
+}
+
+/// Cases B and D: a line turns past E in a shunt that reverses before unbuilt U, whose platform stands on the other
+/// track only, so the walk on past U is what offers the shunt's first leg as a stub move.
+fn t7359_shunt_before_an_unbuilt_station() {
+    use crate::track::net::LapMode;
+    let mut a = jointed_double(&[0.0, 6000.0], &[]);
+    let [_, w, es, _] = [400.0, 2100.0, 3900.0, 5600.0].map(|x| stand(&mut a, x, false));
+    draw_xo(&mut a, 1940.0, 2.0, 1830.0, -2.0);
+    draw_xo(&mut a, 4060.0, -2.0, 4170.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    add_line(&mut a, 0, w, es);
+    assert!(a.w.svc.lines[0].running, "{}", a.issues());
+    let u = stand(&mut a, 4450.0, true);
+    assert!(!a.w.net.station_built(u) && !a.w.net.line_broken[0]);
+    let input = CycleInput::line(&a.w.net, 0, View::Planned).unwrap();
+    let cy = a.w.net.route_cycle(&input.runs()).expect("W - E routes");
+    let net = &a.w.net;
+    assert!(!net.cycle_past(&input.runs(), &cy.runs), "the shunt never reaches U");
+    let back = &cy.runs[1];
+    let e = net.shunt_m(&[w, es]);
+    let &[(k, m)] = net.shunt_spans(e, &[es, w], back).as_slice() else { panic!("run 1 turns past E in one shunt") };
+    assert_eq!(net.path_nodes(back[k - 1]).1, u, "the shunt's leg ends at U");
+    assert!(net.stub_move_past(back[k - m - 1], back[k - m]), "a walk past U offers the way in too");
+    assert!(!cy.past && !a.rests_on_unbuilt(0) && a.waited_ends(0, None).is_empty());
+    // Case D: U is a stop of run 0 alone. No track lays such a line's shunt, so U is put on its stored run by hand.
+    let (r0, r1) = ([w, u, es], [es, w]);
+    let paths = [&cy.runs[0][..], &back[..]];
+    assert!(net.paths_past([&r0, &r0], paths, false), "a stop of run 1's own at U is no shunt");
+    assert!(!net.cycle_past(&planned([&r0, &r1], LapMode::Either), &cy.runs), "run 0's stop does not end run 1's shunt");
+    a.w.net.line_runs[0][0].insert(1, crate::track::net::RunStop::auto(u));
+    assert_eq!(a.w.net.line_run_stops(0), [r0.to_vec(), r1.to_vec()]);
+    assert!(!a.rests_on_unbuilt(0) && a.waited_ends(0, None).is_empty());
+    // An edit's snapshot reads planned lines alone.
+    a.w.net.station_mut(w).unwrap().built = false;
+    assert!(!a.w.net.line_constructed(0));
+    assert_eq!(a.w.net.frozen_past(), [false]);
+}
+
+/// Case C: both laps of a two-way end loop turn at First over a crossover beyond unbuilt U.
+fn t7359_both_laps_close_on_a_past_turn() {
+    use crate::track::net::{LapMode, PastStep};
+    let s = scenes::teardrop_tail();
+    let (mut a, first, k) = (s.a, s.first, s.k);
+    crate::track::wasm::test_util::auto_off(&mut a);
+    // Without its tail the only way to turn at First is the crossover.
+    let tail = scenes::piece_near(&a, 200.0, 0.0);
+    assert_eq!(a.delete_edge(tail), 0, "{}", a.issues());
+    draw_xo(&mut a, 1500.0, -2.0, 1580.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let u = stand(&mut a, 1100.0, false);
+    let net = &a.w.net;
+    let stops = [first, s.mid, k, s.mid, first];
+    let cr = planned([&stops, &stops], LapMode::Balloon);
+    let cy = net.route_cycle(&cr).expect("both laps route");
+    assert!(cy.past && net.cycle_past(&cr, &cy.runs));
+    let (mut joins, mut stations) = (vec![], vec![]);
+    net.for_each_past_step(cr.runs, [&cy.runs[0], &cy.runs[1]], |station, step| {
+        stations.extend(station);
+        if let PastStep::Stub { from, to } = step {
+            if to.1 == 0 {
+                joins.push((from, to));
+            }
+        }
+        false
+    });
+    joins.dedup();
+    assert_eq!(joins, [0, 1].map(|r| ((r, cy.runs[r].len() - 1), (r, 0))), "each lap closes onto itself on a past turn");
+    assert!(stations.iter().all(|&n| n == u));
+}
+
+/// Case E: First's turn runs past unbuilt U on a two-way piece between one-way ones, where the move past U is ordinary.
+fn t7359_unbuilt_station_on_a_two_way_leg() {
+    let mut a = jointed_double(&[0.0, 700.0, 1600.0, 3000.0], &[1]);
+    let (first, second) = (stand(&mut a, 300.0, false), stand(&mut a, 2700.0, false));
+    draw_xo(&mut a, 2000.0, -2.0, 2080.0, 2.0);
+    draw_xo(&mut a, 2380.0, 2.0, 2460.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    add_line(&mut a, 0, first, second);
+    assert!(a.w.svc.lines[0].running, "{}", a.issues());
+    assert!(!a.rests_on_unbuilt(0));
+    let u = stand(&mut a, 1150.0, false);
+    assert!(!a.w.net.station_built(u) && !a.w.net.line_broken[0]);
+    let net = &a.w.net;
+    for path in a.stored_paths(0) {
+        assert!(path.windows(2).all(|w| net.path_nodes(w[0]).1 != u || !net.stub_move_past(w[0], w[1])), "the move past U is ordinary");
+    }
+    assert!(a.rests_on_unbuilt(0));
+    assert_eq!(a.waited_ends(0, None), [first]);
+    assert_eq!(a.waited_ends(0, Some(&[u])), [first]);
+    assert!(a.waited_ends(0, Some(&[second])).is_empty());
+}
+
+/// Case F: U stands on the two-way track between the crossover and the joint where First's wrong-way leg starts, so no
+/// stub move touches U.
+fn t7359_unbuilt_station_before_the_first_one_way_leg() {
+    let mut a = jointed_double(&[0.0, 1000.0, 3000.0], &[1]);
+    let (first, second) = (stand(&mut a, 300.0, false), stand(&mut a, 2700.0, false));
+    draw_xo(&mut a, 2000.0, -2.0, 2080.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    add_line(&mut a, 0, first, second);
+    assert!(a.w.svc.lines[0].running && !a.rests_on_unbuilt(0), "{}", a.issues());
+    let u = stand(&mut a, 1400.0, false);
+    assert!(!a.w.net.station_built(u) && !a.w.net.line_broken[0]);
+    let net = &a.w.net;
+    for path in a.stored_paths(0) {
+        assert!(path.windows(2).all(|w| net.path_nodes(w[0]).1 != u || !net.stub_move_ok(w[0], w[1])), "no stub move at U");
+    }
+    assert!(a.rests_on_unbuilt(0));
+    assert_eq!(a.waited_ends(0, None), [first]);
+    assert_eq!(a.waited_ends(0, Some(&[u])), [first]);
+}

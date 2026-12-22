@@ -26,13 +26,17 @@
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, with_part, with_span, Network, PathEntry, Through, View};
 
+/// Unbuilt track a stub walk went past: a station's node, or none for a crossover.
+type Passed = Option<u32>;
+
 /// One single's contributions, or the sorted, deduplicated network table.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct StubTurns {
     /// Each move a stub turn makes that no node table holds (into W, along it, the turn at R, out of it), sorted.
     moves: Vec<(PathEntry, PathEntry)>,
-    /// Subset of `moves` offered only by a walk that passed an unbuilt station or unbuilt crossover on built track.
-    past: Vec<(PathEntry, PathEntry)>,
+    /// Subset of `moves` offered only by a walk that passed an unbuilt station or unbuilt crossover on built track,
+    /// never one a node table holds too: once per thing passed, a station by its node (`Passed`), sorted.
+    past: Vec<((PathEntry, PathEntry), Passed)>,
     /// Facing first-leg wrong-way entries `(inn, p0)` from a crossover/Y single onto a one-way 2+ track piece.
     shunt_in: Vec<(PathEntry, PathEntry)>,
     /// Trailing first-leg wrong-way exits `(flip(p0), out)` from a one-way 2+ track piece onto a crossover/Y single.
@@ -47,6 +51,12 @@ pub struct StubTurns {
     wrong: Vec<((PathEntry, PathEntry), StubW)>,
     /// Each far-flavour stub turn's wrong-way arrival at a node: `(node R, arrival side, track)`, sorted.
     arrivals: Vec<(u32, u8, TrackId)>,
+}
+
+impl StubTurns {
+    fn passed(&self, m: (PathEntry, PathEntry)) -> impl Iterator<Item = Passed> + '_ {
+        self.past[self.past.partition_point(|x| x.0 < m)..].iter().take_while(move |x| x.0 == m).map(|x| x.1)
+    }
 }
 
 /// A stub turn's W: the extra seconds its wrong-way legs past `THROAT_MAX_M` cost at `WRONG_WAY_V`, and R's node.
@@ -145,7 +155,8 @@ impl Network {
             unmarked.dedup();
             st.past.sort_unstable();
             st.past.dedup();
-            st.past.retain(|m| unmarked.binary_search(m).is_err());
+            // A walk's two-way legs are ordinary track, which trains run with or without the turn.
+            st.past.retain(|(m, _)| unmarked.binary_search(m).is_err() && !self.move_ok(m.0, m.1) && !self.turn_ok(m.0, m.1));
         }
         (st != StubTurns::default()).then_some(st)
     }
@@ -189,7 +200,7 @@ impl Network {
             st.moves.extend_from_slice(&part.moves);
             st.past.extend_from_slice(&part.past);
             if !part.past.is_empty() {
-                unmarked.extend(part.moves.iter().copied().filter(|m| part.past.binary_search(m).is_err()));
+                unmarked.extend(part.moves.iter().copied().filter(|&m| part.passed(m).next().is_none()));
             } else {
                 unmarked.extend_from_slice(&part.moves);
             }
@@ -207,7 +218,7 @@ impl Network {
             unmarked.dedup();
             st.past.sort_unstable();
             st.past.dedup();
-            st.past.retain(|m| unmarked.binary_search(m).is_err());
+            st.past.retain(|(m, _)| unmarked.binary_search(m).is_err());
         }
         st.shunt_in.sort_unstable();
         st.shunt_in.dedup();
@@ -279,19 +290,19 @@ impl Network {
             }
         }
         for (walk, passed) in self.stub_walk(p0) {
-            self.stub_for_walk(&walk, passed, inn, out, st, unmarked);
+            self.stub_for_walk(&walk, &passed, inn, out, st, unmarked);
         }
     }
 
     fn stub_walks_at(&self, s: u32, w: u32, single: usize, c: u32, slot: usize, st: &mut StubTurns, unmarked: &mut Vec<(PathEntry, PathEntry)>) {
         let Some((p0, inn, out, _)) = self.stub_entry(s, w, single, c, slot) else { return };
         for (walk, passed) in self.stub_walk(p0) {
-            self.stub_for_walk(&walk, passed, inn, out, st, unmarked);
+            self.stub_for_walk(&walk, &passed, inn, out, st, unmarked);
         }
     }
 
     fn stub_for_walk(
-        &self, walk: &[PathEntry], passed: bool, inn: PathEntry, out: PathEntry,
+        &self, walk: &[PathEntry], passed: &[Passed], inn: PathEntry, out: PathEntry,
         st: &mut StubTurns, unmarked: &mut Vec<(PathEntry, PathEntry)>,
     ) {
         let runs = |p: PathEntry| self.track_of(p).is_some();
@@ -360,16 +371,17 @@ impl Network {
                 st.arrivals.push((wrong.r, side, last_t));
             }
         }
-        if passed {
-            st.past.extend_from_slice(&st.moves[start..]);
-        } else {
+        if passed.is_empty() {
             unmarked.extend_from_slice(&st.moves[start..]);
+        }
+        for &u in passed {
+            st.past.extend(st.moves[start..].iter().map(|&m| (m, u)));
         }
     }
 
-    fn stub_walk(&self, start: PathEntry) -> Vec<(Vec<PathEntry>, bool)> {
+    fn stub_walk(&self, start: PathEntry) -> Vec<(Vec<PathEntry>, Vec<Passed>)> {
         let mut walks = vec![];
-        let mut pending = vec![(start, Vec::new(), 0.0, false, false)];
+        let mut pending = vec![(start, Vec::new(), 0.0, false, Vec::new())];
         while let Some((p, mut out, distance, forked, mut passed)) = pending.pop() {
             let (e, end, key) = (path_edge(p), path_dir(p), path_key(p));
             let count = self.line_slots(e, false).len();
@@ -394,11 +406,12 @@ impl Network {
                     continue;
                 }
                 if stops {
-                    walks.push((out.clone(), passed));
+                    walks.push((out.clone(), passed.clone()));
                 }
                 if self.at_cut(p) {
                     let next_part = if end == 0 { path_part(p) + 1 } else { path_part(p) - 1 };
-                    pending.push((with_part(entry(e, key, end), next_part), out, distance, forked, true));
+                    passed.push(Some(n));
+                    pending.push((with_part(entry(e, key, end), next_part), out, distance, forked, passed));
                     continue;
                 }
                 if self.turn_end(n) {
@@ -407,7 +420,7 @@ impl Network {
                     }
                     continue;
                 }
-                passed = true;
+                passed.push(Some(n));
             } else if self.turn_end(n) {
                 walks.push((out, passed));
                 continue;
@@ -449,7 +462,7 @@ impl Network {
                 if clear || super::pair_walk::turn_step_clear_with(self, e, w, slot, target, true) {
                     let (o, which, s) = target;
                     let next = self.leaving_port(n, o << 1 | which as u32, self.edge_recs[o as usize].recs()[s].key);
-                    pending.push((next, path, distance, forked, passed || !clear));
+                    pending.push((next, path, distance, forked, passed.iter().copied().chain((!clear).then_some(None)).collect()));
                 }
             };
             if let Some(target) = next {
@@ -516,9 +529,15 @@ impl Network {
         self.stubs.moves.binary_search(&(p, q)).is_ok()
     }
 
-    /// Whether stub move `(p, q)` is offered only by a walk that passed an unbuilt station or unbuilt crossover on built track.
+    /// Whether stub move `(p, q)` is offered only by a walk that passed an unbuilt station or unbuilt crossover on built
+    /// track: never one `move_ok` or `turn_ok` holds too.
     pub fn stub_move_past(&self, p: PathEntry, q: PathEntry) -> bool {
-        self.stubs.past.binary_search(&(p, q)).is_ok()
+        self.stub_move_passed(p, q).next().is_some()
+    }
+
+    /// What unbuilt track the walks offering past stub move `(p, q)` passed: each station's node, none for a crossover.
+    pub fn stub_move_passed(&self, p: PathEntry, q: PathEntry) -> impl Iterator<Item = Option<u32>> + '_ {
+        self.stubs.passed((p, q))
     }
 
     /// Whether `(p, q)` is a facing first-leg wrong-way entry into a shunt.

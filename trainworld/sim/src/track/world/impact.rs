@@ -50,7 +50,10 @@ impl Frozen {
             runs.push(None);
             vias.push(if ok { net.line_vias(l).len() } else { 0 });
             let back = (ok && !brk).then(|| net.back_path(l).unwrap_or_default());
-            past.push(ok && !brk && !is_built && back.as_deref().is_some_and(|bp| net.paths_past(net.line_stops(l), [net.line_path(l), bp], false)));
+            past.push(ok && !brk && !is_built && back.as_deref().is_some_and(|bp| {
+                let [r0, r1] = net.line_run_stops(l);
+                net.paths_past([&r0, &r1], [net.line_path(l), bp], false)
+            }));
             backs.push(back);
         }
         let cycle_s = (0..n as u32)
@@ -457,6 +460,13 @@ impl TrackWorld {
             }
             if net.line_vias(l).len() < was.vias[li] { rows.push(LineImpact { line: l, kind: Impact::LostVias, at: (was.vias[li] - net.line_vias(l).len()) as u32 }); }
         }
+    }
+}
+
+#[cfg(test)]
+impl Network {
+    pub(in crate::track) fn frozen_past(&self) -> Vec<bool> {
+        Frozen::capture(self, &OpInfo::default(), false).past
     }
 }
 

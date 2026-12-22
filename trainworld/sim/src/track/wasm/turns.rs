@@ -12,7 +12,7 @@
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
-use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Proposal, TurnNeed, View};
+use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, PastStep, Proposal, TurnNeed, View};
 
 /// Whether path piece `e` counts as a crossover for a line's cleanup (R1).
 fn path_crossover(net: &Network, e: u32) -> bool {
@@ -902,11 +902,11 @@ impl TrackApi {
     /// Whether live line `l`'s stored path takes a `past` stub move past an unbuilt station or shunts across one's cut.
     fn rests_on_unbuilt(&self, l: u32) -> bool {
         let net = &self.w.net;
-        net.line_ok(l)
-            && !net.is_bus(l)
-            && !net.is_ferry(l)
-            && !net.line_broken[l as usize]
-            && net.paths_past(net.line_stops(l), self.stored_paths(l), true)
+        if !net.line_ok(l) || net.is_bus(l) || net.is_ferry(l) || net.line_broken[l as usize] {
+            return false;
+        }
+        let [r0, r1] = net.line_run_stops(l);
+        net.paths_past([&r0, &r1], self.stored_paths(l), true)
     }
 
     /// Turning stop of `stops` reached from `path[idx]` by following `stub_from` steps forward (arriving at a stop)
@@ -948,42 +948,24 @@ impl TrackApi {
             return vec![];
         }
         let stops = net.line_stops(l);
-        let e = net.shunt_m(stops);
-        let unbuilt_match = |u: u32| {
-            net.station(u).is_some_and(|s| !s.built) && only_stations.is_none_or(|st| st.contains(&u))
-        };
+        let paths = self.stored_paths(l);
+        let [r0, r1] = net.line_run_stops(l);
         let mut ends = vec![];
-        let mut push = |r: u32| {
-            if !ends.contains(&r) {
-                ends.push(r);
+        net.for_each_past_step([&r0, &r1], paths, |station, step| {
+            if !station.is_some_and(|u| only_stations.is_none_or(|st| st.contains(&u))) {
+                return false;
             }
-        };
-        for path in self.stored_paths(l) {
-            for i in 0..path.len().saturating_sub(1) {
-                let (p, q) = (path[i], path[i + 1]);
-                if net.stub_move_past(p, q) && unbuilt_match(net.path_nodes(p).1) {
-                    if let Some(r) = Self::stub_stop(net, stops, path, i + 1)
-                        .or_else(|| Self::stub_stop(net, stops, path, i))
-                    {
-                        push(r);
-                    }
+            let end = match step {
+                PastStep::Stub { from, to } => [to, from].into_iter().find_map(|(r, i)| Self::stub_stop(net, stops, paths[r], i)),
+                PastStep::Shunt { at: (r, i) } => {
+                    paths[r][..=i].iter().rev().map(|&p| net.path_nodes(p).0).find(|n| stops.contains(n))
                 }
+            };
+            if let Some(n) = end.filter(|n| !ends.contains(n)) {
+                ends.push(n);
             }
-            if path.iter().any(|&p| net.at_cut(p) && unbuilt_match(net.path_nodes(p).1))
-                && path.windows(2).any(|w| net.turns_back(w[0], w[1]))
-            {
-                for (k, m) in net.shunt_spans(e, stops, path) {
-                    if path[k - m..k - 1].iter().any(|&h| net.at_cut(h) && unbuilt_match(net.path_nodes(h).1)) {
-                        if let Some(r) = (0..=k - m).rev().find_map(|j| {
-                            let n = net.path_nodes(path[j]).0;
-                            stops.contains(&n).then_some(n)
-                        }) {
-                            push(r);
-                        }
-                    }
-                }
-            }
-        }
+            false
+        });
         ends
     }
 
