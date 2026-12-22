@@ -3,7 +3,9 @@
 **Call made while landing A was built, 12-22 (orchestrator); it wins over the text below.**
 - "Neighbours' edges touch at every key and between keys" holds up to the bundle's opening zoom. Past it lines never overlap, and the gap between two that are still pushed is at most what blending the two stored keys (17.2 and 18.5) gives: at most 2.8 px on tracks 4 m apart. No extra stored zoom, since that would widen Line view's row too. Judge the gap by eye in landing B (T-7433).
 - Widths go to Rust as one number per packed row, with no stretch column, and `looks` is no field of its own: the stroke's band says how many rows a point has.
-- After the review (finding 1): turns are measured against the drawn length in both views. A step backwards along the track (a wide bundle's outer line where the bundle's middle turns at its end, about 2 px at zoom 13) is its own named check with its own bound, and is counted on New York and Asia. If those counts are bad, the cause is fixed in its own landing before T-7433.
+- After the review (finding 1): the cause is `strays` in bundle.rs, which gives a line the metres of the nearest spine point, so its place stands still and then jumps (it stalls, it never goes back). T-7375 fixes it and lands first. Then this tree rebases, drops the check's exception for places standing still, and runs its Traffic case once: turns against the drawn length in both views, no step back in either.
+- Where a line joins a bundle, it may lie under a wide neighbour by no more than the two tracks alone would have it (up to 2.4 px at zoom 13, where today's Traffic hides up to 10). Accepted for landing A; look at it in T-7433.
+- Gaps are read square to the lines (accepted in review).
 - For landing B, from the review: a line's width jumps at a station while its place eases over a distance on both sides, so there can be a short overlap on the wide side; and with Traffic's places loaded Line view keeps a few other in-between points (within 0.1 px).
 - For landing B: a failed pass leaves `placeFigures` as it was, so nothing may wait on it; a load clears the widths, so they are sent again.
 
