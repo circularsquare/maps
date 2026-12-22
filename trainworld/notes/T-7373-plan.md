@@ -1,5 +1,7 @@
 # T-7373 plan: the game draws lines from the new layout, made in a worker of its own
 
+**Call made mid-build, 12-22 07:00 (orchestrator, to t7373), after its review:** a pass is owed whenever neither the running pass nor the last settled one was made from the current rows; every whole read asks, and the "rows changed" trigger goes. A failed pass counts as settled for its rows, so it isn't retried in a loop. No rows: no WASM is fetched and nothing runs. A result dropped by a rebuild after a panic or by a load in place leaves the pass owed, so the next read asks again.
+
 **Fixes from its check (notes/T-7373-check.md), these win over the text below**
 - Landing A is T-7373, landing B is T-7427.
 - The game run is New York only: Woodside and Times Square. Warsaw's pictures belong to T-7427.
