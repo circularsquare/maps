@@ -700,6 +700,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
   - Goal: A line that stops while any save loads is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
+- T-7479 [P1] {L:track-rework} Her one line 0.4 save still pinches at 48th Av
+  - Context: Her 12-22, with a picture (artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/48th-av-after-convert.png): 'i just tried reconverting my new york one line save from 0.4 (where we had the single track stations) and it doesn't seem to be fixed?' Red banner: I5 parted rails, 2 places, worst 2.00 m, Line 1. T-7350's fix was tested on this file and is on 8800.
+  - Goal: Her save opens with straight track through 48th Av, Fresh Pond Road and Middle Village, and no banner
+- T-7480 [P2] {L:track-rework} Track coloring shows what its colors mean
+  - Context: Her 12-22: 'for the track coloring tool, i'd like to have a little color bar legend at the bottom left like in this area' (its note, 'Coloring track by distance'; artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/track-colour-panel.png).
+  - Goal: The note at the bottom left has a small color bar with the distances at its ends
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
