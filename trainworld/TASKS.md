@@ -506,7 +506,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7375 [P1] {L:track-drawing} {goal:L3} Redraw 5, a bundle takes in the tracks inside it
-  - Context: In the new drawing, a line whose two tracks run either side of another line is drawn on top of it: Warsaw 5 and 6 (20.9871, 52.1803), Onsu in Seoul. Hoboken (-74.0302, 40.7357) overlaps for a reason not proven yet: print it first. Herald Square and station boxes stay as they are.
+  - Context: In the new drawing, a line whose two tracks run either side of another line is drawn on top of it: Warsaw 5 and 6 (20.9871, 52.1803). Onsu is side by side already. The bundle rule isn't written: its small test never showed the overlap on master. A new setup waits in scratch/t7375/first-rule-tests.txt. Hoboken is T-7451.
   - Goal: Warsaw 5 and 6 and Onsu are drawn side by side at zoom 15, and Hoboken's cause is known
   - Other: Plan: notes/T-7375-plan.md, checked. Whole design: notes/T-7302-build-plan.md
 - T-7376 [P1] {L:track-drawing} {after:T-7433 and T-7375} {goal:L3} Redraw 5b, every test passes with it on
@@ -525,7 +525,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7374-plan.md, landing B
-- T-7437 [P2] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back
+- T-7437 [P2] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back (taking, 2026-12-22, agent t7437b)
   - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Fewer crossings overall is no aim. In the new drawing New York has about 13 to 22 such pairs within 300 m, by zoom. List them first: real or not.
   - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
   - Other: Picture: artifacts/trainworld/scratch/t7437/t7437-before-after1.png. Built and stopped: tree t7437. Next idea: notes/T-7437-design2.md
