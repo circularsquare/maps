@@ -40,7 +40,7 @@ import { BAY_STRIDE, bayP } from "./terminalBays";
 /** T-2980, T-7086: the place a trip leaving an end starts from (same frame as arrival codes), -1 none. */
 const leftFrom = (v: number) => (v < 4 ? -1 : v);
 import type { EditTouched } from "../workers/protocol";
-import { META_PER_LINE, profileLine, profileRun, TRAIN_TIME_EPS_S, tripDrawn, tripsByLine } from "./profiles";
+import { META_PER_LINE, nextTrip, profileLine, profileRun, TRAIN_TIME_EPS_S, tripDrawn, tripKey, tripsByLine } from "./profiles";
 import { sameNumbers } from "../same";
 import { trace } from "../game/freezeTrace";
 
@@ -48,8 +48,6 @@ export { TRAIN_TIME_EPS_S };
 const MIN_TAU_S = 2 * TRAIN_TIME_EPS_S;
 const STEADY_MOVE_M = 1;
 const sessionCounts = { hide: 0, back: 0, jump: 0 };
-const tripKey = (trips: Float32Array, i: number, epoch: number) =>
-  trips[i * 2] * 2 ** 32 + Math.round((trips[i * 2 + 1] + epoch) * 100);
 
 /** Room left between a held train's front and the back of the train ahead, m. */
 export const GUARD_GAP_M = 30;
@@ -102,7 +100,7 @@ export interface GuardFrame {
   trips: Float32Array;
   /** per trip, when it stops being drawn - epoch (T-206) */
   ends: Float32Array | null;
-  /** per trip, the departure - epoch its train takes next, NaN none (T-245) */
+  /** per trip, the profile of the trip its train runs next, NaN none (T-245, `nextTrip`) */
   nexts: Float32Array | null;
   /** per trip, BAY_STRIDE numbers: where it stands at its ends (T-2980, `assignBays`), or null */
   bays?: Float32Array | null;
@@ -193,9 +191,6 @@ export class TrainGuard {
   /** this frame: trips held past LAG_MAX, dropped at the end of `update` */
   private drop = new Set<number>();  /** the game time of the last update: the lags hold for the frame drawn at it */
   lastTime = NaN;
-  /** the next trip of each line, found by its run and departure: (line * 2 + run) * 1e7 + round(dep * 100)
-   * (a line with an even number of trains sends one from each end at once, T-3202) */
-  private nextIndex = new Map<number, number>();
   /** how many trips were guarded the last frame (checks) */
   guardedCount = 0;
   heldCount = 0;
@@ -681,10 +676,10 @@ export class TrainGuard {
         const skipped = this.visited[i] !== this.frame - 1;
         if (this.hasState(i) || !Number.isNaN(this.lastTau[i]) ||
             (skipped && this.steadyTime - this.epoch - old[i * 2 + 1] >= -TRAIN_TIME_EPS_S))
-          was.set(tripKey(old, i, this.epoch), i);
+          was.set(tripKey(old[i * 2], old[i * 2 + 1] + this.epoch), i);
       }
       if (was.size) for (let i = 0; i < n; i++) {
-        const j = was.get(tripKey(f.trips, i, f.epoch));
+        const j = was.get(tripKey(f.trips[i * 2], f.trips[i * 2 + 1] + f.epoch));
         if (j !== undefined) {
           visited[i] = this.visited[j];
           if (this.hasState(j)) this.active.push(i);
@@ -714,11 +709,6 @@ export class TrainGuard {
     this.gapped = gapped;
     this.trips = f.trips;
     this.epoch = f.epoch;
-    this.nextIndex.clear();
-    for (let i = 0; i < n; i++) {
-      const line = profileLine(f.trips[i * 2]);
-      if (this.guardedAll[line]) this.nextIndex.set((line * 2 + profileRun(f.trips[i * 2])) * 1e7 + Math.round(f.trips[i * 2 + 1] * 100), i);
-    }
   }
 
   clearLag(): boolean {
@@ -999,8 +989,8 @@ export class TrainGuard {
         // after the next would leave on time and draw the train twice (T-3264)
         let at = i, end = arrive;
         for (let k = 0; k < 8 && end > f.ends[at]; k++) {
-          const j = this.nextOf(f, at), want = end - f.nexts[at];
-          if (j === undefined || !(lag[j] < Math.min(LAG_MAX, want))) break;
+          const j = nextTrip(f.trips, f.ends, f.nexts, at), want = end - f.ends[at];
+          if (j < 0 || !(lag[j] < Math.min(LAG_MAX, want))) break;
           this.visit(f, j);
           lag[j] = this.capLag(j, want);
           this.carried[j] = 1;
@@ -1098,22 +1088,13 @@ export class TrainGuard {
     return LAG_MAX;
   }
 
-  /** The trip trip `i`'s train takes next (`nexts`; the other run, but for a loop), undefined none. */
-  private nextOf(f: GuardFrame, i: number): number | undefined {
-    const next = f.nexts?.[i];
-    if (next === undefined || !Number.isFinite(next)) return undefined;
-    const p = f.trips[i * 2];
-    const at = (run: number) => this.nextIndex.get((profileLine(p) * 2 + run) * 1e7 + Math.round(next * 100));
-    return at(1 - profileRun(p)) ?? at(profileRun(p));
-  }
-
   /** T-3264: trip `i` is dropped, and so are its train's next trips already due (`uTime`, game s -
    * epoch); later trips not yet due have any carried lag cleared so the train comes back on time. */
   private dropTrain(f: GuardFrame, i: number, uTime: number) {
     const lag = this.lag;
     this.droppedCount++;
     let cleared = false;
-    for (let j: number | undefined = i, k = 0; j !== undefined && k < 64; j = this.nextOf(f, j), k++) {
+    for (let j = i, k = 0; j >= 0 && k < 64; j = nextTrip(f.trips, f.ends, f.nexts, j), k++) {
       if (k > 0 && lag[j] >= LAG_DROPPED) break;
       this.visit(f, j);
       this.prevS[j] = NaN;

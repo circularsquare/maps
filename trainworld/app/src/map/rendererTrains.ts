@@ -361,7 +361,7 @@ export function sync(rnd: NetworkRenderer, time: number): number {
     const offs = t.board ? t.board.offs : null;
     gl.bindBuffer(gl.ARRAY_BUFFER, rnd.loadBuf);
     gl.bufferData(gl.ARRAY_BUFFER, offs?.length ? offs : new Float32Array(Math.max(1, t.data.length / 2) * 2).fill(-1), gl.DYNAMIC_DRAW);
-    const stands = t.board ? trainStands(t.board, t.data, t.nexts ?? null) : null;
+    const stands = t.board ? trainStands(t.board, t.data, t.ends ?? null, t.nexts ?? null) : null;
     gl.bindBuffer(gl.ARRAY_BUFFER, rnd.standBuf);
     gl.bufferData(gl.ARRAY_BUFFER, stands?.length ? stands : new Float32Array(Math.max(1, t.data.length / 2) * 4).fill(-1), gl.DYNAMIC_DRAW);
     // where each stands at its ends (T-2980), -1 none

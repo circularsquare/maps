@@ -59,6 +59,24 @@ export function tripsByLine(trips: Float32Array) {
   return index;
 }
 
+/** One number per profile and departure (s), which name a trip. */
+export const tripKey = (profile: number, dep: number): number => profile * 2 ** 32 + Math.round(dep * 100);
+
+const byTrip = new WeakMap<Float32Array, Map<number, number>>();
+
+/** The row of the trip that trip `i`'s train runs next, or -1 when it leaves service or that trip is in a later hour.
+ * The sim pairs them (`Service::hand_over`): `nexts` holds the next trip's profile, and it leaves at `ends`. */
+export function nextTrip(trips: Float32Array, ends: Float32Array | null, nexts: Float32Array | null, i: number): number {
+  if (!ends || !nexts || Number.isNaN(nexts[i])) return -1;
+  let index = byTrip.get(trips);
+  if (!index) {
+    index = new Map();
+    for (let k = 0; k < trips.length / 2; k++) index.set(tripKey(trips[k * 2], trips[k * 2 + 1]), k);
+    byTrip.set(trips, index);
+  }
+  return index.get(tripKey(nexts[i], ends[i])) ?? -1;
+}
+
 export const profileRun = (p: number): number => Math.floor(p / PROFILES_PER_RUN) % 2;
 export const profileSlot = (p: number): number => Math.floor(p / PROFILE_VARS) % SLOTS;
 export const profileVar = (p: number): number => p % PROFILE_VARS;

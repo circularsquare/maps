@@ -284,7 +284,7 @@ export class NetworkRenderer {
   trips: Float32Array = new Float32Array(0);
   /** per trip in `trips`, when it stops being drawn - epoch (T-206), or null */
   tripEnds: Float32Array | null = null;
-  /** per trip in `trips`, the departure - epoch its train takes next, NaN leaving service (T-245) */
+  /** per trip in `trips`, the profile of the trip its train runs next, NaN when it leaves service (T-245, `nextTrip`) */
   tripNexts: Float32Array | null = null;
   /** per trip in `trips`, BAY_STRIDE numbers: where it stands at its ends (T-2980), or null */
   tripBays: Float32Array | null = null;

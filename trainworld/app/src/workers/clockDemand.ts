@@ -255,8 +255,8 @@ function bayTimes() {
   cs.timing.bays = (cs.timing.bays ?? 0) + performance.now() - t0;
   return out;
 }
-/** an hour's drawn trips: per trip, profile, departure, end and the departure its train takes next, relative to the
- * epoch (the end, T-206, and the next, T-245, go apart), and their places at the ends (T-2980) */
+/** an hour's drawn trips: per trip, profile and departure, then apart its end (T-206), both times relative to the epoch, and
+ * the profile of the trip its train runs next (T-245), and their places at the ends (T-2980) */
 interface TripSlice { e: number; trips: Float32Array; ends: Float32Array; nexts: Float32Array; bays: Float32Array }
 function sliceTrips(e: number, rawAt: (e: number) => Float32Array, times: () => ReturnType<typeof bayTimes>, versions: Uint32Array): TripSlice {
   const tT = performance.now();

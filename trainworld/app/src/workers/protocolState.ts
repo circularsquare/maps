@@ -865,8 +865,8 @@ export type FromClock =
   | { kind: "state"; state: ClockState; timing?: Record<string, number> }
   /** trips drawn in [epoch, epoch + 3600): profile index, departure - epoch (notes/T-040.md);
    * `ends`, per trip, when it stops being drawn - epoch (its train takes its next departure from
-   * the terminal or leaves service, T-206); `nexts`, per trip, the departure - epoch its train
-   * takes next (the other run's trip drawn from then), NaN when it leaves service (T-245); `board`, once demand's riders are known: that hour of the boarding account, lined up with
+   * the terminal or leaves service, T-206); `nexts`, per trip, the profile of the trip its train
+   * runs next, drawn from that end (`nextTrip`), NaN when it leaves service (T-245); `board`, once demand's riders are known: that hour of the boarding account, lined up with
    * `trips` (`TrackApi.boarding_hour_kept`, game/boarding.ts reads it; T-164), the ms it took, the
    * lines worked out again since the last, and the ms spent stepping through them (all, longest) */
   | {

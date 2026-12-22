@@ -711,6 +711,9 @@ pub struct Trip {
     /// `hand_over`); None when the train leaves service there (T-245: a selected train is
     /// followed onto its next trip).
     pub next: Option<f64>,
+    /// That departure's run, slot and variant, read only when `next` is set: both runs of a loop can leave in the same
+    /// second, so the time alone doesn't name the trip.
+    pub next_prof: (u8, u8, u8),
     /// T-3346 stage 2: the timetable variant it runs (`LineSvc::prof_of`), 0 for the slot's.
     /// Every reader takes it from here.
     pub var: u8,
@@ -1222,7 +1225,7 @@ impl Service {
                         let stand = ls.close_stand(net, l as u32, r).min(super::params::TURN_MIN_S);
                         (ready.max(draw + ls.prof_of(r, lev as usize, var).duration + stand), ready)
                     };
-                    out.push(Trip { row: lattice::row_of_place(place), line: l as u32, run: r as u8, level: lev, dep: d, draw, end, hw, next: None, var, moved: moved as f32, ready });
+                    out.push(Trip { row: lattice::row_of_place(place), line: l as u32, run: r as u8, level: lev, dep: d, draw, end, hw, next: None, next_prof: (0, 0, 0), var, moved: moved as f32, ready });
                 }
             }
             seg_start = seg_end;
@@ -1323,6 +1326,7 @@ impl Service {
             } else if let Some(w) = wait.pop_front() {
                 trips[w].end = t.draw;
                 trips[w].next = Some(t.draw);
+                trips[w].next_prof = (t.run, t.level, t.var);
             } else if !exempt_until.is_some_and(|until| time < until)
                 && caps.as_ref().is_some_and(|c| *count >= c[t.row][t.level as usize]) {
                 dropped[i] = true;

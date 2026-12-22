@@ -2377,9 +2377,11 @@ Greedy on
   A train that had left service before
   a change never comes back. In steady service with a fleet set by count every train is ready at
   exactly its next departure and nothing stands longer; a headway line's stand their share of the
-  time over at each end. Each drawn trip names the departure its
-  train takes next (`Trip::next`, the fourth number per trip of `TrackApi.trips`, NaN when it
-  leaves service), so a selected train is followed onto its next trip (T-245). Eras are dropped
+  time over at each end. Each drawn trip names the trip its train
+  runs next: the fourth number per trip of `TrackApi.trips` is that trip's profile (line, direction,
+  slot and variant), NaN when the train leaves service, and it leaves at this trip's end. The app
+  looks it up by those two (`nextTrip` in map/profiles.ts) and never works out its direction, so a
+  selected train is followed onto its next trip (T-245), the same way around on a loop. Eras are dropped
   once no train of theirs can be drawn (an hour plus the longest trip and two headways after the
   change); until then a save carries them and the shifts (T-1071, [architecture.md](architecture.md)
   11), so a game saved mid-change loads with its trains where they were. Deterministic: the drawn

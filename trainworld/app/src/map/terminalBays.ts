@@ -358,12 +358,13 @@ export function profileTimes(meta: Float32Array, lines: Iterable<number>, phases
 /** `profileTimes` of one profile. */
 export interface ProfileTimes { arrive: number; at: (m: number) => number }
 
-/** One trip as the worker's `TrackApi.trips` gives it, in absolute game seconds. */
+/** One trip as the worker's `TrackApi.trips` gives it, `draw` and `end` in absolute game seconds; `next` is the next
+ * trip's profile, NaN none. */
 interface Trip { profile: number; draw: number; end: number; next: number; i: number }
 
 /**
  * Each trip's place at its start and its end (`BAY_STRIDE` per trip of `cur`, the trips of the hour
- * from `epoch`: profile, departure, end and next departure relative to the epoch, as `TrackApi.trips`).
+ * from `epoch`: profile, departure and end relative to the epoch, and next trip's profile, as `TrackApi.trips`).
  * `prev` is the hour before's, from `epoch - BAY_LOOKBACK_S`, so the pick is the same from any window.
  * `times(profile)`: when it reaches its last stop and where it is when (`profileTimes`).
  */
@@ -372,18 +373,17 @@ export function assignBays(cur: Float32Array, epoch: number, prev: Float32Array 
   const out = new Float32Array(n * BAY_STRIDE).fill(-1);
   for (let i = 0; i < n; i++) out[i * BAY_STRIDE + 1] = out[i * BAY_STRIDE + 3] = 0;
   if (!ends.size) return out;
-  // (keyed by number, a map per profile and per line and run: a string per trip took 50-250 ms an hour's turn on a
-  // 2,647-station game, T-3804)
-  const at2 = <K>(m: Map<K, Map<number, Trip>>, k: K) => { let v = m.get(k); if (!v) m.set(k, (v = new Map())); return v; };
+  // (keyed by number, a map per profile: a string per trip took 50-250 ms an hour's turn on a 2,647-station game, T-3804)
   const trips: Trip[] = [];
   const byKey = new Map<number, Map<number, Trip>>();
   const add = (raw: Float32Array, e: number, own: boolean) => {
     for (let k = 0; k < raw.length / 4; k++) {
       const profile = raw[k * 4], line = profileLine(profile);
       if (!ends.has(line)) continue;
-      const t: Trip = { profile, draw: raw[k * 4 + 1] + e, end: raw[k * 4 + 2] + e, next: raw[k * 4 + 3] + e, i: own ? k : -1 };
-      const m = at2(byKey, profile), d = Math.round(t.draw * 100);
-      const was = m.get(d);
+      const t: Trip = { profile, draw: raw[k * 4 + 1] + e, end: raw[k * 4 + 2] + e, next: raw[k * 4 + 3], i: own ? k : -1 };
+      let m = byKey.get(profile);
+      if (!m) byKey.set(profile, (m = new Map()));
+      const d = Math.round(t.draw * 100), was = m.get(d);
       if (was) {
         if (own) was.i = k;
         continue;
@@ -396,10 +396,8 @@ export function assignBays(cur: Float32Array, epoch: number, prev: Float32Array 
   add(cur, epoch, true);
   // per group, by arrival: each train takes the place that frees first, its own track on a tie
   const endOf = (t: Trip) => ends.get(profileLine(t.profile))![profileRun(t.profile)];
-  // a trip by line, run and departure (its next trip can be of another level)
-  const byRun = new Map<number, Map<number, Trip>>();
-  for (const t of trips) at2(byRun, profileLine(t.profile) * 2 + profileRun(t.profile)).set(Math.round(t.draw * 100), t);
-  const nextOf = (t: Trip) => (Number.isFinite(t.next) ? byRun.get(profileLine(t.profile) * 2 + adjacentRun(profileRun(t.profile), endOf(t)?.loop))?.get(Math.round(t.next * 100)) : undefined);
+  // (`nextTrip` over both hours: the next trip can be in the one after)
+  const nextOf = (t: Trip) => byKey.get(t.next)?.get(Math.round(t.end * 100));
   const arrivals = trips.map((t) => ({ t, at: t.draw + (times(t.profile)?.arrive ?? 0) })).sort((a, b) => a.at - b.at || a.t.profile - b.t.profile);
   const free = new Map<number, [number, number]>();
   const endCode = new Map<Trip, number>();

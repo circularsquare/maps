@@ -9,7 +9,7 @@ import { signal } from "@preact/signals";
 import { BOATS, boatOf, type Boat } from "./boats";
 import { BUSES, busSizeOf, type BusSize } from "./buses";
 import type { DemandView } from "./demand";
-import { profileLine, profileRun } from "../map/profiles";
+import { nextTrip, profileLine, profileRun } from "../map/profiles";
 
 /** Bumped each time an hour of the account arrives, so panels that ask the worker for a line's
  * day in the account ask again (T-230). */
@@ -294,10 +294,11 @@ export function nextLeavingAt(h: BoardHour, node: number, t: number): number {
  * event's, so train and platform flow together), the next trip's first load in `h.loads` (-1 when
  * that trip is in a later hour), and then the riders the train leaves with by the platform (-1
  * none). All -1 where the trip has no next departure or its platform no event for it.
- * `nexts`: per trip, its train's next departure from the epoch (NaN none). */
-export function trainStands(h: BoardHour, trips: Float32Array, nexts: Float32Array | null): Float32Array {
+ * `ends` and `nexts`: per trip, when its train's next trip leaves (s from the epoch) and that trip's
+ * profile (NaN none), as `nextTrip` reads them. */
+export function trainStands(h: BoardHour, trips: Float32Array, ends: Float32Array | null, nexts: Float32Array | null): Float32Array {
   const n = trips.length / 2, out = new Float32Array(Math.max(1, n) * 4).fill(-1);
-  if (!nexts) return out;
+  if (!ends || !nexts) return out;
   const Q = h.queues;
   // each line and run's first stop: the lowest offset along run 0 for run 0, the highest for run 1
   const firstStop = new Map<number, number>();
@@ -305,25 +306,20 @@ export function trainStands(h: BoardHour, trips: Float32Array, nexts: Float32Arr
     const b = q * QUEUE_STRIDE, key = Q[b + 1] * 2 + Q[b + 2], was = firstStop.get(key);
     if (was === undefined || (Q[b + 2] === 0 ? Q[b + 3] < Q[was * QUEUE_STRIDE + 3] : Q[b + 3] > Q[was * QUEUE_STRIDE + 3])) firstStop.set(key, q);
   }
-  const tripAt = new Map<string, number>();
-  // by line direction and departure: a trip's slot and variant are its profile's (map/profiles.ts)
-  for (let i = 0; i < n; i++) tripAt.set(`${profileLine(trips[i * 2]) * 2 + profileRun(trips[i * 2])}|${Math.round(trips[i * 2 + 1])}`, i);
   for (let i = 0; i < n; i++) {
-    const next = nexts[i];
-    if (!Number.isFinite(next)) continue;
-    const prof = trips[i * 2], line = profileLine(prof), run = 1 - profileRun(prof);
-    const q = firstStop.get(line * 2 + run);
+    const next = nexts[i], leaves = ends[i];
+    if (Number.isNaN(next)) continue;
+    const q = firstStop.get(profileLine(next) * 2 + profileRun(next));
     if (q === undefined) continue;
     const b = q * QUEUE_STRIDE, first = Q[b + 8], end = first + Q[b + 9];
     let e = first;
-    while (e < end && h.events[e * 2] < next - 0.5) e++;
-    if (e >= end || h.events[e * 2] > next + 0.5) continue;
+    while (e < end && h.events[e * 2] < leaves - 0.5) e++;
+    if (e >= end || h.events[e * 2] > leaves + 0.5) continue;
     const stop = stoppedAt(h, e);
     out[i * 4] = stop;
     out[i * 4 + 1] = h.events[e * 2];
-    // the next trip: the other run's, at any slot and variant
-    const j = tripAt.get(`${line * 2 + run}|${Math.round(next)}`);
-    if (j !== undefined && h.offs[j * 2] >= 0) out[i * 4 + 2] = h.offs[j * 2];
+    const j = nextTrip(trips, ends, nexts, i);
+    if (j >= 0 && h.offs[j * 2] >= 0) out[i * 4 + 2] = h.offs[j * 2];
     out[i * 4 + 3] = boardedBy(h, q, e);
   }
   return out;
