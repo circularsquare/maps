@@ -166,7 +166,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7313 [P2] {L:edit-speed} {after:T-7462} {goal:P1} Timing after an edit covers only its lines
+- T-7313 [P2] {L:edit-speed} {goal:P1} Timing after an edit covers only its lines
   - Context: Landing 4 of the plan, the last. After an edit the timing and gap keys still go through every line of the save. The weekend half is T-7462.
   - Goal: An edit's timing work grows with the lines it reaches, not with the save
   - Other: Plan: notes/T-7237-plan.md
@@ -178,10 +178,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
-- T-7462 [P2] {L:edit-speed} {goal:P1} Weekend settling after an edit covers only its lines
-  - Context: Landing 3b of the plan. After an edit the weekend settle still goes through every line of the save, and the lines an edit touches are found twice. A new weekend service also starts from the saved weekend pace for every line.
-  - Goal: An edit's weekend work grows with the lines it reaches, not with the save
-  - Other: Plan: notes/T-7237-plan.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
@@ -508,7 +504,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
   - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7427 [P1] {L:track-drawing} {goal:L3} Redraw 3b, line sizes and pictures of the five places (taking, 2026-12-22, agent t7427)
+- T-7427 [P1] {L:track-drawing} {goal:L3} Redraw 3b, line sizes and pictures of the five places
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
   - Other: Plan: notes/T-7427-plan.md, checked. Whole design: notes/T-7302-build-plan.md.
@@ -735,7 +731,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: yes. On full track a line can run less often than the headway typed in. The panel shows only the typed headway, in red. Lines set by train count already show the real one.
   - Goal: On full track, the panel shows both the headway you set and the one trains run at
   - Other: notes/T-7203-plan.md, Timetable panel. Wording goes to her
-- T-7473 [P2] {L:timetables} Shared track timetable misses a line, and overflows on phones
+- T-7473 [P2] {L:timetables} Shared track timetable misses a line, and overflows on phones (taking, 2026-12-22, agent t7473)
   - Context: From T-7468's check t3346. With two running lines sharing track, the group timetable drew 55 trains of one line and none of the other, though both run. On a phone the row of timetable buttons is 247 px wider than the panel, so it scrolls sideways.
   - Goal: Both lines' trains show in the group timetable, the phone panel fits, and t3346 passes
   - Other: notes/T-7468.md, t3346. Find the missing line's cause first
