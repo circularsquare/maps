@@ -1541,7 +1541,7 @@ ${PLACE_GLSL}
 vec4 laneSample(int i) {
   vec4 lane = texelFetch(u_lane_tex, tc(i, ${TEX_W}), 0);
   if (!u_places && u_band_pitch > 0.0 && u_bands > 0.0) {
-    lane.yz += curveShift(curveTexel(2 * i)) + curveShift(curveTexel(2 * i + 1));
+    lane.yz += curveShift(curveTexel(2 * i)).xy + curveShift(curveTexel(2 * i + 1)).xy;
   }
   return lane;
 }

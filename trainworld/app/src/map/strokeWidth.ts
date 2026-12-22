@@ -147,9 +147,9 @@ export const WIDTH_CHANGES: readonly {
     predicate: ({ cap }) => cap > 0,
   },
   {
-    key: "plannedDouble",
-    reason: "A planned line fills the blueprint middle across both tracks (T-331).",
-    predicate: ({ planned, lane }) => planned && lane > 0,
+    key: "planned",
+    reason: "A planned line follows the blueprint width on single and double track (T-331).",
+    predicate: ({ planned }) => planned,
   },
 ];
 

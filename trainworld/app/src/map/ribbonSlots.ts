@@ -5,9 +5,9 @@
 // three or more of a line's stroke ends meet (an anchor), each starts from its slot in the widest ribbon there. Every
 // reader takes a line's place from its stroke's knots (`LineSlots.prof`), the Traffic view from their ribbons too.
 
-import { BAND_M_UNIT, BAND_RAMP_M, BAND_SHARE, FAR_PITCH, FIT_UNITS, MAX_PITCH, SOLO_CONTACT, bendRun, pitchUnits, profileWithBends, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, readSlotTable, ribbonMember, sectionKnots, slotShift, type BandProfile, type Bend, type BendSource } from "./bandConstants";
+import { BAND_M_UNIT, BAND_RAMP_M, BAND_SHARE, FAR_PITCH, FIT_UNITS, MAX_PITCH, widthRamp, bendRun, pitchUnits, profileWithBends, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, readSlotTable, ribbonMember, sectionKnots, slotShift, type BandProfile, type Move, type Thinning, type BendSource } from "./bandConstants";
 import { PAIR_COVER_M } from "./trackStrokes";
-import { LINE_SCALE_MIN } from "./strokeWidth";
+import { LINE_K, LINE_SCALE_MIN } from "./strokeWidth";
 import { sampleCount, type EdgeSamples } from "./corridors";
 import { railFractions, railOffAt, railProfile, type SlotRails } from "./networkEdges";
 import { sameBytes, sameNumbers } from "../same";
@@ -65,7 +65,7 @@ export interface LineSlots {
   traffic: Float32Array;
 }
 
-interface Kept { strokes: readonly SlotStroke[]; out: LineSlots }
+interface Kept { width: number; strokes: readonly SlotStroke[]; out: LineSlots }
 /** What `ribbonSlots` keeps between calls, one per network cache, like `BandState` */
 export interface SlotState {
   lines: Map<number, Kept>;
@@ -80,9 +80,9 @@ export interface SlotState {
 export const newSlotState = (): SlotState => ({ lines: new Map(), cov: new Map(), ribId: new Map(), ribs: [], live: 0, table: new Float32Array(2) });
 
 interface Place { unitOf(id: number, e: number, key: string): number; values: Val[] }
-interface Tangent { n: number; q: number; contact: number; scale: number; v: number; m: number }
-interface Curve extends Tangent { sources: BendSource[] }
-interface Val extends Tangent { bends: Bend[]; K: number; rib: number; slot: number; s: number; walk: number }
+interface Tangent { n: number; q: number; scale: number; v: number; m: number }
+interface Curve extends Tangent { fixedLoss: number; sources: BendSource[] }
+interface Val extends Tangent { joins: Thinning[]; bends: Move[]; K: number; rib: number; slot: number; s: number; walk: number }
 const closePitch = pitchUnits(18);
 const minPitch = closePitch * LINE_SCALE_MIN;
 const thinPitches = [MAX_PITCH, FAR_PITCH, pitchUnits(14), FIT_UNITS, closePitch, minPitch];
@@ -108,25 +108,28 @@ const sameStrokes = (a: readonly SlotStroke[], b: readonly SlotStroke[], nums: b
  * Every line's slots (`lines`: per line id, its drawn strokes in the order they are drawn). `lenOf`: a piece's length,
  * m. With `check` (`?patch=check`) every line is also worked out from scratch and compared.
  */
-export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, read: RibbonRead, pts: PointsById, lenOf: (e: number) => number, st: SlotState, check = false): { lines: Map<number, LineSlots>; table: Float32Array } {
+export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, read: RibbonRead, pts: PointsById, lenOf: (e: number) => number, st: SlotState, check = false, widths: ReadonlyMap<number, number> = new Map()): { lines: Map<number, LineSlots>; table: Float32Array } {
   // (the ribbons no line uses any more pile up: past twice those in use they are numbered again from scratch)
   const bloated = st.ribs.length > 2 * st.live + 4096;
   if (bloated) (st.ribId = new Map()), (st.ribs = []);
   const whole = read.changed === null || bloated;
   // `moved`: the lines whose strokes differ in what their slots depend on; `any`: whose strokes differ at all, stretch
   // numbers too (the table is built again)
-  const moved = new Set<number>();
+  const width = (id: number) => widths.get(id) ?? LINE_K;
+  const moved = new Set<number>(), dirty = new Set<number>(read.changed ?? []);
   let any = false;
   for (const [id, s] of lines) {
     const k = st.lines.get(id);
-    if (k && sameStrokes(k.strokes, s, true)) continue;
+    const sameWidth = k && k.width === width(id);
+    if (sameWidth && sameStrokes(k.strokes, s, true)) continue;
+    if (k && !sameWidth) for (const x of s) if (x.e >= 0) dirty.add(x.e);
     any = true;
-    if (!k || !sameStrokes(k.strokes, s, false)) moved.add(id);
+    if (!sameWidth || !sameStrokes(k.strokes, s, false)) moved.add(id);
   }
   for (const id of st.lines.keys()) if (!lines.has(id)) moved.add(id), (any = true);
   // the windows each line's strokes cover, by edge, set again whole for a moved line; what changed is the strokes in its
   // old list and not its new or the other way (by value, as many times as each is there: their order may shift)
-  const dirty = new Set<number>(read.changed ?? []), count = new Map<string, number>();
+  const count = new Map<string, number>();
   for (const id of moved) {
     const was = st.lines.get(id)?.strokes ?? [], now = lines.get(id) ?? [];
     count.clear();
@@ -166,7 +169,7 @@ export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, r
     }
     for (const e of near) for (const id of st.cov.get(e)?.keys() ?? []) redo.add(id);
   }
-  const ctx = context(read, pts, lenOf, st);
+  const ctx = context(read, pts, lenOf, st, width);
   const out = new Map<number, LineSlots>();
   for (const [id, s] of lines) {
     const k = st.lines.get(id);
@@ -174,13 +177,13 @@ export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, r
     const o = lineSlots(id, s, ctx);
     if (!k || !sameSlots(k.out, o)) any = true;
     const keep = k && sameSlots(k.out, o) ? k.out : o;
-    st.lines.set(id, { strokes: s, out: keep });
+    st.lines.set(id, { width: width(id), strokes: s, out: keep });
     out.set(id, keep);
   }
   for (const id of moved) if (!lines.has(id)) st.lines.delete(id);
   if (any || whole) st.table = tableOf(out, lines, st);
   if (check) {
-    const fresh = newSlotState(), ctx2 = context(read, pts, lenOf, fresh), bad: number[] = [];
+    const fresh = newSlotState(), ctx2 = context(read, pts, lenOf, fresh, width), bad: number[] = [];
     for (const id of lines.keys()) for (const x of lines.get(id)!) coverOne(fresh, id, x);
     for (const [id, s] of lines) if (lineText(out.get(id)!, st.ribs) !== lineText(lineSlots(id, s, ctx2), fresh.ribs)) bad.push(id);
     if (bad.length) console.error(`T-6077 check: line slots kept for an edit differ from a whole pass: lines ${bad.slice(0, 8).join(", ")}`);
@@ -279,7 +282,7 @@ function segmentAt(metres: ArrayLike<number>, m: number): number {
   return lo;
 }
 
-function context(read: RibbonRead, pts: PointsById, lenOf: (e: number) => number, st: SlotState) {
+function context(read: RibbonRead, pts: PointsById, lenOf: (e: number) => number, st: SlotState, width: (id: number) => number) {
   const places = new Map<number, Place>();
   const ribOf = (mem: number[], ss: number[][]) => {
     const key = mem.map((id, j) => `${id}:${ss[j].join(",")}`).join("|");
@@ -413,8 +416,8 @@ function context(read: RibbonRead, pts: PointsById, lenOf: (e: number) => number
     const { units, mem, unitOf, scale, walk, recipes } = data, pitch = FIT_UNITS * scale;
     type Pool = { a: number; b: number; mid: number; lines: number[]; slide?: { start: number; from: number[] } };
     const pools: Pool[] = units.map(({ id, y }, j) => ({ a: j, b: j + 1, mid: y + s * tr.off[0], lines: [id] }));
-    const contacts = new Float64Array(mem.length).fill(SOLO_CONTACT);
-    const values: Val[] = [], bends: Bend[][] = mem.map(() => []);
+    const joins: Thinning[][] = mem.map(() => []);
+    const values: Val[] = [], bends: Move[][] = mem.map(() => []);
     const snapshot = () => {
       for (const { a, b, mid, lines } of pools) {
         const K = lines.length, slice = a * mem.length + b;
@@ -423,15 +426,15 @@ function context(read: RibbonRead, pts: PointsById, lenOf: (e: number) => number
         for (let j = a; j < b; j++) {
           const slot = lines.indexOf(mem[j]);
           values.push({
-            n: K, K: read.pack ? mem.length : K, rib, slot, walk, scale, contact: 0, bends: bends[j], s: K > 1 ? s : 1,
+            n: K, K: read.pack ? mem.length : K, rib, slot, walk, scale, joins: joins[j], bends: bends[j], s: K > 1 ? s : 1,
             v: s * slotShift(K, slot), m: s * mid, q: K > 1 ? 1 - BAND_SHARE : 0,
           });
         }
       }
     };
-    const bend = (j: number, at: number, delta: number, count: number, below: boolean) => {
+    const bend = (j: number, at: number, delta: number, below: boolean) => {
       if (at > minPitch * scale && at < MAX_PITCH * scale)
-        bends[j].push({ at: below ? -at : at, delta: s * delta, count });
+        bends[j].push({ at: below ? -at : at, delta: s * delta });
     };
     // Both hinges face the same way so Traffic always reads a complete pool at the fit.
     const finish = ({ slide, a, b, lines }: Pool, next: number) => {
@@ -442,10 +445,11 @@ function context(read: RibbonRead, pts: PointsById, lenOf: (e: number) => number
         const change = target - from[j - a];
         if (!change) continue;
         const extra = end > start ? change * start / (end - start) : 0;
-        bend(j, start, change + extra, 0, start < pitch);
-        bend(j, end, -extra, 0, start < pitch);
+        bend(j, start, change + extra, start < pitch);
+        bend(j, end, -extra, start < pitch);
       }
     };
+    const full = (pool: Pool) => pool.lines.length === 1 ? width(pool.lines[0]) / BAND_SHARE : pool.lines.length;
     while (pools.length > 1) {
       let next = Infinity, index = -1;
       for (let t = 1; t < pools.length; t++) {
@@ -473,21 +477,19 @@ function context(read: RibbonRead, pts: PointsById, lenOf: (e: number) => number
         merged.lines = ranks.sort((a, b) => a.mean - b.mean || a.order - b.order).map(x => x.id);
         merged.slide = { start: next, from: [] };
       }
+      const low = read.pack ? Math.max(0, next) * (L + R) / (full(l) + full(r)) : 0;
       for (let j = l.a; j < r.b; j++) {
         const own = j < r.a ? l : r, size = own.lines.length;
-        if (size === 1 && D > 1) contacts[j] = next;
+        if (read.pack && size < 3 && D > size && low < MAX_PITCH * scale)
+          joins[j].push({ low, high: Math.max(0, next), second: +(size === 1), third: +(D >= 3) });
         const delta = (j < r.a ? R : -L) / 2;
-        if (read.pack) bend(j, next, delta, D - size, next < pitch);
+        if (read.pack) bend(j, next, delta, next < pitch);
         merged.slide?.from.push(slotShift(size, own.lines.indexOf(mem[j])) / BAND_SHARE + delta);
       }
       pools.splice(index - 1, 2, merged);
     }
     if (pools.length) finish(pools[0], Infinity);
     if (!values.length) snapshot();
-    if (read.pack) for (let j = 0; j < values.length; j++) {
-      const at = contacts[j];
-      if (at > 0) values[j].contact = at;
-    }
     const p = { unitOf, values };
     if (cache) places.set(key, p);
     return p;
@@ -501,7 +503,7 @@ function context(read: RibbonRead, pts: PointsById, lenOf: (e: number) => number
       const off = rawOff(e, stroke, f);
       return stroke.drawnOff || tracks ? { ...val, m: val.m - off } : val;
     }
-    return { n: 1, contact: read.pack ? SOLO_CONTACT : 0, K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1, bends: [], scale: 1 / kAtY(pts.get(e)?.[1] ?? 0, WORLD_ANCHOR) };
+    return { n: 1, joins: [], K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1, bends: [], scale: 1 / kAtY(pts.get(e)?.[1] ?? 0, WORLD_ANCHOR) };
   };
   const cums = new Map<number, Float64Array>();
   const cumOf = (e: number) => {
@@ -544,41 +546,283 @@ type Span = [number, number, Val];
 
 const sameWalk = (a: Piece, b: Piece) => a.w1 >= 0 && a.w1 === b.w0;
 
-// Lines sharing a rail tie at zero contact. Prefer the larger fit, then
-// earlier gains in line count, so reversing the chain picks the same width.
-function widthOrder(a: Val, b: Val) {
-  const base = a.contact - b.contact || b.n - a.n || b.q - a.q;
-  if (base || a.bends === b.bends) return base;
-  for (let i = 0, j = 0; ; i++, j++) {
-    while (i < a.bends.length && !a.bends[i].count) i++;
-    while (j < b.bends.length && !b.bends[j].count) j++;
-    const x = a.bends[i], y = b.bends[j];
-    if (!x || !y) return Number(!!y) - Number(!!x);
-    const order = Math.abs(x.at) - Math.abs(y.at) || y.count - x.count || x.at - y.at;
-    if (order) return order;
-  }
+interface Reach { a: number; b: number; join: Thinning }
+interface Rise { low: number; slope: number; height: number }
+
+// How far a drawn thinning may stray from the exact one, as a share of the whole: between zooms (`envelope`) and, at
+// `widthPitches`, between knots.
+const THIN_TOL = 1e-4;
+// A thinning changes by at most 1 over SMOOTH_M, so knots this close draw it within 0.05 with no knot between them.
+const THIN_GAP_M = 25;
+const widthPitches = [12, 14, 15, 16, 17, 18].map(pitchUnits);
+
+// Keep only what no other overlap outdoes at every pitch.
+function addRise(rises: Rise[], low: number, slope: number, height: number) {
+  for (const s of rises) if (s.low <= low && s.slope <= slope && s.height >= height) return;
+  let w = 0;
+  for (const s of rises) if (!(low <= s.low && slope <= s.slope && height >= s.height)) rises[w++] = s;
+  rises.length = w;
+  rises.push({ low, slope, height });
 }
 
-// A parting can split the fit ribbon inside a walk. Keep the tightest width
-// through it, without moving the strokes or changing a cached place or pin.
-function runWidths(pcs: Piece[]) {
-  for (let start = 0, end; start < pcs.length; start = end) {
-    end = start + 1;
-    if (pcs[start].w0 < 0) continue;
-    while (end < pcs.length && sameWalk(pcs[end - 1], pcs[end])) end++;
-    let tight = pcs[start].ms[0].value;
-    for (let i = start; i < end; i++) for (const { value } of pcs[i].ms) {
-      if (widthOrder(value, tight) < 0) tight = value;
+// Invert the ramps: the largest loss at a pitch is the first pitch reaching each
+// loss. Between crossings that is one straight line, ending at most at its weight.
+// Lines within THIN_TOL of one straight line are stored as one.
+function envelope(rises: Rise[], bends: Thinning[], field: "second" | "third") {
+  let fixed = 0;
+  for (const r of rises) if (r.low <= 0 && r.height > fixed) fixed = r.height;
+  let h = fixed, h0 = h, bend: Thinning | undefined;
+  const corners: number[] = [];
+  while (h < 1) {
+    let best: Rise | undefined, at = Infinity;
+    for (const r of rises) if (r.height > h) {
+      const p = r.low + h * r.slope;
+      if (!best || p < at - 1e-8 || (p <= at + 1e-8 && r.slope < best.slope)) best = r, at = p;
     }
-    let counts: Bend[] | undefined;
-    for (let i = start; i < end; i++) for (const sample of pcs[i].ms) {
-      const v = sample.value;
-      if (!widthOrder(v, tight)) continue;
-      counts ??= tight.bends.filter(b => b.count).map(({ at, count }) => ({ at, delta: 0, count }));
-      const bends = v.bends.filter(b => b.delta).map(({ at, delta }) => ({ at, delta, count: 0 }));
-      sample.value = { ...v, n: tight.n, q: tight.q, contact: tight.contact, bends: bends.concat(counts) };
+    if (!best) break;
+    let end = best.height;
+    for (const r of rises) if (r.slope < best.slope) {
+      const cross = (r.low - best.low) / (best.slope - r.slope);
+      if (cross > h && cross < r.height && cross < end) end = cross;
     }
+    const high = best.low + end * best.slope;
+    if (bend) {
+      const { low } = bend, from = h0, to = end;
+      corners.push(bend.high, h, at, h);
+      let fits = true;
+      for (let i = 0; i < corners.length && fits; i += 2)
+        fits = Math.abs(from + (to - from) * widthRamp(low, high, corners[i]) - corners[i + 1]) <= THIN_TOL;
+      if (!fits) bend = undefined;
+    }
+    if (bend) bend.high = high, bend[field] = end - h0;
+    else {
+      bends.push(bend = { low: at, high, second: 0, third: 0, [field]: end - h });
+      corners.length = 0;
+      h0 = h;
+    }
+    h = end;
   }
+  return fixed;
+}
+
+interface Row { f: number; curve: Curve; ease: number; mix: number[] }
+
+// Width cuts must not resample an S-curve: interpolate the positions and Traffic
+// weights already drawn between the two knots.
+function betweenRows(a: Row, b: Row, f: number): Row {
+  const t = (f - a.f) / (b.f - a.f), mix: number[] = [], sources: BendSource[] = [];
+  const add = (row: Row, w: number) => {
+    for (const part of row.curve.sources) {
+      const had = sources.find(p => p.bends === part.bends);
+      if (had) had.weight += w * part.weight;
+      else sources.push({ bends: part.bends, weight: w * part.weight });
+    }
+    for (let i = 0; i < row.mix.length; i += 4) {
+      const m = row.mix;
+      let j = 0;
+      while (j < mix.length && (mix[j] !== m[i] || mix[j + 1] !== m[i + 1] || mix[j + 2] !== m[i + 2])) j += 4;
+      if (j === mix.length) mix.push(m[i], m[i + 1], m[i + 2], 0);
+      mix[j + 3] += w * m[i + 3];
+    }
+  };
+  add(a, 1 - t);
+  add(b, t);
+  const value = (k: "m" | "v" | "scale") => a.curve[k] + t * (b.curve[k] - a.curve[k]);
+  return { f, mix, ease: a.ease || b.ease, curve: { m: value("m"), v: value("v"), scale: value("scale"), q: 0, fixedLoss: 0, n: 1, sources } };
+}
+
+const covers = (a: Thinning, b: Thinning) => a.low <= b.low && a.high <= b.high && a.second >= b.second && a.third >= b.third;
+
+/** Which overlaps reach each place of `at`: for place i, `found[starts[i]]` up to `found[ends[i]]`, as numbers in
+ * `reaches`. `dir` 1 finds those starting at or before the place, -1 (the other way along) those starting past it. A
+ * later one at least as tight outdoes an earlier one everywhere further on, so few stay open however many the line meets. */
+function reachesAt(reaches: readonly Reach[], at: readonly number[], dir: 1 | -1) {
+  const near = Float64Array.from(reaches, (r) => (dir === 1 ? r.a : -r.b)), far = Float64Array.from(reaches, (r) => (dir === 1 ? r.b : -r.a));
+  const order = Int32Array.from(reaches, (_, x) => x).sort((x, y) => near[x] - near[y]);
+  const found: number[] = [], starts = new Int32Array(at.length), ends = new Int32Array(at.length), open: number[] = [];
+  let next = 0;
+  for (let n = 0; n < at.length; n++) {
+    const i = dir === 1 ? n : at.length - 1 - n, m = dir * at[i];
+    for (; next < order.length && near[order[next]] <= m; next++) {
+      const { join } = reaches[order[next]], b = far[order[next]];
+      let w = 0, outdone = false;
+      for (let y = 0; y < open.length && !outdone; y++) outdone = far[open[y]] >= b && covers(reaches[open[y]].join, join);
+      if (outdone) continue;
+      for (let y = 0; y < open.length; y++) if (far[open[y]] > b || !covers(join, reaches[open[y]].join)) open[w++] = open[y];
+      open.length = w;
+      open.push(order[next]);
+    }
+    starts[i] = found.length;
+    let w = 0;
+    for (let y = 0; y < open.length; y++) {
+      const b = far[open[y]];
+      if (m - b >= SMOOTH_M) continue;
+      if (dir === 1 || b < m) found.push(open[y]);
+      open[w++] = open[y];
+    }
+    open.length = w;
+    ends[i] = found.length;
+  }
+  return { found, starts, ends };
+}
+
+/** The one owner of a packed line's width: at any zoom its thinning at a place is the largest over the places within
+ * SMOOTH_M along the line, each fading evenly with distance, of how far full-width strokes would overlap there. */
+function lineThinning(strokes: readonly SlotStroke[], len: number[], spans: Span[][], joints: Map<number, number[]>, jointAt: number[]) {
+  const lengths = strokes.map((s, k) => (s.w1 - s.w0) * len[k]);
+  // Group consecutive samples at a tenth of a zoom to avoid tiny width changes on parallel rails.
+  const bin = (p: number) => Math.round(10 * Math.log2(p));
+  const local = spans.map((samples, k) => {
+    const out: Reach[] = [], s = strokes[k];
+    const last = new Map<number, Reach>();
+    for (const [u, v, x] of samples) for (const join of x.joins) {
+      if (x.joins.some((other) => other !== join && covers(other, join) && !covers(join, other))) continue;
+      const a = (u - s.w0) * len[k], b = (v - s.w0) * len[k];
+      const key = join.second + 2 * join.third, prev = last.get(key);
+      if (prev && prev.b === a && bin(prev.join.low) === bin(join.low) && bin(prev.join.high) === bin(join.high)) {
+        prev.b = b;
+        if (join.high < prev.join.high) prev.join = join;
+      } else {
+        const reach = { a, b, join };
+        out.push(reach);
+        last.set(key, reach);
+      }
+    }
+    if (s.rev) for (const r of out) [r.a, r.b] = [lengths[k] - r.b, lengths[k] - r.a];
+    return out;
+  });
+  // Every incident end sees the same neighbours, including across short links
+  // and the seam of a loop. Only the shortest path to a joint can contribute.
+  interface Hit { m: number; join: Thinning; via: number }
+  const nearby = new Map<number, Hit[]>();
+  const from = (root: number) => {
+    const cached = nearby.get(root);
+    if (cached) return cached;
+    const hits: Hit[] = [], dist = new Map([[root, 0]]), queue = [{ j: root, d: 0, back: -1 }];
+    for (let i = 0; i < queue.length; i++) {
+      const { j, d, back } = queue[i];
+      if (d > dist.get(j)!) continue;
+      for (const x of joints.get(j)!) {
+        if (x === back) continue;
+        const k = x >> 1, next = jointAt[x ^ 1], end = d + lengths[k];
+        contact: for (const r of local[k]) {
+          const m = x & 1 ? end - r.b : d + r.a;
+          if (m >= SMOOTH_M) continue;
+          // Beyond this joint all distances increase equally. A weaker, farther
+          // contact cannot win at any pitch on any of the incident strokes.
+          for (const h of hits) if (h.m <= m && covers(h.join, r.join)) continue contact;
+          for (let t = hits.length - 1; t >= 0; t--)
+            if (m <= hits[t].m && covers(r.join, hits[t].join)) hits.splice(t, 1);
+          hits.push({ m, join: r.join, via: d === 0 ? x : -1 });
+        }
+        if (end < (dist.get(next) ?? SMOOTH_M)) dist.set(next, end), queue.push({ j: next, d: end, back: x ^ 1 });
+      }
+    }
+    nearby.set(root, hits);
+    return hits;
+  };
+  return (k: number, rows: Row[]) => {
+    if (!rows.length) return rows;
+    const L = lengths[k], f0 = rows[0].f, all = local[k].slice();
+    // (an overlap the whole length leaves nothing for a neighbour to add)
+    if (!all.some(r => r.a <= 0 && r.b >= L && r.join.low <= 0 && r.join.second && r.join.third))
+      for (const x of [2 * k, 2 * k + 1]) for (const { m, join, via } of from(jointAt[x])) if (via !== x) {
+        const at = x & 1 ? L + m : -m;
+        all.push({ a: at, b: at, join });
+      }
+    // ---- the places looked at: every knot, and where a fade starts, ends or turns between two knots far enough apart
+    const turn: number[] = [], cut = (m: number) => { if (m > 0 && m < L) turn.push(m); };
+    all.sort((a, b) => a.a - b.a);
+    let last = -Infinity;
+    for (const { a, b } of all) {
+      cut(a);
+      cut(b);
+      cut(a - SMOOTH_M);
+      cut(b + SMOOTH_M);
+      if (a > last && a - last < 2 * SMOOTH_M) cut((a + last) / 2);
+      last = Math.max(last, b);
+    }
+    const cuts = Float64Array.from(turn).sort();
+    const at: number[] = [], knotAt: number[] = [];
+    let c = 0;
+    for (const row of rows) {
+      const m = (row.f - f0) * len[k], m0 = at.length ? at[at.length - 1] : m;
+      for (; c < cuts.length && cuts[c] < m - 1e-3; c++)
+        if (m - m0 > THIN_GAP_M && cuts[c] > at[at.length - 1] + 1e-3) at.push(cuts[c]);
+      knotAt.push(at.length);
+      at.push(m);
+    }
+    // ---- how thin each is at a few zooms, and which of them a straight line between the others would misstate
+    const P = widthPitches.length, W = 2 * P, scale = rows[0].curve.scale, loss = new Float64Array(at.length * W);
+    const share = new Float64Array(all.length * W);
+    all.forEach(({ join }, x) => widthPitches.forEach((p, i) => {
+      const v = widthRamp(join.low, join.high, p * scale);
+      share[x * W + i] = join.second * v;
+      share[x * W + P + i] = join.third * v;
+    }));
+    const height = (x: number, m: number) => 1 - Math.max(0, all[x].a - m, m - all[x].b) / SMOOTH_M;
+    const sides = [reachesAt(all, at, 1), reachesAt(all, at, -1)];
+    for (const { found, starts, ends } of sides) for (let i = 0; i < at.length; i++) for (let y = starts[i]; y < ends[i]; y++) {
+      const o = found[y] * W, h = height(found[y], at[i]), x = i * W;
+      const { second, third } = all[found[y]].join;
+      for (let p = second ? 0 : P, end = third ? W : P; p < end; p++) {
+        const v = h * share[o + p];
+        if (v > loss[x + p]) loss[x + p] = v;
+      }
+    }
+    const turns = [0], split = (lo: number, hi: number) => {
+      let worst = THIN_TOL, mid = -1;
+      for (let i = lo + 1; i < hi; i++) {
+        const t = (at[i] - at[lo]) / (at[hi] - at[lo]);
+        for (let p = 0; p < W; p++) {
+          const a = loss[lo * W + p], off = Math.abs(a + t * (loss[hi * W + p] - a) - loss[i * W + p]);
+          if (off > worst) worst = off, mid = i;
+        }
+      }
+      if (mid >= 0) split(lo, mid), split(mid, hi);
+      else turns.push(hi);
+    };
+    if (at.length > 1) split(0, at.length - 1);
+    // ---- the thinning itself at those only; every knot between two of them mixes theirs
+    let had: Thinning[] = [];
+    const thins = turns.map((i) => {
+      const second: Rise[] = [], third: Rise[] = [];
+      for (const { found, starts, ends } of sides) for (let y = starts[i]; y < ends[i]; y++) {
+        const { join } = all[found[y]], h = height(found[y], at[i]), slope = (join.high - join.low) / h;
+        if (join.second) addRise(second, join.low, slope, h);
+        if (join.third) addRise(third, join.low, slope, h);
+      }
+      let bends: Thinning[] = [];
+      const fixed = envelope(second, bends, "second"), n = fixed + envelope(third, bends, "third");
+      const same = bends.length === had.length && bends.every((b, i) =>
+        b.low === had[i].low && b.high === had[i].high && b.second === had[i].second && b.third === had[i].third);
+      if (same) bends = had;
+      else had = bends;
+      let q = fixed;
+      for (const b of bends) q += b.second * widthRamp(b.low, b.high, FIT_UNITS * scale);
+      return { bends, fixed, n, q };
+    });
+    const out: Row[] = [];
+    let left = 0;
+    const put = (row: Row, i: number) => {
+      while (left + 2 < turns.length && turns[left + 1] <= i) left++;
+      const a = thins[left], b = thins[left + 1] ?? a, i0 = turns[left], i1 = turns[left + 1] ?? i0;
+      const t = at[i1] > at[i0] ? (at[i] - at[i0]) / (at[i1] - at[i0]) : 0, mix = (x: number, y: number) => x + t * (y - x);
+      const sources = row.curve.sources.slice();
+      const same = a.bends === b.bends;
+      if ((t < 1 || same) && a.bends.length) sources.push({ bends: a.bends, weight: same ? 1 : 1 - t });
+      if (t > 0 && !same && b.bends.length) sources.push({ bends: b.bends, weight: t });
+      // (`row` itself stays as it was: `betweenRows` still reads it)
+      out.push({ ...row, curve: { ...row.curve, n: 1 + mix(a.n, b.n), q: mix(a.q, b.q) * (1 - BAND_SHARE), fixedLoss: mix(a.fixed, b.fixed) * (1 - BAND_SHARE), sources } });
+    };
+    let next = 0;
+    rows.forEach((row, r) => {
+      for (; turns[next] < knotAt[r]; next++) if (turns[next] > knotAt[r - 1])
+        put(betweenRows(rows[r - 1], row, f0 + at[turns[next]] / len[k]), turns[next]);
+      put(row, knotAt[r]);
+    });
+    return out;
+  };
 }
 
 /** One line's slots: its strokes' ribbons, joined into chains, eased along each. */
@@ -670,6 +914,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     jointAt[x] = x;
     grid.add(x, x0, y0, x1, y1);
   }
+  const thin = c.read.pack ? lineThinning(strokes, len, spans, joints, jointAt) : null;
   const keyAt = (k: number, end: number) => jointAt[2 * k + end];
   // ---- anchors: each end there reads the widest ribbon's slot, turned to its own way off the node
   const pins = new Map<number, { val: Val; u: [number, number]; origin: [number, number] }>();
@@ -701,7 +946,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
   // ---- chains: from each end and anchor through plain joints (two ends); what is left is loops
   const seen = new Uint8Array(n), prof: (BandProfile | null)[] = strokes.map(() => null);
   /** per stroke its knots in its travel: place, shift, out, metres, then (recipe, weight) pairs */
-  const recs: number[] = [], recId = new Map<number, number>(), knots: { f: number; curve: Curve; ease: number; mix: number[] }[][] = strokes.map(() => []);
+  const recs: number[] = [], recId = new Map<number, number>(), knots: Row[][] = strokes.map(() => []);
   const chain = (k0: number, end0: number) => {
     const links: [number, number][] = [];
     let k = k0, end = end0, tail = keyAt(k0, end0);
@@ -740,7 +985,6 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       for (const [u, v, x] of sp) put(start[t] + (ab ? u - s.w0 : s.w1 - v) * L, start[t] + (ab ? v - s.w0 : s.w1 - u) * L, ab ? x : turned(x));
     });
     const end = start[links.length];
-    if (c.read.pack) runWidths(pcs);
     // (an anchor's pin of the chain's own first or last ribbon and slot is that piece's metres at the joint, as every end
     // there reads them)
     // (`pinA`, `pinB`: the pin is a piece of its own, so the chain's first or last step is the ease out of or into it)
@@ -911,9 +1155,9 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
   const base = new Int32Array(n).fill(-1), sec: number[] = [];
   let nk = 0;
   for (let k = 0; k < n; k++) {
-    const rows = knots[k];
+    const rows = thin ? thin(k, knots[k]) : knots[k];
     // A zero shift still hands the pull to the ribbon when the rail is already at its place.
-    if (rows.every(({ curve: c }) => !(strokes[k].mid && ribbonMember(c.n)) && (!c.contact || c.contact >= SOLO_CONTACT - 1e-9) &&
+    if (rows.every(({ curve: c }) => !(strokes[k].mid && ribbonMember(c.n)) &&
       !c.sources.length && Math.abs(c.v) < 1e-9 && Math.abs(c.q) < 1e-9 && Math.abs(c.m) < 1e-9)) continue;
     const p = new Float32Array(3 + rows.length * KNOT);
     p[0] = 1;
@@ -927,7 +1171,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       p[x + 2] = curve.q;
       p[x + 3] = !r.ease && mix.length === 2 ? mix[0] : -1;
       p[x + 4] = curve.m;
-      p[x + 7] = curve.contact;
+      p[x + 7] = c.read.pack ? curve.fixedLoss : curve.q;
       p[x + 8] = curve.n;
       sec.push(mix.length / 2, ...mix);
     });
@@ -940,7 +1184,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
 }
 
 /** a value seen the other way along its track */
-const turned = (x: Val): Val => ({ ...x, v: -x.v, m: -x.m, s: -x.s, bends: x.bends.map(({ at, delta, count }) => ({ at, delta: -delta, count })) });
+const turned = (x: Val): Val => ({ ...x, v: -x.v, m: -x.m, s: -x.s, bends: x.bends.map(({ at, delta }) => ({ at, delta: -delta })) });
 
 /** What a chain's knots are swept from: its links' starts (m along it), its pieces' values (shift, the ribbon's middle as
  * `Piece.ms`, Traffic width) and recipes, its steps' middles and lengths (one step between each two pieces), and the
@@ -965,9 +1209,6 @@ function sampleAt(w: Sample[], m: number, into?: Curve, weight = 1): number {
   const a = w[lo], b = w[hi];
   const t = b.at > a.at ? Math.max(0, Math.min(1, (m - a.at) / (b.at - a.at))) : 0;
   if (into) {
-    into.q += weight * (a.value.q + t * (b.value.q - a.value.q));
-    into.n += weight * (a.value.n + t * (b.value.n - a.value.n));
-    into.contact += weight * (a.value.contact + t * (b.value.contact - a.value.contact));
     into.scale += weight * (a.value.scale + t * (b.value.scale - a.value.scale));
     if (t < 1 && a.value.bends.length) into.sources.push({ bends: a.value.bends, weight: weight * (1 - t) });
     if (t > 0 && b.value.bends.length) into.sources.push({ bends: b.value.bends, weight: weight * t });
@@ -977,7 +1218,7 @@ function sampleAt(w: Sample[], m: number, into?: Curve, weight = 1): number {
 
 function offset(c: Curve, pitch: number) {
   let m = c.m + c.v * pitch / BAND_SHARE;
-  for (const { bends, weight } of c.sources) for (const b of bends) m += bendRun(pitch, b.at) * b.delta * weight;
+  for (const { bends, weight } of c.sources) for (const b of bends) if ("at" in b) m += bendRun(pitch, b.at) * b.delta * weight;
   return m;
 }
 
@@ -1049,8 +1290,8 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       }
     }
   }
-  const differs = (first: Val, v: Val) => v.n !== first.n || v.q !== first.q || v.contact !== first.contact || Math.abs(v.m - first.m) > M_STEP ||
-    v.bends.length !== first.bends.length || v.bends.some((b, i) => b.at !== first.bends[i].at || b.delta !== first.bends[i].delta || b.count !== first.bends[i].count);
+  const differs = (first: Val, v: Val) => v.n !== first.n || v.q !== first.q || Math.abs(v.m - first.m) > M_STEP ||
+    v.bends.length !== first.bends.length || v.bends.some((b, i) => b.at !== first.bends[i].at || b.delta !== first.bends[i].delta);
   for (let i = 0; i < pw.length; i++) {
     const w = pw[i];
     const first = w[0].value;
@@ -1098,7 +1339,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       touch(k + 1, t);
       touch(k, -t);
     }
-    curve = { n: 0, q: 0, contact: 0, v: 0, m: 0, scale: 0, sources: [] };
+    curve = { n: 0, q: 0, fixedLoss: 0, v: 0, m: 0, scale: 0, sources: [] };
     if (packed) middle.weights.clear();
     const o = kf.length;
     for (const p of touched) {
@@ -1203,7 +1444,6 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       const c = curves[x], t = (km[x] - m0) / dm;
       if (Math.abs(a.q + t * (b.q - a.q) - c.q) > 1e-6) return false;
       if (Math.abs(a.n + t * (b.n - a.n) - c.n) > 1e-6) return false;
-      if (Math.abs(a.contact + t * (b.contact - a.contact) - c.contact) > 0.01) return false;
       if (Math.abs(a.m + t * (b.m - a.m) - c.m) > M_STEP) return false;
       // With matching slots and no bends, pitch cancels and the metres test is tighter.
       if (!a.sources.length && !b.sources.length && !c.sources.length) return true;

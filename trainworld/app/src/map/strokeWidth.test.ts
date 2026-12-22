@@ -184,12 +184,12 @@ setPlaces(false);
 // The double's extra width must fade with the band too, including before the pools touch.
 const rampBody = /float widthRamp\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
 assert(rampBody, "STROKE_VS needs a width ramp");
-const shaderRamp = new Function("lowCm", "highCm", "pitch", "clamp", "abs", rampBody);
+const shaderRamp = new Function("low", "high", "pitch", "clamp", rampBody);
 for (const lane of [0, 1]) {
   let prev = Infinity;
   for (const pitch of [9, 10, 10.01, 12, 15, 16]) {
-    const loss = shaderRamp(1000, 1500, pitch, clamp, Math.abs);
-    assert(Math.abs(loss - widthRamp(1000, 1500, pitch)) < 1e-6, "CPU and shader ramp disagree");
+    const loss = (1 - BAND_SHARE) * shaderRamp(10, 15, pitch, clamp);
+    assert(Math.abs(loss - (1 - BAND_SHARE) * widthRamp(10, 15, pitch)) < 1e-6, "CPU and shader ramp disagree");
     const d = drawnOf({ ...env({ kind: 1, traffic: 0, z: 0, flags: 0, lane, mode: 0 }), u_band: 1, u_band_pitch: pitch, a_start_ref: { w: 1500 }, a_end_ref: { w: 1500 }, bandEnd: () => ({ x: 0, w: 0, z: loss }) });
     assert(d && d.w <= prev + 1e-6 && (pitch !== 10.01 || prev - d.w < 0.05), "band width jumps at first contact");
     prev = d.w;
@@ -870,11 +870,11 @@ for (const kind of kinds) for (const planned of [false, true]) for (const mute o
     const zoom = i / 20, { gap: G, t, grow: z, share } = laneState(zoom);
     const width = lineRampPx(zoom, 1, 1), bp = bpRailsPx(width, 1), apart = t > 0;
     const modes = laneModes(apart, planned ? "band" : "line");
-    const draw = (lane: number, flags: number, cap: number, mode: number) => drawnOf({
-      ...env({ kind: 1, traffic: 0, z, flags, lane, mode, t, G, width, bp, blueprint: planned, tram: kind.tram, hsr: kind.hsr ? 1 : undefined }),
+    const draw = (lane: number, flags: number, cap: number, mode: number, blueprint = planned) => drawnOf({
+      ...env({ kind: 1, traffic: 0, z, flags, lane, mode, t, G, width, bp, blueprint, tram: kind.tram, hsr: kind.hsr ? 1 : undefined }),
       u_mute: { x: mute }, sel, u_cap: cap, u_width: { x: width, y: sel ? 2 : 0, z: share * G },
     });
-    const single = draw(0, 0, 0, planned && apart ? 2 : 0);
+    const single = draw(0, 0, 0, 0, false);
     const what = `${kind.name} z=${zoom} planned=${planned} mute=${mute} sel=${sel}`;
     assert(single, `${what}: plain single culled`);
     for (const lane of [0, 0.5, 1, 2.5, 5]) for (const flags of [0, F_PAIR_XO]) for (const cap of [0, 4]) for (const mode of modes) {

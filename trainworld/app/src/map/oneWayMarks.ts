@@ -413,7 +413,8 @@ uniform float u_darken;      // chevron contrast factor: >0 darkens toward black
 uniform float u_apart;       // min device px between parallel bundle tracks before showing bundle chevrons
 uniform int u_level_hide;
 in vec4 a_mark;              // x, y, direction
-in vec4 a_curve0, a_curve1, a_ramp;
+in vec4 a_curve0, a_curve1;
+in float a_loss;
 in vec3 a_place;             // loop: its segment's places (bandConstants.ts placeRefs)
 in vec4 a_band;              // loop: shift, mid, segment fraction, line; track: sepM, peerM, level, -(bpCode + 1)
 in vec4 a_more;              // loop: index, nearStopM, widthShare, count; track: edgeId, nearStopM, speedKmh, look
@@ -436,9 +437,10 @@ void main() {
   bool lone = a_band.w < -0.5;
   int look = int(a_more.w + 0.5);
   bool both = lone && (look & 3) == 3;
-  float w, h, t, loss = 0.0;
+  float w, h, t;
   bool placed = u_places && !lone;
   vec3 place = placed ? placeBetween(a_place, u_place_zoom) : vec3(0.0);
+  vec3 shift = curveShift(a_curve0) + curveShift(a_curve1);
   if (lone) {
     if (both && u_paint != 4) { // view: trackOverlay
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
@@ -459,7 +461,7 @@ void main() {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
   } else {
-    loss = placed ? place.z * ${(1 - BAND_SHARE).toFixed(4)} : mix(widthRamp(a_ramp.x, a_ramp.y, u_band_pitch), widthRamp(a_ramp.z, a_ramp.w, u_band_pitch), a_band.z);
+    float loss = placed ? place.z * ${(1 - BAND_SHARE).toFixed(4)} : a_loss + shift.z;
     w = u_line * bandWidth(a_more.z, u_band * loss);
     bool muted = u_sel >= 0 && int(a_band.w + 0.5) != u_sel;
     if (mod(a_more.x, u_every) > 0.5 || a_more.y * u_band_m < u_clear || w < u_min || muted) {
@@ -476,7 +478,7 @@ void main() {
   vec2 nrm = vec2(-dir.y, dir.x);
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   vec2 p = corner * vec2((both ? 1.4 * h : h) + t + 1.0, h + t + 1.0);
-  vec2 band = a_band.xy + curveShift(a_curve0) + curveShift(a_curve1);
+  vec2 band = a_band.xy + shift.xy;
   float extra = u_sel_line >= 0 && int(a_band.w + 0.5) == u_sel_line ? u_ease.y : 0.0;
   float loneW = lineWidthEased(u_line * a_more.z * ${LINE_K.toFixed(4)}, u_ease.x * a_more.z, 1.0, extra, u_ease.z, 0.0);
   vec2 off = (lone ? vec2(0.0) : nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0, a_along * u_band_m, lineGrowth(${(2 * LANE_HALF_M).toFixed(1)} * u_band_m, loneW), loneW, a_more.w)) + dir * p.x + nrm * p.y;
@@ -614,7 +616,7 @@ export class OneWayChevrons {
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
     // Track marks need no curve attributes and dominate the shared buffer format.
-    const refsAt = CHEVRON_STRIDE + (bands ? 12 : 0), stride = refsAt + (bands && places ? 3 : 0);
+    const refsAt = CHEVRON_STRIDE + (bands ? 9 : 0), stride = refsAt + (bands && places ? 3 : 0);
     const gpu = bands ? new Float32Array(n * stride) : data!;
     const attrs: [string, number, number][] = [["a_mark", 4, 0], ["a_band", 4, CHEVRON_SEP], ["a_more", 4, 8], ["a_along", 1, 12]];
     if (bands) {
@@ -624,7 +626,7 @@ export class OneWayChevrons {
         curveRefs(gpu, at + CHEVRON_STRIDE, bands, data![o + SEGMENT], data![o + 6], 1, true);
         if (places) placeRefs(gpu, at + refsAt,bands, places, data![o + SEGMENT], data![o + 6]);
       }
-      attrs.push(["a_curve0", 4, CHEVRON_STRIDE], ["a_curve1", 4, CHEVRON_STRIDE + 4], ["a_ramp", 4, CHEVRON_STRIDE + 8]);
+      attrs.push(["a_curve0", 4, CHEVRON_STRIDE], ["a_curve1", 4, CHEVRON_STRIDE + 4], ["a_loss", 1, CHEVRON_STRIDE + 8]);
       if (places) attrs.push(["a_place", 3, refsAt]);
     }
     gl.bufferData(gl.ARRAY_BUFFER, gpu, gl.STATIC_DRAW);

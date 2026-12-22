@@ -119,7 +119,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
 
 ### Widths and double track
 
-For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the current exceptions to a uniform width along the route (tracks parting close up, narrowing through station boxes and filling the blueprint on planned double track).
+For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exceptions to a uniform width along the route (tracks parting close up, narrowing through station boxes and following the blueprint width on planned single and double track).
 
 - **Widths** [T-191, T-205, T-1821]: a line is 1.1 px at zoom 9, 5.1 at 12 and 8.6 at 15 (linear
   between, held outside; `LINE_PX`: 0.85, 3.9 and 6.6 times `LINE_VIEW_WIDTH` 1.3; the Traffic view
@@ -327,13 +327,14 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   keep network order when their average ranks tie.
   A line's strokes less than the sim's pair limit apart (7 m) share a place. Otherwise each starts on its own track
   and moves only enough to leave one band pitch between neighbours. When groups touch, any repeated line slides
-  into one slot as pitch doubles, finishing sooner if the group meets another. The tightest place on a stretch
-  of the same lines and tracks sets each line's width for the whole stretch, even where the tracks spread apart.
+  into one slot as pitch doubles, finishing sooner if the group meets another.
   A line meeting only itself keeps its full width. Empty tracks take no space. Strokes
   join where their rails meet within 0.5 m. A pair can meet either rail. At a branch
   each stroke measures the same anchor from its own rail (T-6495). The stored bends cover the full
-  line width slider range from 0.5 to 2. A lone line narrows gradually from the pitch where
-  the full widths touch to the pitch where the bands meet. Each line's knots hold its position as a function of
+  line width slider range from 0.5 to 2. A line starts to narrow where full widths touch (1.24 times the base
+  width for trains, 0.93 for trams, band widths for groups) and is fully thin where the bands meet.
+  Each overlap's effect fades evenly to zero over 250 m along the line in either direction, through branches too.
+  The strongest remaining effect sets the width at each place. Each line's knots hold its width and position as functions of
   pitch, with a bend at each merge, so strokes, trains, chevrons and picks follow the same moves without a new walk
   on zoom. Traffic keeps the reference fit because its widths follow ridership. With the pack on, a pair once
   beside stays beside where its tracks part (T-6181, `steadyBeside`'s reach): along either track through plain joints

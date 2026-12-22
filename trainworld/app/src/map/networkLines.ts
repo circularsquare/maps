@@ -2,6 +2,7 @@ import { placeLooks, PLACE_STRIDE, placesOn } from "./linePlace";
 // Worker-only line strokes, band points, train sample tables, and per-segment train speed
 // builders. Extracted from `network.ts`.
 
+import { LINE_K, TRAM_WIDTH } from "./strokeWidth";
 import { isTram } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
 import { vehicleCarCapacity } from "../game/boarding";
@@ -554,7 +555,7 @@ function bandPoints(dr: LanePoints<Float64Array>, reverse: boolean, b: BandProfi
     const j = c > 1 ? Math.min(firstGE(t), c - 1) : 1;
     const x = o + (j - 1) * KNOT, y = o + j * KNOT;
     const a = c > 1 ? knotBand(b, x) : null, z = c > 1 ? knotBand(b, y) : null;
-    ease[i] = (a && z && (a.contact !== z.contact || a.bends || z.bends || a.slot !== z.slot || a.widthLoss !== z.widthLoss || a.recipe !== z.recipe || a.recipe < 0 || a.metres !== z.metres)) ? 1 : 0;
+    ease[i] = (a && z && (a.fixedLoss !== z.fixedLoss || a.bends || z.bends || a.slot !== z.slot || a.widthLoss !== z.widthLoss || a.recipe !== z.recipe || a.recipe < 0 || a.metres !== z.metres)) ? 1 : 0;
   }
   const same = np * 3 === p.length;
   return { across: dr.across && S.across.subarray(0, np), mid: dr.mid && S.mid.subarray(0, np), pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne), knot: knot.subarray(0, np), knots };
@@ -1255,7 +1256,8 @@ export function buildLines(
   const plans = new Map<number, SlotStroke[]>();
   for (const l of allLines) if (l.ok) plans.set(l.id, (lineKept(l) ? cache.plans.get(l.id) : undefined) ?? planOf(l, railsOf(l)));
   lap("lines.plans");
-  const slotsOut = bands ? ribbonSlots(plans, bands.ribbon, edgePts, (e) => edgeEnds.get(e)?.lengthM ?? 0, cache.slots, bandChecking())
+  const widths = new Map(allLines.map(l => [l.id, LINE_K * (l.tram ? TRAM_WIDTH : 1)]));
+  const slotsOut = bands ? ribbonSlots(plans, bands.ribbon, edgePts, (e) => edgeEnds.get(e)?.lengthM ?? 0, cache.slots, bandChecking(), widths)
     : { lines: new Map<number, LineSlots>(), table: new Float32Array() };
   lap("lines.slots");
   /** T-5854: line `l`'s strokes from its drawn rows (`lr`: the sim's two spines in full, faded where no train runs yet, and

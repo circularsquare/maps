@@ -13,7 +13,7 @@ function line(delta: number, count = 1, perKnot = 1): Strokes {
   const head = new Float32Array(3 + count * KNOT);
   head.set([1, 0, count]);
   const profile = profileWithBends(head, Array.from({ length: count }, () => [
-    { weight: 1, bends: Array.from({ length: perKnot }, (_, i) => ({ at: 12 + i, delta, count: 2 * Math.abs(delta) })) },
+    { weight: 1, bends: Array.from({ length: perKnot }, (_, i) => ({ at: 12 + i, delta })) },
   ]));
   const table: number[] = [], band = newBand(count);
   const write = bendWriter(table, { profile, first: 3, count, base: 0 });
@@ -115,7 +115,7 @@ const kept = old.band!.slice();
 const patch = sender.post("lines", [{ strokes: c }, { strokes: b }], 2, Int32Array.of(0, 1, -1, 1, 1, 1), 2);
 const range = patch.bendRange;
 assert(patch.mode === "patch" && range?.start === 2 && range.generation === old.bendGeneration, "append after both original bends");
-assert(patch.strokes.bends?.length === BEND_FLOATS && patch.strokes.bends[1] === 3 && patch.strokes.bends[2] === 6, "only the replacement travels");
+assert(patch.strokes.bends?.length === BEND_FLOATS && patch.strokes.bends[1] === 3 && patch.strokes.bends[2] === 0, "only the replacement travels");
 const plan = (start: number, generation: number) =>
   planStrokes("lines", old, patch.strokes, patch.mode, patch.ranges, patch.moves, { start, generation });
 assert(!plan(1, range.generation) && !plan(3, range.generation) && !plan(2, range.generation + 1), "reject overlap, gap and another generation");
