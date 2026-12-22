@@ -5,7 +5,7 @@ Kept by the trainworld orchestrator; rewritten in place. First draft 2026-12-21 
 ## The aim
 
 Her words (12-21 ~20:50): "we should prob get this memory leak fix out asap tbh. cant deploy until im home unfortunately". She is home about
-14:00 on 12-22. Everything is built, checked and waiting by then; publishing waits for her yes. 0.5.1 stays a few days later with everything on
+14:00 on 12-22. Everything is built, checked and waiting by then; publishing waits for her yes. She agreed to the plan at 21:00: "hotfix seems good." 0.5.1 stays a few days later with everything on
 master (notes/plan-0.5.1.md).
 
 It is cut from 0.5.0.5's own commit (9433eb1f5), not from master: master has hundreds of commits since, meant for 0.5.1's full round of checks.

@@ -895,8 +895,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The test reads the save passed with --save, at the right scale
   - Other: sim/src/track/wasm/places_tests.rs; after T-7370 lands
 - T-7415 [P2] {L:checks} {after:T-7397} {goal:P1} A short check for memory leaks before each release
-  - Context: Her 12-21: 'make sure we dont release anything else with memory leak ... ideally not by running a game for many hours'. The three leaks grow with each edit, not with time, and showed within 12 minutes. So: about 30 quick edits on one big save, memory cleaned up and measured after 10 and after 30.
-  - Goal: One run of a few minutes before a release fails if edits leave memory behind
+  - Context: Her 12-21: 'make sure we dont release anything else with memory leak', then 'quick version of edit leak test seems okay before a release. maybe even quicker.' The leaks grow with each edit, not with time. So: a few quick edits on one big save, memory cleaned up and measured early and late, in as few edits as still show it.
+  - Goal: A run of about two minutes before a release fails if edits leave memory behind
   - Other: Reuse scratch/t7397's scripts, inside perf_bench or edit_bench if it fits; must fail on 0.5.0.5; step goes in docs/orchestrator/publish.md
 
 ## Waits on a rebuild
