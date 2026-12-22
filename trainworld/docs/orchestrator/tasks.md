@@ -20,6 +20,8 @@ Read before filing or splitting a task, and for tasks, asks and bookkeeping. Bot
 6. **Leftovers fold in.** What a landing leaves behind (a review finding, a hole it found, its own unfinished part) goes into an open task
    on the same files, as a line in that task's Context. It becomes a new task only when it would take about an hour or more on its
    own, or no open task touches those files.
+   **What clearly needs fixing is filed without asking. When you are on the fence about whether something is worth a task, ask her first**
+   (her 12-22), in one line with what a player would notice; until she answers it stays in the notes.
 7. **Her principle first.** A principle she states goes into the rules doc within the hour, written by the orchestrator, marked
    "(target: T-x)" where the code doesn't follow it yet. Code tasks are filed after it.
 8. **Planned splits.** When a plan moves part of a task's goal to another task, rewrite that task's Goal and file the other task before the
