@@ -881,6 +881,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7476 [P3] {L:checks} Prune the nightly checks and make the run short
   - Context: The first full nightly run took over 17 hours: 72 passed, 82 failed twice, at least 29 of those because landings changed the files mid-run. Anita 12-22: '17 hours is clearly too many. we should also prune these checks and reconsider whether they're all really necessary / beneficial.' See notes/T-7476.md.
   - Goal: Only checks worth their time are left, the run uses a frozen copy and is short, and what still fails is a real bug with its own task.
+- T-7486 [P2] {L:checks} A dead process's lock never holds up a build
+  - Context: 12-22: the 8800 build waited on a WASM lock whose owner had died, because Windows gave its id to the shell running that build; removed by hand. By reading: pid_alive in shared_lock.py never passes cores.alive the lock's time, which already guards against this.
+  - Goal: A lock whose id now belongs to a process started after it was written is taken over at once, in every reader
+  - Other: pipeline/shared_lock.py lock_file_live, tools/snap_wasm.py build_lock, checks/agent-tree.mjs wasmMarkers
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
