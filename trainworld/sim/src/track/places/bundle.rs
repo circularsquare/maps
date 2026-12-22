@@ -1917,17 +1917,20 @@ fn strays(
                     let sp_hi = r.spine_s_m.partition_point(|&v| v <= s_hi).min(r.spine_s_m.len());
 
                     hits.clear();
-                    let mut all_near = sp_lo < sp_hi;
+                    let mut all_near = sp_lo + 1 < sp_hi;
                     for sl in i..=e {
                         let s_pos = (sl as f64 * owners.step_m).min(ch.tot_m);
                         let (px, py) = ch.pos_at(s_pos, &mut cursor);
                         let mut best_d = f64::INFINITY;
                         let mut best_s = anchor_s;
-                        for sp in sp_lo..sp_hi {
-                            let d_px = (px - r.spine_x[sp]).hypot(py - r.spine_y[sp]) * params.px_u;
+                        for sp in sp_lo + 1..sp_hi {
+                            let (ax, ay) = (px - r.spine_x[sp - 1], py - r.spine_y[sp - 1]);
+                            let (dx, dy) = (r.spine_x[sp] - r.spine_x[sp - 1], r.spine_y[sp] - r.spine_y[sp - 1]);
+                            let f = ((ax * dx + ay * dy) / (dx * dx + dy * dy).max(1e-12)).clamp(0.0, 1.0);
+                            let d_px = (ax - dx * f).hypot(ay - dy * f) * params.px_u;
                             if d_px < best_d {
                                 best_d = d_px;
-                                best_s = r.spine_s_m[sp];
+                                best_s = r.spine_s_m[sp - 1] + (r.spine_s_m[sp] - r.spine_s_m[sp - 1]) * f;
                             }
                         }
                         if best_d >= max_d_px {

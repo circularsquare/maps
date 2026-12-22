@@ -579,6 +579,34 @@ fn places_wider_steps_within_one_px_on_curve_split_merge() {
     }
 }
 
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_metres_along_a_bundle_go_on_with_a_line_that_leaves_it() {
+    let laid = lay_out(&curve_with_a_line_joining());
+    let c = laid.tracks.chains.iter().position(|c| c.real_line == 3).unwrap();
+    for z in &laid.zooms {
+        let owners = &z.res.owners;
+        let at = owners.base[c]..owners.base[c] + owners.len[c];
+        let (owner, along) = (&owners.owner[at.clone()], &owners.own_s[at]);
+        // At zoom 13 the line is still in the bundle where its track ends, 150 m off.
+        assert!(z.zoom > 13.0 || owner.iter().all(|&o| o == 0), "{owner:?}");
+        let mut inside = 0;
+        for i in (1..owner.len()).filter(|&i| owner[i] >= 0 && owner[i - 1] == owner[i]) {
+            // Past an end of the bundle there are no more metres to give.
+            let run = &z.res.runs[owner[i] as usize].s_m;
+            if [along[i - 1], along[i]].iter().any(|&s| s <= run[0] || s >= run[run.len() - 1]) {
+                continue;
+            }
+            inside += 1;
+            let own = |i: usize| (i as f64 * owners.step_m).min(laid.tracks.chains[c].tot_m);
+            let (on, track) = (along[i] - along[i - 1], own(i) - own(i - 1));
+            // A place takes the metres of the nearest one read, up to half a step off.
+            assert!((on - track).abs() < 0.5 * owners.step_m, "z{}: {on:.1} m on from {:.1} m, {:.0} m along the line", z.zoom, along[i - 1], own(i));
+        }
+        assert!(inside > 100, "z{}: {inside} steps read", z.zoom);
+    }
+}
+
 /// Compare two bundle layouts on the same `Tracks` at every 10 m interior place of shared bundles.
 /// Returns `(total_checked, over_1px, member_diff, worst_10)`.
 #[cfg(test)]
