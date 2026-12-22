@@ -27,7 +27,7 @@ import { playBuild } from "./buildSound";
 import { HELD_NEAR_PX, HELD_START_PX, MAX_PIECE_KM, WAIT_MS, doubleClick, placedAt, standInPts, tooFarText, type LngLatish, type Placed, type Snap } from "./toolParts";
 import { clickWaiting, tryClicks } from "./toolWait";
 import type { Tools } from "./tools";
-import { besideFor, onStart } from "./trackSnap";
+import { besideFor, edgeById, nearestWindow, onStart } from "./trackSnap";
 
 export function trackClick(tk: Tools, e: MapMouseEvent) {
   // T-445: a double click ends a run; its first click placed the last segment
@@ -388,15 +388,39 @@ export function localGhost(tk: Tools, o: Leave, h: Snap | null) {
 }
 
 /** T-5443: `localGhost` from the start to `h`: leaving as the newest tangent answer from this start under these
- * settings does (a start on wide track moves aside by their width), else from the start along its heading as the page
- * knows it; from track that runs both ways, the way nearer the pointer. None from open ground beside track (T-5437):
+ * settings does (a start on wide track moves aside by their width), else from the rails drawn at the start along its
+ * heading as the page knows it; from track that runs both ways, the way nearer the pointer. None from open ground beside track (T-5437):
  * only the worker knows where on the line there that start goes, and the answers' start must not move */
 function laidFromStart(tk: Tools, h: Snap | null) {
   const st = tk.start;
   if (!st || !h || !tangentTo(tk, h) || (st.end.kind === "free" && st.beside != null)) return null;
+  return localGhost(tk, leaveStart(tk, st, h), h);
+}
+
+/** how a ghost to `h` leaves start `st`: as its newest answer does, else from the rails drawn there */
+function leaveStart(tk: Tools, st: Placed, h: Snap): Leave {
   const [lx, ly] = toLocal(st.lng, st.lat), lv = tk.leave;
-  const o = lv?.st === st && lv.spec === JSON.stringify(tangentSpec(tk)) ? lv : { lx, ly, dir: st.dir ?? trackHeading(tk, st, lx, ly, h), z: st.z ?? heightOf(tk, st.end, lx, ly) };
-  return localGhost(tk, twoWay(st) ? facing(o, lx, ly, h.lx, h.ly) : o, h);
+  const known = lv?.st === st && lv.spec === JSON.stringify(tangentSpec(tk)) ? lv : null;
+  const o = known ?? { lx, ly, dir: st.dir ?? trackHeading(tk, st, lx, ly, h), z: st.z ?? heightOf(tk, st.end, lx, ly) };
+  const f = twoWay(st) ? facing(o, lx, ly, h.lx, h.ly) : o;
+  return known ? f : onRails(tk, st, f, h);
+}
+
+/** T-7247: `o` from a node moved onto the drawn ends of the rails its picked track carries on, each rail easing to the
+ * tool's spacing by `h`: only the worker knows how long the ramp is, so until it answers the ghost's two ends are right */
+function onRails(tk: Tools, st: Placed, o: Leave, h: Snap): Leave {
+  const w = clickWorld(), n = tk.pickNet, node = endNode(st.end), e = w && st.pick && edgeById(tk, w).get(st.pick.piece);
+  if (!o.dir || !n || !e || !st.pick || (e.a !== node && e.b !== node)) return o;
+  const { tracks, spacing } = tangentSpec(tk), ends = tk.trackEndPts(n, e, node), { slot, slot2 = slot } = st.pick;
+  const p = ends[slot], q = ends[slot2];
+  if (ends.length < tracks || !p || !q) return o;
+  const i = nearestWindow(ends, tracks, (p.x + q.x) / 2, (p.y + q.y) / 2, slot), rails = ends.slice(i, i + tracks);
+  const lx = (rails[0].x + rails[tracks - 1].x) / 2, ly = (rails[0].y + rails[tracks - 1].y) / 2;
+  // m left of the way out (local y runs south), in whole cm as the sim's offsets are: 32-bit points put a 4 m double over 4 m
+  const [ux, uy] = o.dir, left = rails.map((r) => Math.round(((r.x - lx) * uy - (r.y - ly) * ux) / kAtY(ly) * 100) / 100).sort((a, b) => b - a);
+  const ramp = Math.hypot(h.lx - lx, h.ly - ly) / kAtY(ly);
+  const rows = left.flatMap((d, k) => { const own = ((tracks - 1) / 2 - k) * spacing; return [own, d - own, 0, ramp, 0]; });
+  return { ...o, lx, ly, startRows: tracks > 1 ? Float64Array.of(0, ...rows) : undefined };
 }
 
 /** whether track can leave start `st` both ways along it (as the worker resolves it, draw.rs `resolve`): on a piece
@@ -425,8 +449,8 @@ export function localAs(tk: Tools, a: PreviewAnswer): PreviewAnswer | null {
 export function drawStandIn(tk: Tools, h: Snap) {
   const g = startLocal(tk, h);
   if (g) return drawLaid(tk, g.a);
-  const st = tk.start!, [sx, sy] = toLocal(st.lng, st.lat);
-  tk.standIn(sx, sy, h, st.dir ?? trackHeading(tk, st, sx, sy, h), st.z ?? heightOf(tk, st.end, sx, sy));
+  const o = leaveStart(tk, tk.start!, h);
+  tk.standIn(o.lx, o.ly, h, o.dir, o.z);
 }
 
 /** the stand-in ghost from (sx, sy), leaving along `dir` when given, at height `z` (m), to the pointer's `h` */

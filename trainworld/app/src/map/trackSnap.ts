@@ -432,7 +432,7 @@ function pointerJoin(pick: RouteTrackPick, rails: readonly { x: number; y: numbe
 
 
 /** Start index of the `k`-wide adjacent run in `pts` whose midpoint is nearest `(px, py)`. */
-function nearestWindow(pts: readonly { x: number; y: number }[], k: number, px: number, py: number, slot: number): number {
+export function nearestWindow(pts: readonly { x: number; y: number }[], k: number, px: number, py: number, slot: number): number {
   let bestI = 0, bestD = Infinity;
   for (let i = Math.max(0, slot - k + 1); i <= slot && i + k <= pts.length; i++) {
     let mx = 0, my = 0;

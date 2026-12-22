@@ -452,7 +452,8 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   A click takes only the answer for its own spot [T-830].
   Before the first answer the page draws a stand-in without figures [T-4143]. From track it draws an arc leaving
   along the track toward the pointer, otherwise a straight line, with heights from the start's level to the end's.
-  The first answer replaces it.
+  From a track's end it starts on the rails as drawn there, which a station may have pushed apart, and to open ground
+  each rail eases to the tool's spacing by the pointer [T-7247]. The first answer replaces it.
 - **Waiting** [T-1039]: when a click has waited on the clock worker more than 300 ms, or no answer has come for the
   ghost for 300 ms, a small spinner leads the tag.
 - **Placed blueprint track** is drawn as blue rails ([ui-map.md](ui-map.md) "Lines and track").
