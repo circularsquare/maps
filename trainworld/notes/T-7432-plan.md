@@ -1,5 +1,7 @@
 # T-7432 plan: stops at a question for Anita
 
+**Dropped 12-22 by Anita; nothing here is to be built. See DECISIONS.md.**
+
 **Approved by Anita, 12-22: "ok lets build". These lines win over the text below (orchestrator)**
 - R33's new wording, exactly: "A touched line is routed again, and Auto stops at a new platform choose again; a new station or platform lays needed crossovers, which a built line uses once constructed." No other rule row changes.
 - When: at the edit that makes a platform built (Construct, or a platform placed already built), for running lines with an Auto stop at that station. Not when only the track is built, not at load, not for lines that only pass through. Platforms the player picked and track directions stay.
