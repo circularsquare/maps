@@ -501,7 +501,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7375 [P1] {L:track-drawing} {goal:L3} Redraw 5, a bundle takes in the tracks inside it (taking, 2026-12-22, agent t7375)
+- T-7375 [P1] {L:track-drawing} {goal:L3} Redraw 5, a bundle takes in the tracks inside it
   - Context: In the new drawing, a line whose two tracks run either side of another line is drawn on top of it: Warsaw 5 and 6 (20.9871, 52.1803). Onsu is side by side already. The bundle rule isn't written: its small test never showed the overlap on master. A new setup waits in scratch/t7375/first-rule-tests.txt. Hoboken is T-7451.
   - Goal: Warsaw 5 and 6 and Onsu are drawn side by side at zoom 15, and Hoboken's cause is known
   - Other: Plan: notes/T-7375-plan.md, checked. Whole design: notes/T-7302-build-plan.md
@@ -522,7 +522,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7374-plan.md, landing B
 - T-7437 [P1] {L:track-drawing} {after:T-7374 and T-7375} {goal:L3} Lines don't cross and cross straight back
-  - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Counted against today's drawing: 1,349-1,532 in New York became 11-16 at zooms 13.4 to 15, and 380 became 194 at 16.5. Worst: Vernon Blvd and Forest Hills at 16.5, one line across eight others for a track that moves 2.9 m.
+  - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Counted against today's drawing: 1,349-1,532 in New York became 11-16 at zooms 13.4 to 15, and 380 became 194 at 16.5. Worst: Vernon Blvd and Forest Hills.
   - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
   - Other: Plan: notes/T-7437-plan.md. notes/T-7437-compare.md (list and pictures). Stopped build: tree t7437; its idea: notes/T-7437-design2.md
 - T-7450 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Hovers and clicks find lines fast in the new drawing
@@ -576,9 +576,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
-- T-6615 [P3] {L:track-simplify} Four station refusals say why
-  - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
-  - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
+- T-6615 [P3] {L:track-simplify} Three station refusals say why
+  - Context: NotAtPort, PortBerth and NotAtBrtStation all say 'That cannot be placed here.' A player can't tell what to move or change.
+  - Goal: Each of the three refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
 - T-7287 [P2] {L:track-simplify} Old saves' last node stations become part of the track
   - Context: Old saves still hold stations at track ends and junctions as nodes pinned to a piece of track (822 of 1,756 on the real New York save), and saves at levels 48-80 never merge theirs. Merging the last ones moves platforms up to half a length, against goal Track 1: ask her first.
