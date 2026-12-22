@@ -509,15 +509,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3, reshaped 12-22: a worker of its own does the whole layout on load and after an edit, and frees its memory when idle; changed lines draw on their track until then. Behind the switch.
   - Goal: With the switch on, New York and Warsaw draw the new way in the real game
   - Other: Plan: notes/T-7373-plan.md. Shape: notes/T-7399-options.md, pick 4. Whole design: notes/T-7302-build-plan.md.
-- T-7374 [P1] {L:track-drawing} {after:T-7373 and T-7425} {goal:L3} Redraw 4, Traffic view from the same places
-  - Context: Landing 4. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Astra, about 140 min.
-  - Goal: Traffic lines follow the same bundles and don't jump while trips are calculating
-  - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
+- T-7374 [P1] {L:track-drawing} {after:T-7373 and T-7428} {goal:L3} Redraw 4, one layout holds Traffic's places too
+  - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
+  - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
+  - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7375 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Redraw 5, the places that still look wrong
   - Context: Landing 5: Herald Square, station boxes and nested pairs, from the plan's table of open pictures. Neon, about 80 min.
   - Goal: Each open picture in the plan is fixed or shown to Anita
   - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md. Two overlaps at zoom 15 for it: Hoboken (-74.0302, 40.7357) and Warsaw lines 5 and 6 (20.9871, 52.1803), notes/T-7428-plan.md.
-- T-7376 [P1] {L:track-drawing} {after:T-7374 and T-7375} {goal:L3} Redraw 5b, every test passes with it on
+- T-7376 [P1] {L:track-drawing} {after:T-7433 and T-7375} {goal:L3} Redraw 5b, every test passes with it on
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
   - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
@@ -541,10 +541,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In the new layout, zooms 13, 14 and 15 and the opened look each order a bundle's lines on their own, so lines pass over each other in between: 85 km of New York at 13.4 and 14.4, Woodside at 14.5, and at Times Square a line vanishes behind others at 15.6 as the bundle opens.
   - Goal: No line passes over a neighbor or vanishes while zooming, except in the 0.2 zoom where a bundle opens and their tracks lie the other way round
   - Other: Plan: notes/T-7428-plan.md. Measured in notes/T-7421.md. Also there, cause unknown: Hoboken (180 m) and Warsaw lines 5 and 6 (160 m at zoom 15). Those two are T-7375's.
-- T-7431 [P2] {L:track-drawing} Tracks added to a built station offer Construct
+- T-7431 [P2] {L:track-drawing} Tracks added to a built station offer Construct (taking, 2026-12-22, agent t7431)
   - Context: Discord 12-21: tracks added to a built station are blueprint, but clicking them offers no Construct, only a greyed out Rebuild: the bar counts the whole piece as built (ui/Blueprint.tsx). The sim can already build them.
   - Goal: Clicking a built piece with added blueprint tracks shows Construct, and it builds them
   - Other: notes/discord-triage-2026-12-22.md item 4
+- T-7433 [P1] {L:track-drawing} {after:T-7374 and T-7425 and T-7427} {goal:L3} Redraw 4b, Traffic view draws from its places
+  - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
+  - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
+  - Other: Plan: notes/T-7374-plan.md, landing B
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -728,7 +732,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P3] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
-- T-7430 [P2] {L:timetables} Copying a line between saves keeps all its periods
+- T-7430 [P2] {L:timetables} Copying a line between saves keeps all its periods (taking, 2026-12-22, agent t7430)
   - Context: Discord 12-21: a line copied to another save lost its midday trains. The copy is made in a scratch network that has 3 schedule periods, so a line that follows its save's 4 or 5 periods loses the rest (wasm/copy.rs clip). Players who copy lines between saves meet it.
   - Goal: A line copied to another save keeps all its schedule periods and trains
   - Other: notes/discord-triage-2026-12-22.md item 3
