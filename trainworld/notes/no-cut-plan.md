@@ -159,8 +159,8 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
 - Peru at 5 km: 2.65 -> 2.45, 0.136 -> 0.099, 0.90 -> 0.39, not accepted: the lowest between anywhere, just over the board's 0.36 floor, and trips inside
   Cajamarca's zone fell 29%. ILO's vulnerable share is 47.5%, and half of it comes off mostly the highland zones. Again at 7 km: 2.45, 0.112, 0.52.
   The reach isn't the cause: the farm and family rule (T-7041) places all of the stay-home half by rural people, and few Peruvians are rural, so
-  79% of Cajamarca's workers never commute (7 of 26 zones at 50% or more; tables: scratch/home-share/home_share.py, predict.py). Peru goes back to
-  its old data and Nigeria (Owerri 65%) is held, both for her answer to a-2026-12-22-3. Colombia's La Vega has 76% (0.56M people), accepted.
+  79% of Cajamarca's workers never commute (7 of 26 zones at 50% or more; tables: scratch/home-share/home_share.py, predict.py). Her answer
+  12-22: only farm workers by rural people, the rest evenly (T-7440). Peru, Nigeria, Argentina, Chile, Algeria and Morocco are solved with that. Colombia's La Vega has 76% (0.56M people), accepted.
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
