@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 12:07
+Updated: 2026-12-22 12:44
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 16 (local_424258cd-8cd4-4c84-ba53-8d3f926e8066). Its track landings come first: it writes
@@ -21,10 +21,9 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    **Peru is accepted** (12-22 09:20, 7 km, solved with T-7440's placing: only farm workers stay home by rural people). Argentina and Chile
    (10:55), Algeria and Morocco (11:55) are too; Nigeria, the last of the 18, runs again since
    T-5993 landed (12-22 midday). Colombia and the other solved countries keep the old one until their next solve.
-   **Before the next publish: `world_run.py step @corridors`** (seconds). South Africa's, Colombia's, Peru's, Argentina's and Algeria's runs ended "failed" on 12-22 only because market-corridors.bin
-   could not be replaced: the nightly checks' test server (standing.mjs, port 6183) held it open. Their solves are live, so the jobs were dropped.
-   A later run ending the same way while those checks run is the same case (scratch/t5548-next/who_locks.ps1 <file> names the holder). If it
-   repeats, the fix to propose to her: corridor_file.mjs writes over the file in place when the rename is refused.
+   **Corridor file** (market-corridors.bin): six runs on 12-22 ended "failed" only because the nightly checks' server (port 6183) held it open. T-7456 landed 12:42:
+   it is now written over in place. Nigeria's run is the first to use it: check its log says "written in place", else run `world_run.py step @corridors`.
+   **Players on Discord say demand is higher** (her, 12-22): told her 0.5.0.4's long-trip refit (T-6732), which had no changelog item (added, c991). She may send a save.
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
    Moose Jaw (msj) has a `gate_relax` on school_rate (0.0502: village school trips under 500 m are left out since T-5980, scratch/msj-school). The 0.06
    floor predates that rule: a second such zone means the check should count pupils, not trips (goes to her).
