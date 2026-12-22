@@ -681,10 +681,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-7401 by its plan (12-21): a two-stop line on a single off a double already runs by going the wrong way on one track. T-7401 gives the crossover only to lines with no route. This offers it to running lines too when it saves over 20 s, as D1 says. About 40 min, Opus.
   - Goal: A running line through such a junction gets the crossover when that saves over 20 seconds
   - Other: Plan: last section of notes/T-7401-plan.md
-- T-7411 [P1] {L:track-rework} {goal:T4} Branches drawn near a planned junction are refused (taking, 2026-12-22, agent t7411)
-  - Context: A branch, or since T-7228 a merge, that lands under 5 m from a planned junction, but not on it, is refused as too close to the end of a piece of track. Near a built junction it slides clear. A very short piece of track can refuse a branch the same way.
-  - Goal: Planned and built junctions act the same, and a branch near one is laid
-  - Other: Refusal SplitPoint; notes/T-7222.md after it lands; start with one failing test
 - T-7412 [P3] {L:track-rework} The timetable can mix up trains leaving at once
   - Context: From T-7409's plan, by reading: two places in the timetable find a train's next trip by its time alone, so when both directions of a loop leave together they can pick the wrong train. They limit how early a train can be moved, and space trains apart. May shift automatic departures, so it needs the New York comparison.
   - Goal: Each train is spaced against its own next trip
@@ -697,6 +693,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
+- T-7422 [P2] {L:track-rework} {goal:T4} A crossover drawn from a joint leaves built track uncut
+  - Context: T-7228's missing case, found by T-7411's builder: on built double track holding a planned junction, a planned crossover drawn from a joint makes that junction real at once, because its link counts as a change to the piece. By reading, a merge onto a loose end does the same. Details: notes/T-7411.md.
+  - Goal: Drawing a crossover or merge cuts no built track until Construct, so trains there keep running.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -751,7 +750,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
-- T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
+- T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included (taking, 2026-12-22, agent t5991)
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
   - Other: notes/demand-simplification.md

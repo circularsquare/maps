@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c973",
+      "text": "A branch, merge or crossover drawn close to a junction is no longer refused",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7411",
+      "by": "t7411",
+      "at": "2026-12-22T06:25:34Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "fixes unreleased T-7222 and T-7228 (near blueprint junctions)"
+    },
+    {
       "id": "c972",
       "text": "A line from a single onto a double gets a crossover where they join, so it can run both ways.",
       "edited": null,
