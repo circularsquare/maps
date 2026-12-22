@@ -1,5 +1,7 @@
 # T-7436 plan: a turn past the platform costs what the clock says
 
+**At landing (orchestrator, 12-22 13:55).** No production code changed since the review of 11:09; what followed is test setups and the two `her_t5348` tests, all listed in notes/T-7436.md and approved, `t6283` included: it skips pairs with any priced stand between stops, wider than two, and its new station Far keeps city loop pairs checked. The 38 of 1,848 held lines that change route are approved: 30 quicker, 1 the same, 7 on day 324 slower by 0.4-2% because their crossover lands one free spot farther out (her 12-22: "if we in standard case make a new one according to the rule thats what we should do").
+
 **Calls after its build (orchestrator, 12-22)**
 - Anita, on a crossover drawn past the last station: "lets not add complexity. if we in standard case make a new one according to the rule thats what we should do." D1 stays; no exception. The two `her_t5348` tests keep their asserts with automatic turnbacks off, plus one assert that with them on the new crossover is laid.
 - The stop order table skips pairs that stand twice (`t6283`), if it only ranks or bounds orders.
