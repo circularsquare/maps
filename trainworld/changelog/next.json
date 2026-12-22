@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c960",
+      "text": "Trains can go from a crossover onto a branch that starts at the same spot.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7400",
+      "by": "t7400",
+      "at": "2026-12-22T00:39:56Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c959",
       "text": "redrew regions in Canada, so the Fraser Valley is one zone and Marathon is with Thunder Bay",
       "edited": null,

@@ -692,11 +692,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7227's design, by reading, not yet run: tools that try an edit first (platform and passing tracks, rebuild, links, routes, stations) read a piece cut short at a blueprint crossover, write it back whole, and could lose the track past it. Master has it for branches. Start with one failing test. Neon. Before 0.5.1.
   - Goal: Editing a station or track beside a drawn crossover never removes or shortens other track
   - Other: notes/T-7227-design-split-ids.md section 8
-- T-7400 [P1] {L:track-rework} A crossover and a junction at one spot connect (taking, 2026-12-21, agent t7400)
-  - Context: Player Max Xiong, Discord 12-21, confirmed both ways round in Rust: when a crossover ends where a branch joins, no train can go between the crossover and the branch, so a line of three stops has no route. Branch first: wire_crossover_end pairs the crossover only with the outer track. Crossover first: nearest_pairs leaves out ends already joined. Opus.
-  - Goal: A train can go from a crossover onto a branch that joins at the same spot, whichever was drawn first
-  - Other: Diagnosis: notes/discord-2026-12-21.md B.3
-- T-7401 [P2] {L:track-rework} {after:T-7400} A single drawn off a double serves both ways
+- T-7401 [P2] {L:track-rework} A single drawn off a double serves both ways
   - Context: Player HWTra, Discord 12-21: a two-way single drawn off a double joins only the nearer track, with no crossover, so trains run the wrong way on one track (2 stops) or have no route (3 stops). Doubling past a single's end joins both. The game lays a crossover at the junction when a line needs one (D1, no rule change).
   - Goal: A line on a two-way single that joins a double runs both ways without the player working out a crossover
   - Other: Diagnosis: notes/discord-2026-12-21.md B.1, B.2; design: last section of notes/T-7400-plan.md, needs its own plan
