@@ -1,5 +1,7 @@
 # Pausing a city (T-5382): design to read, nothing built before 0.5.1
 
+**Her calls, 12-22:** memory and long calculation time are what it should fix; paused cities stay paused when the game loads again, so loading is fast; resuming a city starts a new calculation of everything. The first two match this design. The memory it saves (8-17%, a guess) is small for what she wants, so the measurement also looks at not loading a paused city's track.
+
 **In short.** Pausing works as "deleting temporarily" and can be built on what exists. It should shorten loading and the wait for trips a lot: at most about two thirds on the North America save and half on the Asia save. It saves less memory, roughly 8-17% of the whole game, because the track, the map and the clock still hold everything you built. It barely changes how fast a click shows up. I'd measure first (point 8), then decide.
 
 "Measured" means a number in our notes. "Guess" is mine. I only read code and notes; I ran nothing.

@@ -542,9 +542,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
 - T-7459 [P2] {L:memory} Measure what pausing other cities would save
-  - Context: Her 12-22 idea: switch built cities off for a while. On copies of the North America and Asia saves, delete lines and stations outside New York and Tokyo, keep the track, and compare loading, memory after a reload and one edit. After 0.5.1, on a quiet machine.
+  - Context: Her 12-22 idea: pause built cities. She cares most about memory and long calculations; paused cities stay paused when the game loads, and resuming recalculates. On copies of the North America and Asia saves, delete lines and stations outside New York and Tokyo, keep the track, and compare loading, memory after a reload and one edit. After 0.5.1, on a quiet machine.
   - Goal: Loading and an edit's wait compared with and without the other cities, so she can decide on building it
-  - Other: notes/T-5382-pause-design.md section 8. About 60 min. Count lines crossing city borders too.
+  - Other: notes/T-5382-pause-design.md section 8. About 60 min. Count lines crossing city borders too. Also: memory if a paused city's track isn't loaded either, since by our guess pausing alone saves only 8-17%.
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -704,6 +704,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Probed in T-7455: a line whose route turns back mid-line at a bare track end finds no way back, because the search offers crossovers only at stops and line ends. The track rules already allow both. One line in a public 0.4 save stops for it.
   - Goal: Such a line gets its crossover and runs, new or loaded
   - Other: notes/T-7455.md, first cause: net/cycle.rs and net/propose.rs
+- T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
+  - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
+  - Goal: A line that stops while any save loads is named on the card
+  - Other: notes/T-7429.md. Needs a plan
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -727,6 +731,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P3] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
+- T-7470 [P2] {L:timetables} Timetable panel shows the headway a line really runs
+  - Context: Her 12-22: yes. On full track a line can run less often than the headway typed in. The panel shows only the typed headway, in red. Lines set by train count already show the real one.
+  - Goal: On full track, the panel shows both the headway you set and the one trains run at
+  - Other: notes/T-7203-plan.md, Timetable panel. Wording goes to her
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
@@ -775,7 +783,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health 12-22, findings 3 and 5. The hour's fares and rides are worked out three ways, for the total, the regions and each line, so they can disagree for a moment. About ten money functions in the sim have no caller in the game.
   - Goal: Total, region and line money come from the same numbers, about 95 lines fewer
   - Other: notes/code-health-2026-12-22-workers.md, round B. About 75 min, Opus
-- T-7468 [P3] {L:code-health} Three broken game checks are fixed or deleted
+- T-7468 [P3] {L:code-health} Three broken game checks are fixed or deleted (taking, 2026-12-22, agent t7468)
   - Context: From T-7464: t3164 (one-way track no train can use), t3346 (schedule panel) and t2125 (profit after an edit) all fail. T-7464's review says from the code that its change can't cause them. t3346: a question about older stations covers the button. t2125: its new game ends with no line; look into that one first, it could be a real fault.
   - Goal: Each check passes on master or is deleted because something else covers it
   - Other: notes/T-7464.md. About 45 min
