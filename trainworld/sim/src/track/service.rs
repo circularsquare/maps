@@ -857,6 +857,20 @@ pub struct Span {
 }
 
 impl Service {
+    /// What `before_edit` reads the old trains from here, beside `Network::line_tables`: the services and the moves. Every
+    /// field is named: a new one is kept (`RunSnap`) if an edit moves what the old trains read of it, else `_`.
+    #[deny(unused_variables)]
+    pub(crate) fn line_state(&self) -> (LineSvcs, Vec<Moves>) {
+        let Service {
+            lines, moves,
+            // an edit's train work leaves these to `note_changes` and the clock worker, so the reading sees them as they stand
+            eras: _, shifts: _, cal: _,
+            cap: _, pairs: _, changed: _, changed_all: _, kept_changed: _, kept_all: _, timing_memo: _, timing_keys: _,
+            spaced: _, timing_held: _, moved: _, spans: _, taken_spans: _, recut_only: _,
+        } = self;
+        (lines.clone(), moves.clone())
+    }
+
     /// T-4132: the next `timing::retime` works every line out again, as from a load.
     pub fn forget_timing(&mut self) {
         self.timing_keys.clear();

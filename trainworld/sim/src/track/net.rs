@@ -1740,7 +1740,7 @@ pub fn match_stops(nodes: &[u32], stops: &[u32], must: &[usize]) -> Option<Vec<u
 use super::{building, bus, ferry, frame, streets, upgrades};
 
 mod service;
-pub(crate) use service::SlotTables;
+pub(crate) use service::{kept_slice, LineSchedule, LineTables};
 mod store;
 mod beside;
 mod stations;

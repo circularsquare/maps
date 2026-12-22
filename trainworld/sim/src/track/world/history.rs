@@ -883,7 +883,7 @@ impl TrackWorld {
             return false;
         }
         match o.part.as_ref() {
-            Some(p) if p.stage >= RATES_SET => o.snap.rest_none || (self.svc_rest.is_some() && self.net.rest_solved == o.snap.rest_solved),
+            Some(p) if p.stage >= RATES_SET => o.snap.rest_none || (self.svc_rest.is_some() && self.net.rest_solved == o.snap.tables.rest_solved),
             _ => true,
         }
     }
@@ -922,7 +922,7 @@ impl TrackWorld {
         }
         let lines = self.put_rates(&set);
         self.put_phases(&set);
-        self.net.rest_solved = snap.rest_solved;
+        self.net.rest_solved = snap.tables.rest_solved;
         if snap.rest_none {
             self.svc_rest = None;
         }
@@ -1007,7 +1007,7 @@ impl TrackWorld {
                 }
                 let begun = self.services_begin(&o.t, &o.der, &o.snap, &edit, prev);
                 self.restore_to = None;
-                let restored_empty = |b: &Begun| b.restored.as_ref().is_none_or(|(set, _)| set.is_empty() && self.net.rest_solved == o.snap.rest_solved);
+                let restored_empty = |b: &Begun| b.restored.as_ref().is_none_or(|(set, _)| set.is_empty() && self.net.rest_solved == o.snap.tables.rest_solved);
                 let skip = matches!(&begun, Ok(b) if !b.settles && !b.has_settle && restored_empty(b) && o.t.weekend.is_empty() && self.end_k_owed.is_empty());
                 match begun {
                     Ok(b) if skip => {
@@ -1091,7 +1091,7 @@ impl TrackWorld {
         if let Some(r) = target {
             // A run's first entry carries the whole run's Rates, so drop `local` if any click in the run read trains.
             let local = r.local && !o.trains;
-            *r = Rates { lines, rest_solved: (self.net.rest_solved, o.snap.rest_solved), unknown: false, run: o.run, out, local, searched: vec![] };
+            *r = Rates { lines, rest_solved: (self.net.rest_solved, o.snap.tables.rest_solved), unknown: false, run: o.run, out, local, searched: vec![] };
         }
         if o.later > 0 && !searched.is_empty() && matches!(o.from, OwedFrom::Click { .. }) {
             self.undo.iter_mut().filter(|b| b.step.1.run == o.run).for_each(|b| b.step.1.searched = searched.clone());
@@ -1176,19 +1176,13 @@ impl TrackWorld {
         Some((back.lines.iter().filter_map(|(l, _, set)| set.clone().map(|s| (*l, s))).collect(), back.rest_solved.1))
     }
 
-    /// T-6567: line `l`'s `LineRates`, None for a line not there. Binary-searches `settle_kept` (kept sorted by line id).
+    /// T-6567: line `l`'s `LineRates`, None for a line not there.
     pub(super) fn line_rates_of(&self, l: u32) -> Option<LineRates> {
         let n = &self.net;
         let i = l as usize;
         if !n.line_ok(l) {
             return None;
         }
-        let range = |list: &[(u32, usize, u32, u64, u32)]| -> Vec<(u32, usize, u32, u64, u32)> {
-            debug_assert!(list.windows(2).all(|w| w[0].0 <= w[1].0), "settle_kept must be sorted by line id");
-            let start = list.partition_point(|e| e.0 < l);
-            let end = start + list[start..].partition_point(|e| e.0 == l);
-            list[start..end].to_vec()
-        };
         let z = [0.0; SLOTS];
         let p = [PaceIn::default(); SLOTS];
         Some(LineRates {
@@ -1200,7 +1194,7 @@ impl TrackWorld {
             pace_in_rest: self.pace_in_rest.get(i).copied().unwrap_or(p),
             trains: n.trains_of(i),
             phases: [(&n.line_phase, z), (&n.line_split, SPLIT_NONE), (&n.line_phase_rest, z), (&n.line_split_rest, SPLIT_NONE)].map(|(v, d)| v.get(i).copied().unwrap_or(d)),
-            kept: [range(&n.settle_kept), range(&n.settle_kept_rest)],
+            kept: [net::kept_slice(&n.settle_kept, l).to_vec(), net::kept_slice(&n.settle_kept_rest, l).to_vec()],
             end_k: n.end_k_of(i),
         })
     }
@@ -1211,30 +1205,26 @@ impl TrackWorld {
     }
 
     /// T-3646: `restore_to`'s rates, pacing, trains and what the settle kept put back; the lines.
+    #[deny(unused_variables)]
     pub(super) fn put_rates(&mut self, set: &[(u32, LineRates)]) -> Vec<u32> {
         let count = self.net.line_count();
         let lines: Vec<u32> = set.iter().map(|e| e.0).filter(|&l| (l as usize) < count).collect();
-        for (l, r) in set.iter().filter(|e| (e.0 as usize) < count) {
-            let i = *l as usize;
-            let n = &mut self.net;
-            n.line_tph[i] = r.tph;
-            put_at(&mut n.line_tph_rest, i, r.tph_rest, [0.0; SLOTS]);
-            put_at(&mut n.line_pace, i, r.pace, [0.0; SLOTS]);
-            put_at(&mut n.line_pace_rest, i, r.pace_rest, [0.0; SLOTS]);
-            put_at(&mut n.line_end_k, i, r.end_k, [None; SLOTS]);
-            put_at(&mut self.pace_in, i, r.pace_in, [PaceIn::default(); SLOTS]);
-            put_at(&mut self.pace_in_rest, i, r.pace_in_rest, [PaceIn::default(); SLOTS]);
-            match r.trains {
-                Some(t) => self.net.set_trains_of(i, Some(t)),
-                None => self.net.line_trains[i] = None,
-            }
-        }
         let n = &mut self.net;
         n.settle_kept.retain(|e| !lines.contains(&e.0));
         n.settle_kept_rest.retain(|e| !lines.contains(&e.0));
-        for (_, r) in set.iter().filter(|e| lines.contains(&e.0)) {
-            n.settle_kept.extend_from_slice(&r.kept[0]);
-            n.settle_kept_rest.extend_from_slice(&r.kept[1]);
+        for (l, r) in set.iter().filter(|e| (e.0 as usize) < count) {
+            let i = *l as usize;
+            let &LineRates { tph, tph_rest, pace, pace_rest, pace_in, pace_in_rest, trains, phases: _, ref kept, end_k } = r;
+            n.line_tph[i] = tph;
+            put_at(&mut n.line_tph_rest, i, tph_rest, [0.0; SLOTS]);
+            put_at(&mut n.line_pace, i, pace, [0.0; SLOTS]);
+            put_at(&mut n.line_pace_rest, i, pace_rest, [0.0; SLOTS]);
+            put_at(&mut n.line_end_k, i, end_k, [None; SLOTS]);
+            put_at(&mut self.pace_in, i, pace_in, [PaceIn::default(); SLOTS]);
+            put_at(&mut self.pace_in_rest, i, pace_in_rest, [PaceIn::default(); SLOTS]);
+            n.set_trains_of(i, trains);
+            n.settle_kept.extend_from_slice(&kept[0]);
+            n.settle_kept_rest.extend_from_slice(&kept[1]);
         }
         // in line order, as a settle leaves them (and a save writes them)
         n.settle_kept.sort_unstable();
@@ -1243,12 +1233,14 @@ impl TrackWorld {
     }
 
     /// T-3646: the departures `put_rates` left to the placing, as they were.
+    #[deny(unused_variables)]
     pub(super) fn put_phases(&mut self, set: &[(u32, LineRates)]) {
         let count = self.net.line_count();
         let n = &mut self.net;
         for (l, r) in set.iter().filter(|e| (e.0 as usize) < count) {
             let i = *l as usize;
-            for ((v, d), x) in [(&mut n.line_phase, [0.0; SLOTS]), (&mut n.line_split, SPLIT_NONE), (&mut n.line_phase_rest, [0.0; SLOTS]), (&mut n.line_split_rest, SPLIT_NONE)].into_iter().zip(r.phases) {
+            let &LineRates { phases, tph: _, tph_rest: _, pace: _, pace_rest: _, pace_in: _, pace_in_rest: _, trains: _, kept: _, end_k: _ } = r;
+            for ((v, d), x) in [(&mut n.line_phase, [0.0; SLOTS]), (&mut n.line_split, SPLIT_NONE), (&mut n.line_phase_rest, [0.0; SLOTS]), (&mut n.line_split_rest, SPLIT_NONE)].into_iter().zip(phases) {
                 put_at(v, i, x, d);
             }
         }
@@ -1599,12 +1591,13 @@ impl TrackWorld {
         // there no longer holds, each day by its own headways
         {
             let net = &self.net;
+            let (was, now) = (snap.tables.schedule(), net.schedule());
             let gone: Vec<(u32, usize)> = net.settle_kept.iter()
-                .filter(|e| net.line_ok(e.0) && snap.line_ok(e.0) && snap.fleet_key(e.0 as usize, e.1).1 != fleet_key(net, e.0 as usize, e.1).1)
+                .filter(|e| net.line_ok(e.0) && snap.line_ok(e.0) && fleet_key(was, e.0 as usize, e.1).1 != fleet_key(now, e.0 as usize, e.1).1)
                 .map(|e| (e.0, e.1))
                 .collect();
             let gone_rest: Vec<(u32, usize)> = net.settle_kept_rest.iter()
-                .filter(|e| net.line_ok(e.0) && snap.line_ok(e.0) && snap.rest_auto(e.0 as usize)[e.1] != rest_auto(net, e.0 as usize)[e.1])
+                .filter(|e| net.line_ok(e.0) && snap.line_ok(e.0) && rest_auto(was, e.0 as usize)[e.1] != rest_auto(now, e.0 as usize)[e.1])
                 .map(|e| (e.0, e.1))
                 .collect();
             if !gone.is_empty() {
@@ -1908,8 +1901,8 @@ impl TrackWorld {
         if i >= snap.line_ok.len() {
             return true;
         }
-        if self.net.trains_of(i) != snap.trains_of(i)
-            || self.net.line_tph[i].iter().zip(&snap.line_tph[i]).any(|(a, b)| (a - b).abs() >= DEMAND_TPH_EPS)
+        if self.net.trains_of(i) != snap.tables.schedule().trains_of(i)
+            || self.net.line_tph[i].iter().zip(&snap.tables.line_tph[i]).any(|(a, b)| (a - b).abs() >= DEMAND_TPH_EPS)
         {
             return true;
         }

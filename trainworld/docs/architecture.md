@@ -240,7 +240,8 @@ Web first, so it can be shared as a link.
   services to be ready (`?patch=check`). The follow-up works them out in four pieces
   (`settle_owed_step`: the weekdays' services rebuilt, their weekend copy, the settle and placing, the timing), so a click
   can come between them [T-4442], with the run keeping the pre-run line pointers, moves and flat rate tables and reading old
-  trains at the end only for lines that changed [T-7316]; then the
+  trains at the end only for lines that changed [T-7316] (every field of `Network` and `Service` is named as kept for them
+  or not, in `line_tables` and `line_state`, or the crate doesn't build [T-7343]); then the
   trains the services need bought whatever the cash, which may go below zero as a loan payment
   can (Anita 11-25), with any the running lines lacked before the click (the click raises no fleet), booked by the
   lines whose trains rose and told to the page for its notice (`trainsBought`); then the drawn lines they moved are
