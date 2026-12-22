@@ -174,7 +174,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7414 [P1] {L:edit-speed} {goal:P1} Beta 0.5.0.6 with the lag and money fixes (taking, 2026-12-22, agent t7414-source)
+- T-7414 [P1] {L:edit-speed} {goal:P1} Beta 0.5.0.6 with the lag and money fixes
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
@@ -753,10 +753,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
-- T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included (taking, 2026-12-22, agent t5991)
-  - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
-  - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
-  - Other: notes/demand-simplification.md
 - T-5992 [P3] {L:demand-simplification} One choice for commutes and outings across a zone line
   - Context: Cross-line commutes and outings each have their own copy in the market; the outings copy inverts an already-reduced walk share, so short cross-line walks give rail too much.
   - Goal: One cross-line pair choice; short cross-line walks get the same walk share as commutes.
