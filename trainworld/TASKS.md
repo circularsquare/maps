@@ -573,9 +573,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7130 [P3] {L:releases} The live page check reads the entry script
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
-- T-7363 [P1] {L:releases} Convert every 0.4 save we hold, list what breaks
-  - Context: Her 12-21: 'we really wanna try converting with high success rate'. Today 40 held saves are checked, and only 10 at most landings. Gather every 0.4 save on this machine, players' reports included, plus community saves as the server's limit allows, convert each and list lines that stop, stations refused or squeezed, and track that moved. Group by cause.
-  - Goal: One list of what still breaks when 0.4 saves convert, by cause and by how many saves, before 0.5.1
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
