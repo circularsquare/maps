@@ -48,20 +48,7 @@ Written against master 9038b6dd1 plus tree t7404 as it stands. Read only: nothin
 - **Four tracks:** copy `scenes::four_track`. A leg on the other pair shares the drawn crossover's two nodes, equal to the twin. If it doesn't reproduce in 2 runs, stop and report the shape you need.
 - **Terminal bought on a built station with one drawn leg:** no planned junction is left under a built crossover.
 
-**Production files, landing 1**
-- trainworld/sim/src/track/net/edit.rs#built_view
-- trainworld/sim/src/track/world/ops.rs#apply_host_edit
-- trainworld/sim/src/track/shunt.rs#parallel_host_slot_free#crossover_stretches (new)
-- trainworld/sim/src/track/net/xo_room.rs#host_room#turn_walk_fits#turn_room#bp_parallel_fits (deleted)
-- trainworld/sim/src/track/net/propose.rs#far_cand
-- trainworld/sim/src/track/wasm/manual_crossover.rs#ManualCrossoverReq#plan_manual_crossover
-- trainworld/sim/src/track/wasm/route.rs (the drawn request's two new fields)
-- trainworld/sim/src/track/wasm/crossovers.rs#spot_on_side#plan_parallel_crossover (deleted)
-- trainworld/sim/src/track/wasm/turns.rs#lay_turn#lay_alongside#lay_join#lay_input#ensure_terminal_scissors#drop_turnback_ops
-- trainworld/sim/src/track/wasm/links.rs#construct_ops_with_plan
-- trainworld/sim/src/track/wasm/lines.rs#line_plan_info
-- trainworld/sim/src/track/wasm/tests/answer_tests.rs
-- trainworld/docs/track-rules.md (R13 check column: 4 tests named now, so the new one fits)
+Landing 1's files are in notes/T-7422-plan.md; it landed 12-22 (426361bf2).
 
 ## Landing 2: T-7229, "Automatic turnback crossovers wait as planned junctions"
 1. **`plan_crossover`:** keeps `crossover_span`'s checks, then asks `plan_manual_crossover` with two mid-piece ends. Its own two splits, sketch and wiring go.
@@ -80,14 +67,20 @@ Written against master 9038b6dd1 plus tree t7404 as it stands. Read only: nothin
 - **Extend `t6889_turnback_laid_across_split_singles`:** both singles stay whole until built.
 - **Approved setup change:** tests that use `plan_crossover` as the really split twin commit it, then commit `planned_splits`, through one helper beside `split_twin`. `lay_test_turnback` and `oneleg_tests.rs` read the halves after the commit. Expected results stay. Stop and report any other that changes.
 
-**Production files, landing 2**
-- trainworld/sim/src/track/wasm/crossovers.rs#plan_crossover#plan_crossover_across#PlannedCrossover#lay_test_turnback#assemble_crossover (deleted)
+**Production files**
+- trainworld/sim/src/track/wasm/crossovers.rs#plan_crossover#plan_crossover_across#PlannedCrossover#lay_test_turnback#assemble_crossover
 - trainworld/sim/src/track/wasm/manual_crossover.rs#plan_manual_crossover#wire_crossover_end
-- trainworld/sim/src/track/wasm/turns.rs#lay_join#split_planned (deleted)
-- trainworld/sim/src/track/wasm/tests/answer_tests.rs, trainworld/sim/src/track/wasm/turns_tests.rs, trainworld/sim/src/track/wasm/oneleg_tests.rs, trainworld/sim/src/track/wasm/plats_tests.rs, trainworld/sim/src/track/tests.rs
+- trainworld/sim/src/track/wasm/turns.rs#lay_join#split_planned
+- trainworld/sim/src/track/wasm/tests/answer_tests.rs
+- trainworld/sim/src/track/wasm/turns_tests.rs
+- trainworld/sim/src/track/wasm/oneleg_tests.rs
+- trainworld/sim/src/track/wasm/plats_tests.rs
+- trainworld/sim/src/track/tests.rs
 - trainworld/checks/lib/edit-steps.mjs
-- trainworld/docs/track-rules.md (R63 has 4 tests, so the drop test fits. R80 has 5: the first new test replaces `t7227_no_room_leaves_the_host_whole` there, which stays in the suite)
-- trainworld/docs/ui-building.md, only if its `finalize_line_crossovers` line says the track is cut earlier
+- trainworld/docs/track-rules.md
+- trainworld/docs/ui-building.md
+
+In docs/track-rules.md, R63 has 4 tests, so the drop test fits. R80 has 5: the first new test replaces `t7227_no_room_leaves_the_host_whole` there, which stays in the suite. docs/ui-building.md changes only if its `finalize_line_crossovers` line says the track is cut earlier.
 
 ## Readers (grep on master; owner = landing)
 | Thing | Where | Owner |
