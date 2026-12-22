@@ -505,7 +505,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7375 [P1] {L:track-drawing} {goal:L3} Redraw 5, a bundle takes in the tracks inside it (taking, 2026-12-22, agent t7375)
+- T-7375 [P1] {L:track-drawing} {goal:L3} Redraw 5, a bundle takes in the tracks inside it
   - Context: In the new drawing, a line whose two tracks run either side of another line is drawn on top of it: Warsaw 5 and 6 (20.9871, 52.1803), Onsu in Seoul. Hoboken (-74.0302, 40.7357) overlaps for a reason not proven yet: print it first. Herald Square and station boxes stay as they are.
   - Goal: Warsaw 5 and 6 and Onsu are drawn side by side at zoom 15, and Hoboken's cause is known
   - Other: Plan: notes/T-7375-plan.md, checked. Whole design: notes/T-7302-build-plan.md
@@ -525,9 +525,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7374-plan.md, landing B
-- T-7437 [P3] {L:track-drawing} {goal:L3} Bundled lines cross where their tracks cross
-  - Context: Her 12-22 on the pictures: 'the number of crossings currently is not that bad looking'. So master's order stays and this no longer holds up the new drawing. A first build cleaned up Jamaica but tangled Woodside (401 crossings in New York against 261). Only a small change that fixes Jamaica and leaves Woodside straight is worth it.
-  - Goal: On New York, a line changes sides in a bundle only where its track does, or where lines join or leave
+- T-7437 [P2] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back
+  - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Fewer crossings overall is no aim. In the new drawing New York has about 13 to 22 such pairs within 300 m, by zoom. List them first: real or not.
+  - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
   - Other: Picture: artifacts/trainworld/scratch/t7437/t7437-before-after1.png. Built and stopped: tree t7437. Next idea: notes/T-7437-design2.md
 - T-7450 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Hovers and clicks find lines fast in the new drawing
   - Context: With the new drawing on, finding the line under the pointer takes about 3 ms at zoom 15, against 0.2 ms without the wider search: every search reaches as far as the farthest moved line anywhere on the map. By reading: store the farthest move per map cell and skip cells out of reach. Before T-7302.
