@@ -101,14 +101,12 @@ fit-board hold are in notes/T-6263-plan.md.
 4. The rest of the world, country by country as each is looked at: China next, then the US with its state lines
    (her 12-13: "lets do china before US actually").
 
-## Where the cut is left (read from the packs, 2026-12-21)
+## Where the cut is left (read from the packs, 2026-12-22)
 
-A pack solved with no cut has `decay_pow` 1.0 and no `decay_flat_km` in its header's `gravity`. By that, 52 countries (3,631
-zones) have none, five of them all but a few zones (ID 9, ES 3, IN 2, PT 2, PH 1). **91 countries and 1,280 zones still have
-it**: Bangladesh 141 zones, Russia 179, Iran 84, South Africa 44, Colombia 49,
-Iraq 38, Argentina 41, Algeria 55, Afghanistan 48, Uzbekistan 36, Morocco 39, Canada 52, Peru 26, Malaysia 29,
-North Korea 29, Australia 29, Taiwan 12, Nigeria 4, Chile 16, Kazakhstan 28, Ecuador 18, Guatemala 17, and 69 smaller ones.
-They need a solve on today's zones only, no redraw and no zone built again.
+A pack solved with no cut has `decay_pow` 1.0 and no `decay_flat_km` in its header's `gravity`. Read again 12-22 after the 18 below: **72 countries and
+349 zones (301M people) still have the cut**: Afghanistan 48 zones, Ecuador 18, Guatemala 17, Tunisia 16, Honduras 15, Cuba 14 and 66 smaller ones; 29 of
+them are one zone. They need a solve on today's zones only, no redraw (a one-zone country: that zone built again).
+List: artifacts/trainworld/scratch/reach-next/left.py; solve groups units2.log; estimates light_next.log.
 
 Solved 12-21, at a 5 km reach but for Venezuela, half of farm and family workers off the commute (trips a person, share over 10 km, commuters
 to another zone per 100; with cut -> no cut):
@@ -167,10 +165,13 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
 - Chile: 2.68 -> 2.68, 0.160 -> 0.144, 1.14 -> 0.79. Inside the board's range; not on the farm list.
 - Algeria: 2.24 -> 2.18, 0.141 -> 0.120, 1.81 -> 1.22. Accepted 12-22 under her 0.09 rule (T-7440's placing).
 - Morocco: 2.20 -> 2.11, 0.144 -> 0.117, 2.17 -> 1.26. Accepted 12-22 under her 0.09 rule (T-7440's placing).
-- Nigeria: 2.97 -> 2.86, 0.132 -> 0.122, 0.73 -> 0.29. Held for her: between is under the 0.36 floor because Lagos (two thirds of the people) has no
+- Nigeria: 2.97 -> 2.86, 0.132 -> 0.122, 0.73 -> 0.29. Accepted 12-22 by Anita ("only has 4 zones currently makes these numbers almost meaningless"): between is under the 0.36 floor because Lagos (two thirds of the people) has no
   neighbour zone; among Owerri, Aba and Aboh it is about 0.9. Lagos kept its old curve and no stay-home share.
 - **A zone with no neighbour in its group isn't touched by a solve** and keeps the old curve: Lagos 13.8M; Tenerife and Mallorca 1M each, and 22 small
   ones (ID 9, RU 4, PT 2, IN 2, ES 1, MY, MA, AU, PH 1 each). They need a rebuild of that zone, no redraw.
+
+Queued 12-22: Ecuador, Guatemala, Honduras, Afghanistan, Tunisia, Azerbaijan, Cuba and the Dominican Republic, all at 5 km by analogy (every measured
+country near them is at the 5 km floor) and on the farm list (7.0% of jobs or more, 2025).
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 

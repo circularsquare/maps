@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 12:56
+Updated: 2026-12-22 15:25
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 16 (local_424258cd-8cd4-4c84-ba53-8d3f926e8066). Its track landings come first: it writes
@@ -11,29 +11,22 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
 
 ## Next
 
-**Anita is away about 24 h from 11:30 on 12-21** (her: "is there stuff we can work on in that time?").
-1. **T-5548 (no cut, solve-only on today's zones)**: Egypt, Vietnam (5 km), Venezuela (7 km, her pick) and Canada accepted; newest publishable freeze:
-   the last in data/frozen. The next 18 countries run one job after another by themselves (`rebuildq.py status`); each one's reach and result:
-   notes/no-cut-plan.md, set in borders.json; before figures on the fit board. The queue is at `cores 4` since 18:40, as the main orchestrator's builds
-   were waiting; `rebuildq.py cores 6` when 5+ stay free. Accepting without her: docs/orchestrator-world.md "Before a region's run".
-   Zone fixes listed for Iran, Malaysia, South Africa and Uzbekistan need zones redrawn, so they wait for a redraw. Requeue a stopped job only after
-   `rebuildq.py pause` (else the next one starts in the gap), and start the runner only through start_hidden.ps1 once the old one has ended.
-   **Peru is accepted** (12-22 09:20, 7 km, solved with T-7440's placing: only farm workers stay home by rural people). Argentina and Chile
-   (10:55), Algeria and Morocco (11:55) are too; Nigeria, the last of the 18, runs again since
-   T-5993 landed (12-22 midday). Colombia and the other solved countries keep the old one until their next solve.
-   **Nigeria is held** for her (ask on the board, 12-22 12:55): between 0.29, as Lagos has no neighbour zone. Yes: `fit_board.py yes NG`; no: back from
-   data/work/pre-T5548. The newest publishable freeze meanwhile is 20261222-115523, with the other 17. Then widen changelog c940 to name the 18.
-   Lagos and 24 other lone zones keep the old curve (no-cut-plan.md): a solve doesn't touch them, each needs its zone built again.
-   The corridor file was remade 12:47 (T-7456's in-place write; the port 6183 server no longer blocks runs).
-   **Players on Discord say demand is higher** (her, 12-22): told her 0.5.0.4's long-trip refit (T-6732), which had no changelog item (added, c991). She may send a save.
+1. **T-5548 (no cut, solve-only on today's zones)**: Egypt, Vietnam, Venezuela, Canada and the 18 of 12-21/22 are all accepted (Nigeria by Anita, 12-22 14:55);
+   newest publishable freeze: the last in data/frozen. Running since 12-22 15:21: a fit measure, then 8 countries in 5 jobs (`rebuildq.py status`), reach 5 km.
+   Each end: scratch/t5548-next/show_fit.py <CC>, then accept or put back (docs/orchestrator-world.md "Before a region's run"), one country per
+   `fit_board.py yes`. After them 35 more countries of two zones or more (no-cut-plan.md; estimates scratch/reach-next/light_next.log), then the lone zones
+   (Lagos and 24 others, and 29 one-zone countries), which need the zone built again; Nigeria isn't a priority (hers, 12-22).
+   Requeue a stopped job only after `rebuildq.py pause`; start the runner only through start_hidden.ps1 once the old one has ended.
+   `world_run.py solve ... --dry` takes over 5 min a country: units2.py shows the groups in seconds.
+   **Changelog** (hers, 12-22: "please dont put stuff in changelog without thinking about it"): c991 (long trips) is hidden, as it shipped in 0.5.0.4.
+   Before the next release, reword c940 once to cover the countries solved by then. Before any item: is it missing from the published beta?
+   **Players on Discord say demand is higher** (12-22): told her 0.5.0.4's long-trip refit (T-6732). She may send a save.
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
    Moose Jaw (msj) has a `gate_relax` on school_rate (0.0502: village school trips under 500 m are left out since T-5980, scratch/msj-school). The 0.06
    floor predates that rule: a second such zone means the check should count pupils, not trips (goes to her).
    Its new start-difficulty.json reaches master with the next freeze's sync. Undo copies: T6995 pre (2.1 GB), deleted after the next publish.
    Seen on the way: indonesia.ps1 and brazil.ps1 end a failed build with exit 4, which the queue reads as "stopped", and backup.py leaves out .places.json.
-3. **Queue leftovers** t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines still need
-   recutting (ride along with each country's next rebuild, or drop).
-4. **Open world tasks**, 50 after the 12-21 sweep. Ready: T-7178 (no-cut docs), T-3838 (Reggio's landmass, small), T-6814 (US code
+3. **Open world tasks**, 50 after the 12-21 sweep. Ready: T-7178 (no-cut docs), T-3838 (Reggio's landmass, small), T-6814 (US code
    clean-up), T-7217 (outlier check), T-4020 (measure four airports). T-6730 and T-6846 (tree t6846 kept for its builder).
 - Per-country zone, place and missing-land fixes: notes/zone-fixes-by-country.md, read before any country's run.
 - **Kept for good** (T-5548's before-copy): gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz (3.6 GB).
