@@ -147,9 +147,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
 - T-7228 [P2] {L:edit-speed} {goal:P1} Tail merges on running track stop reworking trains
-  - Context: Landing 10d of notes/T-6565-plan.md. A single merging onto a running line's built tail makes a blueprint node instead of a split. A flyover off a running double is shown to owe nothing. Estimate 50 minutes, builder Neon.
+  - Context: A single merging onto a running line's built tail makes a blueprint node instead of a split. A flyover off a running double is shown to owe nothing. Estimate 50 minutes, builder Neon.
   - Goal: Drawing a merge onto a running line no longer redoes that line's trains, so edits on a busy line stay quick.
-  - Other: Plan: notes/T-6565-plan.md
+  - Other: Plan: notes/T-7228-plan.md
 - T-7229 [P2] {L:edit-speed} {after:T-7228} {goal:P1} Automatic turnback crossovers wait as blueprint nodes
   - Context: Landing 10e of notes/T-6565-plan.md. Automatic turnback crossovers cut the host with blueprint nodes; middle-piece readers read the stretch, and finalizing makes the nodes real. Estimate 90 minutes, builder Neon.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
@@ -399,7 +399,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7203 [P2] {L:passing-tracks} On full shared track both kinds of line give way (taking, 2026-12-21, agent t7203)
   - Context: Her 12-19 (a-2026-12-19-71): 'we ca have them behave consistently and both run a little less often.' Today, where shared track is full, a headway line keeps its trains and a train count line is the one cut back (notes/count-vs-headway-2026-12-19-audit.md). After T-7202 stores end waits once. Moves figures: NYC diff at landing.
   - Goal: Where shared track is full, headway and train count lines both run a little less often, by the same rule.
-- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through (taking, 2026-12-21, agent t7404)
+- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through
   - Context: Her 12-21 yes (a-2026-12-21-42): 'yes sure. whatever makes it easier for players to create realistic sensible scheduling / pathing.' A second local drawn after the passing tracks takes the through track, since expresses running through aren't counted, and blocks them. Only lines drawn or edited; picked platforms stay.
   - Goal: A local drawn at a station with passing tracks stays off the track expresses run through on
   - Other: notes/T-7403-plan.md 'Not asked for' 2
@@ -680,7 +680,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-21: yes, 'tho feel like it should add track by the station too but not confident on that / doesnt matter much'. Today a box select with double track and a station in it shows no +, as T-7157 built it. The plan settles whether the station gets a track too, leaning yes.
   - Goal: Box selecting double track with a station in it shows the +, and it adds a track along the whole stretch
   - Other: notes/T-7157-plan.md, notes/T-7354-plan.md
-- T-7401 [P2] {L:track-rework} A single drawn off a double serves both ways
+- T-7401 [P2] {L:track-rework} A single drawn off a double serves both ways (taking, 2026-12-21, agent t7401)
   - Context: Player HWTra, Discord 12-21: a two-way single drawn off a double joins only the nearer track, with no crossover, so trains run the wrong way on one track (2 stops) or have no route (3 stops). Doubling past a single's end joins both. The game lays a crossover at the junction when a line needs one (D1, no rule change).
   - Goal: A line on a two-way single that joins a double runs both ways without the player working out a crossover
   - Other: Diagnosis: notes/discord-2026-12-21.md B.1, B.2; design: last section of notes/T-7400-plan.md, needs its own plan
