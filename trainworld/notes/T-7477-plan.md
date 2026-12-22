@@ -1,7 +1,7 @@
 # T-7477 and T-7478: every line on its track zoomed in, drawn once zoomed out
 
 **Settled after the plan check, 12-22 (orchestrator; these win).**
-1. **Anita is asked** whether all bundles may open at one zoom (goal Lines 3, ask in asks.json). Not before her yes.
+1. **All bundles open at one zoom**, her yes 12-22 ('ok, same zoom', ask a-2026-12-22-29), though goal Lines 3 gets a little less exact.
 2. **Trams** stay three quarters of a line's width, her 12-18 call, unless she says otherwise.
 3. **More tests read the second layout or the old stride, and change with it (approved):** in places_tests.rs `places_table_keeps_bundled_lines_a_slot_apart_and_turns_gently`, `curve_faults` with `places_traffic_lines_touch_in_a_bundle_whatever_their_riders`, `places_traffic_moves_neighbours_gently_where_a_line_gets_wider`, `places_table_draws_a_branch_from_where_its_line_is_drawn`, `no_overlap`, and the hard-coded 22 words a row: each keeps what it says about the bundled look and loses what it says past the swap. drawnJoins.test.ts loses "east/west mismatch inside the swap". strokeWidth.test.ts expects band 1 only while bundles are closed. workers/linePlaces.test.ts skips the last word of a row: fix its index.
 4. **The new shader number is named `u_place_closed`** (STROKE_VS has a local `closed`). The train pass and both uniform lists in renderer.ts need it. `placeRests` checks every word of a row.
