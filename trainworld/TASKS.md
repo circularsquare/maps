@@ -146,7 +146,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7229 [P2] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes
+- T-7229 [P2] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes (taking, 2026-12-22, agent t7229)
   - Context: Automatic turnback crossovers cut the host with blueprint nodes; middle-piece readers read the stretch, and finalizing makes the nodes real. About 70 minutes, Opus.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
   - Other: Plan: notes/T-7229-plan.md, landing 2; landing 1 was T-7422
@@ -701,9 +701,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-7422 [P2] {L:track-rework} {goal:T4} A crossover drawn from a joint leaves built track uncut (taking, 2026-12-22, agent t7422)
-  - Context: T-7228's missing case, found by T-7411's builder: on built double track holding a planned junction, a planned crossover drawn from a joint makes that junction real at once, because its link counts as a change to the piece. By reading, a merge onto a loose end does the same. Details: notes/T-7411.md.
-  - Goal: Drawing a crossover or merge cuts no built track until Construct, so no line there is worked out again before then.
 - T-7429 [P2] {L:track-rework} {after:T-7426} Loading a save keeps running lines off blueprint track
   - Context: While a save loads, several steps can move a running line onto quicker blueprint track, so it stops until Construct. T-7422 stops the turnback repairs doing it, except for a line whose way back isn't stored or was just cleared. reroute_against_ways, reroute_off_passing_sides and two calls in world/load.rs still can. All by reading.
   - Goal: A line that ran when it was saved still runs after loading, whatever blueprint track lies beside it

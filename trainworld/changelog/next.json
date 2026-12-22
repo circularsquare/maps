@@ -3,6 +3,32 @@
   "line": "",
   "items": [
     {
+      "id": "c977",
+      "text": "when a save loads and a line's turnbacks are repaired, a running line no longer moves onto blueprint track, which stopped its trains until you constructed it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7422",
+      "by": "t7422",
+      "at": "2026-12-22T10:06:46Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "found in review of T-7422, same fault on master; related to T-7334 and T-7380 (constructing, deleting and switching sides keep running lines on built track)"
+    },
+    {
+      "id": "c976",
+      "text": "drawing a merge or crossover from where two tracks join no longer redoes the trains of lines running there before you construct it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7422",
+      "by": "t7422",
+      "at": "2026-12-22T10:06:46Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "extends c958 to joints and merges"
+    },
+    {
       "id": "c975",
       "text": "fixed trains sometimes leaving the end of a line too soon after arriving, to keep clear of another line",
       "edited": null,
