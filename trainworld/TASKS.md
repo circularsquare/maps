@@ -166,14 +166,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7313 [P2] {L:edit-speed} {goal:P1} Timing after an edit covers only its lines
-  - Context: Landing 4 of the plan, the last. After an edit the timing and gap keys still go through every line of the save. The weekend half is T-7462.
-  - Goal: An edit's timing work grows with the lines it reaches, not with the save
-  - Other: Plan: notes/T-7237-plan.md
 - T-7397 [P1] {L:edit-speed} {goal:P1} Show the lag after an hour is gone
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
+- T-7483 [P2] {L:edit-speed} {goal:P1} Timing keys only for the lines an edit changed
+  - Context: Landing 4 of notes/T-7237-plan.md, the last; landings 2 and 3 are in. After an edit the timing and gap keys still go through every line of the save.
+  - Goal: An edit's timing work grows with the lines it reaches, not with the save
+  - Other: Plan: notes/T-7237-plan.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
@@ -460,11 +460,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
-- T-7466 [P3] {L:fares} Profit estimates count trains finishing after service ends (taking, 2026-12-22, agent t7466)
-  - Context: The game charges for trains still running after their service ends (T-7463: 13 of 175 US$M a day on a ferry save). The edit note, line profits, the profit view and the leaderboard's profit don't, so they are a little high. Wants one rate per line from the sim that every figure reads.
-  - Goal: Every profit figure takes off the same running cost the game charges
-  - Other: notes/T-7464-check.md lists who computes it
-- T-7481 [P3] {L:fares} {after:T-7466} Points count the same running cost as profit
+- T-7481 [P3] {L:fares} Points count the same running cost as profit
   - Context: From T-7466's report: points still leave out trains finishing after service ends, which profit now counts. The app also no longer calls the sim's running_cost_period, set_line_run_factors or line_run_factor.
   - Goal: A line's points use its profit's running cost; the sim's old sums are deleted and their tests use line_run_rates
   - Other: notes/T-7466.md
@@ -519,7 +515,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7453 [P2] {L:track-drawing} {goal:L3} Warsaw's new drawing has no gaps in a line
   - Context: Anita's Warsaw save of day 382 opened with ?places=1 shows the red banner 'I5 drawn gap, found later: 22 places, worst line 3 S1 drawn 27.09 px apart (banded, z18.5)'. Never with today's drawing. Cause not looked into.
   - Goal: That save opens with no drawn gap banner in the new drawing
-- T-7461 [P1] {L:track-drawing} {goal:L3} Redraw 4b1, Traffic's places hold each line's width (taking, 2026-12-22, agent t7461)
+- T-7461 [P1] {L:track-drawing} {goal:L3} Redraw 4b1, Traffic's places hold each line's width
   - Context: First half of T-7433's plan of 12-22. A line's place eases past a station but its width jumps there, so wide lines cover each other by up to 30 px. Storing the width beside the place moves both together. First a count with real riders, against the ribbons players have now.
   - Goal: Lines in Traffic no longer cover each other where their widths change
   - Other: Plan: notes/T-7433-plan.md, checked; this is its landing 1. About 85 min, Opus
@@ -527,7 +523,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
   - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
   - Other: notes/T-7437.md. Needs a design first
-- T-7477 [P1] {L:track-drawing} {goal:L3} Zoomed in, every line sits exactly on its track
+- T-7477 [P1] {L:track-drawing} {goal:L3} Zoomed in, every line sits exactly on its track (taking, 2026-12-22, agent t7477)
   - Context: Her 12-22, with pictures (artifacts/trainworld/review/line-drawing-2026-12-22/1 to 3): red and yellow lie off their track zoomed in, and one line is far thinner than the next. 'zoomed fully in every line should sit exactly on its track. nothing should be side by side. the zoomed in view should be trivial to show.' Likely the same cause as T-7453's gaps.
   - Goal: In the new drawing, zoomed in close, every line is on its track at one width; Traffic adds the faded ribbon behind
   - Other: Plan: notes/T-7477-plan.md
@@ -708,9 +704,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
   - Goal: A line that stops while any save loads is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
-- T-7480 [P2] {L:track-rework} Track coloring shows what its colors mean (taking, 2026-12-22, agent t7480)
-  - Context: Her 12-22: 'for the track coloring tool, i'd like to have a little color bar legend at the bottom left like in this area' (its note, 'Coloring track by distance'; artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/track-colour-panel.png).
-  - Goal: The note at the bottom left has a small color bar with the distances at its ends
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
