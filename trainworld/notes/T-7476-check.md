@@ -1,0 +1,25 @@
+VERDICT: simplest
+
+1. **Simpler model:** `VERDICT: simplest` above. Running the nightly suite in a throwaway `standing` worktree reuses `agent-tree.mjs new`/`remove` instead of inventing a new snapshot mechanism; replacing `EXCEPTIONS`, `invocation()`, `checks_index.py --json/--state`, `first-pass`, and `settings-check-ledger.jsonl` with one static `NIGHTLY` table in [standing.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/standing.mjs) removes the old discovery/rollup machinery in this landing, with a named follow-up for Rust/JS check-only code (`lanes_parity.rs`, `sheetLines.ts`).
+
+2. **Edit time:** edit time ok. No edit-path logic changes; only dead test hooks/fields and comments are removed from `app/src/`.
+
+3. **Derived state:** derived state: none. Drops derived/synced state (`checks_index.py --json/--state`, `INDEX.md`'s `master` column, `settings-check-ledger.jsonl`, and `invocation()` regex inference) in favour of one explicit `NIGHTLY` list and `state.json` pruning unlisted entries.
+
+4. **Visible to player:** visible: as asked. No player-visible changes.
+
+5. **Limits:** limits: ok. No fixed speed/memory stop rule (the 90-minute cap is the nightly runner's operational budget per Anita's 12-22 ask); no track rule rows added or edited (`R43`/`E14` in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L90-L91) still point to kept [t671-station-snap-check.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/t671-station-snap-check.mjs)); removing the daily guard in [settings-matrix.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/settings-matrix.mjs#L43-L47) is accounted for by `standing.mjs`'s 20-hour schedule and `runs.jsonl`.
+
+6. **Gaps:** gaps: five concrete fixes needed before launch:
+   - **File-deletion command ([T-7476-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7476-plan.md#L421)):** Says files are deleted with `agent-tree.mjs delete`, but `deleteAdded` in [tree-files.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/lib/tree-files.mjs#L53) refuses tracked files (`tracked file: use git rm ...`). Change to `git rm trainworld/<file> ...` (allowed by [git_rm_guard.py](file:///C:/Users/anita/projects/maps/trainworld/tools/git_rm_guard.py#L4-L69), [gemini_agent.py](file:///C:/Users/anita/projects/maps/trainworld/tools/gemini_agent.py#L152), [claude_agent.py](file:///C:/Users/anita/projects/maps/trainworld/tools/claude_agent.py#L90)). All other done commands (`node --test`, `standing.mjs plan`, `standing.mjs run --only ... --state <scratch> --no-file`, `npm run check --prefix trainworld/app`, `gates.mjs --change tooling`, `deletes.mjs`) match [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L211-L378) for both Gemini and Claude.
+   - **Missing `stagedAt` writer ([T-7476-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7476-plan.md#L267)):** Deleting `stagedAt` in [renderer.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/renderer.ts#L1410) breaks `tsc` unless `rnd.stagedAt = s.at;` in [rendererTrains.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/rendererTrains.ts#L308) is also deleted; add `trainworld/app/src/map/rendererTrains.ts` to sections 3 and 5.
+   - **Unapproved third test expectation change ([T-7476-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7476-plan.md#L258-L264)):** Deleting exit code 3 (`'not due'`) from `outcome(code)` in [standing.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/standing.mjs#L62-L64) breaks [standing.test.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/standing.test.mjs#L18) (`[0, 1, 2, 3, null].map(outcome)` expecting `'not due'`), which line 264 does not list as an approved expected-result change. Approve updating line 18 too.
+   - **Missed reference in a kept check ([T-7476-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7476-plan.md#L428)):** [t3225-real-load.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/t3225-real-load.mjs#L29) mentions `t2850-main-menu.mjs` in a comment, which will fail done check 6 unless `trainworld/checks/t3225-real-load.mjs` is added to section 5 and cleaned up.
+   - **Ambiguous "fold into" rows & `--record` core claim ([T-7476-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7476-plan.md#L134-L166), [#L252](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7476-plan.md#L252)):** Section 2 says `t2901`, `t2613`, `t1811`, `t3149` "fold into" `t1270`, `t3196`, `t3556`, `t4214`, yet none of those four kept checks appear in sections 3 or 5—clarify that they are deleted as already covered (no edits to those four files). Also state in section 3 line 252 that only `--record` claims 6 cores under `standing` (matching section 6 item 3).
+
+## Goals
+
+- No `{goal:...}` tag on `T-7476` in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L880-L882).
+- goals: none further away.
+
+CHECK: PASS WITH FIXES
