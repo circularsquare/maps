@@ -529,6 +529,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22 on the pictures: 'the number of crossings currently is not that bad looking'. So master's order stays and this no longer holds up the new drawing. A first build cleaned up Jamaica but tangled Woodside (401 crossings in New York against 261). Only a small change that fixes Jamaica and leaves Woodside straight is worth it.
   - Goal: On New York, a line changes sides in a bundle only where its track does, or where lines join or leave
   - Other: Picture: artifacts/trainworld/scratch/t7437/t7437-before-after1.png. Built and stopped: tree t7437. Next idea: notes/T-7437-design2.md
+- T-7450 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Hovers and clicks find lines fast in the new drawing
+  - Context: With the new drawing on, finding the line under the pointer takes about 3 ms at zoom 15, against 0.2 ms without the wider search: every search reaches as far as the farthest moved line anywhere on the map. By reading: store the farthest move per map cell and skip cells out of reach. Before T-7302.
+  - Goal: A hover at zoom 15 in New York takes well under 1 ms with the new drawing on
+  - Other: notes/T-7375-plan.md 'The click', notes/T-7425.md
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.

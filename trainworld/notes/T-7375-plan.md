@@ -98,7 +98,6 @@ None added. Bundles are still worked out whole for each layout, and nothing is s
 ## Production files
 
 - `trainworld/sim/src/track/places/bundle.rs#find_bundles`
-- `trainworld/sim/src/track/wasm/places_tests.rs` (tests)
 
 ## Tests and done command
 
