@@ -159,8 +159,8 @@ purpose filter the purpose drawn is ringed in the bar.
   (a line stopped and built again; a game load forgets them); else the riders a day demand has for it
   (once solved but not yet counted by the boarding account, or a new line's first estimate). A line already
   running keeps its last settled riders, fares and profit while it is pending, and the clock pays it its last
-  settled fare income, until its new riders land [T-2773, `settled` in game/today.ts, `settledIncome` in
-  workers/clockClient.ts]: a half-done answer never shows or books a dip. A new line has nothing settled: it shows and
+  settled fare income and points, until its new riders land [T-2773, T-7419, `settled` in game/today.ts, `pay` in
+  workers/clockWorked.ts]: a half-done answer never shows or books a dip or a jump. A new line has nothing settled: it shows and
   is paid the fares of the riders it shows at each stage [T-4615]. With none,
   for a line that never had riders, the label stands alone. A group's row takes the label of its
   lines, "calculating..." first, and adds up the figures its rows show. The line inspector's counts

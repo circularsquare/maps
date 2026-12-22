@@ -486,7 +486,8 @@ hour) and the others together with the last, else in period order, the morning p
 figure); the last goes after the zones' sums as above. While every solving worker solves locally and `whole` has not gone, the page shows each step before
 the last (`localStep`, workers/demandSteps.ts): the cluster's lines take the solved periods' figures; an unsolved
 period keeps the figures shown before the first step, except on a line the edit changed (its stops, trains or
-cars), where it gets the change of its level's solved periods in proportion; riders a day and boardings by stop are
+cars), where it gets the change of its level's solved periods in proportion, gaining at most as many riders an hour as
+they did (T-7419); riders a day and boardings by stop are
 summed from the periods and the lines' stations move by their change. Zones, purposes, bubbles and the pending
 label wait for the last step, which is the local result above to the bit. A worker then waits for the page's `whole`, sent 8 s after the
 local results are shown, or at once when a worker solves nothing locally, so an edit following

@@ -1,22 +1,25 @@
 import { atStop, runStops } from "../game/lineRuns";
+import { PERIODS } from "../game/periods";
 import type { DayDemand, LineDemand, StationDemand } from "../game/demand";
 
 type Layout = { stops: string[]; back?: string[]; returnRow?: { stops: string[] } };
+
+const hoursOf = (q: number) => PERIODS[q].to - PERIODS[q].from;
 
 /**
  * T-2624: one step of a local result as its periods come in (the morning peak first). The lines in `ids` take
  * the solved periods' figures from `est` (a day's views worked out with every unsolved period's place filled by a
  * solved one, never read); each unsolved period keeps the shown figures, except on a line the edit changed (its
- * stops, trains or cars), where a period with a solved period of its demand level gets that level's change in
- * proportion (riders new / riders shown over the level's solved periods). A line's riders a day and its boardings
- * by stop are summed again from its periods; its stations move by its change. Everything else stays as shown:
+ * stops, trains or cars), where a period with a solved period of its demand level moves with that level's solved
+ * periods: in proportion, but gaining at most as many riders an hour as they did (T-7419: the proportion alone has no
+ * limit on a line that had almost no riders in them). A line's riders a day and its boardings by stop are summed again from its periods; its stations move by its change. Everything else stays as shown:
  * other lines, the zones, the purposes, the bubbles, the view's version and final flag. `base`: the views shown
- * before the result's first step, which every step starts from (put into `shown`, the views shown now). `levels`: each period's
- * demand level; `layoutNow`/`layoutWas`: each line's stops and run 1's platforms (T-3348) now and as shown.
+ * before the result's first step, which every step starts from (put into `shown`, the views shown now).
+ * `layoutNow`/`layoutWas`: each line's stops and run 1's platforms (T-3348) now and as shown.
  * `keep(id)`: whether a line may take the result (T-3303's fares rule).
  */
 export function localStep(
-  shown: DayDemand, base: DayDemand, est: DayDemand, solved: readonly boolean[], levels: readonly string[], ids: readonly string[],
+  shown: DayDemand, base: DayDemand, est: DayDemand, solved: readonly boolean[], ids: readonly string[],
   layoutNow: ReadonlyMap<string, Layout>, layoutWas: ReadonlyMap<string, Layout>,
   keep: (id: string) => boolean,
 ): DayDemand {
@@ -49,12 +52,12 @@ export function localStep(
       && wasAt?.returnRow?.stops.join() === at.returnRow?.stops.join();
     const edited = !sameStops || (!!was.tph && !!now.tph && was.tph.join() !== now.tph.join()) || (was.cars !== undefined && now.cars !== undefined && was.cars !== now.cars);
     const riders = (l: LineDemand, q: number) => sum(l.board![q]);
-    const level = new Map<string, { now: number; was: number; q: number }>();
+    const level = new Map<string, { now: number; was: number; hours: number; q: number }>();
     for (let q = 0; q < P; q++) {
       if (!solved[q]) continue;
-      const v = level.get(levels[q]) ?? { now: 0, was: 0, q };
-      v.now += riders(now, q); v.was += riders(was, q);
-      level.set(levels[q], v);
+      const v = level.get(PERIODS[q].demand) ?? { now: 0, was: 0, hours: 0, q };
+      v.now += riders(now, q); v.was += riders(was, q); v.hours += hoursOf(q);
+      level.set(PERIODS[q].demand, v);
     }
     const first = solved.indexOf(true);
     const board: Float32Array[] = [], alight: Float32Array[] = [], arrive: Float32Array[] = [], loads: Float32Array[] = [];
@@ -74,20 +77,21 @@ export function localStep(
         fareX.push(now.fareX?.[q] ?? 0); baseX.push(now.baseX?.[q] ?? 0);
         continue;
       }
-      const lv = level.get(levels[q]);
-      const f = edited && lv && lv.was > 0 ? lv.now / lv.was : 1;
+      const lv = level.get(PERIODS[q].demand), had = riders(was, q);
+      const f = edited && lv && lv.was > 0 && had > 0
+        ? Math.min(lv.now / lv.was, 1 + (Math.max(0, lv.now - lv.was) * hoursOf(q)) / (lv.hours * had)) : 1;
       fareX.push((was.fareX?.[q] ?? 0) * f); baseX.push((was.baseX?.[q] ?? 0) * f);
       if (sameStops && was.loads[q]?.length === now.loads[q]?.length) {
         takePeriod(was, q, f);
       } else {
         // on new stops: a solved period's figures (its level's, else the first), sized to the shown period's riders
-        const from = lv?.q ?? first, g = riders(now, from) > 0 ? (riders(was, q) * f) / riders(now, from) : 0;
+        const from = lv?.q ?? first, g = riders(now, from) > 0 ? (had * f) / riders(now, from) : 0;
         takePeriod(now, from, g);
       }
     }
     const boardings = now.boardings.map(() => 0);
     for (const b of board) for (let k = 0; k < boardings.length; k++) boardings[k] += atStop(b, k, now.backCount !== undefined);
-    const allHigh = levels.every((l, q) => l !== "high" || solved[q]);
+    const allHigh = PERIODS.every((p, q) => p.demand !== "high" || solved[q]);
     const line: LineDemand = { ...now, ridersPerDay: boardings.reduce((x, y) => x + y, 0), fullestPct: allHigh ? now.fullestPct : was.fullestPct, boardings, tripStarts: tripStarts.length === P ? tripStarts : undefined, loads, board, alight, arrive, fareX, baseX };
     lines.set(id, line);
     stationsOf(was, wasAt?.stops.join() === was.stops.join() ? wasAt : { stops: was.stops }, -1);
