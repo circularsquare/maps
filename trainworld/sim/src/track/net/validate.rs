@@ -917,16 +917,21 @@ impl Network {
         if exact || kind == LoopKind::Circle {
             return None;
         }
-        let &out = path.first()?;
-        let (home, side) = (self.path_nodes(out).0, self.leave_side(out)?);
+        let home = self.home_side(*path.first()?)?;
         let next = visits.entries().nth(1).map_or(path.len(), |k| k as usize);
-        (1..next).find(|&k| {
-            let p = path[k - 1];
-            self.path_nodes(p).1 == home
-                && self.arrive_side(p) == Some(side)
-                && !self.turns_back(p, path[k])
-                && !self.run_passes_as(path, &[k as u32], false, built_only)[0]
-        })
+        (1..next).find(|&k| !self.turns_back(path[k - 1], path[k]) && self.back_home(home, path[k - 1], built_only))
+    }
+
+    /// The stop a run leaving on `out` starts at, and the side it leaves by.
+    pub(super) fn home_side(&self, out: PathEntry) -> Option<(u32, u8)> {
+        Some((self.path_nodes(out).0, self.leave_side(out)?))
+    }
+
+    /// Whether a train on `p` comes back to `home` (`home_side`) by the side it left by, on a track with a platform.
+    pub(super) fn back_home(&self, home: (u32, u8), p: PathEntry, built_only: bool) -> bool {
+        self.path_nodes(p).1 == home.0
+            && self.arrive_side(p) == Some(home.1)
+            && !self.no_platform_on(home.0, Some(home.1), p, built_only)
     }
 
     pub(super) fn open_end_turns(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], visits: [&Visits; 2]) -> [Vec<(usize, Turn)>; 2] {

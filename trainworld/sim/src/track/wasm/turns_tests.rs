@@ -200,7 +200,7 @@ fn turn_quote(a: &TrackApi, stops: &[u32], skip: &[Candidate]) -> (f64, Candidat
     let back: Vec<u32> = stops.iter().rev().copied().collect();
     let runs = CycleRuns {
         runs: [stops, &back], vias: [&[], &[]], one_way: false, tram: false, line: None,
-        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::Either, no_partway: false, view: View::Planned,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned,
     };
     let p = a.w.net.propose_cycle(&runs, &mut Candidates { disabled: skip.to_vec(), ..Candidates::default() }).expect("a cycle closes");
     assert_eq!(p.laid.len(), 1, "one crossover left to lay: {:?}", p.laid);
@@ -213,7 +213,32 @@ fn route_secs(a: &TrackApi, l: u32) -> f64 {
     net.cycle_cost(&inp.runs(), &[net.line_path(l).to_vec(), net.back_path(l).unwrap()]).unwrap()
 }
 
+/// What line 0's trains run and stand between their two ends, out and back, s.
+fn clock_secs(a: &TrackApi) -> f64 {
+    a.w.svc.lines[0].runs.iter().map(|r| r.free.duration).sum()
+}
+
+/// `double` with a crossover drawn before one end and one drawn just past the other (W where `west`), and line 0 on it.
+fn turn_past_an_end(west: bool, auto: bool) -> TrackApi {
+    let (mut a, w, es) = double(false);
+    let drawn = if west {
+        [[3000.0, -2.0, 2850.0, 2.0], [720.0, 2.0, 570.0, -2.0]]
+    } else {
+        [[1000.0, 2.0, 1150.0, -2.0], [3280.0, -2.0, 3430.0, 2.0]]
+    };
+    for [x0, y0, x1, y1] in drawn {
+        draw_xo(&mut a, x0, y0, x1, y1);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.set_auto_crossovers(auto);
+    a.auto_turnbacks = auto;
+    add_line(&mut a, 0, w, es);
+    assert!(!a.line_broken(0) && a.runs_join(0));
+    a
+}
+
 /// T-7404: a turn past the platform is quoted from where the train stops, with its crossover at a crossover's speed.
+/// T-7436: it is priced as the timetable runs it, so a crossover before the platform is laid where that is quicker.
 #[test]
 fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
     let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A")]);
@@ -236,6 +261,24 @@ fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
     assert!(!a.line_broken(0) && a.runs_join(0));
     let laid = route_secs(&a, 0);
     assert!((laid - quote).abs() < 4.0, "quoted {quote:.2} s, laid {laid:.2} s");
+
+    for west in [false, true] {
+        let (mut past, new) = (turn_past_an_end(west, false), turn_past_an_end(west, true));
+        let (past_s, new_s) = (clock_secs(&past), clock_secs(&new));
+        let (past_price, new_price) = (route_secs(&past, 0), route_secs(&new, 0));
+        let seen = format!("west {west}: past the platform {past_s:.1} s, priced {past_price:.1}; {new_s:.1} s, priced {new_price:.1}");
+        let before = if west { singles_in(&new, 860.0, 1310.0) } else { singles_in(&new, 2690.0, 3140.0) };
+        assert_eq!((singles(&past).len(), singles(&new).len(), before.len()), (2, 3, 1), "{seen}");
+        assert!(new_s < past_s - crate::track::params::XO_TIE_S && new_price < past_price - crate::track::params::XO_TIE_S, "{seen}");
+
+        // An exact line's trains run on through that platform: no dwell there, nor braking to it and starting again.
+        let mut data = past.w.net.line_data(0).unwrap();
+        data.exact = true;
+        past.w.net.set_line(0, Some(data)).unwrap();
+        past.w.reload();
+        let (clock, price) = (past_s - clock_secs(&past), past_price - route_secs(&past, 0));
+        assert!(price > 30.0 && (price - clock).abs() < 4.0, "exact saves {clock:.1} s, priced {price:.1}; {seen}");
+    }
 }
 
 /// T-7404: which crossover is laid goes by running time, however many stops lean off its platforms.
@@ -247,7 +290,7 @@ fn t7404_leans_do_not_choose_the_crossover_laid() {
     let at: Vec<(f64, &str)> = at.iter().map(|(x, n)| (*x, n.as_str())).collect();
     let scenes::Straight { mut a, stations } = scenes::straight(4, 15_000.0, &at);
     // The express can only turn on the inner tracks. At A the outer ones turn farther out.
-    for [x0, y0, x1, y1] in [[1000.0, 2.0, 850.0, -2.0], [14_000.0, -2.0, 14_150.0, 2.0], [3400.0, 2.0, 3250.0, -2.0], [3750.0, 6.0, 3600.0, -6.0]] {
+    for [x0, y0, x1, y1] in [[1000.0, 2.0, 850.0, -2.0], [14_000.0, -2.0, 14_150.0, 2.0], [3400.0, 2.0, 3250.0, -2.0], [3750.0, 6.0, 3550.0, -6.0]] {
         draw_xo(&mut a, x0, y0, x1, y1);
     }
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -1212,7 +1255,7 @@ fn planned<'a>(runs: [&'a [u32]; 2], lap: crate::track::net::LapMode) -> CycleRu
     CycleRuns {
         runs, vias: [&[], &[]], one_way: false, tram: false, line: None,
         turn_s: crate::track::net::TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
-        exact: [&[], &[]], lap, no_partway: false, view: View::Planned,
+        exact: [&[], &[]], lap, no_partway: false, is_exact: false, view: View::Planned,
     }
 }
 

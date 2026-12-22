@@ -821,6 +821,15 @@ fn express_behind_local_takes_about_its_time() {
     use super::super::tests::line;
     let (mut w, n, q) = twenty_km();
     let local = line(&mut w, &n, [10.0, 4.0, 0.0]);
+    // The express follows the local right up to the last platform: without this crossover it can't turn off before it.
+    let before_platform = {
+        let net = &w.net;
+        let x = |k: u32| net.node_x[k as usize];
+        (0..net.edge_count() as u32)
+            .find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.node_y[net.edge_a[e as usize] as usize].abs() < 1.0 && x(net.edge_a[e as usize]) > 19_000.0 && x(net.edge_a[e as usize]) < x(net.edge_b[e as usize]))
+            .unwrap()
+    };
+    w.apply(Op::Edge { id: before_platform, data: None }).unwrap();
     let express = line(&mut w, &[n[1], n[20]], [6.0, 2.0, 2.0]);
     let own = line(&mut w, &q, [6.0, 2.0, 2.0]);
     same_as_global(&w, "express and local");

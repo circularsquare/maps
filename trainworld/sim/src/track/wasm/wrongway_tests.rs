@@ -16,7 +16,7 @@ fn singles(a: &TrackApi) -> usize {
 
 /// W at 400 with its arrival crossover, E at 3000 on a one-way double, and E's arrival crossover drawn `d` m behind E
 /// (its X on the eastbound track at 3000 - `d`), and that crossover's single.
-fn behind_e(d: f64) -> (TrackApi, u32, u32, u32) {
+pub(crate) fn behind_e(d: f64) -> (TrackApi, u32, u32, u32) {
     let mut a = double(4000.0, false);
     let (w, es) = (station(&mut a, 400.0, "W"), station(&mut a, 3000.0, "E"));
     draw_xo(&mut a, 550.0, 2.0, 700.0, -2.0);
@@ -91,9 +91,9 @@ fn t6124_train_runs_wrong_way_at_40_past_450() {
 /// (<= 440 m), so none of its shunt legs (`k - m .. k + m`) are capped to `WRONG_WAY_V` (40 km/h).
 #[test]
 fn t6124_shunt_through_plain_joint_not_capped() {
-    use crate::track::wasm::test_util::{free, scenes};
+    use crate::track::wasm::test_util::{auto_off, free, scenes};
     let mut a = api();
-    a.set_auto_crossovers(true);
+    auto_off(&mut a);
     a.set_cash(1e9);
     let ends = |p: [f64; 5], q: [f64; 5]| [p, q].concat();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1750.0, 0.0)), &[], 2, false), 0, "{}", a.issues());

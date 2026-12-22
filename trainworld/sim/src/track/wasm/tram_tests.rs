@@ -669,7 +669,7 @@ fn t7319_unbuilt_station_turnless_and_load_reroute() {
     // Build the valid cycle (which reverses at `Mid` or shunts past `j3`), then write a path reversing at `bp` and save/load.
     let cr = CycleRuns {
         runs: [&[na, nb], &[nb, na]], exact: [&[], &[]], vias: [&[], &[]],
-        line: None, one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
+        line: None, one_way: false, tram: false, no_partway: false, is_exact: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         view: crate::track::net::View::AsBuilt,
     };
@@ -700,10 +700,10 @@ fn t7319_unbuilt_station_turnless_and_load_reroute() {
 
 #[test]
 fn t7319_oneway_double_shunt_and_far_turn_run() {
-    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    use crate::track::wasm::test_util::{api_no_auto, draw_xo, scenes};
     // One-way double track shunts (facing & trailing), unbuilt station inside the shunt.
     for (tag, facing) in [("one-way facing", true), ("one-way trailing", false)] {
-        let mut a = api_rich();
+        let mut a = api_no_auto();
         assert_eq!(route(&mut a, (0.0, 0.0), (6000.0, 0.0), 2), 0, "{tag}: {}", a.issues());
         for (x, name) in [(400.0, "PW"), (2100.0, "W"), (3900.0, "E"), (5600.0, "PE")] {
             let e = edge_at(&a, x, 0.0);
@@ -742,8 +742,8 @@ fn t7319_oneway_double_shunt_and_far_turn_run() {
 #[test]
 fn t7326_shunt_turn_keeps_throat_length() {
     use crate::track::service::Run;
-    use crate::track::wasm::test_util::{api_rich, draw_xo};
-    let mut a = api_rich();
+    use crate::track::wasm::test_util::{api_no_auto, draw_xo};
+    let mut a = api_no_auto();
     assert_eq!(route(&mut a, (0.0, 0.0), (6000.0, 0.0), 2), 0, "{}", a.issues());
     for (x, name) in [(400.0, "PW"), (2100.0, "W"), (3900.0, "E"), (5600.0, "PE")] {
         let e = edge_at(&a, x, 0.0);
@@ -1631,6 +1631,7 @@ fn t7334_shunt_with_unbuilt_second_leg_not_taken() {
         exact: [&[], &[]],
         lap: LapMode::Either,
         no_partway: false,
+        is_exact: false,
         view,
     };
     let quickest = a.w.net.route_cycle(&cr(View::Quickest)).expect("quickest route");
@@ -1677,6 +1678,7 @@ fn t7334_blueprint_platform_not_taken_over_built_platform() {
         exact: [&[], &[]],
         lap: LapMode::Either,
         no_partway: false,
+        is_exact: false,
         view,
     };
     let quickest = a.w.net.route_cycle(&cr(View::Quickest)).expect("quickest");

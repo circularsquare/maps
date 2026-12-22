@@ -814,9 +814,14 @@ impl Network {
             if j == 0 && k == 0 && !circle {
                 return self.first_stop_point_as(n, p, built_only).is_none();
             }
-            let t = self.entry_track(p).unwrap_or(TrackId(u32::MAX));
-            side.and_then(|s| self.stop_point_as(n, s, t, built_only)).is_none()
+            self.no_platform_on(n, side, p, built_only)
         }).collect()
+    }
+    /// Whether a train on `p`'s track coming to station `n` from `side` has no platform of its own there.
+    pub(super) fn no_platform_on(&self, n: u32, side: Option<u8>, p: PathEntry, built_only: bool) -> bool {
+        let t = self.entry_track(p).unwrap_or(TrackId(u32::MAX));
+        (self.by_track(n) || self.one_side(n).is_some())
+            && side.and_then(|s| self.stop_point_as(n, s, t, built_only)).is_none()
     }
     /// Where a run leaving station `n` on entry `p` stands there first, having turned (or a train arriving to turn
     /// there): by the side it leaves by, and where platforms name their tracks, on a track a train turning into `p`

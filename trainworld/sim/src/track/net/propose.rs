@@ -118,32 +118,39 @@ pub(super) fn recount(uses: &[Candidate], prepaid: &[Candidate]) -> (Vec<Candida
     (laid, more)
 }
 
+/// A step over candidate `cand` onto entry `q`: `s` seconds before `q`'s own `time` (none where it does not turn, or
+/// `q` leads nowhere), and for one past a stop, the metres it runs out before it reverses (as far again coming back),
+/// else 0.
+#[derive(Clone, Copy)]
+pub(super) struct CandStep {
+    pub q: PathEntry,
+    pub s: f64,
+    pub cand: Candidate,
+    pub time: Option<f64>,
+    pub out_m: f64,
+}
+
 impl<'a> Pass<'a> {
     /// The candidate crossovers from entry `p` onto each other track of its piece: on running the same way (`turn`
     /// false) at the start of `p`'s part, or turning back where `p` arrives (true; the caller prices the reversal).
-    /// Each with the entry it leads to, its running time, and the candidate.
-    pub(super) fn cands<'b>(&self, parts: &'b mut Successors, p: PathEntry, turn: bool, off: &'b Candidates) -> impl Iterator<Item = (PathEntry, f64, Candidate, Option<f64>)> + 'b {
+    pub(super) fn cands<'b>(&self, parts: &'b mut Successors, p: PathEntry, turn: bool, off: &'b Candidates) -> impl Iterator<Item = CandStep> + 'b {
         // Clash retries disable different candidates on the same pass.
-        let list = parts.candidates[turn as usize].get_or_insert_with(|| {
-            self.build_cands(p, turn, &Candidates::default()).into_iter().map(|(q, s, c)| {
-                let time = (turn && self.net.entry_d(q).is_some()).then(|| self.net.entry_time(q));
-                (q, s, c, time)
-            }).collect()
-        });
-        list.iter().copied().filter(move |x| !off.disabled.contains(&x.2))
+        let list = parts.candidates[turn as usize].get_or_insert_with(|| self.build_cands(p, turn, &Candidates::default()).into());
+        list.iter().copied().filter(move |x| !off.disabled.contains(&x.cand))
     }
 
-    /// Running time, s, of an S moving a track `gap` m sideways on piece `e`: the fastest `room` m holds, or the
-    /// tightest the piece's kind allows where even that is longer.
-    fn s_time(&self, e: u32, gap: f64, room: f64) -> f64 {
+    /// Length, m, and running time, s, of an S moving a track `gap` m sideways on piece `e`: the fastest `room` m holds,
+    /// or the tightest the piece's kind allows where even that is longer.
+    fn s_run(&self, e: u32, gap: f64, room: f64) -> (f64, f64) {
         let v_min = geom::curve_speed(self.net.edge_kind[e as usize].spec().min_radius);
         let tight = geom::s_len(gap, v_min);
         if tight > room {
-            return tight / v_min;
+            return (tight, tight / v_min);
         }
         let v = self.net.v_cap(e).min(AUTO_XO_V).max(1.0);
         let fit = v.min(geom::curve_speed(geom::s_radius(room, gap)));
-        geom::s_len(gap, fit) / fit
+        let len = geom::s_len(gap, fit);
+        (len, len / fit)
     }
 
     /// The steps from entry `p` through its node that a crossover ending there would give (T-7401): where a two-way
@@ -198,7 +205,7 @@ impl<'a> Pass<'a> {
             let (a_key, b_key) = if low { (k_met, k_other) } else { (k_other, k_met) };
             let part = path_part(net.end_entry(n, &nt.ends[other], true));
             let cand = Candidate { piece: e, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, place: Place::AtNode(n), short: false };
-            let time = self.s_time(e, gap, room);
+            let (_, time) = self.s_run(e, gap, room);
             out.extend(
                 net.windows_ahead(net.end_entry(n, &nt.ends[y], true))
                     .filter(|&q| net.d_of(nt.ends[y].track, part_field(q)).is_some() && !self.barred(q))
@@ -208,7 +215,7 @@ impl<'a> Pass<'a> {
         out
     }
 
-    fn build_cands(&self, p: PathEntry, turn: bool, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
+    fn build_cands(&self, p: PathEntry, turn: bool, off: &Candidates) -> Vec<CandStep> {
         let net = self.net;
         let (e, part, dir) = (path_edge(p), path_part(p), path_dir(p));
         let (Some(t1), Some(d)) = (net.entry_track(p), net.entry_d(p)) else { return vec![] };
@@ -232,6 +239,7 @@ impl<'a> Pass<'a> {
             if net.track_of(q) != Some(t2) || self.barred(q) {
                 continue;
             }
+            let time = (turn && net.entry_d(q).is_some()).then(|| net.entry_time(q));
             let k2 = net.track(t2).key;
             let slots = recs.slot_of(k1).zip(recs.slot_of(k2)).map(|(a, b)| [a as usize, b as usize]);
             let gap = slots.map_or(TRACK_PITCH_M, |[a, b]| a.abs_diff(b) as f64 * TRACK_PITCH_M);
@@ -249,18 +257,18 @@ impl<'a> Pass<'a> {
             };
             if fits || self.any_room {
                 let short = !fits;
-                let time = self.s_time(e, gap, if short { 0.0 } else { room });
+                let (_, s) = self.s_run(e, gap, if short { 0.0 } else { room });
                 // (a turn's crossover lies behind where it arrives, a run's at the start of its part: either way at the end
                 // of the part `q` leaves from)
                 let (s0, s1) = if m == 1 { (w1 - tight, w1) } else { (w0, w0 + tight) };
                 let (a_key, b_key) = if m == 0 { (k1, k2) } else { (k2, k1) };
                 let cand = Candidate { piece: e, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, place: Place::OnPart, short };
                 if !off.disabled.contains(&cand) {
-                    out.push((q, time, cand));
+                    out.push(CandStep { q, s, cand, time, out_m: 0.0 });
                 }
             }
             if turn {
-                out.extend(self.far_cand(p, t2, off).map(|(c, s)| (q, s, c)));
+                out.extend(self.far_cand(p, t2, off).map(|(cand, s, out_m)| CandStep { q, s, cand, time, out_m }));
             }
         }
         out
@@ -284,8 +292,9 @@ impl<'a> Pass<'a> {
     }
 
     /// The outward diagonal puts the train on the leaving track before it reverses.
-    /// The caller prices the reversal. Only the run beyond the S can be wrong-way.
-    fn far_cand(&self, p: PathEntry, t2: TrackId, off: &Candidates) -> Option<(Candidate, f64)> {
+    /// The caller prices the reversal. Only the run beyond the S can be wrong-way. With its seconds out and back, and
+    /// its metres one way.
+    fn far_cand(&self, p: PathEntry, t2: TrackId, off: &Candidates) -> Option<(Candidate, f64, f64)> {
         use crate::track::pair_walk::placement::Walk;
         use crate::track::shunt::WalkAction;
         use crate::track::throat::Fit;
@@ -295,14 +304,15 @@ impl<'a> Pass<'a> {
         let t1 = net.entry_track(p)?;
         let slots = [recs.slot_of(net.track(t1).key)? as usize, recs.slot_of(net.track(t2).key)? as usize];
         let (edge, toward, start_s, slots) = net.past_platform_start(n, e, dir, slots)?;
-        let mut host_cand: Option<(Candidate, f64)> = None;
+        let mut host_cand: Option<(Candidate, f64, f64)> = None;
         // From its stop, not the platform's end, the train runs out over the S (`s_m` long, `s_s` s), `run` m on, and
         // back along the leaving track.
         let stop_to_start = net.platform_reach(n);
-        let price = |e: u32, dist: f64, (s_m, s_s): (f64, f64), run: f64, away: PathEntry| {
-            let v = net.v_cap(e).max(1.0);
+        let price = |cand: Candidate, dist: f64, (s_m, s_s): (f64, f64), run: f64, away: PathEntry| {
+            let v = net.v_cap(cand.piece).max(1.0);
             let slow = crate::track::stubturn::slow_metres(&[(run, net.track_of(away).is_none())])[0];
-            s_s + (2.0 * (stop_to_start + dist + run) + s_m) / v + crate::track::stubturn::wrong_way_extra_s(slow, v)
+            let plain = stop_to_start + dist + run;
+            (cand, s_s + (2.0 * plain + s_m) / v + crate::track::stubturn::wrong_way_extra_s(slow, v), plain + s_m)
         };
         let found = net.walk_turnback_side(edge, start_s, toward == 1, slots, Walk::PastJunction(None), |st| {
             let len = net.edge_len[st.edge as usize];
@@ -322,8 +332,8 @@ impl<'a> Pass<'a> {
                     let far = if st.fwd { s1 } else { s0 };
                     if let Some(run) = net.far_turn_run(st.edge, far, toward, st.slots, self.far_turn()) {
                         let away = with_part(entry(st.edge, k2, 1 - toward as u32), part);
-                        let cost = price(st.edge, st.dist, (tight, self.s_time(st.edge, gap, room)), run, away);
-                        return if !off.disabled.contains(&cand) { WalkAction::Take((cand, cost)) } else { WalkAction::Stop };
+                        let priced = price(cand, st.dist, self.s_run(st.edge, gap, room), run, away);
+                        return if !off.disabled.contains(&cand) { WalkAction::Take(priced) } else { WalkAction::Stop };
                     }
                 }
             }
@@ -336,7 +346,7 @@ impl<'a> Pass<'a> {
                     let ok2 = net.edge_recs[o as usize].recs()[pair[1]].key;
                     let away = with_part(entry(o, ok2, which), if o == st.edge { part } else { net.enter_part(o, which) });
                     let ahead = st.dist + (if st.fwd { s0 } else { s1 } - st.start_s).abs();
-                    host_cand = Some((cand, price(st.edge, ahead, (s1 - s0, self.s_time(st.edge, gap, s1 - s0)), run, away)));
+                    host_cand = Some(price(cand, ahead, self.s_run(st.edge, gap, s1 - s0), run, away));
                 }
             }
             let node = net.end_node(st.edge, toward as u32);
@@ -356,9 +366,9 @@ impl<'a> Pass<'a> {
         let end = ku == self.k0 || ku == self.layers.len() - 1;
         let stop_s = self.c.turn_s.of(Turn::at_stop(end)) + if end { self.c.turn_s.terminus_s } else { 0.0 };
         self.cands(parts, st, true, &Candidates::default())
-            .filter(|(q, _, c, _)| !c.past_stop() && net.track_of(*q)
+            .filter(|x| !x.cand.past_stop() && net.track_of(x.q)
                 .and_then(|t| crate::track::runs::stand_on(net, &stand, node, side, t)).is_some())
-            .filter_map(|(q, s, c, _)| {
+            .filter_map(|CandStep { q, s, cand: c, .. }| {
                 let mut cand = Candidate { a_key: c.b_key, b_key: c.a_key, ..c };
                 if !self.turn_fits(st, cand, true) {
                     if !self.any_room {

@@ -59,14 +59,30 @@ fn t6348_reversal_at_own_stop_out_of_order() {
     let paths = [forward, back[split..].to_vec()];
     let cr = CycleRuns {
         runs: [&[p, n, q, s], &[s, p]], exact: [&[], &[]], vias: [&[], &[]],
-        line: Some(0), one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
+        line: Some(0), one_way: false, tram: false, no_partway: false, is_exact: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         view: crate::track::net::View::Planned,
     };
-    // P-S-Q-N-P-S-Q-S reverses at Q, P and Q. Only the second Q replaces a dwell.
+    // P-S-Q-N-P-S-Q-S reverses at Q, P and Q. Only the second Q replaces a dwell. At the first Q and at P the train
+    // stands for no stop, which costs it the braking and starting of P-Q and N-P.
     let running: f64 = paths.iter().flatten().map(|&e| net.entry_time(e)).sum();
     let price = net.cycle_cost(&cr, &paths).unwrap();
-    assert!((price - running - (5.0 * 180.0 - 30.0)).abs() < 1e-6, "{price} vs running {running}");
+    let half_shunt = net.shunt_m(cr.runs[0]) / 2.0;
+    let n_p = &north[north.iter().position(|&e| net.path_nodes(e).1 == n).unwrap() + 1..];
+    let lost: f64 = [&south[..], n_p].into_iter().map(|leg| {
+        let (mut m, mut limits) = (0.0, vec![]);
+        for &e in leg {
+            limits.push([m, net.entry_len(e) / net.entry_time(e)]);
+            m += net.entry_len(e);
+        }
+        let hop = crate::track::profile::run(&limits, &[0.0, m - half_shunt], &[], &[0.0, 0.0], &[]).duration;
+        hop - leg.iter().map(|&e| net.entry_time(e)).sum::<f64>()
+    }).sum();
+    let extra = price - running - (5.0 * 180.0 - 30.0);
+    assert!(lost > 60.0 && (extra - lost).abs() < 2.0, "{extra:.2} s over the waits, the timetable's legs lose {lost:.2} s");
+    let no_dwell = CycleRuns { turn_s: TurnCosts { dwell_s: 0.0, ..cr.turn_s }, ..cr };
+    let saved = net.cycle_cost(&no_dwell, &paths).unwrap() - price;
+    assert!((saved - 30.0).abs() < 1e-6, "one reversal replaces a dwell, not {saved} s of them");
 }
 
 #[test]
@@ -93,7 +109,7 @@ fn t7161_router_prices_a_blueprint_end_start_once() {
     let _xo = draw_xo(&mut api, 5400.0, -2.0, 5600.0, 2.0);
     let cr = CycleRuns {
         runs: [&[b, c], &[c, b]], exact: [&[], &[]], vias: [&[], &[]],
-        line: None, one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
+        line: None, one_way: false, tram: false, no_partway: false, is_exact: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         view: crate::track::net::View::Planned,
     };
@@ -141,7 +157,7 @@ fn t7161_one_port_end_with_turnless_far_stop() {
     assert!(net.turnless(b));
     let cr = CycleRuns {
         runs: [&[a, b], &[b, a]], exact: [&[], &[]], vias: [&[], &[]],
-        line: None, one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
+        line: None, one_way: false, tram: false, no_partway: false, is_exact: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         view: crate::track::net::View::Planned,
     };
@@ -172,7 +188,7 @@ fn t7161_anchor_stop0_turning_behind_prices_once() {
     assert!(net.anchor_of(b).is_some());
     let cr = CycleRuns {
         runs: [&[b, c], &[c, b]], exact: [&[], &[]], vias: [&[], &[]],
-        line: None, one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
+        line: None, one_way: false, tram: false, no_partway: false, is_exact: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         view: crate::track::net::View::Planned,
     };

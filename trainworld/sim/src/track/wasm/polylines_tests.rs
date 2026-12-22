@@ -1456,7 +1456,8 @@ fn t7183_four_track_row_cut_from_pair_pulls_to_pair_at_cut() {
     let piece = edge_over(&a, 4000.0);
     assert_eq!(net.edge_tracks[piece as usize], 4);
     let len = net.edge_len[piece as usize];
-    let station_s = 0.5 * len;
+    // (an automatic crossover may cut the piece short, so S1 need not stand at its middle)
+    let station_s = net.project(piece, 4000.0, 0.0).0;
     let lv = a.line_polylines_of(&[l]);
     let (all, _) = unpack(&lv, LINE_STRIDE);
     let raw = &lv[1 + all.len() * LINE_STRIDE..];

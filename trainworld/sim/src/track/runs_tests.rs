@@ -329,14 +329,17 @@ fn t6392_migration_keeps_partner_when_neither_run_serves_a_stop() {
 }
 
 /// T-5467: exact line `A - B - C` on double track ending `tail` m past C, with a crossover at `xo` (m along the
-/// corridor). Checks its end C, run 1's first stop: one stop with run 0's last, standing where run 0 arrives, the only
-/// platform of C lit. `one_y`: C has one platform, on the track nearer that y. Returns run 1's path and C's stop.
+/// corridor) and one past A, and no automatic ones. Checks its end C, run 1's first stop: one stop with run 0's last,
+/// standing where run 0 arrives, the only platform of C lit. `one_y`: C has one platform, on the track nearer that y.
+/// Returns run 1's path and C's stop.
 pub(crate) fn end_line(tail: f64, xo: [f64; 2], one_y: Option<f64>) -> (TrackApi, u32, Vec<u32>, Vec<PathEntry>, RunStop) {
-    let scenes::Straight { a: mut t, stations: mut st } = scenes::straight(2, 2500.0 + tail, &[(500.0, "S0"), (1500.0, "S1")]);
+    let empty = crate::track::wasm::test_util::api_no_auto();
+    let scenes::Straight { a: mut t, stations: mut st } = scenes::straight_on(empty, 2, 2500.0 + tail, &[(500.0, "S0"), (1500.0, "S1")]);
     let (count, py) = one_y.map_or((2, 0.0), |y| (1, y));
     let e = scenes::piece_near(&t, 2500.0, 0.0);
     assert_eq!(t.add_station_as(3, e, 2500.0, 0.0, 120, "S2".into(), scenes::TEMPLATE_SIDE, count, 2500.0, py), 0, "{}", t.issue_text());
     st.push(scenes::station_named(&t, "S2"));
+    draw_xo(&mut t, 420.0, -2.0, 350.0, 2.0);
     draw_xo(&mut t, xo[0], 2.0, xo[1], -2.0);
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());

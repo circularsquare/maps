@@ -79,7 +79,7 @@ fn check_pairs(mut a: TrackApi, id: u32, stops: &[u32]) -> usize {
             let runs = CycleRuns {
                 runs: [&[x, y], &[y, x]], line: Some(id), tram: net.stops_tram(&[x, y]),
                 one_way: false, turn_s: TurnCosts::line(net, id), exact: [&[], &[]],
-                vias: [&[], &[]], lap: LapMode::Either, no_partway: false, view: crate::track::net::View::Planned,
+                vias: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: crate::track::net::View::Planned,
             };
             let cycle = net.route_cycle(&runs);
             if let Some(c) = &cycle {
@@ -87,9 +87,10 @@ fn check_pairs(mut a: TrackApi, id: u32, stops: &[u32]) -> usize {
                 let stubs: Vec<_> = path.iter().zip(path.iter().cycle().skip(1))
                     .filter(|&(&p, &q)| net.stub_move_ok(p, q))
                     .map(|(&p, &q)| (net.path_nodes(p).1, net.turns_back(p, q))).collect();
-                let shunts = [0, 1].map(|r| net.shunts(net.shunt_m(runs.runs[0]), runs.runs[r], &c.runs[r]));
-                if !stubs.is_empty() || shunts.iter().any(|s| !s.is_empty()) {
-                    eprintln!("{} ({x}) to {} ({y}): stub (node, reversal) {stubs:?}, shunts by run {shunts:?}",
+                // (the table leaves out what a train loses standing between its stops)
+                let stands = [0, 1].map(|r| net.price_visits(&runs, [&c.runs[0], &c.runs[1]], r).2);
+                if !stubs.is_empty() || stands.iter().any(|s| !s.is_empty()) {
+                    eprintln!("{} ({x}) to {} ({y}): stub (node, reversal) {stubs:?}, stands between stops by run {stands:?}",
                         net.station_name(x), net.station_name(y));
                     skipped += 1;
                     continue;
@@ -102,7 +103,7 @@ fn check_pairs(mut a: TrackApi, id: u32, stops: &[u32]) -> usize {
             if expected.is_finite() { checked += 1; }
         }
     }
-    eprintln!("T6283 {stops:?}: {checked} routed pairs checked, {skipped} stub/shunt pairs skipped");
+    eprintln!("T6283 {stops:?}: {checked} routed pairs checked, {skipped} with a stub or a stand between stops skipped");
     checked
 }
 
@@ -113,7 +114,15 @@ fn pair_scenes(check: impl Fn(TrackApi, u32, &[u32]) -> usize) {
     let s = single_loop();
     assert!(check(s.a, s.line, &[s.west, s.east]) > 0);
     for through in [false, true] {
-        let (a, id, stops, _) = city_loop(through);
+        use crate::track::wasm::test_util::{at_node, ends, free, node_near, scenes::*};
+        let (mut a, id, stops, _) = city_loop(through);
+        // Trains turn at Far's one platform, so its pairs with the loop have no stand between stops.
+        let west = ends(at_node(&a, node_near(&a, 0.0, 0.0)), free(-1000.0, 0.0));
+        assert_eq!(a.add_route(&west, &[], 1, false), 0, "{}", a.issues());
+        let e = piece_near(&a, -700.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, -700.0, 0.0, 120, "Far".into(), TEMPLATE_SINGLE, 0, -700.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let stops = [&[station_named(&a, "Far")], &stops[..]].concat();
         assert!(check(a, id, &stops) > 0, "no eligible city loop pair, through={through}");
     }
 }

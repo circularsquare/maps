@@ -289,10 +289,12 @@ fn off_keeps_nothing() {
     assert!(probe.is_none());
 }
 
-/// I1 on a double-track line that turns on crossovers laid past each end: the cycle closes through them, nothing breaks.
+/// I1 on a double-track line that turns on crossovers drawn past each end: the cycle closes through them, nothing breaks.
 #[test]
 fn i1_quiet_on_crossover_turnbacks() {
-    let scenes::Straight { a: mut t, stations: st } = scenes::straight(2, 2700.0, &[(500.0, "S0"), (1500.0, "S1"), (2500.0, "S2")]);
+    let empty = super::wasm::test_util::api_no_auto();
+    let scenes::Straight { a: mut t, stations: st } = scenes::straight_on(empty, 2, 2700.0, &[(500.0, "S0"), (1500.0, "S1"), (2500.0, "S2")]);
+    super::wasm::test_util::draw_xo(&mut t, 420.0, -2.0, 350.0, 2.0);
     super::wasm::test_util::draw_xo(&mut t, 2580.0, 2.0, 2650.0, -2.0);
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", t.issue_text());

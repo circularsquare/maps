@@ -194,6 +194,7 @@ fn t5695_run_end_turnaround_counted_once() {
         exact: [&[], &[]],
         lap: LapMode::Balloon,
         no_partway: false,
+        is_exact: false,
         view: crate::track::net::View::Planned,
     };
     let cy = a.w.net.route_cycle(&cr).expect("tail-turning balloon lap");
@@ -261,6 +262,7 @@ fn t5695_run_end_turnaround_counted_once() {
         exact: [&[], &[]],
         lap: LapMode::default(),
         no_partway: false,
+        is_exact: false,
         view: crate::track::net::View::Planned,
     };
     let cy = a.w.net.route_cycle(&cr_open).expect("open cycle turning on tail behind First");
@@ -310,6 +312,7 @@ fn t5695_run_end_turnaround_counted_once() {
         exact: [&[], &[]],
         lap: LapMode::default(),
         no_partway: false,
+        is_exact: false,
         view: crate::track::net::View::Planned,
     };
     let cy = a.w.net.route_cycle(&cr_neg).expect("cycle reversing at tail_end after First");
@@ -340,6 +343,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
             exact: [&[], &[]],
             lap: LapMode::Balloon,
             no_partway: false,
+            is_exact: false,
             view: crate::track::net::View::Planned,
         };
         let cy = a.w.net.route_cycle(&cr).expect("balloon lap");

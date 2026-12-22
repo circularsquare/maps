@@ -208,7 +208,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     };
     let (end_turns, borrowed) = net.end_turns_on(own, &psegs, &visits, on.kind, came_in, lent);
     #[cfg(test)]
-    check_visits(net, c, l, r, [path, back_path], &run, rows, &visits, &end_turns);
+    check_visits(net, c, l, r, [path, back_path], &run, rows, &visits, &end_turns, &bare);
     if !reversals_ok(net, &served_nodes, &psegs, &visits, &borrowed) {
         return None;
     }
@@ -395,8 +395,12 @@ fn with_ends(run: &Run, dw: &[f64], dwell: f64, turn: f64) -> Option<(Vec<f64>, 
 }
 
 #[cfg(test)]
-fn check_visits(net: &Network, c: &CycleRuns, l: u32, r: usize, paths: [&[PathEntry]; 2], run: &Run, rows: &[Range<usize>], walk: &crate::track::runs::Visits, end_turns: &[usize]) {
-    let (price, priced) = net.price_visits(c, paths, r);
+#[allow(clippy::too_many_arguments)]
+fn check_visits(net: &Network, c: &CycleRuns, l: u32, r: usize, paths: [&[PathEntry]; 2], run: &Run, rows: &[Range<usize>], walk: &crate::track::runs::Visits, end_turns: &[usize], bare: &[usize]) {
+    let (price, priced, stands) = net.price_visits(c, paths, r);
+    let mut stood: Vec<_> = bare.iter().map(|&k| (k, true)).chain(run.end_back.map(|(k, _)| (k as usize, false))).collect();
+    stood.sort_unstable();
+    assert_eq!(stands, stood, "line {l} run {r}, priced vs simulated stands between stops, walk {walk:?}");
     assert!(rows.iter().cloned().flatten().eq(0..c.runs[r].len()),
         "line {l} run {r} must have one row per stop, stops {:?} exact {:?} rows {rows:?} visits {walk:?}", net.line_stops(l), c.exact[r]);
     assert_eq!(priced, end_turns, "line {l} run {r}, priced vs simulated free turns, price {price:?}, walk {walk:?}, indices {:?}, passed {:?}", run.stop_idx, run.away);

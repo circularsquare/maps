@@ -467,7 +467,7 @@ fn junction_inspector_and_delay_split() {
 #[test]
 fn t6522_train_at_line_end_stands_only_on_built_track() {
     use crate::track::params::CAR_LEN;
-    use crate::track::wasm::test_util::{edge_at, scenes::{piece_near, station_named, straight, TEMPLATE_SIDE}};
+    use crate::track::wasm::test_util::{api_no_auto, draw_xo, edge_at, scenes::{piece_near, station_named, straight, straight_on, TEMPLATE_SIDE}};
 
     let end_shorts = |a: &TrackApi, l: u32| -> (f64, f64) {
         let ls = &a.w.svc.lines[l as usize];
@@ -578,13 +578,13 @@ fn t6522_train_at_line_end_stands_only_on_built_track() {
     // third platform track on the far piece is still planned (so `built_past` is Some and only the carries-on check yields 0).
     // The crossover has a 50 m tail past it and goes in on the two built tracks first; the third track is built
     // up to the joint at 2530 inside the platform and planned from there to the crossover.
-    let mut a = straight(2, 2770.0, &[(500.0, "S0"), (1500.0, "S1")]).a;
+    let mut a = straight_on(api_no_auto(), 2, 2770.0, &[(500.0, "S0"), (1500.0, "S1")]).a;
     for x in [2000.0, 2530.0] {
         assert_eq!(a.add_point(piece_near(&a, x, 0.0), x, 0.0), 0, "{}", a.issues());
     }
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let xo = crate::track::wasm::test_util::draw_xo(&mut a, 2650.0, 2.0, 2720.0, -2.0);
-    assert_eq!(a.construct(&[xo], &[]), 0, "{}", a.issues());
+    let xos = [draw_xo(&mut a, 420.0, -2.0, 350.0, 2.0), draw_xo(&mut a, 2650.0, 2.0, 2720.0, -2.0)];
+    assert_eq!(a.construct(&xos, &[]), 0, "{}", a.issues());
     let (e1, past) = (piece_near(&a, 2300.0, 0.0), piece_near(&a, 2550.0, 0.0));
     assert_eq!(a.add_track(&[e1, past], 1), 0, "{}", a.issues());
     assert_eq!(a.construct(&[piece_near(&a, 2300.0, 0.0)], &[]), 0, "{}", a.issues());

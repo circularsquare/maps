@@ -569,7 +569,7 @@ mod move_plan_tests;
 #[cfg(test)]
 pub(crate) mod stubturn_tests;
 #[cfg(test)]
-mod wrongway_tests;
+pub(crate) mod wrongway_tests;
 #[cfg(test)]
 mod load_timing_tests;
 #[cfg(test)]

@@ -494,17 +494,17 @@ impl Network {
         self.entry_time(p) * (e / self.entry_len(p).max(1e-9)).min(1.0)
     }
 
-    /// The running time of a run over `stops` along `path` (`entry_time`), each reversal leg of its shunts `e` m in a
-    /// share of its entry's.
-    pub fn path_time(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> f64 {
+    /// How far a run over `stops` along `path` goes on each entry, m, and its running time there (`entry_time`), s; on
+    /// each reversal leg of its shunts `e` m in, a share of the entry's.
+    pub fn entry_runs(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> Vec<(f64, f64)> {
         let sh: Vec<(usize, f64)> = self.each_shunt(e, stops, path).map(|(k, _, rem)| (k, rem)).collect();
         path.iter()
             .enumerate()
             .map(|(i, &p)| match sh.iter().find(|&&(k, _)| k == i + 1 || k == i) {
-                Some(&(_, rem)) => self.shunt_time(p, rem),
-                None => self.entry_time(p),
+                Some(&(_, rem)) => (rem, self.shunt_time(p, rem)),
+                None => (self.entry_len(p), self.entry_time(p)),
             })
-            .sum()
+            .collect()
     }
 
     /// Per entry of the `path` of line `l`'s run `r`, the window of its piece it runs over (`path_window`),

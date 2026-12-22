@@ -1941,7 +1941,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   circle 0; `Network::partway`), wherever they happen. The
   route search may reverse at a hop's first stop for the line's turnaround less its dwell (`TurnCosts::change_ends(true)`), or at
   a track end on the way, or in a shunt, for the line's turnaround (`TurnCosts::change_ends(false)`) (T-5415, T-6027, `docs/track-rules.md` R21/R28: effective seconds only,
-  no fixed reversal penalty; a hop given only the side it arrived by never reverses there); stop-insertion
+  no fixed reversal penalty; a hop given only the side it arrived by never reverses there). Away from a stop, braking to
+  the reversal and starting again count too (`profile::stand_loss`), and so do the dwell, braking and starting of a second
+  stand at the first stop's platform after a turn past it (`own_platform_again`); stop-insertion
   pricing (`choose_runs`, T-5685) compares every insertion slot on
   the one cycle router (`route_existing` + `line_cycle_cost`, else the proposer's cycle with the crossovers it lays
   (`propose_cycle`)), ranking by routed cycle time in effective seconds alone
