@@ -589,7 +589,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On the first load of a save from v0.5.0.2 or earlier, line repairs lay turning crossovers against track joins that the next step removes. Day 324 L33 loses 768 s: the one line shown, of 1,848 in 40 saves. Every 0.4 save goes through this once with 0.5.1. Likely fix: convert the joins before the first repair, after checking which old cycles need their original joins to close.
   - Goal: L33 loads within 1% of its old running time with no diagonal joins, before 0.5.1 brings 0.4 players over
   - Other: Plan: notes/T-7426-plan.md. Cause: notes/T-7404.md
-- T-7441 [P2] {L:track-simplify} {after:T-7435} One rule for standing again at a line's own platform
+- T-7441 [P2] {L:track-simplify} One rule for standing again at a line's own platform
   - Context: The timetable alone decides when a train that turned past its platform stands at the opposite one. The router and the crossover quote don't know about it, so T-7436 needs that rule moved to one place first. No player change. About 40 min, Opus.
   - Goal: One function says where a train stands again, and the timetable uses it
   - Other: Plan: notes/T-7436-plan.md, landing 1. If any held-save line's timetable changes, stop
@@ -701,15 +701,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
-- T-7435 [P1] {L:track-rework} A return trip isn't refused for a stop it skips
-  - Context: Where a stop is served one way only and the return trip reverses on the track beyond it, the last check compares that trip with both directions' stops, refuses the route, and the line runs nowhere. On master since T-5543 and T-5675.
-  - Goal: Each direction's reversals are checked against that direction's own stops, everywhere
-  - Other: Diagnosis: notes/T-7435.md
 - T-7436 [P2] {L:track-rework} {after:T-7441 and T-7426} Turning past a platform is priced with its extra stop
   - Context: Traced on united Korea for T-7404: a train that turns past the platform runs out and back, brakes, and stands at the opposite platform. The router prices only the metres at line speed, about 80 s too little, so a crossover before the platform looks not worth its 20 s.
   - Goal: Such a line gets the crossover before the platform when it is quicker by the clock, about 90 s a round trip
   - Other: Plan: notes/T-7436-plan.md, landing 2. Cause: notes/T-7404.md
-- T-7438 [P2] {L:track-rework} {after:T-7435} One length for trains reversing past a switch
+- T-7438 [P2] {L:track-rework} One length for trains reversing past a switch
   - Context: The router sizes a train reversing past a switch by the outward trip's stops; the last check, service and drawing use the whole line's. When the shortest platform is at a stop only the return makes, a good route can be refused. By reading, in review of T-7435.
   - Goal: Router, check, service and drawing read one stored length per line
   - Other: Five call sites of shunt_m: artifacts/trainworld/review/t7435-T-7435-code-written-20261222071355717492-neon.md answer 4. Failing test first.

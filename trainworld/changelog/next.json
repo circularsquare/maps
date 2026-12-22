@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c984",
+      "text": "fixed a line losing its route when its trains turn back on track beside a stop they skip in that direction",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7435",
+      "by": "t7435",
+      "at": "2026-12-22T13:23:21Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c983",
       "text": "Lines you draw or edit stop on the passing track when other lines run through the station, so a second local no longer blocks the express.",
       "edited": null,
