@@ -497,7 +497,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too
+- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too (taking, 2026-12-22, agent t7374)
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -513,10 +513,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
   - Other: Plan: notes/T-7427-plan.md, checked. Whole design: notes/T-7302-build-plan.md.
-- T-7433 [P1] {L:track-drawing} {after:T-7374 and T-7427} {goal:L3} Redraw 4b, Traffic view draws from its places
+- T-7433 [P1] {L:track-drawing} {after:T-7461} {goal:L3} Redraw 4b, Traffic view draws from its places
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
-  - Other: Plan: notes/T-7374-plan.md, landing B
+  - Other: Plan: notes/T-7433-plan.md, landing 2
 - T-7437 [P1] {L:track-drawing} {after:T-7374} {goal:L3} Lines don't cross and cross straight back
   - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Counted against today's drawing: 1,349-1,532 in New York became 11-16 at zooms 13.4 to 15, and 380 became 194 at 16.5. Worst: Vernon Blvd and Forest Hills.
   - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
@@ -532,6 +532,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7453 [P2] {L:track-drawing} {after:T-7374} {goal:L3} Warsaw's new drawing has no gaps in a line
   - Context: Anita's Warsaw save of day 382 opened with ?places=1 shows the red banner 'I5 drawn gap, found later: 22 places, worst line 3 S1 drawn 27.09 px apart (banded, z18.5)'. Never with today's drawing. Cause not looked into.
   - Goal: That save opens with no drawn gap banner in the new drawing
+- T-7461 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Redraw 4b1, Traffic's places hold each line's width
+  - Context: First half of T-7433's plan of 12-22. A line's place eases past a station but its width jumps there, so wide lines cover each other by up to 30 px. Storing the width beside the place moves both together. First a count with real riders, against the ribbons players have now.
+  - Goal: Lines in Traffic no longer cover each other where their widths change
+  - Other: notes/T-7433-plan.md, landing 1. About 85 min, Opus
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -705,6 +709,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Probed 12-22: five lines in 0.4 saves can't run under today's rules, and two of them stop without the player being told, because the check for lines that ran misses routes that skipped stops. The save's money record shows which lines took fares. Trying other crossovers wouldn't help any of the five.
   - Goal: A line that took fares in the save and doesn't run after loading is always in the list the player sees
   - Other: notes/T-7455.md, notes/T-7455-plan.md (top). Needs a short plan; may answer a-2026-12-22-6 too
+- T-7460 [P2] {L:track-rework} {after:T-7436} A line turning at a track end gets a crossover
+  - Context: Probed in T-7455: a line whose route turns back mid-line at a bare track end finds no way back, because the search offers crossovers only at stops and line ends. The track rules already allow both. One line in a public 0.4 save stops for it.
+  - Goal: Such a line gets its crossover and runs, new or loaded
+  - Other: notes/T-7455.md, first cause: net/cycle.rs and net/propose.rs
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
