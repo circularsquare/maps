@@ -139,8 +139,6 @@ export interface MoneyState {
     zones?: FareArea[];
     zoneNext?: number;
   };
-  /** running cost per game hour in each demand period on weekdays (T-3542: five, `PERIODS`) */
-  runningPerHour: number[];
   /** recent game days, oldest first; the last is today so far (as of the last whole hour; the
    * "cash" message carries today as fares land, T-284) */
   ledger: DayLedger[];
@@ -409,6 +407,8 @@ export interface ClockLine {
   restTph?: number[];
   /** T-3542: its trains an hour in each of the five periods, weekdays (`TrackApi::line_tph_by_period`) */
   tphP: number[];
+  /** its running cost, US$ a game hour at world prices, in each period on weekdays, then on weekends (`TrackApi::line_run_rates`) */
+  runRates: number[];
   /** T-3542: the rows it sets its trains in (3, 4 or 5; `line_period_count`) and its own choice (0:
    * the game's; `line_periods_own`) */
   periods: number;

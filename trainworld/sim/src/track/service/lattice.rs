@@ -523,7 +523,7 @@ impl Service {
     /// nobody: those riders are the span's (`span::line_span`, the share with a train due).
     pub fn demand_tph(&self, net: &Network, l: usize) -> [f32; 5] {
         if let (Some(daily), Some(ls)) = (net.daily_of(l), self.lines.get(l)) {
-            return daily.period_tph(WEEKDAYS, ls.one_way, ls.daily_lead());
+            return daily.period_tph(WEEKDAYS, ls.one_way, ls.lead(net, l));
         }
         let ps = net.period_slot();
         let Some(t) = net.line_tph.get(l) else { return [0.0; 5] };
@@ -558,7 +558,7 @@ impl Service {
     /// not ok or not daily.
     pub fn daily_fleet(&self, net: &Network, l: usize, row: usize) -> u32 {
         let (Some(daily), Some(ls)) = (net.daily_of(l), self.lines.get(l).filter(|ls| ls.ok)) else { return 0 };
-        let (lead, ps) = (ls.daily_lead(), net.period_slot());
+        let (lead, ps) = (ls.lead(net, l), net.period_slot());
         let len = |r: usize, sec: u32| ls.trip_len_var(net, l as u32, r, DailySchedule::slot_of(sec, lead, &ps), 0);
         daily.fleet_needed(row, len, ls.one_way, ls.is_loop())
     }
@@ -589,8 +589,8 @@ impl Service {
         if !ls.running || l >= net.line_count() {
             return None;
         }
+        let lead = ls.lead(net, l);
         if let Some(daily) = net.daily_of(l) {
-            let lead = ls.daily_lead();
             let off = if ls.one_way { [f64::INFINITY; SLOTS] } else { [0.0; SLOTS] };
             let tph = net.line_tph[l];
             let rest_on = daily.has_weekend();
@@ -638,8 +638,6 @@ impl Service {
         let off_of = |lev: usize, t: f32| off_at(lev, t, &split, &|lev, _| self.spare(net, l, lev));
         // (a slot no period uses keeps 0, as one read back from a save's eras)
         let off = std::array::from_fn(|lev| if net.slot_worked(lev) { off_of(lev, tph[lev]) } else { 0.0 });
-        // a loop's middle is half a lap from its first stop (T-798): the same figure
-        let lead = (0.25 * (ls.runs[0].prof[MEDIUM].duration + ls.runs[1].prof[MEDIUM].duration)).clamp(0.0, net.mix(l).map_or(LEAD_MAX_S, |m| m.lead_max_s.min(LEAD_MAX_S)));
         // T-1925: under a headway, whatever the headway has become since it was placed
         let phase_in = |p: &[f32; SLOTS], lev: usize, t: f32| if t > 0.0 { (p[lev] as f64).rem_euclid(3600.0 / t as f64) } else { 0.0 };
         let p = net.line_phase_of(l as u32);

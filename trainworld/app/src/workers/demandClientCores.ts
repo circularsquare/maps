@@ -195,7 +195,7 @@ export interface Service {
    * stand there, s (T-6632); `back`: run 1's stations where a stop's way back is at a platform beside it
    * (T-3348, `SnapshotLine.backStops`); `backRun`: T-4897 asymmetric exact line's return run in travel order,
    * packed as a second one-way line */
-  lines: { id: string; stops: string[]; back?: string[]; backRun?: { stops: string[]; hopS: number[][]; dwellS: number[][]; hopKm: number[]; passFares?: number[][]; span?: number[]; gaps?: number[]; islands?: number[] }; tph: number[]; hopS: number[][][]; hopKm?: number[][]; fast?: boolean; ferry?: boolean; boat?: 0 | 2; brt?: boolean; tram?: boolean; fareDist?: boolean; passFares?: number[][][]; dwellS: number[][][]; runsOn?: [number, number]; onS?: number; cars: number; span?: number[]; gaps?: number[]; islands?: number[]; catches?: number[][] }[];
+  lines: { id: string; stops: string[]; back?: string[]; backRun?: { stops: string[]; hopS: number[][]; dwellS: number[][]; hopKm: number[]; passFares?: number[][]; span?: number[]; gaps?: number[]; islands?: number[] }; tph: number[]; runCost: number[]; hopS: number[][][]; hopKm?: number[][]; fast?: boolean; ferry?: boolean; boat?: 0 | 2; brt?: boolean; tram?: boolean; fareDist?: boolean; passFares?: number[][][]; dwellS: number[][][]; runsOn?: [number, number]; onS?: number; cars: number; span?: number[]; gaps?: number[]; islands?: number[]; catches?: number[][] }[];
   /** station pairs joined by a passage (T-1281) */
   passages?: [string, string][];
   /** T-4048: station pairs the player separated */
@@ -213,8 +213,8 @@ export interface Service {
  * zones whose market riders reach any (T-396, T-377); `key`: the positions they follow from */
 export interface Near { key: string; ll: Float64Array; near: CityId[]; markets: CityId[] }
 
-/** A service's key: what demand reads of it (not `alone` or `standInZone`). */
-export const keyOf = (svc: Service) => JSON.stringify({ ...svc, alone: undefined, standInZone: undefined });
+/** A service's key: what demand reads of it (not `alone`, `standInZone` or a line's `runCost`). */
+export const keyOf = (svc: Service) => JSON.stringify({ ...svc, alone: undefined, standInZone: undefined, lines: svc.lines.map((l) => ({ ...l, runCost: undefined })) });
 
 /** `corridorDay`: a kind of day's factors for the corridors' longer trips and commutes (`dayResult`) */
 export type Result = Extract<FromDemand, { kind: "result" }> & { corridorDay?: [number, number] };
@@ -468,7 +468,7 @@ export function serviceFromSnapshot(s: NetworkSnapshot): Service {
   return {
     fare: s.fare ?? { base: 2, perKm: 0 }, // legacy fixed 6 perceived minutes
     stations,
-    lines: s.lines.map((l) => ({ id: String(l.id), stops: l.stops.map(String), ...(l.backStops?.length === l.stops.length ? { back: l.backStops.map(String) } : {}), ...(l.backRun ? { backRun: { ...l.backRun, stops: l.backRun.stops.map(String) } } : {}), tph: l.tph, hopS: l.hopS, hopKm: l.hopKm, ...(l.fast ? { fast: true } : {}), ...(l.ferry ? { ferry: true } : {}), ...(l.boat !== undefined ? { boat: l.boat } : {}), ...(l.brt ? { brt: true } : {}), ...(l.tram ? { tram: true } : {}), ...(l.fareDist ? { fareDist: true } : {}), ...(l.passFares ? { passFares: l.passFares } : {}), dwellS: l.dwellS, ...(l.runsOn ? { runsOn: l.runsOn, onS: l.onS } : {}), cars: l.cars, ...(l.span ? { span: l.span } : {}), ...(l.gaps ? { gaps: l.gaps } : {}), ...(l.islands ? { islands: l.islands } : {}), ...(l.catches ? { catches: l.catches } : {}) })),
+    lines: s.lines.map((l) => ({ id: String(l.id), stops: l.stops.map(String), ...(l.backStops?.length === l.stops.length ? { back: l.backStops.map(String) } : {}), ...(l.backRun ? { backRun: { ...l.backRun, stops: l.backRun.stops.map(String) } } : {}), tph: l.tph, runCost: l.runCost, hopS: l.hopS, hopKm: l.hopKm, ...(l.fast ? { fast: true } : {}), ...(l.ferry ? { ferry: true } : {}), ...(l.boat !== undefined ? { boat: l.boat } : {}), ...(l.brt ? { brt: true } : {}), ...(l.tram ? { tram: true } : {}), ...(l.fareDist ? { fareDist: true } : {}), ...(l.passFares ? { passFares: l.passFares } : {}), dwellS: l.dwellS, ...(l.runsOn ? { runsOn: l.runsOn, onS: l.onS } : {}), cars: l.cars, ...(l.span ? { span: l.span } : {}), ...(l.gaps ? { gaps: l.gaps } : {}), ...(l.islands ? { islands: l.islands } : {}), ...(l.catches ? { catches: l.catches } : {}) })),
     ...(passages.length ? { passages: passages.map(([a, b]) => [String(a), String(b)] as [string, string]) } : {}),
     ...(apart.length ? { apart: apart.map(([a, b]) => [String(a), String(b)] as [string, string]) } : {}),
     ...(alone.length ? { alone } : {}),

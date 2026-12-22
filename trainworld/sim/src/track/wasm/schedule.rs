@@ -407,12 +407,6 @@ impl TrackApi {
             _ => self.refuse(Issue::LineSchedule { line: id }),
         }
     }
-    /// T-3542: line `id`'s trains an hour in demand period `period` (0-4) on kind of day `row` (0
-    /// weekdays, 1 weekends), its slot's (`Network::line_tph_on`).
-    pub fn line_tph_period_on(&self, id: u32, row: u32, period: u32) -> f32 {
-        if id as usize >= self.w.net.line_count() { return 0.0 }
-        self.w.net.line_tph_on(id as usize, (row as usize).min(DAY_ROWS - 1), self.w.net.period_slot()[(period as usize).min(4)])
-    }
     /// T-3542: line `id`'s figures per row in the day's order (`line_period_count` rows), 5
     /// numbers each: round trip s, trains the service runs, capacity delay over the round trip s,
     /// trains an hour on weekdays, and on weekends. A row over several slots (rush; a row of three

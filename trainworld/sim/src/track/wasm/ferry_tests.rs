@@ -69,6 +69,9 @@ fn a_ferry_line_runs_its_boats_at_its_speeds_and_pays_ports_and_boats() {
     // running: a Medium boat's rate a boat-km at the economy scale
     let hour = a.w.net.line_tph[l as usize][0] as f64 * 2.0 * 8.0 * RUN_COST_BOAT_KM * ECONOMY / 1e6;
     assert!((a.running_cost(0) - hour).abs() < 1e-12, "{} {hour}", a.running_cost(0));
+    // boats run all day, so no period has any finishing after it
+    let rates = a.line_run_rates(l);
+    assert!((rates[0] / 1e6 - hour).abs() < 1e-12, "{rates:?} {hour}");
     // upkeep: $10k a port a game day, no station among them
     let up = a.upkeep();
     assert!((up[7] - 0.02).abs() < 1e-12 && up[8] == 2.0 && up[2] == 0.0 && up[4] == 0.0 && (up[0] - 0.02).abs() < 1e-12, "{up:?}");

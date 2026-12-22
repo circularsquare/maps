@@ -133,13 +133,13 @@ function figuresOf(w: WorldView, d: DayDemand | null, kind: number, inc: Income,
     let fares = 0, run = 0;
     const lm = inc.lines.get(l.id);
     if (lm) lm.perHour.forEach((v, p) => { fares += v * PERIOD_HOURS[p] * 1e6; });
-    if (st.status === "running") run = lineRunningADay(l, st, m);
+    if (st.status === "running") run = lineRunningADay(l);
     // T-5001: a line on both pairs already carries its whole upkeep
     lines.set(l.id, { riders: r, money: fares - run - st.upkeep });
   }
   const coarse = new Map<string, boolean>(), rough = roughZones.peek();
   if (d) for (const [id, v] of d.cities) if ((v.railTripsPerDay ?? 0) > 0) coarse.set(id, rough.has(id));
-  return { est: dv && inc ? estimateBase(w, dv, inc, m) : null, trips: d ? railTrips(d) : 0, money: dayProfit(inc, m), lines, day: kind, version: dv?.version ?? -1, coarse };
+  return { est: dv && inc ? estimateBase(w, dv, inc, m) : null, trips: d ? railTrips(d) : 0, money: dayProfit(w, inc, m), lines, day: kind, version: dv?.version ?? -1, coarse };
 }
 
 /** Start watching for edits. Call once. */
@@ -185,12 +185,12 @@ export function startEditNote() {
   });
 
   /** T-2626: the estimate note, or no note when the edits so far are not covered or change nothing */
-  const estimate = (w: WorldView, m: MoneyState | null | undefined, now: number) => {
+  const estimate = (w: WorldView, now: number) => {
     // (with no edits pending an estimate left showing is on its way out, holdNote)
     if (!pending) return;
     const cur = editNote.peek(), shown = cur?.estimating ? cur : null;
     // (all from the base's own figures, so a level of detail changed since is no matter)
-    const e = pending?.estimable && base?.est && m ? estimateChange(base.est, w, m) : null;
+    const e = pending?.estimable && base?.est ? estimateChange(base.est, w) : null;
     const dm = e ? e.fares - e.running : 0;
     if (!e || !base || Math.abs(dm) < 500) { if (shown) { clearTimeout(hide); editNote.value = null; } return; }
     if (shown && shown.est!.running === e.running && shown.est!.fares === e.fares) return;
@@ -218,13 +218,13 @@ export function startEditNote() {
     // a network with nothing running has nothing for demand to solve: its train trips are 0 (a new game's
     // first line counts from there)
     const idle = !w.save.lines.some((l) => w.lineStats[l.id]?.status === "running");
-    if (updating || loading || held || !inc || !m || (!idle && (!dv?.final || !solvedForNow(w, dv)))) { laterTask("editNote", null); estimate(w, m, now); return; }
+    if (updating || loading || held || !inc || !m || (!idle && (!dv?.final || !solvedForNow(w, dv)))) { laterTask("editNote", null); estimate(w, now); return; }
     // T-2658: not before a final solved with the edits in it (an older solve's final comes first while the
     // edit waits for it); an edit no network came for (nothing demand reads) settles after NO_SOLVE_MS
     const atWorld = finalWorld.value, given = networkWorld.value;
     if (pending && base && !idle && atWorld < editWorld && (given >= editWorld || now - pending.last < NO_SOLVE_MS)) {
       laterTask("editNote", null);
-      estimate(w, m, now);
+      estimate(w, now);
       if (given < editWorld) later(NO_SOLVE_MS - (now - pending.last) + 50);
       return;
     }
@@ -232,7 +232,7 @@ export function startEditNote() {
     // they come in seconds, and settling on the coarse ones first would leave the next edit at another level
     if (pending && !idle && refiningZone.value && now - pending.since < REFINE_WAIT_MS) {
       laterTask("editNote", null);
-      estimate(w, m, now);
+      estimate(w, now);
       later(REFINE_WAIT_MS - (now - pending.since) + 50);
       return;
     }

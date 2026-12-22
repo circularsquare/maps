@@ -27,7 +27,7 @@ import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
 import { checkRows, DiagramIn, localLoads, netForPost, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
 import { sameBytes } from "../same";
-import { anchorSpec, applyRunFactors, cs, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncHolidays, wallNow, worldXY } from "./clockState";
+import { anchorSpec, cs, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncHolidays, wallNow, worldXY } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 import { stoppedOnLoad } from "./loadStopped";
 
@@ -692,7 +692,6 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   pinFareRef();
   pinDayShift();
   syncHolidays();
-  applyRunFactors();
   const tq3c = performance.now(); cs.timing.sSync = tq3c - tq3b;
   // The change lists taken by begin must reach the row log and its readers before an edit can interrupt.
   const tablesAt = yield* resume(ROWS_PIECES.tables, tq3c);

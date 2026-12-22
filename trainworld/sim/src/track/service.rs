@@ -510,10 +510,12 @@ impl LineSvc {
     pub fn trip_len(&self, net: &Network, line: u32, run: usize, level: usize) -> f64 {
         self.runs[run].prof[level].duration + self.close_stand(net, line, run)
     }
-    /// An exact daily line's `Lattice::lead`: a quarter of its Medium round trip's running, at most
-    /// `LEAD_MAX_S`.
-    pub fn daily_lead(&self) -> f64 {
-        (0.25 * (self.runs[0].prof[MEDIUM].duration + self.runs[1].prof[MEDIUM].duration)).clamp(0.0, lattice::LEAD_MAX_S)
+    /// `Lattice::lead` of this line `l`, s: half its one-way run at Medium (a loop's middle is half a lap from its first
+    /// stop, T-798: the same figure), at most `LEAD_MAX_S` and, off an exact daily timetable, half its shortest row.
+    pub fn lead(&self, net: &Network, l: usize) -> f64 {
+        let row = if net.daily_of(l).is_some() { None } else { net.mix(l) };
+        let most = row.map_or(lattice::LEAD_MAX_S, |m| m.lead_max_s.min(lattice::LEAD_MAX_S));
+        (0.25 * (self.runs[0].prof[MEDIUM].duration + self.runs[1].prof[MEDIUM].duration)).clamp(0.0, most)
     }
     /// The profile a trip with variant `var` runs (T-3346 stage 2): the slot's, or its own.
     pub fn prof_of(&self, run: usize, level: usize, var: u8) -> &Profile {

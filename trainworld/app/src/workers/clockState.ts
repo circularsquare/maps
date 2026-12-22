@@ -2,13 +2,13 @@
 
 import type { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, toLocal, WORLD_ANCHOR } from "../map/geo";
-import { CITIES, cityById, cityWithin, HOME_CITY, getWorldFrame, zoneCountry } from "../game/cities";
+import { CITIES, cityById, cityWithin, HOME_CITY, getWorldFrame } from "../game/cities";
 import { PERIODS } from "../game/periods";
 import { LOAN_AMOUNTS, loanAllowed, loanBalance, loanProfit, newLoan, type Loan } from "../game/loan";
 import { type LineShape } from "../game/lineShape";
 import { faresOf, START_FARE, type Fares } from "../game/fareCurve";
 import { startNodes } from "../game/fareDefault";
-import { FARE_BASELINE, FARE_E, incomeScale, runFactorOf, START } from "../game/income";
+import { FARE_BASELINE, FARE_E, incomeScale, START } from "../game/income";
 import { DAY_KINDS, dayKindOf } from "../game/days";
 import { kindOfIn, rowOfDay, rowOfIn, type HolidayData } from "../game/holidayCalendar";
 import { shiftAt } from "../game/localTime";
@@ -16,7 +16,6 @@ import { between, lagged, table, type KindOf } from "../game/moneyTiming";
 import { type PackedOutlines } from "../map/coarseOutlines";
 import { NEW_LINE_CARS, START_CLOCK, type GameMode, type NewGameSpec, type NewHeadways, type GuideSave, type Achieved, type SaveLineage } from "./saveFile";
 import type { ClockDelivery, FromClock, ToClock } from "./protocol";
-import { LINE_COL } from "./infoRows";
 import { ledgerDays } from "./ledgerStore";
 
 /** Run 0 of each line is resampled this often (m) for the renderer's line texture. */
@@ -26,8 +25,6 @@ export const SNAPSHOT_DEBOUNCE_MS = 500;
 /** Autosave (T-029): this long after the last one if anything changed, wall ms; at once after a
  * construct or other paid edit, and when the page is hidden. */
 export const AUTOSAVE_MS = 60_000;
-/** T-3521, T-3542: each period on each kind of day, weekdays' first, then weekends' (`TrackApi.running_cost_period`). */
-export const TEN = Array.from({ length: 2 * PERIODS.length }, (_, k) => k);
 
 /** Demand snapshots use the home zone regardless of the map's focus. */
 export const city = HOME_CITY;
@@ -115,37 +112,6 @@ function syncRows(): boolean {
 }
 /** A line's kind of each local day, weekdays or weekends (game/holidayCalendar.ts `rowOfIn`). */
 export const rowOfLine = (id: number) => rowOfIn(holidayData, lineCountries.get(id));
-export const NP = PERIODS.length;
-/** T-835 (service.rs `period_points`): a period followed by no service runs to its own end, not
- * half a run before it, so its line runs that much longer a day at its level; `run` per hour by
- * period and kind of day as `HourlyCost.run`, `tph` trains an hour likewise, from `lines_info` entry `i`.
- * Per kind of day and period, US$M a day (the period after the day's last taken on the same kind). */
-export function runTail(li: ArrayLike<number>, i: number, run: number[], tph: number[]): number[][] {
-  const lead = Math.min(7200, Math.max(0, (li[i + LINE_COL.roundTrip + 1] - li[i + LINE_COL.turnEnds] * li[i + LINE_COL.turn]) / 4));
-  return [0, 1].map((r) => PERIODS.map((p, q) => {
-    const next = PERIODS.findIndex((x) => x.from === p.to % 24);
-    const nextTph = next >= 0 ? tph[r * NP + next] : 0;
-    return nextTph > 0 ? 0 : (run[r * NP + q] * lead) / 3600;
-  }));
-}
-
-/** T-2669: each line's running cost at its countries' prices (`runFactorOf` on its `run` shares, as
- * game/regionMoney.ts `lineRunFactor`), given to the track model, which drains the cash by it. Again
- * after each state is built, since a load clears them there. */
-let runFactorsSent = "";
-export function applyRunFactors(): boolean {
-  if (!cs.api) return false;
-  const pairs: number[] = [];
-  for (const [id, s] of cs.lineShares) {
-    const f = runFactorOf(s.run, zoneCountry);
-    if (f !== 1) pairs.push(id, f);
-  }
-  cs.api.set_line_run_factors(new Float64Array(pairs));
-  const key = pairs.join();
-  if (key === runFactorsSent) return false;
-  runFactorsSent = key;
-  return true;
-}
 /** T-2926: a new tram line's sections, and the most a tram has (an 80 m platform) */
 export const TRAM_NEW_CARS = 2, TRAM_MAX_CARS = 4;
 /** T-3413: this game's lineage (`SaveHeader.lineage`): random origin id, ancestor Community shares, optional real id */

@@ -10,6 +10,7 @@ import { backPathOf } from "../map/runRows";
 import { parseHeldRails, parseMovePlan } from "../map/movePlan";
 import type { PlaneRails } from "./railPolylines";
 import { letterOf } from "../game/lineLetter";
+import { PERIODS } from "../game/periods";
 
 /** T-3542: a line's figures per row (`ClockLine.rows`) as the panels read them. A line never given trains has no
  * weekends in the sim (`line_row_weekend` empty): they show as its weekdays at 100%. */
@@ -513,6 +514,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
         ...(l.group ? { group: l.group, groupName: l.groupName, groupSymbol: l.groupSymbol, groupColour: l.groupColour, ...(l.outer.length ? { outer: l.outer } : {}) } : {}),
         tph: { high: l.tph[0], medium: l.tph[1], low: l.tph[2] },
         tphP: l.tphP,
+        runCost: l.runRates.slice(0, PERIODS.length),
       });
     }
     return v;

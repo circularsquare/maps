@@ -898,7 +898,7 @@ impl TrackWorld {
                 continue;
             }
             let ls = &self.svc.lines[l];
-            let tph = daily.slot_tph(WEEKDAYS, ls.one_way, ls.daily_lead(), &ps);
+            let tph = daily.slot_tph(WEEKDAYS, ls.one_way, ls.lead(&self.net, l), &ps);
             let rate_moved = self.net.line_tph[l] != tph;
             if rate_moved {
                 self.net.line_tph[l] = tph;

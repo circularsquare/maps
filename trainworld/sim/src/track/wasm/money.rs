@@ -120,6 +120,25 @@ impl TrackApi {
         self.kept_now();
         self.kept.running((k / 5).min(DAY_ROWS - 1) * 5 + k % 5)
     }
+    /// Line `line`'s running cost, US$ a game hour at world prices, in each demand period (`PERIOD_HOURS`) on weekdays,
+    /// then on weekends; zeros for a line not running. The clock charges these and every profit figure reads them, times
+    /// the line's countries' prices (the app's `runFactorOf`). T-835: before a period with no service trains run to their
+    /// period's own end, not half a run before it, so that half run is in the period's rate.
+    pub fn line_run_rates(&self, line: u32) -> Vec<f64> {
+        let (n, l) = (&self.w.net, line as usize);
+        let Some(s) = self.w.svc_any(line).filter(|s| s.running) else { return vec![0.0; DAY_ROWS * PERIOD_HOURS.len()] };
+        let fleet = &FLEET_ROWS[fleet_kind(n, l)];
+        let trip = s.lap_m() / 1000.0 * (fleet.run_train_km + s.cars as f64 * fleet.run_car_km) * ECONOMY;
+        let (lead_h, slots) = (s.lead(n, l) / 3600.0, n.period_slot());
+        (0..DAY_ROWS).flat_map(|row| {
+            let tph = move |q: usize| n.line_tph_on(l, row, slots[q]) as f64;
+            PERIOD_HOURS.iter().enumerate().map(move |(q, &(from, to))| {
+                let next = PERIOD_HOURS.iter().position(|p| p.0 == to % 24.0).unwrap();
+                let tail = if tph(next) > 0.0 { 0.0 } else { lead_h / (to - from) };
+                tph(q) * trip * (1.0 + tail)
+            })
+        }).collect()
+    }
     /// Upkeep a game day (T-867): [total US$M, track US$M, stations US$M, route-km of constructed
     /// track, constructed stations, bus routes US$M, road-km of constructed bus route (T-1464), ports
     /// US$M, constructed ports (T-2193), upgrades US$M (T-3922)]. Ports are not among the stations. The

@@ -23,7 +23,6 @@ const LAG = 1800;
 const line = (country: string | null, shift: number, perHour: number): HourlyCost => ({
   shift, rowOf: rowOfIn(holidays, country),
   run: [...PERIODS.map(() => perHour), ...PERIODS.map(() => perHour / 2)],
-  tail: [PERIODS.map((_, p) => (p === 0 ? perHour : 0)), PERIODS.map(() => 0)],
 });
 const lines = [line("AA", 0, 1), line("AA", 0, 3), line("AA", 3600, 5), line("BB", 0, 7), line(null, 0, 11)];
 const dayCost = (c: HourlyCost, d: number) => { let s = 0; for (let h = 0; h < 24; h++) s += costHour(c, (d * 24 + h) * 3600, LAG); return s; };

@@ -1075,7 +1075,7 @@ those who got on, less the load carried on.
     profit row alone, as an estimate: "Estimated −$5.3M profit/day" in muted text (`--muted`, the arrow
     grey, never red or green), no trips row and no line bullets. The hover gives its two parts for the
     day shown, "Running cost +$9.6M per weekday" over "Fares about +$4.3M per weekday"; a part under
-    $500 is left out. Running cost is the clock's running cost an hour against the last settled
+    $500 is left out. Running cost is the lines' a weekday (`runningADay`) against the last settled
     state's, exact. Fares are that state's, plus the wait term: each boarding waits half the headway,
     so a period's riders change by boardings x (exp(e x change in wait) - 1) on each line whose trains
     an hour changed (a line left with no trains loses its riders), e being `DemandView.fareSense.local`
@@ -1121,8 +1121,8 @@ those who got on, less the load carried on.
     hover are its `ridersPerDay` (its boardings, the riders fares are paid on; the Lines tab's Riders
     are the boarding account's past 24 hours, which leave out riders full trains turn away, so the
     two can move apart); profit is the day's fare
-    income (`incomeByDay`, what the clock pays), minus the running cost (`runningPerHour` by period,
-    a Saturday's and Sunday's high hours at the medium level) and the upkeep a day. A line's own profit
+    income (`incomeByDay`, what the clock pays), minus the lines' running cost a weekday
+    (`LineInput.runCost`, whichever day is shown) and the upkeep a day. A line's own profit
     is its fares, its trains' running cost and its share of upkeep, as the Lines tab's Money.
   Hidden with the rest of the interface (F2). Not saved.
 - **Passing note** [T-1709, T-2166; `ui/PassingNote.tsx`]: a line of words at the map's upper left,

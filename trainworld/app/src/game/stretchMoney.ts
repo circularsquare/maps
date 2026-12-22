@@ -4,7 +4,7 @@
 // - fares: the per-km part (and demand's bent-curve extra) and the line's base fares (its T-2104 share)
 //   all by the paid passenger-km on each stretch between stops, both directions, as `incomeFor` charges
 //   the per-km part (T-2440: a line's form of spreading each trip's fare over the km it rides);
-// - running trains: the line's train-km cost a day (as `runningToday`, over a whole day) by length,
+// - running trains: the line's running cost a day (`lineRunningADay`) by length,
 //   between its first and last stop;
 // - upkeep: each edge's split between the lines on it by trains a day, as `line_upkeep` does, over the
 //   whole edge; each station's split so between the lines stopping there, then half to the stretch on
@@ -26,9 +26,8 @@ import { demandView, lineFiguresIn, lineLoadsFor, type DemandView } from "./dema
 import { faresOf, lineFareMul, type Fares } from "./fareCurve";
 import { lineFares } from "./fareInEffect";
 import { boatOf } from "./boats";
-import { busSizeOf } from "./buses";
-import { runPerKm } from "./runningCost";
-import { baseTrips, busUpkeepDay, lineGeo, moneyState, moneyTerms, moneyWorld, scalesOf, type MoneyTerms } from "./money";
+import { lineRunningADay } from "./profitEstimate";
+import { baseTrips, busUpkeepDay, lineGeo, moneyTerms, moneyWorld, scalesOf, type MoneyTerms } from "./money";
 import { trainsADay } from "./periods";
 import { edgeUpkeep, lineRunFactor, nodeUpkeepOf } from "./regionMoney";
 import { stopsById, world } from "./world";
@@ -73,10 +72,10 @@ let memo: { shape: WorldView; t: MoneyTerms; dv: WeakRef<DemandView>; run: strin
 /** Money by edge and stretch on the day shown; null until demand has an answer. Redone when the
  * network (`moneyWorld`), the fares, the day's demand or a line's trains change, not on every state. */
 export const stretchMoney = computed<StretchMoney | null>(() => {
-  const shape = moneyWorld.value, w = world.value, t = moneyTerms.value, dv = demandView.value, m = moneyState.peek();
-  if (!shape || !w || !t || !dv || !m) return null;
-  let run = [m.runCostTrainKm, m.runCostCarKm, m.hsRunCostTrainKm, m.hsRunCostCarKm, m.runCostBusKm, m.runCostArtBusKm, m.runCostBoatKm, m.runCostSmallBoatKm, m.runCostLargeBoatKm, m.economy].join();
-  for (const l of w.save.lines) run += `|${l.tphP.join()},${w.lineStats[l.id]?.cars},${boatOf(w.lineStats[l.id]?.bus)},${busSizeOf(w.lineStats[l.id]?.bus)},${lineRunFactor(l.num)}`;
+  const shape = moneyWorld.value, w = world.value, t = moneyTerms.value, dv = demandView.value;
+  if (!shape || !w || !t || !dv) return null;
+  let run = "";
+  for (const l of w.save.lines) run += `|${l.tphP.join()},${l.runCost.join()},${lineRunFactor(l.num)}`;
   for (const e of w.edges) if (e.built) run += `,${e.id}`;
   if (memo && memo.shape === shape && memo.t === t && memo.dv.deref() === dv && memo.run === run) return memo.out;
   const out = stretchMoneyOf(w, t, dv, shape);
@@ -86,7 +85,6 @@ export const stretchMoney = computed<StretchMoney | null>(() => {
 
 /** `shape`: the same network as `moneyWorld` holds it, for the fare figures' caches (`lineGeo`). */
 export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shape = w): StretchMoney {
-  const m = moneyState.peek()!;
   const E = t.economy;
   const byId = stopsById(shape);
   const edgeById = new Map(w.edges.map((e) => [e.id, e]));
@@ -135,9 +133,8 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       if (s0?.length !== n) continue;
       const wt = weight.get(l.id) ?? 0;
       figs = Array.from({ length: n - 1 }, (_, j) => ({ fares: 0, running: 0, upkeep: 0, km: Math.abs(s0[j + 1] - s0[j]) / 1000, bare: !(wt > 0), noFigures: !dm }));
-      const running = runPerKm(m, st, st.cars) * E * wt * st.lapKm * lineRunFactor(l.num);
       const upkeep = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepDay(t, st.bus) * E : 0;
-      busFigs.set(l.id, { figs, running, upkeep });
+      busFigs.set(l.id, { figs, running: lineRunningADay(l), upkeep });
     } else {
       const rr = st.runRows;
       pieces = rr ? runSpans(l, rr.own, edgeById, spans) : null;
@@ -147,8 +144,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       if (back) placedBack.set(l.id, back);
       if (!dm) dark.add(l.id);
       // running trains by length between its stops
-      // T-2669: at its countries' prices
-      const runDay = runPerKm(m, st, st.cars) * E * (weight.get(l.id) ?? 0) * st.lapKm * lineRunFactor(l.num);
+      const runDay = lineRunningADay(l);
       spread((back ? pieces.concat(back) : pieces).flat(), (s, sh) => (s.m.running += runDay * sh));
     }
     // fares, as `incomeFor` charges them, by stretch

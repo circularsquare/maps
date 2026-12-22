@@ -537,7 +537,7 @@ export function buildSnapshot(): NetworkSnapshot {
     const ro = a.line_runs_on(id);
     const runsOn: [number, number] | undefined = ro.length >= 2 && (ro[0] >= 0 || ro[1] >= 0) ? [ro[0], ro[1]] : undefined;
     lines.push({
-      id, name: a.line_name(id), stops: runStops, ...(!asymBackStops && back.length ? { backStops: [...back] } : {}), tph: Array.from(a.line_demand_tph(id)), hopS, dwellS,
+      id, name: a.line_name(id), stops: runStops, ...(!asymBackStops && back.length ? { backStops: [...back] } : {}), tph: Array.from(a.line_demand_tph(id)), runCost: Array.from(a.line_run_rates(id).subarray(0, PERIODS.length)), hopS, dwellS,
       hopKm,
       ...(!bus && !ferry && a.line_fast(id) ? { fast: true } : {}),
       ...(ferry ? { ferry: true } : {}),

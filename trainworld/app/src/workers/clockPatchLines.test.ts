@@ -72,6 +72,7 @@ function makeLineRow(id: number, overrides: Partial<ClockLine> = {}): ClockLine 
     weekend: [],
     restTph: [],
     tphP: [],
+    runRates: [],
     periods: 0,
     periodsOwn: 0,
     hours: [],

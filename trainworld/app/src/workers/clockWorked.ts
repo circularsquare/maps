@@ -17,7 +17,7 @@ import { sameBuilt } from "../game/worldDiff";
 import type { DemandView } from "../game/demand";
 import type { WorldView } from "../game/types";
 import { nextWorld } from "./clockSnapshot";
-import { applyRunFactors, cs, gameNow, send } from "./clockState";
+import { cs, gameNow, send } from "./clockState";
 import { game } from "./clockMain";
 import { sendMoney } from "./clockMoney";
 import { saves } from "./slots";
@@ -154,8 +154,6 @@ function work(fed: boolean) {
   cs.lineShares = sh;
   cs.upkeepRegions = upkeepSharesFor(w, t);
   cs.linePoints = new Map(pts.map((x) => [x.line, x.regions]));
-  // the money state carries the running cost an hour, which the run factors move, and the stars and goals
-  const moved = applyRunFactors();
   const reached = giveGoals();
   const msg: WorkedFigures = {
     kind: "workedFigures", game, world: w.version, seq: st.seq, inputs,
@@ -163,7 +161,7 @@ function work(fed: boolean) {
     beforeCover: full.some(({ regions }) => regions.some(([z, per]) => !!z && per[0].some((v) => v > 0))),
   };
   send(msg);
-  if (moved || reached) sendMoney();
+  if (reached) sendMoney(); // the money state carries the stars and goals
 }
 
 /** the lines of `now` whose entries differ from those last sent, `sent` moved to `now` */

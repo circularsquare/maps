@@ -463,6 +463,37 @@ fn t3521_accounts_and_running_costs_per_kind_of_day() {
     }
 }
 
+/// Trains finishing after service ends are in the rate of the period before (docs/track-and-service.md "Fares and the
+/// ledgers"), per kind of day.
+#[test]
+fn a_periods_run_rate_has_the_trains_finishing_after_service_ends() {
+    let (evening, night) = (3, 4);
+    let check = |a: &TrackApi, id: u32, dry: [bool; 2]| {
+        let (n, l, slots, rates) = (&a.w.net, id as usize, a.w.net.period_slot(), a.line_run_rates(id));
+        let s = &a.w.svc.lines[l];
+        let trip = s.lap_m() / 1000.0 * (RUN_COST_TRAIN_KM + s.cars as f64 * RUN_COST_CAR_KM) * ECONOMY;
+        let half_run_h = (s.runs[0].prof[MEDIUM].duration + s.runs[1].prof[MEDIUM].duration) / 4.0 / 3600.0;
+        assert!(half_run_h > 0.0);
+        for (row, dry) in dry.into_iter().enumerate() {
+            assert_eq!(n.line_tph_on(l, row, slots[night]) == 0.0, dry, "kind of day {row}'s night");
+            for q in 0..5 {
+                let plain = n.line_tph_on(l, row, slots[q]) as f64 * trip;
+                assert!(q == night || plain > 0.0, "kind of day {row}, period {q} runs");
+                let want = if dry && q == evening { plain * (1.0 + half_run_h / 4.0) } else { plain };
+                let got = rates[row * 5 + q];
+                assert!((got - want).abs() < 1e-9 * want.max(1.0), "kind of day {row}, period {q}: {got}, not {want}");
+            }
+        }
+    };
+    let (mut a, id) = line_api();
+    check(&a, id, [false, false]);
+    assert_eq!(a.set_line_weekend_counts(id, 2, 2, 0), 0, "{}", a.issues());
+    check(&a, id, [false, true]);
+    let (mut a, id) = line_api();
+    assert_eq!(a.set_train_counts(id, 2, 2, 0), 0, "{}", a.issues());
+    check(&a, id, [true, true]);
+}
+
 fn long_line() -> (TrackApi, u32, [u32; 3]) {
     use crate::track::wasm::test_util::{at_node, ends, free, node_near};
     // Build Mid's turnback before extending the line so cutting it back leaves a running service.

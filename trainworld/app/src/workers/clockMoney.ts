@@ -5,9 +5,9 @@ import { PERIODS } from "../game/periods";
 import { boardedBy, QUEUE_STRIDE, readBoardHour } from "../game/boarding";
 import { loanDrain } from "../game/loan";
 import { type KindOf } from "../game/moneyTiming";
-import { byCalendar, costHour, runPerKm, type HourlyCost } from "../game/runningCost";
-import type { Boat } from "../game/boats";
-import type { BusSize } from "../game/buses";
+import { byCalendar, costHour, type HourlyCost } from "../game/runningCost";
+import { runFactorOf } from "../game/income";
+import { zoneCountry } from "../game/cities";
 import type { Vehicle } from "../game/vehicle";
 import { newDay, newHour, addEntry, type DayLedger, type HourLedger, type SaveHeader } from "./saveFile";
 import type { MoneyBody, MoneyState, RegionNow } from "./protocol";
@@ -18,7 +18,7 @@ import { game } from "./clockMain";
 import { kept } from "./clockPanic";
 import { moneyPost, postCfg } from "./clockPost";
 import { workedInputs } from "./clockWorked";
-import { copyOf, cs, dayShift, fareHour, gameNow, hourShape, kindOfLine, ledgerDay, mode, moneyNow, NP, peakC, rideHour, rowOfLine, runTail, send, syncHolidays, TEN } from "./clockState";
+import { copyOf, cs, dayShift, fareHour, gameNow, hourShape, kindOfLine, ledgerDay, mode, moneyNow, peakC, rideHour, rowOfLine, send, syncHolidays } from "./clockState";
 import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 import { sameNumbers } from "../same";
 
@@ -122,18 +122,13 @@ function regionNow(): RegionNow {
 /** T-531: the running lines' money for settling: each line's fare income tables and its running cost, with its local
  * time and calendar. */
 function regionLines() {
-  const a = cs.api!, li = a.lines_info(), unit = cs.prices.economy / 1e6;
+  const a = cs.api!, li = a.lines_info();
   const costs: (HourlyCost & { id: number; shares: [string, number][] })[] = [];
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     if (li[i + LINE_COL.running] !== 1) continue;
-    const id = li[i], lapKm = li[i + LINE_COL.lapM] / 1000, cars = li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars];
-    const bus = a.is_ferry(id) ? { ferry: { boat: a.ferry_boat(id) as Boat } } : a.is_bus(id) ? { size: a.bus_size(id) as BusSize } : undefined;
-    const perKm = runPerKm(cs.prices, { fast: a.line_fast(id), bus }, cars);
-    const f = a.line_run_factor(id); // T-2669: its countries' prices
-    // the rates from the track model, so the cost drained is that of the trains it runs
-    const tph = TEN.map((k) => a.line_tph_period_on(id, Math.floor(k / NP), k % NP));
-    const run = tph.map((t) => t * lapKm * perKm * unit * f);
-    costs.push({ id, shift: a.line_shift(id), run, tail: runTail(li, i, run, tph), rowOf: rowOfLine(id), shares: cs.lineShares.get(id)?.run ?? [] });
+    const id = li[i], shares = cs.lineShares.get(id)?.run ?? [];
+    const f = runFactorOf(shares, zoneCountry) / 1e6; // T-2669: at its countries' prices, as the page's `lineRunFactor`
+    costs.push({ id, shift: a.line_shift(id), run: Array.from(a.line_run_rates(id), (v) => v * f), rowOf: rowOfLine(id), shares });
   }
   const paid = [...cs.lineIncome].map(([id, fares]) => {
     const shares = cs.lineShares.get(id);
@@ -260,7 +255,6 @@ export function moneyState(): MoneyBody {
     upkeep: upkeepNow(),
     loan: cs.loan && { ...cs.loan },
     fares: { ...cs.fares },
-    runningPerHour: PERIODS.map((_, p) => a.running_cost_period(p)),
     lineDays: savedLineDays(),
     stars: Object.fromEntries(cs.stars),
     goals: Object.fromEntries(cs.goals),

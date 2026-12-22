@@ -2689,9 +2689,11 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   1 outside every zone), since running trains is mostly wages. A line pays the mean of its km's
   countries, each stretch between stops half to each stop's (its `run` shares, the same split as the
   region ledgers; `runFactorOf`, `lineRunFactor` in game/regionMoney.ts), and so does a bus or ferry
-  line. The clock worker gives the track model each line's factor (`set_line_run_factors`, kept off the
-  save and cleared on a load, then sent again), which drains the cash by it; the line panel, Lines
-  tab, track hover and edit note take the same. Upkeep, construction and trains stay at world prices.
+  line. The track model gives each line's running cost an hour in each period, on weekdays and on
+  weekends, at world prices (`TrackApi::line_run_rates`, with the trains that finish after service
+  ends, "Fares and the ledgers"). The charge and every profit figure (line panel, Lines tab, Profit
+  track display, edit note, leaderboard) are those times the line's factor, and a network total is
+  the sum of its lines. Upkeep, construction and trains stay at world prices.
   The Money tab's Running trains hover adds "Running costs in Mexico: 0.39x" for the country it shows,
   and the line panel's train length hover "Running costs on this line: 0.39x", where not 1.
 - **Upkeep** (T-867, notes/T-867.md): constructed track and stations cost money every game day
@@ -2751,8 +2753,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   as the network's typical one-way run (each running line's one-way run at medium, weighted by its
   car-km; at most 2 hours); its running cost is the timetable's car-km spread over the same window
   moved half its length earlier, as trains leave half a run before their period (T-835) and keep
-  running into the next; a period followed by no service adds its line's half run at its level a
-  day, spread over the period (`runTail` in the clock worker). So no period or day
+  running into the next; a period followed by no service on that kind of day has its line's half run
+  (`LineSvc::lead`) added a day, spread over the period (in `line_run_rates` itself). So no period or day
   change is a cliff, a ride late on Friday pays on Saturday, and any run of whole days with the same
   tables keeps its totals. **Within the hour**, its fares are paid as that hour's trains pick up
   riders (the boarding account's trains leaving platforms, 6.6, weighted by the riders each takes;

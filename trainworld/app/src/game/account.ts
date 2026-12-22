@@ -18,7 +18,8 @@
 // file gives the clock worker the account (`cloudContext`) on every change.
 
 import { effect, signal } from "@preact/signals";
-import { incomeByDay, moneyState, moneyWorld } from "./money";
+import { incomeByDay, moneyState } from "./money";
+import { world } from "./world";
 import { dayProfit, dayProfitByRegion } from "./profitEstimate";
 import { pointsBeforeCover, pointsPerDay, scoreSettled } from "./points";
 import { startPlaytime } from "./playtime";
@@ -479,11 +480,12 @@ function figures(): { day: number; points: number; cities: Record<string, number
   if (points <= 0 && how !== "idle" && !pointsBeforeCover.peek()) return null;
   const cities: Record<string, number> = {};
   for (const [id, v] of per.slice(0, MAX_CITIES)) cities[id] = cap(v);
-  const inc = incomeByDay.peek()[0], w = moneyWorld.peek(), profit = inc ? Math.round(dayProfit(inc, m)) : NaN;
-  if (!Number.isFinite(profit)) return { day: Math.floor(hour / 24), points, cities };
+  // (`world`: `moneyWorld` stays as it was when only a line's trains change)
+  const inc = incomeByDay.peek()[0], w = world.peek(), profit = inc && w ? Math.round(dayProfit(w, inc, m)) : NaN;
+  if (!w || !Number.isFinite(profit)) return { day: Math.floor(hour / 24), points, cities };
   const clamp = (v: number) => Math.max(-MAX_PROFIT, Math.min(MAX_PROFIT, Math.round(v)));
   // T-3885: the profit of each city the points name, so the profit boards take a game in the same cities as the points ones
-  const byRegion = inc && w ? dayProfitByRegion(w, inc, m) : new Map<string, number>();
+  const byRegion = dayProfitByRegion(w, inc, m);
   const profitCities: Record<string, number> = {};
   for (const id of Object.keys(cities)) { const v = byRegion.get(id); if (v !== undefined && Number.isFinite(v)) profitCities[id] = clamp(v); }
   return { day: Math.floor(hour / 24), points, cities, profit: clamp(profit), profitCities };

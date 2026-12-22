@@ -63,6 +63,8 @@ export interface SnapshotLine {
   backStops?: number[];
   /** trains an hour in each demand period (`PERIODS`, T-3542; SPEC 6.3) */
   tph: number[];
+  /** `LineInput.runCost`: no solve reads it, it goes with the figures to the page (`LineDemand.runCost`) */
+  runCost: number[];
   /**
    * Per run (0 = stops in order, 1 = reversed), per demand period (`PERIODS`, T-3542):
    * seconds from leaving stop i to arriving at stop i + 1, capacity holds on the way included.

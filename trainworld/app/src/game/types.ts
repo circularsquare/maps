@@ -113,6 +113,8 @@ export interface LineInput {
   tph: Tph;
   /** T-3542: trains an hour in each of the five periods (`PERIODS`), weekdays */
   tphP: number[];
+  /** its running cost in each of the five periods, weekdays, US$ a game hour at world prices (`TrackApi.line_run_rates`) */
+  runCost: number[];
   /** the player's line group (T-1791), absent for none, and its name, "" for its oldest line's */
   group?: number;
   groupName?: string;

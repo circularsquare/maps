@@ -819,7 +819,7 @@ impl TrackWorld {
             if !self.in_service(l) { continue; }
             let Some(daily) = self.net.daily_of(l) else { continue };
             let ls = &self.svc.lines[l];
-            self.net.line_tph[l] = daily.slot_tph(WEEKEND, ls.one_way, ls.daily_lead(), &ps);
+            self.net.line_tph[l] = daily.slot_tph(WEEKEND, ls.one_way, ls.lead(&self.net, l), &ps);
         }
     }
 

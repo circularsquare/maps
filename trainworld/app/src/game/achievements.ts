@@ -637,13 +637,13 @@ effect(() => {
   const had = profitFigures.peek();
   if (!paid || (had?.day === day && had.key === key)) return;
   void queryClock({ what: "pastFares" }).then((d) => {
-    const w = world.peek(), m = moneyState.peek();
-    if (!d || !w || !m || ask !== profitAsks) return;
+    const w = world.peek();
+    if (!d || !w || ask !== profitAsks) return;
     const fares = new Map<string, number>();
     for (let i = 0; i + 1 < d.length; i += 2) fares.set(String(d[i]), d[i + 1] * 1e6);
     const profits = (bus: boolean) => runningLines(w, bus).flatMap(({ l, st }) => {
       const f = fares.get(l.id);
-      return f === undefined ? [] : [{ l, st, net: f - lineRunningADay(l, st, m) - upkeepToday(l, st) }];
+      return f === undefined ? [] : [{ l, st, net: f - lineRunningADay(l) - upkeepToday(l, st) }];
     });
     let best: Detail | null = null, pearl: Detail | null = null, ferry: Detail | null = null;
     for (const { l, st, net } of profits(true)) if (st.bus?.ferry && (!ferry || net > ferry.v!)) ferry = { of: l.name, v: net };

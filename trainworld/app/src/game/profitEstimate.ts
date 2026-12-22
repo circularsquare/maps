@@ -1,6 +1,6 @@
 // T-2626 (design in notes/T-2604.md): the network's profit change a day from a trains, headway or cars
 // edit, before demand has solved it (the edit note's estimating state, game/editNote.ts). Running cost is
-// exact: the clock's running cost per hour now, against the day's at the last settled state. Fares move
+// exact: the lines' running cost a day now, against the day's at the last settled state. Fares move
 // by the wait term: each boarding waits half the headway, so a period's riders change by
 // `boardings x (exp(e x dWait) - 1)`, e the per-minute value of `DemandView.fareSense.local` over the
 // rail trips (the mode choice's own sensitivity, as game/fareEstimate.ts uses for a fare edit), and each
@@ -15,9 +15,8 @@ import { lineCountry } from "./holidays";
 import { stationCity, type Income } from "./money";
 import { stopsById } from "./world";
 import { PERIOD_HOURS, PERIODS } from "./periods";
-import { runPerKm } from "./runningCost";
 import { lineRunFactor, lineShares, upkeepShares } from "./regionMoney";
-import type { LineInput, LineStats, WorldView } from "./types";
+import type { LineInput, WorldView } from "./types";
 import type { MoneyState } from "../workers/protocol";
 
 /** What the last settled state gives the estimate. */
@@ -32,59 +31,46 @@ export interface EstimateBase {
   farePerTrip: number;
 }
 
-/** Running cost a day, US$: the clock's running cost an hour in each of the day's periods. */
-export function runningADay(m: MoneyState): number {
-  let run = 0;
-  PERIODS.forEach((_, i) => { run += m.runningPerHour[i] * PERIOD_HOURS[i]; });
-  return run * 1e6;
+/** A line's running cost a weekday, US$, from the rates the clock charges (`LineInput.runCost`; 0 while it is not
+ * running), at its countries' prices (T-2669). `held`: a demand result's rates in place of the line's now. A full 24
+ * hours always includes each period exactly once. Splitting at the current time makes rounding drift as the clock runs,
+ * invalidating otherwise unchanged list rows. */
+export function lineRunningADay(l: LineInput, held?: readonly number[]): number {
+  return (held ?? l.runCost).reduce((a, v, p) => a + v * PERIOD_HOURS[p], 0) * lineRunFactor(l.num);
 }
+
+/** The network's running cost a weekday, US$: its lines' added up. */
+export const runningADay = (w: WorldView): number => w.save.lines.reduce((a, l) => a + lineRunningADay(l), 0);
 
 /** The network's profit a day, US$: one kind of day's fare income (`inc`) minus the running cost and the upkeep, leaving
  * out new trains, construction and the loan (as Cities' `net`). The edit note's profit and, on the weekday's income, the
  * profit leaderboard's figure (T-3879). */
-export function dayProfit(inc: Income, m: MoneyState): number {
+export function dayProfit(w: WorldView, inc: Income, m: MoneyState): number {
   const fares = inc.perHour.reduce((a, v, p) => a + v * PERIOD_HOURS[p], 0) * 1e6;
-  return fares - runningADay(m) - m.upkeep.total * 1e6;
-}
-
-/** A full 24 hours always includes each period exactly once. Splitting at the current time makes
- * rounding drift as the clock runs, invalidating otherwise unchanged list rows. */
-export function lineRunningADay(l: LineInput, st: LineStats, m: MoneyState, service?: { tph: number[]; cars: number }): number {
-  const tph = service?.tph ?? l.tphP, cars = service?.cars ?? st.cars;
-  const perKm = runPerKm(m, st, cars);
-  let run = 0;
-  PERIODS.forEach((_, i) => { run += tph[i] * st.lapKm * perKm * m.economy * PERIOD_HOURS[i]; });
-  return run * lineRunFactor(l.num); // T-2669
+  return fares - runningADay(w) - m.upkeep.total * 1e6;
 }
 
 /** T-3885: `dayProfit` by region (a zone id; "" outside every zone), US$, split as the region ledgers are
- * (regionMoney.ts): each running line's fares by its fare shares, its running cost by its route km (scaled so the regions
- * add up to the clock's running cost), and the upkeep by where the track and stations are. Adds up to `dayProfit`. */
+ * (regionMoney.ts): each running line's fares by its fare shares, its running cost by its route km, and the upkeep by where the track and stations are. Adds up to `dayProfit`. */
 export function dayProfitByRegion(w: WorldView, inc: Income, m: MoneyState): Map<string, number> {
-  const out = new Map<string, number>(), run = new Map<string, number>();
-  const add = (map: Map<string, number>, k: string, v: number) => map.set(k, (map.get(k) ?? 0) + v);
+  const out = new Map<string, number>();
+  const add = (k: string, v: number) => out.set(k, (out.get(k) ?? 0) + v);
   const shares = lineShares.peek();
-  let runAll = 0;
   for (const l of w.save.lines) {
     const st = w.lineStats[l.id];
     if (!st || st.status !== "running") continue;
     const sh = shares.get(l.num);
     const f = (inc.lines.get(l.id)?.perHour ?? []).reduce((a, v, p) => a + v * PERIOD_HOURS[p], 0) * 1e6;
-    for (const [z, s] of sh?.fare.length ? sh.fare : [["", 1] as [string, number]]) add(out, z, f * s);
-    const r = lineRunningADay(l, st, m);
-    runAll += r;
-    for (const [z, s] of sh?.run.length ? sh.run : [["", 1] as [string, number]]) add(run, z, r * s);
+    for (const [z, s] of sh?.fare.length ? sh.fare : [["", 1] as [string, number]]) add(z, f * s);
+    const r = lineRunningADay(l);
+    for (const [z, s] of sh?.run.length ? sh.run : [["", 1] as [string, number]]) add(z, -r * s);
   }
-  // running cost scaled to the clock's
-  const total = dayProfit(inc, m), upkeep = m.upkeep.total * 1e6;
-  const scale = runAll > 0 ? runningADay(m) / runAll : 0;
-  for (const [z, r] of run) add(out, z, -r * scale);
-  const up = upkeepShares.peek();
-  for (const [z, s] of up.length ? up : [["", 1] as [string, number]]) add(out, z, -upkeep * s);
-  // what the splits leave over (a running cost with no running line, rounding) is outside every zone
+  const up = upkeepShares.peek(), upkeep = m.upkeep.total * 1e6;
+  for (const [z, s] of up.length ? up : [["", 1] as [string, number]]) add(z, -upkeep * s);
+  // what the splits leave over (fares of a line not running, rounding) is outside every zone
   let sum = 0;
   for (const v of out.values()) sum += v;
-  add(out, "", total - sum);
+  add("", dayProfit(w, inc, m) - sum);
   return out;
 }
 
@@ -109,7 +95,7 @@ export function estimateBase(w: WorldView, dv: DemandView, inc: Income, m: Money
   const fares = inc.perHour.reduce((a, v, p) => a + v * PERIOD_HOURS[p], 0) * 1e6;
   const rail = dv.railTripsPerDay, local = dv.fareSense?.local ?? 0;
   const perMinute = boardings > 0 && rail > 0 && Number.isFinite(local) ? local / (minutes / boardings) / rail : 0;
-  return { running: runningADay(m), lines, perMinute, farePerTrip: rail > 0 ? fares / rail : 0 };
+  return { running: runningADay(w), lines, perMinute, farePerTrip: rail > 0 ? fares / rail : 0 };
 }
 
 export interface ProfitEstimate {
@@ -119,8 +105,8 @@ export interface ProfitEstimate {
   fares: number;
 }
 
-/** The change against `b` with the network as `w` and `m` have it now. */
-export function estimateChange(b: EstimateBase, w: WorldView, m: MoneyState): ProfitEstimate {
+/** The change against `b` with the network as `w` has it now. */
+export function estimateChange(b: EstimateBase, w: WorldView): ProfitEstimate {
   let trips = 0;
   for (const l of w.save.lines) {
     const was = b.lines.get(l.id);
@@ -133,5 +119,5 @@ export function estimateChange(b: EstimateBase, w: WorldView, m: MoneyState): Pr
       trips += was.board[p] * (t1 > 0 ? Math.exp(b.perMinute * 0.5 * (60 / t1 - 60 / t0)) - 1 : -1);
     }
   }
-  return { running: runningADay(m) - b.running, fares: trips * b.farePerTrip };
+  return { running: runningADay(w) - b.running, fares: trips * b.farePerTrip };
 }

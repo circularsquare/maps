@@ -51,10 +51,11 @@ export interface LineDemand {
   stops?: string[];
   /** Separate return on an exact line, even when the counts match. */
   backCount?: number;
-  /** T-1492: the trains an hour (T-3542: in each of the five periods) and cars the figures were
-   * solved with; absent from a cached result */
+  /** T-1492: the trains an hour (T-3542: in each of the five periods), cars and running cost
+   * (`LineInput.runCost`) the figures were solved with; absent from a cached result */
   tph?: number[];
   cars?: number;
+  runCost?: number[];
   /** T-2266, T-2286: the fares the figures were solved with, which its riders pay
    * (game/fareInEffect.ts); absent from a cached result */
   solvedFares?: Fares;
