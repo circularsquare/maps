@@ -1,5 +1,7 @@
 # T-7404 plan: an unpicked stop keeps off the track other lines run through on
 
+**Anita approved the proposed 22-word wording on 12-21 ("picking platform rule: yes", a-2026-12-21-44), rerouted lines included. Plan check: PASS (notes/T-7404-check.md). T-7403 is on master.**
+
 Written 12-21 against T-7403's commit ba89adb8d (tree t7403), which is not on master yet. By reading only; nothing was run or saved. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
 
 ## Read first: the rule wording goes to Anita before the build
