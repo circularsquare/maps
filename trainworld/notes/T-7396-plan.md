@@ -1,5 +1,7 @@
 # T-7396 plan: one named fit for crossovers, normal or tight
 
+**Call made mid-build, 12-21 21:05 (orchestrator, to t7396):** the plan's claim that no track's speed cap is under 40 km/h is wrong for single track linked at both ends to double track (`s_cap`). So `spot_past_split` keeps today's number: `fit.least_len(best.2, r_min).min(want)`. No placement changes.
+
 Written against tw/t7227 at b500bb7ee. T-7227 was not on master when I read it, and its tree was still moving, so re-find lines by name. Paths are under `trainworld/sim/src/track/` unless they are whole. Nothing here was run.
 
 **Same as asked.** This is one refactor landing. No goal gets less true: no refusal, rollback or player text is added.
