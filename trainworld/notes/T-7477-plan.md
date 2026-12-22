@@ -142,7 +142,7 @@ With `?places=1`, a bundle that opens does not go back to its tracks. It switche
 - `trainworld/app/src/map/crossoverPick.test.ts`
 - `trainworld/docs/code-map.md`, `trainworld/docs/architecture.md` (the places paragraph)
 
-Edited last, once T-7347 has landed (its tree holds them): oneWayMarks.ts, strokeWidth.test.ts and bandConstants.test.ts, beside the files above.
+The one-way chevron module and the stroke width and band constant tests are edited last: tree t7347 holds them (names in the brief).
 
 **T-7478**
 - `trainworld/sim/src/track/places/bundle.rs#strands`, `#add_run`
