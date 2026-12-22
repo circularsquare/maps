@@ -520,10 +520,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1b: the order in each bundle, both looks and the zoom each bundle opens at: her bundling rule, yes 12-21 (goal L3, notes/line-bundles-2026-12-21.md). First timing stop. Places and widths: T-7398; edits: T-7399. Opus, about 110 min.
   - Goal: Every bundle has one steady order and one zoom where it opens, and the layout so far takes no longer than today's drawing
   - Other: Plan: notes/T-7370-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7372 [P1] {L:track-drawing} {goal:L3} Redraw 2b, trains, clicks and arrows follow it
+- T-7372 [P1] {L:track-drawing} {after:T-7398} {goal:L3} Redraw 2b, trains, clicks and arrows follow it
   - Context: Landing 2b: trains, picking, hover, one-way marks, culling and edits shown ahead. Astra, about 120 min.
   - Goal: A train, a click and an arrow at one spot are on the line as drawn
-  - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
+  - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
 - T-7373 [P1] {L:track-drawing} {after:T-7399} {goal:L3} Redraw 3, the game draws from the new places
   - Context: Landing 3: the clock worker calls the layout in slices, and edits patch it. Pictures of the five places from the real game. Astra, about 130 min.
   - Goal: With the switch on, New York and Warsaw draw the new way in the real game
@@ -542,7 +542,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: Plan: notes/T-7376-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7398 [P1] {L:track-drawing} {after:T-7370} {goal:L3} Redraw 1c, easing, joints and the place table
   - Context: Split from T-7370 (its plan, 12-21, says it doesn't fit one run): easing, joints, widths, the seven keys, added points, the table, pictures and the full timing stop. Opus, about 120 min. Needs its own plan.
-  - Goal: The whole layout takes no longer than the drawing players have now
+  - Goal: Every drawn line has one stored place at every zoom, with no gap where lines meet
   - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7370-plan.md
 - T-7399 [P1] {L:track-drawing} {after:T-7421} {goal:L3} Redraw 1d, an edit redraws only its bundles
   - Context: Split from T-7370: an edit makes again only the bundles it reached. Opus, about 110 min. Needs its own plan.
@@ -550,7 +550,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7370-plan.md
 - T-7421 [P1] {L:track-drawing} {after:T-7398} {goal:L3} Redraw 1c2, line widths and the full timing
   - Context: Split from T-7398, whose plan has the text at its end: widths read from the stored places, the other pictures, and the full timing against today's drawing on New York and Asia. Opus, about 110 min. Needs its own plan.
-  - Goal: The whole layout, widths included, takes no longer than the drawing players have now
+  - Goal: No two lines overlap where there is room to draw them thinner, and the whole layout takes no longer than the drawing players have now
   - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7398-plan.md
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
