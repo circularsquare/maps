@@ -569,6 +569,49 @@ impl Network {
         geom::with_ramps(self.edge_ramps(e), || self.split_plan_in(e, s))
     }
 
+    /// Where a drawn end that cuts piece `e` at chainage `s` goes (T-3690, T-7411): `s` where the cut as it snaps is
+    /// `SPLIT_ROOM` clear of every junction on the piece, planned ones and its two ends alike; else the first such spot
+    /// `CUT_ROOM` or more in from the junction it is too near and from the next one. Err: that junction, where the cut
+    /// snaps onto it or the track to the next one has no such spot. A click on a ramp stays, for the caller to refuse.
+    pub(crate) fn cut_spot(&self, e: u32, s: f64) -> Result<f64, u32> {
+        use crate::track::lateral::q64;
+        /// Construct rounds each junction to the millimetre in x and y, which moves it up to 0.71 mm along the track.
+        const ROUNDING: f64 = 0.001;
+        let i = e as usize;
+        let len = self.edge_len[i];
+        if geom::on_ramp(self.edge_vert(e), s - 1.0, s + 1.0) {
+            return Ok(s);
+        }
+        let nodes = self.edge_recs[i].blueprint_nodes();
+        let next = nodes.partition_point(|b| b.chainage() <= s);
+        let lo = next.checked_sub(1).map_or((0.0, self.edge_a[i]), |k| (nodes[k].chainage(), nodes[k].node));
+        let hi = nodes.get(next).map_or((len, self.edge_b[i]), |b| (b.chainage(), b.node));
+        let room = |at: f64| (at - lo.0).min(hi.0 - at);
+        let clear = |at: f64| room(at) >= SPLIT_ROOM + ROUNDING;
+        let snapped = |s: f64| self.split_plan_at(e, s).map(|p| p.3);
+        let mut at = s;
+        if (SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s) {
+            match snapped(s) {
+                Ok(v) if !clear(v) => at = v,
+                _ => return Ok(s),
+            }
+            if let Some(m) = [lo, hi].iter().find(|m| q64(m.0) == q64(at)) {
+                return Err(m.1);
+            }
+        }
+        let (from, inward) = if at - lo.0 <= hi.0 - at { (lo, 1.0) } else { (hi, -1.0) };
+        let mut c = from.0 + inward * ((s - from.0) * inward).max(CUT_ROOM);
+        while room(c) >= CUT_ROOM - 1e-6 {
+            match snapped(c) {
+                Ok(at) if clear(at) => return Ok(c),
+                // The snap pulled it back to a curve's end: on past that.
+                Ok(at) if (at - from.0) * inward < SPLIT_ROOM + ROUNDING => c += inward,
+                _ => break,
+            }
+        }
+        Err(from.1)
+    }
+
     /// Host stretch between chainages `lo` and `hi` on piece `e` without applying a split or sketch.
     /// Returns the stretch's vertex list (both endpoints and interior PIs).
     pub fn stretch_plan(&self, e: u32, lo: f64, hi: f64) -> Result<Vec<Pi>, Issue> {

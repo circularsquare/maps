@@ -555,17 +555,25 @@ impl TrackPick {
 /// The point chainage `s` along edge `e` in slide direction `dir_fwd` (true = toward b, false = toward a), which may
 /// be off the front end: follow a named rail's joins. Without a pick it follows plain joints and stops on the first
 /// junction, even one short of `s`, since the way on from there is ambiguous. Snaps forward
-/// onto a plain joint within `JOINT_SNAP` ahead of `s`, and otherwise never pulls `s` backward toward the station (if `s` lands
-/// within `SPLIT_ROOM` past a plain joint, advances to `SPLIT_ROOM + 0.1` so `split_room` keeps it past the joint).
+/// onto a plain joint or a planned junction within `JOINT_SNAP` ahead of `s`, and otherwise never pulls `s` backward
+/// toward the station (if `s` lands within `SPLIT_ROOM` past a plain joint, advances to `CUT_ROOM` so `split_room` keeps
+/// it past the joint).
 /// Err: the station's node in the way (None: it walked too far).
 pub(super) fn locate_or_stop(net: &Network, mut e: u32, mut s: f64, mut dir_fwd: bool, pick: &mut Option<TrackPick>) -> Result<Loc, Option<u32>> {
-    let min_back = crate::track::net::SPLIT_ROOM + 0.1;
     for _ in 0..16 {
         let len = net.edge_len[e as usize];
-        if dir_fwd && s < min_back {
-            s = min_back;
-        } else if !dir_fwd && s > len - min_back {
-            s = len - min_back;
+        if dir_fwd && s < CUT_ROOM {
+            s = CUT_ROOM;
+        } else if !dir_fwd && s > len - CUT_ROOM {
+            s = len - CUT_ROOM;
+        }
+        let planned = net.edge_recs[e as usize].blueprint_nodes().iter()
+            .map(|b| (if dir_fwd { b.chainage() - s } else { s - b.chainage() }, b))
+            .filter(|(ahead, _)| (0.0..JOINT_SNAP).contains(ahead))
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, b)) = planned {
+            if let Some(pk) = pick { pk.chainage = b.chainage(); }
+            return Ok(Loc::Node(b.node));
         }
         let which = u32::from(dir_fwd);
         let over = if which == 0 { -s } else { s - len };

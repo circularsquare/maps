@@ -236,26 +236,6 @@ impl TrackApi {
         r
     }
 
-    /// T-5260: chainage `SPLIT_ROOM` inward from end `w` (0 = a, 1 = b) of piece `e`, nudged past any piece boundary
-    /// that `split_plan` would snap back into the forbidden `SPLIT_ROOM` margin.
-    fn inward_split_s(net: &Network, e: u32, w: u32) -> Option<f64> {
-        let len = net.edge_len[e as usize];
-        if len <= 2.0 * SPLIT_ROOM {
-            return None;
-        }
-        let mut s = if w == 0 { SPLIT_ROOM } else { len - SPLIT_ROOM };
-        for p in net.edge_pieces(e) {
-            for b in [p.s0, p.s0 + p.len] {
-                if w == 0 && b < SPLIT_ROOM && (s - b).abs() < 2.0 {
-                    s = s.max(b + 2.05);
-                } else if w == 1 && b > len - SPLIT_ROOM && (s - b).abs() < 2.0 {
-                    s = s.min(b - 2.05);
-                }
-            }
-        }
-        (s >= SPLIT_ROOM && s <= len - SPLIT_ROOM).then_some(s)
-    }
-
     /// T-5121 Stage 3: if `(e, w)` meets a through station node, find the continuing same-count piece on the opposite
     /// side (used solely to refuse a crossover dragged across a station with `CrossoverOnPlatform`).
     fn station_step(net: &Network, e: u32, w: u32) -> Option<(u32, u32)> {
@@ -358,7 +338,7 @@ impl TrackApi {
         let pick_on_edge = |k: usize, e: u32, x: f64, y: f64| -> (f64, Option<usize>) {
             let s_proj = net.project(e, x, y).0.clamp(0.0, net.edge_len[e as usize]);
             let recs = &net.edge_recs[e as usize];
-            match self.pick_at[k] {
+            let (s, slot) = match self.pick_at[k] {
                 Some(pk) if pk.piece == e => {
                     let s = if pk.chainage.is_finite() {
                         pk.chainage.clamp(0.0, net.edge_len[e as usize])
@@ -368,7 +348,8 @@ impl TrackApi {
                     (s, recs.slot_of(pk.key).map(|sl| sl as usize))
                 }
                 _ => (s_proj, None),
-            }
+            };
+            (net.cut_spot(e, s).unwrap_or(s), slot)
         };
         let pick_on_node = |k: usize, host_e: u32, outer_e: u32, outer_to_host: &[usize]| -> Option<usize> {
             let pk = self.pick_at[k]?;
@@ -485,7 +466,7 @@ impl TrackApi {
                     if let Some(end) = NodeEnd::of(net, na, e, w) {
                         let slot = pick_on_node(0, e, end.outer_e, &end.to_host);
                         starts.push((e, w == 0, net.edge_len[e as usize], StartKind::Node { s: None, end, slot }));
-                    } else if let Some(s_in) = Self::inward_split_s(net, e, w) {
+                    } else if let Ok(s_in) = net.cut_spot(e, net.port_s(na, c)) {
                         let (sl0, len) = (pick_on_end_node(0, e, w), net.edge_len[e as usize]);
                         starts.push((e, w == 0, if w == 0 { len - s_in } else { s_in }, StartKind::Split { edge: e, s: s_in, slot: sl0 }));
                     }
@@ -583,7 +564,7 @@ impl TrackApi {
                         if let Some(end) = NodeEnd::of(net, nb, cur_e, cur_fwd as u32) {
                             let sl1 = pick_on_node(1, cur_e, end.outer_e, &end.to_host);
                             reached = Some((acc_len, sl1.map(|s1| end.end(s1)), sl1));
-                        } else if let Some(s_in) = Self::inward_split_s(net, cur_e, cur_fwd as u32) {
+                        } else if let Ok(s_in) = net.cut_spot(cur_e, net.port_s(nb, cur_e << 1 | cur_fwd as u32)) {
                             let sl1 = pick_on_end_node(1, cur_e, cur_fwd as u32);
                             let end1 = sl1.map(|slot| super::crossovers::XoEnd::Split { edge: cur_e, s: s_in, slot });
                             reached = Some((close(&mut segs, s_in), end1, sl1));
@@ -741,9 +722,6 @@ impl TrackApi {
                             _ => None,
                         };
                         if let Some(s) = cut_s {
-                            if s < SPLIT_ROOM || s > len - SPLIT_ROOM {
-                                return Some(Err(Issue::SplitPoint { edge: cur_e }));
-                            }
                             if geom::on_ramp(net.edge_vert(cur_e), s - 1.0, s + 1.0) {
                                 return Some(Err(Issue::SplitRamp { edge: cur_e }));
                             }

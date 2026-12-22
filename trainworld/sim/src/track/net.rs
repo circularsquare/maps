@@ -23,6 +23,9 @@ use std::f64::consts::PI;
 /// The least track a split leaves on each side of its node, m (`split_plan`), so no sliver piece
 /// or PI a hair from a node is made.
 pub const SPLIT_ROOM: f64 = 5.0;
+/// How far from a junction a drawn end slides to, m: a little past the limit, so the chainage the split projects back
+/// to is not a hair short.
+pub(crate) const CUT_ROOM: f64 = SPLIT_ROOM + 0.1;
 
 /// Which track state a route search or throat walk sees: whether unbuilt track and blueprint platforms
 /// are last choice (`built_only`), and whether unbuilt stations count as there (`planned_stations`).

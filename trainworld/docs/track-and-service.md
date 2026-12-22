@@ -26,10 +26,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   first curve starts at the node (it never runs on top of the main line); with no corner between the
   ends, each aims at the other end's lead-in, so an end almost in line with the other still leaves along its
   heading (T-4152). A split needs 5 m of
-  track each side (`SPLIT_ROOM`), so a route end on track within 5 m of a piece's end goes where
-  a click could put it (T-3690, `split_room`): on a plain joint (it becomes the junction), on a
-  bare end the route carries on past, else 5 m in from the node (a junction, a station's node, a
-  bare end the route heads back from).
+  track each side (`SPLIT_ROOM`), so a route end on track within 5 m of a junction, planned or built, or of a piece's
+  end goes where a click could put it (T-3690, `split_room`): on a plain joint (it becomes the junction), on a
+  bare end the route carries on past, else about 5 m along from the node on the clicked side (`Network::cut_spot`;
+  further where the cut would snap back to a curve's end), or on the junction itself where the track to the next one
+  has no such spot.
 - **Drawing through points** (T-418, T-422; the only way to draw, Anita 2026-10-15): click
   where the track starts (open ground, a track end, a node, or track: a new junction, built flat),
   then where it goes, at the level selected. The second click places the segment at once and later
@@ -630,8 +631,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   clicks, each end where it was clicked, whatever the length; refused where an end or the stretch between (before or
   after split-point snapping) overlaps the target track's own platform or any crossed intermediate track's platform (+5 m
   clearance, `PLAT_TURNOUT_CLEAR`, `CrossoverOnPlatform` — including when an end snaps to the station node or lands
-  within 1 m of a non-platformed track's piece anchor), is on a ramp or within 5 m of the piece's end
-  (`SplitPoint`), or is tighter than the track kind's minimum curve radius (`NoRoomForCrossover`); spread S-zones carry
+  within 1 m of a non-platformed track's piece anchor), is on a ramp or on a stretch between junctions too short to be
+  5 m from both (`SplitPoint`; elsewhere an end near a junction moves along as a branch's does), or is tighter than the track kind's minimum curve radius (`NoRoomForCrossover`); spread S-zones carry
   no blanket ban (`T-5173`). Its speed is its S's, the highest it allows up to its kind's cap: two equal curves from the
   one track to the other, `d` apart as drawn (`Rail`: eases and spreads), `s_cap` over its length L,
   radius (L^2 + d^2) / 4d (160 km/h from about 170 m), which a piece's limit never raises. The ghost draws that S (the preview's vertices are its two curves) and its curves'

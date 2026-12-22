@@ -206,10 +206,6 @@ impl TrackApi {
             if at < SPLIT_ROOM - 1e-6 || at > len - SPLIT_ROOM + 1e-6 {
                 return Err(Issue::SplitPoint { edge });
             }
-            let at_q = crate::track::lateral::q64(at);
-            if net.edge_recs[edge as usize].blueprint_nodes().iter().any(|b| b.s != at_q && (b.chainage() - at).abs() < SPLIT_ROOM) {
-                return Err(Issue::SplitPoint { edge });
-            }
             Ok((at, nd))
         };
         let mut end_at: [f64; 2] = [0.0; 2];

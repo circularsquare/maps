@@ -83,7 +83,8 @@ fn blueprint_node_ops(e: u32, mut host: EdgeData, s: f64, node: u32, nd: NodeDat
 #[wasm_bindgen]
 impl TrackApi {
     /// Cut piece `e` at chainage `s` (snapped to `at` with `nd` from `split_plan_at`) for blueprint track:
-    /// reuses an exact blueprint node hit, refuses within `SPLIT_ROOM` of another blueprint node,
+    /// reuses an exact blueprint node hit, refuses within `SPLIT_ROOM` of another blueprint node (a drawn end has been
+    /// moved clear by `Network::cut_spot`, so this is left for a stroke's own two ends),
     /// adds a blueprint node on a built host under `MAX_BLUEPRINT_NODES`, else falls back to `Op::Split`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn cut_at(
@@ -1274,7 +1275,8 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             if selected.as_ref().is_some_and(|bp| joins_only_loose_tracks(net, bp)) {
                 return Ok((end, None, pick));
             }
-            let loose = pick.filter(|_| p.n > 1 && selected.is_none() && !station(j)).and_then(|pk| {
+            // (a planned junction's host runs on through it, so none of its tracks is loose there)
+            let loose = pick.filter(|pk| p.n > 1 && selected.is_none() && !station(j) && net.host_at(j, pk.piece).is_none()).and_then(|pk| {
                 let &c = p.ends().iter().find(|&&c| c >> 1 == pk.piece)?;
                 let slot = net.edge_recs[pk.piece as usize].slot_of(pk.key)?;
                 (!net.has_track_partner(pk.piece, (c & 1) as usize, slot as usize)).then_some(c)
@@ -1494,9 +1496,8 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             Ok((End::Edge { e: e2, x, y }, Some(ref_pt), moved))
         }
         Ok(Loc::Node(m)) => {
-            for &c in net.node_ports[m as usize].ends() {
-                let (me, mw) = (c >> 1, c & 1);
-                let ms = if mw == 0 { 0.0 } else { net.edge_len[me as usize] };
+            for &c in net.ports_at(m).ends() {
+                let (me, ms) = (c >> 1, net.port_s(m, c));
                 if let Some((node, ..)) = hit_on_edge(me, ms, Some(owner), branch_slots(me, ms, moved)) {
                     return Err(Issue::TrackPlatformBlock { node });
                 }
@@ -1507,11 +1508,9 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
     }
 }
 
-/// T-3690: a route end on track within a split's `SPLIT_ROOM` of the piece's end, where a click can
-/// put it: on a plain joint (it becomes the junction, as a click on the joint makes), on a bare end
-/// when the route carries on past it, else the split slid in to `SPLIT_ROOM` (a junction, a
-/// station's node, a hairpin, a bare end the route heads back from). A piece too short for that is
-/// left to refuse. Any other end is unchanged.
+/// T-3690: a route end on track, where a click can put it: within `SPLIT_ROOM` of the piece's end, on a plain joint
+/// (it becomes the junction, as a click on the joint makes) or on a bare end when the route carries on past it; else
+/// `Network::cut_spot`. Any other end is unchanged.
 pub(super) fn split_room(net: &Network, end: End, toward: (f64, f64)) -> End {
     let End::Edge { e, x, y } = end else { return end };
     if !net.edge_ok(e) {
@@ -1519,14 +1518,12 @@ pub(super) fn split_room(net: &Network, end: End, toward: (f64, f64)) -> End {
     }
     let (s, _) = net.project(e, x, y);
     let len = net.edge_len[e as usize];
-    if (SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s) {
-        return end;
-    }
     let which = if s < len / 2.0 { 0 } else { 1 };
     let n = net.end_node(e, which);
     let i = n as usize;
     let p = &net.ports_at(n);
-    if net.platform_len(i as u32) == 0 && net.edge_a[e as usize] != net.edge_b[e as usize] {
+    let at_end = !(SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s);
+    if at_end && net.platform_len(i as u32) == 0 && net.edge_a[e as usize] != net.edge_b[e as usize] {
         if p.n == 2 && p.side[0] != p.side[1] {
             return End::Node(n);
         }
@@ -1540,13 +1537,14 @@ pub(super) fn split_room(net: &Network, end: End, toward: (f64, f64)) -> End {
             }
         }
     }
-    // a little past the limit, so the chainage the split projects back to is not a hair short
-    let room = SPLIT_ROOM + 0.1;
-    if len < 2.0 * room {
-        return end;
+    match net.cut_spot(e, s) {
+        Ok(at) if at == s => end,
+        Ok(at) => {
+            let (x, y, _) = geom::pos_at(net.edge_pieces(e), at);
+            End::Edge { e, x, y }
+        }
+        Err(n) => End::Node(n),
     }
-    let (x, y, _) = geom::pos_at(net.edge_pieces(e), if which == 0 { room } else { len - room });
-    End::Edge { e, x, y }
 }
 
 pub(super) fn bare_end(net: &Network, n: u32) -> bool {
@@ -1554,8 +1552,8 @@ pub(super) fn bare_end(net: &Network, n: u32) -> bool {
 }
 
 /// T-3713: a bare track end the route reaches from the track's own side (it would turn back on itself
-/// there) becomes a spot `SPLIT_ROOM` + 0.1 m in along that track, a branch as one clicked there. A piece
-/// under twice that is left as it is.
+/// there) becomes the first spot in along that track a cut can go (`Network::cut_spot`), a branch as one clicked there.
+/// An end with none before the next junction, or on a ramp, is left as it is.
 pub(super) fn back_on_bare(net: &Network, end: End, toward: (f64, f64)) -> End {
     let End::Node(n) = end else { return end };
     if !bare_end(net, n) {
@@ -1572,18 +1570,21 @@ fn back_on_piece(net: &Network, end: End, n: u32, c: u32, toward: (f64, f64)) ->
         return end;
     }
     let len = net.edge_len[e as usize];
-    let room = SPLIT_ROOM + 0.1;
-    if len < 2.0 * room {
-        return end;
-    }
     let pcs = net.edge_pieces(e);
     let inner = geom::pos_at(pcs, if which == 0 { len.min(1.0) } else { (len - 1.0).max(0.0) });
     let (nx, ny) = (net.node_x[i], net.node_y[i]);
     if (inner.0 - nx) * (toward.0 - nx) + (inner.1 - ny) * (toward.1 - ny) <= 0.0 {
         return end;
     }
-    let (x, y, _) = geom::pos_at(pcs, if which == 0 { room } else { len - room });
-    End::Edge { e, x, y }
+    let s = net.port_s(n, c);
+    match net.cut_spot(e, s) {
+        // (`s` itself: the end is on a ramp, and an end put on the piece there resolves to this node again)
+        Ok(at) if at != s => {
+            let (x, y, _) = geom::pos_at(pcs, at);
+            End::Edge { e, x, y }
+        }
+        _ => end,
+    }
 }
 
 /// T-3712: a route end on a ramp would split it, and a node has one level: the refusal names the ramp
