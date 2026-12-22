@@ -105,6 +105,8 @@ Throwaway counters and cycle timers in `search.rs`, free flow, on bel-all and ny
 - If `ban` or the queue is the largest part, say so. That is a different fix.
 
 ### Run 1b: count for halves, nothing lands
+**Ruled out, don't count it:** dropping half the destinations and doubling the trips to the rest. The final figures average all the rounds, so dropped stops show too few riders and kept ones too many, worst on small bus lines (told Anita 12-22, 08:32).
+
 Also run this if run 2 lands short of 54%. In scratch, the half not searched reuses its last pass's costs and routes, cities only. Run bel-all and nyc-10 three ways in one session: master, halves, and master with `--rounds 2`.
 
 **It stops if any of these holds:**
