@@ -529,11 +529,11 @@ void main() {
   if (late) v_inner = vec4(0.5 * cwe, 0.5 * (u_full_px + ${FULL_WIDTH_SHARE} * cwe), 0.5 * u_full_out, fs);
   else if (shared && !casing && !full && lm == 0) v_aa = 0.5 * cwe;
   vec2 axis0 = acrossAt(a_across.x, dir, nrm), axis1 = acrossAt(a_across.y, dir, nrm);
-  // The shift is carried over the cap as the widths are, but no further sideways than a quarter of the stroke's width: at
-  // the widths' rate, a shift within a segment a pixel long would throw a wide line's cap hundreds of pixels off its track
-  vec2 offset0 = axis0 * e0.shift, turn = axis1 * e1.shift - offset0;
-  float shiftAt = along + ext / max(denom, len + dot(turn, turn) / max(len, 1e-3));
-  vec2 off = nrm * side * we * 0.5 + dir * ext + offset0 + turn * shiftAt;
+  // The shift is carried over the cap as the widths are, but no further sideways than the cap is long: at the widths' rate,
+  // a shift within a segment a pixel long would throw a wide line's cap hundreds of pixels off its track
+  vec2 offset0 = axis0 * e0.shift, offset1 = axis1 * e1.shift;
+  float shiftAt = along + ext / max(denom, distance(offset0, offset1));
+  vec2 off = nrm * side * we * 0.5 + dir * ext + mix(offset0, offset1, shiftAt);
   c.xy += off / half_vp * c.w;
   gl_Position = c;
   v_cap = vec4(ua, len - ua, side * we * 0.5, we * 0.5);

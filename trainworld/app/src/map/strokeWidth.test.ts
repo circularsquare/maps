@@ -977,18 +977,19 @@ const extrapFn = new Function("along", "len", "q0", "q1", "abs", "max", "mix", `
 const shiftLine = /\n  float shiftAt = (along \+ [^;]+);/.exec(STROKE_VS)?.[1], denomLine = /\n  float denom = ([^;]+);/.exec(STROKE_VS)?.[1];
 assert(shiftLine && denomLine, "STROKE_VS missing the shift's carry over the caps");
 /** how far along its change from end a to end b a stroke's sideways shift is at a cap's outer edge, `turn` px of change */
-const shiftAt = new Function("along", "ext", "len", "turn", "q0", "q1", "abs", "max", "dot", `const denom = ${denomLine}; return ${shiftLine};`)
-  .bind(null) as (along: number, ext: number, len: number, turn: number, q0: number, q1: number, abs: typeof Math.abs, max: typeof Math.max, dot: (a: number, b: number) => number) => number;
-const shiftOf = (along: number, len: number, turn: number, q0: number, q1: number) => shiftAt(along, extrapFn(along, len, q0, q1, Math.abs, Math.max, mix).ext, len, turn, q0, q1, Math.abs, Math.max, (a, b) => a * b);
-// T-7133: a shift within a tiny segment never throws a cap off its track, and a gentle one still meets the next segment
+const shiftAt = new Function("along", "ext", "len", "offset0", "offset1", "q0", "q1", "abs", "max", "distance", `const denom = ${denomLine}; return ${shiftLine};`) as
+  (along: number, ext: number, len: number, offset0: number, offset1: number, q0: number, q1: number, abs: typeof Math.abs, max: typeof Math.max, distance: (a: number, b: number) => number) => number;
+const shiftOf = (along: number, len: number, turn: number, q0: number, q1: number) => shiftAt(along, extrapFn(along, len, q0, q1, Math.abs, Math.max, mix).ext, len, 0, turn, q0, q1, Math.abs, Math.max, (a, b) => Math.abs(a - b));
+// T-7133: a shift within a tiny segment never throws a cap off its track, and one up to 45 degrees meets the next segment
 for (const q of [2, 10, 30, 45]) for (const turn of [0, 0.5, -3, 20, 60]) {
   for (const len of [0, 0.01, 0.5, 1, 4, 40, 200]) for (const along of [0, 1]) {
     const past = Math.abs((shiftOf(along, len, turn, q, q) - along) * turn);
-    assert(past <= q / 4 + 1e-9, `cap ${past} px sideways past its end: len=${len} shift change=${turn} width=${q}`);
+    assert(past <= q / 2 + 1e-9, `cap ${past} px sideways past its end: len=${len} shift change=${turn} width=${q}`);
   }
-  const len = 10 * Math.abs(turn) + 1, v0 = shiftOf(0, len, turn, q, q), v1 = shiftOf(1, len, turn, q, q);
-  const step = Math.abs(mix(v0, v1, (q / 2) / (len + q)) * turn);
-  assert(step < 0.01 * q, `a gentle shift steps ${step} px at its joint: shift change=${turn} width=${q}`);
+  for (const len of [Math.max(1, Math.abs(turn)), 10 * Math.abs(turn) + 1]) {
+    const at = mix(shiftOf(0, len, turn, q, q), shiftOf(1, len, turn, q, q), (q / 2) / (len + q));
+    assert(near(at, 0), `a shift steps ${at * turn} px at its joint: len=${len} shift change=${turn} width=${q}`);
+  }
 }
 let taperCases = 0;
 for (const kind of kinds) for (const zoom of [14, 15, 16, 17, 18]) {
