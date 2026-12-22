@@ -188,9 +188,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Discord bug reports (triage 12-09): the trip tool snaps to cells that have no trips. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Clicking with the trip tool picks a cell that has trips
 - T-5906 [P3] {L:small-fixes} Trip panel says No route while it shows one
-  - Context: Between places no road joins, every trip transit doesn't win is called No route, even with a route drawn above it that is too slow or dear. Waits for Anita on the word: Not traveling when a route is shown.
+  - Context: Her 12-22: always show the best transit route with its time, even when nobody takes it, between cities too; people who don't go are Not traveling. New wording in the plan waits for her review.
   - Goal: The trip panel never says No route beside a route it draws
-  - Other: Cause, choices and drafts: notes/T-5906.md. Then a label change in the trip panel
+  - Other: Cause, choices and drafts: notes/T-5906.md. Then a label change in the trip panel Plan: notes/T-5906-plan.md (checked, pass with fixes)
 - T-6089 [P3] {L:small-fixes} Save panel drops two tooltips and says Save and Open
   - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
   - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
@@ -507,7 +507,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7427 [P1] {L:track-drawing} {goal:L3} Redraw 3b, line sizes and pictures of the five places
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
-  - Other: Plan: notes/T-7427-plan.md, checked. Whole design: notes/T-7302-build-plan.md.
+  - Other: Plan: notes/T-7427-plan.md, checked. Whole design: notes/T-7302-build-plan.md. Tree t7427: done and reviewed (pass), only needs landing
 - T-7433 [P1] {L:track-drawing} {after:T-7461} {goal:L3} Redraw 4b, Traffic view draws from its places
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
@@ -520,7 +520,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
   - Other: notes/T-7375.md, add_run in places/bundle.rs
-- T-7453 [P2] {L:track-drawing} {goal:L3} Warsaw's new drawing has no gaps in a line (taking, 2026-12-22, agent t7453)
+- T-7453 [P2] {L:track-drawing} {goal:L3} Warsaw's new drawing has no gaps in a line
   - Context: Anita's Warsaw save of day 382 opened with ?places=1 shows the red banner 'I5 drawn gap, found later: 22 places, worst line 3 S1 drawn 27.09 px apart (banded, z18.5)'. Never with today's drawing. Cause not looked into.
   - Goal: That save opens with no drawn gap banner in the new drawing
 - T-7461 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Redraw 4b1, Traffic's places hold each line's width
@@ -680,10 +680,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
-- T-7438 [P2] {L:track-rework} One length for trains reversing past a switch (taking, 2026-12-22, agent t7438)
+- T-7438 [P2] {L:track-rework} One length for trains reversing past a switch
   - Context: The router sizes a train reversing past a switch by the outward trip's stops; the last check, service and drawing use the whole line's. When the shortest platform is at a stop only the return makes, a good route can be refused. By reading, in review of T-7435.
   - Goal: Router, check, service and drawing read one stored length per line
-  - Other: Five call sites of shunt_m: artifacts/trainworld/review/t7435-T-7435-code-written-20261222071355717492-neon.md answer 4. Failing test first.
+  - Other: Five call sites of shunt_m: artifacts/trainworld/review/t7435-T-7435-code-written-20261222071355717492-neon.md answer 4. Failing test first. Tree t7438, paused 12-22 with code written: review, full Rust tests, changelog item, gates, held saves, New York figures
 - T-7445 [P3] {L:track-rework} A few loaded lines keep routes twice as long
   - Context: Three lines in 2 of 40 held 0.4 saves run up to twice as long as they need to after the first load, for example Polska L24 at 6,260 s against 3,257. One more repair after the joins are converted would find the shorter routes, but the order tried made 12 other lines slower.
   - Goal: Those three lines load on their quick route and no held line gets slower
@@ -703,7 +703,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
   - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
   - Goal: A line that stops while any save loads is named on the card
-  - Other: notes/T-7429.md. Needs a plan
+  - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -731,10 +731,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: yes. On full track a line can run less often than the headway typed in. The panel shows only the typed headway, in red. Lines set by train count already show the real one.
   - Goal: On full track, the panel shows both the headway you set and the one trains run at
   - Other: notes/T-7203-plan.md, Timetable panel. Wording goes to her
-- T-7473 [P2] {L:timetables} Shared track timetable misses a line, and overflows on phones (taking, 2026-12-22, agent t7473)
+- T-7473 [P2] {L:timetables} Shared track timetable misses a line, and overflows on phones
   - Context: From T-7468's check t3346. With two running lines sharing track, the group timetable drew 55 trains of one line and none of the other, though both run. On a phone the row of timetable buttons is 247 px wider than the panel, so it scrolls sideways.
   - Goal: Both lines' trains show in the group timetable, the phone panel fits, and t3346 passes
-  - Other: notes/T-7468.md, t3346. Find the missing line's cause first
+  - Other: notes/T-7468.md, t3346. Find the missing line's cause first Tree t7473, paused 12-22: phone fix done; the missing line is the check's setup (trains refused at a shared end). Next: fewer trains on both lines, one run, gates
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
@@ -795,6 +795,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7468 found checks t1965, t2018, t2682, t2794-mobile-memory, t2802 and t3264 build test lines from the nearest track point where the game expects a station number, so the line may never be made and the check tests nothing.
   - Goal: Each of the six builds its line through the shared helper and passes, or is deleted
   - Other: notes/T-7468.md. Pattern: buildLine in checks/lib.mjs. Helium
+- T-7475 [P3] {L:code-health} Publish verification reads the whole page
+  - Context: deploy.py --verify --page reads only the page's first 2,000 bytes. The game's script tag is at byte 1,990 of 0.5.0.6's page, so the step failed though the page was right (12-22). Use fetch_all there.
+  - Goal: Verifying a good beta page passes
+  - Other: tools/deploy.py, the entry script check. Trivial, 10 min
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it

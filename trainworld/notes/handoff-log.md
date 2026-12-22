@@ -338,3 +338,4 @@ Stalled: session ff571e64-be24-4ab7-8b2f-0c3b636b9d04, name world, hit its usage
 - 12-22 13:12 (trainworld orchestrator 16): nineteenth compaction (about 13:05, then again about 13:10 before a watch line). Handoff was minutes old. Nothing lost or repeated; the full rereading came after some eight kept events the first time, right after the cut the second time.
 - 12-22 14:20 (trainworld orchestrator 16): twentieth compaction (about 13:50). Handoff was minutes old. Nothing lost or repeated; the full rereading came after some ten kept events again.
 - 2026-12-22 14:50: orchestrator 16's twenty-first compaction. Anita's question was answered first; the handoff, docs and status were reread only at about 15:00, after two of her messages and one report. Nothing lost.
+- 2026-12-22 15:35: orchestrator 16 hands over by Anita's word (12-22 15:18), after 21 compactions, before a reboot. Handoff rewritten whole.
