@@ -508,7 +508,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
   - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7427 [P1] {L:track-drawing} {after:T-7437} {goal:L3} Redraw 3b, line sizes and pictures of the five places
+- T-7427 [P1] {L:track-drawing} {after:T-7437} {goal:L3} Redraw 3b, line sizes and pictures of the five places (taking, 2026-12-22, agent t7427)
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
   - Other: Plan: notes/T-7427-plan.md, checked. Whole design: notes/T-7302-build-plan.md.
@@ -535,10 +535,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First half of T-7433's plan of 12-22. A line's place eases past a station but its width jumps there, so wide lines cover each other by up to 30 px. Storing the width beside the place moves both together. First a count with real riders, against the ribbons players have now.
   - Goal: Lines in Traffic no longer cover each other where their widths change
   - Other: notes/T-7433-plan.md, landing 1. About 85 min, Opus
-- T-7467 [P3] {L:track-drawing} {after:T-7302} {goal:L3} Three lines swapping sides don't make a short cross
-  - Context: Left from T-7437: when three lines' sides go in a circle, the drawing can still cross two of them and back. New York has 42 at zoom 16.5, for example yellow and brown at Mott Haven. Only worth it if Anita still sees them once the new drawing is on.
-  - Goal: New York shows no short cross where tracks go up to 5.5 m over
-  - Other: notes/T-7437.md, circles of three. Needs a design first
+- T-7467 [P3] {L:track-drawing} {after:T-7302} {goal:L3} The short crosses still left in the new drawing
+  - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
+  - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
+  - Other: notes/T-7437.md. Needs a design first
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -775,7 +775,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7464 [P2] {L:code-health} Profit figures count port upkeep (taking, 2026-12-22, agent t7464)
+- T-7464 [P2] {L:code-health} Profit figures count port upkeep
   - Context: Code health 12-22, findings 1, 2, 4 and 10. The edit note's profit and the profit sent to the leaderboard leave out port upkeep, so they are too high. A pasted clip that can't be read gets the wrong message. Six edit messages nothing sends, and a few small copies, go.
   - Goal: Profit shown and sent matches what the game charges, and a bad clip says so
   - Other: Plan: notes/T-7464-plan.md. About 80 min, Opus
