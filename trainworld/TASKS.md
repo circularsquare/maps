@@ -655,7 +655,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7337 [P2] {L:track-rework} {goal:T2} Drawing a crossover leaves a running line alone (taking, 2026-12-21, agent t7404)
+- T-7337 [P2] {L:track-rework} {goal:T2} Drawing a crossover leaves a running line alone
   - Context: Found while planning T-7334, by reading only: a blueprint crossover (or added track) that saves a running line a second or more moves the line onto it as it is drawn, so the line stops until Construct. T-7227's plan noted it too. About 60 min, needs a short plan.
   - Goal: A running line keeps running when a crossover is drawn on its track, and takes it once it is constructed
   - Other: notes/T-7334-plan.md section 10
@@ -681,15 +681,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-21: yes, 'tho feel like it should add track by the station too but not confident on that / doesnt matter much'. Today a box select with double track and a station in it shows no +, as T-7157 built it. The plan settles whether the station gets a track too, leaning yes.
   - Goal: Box selecting double track with a station in it shows the +, and it adds a track along the whole stretch
   - Other: notes/T-7157-plan.md, notes/T-7354-plan.md
-- T-7401 [P2] {L:track-rework} A single drawn off a double serves both ways (taking, 2026-12-21, agent t7401)
-  - Context: Player HWTra, Discord 12-21: a two-way single drawn off a double joins only the nearer track, with no crossover, so trains run the wrong way on one track (2 stops) or have no route (3 stops). Doubling past a single's end joins both. The game lays a crossover at the junction when a line needs one (D1, no rule change).
-  - Goal: A line on a two-way single that joins a double runs both ways without the player working out a crossover
-  - Other: Diagnosis: notes/discord-2026-12-21.md B.1, B.2; design: last section of notes/T-7400-plan.md, needs its own plan
 - T-7405 [P3] {L:track-rework} Making a double single asks about blueprint branches
   - Context: Found by T-7389 (12-21): with a one-way blueprint branch joined in the middle of a built double, Make single turns the whole piece single and ignores the branch. If the piece were really split there, the half the branch joins would be refused. single_refusal reads only the end nodes. A drawn crossover probably does the same (not tried).
   - Goal: Making a double single treats a blueprint branch or crossover in its middle as it treats a built one
   - Other: notes/T-7389.md 'Still untrue'
-- T-7406 [P3] {L:track-rework} {after:T-7401} A running line gets the junction crossover when quicker
+- T-7406 [P3] {L:track-rework} A running line gets the junction crossover when quicker
   - Context: Split from T-7401 by its plan (12-21): a two-stop line on a single off a double already runs by going the wrong way on one track. T-7401 gives the crossover only to lines with no route. This offers it to running lines too when it saves over 20 s, as D1 says. About 40 min, Opus.
   - Goal: A running line through such a junction gets the crossover when that saves over 20 seconds
   - Other: Plan: last section of notes/T-7401-plan.md

@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c972",
+      "text": "A line from a single onto a double gets a crossover where they join, so it can run both ways.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7401",
+      "by": "agent",
+      "at": "2026-12-22T04:36:50Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c971",
       "text": "0.4 saves: tracks no longer pinch together in the middle of stations where single track meets single or double track",
       "edited": null,
