@@ -184,22 +184,25 @@ try {
   check(await S(({ tw }) => tw.selection.value?.kind === 'line'), 'and leaves the line selected');
 
   // 6. a group of two lines sharing track: its chart from the group view. The real save's lines each
-  // have their own track, so a line of five stations on Staten Island and a short one over its first three.
+  // have their own track, so a line of five stations at Parsippany and a short one over its first three: none of the
+  // save's track is near, since a flat crossing with a busy line can refuse the trains. Few trains, as both turn at
+  // the shared west end.
   if (!pick.pair) {
-    const dLng = 2 / (111.32 * Math.cos((40.58 * Math.PI) / 180));
-    const r = await buildLine(page, [0, 1, 2, 3, 4].map((k) => [-74.17 + k * dLng, 40.58]), { name: 'Long', colour: '#2a6fdb', trains: [8, 6, 4], wait: { route: 300, station: 150, settle: 600 } });
+    const lat = 40.86, dLng = 2 / (111.32 * Math.cos((lat * Math.PI) / 180));
+    const r = await buildLine(page, [0, 1, 2, 3, 4].map((k) => [-74.4 + k * dLng, lat]), { name: 'Long', colour: '#2a6fdb', trains: [4, 3, 2], wait: { route: 300, station: 150, settle: 600 } });
+    check(r?.ok === true, `Long is built and takes its trains ${JSON.stringify(r?.issues ?? null)}`);
     const pair = await S(async ({ tw }, num) => {
       const w = tw.world.value, a = w.save.lines.find((l) => l.num === num);
       const nodes = a.stops.slice(0, 3).map((id) => w.save.stations.find((s) => s.id === id)?.num ?? Number(id));
       const r2 = await tw.client.edit({ op: 'addLine', stops: nodes, name: 'Short', colour: '#e07a1f' });
       if (!r2.ok) throw Error(JSON.stringify(r2.issues));
       await tw.client.edit({ op: 'constructAll' });
-      await tw.client.edit({ op: 'setTrainCount', line: r2.line, trains: [6, 4, 2] });
+      const counted = await tw.client.edit({ op: 'setTrainCount', line: r2.line, trains: [3, 2, 1] });
       await new Promise((d) => setTimeout(d, 2500));
       const b = tw.world.value.save.lines.find((l) => l.num === r2?.line);
-      return b ? { a: a.id, b: b.id, len: 0 } : null;
+      return b ? { a: a.id, b: b.id, len: 0, counted: { ok: counted.ok, issues: counted.issues } } : null;
     }, r?.line ?? -1);
-    console.log('built pair', JSON.stringify(r?.ok), JSON.stringify(pair));
+    check(pair?.counted.ok === true, `Short takes its trains ${JSON.stringify(pair?.counted.issues ?? null)}`);
     pick.pair = pair;
   }
   if (pick.pair) {
@@ -242,6 +245,8 @@ try {
   await page.waitForTimeout(800);
   const phone = await page.$eval('dialog.sched-panel', (d) => ({ w: d.getBoundingClientRect().width, scroll: d.querySelector('.saves-inner').scrollWidth - d.querySelector('.saves-inner').clientWidth }));
   check(phone.w <= 420 && phone.scroll <= 1, `on a phone the panel fits the width (${Math.round(phone.w)} px, ${phone.scroll} px sideways)`);
+  await page.$eval('dialog.sched-panel .sp-tabs', (e) => e.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
   await page.screenshot({ path: join(OUT, 't3346-s1-phone-light.png') });
 } finally {
   await chrome.close();

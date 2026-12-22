@@ -385,6 +385,8 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 .sp-exact-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sp-exact-fleet { font-size: 12px; }
 .sp-right, .sp-group { flex: 1; min-width: 0; }
+/* two long terminal names are wider than a phone on their own, so a switch's buttons wrap too */
+.sp-tabs, .sp-tabs .group { flex-wrap: wrap; }
 .sp-tabs { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
 /* T-3819: the other lines toggle right after the direction switch, its height */
 .sp-tabs .btn.icon.mini.sp-others { width: 28px; min-width: 28px; height: 28px; color: var(--muted); }
