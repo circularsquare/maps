@@ -25,9 +25,9 @@ import { computed } from "@preact/signals";
 import { demandView, lineFiguresIn, lineLoadsFor, type DemandView } from "./demand";
 import { faresOf, lineFareMul, type Fares } from "./fareCurve";
 import { lineFares } from "./fareInEffect";
-import { trainKind } from "./format";
-import { boatOf, boatRunKm } from "./boats";
-import { busRunKm, busSizeOf } from "./buses";
+import { boatOf } from "./boats";
+import { busSizeOf } from "./buses";
+import { runPerKm } from "./runningCost";
 import { baseTrips, busUpkeepDay, lineGeo, moneyState, moneyTerms, moneyWorld, scalesOf, type MoneyTerms } from "./money";
 import { trainsADay } from "./periods";
 import { edgeUpkeep, lineRunFactor, nodeUpkeepOf } from "./regionMoney";
@@ -135,7 +135,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       if (s0?.length !== n) continue;
       const wt = weight.get(l.id) ?? 0;
       figs = Array.from({ length: n - 1 }, (_, j) => ({ fares: 0, running: 0, upkeep: 0, km: Math.abs(s0[j + 1] - s0[j]) / 1000, bare: !(wt > 0), noFigures: !dm }));
-      const running = (st.bus.ferry ? boatRunKm(m, boatOf(st.bus)) : busRunKm(m, busSizeOf(st.bus))) * E * wt * st.lapKm * lineRunFactor(l.num);
+      const running = runPerKm(m, st, st.cars) * E * wt * st.lapKm * lineRunFactor(l.num);
       const upkeep = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepDay(t, st.bus) * E : 0;
       busFigs.set(l.id, { figs, running, upkeep });
     } else {
@@ -147,9 +147,8 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       if (back) placedBack.set(l.id, back);
       if (!dm) dark.add(l.id);
       // running trains by length between its stops
-      const k = trainKind(m, st.fast, st.tram);
       // T-2669: at its countries' prices
-      const runDay = (k.runCostTrainKm + st.cars * k.runCostCarKm) * E * (weight.get(l.id) ?? 0) * st.lapKm * lineRunFactor(l.num);
+      const runDay = runPerKm(m, st, st.cars) * E * (weight.get(l.id) ?? 0) * st.lapKm * lineRunFactor(l.num);
       spread((back ? pieces.concat(back) : pieces).flat(), (s, sh) => (s.m.running += runDay * sh));
     }
     // fares, as `incomeFor` charges them, by stretch

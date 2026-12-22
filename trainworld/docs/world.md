@@ -198,7 +198,7 @@ player is looking.
   demand follows from the rest: each line's service periods (`Lattice::shift`: its departures laid
   out on its local hours), its boarding account (times of day, the busiest hours, the riders' kind
   of day, "today" from its local midnight), and money (each local time's lines settle by their own
-  period and day: fares from their own income per period, running costs at their own demand level).
+  period and day: fares from their own income per period, running costs from the trains each line runs).
 - **A line runs on the local time of its first stop's region.** A line from New York to Toronto is
   on one offset either way; a London to Paris line would be on London's. Simple, and a line's
   timetable has one clock, as a real one does.
@@ -273,7 +273,7 @@ player is looking.
   that kind's riders (`TrackApi` `set_line_holidays`: the clock worker sends each line's days whose
   kind is not the day number's, with their kind, from yesterday to 8 days ahead), and its fares,
   rides and points settle at that kind's rates: money groups split by local time and country.
-  Running costs do not depend on the kind of day. The demand views' Today follows the view
+  Each line's running costs follow the trains it runs that day in its own country (weekday or weekend ones). The demand views' Today follows the view
   centre's country, the line inspector its line's. Saturday, Sunday and a superholiday's days are
   worked out from the weekday's solve ([demand-timing.md](demand-timing.md)); the going-out and
   coming-back days need the market's one more column, the longer trips' lean. A superholiday's

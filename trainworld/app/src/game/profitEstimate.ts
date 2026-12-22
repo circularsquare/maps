@@ -15,9 +15,7 @@ import { lineCountry } from "./holidays";
 import { stationCity, type Income } from "./money";
 import { stopsById } from "./world";
 import { PERIODS } from "./periods";
-import { trainKind } from "./format";
-import { boatOf, boatRunKm } from "./boats";
-import { busRunKm, busSizeOf } from "./buses";
+import { runPerKm } from "./runningCost";
 import { lineRunFactor, lineShares, upkeepShares } from "./regionMoney";
 import type { LineInput, LineStats, WorldView } from "./types";
 import type { MoneyState } from "../workers/protocol";
@@ -55,8 +53,7 @@ export function dayProfit(inc: Income, m: MoneyState): number {
  * rounding drift as the clock runs, invalidating otherwise unchanged list rows. */
 export function lineRunningADay(l: LineInput, st: LineStats, m: MoneyState, service?: { tph: number[]; cars: number }): number {
   const tph = service?.tph ?? l.tphP, cars = service?.cars ?? st.cars;
-  const k = trainKind(m, st.fast, st.tram);
-  const perKm = st.bus?.ferry ? boatRunKm(m, boatOf(st.bus)) : st.bus ? busRunKm(m, busSizeOf(st.bus)) : k.runCostTrainKm + cars * k.runCostCarKm;
+  const perKm = runPerKm(m, st, cars);
   let run = 0;
   PERIODS.forEach((_, i) => { run += tph[i] * st.lapKm * perKm * m.economy * PERIOD_HOURS[i]; });
   return run * lineRunFactor(l.num); // T-2669

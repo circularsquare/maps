@@ -10,9 +10,9 @@ import { faresOf, START_FARE, type Fares } from "../game/fareCurve";
 import { startNodes } from "../game/fareDefault";
 import { FARE_BASELINE, FARE_E, incomeScale, runFactorOf, START } from "../game/income";
 import { DAY_KINDS, dayKindOf } from "../game/days";
-import { kindOfIn, rowOfDay, rowOfIn, type DayRow, type HolidayData } from "../game/holidayCalendar";
+import { kindOfIn, rowOfDay, rowOfIn, type HolidayData } from "../game/holidayCalendar";
 import { shiftAt } from "../game/localTime";
-import { between, lagged, table, type KindOf, type PerHour } from "../game/moneyTiming";
+import { between, lagged, table, type KindOf } from "../game/moneyTiming";
 import { type PackedOutlines } from "../map/coarseOutlines";
 import { NEW_LINE_CARS, START_CLOCK, type GameMode, type NewGameSpec, type NewHeadways, type GuideSave, type Achieved, type SaveLineage } from "./saveFile";
 import type { ClockDelivery, FromClock, ToClock } from "./protocol";
@@ -115,16 +115,10 @@ function syncRows(): boolean {
 }
 /** A line's kind of each local day, weekdays or weekends (game/holidayCalendar.ts `rowOfIn`). */
 export const rowOfLine = (id: number) => rowOfIn(holidayData, lineCountries.get(id));
-// T-835: trains run from half a run before their period to half a run into it; `tail`, the cost a
-// day a period adds by running to its own end before no service (`runTail`), spread over it.
-// T-3521: `run` per hour by period and kind of day (T-3542: weekdays' five periods, then weekends';
-// `TrackApi.running_cost_period`), each day's kind by `rowOf` (the week's unless given).
 export const NP = PERIODS.length;
-export const costHour = (run: number[], tl: number, tail: number[][] | undefined, rowOf: (day: number) => DayRow = rowOfDay) => lagged(((r, p) =>
-  run[r * NP + p] + (tail?.[r]?.[p] ?? 0) / (PERIODS[p].to - PERIODS[p].from)) as PerHour, null, tl, cs.moneyLag, cs.moneyLag / 2, rowOf);
 /** T-835 (service.rs `period_points`): a period followed by no service runs to its own end, not
  * half a run before it, so its line runs that much longer a day at its level; `run` per hour by
- * period and kind of day as `costHour`'s, `tph` trains an hour likewise, from `lines_info` entry `i`.
+ * period and kind of day as `HourlyCost.run`, `tph` trains an hour likewise, from `lines_info` entry `i`.
  * Per kind of day and period, US$M a day (the period after the day's last taken on the same kind). */
 export function runTail(li: ArrayLike<number>, i: number, run: number[], tph: number[]): number[][] {
   const lead = Math.min(7200, Math.max(0, (li[i + LINE_COL.roundTrip + 1] - li[i + LINE_COL.turnEnds] * li[i + LINE_COL.turn]) / 4));

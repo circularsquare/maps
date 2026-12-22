@@ -2738,8 +2738,10 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   out again on the loaded network at the rate the kept whole days show); edits' charges in them stay, on the clock's day. After a load the main thread sends the
   income, region shares and points again even when they match the last game's. **How much each
   game hour gets** (T-736, `app/src/game/moneyTiming.ts`): demand gives fares and rides per hour of
-  each period and kind of day, the timetable a running cost per hour of each level, the same every
-  day (`costParts` in the clock worker). An hour's rides
+  each period and kind of day, the timetable each line's running cost per hour of each period on
+  weekdays and on weekends, its country's holidays running the weekend's (`costHour` in
+  `app/src/game/runningCost.ts`). The running cost paid is the sum of the lines', and the line and
+  region histories keep the same figures. An hour's rides
   are the period's spread over its hours by the boarding account's arrival shape (6.6: tent, falling
   or valley, at the busiest-hour factor of that kind of day), counted when riders set out; its fares
   and points follow the same shape but land as the ride ends, spread over a trailing window as long
@@ -3081,7 +3083,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   a little and do not change the money (T-1069). A drawn crowd between two trains stops at 5,000 too.
 - **Local time** (T-309): a line's account runs on its own local time (`LineAccount::shift`): its
   hours, busiest hours, kind of day and "today" from its local midnight. The money settles each
-  local time's lines by their own period and day (`localGroups` in the clock worker).
+  line's running cost, and each local time's and country's fares, by their own period and day (`settle` in the clock worker).
 - **A day at a time**: worked out for a day of departures from 03:00, from empty platforms; a
   direction where anyone is still waiting when that day ends is run again from a day earlier, so
   the queue carries round. Departures are the drawn trips to the bit (`Service::run_deps`). While
