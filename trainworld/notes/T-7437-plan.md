@@ -3,6 +3,11 @@
 
 Paths are under `trainworld/sim/src/track/` unless whole. Start after T-7374 and T-7375 land, and re-read the names then.
 
+## Anita's answer and the orchestrator's calls, 12-22
+- **Answered yes** (a-2026-12-22-8, asked with goal Lines 3 quoted): "yes line can stay on its own side." So 5.5 m and 300 m at every zoom. It is lasting, recorded in DECISIONS.md; the goal's own words stay as they are.
+- **Landing order:** after T-7374 and T-7375, before T-7427.
+- **Pictures (the check's gap):** copy the scripts into the builder's own scratch folder, add zoom 18.5, Forest Hills and Mott Haven to that copy's `places.json`, and give the before and after runs their own output folders, so neither overwrites the other.
+
 ## Know first
 - **One question goes to Anita before the build, because it touches a goal.** Lines 3: "A line leaves its track only to run beside lines it would otherwise overlap. They run as one bundle, in one steady order, until it can't cover all their tracks."
   - A steady order means a line is drawn on the wrong side of its neighbour for a short stretch. From about zoom 16.8 in, two tracks 5.5 m apart have room for both lines, so there the first sentence gets slightly less true.
