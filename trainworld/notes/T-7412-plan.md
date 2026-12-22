@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-22 04:16 (orchestrator, to t7412):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t7412-T-7412-code-written-20261222041047520689-neon.md). Finish the tests, notes and changelog.
 
+**Call made mid-build, 12-22 04:16 (orchestrator, to t7412):** Review PASS (C:/Users/anita/projects/maps/artifacts/trainworld/review/t7412-T-7412-code-written-20261222041047520689-neon.md). Before the closing steps, one more try at test 1 with the shape the review names under question 3: a companion with identical schedules both ways, so its waits are equal each way. Exact daily with the same departure times both ways is best, since it is fixed and the two-train line has to shift. At most 2 runs on master's build_row and 1 on yours. If it shows the fault, keep the test and the changelog item. If not, leave test 1 out and reword item t7412-1 to the half that is proven: fixed how much earlier a train can be moved sometimes being wrong. Then rebase, the full suite, gates --change fix, and end with Fate: done and an archive outcome under 60 words. The New York --gaps comparison is mine.
+
 **Fix from its check (notes/T-7412-check.md):** the changelog area is `--area scheduling --fix`.
 
 I had no write tool, so no plan file was saved: this message is the plan. Nothing was run; "by reading" marks what the tests must confirm.
