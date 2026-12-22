@@ -642,16 +642,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7338 [P3] {L:track-rework} {after:T-7339} No room at one end keeps the other end's crossover
+- T-7338 [P3] {L:track-rework} No room at one end keeps the other end's crossover
   - Context: From T-7319's fourth review: with blueprint stations near both ends of a running line and no room for a crossover at one end, the one laid for the other end isn't kept, so constructing the station there stops the line. Rare. About 75 min.
   - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
   - Other: notes/T-7334-plan.md section 10
-- T-7339 [P2] {L:track-rework} Construct brings only the crossovers a line needs (taking, 2026-12-22, agent t7339)
-  - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 100 min, Neon, after T-7227.
-  - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
-  - Plan: notes/T-7339-plan.md
-  - Other: Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
-- T-7352 [P2] {L:track-rework} {after:T-7339} Stop edits keep a running line on built track
+- T-7352 [P2] {L:track-rework} Stop edits keep a running line on built track (taking, 2026-12-22, agent t7352)
   - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 105 min, after T-7339. Driving side: T-7380.
   - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists
 - T-7388 [P3] {L:track-rework} A double click carries on past a crossover
@@ -701,10 +696,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7339's game scene, 12-22: a crossover drawn beyond the station where trains turn, with a track joint between them, isn't built along with the station, so the running line would stop. The old filter had the same limit. Widening it must keep one end's Construct from building the other end's crossover (T-7338).
   - Goal: Constructing the station keeps the line running wherever the track joints lie, and still leaves the other end's crossover as a blueprint
   - Other: notes/T-7339.md; the old test stub_stop
-- T-7489 [P1] {L:track-rework} A marker on the track coloring bar replaces the distance
-  - Context: Her 12-22: the row with the distance ('140 m') comes and goes with the pointer, so the note's height flickers. Instead of the number, a small marker sweeps along the color bar; it disappears when the track can't be reached or nothing is under the pointer.
-  - Goal: With a point picked, the note keeps one height; a black marker about 2 px wide, a little taller than the bar, sits at the distance under the pointer
-  - Other: app/src/ui/ToolNotes.tsx, app/src/map/trackReach.ts
+- T-7490 [P1] {L:track-rework} The track coloring marker is 2 px shorter
+  - Context: Her 12-22, on the picture of the marker: make it 2 px less long. It is 12 px over an 8 px bar.
+  - Goal: The marker is 10 px tall, 1 px past the bar at both ends
+  - Other: app/src/ui/style-main.css .reach-scale b
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
