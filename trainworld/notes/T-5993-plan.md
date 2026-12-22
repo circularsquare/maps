@@ -3,7 +3,7 @@
 **Fixes from its check, 12-22 (notes/T-5993-check.md); these win over the text below.**
 - `summary` keeps reading `s.rail` for slot 2 (pair order, so it stays byte-identical) and sums only columns 0, 2 and 3 of the rows.
 - `trip_bands` stays out of the task (it has no modes). The two weekend figures may move slightly: agreed; report how far on New York.
-- T-7448 holds pass.rs and has temporary probes in bin/demand_mem.rs; T-7442 holds kernel/search.rs and lands first. Keep the demand_mem.rs edit to the one print line.
+- T-7448 holds the intercity pass and has temporary probes in bin/demand_mem.rs; T-7442 holds kernel/search.rs and lands first. Keep the demand_mem.rs edit to the one print line.
 
 **Say first**
 - **All of the task's Context still holds.** T-5991 and T-5992 merged the mode choice, not the tallies. Both weekend blends are still on master, in `summaryOnDay` and `dayResult`.
@@ -53,7 +53,7 @@ Three layouts hold the same thing today: 3 numbers per purpose for a city, 36 po
 - `demandProtocol.ts`: comments only.
 
 **Left alone**
-- `pass_window`'s loops are in `pass.rs`, which T-7448 holds.
+- `pass_window`'s loops are in the intercity pass, which T-7448 holds.
 - Weekend transfers keep the mean factor, because transfers are stored for all purposes together.
 - `zoneRowOf` still takes a partner's mix as the place's.
 
@@ -146,7 +146,7 @@ The rows in `Period` are written where its totals are written today (`solve`, `e
 
 **Docs:** `docs/zones.md`, `docs/demand-market.md`, `docs/regional.md`, `docs/code-map.md`, `notes/demand-simplification.md`.
 
-**Beside open work:** T-7442 (`kernel/search.rs`) shares no file. T-7448 shares only `bin/demand_mem.rs`, not `pass.rs`. Both can run beside this; whichever of T-7448 and this lands second redoes that small print.
+**Beside open work:** T-7442 (`kernel/search.rs`) shares no file. T-7448 shares only `bin/demand_mem.rs`, not the pass itself. Both can run beside this; whichever of T-7448 and this lands second redoes that small print.
 
 ## 9. Done command and tests
 **Commands**
