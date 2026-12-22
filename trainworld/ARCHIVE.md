@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7247 [P3] {L:small-fixes} Ghost from a station's loose end starts there at once (2026-12-22): The first ghost reads the drawn rail ends: a double starts at 5.02 m either side where the answer says 5.01. Neon review passed. notes/T-7247.md. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7458 [P2] {L:code-health} Thin wrappers around commits and spreads go (2026-12-22): Five wrappers deleted, 27 lines fewer; full suite 1,324 passed, Opus review passed. notes/T-7458.md. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7454 [P2] {L:code-health} Delete Double up from the sim (2026-12-22): Double up's old code is deleted, 247 lines fewer; full suite 1,324 passed. notes/T-7454.md. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7456 [P2] {L:world-tooling} The corridor file is remade while a server holds it (2026-12-22): On EPERM, EBUSY or EACCES the rename falls back to writing over the file; the loader refuses a half-written one by its length, checksum and samples. Tested on copies held open by Python and Node. Close check (Astra): done. (on the worker's report; tree unchanged).

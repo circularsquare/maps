@@ -231,9 +231,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7246 [P3] {L:small-fixes} Only stations a line can use show markers while editing
   - Context: Her 12-20 answer to a-2026-12-20-2: 'yes no marker. the markers should only show up for compatible modes.' While a rail line is edited, BRT stations and ports show no marker instead of a refused one; same for other modes. Needs a plan.
   - Goal: Editing a line marks only the stations it can stop at
-- T-7247 [P3] {L:small-fixes} Ghost from a station's loose end starts there at once (taking, 2026-12-22, agent t7247)
-  - Context: Her 12-20 answer to idea 3 of a-2026-12-20-9: 'yeah this is slightly annoying. if easy lets fix it'. Drawing from a station's loose end, the track ghost starts from the station's centre for a moment before the first answer comes back. From the T-6479 plan. If it isn't easy, say so and stop.
-  - Goal: The ghost starts from the loose end from the first frame
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -709,7 +706,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
   - Other: Review of T-7443, answer 4: artifacts/trainworld/review/t7443-T-7443-code-written-20261222091027003060-neon.md. vias.rs via_hits
-- T-7455 [P1] {L:track-rework} Every line that stops while loading is listed
+- T-7455 [P1] {L:track-rework} Every line that stops while loading is listed (taking, 2026-12-22, agent t7455)
   - Context: Probed 12-22: five lines in 0.4 saves can't run under today's rules, and two of them stop without the player being told, because the check for lines that ran misses routes that skipped stops. The save's money record shows which lines took fares. Trying other crossovers wouldn't help any of the five.
   - Goal: A line that took fares in the save and doesn't run after loading is always in the list the player sees
   - Other: Plan: notes/T-7455-plan.md. Causes: notes/T-7455.md

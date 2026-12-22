@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c992",
+      "text": "the track ghost starts from a loose end pushed apart by a station right away",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7247",
+      "by": "t7247",
+      "at": "2026-12-22T18:09:30Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "her 12-20 answer; first ghost only, T-6479 follow-up"
+    },
+    {
       "id": "c991",
       "text": "changed how many long trips people take: more over 300 km (23% more in the US, 36% more in Japan and Britain, 14% more in France), and fewer between 25 and 300 km outside Europe",
       "edited": null,
