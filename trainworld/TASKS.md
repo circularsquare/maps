@@ -501,11 +501,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7372 [P1] {L:track-drawing} {after:T-7421} {goal:L3} Redraw 2b, trains follow it
+- T-7372 [P1] {L:track-drawing} {goal:L3} Redraw 2b, trains follow it
   - Context: Landing A of its plan: trains, which trains are drawn, and the camera following one. About 75 min.
   - Goal: A train is on its line as drawn, and clicking or following it finds it there
   - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7373 [P1] {L:track-drawing} {after:T-7421} {goal:L3} Redraw 3, the game draws from the new places
+- T-7373 [P1] {L:track-drawing} {goal:L3} Redraw 3, the game draws from the new places
   - Context: Landing 3, reshaped 12-22: a worker of its own does the whole layout on load and after an edit, and frees its memory when idle; changed lines draw on their track until then. Behind the switch.
   - Goal: With the switch on, New York and Warsaw draw the new way in the real game
   - Other: Plan: notes/T-7373-plan.md. Shape: notes/T-7399-options.md, pick 4. Whole design: notes/T-7302-build-plan.md.
@@ -525,10 +525,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
   - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7421 [P1] {L:track-drawing} {goal:L3} Redraw 1c2, line widths and the full timing (taking, 2026-12-22, agent t7421)
-  - Context: Split from T-7398, whose plan has the text at its end: widths read from the stored places, the other pictures, and the full timing against today's drawing on New York and Asia. Opus, about 110 min. Needs its own plan.
-  - Goal: No two lines overlap where there is room to draw them thinner, and the whole layout takes no longer than the drawing players have now
-  - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7398-plan.md
 - T-7425 [P1] {L:track-drawing} {after:T-7372} {goal:L3} Redraw 2b2, clicks, arrows and edits follow it
   - Context: Second landing of T-7372's plan: line clicks and hover, one-way arrows, which lines are drawn at the screen's edge, and lines shown ahead of an edit read the stored line places. Behind the switch that is off.
   - Goal: A click and an arrow at one spot are on the line as drawn, and no line vanishes at the screen's edge
@@ -537,7 +533,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
   - Other: Outline: notes/T-7373-plan.md, landing B; needs a short plan.
-- T-7428 [P1] {L:track-drawing} {after:T-7421} {goal:L3} Redraw 1c3, lines keep their order while you zoom
+- T-7428 [P1] {L:track-drawing} {goal:L3} Redraw 1c3, lines keep their order while you zoom
   - Context: In the new layout, zooms 13, 14 and 15 and the opened look each order a bundle's lines on their own, so lines pass over each other in between: 85 km of New York at 13.4 and 14.4, Woodside at 14.5, and at Times Square a line vanishes behind others at 15.6 as the bundle opens.
   - Goal: No line passes over a neighbor or vanishes while zooming, except in the 0.2 zoom where a bundle opens and their tracks lie the other way round
   - Other: Plan: notes/T-7428-plan.md. Measured in notes/T-7421.md. Also there, cause unknown: Hoboken (180 m) and Warsaw lines 5 and 6 (160 m at zoom 15). Those two are T-7375's.
