@@ -510,14 +510,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A train is on its line as drawn, and clicking or following it finds it there
   - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7373 [P1] {L:track-drawing} {after:T-7421} {goal:L3} Redraw 3, the game draws from the new places
-  - Context: Landing 3, reshaped 12-22: a worker of its own does the whole layout on load and after an edit, and frees its memory when idle; changed lines draw on their track until then. Behind the switch. Pictures of the five places from the real game.
+  - Context: Landing 3, reshaped 12-22: a worker of its own does the whole layout on load and after an edit, and frees its memory when idle; changed lines draw on their track until then. Behind the switch.
   - Goal: With the switch on, New York and Warsaw draw the new way in the real game
-  - Other: Shape: notes/T-7399-options.md, pick 4. Whole design: notes/T-7302-build-plan.md.
+  - Other: Plan: notes/T-7373-plan.md. Shape: notes/T-7399-options.md, pick 4. Whole design: notes/T-7302-build-plan.md.
 - T-7374 [P1] {L:track-drawing} {after:T-7373 and T-7425} {goal:L3} Redraw 4, Traffic view from the same places
   - Context: Landing 4. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Astra, about 140 min.
   - Goal: Traffic lines follow the same bundles and don't jump while trips are calculating
   - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
-- T-7375 [P1] {L:track-drawing} {after:T-7373} {goal:L3} Redraw 5, the places that still look wrong
+- T-7375 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Redraw 5, the places that still look wrong
   - Context: Landing 5: Herald Square, station boxes and nested pairs, from the plan's table of open pictures. Neon, about 80 min.
   - Goal: Each open picture in the plan is fixed or shown to Anita
   - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
@@ -537,6 +537,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7372's plan: line clicks and hover, one-way arrows, which lines are drawn at the screen's edge, and lines shown ahead of an edit read the stored line places. Behind the switch that is off.
   - Goal: A click and an arrow at one spot are on the line as drawn, and no line vanishes at the screen's edge
   - Other: Plan: notes/T-7372-plan.md, landing B.
+- T-7427 [P1] {L:track-drawing} {after:T-7373 and T-7372} {goal:L3} Redraw 3b, line sizes and pictures of the five places
+  - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
+  - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
+  - Other: Outline: notes/T-7373-plan.md, landing B; needs a short plan.
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -684,7 +688,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-7401 by its plan (12-21): a two-stop line on a single off a double already runs by going the wrong way on one track. T-7401 gives the crossover only to lines with no route. This offers it to running lines too when it saves over 20 s, as D1 says. About 40 min, Opus.
   - Goal: A running line through such a junction gets the crossover when that saves over 20 seconds
   - Other: Plan: last section of notes/T-7401-plan.md
-- T-7412 [P2] {L:track-rework} A train is spaced by its own next trip
+- T-7412 [P2] {L:track-rework} A train is spaced by its own next trip (taking, 2026-12-22, agent t7412)
   - Context: From T-7409's plan, found by reading: when both ends of an ordinary line leave at the same time, the 90-second spacing, "Space trains evenly" and the limit on moving a train earlier can look up the wrong train's next trip, so a train can leave an end before it has stood its minute. Loops can't do this.
   - Goal: Every arriving train stands its minute before its own next trip, however the game spaces trains
   - Other: Plan: notes/T-7412-plan.md
