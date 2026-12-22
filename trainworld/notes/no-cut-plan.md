@@ -132,7 +132,8 @@ farm and family workers off the commute). Weakest basis: Kazakhstan and Russia.
 |---|---|---|---|
 | Taiwan | 5 | census 2020: 1.57 commuters between zones per 100 | no |
 | Malaysia | 10 | employers' survey 2007, mean 13 km by road | yes |
-| Bangladesh, North Korea, Uzbekistan, Iraq, Peru, Argentina, Algeria, Nigeria | 5 | like measured neighbours | yes |
+| Bangladesh, North Korea, Uzbekistan, Iraq, Argentina, Algeria, Nigeria | 5 | like measured neighbours | yes |
+| Peru | 7 (5 until 12-22) | like measured neighbours; 5 left almost no commuting between zones | yes |
 | Iran, Colombia, Morocco | 5 | census counts between regions, as a ceiling | yes |
 | Australia | 15 | census 2016 commuting distances | no |
 | Russia | 8 | between Ukraine and Poland | no |
@@ -154,6 +155,9 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
 - Kazakhstan: 2.62 -> 2.53, 0.122 -> 0.105, 1.16 -> 0.96. Accepted 12-22 under her 0.09 rule.
 - Uzbekistan: 2.58 -> 2.48, 0.158 -> 0.128, 4.59 -> 3.26. Accepted 12-22 under her 0.09 rule.
 - South Africa: 2.37 -> 2.37, 0.170 -> 0.169, 1.76 -> 1.98. Accepted 12-22.
+- Colombia: 2.55 -> 2.39, 0.139 -> 0.107, 2.55 -> 1.31. Accepted 12-22 under her 0.09 rule.
+- Peru at 5 km: 2.65 -> 2.45, 0.136 -> 0.099, 0.90 -> 0.39, not accepted: the lowest between anywhere, just over the board's 0.36 floor, and trips inside
+  Cajamarca's zone fell 29%. ILO's vulnerable share is 47.5%, and half of it comes off mostly the highland zones. Solving again at 7 km, the fallback.
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 

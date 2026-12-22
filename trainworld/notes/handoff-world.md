@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 05:05
+Updated: 2026-12-22 06:30
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 16 (local_424258cd-8cd4-4c84-ba53-8d3f926e8066). Its track landings come first: it writes
@@ -18,8 +18,10 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    were waiting; `rebuildq.py cores 6` when 5+ stay free. Accepting without her: docs/orchestrator-world.md "Before a region's run".
    Zone fixes listed for Iran, Malaysia, South Africa and Uzbekistan need zones redrawn, so they wait for a redraw. Requeue a stopped job only after
    `rebuildq.py pause` (else the next one starts in the gap), and start the runner only through start_hidden.ps1 once the old one has ended.
-   **Before the next publish: `world_run.py step @corridors`** (seconds). South Africa's run ended "failed" 12-22 04:57 only because market-corridors.bin
-   could not be replaced: the nightly checks' test server (standing.mjs, port 6183) held it open. Its solve and freeze are live, so the job was dropped.
+   **Peru is held** (blocks publishing): 5 km looked strange (no-cut-plan.md), so t5548-pe7 solves it again at 7 km. If that looks strange too, put Peru
+   back from data/work/pre-T5548 (12-21 18:46; about 130 files, some shared with neighbours, so a helper's job) and show her.
+   **Before the next publish: `world_run.py step @corridors`** (seconds). South Africa's and Colombia's runs ended "failed" on 12-22 only because market-corridors.bin
+   could not be replaced: the nightly checks' test server (standing.mjs, port 6183) held it open. Their solves are live, so the jobs were dropped.
    A later run ending the same way while those checks run is the same case (scratch/t5548-next/who_locks.ps1 <file> names the holder). If it
    repeats, the fix to propose to her: corridor_file.mjs writes over the file in place when the rename is refused.
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
