@@ -170,7 +170,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7483 [P2] {L:edit-speed} {goal:P1} Timing keys only for the lines an edit changed
+- T-7483 [P2] {L:edit-speed} {goal:P1} Timing keys only for the lines an edit changed (taking, 2026-12-22, agent t7483)
   - Context: Landing 4 of notes/T-7237-plan.md, the last; landings 2 and 3 are in. After an edit the timing and gap keys still go through every line of the save.
   - Goal: An edit's timing work grows with the lines it reaches, not with the save
   - Other: Plan: notes/T-7237-plan.md
@@ -411,6 +411,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
+- T-7484 [P2] {L:community} Players by version moves from twboard to twstats
+  - Context: Her 12-22: 'i asked for this to be in twstats not twboard'. Its players column was also far too low today: the server only notes a play's version since the 12-22 deploy (20:19 UTC), so 280 showed of 5,018.
+  - Goal: twstats shows players and plays per version by day, twboard no longer does, and a day without full version data shows no player count
+  - Other: notes/T-6365.md
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -779,7 +783,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The part of T-7229 that stands alone: one shared way to cut track for a crossover replaces five copies, about 350 lines fewer. Take it from tree t7229, without keeping automatic crossovers as plans. Nothing a player sees.
   - Goal: Every crossover cuts track through one function, and no test's expected result changes
   - Other: notes/T-7229-diagnosis3.md section 4. Tree t7229
-- T-7472 [P2] {L:code-health} Moving a line's stop shows zero trips for a moment
+- T-7472 [P2] {L:code-health} Moving a line's stop shows zero trips for a moment (taking, 2026-12-22, agent t7472)
   - Context: From T-7468's check t2125, New York: after moving an only line's end stop, the edit note said trips went from 659,772 to 0, though the network still showed 659,772. A guess: the note publishes while the new end's crossover is still being built. First find out whether the note corrects itself.
   - Goal: After a stop edit the note settles on the network's real figures, and t2125 passes
   - Other: notes/T-7468.md, t2125
