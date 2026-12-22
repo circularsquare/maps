@@ -540,7 +540,7 @@ button.save-add:hover { color: var(--text); }
 #tool-notes p + p { margin-top: 4px; }
 .reach-scale { position: relative; min-width: 180px; margin-top: 6px; padding-bottom: 13px; font-size: 10px; line-height: 12px; }
 .reach-scale i { display: block; height: 8px; border: 1px solid var(--rule); }
-.reach-scale b { position: absolute; top: -2px; width: 2px; height: 12px; translate: -50%; background: #000; }
+.reach-scale b { position: absolute; top: -1px; width: 2px; height: 10px; translate: -50%; background: #000; }
 .reach-scale span { position: absolute; bottom: 0; translate: -50%; white-space: nowrap; }
 .reach-scale span:first-of-type { translate: none; }
 .reach-scale span:last-of-type { translate: -100%; }
