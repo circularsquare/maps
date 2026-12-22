@@ -166,9 +166,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7313 [P2] {L:edit-speed} {goal:P1} Settling and timing after an edit cover only its lines (taking, 2026-12-22, agent t7313)
-  - Context: Four landings of notes/T-7237-plan.md, in order: 2, capacity questions read only the asked lines' track; 3 (was T-7314), train times settle over the edit's lines only, Opus review; 3b (was T-7317), the same for weekends, Opus review; 4 (was T-7315), timing and gaps skip groups the edit didn't touch. Neon, 85, 80, 70 and 90 min. T-7316's review adds clamp_moves, spaced_pairs, lines_touched, trains_read and update_scoped's loop to the places that still read every line.
-  - Goal: Capacity, settling and timing after an edit grow with the lines and groups it reached, weekends included
+- T-7313 [P2] {L:edit-speed} {goal:P1} Settling and timing after an edit cover only its lines
+  - Context: Landing 2 of notes/T-7237-plan.md landed 12-22: capacity reads only the asked lines' track (New York: a stop click 20% less work, a new line 41%). Left, in order: 3, train times settle over the edit's lines only; 3b, the same for weekends; 4, timing and gaps skip groups the edit didn't touch.
+  - Goal: Settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
 - T-7397 [P1] {L:edit-speed} {goal:P1} Show the lag after an hour is gone
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
@@ -384,7 +384,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
-- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through
+- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through (taking, 2026-12-22, agent t7404)
   - Context: Her 12-21 yes (a-2026-12-21-42): 'yes sure. whatever makes it easier for players to create realistic sensible scheduling / pathing.' A second local drawn after the passing tracks takes the through track, since expresses running through aren't counted, and blocks them. Only lines drawn or edited; picked platforms stay.
   - Goal: A local drawn at a station with passing tracks stays off the track expresses run through on
   - Other: notes/T-7403-plan.md 'Not asked for' 2
