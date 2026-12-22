@@ -124,7 +124,6 @@ None. `Fit` is passed as an argument and never stored on the network.
 
 **Overlap:**
 - T-7229, T-7337, T-7339 and T-7389 may touch `turns.rs` or `crossovers.rs`. Don't run T-7396 beside any of them.
-- Open trees t5900 and t7381 change `net.rs`. This plan removes one line there.
 
 ## 9. Done, tests, budget
 - **Budget row:** "Trip figures, sim", without `--full` in the tree, since no route or capacity should move. The landing runs the full suite. No benchmark, WASM build or game run.
