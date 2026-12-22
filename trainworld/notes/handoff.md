@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 0f1b9f4b-25fe-4017-82d2-e69edf0c4763, name trainworld orchestrator 16, account 1 (app), since 2026-12-21 16:48
-Updated: 2026-12-22 08:50
+Updated: 2026-12-22 09:12
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (16 while she is away, back to 14 when she returns).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.5, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full (the launch refuses an eighth), one always a simplification. Her words today: scratch/orchestrator/her-words-orch{3,8,9,11,12,14,16}-2026-12-21.md. World data (world data orch 0) has 4 cores by day, 6 at night: Canada's full redraw is running; message it "pause for T-x", then "landed".
@@ -13,11 +13,11 @@ Updated: 2026-12-22 08:50
 **4. Running:**
 - **Opus builders (Agent tool, end with this session; resume with SendMessage to the id):**
   - **t7229 is stopped** (tree kept): 21 tests fail. Design round done (notes/T-7229-design2.md, my calls at its top): finish it after **T-7443** lands, with a fresh builder on the same tree.
-  - **T-7313 landing 3 landed** (2ebb83328); 3b and 4 left. The owed New York figure diff (T-7202 to it) runs: scratch/fdtrack/run1222a.sh, csv lines_{pre7202,mid7334,post7313}; limit 0.1% total, 1% a line. **t7444** (T-7444, spacing on rare lines; a39f9bcb37ff1d861) started 08:43.
-  - **t7442** (T-7442, bus heavy saves, run 1: the count only; a5ac41eeb629ca490) started 08:33. **t7443** (T-7443, reversing on a dead-end track; a3749443d24624ee4) started 08:30. T-7426 closed without code; day 324's five older lines are pinned.
+  - **T-7313 landing 3 landed** (2ebb83328); 3b and 4 left. New York figures: T-7202 to T-7334 identical, T-7412 to T-7313 identical; the stretch between (T-7400, 7403, 7203) runs as scratch/fdtrack/run1222b.sh (mid7385 against post7313; the harness counts buses only since 2ac8a05c4). **t7444** (T-7444; a39f9bcb37ff1d861): told to drop GAP_CAP_S whole; review next.
+  - **t7442** (T-7442; a5ac41eeb629ca490): counted, told her; now builds the drop of changes nobody can still make (about 19% off Belgrade, identical riders), then her halves idea is counted. **t7443** (T-7443; a3749443d24624ee4): in review (review-t7443.log); it wants one line in validate.rs far_end_turns after T-7441 lands. T-7426 closed; day 324's five lines pinned.
   - **t7437 is stopped** (tree kept): Woodside tangled. She finds master's crossings fine (12-22), so T-7437 is P3 and nothing waits on it. If it is ever built: notes/T-7437-design2.md (lean added up per gap, votes merged) with its stop numbers.
-  - **t7432** (T-7432, for 0.5.1; started 08:07): her 12-22 yes 'ok lets build' on R33's new wording (top of its plan). Id: the newest tw-builder in ListAgents.
-  - **t7439** (T-7439, scattered train cars; a0c085042e57cbbac): in Neon's review (review-t7439.log), then land `--change fix`; its t4153-net failure is on master too. **t7441** (T-7441; ab6250a56c8037c9d): in review (review-t7441.log), then full suite, gates, timetable comparison on held saves.
+  - **t7432 is stopped, waiting on her** (a-2026-12-22-5; tree kept, builder abb8939ac3a4e9a65): built, but it needs an exception for passing tracks (2 tests fail), and she worries about predictability ('this crossover stuff seems like we are kinda creeping away from predictability'). My advice to her: drop it. If she keeps it: tell the builder yes to the exception, and R33 says so. **a-2026-12-22-4**: D1 without its 20 s part; on her yes, first count the lines on held saves that would get slower. T-7446 is parked.
+  - **t7441** reviewed, landing (finish-t7441.log), then T-7436. T-7439 landed. **t7425** (T-7425; a278a5de12d6d5992) started 08:47.
 - **Bus heavy saves (T-7442, her 12-22 questions):** plan done, told her; tell her what the count says. **Patch survey** (her question): notes/patch-survey-2026-12-22.md, told her.
 - **Landed 12-22 morning:** T-7404 with T-7337, T-7428, T-7372, T-7435. T-7404's accepted routes are recorded for all 40 saves (a landing takes `--pin` only for its own 10; the rest go through `held-saves.mjs pin`).
 - **From Discord, 12-22** (notes/discord-triage-2026-12-22.md): T-7431 landed; T-7432 is being built; T-7434 (doubling between passing loops) after it, its rule change needs her. T-7436 (turning past a platform priced too low) is planned: T-7441 first (after T-7435), then T-7436 (after T-7426 too). Ctrl while drawing still snaps to track beside it (item 7.1): documented that way, a design question for her, not filed.
