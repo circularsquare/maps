@@ -1,5 +1,7 @@
 # T-7422 plan: planned crossovers leave built track whole, second legs included
 
+**Call made mid-build, 12-22 03:50 (orchestrator, to t7422):** the first review found that a repair on load could build a crossover on junctions that stay planned. Rule added: a repair on load lays legs only along crossovers whose junctions are real, and skips planned stretches. `lay_alongside` refuses them, told apart by `Laid::load_repair`, which `try_turns` sets. It replaces the first fix in `mend_one`, which a second review found unsafe to undo; `mend.rs` stays as on master. Reviewed on its own before landing.
+
 **Landing 1 of notes/T-7229-plan.md**, copied here for its own task; T-7229 is landing 2, by the same builder after this. Plan check 12-22 (notes/T-7229-check.md): pass with one fix. R13 already names 5 tests, the most a rule row may: `t7422_a_joint_keeps_planned_junctions_planned` replaces one of them there (that test stays in the suite), and the "Four tracks" and "Terminal" tests are folded into existing tests, or each gets a rule row with room.
 
 ## The rule
