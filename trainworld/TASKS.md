@@ -697,6 +697,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7389 (12-21): with a one-way blueprint branch joined in the middle of a built double, Make single turns the whole piece single and ignores the branch. If the piece were really split there, the half the branch joins would be refused. single_refusal reads only the end nodes. A drawn crossover probably does the same (not tried).
   - Goal: Making a double single treats a blueprint branch or crossover in its middle as it treats a built one
   - Other: notes/T-7389.md 'Still untrue'
+- T-7406 [P3] {L:track-rework} {after:T-7401} A running line gets the junction crossover when quicker
+  - Context: Split from T-7401 by its plan (12-21): a two-stop line on a single off a double already runs by going the wrong way on one track. T-7401 gives the crossover only to lines with no route. This offers it to running lines too when it saves over 20 s, as D1 says. About 40 min, Opus.
+  - Goal: A running line through such a junction gets the crossover when that saves over 20 seconds
+  - Other: Plan: last section of notes/T-7401-plan.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
