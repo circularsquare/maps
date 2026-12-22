@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon (2026-12-22): The track findings of 12-13 worth doing are fixed (2 to 6) or filed: T-7454, T-7456, T-7457. Finding 8 only moves code, so it isn't done.
 - T-7363 [P1] {L:releases} Convert every 0.4 save we hold, list what breaks (2026-12-22): 60 saves from 0.4 converted: 56 load, 4 time out in every build. Against 0.5.0.5, 8 lines stop in 6 saves and 93 already stopped there. Double pinches at stations are gone from the 25 public saves. Left: T-7455. notes/T-7363.md.
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy (2026-12-22): Briefs name TASKS.md, plans, checks and other notes by the main tree's path, so a worker in an old tree no longer reads a stale copy. Close check (Neon): done.
 - T-5993 [P3] {L:demand-simplification} One tally layout for demand totals and counters (2026-12-22): Cities, the market and places keep one row of trips, rail, walking and no way per purpose, so a weekend scales each purpose once and three separate layouts are gone. Riders on lines are identical; weekend No route and outings may move slightly. Close check (Neon): done.
