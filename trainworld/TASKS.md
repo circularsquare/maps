@@ -573,9 +573,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7130 [P3] {L:releases} The live page check reads the entry script
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
-- T-7482 [P1] {L:releases} Beta saves are offered only where they can open
-  - Context: Her 12-22, on 8800: 'i dont think we should be able to copy from beta to non beta'. The list is there so beta players can bring their saves to the main game once 0.5 is the main game; live 0.4.7 doesn't have it. After that, a later beta's saves would be offered to an older game.
-  - Goal: A build lists the other version's saves only when it can open them, with their version easy to see
+- T-7482 [P1] {L:releases} Beta saves join the main game's list in 0.5.1
+  - Context: Her 12-22: 'i think beta saves would ideally just be merged into the main game when we release 0.5.1', and on Copy from beta: 'i dont think we should be able to copy from beta to non beta'. Beta saves live apart in the browser, on the account too (channel mark). A later beta is newer than the main game again.
+  - Goal: Opening 0.5.1 lists a player's beta saves beside their others, none lost; Copy from beta is gone, and an older game never offers a newer beta's saves
   - Other: Picture: artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/copy-from-beta.png. notes/T-5215.md
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
@@ -654,7 +654,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7319's fourth review: with blueprint stations near both ends of a running line and no room for a crossover at one end, the one laid for the other end isn't kept, so constructing the station there stops the line. Rare. About 75 min.
   - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
   - Other: notes/T-7334-plan.md section 10
-- T-7339 [P2] {L:track-rework} Construct brings only the crossovers a line needs
+- T-7339 [P2] {L:track-rework} Construct brings only the crossovers a line needs (taking, 2026-12-22, agent t7339)
   - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 100 min, Neon, after T-7227.
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
   - Plan: notes/T-7339-plan.md
