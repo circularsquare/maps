@@ -287,7 +287,7 @@ impl TrackWorld {
                 let touched_stop = net.line_stops(l).iter().any(|st| nodes.binary_search(st).is_ok())
                     || net.line_runs(l).iter().flatten().any(|s| s.node != s.serves && nodes.binary_search(&s.node).is_ok());
                 let stale = touched_stop
-                    && resplit(net, net.line_runs(l), net.line_exact[l as usize], net.line_stops(l), net.line_one_way[l as usize], Some(net.line_path(l)), cx).is_some();
+                    && resplit(net, net.line_runs(l), net.line_exact[l as usize], net.line_stops(l), net.line_one_way[l as usize], Some(net.line_path(l)), View::of_built(was.built.get(l as usize).copied().unwrap_or(false)), cx).is_some();
                 if stale {
                     affected.push((l, Why::Kept));
                 } else if net.line_issue_in(l, fresh).is_some() {

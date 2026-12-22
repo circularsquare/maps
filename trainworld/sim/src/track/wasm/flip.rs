@@ -19,7 +19,7 @@ pub const FLIP_ONE_TRACK: f64 = 6.0;
 impl TrackApi {
     /// T-3297: trains, trams and buses to the other side for the whole network (`TrackWorld::flip_right_hand`:
     /// the single track set one way where it meets double track turned round, broken lines moved through
-    /// their stops, the undo history dropped), then the sites, two numbers each (`FLIP_*`): what was fixed
+    /// their stops, lines that ran kept on built track where they can be, the undo history dropped), then the sites, two numbers each (`FLIP_*`): what was fixed
     /// and what still needs the player. Ids are kept.
     pub fn flip_right_hand(&mut self) -> Vec<f64> {
         let net = &self.w.net;

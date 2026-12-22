@@ -578,7 +578,7 @@ fn t5674_reload_resplits_and_routes_predating_line() {
         assert!(!w2.net.line_path(l).is_empty(), "rh={right_hand}: reloaded line is routed");
         assert!(w2.net.line_runs(l).iter().flatten().any(|rs| rs.node == s && rs.serves == n), "rh={right_hand}: reloaded line stands at S: {:?}", w2.net.line_runs(l));
         let cx = ComplexesOnce::new();
-        let stale = resplit(&w2.net, w2.net.line_runs(l), w2.net.line_exact[l as usize], w2.net.line_stops(l), w2.net.line_one_way[l as usize], Some(w2.net.line_path(l)), &cx);
+        let stale = resplit(&w2.net, w2.net.line_runs(l), w2.net.line_exact[l as usize], w2.net.line_stops(l), w2.net.line_one_way[l as usize], Some(w2.net.line_path(l)), crate::track::net::View::Planned, &cx);
         assert!(stale.is_none(), "rh={right_hand}: resplit is None after reload: {stale:?}");
     }
 }

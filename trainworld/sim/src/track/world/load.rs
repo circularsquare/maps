@@ -3,6 +3,17 @@ use super::*;
 /// T-3961: most rounds of `TrackWorld::merge_old_stations` (each merges a station of every pair of neighbours).
 const MERGE_ROUNDS: usize = 64;
 
+/// Line `l` as `d` with its stops shared out between its runs again and routed so (`runs::resplit_routed`), or None
+/// where the split stays as it is.
+fn resplit_on_track(net: &Network, l: u32, d: &super::net::LineData, base: Option<[&[PathEntry]; 2]>, view: super::net::View, cx: &crate::track::complexes::ComplexesOnce) -> Option<super::net::LineData> {
+    crate::track::runs::resplit_routed(net, l, d, base, view, cx, |trial| {
+        let mut t = trial.clone();
+        super::net::CycleInput::on_track(net, l, &mut t, view)
+            .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], t))
+    })
+    .map(|(_, _, routed)| routed)
+}
+
 impl TrackWorld {
     pub fn new(net: Network) -> TrackWorld {
         Self::loaded(net, false)
@@ -339,7 +350,7 @@ impl TrackWorld {
                             any = true;
                         }
                         if let Some(mut r) = self.net.line_data(l) {
-                            let routed = super::net::CycleInput::on_track(&self.net, l, &mut r, super::net::View::of_quickest(self.net.line_constructed(l)))
+                            let routed = super::net::CycleInput::on_track(&self.net, l, &mut r, super::net::View::of_built(self.net.line_constructed(l)))
                                 && {
                                     let rr = r.run_rules(&self.net);
                                     self.net.check_route_with(l, &r.stops, &r.path, self.net.runs_once(l, &r.stops, &r.path), r.back.as_ref(), r.rules(&rr, l), &r.runs).is_ok()
@@ -358,13 +369,8 @@ impl TrackWorld {
             if open {
                 if let Some(d) = self.net.line_data(l) {
                     let bp = self.net.back_path(l).unwrap_or_default();
-                    let view = super::net::View::of_quickest(self.net.line_constructed(l));
-                    let hit = crate::track::runs::resplit_routed(&self.net, l, &d, Some([&d.path, &bp]), view, &cx, |trial| {
-                        let mut t = trial.clone();
-                        super::net::CycleInput::on_track(&self.net, l, &mut t, view)
-                            .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], t))
-                    });
-                    if let Some((_, _, routed)) = hit {
+                    let view = super::net::View::of_built(self.net.line_constructed(l));
+                    if let Some(routed) = resplit_on_track(&self.net, l, &d, Some([&d.path, &bp]), view, &cx) {
                         let ok = {
                             let rr = routed.run_rules(&self.net);
                             self.net.check_route_with(l, &routed.stops, &routed.path, false, routed.back.as_ref(), routed.rules(&rr, l), &routed.runs).is_ok()
@@ -408,7 +414,7 @@ impl TrackWorld {
             }
             if self.net.stops_off_path(l) && !self.net.cycle_lenient {
                 let Some(mut d) = self.net.line_data(l) else { continue };
-                if super::net::CycleInput::on_track(&self.net, l, &mut d, super::net::View::of_quickest(self.net.line_constructed(l)))
+                if super::net::CycleInput::on_track(&self.net, l, &mut d, super::net::View::of_built(self.net.line_constructed(l)))
                     && (d.path.as_slice() != self.net.line_path(l) || d.runs != self.net.line_runs[i] || d.back != self.net.line_back[i])
                     && {
                         let rr = d.run_rules(&self.net);
@@ -932,11 +938,15 @@ impl TrackWorld {
 
     /// T-3297: the whole network to the other running side, in place (ids kept): the single track
     /// `Network::flip_reversals` names turned round, every line the flip leaves broken moved through
-    /// its same stops where it can be, and everything derived again. Not undoable: the history is
-    /// dropped, as what it holds was drawn for the other side. The pieces turned round, the lines
-    /// moved, and the lines left broken.
+    /// its same stops where it can be, every line that ran kept on built track where a built way serves
+    /// its stops, and everything derived again. Not undoable: the history is dropped, as what it holds was
+    /// drawn for the other side. The pieces turned round, the lines moved, and the lines left broken.
     pub fn flip_right_hand(&mut self) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
         let was_broken = self.net.line_broken.clone();
+        // Read before the returns are cleared: a line with no return doesn't count as constructed.
+        let ran: Vec<bool> = (0..self.net.line_count() as u32)
+            .map(|l| self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l) && !was_broken[l as usize] && self.net.line_constructed(l))
+            .collect();
         let reversed = self.net.flip_reversals();
         for &e in &reversed {
             let w = self.net.oneway_of(e);
@@ -975,26 +985,38 @@ impl TrackWorld {
         self.undo.clear();
         self.redo.clear();
         let (mut ops, mut moved, mut broken) = (vec![], vec![], vec![]);
-        let net = &self.net;
+        let (net, cx) = (&self.net, crate::track::complexes::ComplexesOnce::new());
         for l in 0..net.line_count() as u32 {
             let li = l as usize;
-            if !net.line_ok(l) || !net.line_broken[li] || was_broken.get(li).copied().unwrap_or(false) {
+            let newly_broken = net.line_broken[li] && !was_broken[li];
+            if !net.line_ok(l) || !(newly_broken || ran[li] && !net.line_constructed(l)) {
                 continue;
             }
-            if let Some(mut d) = net.line_data(l) {
-                if super::net::CycleInput::on_track(net, l, &mut d, super::net::View::of_quickest(net.line_constructed(l))) {
-                    ops.push(Op::Line { id: l, data: Some(d) });
-                    moved.push(l);
+            if let Some(d) = net.line_data(l) {
+                let view = super::net::View::of_built(ran[li]);
+                // The reloads settled a line with no return as planned, so its split may be one for blueprint track.
+                let resplit = if ran[li] { resplit_on_track(net, l, &d, None, view, &cx) } else { None };
+                let routed = resplit.or_else(|| {
+                    let mut routed = d.clone();
+                    super::net::CycleInput::on_track(net, l, &mut routed, view).then_some(routed)
+                });
+                if let Some(routed) = routed {
+                    if newly_broken || routed != d {
+                        ops.push(Op::Line { id: l, data: Some(routed) });
+                        moved.push(l);
+                    }
                     continue;
                 }
             }
-            broken.push(l);
+            if newly_broken {
+                broken.push(l);
+            }
         }
         if !ops.is_empty() {
             if self.apply_and_derive(Op::Batch(ops)).is_ok() {
                 self.reload();
             } else {
-                broken.append(&mut moved);
+                broken.extend(moved.drain(..).filter(|&l| self.net.line_broken[l as usize]));
             }
             self.undo.clear();
             self.redo.clear();

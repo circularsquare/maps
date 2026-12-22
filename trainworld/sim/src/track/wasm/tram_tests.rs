@@ -1399,6 +1399,9 @@ fn t7334_built_route_first_through_construct_and_delete() {
     t7334_blueprint_platform_not_taken_over_built_platform();
     t7334_only_blueprint_way_left_waits_and_construct_starts();
     t7334_kept_quickest_drawn_xo();
+    t7380_side_switch_avoids_blueprint_partner_track();
+    t7380_side_switch_keeps_running_line_on_built_route();
+    t7380_side_switch_waits_where_only_blueprint_is_left();
 }
 
 fn t7334_construct_keeps_running_line_on_built_route_over_quicker_blueprint_bypass() {
@@ -1640,4 +1643,106 @@ fn t7334_kept_quickest_drawn_xo() {
     assert!(a.w.svc.lines[l as usize].running && a.line_crossovers(l).contains(&xo_far));
     let drawn = draw_xo(&mut a, 380.0, 2.0, 460.0, -2.0);
     assert!(a.line_crossovers(l).contains(&drawn), "running line moves onto quicker drawn crossover {drawn}");
+}
+
+/// Double track 0 to 2000 with a running line First to Second, a blueprint bypass (through y = `bypass_y`) round its middle
+/// piece, and that piece then deleted; `arc` adds a slower built way round (y = 260). The line and the bypass's pieces.
+fn t7380_bypass_scene(arc: bool, bypass_y: f64) -> (TrackApi, u32, Vec<u32>) {
+    use crate::track::wasm::test_util::{api_rich, at_node, draw_xo, ends, scenes};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (600.0, 0.0), 2), 0, "{}", a.issues());
+    let n600 = a.route_end();
+    assert_eq!(a.add_route(&ends(at_node(&a, n600), free(1200.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n1200 = a.route_end();
+    assert_eq!(a.add_route(&ends(at_node(&a, n1200), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    if arc {
+        assert_eq!(a.add_route(&ends(at_node(&a, n600), at_node(&a, n1200)), &[900.0, 260.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    }
+    for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    draw_xo(&mut a, 400.0, -2.0, 480.0, 2.0);
+    draw_xo(&mut a, 1400.0, 2.0, 1480.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let stops = [station_at(&a, 200.0, 0.0), station_at(&a, 1600.0, 0.0)];
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running);
+    let before = live(&a);
+    assert_eq!(a.add_route(&ends(at_node(&a, n600), at_node(&a, n1200)), &[900.0, bypass_y, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    let bypass: Vec<u32> = live(&a).into_iter().filter(|&e| !before.contains(&e) && !a.w.net.edge_built[e as usize]).collect();
+    assert!(!bypass.is_empty(), "blueprint bypass drawn");
+    let mid_built = edge_at(&a, 900.0, 0.0);
+    assert!(a.w.net.edge_built[mid_built as usize]);
+    assert_eq!(a.delete_edge(mid_built), 0, "{}", a.issues());
+    a.w.rebuild_service();
+    (a, l, bypass)
+}
+
+fn t7380_side_switch_keeps_running_line_on_built_route() {
+    use crate::track::net::{CycleInput, View};
+    let (mut a, l, bypass) = t7380_bypass_scene(true, 80.0);
+    assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "runs on the slower built arc");
+    let quickest = CycleInput::line(&a.w.net, l, View::Quickest).and_then(|i| a.w.net.route_cycle(&i.runs())).expect("quickest route");
+    assert!(quickest.runs.iter().flatten().any(|&p| bypass.contains(&path_edge(p))), "Quickest would take the blueprint bypass");
+    for _ in 0..2 {
+        t7380_switch_moves_onto_built_track(&mut a, l);
+        assert!(bypass.iter().all(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_built[e as usize]), "the bypass stays blueprint");
+    }
+}
+
+/// Switch sides and check that line `l` is moved, both its runs on constructed track, and still runs.
+#[track_caller]
+fn t7380_switch_moves_onto_built_track(a: &mut TrackApi, l: u32) {
+    use super::flip::{FLIP_BROKEN, FLIP_MOVED};
+    let side = a.right_hand();
+    let sites: Vec<(f64, u32)> = a.flip_right_hand().chunks_exact(2).map(|c| (c[0], c[1] as u32)).collect();
+    assert_ne!(a.right_hand(), side);
+    let net = &a.w.net;
+    assert!(!net.line_broken[l as usize]);
+    let back = net.back_path(l).unwrap_or_default();
+    assert!(!net.line_path(l).is_empty() && back.is_empty() == net.line_runs_once(l));
+    assert!(net.line_path(l).iter().chain(&back).all(|&p| net.entry_built(p)), "both runs on constructed track: {sites:?}");
+    assert!(net.line_constructed(l) && a.w.svc.lines[l as usize].running, "the line keeps running");
+    assert!(sites.contains(&(FLIP_MOVED, l)) && !sites.contains(&(FLIP_BROKEN, l)), "{sites:?}");
+}
+
+/// The switch turns the segment's built track round, so the line's entry moves to its blueprint partner without breaking.
+fn t7380_side_switch_avoids_blueprint_partner_track() {
+    use crate::track::wasm::test_util::{ends, node_near, scenes};
+    let scenes::DoubleRing { mut a, st_a, st_b, st_c, st_d } = scenes::double_ring();
+    for st in [st_c, st_d] {
+        assert_eq!(a.remove_station(st), 0, "{}", a.issues());
+    }
+    let e = scenes::piece_near(&a, -300.0, 1500.0);
+    assert_eq!(a.add_station_as(3, e, -300.0, 1500.0, 120, "Mid".into(), scenes::TEMPLATE_SIDE, 2, -300.0, 1500.0), 0, "{}", a.issues());
+    // The bypass leaves and joins past the segment's own joints, whose track ends are then free for the partner to join.
+    let on = |a: &TrackApi, x: f64, y: f64| [2.0, scenes::piece_near(a, x, y) as f64, x, y, 0.0];
+    assert_eq!(a.add_route(&ends(on(&a, 1000.0, -1500.0), on(&a, -2000.0, 600.0)), &[-3000.0, -2400.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    let stops = [st_a, scenes::station_named(&a, "Mid"), st_b, st_a];
+    assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "Ring".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
+    let quick = scenes::piece_near(&a, -1000.0, -1500.0);
+    assert_eq!(a.w.net.edge_a[quick as usize], node_near(&a, 0.0, -1500.0));
+    assert_eq!(a.delete_track(quick, 1), 0, "{}", a.issues());
+    let quick = scenes::piece_near(&a, -1000.0, -1500.0);
+    assert_eq!(a.add_track(&[quick], 1), 0, "{}", a.issues());
+    assert!(a.w.net.edge_built[quick as usize] && a.w.net.edge_planned(quick), "one track built, its partner blueprint");
+    assert!((0..2).all(|w| !a.w.net.linked_ends(quick << 1 | w, 0).is_empty()), "the blueprint track is joined at both ends");
+    assert!(a.w.net.line_path(l).iter().any(|&p| path_edge(p) == quick), "runs on the segment's built track");
+    assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running);
+    t7380_switch_moves_onto_built_track(&mut a, l);
+}
+
+fn t7380_side_switch_waits_where_only_blueprint_is_left() {
+    let (mut a, l, _) = t7380_bypass_scene(false, 140.0);
+    assert!(!a.w.net.line_constructed(l) && !a.w.svc.lines[l as usize].running, "waits on the blueprint bypass");
+    a.flip_right_hand();
+    assert!(!a.w.net.line_broken[l as usize] && !a.w.net.line_constructed(l) && !a.w.svc.lines[l as usize].running, "still waits");
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    a.w.rebuild_service();
+    assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "constructing the line starts it");
 }

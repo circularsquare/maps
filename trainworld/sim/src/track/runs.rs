@@ -536,11 +536,13 @@ pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize
 }
 
 /// Which stop list a path hint in `autofill` / `autofill_in` was routed for:
-/// `Run0` goes through run 0's stand-ins; `Stops` is a path through `order`.
+/// `Run0` goes through run 0's stand-ins; `Stops` is a path through `order`. With no path, `Search` finds one on the
+/// track its view sees, and no hint searches as `View::Planned`.
 #[derive(Clone, Copy)]
 pub enum PathHint<'a> {
     Run0(&'a [PathEntry]),
     Stops(&'a [PathEntry]),
+    Search(crate::track::net::View),
 }
 
 pub(crate) fn return_lap(outward: &[RunStop]) -> Vec<RunStop> {
@@ -661,6 +663,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
             Some(PathHint::Run0(p)) if !p.is_empty() => (Some(p), true),
             Some(PathHint::Stops(p)) if !p.is_empty() => (Some(p), false),
             _ => {
+                let view = if let Some(PathHint::Search(view)) = path_hint { view } else { crate::track::net::View::Planned };
                 let mut keep: [Vec<bool>; 2] = [
                     (0..order.len()).map(|j| !passable[j] || player_one(old0, old1, order[j])).collect(),
                     (0..order.len()).map(|j| !passable[j] || player_one(old1, old0, order[j])).collect(),
@@ -673,7 +676,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                 };
                 let route_keep = |k: &[Vec<bool>; 2]| {
                     let (r0, r1) = (list(&k[0], false), if new_closed { vec![] } else { list(&k[1], true) });
-                    net.plain_cycle([&r0, &r1], None, &[], crate::track::net::View::Planned)
+                    net.plain_cycle([&r0, &r1], None, &[], view)
                 };
                 let mut cy = route_keep(&keep);
                 if let Some(ref mut cur) = cy {
@@ -1039,9 +1042,9 @@ fn shared_order_differs(runs: &Runs) -> bool {
 }
 
 /// Re-split a simple rail line's runs via `autofill_in` using `path` as hint (a stored path the track no longer runs
-/// gives no hint); returns `Some(new_runs)` when any run's `(serves, node)` list changes (a station added/dropped or a
+/// gives none, and the search sees the track `view` does); returns `Some(new_runs)` when any run's `(serves, node)` list changes (a station added/dropped or a
 /// stand-in moved).
-pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], one_way: bool, path: Option<&[PathEntry]>, cx: &ComplexesOnce) -> Option<Runs> {
+pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], one_way: bool, path: Option<&[PathEntry]>, view: crate::track::net::View, cx: &ComplexesOnce) -> Option<Runs> {
     if exact || matches!(path, Some([])) || stops.len() < 2 || (stops_closed(stops) && (one_way || runs[1].is_empty())) {
         return None;
     }
@@ -1059,8 +1062,8 @@ pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], on
     if same_serves && !stops[1..stops.len() - 1].iter().any(|&st| net.node_ok(st) && net.way_limited(st)) {
         return None;
     }
-    let hint = path.filter(|p| net.path_runs(p)).map(PathHint::Run0);
-    let next = autofill_in(net, runs, stops, one_way, hint, cx);
+    let hint = path.filter(|p| net.path_runs(p)).map_or(PathHint::Search(view), PathHint::Run0);
+    let next = autofill_in(net, runs, stops, one_way, Some(hint), cx);
     let same = |a: &[RunStop], b: &[RunStop]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.serves == y.serves && x.node == y.node);
     (!(same(&next[0], &runs[0]) && same(&next[1], &runs[1]))).then_some(next)
 }
@@ -1078,7 +1081,7 @@ pub(crate) fn resplit_routed<T>(
     cx: &ComplexesOnce,
     mut route: impl FnMut(&LineData) -> Option<([Vec<PathEntry>; 2], T)>,
 ) -> Option<(Runs, [Vec<PathEntry>; 2], T)> {
-    let cand = resplit(net, &d.runs, d.exact, &d.stops, d.one_way, base.map(|b| b[0]), cx)?;
+    let cand = resplit(net, &d.runs, d.exact, &d.stops, d.one_way, base.map(|b| b[0]), view, cx)?;
     let mut trial = d.clone();
     trial.runs = cand.clone();
     let (cy_runs, extra) = route(&trial)?;
@@ -1105,7 +1108,7 @@ pub(crate) fn resplit_routed<T>(
             }
         }
     }
-    resplit(net, &settled, d.exact, &d.stops, d.one_way, Some(&cy_runs[0]), cx).is_none().then_some((cand, cy_runs, extra))
+    resplit(net, &settled, d.exact, &d.stops, d.one_way, Some(&cy_runs[0]), view, cx).is_none().then_some((cand, cy_runs, extra))
 }
 
 /// Whether rail line `runs` share no common stop order, so demand packs the line as two one-way lines.

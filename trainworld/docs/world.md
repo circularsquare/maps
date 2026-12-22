@@ -90,7 +90,7 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   ramps over the main is again the one that crosses it), and every way set on a track of two or more (T-4770,
   `Tracks::mirror_ways`: an A A B B quad keeps its pairs on the other side). A line's entry on a track now running
   the other way takes that track's partner (`Network::rekeyed`), so it keeps to its pair. Every line the switch leaves broken is moved through its
-  same stops where it can be; rates are settled again; the undo history is dropped. Reported, each a click from its
+  same stops where it can be, and a line that was running takes built track first (R33); rates are settled again; the undo history is dropped. Reported, each a click from its
   place: pieces turned around and lines moved (fixed), lines left broken, junctions whose moves now cross flat where
   they did not and one-way track no train can use (to fix). The clock worker goes on as after a rebuilt model
   (`restart(.., "rebuilt")`). A real network started on the other side is switched the same way as it opens.
