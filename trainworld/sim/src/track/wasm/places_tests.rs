@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::track::frame::merc_k;
-use crate::track::places::bundle::{chain_order, find_bundles, strands, BundleParams, BundleResult};
+use crate::track::places::bundle::{chain_order, find_bundles, strands, BundleParams, BundleResult, Run};
 use crate::track::places::near::{Grid, Hit, Tracks};
 use crate::track::places::order::{cheapest_sides, BundleOrder};
 use crate::track::places::slots::{bundled_middles, slot_px};
@@ -1956,6 +1956,9 @@ fn places_real_save_settled_lines_dont_overlap() {
     for zoom in LAYOUT_ZOOMS {
         println!("SIDE CHANGES along the tracks at z{zoom}: {}", side_changes_near(&laid, zoom, (0.0, 0.0), f64::INFINITY).len());
     }
+    for (why, (n, m)) in ["an earlier bundle has it", "short crossing", "neither"].iter().zip(holes(&laid)) {
+        println!("HOLES at z15, {why}: {n} of {:.2} km", m / 1000.0);
+    }
     let mut worst: Vec<(f64, Overlap)> = Vec::new();
     for zoom in [13.0, 13.4, 14.0, 14.4, 15.0, 15.4, 15.8, 16.2, 16.6, 17.2, 17.8, 18.5] {
         let slot = slot_w_px_for(zoom);
@@ -2101,4 +2104,103 @@ fn places_nyc_table_closes_every_joint_and_eases_the_swap() {
         assert!(near > 0);
         assert!(steps[0] < steps[1]);
     }
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_bundle_holds_every_track_between_its_own() {
+    let row = |corners: &[(f64, f64)]| -> Vec<(f64, f64, f64)> {
+        let mut out = vec![(corners[0].0, corners[0].1, 0.0)];
+        for w in corners.windows(2) {
+            out.extend((1..=20).map(|i| f64::from(i) / 20.0).map(|f| {
+                (w[0].0 + (w[1].0 - w[0].0) * f, w[0].1 + (w[1].1 - w[0].1) * f, 0.0)
+            }));
+        }
+        out
+    };
+    // Line 1's two tracks run 4 m either side of line 2, and 18 px apart at zoom 15 for a while. The further one is the
+    // longest, so it leads the bundle, and line 2 is too far from it there to be in its bundle by itself.
+    let bow = |by: f64, out: f64| row(&[(-1000.0, by), (0.0, by), (300.0, out), (600.0, out), (900.0, by), (1900.0, by)]);
+    let (far, near, between) = (bow(4.0, 27.0), bow(-4.0, -16.5), row(&[(-1000.0, 0.0), (1900.0, 0.0)]));
+    let split = [(1, 0, far.as_slice()), (1, 0, near.as_slice()), (2, 0, between.as_slice())];
+    // Line 3 goes over all of them halfway, 30 degrees off their way.
+    let over = row(&[(150.0, -168.2), (750.0, 178.2)]);
+    let crossed: Vec<_> = split.iter().copied().chain([(3, 0, over.as_slice())]).collect();
+
+    assert_no_overlap(&pack_rows(&split));
+    for rows in [&split[..], &crossed] {
+        let buf = pack_rows(rows);
+        assert_order_and_dir_invariant(&buf, 15.0);
+        let laid = lay_out(&buf);
+        let z = &laid.zooms[0];
+        let split_in = |r: &Run| r.lines[0].line == 1 && r.x.iter().any(|x| (x - 450.0).abs() < 60.0);
+        let run = z.res.runs.iter().position(split_in).expect("line 1 has a bundle in the split");
+        let (order, run) = (&z.orders[run], &z.res.runs[run]);
+        let inside: Vec<usize> = (0..run.x.len()).filter(|&j| (0.0..=900.0).contains(&run.x[j])).collect();
+        assert!(inside.len() > 10, "{} places in the split", inside.len());
+        for j in inside {
+            let mut lines = order.lines_at(j).to_vec();
+            lines.sort_unstable();
+            assert_eq!(lines, [1, 2], "{:.0} m into the split", run.x[j]);
+        }
+    }
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+#[ignore]
+fn places_warsaw_line_between_another_ones_tracks_is_beside_it() {
+    let path = std::env::var("T6179_SAVE").expect("pass the Warsaw day-382 save with --save");
+    let api = load_on_map_plane(&path);
+    let buf = api.line_polylines();
+    let (laid, d) = (lay_out(&buf), Drawn::of(&buf));
+    // Line 6's two tracks run either side of line 5's here.
+    let at = api.from_lonlat(20.9871, 52.1803);
+    let near = |x: f64, y: f64| (x - at[0]).hypot(y - at[1]) < 300.0 * merc_k(at[1]);
+    for line in [5, 6] {
+        let passes = laid.tracks.chains.iter().any(|c| c.real_line == line && c.x.iter().zip(&c.y).any(|(&x, &y)| near(x, y)));
+        assert!(passes, "line {line} passes here");
+    }
+    let over: Vec<_> = overlaps(&laid, &d, 15.0, OVERLAP_PX).into_iter().filter(|o| o.lines == [5, 6] && near(o.at.0, o.at.1)).collect();
+    assert!(over.is_empty(), "one hides the other: {over:?}");
+}
+
+/// Where tracks go a bundle's way between its outermost ones and aren't in it: how many stretches, and their metres.
+/// First those an earlier bundle has, then the ones that only cross, then the rest.
+fn holes(laid: &Laid) -> [(usize, f64); 3] {
+    let z = &laid.zooms[0];
+    let px_u = px_per_unit(z.zoom);
+    let mut out = [(0, 0.0); 3];
+    for run in &z.res.runs {
+        // By track: the stretch's first place, its last, and how far off the leading track it is at each.
+        let mut open: BTreeMap<u32, (usize, usize, f64, f64)> = BTreeMap::new();
+        for j in 0..=run.s_m.len() {
+            let mut still = BTreeMap::new();
+            if let Some(hits) = run.hits.get(j) {
+                let (lo, hi) = hits.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), h| (lo.min(h.d), hi.max(h.d)));
+                for q in &run.far[run.far_j0 + j] {
+                    let inside = q.c > places::COS_MIN && lo < q.d && q.d < hi;
+                    if inside && !still.contains_key(&q.chain) && hits.iter().all(|h| h.chain != q.chain) {
+                        let (from, d) = open.remove(&q.chain).map_or((j, q.d), |s| (s.0, s.2));
+                        still.insert(q.chain, (from, j, d, q.d));
+                    }
+                }
+            }
+            for (c, (a, b, da, db)) in std::mem::replace(&mut open, still) {
+                let len_m = run.s_m[b] - run.s_m[a];
+                let mid = &run.far[run.far_j0 + (a + b) / 2];
+                let owner = mid.iter().find(|q| q.chain == c).map_or(-1, |q| z.res.owners.owner_at(c as usize, q.chain_m));
+                let why = if owner >= 0 && (owner as usize) < run.id {
+                    0
+                } else if da * db < 0.0 && len_m * run.per_m(px_u) < places::SHORT_PX {
+                    1
+                } else {
+                    2
+                };
+                out[why].0 += 1;
+                out[why].1 += len_m;
+            }
+        }
+    }
+    out
 }

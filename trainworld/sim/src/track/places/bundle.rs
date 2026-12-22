@@ -1538,10 +1538,33 @@ pub fn find_bundles(
                     last = Some(j);
                 }
             }
+        }
 
-            if x == c {
+        // A free track going this way between a bundle's own outermost tracks is in it.
+        for (m, sp) in mem.iter_mut().zip(&arenas.sampled) {
+            if m.len() < 2 {
                 continue;
             }
+            let ev = arenas.evals[sp.eval_idx];
+            let items = &arenas.items_pool[ev.items_lo as usize..ev.items_hi as usize];
+            let (lo, hi) = m
+                .iter()
+                .filter_map(|&x| nearest_hit_for_chain(items, x))
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), h| (lo.min(h.d), hi.max(h.d)));
+            let inside = |q: Hit| q.c > COS_MIN && lo < q.d && q.d < hi;
+            for x in items.iter().filter(|&&q| inside(q)).map(|q| q.chain as usize) {
+                if let Err(pos) = m.binary_search(&x) {
+                    if nearest_hit_for_chain(items, x).is_some_and(inside) {
+                        m.insert(pos, x);
+                        all_chains.push(x);
+                    }
+                }
+            }
+        }
+        all_chains.sort_unstable();
+        all_chains.dedup();
+
+        for &x in all_chains.iter().filter(|&&x| x != c) {
             let mut j = 0usize;
             while j < m_len {
                 if mem[j].binary_search(&x).is_err() {
