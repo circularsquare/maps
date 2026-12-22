@@ -1,6 +1,6 @@
 **Settled after the plan check, 12-22 (orchestrator; these win).**
 1. **8800 takes in her local beta saves too**: her words ("merged into the main game") cover it. Not asked again. Copy first, delete a beta slot only once its copy is read back whole.
-2. **Ranking** is asked (asks.json). Build it so merged games rank; one line turns it off.
+2. **Merged games rank** on the leaderboards, her yes 12-22 ('once games are in the main game they definitely should be in leaderboards').
 3. `makeRoom` (saveFile.ts), `removeOnStart` (accountGames.ts) and the beta cloning in saveRun.tsx cover both beta stores: the old `anitabuilder-beta` and the next beta's own.
 4. In `settleSlot` (cloud.ts) a stale `WHY_NEWER` is cleared before the early `return false`, and when the account has no such game. A card says "newer" only when this build would refuse the save.
 5. Before coding, run the save checks this touches once on master and write the results down: t1826-saves, t2850-main-menu, t3395-saves, t2614-cloud-fail, t1832-keep, t3734-two-tabs. One that fails the same on master isn't yours. Not held-saves or t3302-player-saves: they test track loading.
