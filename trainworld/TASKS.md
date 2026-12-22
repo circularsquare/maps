@@ -179,7 +179,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
   - Other: Plan: notes/T-7343-plan.md
 - T-7397 [P1] {L:edit-speed} {goal:P1} The game stays fast after an hour of play
-  - Context: Her 12-21: 'people seem to be having issue with lag after abt an hour of playing'. Discord 12-21: ylik (very laggy after 1 h, must relaunch each time), riley and ttcm (same). Versions not given. The last long run (T-3472, 11-16, 0.4 code) found no growing memory over 45 min, but timed no frames or edits. Measuring first.
+  - Context: Her 12-21: 'people seem to be having issue with lag after abt an hour of playing'. Measured: over 75 minutes on a big beta save the page keeps 1 GB more memory and its freezes double. Three places keep old data after each edit, in 0.5.0.5 too: finished trip calculations, the click grids, the attraction and airport marks.
   - Goal: Frame time, edit time and memory after 75 minutes of play stay close to the first ten
   - Other: notes/T-7397.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
