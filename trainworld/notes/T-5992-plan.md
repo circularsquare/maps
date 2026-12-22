@@ -1,5 +1,7 @@
 # T-5992 plan: one choice of train, walk or car across a zone line
 
+**Call made mid-build, 12-22 03:49 (orchestrator, to t5992):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t5992-T-5992-code-written-20261222034354656009-neon.md. Check each against the code, fix the real ones and name the others.
+
 **Fix from its check (notes/T-5992-check.md):** the new test `outings_across_a_line_choose_as_commutes_do` carries a comment citing `docs/zones.md "4a. Everyday outings across a zone line (T-1163)"` (check the heading's exact words), or the gates refuse it. Gates run with `--change fix`.
 
 Written 12-22 from master, and from tree `t5991` for `kernel/choice.rs` and its notes. Paths in the text are under `trainworld/sim/src/demand/` unless they start with `docs/`. Figures are worked by hand or marked as guesses.
