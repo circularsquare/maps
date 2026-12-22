@@ -20,13 +20,15 @@ It is cut from 51ade46f3, the last commit of 0.5.0.5's release branch, not from 
 
 Not in: T-7408 (Android spikes, unproven), T-7409, anything that changes a save's format, a track rule or a route.
 
-## Where it stands, 12-22 01:35
+## Where it stands, 12-22 02:30
 
+- **Build:** artifacts/trainworld/publish/20261220-192931-v0.5.0.6/dist, publishable, beta channel, from tw/t7414 at aa629f3dc (changelog entry and 15 translations in). Rebuild it if she rewords a line. No sim/ change since 0.5.0.5, so no held saves. The tree was parked 12-22 02:14 (build folders only; branch and files intact).
+- **Smoke:** the 15 checks that play the build all pass (scratch/orchestrator/smoke-0506-c.log, master's checks on the release build). The other 17 read source files, and in that run they read master's, so they say nothing about this build. On the release branch itself (smoke-0506.log) 13 of the 17 pass. shader-varyings fails the same way on 0.5.0.5 (one line shader over 8 vectors; fixed on master for 0.5.1). picking-stacking and demand-local-steps failed on faults in the checks that master has fixed, and removed-zone-ids is unexplained: worker t7414-source runs master's versions of these three on the branch (scratch/t7414/source-checks.md).
 - **Pictures (3b):** KEEP. Spikes gone, nothing worse (scratch/t7414/visual-review.md).
 - **75 minutes (4):** memory between finished calculations grew 198 MB from minute 5 to 70 (0.5.0.5: 996). Panning the same all through. One 0.84 s pause at the end against 1.65 s and rising. The 0.5.0.5 run was on Vite, so freezes compare only roughly (scratch/t7414/session.md).
-- **What still grows:** nothing without a limit. It is zoom shapes in use, a calculation under way and small capped lists (scratch/t7414/leak.md). The leftovers (up to about 200 MB after many edits) are T-7423, for 0.5.1: 0.5.0.6 stays as reviewed and tested.
-- **Running:** the money check on the Asia save and three more New York memory runs (scratch/t7414/money.md).
-- **Left:** held saves, smoke, changelog entry and translations, the publish build.
+- **What still grows:** nothing without a limit. It is zoom shapes in use, a calculation under way and small capped lists (scratch/t7414/leak.md). The leftovers (up to about 200 MB after many edits) are fixed for 0.5.1 (T-7423, landed); 0.5.0.6 stays as reviewed and tested.
+- **Money (Asia save):** fixed; Taiwan line 201's Saturday income dipped from $485M to $413M on 0.5.0.5 and stays 472 to 488 on 0.5.0.6. **New York memory:** same as 0.5.0.5 within noise, 3 runs each (scratch/t7414/money.md).
+- **Left:** the release leak check (scratch/orchestrator/leaks-0506.log, waiting for cores), her OK on the four English lines, her publish yes, the server deploy yes; then deploy, website push, verify, merge back, open-source sync (docs/orchestrator/publish.md).
 
 ## Before it is offered to her
 
