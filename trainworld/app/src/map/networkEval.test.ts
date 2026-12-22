@@ -431,7 +431,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
       samples, sampleSide: new Float32Array(count).fill(side), sampleBand, sampleCurve, lines, meta,
       lineTable: Float32Array.of(0, count, len, STEP_M), phases: Float32Array.of(0, 0, 1, 0),
     } as unknown as NetworkBuffers;
-    const look: TrainLook = { bandM: width / K, band: sampleBand, bandOn: 1, pitch: 0, place: { table: lines.places!, zoom, width } };
+    const look: TrainLook = { bandM: width / K, band: sampleBand, bandOn: 1, pitch: 0, place: { table: lines.places!, zoom, closed: 1, width } };
     /** the stroke's ends as drawn */
     const drawn = stroke.map(([x, y], i) => {
       const [mx, my] = placeAt(rows, i, zoom);
@@ -457,14 +457,14 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     const sample = new Function("i", "curveTexel", "placeBetween", "u_place_zoom", glslBody(TRAIN_VS, "vec3 placeSample(")) as
       (i: number, texel: (i: number) => object, between: typeof glsl.placeBetween, z: number) => number[];
     const placeSample = (i: number) => sample(i, (k) => ({ xyz: { x: refs[k * 4], y: refs[k * 4 + 1], z: refs[k * 4 + 2] } }), glsl.placeBetween, zoom);
-    const shiftAt = new Function("lb", "share", "side", "pxm", "g_run", "mix", "u_places", glslBody(TRAIN_VS, "float shiftAt(").replace(/return \(g_run[\s\S]*/, "")) as
-      (lb: { z: number }, share: number, side: number, pxm: number, run: number, m: typeof mix, on: boolean) => number;
+    const shiftAt = new Function("lb", "share", "side", "pxm", "g_run", "mix", "u_places", "u_place_closed", glslBody(TRAIN_VS, "float shiftAt(").replace(/return \(g_run[\s\S]*/, "")) as
+      (lb: { z: number }, share: number, side: number, pxm: number, run: number, m: typeof mix, on: boolean, closed: number) => number;
     const d = gr ? len - s : s;
     const [p, b, f] = [d, d - 5, d + 5].map((x) => {
       const [X, Y, side] = lineAt(n, 0, x), at = Math.max(0, Math.min(len, x)) / STEP_M, i = Math.min(Math.floor(at), count - 2);
       const [mx, my, share] = mix(placeSample(i), placeSample(i + 1), at - i);
       const z = mix(n.sampleBand![2 * i + 1], n.sampleBand![2 * i + 3], at - i);
-      return { x: X, y: Y, move: { x: mx, y: my }, shift: shiftAt({ z }, share, side, kAtY(Y) * px, gr, mix, true) };
+      return { x: X, y: Y, move: { x: mx, y: my }, shift: shiftAt({ z }, share, side, kAtY(Y) * px, gr, mix, true, look.place!.closed) };
     });
     // main's steps with a camera looking straight down: x right, y up
     const chord = { x: f.x - b.x, y: f.y - b.y }, l = Math.hypot(chord.x, chord.y), dir = [chord.x / l, -chord.y / l], nrm = [-dir[1], dir[0]];

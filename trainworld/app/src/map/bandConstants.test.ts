@@ -304,7 +304,7 @@ const shaderShift = new Function("bandOn", "slotPx", "midPx", "lineW", "pairEdge
 ) => number;
 assert(STROKE_VS.includes("shift += lineShiftPx(bandOn, u_width.x * (tBand ? tShift : slot), band.y * u_band_m, u_width.x, tBand ? 0.0 : pairEdge, tBand ? 1.0 : bandCap, railOff * 16.0 * u_band_m, shiftGrowth, loneW, n);"),
   "STROKE_VS must call lineShiftPx verbatim");
-assert(oneWayMarksSrc.includes("loneW, a_more.w))") && oneWayMarksSrc.includes("nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0, a_along * u_band_m, lineGrowth("),
+assert(oneWayMarksSrc.includes("nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0, a_along * u_band_m, growth, loneW, a_more.w))"),
   "oneWayMarks chevron shader must call lineShiftPx verbatim");
 assert(TRAIN_VS.includes("lineShiftPx(u_bands > 0.0 ? 1.0 : 0.0, lb.y * u_bands, lb.z * u_bands_m, u_bands, 0.0, 1.0, 0.0, 1.0, u_bands, 0.0)"),
   "TRAIN_VS must call lineShiftPx verbatim");

@@ -148,8 +148,8 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
     chevrons.init(gl);
     chevrons.setNetwork(Float32Array.from(marks), lines);
     assert(chevrons.size > 3, `arrows on the loop: ${chevrons.size}`);
-    assert(got.source.includes("off += placeOffset(place.xy, a_mark.zw, dir, nrm, u_line)"), "the arrow shader moves an arrow by its place");
-    chevrons.draw({} as LocalCamera, [800, 600], 14.6, 1, { wLine: width, band: 1, places: {}, placeZoom: zoom, mPx: 1, sel: -1 });
+    assert(got.source.includes("off += placeOffset(place.xy, a_mark.zw, dir, nrm, u_band * u_line)"), "the arrow shader moves an arrow by its place");
+    chevrons.draw({} as LocalCamera, [800, 600], 14.6, 1, { wLine: width, band: 1, places: {}, placeZoom: zoom, closed: 1, mPx: 1, sel: -1 });
     assert(uniforms.get("u_places") === 1 && uniforms.get("u_place_zoom") === zoom, "arrows read places at the lines' zoom, not the screen's");
     const glsl = placeShader(lines.places!);
     for (let m = 0; m < chevrons.size; m++) {

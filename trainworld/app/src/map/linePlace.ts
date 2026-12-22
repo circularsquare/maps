@@ -3,7 +3,7 @@ import { LINE_PX, lineRampPx } from "./strokeWidth";
 export let placesOn = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("places") === "1";
 export function setPlaces(on: boolean) { placesOn = on; }
 
-export const PLACE_STRIDE = 22, PLACE_SCALE = 1024, PLACE_TEXTURE_WIDTH = 2048;
+export const PLACE_STRIDE = 12, PLACE_SCALE = 1024, PLACE_TEXTURE_WIDTH = 2048;
 export function checkPlaceLayout(layout: Uint32Array) {
   if (layout[0] !== PLACE_STRIDE || layout[1] !== PLACE_SCALE) throw new Error("line place layout mismatch");
 }
@@ -11,19 +11,11 @@ export function checkPlaceLayout(layout: Uint32Array) {
  * point is named by its first row, and a view's (`look`: 0 Line, 1 Traffic) is that many on. */
 export const placeLooks = (places: Int16Array, points: number) => places.length / (points * PLACE_STRIDE);
 
-const halfSwap = 0.2 / 2;
-const keys = [13, 14, 15, -halfSwap, halfSwap, 17.2, 18.5];
-const relative = (i: number) => i === 3 || i === 4;
+/** The zooms places are stored at. The last is past where bundles have opened anywhere (`placesClosed`): a slot's distance
+ * from its track grows with the ground until then. */
+export const PLACE_KEYS = [13, 14, 15, 17.2] as const;
+const keys: readonly number[] = PLACE_KEYS;
 const widths = 2 * keys.length;
-const swapAt = PLACE_STRIDE - 1;
-const swapZoom = (table: Int16Array, base: number) => keys[0] + table[base + swapAt] / PLACE_SCALE;
-const keyZoom = (i: number, swap: number) => keys[i] + (relative(i) ? swap : 0);
-
-export function placeKeys(table: Int16Array, row: number) {
-  if (row < 0) return keys.filter((_, i) => !relative(i));
-  const swap = swapZoom(table, row * PLACE_STRIDE);
-  return keys.map((_, i) => keyZoom(i, swap));
-}
 
 /** The most in any of a point's `looks`. Below zoom 15 only the first three keys contribute. Between keys the error is
  * bounded by the endpoints. */
@@ -61,32 +53,34 @@ const LINE_RAMP_GLSL = LINE_PX.slice(1).reduce((below, [z, px], i) => {
   return `mix(${below}, ${float(px)}, clamp((zoom - ${float(from)}) / ${float(z - from)}, 0.0, 1.0))`;
 }, float(LINE_PX[0][1]));
 
-/** East and south in line widths, then the share: 0 at a line's full width, 1 at a slot's. */
+/** The key a zoom is read from; the next one is read with it. */
+function keyBelow(zoom: number) {
+  let i = 0;
+  while (i < keys.length - 2 && zoom > keys[i + 1]) i++;
+  return i;
+}
+
+/** East and south in line widths, then the share: 0 at a line's full width, 1 at a slot's. As stored: what is drawn is
+ * this times how closed the bundles are (`placesClosed`). */
 export function placeAt(table: Int16Array, row: number, zoom: number, look = 0): [number, number, number] {
   if (row < 0) return [0, 0, 0];
   const base = (row + look) * PLACE_STRIDE;
-  const swap = swapZoom(table, base);
-  const key = (i: number) => keyZoom(i, swap);
-  let i = 0;
-  while (i < keys.length - 2 && zoom > key(i + 1)) i++;
-  const lo = placeScale(key(i));
-  const t = Math.max(0, Math.min(1, (placeScale(zoom) - lo) / (placeScale(key(i + 1)) - lo)));
+  const i = keyBelow(zoom);
+  const lo = placeScale(keys[i]);
+  const t = Math.max(0, Math.min(1, (placeScale(zoom) - lo) / (placeScale(keys[i + 1]) - lo)));
   const read = (at: number, step: number) => (table[base + at] * (1 - t) + table[base + at + step] * t) / PLACE_SCALE;
   return [read(i * 2, 2), read(i * 2 + 1, 2), read(widths + i, 1)];
 }
 
 /** Whether a point neither moves nor narrows its line at any zoom in any of its `looks`. */
 export function placeRests(table: Int16Array, row: number, looks: number) {
-  for (let r = row; r < row + looks; r++) {
-    for (let i = r * PLACE_STRIDE, end = i + swapAt; i < end; i++) if (table[i]) return false;
-  }
+  for (let i = row * PLACE_STRIDE, end = i + looks * PLACE_STRIDE; i < end; i++) if (table[i]) return false;
   return true;
 }
 
-const fixed = keys.flatMap((_, i) => relative(i) ? [] : [i]);
 const reaches = new WeakMap<ArrayBufferLike, { rows: number; most: number[] }>();
 /** The farthest any row of `table` moves its line at `zoom` in any view, line widths. A buffer's rows are only ever added to, so
- * each is read once. The swap keys differ from row to row, so all between two fixed keys count. */
+ * each is read once. */
 export function placeReach(table: Int16Array, zoom: number) {
   let r = reaches.get(table.buffer);
   if (!r) reaches.set(table.buffer, (r = { rows: 0, most: keys.map(() => 0) }));
@@ -94,17 +88,16 @@ export function placeReach(table: Int16Array, zoom: number) {
     const base = r.rows * PLACE_STRIDE;
     for (let k = 0; k < keys.length; k++) r.most[k] = Math.max(r.most[k], Math.hypot(table[base + 2 * k], table[base + 2 * k + 1]));
   }
-  let i = 0;
-  while (i < fixed.length - 2 && zoom > keys[fixed[i + 1]]) i++;
-  return Math.max(...r.most.slice(fixed[i], fixed[i + 1] + 1)) / PLACE_SCALE;
+  const i = keyBelow(zoom);
+  return Math.max(r.most[i], r.most[i + 1]) / PLACE_SCALE;
 }
 
-// (the swap keys lie between the third key and the sixth, so only a zoom between those reads the row's swap zoom; a
-// move's two words share a texel, as `PLACE_STRIDE` is even)
+// (a move's two words share a texel, as `PLACE_STRIDE` is even)
 export const PLACE_GLSL = `
 uniform highp isampler2D u_line_places;
 uniform bool u_places;
 uniform float u_place_zoom;
+uniform float u_place_closed; // how closed the bundles are (rendererParts.ts placesClosed), below 0 with places off
 uniform int u_place_look; // 0 Line view's rows, 1 Traffic's
 ivec4 placeTexel(int i) {
   int pixel = i / 4;
@@ -124,11 +117,10 @@ float placeScale(float zoom) {
 vec3 placeAt(float mark, int row, float zoom) {
   if (mark >= 0.0) return vec3(0.0);
   int base = (row + u_place_look) * ${PLACE_STRIDE};
-  float swapZoom = zoom > ${keys[2].toFixed(1)} && zoom <= ${keys[5].toFixed(1)} ? ${keys[0]}.0 + placeWord(base + ${swapAt}) : 0.0;
   float lo = ${keys[0]}.0;
   float hi = ${keys[1]}.0;
   int k = 0;
-${keys.slice(2).map((z, i) => `  if (zoom > hi) { lo = hi; hi = ${relative(i + 2) ? "swapZoom + " : ""}${z.toFixed(1)}; k = ${i + 1}; }`).join("\n")}
+${keys.slice(2).map((z, i) => `  if (zoom > hi) { lo = hi; hi = ${z.toFixed(1)}; k = ${i + 1}; }`).join("\n")}
   float from = placeScale(lo);
   float t = clamp((placeScale(zoom) - from) / (placeScale(hi) - from), 0.0, 1.0);
   return mix(placeKey(base, k), placeKey(base, k+1), t);

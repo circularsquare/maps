@@ -90,10 +90,14 @@ export function bandFold(linePx: number) {
   return { start: end * LANE_GROW_PX / LANE_PART_PX, end };
 }
 
-export function bandStrength(linePx: number, gap: number) {
+/** How closed the map's bundles are, 1 to 0 as 4 m on screen (`gap`) goes through the fold. A line is drawn at its track
+ * plus this times its stored move, narrowed by this times its stored share: at 0 every line is on its own track. */
+export function placesClosed(linePx: number, gap: number) {
   const { start, end } = bandFold(linePx);
-  return smoothstep(...BAND_FOLD_PX, linePx) * Math.max(0, Math.min(1, (end - gap) / (end - start)));
+  return Math.max(0, Math.min(1, (end - gap) / (end - start)));
 }
+
+export const bandStrength = (linePx: number, gap: number) => smoothstep(...BAND_FOLD_PX, linePx) * placesClosed(linePx, gap);
 
 /** The widths double track is drawn with at `zoom`, by the size of 4 m on screen at scale `k`: the gap in CSS
  * px, the growth and parting (0-1, width ramps only: every track sits at its true offset at every zoom, track-rules
@@ -118,6 +122,10 @@ export function laneModes(apart: boolean, look: "rails" | "line" | "band") {
 }
 export interface ViewStrokeSetup {
   bandOn: number;
+  /** lines are drawn by their stored places, also once those move nothing */
+  placed: boolean;
+  /** `placesClosed`, which doubles part by in both views; -1 with places off */
+  closed: number;
   pitch: number;
   trafficUniform: 0 | 1;
   oneWayChevrons: boolean;
@@ -132,12 +140,14 @@ export function viewStrokeSetup(
 ): ViewStrokeSetup {
   const traffic = view === "traffic";
   const wLineCss = lineRampPx(zoom, 1, k);
-  const bandOn = !flags.lineBands || flags.paint || (traffic && (placesOn || !flags.hasTrafficBands)) // view: ridersRibbon
-    ? 0 : placesOn ? 1 : bandStrength(wLineCss, lanes.gap);
+  const banded = flags.lineBands && !flags.paint && !(traffic && (placesOn || !flags.hasTrafficBands)); // view: ridersRibbon
+  const placed = placesOn && banded;
+  const closed = placesOn ? placesClosed(wLineCss, lanes.gap) : -1;
+  const bandOn = !banded ? 0 : placed ? closed : bandStrength(wLineCss, lanes.gap);
   const pitch = traffic ? FIXED_PITCH : pitchAt(zoom, flags.lineScale); // view: ribbonFittedOnce
   const trafficUniform: 0 | 1 = traffic ? 1 : 0; // view: ridersWidth
   const oneWayChevrons = !flags.paint && !traffic; // view: oneWayChevrons
-  return { bandOn, pitch, trafficUniform, oneWayChevrons };
+  return { bandOn, placed, closed, pitch, trafficUniform, oneWayChevrons };
 }
 /** Platform crowds (T-164, T-219): drawn from this zoom, where platforms are (T-204), as each side's
  * half of the box filling from its middle outwards in `CROWD_RGB`, red (BAD_RGB) once that side is

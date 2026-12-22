@@ -67,7 +67,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `perdir.rs`: per-direction stops (one-track/one-way)
 - `places/mod.rs`, `places/near.rs`, `places/bundle.rs`: `place_lines` (from packed rows to the place table); redraw 1a line tracks, segment-level grid search, `wander` and `strands`
 - `places/order.rs`: redraw 1b, the one order of the lines in each bundle: each pair's side per shared stretch and the places it changes, decided at zoom 15 (`order_bundles`) and copied to 14 and 13 (`carry_order`)
-- `places/slots.rs`: redraw 1b, where a bundle's lines are drawn at a zoom, side by side or on their own tracks, and the zoom each piece of it opens at
+- `places/slots.rs`: redraw 1b, where a bundle's lines are drawn at a zoom, side by side
 - `places/table.rs`: redraw 1c, the place table: each point's row for Line view and, given riders' widths, one for Traffic, the easing between places, joints, and the points added where a line bends
 - `platgoal.rs`: platform places, picks and the cycle router's platform lean
 - `profile.rs`: run-time speed profiles along paths

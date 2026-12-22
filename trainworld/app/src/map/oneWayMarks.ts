@@ -439,7 +439,7 @@ void main() {
   bool both = lone && (look & 3) == 3;
   float w, h, t;
   bool placed = u_places && !lone;
-  vec3 place = placed ? placeBetween(a_place, u_place_zoom) : vec3(0.0);
+  vec3 place = placed && u_band > 0.0 ? placeBetween(a_place, u_place_zoom) : vec3(0.0);
   vec3 shift = curveShift(a_curve0) + curveShift(a_curve1);
   if (lone) {
     if (both && u_paint != 4) { // view: trackOverlay
@@ -481,8 +481,9 @@ void main() {
   vec2 band = a_band.xy + shift.xy;
   float extra = u_sel_line >= 0 && int(a_band.w + 0.5) == u_sel_line ? u_ease.y : 0.0;
   float loneW = lineWidthEased(u_line * a_more.z * ${LINE_K.toFixed(4)}, u_ease.x * a_more.z, 1.0, extra, u_ease.z, 0.0);
-  vec2 off = (lone ? vec2(0.0) : nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0, a_along * u_band_m, lineGrowth(${(2 * LANE_HALF_M).toFixed(1)} * u_band_m, loneW), loneW, a_more.w)) + dir * p.x + nrm * p.y;
-  if (placed) off += placeOffset(place.xy, a_mark.zw, dir, nrm, u_line);
+  float growth = u_place_closed >= 0.0 ? 1.0 - u_place_closed : lineGrowth(${(2 * LANE_HALF_M).toFixed(1)} * u_band_m, loneW);
+  vec2 off = (lone ? vec2(0.0) : nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0, a_along * u_band_m, growth, loneW, a_more.w)) + dir * p.x + nrm * p.y;
+  if (placed) off += placeOffset(place.xy, a_mark.zw, dir, nrm, u_band * u_line);
   c0.xy += off / half_vp * c0.w;
   gl_Position = c0;
   v_p = p;
@@ -558,6 +559,8 @@ export interface ChevronStyle {
   places: WebGLTexture;
   /** the zoom the lines' stored places are read at, absent while they are not drawn at them */
   placeZoom?: number;
+  /** the stroke shader's `u_place_closed`, below 0 or absent with places off */
+  closed?: number;
   /** device px per ground metre (`u_band_m`) */
   mPx: number;
   /** the line kept at full strength while the others are muted (stop editing), -1 none */
@@ -589,7 +592,7 @@ export class OneWayChevrons {
     if (!this.prog) return;
     this.u = uniforms(gl, this.prog, [
       ...PROJECT_UNIFORMS, "u_viewport", "u_line", "u_band", "u_band_pitch", "u_stroke_bends", "u_band_m", "u_every", "u_clear", "u_min", "u_dpr", "u_sel", "u_sel_line", "u_ease", "u_rgb",
-      ...TRACK_PAINT_UNIFORMS, "u_bp_rgb", "u_darken", "u_apart", "u_line_places", "u_places", "u_place_zoom",
+      ...TRACK_PAINT_UNIFORMS, "u_bp_rgb", "u_darken", "u_apart", "u_line_places", "u_places", "u_place_zoom", "u_place_closed",
     ]);
     gl.useProgram(this.prog);
     gl.uniform1i(this.u.u_line_places, STROKE_STATION_UNITS.places);
@@ -663,6 +666,7 @@ export class OneWayChevrons {
     gl.bindTexture(gl.TEXTURE_2D, s.places);
     gl.uniform1i(u.u_places, s.placeZoom === undefined ? 0 : 1);
     gl.uniform1f(u.u_place_zoom, s.placeZoom ?? 0);
+    gl.uniform1f(u.u_place_closed, s.closed ?? -1);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.u_band_m, s.mPx);
     gl.uniform1f(u.u_every, 1);

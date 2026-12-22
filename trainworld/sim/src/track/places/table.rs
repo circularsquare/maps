@@ -1,34 +1,27 @@
 //! The place table: where every point of a drawn line lies at each zoom, one row a point in each view laid out: Line
 //! view's, then Traffic's.
 //!
-//! A row holds the point's move off its own track at seven zooms (east and south, in line widths), its share at each
-//! (0 at a line's full width, 1 at a slot's), and the zoom its bundle opens at. Between two pieces of a layout a line jumps, and each jump
-//! is spread over the track either side of it (`f.mjs` `ease`). Ends that meet store one place.
+//! A row holds the point's move off its own track in its bundle at four zooms (east and south, in line widths), and its
+//! share at each (0 at a line's full width, 1 at a slot's). Zoomed in, the app fades both out for the whole map at once
+//! (`rendererParts.ts` `placesClosed`), so nothing is stored for a line on its own track. Between two pieces of a layout
+//! a line jumps, and each jump is spread over the track either side of it (`f.mjs` `ease`). Ends that meet store one place.
 
 use std::collections::HashMap;
 
 use crate::track::frame::merc_k;
 
-use super::bundle::smooth_weighted;
 use super::near::{Chain, PolylineLayout, Stroke, Tracks};
 use super::order::stretch_of;
-use super::slots::{bundled_middles, ease_left, Slots};
-use super::{px_per_unit, Laid, LaidZoom, Widths, JOINT_M, OPEN_COMPARE_ZOOM};
+use super::slots::{bundled_middles, Slots};
+use super::{px_per_unit, Laid, LaidZoom, Widths, JOINT_M};
 
-/// Numbers a row: seven moves east and south, seven shares, the swap zoom less `ZOOM_FROM`.
-pub const STRIDE: usize = 2 * KEYS + KEYS + 1;
-/// Units per line width, share and zoom.
+/// Numbers a row: a move east and south for each of `KEY`, then a share for each.
+pub const STRIDE: usize = 3 * KEYS;
+/// Units per line width and share.
 pub const SCALE: i16 = 1024;
-const ZOOM_FROM: f64 = 13.0;
 
-const KEYS: usize = 7;
+const KEYS: usize = 4;
 const SHARES_AT: usize = 2 * KEYS;
-const SWAP_AT: usize = STRIDE - 1;
-/// Half the zooms a bundle takes from the one look to the other.
-const HALF_SWAP: f64 = 0.1;
-/// The swap zoom of a line that meets no bundle.
-const ALONE_SWAP: f64 = 16.0;
-const EASE_SWAP_M: f64 = 100.0;
 
 /// A jump is spread over at least this much either side, and turns 1 in 5, or up to 1 in 2.5 once that would take
 /// more than `EASE_LONG_PX`.
@@ -41,52 +34,28 @@ const EASE_DECAY: f64 = 0.7;
 /// A smaller jump is none (px).
 const SAME_PX: f64 = 0.02;
 
-/// How far a place between two stored points may lie off the straight line between them, in table units (0.1 px),
-/// and how far their swap zooms may lie apart.
+/// How far a place between two stored points may lie off the straight line between them, in table units (0.1 px).
 const BEND: f64 = 12.0;
-const BEND_SWAP: f64 = 0.04;
-
-#[derive(Clone, Copy)]
-enum At {
-    Zoom(f64),
-    /// This far from the point's own swap zoom.
-    Swap(f64),
-}
 
 #[derive(Clone, Copy)]
 struct Key {
-    at: At,
+    zoom: f64,
     /// Index in `LAYOUT_ZOOMS`.
     layout: usize,
-    /// On the lines' own tracks, else bundled.
-    own: bool,
 }
 
-/// What each of a row's moves is for (`linePlace.ts` `keys`).
+/// What each of a row's moves is for (`linePlace.ts` `keys`). Past 15 a slot keeps its width and its distance from the
+/// track grows with the ground, until bundles are open everywhere: at 17.1 on the equator, sooner anywhere else.
 const KEY: [Key; KEYS] = [
-    Key { at: At::Zoom(13.0), layout: 2, own: false },
-    Key { at: At::Zoom(14.0), layout: 1, own: false },
-    Key { at: At::Zoom(15.0), layout: 0, own: false },
-    Key { at: At::Swap(-HALF_SWAP), layout: 0, own: false },
-    Key { at: At::Swap(HALF_SWAP), layout: 0, own: true },
-    Key { at: At::Zoom(17.2), layout: 0, own: true },
-    Key { at: At::Zoom(18.5), layout: 0, own: true },
+    Key { zoom: 13.0, layout: 2 },
+    Key { zoom: 14.0, layout: 1 },
+    Key { zoom: 15.0, layout: 0 },
+    Key { zoom: 17.2, layout: 0 },
 ];
-
-impl Key {
-    fn zoom(&self, swap: f64) -> f64 {
-        match self.at {
-            At::Zoom(z) => z,
-            At::Swap(d) => swap + d,
-        }
-    }
-}
 
 /// A move in px along the plane's axes, and the share.
 type Move = [f64; 3];
 
-/// A row's moves and shares, without its swap zoom.
-type Stored = [i16; SWAP_AT];
 type Row = [i16; STRIDE];
 
 #[inline]
@@ -250,15 +219,13 @@ fn meet(at: Samples, v: &mut [Move], stops: &[Stop], set: &mut [Option<Move>], r
 pub struct View {
     /// By `LAYOUT_ZOOMS` and bundle.
     slots: Vec<Vec<Slots>>,
-    /// By bundle of the nearest layout and group of its `OwnLook`, px. None where every line takes `Widths::slot_px`.
-    wide: Option<Vec<Vec<f64>>>,
 }
 
 impl View {
     /// Line view: every line takes one slot's width.
     pub fn line(laid: &Laid) -> View {
         let slots = laid.zooms.iter().zip(&laid.widths).map(|(z, w)| z.orders.iter().map(|o| Slots::even(o, w.slot_px)).collect());
-        View { slots: slots.collect(), wide: None }
+        View { slots: slots.collect() }
     }
 
     /// Traffic: a line is as wide as its riders make it, by packed row in `riders` (line widths).
@@ -268,8 +235,7 @@ impl View {
         let slots = laid.zooms.iter().zip(&laid.widths).map(|(z, w)| {
             z.res.runs.iter().zip(&z.orders).map(|(r, o)| Slots::by_width(tracks, r, o, &wide, w.line_px)).collect()
         });
-        let own = laid.looks.iter().zip(&laid.zooms[0].res.runs).map(|(l, r)| l.widths_px(r, &wide, laid.widths[0].line_px));
-        View { slots: slots.collect(), wide: Some(own.collect()) }
+        View { slots: slots.collect() }
     }
 }
 
@@ -277,19 +243,15 @@ impl View {
 pub struct Places {
     samples: Vec<Samples>,
     stops: Stops,
-    /// The zoom each sample's bundle opens at, eased along the line.
-    pub swap: Vec<Vec<f64>>,
-    /// The one swap zoom of each point where ends meet (`Tracks.meets`).
-    joint_swap: Vec<f64>,
     pub views: Vec<ViewPlaces>,
 }
 
 /// One view's moves and shares.
 pub struct ViewPlaces {
     /// By chain and sample, empty for a chain that never leaves its own track.
-    pub stored: Vec<Vec<Stored>>,
-    /// The one place of each point where ends meet.
-    joints: Vec<Stored>,
+    pub stored: Vec<Vec<Row>>,
+    /// The one place of each point where ends meet (`Tracks.meets`).
+    joints: Vec<Row>,
 }
 
 /// Where a sample lies in a bundle.
@@ -325,32 +287,6 @@ fn ease(at: Samples, v: &mut [Move], j: &Jump, reach_m: f64) {
             v[i][q] += w * j.by[q];
         }
     }
-}
-
-/// The zoom each sample's bundle opens at, and off the bundles the nearest one's along the line.
-pub fn raw_swaps(laid: &Laid, c: usize) -> Vec<f64> {
-    let z = &laid.zooms[0];
-    let at = Samples::of(laid, c);
-    let mut out = vec![ALONE_SWAP; at.n];
-    let mut last: Option<usize> = None;
-    let mut spotted: Option<Spot> = None;
-    for i in 0..at.n {
-        let Some(q) = spot(z, |_, _| 0, c, at.slot(i), spotted.as_ref()) else { continue };
-        spotted = Some(q);
-        let opens = laid.opens_at(q.run, q.j);
-        let from = last.map_or(0, |p| p + (i - p) / 2 + 1);
-        out[from..=i].fill(opens);
-        if let Some(p) = last {
-            let was = out[p];
-            out[p..from].fill(was);
-        }
-        last = Some(i);
-    }
-    if let Some(p) = last {
-        let was = out[p];
-        out[p..].fill(was);
-    }
-    out
 }
 
 /// How far vertex `k` was eased off its own track (plane units).
@@ -396,14 +332,10 @@ fn lifts_of(laid: &Laid, c: usize, at: Samples) -> Vec<(f64, f64)> {
     out
 }
 
-/// What is left of a lift (plane units) at `px_u`, in px. `k` is `merc_k` there.
-fn lift_px(off: (f64, f64), px_u: f64, k: f64, lone_px: f64) -> (f64, f64) {
+/// A lift (plane units) at `px_u`, in px: onto the middle of the double it meets, and half a line's width at the most.
+fn lift_px(off: (f64, f64), px_u: f64, lone_px: f64) -> (f64, f64) {
     let (x, y) = (off.0 * px_u, off.1 * px_u);
-    let len = x.hypot(y);
-    if len < 1e-9 {
-        return (0.0, 0.0);
-    }
-    let left = ease_left(len, k * px_u, lone_px);
+    let left = (0.5 * lone_px / x.hypot(y).max(1e-9)).min(1.0);
     (x * left, y * left)
 }
 
@@ -434,131 +366,44 @@ fn spot(z: &LaidZoom, stretch_at: impl Fn(usize, usize) -> usize, c: usize, slot
     Some(Spot { run: r, s, j, spine: run.spine_from(s, was.map(|w| w.spine)), stretch })
 }
 
-/// A bundle's own-track places as last worked out (`OwnLook::places_px`), kept for every chain that comes by.
-struct OwnPlaces {
-    /// `Run::per_m` at 1 px a plane unit.
-    k: f64,
-    /// By group, px off the spine.
-    px: Vec<f64>,
-    /// By place, the px a plane unit that its groups were last worked out at.
-    at: Vec<f64>,
-}
-
-/// The bundled look's middles at one key, whatever the view. None for a key on the lines' own tracks.
-struct Middles {
-    /// px a plane unit that they are at.
-    px_u: f64,
-    by_bundle: Vec<Vec<f64>>,
-}
-
-impl Middles {
-    fn of(laid: &Laid, key: Key) -> Middles {
-        let z = &laid.zooms[key.layout];
-        // A middle is smoothed over the same metres at every zoom from a little past 15 in.
-        let px_u = px_per_unit(if matches!(key.at, At::Swap(_)) { OPEN_COMPARE_ZOOM } else { z.zoom });
-        let by_bundle = if key.own {
-            Vec::new()
-        } else {
-            z.res.runs.iter().zip(&z.orders).map(|(r, o)| bundled_middles(r, o, px_per_unit(z.zoom), px_u)).collect()
-        };
-        Middles { px_u, by_bundle }
-    }
+/// Each bundle's middles at one key (px), whatever the view.
+fn middles_of(laid: &Laid, key: Key) -> Vec<Vec<f64>> {
+    let z = &laid.zooms[key.layout];
+    let at = |(r, o)| bundled_middles(r, o, px_per_unit(z.zoom), px_per_unit(key.zoom));
+    z.res.runs.iter().zip(&z.orders).map(at).collect()
 }
 
 /// Reads one key's places off its layout, in one view.
 struct Look<'a> {
     laid: &'a Laid,
-    key: Key,
+    /// px a plane unit at the key.
+    px_u: f64,
     z: &'a LaidZoom,
     w: Widths,
     /// By bundle.
     slots: &'a [Slots],
-    /// `View::wide`.
-    wide: Option<&'a [Vec<f64>]>,
-    middles: &'a Middles,
-    /// By bundle, for a key on the lines' own tracks.
-    own: Vec<OwnPlaces>,
-    /// One place's, on the way to `own`.
-    here_px: Vec<f64>,
+    /// `middles_of`.
+    middles: &'a [Vec<f64>],
 }
 
 impl<'a> Look<'a> {
-    fn new(laid: &'a Laid, view: &'a View, middles: &'a Middles, key: Key) -> Look<'a> {
-        let z = &laid.zooms[key.layout];
-        let own = if key.own {
-            z.res
-                .runs
-                .iter()
-                .zip(&laid.looks)
-                .map(|(r, l)| OwnPlaces { k: r.per_m(1.0), px: vec![0.0; l.groups_len()], at: vec![0.0; r.s_m.len()] })
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let (w, slots, wide) = (laid.widths[key.layout], &view.slots[key.layout], view.wide.as_deref());
-        Look { laid, key, z, w, slots, wide, middles, own, here_px: Vec::new() }
+    fn new(laid: &'a Laid, view: &'a View, middles: &'a [Vec<f64>], key: Key) -> Look<'a> {
+        let (z, w, slots) = (&laid.zooms[key.layout], laid.widths[key.layout], &view.slots[key.layout]);
+        Look { laid, px_u: px_per_unit(key.zoom), z, w, slots, middles }
     }
 
     /// From the track's point `p` to its line's slot, px. None where the bundle has no slot for the line.
-    fn to_slot(&self, c: usize, q: Spot, p: (f64, f64), px_u: f64) -> Option<Move> {
-        let (run, slots) = (&self.z.res.runs[q.run], &self.slots[q.run]);
+    fn to_slot(&self, c: usize, q: Spot, p: (f64, f64)) -> Option<Move> {
+        let (run, slots, px_u) = (&self.z.res.runs[q.run], &self.slots[q.run], self.px_u);
         let lines = &slots.lines[q.stretch];
         let line = self.laid.tracks.chains[c].line;
         let off = lines.iter().find(|l| l.0 == line)?.1;
         let end = slots.cuts.get(q.stretch + 1).copied().unwrap_or(run.s_m.len());
         let (j, i, f) = between(&run.s_m, q.s, q.j, slots.cuts[q.stretch], end);
-        let mid = &self.middles.by_bundle[q.run];
-        let d = lerp(mid[j], mid[i], f) * px_u / self.middles.px_u + off;
+        let mid = &self.middles[q.run];
+        let d = lerp(mid[j], mid[i], f) + off;
         let (x, y, nx, ny) = run.spine_on(q.spine, q.s);
         Some([(x - p.0) * px_u + nx * d, (y - p.1) * px_u + ny * d, f64::from(u8::from(lines.len() > 1))])
-    }
-
-    /// How far a track is pushed to lie beside its neighbours, px.
-    fn pushed(&mut self, c: usize, q: Spot, p: (f64, f64), px_u: f64) -> Move {
-        let run = &self.z.res.runs[q.run];
-        let (j, i, f) = between(&run.s_m, q.s, q.j, 0, run.s_m.len());
-        let (x, y, nx, ny) = run.spine_on(q.spine, q.s);
-        let d =(p.0 - x) * nx + (p.1 - y) * ny;
-        let (a, b) = (self.push_at(c, q.run, j, d, px_u), self.push_at(c, q.run, i, d, px_u));
-        // A stray has no place of its own here: it goes as its track does next to it, or stays where it is.
-        let (a, b) = (a.or(b).unwrap_or_default(), b.or(a).unwrap_or_default());
-        let by = lerp(a.0, b.0, f);
-        [nx * by, ny * by, lerp(a.1, b.1, f)]
-    }
-
-    /// The push at place `j` of the chain's track nearest offset `d`, and its share: none where the next line either
-    /// side leaves room for its full width, all where that touches it or is nearer, and even in between, so two lines'
-    /// half widths come to no more than what lies between them.
-    fn push_at(&mut self, c: usize, r: usize, j: usize, d: f64, px_u: f64) -> Option<(f64, f64)> {
-        let (look, own) = (&self.laid.looks[r], &mut self.own[r]);
-        let per_m = px_u * own.k;
-        let (t, from) = look
-            .tracks_at(j)
-            .iter()
-            .filter(|t| t.chain as usize == c)
-            .map(|t| (t, t.at_px(per_m, px_u, self.w.lone_px)))
-            .min_by(|a, b| (a.1 - d * px_u).abs().total_cmp(&(b.1 - d * px_u).abs()))?;
-        let at = look.groups_from(j);
-        let at = at..at + look.groups_at(j).len();
-        let (slot_px, wides) = (self.w.slot_px, self.wide.map(|v| &v[r][at.clone()]));
-        let wide = |g: usize| wides.map_or(slot_px, |v| v[g]);
-        if own.at[j] != px_u {
-            look.places_px(j, per_m, px_u, self.w.lone_px, wide, &mut self.here_px);
-            own.px[at.clone()].copy_from_slice(&self.here_px);
-            own.at[j] = px_u;
-        }
-        let (g, groups, px) = (t.group as usize, look.groups_at(j), &own.px[at]);
-        let other = |o: &usize| groups[*o].real_line != groups[g].real_line;
-        let next = [(0..g).rev().find(other), (g + 1..groups.len()).find(other)];
-        // How far apart two slots with as much between them would be.
-        let apart = |o: usize| (px[o] - px[g]).abs() - (0.5 * (wide(o) + wide(g)) - slot_px);
-        let apart = next.into_iter().flatten().map(apart).fold(f64::INFINITY, f64::min);
-        Some((px[g] - from, ((self.w.lone_px - apart) / self.thins_px()).clamp(0.0, 1.0)))
-    }
-
-    /// How much thinner a line is in a slot than alone, px.
-    fn thins_px(&self) -> f64 {
-        self.w.lone_px - self.w.slot_px
     }
 
     /// A chain's places before easing, and where they jump. Empty for a chain in no bundle.
@@ -566,35 +411,29 @@ impl<'a> Look<'a> {
     /// Not inlined, as the rest here that runs once a chain or a row: V8 takes up its optimised code of a function at
     /// the next call, so a first call that is one long loop is slow to its end.
     #[inline(never)]
-    fn moves(&mut self, c: usize, at: Samples, points: &[Sampled], lifts: &[(f64, f64)], swap: &[f64]) -> (Vec<Move>, Vec<Jump>) {
+    fn moves(&self, c: usize, at: Samples, points: &[Sampled], lifts: &[(f64, f64)]) -> (Vec<Move>, Vec<Jump>) {
         let owners = &self.z.res.owners;
         if owners.owner[owners.base[c]..][..owners.len[c]].iter().all(|&o| o < 0) {
             return (Vec::new(), Vec::new());
         }
-        let key = self.key;
-        let mut px_u = px_per_unit(key.zoom(swap[0]));
+        let px_u = self.px_u;
         let mut out: Vec<Move> = Vec::with_capacity(at.n);
         let mut jumps = Vec::new();
         let mut was: Option<Spot> = None;
         for i in 0..at.n {
-            if i > 0 && swap[i] != swap[i - 1] && matches!(key.at, At::Swap(_)) {
-                px_u = px_per_unit(key.zoom(swap[i]));
-            }
             let mut here = spot(self.z, |r, j| stretch_of(&self.slots[r].cuts, j), c, at.slot(i), was.as_ref());
             if was.is_none() && here.is_none() {
                 out.push([0.0; 3]);
                 continue;
             }
-            let k = points[i].k;
-            // The point with what is left of its lift, which its row adds back.
+            // The point with its lift as drawn, which its row adds back.
             let mut p = points[i].at;
             if let Some(&off) = lifts.get(i).filter(|o| **o != (0.0, 0.0)) {
-                let left = lift_px(off, px_u, k, self.w.lone_px);
+                let left = lift_px(off, px_u, self.w.lone_px);
                 p = (p.0 - off.0 + left.0 / px_u, p.1 - off.1 + left.1 / px_u);
             }
             let v = match here {
-                Some(q) if key.own => self.pushed(c, q, p, px_u),
-                Some(q) => self.to_slot(c, q, p, px_u).unwrap_or_else(|| {
+                Some(q) => self.to_slot(c, q, p).unwrap_or_else(|| {
                     here = None;
                     [0.0; 3]
                 }),
@@ -604,14 +443,12 @@ impl<'a> Look<'a> {
                 let u = out[i - 1];
                 let by = [0, 1, 2].map(|q| v[q] - u[q]);
                 let ds = at.m(i) - at.m(i - 1);
-                // Bundled, a bundle tells whether the line runs on, and on its own track how far it went.
-                let same = match (was, here) {
+                let runs_on = match (was, here) {
                     (Some(a), Some(b)) => a.run == b.run && a.stretch == b.stretch && (a.s - b.s).abs() <= 3.0 * at.step_m,
                     _ => false,
                 };
                 // A line that gets thinner by some px counts as one that moves by as much.
-                let len = if same && !key.own { 0.0 } else { by[0].hypot(by[1]).max(by[2].abs() * self.thins_px()) };
-                let runs_on = if key.own { len <= EASE_SLOPE * ds * k * px_u } else { same };
+                let len = by[0].hypot(by[1]).max(by[2].abs() * (self.w.lone_px - self.w.slot_px));
                 if !runs_on && len > SAME_PX {
                     // A cut in a bundle's slots lies at one place for all its lines.
                     let f = match (was, here) {
@@ -626,7 +463,7 @@ impl<'a> Look<'a> {
                         m: at.m(i - 1) + ds * f,
                         next: i,
                         by,
-                        reach_m: spread_px(len) / (px_u * k),
+                        reach_m: spread_px(len) / (px_u * points[i].k),
                         ends: [was, here].map(|s| s.map(|s| (s.run, s.j))),
                     });
                 }
@@ -640,40 +477,21 @@ impl<'a> Look<'a> {
 
 /// Every chain's places at every key, in each of `views`.
 pub fn places(laid: &Laid, views: &[View]) -> Places {
-    let tracks = &laid.tracks;
-    let n = tracks.chains.len();
-    let samples: Vec<Samples> = (0..n).map(|c| Samples::of(laid, c)).collect();
+    let samples: Vec<Samples> = (0..laid.tracks.chains.len()).map(|c| Samples::of(laid, c)).collect();
     let stops = Stops::of(laid);
-
-    let mut swap: Vec<Vec<f64>> = vec![Vec::new(); n];
-    let mut set: Vec<Option<Move>> = vec![None; tracks.meets.len()];
-    for &c in &laid.chains {
-        let at = samples[c];
-        let mut zooms = raw_swaps(laid, c);
-        if zooms.iter().any(|&z| z != zooms[0]) {
-            let m: Vec<f64> = (0..at.n).map(|i| at.m(i)).collect();
-            // Without the last digits a mean of equal zooms is off by: `Look` works a scale out anew for each zoom.
-            let smooth = smooth_weighted(&zooms, &m, EASE_SWAP_M);
-            zooms.iter_mut().zip(smooth).filter(|(z, s)| (**z - s).abs() > 1e-9).for_each(|(z, s)| *z = s);
-        }
-        let mut v: Vec<Move> = zooms.into_iter().map(|z| [z, 0.0, 0.0]).collect();
-        meet(at, &mut v, &stops.by_chain[c], &mut set, |_, _| EASE_SWAP_M);
-        swap[c] = v.into_iter().map(|z| z[0]).collect();
-    }
-    let joint_swap = set.iter().map(|z| z.map_or(ALONE_SWAP, |z| z[0])).collect();
-    let middles = KEY.map(|key| Middles::of(laid, key));
-    let views = views.iter().map(|v| view_places(laid, v, &middles, &samples, &stops, &swap)).collect();
-    Places { samples, stops, swap, joint_swap, views }
+    let middles = KEY.map(|key| middles_of(laid, key));
+    let views = views.iter().map(|v| view_places(laid, v, &middles, &samples, &stops)).collect();
+    Places { samples, stops, views }
 }
 
-fn view_places(laid: &Laid, view: &View, middles: &[Middles; KEYS], samples: &[Samples], stops: &Stops, swap: &[Vec<f64>]) -> ViewPlaces {
+fn view_places(laid: &Laid, view: &View, middles: &[Vec<Vec<f64>>; KEYS], samples: &[Samples], stops: &Stops) -> ViewPlaces {
     let tracks = &laid.tracks;
     let n = tracks.chains.len();
-    let mut joints: Vec<Stored> = vec![[0; SWAP_AT]; tracks.meets.len()];
+    let mut joints: Vec<Row> = vec![[0; STRIDE]; tracks.meets.len()];
 
     // Every place goes into its row before it is eased, a chain at a time: as `Move`s they take four times the memory.
-    let mut stored: Vec<Vec<Stored>> = vec![Vec::new(); n];
-    let mut looks: [Look; KEYS] = std::array::from_fn(|k| Look::new(laid, view, &middles[k], KEY[k]));
+    let mut stored: Vec<Vec<Row>> = vec![Vec::new(); n];
+    let looks: [Look; KEYS] = std::array::from_fn(|k| Look::new(laid, view, &middles[k], KEY[k]));
     // By key: how far a jump at each place of each bundle is spread, and each chain's jumps.
     let mut needs = KEY.map(|key| -> Vec<Vec<f64>> {
         laid.zooms[key.layout].res.runs.iter().map(|r| vec![0.0; r.s_m.len()]).collect()
@@ -682,8 +500,8 @@ fn view_places(laid: &Laid, view: &View, middles: &[Middles; KEYS], samples: &[S
     for c in 0..n {
         let at = samples[c];
         let (points, lifts) = (points_of(&tracks.chains[c], at), lifts_of(laid, c, at));
-        for (k, look) in looks.iter_mut().enumerate() {
-            let (v, js) = look.moves(c, at, &points, &lifts, &swap[c]);
+        for (k, look) in looks.iter().enumerate() {
+            let (v, js) = look.moves(c, at, &points, &lifts);
             for j in &js {
                 for (r, p) in j.ends.into_iter().flatten() {
                     needs[k][r][p] = needs[k][r][p].max(j.reach_m);
@@ -692,13 +510,12 @@ fn view_places(laid: &Laid, view: &View, middles: &[Middles; KEYS], samples: &[S
             jumps[k].push(js);
             if !v.is_empty() {
                 if stored[c].is_empty() {
-                    stored[c] = vec![[0; SWAP_AT]; at.n];
+                    stored[c] = vec![[0; STRIDE]; at.n];
                 }
                 store(&mut stored[c], &v, k, per_width(look.w.line_px));
             }
         }
     }
-    drop(looks);
 
     let mut v: Vec<Move> = Vec::new();
     for (k, ((key, mut need), jumps)) in KEY.iter().zip(needs).zip(jumps).enumerate() {
@@ -722,7 +539,7 @@ fn view_places(laid: &Laid, view: &View, middles: &[Middles; KEYS], samples: &[S
                     here.iter().for_each(|s| set[s.joint] = Some([0.0; 3]));
                     continue;
                 }
-                stored[c] = vec![[0; SWAP_AT]; at.n];
+                stored[c] = vec![[0; STRIDE]; at.n];
             }
             load(&stored[c], &mut v, k, per_width);
             for j in &jumps[c] {
@@ -731,7 +548,7 @@ fn view_places(laid: &Laid, view: &View, middles: &[Middles; KEYS], samples: &[S
             }
             meet(at, &mut v, here, &mut set, |m, by| {
                 let y = tracks.chains[c].pos_at(m, &mut 0).1;
-                spread_px(by[0].hypot(by[1])) / (px_per_unit(key.zoom(swap[c][at.at(m).0])) * merc_k(y))
+                spread_px(by[0].hypot(by[1])) / (px_per_unit(key.zoom) * merc_k(y))
             });
             store(&mut stored[c], &v, k, per_width);
         }
@@ -749,7 +566,7 @@ fn per_width(line_px: f64) -> f64 {
 
 /// Read key `k` of `rows` back into `v`, as `store` wrote it.
 #[inline(never)]
-fn load(rows: &[Stored], v: &mut Vec<Move>, k: usize, per_width: f64) {
+fn load(rows: &[Row], v: &mut Vec<Move>, k: usize, per_width: f64) {
     v.clear();
     v.extend(rows.iter().map(|row| {
         let [x, y, share] = [2 * k, 2 * k + 1, SHARES_AT + k].map(|q| f64::from(row[q]));
@@ -759,7 +576,7 @@ fn load(rows: &[Stored], v: &mut Vec<Move>, k: usize, per_width: f64) {
 
 /// Write the moves `v` in as key `k` of `rows`, at `per_width` units a px.
 #[inline(never)]
-fn store(rows: &mut [Stored], v: &[Move], k: usize, per_width: f64) {
+fn store(rows: &mut [Row], v: &[Move], k: usize, per_width: f64) {
     for (row, m) in rows.iter_mut().zip(v) {
         row[2 * k] = word(m[0] * per_width);
         row[2 * k + 1] = word(-m[1] * per_width);
@@ -773,24 +590,20 @@ fn word(v: f64) -> i16 {
     (v + 0.5_f64.copysign(v)) as i16
 }
 
-fn swap_word(zoom: f64) -> i16 {
-    word((zoom - ZOOM_FROM) * f64::from(SCALE))
-}
-
 impl Places {
     /// `row` in each of the `V` views.
-    fn rows<const V: usize>(&self, widths: &[Widths; 3], c: usize, m: f64, off: (f64, f64), y: f64) -> [Row; V] {
-        std::array::from_fn(|v| self.row(&self.views[v], widths, c, m, off, y))
+    fn rows<const V: usize>(&self, widths: &[Widths; 3], c: usize, m: f64, off: (f64, f64)) -> [Row; V] {
+        std::array::from_fn(|v| self.row(&self.views[v], widths, c, m, off))
     }
 
-    /// The table row `m` metres along chain `c`, for a point lifted `off` (plane units) at plane `y`: between the
-    /// chain's samples and its stops, each with the joint's one place.
+    /// The table row `m` metres along chain `c`, for a point lifted `off` (plane units): between the chain's samples
+    /// and its stops, each with the joint's one place.
     #[inline(never)]
-    fn row(&self, view: &ViewPlaces, widths: &[Widths; 3], c: usize, m: f64, off: (f64, f64), y: f64) -> Row {
+    fn row(&self, view: &ViewPlaces, widths: &[Widths; 3], c: usize, m: f64, off: (f64, f64)) -> Row {
         let (at, stops) = (self.samples[c], &self.stops.by_chain[c]);
-        let still = [0; SWAP_AT];
-        let sample = |i: usize| (at.m(i), self.swap[c][i], view.stored[c].get(i).unwrap_or(&still));
-        let stop = |s: &Stop| (s.m, self.joint_swap[s.joint], &view.joints[s.joint]);
+        let still = [0; STRIDE];
+        let sample = |i: usize| (at.m(i), view.stored[c].get(i).unwrap_or(&still));
+        let stop = |s: &Stop| (s.m, &view.joints[s.joint]);
         let (i, q) = (at.at(m).0, stops.partition_point(|s| s.m <= m));
         let (mut a, mut b) = (sample(i), sample(i + 1));
         if let Some(s) = stops[..q].last().filter(|s| s.m >= a.0) {
@@ -800,31 +613,23 @@ impl Places {
             b = stop(s);
         }
         let f = if b.0 > a.0 { ((m - a.0) / (b.0 - a.0)).clamp(0.0, 1.0) } else { 0.0 };
-        let swap = lerp(a.1, b.1, f);
-        let mut row = [0; STRIDE];
-        row[SWAP_AT] = swap_word(swap);
-        if off == (0.0, 0.0) && (f == 0.0 || a.2 == b.2) {
-            row[..SWAP_AT].copy_from_slice(a.2);
-            return row;
+        if off == (0.0, 0.0) && (f == 0.0 || a.1 == b.1) {
+            return *a.1;
         }
-        let mut now = [0.0; SWAP_AT];
+        let mut now = [0.0; STRIDE];
         for (q, o) in now.iter_mut().enumerate() {
-            *o = lerp(f64::from(a.2[q]), f64::from(b.2[q]), f);
+            *o = lerp(f64::from(a.1[q]), f64::from(b.1[q]), f);
         }
         if off != (0.0, 0.0) {
-            let k = merc_k(y);
             for (q, key) in KEY.iter().enumerate() {
                 let w = &widths[key.layout];
                 let per_width = per_width(w.line_px);
-                let (x, y) = lift_px(off, px_per_unit(key.zoom(swap)), k, w.lone_px);
+                let (x, y) = lift_px(off, px_per_unit(key.zoom), w.lone_px);
                 now[2 * q] += x * per_width;
                 now[2 * q + 1] -= y * per_width;
             }
         }
-        for (o, v) in row.iter_mut().zip(now) {
-            *o = word(v);
-        }
-        row
+        now.map(word)
     }
 }
 
@@ -836,15 +641,15 @@ struct Point<const V: usize> {
     rows: [Row; V],
 }
 
-/// A number for each word of a point's rows but the swap zooms.
-type Each<const V: usize> = [[f64; SWAP_AT]; V];
+/// A number for each word of a point's rows.
+type Each<const V: usize> = [[f64; STRIDE]; V];
 
 /// How far each word goes from `a` to `b`, and the metres between them.
 #[inline]
 fn change<const V: usize>(a: &Point<V>, b: &Point<V>) -> (Each<V>, f64) {
-    let mut by = [[0.0; SWAP_AT]; V];
+    let mut by = [[0.0; STRIDE]; V];
     for v in 0..V {
-        for q in 0..SWAP_AT {
+        for q in 0..STRIDE {
             by[v][q] = f64::from(i32::from(b.rows[v][q]) - i32::from(a.rows[v][q]));
         }
     }
@@ -857,29 +662,26 @@ fn change<const V: usize>(a: &Point<V>, b: &Point<V>) -> (Each<V>, f64) {
 /// The loops over a row have no way out halfway, so they compile to SIMD.
 #[inline(never)]
 fn keep_bends<const V: usize>(mut from: Point<V>, points: &[Point<V>], kept: &mut Vec<Point<V>>) {
-    let any: (Each<V>, Each<V>) = ([[f64::NEG_INFINITY; SWAP_AT]; V], [[f64::INFINITY; SWAP_AT]; V]);
+    let any: (Each<V>, Each<V>) = ([[f64::NEG_INFINITY; STRIDE]; V], [[f64::INFINITY; STRIDE]; V]);
     kept.clear();
     let (mut lo, mut hi) = any;
     for (i, p) in points.iter().enumerate() {
         let (mut by, mut m) = change(&from, p);
-        // Between two swap zooms the drawn place doesn't go straight from the one point to the other.
-        let swaps = f64::from((p.rows[0][SWAP_AT] - from.rows[0][SWAP_AT]).abs()) > BEND_SWAP * f64::from(SCALE)
-            && [p, &from].iter().any(|x| x.rows.iter().any(|r| r[..SWAP_AT].iter().any(|&w| w != 0)));
         let mut within = true;
         for v in 0..V {
-            for q in 0..SWAP_AT {
+            for q in 0..STRIDE {
                 let slope = by[v][q] / m;
                 within &= (lo[v][q] <= slope) & (slope <= hi[v][q]);
             }
         }
-        if i > 0 && (swaps || !within) {
+        if i > 0 && !within {
             from = points[i - 1];
             kept.push(from);
             (lo, hi) = any;
             (by, m) = change(&from, p);
         }
         for v in 0..V {
-            for q in 0..SWAP_AT {
+            for q in 0..STRIDE {
                 let (a, b) = ((by[v][q] - BEND) / m, (by[v][q] + BEND) / m);
                 lo[v][q] = if a > lo[v][q] { a } else { lo[v][q] };
                 hi[v][q] = if b < hi[v][q] { b } else { hi[v][q] };
@@ -981,7 +783,7 @@ fn write_stroke<const V: usize>(
     let metres = |k: usize| places.stops.vertex_m(si, s, k);
     let vertex = |k: usize| {
         let m = metres(k);
-        Point { m, f: 0.0, rows: places.rows(widths, c, m, lift(s, k), s.y[k]) }
+        Point { m, f: 0.0, rows: places.rows(widths, c, m, lift(s, k)) }
     };
     let Work { at, inner, kept } = work;
     let count = points.len() / stride;
@@ -1018,7 +820,7 @@ fn write_stroke<const V: usize>(
                 for i in on.within(lo, 0.0).start..on.within(hi, 0.0).end {
                     let m = on.m(i);
                     if m > lo + 1e-6 && m < hi - 1e-6 {
-                        inner.push(Point { m, f: share(m), rows: places.rows(widths, c, m, s.lift_at(m), s.y[v]) });
+                        inner.push(Point { m, f: share(m), rows: places.rows(widths, c, m, s.lift_at(m)) });
                     }
                 }
                 if s.chain_dir < 0 {
@@ -1050,11 +852,7 @@ fn write_drawn<const V: usize>(
 ) {
     out.polylines.extend_from_slice(points);
     let Some((si, s)) = by else {
-        let mut alone = [0; STRIDE];
-        alone[SWAP_AT] = swap_word(ALONE_SWAP);
-        for _ in 0..points.len() / stride {
-            out.put(&[alone; V]);
-        }
+        out.places.resize(out.places.len() + points.len() / stride * V * STRIDE, 0);
         return;
     };
     let mut last: Option<(usize, f64, f64)> = None;
@@ -1062,7 +860,7 @@ fn write_drawn<const V: usize>(
         let (seg, f) = nearest(s, (p[0], p[1]), last);
         last = Some((seg, p[0], p[1]));
         let m = lerp(places.stops.vertex_m(si, s, seg), places.stops.vertex_m(si, s, seg + 1), f);
-        out.put(&places.rows::<V>(widths, s.chain as usize, m, s.lift_at(m), p[1]));
+        out.put(&places.rows::<V>(widths, s.chain as usize, m, s.lift_at(m)));
     }
 }
 

@@ -101,7 +101,7 @@ const quiet = {
   LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64,
   vec4: (_colour: number, offset: number) => offset,
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
-  u_places: false, u_place_zoom: 0, vec3: () => ({ x: 0, y: 0, z: 0 }),
+  u_places: false, u_place_closed: -1, u_place_zoom: 0, vec3: () => ({ x: 0, y: 0, z: 0 }),
   placeAt: () => ({ z: 0 }), placeBand: (p: { z: number }) => ({ x: 0, y: 0, z: p.z * (1 - BAND_SHARE), w: 0 }),
   u_band: 0, u_band_pitch: 0, a_across: { x: 0, y: 0, z: 0, w: 0 }, a_rail_off: { x: 0, y: 0 }, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ x: 0, w: 0, z: 0 }),
   bandWords: (v: unknown) => v, bandStart: () => 0,
@@ -154,7 +154,7 @@ setPlaces(true);
 for (const zoom of [9, 15, 18.5, 20]) {
   const setup = (lineBands: boolean, paint: boolean, view: "line" | "traffic" = "line") =>
     viewStrokeSetup(view, zoom, laneState(zoom), 1, { lineBands, paint, hasTrafficBands: true }).bandOn;
-  assert(setup(true, false) === 1, "stored places hold at every zoom");
+  assert(setup(true, false) === (zoom > 17 ? 0 : 1), "stored places hold until bundles open");
   assert(setup(false, false) === 0 && setup(true, true) === 0 && setup(true, false, "traffic") === 0, "only enabled Line view uses stored places");
 }
 for (const zoom of [15, 17.2, 18.5, 20]) for (const lane of [0, 1]) {
@@ -162,18 +162,26 @@ for (const zoom of [15, 17.2, 18.5, 20]) for (const lane of [0, 1]) {
   const setup = viewStrokeSetup("line", zoom, lanes, 1, { lineBands: true, paint: false, hasTrafficBands: false });
   const base = env({ kind: 1, traffic: 0, z: lanes.grow, flags: 0, lane, width, G: lanes.gap, t: lanes.t, lt: lanes.share * lanes.gap });
   const gap = bandGapPx(width * BAND_SHARE);
-  const placed = (z: number) => drawnOf({ ...base, u_places: true, u_band: setup.bandOn, u_band_gap: gap, placeAt: () => ({ z }) })!.w;
-  assert(placed(0) === drawnOf(base)!.w, "unbundled place keeps the lone width");
-  assert(Math.abs(placed(1) - (width * BAND_SHARE - gap)) < 1e-6, "bundled width survives lane easing");
+  const placed = (z: number) => drawnOf({ ...base, u_places: true, u_place_closed: setup.closed, u_band: setup.bandOn, u_band_gap: gap, placeAt: () => ({ z }) })!.w;
+  const lone = drawnOf(base)!.w;
+  assert(placed(0) === lone, "unbundled place keeps the lone width");
+  assert(Math.abs(placed(1) - (zoom > 17 ? lone : width * BAND_SHARE - gap)) < 1e-6, `a bundled line's width at ${zoom}: ${placed(1)}`);
+  // Once 4 m is 10 px on screen the solid line is one width in both views, whoever rides it.
+  if (lanes.gap >= 10) for (const riders of [0.3, 1, 3]) {
+    const traffic = drawnOf({ ...env({ kind: 1, traffic: 1, z: lanes.grow, flags: 0, lane, width, G: lanes.gap, t: lanes.t, lt: lanes.share * lanes.gap }),
+      a_wmul: { x: riders, y: 0, z: 0 }, u_place_closed: setup.closed })!;
+    assert(Math.abs(traffic.w - placed(1)) < 1e-6, `solid line at ${zoom}, lane ${lane}, riders ${riders}: Traffic ${traffic.w}, Line ${placed(1)}`);
+  }
 }
 // At its stored place a planned line of any kind is as wide as a built one, with the same pair and the same open middle.
 for (const zoom of [13.5, 15, 16.4, 17.2, 18.5, 20]) for (const size of [0.5, 1, 2]) for (const [tram, hsr] of [[false, undefined], [true, undefined], [false, 1]] as const) for (const lane of [0, 1]) for (const share of [0, 0.5, 1]) {
   const lanes = laneState(zoom), width = lineRampPx(zoom, 1, size), lt = lanes.share * lanes.gap;
+  const { closed } = viewStrokeSetup("line", zoom, lanes, size, { lineBands: true, paint: false, hasTrafficBands: false });
   for (const mode of laneModes(lanes.t > 0, "line")) {
     const [built, planned] = [false, true].map((blueprint) => {
       const e = env({ kind: 1, traffic: 0, z: lanes.grow, flags: 0, lane, mode, width, G: lanes.gap, t: lanes.t, lt, blueprint, tram, hsr, bp: bpRailsPx(width, 1) });
       // (the parted width blueprint would take, `u_lanes.w`, as the renderer sets it)
-      return drawnOf({ ...e, u_lanes: { ...e.u_lanes, w: lt }, u_places: true, u_band: 1, u_band_gap: bandGapPx(width * BAND_SHARE), placeAt: () => ({ z: share }) });
+      return drawnOf({ ...e, u_lanes: { ...e.u_lanes, w: lt }, u_places: true, u_place_closed: closed, u_band: closed, u_band_gap: bandGapPx(width * BAND_SHARE), placeAt: () => ({ z: share }) });
     });
     assert(JSON.stringify(built) === JSON.stringify(planned), `planned ${tram ? "tram" : hsr ? "high speed" : "rail"} line at ${zoom}, size ${size}, lane ${lane}, share ${share}, mode ${mode}: ${JSON.stringify(planned)}, built ${JSON.stringify(built)}`);
     assert(built || mode === 1, "a line is drawn");

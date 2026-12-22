@@ -515,8 +515,10 @@ Web first, so it can be shared as a link.
   and later; T-036). Flat typed arrays, transferable between threads without copying. With `?places=1` the clock
   worker starts one more worker on its module after each change of lines' rows, which lays out where every line is
   drawn and is then ended, giving its memory back (`workers/linePlaces.ts`, T-7373). Once it is told how wide Traffic
-  draws each line (`trafficWidths`), one layout gives each point a second place, Traffic's: the same bundles, orders and
-  opening zooms, with slots as wide as the lines. Nothing sends those widths yet (T-7433).
+  draws each line (`trafficWidths`), one layout gives each point a second place, Traffic's: the same bundles and
+  orders, with slots as wide as the lines. Only the bundled places are stored. The app fades them out on the whole map
+  at once as 4 m grows from 4 to 7 px on screen (`placesClosed` in `map/rendererParts.ts`), and closer in every line is
+  drawn on its own track. Nothing sends those widths yet (T-7433).
 - **Previews** [T-1039, `ClockClient.preview`]: the clock worker works out one preview (a ghost) at
   a time; a newer request replaces one waiting on the main thread and marks the one in flight
   unwanted (`previewStale`, outside the worker's queue), which is answered at once if it has not

@@ -2,9 +2,9 @@ import { F_BLUEPRINT, F_TRAM, LANE_ONE } from "./networkTypes";
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
 import { consecutiveRows, I5_JOIN_M, isPairCrossover, LINE_PAIR, type I5Break } from "../workers/railPolylines";
 import { acrossAt, BAND_SHARE, bandAt, bandGapPx, bandPitch, bandWidth, lineShiftPx, pairExtra, pitchAt, placeRow, readRailOff } from "./bandConstants";
-import { placeAt, placeKeys, placeZoom } from "./linePlace";
+import { PLACE_KEYS, placeAt, placeZoom } from "./linePlace";
 import { kAtY, pxPerUnitAt, toLngLat, WORLD_ANCHOR } from "./geo";
-import { bandFold, bandStrength, LANE_M } from "./rendererParts";
+import { bandFold, bandStrength, LANE_M, placesClosed } from "./rendererParts";
 import { LINE_K, LINE_SCALE_MAX, LINE_SCALE_MIN, lineGrowth, lineRampPx, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
 import type { LineEntry } from "./networkLines";
 
@@ -15,6 +15,7 @@ export interface BandView {
   pitch: number;
   line: number;
   on: number;
+  closed: number;
   perM: number;
   G: number;
   gapPx: number;
@@ -27,11 +28,11 @@ export interface DrawnEnd {
   at: (view: BandView) => { shift: number; dx?: number; dy?: number; spread: number; width: number };
 }
 
-function bandView(k: number, zoom: number, scale = 1): BandView {
+export function bandView(k: number, zoom: number, scale = 1): BandView {
   const px = pxPerUnitAt(zoom), line = lineRampPx(zoom, 1, scale);
   const G = LANE_M * k * px;
   const on = bandStrength(line, G);
-  return { zoom, placeZoom: placeZoom(zoom, scale), px, pitch: pitchAt(zoom, scale, k), line, on, perM: px * k, G, gapPx: bandGapPx(bandPitch(line)) };
+  return { zoom, placeZoom: placeZoom(zoom, scale), px, pitch: pitchAt(zoom, scale, k), line, on, closed: placesClosed(line, G), perM: px * k, G, gapPx: bandGapPx(bandPitch(line)) };
 }
 
 function bandViews(k: number, extra?: Set<number>): BandView[] {
@@ -57,7 +58,7 @@ function bandViews(k: number, extra?: Set<number>): BandView[] {
   return samples.map(([zoom, scale]) => bandView(k, zoom, scale));
 }
 
-function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: number, end: boolean, ownRail = false) {
+export function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: number, end: boolean, ownRail = false) {
   const first = rowSegs[2 * i], last = rowSegs[2 * i + 1] - 1;
   if (first < 0 || last < first || !row.pts.length) return null;
   const pt = end === (row.dir === 0) ? row.pts.length - 3 : 0;
@@ -80,12 +81,12 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
   const blueprint = (flags & F_BLUEPRINT) !== 0;
   const lineK = LINE_K * ((flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1);
   const place = s.places && s.band ? placeRow(s.band, seg, side) : -1;
-  const at = ({ placeZoom, pitch, line, on, perM, G, gapPx }: BandView) => {
+  const at = ({ placeZoom, pitch, line, on, closed, perM, G, gapPx }: BandView) => {
     const loneW = line * lineK;
-    const growth = blueprint && !s.places ? 1 : lineGrowth(G, loneW);
+    const growth = s.places ? 1 - closed : blueprint ? 1 : lineGrowth(G, loneW);
     const spread = lineSpreadPx(laneVal * G, growth, loneW, 0);
     if (s.places) {
-      const [mx, my, share] = placeAt(s.places, place, placeZoom);
+      const [mx, my, share] = placeAt(s.places, place, placeZoom).map((v) => v * closed);
       return { shift: 0, dx: mx * line, dy: my * line, spread: spread * (1 - share), width: line * bandWidth(lineK, share * (1 - BAND_SHARE)) };
     }
     if (!s.band) return { shift: 0, spread, width: loneW };
@@ -99,7 +100,7 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
     const shift = lineShiftPx(on, line * band.slot, band.metres * perM, line, pairEdge, 1, railOff * perM, growth, loneW, band.n);
     return { shift, spread, width: loneW };
   };
-  return { x, y, axis, at, miss, place };
+  return { x, y, axis, at, miss };
 }
 
 /** Gap between two consecutive stroke ends at `view`, minus half the drawn spread difference, and the visible gap threshold. */
@@ -141,9 +142,7 @@ export function drawnJoinBreaks(rails: ReadonlyMap<number, LineRails>, entries: 
       checkEnd(i - 1, a);
       checkEnd(i, b);
       let worst: { gap: number; zoom: number } | null = null;
-      const table = entry.strokes.places;
-      const keys = table && new Set([...placeKeys(table, a.place), ...placeKeys(table, b.place)]);
-      for (const view of bandViews(k, keys)) {
+      for (const view of bandViews(k, entry.strokes.places && new Set<number>(PLACE_KEYS))) {
         const { gap, threshold } = joinGapPx(a, b, view);
         if (gap > threshold && (!worst || gap > worst.gap)) worst = { gap, zoom: view.zoom };
       }

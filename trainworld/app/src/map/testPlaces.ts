@@ -1,5 +1,5 @@
 // Hand-made place rows, and `PLACE_GLSL` run in JS, for the tests that hold it to its CPU twins.
-import { PLACE_GLSL, PLACE_SCALE, PLACE_STRIDE, PLACE_TEXTURE_WIDTH } from "./linePlace";
+import { PLACE_GLSL, PLACE_KEYS, PLACE_SCALE, PLACE_STRIDE, PLACE_TEXTURE_WIDTH } from "./linePlace";
 
 type Three = [number, number, number];
 
@@ -8,8 +8,7 @@ export function placeRows(count: number, place: (i: number) => Three) {
   const rows = new Int16Array(count * PLACE_STRIDE);
   for (let i = 0; i < count; i++) {
     const [x, y, share] = place(i).map((v) => Math.round(v * PLACE_SCALE)), o = i * PLACE_STRIDE;
-    for (let k = 0; k < 7; k++) rows.set([x * (1 + k / 8), y * (1 + k / 8)], o + 2 * k), (rows[o + 14 + k] = share);
-    rows[o + 21] = 3 * PLACE_SCALE;
+    for (let k = 0; k < PLACE_KEYS.length; k++) rows.set([x * (1 + k / 8), y * (1 + k / 8)], o + 2 * k), (rows[o + 2 * PLACE_KEYS.length + k] = share);
   }
   return rows;
 }

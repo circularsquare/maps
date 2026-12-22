@@ -1,7 +1,8 @@
 // docs/code-map.md "Map, rendering and strokes" — CPU and shader must agree on each stored place.
 import "./testLocation";
-import { PLACE_SCALE, PLACE_STRIDE, placeAt, placeKeys, placeLodError, placeReach, placeRests, placeZoom } from "./linePlace";
+import { PLACE_KEYS, PLACE_SCALE, PLACE_STRIDE, placeAt, placeLodError, placeReach, placeRests, placeZoom, setPlaces } from "./linePlace";
 import { BAND_SHARE, looksAt, placeRow } from "./bandConstants";
+import { laneState, viewStrokeSetup } from "./rendererParts";
 import { lineRampPx } from "./strokeWidth";
 import { placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
@@ -14,30 +15,39 @@ function assert(ok: unknown, label: string): asserts ok {
 const row = 40215;
 const table = new Int16Array((row + 1) * PLACE_STRIDE);
 const base = row * PLACE_STRIDE;
-const keys = [13, 14, 15, 15.9, 16.1, 17.2, 18.5];
+const keys = PLACE_KEYS;
 for (let k = 0; k < keys.length; k++) {
   table[base + k * 2] = k * 321 - 200;
   table[base + k * 2 + 1] = 1100 - k * k;
-  table[base + 14 + k] = Math.round(k * PLACE_SCALE / 6);
+  table[base + 8 + k] = Math.round(k * PLACE_SCALE / 3);
 }
-table[base + 21] = 3 * PLACE_SCALE;
-assert(placeKeys(table, row).join() === keys.join(), "swap keys");
-assert(placeKeys(table, -1).join() === "13,14,15,17.2,18.5", "fixed keys");
+{
+  // Once 4 m is 7 px on screen lines are drawn on their own tracks, whatever is stored for them.
+  setPlaces(true);
+  for (const lineScale of [0.5, 1, 1.5]) for (let zoom = 12; zoom <= 20; zoom += 0.05) {
+    const lanes = laneState(zoom), flags = { lineBands: true, paint: false, hasTrafficBands: true, lineScale };
+    const line = viewStrokeSetup("line", zoom, lanes, lineScale, flags), traffic = viewStrokeSetup("traffic", zoom, lanes, lineScale, flags);
+    if (lanes.gap >= 7) assert(line.bandOn === 0 && line.placed, `lines moved by ${line.bandOn} of their places at ${zoom}`);
+    if (lineScale === 1 && lanes.gap <= 4) assert(line.bandOn === 1, `bundles open at ${zoom}`);
+    assert(line.closed === traffic.closed && line.bandOn === line.closed && traffic.bandOn === 0, "both views part doubles together");
+  }
+  setPlaces(false);
+}
 {
   const rows = new Int16Array(3 * PLACE_STRIDE);
   const error = () => placeLodError(rows, 0, 1, 2, 0.5, [1, 2, 3], 0.25, 1);
   assert(!error(), "constant places");
   for (let k = 0; k < 3; k++) {
-    for (const word of [2 * k, 2 * k + 1, 14 + k]) {
+    for (const word of [2 * k, 2 * k + 1, 8 + k]) {
       rows[PLACE_STRIDE + word] = PLACE_SCALE / 2;
-      assert(error() === (k + 1) * (word >= 14 ? 0.125 : 0.5), "place bend or width step");
+      assert(error() === (k + 1) * (word >= 8 ? 0.125 : 0.5), "place bend or width step");
       rows[2 * PLACE_STRIDE + word] = PLACE_SCALE;
       assert(!error(), "linear places");
     }
   }
 }
 const shader = placeShader(table).placeAt;
-for (const zoom of [10, ...keys, 13.5, 14.25, 15.7, 15.99, 16, 16.02, 16.4, 18, 20]) {
+for (const zoom of [10, ...keys, 13.5, 14.25, 15.7, 16.4, 18, 20]) {
   const cpu = placeAt(table, row, zoom), gpu = shader(-1, row, zoom);
   assert(cpu.every((v, i) => Math.abs(v - gpu[i]) < 1e-9), "place mismatch at " + zoom);
   assert(placeAt(table, -1, zoom).every(v => v === 0) && shader(0, row, zoom).every((v: number) => v === 0), "missing place");
@@ -45,18 +55,17 @@ for (const zoom of [10, ...keys, 13.5, 14.25, 15.7, 15.99, 16, 16.02, 16.4, 18, 
 for (const [i, zoom] of keys.entries()) {
   const [x, y, width] = placeAt(table, row, zoom);
   assert(x * PLACE_SCALE === table[base + i * 2] && y * PLACE_SCALE === table[base + i * 2 + 1], "wrong move");
-  assert(width * PLACE_SCALE === table[base + 14 + i], "wrong width");
+  assert(width * PLACE_SCALE === table[base + 8 + i], "wrong width");
   for (const d of [-1e-7, 1e-7]) assert(Math.abs(width - placeAt(table, row, zoom + d)[2]) < 1e-6, "width step");
 }
 {
   // Three points with a place in each view, the second only out of line in Traffic's.
   const rows = new Int16Array(6 * PLACE_STRIDE);
   for (let r = 0; r < 6; r++) {
-    for (let k = 0; k < 14; k++) rows[r * PLACE_STRIDE + k] = r % 2 * (500 + 90 * k) + (r === 3 ? 700 : 0);
-    for (let k = 14; k < 21; k++) rows[r * PLACE_STRIDE + k] = r % 2 * 40 * k;
-    rows[r * PLACE_STRIDE + 21] = 3 * PLACE_SCALE;
+    for (let k = 0; k < 8; k++) rows[r * PLACE_STRIDE + k] = r % 2 * (500 + 90 * k) + (r === 3 ? 700 : 0);
+    for (let k = 8; k < 12; k++) rows[r * PLACE_STRIDE + k] = r % 2 * 40 * k;
   }
-  for (const look of [0, 1]) for (const point of [0, 2, 4]) for (const zoom of [13, 14.3, 15.95, 16.05, 17, 19]) {
+  for (const look of [0, 1]) for (const point of [0, 2, 4]) for (const zoom of [13, 14.3, 16.05, 17, 19]) {
     const cpu = placeAt(rows, point, zoom, look), gpu = placeShader(rows, look).placeAt(-2, point, zoom);
     assert(cpu.every((v, i) => Math.abs(v - gpu[i]) < 1e-9), `views differ at ${zoom}`);
     assert(cpu.some((v) => v !== 0) === (look === 1), "each view reads its own row");
@@ -66,12 +75,11 @@ for (const [i, zoom] of keys.entries()) {
   assert(placeRests(rows, 0, 1) && !placeRests(rows, 0, 2), "a point rests only where it does in every view");
 }
 {
-  // Two lines on tracks 4 m apart in one bundle: the second is stored a slot from the first at each key up to the swap.
-  const swap = 16.3, perM = (zoom: number) => 2 ** zoom / 78271.5 / lineRampPx(zoom, 1, 1);
+  // Two lines on tracks 4 m apart in one bundle: the second is stored a slot from the first at each key.
+  const perM = (zoom: number) => 2 ** zoom / 78271.5 / lineRampPx(zoom, 1, 1);
   const two = new Int16Array(2 * PLACE_STRIDE);
-  for (const row of [0, 1]) two[row * PLACE_STRIDE + 21] = Math.round((swap - 13) * PLACE_SCALE);
-  for (const [k, zoom] of [13, 14, 15, swap - 0.1].entries()) two[PLACE_STRIDE + 2 * k] = Math.round((BAND_SHARE - 4 * perM(zoom)) * PLACE_SCALE);
-  for (let zoom = 13; zoom <= swap - 0.1; zoom += 0.05) {
+  for (const [k, zoom] of keys.entries()) two[PLACE_STRIDE + 2 * k] = Math.round((BAND_SHARE - 4 * perM(zoom)) * PLACE_SCALE);
+  for (let zoom = 13; zoom <= keys[3]; zoom += 0.05) {
     const gap = 4 * perM(zoom) + placeAt(two, 1, zoom)[0] - placeAt(two, 0, zoom)[0];
     assert(Math.abs(gap - BAND_SHARE) < 0.002, `bundled neighbours ${gap} line widths apart at ${zoom}`);
   }
@@ -81,15 +89,14 @@ for (const [i, zoom] of keys.entries()) {
     if (size === 1) assert(at === zoom, "size 1 reads at the screen's own zoom");
     else assert(at === 13 ? ground <= 4 * perM(13) + 1e-6 : Math.abs(4 * perM(at) - ground) < 1e-6, `size ${size} reads zoom ${at} at ${zoom}`);
     const gap = ground + placeAt(two, 1, at)[0] - placeAt(two, 0, at)[0];
-    if (zoom >= 13 && at > 13 && at <= swap - 0.1) assert(Math.abs(gap - BAND_SHARE) < 0.002, `bundled neighbours ${gap} line widths apart at ${zoom}, size ${size}`);
+    if (zoom >= 13 && at > 13 && at <= keys[3]) assert(Math.abs(gap - BAND_SHARE) < 0.002, `bundled neighbours ${gap} line widths apart at ${zoom}, size ${size}`);
   }
 }
 {
   // No row moves farther than the reach, also once an edit has added rows to the same buffer.
   const arena = new Int16Array(40 * PLACE_STRIDE);
   for (let row = 0; row < 40; row++) {
-    for (let k = 0; k < 14; k++) arena[row * PLACE_STRIDE + k] = Math.round(Math.sin(row * 7 + k * 3) * (row === 33 ? 9000 : 2000));
-    arena[row * PLACE_STRIDE + 21] = (2.5 + (row % 7) * 0.25) * PLACE_SCALE;
+    for (let k = 0; k < 8; k++) arena[row * PLACE_STRIDE + k] = Math.round(Math.sin(row * 7 + k * 3) * (row === 33 ? 9000 : 2000));
   }
   const reaches = [];
   for (const rows of [30, 40, 30]) {

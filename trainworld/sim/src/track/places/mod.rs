@@ -1,5 +1,5 @@
-//! Where every line is drawn: line tracks, spatial neighbour search, bundle detection, each bundle's order,
-//! its two looks and the zoom between them, and the table of places they come to, in the sim's plane.
+//! Where every line is drawn while lines are bundled: line tracks, spatial neighbour search, bundle detection, each
+//! bundle's order and slots, and the table of places they come to, in the sim's plane.
 //!
 //! Input is packed `line_polylines` rows (no `Network`) and the widths at each layout zoom.
 //! Ground-distance work (`chainsOf`, `wander`, `strands`) runs once per save; zoom-dependent
@@ -16,7 +16,6 @@ use crate::track::frame::WORLD_W;
 use bundle::{chain_order, find_bundles, strands, BundleParams, BundleResult};
 use near::{Grid, PolylineLayout, Tracks};
 use order::{carry_order, order_bundles, BundleOrder};
-use slots::{opening_zooms, own_looks, OwnLook, Piece};
 use table::{Table, View};
 
 /// Constants kept from the L0 mock-up (`f.mjs` `P` and `rule.mjs`).
@@ -74,22 +73,9 @@ pub const FREE_WEIGHT: f64 = 0.002;
 /// Changes of side this near each other in a bundle happen at one place.
 pub const TOGETHER_PX: f64 = 135.0;
 
-/// The two looks and the zoom between them (`f.mjs` `P`, `g.mjs` `Q`).
+/// A bundle's middle is smoothed over the longer of these either way (`f.mjs` `P`).
 pub const CENTRE_PX: f64 = 70.0;
 pub const CENTRE_M: f64 = 120.0;
-/// Two tracks of one line nearer than this are drawn once on their own tracks (ground metres).
-pub const OWN_SAME_M: f64 = 1.2;
-/// Zoomed in, two lines change sides and back within `OWN_BACK_M` only if their tracks go more than `OWN_OVER_M` past each
-/// other in between (ground metres). That is one line width in New York at zoom 16.5, and more than two tracks' spacing.
-pub const OWN_OVER_M: f64 = 5.5;
-pub const OWN_BACK_M: f64 = 300.0;
-/// Two lines on their own tracks close up over this far before they change sides.
-pub const SIDE_RAMP_PX: f64 = 60.0;
-pub const OPEN_COMPARE_ZOOM: f64 = 16.5;
-pub const OPEN_SHARE: f64 = 0.1;
-pub const OPEN_FIRST_ZOOM: f64 = 15.5;
-pub const OPEN_LAST_ZOOM: f64 = 17.0;
-pub const OPEN_LINK_PX: f64 = 100.0;
 
 /// `strands` ground-metre thresholds (`f.mjs`).
 pub const STRAND_STEP_M: f64 = 10.0;
@@ -161,24 +147,15 @@ pub struct Laid {
     pub widths: [Widths; 3],
     /// By `LAYOUT_ZOOMS`.
     pub zooms: Vec<LaidZoom>,
-    /// The nearest layout's own-track looks and opening zooms, by bundle.
-    pub looks: Vec<OwnLook>,
-    pub opens: Vec<Vec<Piece>>,
 }
 
 impl Laid {
-    /// The zoom bundle `run` opens at round place `j`.
-    pub fn opens_at(&self, run: usize, j: usize) -> f64 {
-        let v = &self.opens[run];
-        v[v.partition_point(|p| p.from <= j) - 1].opens
-    }
-
     /// Find the bundles of packed `line_polylines` rows, with nothing settled in them yet.
     fn find(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3]) -> Laid {
         let mut tracks = Tracks::from_polylines(polylines, layout);
         let chains = chain_order(&tracks);
         strands(&mut tracks);
-        let zooms: Vec<LaidZoom> = LAYOUT_ZOOMS
+        let zooms = LAYOUT_ZOOMS
             .iter()
             .zip(&widths)
             .map(|(&zoom, w)| {
@@ -201,29 +178,22 @@ impl Laid {
                 LaidZoom { zoom, res, orders }
             })
             .collect();
-        let n = zooms[0].res.runs.len();
-        Laid { tracks, chains, widths, zooms, looks: vec![OwnLook::default(); n], opens: vec![Vec::new(); n] }
+        Laid { tracks, chains, widths, zooms }
     }
 
-    /// Settle the order, looks and opening zooms of the bundles `lists` (indices, by `LAYOUT_ZOOMS`).
+    /// Settle the order of the bundles `lists` (indices, by `LAYOUT_ZOOMS`).
     fn settle(&mut self, lists: &[Vec<usize>; 3]) {
         let (near, further) = self.zooms.split_at_mut(1);
         let (list, near) = (&lists[0], &mut near[0]);
         let orders = order_bundles(&self.tracks, &near.res, list, px_per_unit(near.zoom));
-        for (&r, o) in list.iter().zip(&orders) {
-            near.orders[r] = o.clone();
+        for (&r, o) in list.iter().zip(orders) {
+            near.orders[r] = o;
         }
         for (z, list) in further.iter_mut().zip(&lists[1..]) {
             let carried = carry_order(&self.tracks, near, z, list, px_per_unit(z.zoom));
             for (&r, o) in list.iter().zip(carried) {
                 z.orders[r] = o;
             }
-        }
-        let looks = own_looks(&self.tracks, &near.res, list, &orders);
-        let opens = opening_zooms(&self.tracks, &near.res, list, &orders, &looks, near.zoom, &self.widths[0]);
-        for ((&r, look), pieces) in list.iter().zip(looks).zip(opens) {
-            self.looks[r] = look;
-            self.opens[r] = pieces;
         }
     }
 }
@@ -237,8 +207,8 @@ pub fn lay_out(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3]) -
 }
 
 /// Where every line is drawn: the rows with points added where a place bends, and the place table. With `riders`, each
-/// packed row's width in Traffic (line widths), the table has Traffic's places too. The bundles, their orders and the
-/// zooms they open at are the same in both views, so `riders` changes none of them.
+/// packed row's width in Traffic (line widths), the table has Traffic's places too. The bundles and their orders are the
+/// same in both views, so `riders` changes neither.
 pub fn place_lines(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3], riders: Option<&[f64]>) -> Table {
     // The bundles are let go before the rows are written, which is when the most memory is held.
     let (tracks, places) = {

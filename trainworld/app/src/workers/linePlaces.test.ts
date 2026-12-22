@@ -112,7 +112,7 @@ assert(placed.size === 2, "both lines are placed");
 for (const [id, lr] of placed) {
   assert(lr.key === rails.get(id)!.key, "a placed line keeps the sim's rows as its key");
   for (const row of drawnRows(lr)) assert(row.places!.length / PLACE_STRIDE === row.pts.length / 3, "one place a point");
-  assert(drawnRows(lr).some((row) => row.places!.some((v, i) => v && i % PLACE_STRIDE < PLACE_STRIDE - 1)), `line ${id} is moved off its track`);
+  assert(drawnRows(lr).some((row) => row.places!.some((v) => v)), `line ${id} is moved off its track`);
 }
 
 const dropped = (why: string, now: Map<number, LineRails>) => assert(!settlePass(now, pass, world).size, `a pass is dropped after ${why}`);

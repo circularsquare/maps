@@ -4,8 +4,8 @@
 // Run with: npm run test:ts --prefix trainworld/app src/map/drawnJoins.test.ts
 import "./testLocation";
 import { bendWriter, KNOT, lineShiftPx, newBand, writeBandEnd, writePlace, writeRailOff } from "./bandConstants";
-import { PLACE_SCALE, PLACE_STRIDE, placeKeys } from "./linePlace";
-import { drawnJoinBreaks, joinGapPx, type BandView, type DrawnEnd } from "./drawnJoins";
+import { PLACE_KEYS, PLACE_SCALE, PLACE_STRIDE } from "./linePlace";
+import { bandView, drawnEnd, drawnJoinBreaks, joinGapPx, type BandView, type DrawnEnd } from "./drawnJoins";
 import { kAtY, pxPerUnitAt, WORLD_ANCHOR } from "./geo";
 import type { LineEntry } from "./networkLines";
 import { F_BLUEPRINT, LANE_ONE, type Strokes } from "./networkTypes";
@@ -17,7 +17,7 @@ function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-const closeView: BandView = { zoom: 15.7, placeZoom: 15.7, px: 1, pitch: 10, line: 8.58, on: 1, perM: 1, G: 4, gapPx: 1 };
+const closeView: BandView = { zoom: 15.7, placeZoom: 15.7, px: 1, pitch: 10, line: 8.58, on: 1, closed: 1, perM: 1, G: 4, gapPx: 1 };
 const end = (y: number, lane: number, metres: number, slot = 0, lineK = LINE_K): DrawnEnd => ({
   x: 0,
   y,
@@ -120,7 +120,6 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     for (const i of [0, 1]) {
       writePlace(band, i, 1 - i, i);
       places[i * PLACE_STRIDE + 6] = PLACE_SCALE;
-      places[i * PLACE_STRIDE + 21] = 3 * PLACE_SCALE;
     }
     const line = { key, rows, strokes: [] };
     const entry = { rails: line, rowSegs: Int32Array.of(0, 1, 1, 2), strokes: {
@@ -131,25 +130,59 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     assert(!gaps().length, "same vector at every key");
     places[3] = PLACE_SCALE;
     assert(gaps().length === 1, "north/south mismatch at 14");
-    places[3] = 0;
-    places[21] += PLACE_SCALE / 2;
-    assert(gaps().length === 1, "east/west mismatch inside the swap");
   }
 
   {
     // Two ends `m` metres apart, the first a double's (`lane`), stored `moved` of the way onto the second at each key.
-    const gaps = (m: number, moved: number, lane: number, flags: number) => {
+    const joint = (m: number, moved: number, lane: number, flags: number, share = 0) => {
       const rows = [makeRow(0, 0, 0, 0, -1, 0, [0, 0, 0, k, 0, 0]), makeRow(0, 1, 1, 0, -1, 0, [k, m * k, 0, 2 * k, m * k, 0])];
       const line = { key, rows, strokes: [] }, band = newBand(2), places = new Int16Array(2 * PLACE_STRIDE);
       for (const i of [0, 1]) for (const side of [0, 1]) writePlace(band, i, side, i);
-      for (const i of [0, 1]) places[i * PLACE_STRIDE + 21] = 3 * PLACE_SCALE;
-      for (const [i, zoom] of placeKeys(places, 0).entries()) places[2 * i + 1] = Math.round(moved * m * k * pxPerUnitAt(zoom) / lineRampPx(zoom, 1, 1) * PLACE_SCALE);
+      places.fill(share * PLACE_SCALE, 8, 12).fill(share * PLACE_SCALE, PLACE_STRIDE + 8, PLACE_STRIDE + 12);
+      for (const [i, zoom] of PLACE_KEYS.entries()) places[2 * i + 1] = Math.round(moved * m * k * pxPerUnitAt(zoom) / lineRampPx(zoom, 1, 1) * PLACE_SCALE);
       const entry = { rails: line, rowSegs: Int32Array.of(0, 1, 1, 2), strokes: {
         band, places, seg: Float32Array.of(0, 0, k, 0, k, m * k, 2 * k, m * k), lane: Uint8Array.of(lane, lane, 0, 0), flags: new Float32Array(2).fill(flags),
       } } as unknown as LineEntry;
+      return { line, entry };
+    };
+    const gaps = (...shape: Parameters<typeof joint>) => {
+      const { line, entry } = joint(...shape);
       return drawnJoinBreaks(new Map([[1, line]]), new Map([[1, entry]]), Uint32Array.of(1)).filter((b) => b.cause === "drawn gap").map((b) => b.detail);
     };
-    assert(gaps(12, 0, 0, 0).length === 1 && !gaps(12, 1, 0, 0).length, `ends stored on one spot meet at every size: ${gaps(12, 1, 0, 0)}`);
+    // A double and the single 2 m off its middle, the double stored on the single's track, alone and in a bundle's slot.
+    // The slot also narrows the double while it opens, so the two part by up to an eighth of 4 m on screen.
+    for (const share of [0, 1]) {
+      const { line, entry } = joint(2, 1, LANE_ONE, 0, share);
+      const a = drawnEnd(entry, line.rows[0], 0, true, true), b = drawnEnd(entry, line.rows[1], 1, false, true);
+      assert(a && b, "both ends are drawn");
+      for (let zoom = 13; zoom <= 18.5; zoom += 0.05) {
+        const { gap } = joinGapPx(a, b, bandView(k, zoom));
+        assert(gap < (share ? 0.9 : 0.05), `double and single ${gap.toFixed(2)} px apart at ${zoom.toFixed(2)}, share ${share}`);
+      }
+    }
+    assert(gaps(12, 0, 0, 0).length === 1, "ends 12 m apart do not meet");
+    {
+      const { line, entry } = joint(12, 1, 0, 0);
+      const a = drawnEnd(entry, line.rows[0], 0, true, true), b = drawnEnd(entry, line.rows[1], 1, false, true);
+      assert(a && b, "both ends are drawn");
+      for (const size of [0.5, 1, 2]) {
+        let checked = 0;
+        for (let zoom = 12; zoom < 18; zoom += 0.1) {
+          const view = bandView(k, zoom, size);
+          if (view.closed < 1) continue;
+          const { gap, threshold } = joinGapPx(a, b, view);
+          assert(gap <= threshold, `ends stored on one spot meet while bundles are closed: ${gap} px at ${zoom}, size ${size}`);
+          checked++;
+        }
+        assert(checked > 20, `size ${size} is checked at ${checked} zooms`);
+      }
+      const open = bandView(k, 17.2);
+      for (const e of [a, b]) {
+        const { shift, dx, dy } = e.at(open);
+        assert(Math.abs(shift) + Math.abs(dx!) + Math.abs(dy!) === 0, "each end is on its own track once bundles are open");
+      }
+      assert(Math.abs(joinGapPx(a, b, open).gap - 12 * k * open.px) < 1e-2, "ends 12 m apart are drawn 12 m apart once bundles are open");
+    }
     const built = gaps(4, 0, LANE_ONE, 0), planned = gaps(4, 0, LANE_ONE, F_BLUEPRINT);
     assert(built.length === 1 && built.join() === planned.join(), `a planned line spreads as a built one: ${built} vs ${planned}`);
   }

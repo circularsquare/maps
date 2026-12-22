@@ -477,8 +477,9 @@ void main() {
   vec4 base0 = bandWords(a_start), ref0 = bandWords(a_start_ref);
   vec4 base1 = bandWords(a_end), ref1 = bandWords(a_end_ref);
   int start0 = bandStart(ref0), start1 = bandStart(ref1);
-  vec3 p0 = placed ? placeAt(base0.w, start0, u_place_zoom) : vec3(0.0);
-  vec3 p1 = placed ? placeAt(base1.w, start1, u_place_zoom) : vec3(0.0);
+  bool moved = placed && bandOn > 0.0;
+  vec3 p0 = moved ? placeAt(base0.w, start0, u_place_zoom) : vec3(0.0);
+  vec3 p1 = moved ? placeAt(base1.w, start1, u_place_zoom) : vec3(0.0);
   vec4 band0 = placed ? placeBand(p0) : bandEnd(base0, ref0.zw, start0, pitch);
   vec4 band1 = placed ? placeBand(p1) : bandEnd(base1, ref1.zw, start1, pitch);
   shared = bandOn > 0.0 && max(band0.z, band1.z) > 0.0;
@@ -504,7 +505,8 @@ void main() {
   wl = mix(core, lt, t);
   // A station thins each stroke without moving its centre away from the approach.
   loneW = lineWidthEased(u_width.x * wmul * lineK, lt, muteW, extra, t, 0.0);
-  growth = lineGrowth(G, loneW);
+  // with places a double parts as bundles open, at the rate a single's move onto the double's middle fades
+  growth = u_kind == 1 && u_place_closed >= 0.0 ? 1.0 - u_place_closed : lineGrowth(G, loneW);
   const float STRIPE_SHARE = 0.18;
   // A road stays one stroke even when its rails pass draws both lanes.
   bool closed = road && u_kind == 0 && !turnback && t <= 0.0 && u_lane_mode != 0;
@@ -547,10 +549,10 @@ void main() {
   vec2 nrm = vec2(-dir.y, dir.x);
   vec2 axis0 = acrossAt(a_across.x, dir, nrm), axis1 = acrossAt(a_across.y, dir, nrm);
   vec2 offset0 = axis0 * e0.shift, offset1 = axis1 * e1.shift;
-  if (placed) {
+  if (moved) {
     vec2 delta = a_seg.zw - a_seg.xy;
-    offset0 += placeOffset(p0.xy, delta, dir, nrm, u_width.x);
-    offset1 += placeOffset(p1.xy, delta, dir, nrm, u_width.x);
+    offset0 += placeOffset(p0.xy, delta, dir, nrm, bandOn * u_width.x);
+    offset1 += placeOffset(p1.xy, delta, dir, nrm, bandOn * u_width.x);
   }
   float u, fraction;
   vec2 corner = strokeCorner(track + (offset1 - offset0), along, side, q0, q1, u, fraction);
@@ -1559,7 +1561,7 @@ int g_run = 0;
 
 float shiftAt(vec4 lb, float share, float side, float pxm) {
   // with places \`lb.z\` is the metres to its line's stroke, which it goes over to as the line narrows into a slot
-  if (u_places) return mix(g_run == 0 ? side : -side, lb.z, share) * pxm;
+  if (u_places) return mix(g_run == 0 ? side : -side, lb.z, share * u_place_closed) * pxm;
   return (g_run == 0 ? side : -side) * pxm + lineShiftPx(u_bands > 0.0 ? 1.0 : 0.0, lb.y * u_bands, lb.z * u_bands_m, u_bands, 0.0, 1.0, 0.0, 1.0, u_bands, 0.0);
 }
 

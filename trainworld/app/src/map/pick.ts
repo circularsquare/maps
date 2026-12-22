@@ -165,7 +165,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   const source = line ? net.lines : !bands && net?.track.seg === seg ? net.track : undefined;
   const rails = line ? ov.renderer.stationStyle.halfPitchPx : source ? ov.renderer.laneOffPx : 0;
   const lane = source?.lane;
-  const bandOn = ov.renderer.bandOn ?? 0;
+  const bandOn = ov.renderer.bandOn ?? 0, closed = ov.renderer.placesClosed ?? -1;
   const G = line ? 2 * (ov.renderer.stationStyle?.halfPitchPx ?? 0) : 0;
   const rawMPx = G > 0 ? G / (2 * LANE_HALF_M) : (bandOn > 0 ? ov.renderer.bandMPx / bandOn : 0);
   const slotUnit = bandOn > 0 ? slot / bandOn : 0;
@@ -219,7 +219,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     const isSel = !!pe && (col === pe.selLine || !!pe.selLines?.includes(col));
     const baseW = lineW * (wide ? wide[i] : 1) * lineK;
     const loneW = pe ? lineWidthEased(baseW, pe.lt * tw, isSel ? 1 : pe.muteW, isSel ? pe.extra : 0, pe.t, 0) : baseW;
-    const growth = !line || (!place && (flags & F_BLUEPRINT) !== 0) ? 1 : lineGrowth(G, loneW);
+    const growth = !line || (!place && (flags & F_BLUEPRINT) !== 0) ? 1 : closed >= 0 ? 1 - closed : lineGrowth(G, loneW);
     const d0 = bands ? readRailOff(bands, i, 0) * rawMPx : 0, d1 = bands ? readRailOff(bands, i, 1) * rawMPx : 0;
     const o0 = start || d0 ? lineShiftPx(bandOn, (start?.slot ?? 0) * slotUnit, (start?.metres ?? 0) * rawMPx, lineW, 0, 1, d0, growth, loneW, start?.n) : 0;
     const o1 = finish || d1 ? lineShiftPx(bandOn, (finish?.slot ?? 0) * slotUnit, (finish?.metres ?? 0) * rawMPx, lineW, 0, 1, d1, growth, loneW, finish?.n) : 0;
@@ -230,7 +230,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     if (place) {
       const m0 = placeAt(place.table, placeRow(bands!, i, 0), place.zoom), m1 = placeAt(place.table, placeRow(bands!, i, 1), place.zoom);
       ax += m0[0] * place.width, ay += m0[1] * place.width, bx += m1[0] * place.width, by += m1[1] * place.width;
-      share0 = m0[2], share1 = m1[2];
+      share0 = m0[2] * place.closed, share1 = m1[2] * place.closed;
     }
     if (at) {
       const rl = (reach + om) * perPx;
@@ -264,8 +264,9 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     // the stroke drawn under the pointer, topmost first; else the nearest (the third value: under it). Bare track's
     // drawn width is not known here, so it goes by its centre line: raised track clicked on is not lost to a tunnel
     // drawn after it a few px off (T-5823)
-    const loss = place ? (share0 + share1) / 2 * (1 - BAND_SHARE) : start && finish ? (start.widthLoss + finish.widthLoss) / 2 : 0;
-    const bw = 0.5 * widePx * (wide ? wide[i] : 1) * (1 - Math.min(1, slot / Math.max(widePx, 1e-9)) * loss);
+    const loss = place ? (share0 + share1) / 2 * (1 - BAND_SHARE)
+      : start && finish ? Math.min(1, slot / Math.max(widePx, 1e-9)) * (start.widthLoss + finish.widthLoss) / 2 : 0;
+    const bw = 0.5 * widePx * (wide ? wide[i] : 1) * (1 - loss);
     if (near2 <= bw * bw) return [i, near2, true];
     if (near2 < bestD) (bestI = i), (bestD = near2);
   }
