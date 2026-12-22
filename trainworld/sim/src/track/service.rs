@@ -711,8 +711,8 @@ pub struct Trip {
     /// `hand_over`); None when the train leaves service there (T-245: a selected train is
     /// followed onto its next trip).
     pub next: Option<f64>,
-    /// That departure's run, slot and variant, read only when `next` is set: both runs of a loop can leave in the same
-    /// second, so the time alone doesn't name the trip.
+    /// That departure's run, slot and variant, read only when `next` is set: both runs of a line can leave in the same
+    /// second, so the time alone doesn't name the trip (`takes`).
     pub next_prof: (u8, u8, u8),
     /// T-3346 stage 2: the timetable variant it runs (`LineSvc::prof_of`), 0 for the slot's.
     /// Every reader takes it from here.
@@ -722,6 +722,13 @@ pub struct Trip {
     /// T-4545: when its train is ready at the far end with that move undone (`end` before any move). `hand_over` pairs
     /// trains by it and by the unmoved departures, so a move never brings a train into service or sends one away.
     pub ready: f64,
+}
+
+impl Trip {
+    /// Whether this trip's train runs `t`, a trip of the same line and the same trip list, next (`hand_over`).
+    pub fn takes(&self, t: &Trip) -> bool {
+        self.next == Some(t.draw) && self.next_prof.0 == t.run
+    }
 }
 
 /// What `update` recomputed.

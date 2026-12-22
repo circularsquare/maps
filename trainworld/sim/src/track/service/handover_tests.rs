@@ -53,6 +53,34 @@ fn two_trains_waiting_at_terminal_hand_over_in_fifo_order() {
     assert_eq!(one[1].end, until);
 }
 
+/// T-7412: each train takes one trip. Where one trip leaves at its next departure, that is the trip; where both ends leave
+/// together, it is the one from the end the train stands at.
+#[test]
+fn t7412_one_trip_takes_each_train() {
+    let (mut w, ns) = crate::track::tests::corridor(6);
+    terminals_at_dead_ends(&mut w);
+    let l = headway_line(&mut w, &ns, [6.0; 3]);
+    let (mut alone, mut together) = (0, 0);
+    for min in [10.0f32, 15.0] {
+        crate::track::tests::set_headway(&mut w, l, [60.0 / min; 3]);
+        let trips = w.svc.line_trips(&w.net, l as usize, 2.0 * DAY_S, 3.0 * DAY_S);
+        for t in &trips {
+            let Some(nx) = t.next.filter(|&nx| nx < 3.0 * DAY_S) else { continue };
+            let at: Vec<&Trip> = trips.iter().filter(|u| u.draw == nx).collect();
+            let taken: Vec<&Trip> = trips.iter().filter(|u| t.takes(u)).collect();
+            assert_eq!(taken.len(), 1, "every {min} minutes: {t:?} takes {taken:?}");
+            assert_eq!(taken[0].run, 1 - t.run, "every {min} minutes: {t:?}");
+            if at.len() == 1 {
+                alone += 1;
+                assert_eq!(at[0], taken[0]);
+            } else {
+                together += 1;
+            }
+        }
+    }
+    assert!(alone > 0 && together > 0, "{alone} trips leave alone, {together} with another");
+}
+
 /// A row of `TrackApi::trips` in game time.
 #[derive(Clone, Copy, Debug)]
 struct Row { profile: u32, dep: f64, end: f64, next: Option<u32> }

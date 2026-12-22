@@ -143,7 +143,7 @@ impl TrackWorld {
             }
         }
         // and earlier, the train that runs it only got to the first stop on its last journey (on its own waits) that long before
-        if let Some(prev) = trips.iter().find(|t| t.next == Some(me.draw) && (t.run, t.dep) != (me.run, me.dep)) {
+        if let Some(prev) = trips.iter().find(|t| t.takes(me)) {
             if let Some(left) = ls.stand_left(prev) {
                 let room = me.moved as f64 - (left - stand(prev.run));
                 if room > lo {

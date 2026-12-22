@@ -687,6 +687,41 @@ fn gap_moves_do_not_depend_on_calendar() {
     }
 }
 
+/// T-7412: on a line whose two ends leave together, the game's own shifts leave each train its minute before its own next trip
+/// (or the stand it had, where that was shorter).
+#[test]
+fn t7412_a_shifted_train_keeps_its_stand() {
+    let (mut w, n) = super::tests::corridor(6);
+    terminals_at_dead_ends(&mut w);
+    let b = headway_line(&mut w, &n, [4.0; 3]);
+    // an exact daily line leaving both ends at the same times: its trains cost the other line the same wait each way, and never
+    // move aside
+    let a = headway_line(&mut w, &n, [3.0; 3]);
+    let deps: Vec<u32> = (0..86400).step_by(1200).collect();
+    let daily = super::daily::DailySchedule { deps: [deps.clone(), deps], weekend: None };
+    w.apply(Op::DailySchedule { id: a, daily: Some(std::rc::Rc::new(daily)) }).unwrap();
+
+    // (an hour in from each end of the day, where a train's opposite may be outside it)
+    let (out, back): (Vec<_>, Vec<_>) = w.svc.line_trips(&w.net, b as usize, 2.0 * DAY + 3600.0, 3.0 * DAY - 3600.0).into_iter().partition(|t| t.run == 0);
+    let apart = out.iter().map(|t| back.iter().map(|u| (u.draw - t.draw).abs()).fold(f64::INFINITY, f64::min)).fold(0.0, f64::max);
+    assert!(!out.is_empty() && apart < 0.5, "both ends leave together: {apart} s apart");
+
+    // each trip's stand before the departure its train really takes next
+    let stands = |w: &TrackWorld| -> Vec<((u8, u64), f64)> {
+        let ls = &w.svc.lines[b as usize];
+        w.svc.line_trips(&w.net, b as usize, 2.0 * DAY, 3.0 * DAY).iter().filter_map(|t| Some(((t.run, t.dep.to_bits()), ls.stand_left(t)?))).collect()
+    };
+    let (before, shape0) = (stands(&w), shape(&w, b));
+    w.gap_on = true;
+    auto(&mut w, b, true);
+    assert!(!w.svc.moves_of(b as usize).is_empty(), "some of its trains are moved");
+    assert_eq!(shape(&w, b), shape0, "no train enters or leaves service");
+    for ((run, dep), stand) in stands(&w) {
+        let was = before.iter().find(|x| x.0 == (run, dep)).expect("the same trips before the pass").1;
+        assert!(stand >= was.min(super::params::TURN_MIN_S) - 1e-3, "run {run} leaving at {}: stands {stand:.1} s, {was:.1} s before the pass", f64::from_bits(dep));
+    }
+}
+
 /// T-7243: the 90 s gap pass and auto-space never move a train past its own local midnight, on weekdays or weekends.
 #[test]
 fn the_games_shifts_stop_at_midnight() {

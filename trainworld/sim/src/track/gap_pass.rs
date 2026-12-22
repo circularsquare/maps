@@ -748,19 +748,15 @@ impl TrackWorld {
                     cause: None,
                 });
             }
-            let by_draw: Vec<(f64, usize)> = {
-                let mut v: Vec<(f64, usize)> = trips.iter().enumerate().map(|(i, t)| (t.draw, i)).collect();
-                v.sort_by(|a, b| a.0.total_cmp(&b.0));
-                v
-            };
             for (i, t) in trips.iter().enumerate() {
                 if let Some(j) = trips[..i].iter().rposition(|u| u.run == t.run) {
                     trs[ids[i] as usize].before = Some(ids[j]);
                     trs[ids[j] as usize].after = Some(ids[i]);
                 }
                 if let Some(nx) = t.next {
-                    let at = by_draw.partition_point(|x| x.0 < nx - 0.5);
-                    if let Some(&(_, u)) = by_draw.get(at).filter(|x| (x.0 - nx).abs() < 0.5) {
+                    // (`line_trips_plain` sorts by `draw`)
+                    let at = trips.partition_point(|u| u.draw < nx);
+                    if let Some(u) = (at..trips.len()).take_while(|&u| trips[u].draw == nx).find(|&u| t.takes(&trips[u])) {
                         let dur = ls.prof_of(t.run as usize, t.level as usize, 0).duration;
                         trs[ids[i] as usize].next = Some(ids[u]);
                         trs[ids[u] as usize].prev = Some(ids[i]);
