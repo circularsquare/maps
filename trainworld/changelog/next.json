@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c965",
+      "text": "Trains stopping at a station with passing tracks use the passing track even if the line was drawn first, so expresses can pass. Older saves are updated when they load.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7403",
+      "by": "t7403",
+      "at": "2026-12-22T02:13:32Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c964",
       "text": "Planned lines no longer take a slower detour or reroute when their route shares track with a turn past an unbuilt station",
       "edited": null,

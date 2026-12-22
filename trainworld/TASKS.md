@@ -399,19 +399,15 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7203 [P2] {L:passing-tracks} On full shared track both kinds of line give way
   - Context: Her 12-19 (a-2026-12-19-71): 'we ca have them behave consistently and both run a little less often.' Today, where shared track is full, a headway line keeps its trains and a train count line is the one cut back (notes/count-vs-headway-2026-12-19-audit.md). After T-7202 stores end waits once. Moves figures: NYC diff at landing.
   - Goal: Where shared track is full, headway and train count lines both run a little less often, by the same rule.
-- T-7403 [P1] {L:passing-tracks} Locals move onto passing tracks built after them (taking, 2026-12-21, agent t7403)
-  - Context: natteru's save, Discord 12-21: Line 20 keeps the inner platforms it got before its 24 stations had passing tracks, so expresses queue behind it (IC1 loses 76 min a round trip). With its automatic platforms picked again it uses the passing track at 23 of 24, and IC1 loses 4 min. Platforms the player picked stay. Opus.
-  - Goal: A stopping line with no platform picked uses the passing track, whichever was built first, old saves included
-  - Other: Diagnosis: notes/discord-2026-12-21.md A.3, A.5
-- T-7404 [P2] {L:passing-tracks} {after:T-7403} Picking a platform counts trains that pass through
+- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through
   - Context: Her 12-21 yes (a-2026-12-21-42): 'yes sure. whatever makes it easier for players to create realistic sensible scheduling / pathing.' A second local drawn after the passing tracks takes the through track, since expresses running through aren't counted, and blocks them. Only lines drawn or edited; picked platforms stay.
   - Goal: A local drawn at a station with passing tracks stays off the track expresses run through on
   - Other: notes/T-7403-plan.md 'Not asked for' 2
-- T-7416 [P2] {L:passing-tracks} {after:T-7403} Some locals still don't move onto the passing track
+- T-7416 [P2] {L:passing-tracks} Some locals still don't move onto the passing track
   - Context: From T-7403's builder: when a save loads, some lines the new rule wants on the passing track are searched and stay put: X1, X2, X6 (La Guardia) and KSA1 (RS Riyadh) on a player's beta save, New York's A at Fulton St, Shanghai line 19. Cause not looked into.
   - Goal: Every local the rule covers uses the passing track, or we know why it can't
   - Other: notes/T-7403.md; diagnosis first
-- T-7417 [P3] {L:passing-tracks} {after:T-7403} Loading a 0.4 save picks its passing platforms twice
+- T-7417 [P3] {L:passing-tracks} Loading a 0.4 save picks its passing platforms twice
   - Context: From T-7403's builder: laying a 0.4 save's old passing tracks already picks the passing platform, then something later in the load puts many stops back (1,966 of 1,967 on the Korea save), and a new last step moves them again. That step took about 28 s of 594 s on Korea in a rough test.
   - Goal: The picks stay put during a load, and old saves open a little faster
   - Other: notes/T-7403.md
