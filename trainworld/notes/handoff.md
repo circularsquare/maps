@@ -13,7 +13,7 @@ Updated: 2026-12-21 19:44
 - **Opus builders (Agent tool, end with this session):** **t7389** (T-7389, P1, before 0.5.1): done, `finish` it as soon as t7380 has landed (kind fix). **t7359** (T-7359): done, lands in one round with t7389 (`finish t7389 ... --and t7359 ...`). **t7380** (T-7380): done, `finish` running since 19:12 (log finish-t7380.log), restarted twice because T-7379 and T-7400 landed first: land nothing else before it. If Sao Paulo day 925 L16 is off the reference after its rebase, that is a real clash with T-7381. **t7350** (T-7350, stations on single track in 0.4 saves): started 19:32, leaves station_windows, merge_windows and loop_splits to t7389. **t7370** (T-7370, redraw 1b): started 19:46. Reports may miss the inbox: after each, `reports.py sweep --session <this id>`. Opus 5.6 runs at high effort (her yes); try `--effort medium` (claude_agent.py) on a few small builds and tell her how they compare.
 - **t7397** (Neon, T-7397 P1, her ask): 75-minute session on natteru's save to find the lag players get after an hour; if master is fine, the same on 0.5.0.5. 75-minute session ends about 19:35; at 25 min nothing slower, memory 6 to 7-7.7 GB.
 - **t7403** (T-7403, P1, locals move onto passing tracks built after them): resumed 19:35 with its review's one finding (stopping asked per direction), then full suite, held saves (it lists the lines that move for my approval), natteru's IC1 and KSA2; lands before t7350 (both add tests to passloop_tests.rs). Then **T-7404** (platform picks count lines passing through; her yes, rule wording in track-rules.md) needs a plan.
-- **T-7401** (single off a double serves both ways): Opus plan and Neon check running since 19:48 (log scratch/orchestrator/plan-t7401.log).
+- **T-7401** (single off a double serves both ways): planned and checked (fixes at the top of its plan); starts after T-7396 lands. T-7406 is its second half.
 - **Compaction trial** (docs/orchestrator.md "Your own cycling"): she can't approve the settings changer's hook until about 12-22 14:00; don't check context size, just update this file now and then.
 - **Closed today by orchestrator 16:** T-7391, 7392, 7394, 7395. Landed: T-7393, 7390, 7385, 7371, 7227, 7381, 7379, 7400.
 - **T-7363:** 25 public saves converted on master 5079011e7 (scratch/t7363/community-results.json): 7 saves lose 10 lines that ran in the beta (C15 2, C13 2, C02 2, C23, C07, C06, C10), 11 gain track, **C02 loses 12.7 m, look at it first**, C08 and C01 take over 300 s in every build. A Helium run repeats it on master and adds it to review/convert-survey-2026-12-21.md. Its survey.mjs reads the WASM in tree t7363: keep the tree.
@@ -28,7 +28,7 @@ Updated: 2026-12-21 19:44
 **Paused:** T-6838, T-6275 (NYC packs).
 **Trees kept, no agent:** t7347, t7363, t6366 (hers), t5900 (the 0.4.7.4 backport, until 0.5.1), t6846 (world data's), t7336.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Task ids:** next free after T-7405 (world data shares the range).
+**Task ids:** next free after T-7406 (world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
