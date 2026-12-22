@@ -859,16 +859,14 @@ struct Period {
     uniform: bool,
     /// `kernel::settled` (T-434)
     seen: Vec<f32>,
-    trips: f64,
+    /// One row a purpose kind (docs/zones.md "Totals by purpose"): trips, by rail, walking, no way (T-2214: between two
+    /// land parts). `rail` is their rail together, added in the pairs' order.
+    rows: Vec<[f64; 4]>,
     rail: f64,
     /// T-1300: `ModeOut::sense`, averaged like the shares
     rail_d: FareSense,
-    walk: f64,
-    /// And from walking the whole way, by purpose (T-509's walk shares).
+    /// What rail takes from the walkers and from the trips between two land parts, by purpose, averaged alike.
     walk_lost: Vec<f64>,
-    /// T-2214: the trips no way serves (`EverydayApi::unr_total`), and the rail trips between two
-    /// land parts by purpose, averaged like `walk_lost`.
-    unr: f64,
     unr_lost: Vec<f64>,
     /// Transfers platform to platform, every purpose together (T-176), averaged like the loads.
     xi: XferIndex,
@@ -1483,36 +1481,24 @@ impl EverydayApi {
         });
         (probability, loads, parts, xfer, walk_lost, rail_d, unr_lost)
     }
-    /// T-2214: the trips no way serves in period `q`, of `part`: those between two land parts
-    /// less what rail takes (`unr_lost`).
-    fn unr_total(&self, q: usize, unr_lost: &[f64], part: (u32, u32)) -> f64 {
-        let lead = part.0 == 0;
-        let u: f64 = (0..self.unrs.len()).map(|k| if lead { self.unrs[k] * (OUTWARD[k][q] + RETURN[k][q]) as f64 } else { 0.0 } - unr_lost.get(k).copied().unwrap_or(0.0)).sum();
-        if part.1 > 1 { u } else { u.max(0.0) }
-    }
-    /// Trips, rail trips and walking trips (less `walk_lost`, the walkers rail takes) in period `q`,
-    /// of `part` (`Period::part`).
-    fn mode_totals(&self, q: usize, probability: &[[f32; 2]], walk_lost: &[f64], part: (u32, u32)) -> (f64, f64, f64) {
-        let mut trips = 0.0;
-        let mut walk = 0.0;
+    /// `Period::rows` in period `q`, of `part` (`Period::part`), and every purpose's rail together.
+    fn mode_totals(&self, q: usize, probability: &[[f32; 2]], walk_lost: &[f64], unr_lost: &[f64], part: (u32, u32)) -> (Vec<[f64; 4]>, f64) {
+        let mut rows: Vec<[f64; 4]> = (0..self.totals.len())
+            .map(|k| {
+                let share = if part.0 == 0 { (OUTWARD[k][q] + RETURN[k][q]) as f64 } else { 0.0 };
+                let rest = [self.walks[k] * share - walk_lost[k], self.unrs[k] * share - unr_lost.get(k).copied().unwrap_or(0.0)];
+                let [walk, none] = if part.1 > 1 { rest } else { rest.map(|v| v.max(0.0)) };
+                [self.totals[k] * share, 0.0, walk, none]
+            })
+            .collect();
         let mut rail = 0.0;
-        let lead = part.0 == 0;
-        for kind in 0..self.totals.len() {
-            let share = (OUTWARD[kind][q] + RETURN[kind][q]) as f64;
-            if lead {
-                trips += self.totals[kind] * share;
-                walk += self.walks[kind] * share - walk_lost[kind];
-            } else {
-                walk -= walk_lost[kind];
-            }
-        }
         for (i, pair) in self.pairs.iter().enumerate() {
-            let r = pair.trips as f64
-                * (OUTWARD[pair.kind() as usize][q] as f64 * probability[i][0] as f64
-                    + RETURN[pair.kind() as usize][q] as f64 * probability[i][1] as f64);
+            let k = pair.kind() as usize;
+            let r = pair.trips as f64 * (OUTWARD[k][q] as f64 * probability[i][0] as f64 + RETURN[k][q] as f64 * probability[i][1] as f64);
+            rows[k][1] += r;
             rail += r;
         }
-        (trips, rail, if part.1 > 1 { walk } else { walk.max(0.0) })
+        (rows, rail)
     }
 }
 
@@ -1542,7 +1528,7 @@ impl EverydayApi {
             g += mem::graph(&p.g);
             l += mem::loads(&p.loads);
             parts += vb(&p.parts) + p.parts.iter().map(|x| vb(&x.seg) + vb(&x.rn_board) + vb(&x.rn_alight)).sum::<usize>();
-            rest += vb(&p.probability) + vb(&p.fac) + vb(&p.seen) + vb(&p.walk_lost) + vb(&p.unr_lost) + mem::xfer(&p.xi) + vb(&p.xfer);
+            rest += vb(&p.probability) + vb(&p.fac) + vb(&p.seen) + vb(&p.rows) + vb(&p.walk_lost) + vb(&p.unr_lost) + mem::xfer(&p.xi) + vb(&p.xfer);
         }
         r.add(format!("{at}periods: network copies"), net);
         r.add(format!("{at}periods: graphs"), g);
@@ -2072,13 +2058,11 @@ impl EverydayApi {
         let xi = xfer_index(&g);
         let (probability, loads, parts, xfer, walk_lost, rail_d, unr_lost) = self.pass(&g, &p, q, &xi);
         let part = self.engine.part;
-        let (trips, rail, walk) = self.mode_totals(q, &probability, &walk_lost, part);
-        let unr = self.unr_total(q, &unr_lost, part);
+        let (rows, rail) = self.mode_totals(q, &probability, &walk_lost, &unr_lost, part);
         self.per[q] = Some(Period {
             part,
             rail_d,
             walk_lost,
-            unr,
             unr_lost,
             net,
             p,
@@ -2091,9 +2075,8 @@ impl EverydayApi {
             fac,
             uniform: true,
             seen: vec![],
-            trips,
+            rows,
             rail,
-            walk,
             xi,
             xfer,
         });
@@ -2138,9 +2121,8 @@ impl EverydayApi {
             .collect();
         let probability = src.probability.clone();
         let walk_lost: Vec<f64> = src.walk_lost.iter().zip(&ratio).map(|(w, &r)| w * r as f64).collect();
-        let (trips, rail, walk) = self.mode_totals(to, &probability, &walk_lost, src.part);
         let unr_lost: Vec<f64> = src.unr_lost.iter().zip(&ratio).map(|(w, &r)| w * r as f64).collect();
-        let unr = self.unr_total(to, &unr_lost, src.part);
+        let (rows, rail) = self.mode_totals(to, &probability, &walk_lost, &unr_lost, src.part);
         let k = if src.rail > 0.0 { (rail / src.rail) as f32 } else { 0.0 };
         let parts: Vec<Part> = src.parts.iter().zip(&ratio).map(|(pt, &r)| Part { seg: pt.seg.iter().map(|x| x * r).collect(), rn_board: pt.rn_board.iter().map(|x| x * r).collect(), rn_alight: pt.rn_alight.iter().map(|x| x * r).collect() }).collect();
         let mut loads = src.loads.scaled(k);
@@ -2157,7 +2139,7 @@ impl EverydayApi {
         let mut rail_d = src.rail_d;
         rail_d.scale(k as f64);
         let part = src.part;
-        self.per[to] = Some(Period { rail_d, walk_lost, unr, unr_lost, net, p, g, loads, parts, probability, round: 0, ms: 0.0, fac, uniform: true, seen: vec![], trips, rail, walk, xi, xfer, part });
+        self.per[to] = Some(Period { rail_d, walk_lost, unr_lost, net, p, g, loads, parts, probability, round: 0, ms: 0.0, fac, uniform: true, seen: vec![], rows, rail, xi, xfer, part });
         true
     }
     /// T-1543: `DemandApi::set_part`, over the pairs.
@@ -2208,11 +2190,7 @@ impl EverydayApi {
                 msa(&mut old.rn_board, &new.rn_board, st.round);
                 msa(&mut old.rn_alight, &new.rn_alight, st.round);
             }
-            let (trips, rail, walk) = self.mode_totals(q, &st.probability, &st.walk_lost, st.part);
-            st.trips = trips;
-            st.rail = rail;
-            st.walk = walk;
-            st.unr = self.unr_total(q, &st.unr_lost, st.part);
+            (st.rows, st.rail) = self.mode_totals(q, &st.probability, &st.walk_lost, &st.unr_lost, st.part);
         }
         st.ms = now_ms() - t;
         self.per[q] = Some(st);
@@ -2290,7 +2268,7 @@ impl EverydayApi {
             }
         }
         // the pairs' shares by where they set out, their sum the entries kept
-        let (_, rail, _) = self.mode_totals(q, &st.probability, &st.walk_lost, st.part);
+        let (_, rail) = self.mode_totals(q, &st.probability, &st.walk_lost, &st.unr_lost, st.part);
         if rail > 0.0 {
             let f = (st.rail * all / rail) as f32;
             for pr in Arc::make_mut(&mut st.probability).iter_mut() {
@@ -2300,14 +2278,11 @@ impl EverydayApi {
             st.walk_lost.iter_mut().for_each(|v| *v *= f as f64);
             st.unr_lost.iter_mut().for_each(|v| *v *= f as f64);
         }
-        let (trips, rail, walk) = self.mode_totals(q, &st.probability, &st.walk_lost, st.part);
+        let (rows, rail) = self.mode_totals(q, &st.probability, &st.walk_lost, &st.unr_lost, st.part);
         if st.rail > 0.0 {
             st.rail_d.scale(rail / st.rail);
         }
-        st.trips = trips;
-        st.rail = rail;
-        st.walk = walk;
-        st.unr = self.unr_total(q, &st.unr_lost, st.part);
+        (st.rows, st.rail) = (rows, rail);
         self.per[q] = Some(st);
         true
     }
@@ -2318,11 +2293,12 @@ impl EverydayApi {
             .get(q)
             .and_then(|v| v.as_ref())
             .map_or(vec![], |s| {
+                let sum = |c: usize| s.rows.iter().map(|r| r[c]).sum::<f64>();
                 vec![
                     s.round as f64,
-                    s.trips,
+                    sum(0),
                     s.rail,
-                    s.walk,
+                    sum(2),
                     s.ms,
                     // a part's pairs (T-1543): those dealt to it
                     ((self.pairs.len() as u32 + s.part.1 - 1 - s.part.0) / s.part.1) as f64,
@@ -2333,7 +2309,7 @@ impl EverydayApi {
                     s.rail_d.d,
                     s.rail_d.d_km,
                     s.rail_d.km,
-                    s.unr,
+                    sum(3),
                 ]
             })
     }
@@ -2417,33 +2393,10 @@ impl EverydayApi {
     pub fn cell_modes_of_day(&self, kind: u32, day: u32) -> Vec<f32> {
         self.modes_of(Some(kind as usize), day as usize)
     }
-    /// Each purpose kind's trips, rail trips and walked trips in period `q` (a weekday's), three
-    /// numbers a kind in `info` order; the kinds add up to `summary`'s (T-260: the weekend's
-    /// mode split is worked out from them). Empty before the period is solved.
+    /// `Period::rows` (a weekday's), end to end; they add up to `summary`'s (T-260: another kind of day's mode split
+    /// is worked out from them). Empty before the period is solved.
     pub fn kind_totals(&self, q: usize) -> Vec<f64> {
-        let Some(Some(st)) = self.per.get(q) else {
-            return vec![];
-        };
-        let nk = self.totals.len();
-        let mut out = vec![0.0; 3 * nk];
-        for kind in 0..nk {
-            let share = (OUTWARD[kind][q] + RETURN[kind][q]) as f64;
-            // a part's (T-1543) as `mode_totals` has it
-            if st.part.1 > 1 {
-                let lead = st.part.0 == 0;
-                out[3 * kind] = if lead { self.totals[kind] * share } else { 0.0 };
-                out[3 * kind + 2] = if lead { self.walks[kind] * share } else { 0.0 } - st.walk_lost[kind];
-                continue;
-            }
-            out[3 * kind] = self.totals[kind] * share;
-            out[3 * kind + 2] = (self.walks[kind] * share - st.walk_lost[kind]).max(0.0);
-        }
-        for (i, pair) in self.pairs.iter().enumerate() {
-            let pr = st.probability[i];
-            out[3 * pair.kind() as usize + 1] += pair.trips as f64
-                * (OUTWARD[pair.kind() as usize][q] as f64 * pr[0] as f64 + RETURN[pair.kind() as usize][q] as f64 * pr[1] as f64);
-        }
-        out
+        self.per.get(q).and_then(|v| v.as_ref()).map_or(vec![], |s| s.rows.concat())
     }
     /// T-2365: as `DemandApi::trip_lengths_day`, every purpose by its own load factor. A sample
     /// counts at its own distance; the rail of a subzone pair at the pair's mean distance, and the
@@ -2535,11 +2488,10 @@ impl EverydayApi {
             let at = out.len();
             transfer_pairs(&st.g, &st.xi, &st.xfer, &dsel, &mut out);
             if day as usize != WEEKDAY {
-                let k = self.kind_totals(q);
                 let (mut rail, mut weighted) = (0.0, 0.0);
-                for kind in 0..k.len() / 3 {
-                    rail += k[3 * kind + 1];
-                    weighted += k[3 * kind + 1] * load_factor(day as usize, everyday(kind), q) as f64;
+                for (kind, row) in st.rows.iter().enumerate() {
+                    rail += row[1];
+                    weighted += row[1] * load_factor(day as usize, everyday(kind), q) as f64;
                 }
                 scale_triples(&mut out[at..], if rail > 0.0 { (weighted / rail) as f32 } else { 0.0 });
             }
@@ -2564,16 +2516,6 @@ impl EverydayApi {
 }
 
 impl EverydayApi {
-    /// Trips walked the whole way in period `q` by purpose (T-509: survey walk shares), as
-    /// `kind_totals` has them.
-    pub fn kind_walks_all(&self, q: usize) -> Vec<f64> {
-        let Some(Some(st)) = self.per.get(q) else {
-            return vec![];
-        };
-        (0..self.totals.len())
-            .map(|k| (self.walks[k] * (OUTWARD[k][q] + RETURN[k][q]) as f64 - st.walk_lost[k]).max(0.0))
-            .collect()
-    }
     /// T-2690: the legs on `day` with no rail of every outing whose two ends are both `inside`
     /// cells, and of those the ones walked: (legs, walked).
     pub fn legs_within(&self, inside: &[bool], day: u32) -> (f64, f64) {

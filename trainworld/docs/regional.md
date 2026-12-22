@@ -130,8 +130,7 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   by 6 km pair and purpose with each pair's walking share with no rail, kept at one a day or more.
   Built between served zones as the commutes are; each purpose's outward and return timing; the home
   end walks or rides from 5 km, the activity end walks. They choose as the commutes do (5.1). Their
-  loads are their purposes'; a weekend scales their counts by errands' factor and their loads by
-  each purpose's.
+  counts and loads are their purposes'; a weekend scales both by each purpose's factor.
 - **What is solved**: pairs are built only between 6 km zones some station serves, whose stations
   share a track component. Rail competes with the car on one landmass (T-375's, fixed links joined)
   and with the plane between far places that both have airports. A pair with neither (two

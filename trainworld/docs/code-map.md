@@ -481,7 +481,7 @@ Network diagram (docs/ui-diagram.md).
 - `demandProgress.ts`, `demandLoadModel.ts`, `demandQueries.ts`, `demandView.ts`: loading bar model, query routing, caches
 - `demandCache.ts`, `cacheWrite.worker.ts`: IndexedDB cache and off-thread writer
 - `demandSums.ts`, `demandSums.worker.ts`, `selectionMerge.ts`, `exactSum.ts`: off-thread sums and order-independent summation
-- `demandAttractions.ts`, `marketParts.ts`, `marketWindow.ts`, `netDigest.ts`, `demandTrace.ts`: attractions, market day-kinds, an edit's market window on the figures, digests, tracing
+- `demandAttractions.ts`, `marketWindow.ts`, `netDigest.ts`, `demandTrace.ts`: attractions, an edit's market window on the figures, digests, tracing
 
 #### Other workers and helpers
 

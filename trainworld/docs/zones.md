@@ -380,6 +380,13 @@ By purpose and by zone, with no seam a commuter can see:
 A non-city zone's local layer is the same as a city's: commutes and everyday purposes inside it,
 "local-ish" only in that its trips are longer and its cells thinner.
 
+### Totals by purpose
+
+In each period every purpose has one row of four numbers: trips, by rail, walking, no way [T-5993]. Rows are in
+`PURPOSE_KEYS` order for a city (`cityParts`: the commutes' summary, then `kind_totals`), the market (`part_summary`)
+and each place's outings (`everyday_place_legs`). Every total is a sum of rows, and another kind of day multiplies each
+row by its own purpose's factor first. The market's own no-way column is 0: those trips are counted by corridor and by place.
+
 ## 4. Commutes between zones
 
 **One commute gravity for every zone together.** The local gravity (doubly constrained, 2 km zones,
@@ -548,8 +555,7 @@ from both sides, so the everyday draw does not stop at the line.
   purpose's weight. The pair's walk is the one walk whose share with no rail, less the tenth who
   never walk far (demand-mode.md 4.3), is the pack's share. Their
   loads join each purpose's in the purpose filter; their legs, rail and walking join the market's
-  summary, by purpose (`part_summary` after its first eight numbers: four a purpose), so a weekend
-  scales each purpose's by its own factor (T-1229).
+  summary, by purpose.
 - **In selections and the trip explorer** (T-1229). A bubble selection's blocks (`selection`, after
   the commutes') hold them by purpose (errands, social, school, university, airport, medical) and
   far zone: legs a day, rail legs and walking legs, a residents' end by people and an activity end by

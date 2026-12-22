@@ -307,4 +307,28 @@ fn t2256_far_end_parts() {
         let want_eu = (em[6 * 4 + 2] + em[6 * 4 + 3]) as f64;
         assert!((eoff_u - want_eu).abs() <= 1e-3 * want_eu.max(1.0), "everyday no-way {eoff_u} vs {want_eu}");
     }
+
+    // T-5993: with a line on the mainland alone, the purposes' rows add up to the summary, and each times its own
+    // purpose's factor to a Saturday's trips by length, no way included
+    let mut e = EverydayApi::new(&header, &bin).unwrap();
+    e.set_network(&[0.0, 0.0, 1500.0, 0.0], &[2], &[0, 1], &[120.0, 0.0].repeat(6), &[8.0; 3], &[2.0]).unwrap();
+    let day = crate::demand::days::SATURDAY;
+    let mut want = [0f64; 4];
+    for q in 0..PERIODS {
+        assert!(e.solve(q));
+        let (rows, s) = (e.kind_totals(q), e.summary(q));
+        for (c, i) in [1, 2, 3, 13].into_iter().enumerate() {
+            let sum: f64 = rows.iter().skip(c).step_by(4).sum();
+            assert!((sum - s[i]).abs() <= 1e-9 * s[1], "period {q} figure {i}: {sum} vs {}", s[i]);
+        }
+        for (i, v) in rows.iter().enumerate() {
+            want[i % 4] += v * load_factor(day, crate::demand::purpose::everyday(i / 4), q) as f64;
+        }
+    }
+    assert!(want[3] > 0.0, "no trips across the water");
+    let lengths = e.trip_lengths_day(day as u32, (1 << PERIODS) - 1);
+    for (m, want_m) in want.iter().enumerate() {
+        let got: f64 = lengths[m * N_LEN..(m + 1) * N_LEN].iter().sum();
+        assert!((got - want_m).abs() <= 1e-6 * want[0], "Saturday figure {m}: {got} vs {want_m}");
+    }
 }

@@ -79,7 +79,7 @@ once per commuter on its home-to-work station pairs (rail against the car on the
 end with rides, [regional.md](regional.md) 5.3), outward legs at `TO_WORK[q]`, the trip home at `TO_HOME[q]` on the
 same pairs reversed; their own assignment (`c_avg`) is the work purpose's share of the market's
 loads (`commute_loads`; the worker moves it from longer trips to work), with their own corridors
-(`commute_corridors`), parts (`part_summary`: longer trips and rail, then commute legs and rail)
+(`commute_corridors`), their row of the market's totals (`part_summary`, [zones.md](zones.md) "Totals by purpose")
 and a tail on `selection_flows` (legs of commuters living in the selection by work zone, of those
 working there by home zone). A station's far-zone rows hold both parts and take the longer trips'
 weekend factor (a known approximation: commuters are counted 1.58x rather than 0.30x on a weekend

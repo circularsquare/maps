@@ -314,13 +314,9 @@ fn main() {
         }
         println!("market loads hash {hm:016x}");
         // T-4721: the market's own rail trips by kind (`part_summary`), which `rail trips` above leaves out
-        let mut s = [0f64; 6];
-        for q in 0..PERIODS {
-            for (k, v) in a.part_summary(q).into_iter().take(6).enumerate() {
-                s[k] += v;
-            }
-        }
-        println!("market rail trips: longer {:.4} of {:.1}, commutes {:.4} of {:.1}, outings {:.4} of {:.1}", s[1], s[0], s[3], s[2], s[5], s[4]);
+        let days: Vec<Vec<f64>> = (0..PERIODS).map(|q| a.part_summary(q)).collect();
+        let of = |rows: std::ops::Range<usize>, c: usize| days.iter().flat_map(|d| rows.clone().map(move |r| d.get(4 * r + c).copied().unwrap_or(0.0))).sum::<f64>();
+        println!("market rail trips: longer {:.4} of {:.1}, commutes {:.4} of {:.1}, outings {:.4} of {:.1}", of(8..9, 1), of(8..9, 0), of(0..1, 1), of(0..1, 0), of(1..8, 1), of(1..8, 0));
     }
     // `--lines FILE`: boardings by line over the five periods, line,commutes and everyday,market
     if let Some(path) = lines_out {

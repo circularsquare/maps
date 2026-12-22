@@ -1109,8 +1109,8 @@ struct Market {
     /// `everyday` indices by home zone and by activity zone (only those open), CSR
     e_home: (Vec<u32>, Vec<u32>),
     e_act: (Vec<u32>, Vec<u32>),
-    /// per home place and kind: the pairs' outings a day and the part walking with no rail
-    e_base: Vec<(f64, f64)>,
+    /// per kind: the pairs' outings a day and the part walking with no rail
+    e_base: [(f64, f64); KIND_COUNT],
     /// T-1204: the place pairs' figures no network changes, shared by every composition of a
     /// world with rows (`MarketPacks`)
     cw: Rc<Corridors>,

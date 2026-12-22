@@ -111,9 +111,9 @@ fn island_pairs_ride_by_the_bound_and_every_other_pair_as_before() {
     let e = on.m.everyday.iter().find(|e| on.m.gid_place[e.a as usize] == 3).unwrap();
     assert_eq!(e.walk, 0.);
     // the panels' figures with no line: no car and no plane between places 0 and 3, no way for the
-    // trips and for every outing across (`everyday_place_legs`' 5th and 6th numbers: legs, rail on them)
+    // trips and for every outing across (`everyday_place_legs`' last two numbers: legs, rail on them)
     assert_eq!(on.m.corridor_mode(&Directs::of(&on.m.places), 0, 3), [0., 0.]);
-    let legs = |a: &IntercityApi| (0..PERIODS).flat_map(|q| a.everyday_place_legs(q).chunks_exact(7).filter(|c| c[0] == 3.).map(|c| (c[1], c[5], c[6])).collect::<Vec<_>>()).collect::<Vec<_>>();
+    let legs = |a: &IntercityApi| (0..PERIODS).flat_map(|q| a.everyday_place_legs(q).chunks_exact(8).filter(|c| c[0] == 3.).map(|c| (c[2], c[6], c[7])).collect::<Vec<_>>()).collect::<Vec<_>>();
     let none = legs(&on);
     assert!(!none.is_empty() && none.iter().all(|&(all, apart, rail)| apart > 0. && apart <= all && rail == 0.), "{none:?}");
 

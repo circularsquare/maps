@@ -118,14 +118,14 @@ impl IntercityApi {
         }
         st.start_column(col);
     }
-    /// T-1229: each served everyday pair's kind, home place, rail legs in period `q` and the
+    /// T-1229: each served everyday pair's kind, rail legs in period `q` and the
     /// walking legs those riders were taken from (the period's average over crowding rounds).
-    pub(super) fn each_e_rail(&self, s: &Period, q: usize, mut f: impl FnMut(usize, usize, f64, f64)) {
+    pub(super) fn each_e_rail(&self, s: &Period, q: usize, mut f: impl FnMut(usize, f64, f64)) {
         for (ei, ep) in self.epairs.iter().enumerate() {
             let pair = &self.m.everyday[ep.e as usize];
             let k = pair.kind as usize;
             let rail = pair.trips as f64 * (OUTWARD[k][q] + RETURN[k][q]) as f64 * s.e_frac.get(ei).copied().unwrap_or(0.) as f64;
-            f(k, self.m.zones[pair.h as usize].place, rail, rail * pair.walk as f64);
+            f(k, rail, rail * pair.walk as f64);
         }
     }
     /// T-1175: an everyday pair's home zone and activity zone (open zones).

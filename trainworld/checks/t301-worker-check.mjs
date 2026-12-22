@@ -36,7 +36,7 @@ const same = (x, y, what) => { assert.equal(x.length, y.length, `${what} length`
 const noMs = (v) => Array.from(v).map((x, i) => (i === 4 ? 0 : x));
 // the market's figures that come from a network: the parts' own rail (the worker's `marketFigures` takes these from each part,
 // the rest from the composition of every open pack, T-4192)
-const railPart = (i) => (i < 6 ? i % 2 === 1 : i >= 8 && (i - 8) % 4 === 1);
+const railPart = (i) => i % 4 === 1;
 /** every figure of two solves' finals, the cities in `ids`; `market` true: all the market's, 'rail': only those a network makes (the
  * two workers hold different packs, so trips and the like differ), false: none */
 function sameFinals(A, B, ids, what, market = true) {

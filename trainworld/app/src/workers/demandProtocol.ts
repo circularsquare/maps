@@ -503,13 +503,11 @@ export type FromDemand =
        * then each one's reach: its sensitivity-weighted mean trip km over its rider-weighted one */
       fareSense?: [number, number, number, number];
       citySummary: Record<CityId, number[]>;
-      /** T-260: per city, trips, rail trips and walked trips of each purpose (`parts.keys` order,
-       * the market's longer trips left out), so a weekend's split can be worked out */
+      /** T-260: per city, a row for each purpose (`parts.keys` order, the market's longer trips left out): trips, by
+       * rail, walking, no way, so a weekend's split can be worked out */
       cityParts?: Record<CityId, number[]>;
       intercitySummary: number[];
-      /** T-276: IntercityApi.part_summary(): longer trips and rail, then commute legs between
-       * zones and rail (both in `intercitySummary`), then (T-1175) everyday legs across a zone
-       * line, their rail and walking legs, and their walking legs with no rail */
+      /** `cityParts`' rows for the market, every one of `PURPOSE_KEYS`: `IntercityApi.part_summary()` */
       intercityParts?: number[];
       /** T-1008: the market's corridor table this result's corridors are of (`CorridorBook.key`);
        * its book rides along the first time this worker sends its key (T-2136) */
@@ -522,8 +520,8 @@ export type FromDemand =
       corridorRail?: Float64Array;
       /** T-378: per place, its longer trips in the period with places that have no zone, each way */
       elsewhere?: number[];
-      /** T-3503: the everyday outings across a zone line with another place in the period, four
-       * numbers a place with any: place, legs with an end there, rail legs, walking legs */
+      /** T-3503: the everyday outings across a zone line with another place in the period, by place and purpose with any:
+       * the place, the purpose (`PURPOSE_KEYS` index), then its row as `cityParts`' */
       everydayPlaces?: number[];
       /** per route node (line by line, run 0 stops then run 1 stops): riders in the period */
       seg: Float32Array;

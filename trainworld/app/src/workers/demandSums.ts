@@ -13,7 +13,6 @@ import type { Corridors, DemandView, FarEnd, Flows, IntercityDemand, IntercitySe
 import type { DealtCells } from "../game/farChunks";
 import { type ExactParts, type FromDemand } from "./demandProtocol";
 import { addInto, toF32 } from "./exactSum";
-import { marketPartsOn } from "./marketParts";
 import { mergeEveryday } from "./selectionMerge";
 
 /** A selection's numbers per far zone (sim `SEL_Z`): all and rail of the longer trips starting in the
@@ -305,7 +304,7 @@ function alignParts(list: readonly PeriodResult[]): readonly PeriodResult[] {
     const from = r.parts!.keys;
     if (from.join() === all.join()) return r;
     const p = r.parts!, e = r.exact;
-    const cityParts = r.cityParts && Object.fromEntries(Object.entries(r.cityParts).map(([id, v]) => [id, [...v, ...new Array(Math.max(0, 3 * local.length - v.length)).fill(0)]])) as Record<CityId, number[]>;
+    const cityParts = r.cityParts && Object.fromEntries(Object.entries(r.cityParts).map(([id, v]) => [id, [...v, ...new Array(Math.max(0, 4 * local.length - v.length)).fill(0)]])) as Record<CityId, number[]>;
     return { ...r, cityParts, parts: { ...p, keys: all, seg: lay(p.seg, from), board: lay(p.board, from), alight: lay(p.alight, from) },
       ...(e ? { exact: { ...e, parts: { ...e.parts, seg: lay(e.parts.seg, from), board: lay(e.parts.board, from), alight: lay(e.parts.alight, from) } } } : {}) };
   });
@@ -541,17 +540,16 @@ function purposeDemand(layout: DayInput["layout"], res: DayResult[]): Map<Purpos
   return out;
 }
 
-/** A city's figures of one period (`citySummary`'s) on another kind of day: its trips, rail and
- * walked trips from its purposes' (`cityParts`, in `keys` order), each times its factor. */
-export function summaryOnDay(s0: number[], cp: number[], keys: string[], factor: (key: string) => number): number[] {
-  const s = s0.slice(), t0 = s[1];
-  s[1] = s[2] = s[3] = 0;
-  for (let i = 0; i * 3 < cp.length; i++) {
+/** One period's figures (a city's or the market's summary) on another kind of day: its trips, rail, walked and no-way
+ * trips the sums of its purposes' rows of the four (`purposeRows`, in `keys` order), each times its purpose's factor. */
+export function summaryOnDay(s0: number[], rows: number[], keys: readonly string[], factor: (key: string) => number): number[] {
+  const s = s0.slice();
+  if (!s.length) return s; // no market open
+  s[1] = s[2] = s[3] = s[13] = 0;
+  for (let i = 0; 4 * i < rows.length; i++) {
     const f = factor(keys[i]);
-    s[1] += cp[3 * i] * f; s[2] += cp[3 * i + 1] * f; s[3] += cp[3 * i + 2] * f;
+    s[1] += rows[4 * i] * f; s[2] += rows[4 * i + 1] * f; s[3] += rows[4 * i + 2] * f; s[13] += rows[4 * i + 3] * f;
   }
-  // T-2215: the trips no way serves are not split by purpose: they follow the trips
-  if (s[13]) s[13] *= t0 > 0 ? s[1] / t0 : 0;
   return s;
 }
 
@@ -602,22 +600,10 @@ function dayResult(dayTable: ArrayLike<number>, r: DayResult, q: number, day: De
     citySummary[id] = cp ? summaryOnDay(s0, cp, p.keys, factor) : s0.slice();
   }
   const fl = factor("longer"), fw = factor("work");
-  const intercitySummary = r.intercitySummary.slice();
-  const ip = r.intercityParts;
-  // T-276: longer trips by their factor, commutes between zones by work's
-  if (ip && ip.length >= 4) { intercitySummary[1] = ip[0] * fl + ip[2] * fw; intercitySummary[2] = ip[1] * fl + ip[3] * fw; }
-  // T-2802: no market open (a small device, or a pack that failed) leaves the summary empty: NaN here reached the day's totals
-  else if (intercitySummary.length) { intercitySummary[1] *= fl; intercitySummary[2] *= fl; }
-  // T-1175, T-1229: everyday outings across a zone line, each purpose's by its own factor
-  const intercityParts = ip && marketPartsOn(ip, fl, fw, factor);
-  if (intercityParts && intercityParts.length >= 7) { intercitySummary[1] += intercityParts[4]; intercitySummary[2] += intercityParts[5]; intercitySummary[3] = intercityParts[6]; }
+  const intercitySummary = summaryOnDay(r.intercitySummary, r.intercityParts ?? [], PURPOSE_KEYS, factor);
+  const intercityParts = r.intercityParts?.map((v, i) => v * factor(PURPOSE_KEYS[i >> 2]));
   const elsewhere = r.elsewhere?.map((v) => v * fl);
-  // T-3503: each place's outings across a zone line by the market's whole factor for them (each
-  // place's mix of purposes taken as the market's)
-  const ratio = (k: number) => (ip && intercityParts && ip[k] > 0 ? intercityParts[k] / ip[k] : 1);
-  const [el, er, ew] = [ratio(4), ratio(5), ratio(6)];
-  // (T-2216: the legs between two lands, the 5th, go by the outings' factor as the legs do)
-  const everydayPlaces = r.everydayPlaces?.map((v, i) => (i % 5 === 1 || i % 5 === 4 ? v * el : i % 5 === 2 ? v * er : i % 5 === 3 ? v * ew : v));
+  const everydayPlaces = r.everydayPlaces?.map((v, i, rows) => (i % 6 < 2 ? v : v * factor(PURPOSE_KEYS[rows[i - (i % 6) + 1]])));
   const summary = r.summary.slice();
   summary[1] = summary[2] = summary[3] = 0;
   for (const v of [...Object.values(citySummary), intercitySummary]) for (const k of [1, 2, 3]) summary[k] += v[k] ?? 0;
@@ -763,12 +749,12 @@ function dayViewsOf(input: DayInput, day: DemandDay, res: DayResult[]): DayViews
   const everydayAt = new Map<number, [number, number, number, number]>();
   for (const r of res) {
     interTrips += r.intercitySummary[1] ?? 0; interRail += r.intercitySummary[2] ?? 0;
-    if (r.intercityParts && r.intercityParts.length >= 4) { commuteTrips += r.intercityParts[2]; commuteRail += r.intercityParts[3]; }
+    commuteTrips += r.intercityParts?.[0] ?? 0; commuteRail += r.intercityParts?.[1] ?? 0;
     r.elsewhere?.forEach((v, p) => { if (p < elsewhere.length) elsewhere[p] += v; });
     const e = r.everydayPlaces ?? [];
-    for (let i = 0; i + 4 < e.length; i += 5) {
+    for (let i = 0; i < e.length; i += 6) {
       const t = everydayAt.get(e[i]) ?? everydayAt.set(e[i], [0, 0, 0, 0]).get(e[i])!;
-      t[0] += e[i + 1]; t[1] += e[i + 2]; t[2] += e[i + 3]; t[3] += e[i + 4];
+      t[0] += e[i + 2]; t[1] += e[i + 3]; t[2] += e[i + 4]; t[3] += e[i + 5];
     }
   }
   const everyday = [...everydayAt].sort((x, y) => x[0] - y[0]).flatMap(([p, t]) => [p, ...t]);
