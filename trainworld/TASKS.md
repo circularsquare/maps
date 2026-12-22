@@ -501,7 +501,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7372 [P1] {L:track-drawing} {goal:L3} Redraw 2b, trains follow it
+- T-7372 [P1] {L:track-drawing} {goal:L3} Redraw 2b, trains follow it (taking, 2026-12-22, agent t7372)
   - Context: Landing A of its plan: trains, which trains are drawn, and the camera following one. About 75 min.
   - Goal: A train is on its line as drawn, and clicking or following it finds it there
   - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -537,6 +537,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7374-plan.md, landing B
+- T-7437 [P2] {L:track-drawing} {after:T-7428} {goal:L3} Bundled lines cross where their tracks cross
+  - Context: One order is chosen at zoom 15 and copied further out (T-7428). At Jamaica it puts a crossing 450 m from where the tracks cross, and Mott Haven weaves. New York: count such places first, and try choosing the order at the widest zoom instead.
+  - Goal: On New York, a line changes sides in a bundle only where its track does, or where lines join or leave
+  - Other: Before T-7302. Pictures: artifacts/trainworld/review/t7428-jamaica-13.4.png, t7428-mott-haven-13.4.png. notes/T-7428.md. Needs a plan.
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.

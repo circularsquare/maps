@@ -1,5 +1,7 @@
 # T-7428 plan: one order for a bundle's lines at zooms 13, 14 and 15
 
+**Call made mid-build, 12-22 (orchestrator, to t7428), on the counts and pictures:** go on as it stands. The stop rule on side changes is lifted: counted alike, zooms 14 and 13 draw 11% and 27% more crossings than 15 (291 and 332 against 261), and 12 to 23 fewer pairs cross straight back at 14.4 and 13.4. The hand-over rule stays out. Jamaica and Mott Haven look worse zoomed out, because zoom 15 puts a crossing where the tracks don't cross and 14 and 13 now copy it: T-7437, before T-7302.
+
 **Call made mid-build, 12-22 06:50 (orchestrator, to t7428), after its stop on the side changes (512/405/575 to 520/1,044/1,235 at zooms 15/14/13):** the approach stays for now; it is judged on pictures. First count the changes where a line enters or leaves a zoom 15 bundle at zoom 15 too, so the three zooms are compared alike. Where two lines are each in a zoom 15 bundle, a hand-over from one bundle to the next may read either bundle's order (one rule, no distance limit, about 40 lines at most). A line whose track isn't read at a place keeps its previous side: confirmed. Then pictures, master against the tree, at Woodside and the worst places.
 
 **Fix from its check (notes/T-7428-check.md):** the timing worker copies `time.mjs` to `artifacts/trainworld/scratch/t7428/` and builds with `--label t7428` first.
