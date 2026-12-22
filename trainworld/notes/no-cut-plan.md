@@ -147,6 +147,7 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
 - Malaysia: 2.76 -> 2.67, 0.177 -> 0.172, 2.21 -> 2.37. Accepted 12-21.
 - Bangladesh: 2.64 -> 2.45, 0.184 -> 0.144, 9.09 -> 4.63. Accepted 12-21.
 - Australia: 2.88 -> 2.88, 0.196 -> 0.212, 0.63 -> 1.01. Accepted 12-21.
+- Russia: 2.62 -> 2.61, 0.147 -> 0.134, 1.54 -> 1.51. Accepted 12-22. One unit of 179 zones: its solve alone is an hour on 3-4 cores.
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
