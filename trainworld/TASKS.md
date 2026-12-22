@@ -384,10 +384,6 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
-- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through
-  - Context: Her 12-21 yes (a-2026-12-21-42): 'yes sure. whatever makes it easier for players to create realistic sensible scheduling / pathing.' A second local drawn after the passing tracks takes the through track, since expresses running through aren't counted, and blocks them. Only lines drawn or edited; picked platforms stay.
-  - Goal: A local drawn at a station with passing tracks stays off the track expresses run through on
-  - Other: notes/T-7403-plan.md 'Not asked for' 2
 - T-7416 [P2] {L:passing-tracks} Some locals still don't move onto the passing track
   - Context: From T-7403's builder: when a save loads, some lines the new rule wants on the passing track are searched and stay put: X1, X2, X6 (La Guardia) and KSA1 (RS Riyadh) on a player's beta save, New York's A at Fulton St, Shanghai line 19. Cause not looked into.
   - Goal: Every local the rule covers uses the passing track, or we know why it can't
@@ -396,7 +392,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: From T-7403's builder: laying a 0.4 save's old passing tracks already picks the passing platform, then something later in the load puts many stops back (1,966 of 1,967 on the Korea save), and a new last step moves them again. That step took about 28 s of 594 s on Korea in a rough test.
   - Goal: The picks stay put during a load, and old saves open a little faster
   - Other: notes/T-7403.md
-- T-7420 [P3] {L:passing-tracks} {after:T-7404} Platform picks count lines on their way back
+- T-7420 [P3] {L:passing-tracks} Platform picks count lines on their way back
   - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md, the gap under Cases
@@ -501,7 +497,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7372 [P1] {L:track-drawing} {goal:L3} Redraw 2b, trains follow it (taking, 2026-12-22, agent t7372)
+- T-7372 [P1] {L:track-drawing} {goal:L3} Redraw 2b, trains follow it
   - Context: Landing A of its plan: trains, which trains are drawn, and the camera following one. About 75 min.
   - Goal: A train is on its line as drawn, and clicking or following it finds it there
   - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -593,7 +589,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old saves still hold stations at track ends and junctions as nodes pinned to a piece of track (822 of 1,756 on the real New York save), and saves at levels 48-80 never merge theirs. Merging the last ones moves platforms up to half a length, against goal Track 1: ask her first.
   - Goal: Every station on track is stored one way, the station junction and family code is deleted, and no platform moves without her yes.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7426 [P2] {L:track-simplify} {after:T-7404} {goal:T3} Old saves keep a line's short route when joins convert
+- T-7426 [P2] {L:track-simplify} {goal:T3} Old saves keep a line's short route when joins convert
   - Context: On the first load of a save from v0.5.0.2 or earlier, line repairs lay turning crossovers against track joins that the next step removes. Day 324 L33 loses 768 s: the one line shown, of 1,848 in 40 saves. Every 0.4 save goes through this once with 0.5.1. Likely fix: convert the joins before the first repair, after checking which old cycles need their original joins to close.
   - Goal: L33 loads within 1% of its old running time with no diagonal joins, before 0.5.1 brings 0.4 players over
   - Other: Plan: notes/T-7426-plan.md. Cause: notes/T-7404.md
@@ -659,10 +655,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7337 [P2] {L:track-rework} {goal:T2} Drawing a crossover leaves a running line alone
-  - Context: Found while planning T-7334, by reading only: a blueprint crossover (or added track) that saves a running line a second or more moves the line onto it as it is drawn, so the line stops until Construct. T-7227's plan noted it too. About 60 min, needs a short plan.
-  - Goal: A running line keeps running when a crossover is drawn on its track, and takes it once it is constructed
-  - Other: notes/T-7334-plan.md section 10
 - T-7338 [P3] {L:track-rework} {after:T-7339} No room at one end keeps the other end's crossover
   - Context: From T-7319's fourth review: with blueprint stations near both ends of a running line and no room for a crossover at one end, the one laid for the other end isn't kept, so constructing the station there stops the line. Rare. About 75 min.
   - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
@@ -713,7 +705,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where a stop is served one way only and the return trip reverses on the track beyond it, the last check compares that trip with both directions' stops, refuses the route, and the line runs nowhere. On master since T-5543 and T-5675.
   - Goal: Each direction's reversals are checked against that direction's own stops, everywhere
   - Other: Diagnosis: notes/T-7435.md
-- T-7436 [P2] {L:track-rework} {after:T-7404} Turning past a platform is priced with its extra stop
+- T-7436 [P2] {L:track-rework} Turning past a platform is priced with its extra stop
   - Context: Traced on united Korea for T-7404: a train that turns past the platform runs out and back, brakes, and stands at the opposite platform. The router prices only the metres at line speed, about 80 s too little, so a crossover before the platform looks not worth its 20 s.
   - Goal: Such a line gets the crossover before the platform when it is quicker by the clock, about 90 s a round trip
   - Other: notes/T-7404.md. A new term in every route's price: needs a plan and a check on newly drawn lines first.

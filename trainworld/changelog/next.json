@@ -3,6 +3,42 @@
   "line": "",
   "items": [
     {
+      "id": "c983",
+      "text": "Lines you draw or edit stop on the passing track when other lines run through the station, so a second local no longer blocks the express.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7404",
+      "by": "t7404",
+      "at": "2026-12-22T12:43:35Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c982",
+      "text": "Drawing a crossover or adding track no longer stops a running line. The line uses it once it's constructed.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7337",
+      "by": "t7404",
+      "at": "2026-12-22T12:43:34Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c981",
+      "text": "Fixed a crossover past the platform sometimes being picked over a quicker one before it.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7404",
+      "by": "t7404",
+      "at": "2026-12-22T12:43:34Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c980",
       "text": "A line copied to another save keeps all its schedule periods, hours and trains.",
       "edited": null,
