@@ -3801,7 +3801,7 @@
   "updates.v0506Change2": "memperbaiki ujung runcing yang mencuat dari lini lebar saat diperkecil di desktop",
   "updates.v0506Change3": "memperbaiki memori yang menumpuk saat mengedit, yang menyebabkan lag setelah sekitar satu jam",
   "updates.v0506Change4": "memperbaiki game tidak mau mulai di LibreWolf, Mullvad, dan Firefox dengan perlindungan sidik jari",
-  "updates.v0506Line": "update v0.5.0.6: memperbaiki lag setelah bermain cukup lama",
+  "updates.v0506Line": "update v0.5.0.6: perbaikan bug",
   "updates.v0501Change1": "Nonaktifkan dan Aktifkan kini mengganti stasiun dan rel rencananya sekaligus",
   "updates.v0501Change2": "lini yang berbalik tanpa crossover menampilkan peringatan berisi nama stasiun",
   "updates.v0501Change3": "kontrol pengaturan rel dan panel atas peta lebih ringkas di ponsel",

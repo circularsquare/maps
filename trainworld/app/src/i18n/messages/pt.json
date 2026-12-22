@@ -3801,7 +3801,7 @@
   "updates.v0506Change2": "corrigidas pontas saindo de linhas largas com zoom afastado no computador",
   "updates.v0506Change3": "corrigido o acúmulo de memória ao editar, que causava lentidão após cerca de uma hora",
   "updates.v0506Change4": "corrigido o jogo não abrir no LibreWolf, Mullvad e Firefox com proteção contra impressão digital",
-  "updates.v0506Line": "atualização v0.5.0.6: corrige lentidão depois de jogar por um tempo",
+  "updates.v0506Line": "atualização v0.5.0.6: correções de bugs",
   "updates.v0501Change1": "Desativar e Ativar agora alternam juntos uma estação e sua via em projeto",
   "updates.v0501Change2": "linhas que retornam sem cruzamento de vias mostram um alerta indicando a estação",
   "updates.v0501Change3": "controles de ajustes de via e painéis superiores do mapa mais compactos em celulares",

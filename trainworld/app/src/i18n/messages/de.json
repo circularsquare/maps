@@ -3801,7 +3801,7 @@
   "updates.v0506Change2": "Fehler behoben, bei dem auf dem Desktop beim Herauszoomen Spitzen aus breiten Linien herausragten",
   "updates.v0506Change3": "Speicheraufbau beim Bearbeiten behoben, der nach etwa einer Stunde zu Ruckeln führte",
   "updates.v0506Change4": "Fehler behoben, bei dem das Spiel in LibreWolf, Mullvad und Firefox mit Fingerprinting-Schutz nicht startete",
-  "updates.v0506Line": "Update v0.5.0.6: behebt Ruckeln nach längerem Spielen",
+  "updates.v0506Line": "Update v0.5.0.6: Fehlerbehebungen",
   "updates.v0501Change1": "Deaktivieren und Aktivieren schalten eine Station und ihr Entwurfsgleis jetzt gemeinsam um",
   "updates.v0501Change2": "Linien, die ohne Gleisverbindung wenden, zeigen einen Hinweis mit dem Stationsnamen",
   "updates.v0501Change3": "kompaktere Gleiseinstellungen und obere Kartenpanels auf Smartphones",

@@ -1,6 +1,6 @@
 {
   "release": "v0.5.0.6",
-  "line": "update v0.5.0.6: fixes lag after playing for a while",
+  "line": "update v0.5.0.6: bug fixes",
   "items": [
     {
       "id": "t7414-3",

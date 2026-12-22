@@ -3976,7 +3976,7 @@
   "updates.v0506Change2": "fixed spikes sticking out of wide lines when zoomed out on desktop",
   "updates.v0506Change3": "fixed memory building up while editing, which caused lag after an hour or so",
   "updates.v0506Change4": "fixed the game not starting in LibreWolf, Mullvad and Firefox with fingerprinting protection",
-  "updates.v0506Line": "update v0.5.0.6: fixes lag after playing for a while",
+  "updates.v0506Line": "update v0.5.0.6: bug fixes",
   "updates.v0501Change1": "Disable and Enable now switch a station and its blueprint track together",
   "updates.v0501Change2": "lines that turn back without a crossover show an alert naming the station",
   "updates.v0501Change3": "more compact track settings controls and top map panels on phones",

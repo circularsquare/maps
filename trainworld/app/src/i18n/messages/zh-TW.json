@@ -3801,7 +3801,7 @@
   "updates.v0506Change2": "修正在電腦上縮小時較寬路線伸出尖刺的問題",
   "updates.v0506Change3": "修正編輯時記憶體不斷累積，導致約一小時後卡頓的問題",
   "updates.v0506Change4": "修正在LibreWolf、Mullvad和開啟指紋保護的Firefox中無法啟動遊戲的問題",
-  "updates.v0506Line": "更新v0.5.0.6：修正遊玩一段時間後卡頓的問題",
+  "updates.v0506Line": "更新v0.5.0.6：修正錯誤",
   "updates.v0501Change1": "停用與啟用現在會同時切換車站及其規劃軌道",
   "updates.v0501Change2": "無渡線折返的路線會顯示標明車站的警示",
   "updates.v0501Change3": "手機端軌道設定控制項與地圖頂部面板更精簡",

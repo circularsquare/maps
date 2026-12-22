@@ -3974,7 +3974,7 @@
   "updates.v0506Change2": "risolte le punte che sporgevano dalle linee spesse allontanando lo zoom su desktop",
   "updates.v0506Change3": "risolto l’accumulo di memoria durante le modifiche, che causava rallentamenti dopo circa un’ora",
   "updates.v0506Change4": "risolto il mancato avvio del gioco in LibreWolf, Mullvad e Firefox con protezione dal fingerprinting",
-  "updates.v0506Line": "aggiornamento v0.5.0.6: risolve i rallentamenti dopo aver giocato a lungo",
+  "updates.v0506Line": "aggiornamento v0.5.0.6: correzioni di bug",
   "updates.v0501Change1": "Disattiva e Attiva ora commutano insieme una stazione e il suo binario in progetto",
   "updates.v0501Change2": "le linee che invertono senza comunicazione mostrano un avviso con il nome della stazione",
   "updates.v0501Change3": "controlli impostazioni binari e pannelli superiori mappa più compatti sui telefoni",
