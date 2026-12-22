@@ -1,5 +1,11 @@
 # T-7421 plan: the redraw's line widths, the other pictures and the full timing
 
+**Calls made mid-build, 12-22 03:30-04:50 (orchestrator, to t7421):**
+- A place counts as agreeing, so a bundle may be cut there, only if both looks also have the lines in the same order.
+- Memory: the first set of frees only, not the different shape (one layout at a time), which pulls against T-7399.
+- `places_table_keeps_bundled_lines_a_slot_apart_and_turns_gently`: inside a swap the limit is the gap at the swap's far end (7.19 px there), since the lines are on their way to it. Up to the swap the limit stays.
+- It lands with the overlap between layout zooms still there; that is T-7428, after this and before the pictures (T-7427).
+
 **Plan check 12-21 (notes/T-7421-check.md): pass with two fixes, which win over the steps below:** run `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm` before the picture script; `worker_copy.py` needs the full new file name (`.../t7421/her-warsaw-day382-2026-12-20.save`), not a folder. Starts once T-7398 is on master; compare the points that depend on it with what it landed first.
 
 Written 12-21 from master and tree t7398's files as they stand (uncommitted, still changing). I read the files directly and did not run `git diff`. Nothing here was run. This session has no write tool, so the plan is only in this message. Rust paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`.
