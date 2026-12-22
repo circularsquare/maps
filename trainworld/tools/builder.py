@@ -57,8 +57,6 @@ QUIET_TOOLS = ("TodoWrite", "ToolSearch", "SendMessage", "TaskOutput", "BashOutp
 LOG = "guard.log"
 CLAIM = "agent.txt"
 MODELS = tuple(worker_models.MODELS["claude"])
-REVIEWED = ("Another model reviews this build and the landing runs the checks again (Anita, 12-22). Run each check your brief\n"
-            "names once it should pass, and don't go over your own work again beyond that.")
 GAME = ("- No game is open for you. To play, start one yourself: node trainworld/checks/play.mjs start <city|file.save> "
         "--port <your Vite port> (it keeps running between your calls), and play.mjs stop it before you report.")
 
@@ -546,7 +544,7 @@ def new(a):
                               game=None, timeout=None, diagnosis=getattr(a, "diagnosis", False))
     brief, _ = gemini_agent.prepare_run(prep, tree, run, state, state_path, lambda m: write_log(run, m))
     with open(run / "prompt.md", "w", encoding="utf-8", newline="\n") as f:
-        f.write(claude_agent.worker_prompt(a.name, tree, a.tree, a.task, brief, launch_rule(run) + "\n" + GAME + "\n" + REVIEWED))
+        f.write(claude_agent.worker_prompt(a.name, tree, a.tree, a.task, brief, launch_rule(run) + "\n" + GAME))
     gemini_agent.save_json(state_path, state)
     effort = worker_models.claude_effort(a.model)
     print(f"Builder run {run}. Start it with the Agent tool:\n"
