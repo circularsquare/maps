@@ -889,9 +889,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7424 [P3] {L:checks} Real New York network tests get a file that lasts
   - Context: Several demand tests that only run on request read data/work/realnet/nyc_real_track.json, which is gone, so they stop at once. The only known copy is artifacts/trainworld/t3233-realnet, not committed either; sim/src/bin/realsave.rs rebuilds it from the real save. Found by T-5991.
   - Goal: The trip explorer and ferries can be checked on real New York again, from a committed file or one the test rebuilds.
-- T-7476 [P3] {L:checks} Repair standing checks from the first nightly pass
-  - Context: 82 confirmed failures on 5a94bce4b354c74dde7fa948cbe5dc9a49bd97c8. See artifacts/trainworld/standing/first-pass.md.
-  - Goal: Each listed check passes on master or is deleted if nothing needs it.
+- T-7476 [P3] {L:checks} Prune the nightly checks and make the run short
+  - Context: The first full nightly run took over 17 hours: 72 passed, 82 failed twice, at least 29 of those because landings changed the files mid-run. Anita 12-22: '17 hours is clearly too many. we should also prune these checks and reconsider whether they're all really necessary / beneficial.' See notes/T-7476.md.
+  - Goal: Only checks worth their time are left, the run uses a frozen copy and is short, and what still fails is a real bug with its own task.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
