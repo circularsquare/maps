@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c998",
+      "text": "fixed the profit after an edit and the profit sent to the leaderboards leaving out port upkeep",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7464",
+      "by": "t7464",
+      "at": "2026-12-22T19:25:32Z",
+      "rev": 1,
+      "area": "fares",
+      "fix": true
+    },
+    {
+      "id": "c997",
+      "text": "fixed the wrong message when a blueprint copied from another game can not be read",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7464",
+      "by": "t7464",
+      "at": "2026-12-22T19:25:32Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c996",
       "text": "New lines turn back before the last platform instead of running past it, where that is quicker. The time to slow down, stop at the platform again and start is now counted.",
       "edited": null,
