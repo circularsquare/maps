@@ -778,9 +778,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
   - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
-- T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
+- T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy (taking, 2026-12-22, agent t6848)
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
+- T-7454 [P2] {L:code-health} Delete Double up from the sim
+  - Context: Add a track replaced Double up in the game (T-4024). Its old code, about 235 lines, stayed for three tests only. Found by the T-6455 read of 12-22.
+  - Goal: The sim has no track laying code that only tests can reach through Double up; nothing changes for a player
+  - Other: Plan: notes/T-7454-plan.md
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
