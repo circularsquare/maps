@@ -507,7 +507,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7370 [P1] {L:track-drawing} {goal:L3} Redraw 1b, the order in each bundle, in Rust
+- T-7370 [P1] {L:track-drawing} {goal:L3} Redraw 1b, the order in each bundle, in Rust (taking, 2026-12-21, agent t7370)
   - Context: Landing 1b: the order in each bundle, both looks and the zoom each bundle opens at: her bundling rule, yes 12-21 (goal L3, notes/line-bundles-2026-12-21.md). First timing stop. Places and widths: T-7398; edits: T-7399. Opus, about 110 min.
   - Goal: Every bundle has one steady order and one zoom where it opens, and the layout so far takes no longer than today's drawing
   - Other: Plan: notes/T-7370-plan.md. Whole design: notes/T-7302-build-plan.md.
