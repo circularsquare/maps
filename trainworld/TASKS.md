@@ -573,6 +573,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7130 [P3] {L:releases} The live page check reads the entry script
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
+- T-7482 [P1] {L:releases} Beta saves are offered only where they can open
+  - Context: Her 12-22, on 8800: 'i dont think we should be able to copy from beta to non beta'. The list is there so beta players can bring their saves to the main game once 0.5 is the main game; live 0.4.7 doesn't have it. After that, a later beta's saves would be offered to an older game.
+  - Goal: A build lists the other version's saves only when it can open them, with their version easy to see
+  - Other: Picture: artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/copy-from-beta.png. notes/T-5215.md
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -704,9 +708,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
   - Goal: A line that stops while any save loads is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
-- T-7479 [P1] {L:track-rework} Her one line 0.4 save still pinches at 48th Av
-  - Context: Her 12-22, with a picture (artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/48th-av-after-convert.png): 'i just tried reconverting my new york one line save from 0.4 (where we had the single track stations) and it doesn't seem to be fixed?' Red banner: I5 parted rails, 2 places, worst 2.00 m, Line 1. T-7350's fix was tested on this file and is on 8800.
-  - Goal: Her save opens with straight track through 48th Av, Fresh Pond Road and Middle Village, and no banner
+- T-7479 [P1] {L:track-rework} Her 0.4 and 0.5.0.5 saves open right on 8800
+  - Context: Her 12-22 report of a pinch at 48th Av was a copy already converted by 0.5.0.5 (her words: 'i did not actually open the 0.4 save'). Being checked: that the 0.4 file opens straight, and why 8800 called the 0.5.0.5 save newer.
+  - Goal: The 0.4 file opens with straight track at 48th Av, and saves from the 0.5 betas open in 0.5.1
 - T-7480 [P2] {L:track-rework} Track coloring shows what its colors mean (taking, 2026-12-22, agent t7480)
   - Context: Her 12-22: 'for the track coloring tool, i'd like to have a little color bar legend at the bottom left like in this area' (its note, 'Coloring track by distance'; artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/track-colour-panel.png).
   - Goal: The note at the bottom left has a small color bar with the distances at its ends
