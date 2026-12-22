@@ -1,5 +1,7 @@
 # T-7229 and T-7422 plan: automatic turnback crossovers wait as planned junctions
 
+**Call made mid-build, 12-22 07:05 (orchestrator, to t7229):** the refused shunt is an older fault (T-7435, notes/T-7435.md), fixed on its own. The scene `third_crossover_refused` comes out of this landing; T-7435 uses it. Point 3 is proven in the existing fixture by the round count of the real-split twin.
+
 **Calls made mid-build, 12-22 06:20 (orchestrator, to t7229), after its review:**
 - One bound for a cut's room: `split_point_ok` and `plan_manual_crossover` both read the place from `split_plan_at` and enforce the same `SPLIT_ROOM` as `cut_vertices`. The 1 mm slack goes; a spot the bound refuses is never offered. A spot that snaps under 1 mm short and has no other room is lost against master, which checked the place before the snap; accepted, since the finder slides to another spot otherwise.
 - `lay_input` keeps the crossovers it kept on master after a refusal: a refused spot counts as on track laid since the last closed cycle when its host holds a junction laid since then. A stop click that worked on master must not be refused, nor take more laying rounds. This replaces the plan's "left as it is if the tests agree".

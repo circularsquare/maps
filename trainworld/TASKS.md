@@ -705,6 +705,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
+- T-7435 [P1] {L:track-rework} A return trip isn't refused for a stop it skips
+  - Context: Where a stop is served one way only and the return trip reverses on the track beyond it, the last check compares that trip with both directions' stops, refuses the route, and the line runs nowhere. On master since T-5543 and T-5675.
+  - Goal: Each direction's reversals are checked against that direction's own stops, everywhere
+  - Other: Diagnosis: notes/T-7435.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
