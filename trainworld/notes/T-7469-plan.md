@@ -118,7 +118,7 @@ None. The list is written with each save and used once as it opens. The crash co
 - `trainworld/app/src/i18n/context.json`
 - `trainworld/docs/ui-panels.md` (Save update card)
 - `trainworld/docs/architecture.md` (the header's fields)
-- `trainworld/changelog/next.json` (through `changelog.py`)
+- `trainworld/changelog/next.json`
 
 ## 9. Tests and done
 **`loadStopped.test.ts`** (extend it)
