@@ -26,6 +26,9 @@ Not in: T-7408 (Android spikes, unproven), T-7409, anything that changes a save'
 2. A tree from 51ade46f3 with the fixes carried over by an Opus builder, on 0.5.0.5's own data freeze (T-7414).
 3. On that tree: typecheck, the TypeScript tests, `agent_cargo.py test --full` only if sim/ changed, held saves, smoke, one perf_bench on New York
    (bytes and memory against 0.5.0.5).
+3b. The spike fix, in pictures: 0.5.0.5 against the test build at the same spots, Traffic and Line view, zooms 11 to 17: where it spikes (Tokyo: Shinagawa, Ueno,
+   Nihonbashi) and where it doesn't (steep swaps, joins and ordinary bundles in New York, Tokyo and her Warsaw save). Her 12-21: "i was seeing those spikes too ... i hope
+   the fix doesnt make other places look worse". If any ordinary place looks worse, the fix is left out.
 4. The 75-minute session again on that build, on the same save, overnight: memory kept and freezes at 75 minutes against notes/T-7397.md.
 5. Changelog entry (Neon), translations; the start-menu line is hers, on the board.
 6. The live game (0.4.7.4) has two of the three leaks. It gets the fix with 0.5.1 unless she asks for more.
