@@ -192,9 +192,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Discord bug reports (triage 12-09): the trip tool snaps to cells that have no trips. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Clicking with the trip tool picks a cell that has trips
 - T-5906 [P3] {L:small-fixes} Trip panel says No route while it shows one
-  - Context: Discord bug reports (triage 12-09): the trip panel reads No route 100% while drawing a route. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
-  - Goal: The trip panel's route share matches the route it draws
-- T-5902 [P3] {L:small-fixes} Achievements wait for final figures
+  - Context: Between places no road joins, every trip transit doesn't win is called No route, even with a route drawn above it that is too slow or dear. Waits for Anita on the word: Not traveling when a route is shown.
+  - Goal: The trip panel never says No route beside a route it draws
+  - Other: Cause, choices and drafts: notes/T-5906.md. Then a label change in the trip panel
+- T-5902 [P3] {L:small-fixes} Achievements wait for final figures (taking, 2026-12-22, agent t5902)
   - Context: Discord 12-07 (Max Xiong): Money train awarded from a brief profit spike while trips were calculating; a newly met achievement is awarded at once. Live and master. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: An achievement is awarded only on figures after trips are calculated
 - T-6089 [P3] {L:small-fixes} Save panel drops two tooltips and says Save and Open
@@ -498,7 +499,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too (taking, 2026-12-22, agent t7374)
+- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -706,7 +707,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
   - Other: Review of T-7443, answer 4: artifacts/trainworld/review/t7443-T-7443-code-written-20261222091027003060-neon.md. vias.rs via_hits
-- T-7455 [P1] {L:track-rework} Every line that stops while loading is listed (taking, 2026-12-22, agent t7455)
+- T-7455 [P1] {L:track-rework} Every line that stops while loading is listed
   - Context: Probed 12-22: five lines in 0.4 saves can't run under today's rules, and two of them stop without the player being told, because the check for lines that ran misses routes that skipped stops. The save's money record shows which lines took fares. Trying other crossovers wouldn't help any of the five.
   - Goal: A line that took fares in the save and doesn't run after loading is always in the list the player sees
   - Other: Plan: notes/T-7455-plan.md. Causes: notes/T-7455.md
