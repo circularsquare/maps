@@ -651,9 +651,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7168 [P3] {L:track-rework} Doubling a single main line beside a double platform
   - Context: Report 1797591059-b06e3a0e (12-18, Chinese, picture): the platform is double and the main line single; after the main line is doubled, a bottleneck is left where they meet. Reach: few. Picture not looked at yet.
   - Goal: Doubling a main line beside a double platform joins both tracks through, with no single gap.
-- T-7222 [P2] {L:track-rework} {goal:T4} Draw refusals that goal T4 doesn't list
-  - Context: T-6492's close check (12-20): drawing track can still be refused where goal T4 doesn't list it: no room for a branch (BranchNoRoom), a stroke too short (StrokeTooShort). Her 12-20 answers (a-2026-12-20-20, -21): the 30 km water limit and a branch beside a platform stay. Branching off a ramp joined T4's list 12-21. Plan checked.
-  - Goal: A track you draw is refused only in the cases goal T4 lists
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
@@ -699,7 +696,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 0.5 beta report 12-21, a Yamanote loop: trains of both directions turn back at the first station; run one way, they vanish there. Likely only a train you follow or select: at a lap's end the game looks for its next trip in the other direction. Live has it too.
   - Goal: Trains on a loop line run on past the first station, both ways
   - Other: notes/T-7409-diagnosis.md; report 1797865086-60989dff
-- T-7411 [P3] {L:track-rework} {after:T-7222} {goal:T4} Branches drawn near a planned junction are refused
+- T-7411 [P3] {L:track-rework} {goal:T4} Branches drawn near a planned junction are refused
   - Context: From T-7222's builder, read in the code, not reproduced: a branch that lands under 5 m from a planned junction, but not on it, is refused as too close to the end of a piece of track. Near a built junction it slides clear. A very short piece of track can refuse a branch the same way.
   - Goal: Planned and built junctions act the same, and a branch near one is laid
   - Other: Refusal SplitPoint; notes/T-7222.md after it lands; start with one failing test
@@ -711,7 +708,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7409's plan, by reading: riders stay on a loop train through its first station, but the train is drawn emptying and filling again there. Rider counts and money are right.
   - Goal: A train on a loop keeps its riders on screen through the first station
   - Other: notes/T-7409-plan.md, Not asked for
-- T-7418 [P3] {L:track-rework} {after:T-7222} {goal:T4} Branch from a station whose platform splits over a fork
+- T-7418 [P3] {L:track-rework} {goal:T4} Branch from a station whose platform splits over a fork
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
@@ -797,10 +794,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7396 [P3] {L:code-health} Tight and normal crossover fits share one function each
-  - Context: Code health finding 6 (track, 12-13): a yes/no flag for the tight fit runs through nine crossover functions, with the clearances set in two near copies. One named choice replaces it, about 50 lines fewer. Neon, about 40 min.
-  - Goal: A crossover clearance is changed in one place
-  - Other: notes/code-health-2026-12-13-track.md finding 6
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
