@@ -2,6 +2,39 @@
   "world_cores": 4,
   "jobs": [
     {
+      "id": "t5548-pe-farm",
+      "task": "T-5548",
+      "what": "Peru at 7 km with only its farm workers kept home by rural people and the rest evenly (T-7440), solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "PE",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 45,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-22",
+        "words": "yes that would make sense. lets do this going forward in general."
+      },
+      "note": "If it still looks strange, t5548-pe-back puts Peru back to its data from before 12-22 (scratch/pe-back)."
+    },
+    {
       "id": "t5548-ar-cl",
       "task": "T-5548",
       "what": "Argentina at 5 km, half its farm and family workers off the commute and Chile at 7 km: solved with no cut on today's zones, then a freeze",
@@ -32,96 +65,7 @@
         "on": "2026-12-21",
         "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
       },
-      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md).",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "waits for the farm-only placing of stay-home workers (her 12-22: 'lets do this going forward in general')"
-      }
-    },
-    {
-      "id": "t5548-pe-back",
-      "task": "T-5548",
-      "what": "Peru back to its data from before today's two solves (with the pack-line cut), its and its neighbours' market packs made again, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "cmd",
-        "/c",
-        "C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\pe-back\\after.cmd",
-        "src"
-      ],
-      "cores": 4,
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "packs",
-      "backup": false,
-      "rows": [
-        "vle",
-        "lex",
-        "fle",
-        "lap",
-        "orr",
-        "ach",
-        "ltx",
-        "rbe",
-        "srj",
-        "coj",
-        "pca",
-        "lim",
-        "are",
-        "ica",
-        "mbh",
-        "hax",
-        "tcn",
-        "hma",
-        "cro",
-        "anh",
-        "tji",
-        "pbm",
-        "jlc",
-        "hca",
-        "tpo",
-        "ccy",
-        "cjm",
-        "hco",
-        "sjv",
-        "jba",
-        "cbz",
-        "cbw",
-        "sjz",
-        "hra",
-        "lma",
-        "ccb",
-        "ccf",
-        "amt",
-        "ccx",
-        "mcx",
-        "loj",
-        "dul",
-        "mir",
-        "rim",
-        "lgr",
-        "azo",
-        "stl",
-        "guy",
-        "iqu",
-        "rix",
-        "crz",
-        "tbt"
-      ],
-      "need_gb": 1,
-      "est_min": 45,
-      "note": "Peru's 7 km version is saved in artifacts/trainworld/scratch/pe-back/seven; the same job with seven in place of src puts it back.",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "waits for the farm-only placing of stay-home workers (her 12-22: 'lets do this going forward in general')"
-      }
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
     },
     {
       "id": "t5548-dz-ma",
@@ -154,13 +98,7 @@
         "on": "2026-12-21",
         "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
       },
-      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md).",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "waits for the farm-only placing of stay-home workers (her 12-22: 'lets do this going forward in general')"
-      }
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
     },
     {
       "id": "t5548-ng",
@@ -193,13 +131,7 @@
         "on": "2026-12-21",
         "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
       },
-      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md).",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "the farm and family rule would keep 65% of Owerri's workers (3.8M people) home, as it did 79% of Cajamarca's in Peru: her call on the rule first"
-      }
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
     },
     {
       "id": "t4722-spikes",
