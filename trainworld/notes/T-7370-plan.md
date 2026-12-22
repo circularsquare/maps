@@ -1,5 +1,7 @@
 # T-7370 plan: the order in each bundle, and when each bundle opens
 
+**Call A, made mid-build 12-21 (orchestrator, to t7370):** an order that only the tie rule made carries no weight at the next zoom out. What it costs on New York: at most 15 of 378 pair-stretches with opposite orders between zooms come from ties (notes/T-7370.md). Not checked in this landing: her Warsaw save (the lone green line stays out of bundles at 15); T-7398 checks it with its pictures.
+
 Planned 12-21 from master 2ac8a05c4 and t7379's uncommitted files; nothing was run. Design: notes/T-7302-build-plan.md, landing 1b. Opening rule: notes/line-bundles-2026-12-21.md. Rust paths in the text are under `trainworld/sim/src/track/`. The mock-up is `artifacts/trainworld/scratch/`: `t7302-landing0/fast/f.mjs` and `g.mjs`, plus `line-mockup-h/g.mjs` for the opening test.
 
 **For the orchestrator first**
