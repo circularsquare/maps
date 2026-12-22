@@ -1,0 +1,4 @@
+# T-7468 plan
+
+**Call made mid-build, 12-22 14:29 (orchestrator, answering t7468's question 1):** Yes. Select only the two rate rows and leave out .edit-lines; wait for the settled note; keep every rate, arrow and undo assertion as it is. Match the current English labels where the wording changed, and list each one old -> new in the report. But first settle why T-7464's run ended with no line in the new game: say whether you saw that too, and its cause. If the game itself fails to make the line, stop and report it. Question: "T-7468 t2125 expects every .edit-row to be a signed rate with arrow. EditNote.tsx also renders .edit-row.edit-lines containing line chips when ridership moves. OK to select the two rate rows only (exclude chip row), and wait for settled notes instead of estimates, keeping all rate/arrow/undo assertions? I recommend yes since chips have no rates. If current wording differs may I match current English labels while preserving meaning?"
+
