@@ -8,7 +8,7 @@ import type { DayDemand, DemandView, LineDemand } from "./demand";
 import { freshNow, perLineOf, type PerLine } from "./worldDiff";
 import { runPerKm, type RunPrices } from "./runningCost";
 import { lineGeo, type Income, type LineMoney } from "./moneyRules";
-import { PERIODS } from "./periods";
+import { PERIOD_HOURS, PERIODS } from "./periods";
 import type { Shares } from "./regionRules";
 import { runFactorOf } from "./income";
 import { stopsById } from "./stops";
@@ -17,7 +17,6 @@ import type { LineInput, LineStats, WorldView } from "./types";
 
 export const POINTS_PER_TRIP = 20;
 export const POINTS_PER_KM = 1;
-const PERIOD_HOURS = PERIODS.map((p) => p.to - p.from);
 const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
 const tripsMemo = new WeakMap<object, { intercity: DayDemand["intercity"]; out: Map<string, number> }>();
 /** Each region's rail trips a day: its own demand's, and the regional corridors' half at each end

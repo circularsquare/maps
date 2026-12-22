@@ -43,7 +43,7 @@ const figures = (page, id) => page.evaluate(async (id) => {
     shares += st.upkeep;
   }
   // the network's money as the Lines tab's lines add up, plus the upkeep no line carries
-  const netMoney = tabMoney + shares - (m.upkeep.track + m.upkeep.stations + m.upkeep.buses) * 1e6;
+  const netMoney = tabMoney + shares - m.upkeep.total * 1e6;
   const l = id && w.save.lines.find((x) => x.id === id), st = l && w.lineStats[id], d = l && t.get(id);
   return {
     dvRiders: Math.round(dvRiders), tabRiders: Math.round(tabRiders), netMoney: Math.round(netMoney),

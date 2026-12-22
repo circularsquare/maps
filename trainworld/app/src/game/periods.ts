@@ -24,6 +24,9 @@ export const PERIODS: readonly Period[] = [
   { get name() { return t("periods.night"); }, from: 0, to: 6, demand: "low" },
 ];
 
+/** each period's hours */
+export const PERIOD_HOURS = PERIODS.map((p) => p.to - p.from);
+
 const LEVEL_INDEX: Record<Demand, number> = { high: 0, medium: 1, low: 2 };
 
 /** T-3542: each period's code for a message's select ("in the morning peak", "at midday", ...) */
@@ -158,8 +161,8 @@ export function trainsADay(tphP: readonly number[]): number {
   let out = 0;
   for (const lev of ["high", "medium", "low"] as const) {
     const ps = PERIODS.flatMap((p, i) => (p.demand === lev ? [i] : []));
-    if (ps.every((i) => tphP[i] === tphP[ps[0]])) out += tphP[ps[0]] * ps.reduce((s, i) => s + PERIODS[i].to - PERIODS[i].from, 0);
-    else for (const i of ps) out += tphP[i] * (PERIODS[i].to - PERIODS[i].from);
+    if (ps.every((i) => tphP[i] === tphP[ps[0]])) out += tphP[ps[0]] * ps.reduce((s, i) => s + PERIOD_HOURS[i], 0);
+    else for (const i of ps) out += tphP[i] * PERIOD_HOURS[i];
   }
   return out;
 }

@@ -100,9 +100,7 @@ export type EditOp =
   | { op: "addPoint"; edge: EdgeId; x: number; y: number }
   /** move several blueprint nodes together by dx, dy pack metres (T-475) */
   | { op: "moveNodes"; nodes: NodeId[]; dx: number; dy: number; design?: number; hsr?: boolean }
-  /** a whole blueprint stretch on one level, shape kept */
-  | { op: "edgeLevel"; edge: EdgeId; level: Level }
-  /** several blueprint stretches on one level, one undoable edit (T-815); pieces that cannot
+  /** several blueprint stretches on one level, shape kept, one undoable edit (T-815); pieces that cannot
    * change are left out, counted in the answer's `skipped` */
   | { op: "edgesLevel"; edges: EdgeId[]; level: Level }
   /** several blueprint pieces made high-speed or regular track, one undoable edit (T-1898); single
@@ -131,11 +129,10 @@ export type EditOp =
   | { op: "addPort"; x: number; y: number; bx: number; by: number; name: string; ticket?: number }
   /** T-4024, T-7175: one more track on each segment of the picked pieces (or, with `station`, only along that station's platform box), on `side` of the first (1 left, -1 right looking a to b, 0 the side with more room); loose at the segments' ends; on constructed track paid at once */
   | { op: "addTrack"; edges: EdgeId[]; side: -1 | 0 | 1; station?: NodeId }
-  /** single track run one way (`dir` 1 a to b, 2 b to a) or both (0), the lines that ran against it taking another way in the same edit (T-3094), or showing broken when they have none */
-  | { op: "oneWay"; edge: EdgeId; dir: 0 | 1 | 2 | 3 }
+  /** single track run one way (`dirs` 1 a to b, 2 b to a) or both (0), the lines that ran against it taking another way in the same edit (T-3094), or showing broken when they have none */
   | { op: "oneWays"; edges: EdgeId[]; dirs: (0 | 1 | 2 | 3)[] }
   /** T-3956, T-3957, T-5123: the track in slot `slots[k]` (from the left looking a to b) of each piece removed in
-   * one edit; with `parts`, only those parts between stations. Lines are moved, or shown broken, as "oneWay" is */
+   * one edit; with `parts`, only those parts between stations. Lines are moved, or shown broken, as "oneWays" is */
   /** T-5430: `at`, the station clicked at, whose stretch the tracks go through (`TrackApi::delete_station_track`) */
   | { op: "deleteTracks"; edges: EdgeId[]; slots: number[]; parts?: number[]; at?: NodeId; take?: undefined }
   | { op: "deleteTracks"; edges: EdgeId[]; slots: number[]; take: true; stations?: NodeId[] }
@@ -171,8 +168,6 @@ export type EditOp =
   /** T-3977, T-5183, T-5229: what a platform's two edges are for (the station panel's picture: `right` its first number, `up` and `down` each 0 no
    * edge, 1 boarding and disembarking, 2 boarding only, 3 disembarking only); `key` moves the platform to another track on the same piece, or adds a new platform on `key` when `platform < 0` */
   | { op: "platformEdges"; node: NodeId; platform: number; right: number; up: number; down: number; key?: number }
-  /** T-3332: a one-track station on double track turned round, its platform on the other track */
-  | { op: "reverseStation"; node: NodeId }
   /** T-5226: free upgrade of a legacy unfaced anchor station (and its side-by-side legacy partners) to faced platforms */
   | { op: "upgradeLegacyStation"; node: NodeId }
   /** T-5226: free upgrade of all legacy unfaced anchor stations that have room to spread */
@@ -211,24 +206,21 @@ export type EditOp =
   /** switch blueprint track and stations off or on (T-333): Construct and the quote skip what is off; one undoable edit */
   | { op: "blueprintOff"; edges: EdgeId[]; stations: NodeId[]; off: boolean }
   | { op: "constructLine"; line: number }
-  /** `autoFast` (T-1899, on addLine, setStops and insertStop): a new line's trains become high-speed
+  /** `autoFast` (T-1899, on addLine and the stop edits): a new line's trains become high-speed
    * when more than half its route's km is high-speed track, ordinary otherwise */
   | { op: "addLine"; stops: NodeId[]; name: string; colour: string; autoFast?: boolean }
   | { op: "copyLine"; line: number; name?: string }
   | { op: "setStops"; line: number; stops: NodeId[]; autoFast?: boolean }
-  /** T-648: the station put in where the line tool's search fits it best (`TrackApi::add_stop`),
-   * then set as `setStops`; refused with "InsertStop" when no track joins it in */
-  | { op: "insertStop"; line: number; station: NodeId; autoFast?: boolean }
-  /** T-3711, a shift-click in the line tool: the station made a stop served one way only (added where insertStop
-   * puts it if it is no stop yet), or such a stop served both ways again; refused as insertStop */
+  /** T-3711, a shift-click in the line tool: the station made a stop served one way only (added where toggleStop
+   * puts it if it is no stop yet), or such a stop served both ways again; refused as toggleStop */
   | { op: "oneWayStop"; line: number; station: NodeId; autoFast?: boolean }
   /** T-4749, a platform button in the line tool: that platform of the station (`side` as `linePlatforms` lists it) on
    * or off for the line, its other platform as it was (`TrackApi::platform_stop`); `place` the platform's key from
-   * `linePlatforms`, which moves the line's pick on a side with several platforms (T-4773); refused as insertStop */
+   * `linePlatforms`, which moves the line's pick on a side with several platforms (T-4773); refused as toggleStop */
   | { op: "platformStop"; line: number; station: NodeId; side: number; place: number; autoFast?: boolean }
   /** T-4114, the line tool's plain click: the station taken out of the line's plan, every visit of it (a loop that loses
-   * its first stop closes again on its new first stop, T-3050), when it is a stop then, else put in as `insertStop`. The
-   * worker reads the stops it holds, so a click is sent without waiting for the one before it. */
+   * its first stop closes again on its new first stop, T-3050), when it is a stop then, else put in where the line tool's
+   * search fits it best (`TrackApi::add_stop`, T-648), refused with "InsertStop" when no track joins it in. The worker reads the stops it holds, so a click is sent without waiting for the one before it. */
   | { op: "toggleStop"; line: number; station: NodeId; autoFast?: boolean }
   | { op: "toggleStops"; line: number; stations: NodeId[]; autoFast?: boolean }
   /** T-4013, T-4333: riders at the line's stop `station` per-direction packed `packOnly(run0, run1)` (0 clears both) */
@@ -271,9 +263,6 @@ export type EditOp =
   /** T-3521: a line's weekends at a percent of its weekdays (`TrackApi.set_line_weekend_share`), its
    * counts set by hand dropped. Undoable, and charged for the trains it makes the line need */
   | { op: "weekendShare"; line: number; share: number }
-  /** T-3521: a line's whole trains on weekends set by hand, high, medium, low
-   * (`TrackApi.set_line_weekend_counts`) */
-  | { op: "weekendCounts"; line: number; counts: [number, number, number]; headways?: [number, number, number] }
   /** T-3521: every line's weekends at a percent of its weekdays, as one edit
    * (`TrackApi.set_weekend_share_all`) */
   | { op: "weekendShareAll"; share: number }
@@ -326,9 +315,8 @@ export type EditOp =
   | { op: "lineLimit"; line: number; kmh: number }
   /** T-3758: a line (any kind) pays the distance fare where the game has fare zones, or zone fares */
   | { op: "lineFareDist"; line: number; dist: boolean }
-  /** T-1791: put lines in a group (a line's group number, "new" for a fresh one, 0 for none), or name one ("" for its oldest line's name); one undoable edit, no service change */
-  | { op: "lineGroup"; lines: number[]; group: number | "new" }
-  /** T-3423: put lines and groups straight in a group (0 for none); "new" makes one inside `parent` (0: at the top) */
+  /** T-1791, T-3423: put lines and groups straight in a group (0 for none); "new" makes one inside `parent` (0: at the top), and
+   * `groupName` names one ("" for its oldest line's name); one undoable edit, no service change */
   | { op: "groupMembers"; lines: number[]; groups: number[]; group: number | "new"; parent: number }
   | { op: "groupName"; group: number; name: string }
   /** T-1813: a group's bullet text ("" for its name's) and colour (null for its lines') */

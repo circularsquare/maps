@@ -132,8 +132,8 @@ export function pieceGuess(op: EditOp): Show | null {
       for (const id of op.edges) { const e = b.get(id); if (e) fields.set("edge:" + id, { limit: keptLimit(e, op.kmh) || undefined }); }
       return fields.size ? { fields } : null;
     }
-    case "oneWay": case "oneWays": {
-      const edges = op.op === "oneWay" ? [op.edge] : op.edges, dirs = op.op === "oneWay" ? [op.dir] : op.dirs;
+    case "oneWays": {
+      const { edges, dirs } = op;
       const fields = new Map<string, Record<string, unknown>>(), looks = new Map<number, EdgeLook>(), b = byId();
       edges.forEach((id, k) => {
         fields.set("edge:" + id, { oneWay: dirs[k] === 1 || dirs[k] === 2 ? dirs[k] : undefined });

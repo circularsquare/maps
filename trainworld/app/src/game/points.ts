@@ -20,7 +20,7 @@ import { loadProgress } from "./loading";
 import { t } from "../i18n";
 import { shorten, sig3 } from "./format";
 import { moneyState, moneyWorld, SNAP_CHECK } from "./money";
-import { PERIODS } from "./periods";
+import { PERIOD_HOURS } from "./periods";
 import type { LinePoints } from "./pointsRules";
 import { GOAL_SHARES, STAR_SHARE } from "./goalRules";
 import { moneyCaughtUp, workedBeforeCover, workedPoints } from "./demandFeed";
@@ -33,8 +33,6 @@ export function goalsReached(zone: string): (number | undefined)[] {
   const m = moneyState.value;
   return GOAL_SHARES.map((g) => (g === STAR_SHARE ? m?.stars?.[zone] : m?.goals?.[zone]?.[g]));
 }
-
-const PERIOD_HOURS = PERIODS.map((p) => p.to - p.from);
 
 /** Points short, three significant digits (T-831): 980, 12.3k, 512k, 4.56M, 103M, 1.25B; 1.23万 in Japanese. */
 export function pointsShort(n: number): string {

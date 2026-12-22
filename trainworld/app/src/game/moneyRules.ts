@@ -17,15 +17,13 @@ import { cityFareScales, cityScale, meanScale } from "./fareDefault";
 import { lineFares } from "./fareInEffect";
 import { lineLoadsFor } from "./carryLoads";
 import { stationZone, zonesIn } from "./zonePlace";
-import { PERIODS } from "./periods";
+import { PERIOD_HOURS, PERIODS } from "./periods";
 import { stopsById } from "./stops";
 import type { DemandView, LineDemand } from "./demand";
 import type { LineInput, StationInput, WorldView } from "./types";
 import { freshNow, perLineOf, PerRecord, worldDiff, type PerLine } from "./worldDiff";
 import { timed } from "./stepTimes";
 import type { MoneyState } from "../workers/protocol";
-
-const PERIOD_HOURS = PERIODS.map((p) => p.to - p.from);
 
 export interface LineMoney {
   /** fare income per game hour in each period, US$M (the worker's fares taken today, T-293) */

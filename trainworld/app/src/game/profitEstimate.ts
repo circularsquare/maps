@@ -14,13 +14,11 @@ import { fareScale, fareWeight } from "./income";
 import { lineCountry } from "./holidays";
 import { stationCity, type Income } from "./money";
 import { stopsById } from "./world";
-import { PERIODS } from "./periods";
+import { PERIOD_HOURS, PERIODS } from "./periods";
 import { runPerKm } from "./runningCost";
 import { lineRunFactor, lineShares, upkeepShares } from "./regionMoney";
 import type { LineInput, LineStats, WorldView } from "./types";
 import type { MoneyState } from "../workers/protocol";
-
-const PERIOD_HOURS = PERIODS.map((p) => p.to - p.from);
 
 /** What the last settled state gives the estimate. */
 export interface EstimateBase {
@@ -46,7 +44,7 @@ export function runningADay(m: MoneyState): number {
  * profit leaderboard's figure (T-3879). */
 export function dayProfit(inc: Income, m: MoneyState): number {
   const fares = inc.perHour.reduce((a, v, p) => a + v * PERIOD_HOURS[p], 0) * 1e6;
-  return fares - runningADay(m) - (m.upkeep.track + m.upkeep.stations + m.upkeep.buses) * 1e6;
+  return fares - runningADay(m) - m.upkeep.total * 1e6;
 }
 
 /** A full 24 hours always includes each period exactly once. Splitting at the current time makes
@@ -78,7 +76,7 @@ export function dayProfitByRegion(w: WorldView, inc: Income, m: MoneyState): Map
     for (const [z, s] of sh?.run.length ? sh.run : [["", 1] as [string, number]]) add(run, z, r * s);
   }
   // running cost scaled to the clock's
-  const total = dayProfit(inc, m), upkeep = (m.upkeep.track + m.upkeep.stations + m.upkeep.buses) * 1e6;
+  const total = dayProfit(inc, m), upkeep = m.upkeep.total * 1e6;
   const scale = runAll > 0 ? runningADay(m) / runAll : 0;
   for (const [z, r] of run) add(out, z, -r * scale);
   const up = upkeepShares.peek();

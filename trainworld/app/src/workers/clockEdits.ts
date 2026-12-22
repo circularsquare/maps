@@ -81,6 +81,7 @@ function hsrShare(a: TrackApi, line: number): number {
   return all > 0 ? fast / all : 0;
 }
 
+/** `why`: the edit's reasons where they are not the track model's own (`issues`) */
 export type Applied = { r: number; noop?: boolean; dirty?: boolean; line?: number; node?: number; stations?: number[]; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string; /** T-7163 */ clickTier?: [number, number] };
 
 function withClickTier(a: TrackApi, out: Applied): Applied {
@@ -88,6 +89,10 @@ function withClickTier(a: TrackApi, out: Applied): Applied {
   const t = a.last_click_tier();
   return t.length >= 2 && t[0] >= 0 ? { ...out, clickTier: [t[0], t[1]] } : out;
 }
+
+/** `r` with the reasons `why` gives when the model refused. */
+const refusedAs = (r: number, why: () => string[]): Applied => (r === 0 ? { r } : { r, why: why() });
+const dropWhy = () => ["DropStop"];
 
 /** T-3321, T-5439: a picked blueprint change (level, type, track count) and why the pieces it left out stayed, for
  * the notice (`sayPicked` in game/blueprintPick.ts). */
@@ -246,8 +251,6 @@ function applyInner(op: EditOp): Applied {
       const r = a.move_nodes(new Uint32Array(op.nodes), op.dx, op.dy);
       return { r, noop: r === 0 && a.last_noop() };
     }
-    case "edgeLevel":
-      return { r: a.set_edge_level(op.edge, op.level) };
     case "edgesLevel":
       return pickChanged(a, a.set_edges_level(new Uint32Array(op.edges), op.level));
     case "edgesKind":
@@ -290,8 +293,6 @@ function applyInner(op: EditOp): Applied {
       return { r: a.add_brt_station(op.x, op.y, op.heading, op.name) };
     case "addTrack":
       return { r: op.station !== undefined ? a.add_platform_track(op.station, op.side) : a.add_track(new Uint32Array(op.edges), op.side) };
-    case "oneWay":
-      return { r: a.set_edges_oneway(new Uint32Array([op.edge]), new Uint8Array([op.dir])) };
     case "oneWays":
       return { r: a.set_edges_oneway(new Uint32Array(op.edges), new Uint8Array(op.dirs)) };
     case "deleteTracks":
@@ -310,8 +311,6 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_station_way(op.node, op.heading) };
     case "platformEdges":
       return { r: op.platform < 0 && op.key !== undefined ? a.add_station_platform(op.node, op.key, op.right, op.up, op.down) : op.key !== undefined ? a.move_platform(op.node, op.platform, op.key, op.right, op.up, op.down) : a.set_platform_edges(op.node, op.platform, op.right, op.up, op.down) };
-    case "reverseStation":
-      return { r: a.reverse_station(op.node) };
     case "upgradeLegacyStation":
       return { r: a.upgrade_legacy_station(op.node) };
     case "upgradeAllLegacyStations": {
@@ -427,9 +426,9 @@ function applyInner(op: EditOp): Applied {
     case "pasteClip": {
       const c = clipInHand;
       clipInHand = null;
-      if (!c) return { r: CLIP_GONE };
+      if (!c) return { r: 1, why: ["ClipGone"] };
       const check = TrackApi.clip_check(c.bytes, c.level);
-      if (check !== 0) return { r: check === 1 ? CLIP_NEWER : CLIP_UNREADABLE };
+      if (check !== 0) return { r: 1, why: [check === 1 ? "ClipNewer" : "ClipUnreadable"] };
       const r = a.paste(c.bytes, c.level);
       const pasted = Array.from(a.last_paste());
       if (r === 0) stepPastedNames(a, pasted);
@@ -460,13 +459,11 @@ function applyInner(op: EditOp): Applied {
       const set = () => a.set_stops(op.line, new Uint32Array(op.stops));
       return op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
     }
-    case "insertStop":
     case "toggleStop":
     case "toggleStops":
     case "oneWayStop": {
       const set = () => {
         switch (op.op) {
-          case "insertStop": return a.add_stop(op.line, op.station);
           case "toggleStop": return a.toggle_stop(op.line, op.station);
           case "toggleStops": return a.toggle_stops(op.line, new Uint32Array(op.stations));
           case "oneWayStop": return a.one_way_stop(op.line, op.station);
@@ -482,13 +479,13 @@ function applyInner(op: EditOp): Applied {
       return withClickTier(a, op.autoFast ? withAutoFast(a, op.line, set) : { r: set() });
     }
     case "dropStop":
-      return { r: a.drop_stop(op.line, op.index) === 0 ? 0 : DROP_REFUSED };
+      return refusedAs(a.drop_stop(op.line, op.index), dropWhy);
     case "endLineAt":
-      return { r: a.end_line_at(op.line, op.index) === 0 ? 0 : DROP_REFUSED };
+      return refusedAs(a.end_line_at(op.line, op.index), dropWhy);
     case "lineExact":
       return { r: a.set_line_exact(op.line, op.on) };
     case "dropExactStop":
-      return { r: a.remove_exact_stop(op.line, op.run, op.index) === 0 ? 0 : DROP_REFUSED };
+      return refusedAs(a.remove_exact_stop(op.line, op.run, op.index), dropWhy);
     case "addExactStopAfter":
       return { r: a.add_exact_stop_after(op.line, op.run, op.after, op.station, op.side, op.place, op.insert) };
     case "finalizeLineCrossovers": {
@@ -506,18 +503,13 @@ function applyInner(op: EditOp): Applied {
       const r = op.after !== undefined
         ? a.add_line_via_at(op.line, op.edge, op.slot, op.at, op.run ?? 0, op.after, op.from ?? -1, op.to ?? -1, op.insert)
         : a.add_line_via(op.line, op.edge, op.slot, op.at);
-      if (r === 0) return { r: 0 };
-      const k = a.issue_kinds();
-      return { r: k.includes("NeedCrossovers:") || k.includes("NoRoomForCrossovers:") ? 1 : VIA_REFUSED };
+      const k = r === 0 ? "" : a.issue_kinds();
+      return k.includes("NeedCrossovers:") || k.includes("NoRoomForCrossovers:") ? { r } : refusedAs(r, viaWhy);
     }
-    case "dropVia": {
-      const r = a.drop_line_via(op.line, op.index);
-      return { r: r === 0 ? 0 : VIA_REFUSED };
-    }
-    case "moveVia": {
-      const r = a.move_line_via(op.line, op.index, op.edge, op.slot, op.at);
-      return { r: r === 0 ? 0 : VIA_REFUSED };
-    }
+    case "dropVia":
+      return refusedAs(a.drop_line_via(op.line, op.index), viaWhy);
+    case "moveVia":
+      return refusedAs(a.move_line_via(op.line, op.index, op.edge, op.slot, op.at), viaWhy);
     case "turnEnd":
       return { r: a.turn_end(op.line, op.station) };
     case "openLoop":
@@ -530,8 +522,6 @@ function applyInner(op: EditOp): Applied {
       return { r: op.seconds ? a.set_auto_headway(op.line, ...op.seconds) : a.clear_auto_headway(op.line) };
     case "weekendShare":
       return { r: a.set_line_weekend_share(op.line, op.share) };
-    case "weekendCounts":
-      return { r: op.headways ? a.set_line_weekend_headways(op.line, ...op.counts, ...op.headways) : a.set_line_weekend_counts(op.line, ...op.counts) };
     case "weekendShareAll":
       cs.newLineWeekendShare = op.share;
       saves.dirty = true;
@@ -570,7 +560,7 @@ function applyInner(op: EditOp): Applied {
     case "moveTrain": {
       const r = a.move_train(op.line, op.run, op.dep, op.by);
       const why = r === 0 ? "" : a.move_refusal(op.line, op.run, op.dep, op.by);
-      return why ? { r: MOVE_REFUSED, why: [why] } : { r };
+      return why ? { r, why: [why] } : { r };
     }
     case "lineLook": {
       const name = op.name ?? a.line_name(op.line), col = op.colour === undefined ? a.line_colour(op.line) : hexInt(op.colour);
@@ -599,8 +589,6 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_station_only(op.line, op.station, op.run, op.kind) };
     case "stopPick":
       return { r: a.set_stop_pick(op.line, op.station, op.heading, op.at) };
-    case "lineGroup":
-      return { r: a.set_line_group(new Uint32Array(op.lines), op.group === "new" ? a.new_line_group() : op.group) };
     case "groupMembers":
       return { r: a.set_group_members(new Uint32Array(op.lines), new Uint32Array(op.groups), op.group === "new" ? a.new_line_group() : op.group, op.parent) };
     case "groupName":
@@ -702,8 +690,8 @@ export function paidFor(op: EditOp): PaidFor | undefined {
   switch (op.op) {
     case "stationUpgrade": case "moveNodes": nodes.push(...op.nodes); break;
     case "joinStation": nodes.push(op.node, op.to); break;
-    case "flying": case "stationTracks": case "stationWay": case "platformEdges": case "reverseStation": case "upgradeLegacyStation": case "stationProps": case "moveNode": nodes.push(op.node); break;
-    case "edgeLevel": case "edgePis": edges.push(op.edge); break;
+    case "flying": case "stationTracks": case "stationWay": case "platformEdges": case "upgradeLegacyStation": case "stationProps": case "moveNode": nodes.push(op.node); break;
+    case "edgePis": edges.push(op.edge); break;
     case "edgesLevel": case "edgesKind": case "edgesTracks": case "addTrack": edges.push(...op.edges); break;
     case "rebuild": edges.push(...op.edges); nodes.push(...op.stations); break;
   }
@@ -715,8 +703,6 @@ export function paidFor(op: EditOp): PaidFor | undefined {
 /** T-1447: a pasteClip's clip, read by the worker before the edit (`holdClip`) */
 let clipInHand: Clip | null = null;
 export function holdClip(c: Clip) { clipInHand = c; }
-/** `apply`'s answers for a pasteClip whose clip a newer build wrote, that does not read, or that is gone */
-export const CLIP_NEWER = -4, CLIP_UNREADABLE = -5, CLIP_GONE = -6;
 
 function takenBadges(a: TrackApi, excluded: number[] = []) {
   const names = new Set<string>(), symbols = new Set<string>();
@@ -750,16 +736,10 @@ function stepPastedNames(a: TrackApi, pasted: number[]) {
 // Reserved by lines.rs so neither result can be mistaken for a placement refusal.
 export const FOLD_SPLIT = 0xffffffff;
 const STOP_NOOP = 0xfffffffe;
-/** the same for a dropStop or endLineAt the line cannot take (T-1791) */
-export const DROP_REFUSED = -2;
-/** the same for a moveTrain at a limit (T-4597), its `why` the refusal */
-export const MOVE_REFUSED = -4;
-/** the same for a lineVia no route passes, or a dropVia of a waypoint that is not there (T-4929) */
-export const VIA_REFUSED = -5;
 
 /** T-4929: why a lineVia or dropVia was refused: "ViaRoute" where the line has no route through the waypoint, else the track
  * model's own reason (a one-track stop the new route would pass, `OneTrackStop`) */
-export function viaWhy(): string[] {
+function viaWhy(): string[] {
   const own = issues().filter((i) => !i.startsWith("LinePath"));
   return own.length ? own : ["ViaRoute"];
 }

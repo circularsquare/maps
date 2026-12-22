@@ -203,7 +203,7 @@ try {
   if (pick.pair) {
     const g = await S(async ({ w, tw }, pair) => {
       const ls = tw.world.value.save.lines, a = ls.find((l) => l.id === pair.a), b = ls.find((l) => l.id === pair.b);
-      await w.edit({ op: 'lineGroup', lines: [a.num, b.num], group: 'new' });
+      await w.edit({ op: 'groupMembers', lines: [a.num, b.num], groups: [], group: 'new', parent: 0 });
       await new Promise((r) => setTimeout(r, 1500));
       const gl = tw.world.value.save.lines.find((l) => l.id === pair.a);
       return { group: gl.group ?? null, a: a.name, b: b.name };

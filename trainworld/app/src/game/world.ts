@@ -370,6 +370,7 @@ let carBuyCheck: ((id: LineId, more: number) => { need: number; have: number } |
 export function setCarBuyCheck(f: typeof carBuyCheck) {
   carBuyCheck = f;
 }
+const sayShort = (id: LineId, short: { need: number; have: number }) => say(describeIssues([`Money:${short.need.toFixed(1)}:${short.have.toFixed(1)}`], "trains", lineVehicle(id)), true); // i18n-ignore
 
 /** T-1526: a line's train length asked for but not yet in `world`, folded like the train counts: a
  * click counts from it, not from the old length. `to` is the cars shown, `cap` what the line's
@@ -395,7 +396,7 @@ export function setLineCars(id: LineId, shown: number, cap: number, target: numb
   const st = world.peek()?.lineStats[id];
   const short = checkCash && st && to > st.cars ? carBuyCheck?.(id, (to - st.cars) * fleetOf(st)) : null;
   if (short) {
-    say(describeIssues([`Money:${short.need.toFixed(1)}:${short.have.toFixed(1)}`], "trains", lineVehicle(id)), true); // i18n-ignore
+    sayShort(id, short);
     return Promise.resolve(false);
   }
   clickSound({ op: "lineCars" });
@@ -521,8 +522,7 @@ function setRowCounts(id: LineId, trains: number[]) {
   const short = trainBuyCheck?.(id, trains);
   if (short) {
     noteRefusal(id, trains, was, short);
-    say(describeIssues([`Money:${short.need.toFixed(1)}:${short.have.toFixed(1)}`], "trains", lineVehicle(id)), true); // i18n-ignore
-    return;
+    return sayShort(id, short);
   }
   if (!was || trains.some((n, i) => n !== was[i])) clickSound({ op: "setTrainCount" });
   sendRowTrains(id, trains);
@@ -574,8 +574,7 @@ function queueRowHeadway(id: LineId, secs: number[] | null) {
     const short = trainBuyCheck!(id, trains);
     if (short) {
       noteRefusal(id, secs!, was, short);
-      say(describeIssues([`Money:${short.need.toFixed(1)}:${short.have.toFixed(1)}`], "trains", lineVehicle(id)), true); // i18n-ignore
-      return;
+      return sayShort(id, short);
     }
   }
   if (JSON.stringify(secs) !== JSON.stringify(was)) clickSound({ op: "setHeadway" });

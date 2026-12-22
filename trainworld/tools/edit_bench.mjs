@@ -514,7 +514,7 @@ async function play(g, runs, only, acc, note, records, list) {
   const mark = (label) => page.evaluate((label) => window.__eb.mark(label), label);
   const events = (m) => page.evaluate((m) => ({ ev: window.__eb.ev.slice(m), long: window.__eb.long }), m);
   const since = async (m) => { const { ev, long } = await events(m); return editsOf(ev, long); };
-  const stopOps = ['toggleStop', 'insertStop', 'dropStop', 'setStops', 'stopPassed'];
+  const stopOps = ['toggleStop', 'dropStop', 'setStops', 'stopPassed'];
   const sample = async (fn, ops, keys, label) => {
     await quiet(20000, 1000);
     const m = await mark(label);

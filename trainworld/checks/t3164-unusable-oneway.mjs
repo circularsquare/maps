@@ -50,7 +50,7 @@ try {
   });
   check(!net.refused.length && net.pieces === 2 && net.W !== undefined && net.E !== undefined, 'two single pieces meet at a plain joint', JSON.stringify(net));
 
-  const setWay = (edge, dir) => page.evaluate(async ([edge, dir]) => { const r = await window.tw.client.edit({ op: 'oneWay', edge, dir }); await new Promise((d) => setTimeout(d, 700)); return r.ok; }, [edge, dir]);
+  const setWay = (edge, dir) => page.evaluate(async ([edge, dir]) => { const r = await window.tw.client.edit({ op: 'oneWays', edges: [edge], dirs: [dir] }); await new Promise((d) => setTimeout(d, 700)); return r.ok; }, [edge, dir]);
   // the node's flag and the marks drawn there
   const at = () => page.evaluate((B) => {
     const tw = window.tw, n = tw.client.lastNodes.find((x) => x.id === B), m = tw.renderer.net?.marks ?? [];
