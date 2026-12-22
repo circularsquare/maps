@@ -183,7 +183,7 @@ export function placeAlong(b: Int16Array, places: Int16Array, segment: number, t
   return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
 }
 
-/** The same for the train shader (`placeSample`), a texel: each end's row plus 1, 0 where it never moves its line, and `t`. */
+/** The same for the shaders (`placeBetween`): each end's row plus 1, 0 where it never moves its line, and `t`. */
 export function placeRefs(out: Float32Array, at: number, b: Int16Array, places: Int16Array, segment: number, t: number) {
   for (const side of [0, 1]) {
     const row = placeRow(b, segment, side);

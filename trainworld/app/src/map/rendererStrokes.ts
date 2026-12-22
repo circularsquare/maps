@@ -128,23 +128,22 @@ function appendedRows(old: KeptTex | undefined, data: Int16Array | Float32Array,
   return [first, Math.ceil(data.byteLength / rowBytes) - first];
 }
 
-/** Only the source VAO owns the texture. Simplified and gathered draws use that same table. */
 const emptyPlace = new Int16Array(4);
-export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, bends?: Float32Array, places?: Int16Array) {
-  if (v === rnd.lines) {
-    // WebGL validates the integer sampler even when the shader skips the read.
-    const prev = v.placeTex;
-    const data = places?.length ? places : emptyPlace;
-    const width = data === emptyPlace ? 1 : PLACE_TEXTURE_WIDTH;
-    v.placeTex = keepTexture(rnd, prev ?? null, data, "rgba16i", width, appendedRows(prev, data, width));
-    if (!prev) v.res!.push({ del: () => rnd.gl.deleteTexture(v.placeTex!.tex) });
-    else if (prev !== v.placeTex) rnd.gl.deleteTexture(prev.tex);
-  }
-  if (!bends?.length) return;
-  const old = v.bendTex;
-  v.bendTex = keepTexture(rnd, old ?? null, bends, "rgba32f", BEND_ROW, appendedRows(old, bends, BEND_ROW));
-  if (!old) v.res!.push({ del: () => rnd.gl.deleteTexture(v.bendTex!.tex) });
-  else if (old !== v.bendTex) rnd.gl.deleteTexture(old.tex);
+/** Puts a line set's bend and place tables on the GPU. Its simplified and gathered draws read the same textures. */
+export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, { bends, places }: Strokes) {
+  const drawn = v === rnd.lines ? undefined : rnd.net?.lines;
+  const put = (tex: "bendTex" | "placeTex", data: Int16Array | Float32Array, net: ArrayBufferView | undefined, kind: TextureFormat, width: number) => {
+    // A table's buffer is only added to, so the network's texture has the rows of every earlier view of it.
+    if (data.buffer === net?.buffer) { v[tex] = rnd.lines![tex]; return; }
+    const prev = v[tex], now = keepTexture(rnd, prev ?? null, data, kind, width, appendedRows(prev, data, width));
+    v[tex] = now;
+    if (!prev) v.res!.push({ del: () => rnd.gl.deleteTexture(v[tex]!.tex) });
+    else if (prev !== now) rnd.gl.deleteTexture(prev.tex);
+  };
+  if (places?.length) put("placeTex", places, drawn?.places, "rgba16i", PLACE_TEXTURE_WIDTH);
+  // WebGL validates the integer sampler even when the shader skips the read, so the network's lines always have one.
+  else if (!drawn) put("placeTex", emptyPlace, undefined, "rgba16i", 1);
+  if (bends?.length) put("bendTex", bends, drawn?.bends, "rgba32f", BEND_ROW);
 }
 
 export function buffer(rnd: NetworkRenderer, data: ArrayBufferView, list = rnd.res): WebGLBuffer {
@@ -508,7 +507,8 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
   }
   if (zoom < CULL_ZOOM || !boxes) return { vao, ranges: null };
   const cull = (margin: number) => visibleRanges(boxes, vao.count, project, w, h, margin, cullLevel(zoom));
-  const ranges = cull(CULL_MARGIN_PX);
+  const near = CULL_MARGIN_PX + (lines ? rnd.placeReach * rnd.bandPx : 0);
+  const ranges = cull(near);
   if (!ranges) return { vao, ranges: null };
   const total = rangeTotal(ranges);
   if (!total) return { vao, ranges };
@@ -524,7 +524,7 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
   };
   const { uploads, perSegV } = rnd;
   if (!g.covers(cpu, ranges, uploads, perSegV)) {
-    const padded = cull(CULL_MARGIN_PX + GATHER_PAD_PX) ?? [0, vao.count];
+    const padded = cull(near + GATHER_PAD_PX) ?? [0, vao.count];
     const n = rangeTotal(padded);
     if (n <= GATHER_MAX) g.fill(cpu, padded, n, uploads, perSegV);
     else g.fill(cpu, ranges, total, uploads, perSegV);

@@ -1,6 +1,11 @@
 // T-6069: Direction view chevron look (headings from toLocal points, two-way, set bit) and peer clearance isolation.
 import { HOME_ANCHOR, toLocal } from "./geo";
-import { assignPeerClearance, CHEVRON_LOOK, CHEVRON_PEER, CHEVRON_SEP, CHEVRON_STRIDE, chevronLook, sampleOneWayTracks, stopGridFlat, type OneWayTrack } from "./oneWayMarks";
+import { assignPeerClearance, CHEVRON_LOOK, CHEVRON_PEER, CHEVRON_SEP, CHEVRON_STRIDE, chevronLook, OneWayChevrons, sampleOneWayTracks, stopGridFlat, trainChevrons, type OneWayTrack } from "./oneWayMarks";
+import { joinStrokes } from "./lineAhead";
+import { placeAt } from "./linePlace";
+import type { LineStrokes } from "./networkTypes";
+import { placeRows, placeShader } from "./testPlaces";
+import { StrokeBuilder } from "./trackStrokes";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -96,6 +101,66 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
   };
   const pa = singlePeerMs(a), pb = singlePeerMs(b);
   assert(pa.length === pb.length && pa.every((v, i) => v === pb[i]), `bundle two-way moved single two-way peerM: ${pa} vs ${pb}`);
+}
+
+// 4. docs/code-map.md "Map, rendering and strokes": a one-way line's arrow sits on its stroke as drawn at the line's
+// stored places (linePlace.ts), whichever way the stroke runs. What the arrows upload is caught by a stand-in WebGL and
+// put through the shader's own place functions.
+{
+  const standIn = () => {
+    const names: string[] = [], attrs = new Map<string, { size: number; stride: number; at: number }>();
+    const got: { source: string; data: Float32Array } = { source: "", data: new Float32Array(0) };
+    const calls: Record<string, (...a: any[]) => unknown> = {
+      isContextLost: () => false,
+      shaderSource: (_: unknown, src: string) => (got.source += src),
+      getAttribLocation: (_: unknown, name: string) => names.push(name) - 1,
+      bufferData: (_: unknown, data: Float32Array) => (got.data = data),
+      vertexAttribPointer: (loc: number, size: number, _t: unknown, _n: unknown, stride: number, at: number) => attrs.set(names[loc], { size, stride: stride / 4, at: at / 4 }),
+    };
+    const gl = new Proxy(calls, { get: (t, k: string) => t[k] ?? (() => ({})) }) as unknown as WebGL2RenderingContext;
+    const read = (name: string, i: number) => {
+      const a = attrs.get(name);
+      assert(a, `${name} uploaded`);
+      return got.data.subarray(i * a.stride + a.at, i * a.stride + a.at + a.size);
+    };
+    return { gl, got, read };
+  };
+
+  const points = 25, zoom = 14.6, width = 9, turn = (2 * Math.PI) / points;
+  for (const reverse of [false, true]) {
+    const track = Array.from({ length: points }, (_, i) => [900 * Math.cos(i * turn), 900 * Math.sin(i * turn)]);
+    const rows = placeRows(points, (i) => [2 + 0.5 * Math.sin(i * turn), -1 + 0.3 * Math.cos(i * turn), 0.5 + 0.02 * i]);
+    const strokes = (line: number, places: Int16Array) => {
+      const b = new StrokeBuilder(true);
+      b.add(track.flatMap(([x, y]) => [x, y, 0]), line, 1, 0, reverse, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, places);
+      return b.build();
+    };
+    const own = strokes(1, rows), lines = joinStrokes([strokes(0, placeRows(points, () => [-4, 4, 1])), own]), base = lines.count - own.count;
+    const marks: number[] = [];
+    trainChevrons(own as unknown as LineStrokes, 1, new Map([[1, 1]]), [], 1, 0, marks, base);
+    const { gl, got, read } = standIn(), chevrons = new OneWayChevrons();
+    chevrons.init(gl);
+    chevrons.setNetwork(Float32Array.from(marks), lines);
+    assert(chevrons.size > 3, `arrows on the loop: ${chevrons.size}`);
+    assert(got.source.includes("off += placeOffset(place.xy, a_mark.zw, dir, nrm, u_line)"), "the arrow shader moves an arrow by its place");
+    const glsl = placeShader(lines.places!);
+    for (let m = 0; m < chevrons.size; m++) {
+      const [x, y, ux, uy] = read("a_mark", m), [r0, r1, t] = read("a_place", m);
+      const [mx, my, share] = glsl.placeBetween({ x: r0, y: r1, z: t }, zoom);
+      // a camera looking straight down: x right, y up
+      const dir = [ux, -uy], nrm = [uy, ux];
+      const [ox, oy] = dir.map((d, c) => glsl.placeOffset({ x: mx, y: my }, { x: ux, y: uy }, d, nrm[c], width));
+      // where its stroke is drawn: straight between its segment's two points as drawn
+      const seg = marks[m * CHEVRON_STRIDE + CHEVRON_STRIDE - 1] - base;
+      const ends = [seg, seg + 1].map((k) => {
+        const i = reverse ? points - 1 - k : k, [px, py, s] = placeAt(rows, i, zoom);
+        return [track[i][0] + px * width, track[i][1] + py * width, s];
+      });
+      const [wx, wy, ws] = ends[0].map((v, k) => v + (ends[1][k] - v) * t), off = Math.hypot(x + ox - wx, y - oy - wy);
+      assert(off < 1e-3, `arrow ${m} (reverse ${reverse}) is ${off} off its stroke`);
+      assert(Math.abs(share - ws) < 1e-6, `arrow ${m} is as wide as its stroke`);
+    }
+  }
 }
 
 console.log("oneWayMarks.test.ts: all assertions passed");

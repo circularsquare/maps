@@ -3,8 +3,8 @@
 import { rowWays, WAY_HDR } from "./lineTails";
 import { placeRefs, sampleOnStroke, strokeWalk } from "./bandConstants";
 import { kAtY } from "./geo";
-import { PLACE_SCALE, PLACE_STRIDE, placeAt } from "./linePlace";
-import { placeShader } from "./testPlaces";
+import { placeAt } from "./linePlace";
+import { placeRows, placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
 import { arriveS, lineAt, profileS, TRAIN_EVAL_GLSL, trainFrame, tripAt, type TrainLook } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
@@ -419,13 +419,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
   /** A line along `track` (local units, STEP_M apart), its rail `side` m left of run 0, its stroke along `stroke`, each point's place by `place` */
   const build = (track: number[][], stroke: number[][], side: number, place: (i: number) => [number, number, number], reverse = false) => {
     const count = track.length, len = (count - 1) * STEP_M;
-    const rows = new Int16Array(count * PLACE_STRIDE);
-    for (let i = 0; i < count; i++) {
-      const [x, y, share] = place(i).map((v) => Math.round(v * PLACE_SCALE)), o = i * PLACE_STRIDE;
-      // (more toward the next key, so a wrong key or zoom shows)
-      for (let k = 0; k < 7; k++) rows.set([x * (1 + k / 8), y * (1 + k / 8)], o + 2 * k), (rows[o + 14 + k] = share);
-      rows[o + 21] = 3 * PLACE_SCALE;
-    }
+    const rows = placeRows(count, place);
     const builder = new StrokeBuilder(true);
     builder.add(stroke.flatMap(([x, y]) => [x, y, 0]), 0, 0, 0, reverse, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, rows);
     const lines = builder.build(), samples = Float32Array.from(track.flat());
@@ -460,9 +454,9 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     const count = n.lineTable[1], refs = new Float32Array(count * 4), px = 3, glsl = placeShader(look.place!.table);
     for (let i = 0; i < count; i++) if (n.sampleCurve![2 * i]) placeRefs(refs, i * 4, n.lines.band!, look.place!.table, Math.abs(n.sampleCurve![2 * i]) - 1, n.sampleCurve![2 * i + 1]);
     const mix = (a: number | number[], b: number | number[], t: number): any => Array.isArray(a) ? a.map((v, k) => v + ((b as number[])[k] - v) * t) : a + ((b as number) - a) * t;
-    const sample = new Function("i", "curveTexel", "mix", "placeAt", "int", "u_place_zoom", glslBody(TRAIN_VS, "vec3 placeSample(").replace("vec3 ref", "let ref")) as
-      (i: number, texel: (i: number) => object, m: typeof mix, at: typeof glsl.placeAt, int: typeof Math.trunc, z: number) => number[];
-    const placeSample = (i: number) => sample(i, (k) => ({ xyz: { x: refs[k * 4], y: refs[k * 4 + 1], z: refs[k * 4 + 2] } }), mix, glsl.placeAt, Math.trunc, zoom);
+    const sample = new Function("i", "curveTexel", "placeBetween", "u_place_zoom", glslBody(TRAIN_VS, "vec3 placeSample(")) as
+      (i: number, texel: (i: number) => object, between: typeof glsl.placeBetween, z: number) => number[];
+    const placeSample = (i: number) => sample(i, (k) => ({ xyz: { x: refs[k * 4], y: refs[k * 4 + 1], z: refs[k * 4 + 2] } }), glsl.placeBetween, zoom);
     const shiftAt = new Function("lb", "share", "side", "pxm", "g_run", "mix", "u_places", glslBody(TRAIN_VS, "float shiftAt(").replace(/return \(g_run[\s\S]*/, "")) as
       (lb: { z: number }, share: number, side: number, pxm: number, run: number, m: typeof mix, on: boolean) => number;
     const d = gr ? len - s : s;

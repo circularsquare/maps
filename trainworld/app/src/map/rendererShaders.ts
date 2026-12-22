@@ -1549,11 +1549,7 @@ vec4 laneSample(int i) {
   }
   return lane;
 }
-// a sample's stored place (linePlace.ts), between the two rows of its stroke that it lies between (bandConstants.ts \`placeRefs\`)
-vec3 placeSample(int i) {
-  vec3 ref = curveTexel(i).xyz;
-  return mix(placeAt(-ref.x, int(ref.x) - 1, u_place_zoom), placeAt(-ref.y, int(ref.y) - 1, u_place_zoom), ref.z);
-}
+vec3 placeSample(int i) { return placeBetween(curveTexel(i).xyz, u_place_zoom); }
 vec4 laneAt(vec4 L, float d, out vec3 place) {
   float dd = clamp(d, 0.0, L.z);
   float i0 = clamp(floor(dd / L.w), 0.0, max(L.y - 2.0, 0.0));

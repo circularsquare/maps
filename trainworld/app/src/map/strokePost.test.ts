@@ -38,6 +38,11 @@ function line(delta: number, count = 1, perKnot = 1): Strokes {
     }
     return { strokes };
   });
+  const [p, q] = pieces.map((x) => x.strokes), ahead = joinStrokes([p, q, p]);
+  assert(ahead.places?.length === 4 * PLACE_STRIDE && !ahead.bends, "strokes shown ahead copy each distinct place table once");
+  [10, 20, 10].forEach((at, i) => [0, 1].forEach((side) =>
+    assert(ahead.places![placeRow(ahead.band!, i, side) * PLACE_STRIDE] === at + side, "joined strokes keep their places")));
+  assert(joinStrokes([p, { ...p }]).places === p.places, "subsets borrow their source places");
   const sender = new StrokeSender();
   const { strokes } = sender.post("lines", pieces, 2, null, 0);
   assert(strokes.bends?.buffer.byteLength === 0, "places reserve no bends");

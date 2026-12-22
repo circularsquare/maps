@@ -385,8 +385,9 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   view's slots, narrowed to fit; a ribbon of many tracks runs past a box on one of them as it is (a
   box holds only the middle bands). A click or hover takes the band under the pointer, else the nearest within the slop; trains
   run on the band of the stroke they are on, in either view and either way, at their distance along its piece (`sampleOnStroke`
-  in `map/bandConstants.ts`, read into `sampleCurve` and `sampleBand` for both views; `tripAt`'s `look`). With `?places=1` a train, a click
-  on it and the camera following it take its line's stored place there (`map/linePlace.ts`). `CORRIDORS` in `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
+  in `map/bandConstants.ts`, read into `sampleCurve` and `sampleBand` for both views; `tripAt`'s `look`). With `?places=1` trains, the
+  camera following one, clicks and hovers on lines and trains, one-way arrows and what counts as on screen all take the
+  line's stored place there (`map/linePlace.ts`). `CORRIDORS` in `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
   Elevation and Speed views are drawn as below.
 - **Lines sharing track drawn over each other** [T-190, T-533] where they are not side by side
   (the setting off, zoomed out, close in, the other views): one order for all lines: a line with no trains (fleet

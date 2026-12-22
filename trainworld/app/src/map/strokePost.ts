@@ -79,6 +79,8 @@ function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, 
 
 const PLACES = { field: "places", stride: PLACE_STRIDE, Ctor: Int16Array } as const;
 const BENDS = { field: "bends", stride: BEND_FLOATS, Ctor: Float32Array } as const;
+/** The table line strokes' `band` ends index: places where any of `sets` has them, else bends. */
+export const tableOf = (sets: readonly Pick<Strokes, "places">[]) => sets.some((s) => s.places) ? PLACES : BENDS;
 function bendCount(pieces: readonly StrokePiece[]) {
   const { field, stride } = placesOn ? PLACES : BENDS;
   return pieces.reduce((n, p) => n + (p.strokes.count ? p.strokes[field]?.length ?? 0 : 0), 0) / stride;
@@ -240,7 +242,7 @@ export function planStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: St
   const out: Record<string, unknown> = { count };
   const writes: (() => void)[] = [];
   if (kind === "lines") {
-    const { field, stride, Ctor } = prev.places || msg.places ? PLACES : BENDS;
+    const { field, stride, Ctor } = tableOf([prev, msg]);
     const old = prev[field], tail = msg[field];
     if (!old || !tail || old.length % stride || tail.length % stride || old.byteOffset || old.byteLength + tail.byteLength > old.buffer.byteLength) return null;
     if (range ? range.start * stride !== old.length || range.generation !== prev.bendGeneration : tail.length || old.length) return null;

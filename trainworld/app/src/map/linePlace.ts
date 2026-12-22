@@ -114,6 +114,10 @@ ${keys.slice(2).map((z, i) => `  if (zoom > hi) { lo = hi; hi = ${relative(i + 2
   float t = clamp((placeScale(zoom) - from) / (placeScale(hi) - from), 0.0, 1.0);
   return mix(placeKey(base, k), placeKey(base, k+1), t);
 }
+/** The place between a segment's two ends, \`ref\` as bandConstants.ts \`placeRefs\` writes it. */
+vec3 placeBetween(vec3 ref, float zoom) {
+  return mix(placeAt(-ref.x, int(ref.x) - 1, zoom), placeAt(-ref.y, int(ref.y) - 1, zoom), ref.z);
+}
 /** A move (line widths east, south) on screen, for something going \`delta\` in local units and \`dir\` on screen. */
 vec2 placeOffset(vec2 move, vec2 delta, vec2 dir, vec2 nrm, float width) {
   vec2 axis = delta / max(length(delta), 1e-9);

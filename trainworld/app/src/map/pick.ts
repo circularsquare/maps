@@ -19,7 +19,8 @@ import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
 import { unitPerPxAt } from "./geo";
 import { LOT_STRIDE } from "./facilityPlace";
-import { acrossAt, bandBounds, bandAt, bandCount, lineShiftPx, readRailOff } from "./bandConstants";
+import { acrossAt, BAND_SHARE, bandBounds, bandAt, bandCount, lineShiftPx, placeRow, RAIL_OFF_RANGE_M, readRailOff } from "./bandConstants";
+import { placeAt } from "./linePlace";
 import { LINE_K, lineGrowth, lineWidthEased, TRAM_WIDTH } from "./strokeWidth";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
@@ -143,7 +144,8 @@ function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reac
 /** The segment of a stroke set under the pointer, topmost first, else the nearest within the slop: [index, squared px
  * distance, whether it is drawn under the pointer]. `band` and
  * `slot`: line segments shifted sideways as the renderer draws lines sharing track side by side
- * (`Strokes.band`, `slot` CSS px a shift of one line width; T-1799). Also used by the track tooltip (trackHover.ts, T-157) to
+ * (`Strokes.band`, `slot` CSS px a shift of one line width; T-1799), the network's lines at their stored places where
+ * they are drawn at those (`NetworkRenderer.place`). Also used by the track tooltip (trackHover.ts, T-157) to
  * find the segment `pick` hit. `wide` and `widePx`: per segment, the drawn width as a multiple of
  * `widePx` (line widths by riders, T-227); a segment drawn wider than the slop is hit anywhere across it. The network's
  * track, once double track's two tracks are drawn apart (`laneOffPx`), is near by its nearer drawn track (T-5460). */
@@ -168,9 +170,11 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   const rawMPx = G > 0 ? G / (2 * LANE_HALF_M) : (bandOn > 0 ? ov.renderer.bandMPx / bandOn : 0);
   const slotUnit = bandOn > 0 ? slot / bandOn : 0;
   const lineW = ov.renderer.slotPx;
-  // the most any segment is moved across, CSS px
+  const place = line && bands ? ov.renderer.place : null;
+  // the most any segment is moved, CSS px
   let maxShift = 0;
-  if (bands) {
+  if (place) maxShift = ov.renderer.placeReach * ov.renderer.bandPx + RAIL_OFF_RANGE_M * rawMPx;
+  else if (bands) {
     const had = bandBounds(bands, band?.bends);
     maxShift = had[0] * slot + had[1] * (bandOn * rawMPx) + had[2] * rawMPx;
   }
@@ -205,7 +209,8 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     const a = rails && lane ? rails * lane[2 * i] / LANE_ONE : rails;
     const b = rails && lane ? rails * lane[2 * i + 1] / LANE_ONE : rails;
     const reach = half + 1 + (line ? Math.max(a, b) : 0);
-    const start = bands && bandAt(bands, i, 0, band?.bends, ov.renderer.bandPitch), finish = bands && bandAt(bands, i, 1, band?.bends, ov.renderer.bandPitch);
+    const bent = place ? null : bands;
+    const start = bent && bandAt(bent, i, 0, band?.bends, ov.renderer.bandPitch), finish = bent && bandAt(bent, i, 1, band?.bends, ov.renderer.bandPitch);
     const flags = line ? net.lines.flags[i] : 0;
     const pe = ov.renderer.pickEase;
     const tw = !ov.renderer.trafficBands && (flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1; // view: ridersWidth
@@ -216,20 +221,29 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     const loneW = pe ? lineWidthEased(baseW, pe.lt * tw, isSel ? 1 : pe.muteW, isSel ? pe.extra : 0, pe.t, 0) : baseW;
     const growth = !line || (flags & F_BLUEPRINT) !== 0 ? 1 : lineGrowth(G, loneW);
     const d0 = bands ? readRailOff(bands, i, 0) * rawMPx : 0, d1 = bands ? readRailOff(bands, i, 1) * rawMPx : 0;
-    const o0 = start ? lineShiftPx(bandOn, start.slot * slotUnit, start.metres * rawMPx, lineW, 0, 1, d0, growth, loneW, start.n) : 0;
-    const o1 = finish ? lineShiftPx(bandOn, finish.slot * slotUnit, finish.metres * rawMPx, lineW, 0, 1, d1, growth, loneW, finish.n) : 0;
+    const o0 = start || d0 ? lineShiftPx(bandOn, (start?.slot ?? 0) * slotUnit, (start?.metres ?? 0) * rawMPx, lineW, 0, 1, d0, growth, loneW, start?.n) : 0;
+    const o1 = finish || d1 ? lineShiftPx(bandOn, (finish?.slot ?? 0) * slotUnit, (finish?.metres ?? 0) * rawMPx, lineW, 0, 1, d1, growth, loneW, finish?.n) : 0;
     const om = Math.max(Math.abs(o0), Math.abs(o1));
+    let ax = seg[i * 4], ay = seg[i * 4 + 1], bx = seg[i * 4 + 2], by = seg[i * 4 + 3];
+    // how far each end is narrowed into a slot there, 0-1
+    let share0 = 0, share1 = 0;
+    if (place) {
+      const m0 = placeAt(place.table, placeRow(bands!, i, 0), place.zoom), m1 = placeAt(place.table, placeRow(bands!, i, 1), place.zoom);
+      ax += m0[0] * place.width, ay += m0[1] * place.width, bx += m1[0] * place.width, by += m1[1] * place.width;
+      share0 = m0[2], share1 = m1[2];
+    }
     if (at) {
       const rl = (reach + om) * perPx;
-      const ax = seg[i * 4], ay = seg[i * 4 + 1], bx = seg[i * 4 + 2], by = seg[i * 4 + 3];
       if ((ax > lx + rl && bx > lx + rl) || (ax < lx - rl && bx < lx - rl) || (ay > ly + rl && by > ly + rl) || (ay < ly - rl && by < ly - rl)) continue;
     }
-    ov.toScreenInto(seg[i * 4], seg[i * 4 + 1], p, 0);
-    ov.toScreenInto(seg[i * 4 + 2], seg[i * 4 + 3], p, 2);
+    ov.toScreenInto(ax, ay, p, 0);
+    ov.toScreenInto(bx, by, p, 2);
     let x0 = p[0], y0 = p[1], x1 = p[2], y1 = p[3];
     const r = reach + om;
     if ((x0 > px + r && x1 > px + r) || (x0 < px - r && x1 < px - r) || (y0 > py + r && y1 > py + r) || (y0 < py - r && y1 < py - r)) continue;
-    const dx = x1 - x0, dy = y1 - y0;
+    // square to the track itself, as the stroke shader parts its rails
+    if (place) ov.toScreenInto(seg[i * 4], seg[i * 4 + 1], p, 0), ov.toScreenInto(seg[i * 4 + 2], seg[i * 4 + 3], p, 2);
+    const dx = p[2] - p[0], dy = p[3] - p[1];
     if (om) {
       const u = acrossAt(bands!, i, 0, seg, dx, dy), v = acrossAt(bands!, i, 1, seg, dx, dy);
       x0 += u.x * o0, y0 += u.y * o0, x1 += v.x * o1, y1 += v.y * o1;
@@ -239,17 +253,18 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     // T-5460: parted double track is still hit anywhere across its pair, but ranks by its nearer drawn track, so a
     // crossover drawn between the two is picked where it is the nearer
     let near2 = d;
-    const ribbon = start && finish && (start.widthLoss > 0 || finish.widthLoss > 0);
-    if ((a || b) && !(line && ribbon && ov.renderer.bandOn === 1)) {
+    if (line && bandOn === 1 && start && finish && (start.widthLoss > 0 || finish.widthLoss > 0)) share0 = share1 = 1;
+    const a1 = a * (1 - share0), b1 = b * (1 - share1);
+    if (a1 || b1) {
       const u = acrossAt(source!.band, i, 0, seg, dx, dy), v = acrossAt(source!.band, i, 1, seg, dx, dy);
-      near2 = Math.min(segD2(px, py, x0 + u.x * a, y0 + u.y * a, x1 + v.x * b, y1 + v.y * b),
-        segD2(px, py, x0 - u.x * a, y0 - u.y * a, x1 - v.x * b, y1 - v.y * b));
+      near2 = Math.min(segD2(px, py, x0 + u.x * a1, y0 + u.y * a1, x1 + v.x * b1, y1 + v.y * b1),
+        segD2(px, py, x0 - u.x * a1, y0 - u.y * a1, x1 - v.x * b1, y1 - v.y * b1));
     }
     if (line && !(near2 < Math.max(best, half * half))) continue;
     // the stroke drawn under the pointer, topmost first; else the nearest (the third value: under it). Bare track's
     // drawn width is not known here, so it goes by its centre line: raised track clicked on is not lost to a tunnel
     // drawn after it a few px off (T-5823)
-    const loss = start && finish ? (start.widthLoss + finish.widthLoss) / 2 : 0;
+    const loss = place ? (share0 + share1) / 2 * (1 - BAND_SHARE) : start && finish ? (start.widthLoss + finish.widthLoss) / 2 : 0;
     const bw = 0.5 * widePx * (wide ? wide[i] : 1) * (1 - Math.min(1, slot / Math.max(widePx, 1e-9)) * loss);
     if (near2 <= bw * bw) return [i, near2, true];
     if (near2 < bestD) (bestI = i), (bestD = near2);

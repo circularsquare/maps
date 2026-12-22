@@ -259,14 +259,19 @@ export class NetworkRenderer {
     const table = this.net?.lines.places;
     return placesOn && this.bandOn > 0 && table ? { table, zoom: this.placeZoom, width: this.bandPx / pxPerUnitAt(this.placeZoom) } : null;
   }
+  /** The farthest a line's stored place moved it at the last draw, line widths (culling and picking allow for it). */
+  get placeReach(): number {
+    const place = this.place;
+    return place ? placeReach(place.table, place.zoom) : 0;
+  }
   /** How the trains were last drawn off their rails (`tripAt`). */
   get trainLook(): TrainLook {
     return { bandM: this.bandShiftM, band: this.sampleBand, bandOn: this.bandOn, pitch: this.bandPitch, place: this.place };
   }
   /** Train culling and picking need the same conservative reach in ground metres. */
   get bandReach(): number {
-    const lines = this.net?.lines, place = this.place;
-    if (place) return placeReach(place.table, place.zoom) * this.bandShiftM;
+    const lines = this.net?.lines;
+    if (this.place) return this.placeReach * this.bandShiftM;
     if (!this.bandOn || !lines?.band) return 0;
     const [slot, m] = this.trafficBands ? [this.trafficReach, BAND_M_RANGE] : bandBounds(lines.band, lines.bends); // view: ridersRibbon
     return slot * this.bandShiftM + m * this.bandOn;
@@ -740,7 +745,7 @@ export class NetworkRenderer {
       if (bad) console.error(`T-4460 check: the train guard's state patched by changed lines differs from a whole one (${bad})`); // i18n-ignore: diagnostics, not shown to players
     }
     this.marks.setNetwork(n.marks);
-    this.oneWay.setNetwork(n.oneWay, n.lines.band);
+    this.oneWay.setNetwork(n.oneWay, n.lines);
     this.oneWayTrack.setNetwork(n.oneWayTrack);
     this.chevronsAhead = false;
     this.lots.setNetwork(n.lots);
@@ -756,7 +761,7 @@ export class NetworkRenderer {
     this.track = strokes(this, n.track, [], patch && oldTrack ? { old: oldTrack, runs: patch.track } : null, { room: true });
     const lineRuns = patch && was?.lines.bendGeneration === n.lines.bendGeneration ? patch.lines : undefined;
     this.lines = strokes(this, n.lines, [], lineRuns && oldLines ? { old: oldLines, runs: lineRuns } : null, { full: full.out, fullKept: full.kept, room: true });
-    strokeBends(this, this.lines, n.lines.bends, n.lines.places);
+    strokeBends(this, this.lines, n.lines);
     // a set keeps its simplified copies and culling boxes while none of its segments changed, and the culling boxes
     // of the chunks before its first change
     const linesSame = this.lines === oldLines && !!lineRuns && unchangedRuns(lineRuns, this.lines.count, patch!.oldLines);
@@ -1107,8 +1112,7 @@ export class NetworkRenderer {
       const p = aheadParts(n, m);
       if (p.lines) {
         this.aheadVao = strokes(this, p.lines, this.aheadRes);
-        if (p.lines.bends === n.lines.bends) this.aheadVao.bendTex = this.lines?.bendTex;
-        else strokeBends(this, this.aheadVao, p.lines.bends);
+        strokeBends(this, this.aheadVao, p.lines);
       }
       if (p.track) this.aheadTrackVao = strokes(this, p.track, this.aheadRes);
       // lines drawn ahead: their own strokes not drawn; edges hidden or drawn with a new look: neither track nor lines on them
