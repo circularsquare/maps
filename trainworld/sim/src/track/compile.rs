@@ -864,6 +864,27 @@ impl Network {
         self.stretch(m, s0, start_ix, mw == 0, key, view)
     }
 
+    /// What single `e` links by its nodes' pairs: 2+ tracks to single track (a tail merge, true), 2+ tracks to 2+ (a
+    /// crossover, false), or neither. A blueprint node counts the tracks it was laid across, since a batch can widen its
+    /// host before the node knows the new ones.
+    pub(in crate::track) fn merges_tail(&self, e: u32) -> Option<bool> {
+        let wide = |w: usize| {
+            let (n, id) = (self.end_node(e, w as u32), self.edge_recs[e as usize].recs()[0].end[w]);
+            let paired = |x: u32| x != 0 && self.conns_at(n).contains(&(id.min(x), id.max(x)));
+            if let Some((_, _, b)) = self.blueprint_host(n).filter(|h| h.2.ids().any(paired)) {
+                return Some(b.ends.len() >= 2);
+            }
+            self.node_ports[n as usize].ends().iter().find_map(|&c| {
+                let recs = self.edge_recs[(c >> 1) as usize].recs();
+                recs.iter().any(|r| paired(r.end[(c & 1) as usize])).then_some(recs.len() >= 2)
+            })
+        };
+        match [wide(0)?, wide(1)?] {
+            [false, false] => None,
+            [a, b] => Some(a != b),
+        }
+    }
+
     /// Host pieces and end offsets of a crossover or tail-merge single (`Network::host_run`).
     pub(crate) fn host_run(&self, e: u32) -> Option<HostRun> {
         if !self.edge_ok(e) {
@@ -877,22 +898,13 @@ impl Network {
         if n_a == n_b || !self.node_ok(n_a) || !self.node_ok(n_b) {
             return None;
         }
+        let tail = self.merges_tail(e)?;
         let mut offs = [0.0; 2];
-        let mut counts = [0u8; 2];
         for w in 0..2u32 {
             let &(o, slot) = self.linked_ends(e << 1 | w, 0).first()?;
-            let oe = o >> 1;
-            counts[w as usize] = self.edge_recs[oe as usize].n();
-            let left = self.edge_recs[oe as usize].slot_off_m(slot);
+            let left = self.edge_recs[(o >> 1) as usize].slot_off_m(slot);
             offs[w as usize] = if (o & 1 == 1) == (w == 0) { left } else { -left };
         }
-        let tail = if counts[0] >= 2 && counts[1] >= 2 {
-            false
-        } else if (counts[0] >= 2 && counts[1] == 1) || (counts[0] == 1 && counts[1] >= 2) {
-            true
-        } else {
-            return None;
-        };
         if (offs[1] - offs[0]).abs() <= 0.5 {
             return None;
         }

@@ -6,7 +6,7 @@ use super::crossovers::{invert_map, NodeEnd};
 use super::draw::{
     back_on_bare, bare_end, branch_end, carry_on, end_pick, end_widen, end_width,
     leave_away, leaving, link_pick, moved_left, narrow_moves, narrow_open_ends, on_ramp_end, on_track, pick_window, resolve_plain_ends,
-    route_min_radius, set_end_id, set_end_join, split_room, stroke_lean, stroke_view, SingleTarget,
+    route_min_radius, set_end_id, set_end_join, split_room, stroke_lean, stroke_view, Cut, SingleTarget,
     PLAT_TURNOUT_CLEAR, STRAIGHT_ON_M,
 };
 use super::*;
@@ -734,20 +734,25 @@ impl TrackApi {
                     let mut target: Option<TailTarget> = None;
                     for _ in 0..MAX_TAIL_HOPS {
                         let len = net.edge_len[cur_e as usize];
-                        match resolved_ends[tail_k] {
-                            End::Edge { e: e_end, x, y } if cur_e == e_end => {
-                                let s_end = net.project(e_end, x, y).0.clamp(0.0, len);
-                                if s_end < SPLIT_ROOM || s_end > len - SPLIT_ROOM {
-                                    return Some(Err(Issue::SplitPoint { edge: e_end }));
-                                }
-                                if geom::on_ramp(net.edge_vert(e_end), s_end - 1.0, s_end + 1.0) {
-                                    return Some(Err(Issue::SplitRamp { edge: e_end }));
-                                }
-                                let (s0, s1) = if cur_fwd { (0.0, s_end) } else { (s_end, len) };
-                                segs.push(TailSeg { edge: cur_e, fwd: cur_fwd, s0, s1 });
-                                target = Some(TailTarget::Split { edge: e_end, s: s_end });
-                                break;
+                        // A blueprint node on the tail is a cut there too (`cut_at` reuses it).
+                        let cut_s = match resolved_ends[tail_k] {
+                            End::Edge { e, x, y } if cur_e == e => Some(net.project(e, x, y).0.clamp(0.0, len)),
+                            End::Node(n) => net.host_at(n, cur_e).map(|b| b.chainage()),
+                            _ => None,
+                        };
+                        if let Some(s) = cut_s {
+                            if s < SPLIT_ROOM || s > len - SPLIT_ROOM {
+                                return Some(Err(Issue::SplitPoint { edge: cur_e }));
                             }
+                            if geom::on_ramp(net.edge_vert(cur_e), s - 1.0, s + 1.0) {
+                                return Some(Err(Issue::SplitRamp { edge: cur_e }));
+                            }
+                            let (s0, s1) = if cur_fwd { (0.0, s) } else { (s, len) };
+                            segs.push(TailSeg { edge: cur_e, fwd: cur_fwd, s0, s1 });
+                            target = Some(TailTarget::Split { edge: cur_e, s });
+                            break;
+                        }
+                        match resolved_ends[tail_k] {
                             End::Node(n_end) if net.end_node(cur_e, cur_fwd as u32) == n_end => {
                                 if !net.node_ok(n_end) || net.platform_len(n_end) > 0 {
                                     break;
@@ -834,50 +839,85 @@ impl TrackApi {
                 }
             }
         }
-        let plan = found?;
+        let mut plan = found?;
         let net = &self.w.net;
         let d = (plan.off_dst - plan.off_src).abs();
         let total_len: f64 = plan.segs.iter().map(|s| s.s1 - s.s0).sum();
-        let r_min = plan
-            .segs
-            .iter()
-            .map(|s| net.edge_kind[s.edge as usize].spec().min_radius)
-            .fold(self.route_kind_of(1).spec().min_radius, f64::max);
+        let kind_of = |s: &TailSeg| net.edge_kind[s.edge as usize];
+        let r_min = plan.segs.iter().map(|s| kind_of(s).spec().min_radius).fold(self.route_kind_of(1).spec().min_radius, f64::max);
         let least = crate::track::throat::min_radius_s_len(d, r_min);
         if total_len < least - 1e-6 {
             return Some(Err(Issue::NoRoomForCrossover { edge: plan.segs[0].edge }));
         }
 
-        // Allocate split (if mid-piece) and new single edge.
-        let mut nodes: Vec<u32> = vec![];
-        let mut edges: Vec<u32> = vec![];
-        let mut splits: Vec<Op> = vec![];
-        let last_seg = *plan.segs.last().unwrap();
+        // The single runs along the tail up to where the cut snaps.
+        let cut = match plan.target {
+            TailTarget::Split { edge, s } => match net.split_plan_at(edge, s) {
+                Ok((nd, _, _, at)) => {
+                    let last = plan.segs.last_mut().unwrap();
+                    *(if last.fwd { &mut last.s1 } else { &mut last.s0 }) = at;
+                    Some((nd, at))
+                }
+                Err(i) => return Some(Err(i)),
+            },
+            TailTarget::Node { .. } => None,
+        };
+        let parts: Result<Vec<_>, Issue> = plan.segs.iter().map(|g| {
+            let mut v = net.stretch_plan(g.edge, g.s0, g.s1)?;
+            let mut r = net.fit(&v).radius;
+            if g.fwd == (plan.bundle_k == 1) {
+                v.reverse();
+                r.reverse();
+            }
+            Ok((v, r))
+        }).collect();
+        let mut parts = match parts {
+            Ok(p) => p,
+            Err(i) => return Some(Err(i)),
+        };
+        if plan.bundle_k == 1 {
+            parts.reverse();
+        }
+        let single_verts = concat_part_pis(net, parts);
+        let single_fit = net.fit(&single_verts);
+        let first_kind = kind_of(&plan.segs[0]);
+        let single_kind = if plan.segs.iter().all(|s| kind_of(s) == first_kind) { first_kind } else { self.route_kind_of(1) };
+        let ramp = net.edge_ramp[plan.segs[0].edge as usize];
+
+        // Cut a mid-piece merge through `cut_at`. `halves`: a real split's ends at the merge, bundle side first.
+        let (mut nodes, mut edges, mut cuts, mut remaps) = (vec![], vec![], vec![], vec![]);
+        let mut bp_host: Option<EdgeData> = None;
+        let mut next_id = self.w.net.next_end;
         let (n_merge, tail_top, tail_after) = match plan.target {
             TailTarget::Split { edge, s } => {
-                let n_new = self.w.net.alloc_node();
-                let e_new = self.w.net.alloc_edge();
-                nodes.push(n_new);
-                edges.push(e_new);
-                splits.push(Op::Split { edge, s, node: n_new, new_edge: e_new });
-                if last_seg.fwd {
-                    (n_new, (edge, 1usize), (e_new, 0usize))
-                } else {
-                    (n_new, (e_new, 0usize), (edge, 1usize))
+                let (nd, at) = cut.clone().unwrap();
+                let out = usize::from(plan.segs.last().unwrap().fwd);
+                match self.cut_at(edge, s, nd, at, None, &mut next_id, &mut nodes, &mut edges) {
+                    Err(i) => return Some(Err(i)),
+                    Ok(Cut::Reuse(node)) => (node, None, (edge, 1 - out)),
+                    Ok(Cut::Plan { node, host, remap, ops }) => {
+                        cuts.extend(ops);
+                        remaps.push(remap);
+                        bp_host = Some(host);
+                        (node, None, (edge, 1 - out))
+                    }
+                    Ok(Cut::Split { node, new_edge, op }) => {
+                        cuts.push(op);
+                        let halves = [(edge, 1), (new_edge, 0)];
+                        (node, Some(halves[1 - out]), halves[out])
+                    }
                 }
             }
-            TailTarget::Node { node, after_edge, after_w } => {
-                (node, (last_seg.edge, if last_seg.fwd { 1 } else { 0 }), (after_edge, after_w))
-            }
+            TailTarget::Node { node, after_edge, after_w } => (node, None, (after_edge, after_w)),
         };
         let single = self.w.net.alloc_edge();
         edges.push(single);
 
-        // Sketch split (if any) to read post-split geometry, edges, and node connections.
-        let inv = if splits.is_empty() {
+        // A real split's halves are read off a sketch of it; a blueprint node leaves the tail to read as it is.
+        let inv = if tail_top.is_none() {
             None
         } else {
-            match self.w.sketch(Op::Batch(splits.clone()), false) {
+            match self.w.sketch(Op::Batch(cuts.clone()), false) {
                 Ok(inv) => Some(inv),
                 Err(_) => {
                     self.release(&nodes, &edges);
@@ -885,83 +925,38 @@ impl TrackApi {
                 }
             }
         };
-        let mut host_chain: Vec<(u32, bool)> = plan.segs.iter().map(|s| (s.edge, s.fwd)).collect();
-        host_chain.last_mut().unwrap().0 = tail_top.0;
-
-        let mut next_id = self.w.net.next_end;
+        next_id = next_id.max(self.w.net.next_end);
         let single_id = next_id;
         next_id += 2;
         let read = {
             let net = &self.w.net;
-            let mut emap: std::collections::BTreeMap<u32, (EdgeData, bool)> = std::collections::BTreeMap::new();
-            let mut need: Vec<u32> = vec![plan.e_host, tail_top.0, tail_after.0];
-            need.extend(host_chain.iter().map(|&(e, _)| e));
+            let bp_after = bp_host.as_ref().and_then(|h| h.tracks.blueprint_nodes().iter().find(|b| b.node == n_merge))
+                .or_else(|| net.host_at(n_merge, tail_after.0))
+                .map(|b| b.end_id(net.edge_recs[tail_after.0 as usize].recs()[0].key, tail_after.1));
             let cv_bundle = net.convert_node(plan.n_bundle, &mut next_id);
-            let cv_merge = if matches!(plan.target, TailTarget::Node { .. }) {
-                net.convert_node(n_merge, &mut next_id)
-            } else {
-                None
-            };
-            if let Some(cv) = &cv_bundle {
-                need.extend(cv.edges.iter().map(|&(e, _)| e));
-            }
-            if let Some(cv) = &cv_merge {
-                need.extend(cv.edges.iter().map(|&(e, _)| e));
-            }
-            need.sort_unstable();
-            need.dedup();
-            let mut ok = true;
-            for q in need {
-                match net.edge_data(q) {
-                    Some(d) => {
-                        emap.insert(q, (d, false));
-                    }
-                    None => ok = false,
+            let old_node = nodes.is_empty();
+            let cv_merge = if old_node { net.convert_node(n_merge, &mut next_id) } else { None };
+            let mut need = vec![plan.e_host];
+            need.extend(tail_top.map(|t| t.0));
+            need.extend(bp_after.is_none().then_some(tail_after.0));
+            need.extend([&cv_bundle, &cv_merge].into_iter().flatten().flat_map(|cv| cv.edges.iter().map(|e| e.0)));
+            let emap: Option<std::collections::BTreeMap<u32, (EdgeData, bool)>> = need.into_iter().map(|q| {
+                let cut_host = bp_host.as_ref().filter(|_| q == tail_after.0).cloned();
+                Some((q, (cut_host.or_else(|| net.edge_data(q))?, false)))
+            }).collect();
+            let conns_of = |n: u32, cv: &Option<crate::track::net::conns::Conversion>| cv.as_ref().map_or_else(|| net.conns_at(n).to_vec(), |cv| cv.conns.clone());
+            match (emap, net.node_data(plan.n_bundle), net.node_data(n_merge).or(cut.map(|c| c.0))) {
+                (Some(emap), Some(mb), Some(mm)) => {
+                    let conns_merge = if old_node { conns_of(n_merge, &cv_merge) } else { vec![] };
+                    Some((emap, bp_after, conns_of(plan.n_bundle, &cv_bundle), conns_merge, cv_bundle, cv_merge, mb, mm))
                 }
-            }
-            if let (true, Some(mb), Some(mm)) = (ok, net.node_data(plan.n_bundle), net.node_data(n_merge)) {
-                let mut parts: Vec<(Vec<Pi>, Vec<f64>)> = host_chain
-                    .iter()
-                    .map(|&(e, fwd)| {
-                        let mut v = vertices_of(net, &emap[&e].0, &[]);
-                        let mut r = net.fit(&v).radius;
-                        if !fwd {
-                            v.reverse();
-                            r.reverse();
-                        }
-                        (v, r)
-                    })
-                    .collect();
-                if plan.bundle_k == 1 {
-                    parts.reverse();
-                    for (v, r) in &mut parts {
-                        v.reverse();
-                        r.reverse();
-                    }
-                }
-                let single_verts = concat_part_pis(net, parts);
-                let single_fit = net.fit(&single_verts);
-                let first_d = &emap[&host_chain[0].0].0;
-                let single_kind = if host_chain.iter().all(|&(e, _)| emap[&e].0.kind == first_d.kind) {
-                    first_d.kind
-                } else {
-                    self.route_kind_of(1)
-                };
-                let ramp = first_d.ramp;
-                let conns_bundle = cv_bundle.as_ref().map_or_else(|| net.conns_at(plan.n_bundle).to_vec(), |cv| cv.conns.clone());
-                let conns_merge = cv_merge.as_ref().map_or_else(
-                    || if matches!(plan.target, TailTarget::Node { .. }) { net.conns_at(n_merge).to_vec() } else { vec![] },
-                    |cv| cv.conns.clone(),
-                );
-                Some((emap, cv_bundle, cv_merge, mb, mm, conns_bundle, conns_merge, single_verts, single_fit, single_kind, ramp))
-            } else {
-                None
+                _ => None,
             }
         };
         if let Some(inv) = inv {
             self.w.unsketch(inv);
         }
-        let Some((mut emap, cv_bundle, cv_merge, mb, mm, mut conns_bundle, mut conns_merge, single_verts, single_fit, single_kind, ramp)) = read else {
+        let Some((mut emap, bp_after, mut conns_bundle, mut conns_merge, cv_bundle, cv_merge, mb, mm)) = read else {
             self.release(&nodes, &edges);
             return Some(Err(Issue::SplitPoint { edge: plan.segs[0].edge }));
         };
@@ -1002,9 +997,9 @@ impl TrackApi {
         }
         conns_bundle.push((id_bundle.min(host_id), id_bundle.max(host_id)));
 
-        let after_id = ensure_id(&mut emap, &mut next_id, tail_after.0, 0, tail_after.1);
-        if matches!(plan.target, TailTarget::Split { .. }) {
-            let top_id = ensure_id(&mut emap, &mut next_id, tail_top.0, 0, tail_top.1);
+        let after_id = bp_after.unwrap_or_else(|| ensure_id(&mut emap, &mut next_id, tail_after.0, 0, tail_after.1));
+        if let Some(top) = tail_top {
+            let top_id = ensure_id(&mut emap, &mut next_id, top.0, 0, top.1);
             conns_merge.push((top_id.min(after_id), top_id.max(after_id)));
         }
         conns_merge.push((id_merge.min(after_id), id_merge.max(after_id)));
@@ -1018,7 +1013,7 @@ impl TrackApi {
         let data = super::crossovers::crossover_single_data(n_a, n_b, pis_out, single_id, off_a, off_b, 0, false, single_kind, ramp);
         let verts = self.crossover_s_along(&single_fit.pieces, single_fit.len, [ma.level, mb_end.level], [off_a, off_b]);
 
-        let mut ops = splits;
+        let mut ops = super::draw::order_cut_ops(&self.w.net, cuts, &remaps);
         for (id, (d, dirty)) in emap {
             if dirty {
                 ops.push(Op::Edge { id, data: Some(d) });

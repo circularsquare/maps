@@ -759,7 +759,9 @@ impl Network {
             a.b = bp.node;
             b.a = bp.node;
             // Raw state only (the 2nd Op::Split in a batch runs before derive): check the crossover mark directly.
-            let linked = self.node_ports[bp.node as usize].ends().iter().any(|&c| self.edge_recs[(c >> 1) as usize].is_crossover());
+            // A tail merge carries the mark too, but its tail keeps automatic joins, as when drawn on a blueprint.
+            let linked = self.node_ports[bp.node as usize].ends().iter()
+                .any(|&c| self.edge_recs[(c >> 1) as usize].is_crossover() && self.merges_tail(c >> 1) != Some(true));
             // An edit can widen the host in the same batch that materialises this junction.
             let mut next = self.next_end;
             for (left, right) in a.tracks.recs_mut().iter_mut().zip(b.tracks.recs_mut()) {

@@ -1851,3 +1851,139 @@ fn t7227_undo_auto_x_keeps_other_blueprint_node() {
     assert_eq!(a.save(), save_after_line, "redo must restore the exact line + X save");
     t7227_branch_construct_keeps_auto_joins();
 }
+
+#[test]
+fn t7228_merge_and_flyover_on_a_running_line_owe_nothing() {
+    use crate::track::net::{path_dir, path_key};
+    use crate::track::wasm::test_util::{api_rich, scenes};
+
+    // Two-way track, `width` side by side to 2000 and single from there to 8000, and a line over it all.
+    let setup = |width: u8| {
+        let scenes::Chain { mut a, nodes, stations, .. } = scenes::chain_with_tracks(api_rich(), [width, 1, 1, 1], None);
+        a.set_route_join(&[]);
+        let wide = scenes::piece_near(&a, 1000.0, 0.0);
+        for slot in 0..width {
+            assert_eq!(a.set_tracks_way(&[wide], &[slot], &[3]), 0, "{}", a.issues());
+        }
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+        (a, nodes[1], l)
+    };
+    let build = |a: &mut TrackApi| {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.settle_owed();
+        a.take_settled_running();
+    };
+    // A single from track `slot` of the wide piece at `joint` to `to` on the tail.
+    let merge = |a: &mut TrackApi, joint: u32, slot: usize, to: [f64; 5]| {
+        let (wide, tail) = (scenes::piece_near(a, 1900.0, 0.0), scenes::piece_near(a, 2400.0, 0.0));
+        let len = a.w.net.edge_len[wide as usize];
+        let route = ends(at_node(a, joint), to);
+        let pick = [wide as f64, slot as f64, len, tail as f64, 0.0, 400.0];
+        a.set_route_pick(&pick);
+        let hover = a.preview_route(&route, &[], 1, false);
+        assert_eq!(hover[0], 1.0, "{}", a.issues());
+        let before = a.blueprint_cost();
+        a.set_route_pick(&pick);
+        assert_eq!(a.add_route(&route, &[], 1, false), 0, "{}", a.issues());
+        assert!((a.blueprint_cost() - before - hover[1]).abs() < 1e-6, "hover price is the click's (R36)");
+        let single = a.route_pieces[0];
+        assert!(a.w.net.host_run(single).is_some_and(|r| r.tail), "read as a merge");
+        single
+    };
+    let on_tail = |a: &TrackApi| [2.0, scenes::piece_near(a, 2400.0, 0.0) as f64, 2400.0, 0.0, 0.0];
+    let free_slot = |a: &TrackApi, joint: u32| {
+        let net = &a.w.net;
+        let end = |x: f64| {
+            let e = scenes::piece_near(a, x, 0.0);
+            e << 1 | u32::from(net.edge_b[e as usize] == joint)
+        };
+        1 - net.linked_slot(end(2400.0), 0, end(1900.0)).expect("the tail carries on one track")
+    };
+
+    // 1. A merge onto the running line's single track, against one drawn while all of it was a blueprint.
+    let ((mut a, joint, l), (mut twin, joint_t, l_t)) = (setup(2), setup(2));
+    assert_eq!((joint, l), (joint_t, l_t));
+    build(&mut a);
+    let slot = free_slot(&a, joint);
+    assert_eq!(slot, free_slot(&twin, joint));
+    let tail = scenes::piece_near(&a, 2400.0, 0.0);
+    let to = on_tail(&a);
+    let single = merge(&mut a, joint, slot, to);
+    assert!(!a.owes_trains(), "a merge onto a running line's track owes no train work");
+    assert_eq!(a.w.net.edge_recs[tail as usize].blueprint_nodes().len(), 1, "the tail stays whole");
+    let to = on_tail(&twin);
+    let single_t = merge(&mut twin, joint, slot, to);
+    for api in [&mut a, &mut twin] {
+        build(api);
+        assert!(api.w.svc.lines[l as usize].running);
+    }
+    assert!((a.cash() - twin.cash()).abs() < 1e-6, "{} vs {}", a.cash(), twin.cash());
+    let rail = |api: &TrackApi, e: u32| {
+        let r = api.w.net.rail(e, api.w.net.edge_recs[e as usize].recs()[0].key);
+        [0.0, 0.25, 0.5, 0.75, 1.0].map(|u| r.point(u * api.w.net.edge_len[e as usize]).map(|v| (v * 1000.0).round() as i64))
+    };
+    assert_eq!(rail(&a, single), rail(&twin, single_t));
+    let routes = |api: &TrackApi| {
+        let net = &api.w.net;
+        let path = net.line_path(l);
+        [path.to_vec(), net.return_path(net.line_stops(l), path, net.back_path(l).as_deref())].map(|v| {
+            v.into_iter().map(|p| {
+                let (x, y) = net.path_nodes(p);
+                let pos = |n: u32| (net.node_x[n as usize], net.node_y[n as usize]);
+                (pos(x), pos(y), path_key(p), path_dir(p), net.entry_time(p))
+            }).collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(routes(&a), routes(&twin));
+    assert_eq!(a.line_summary(l), twin.line_summary(l));
+    for (run, other) in a.w.svc.lines[l as usize].runs.iter().zip(&twin.w.svc.lines[l as usize].runs) {
+        assert_eq!((&run.node_s, &run.stop_s, &run.turn), (&other.node_s, &other.stop_s, &other.turn));
+    }
+    // A branch drawn on from the merge once it is built joins the tail behind it, the same in both.
+    let [met, met_twin] = [(&mut a, single), (&mut twin, single_t)].map(|(api, single)| {
+        let net = &api.w.net;
+        let at = if net.edge_a[single as usize] == joint { net.edge_b[single as usize] } else { net.edge_a[single as usize] };
+        assert_eq!(api.add_route(&ends(at_node(api, at), free(3600.0, -700.0)), &[], 1, false), 0, "{}", api.issues());
+        let (net, branch) = (&api.w.net, api.route_pieces[0]);
+        let w = u32::from(net.edge_b[branch as usize] == at);
+        let mut met: Vec<_> = net.linked_ends(branch << 1 | w, 0).into_iter().map(|(c, slot)| {
+            let far = net.end_node(c >> 1, 1 - (c & 1)) as usize;
+            (c >> 1 == single, net.node_x[far].round() as i64, slot, net.end_join(c))
+        }).collect();
+        met.sort_by_key(|m| (m.0, m.1, m.2));
+        met
+    });
+    assert!(met.iter().any(|m| !m.0), "the branch joins the tail: {met:?}");
+    assert_eq!(met, met_twin);
+
+    // 2. A second merge clicked on the first one's blueprint node shares it; deleting both gives back the host.
+    let (mut b, joint, _) = setup(3);
+    build(&mut b);
+    let tail = scenes::piece_near(&b, 2400.0, 0.0);
+    let to = on_tail(&b);
+    let first = merge(&mut b, joint, 0, to);
+    let node = b.w.net.edge_recs[tail as usize].blueprint_nodes()[0].node;
+    let to = at_node(&b, node);
+    let second = merge(&mut b, joint, 2, to);
+    assert!(!b.owes_trains());
+    assert_eq!(b.w.net.edge_recs[tail as usize].blueprint_nodes().len(), 1, "one node for both merges");
+    let save = b.save();
+    for e in [second, first] {
+        assert_eq!(b.delete_edge(e), 0, "{}", b.issues());
+    }
+    assert!(!b.owes_trains());
+    assert!(b.w.net.edge_recs[tail as usize].blueprint_nodes().is_empty());
+    assert_eq!((b.undo(), b.undo()), (0, 0), "{}", b.issues());
+    assert_eq!(b.save(), save, "undo puts both merges back");
+    build(&mut b);
+
+    // 3. A flyover drawn off a running double.
+    let (mut f, _) = line_and_blueprint();
+    let e = edge_under(&f, 1000.0, 0.0);
+    f.set_route_ramp(true);
+    assert_eq!(f.add_route(&ends([2.0, e as f64, 1000.0, 0.0, 0.0], free(3500.0, -1500.0)), &[], 2, true), 0, "{}", f.issues());
+    assert_eq!(f.route_flyovers_flat(), 0, "laid as a flyover");
+    assert!(!f.owes_trains(), "a flyover off a running line's track owes no train work");
+    assert!(!f.w.net.edge_recs[e as usize].blueprint_nodes().is_empty(), "the double stays whole");
+}
