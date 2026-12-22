@@ -61,6 +61,11 @@ changelog (T-3424):
    or stale in any language (docs/localization.md "Translating"); otherwise new interface text ships in English
    (T-4354 found 117 keys a language).
 5. deploy.py. Its rclone can saturate her Wi-Fi upload and slow her game.
+6. **When a beta series goes live** (0.5.1 for the 0.5 beta, T-7482), once `--verify` passes: check on the website that a
+   save made in the beta is in the main game's list, then `tools/deploy.py --retire-beta` (the beta's page goes to the main
+   game, its assets stay for open tabs) and push the website, on her word as any push. `trackBuild.ts` must name the
+   released series in `MERGED_BETA` and the next one in `BETA_CHANNEL`; deploy.py refuses a beta from code that names
+   another series, so a hotfix to the old beta is cut from its own release code.
 
 ## Wiki pages for the website (T-3447)
 
