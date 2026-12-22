@@ -51,6 +51,15 @@ export function isPairCrossover(lr: LineRails, row: DrawnLineRow): boolean {
   return !!pair && (pair.flags & LINE_PAIR) !== 0 && row.piece !== pair.piece;
 }
 
+/** Whether `row`'s points run opposite to those of a stroke row on another piece beside it. */
+export function runsAgainstStroke(row: DrawnLineRow, stroke: DrawnLineRow): boolean {
+  const a = row.pts, b = stroke.pts;
+  if (a.length < 6 || b.length < 6) return false;
+  const an = a.length - 3, bn = b.length - 3;
+  return Math.hypot(a[0] - b[0], a[1] - b[1]) + Math.hypot(a[an] - b[bn], a[an + 1] - b[bn + 1])
+    > Math.hypot(a[an] - b[0], a[an + 1] - b[1]) + Math.hypot(a[0] - b[bn], a[1] - b[bn + 1]);
+}
+
 /** Per `LINE_PAIR` stroke of `lr`, its member rows on another piece (crossovers folded into the pair),
  * one per piece (running over `LINE_FADED`), with whether the row's points run opposite to the pair's. */
 export function pairCrossovers(lr: LineRails): Map<DrawnLineRow, PairCrossover[]> {
@@ -63,15 +72,7 @@ export function pairCrossovers(lr: LineRails): Map<DrawnLineRow, PairCrossover[]
     if (!seen) byPair.set(pair, (seen = new Map()));
     const prev = seen.get(row.piece);
     if (prev && (!(prev.row.flags & LINE_FADED) || (row.flags & LINE_FADED))) continue;
-    let flip = false;
-    if (row.pts.length >= 6 && pair.pts.length >= 6) {
-      const pn = pair.pts.length - 3, rn = row.pts.length - 3;
-      const ax = pair.pts[0], ay = pair.pts[1], bx = pair.pts[pn], by = pair.pts[pn + 1];
-      const r0x = row.pts[0], r0y = row.pts[1], r1x = row.pts[rn], r1y = row.pts[rn + 1];
-      flip = Math.hypot(r0x - ax, r0y - ay) + Math.hypot(r1x - bx, r1y - by)
-        > Math.hypot(r1x - ax, r1y - ay) + Math.hypot(r0x - bx, r0y - by);
-    }
-    const entry: PairCrossover = { row, flip };
+    const entry: PairCrossover = { row, flip: runsAgainstStroke(row, pair) };
     if (prev) {
       const list = out.get(pair)!;
       list[list.indexOf(prev)] = entry;

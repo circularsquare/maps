@@ -268,7 +268,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
       }
       t = stepSince("layers.widths", t);
       const outCache = { cache: null as TrafficBandsCache | null };
-      bands = trafficBands(L, lineWidth, net.samples, net.sampleStroke, strokeSpans(net), net.corridor, net.anchor, {
+      bands = trafficBands(L, lineWidth, net, strokeSpans(net), net.corridor, {
         was: wt.bandsCache,
         runs: sameNet ? null : net.patch!.lines,
         lanesMoved: sameNet ? null : new Set(net.patch!.lanes),
@@ -285,7 +285,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
         const wWhole = new Float32Array(nSeg).fill(TRAFFIC_WIDTH);
         fillTrafficRange(wWhole, L, stretchOf, nums, busiest, 0, nSeg);
         if (!sameBytes(lineWidth, wWhole)) console.error("T-4153 check: the Traffic view's patched lineWidth differs from a whole build");
-        const bWhole = trafficBands(L, wWhole, net.samples, net.sampleStroke, strokeSpans(net), net.corridor, net.anchor);
+        const bWhole = trafficBands(L, wWhole, net, strokeSpans(net), net.corridor);
         const bad = (!bands !== !bWhole) || (!!bands && !!bWhole && (!sameBytes(bands.seg, bWhole.seg) || !sameBytes(bands.sample, bWhole.sample) || !sameNumbers(bands.pick, bWhole.pick)));
         if (bad) console.error("T-4153 check: the Traffic view's patched bands differ from a whole build");
       });
@@ -296,7 +296,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
       fillTrafficRange(lineWidth, L, stretchOf, nums, busiest, 0, nSeg, lineSpans);
       t = stepSince("layers.widths", t);
       const outCache = { cache: null as TrafficBandsCache | null };
-      bands = trafficBands(L, lineWidth, net.samples, net.sampleStroke, strokeSpans(net), net.corridor, net.anchor, {
+      bands = trafficBands(L, lineWidth, net, strokeSpans(net), net.corridor, {
         was: null,
         runs: null,
         lanesMoved: null,

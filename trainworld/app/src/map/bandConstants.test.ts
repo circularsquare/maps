@@ -1,7 +1,7 @@
 import { placeRow, writePlace } from "./bandConstants";
 import { PLACE_SCALE, PLACE_STRIDE, placeAt } from "./linePlace";
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
-import { bandGapPx, BAND_SHARE, bandWidth, copyBands, lineShiftPx, ribbonMember, newBand, readRailOff, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd, writeRailOff } from "./bandConstants";
+import { bandGapPx, BAND_SHARE, bandWidth, copyBands, lineShiftPx, ribbonMember, newBand, readRailOff, sampleOnStroke, slotShift, strokeWalk, writeBandEnd, writeRailOff } from "./bandConstants";
 import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, curveRefs, joinBand, writeAcross, BAND_STRIDE, BEND_FLOATS, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
 import { runBreak, significance, simplified } from "./strokeLod";
 import { kAtY, pxPerUnitAt } from "./geo";
@@ -81,7 +81,7 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
   assert(Math.abs(readRailOff(merged, 0, 0)) < 1e-4 && Math.abs(readRailOff(merged, 0, 1) - 2) < 1e-3, "joinBand keeps outer rail_off");
   // Finding 2: sampleOnStroke on a stroke carrying only rail_off leaves train sample metres = 0.
   const sampOut = new Float32Array(2);
-  sampleOnStroke({ seg: Float32Array.of(0, 0, 100, 0), edge: Uint32Array.of(1), colour: Uint32Array.of(1), band: merged, count: 1 }, strokeWalk(), 0, Float32Array.of(50, 0), 0, 0, 1, null, sampOut, 0);
+  sampleOnStroke({ seg: Float32Array.of(0, 0, 100, 0), band: merged }, strokeWalk(), { first: 0, end: 1, from: 0, to: 1, rev: false }, 0.5, false, 50, 0, 50, sampOut, new Float32Array(2), 0);
   assert(sampOut[0] === 0 && sampOut[1] === 0, "sampleOnStroke must never copy rail_off into train samples");
 }
 
@@ -400,18 +400,6 @@ for (const W of [2, 4.3, 8.58, 14]) {
     }
   }
 }
-// T-6076: a train sample's band is its stroke's: a stroke drawn 3 m left of the centre line a to b (two segments, then
-// a stroke of another line), 0.4 line widths shifted with 5 m to its ribbon's middle; samples on the centre line take
-// both, the metres from the centre line, as they are going a to b and turned round going b to a
-const k0 = kAtY(0), sy = -3 * k0, band = bandOf(3, 0.4, 5);
-const L = { seg: Float32Array.of(0, sy, 100, sy, 100, sy, 200, sy, 200, sy, 300, sy), edge: Uint32Array.of(7, 7, 7), colour: Uint32Array.of(1, 1, 2), band, count: 3 };
-for (const back of [false, true]) {
-  const xs = [10, 60, 110, 160, 199], xy = Float32Array.from((back ? [...xs].reverse() : xs).flatMap((x) => [x, 0])), out = new Float32Array(xs.length * 2), w = strokeWalk();
-  for (let q = 0; q < xs.length; q++) sampleOnStroke(L, w, 0, xy, q, 0, xs.length, null, out, q * 2);
-  const sg = back ? -1 : 1;
-  for (let q = 0; q < xs.length; q++) assert(Math.abs(out[q * 2] - sg * 0.4) < 1e-3 && Math.abs(out[q * 2 + 1] - sg * 8) < 1e-2, `sample ${q} ${back ? "b to a" : "a to b"} on its stroke: ${out[q * 2]}, ${out[q * 2 + 1]} m`);
-  assert(w.lo === 0 && w.hi === 2, "the stroke ends where the next line's begins");
-}
 /** a band of `n` segments, `v` line widths shifted with `m` m to the ribbon's middle */
 function bandOf(n: number, v: number, m: number) {
   const b = newBand(n);
@@ -421,28 +409,58 @@ function bandOf(n: number, v: number, m: number) {
   }
   return b;
 }
+/** samples `at` (share of the piece, x, y) read off stroke `span` of `L`: shift, metres and segment each */
+function readStroke(L: Parameters<typeof sampleOnStroke>[0], span: Parameters<typeof sampleOnStroke>[2], back: boolean, at: number[][]) {
+  const out = new Float32Array(at.length * 2), curve = new Float32Array(at.length * 2), w = strokeWalk();
+  at.forEach(([share, x, y], q) => sampleOnStroke(L, w, span, share, back, x, y, 50, out, curve, q * 2));
+  return at.map((_, q) => ({ shift: out[q * 2], metres: out[q * 2 + 1], seg: Math.abs(curve[q * 2]) - 1 }));
+}
+const k0 = kAtY(0);
+// T-6076: a train sample's band is its stroke's: a stroke drawn 3 m left of the centre line a to b (two segments, then
+// a stroke of another line), 0.4 line widths shifted with 5 m to its ribbon's middle; samples on the centre line take
+// both, the metres from the centre line, as they are going a to b and turned round going b to a
+for (const back of [false, true]) {
+  const sy = -3 * k0, L = { seg: Float32Array.of(0, sy, 100, sy, 100, sy, 200, sy, 200, sy, 300, sy), band: bandOf(3, 0.4, 5) };
+  const xs = [10, 60, 110, 160, 199], sg = back ? -1 : 1;
+  readStroke(L, { first: 0, end: 2, from: 0, to: 1, rev: false }, back, (back ? xs.reverse() : xs).map((x) => [x / 200, x, 0])).forEach((r, q) =>
+    assert(Math.abs(r.shift - sg * 0.4) < 1e-3 && Math.abs(r.metres - sg * 8) < 1e-2, `sample ${q} ${back ? "b to a" : "a to b"} on its stroke: ${r.shift}, ${r.metres} m`));
+}
 // a tram loop: a stroke 3 m outside a 100 m circle round 270 degrees, a to b, and a return run coming onto it at b, which
 // the stroke's first segment points away from
 {
   const R = 100 * k0, N = 270, ang = (i: number) => (i / N) * 1.5 * Math.PI, seg: number[] = [];
   for (let i = 0; i < N; i++) seg.push((R + 3 * k0) * Math.cos(ang(i)), (R + 3 * k0) * Math.sin(ang(i)), (R + 3 * k0) * Math.cos(ang(i + 1)), (R + 3 * k0) * Math.sin(ang(i + 1)));
-  const loop = { seg: Float32Array.from(seg), edge: new Uint32Array(N).fill(3), band: bandOf(N, 0.4, 5), count: N };
   // (left of a to b, anticlockwise with y south, is outward)
-  const ts = [1.45, 1.2, 0.9, 0.6, 0.3, 0.05].map((f) => f * Math.PI), xy = Float32Array.from(ts.flatMap((t) => [R * Math.cos(t), R * Math.sin(t)]));
-  const out = new Float32Array(ts.length * 2), w = strokeWalk();
-  for (let q = 0; q < ts.length; q++) sampleOnStroke(loop, w, 0, xy, q, 0, ts.length, null, out, q * 2);
-  for (let q = 0; q < ts.length; q++) assert(Math.abs(out[q * 2] + 0.4) < 1e-3 && Math.abs(out[q * 2 + 1] + 8) < 0.05, `return sample ${q} round a loop on its stroke: ${out[q * 2]}, ${out[q * 2 + 1]} m`);
+  const ts = [1.45, 1.2, 0.9, 0.6, 0.3, 0.05];
+  readStroke({ seg: Float32Array.from(seg), band: bandOf(N, 0.4, 5) }, { first: 0, end: N, from: 0, to: 1, rev: false }, true, ts.map((f) => [f / 1.5, R * Math.cos(f * Math.PI), R * Math.sin(f * Math.PI)])).forEach((r, q) =>
+    assert(Math.abs(r.shift + 0.4) < 1e-3 && Math.abs(r.metres + 8) < 0.05, `return sample ${q} round a loop on its stroke: ${r.shift}, ${r.metres} m`));
 }
 // a line's forward row a to b and its return row b to a drawn on from it, one piece and stretch (a terminal): two strokes,
 // and a return sample reads its own
 {
   const seg = Float32Array.of(0, 0, 100, 0, 100, 0, 200, 0, 200, 0, 100, 0, 100, 0, 0, 0), band = bandOf(4, 0.4, 0);
   copyBands(band, 2, bandOf(2, 1.2, 0), 0, 2);
-  const L2 = { seg, edge: new Uint32Array(4).fill(5), stretch: new Float32Array(4), band, count: 4 };
-  const [lo, hi] = strokeRange(L2, 2);
-  assert(lo === 2 && hi === 4, `the return row is a stroke of its own: [${lo}, ${hi})`);
-  const xy = Float32Array.of(190, 0, 150, 0, 60, 0), out = new Float32Array(6), w = strokeWalk();
-  for (let q = 0; q < 3; q++) sampleOnStroke(L2, w, 2, xy, q, 0, 3, null, out, q * 2);
-  for (let q = 0; q < 3; q++) assert(Math.abs(out[q * 2] - 1.2) < 1e-3, `return sample ${q} on the return row's stroke: ${out[q * 2]}`);
+  readStroke({ seg, band }, { first: 2, end: 4, from: 0, to: 1, rev: true }, true, [190, 150, 60].map((x) => [x / 200, x, 0])).forEach((r, q) =>
+    assert(Math.abs(r.shift - 1.2) < 1e-3, `return sample ${q} on the return row's stroke: ${r.shift}`));
+}
+// T-7439: past the S at Woodside (New York save, piece 616), where the line turns 76, 64, 91 and 58 degrees within 30 m,
+// either way along it, on a stroke over part of its piece
+{
+  const pts = [[-500, 0]];
+  let deg = 0;
+  for (const [turn, len] of [[0, 500], [-76, 8], [-64, 8], [91, 8], [58, 500]]) {
+    const [x, y] = pts[pts.length - 1], dir = ((deg += turn) * Math.PI) / 180;
+    pts.push([x + len * Math.cos(dir), y + len * Math.sin(dir)]);
+  }
+  const at = [0];
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const n = pts.length - 1, len = at[n], seg = Float32Array.from(pts.slice(0, n).flatMap((p, i) => [...p, ...pts[i + 1]]).map((v) => v * k0));
+  const rows: number[][] = [];
+  for (let d = 5; d <= len; d += 50) {
+    const i = Math.min(n - 1, at.findIndex((v) => v > d) - 1), u = (d - at[i]) / (at[i + 1] - at[i]);
+    rows.push([0.25 + (0.5 * d) / len, (pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u) * k0, (pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u) * k0, i]);
+  }
+  for (const back of [false, true]) readStroke({ seg, band: bandOf(n, 0.4, 0) }, { first: 0, end: n, from: 0.25, to: 0.75, rev: false }, back, rows).forEach((r, q) =>
+    assert(r.seg === rows[q][3] && Math.abs(r.metres) < 0.01, `sample ${q} past a sharp S ${back ? "b to a" : "a to b"}: segment ${r.seg}, ${r.metres} m off`));
 }
 console.log(`ok: ${kinds.length} track kinds, ${cases} slots tile exactly; the ribbon's pull uncapped; ${checked} strokes, trains and picks alike; ${traffic} Traffic view bands fill their slots; trains read their stroke either way`);

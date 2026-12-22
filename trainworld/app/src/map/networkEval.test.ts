@@ -429,8 +429,8 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     const builder = new StrokeBuilder(true);
     builder.add(stroke.flatMap(([x, y]) => [x, y, 0]), 0, 0, 0, reverse, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, rows);
     const lines = builder.build(), samples = Float32Array.from(track.flat());
-    const sampleBand = new Float32Array(count * 2), sampleCurve = new Float32Array(count * 2), walk = strokeWalk();
-    for (let i = 0; i < count; i++) sampleOnStroke(lines, walk, 0, samples, i, 0, count, null, sampleBand, i * 2, undefined, sampleCurve);
+    const sampleBand = new Float32Array(count * 2), sampleCurve = new Float32Array(count * 2), walk = strokeWalk(), span = { first: 0, end: lines.count, from: 0, to: 1, rev: reverse };
+    for (let i = 0; i < count; i++) sampleOnStroke(lines, walk, span, i / (count - 1), false, track[i][0], track[i][1], STEP_M, sampleBand, sampleCurve, i * 2);
     const meta = new Float32Array(META_PER_LINE);
     for (const p of profiles) meta.set([0, 1, len, len], p * 4);
     const n = {
