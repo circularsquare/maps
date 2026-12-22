@@ -41,7 +41,7 @@ Updated: 2026-12-22 12:36
 **Paused:** T-6838, T-6275 (NYC packs).
 **Trees kept, no agent:** t7347, t7363, t6366 (hers), t5900 (the 0.4.7.4 backport, until 0.5.1), t6846 (world data's), t7336.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**T-7458** (thin wrappers, the next simplification; decisions in scratch/orchestrator/t6455-decisions.txt, Helium) starts once world data's t7456 lands: my mistaken launch under T-7456 holds its files until then. **T-7457** after T-7436 and T-7454.
+**t7458** (T-7458, thin wrappers, Helium) runs since 12:37; T-7456 is world data's. Her 12-22 idea of pausing cities: notes/T-5382-plan.md, ask a-2026-12-22-10. **T-7457** after T-7436 and T-7454.
 **Task ids:** next free after T-7458 (world data shares the range).
 
 ## From the questions tab
