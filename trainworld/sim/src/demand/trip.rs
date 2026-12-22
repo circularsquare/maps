@@ -20,7 +20,7 @@
 
 use super::api::DemandApi;
 use super::everyday::{EverydayApi, TripInputs};
-use super::intercity::market_trip::pick_routes;
+use super::intercity::market_trip::{pick_routes, unridden};
 use super::kernel::*;
 use super::network::PERIODS;
 use wasm_bindgen::prelude::*;
@@ -86,6 +86,8 @@ pub(crate) struct PairChoice {
     /// (access entry, egress entry, share of the trip's rail riders) over every station pair
     /// (`Subzones::acc_st` entries); none where the walks are too long.
     pub pairs: Vec<(usize, usize, f32)>,
+    /// The cheapest station pair offered (`cheapest`), whether or not anyone rides (T-5906).
+    pub best: Option<(usize, usize)>,
     /// T-2214: the two ends are on two land parts: no car and no walk, the rest no way serves.
     pub apart: bool,
 }
@@ -116,6 +118,27 @@ fn quickest_min(c: &ChoiceIn) -> f32 {
         }
     }
     best / c.p.walk_eq_m(1.0)
+}
+
+/// T-5906: the cheapest station pair as places among the two ends' entries, whose perceived ways to and from the
+/// stations are `wa` and `wb`, and its cost; of the pairs the walking rule keeps, or with `any` of all; None where no
+/// path joins any. Read from the costs themselves: the choice's weights run out in f32 past `Params::band`'s reach.
+fn cheapest(c: &ChoiceIn, wa: &[f32], wb: &[f32], any: bool) -> Option<(usize, usize, f32)> {
+    let ruled = !any && !c.apart && c.p.walk_rule_at(c.walk_on);
+    let mut best: Option<(usize, usize, f32)> = None;
+    for (i, &a) in c.start.st.iter().enumerate() {
+        for (j, &t) in c.end.st.iter().enumerate() {
+            let at = a as usize * c.sk.s + t as usize;
+            let cost = wa[i] + c.sk.r[at] + wb[j] + c.p.fare_min;
+            if a == t || !cost.is_finite() || (ruled && !walk_ok(c.start.walk[i], c.sk.walk[at], c.end.walk[j], c.walk_on)) {
+                continue;
+            }
+            if best.is_none_or(|b| cost < b.2) {
+                best = Some((i, j, cost));
+            }
+        }
+    }
+    best
 }
 
 /// What a commute and an outing differ in, for `choice`.
@@ -205,22 +228,31 @@ fn choice(api: &DemandApi, sz: &Subzones, p: &Params, sk: &Skims, u: usize, v: u
         fan_share: t.fan_share,
         fans_as_all: t.fans_as_all,
     };
-    let mut pc = PairChoice { pw: t.no_rail, d_m: t.d, drive_min, park, road: (car + park) * t.car_mul, why: WALKS_TOO_LONG, m_u, m_v, ride, rail: f32::INFINITY, util: f32::NEG_INFINITY, r: 0.0, quick: quickest_min(&c), walk_lost: 0.0, pairs: vec![], apart };
+    let mut pc = PairChoice { pw: t.no_rail, d_m: t.d, drive_min, park, road: (car + park) * t.car_mul, why: WALKS_TOO_LONG, m_u, m_v, ride, rail: f32::INFINITY, util: f32::NEG_INFINITY, r: 0.0, quick: quickest_min(&c), walk_lost: 0.0, pairs: vec![], best: None, apart };
     let b_u = if by_ride { sz.bound_min(p, u) } else { m_u };
     if b_u + m_v > p.pair_walk_max {
         return pc;
     }
     let mut buf = ChoiceBuf::default();
     let out = in_zone_choice(&c, &mut buf);
-    pc.why = if out.all < 1e-30 {
-        NO_ROUTE
-    } else if !out.kept {
-        WALK_FURTHER
-    } else {
+    let ways = (&sz.acc_w[ru.clone()], &sz.acc_w[rv.clone()]);
+    let best = cheapest(&c, ways.0, ways.1, false);
+    // T-5906: pairs too dear to weigh are offered all the same, and nobody takes them
+    let unweighed = out.all < 1e-30;
+    pc.why = if out.kept || (unweighed && best.is_some()) {
         RAIL_OFFERED
+    } else if unweighed && cheapest(&c, ways.0, ways.1, true).is_none() {
+        NO_ROUTE
+    } else {
+        WALK_FURTHER
     };
+    pc.best = best.map(|(a, b, _)| (ru.start + a, rv.start + b));
     // (where the rule keeps no pair, the cost shown is the walk tier's)
-    pc.rail = if out.kept { out.rail } else { out.rail_all };
+    pc.rail = match best {
+        Some((_, _, cost)) if unweighed => cost,
+        _ if out.kept => out.rail,
+        _ => out.rail_all,
+    };
     pc.util = p.mode_beta(c.road) * (c.road - pc.rail) + p.asc_rail;
     pc.r = out.pr;
     pc.walk_lost = out.pr * t.no_rail;
@@ -744,9 +776,14 @@ impl DemandApi {
             h[31] = 1.0;
             return h;
         }
-        // station pairs, biggest share first
-        let mut pairs: Vec<(usize, usize, f32)> = pc.pairs.iter().filter(|e| e.2 > 0.0).copied().collect();
+        // T-5906: whether anyone rides, on the two cells' own trip or among the trips the views count here
+        let rides = rail > 0.0 || gc.r > 0.0;
+        // station pairs, biggest share first; with nobody riding, or no pair the choice can weigh, the cheapest
+        let mut pairs: Vec<(usize, usize, f32)> = pc.pairs.iter().filter(|e| rides && e.2 > 0.0).copied().collect();
         pairs.sort_by(|x, y| y.2.partial_cmp(&x.2).unwrap());
+        if pairs.is_empty() {
+            pairs.extend(pc.best.map(|(ka, kt)| (ka, kt, 1.0)));
+        }
         let s = g.n_st;
         let mut rep = vec![-1f64; s];
         for (r, &stn) in g.rn_station.iter().enumerate().rev() {
@@ -788,6 +825,9 @@ impl DemandApi {
             let (ka, kt, _) = pairs[pi];
             routes(g, &sk, p, sz.acc_st[ka] as usize, sz.acc_st[kt] as usize, min)
         });
+        if !rides {
+            all = unridden(all);
+        }
         // T-4094: each ride boards at its run's stop nearest where the rider is and leaves at the one nearest
         // where they go next (the next boarding, or the trip's end)
         if let Some(f) = self.svc.as_ref().and_then(|s| s.fold.as_ref()) {
@@ -797,7 +837,7 @@ impl DemandApi {
         }
         h[24] = pairs.len() as f64;
         h[25] = all.len() as f64;
-        h[31] = (1.0 - all.iter().map(|r| r.1 as f64).sum::<f64>()).max(0.0);
+        h[31] = if rides { (1.0 - all.iter().map(|r| r.1 as f64).sum::<f64>()).max(0.0) } else { 0.0 };
         let mut out = h;
         out.extend(body);
         for (pi, share, legs) in &all {
@@ -851,7 +891,8 @@ impl DemandApi {
     /// station, the part of that which is money (perceived), 1 if it is the drop-off, parking at
     /// home, and the car's ownership cost.
     ///
-    /// Then per route, biggest first: its station pair's index, its share of the trip's rail
+    /// Then per route, biggest first (where nobody rides, here or on the subzones' answer, one route at
+    /// share 0, T-5906): its station pair's index, its share of the trip's rail
     /// riders, its legs; then `LEG_LEN` numbers a leg: kind (1 ride, 2 walk between stations or
     /// between the platforms of one, T-717), route nodes from and to, demand stations from and
     /// to, real minutes, perceived minutes, distance fare (perceived minutes), wait (real and

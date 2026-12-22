@@ -149,7 +149,7 @@ wide so a longer date moves nothing [T-1868].
   title, "Per day in New York", then a small table: **Trip count**, a strip of the modes as wide as their trips and
   the total ("68.2M"); **Distance**, the same by the trips' straight-line km ("516.5M km", from the zone's trips by
   length, asked for while the pointer is on the bar and left out until they come); then heads "Train", "Walking",
-  "Driving" (and "No route" where its share shows as 0.1% or more), each with a square of its colour, over the
+  "Driving" (and "Not traveling" where its share shows as 0.1% or more), each with a square of its colour, over the
   shares of the trip count and of the distance. The bar, its number, the goal ticks and the star stay on the share
   of trips (T-2364). **Transit by mode** [T-3695, `game/transitModes.ts`]: with Settings' "Show transit by mode" (off
   by default) every such bar (this one and the World's, the Cities tab's, the city view's two, the far-zoomed city's

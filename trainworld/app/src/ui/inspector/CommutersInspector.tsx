@@ -10,14 +10,14 @@ import { commuterPick } from "../../map/commuterView";
 import { Row } from "../widgets";
 import { ClosestStations } from "./ClosestStations";
 import { PurposeBreakdown } from "./PurposeBreakdown";
-import { pctWhole } from "../../game/tripText";
+import { modeName, pctWhole } from "../../game/tripText";
 
 const swatch = (t: number, w: number, d: number) => {
   const c = modeMix(t, w, d);
   return <i class="mk" style={{ background: `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${BUBBLE_ALPHA})` }} />;
 };
 
-/** The selection's mark: the mode mix, pulled to the No route grey as its bubbles are (T-2215). */
+/** The selection's mark: the mode mix, pulled to the Not traveling grey as its bubbles are (T-2215). */
 function TitleMark({ totals }: { totals: [number, number, number, number] }) {
   const c = towardNone(modeMix(totals[0], totals[1], totals[2]), totals[0] + totals[1] + totals[2], totals[3]);
   return <i class="mk" style={{ background: `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${BUBBLE_ALPHA})` }} />;
@@ -31,7 +31,7 @@ function Modes({ totals }: { totals: [number, number, number, number] }) {
     [t("commutersInspector.walking"), totals[1], [0, 1, 0]],
     [t("commutersInspector.driving"), totals[2], [0, 0, 1]],
     // T-2215: trips between two land parts no road joins, not by rail
-    ...(totals[3] > 0 ? [[t("commutersInspector.noRoute"), totals[3], null] as [string, number, null]] : []),
+    ...(totals[3] > 0 ? [[modeName("none"), totals[3], null] as [string, number, null]] : []),
   ];
   return (
     <ul class="rows">

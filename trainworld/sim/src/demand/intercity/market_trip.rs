@@ -11,7 +11,7 @@ use crate::demand::trip::routes;
 
 /// Numbers in the answer's head and per station pair (`IntercityApi::market_trip`); a leg is
 /// `trip::LEG_LEN` numbers.
-pub const MT_HEAD: usize = 27;
+pub const MT_HEAD: usize = 29;
 #[allow(dead_code)]
 pub const MT_PAIR_LEN: usize = 7;
 /// Station pairs under this share of the rail riders are not walked for routes, and routes under
@@ -31,9 +31,6 @@ const NO_TRAIN: f64 = 4.;
 /// T-3632: no road or flight joins the two places, so their pairs are never solved (only with
 /// T-2216's rule off in a test)
 const NO_ALT: f64 = 5.;
-/// T-2216: no road or flight joins the two places, and transit costs too much against the drive
-/// over a bridge that is not there (`Params::bound_share` 0) for anyone to take it
-const CUT_OFF: f64 = 8.;
 
 /// Under this share of its pair's riders a route is not walked when no pair gave one at the usual
 /// bars (T-3724).
@@ -70,6 +67,12 @@ pub(crate) fn pick_routes<L>(shares: &[f32], mut walk: impl FnMut(usize, f32) ->
     let kept = all.iter().take_while(|r| r.1 >= ROUTE_MIN).count().clamp(1, MAX_ROUTES);
     all.truncate(kept);
     all
+}
+
+/// T-5906: what a trip lists where a path exists and nobody rides: the route riders would favour most, of
+/// `pick_routes`' (the station pairs weighted as if they rode), at share 0.
+pub(crate) fn unridden<L>(routes: Vec<(usize, f32, L)>) -> Vec<(usize, f32, L)> {
+    routes.into_iter().take(1).map(|(pair, _, legs)| (pair, 0., legs)).collect()
 }
 
 impl IntercityApi {
@@ -156,8 +159,7 @@ impl IntercityApi {
     /// no zone pair rail can serve, 3 no square matched a site, 4 the ends' stations are on one
     /// network but no path joins them this period, 5 no car or plane joins the two places, so the
     /// pairs are never solved (only in a test with T-2216's rule off); the app's worker adds 6 and 7,
-    /// `trip.ts`; 8 no car or plane joins them and transit costs over 4 times the drive over a
-    /// bridge that is not there, T-2216); the share of the trips on pairs
+    /// `trip.ts`); the share of the trips on pairs
     /// rail can serve; the reference mode's perceived minutes (the car's, or the plane's where no
     /// car goes), trip weighted; zone pairs counted; then (T-1229) the everyday outings across a
     /// zone line between the two ends, as the pairs choose them: legs a day, rail legs and walking
@@ -166,9 +168,11 @@ impl IntercityApi {
     /// (the rest drive); then (T-1902) the modes but rail as rail's choice weighs them together
     /// (the reference less ln(rest) over the scale), trip weighted over the same pairs and income
     /// groups as rail's cost (-1 none); then (T-4742) the car's real minutes on the road and its road km, each zone
-    /// pair's own detour included, trip weighted (-1 no car). The trips, rail, plane and car above are the longer trips alone; so
+    /// pair's own detour included, trip weighted (-1 no car); then (T-5906) the commutes' and the outings' legs with no
+    /// way to go (`everyday_apart`, not by rail). The trips, rail, plane and car above are the longer trips alone; so
     /// are the station pairs and routes while any longer trip goes by rail, else they carry the
-    /// commutes' and everyday outings' rail riders (T-3374).
+    /// commutes' and everyday outings' rail riders (T-3374). Where nobody rides and a path exists, the station pairs
+    /// are weighted by every kind's trips and one route is listed, at share 0 (T-5906, `unridden`).
     ///
     /// Then per station pair, most rail riders first, `MT_PAIR_LEN` numbers: a route node at the
     /// access station and at the egress one (-1 none), the perceived minutes to the first and from
@@ -281,7 +285,7 @@ impl IntercityApi {
         }
         for &(i, _) in &e_hits {
             let ei = self.epair_of(i);
-            if ei != u32::MAX && per.e_frac.get(ei as usize).is_some_and(|&f| f > 0.) {
+            if ei != u32::MAX {
                 for &(st, _) in &self.access_ew[self.epair_zones(&self.epairs[ei as usize]).1] {
                     want[st] = true;
                 }
@@ -296,16 +300,18 @@ impl IntercityApi {
         let (mut rc, mut rc_w, mut cc, mut cc_w, mut ref_c, mut km, mut served, mut n) = (0f64, 0f64, 0f64, 0f64, 0f64, 0f64, 0f64, 0f64);
         let (mut drive_m, mut road_km) = (0f64, 0f64);
         // (access, egress) -> rail trips, rail trips x access minutes, x egress minutes: the longer
-        // trips' in `by`, the commutes' and everyday outings' in `by_o`
+        // trips' in `by`, the commutes' and everyday outings' in `by_o`; and every kind's trips where
+        // none of them ride in `by_idle`, listed only when nobody rides at all
         let mut by: HashMap<(u32, u32), (f64, f64, f64)> = HashMap::new();
         let mut by_o: HashMap<(u32, u32), (f64, f64, f64)> = HashMap::new();
+        let mut by_idle: HashMap<(u32, u32), (f64, f64, f64)> = HashMap::new();
         let mut terms: Vec<(u32, u32, f64)> = vec![];
         let mut fares: Vec<f32> = vec![];
         let beta = p.beta as f64;
         let mut oc = 0f64;
         // T-3632: why no rail, for the answer with none: some pair with no car or plane, some
         // pair joined by lines with no path this period
-        let (mut no_alt, mut no_train, mut cut_off) = (false, false, false);
+        let (mut no_alt, mut no_train) = (false, false);
         // one zone pair's longer trips `t` (a ordered from, bb to), `d` km apart on its rule `r` and its car's
         // ratios and parking; rail only where `try_rail`
         let mut tally = |a: usize, bb: usize, t: f64, r: PairRule, d: f32, (rt, rk): (f32, f32), park: f32, try_rail: bool| {
@@ -340,15 +346,14 @@ impl IntercityApi {
                     let (rail_c, sum) = (mix.at(self.fare_d(a, f), p.soften(th0, alt.car)), mix.sum);
                     if sum > 0. {
                         frac = r.rail_share(&alt, rail_c, p);
-                        cut_off |= r.bounded() && frac <= 0.;
                         offered = true;
                         rc += tg * rail_c as f64;
                         rc_w += tg;
                         oc += tg * alt.others();
-                        let rt = tg * frac;
+                        let (n, by) = if frac > 0. { (tg * frac, &mut by) } else { (tg, &mut by_idle) };
                         let cost = |list: &[(usize, f32)], st: u32| list.iter().find(|e| e.0 == st as usize).map_or(0., |e| -(e.1.max(1e-30) as f64).ln() / beta);
                         for &(sa, sb, v) in &terms {
-                            let x = rt * v / sum;
+                            let x = n * v / sum;
                             let e = by.entry((sa, sb)).or_default();
                             e.0 += x;
                             e.1 += x * cost(ra, sa);
@@ -408,21 +413,23 @@ impl IntercityApi {
         // walkers rail leaves; its riders join the station pairs
         let pc = commute_params();
         let weigh = |list: &[(usize, f32)], st: u32| list.iter().find(|e| e.0 == st as usize).map_or(0., |e| -(e.1.max(1e-30) as f64).ln() / pc.beta as f64);
-        // a commute's or outing's rail legs over the station pairs, as the pass spreads them
-        let mut spread = |trip: &LineTrip, hz: usize, far: &[(usize, f32)], rail_legs: f64| {
+        // a commute's or outing's rail legs over the station pairs, as the pass spreads them; all its
+        // legs where none go by rail
+        let mut spread = |trip: &LineTrip, hz: usize, far: &[(usize, f32)], legs: f64, rail_legs: f64| {
+            let (n, by) = if rail_legs > 0. { (rail_legs, &mut by_o) } else { (legs, &mut by_idle) };
             let home = if trip.ride { &self.access_c[hz] } else { &self.access_c_walk[hz] };
             let (_, sum) = rail_logsum_x(&sk.r, s, p.fare_min, home, far, pc.beta, trip.theta(&pc), self.fx_of(&fx, hz, 1.), &mut terms);
             if sum > 0. {
                 for &(sa, sb, v) in &terms {
-                    let x = rail_legs * v / sum;
-                    let e = by_o.entry((sa, sb)).or_default();
+                    let x = n * v / sum;
+                    let e = by.entry((sa, sb)).or_default();
                     e.0 += x;
                     e.1 += x * weigh(home, sa);
                     e.2 += x * weigh(far, sb);
                 }
             }
         };
-        let (mut e_all, mut e_rail, mut e_walk) = (0f64, 0f64, 0f64);
+        let (mut e_all, mut e_rail, mut e_walk, mut e_none) = (0f64, 0f64, 0f64, 0f64);
         for &(i, wz) in &e_hits {
             let pair = &m.everyday[i];
             let k = pair.kind as usize;
@@ -435,41 +442,50 @@ impl IntercityApi {
             e_all += legs;
             e_rail += rail_legs;
             e_walk += pair.walk as f64 * (legs - rail_legs).max(0.);
-            if rail_legs <= 0. {
+            if m.everyday_apart(pair.h, pair.a) {
+                e_none += (legs - rail_legs).max(0.);
+            }
+            if ei == u32::MAX {
                 continue;
             }
             let ep = &self.epairs[ei as usize];
             let (hz, az) = self.epair_zones(ep);
-            spread(&ep.trip, hz, &self.access_ew[az], rail_legs);
+            spread(&ep.trip, hz, &self.access_ew[az], legs, rail_legs);
         }
         // T-880: each commute's legs this period, its rail legs from the solve's share; its riders
         // join the station pairs, chosen home to work as the pass chooses them
         let legs_sh = (share_out(day as usize, WORK, q) + share_ret(day as usize, WORK, q)) as f64;
         let rail_sh = (TO_WORK[q] + TO_HOME[q]) as f64 * load_factor(day as usize, WORK, q) as f64;
-        let (mut c_all, mut c_rail) = (0f64, 0f64);
+        let (mut c_all, mut c_rail, mut c_none) = (0f64, 0f64, 0f64);
         for &(c, wz) in &c_hits {
             let (hz, wg, n) = m.commutes[c];
             let n = wz * n as f64;
-            c_all += n * legs_sh;
+            let legs = n * legs_sh;
+            c_all += legs;
             let ci = self.cpair_of(c);
             let frac = if ci == u32::MAX { 0. } else { per.c_frac.get(ci as usize).copied().unwrap_or(0.) as f64 };
             let rail_legs = n * rail_sh * frac;
             c_rail += rail_legs;
-            if rail_legs <= 0. {
+            if m.everyday_apart(hz, wg) {
+                c_none += (legs - rail_legs).max(0.);
+            }
+            if ci == u32::MAX {
                 continue;
             }
             let wz = m.comp_of_gid[wg as usize] as usize;
-            spread(&self.cpairs[ci as usize].trip, hz as usize, &self.access_cw[wz], rail_legs);
+            spread(&self.cpairs[ci as usize].trip, hz as usize, &self.access_cw[wz], legs, rail_legs);
         }
         h[19] = e_all;
         h[20] = e_rail;
         h[21] = e_walk;
         h[22] = c_all;
         h[23] = c_rail;
+        h[27] = c_none;
+        h[28] = e_none;
         // T-3374: the station pairs and routes are the longer trips' whenever any of them ride, as
         // the rows beside them (effective time, the car on the same trips) are; short commutes
         // across a zone line otherwise outnumber them and show as the cities' route. With no
-        // longer trip by rail, every kind's.
+        // longer trip by rail, every kind's; with nobody by rail, everyone's who has a path (T-5906).
         let rail_all = if rail > 0. {
             rail
         } else {
@@ -500,12 +516,14 @@ impl IntercityApi {
             h[17] = ref_c / all;
         }
         h[18] = n;
-        if rail_all <= 0. {
-            h[14] = if no_alt { NO_ALT } else if cut_off { CUT_OFF } else if no_train { NO_TRAIN } else { NO_RAIL };
+        let rides = rail_all > 0.;
+        let (by, of) = if rides { (by, rail_all) } else { let n = by_idle.values().map(|v| v.0).sum(); (by_idle, n) };
+        let mut pairs: Vec<((u32, u32), (f64, f64, f64))> = by.into_iter().filter(|e| e.1 .0 > 0.).collect();
+        if pairs.is_empty() {
+            h[14] = if no_alt { NO_ALT } else if no_train { NO_TRAIN } else { NO_RAIL };
             h[13] = 1.;
             return h;
         }
-        let mut pairs: Vec<((u32, u32), (f64, f64, f64))> = by.into_iter().filter(|e| e.1 .0 > 0.).collect();
         pairs.sort_by(|x, y| y.1 .0.total_cmp(&x.1 .0).then(x.0.cmp(&y.0)));
         pairs.truncate(MAX_PAIRS);
         let mut rep = vec![-1f64; s];
@@ -521,13 +539,16 @@ impl IntercityApi {
             _ => r,
         };
         for &((sa, sb), (x, xa, xb)) in &pairs {
-            body.extend([real(rep[sa as usize], sa), real(rep[sb as usize], sb), xa / x, xb / x, sk.r[sa as usize * s + sb as usize] as f64, x / rail_all, 0.]);
+            body.extend([real(rep[sa as usize], sa), real(rep[sb as usize], sb), xa / x, xb / x, sk.r[sa as usize * s + sb as usize] as f64, x / of, 0.]);
         }
-        let shares: Vec<f32> = pairs.iter().map(|&(_, (x, _, _))| (x / rail_all) as f32).collect();
+        let shares: Vec<f32> = pairs.iter().map(|&(_, (x, _, _))| (x / of) as f32).collect();
         let mut all_routes = pick_routes(&shares, |pi, min| {
             let (sa, sb) = pairs[pi].0;
             routes(g, &sk, p, sa as usize, sb as usize, min)
         });
+        if !rides {
+            all_routes = unridden(all_routes);
+        }
         if let Some((f, _)) = fold {
             for (pi, _, legs) in all_routes.iter_mut() {
                 let (sa, sb) = pairs[*pi].0;
@@ -536,7 +557,7 @@ impl IntercityApi {
         }
         h[11] = pairs.len() as f64;
         h[12] = all_routes.len() as f64;
-        h[13] = (1. - all_routes.iter().map(|r| r.1 as f64).sum::<f64>()).max(0.);
+        h[13] = if rides { (1. - all_routes.iter().map(|r| r.1 as f64).sum::<f64>()).max(0.) } else { 0. };
         h[14] = OK;
         let mut out = h;
         out.extend(body);

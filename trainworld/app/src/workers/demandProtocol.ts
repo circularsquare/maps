@@ -9,7 +9,7 @@ import type { AsideAnswer, AsideShown, Snapshot } from "./demandShown";
 /** `DemandApi.trip`'s answer layout (sim/src/demand/trip.rs `HEAD`, `PAIR_LEN`, `LEG_LEN`). */
 export const TRIP_LAYOUT = { HEAD: 48, PAIR_LEN: 20, LEG_LEN: 16 } as const;
 /** `IntercityApi::market_trip`'s answer: `MT_HEAD` and `MT_PAIR_LEN` in market_trip.rs. */
-export const MARKET_TRIP_LAYOUT = { HEAD: 27, PAIR_LEN: 7 } as const;
+export const MARKET_TRIP_LAYOUT = { HEAD: 29, PAIR_LEN: 7 } as const;
 /** T-2879: the crowding round shown early before refining to `ROUNDS` (3). */
 export const EARLY_ROUND = 2;
 // Messages between the main thread and the demand workers (T-026, T-021; notes/T-026.md).

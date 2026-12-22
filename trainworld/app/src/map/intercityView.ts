@@ -384,7 +384,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
         const kinds = ([["inter", k.long], ["commute", k.commute], ["everyday", k.everyday]] as [string, number][]).filter(([, n]) => n >= 0.5)
           .map(([kind, amount]) => tr("intercityView.kind", { kind, amount: count(amount) }));
         const between = tr("intercityView.between", { count: count(k.total), when: day, a: tPlace(a.id, a.name), b: tPlace(b.id, b.name) });
-        return [between, modeBar(k.rail, k.walk, Math.max(0, k.total - k.rail - k.walk), 0, 1, null), tSeries(kinds), tr("intercityView.explore")];
+        return [between, modeBar(k.rail, k.walk, Math.max(0, k.total - k.rail - k.walk - k.none), k.none, 1, null), tSeries(kinds), tr("intercityView.explore")];
       };
       const tag = () => {
         if (own && !isOwn) return pairTag(own, c);

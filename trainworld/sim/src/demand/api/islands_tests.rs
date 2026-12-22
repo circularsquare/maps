@@ -308,6 +308,21 @@ fn t2256_far_end_parts() {
         assert!((eoff_u - want_eu).abs() <= 1e-3 * want_eu.max(1.0), "everyday no-way {eoff_u} vs {want_eu}");
     }
 
+    // T-5906: a crossing too slow for anyone to take: the explorer still gives its one best route, at share 0
+    {
+        use crate::demand::trip::{HEAD, PAIR_LEN, RAIL_OFFERED};
+        let mut a = DemandApi::new(&header, &bin).unwrap();
+        let times = [[28800.0f32, 0.0].repeat(3), [0.0, 28800.0].repeat(3)].concat();
+        a.set_network(&[0.0, 0.0, 6000.0, 0.0], &[2], &[0, 1], &times, &[4.0; 3], &[2.0]).unwrap();
+        assert!(a.solve(0));
+        let t = a.trip(0, 6000.0, 0.0, 0.0, 0.0);
+        assert_eq!((t[47], t[26]), (1.0, RAIL_OFFERED as f64), "apart, why");
+        assert_eq!((t[18], t[38]), (0.0, 0.0), "riders: the cells' own, the subzones'");
+        let route = HEAD + t[24] as usize * PAIR_LEN;
+        assert_eq!((t[25], t[31], t[route + 1]), (1.0, 0.0, 0.0), "routes, share not listed, the route's share");
+        assert!(t[route + 2] >= 1.0, "the route has no legs");
+    }
+
     // T-5993: with a line on the mainland alone, the purposes' rows add up to the summary, and each times its own
     // purpose's factor to a Saturday's trips by length, no way included
     let mut e = EverydayApi::new(&header, &bin).unwrap();

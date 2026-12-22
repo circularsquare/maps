@@ -31,7 +31,7 @@ const N = 150;
 const EDGE_MIN = 0.6;
 /** the labelled lengths, most wanted first: powers of ten, then fives, then twos */
 const TICKS = [1, 10, 100, 1000, 0.5, 5, 50, 500, 2, 20, 200];
-const NAME_KEYS = { train: "tripGraph.train", walk: "tripGraph.walking", drive: "tripGraph.driving", none: "tripGraph.noRoute", plane: "tripGraph.plane" } as const satisfies Record<Layer, MessageKey>;
+const NAME_KEYS = { train: "tripGraph.train", walk: "tripGraph.walking", drive: "tripGraph.driving", none: "tripText.modeNone", plane: "tripGraph.plane" } as const satisfies Record<Layer, MessageKey>;
 const COLOUR_KEY: Record<Layer, "train" | "walk" | "drive" | "none" | "other"> = { train: "train", walk: "walk", drive: "drive", none: "none", plane: "other" };
 const fmt = (v: number) => tNumber(v);
 
@@ -43,7 +43,7 @@ const bandTitle = (lo: number, hi: number) =>
 function modeTip(Ls: LengthLayers, km: number): string {
   const b = bandAt(Ls.edges, km);
   const s = binSums(Ls, b.from, b.to);
-  // train, walking and driving always; planes where the band has some, No route where it shows as 0.1% or more
+  // train, walking and driving always; planes where the band has some, Not traveling where it shows as 0.1% or more
   const rows: string[][] = LAYERS.filter((l) => (l === "none" ? s.none >= 5e-4 * s.all : l !== "plane" || s.plane > 0)).map((l) => [
     `${tipBullet("", `var(--mode-${COLOUR_KEY[l]})`)}${t(NAME_KEYS[l])}`, s.all > 0 ? pct1(s[l] / s.all) : "–", count(s[l]),
   ]);

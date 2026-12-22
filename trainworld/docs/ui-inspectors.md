@@ -30,12 +30,12 @@ zone's, as the top bar gives it; hover the top bar's split hover, [ui-panels.md]
 tab's figure and hover, losses red) and **Goals reached** (each goal reached, the star's as a small
 star before "10%", then "20%" and on; hover when it was reached; "None" before the first)
 [T-1437]. Then what a bubble click showed before ([ui-demand-views.md](ui-demand-views.md)): **Trips
-within New York**, with the goal ticks over its mode bar (a grey No route part where some trips have no way, T-2215), **To
+within New York**, with the goal ticks over its mode bar (a grey Not traveling part where some trips have no way, T-2215), **To
 other places** (train, car, and planes in the muted grey). Then **By trip length** [T-2365,
 `TripGraph.tsx`], for a zone with its own split: both rows' trips together by straight-line length, a log axis
 from 0.125 km to the farthest trips (at least 100 km), labelled at powers of ten, then fives, then twos where they
 fit ("0.5", "1", "2", "5", "10", "20", "50", "100", "1,000 km"). Each mode is stacked as trips a day per decade of
-length, so a colour's area is its trips: train at the bottom, then walking, driving, No route, planes. The zone's
+length, so a colour's area is its trips: train at the bottom, then walking, driving, Not traveling, planes. The zone's
 own trips go by the demand kernel's bins (`trip_lengths_day`, notes/T-2365.md), its trips to other places by the
 distance between the two places' first zones' centres (their car trips with driving, their rail with the train);
 the trips of 1,000 km and more are drawn together over 1,000 to 2,000 km. Each bin's trips are spread evenly over
@@ -44,7 +44,7 @@ are smooth and keep every trip. Fills at 80% (90% in the dark theme), each layer
 behind a thin gap in the panel's background (only where the layer is over 0.6 px thick), faint vertical lines at
 the labels, no y axis. Under the plot a 10 px strip of each length's mode shares, where the length has trips. Hover
 (the plot or the strip): the length band under the pointer shaded, and its trips ("Trips of 10-15 km per day",
-then each mode's share and count, No route and Plane only where the band has some, "All", and "To other places"
+then each mode's share and count, Not traveling and Plane only where the band has some, "All", and "To other places"
 where some are), the bands breaking at 0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 500 and
 1,000 km ("Trips under 0.5 km per day", "Trips over 1,000 km per day"). A switch in the heading, **Mode** or
 **Purpose** [T-2790], stacks the same trips by purpose instead, in the purpose colours and the filter's order (Work at
@@ -1277,8 +1277,8 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   the trips of the residents of the end they start at [T-5624]; with commutes or
   everyday outings the count is all three added up, the hover giving each, and the inter-city trips get
   their own **Other long trips** head with their legs, "Other" since commutes are long trips too
-  [T-5569]), a Train / Plane / Car bar and rows (no Train when no period
-  offers rail); then, where the two ends have commutes between zones [T-880], **Commutes** with
+  [T-5569]), a Train / Plane / Car / Not traveling bar and rows (no Train when no period
+  offers rail; Not traveling only where there are any, in all three sections, T-5906); then, where the two ends have commutes between zones [T-880], **Commutes** with
   its legs a day and a Train / Car bar and rows (`CPair`'s choice in the solve; from a selection
   the commuters living there, or working there, between two places both ways); then,
   where the two ends have everyday outings across a zone line [T-1229], **Everyday trips** with
@@ -1303,7 +1303,7 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   0.5% of the trips or more: the other ways as the choice weighs them together, the reference minus
   ln(rest) over the scale, over the same pairs and riders; hover "Effective time by car on trips
   possible by train."), so the train's share reads as its share of the trips possible by train
-  times that share; a far end not open in the game reads "No route."; the
+  times that share (the row goes where the ends have neither car nor plane); a far end not open in the game reads "No route."; the
   main route's share ("43% of train users between these cities take this exact route", "places"
   when an end is a 6 km area or a selection) and up to four other routes (routes under 0.5% of the riders are left out,
   but while any rail rider is counted the biggest route stays, so riders spread thin over many
@@ -1350,10 +1350,10 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   when walking has a share [T-992]. When the view counts no trips between them, the headline is the representative
   trip's chances in the period shown.
 - **Between two land parts** [T-2215, T-2256; T-2214's `apart`, slot 47 of `DemandApi.trip`]: when the two cells are on
-  land parts no road joins, the headline's Walk and Drive rows go (the far end's cells count them as No route) and a **No route** row and bar part follow Train, in the No
-  route grey, hover "No route: 38% of the 120 trips per weekday between the two places" and "No road joins these
+  land parts no road joins, the headline's Walk and Drive rows go (the far end's cells count them as Not traveling) and a **Not traveling** row and bar part follow Train, in the Not
+  traveling grey, hover "Not traveling: 38% of the 120 trips per weekday between the two places" and "No road joins these
   two places". By car and By walking each read "No road between these two places" in place of their rows; Train by
-  period's hovers give "no route" in place of drive and walk. A sampled rider's By car (the train inspector's
+  period's hovers give "not traveling" in place of drive and walk. A sampled rider's By car (the train inspector's
   Random rider) reads "none" with that line as its hover.
 - **Whole trips** [T-911]: counted shares are rounded to what whole trips allow: the trip count
   rounded (at least 1; under half a trip the line reads "Under 1 trip") is dealt among the modes by
@@ -1432,7 +1432,7 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   Where every station pair takes longer than walking there [T-2265]: "Walking there is quicker than
   the train.", its hover "By train at least 34 min, walking 28 min." and "Nobody takes a train that
   takes longer than walking." (real minutes, the quickest pair's, `DemandApi.trip` slot 44).
-  **When the headline counts train trips anyway** [T-1902] (at least one whole trip; the headline
+  **When the headline counts train trips anyway** [T-1902] (at least 0.5% of them, T-5906; the headline
   counts the homes and places around the two points; the commuters' far end goes only to cells within
   the walk limit of the selection's nearest end [T-1920], but an everyday purpose's riders, a far
   subzone with no cell in reach and the walking rule's station pairs can still land train riders on
@@ -1442,8 +1442,16 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   from nearby take this route." (or "Walking is quicker from these exact points. ...", its hover
   "From these two points walking takes 28 min, less than any train. ..."), its hover
   the felt minutes and the limit, then the route's rows, fare, time and
-  effective time as usual; its chances and Train by period stay the trip's own. With no train
-  counted the reason stays and the lifted route is not drawn.
+  effective time as usual; its chances and Train by period stay the trip's own. Where nobody
+  rides it the reason the train isn't offered stands above the route instead.
+  **The best route always shows** [T-5906], here and between cities, on the map too, whenever any path exists: with
+  nobody riding, the one route they would favor most, at share 0. One value says whether it is ridden (`routeRidden` in
+  `map/tripView.ts`: before any rounding to whole trips, transit has at least 0.5% of the trips the headline counts, every
+  shown purpose together, and the route has riders in the shown period (all of them where only the areas around the two points ride, never the
+  points themselves: `withRiders` in `game/ridden.ts`); between cities, 0.5% of the period's longer trips,
+  commutes or outings), and every note, percent and hover about it reads that. Not ridden, one reason stands: why the train isn't
+  offered, above it, else under it "Nobody takes this route at this time of day.", or `marketTrip.cutOff` where none of
+  the period's trips has another way. No percent, share of users or other routes then. The texts that say there is no route are only for ends no path joins.
   **Station names** in the route's rows (the walk or drive to the first station, each ride's "to",
   a change's walk, the walk from the last; the market's "To" and "From" rows) are links: a click
   centres the map on the station, at zoom 12 or closer, and keeps the trip selected [T-1902]. Every row and bar segment has a hover with its figure and what it is made

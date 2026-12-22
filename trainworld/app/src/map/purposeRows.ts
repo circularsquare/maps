@@ -18,7 +18,7 @@ export const ROW_PURPOSES: PurposeKey[] = FILTER_PURPOSES.map(({ key }) => key);
 const NQ = PERIODS.length;
 const zeros = () => [0, 1, 2].map(() => new Array<number>(NQ).fill(0));
 
-/** Legs by rail, walking, driving and no route as the rows count them: No route with driving. */
+/** Legs by rail, walking, driving and no route as the rows count them: Not traveling with driving. */
 export const rowModes = ([r, w, d, u]: number[]): [number, number, number] => [r, w, d + u];
 
 /** Each period's share of `rows`' legs, both directions apart, all modes together (null: none). */

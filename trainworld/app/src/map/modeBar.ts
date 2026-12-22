@@ -1,5 +1,5 @@
 // A thin mode bar for the demand hover tags (T-494): train blue, walking green (yellow under Train
-// share bubbles, T-833), driving red from the bubbles' own colours (`modeColours`), and No route grey
+// share bubbles, T-833), driving red from the bubbles' own colours (`modeColours`), and Not traveling grey
 // (T-2215), widths by share, no numbers. A tag line is HTML (map/demandHover.ts), so this returns
 // one; "" when nobody travels, which the tag leaves out.
 

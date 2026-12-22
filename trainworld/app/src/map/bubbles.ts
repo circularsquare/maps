@@ -14,7 +14,7 @@ export interface Groups {
   train: Float32Array;
   walk: Float32Array;
   drive: Float32Array;
-  /** T-2215: trips no way serves (No route), all 0 where none was given */
+  /** T-2215: trips no way serves (Not traveling), all 0 where none was given */
   none: Float32Array;
 }
 

@@ -4,7 +4,7 @@ import { capitalise, price, toShown } from "./format";
 import { t, tDurationMin, tNumber, type MessageKey } from "../i18n";
 import { purposeWords, type PurposeFilter } from "./purposes";
 import type { TripLeg } from "./trip";
-import { wholePeople } from "./trip";
+import { wholePeople } from "./ridden";
 
 /** `v` to a fixed number of decimals in the language's digits, with no thousands separator (these are
  * minutes and weights, never counts). */
@@ -49,6 +49,9 @@ export const minFix1 = (m: number): string => (m >= 59.95 ? tDurationMin(m) : t(
 
 /** T-2215: a trip between two land parts no road joins (T-2214) has no car and no walk. */
 export const noRoad = (): string => t("tripText.noRoad");
+
+/** T-5906: under a route nobody takes; `only`: no car and no plane joins the two places, so its cost is why. */
+export const nobodyRides = (only: boolean): string => t(only ? "marketTrip.cutOff" : "tripText.nobodyRides");
 
 const weight = (v: number) => fixed(v, 0, 2);
 

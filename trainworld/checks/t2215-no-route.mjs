@@ -1,18 +1,18 @@
-// T-2215: the grey "No route" (trips between two land parts no road joins, not by rail; T-2214's outputs) on the map
+// T-2215: the grey "Not traveling" (trips between two land parts no road joins, not by rail; T-2214's outputs) on the map
 // and in the panels, in headless Chrome. From the maps root:
 //   node trainworld/checks/t2215-no-route.mjs [url]
 // For Salamis (Athens, `ath`) and Cheung Chau (Hong Kong, `hon`), a new game in each, Homes bubbles on:
-// 1. The zone's mode split adds up to 100% with a No route share, and the bubbles' legs per cell (homes and
+// 1. The zone's mode split adds up to 100% with a Not traveling share, and the bubbles' legs per cell (homes and
 //    destinations, rail + walk + drive + no route) add up to the zone's trips (0.1%).
-// 2. A bubble's hover over the island: its count is its bar's four parts, a grey No route part among them.
-// 3. The city view's "Within" bar has a No route part.
-// 4. The trip explorer from the island to the shore across: a No route row, "No road between these two places"
+// 2. A bubble's hover over the island: its count is its bar's four parts, a grey Not traveling part among them.
+// 3. The city view's "Within" bar has a Not traveling part.
+// 4. The trip explorer from the island to the shore across: a Not traveling row, "No road between these two places"
 //    under By car and By walking, no car rows.
 // 5. A mainland line away from the island built first, so the market is open before the ferry as after it (with no
-//    line there is none, and the first line adds the place's own longer trips, island ones as No route: T-2216 stage 3);
-//    then a ferry from the island to the shore (the Ferry tool's water router): the No route share falls, the bubbles'
+//    line there is none, and the first line adds the place's own longer trips, island ones as Not traveling: T-2216 stage 3);
+//    then a ferry from the island to the shore (the Ferry tool's water router): the Not traveling share falls, the bubbles'
 //    legs keep their total (they hold the zone's legs with other places too, T-3503, so they no longer equal its
-//    trips) with fewer No route legs, and the explorer's train row has trips.
+//    trips) with fewer Not traveling legs, and the explorer's train row has trips, its best route drawn (T-5906).
 // Screenshots, light and dark, without and with the ferry, in artifacts/trainworld/t2215/. Uses the Vite on the
 // url (dev-nowatch.mjs, port 6196 by default); 2 demand workers, claim 3 cores. About 7 minutes.
 import { mkdir } from 'node:fs/promises';
@@ -50,7 +50,7 @@ async function zoneFigures(page, zone) {
   }, zone);
 }
 
-/** Hover the bubbles round `at` until one with a No route part shows its tag: the tag's count, its bar's parts. */
+/** Hover the bubbles round `at` until one with a Not traveling part shows its tag: the tag's count, its bar's parts. */
 async function hoverIsland(page, at) {
   const box = await page.evaluate(() => window.tw.map.getContainer().getBoundingClientRect().toJSON());
   const p = await page.evaluate((at) => window.tw.map.project(at), at);
@@ -142,9 +142,9 @@ for (const isl of ISLANDS) {
     // 1. the split and the bubbles' legs add up
     const f = await zoneFigures(page, isl.zone);
     const legs = (a) => a.reduce((s, x) => s + x, 0);
-    check(Math.abs(f.splitSum - 100) < 0.01 && (f.split.none ?? 0) > 0, `${isl.name}: ${isl.zone}'s split adds up to 100% with a No route share`, `train ${f.split.train.toFixed(2)}, walk ${f.split.walk.toFixed(2)}, drive ${f.split.drive.toFixed(2)}, no route ${(f.split.none ?? 0).toFixed(2)}`);
+    check(Math.abs(f.splitSum - 100) < 0.01 && (f.split.none ?? 0) > 0, `${isl.name}: ${isl.zone}'s split adds up to 100% with a Not traveling share`, `train ${f.split.train.toFixed(2)}, walk ${f.split.walk.toFixed(2)}, drive ${f.split.drive.toFixed(2)}, no route ${(f.split.none ?? 0).toFixed(2)}`);
     for (const [end, v] of [['homes', f.home], ['destinations', f.work]])
-      check(!!v && Math.abs(legs(v) - f.trips) <= 1e-3 * f.trips && v[3] > 0, `${isl.name}: the bubbles' legs at ${end} add up to the zone's trips, No route included`, v ? `${Math.round(legs(v)).toLocaleString('en-US')} of ${Math.round(f.trips).toLocaleString('en-US')}, no route ${Math.round(v[3]).toLocaleString('en-US')}` : 'no cell modes');
+      check(!!v && Math.abs(legs(v) - f.trips) <= 1e-3 * f.trips && v[3] > 0, `${isl.name}: the bubbles' legs at ${end} add up to the zone's trips, Not traveling included`, v ? `${Math.round(legs(v)).toLocaleString('en-US')} of ${Math.round(f.trips).toLocaleString('en-US')}, no route ${Math.round(v[3]).toLocaleString('en-US')}` : 'no cell modes');
 
     // 2. a bubble's hover over the island (the view set again: a new game's start camera can land after the first)
     await page.waitForTimeout(3000);
@@ -152,20 +152,20 @@ for (const isl of ISLANDS) {
     await page.waitForTimeout(1500);
     let tag = await hoverIsland(page, isl.hover);
     const tagSum = tag ? tag.parts.reduce((s, q) => s + q.grow, 0) : 0;
-    check(!!tag && tag.text.split(' ')[0] === count(tagSum), `${isl.name}: a bubble's hover counts its bar's parts, a grey No route among them`, tag ? `"${tag.text}", parts ${tag.parts.map((q) => Math.round(q.grow)).join(' + ')}` : 'no bubble with No route found');
+    check(!!tag && tag.text.split(' ')[0] === count(tagSum), `${isl.name}: a bubble's hover counts its bar's parts, a grey Not traveling among them`, tag ? `"${tag.text}", parts ${tag.parts.map((q) => Math.round(q.grow)).join(' + ')}` : 'no bubble with Not traveling found');
     await shots(page, isl, tag, 'no-ferry');
 
     // 3. the city view
     await page.evaluate((z) => { window.tw.selection.value = { kind: 'city', city: z }; }, isl.zone);
     await page.waitForTimeout(1200);
     const cityBar = await page.evaluate(() => [...document.querySelectorAll('.zone-trips .seg-none')].map((e) => e.getAttribute('data-tip') ?? e.closest('[data-tip]')?.getAttribute('data-tip') ?? '').join(' | '));
-    check(cityBar.length > 0, `${isl.name}: the city view's Within bar has a No route part`, cityBar.slice(0, 160));
+    check(cityBar.length > 0, `${isl.name}: the city view's Within bar has a Not traveling part`, cityBar.slice(0, 160));
     await page.screenshot({ path: join(OUT, `${isl.zone}-city-no-ferry-light.png`) });
 
     // 4. the trip explorer from the island to the shore across
     let text = await explore(page, isl);
     const noRoad = (text.match(/No road between these two places/g) ?? []).length;
-    check(/No route/.test(text) && noRoad === 2 && !/Parking/.test(text), `${isl.name}: the explorer to the shore across has a No route row and no road by car or on foot`, text.split('\n').filter((s) => /No route|No road|Train|Walk|Drive/.test(s)).join(' | ').slice(0, 300));
+    check(/Not traveling/.test(text) && noRoad === 2 && !/Parking/.test(text), `${isl.name}: the explorer to the shore across has a Not traveling row and no road by car or on foot`, text.split('\n').filter((s) => /Not traveling|No road|Train|Walk|Drive/.test(s)).join(' | ').slice(0, 300));
     await page.screenshot({ path: join(OUT, `${isl.zone}-trip-no-ferry-light.png`) });
     await page.evaluate(() => { window.tw.selection.value = null; });
 
@@ -183,8 +183,8 @@ for (const isl of ISLANDS) {
       await demandFinal(page, { timeout: 600000, polling: 1000, after: before });
       await page.evaluate(([c, z]) => { window.tw.selection.value = null; window.tw.map.jumpTo({ center: c, zoom: z }); }, [isl.view, isl.zoom]);
       const g = await zoneFigures(page, isl.zone);
-      check((g.split.none ?? 0) < (m.split.none ?? 0) && Math.abs(g.splitSum - 100) < 0.01, `${isl.name}: with the ferry the No route share falls, the split still adds up`, `${(m.split.none ?? 0).toFixed(3)}% -> ${(g.split.none ?? 0).toFixed(3)}% (${(f.split.none ?? 0).toFixed(3)}% with no line), ferry riders ${Math.round(await page.evaluate((id) => window.twDemand.view()?.lines.get(id)?.ridersPerDay ?? 0, made.line)).toLocaleString('en-US')} a weekday`);
-      if (g.home && m.home) check(Math.abs(legs(g.home) - legs(m.home)) <= 1e-3 * legs(m.home) && g.home[3] < m.home[3], `${isl.name}: with the ferry the bubbles' legs keep their total, fewer of them No route`, `${Math.round(legs(m.home)).toLocaleString('en-US')} -> ${Math.round(legs(g.home)).toLocaleString('en-US')}, no route ${Math.round(m.home[3]).toLocaleString('en-US')} -> ${Math.round(g.home[3]).toLocaleString('en-US')}`);
+      check((g.split.none ?? 0) < (m.split.none ?? 0) && Math.abs(g.splitSum - 100) < 0.01, `${isl.name}: with the ferry the Not traveling share falls, the split still adds up`, `${(m.split.none ?? 0).toFixed(3)}% -> ${(g.split.none ?? 0).toFixed(3)}% (${(f.split.none ?? 0).toFixed(3)}% with no line), ferry riders ${Math.round(await page.evaluate((id) => window.twDemand.view()?.lines.get(id)?.ridersPerDay ?? 0, made.line)).toLocaleString('en-US')} a weekday`);
+      if (g.home && m.home) check(Math.abs(legs(g.home) - legs(m.home)) <= 1e-3 * legs(m.home) && g.home[3] < m.home[3], `${isl.name}: with the ferry the bubbles' legs keep their total, fewer of them Not traveling`, `${Math.round(legs(m.home)).toLocaleString('en-US')} -> ${Math.round(legs(g.home)).toLocaleString('en-US')}, no route ${Math.round(m.home[3]).toLocaleString('en-US')} -> ${Math.round(g.home[3]).toLocaleString('en-US')}`);
       await page.waitForTimeout(3000);
       tag = await hoverIsland(page, isl.hover);
       await shots(page, isl, tag, 'ferry');
@@ -193,7 +193,9 @@ for (const isl of ISLANDS) {
       await page.screenshot({ path: join(OUT, `${isl.zone}-city-ferry-light.png`) });
       text = await explore(page, isl);
       const train = /Train\s*\n?\s*(\d+)%/.exec(text);
-      check(/No road between these two places/.test(text), `${isl.name}: with the ferry the explorer still says no road`, text.split('\n').filter((s) => /No route|No road|Train/.test(s)).join(' | ').slice(0, 300));
+      check(/No road between these two places/.test(text), `${isl.name}: with the ferry the explorer still says no road`, text.split('\n').filter((s) => /Not traveling|No road|Train/.test(s)).join(' | ').slice(0, 300));
+      const stops = await page.evaluate(() => window.twTrip.drawn()?.stops?.length ?? 0);
+      check(stops > 0, `${isl.name}: with the ferry the best route is drawn, ridden or not`, `${stops} stops`);
       await page.screenshot({ path: join(OUT, `${isl.zone}-trip-ferry-light.png`) });
       if (train) log(`${isl.name}: explorer train share with the ferry ${train[1]}%`);
     }

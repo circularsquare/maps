@@ -23,7 +23,9 @@ import { NET_INK } from "../game/palette";
 import { shadeColours } from "../game/shades";
 import { periodAt } from "../game/periods";
 import type { PurposeFilter, PurposeKey } from "../game/purposes";
-import { askMarketTrip, askTrip, averageTrips, workedOut, busiestPeriod, countsTrain, mergeMarketPeriods, marketKinds, type MarketEnd, kindsOf, openRoute, routeLabel, stationName, stationPoint, tripKey, tripMix, tripOpenedFrom, tripPeriod, tripView, type MarketPeriod, type Trip, type TripLeg, type TripPeriod, type TripPlaces, type TripRoute, type TripShown } from "../game/trip";
+import { askMarketTrip, askTrip, averageTrips, workedOut, busiestPeriod, mergeMarketPeriods, marketKinds, type MarketEnd, kindsOf, openRoute, routeLabel, stationName, stationPoint, tripKey, tripMix, tripOpenedFrom, tripPeriod, tripView, type MarketPeriod, type Trip, type TripLeg, type TripPeriod, type TripPlaces, type TripRoute, type TripShown } from "../game/trip";
+import { marketRidden, tripRidden, withRiders } from "../game/ridden";
+import { nobodyRides } from "../game/tripText";
 import { purposeFilter, selection, shownDay } from "../game/ui";
 import { metresBetween } from "../game/frame";
 import { stationNames, stopsById, world } from "../game/world";
@@ -39,6 +41,14 @@ import { pick } from "./pick";
 /** The period the explorer shows: the player's pick, else the one with most of the trips shown
  * (T-586), else the one in force on the clock. */
 export const shownPeriod = computed(() => tripPeriod.value ?? tripView.value?.busiest ?? periodAt(clock.local.value * 60)); // T-309: local in view
+
+/** T-5906: whether anyone takes the route shown. Every note, percent and hover about it, in the panel and on the map,
+ * reads this. */
+export const routeRidden = computed(() => {
+  const v = tripView.value, q = shownPeriod.value;
+  const t = v?.trip?.periods[q], mt = v?.market?.periods[q];
+  return t ? tripRidden(t, v!.mix) : mt ? marketRidden(mt) : false;
+});
 
 /** Hit distance for the hover, px. */
 const HIT_PX = 6;
@@ -287,26 +297,24 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
   let builtOn: NetworkBuffers | null = null;
   const rebuild = () => {
     const v = tripView.peek(), q = shownPeriod.peek(), w = world.peek();
-    const t0 = v?.trip?.periods[q] ?? null;
-    // T-1902: a route read with the walk limits lifted is drawn only while the headline counts train trips
-    const t = t0 && !t0.railOffered && t0.lifted && !countsTrain(v?.mix ?? null) ? { ...t0, routes: [] } : t0;
+    const t = v?.trip?.periods[q] ?? null;
     // T-866: between zones, the market's routes from the selection's point to the far end's
     const mt = v?.market?.periods[q] ?? null;
     const net = overlay.renderer.net ?? null;
-    drawn = t && w ? build(t, marks?.from ?? t.from, marks?.to ?? t.to, net) : mt && w && marks?.to ? build(mt, marks.from, marks.to, net) : null;
+    drawn = t && w ? build(t, marks?.from ?? t.from, marks?.to ?? t.to, net, routeRidden.peek()) : mt && w && marks?.to ? build(mt, marks.from, marks.to, net, routeRidden.peek()) : null;
     // nothing drawn keeps no network alive (T-5382)
     builtOn = drawn ? net : null;
     // T-1252: answered with no train route in the period shown, a straight line joins the two ends
     const answered = !!v && (!!v.trip || !!v.market || !!v.failed);
     if (answered && marks?.to && !drawn?.parts.length) {
-      const anyRoute = v.trip ? v.trip.periods.some((p) => p?.routes.length && (p.railOffered || countsTrain(v.mix))) : (v.market?.periods ?? []).some((p) => p?.routes.length);
+      const anyRoute = (v.trip ?? v.market)?.periods.some((p) => p?.routes.length);
       const d = metresBetween(...packToLngLat(marks.from[0], marks.from[1]), ...packToLngLat(marks.to[0], marks.to[1]));
       // T-4752: with the car's road km (the shown period's, else another's; none where no car goes) beside it.
       // T-4753: a market answer averaged over whole places (or a place and an area) knows no road between these two
       // points, so it gives none: Ise - Hamamatsu read 127 km as the places' mean, 178 km as its two 6 km areas'
       const mk = v.market;
       const areas = !!mk && !mk.fromRows && !mk.fars && mk.far.gid >= 0 && (!mk.near || mk.near.gid >= 0);
-      const km = (v.trip ? [t0, ...v.trip.periods].map((p) => (p && !p.apart ? p.driveRoadKm : NaN)) : areas ? [mt, ...(mk?.periods ?? [])].map((p) => p?.roadKm ?? NaN) : []).find((x) => x > 0);
+      const km = (v.trip ? [t, ...v.trip.periods].map((p) => (p && !p.apart ? p.driveRoadKm : NaN)) : areas ? [mt, ...(mk?.periods ?? [])].map((p) => p?.roadKm ?? NaN) : []).find((x) => x > 0);
       straight = [tr(anyRoute ? "tripView.noRoutePeriod" : "tripView.noRoute"), km ? tr("tripView.straightRoad", { distance: distance(d), road: roughDistance(1000 * km) }) : tr("tripView.straight", { distance: distance(d) })];
     } else straight = null;
     redraw();
@@ -419,6 +427,7 @@ async function explore(from: [number, number], to: [number, number], filter: Pur
     const names = new Map((world.peek()?.save.stations ?? []).map((s) => [s.id, s.name]));
     if (ok.length) trip = averageTrips(ok, routeLabel(names));
   }
+  trip = { ...trip, periods: withRiders(trip.periods, mix) };
   return { trip, mix, purpose: trip.purpose < 0 ? "work" : purpose, busiest: f ? busiestPeriod(f, trip.purpose < 0 ? "work" : purpose) : null };
 }
 
@@ -459,8 +468,7 @@ export async function riderTrip(from: [number, number], to: [number, number], ke
     if (!shown) return undefined;
     const m = shown.market?.periods[q];
     if (!m) return null;
-    const all = m.rail + m.air + m.car;
-    return { market: true, train: fin(m.railPerceived), car: fin(m.carPerceived), pTrain: all > 0 ? m.rail / all : null, pDrive: all > 0 ? m.car / all : null, pWalk: null };
+    return { market: true, train: fin(m.railPerceived), car: fin(m.carPerceived), pTrain: m.trips > 0 ? m.rail / m.trips : null, pDrive: m.trips > 0 ? m.car / m.trips : null, pWalk: null };
   }
   let trip = commute;
   if (key !== "work" && key !== "longer") {
@@ -648,7 +656,7 @@ function rideTrack(net: NetworkBuffers | null, segs: number[] | undefined, k0: n
 /** The shown period's routes as polylines in local units: the main route on top at full strength,
  * the others thinner and faint under it. Rides follow their line's track when the drawn network
  * has it, else run straight between the stations they call at. */
-function build(t: Pick<TripPeriod, "routes" | "pairs"> | MarketPeriod, fromPack: [number, number], toPack: [number, number], net: NetworkBuffers | null): Drawn {
+function build(t: Pick<TripPeriod, "routes" | "pairs"> | MarketPeriod, fromPack: [number, number], toPack: [number, number], net: NetworkBuffers | null, ridden: boolean): Drawn {
   const w = world.peek()!;
   const st = stopsById(w), names = stationNames(w);
   const ln = new Map(w.save.lines.map((l) => [l.id, l]));
@@ -667,12 +675,12 @@ function build(t: Pick<TripPeriod, "routes" | "pairs"> | MarketPeriod, fromPack:
   const segs = strokesByLine(net);
   const track = (l: TripLeg) => rideTrack(net, segs.get(Number(l.line)), l.k0, l.k1, pos(l.from), pos(l.to), l.wrapN ?? 0);
   const out: Drawn = { parts: [], stops: [] };
-  const share = (r: TripRoute) => tr("tripView.share", { share: tNumber(Math.round(100 * r.share)) });
+  const share = (r: TripRoute) => (ridden ? tr("tripView.share", { share: tNumber(Math.round(100 * r.share)) }) : nobodyRides(false));
   // the main one on top, then the route opened in the inspector (T-870) over it
   const label = routeLabel(names);
   const open = openRoute.peek();
   const isOpen = (r: TripRoute) => open !== null && r !== t.routes[0] && label(r) === open;
-  const routes = [...t.routes].reverse().sort((a, b) => Number(isOpen(a)) - Number(isOpen(b)));
+  const routes = t.routes.slice(0, ridden ? undefined : 1).reverse().sort((a, b) => Number(isOpen(a)) - Number(isOpen(b)));
   const labelled = new Set<string>();
   for (const r of routes) {
     const shown = isOpen(r);

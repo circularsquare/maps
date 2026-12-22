@@ -416,7 +416,7 @@ export interface ModeSplit {
   train: number;
   walk: number;
   drive: number;
-  /** T-2215: trips no way serves (between two land parts, not by rail), "No route"; absent as 0 */
+  /** T-2215: trips no way serves (between two land parts, not by rail), "Not traveling"; absent as 0 */
   none?: number;
 }
 

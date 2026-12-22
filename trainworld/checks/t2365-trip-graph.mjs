@@ -2,7 +2,7 @@
 // maps root:
 //   node trainworld/checks/t2365-trip-graph.mjs [url] [--shots]
 // On the real New York save (T-007), then a new game in New York:
-// 1. The graph's bins add up: train, walking, driving with No route, and planes to the zone's split (its trips a
+// 1. The graph's bins add up: train, walking, driving with Not traveling, and planes to the zone's split (its trips a
 //    day times each share) plus the city view's To other places trips (train, car, plane), within 0.1%; the far
 //    part to To other places exactly; every corridor has a distance.
 // 2. The drawn curves keep the trips: each layer's area under its curve (trips per decade, over the axis) is its
@@ -92,7 +92,7 @@ async function run(label, page) {
   for (let k = 0; k < 120 && (f.error || f.corridors === 0); k++) { await page.waitForTimeout(500); f = await figures(page); }
   if (f.error) return check(false, `${label}: the graph's figures`, f.error);
   console.log(`  ${label}: ${M(f.localTrips)} trips within, ${M(f.want.far)} to other places over ${f.corridors} corridors; axis ${f.axis[0].toFixed(3)}-${Math.round(f.axis[1])} km; train share of km ${f.kmShare.toFixed(1)}%`);
-  const pairs = [['train', f.bins.train, f.want.train], ['walking', f.bins.walk, f.want.walk], ['driving and No route', f.bins.drive + f.bins.none, f.want.driveNone], ['planes', f.bins.plane, f.want.plane], ['to other places', f.farBins, f.want.far]];
+  const pairs = [['train', f.bins.train, f.want.train], ['walking', f.bins.walk, f.want.walk], ['driving and Not traveling', f.bins.drive + f.bins.none, f.want.driveNone], ['planes', f.bins.plane, f.want.plane], ['to other places', f.farBins, f.want.far]];
   const worst = Math.max(...pairs.map(([, a, b]) => rel(a, b)));
   check(worst < 1e-3 && f.noKm === 0, `${label}: the graph's bins add up to the zone's split and To other places`, pairs.map(([n, a, b]) => `${n} ${M(a)} of ${M(b)}`).join(', ') + `; ${f.noKm} corridors with no distance`);
   const worstArea = Math.max(...Object.keys(f.bins).map((l) => (f.bins[l] > 0 ? rel(f.area[l], f.bins[l]) : 0)));

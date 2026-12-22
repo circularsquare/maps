@@ -652,7 +652,7 @@ export function rowsAnswer(from: MarketEnd, to: MarketEnd, day: number, kinds?: 
     return {
       round: 0, trips: n, rail: 0, air: n * c.air, car: n * c.carShare,
       railPerceived: NaN, otherPerceived: NaN, carPerceived: car ? car.total : NaN, refPerceived: c.refMin, driveMin: car ? car.driveMin : NaN, roadKm: car ? car.roadKm : NaN,
-      km: c.km, zonePairs: 0, served: 0, baseFarePerceived: 0, minPerUsd: curveWeight(), why: "noRail", pairs: [], routes: [], cut: 0, everyday: { legs: (kinds?.everyday ?? 0) * part, rail: 0, walk: (kinds?.walk ?? 0) * part }, commute: { legs: (kinds?.commute ?? 0) * part, rail: 0 },
+      km: c.km, zonePairs: 0, served: 0, baseFarePerceived: 0, minPerUsd: curveWeight(), why: "noRail", pairs: [], routes: [], cut: 0, everyday: { legs: (kinds?.everyday ?? 0) * part, rail: 0, walk: (kinds?.walk ?? 0) * part, none: 0 }, commute: { legs: (kinds?.commute ?? 0) * part, rail: 0, none: 0 },
     };
   });
 }

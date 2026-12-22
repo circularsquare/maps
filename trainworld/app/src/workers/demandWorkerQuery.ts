@@ -350,7 +350,7 @@ export function query(msg: Query) {
     } else if (msg.kind === "icTrip") {
       // T-866: each period from the market part with the most rail (each part's rail is its own
       // network's); with no part, an answer with no rail (T-3632: why 6), and with parts but none
-      // that solved the period, one the client reads as not answered (7)
+      // that solved the period, one the client reads as not answered (7). T-5906: with nobody riding on any, the first with a route
       const ok = marketLive || (mcs.length === 0 && !!state.intercity && (live || netLive));
       // T-885: a near place or 6 km zone instead of cells
       const near = ok ? msg.near : undefined;
@@ -361,10 +361,11 @@ export function query(msg: Query) {
         const place = MARKET_OF[msg.city];
         for (const q of at?.markets ?? state.mine) {
           let best: Float64Array | null = null;
+          const riders = (v: Float64Array) => v[3] + v[20] + v[23];
           for (const c of mcs) {
             const v = near ? c.part!.market_trip_between(q, day, near.place, near.gid, msg.end, msg.far, msg.farGid) : c.part!.market_trip(q, day, place, sq!.xy, sq!.share, msg.end, msg.far, msg.farGid);
             if (v[0] !== 1) continue;
-            if (!best || v[3] + v[20] + v[23] > best[3] + best[20] + best[23]) { tripNodesGlobal(v, viewOf(c, c.part!).nodeGlobal, MARKET_TRIP_NODES); best = v; }
+            if (!best || riders(v) > riders(best) || (riders(v) === riders(best) && v[12] > 0 && best[12] === 0)) { tripNodesGlobal(v, viewOf(c, c.part!).nodeGlobal, MARKET_TRIP_NODES); best = v; }
           }
           if (!best) { best = new Float64Array(MARKET_TRIP_LAYOUT.HEAD); best[0] = 1; best[14] = mcs.length ? 7 : 6; best[13] = 1; best[6] = best[7] = best[24] = best[25] = best[26] = -1; }
           answers.push(best);

@@ -117,6 +117,11 @@ fn island_pairs_ride_by_the_bound_and_every_other_pair_as_before() {
     let none = legs(&on);
     assert!(!none.is_empty() && none.iter().all(|&(all, apart, rail)| apart > 0. && apart <= all && rail == 0.), "{none:?}");
 
+    // T-5906: the explorer with no line: the commutes and outings across have no way
+    let ask = |a: &IntercityApi| a.market_trip_between(0, WEEKDAY as u32, 0, a.m.places[0].off as i32, 0, 3, a.m.places[3].off as i32);
+    let dry = ask(&on);
+    assert!(dry[2] > 0. && dry[22] > 0. && dry[19] > 0. && (dry[27], dry[28]) == (dry[22], dry[19]), "no way {:?} of {:?}", &dry[27..29], &dry[19..23]);
+
     // a fast line across: the pairs across ride, all of them at the stations; every pair with a car
     // or a plane, and every commute and outing on one landmass, as without the rule to the bit
     for (sea, all_ride) in [(600., true), (3600., true), (72000., false)] {
@@ -166,14 +171,23 @@ fn island_pairs_ride_by_the_bound_and_every_other_pair_as_before() {
         } else {
             assert_eq!((a.c_frac[ci], a.e_frac[ei]), (0., 0.));
         }
-        // the trip explorer between the two stations' zones: the pass's share, and the cut-off's code
+        // the trip explorer between the two stations' zones: the pass's share, and a route whether or not anyone rides
         let (z0, z3) = (on.m.places[0].off as i32, on.m.places[3].off as i32);
-        let h = on.market_trip_between(0, WEEKDAY as u32, 0, z0, 0, 3, z3);
+        let h = ask(&on);
         let i = on.pair_at(on.m.comp_of_gid[z0 as usize] as usize, on.m.comp_of_gid[z3 as usize] as usize) as usize;
         let s_pass = on.per(0).unwrap().pair_rail[i] as f64 / (on.pairs[i].trips * SHARES[0] as f64);
         assert!((h[3] / h[2] - s_pass).abs() < 1e-4, "sea {sea}: explorer {} pass {s_pass}", h[3] / h[2]);
         assert!((h[3] / h[2] - p.bound_share(h[6] as f32, h[17] as f32, 0., 1.) as f64).abs() < 1e-3, "rail {} drive {}", h[6], h[17]);
-        assert_eq!(h[14] == 8., !all_ride, "sea {sea}: code {}", h[14]);
+        assert!(h[14] == 0. && h[12] >= 1., "sea {sea}: code {}, routes {}", h[14], h[12]);
+        assert_eq!((h[2], h[19], h[22]), (dry[2], dry[19], dry[22]), "sea {sea}: the trips are the same");
+        if !all_ride {
+            // T-5906: nobody rides: the one best route at share 0, nobody of the commutes and outings with a way
+            let route = market_trip::MT_HEAD + h[11] as usize * market_trip::MT_PAIR_LEN;
+            assert_eq!((h[3], h[20], h[23]), (0., 0., 0.), "sea {sea}: riders");
+            assert_eq!((h[12], h[13], h[route + 1]), (1., 0., 0.), "sea {sea}: routes, share not listed, the route's share");
+            assert!(h[route + 2] >= 1., "sea {sea}: the route has no legs");
+            assert_eq!((h[27], h[28]), (h[22], h[19]), "sea {sea}: no way");
+        }
         assert_eq!((h[4], h[5]), (0., 0.), "no plane, no car");
     }
     // a speed between: rail fades between 3 and 4 times the drive, as the explorer prices it
@@ -316,6 +330,10 @@ fn zones_off_their_main_land_ride_by_the_bound() {
     let (z0, z1) = (none.m.places[0].off as i32, none.m.places[0].off as i32 + 1);
     let h = none.market_trip_between(0, WEEKDAY as u32, 0, z1, 0, 1, -1);
     assert!(h[2] > 0. && h[5] == 0. && h[4] == 0. && h[14] == 2., "island to place 1: trips {} car {} code {}", h[2], h[5], h[14]);
+    // T-5906: its commutes there have no way, and so have its errands to the mainland; the mainland's own trips drive
+    assert!(h[22] > 0. && h[27] == h[22], "island commutes {} no way {}", h[22], h[27]);
+    let e = none.market_trip_between(0, WEEKDAY as u32, 0, z1, 0, 0, z0);
+    assert!(e[19] > 0. && e[28] == e[19], "island errands {} no way {}", e[19], e[28]);
     // (its third zone, 30 km off: the longer trips start at 25 km)
     let h = none.market_trip_between(0, WEEKDAY as u32, 0, z1, 0, 0, z0 + 2);
     assert!(h[2] > 0. && h[5] == 0., "island to its own mainland: trips {} car {}", h[2], h[5]);
@@ -323,6 +341,7 @@ fn zones_off_their_main_land_ride_by_the_bound() {
     assert!(h[2] > 0. && h[5] > 0., "within the mainland: trips {} car {}", h[2], h[5]);
     let h = none.market_trip_between(0, WEEKDAY as u32, 0, z0, 0, 1, -1);
     assert!(h[5] > 0. && (h[5] - h[2]).abs() < 1e-9 * h[2], "mainland to place 1 drives: trips {} car {}", h[2], h[5]);
+    assert_eq!((h[27], h[28]), (0., 0.), "the mainland's commutes and errands have a way");
 }
 
 /// T-3987: `zone_legs` count what has no way (no car between two landmasses, and no plane) apart from driving: the

@@ -18,7 +18,7 @@ import { MIN_PAIR_TRIPS } from "../../map/intercityView";
 import { localModes } from "../../map/modeBar";
 import { goTo } from "../Search";
 import { Icon, SegBar } from "../widgets";
-import { pctOf } from "../../game/tripText";
+import { modeName, pctOf } from "../../game/tripText";
 import type { City } from "../../game/cities";
 import { builtCities } from "../../game/worldTotals";
 import { GoalTicks } from "../GoalTicks";
@@ -31,7 +31,7 @@ type Part = { name: string; n: number; cls?: string; colour?: string; note?: str
 /** T-3695: the transit part, or with `shares` one part per kind of line */
 const transitPart = (n: number, shares: TransitShares | null): Part[] =>
   shares ? transitParts(n, shares).map((p) => ({ name: p.name, n: p.n, colour: p.colour })) : [{ name: t("cityInspector.train"), n, cls: "seg-train" }];
-/** A figure with its mode bar: train blue, walking green, car red, No route grey, as the map's bubbles.
+/** A figure with its mode bar: train blue, walking green, car red, Not traveling grey, as the map's bubbles.
  * `kind`: whether the trips are within the city or to and from other places. */
 function TripsBar({ label, tip, kind, city, parts, goals }: { label: string; tip?: string; kind: "within" | "inter"; city: string; parts: Part[]; goals?: City }) {
   const all = parts.reduce((s, p) => s + p.n, 0);
@@ -118,7 +118,7 @@ export function CityInspector({ id }: { id: string }) {
                   ...transitPart(lm.train, zoneTransit(view, city.id)),
                   { name: t("cityInspector.walk"), n: lm.walk, cls: "seg-walk" },
                   { name: t("cityInspector.car"), n: lm.drive, cls: "seg-drive" },
-                  ...(lm.none > 0 ? [{ name: t("cityInspector.noRoute"), n: lm.none, cls: "seg-none", note: t("inspector.noRoadEnds") }] : []),
+                  ...(lm.none > 0 ? [{ name: modeName("none"), n: lm.none, cls: "seg-none", note: t("inspector.noRoadEnds") }] : []),
                 ]}
                 goals={city}
               />
@@ -141,7 +141,7 @@ export function CityInspector({ id }: { id: string }) {
                   ...(interWalk > 0 ? [{ name: t("cityInspector.walk"), n: interWalk, cls: "seg-walk" }] : []),
                   { name: t("cityInspector.car"), n: Math.max(0, interAll - interRail - interWalk - interAir - interNone), cls: "seg-drive" },
                   ...(interAir > 0 ? [{ name: t("cityInspector.plane"), n: interAir, cls: "seg-other" }] : []),
-                  ...(interNone > 0 ? [{ name: t("cityInspector.noRoute"), n: interNone, cls: "seg-none", note: t("inspector.noRoadEnds") }] : []),
+                  ...(interNone > 0 ? [{ name: modeName("none"), n: interNone, cls: "seg-none", note: t("inspector.noRoadEnds") }] : []),
                 ]}
               />
             )}

@@ -503,7 +503,7 @@ export interface CellModes {
   workRail: Float32Array;
   workWalk: Float32Array;
   workDrive: Float32Array;
-  /** T-2214, T-2215: trips no way serves (between two land parts, not by rail), "No route", at
+  /** T-2214, T-2215: trips no way serves (between two land parts, not by rail), "Not traveling", at
    * each end; in none of the three above */
   homeNone: Float32Array;
   workNone: Float32Array;

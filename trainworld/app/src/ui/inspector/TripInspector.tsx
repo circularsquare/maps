@@ -12,19 +12,21 @@ import { PERIODS } from "../../game/periods";
 import { transitParts, tripTransit } from "../../game/transitModes";
 import { purposeName, purposeWords, type PurposeFilter } from "../../game/purposes";
 import { WALK_KMH } from "../../game/walks";
-import { baseFareOf, cityMinPerUsd, countedPeople, countsTrain, openRoute, pairCost, routeCrowding, roomVehicle, routeLabel, routeTerms, routeTotals, routeVehicle, stationName, tripOpenedFrom, tripPeriod, tripView, wholePeople, type TripMix, type TripPeriod, type TripRoute } from "../../game/trip";
+import { baseFareOf, cityMinPerUsd, openRoute, pairCost, routeCrowding, roomVehicle, routeLabel, routeTerms, routeTotals, routeVehicle, stationName, tripOpenedFrom, tripPeriod, tripView, type TripMix, type TripPeriod, type TripRoute } from "../../game/trip";
+import { countedPeople, wholePeople } from "../../game/ridden";
 import { purposeFilter, selection, shownDayPhrase } from "../../game/ui";
 import { linesById, stationNames, world } from "../../game/world";
 import { lowerWord, t as tr, tRich, tSeries } from "../../i18n";
-import { shownPeriod } from "../../map/tripView";
+import { routeRidden, shownPeriod } from "../../map/tripView";
 import { Actions, SegBar } from "../widgets";
 import { MarketTrip } from "./MarketTrip";
 import { legRows, PeriodRows, routeRow, StationLink } from "./RouteParts";
-import { equation, minFix1, minNum1, minRound, minText, modeName, noRoad, num1, pct1, pctShare, rideTip, roundTo, sumLine, termLabel, tripsAmount, tripWords, usd, type ModeId, type Term } from "../../game/tripText";
+import { equation, minFix1, minNum1, minRound, minText, modeName, nobodyRides, noRoad, num1, pct1, pctShare, rideTip, roundTo, sumLine, termLabel, tripsAmount, tripWords, usd, type ModeId, type Term } from "../../game/tripText";
 
 /** T-910: why the train is not offered. Too long a way to and from the trains says which end
  * holds it back: people drive to a station from home on trips of `rideMinKm` or more, and walk
- * from one at the far end. T-2265: the train takes longer than walking, in real minutes. */
+ * from one at the far end. T-2265: the train takes longer than walking, in real minutes. T-5906: over a
+ * drawn route no reason says that none was found. */
 function NoRail({ t }: { t: TripPeriod }) {
   if (t.why === "walkFurther") {
     const tip = tr("tripInspector.walkFurtherTip", { known: Number.isFinite(t.trainQuickestMin), train: minText(t.trainQuickestMin), walk: minText(t.walkMin) });
@@ -32,7 +34,8 @@ function NoRail({ t }: { t: TripPeriod }) {
   }
   if (t.why !== "walksTooLong") return <p class="muted">{tr("tripInspector.noRail", { why: t.why })}</p>;
   const a = t.walkStartPerceived, b = t.walkEndPerceived;
-  const text = tr("tripInspector.walksTooLong", { why: t.rideToStation === "short" ? "short" : t.rideToStation === "none" ? "none" : b >= a ? "found" : "byCar", far: Number.isFinite(a) });
+  const why = t.rideToStation === "short" ? "short" : t.rideToStation === "none" ? "none" : b >= a ? "found" : "byCar";
+  const text = why === "found" && t.routes.length ? nobodyRides(false) : tr("tripInspector.walksTooLong", { why, far: Number.isFinite(a) });
   const how = !Number.isFinite(a) ? "none" : t.rideToStation === "tried" ? "footOrCar" : "foot";
   const tip = tr("tripInspector.noRailTip", { how, start: minText(a), end: minText(b), max: minRound(t.pairWalkMax) }) +
     (t.rideToStation === "short" ? "\n" + tr("tripInspector.driveOnlyFar", { km: num1(t.rideMinKm) }) : "");
@@ -336,6 +339,10 @@ function mainShare(t: TripPeriod): number {
   return main.share + t.routes.slice(1).filter((r) => label(r) === k).reduce((s, r) => s + r.share, 0);
 }
 
+/** T-5906: under a route nobody takes, unless `NoRail` says why above it. Between two land parts only the cost keeps
+ * people off a train they are offered. */
+const NobodyNote = ({ t }: { t: TripPeriod }) => (t.railOffered ? <p class="muted small">{nobodyRides(t.apart && !(t.pTrain > 0))}</p> : null);
+
 /** How much of the trip's train riders the main route carries. */
 function mainNote(t: TripPeriod, riders: number | null): string {
   const all = routeRows(t, riders).shown[0];
@@ -345,7 +352,7 @@ function mainNote(t: TripPeriod, riders: number | null): string {
 
 /** T-1902: the train is not offered from these two exact points, but the trips counted here
  * include train trips (the model works them out for the areas around the points): the route they
- * take, said why above it. */
+ * take, said why above it. Where nobody takes it, `NoRail`'s reason stands there. */
 function LiftedNote({ t }: { t: TripPeriod }) {
   const slower = t.why === "walkFurther";
   const tip = tr("tripInspector.liftedTip", { slower, walk: minText(t.walkMin), start: minText(t.walkStartPerceived), end: minText(t.walkEndPerceived), max: minRound(t.pairWalkMax) });
@@ -367,6 +374,12 @@ function BusiestRoutes({ t, riders }: { t: TripPeriod; riders: number | null }) 
   // T-911: whole train riders, as the headline counts them
   const shown = roundTo([...t.routes.map((r) => r.share), t.cut], riders, t.routes.length);
   const cut = shown[shown.length - 1];
+  if (!routeRidden.value) return (
+    <>
+      <ul class="rows"><li>{routeRow(t.routes[0], st, ln).label}</li></ul>
+      <NobodyNote t={t} />
+    </>
+  );
   return (
     <>
       <div class="h">{tr("tripInspector.busiestRoutes")}<span class="right muted small">{tr("tripText.trainTrips")}</span></div>
@@ -438,7 +451,7 @@ export function TripInspector() {
   const of = n >= 0.5 ? tr("tripInspector.ofTrips", { trips: trips(n, filter), day }) : n > 0 ? tr("tripInspector.ofTrips", { trips: tripWords(filter), day }) : tr("tripInspector.ofPeople", { period: periodLow });
   // T-911: the train riders the headline counts, in whole trips, for the route shares (none: the model's)
   const riders = n > 0 ? wholePeople([mix!.rail, mix!.walk, mix!.drive, mix!.none], countedPeople(n))[0] || null : null;
-  const trainCounted = countsTrain(mix);
+  const ridden = routeRidden.value;
   const countTip = n > 0 ? [tr("tripInspector.countTip", { amount: exact(n), trips: tripWords(filter), day }), ...(filter === "all" ? mix!.purposes.filter((p) => p.rail + p.walk + p.drive + p.none >= 0.5).map((p) => tr("tripText.labelValue", { label: purposeName(p.key), value: exact(p.rail + p.walk + p.drive + p.none) })) : [])].join("\n") : tr("tripInspector.straightLine", { distance: distance(t.distM) });
   const words = purposeWords(v!.purpose);
   const picked = tripPeriod.value !== null;
@@ -453,7 +466,8 @@ export function TripInspector() {
       <p class="muted small" data-tip={countTip}>{tr("tripText.apartAfter", { head: n >= 0.5 ? tr("tripInspector.tripsDay", { trips: trips(n, filter), day }) : n > 0 ? tr("tripInspector.underOne", { trips: trips(1, filter), day }) : period, distance: distance(t.distM) })}</p>
       <ModeBar t={t} mix={mix} of={of} />
       <div class="h">{tr("tripText.byTrain")}<span class="right muted small" data-tip={repTip}>{tr("tripInspector.purposePeriod", { purpose: purposeName(v!.purpose), period: periodLow })}</span></div>
-      {!t.railOffered && !(t.lifted && trainCounted) ? <NoRail t={t} /> : avg ? (
+      {!t.railOffered && (ridden ? <LiftedNote t={t} /> : <NoRail t={t} />)}
+      {!t.railOffered && !t.lifted ? null : avg ? (
         <>
           <ul class="rows">
             <li data-tip={avgTip + (t.railSampled !== t.sampled ? tr("tripInspector.railOfferedFor", { n: t.railSampled }) : "")}>
@@ -465,7 +479,6 @@ export function TripInspector() {
         </>
       ) : main && tot && pair ? (
         <>
-          {!t.railOffered && <LiftedNote t={t} />}
           <RouteLegs t={t} r={main} />
           <ul class="rows">
             <FareRows t={t} r={main} />
@@ -479,8 +492,12 @@ export function TripInspector() {
               <span class="val">{minText(t.railPerceived)}</span>
             </li>
           </ul>
-          <p class="muted small">{mainNote(t, riders)}</p>
-          <OtherRoutes t={t} riders={riders} />
+          {ridden ? (
+            <>
+              <p class="muted small">{mainNote(t, riders)}</p>
+              <OtherRoutes t={t} riders={riders} />
+            </>
+          ) : <NobodyNote t={t} />}
         </>
       ) : <p class="muted">{tr("tripText.noRoute")}</p>}
       <div class="h">{tr("tripText.byCar")}</div>

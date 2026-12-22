@@ -63,7 +63,7 @@ export interface TripLeg {
 
 /** A sequence of boardings the train riders take, and its share of them. */
 export interface TripRoute {
-  /** share of this trip's train riders on the route (0-1) */
+  /** share of this trip's train riders on the route (0-1); 0 on the only route listed where nobody rides (T-5906) */
   share: number;
   /** index into `TripPeriod.pairs` */
   pair: number;
@@ -139,7 +139,7 @@ export interface TripPeriod {
   why: NoRail;
   /** T-1902: not offered for these two cells (walks too long, or slower than walking), but the
    * pairs, routes and `railPerceived` are those read with the walk limits lifted: the route the
-   * train riders the views count here take */
+   * train riders the views count here take, or would favor (T-5906) */
   lifted: boolean;
   /** the train's cost (the logsum over station pairs, perceived minutes); NaN if not offered,
    * except where the route is `lifted` */
@@ -156,7 +156,7 @@ export interface TripPeriod {
   pTrain: number;
   pDrive: number;
   /** T-2214: the two cells are on two land parts no road joins: no car and no walk (`pWalk`,
-   * `pDrive` 0), and `pNone` (the rest beside the train) has no way at all, "No route" */
+   * `pDrive` 0), and `pNone` (the rest beside the train) doesn't travel */
   apart: boolean;
   pNone: number;
   baseFarePerceived: number;
@@ -281,10 +281,10 @@ function readRoutes(v: Float64Array, o: number, nr: number, at: RouteNodes): Tri
 
 /** Why the market's rail is not offered between two zones (T-866), as `IntercityApi.market_trip`
  * says; T-3632: "noPart" and "unanswered" are the worker's stand-ins, with no market part on its
- * network or none that solved the period. An unanswered period reads as not answered. T-2216: "cutOff",
- * no road or flight joins the two places and transit costs 4 times a drive or more. */
-export type MarketNoRail = "" | "farClosed" | "noRail" | "unmatched" | "noTrain" | "noAlt" | "noPart" | "unanswered" | "cutOff";
-const MARKET_WHY: MarketNoRail[] = ["", "farClosed", "noRail", "unmatched", "noTrain", "noAlt", "noPart", "unanswered", "cutOff"];
+ * network or none that solved the period. An unanswered period reads as not answered. Empty wherever a route
+ * exists, ridden or not (T-5906). */
+export type MarketNoRail = "" | "farClosed" | "noRail" | "unmatched" | "noTrain" | "noAlt" | "noPart" | "unanswered";
+const MARKET_WHY: MarketNoRail[] = ["", "farClosed", "noRail", "unmatched", "noTrain", "noAlt", "noPart", "unanswered"];
 
 /**
  * T-866: the longer trips between a selection and a far place (or one of its 6 km zones) in one
@@ -317,16 +317,18 @@ export interface MarketPeriod {
   baseFarePerceived: number;
   minPerUsd: number;
   why: MarketNoRail;
-  /** the longer trips' station pairs and routes while `rail` > 0, else every kind's (T-3374) */
+  /** the longer trips' station pairs and routes while `rail` > 0, else every kind's (T-3374); with nobody riding, the
+   * one route they would favor most, at share 0 (T-5906) */
   pairs: TripPair[];
   routes: TripRoute[];
   cut: number;
   /** T-1229: the everyday outings across a zone line between the two ends, legs a day both ways
-   * (the home's and the return), by train and walked the whole way; the rest go by car. */
-  everyday: { legs: number; rail: number; walk: number };
+   * (the home's and the return), by train and walked the whole way, and `none` with no way to go (T-5906);
+   * the rest go by car. */
+  everyday: { legs: number; rail: number; walk: number; none: number };
   /** T-880: the commutes between zones with homes at the commuting end (the near end for Homes,
-   * the far end for Destinations), legs a day both ways and by train; the rest drive. */
-  commute: { legs: number; rail: number };
+   * the far end for Destinations), legs a day both ways, by train and with no way to go; the rest drive. */
+  commute: { legs: number; rail: number; none: number };
   /** T-1902: the car and the plane as one figure, as the choice weighs them against the train, over
    * the same zone pairs and riders as `railPerceived`; NaN none */
   otherPerceived: number;
@@ -350,15 +352,18 @@ export function readMarketPeriod(v: Float64Array, at: RouteNodes): MarketPeriod 
     round: v[1], trips: v[2], rail: v[3], air: v[4], car: v[5], railPerceived: nan(v[6]), carPerceived: nan(v[7]), refPerceived: v[17],
     km: v[8], zonePairs: v[18], served: v[15], baseFarePerceived: v[9], minPerUsd: v[10], why: MARKET_WHY[v[14]] ?? "noRail",
     pairs, routes: readRoutes(v, MT_HEAD + np * MT_PAIR_LEN, nr, at), cut: v[13],
-    everyday: { legs: v[19], rail: v[20], walk: v[21] },
-    commute: { legs: v[22], rail: v[23] },
+    everyday: { legs: v[19], rail: v[20], walk: v[21], none: v[28] },
+    commute: { legs: v[22], rail: v[23], none: v[27] },
     otherPerceived: nan(v[24]),
     driveMin: nan(v[25]), roadKm: nan(v[26]),
   };
 }
 
+/** The longer trips of a period no mode carries. */
+export const longerNone = (p: MarketPeriod): number => Math.max(0, p.trips - p.rail - p.air - p.car);
+
 /** The three kinds of trips between two ends over a day's periods, legs a day: the longer trips (`LONG_LEGS`),
- * the commutes and the everyday outings (already legs), with their rail and walking parts. The
+ * the commutes and the everyday outings (already legs), with their rail and walking parts and those no mode carries. The
  * trip explorer's total and the zone hover's are this one sum (T-4606). */
 export function marketKinds(periods: readonly (MarketPeriod | null)[]) {
   const sum = (f: (p: MarketPeriod) => number) => periods.reduce((s, p) => s + (p ? f(p) : 0), 0);
@@ -367,6 +372,20 @@ export function marketKinds(periods: readonly (MarketPeriod | null)[]) {
     long, commute, everyday, total: long + commute + everyday,
     rail: LONG_LEGS * sum((p) => p.rail) + sum((p) => p.everyday.rail) + sum((p) => p.commute.rail),
     walk: sum((p) => p.everyday.walk),
+    none: LONG_LEGS * sum(longerNone) + sum((p) => p.everyday.none) + sum((p) => p.commute.none),
+  };
+}
+
+/** The day's trips between two ends by kind, legs, each by mode with transit first: the longer trips' transit, plane,
+ * car and no way; the commutes' transit, car and no way; the outings' transit, walking, car and no way. */
+export function marketDay(periods: readonly (MarketPeriod | null)[]) {
+  const sum = (f: (p: MarketPeriod) => number) => periods.reduce((s, p) => s + (p ? f(p) : 0), 0);
+  const c = { rail: sum((p) => p.commute.rail), none: sum((p) => p.commute.none) };
+  const e = { rail: sum((p) => p.everyday.rail), walk: sum((p) => p.everyday.walk), none: sum((p) => p.everyday.none) };
+  return {
+    longer: [sum((p) => p.rail), sum((p) => p.air), sum((p) => p.car), sum(longerNone)].map((x) => LONG_LEGS * x),
+    commute: [c.rail, Math.max(0, sum((p) => p.commute.legs) - c.rail - c.none), c.none],
+    everyday: [e.rail, e.walk, Math.max(0, sum((p) => p.everyday.legs) - e.rail - e.walk - e.none), e.none],
   };
 }
 
@@ -393,12 +412,18 @@ export const askMarketTrip = (end: "home" | "work", cells: Uint32Array, far: num
 
 /** Several answers' routes as one: merged by `label`, each weighted by its answer's `weight`; the
  * five biggest kept, as shares of the weights' total, with only the pairs they use (re-indexed).
- * `cut` is the share left out. */
+ * `cut` is the share left out. T-5906: where no answer has any weight nobody rides, and the first route of the first
+ * answer with one is kept at share 0; so callers pass the heaviest by trips first. */
 function mergeRoutes(sources: { pairs: TripPair[]; routes: TripRoute[]; weight: number }[], label: (r: TripRoute) => string): { pairs: TripPair[]; routes: TripRoute[]; cut: number } {
+  const ridden = sources.filter((s) => s.weight > 0);
+  if (!ridden.length) {
+    const s = sources.find((s) => s.routes.length > 0);
+    return s ? { pairs: [s.pairs[s.routes[0].pair]], routes: [{ ...s.routes[0], pair: 0, share: 0 }], cut: 0 } : { pairs: [], routes: [], cut: 0 };
+  }
   const pairs: TripPair[] = [];
   const merged = new Map<string, TripRoute>();
   let total = 0;
-  for (const s of sources) {
+  for (const s of ridden) {
     total += s.weight;
     const off = pairs.length;
     pairs.push(...s.pairs);
@@ -409,7 +434,7 @@ function mergeRoutes(sources: { pairs: TripPair[]; routes: TripRoute[]; weight: 
     }
   }
   const routes = [...merged.values()].sort((a, b) => b.share - a.share).slice(0, 5);
-  for (const r of routes) r.share = total > 0 ? r.share / total : 0;
+  for (const r of routes) r.share /= total;
   const used = [...new Set(routes.map((r) => r.pair))];
   for (const r of routes) r.pair = used.indexOf(r.pair);
   return { pairs: used.map((i) => pairs[i]), routes, cut: Math.max(0, 1 - routes.reduce((s, r) => s + r.share, 0)) };
@@ -430,13 +455,14 @@ export function mergeMarketPeriods(xs: (MarketPeriod | null)[], label: (r: TripR
     return W > 0 ? sum((p) => (Number.isFinite(f(p)) ? w(p) * f(p) : 0)) / W : NaN;
   };
   const trips = sum((p) => p.trips), rail = sum((p) => p.rail);
-  const everyday = { legs: sum((p) => p.everyday.legs), rail: sum((p) => p.everyday.rail), walk: sum((p) => p.everyday.walk) };
-  const commute = { legs: sum((p) => p.commute.legs), rail: sum((p) => p.commute.rail) };
+  const everyday = { legs: sum((p) => p.everyday.legs), rail: sum((p) => p.everyday.rail), walk: sum((p) => p.everyday.walk), none: sum((p) => p.everyday.none) };
+  const commute = { legs: sum((p) => p.commute.legs), rail: sum((p) => p.commute.rail), none: sum((p) => p.commute.none) };
   const top = ps.reduce((a, b) => (b.trips > a.trips ? b : a));
   // T-3374: an answer's routes are its longer trips' while any of them ride, else every kind's; so
   // are the merged ones
   const riders = rail > 0 ? (p: MarketPeriod) => p.rail : (p: MarketPeriod) => p.rail + p.everyday.rail + p.commute.rail;
-  const { pairs, routes, cut } = mergeRoutes(ps.filter((p) => riders(p) > 0).map((p) => ({ pairs: p.pairs, routes: p.routes, weight: riders(p) })), label);
+  const all = (p: MarketPeriod) => marketKinds([p]).total;
+  const { pairs, routes, cut } = mergeRoutes([...ps].sort((a, b) => all(b) - all(a)).map((p) => ({ pairs: p.pairs, routes: p.routes, weight: riders(p) })), label);
   return {
     ...top, trips, rail, everyday, commute, air: sum((p) => p.air), car: sum((p) => p.car),
     railPerceived: wmean((p) => p.railPerceived, (p) => p.trips * p.served),
@@ -448,7 +474,7 @@ export function mergeMarketPeriods(xs: (MarketPeriod | null)[], label: (r: TripR
     roadKm: trips > 0 ? wmean((p) => p.roadKm, (p) => p.trips) : wmean((p) => p.roadKm, () => 1),
     km: trips > 0 ? wmean((p) => p.km, (p) => p.trips) : wmean((p) => p.km, () => 1), zonePairs: sum((p) => p.zonePairs),
     served: trips > 0 ? sum((p) => p.trips * p.served) / trips : 0,
-    why: rail + everyday.rail + commute.rail > 0 ? "" : top.why,
+    why: routes.length ? "" : top.why,
     pairs, routes, cut,
   };
 }
@@ -642,6 +668,7 @@ export const GROUP_SAMPLE_SIDE = 3;
  * offered for; the routes merged by `label` and weighted by the pair's weight, its train chance and
  * the route's share, the five biggest kept, each with its own pair (and that pair's two ends, so
  * the map draws its walks from them). The rest is the heaviest pair's. `sampled` is the pair count.
+ * T-5906: with the train offered for no pair, the routes read with the walk limits lifted (`lifted`) stand in.
  */
 export function averageTrips(trips: { trip: Trip; w: number }[], label: (r: TripRoute) => string): Trip {
   const top = trips.reduce((a, b) => (b.w > a.w ? b : a));
@@ -650,57 +677,34 @@ export function averageTrips(trips: { trip: Trip; w: number }[], label: (r: Trip
     if (!xs.length) return null;
     const W = xs.reduce((s, x) => s + x.w, 0);
     const mean = (f: (t: TripPeriod) => number) => xs.reduce((s, x) => s + x.w * f(x.t), 0) / W;
-    const rail = xs.filter((x) => x.t.railOffered && Number.isFinite(x.t.railPerceived));
+    xs.sort((a, b) => b.w - a.w);
+    const offered = xs.filter((x) => x.t.railOffered && Number.isFinite(x.t.railPerceived));
+    const lifted = !offered.length && xs.some((x) => x.t.lifted);
+    const rail = lifted ? xs.filter((x) => x.t.lifted) : offered;
     const railW = rail.reduce((s, x) => s + x.w, 0);
-    const base = xs.reduce((a, b) => (b.w > a.w ? b : a)).t;
+    const base = (lifted ? rail : xs)[0].t;
+    // the pairs' own riders, else those the views count around them (all a lifted pair can have)
+    const own = rail.some((x) => x.t.pTrain > 0);
     const walkMin = mean((t) => t.walkMin), walkPerc = mean((t) => t.walkMin * t.walkWeight);
     // routes: weight of each pair's train riders on it
-    const { pairs, routes, cut } = mergeRoutes(rail.map(({ t, w }) => ({ pairs: t.pairs.map((p) => ({ ...p, from: t.from, to: t.to })), routes: t.routes, weight: w * t.pTrain })), label);
+    const { pairs, routes, cut } = mergeRoutes(rail.map(({ t, w }) => ({ pairs: t.pairs.map((p) => ({ ...p, from: t.from, to: t.to })), routes: t.routes, weight: w * (own ? t.pTrain : t.groupTrain) })), label);
     const p: TripPeriod = {
       ...base,
       walkMin, walkWeight: walkMin > 0 ? walkPerc / walkMin : base.walkWeight,
       distM: mean((t) => t.distM), driveDistM: mean((t) => t.driveDistM), driveRoadKm: mean((t) => t.driveRoadKm),
       driveMin: mean((t) => t.driveMin), drivePerceived: mean((t) => t.drivePerceived), parkPerceived: mean((t) => t.parkPerceived),
       carOwnPerceived: mean((t) => t.carOwnPerceived), roadPerceived: mean((t) => t.roadPerceived),
-      railOffered: rail.length > 0, why: rail.length ? "" : base.why, lifted: false, apart: xs.every((x) => x.t.apart),
+      railOffered: offered.length > 0, why: offered.length ? "" : base.why, lifted, apart: xs.every((x) => x.t.apart),
       railPerceived: railW > 0 ? rail.reduce((s, x) => s + x.w * x.t.railPerceived, 0) / railW : NaN,
       railOfMotor: mean((t) => t.railOfMotor), utility: mean((t) => t.utility),
       pWalk: mean((t) => t.pWalk), pTrain: mean((t) => t.pTrain), pDrive: mean((t) => t.pDrive), pNone: mean((t) => t.pNone),
       groupWalk: mean((t) => t.groupWalk), groupTrain: mean((t) => t.groupTrain), groupDrive: mean((t) => t.groupDrive), groupNone: mean((t) => t.groupNone),
       pairs, routes, cut,
-      sampled: xs.length, railSampled: rail.length,
+      sampled: xs.length, railSampled: offered.length,
     };
     return p;
   });
   return { ...top.trip, periods };
-}
-
-/** T-911: `n` whole people shared out by `shares` (any scale) by largest remainder, so they add up
- * to `n`; ties go to the bigger share. `pooled`: the index of a share that is many smaller ones
- * added (routes too small to list), which takes a leftover person only after every other. */
-export function wholePeople(shares: number[], n: number, pooled = -1): number[] {
-  const total = shares.reduce((s, x) => s + Math.max(0, x), 0);
-  if (n <= 0 || total <= 0) return shares.map(() => 0);
-  const raw = shares.map((x) => (Math.max(0, x) / total) * n);
-  const out = raw.map(Math.floor);
-  const left = n - out.reduce((s, x) => s + x, 0);
-  const order = raw.map((_, i) => i).sort((a, b) => Number(a === pooled) - Number(b === pooled) || raw[b] - out[b] - (raw[a] - out[a]) || shares[b] - shares[a]);
-  for (let k = 0; k < left; k++) out[order[k]]++;
-  return out;
-}
-
-/** T-911: the whole number of people `n` trips a day stand for (at least one, when there are any). */
-export const peopleOf = (n: number) => (n > 0 ? Math.max(1, Math.round(n)) : 0);
-
-/** T-3641: the whole people the trip explorer's modes are shared out over: none (the model's own shares)
- * under one trip a day, where rounding to one person is all or nothing and the period rows disagree. */
-export const countedPeople = (n: number) => (n >= 1 ? Math.round(n) : 0);
-
-/** T-1902: the headline counts at least one whole train trip (as its bar rounds the modes), so the
- * explorer shows a train route even where the two exact points have none (`TripPeriod.lifted`). */
-export function countsTrain(mix: TripMix | null): boolean {
-  const n = mix ? mix.rail + mix.walk + mix.drive + mix.none : 0;
-  return n > 0 && (n < 1 ? mix!.rail > 0 : wholePeople([mix!.rail, mix!.walk, mix!.drive, mix!.none], countedPeople(n))[0] > 0);
 }
 
 /** Trips a day (legs both ways) between two places by mode, under the purpose filter. */

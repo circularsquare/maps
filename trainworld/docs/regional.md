@@ -144,8 +144,8 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   part, else an island of its own), so the pair loses the car, keeps its places' plane, and with
   none takes the bound. A zone's sites walk and ride only to stations on its land, a station's land
   being its nearest site's own part's (the local layer's rule, demand-mode.md 4.3).
-  The trip explorer gives code 8 where that cut-off leaves rail at 0 (`marketTrip.cutOff`). The city
-  inspector's inter-city bar shows these trips as "No route", not car [T-2216 stage 3]: per corridor
+  Where that cut-off leaves rail at 0 the trip explorer still gives the best route, at share 0 (T-5906). The city
+  inspector's inter-city bar shows these trips as "Not traveling", not car [T-2216 stage 3]: per corridor
   `corridor_mode`'s car share is 0 between landmasses and the share of its trips between zones on two
   lands (`Market::apart`, island zones counted by their share of the place's departures and attraction,
   an unopened place's too) is taken out of the car, becoming the plane's where the places have one;

@@ -102,13 +102,13 @@ far end summed over the two places (ui-inspectors.md); this answer is its repres
 `trip_lengths_day(day, mask)` on the commutes and on the everyday layer: a zone's trips over the
 periods in `mask`, each purpose by the day's load factor, in 58 bins of straight-line length
 (`trip_length_edges`: 0.25 km steps to 3 km, 0.5 km to 10, 1 km to 20, 2.5 km to 50, then wider to
-300 km and over), as trips, rail, walking and no route, then the km of each; driving is trips less
+300 km and over), as trips, rail, walking and not traveling, then the km of each; driving is trips less
 the rest. Each block adds up to the periods' summaries, so the bins of all workers add up to the
 zone's split. The commutes are counted between zones: each zone pair's trips are spread over the
 distances between points spread evenly over its two squares (out to 24 km, then at the centres'
 distance), less those under 500 m, which no count holds (T-5980), so the first two bins are
 empty; their trips, walking with no rail and
-no route are summed once per zone on the first ask, the rail in each pass (`ModeOut::len`).
+not traveling are summed once per zone on the first ask, the rail in each pass (`ModeOut::len`).
 Everyday outings take each sample's own distance, their rail its subzone pair's mean distance. The
 everyday layer's `trip_lengths_kinds_day(day, mask)` (T-2790) answers the trips again per purpose, one
 block of bins per purpose in `purpose::KINDS` order, adding up to the trips block bin by bin; it reads the
