@@ -528,16 +528,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: With the new drawing on, finding the line under the pointer takes about 3 ms at zoom 15, against 0.2 ms without the wider search: every search reaches as far as the farthest moved line anywhere on the map. By reading: store the farthest move per map cell and skip cells out of reach. Before T-7302.
   - Goal: A hover at zoom 15 in New York takes well under 1 ms with the new drawing on
   - Other: notes/T-7375-plan.md 'The click', notes/T-7425.md
-- T-7451 [P2] {L:track-drawing} {goal:L3} A track looping back beside itself is bundled both ways
+- T-7451 [P2] {L:track-drawing} {after:T-7453} {goal:L3} A track looping back beside itself is bundled both ways
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
   - Other: notes/T-7375.md, add_run in places/bundle.rs
-- T-7453 [P2] {L:track-drawing} {goal:L3} Warsaw's new drawing has no gaps in a line
+- T-7453 [P2] {L:track-drawing} {after:T-7374} {goal:L3} Warsaw's new drawing has no gaps in a line
   - Context: Anita's Warsaw save of day 382 opened with ?places=1 shows the red banner 'I5 drawn gap, found later: 22 places, worst line 3 S1 drawn 27.09 px apart (banded, z18.5)'. Never with today's drawing. Cause not looked into.
   - Goal: That save opens with no drawn gap banner in the new drawing
-- T-7452 [P2] {L:track-drawing} {goal:L3} Side by side lines both show close up
-  - Context: In the new drawing at zoom 16.5, Douglaston (-73.7391, 40.7764) hides line 62 under 63 for 780 m, and Radburn (-74.1074, 40.9061) hides 101 under 102 for 576 m. Their tracks are side by side. notes/T-7437-compare.md
-  - Goal: At 16.5 both lines show at both places
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -778,7 +775,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7458 [P2] {L:code-health} Thin wrappers around commits and spreads go
+- T-7458 [P2] {L:code-health} Thin wrappers around commits and spreads go (taking, 2026-12-22, agent t7458)
   - Context: Findings 1 and 7 of the 12-13 track review, what is left of them: wrappers in world/reroute.rs, world/history.rs and net/spread.rs, about 35-55 lines. Re-read 12-22: notes/T-6455-findings-1222.md.
   - Goal: One name per action there, with fewer lines and nothing changed for a player
 - T-6312 [P3] {L:board} The board rebuilds faster
