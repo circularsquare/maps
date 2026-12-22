@@ -4,6 +4,7 @@
     python trainworld/tools/deploy.py --version 2026-10-22 --smoked  do it, then stop before git
     python trainworld/tools/deploy.py --verify --version 2026-10-22  check the published copy
     python trainworld/tools/deploy.py --stage DIR --data-base URL    the website half into DIR, for a local test
+    python trainworld/tools/deploy.py --retire-beta [--dry-run]     once a beta's series is live: its page goes to the main game
     python trainworld/tools/deploy.py --terrain-world [--terrain-dir dir] [--dry-run]   the terrain blocks to R2 (T-2901), once per data version
 
 Run from the maps root. Nothing here commits or pushes; it prints the git commands.
@@ -411,6 +412,30 @@ def published_builds(dest, stamp, now=None, key="builds"):
     return out[:BUILDS_MAX]
 
 
+def newest_update(app):
+    """The version of the newest entry in the app's list of updates ("v0.5.0.6")."""
+    ts = (Path(app) / "src" / "ui" / "updates.ts").read_text(encoding="utf-8")
+    return re.search(r'^    version: "(v[\d.]+)"', ts, re.M).group(1)
+
+
+def beta_refusal(app):
+    """T-7482: why this app cannot go out as a beta, or None. A beta keeps its saves under its series' name (trackBuild.ts
+    BETA_CHANNEL), so an update of the last series cut from code that names the next one would open with an empty list.
+    Release code from before the names has only the one its beta always had."""
+    try:
+        code = (Path(app) / "src" / "game" / "trackBuild.ts").read_text(encoding="utf-8")
+        if "BETA_CHANNEL" not in code:
+            return None
+        series = re.search(r'^export const BETA_CHANNEL = "beta-(\d+\.\d+)";', code, re.M).group(1)
+        version = newest_update(app)
+    except (OSError, AttributeError) as e:
+        return f"the beta's series or version could not be read ({e})"
+    if version[1:].split(".")[:2] == series.split("."):
+        return None
+    return (f"this code's beta is {series} (BETA_CHANNEL in trackBuild.ts) but its newest update is {version}: its players would "
+            "find none of their beta saves. Cut the update from that release's own code")
+
+
 def record_release(dist, app, dry, channel):
     """Read the label from the build's own tree. A beta's changelog can still lead with the last live release."""
     stamp = build_stamp(dist)
@@ -420,8 +445,7 @@ def record_release(dist, app, dry, channel):
             messages = src / "i18n" / "messages" / "en.json"
             release = json.loads(messages.read_text(encoding="utf-8")).get("beta.version")
         else:
-            ts = (src / "ui" / "updates.ts").read_text(encoding="utf-8")
-            release = re.search(r'^    version: "(v[\d.]+)"', ts, re.M).group(1)
+            release = newest_update(app)
     except (OSError, AttributeError, json.JSONDecodeError):
         release = None
     if not stamp or not release:
@@ -506,6 +530,25 @@ REDIRECT = """{fm}<!doctype html>
 OLD_PAGES = ("privacy.html", "terms.html")
 
 
+def write_redirect(path, rel, page=""):
+    """`path` becomes a page that goes to the game's `page` at `rel`, keeping its front matter."""
+    fm = web_wrap.existing_front_matter(path) or "---\nsitemap: false\n---\n"
+    html = REDIRECT.format(fm=fm, canon=PAGE + page, rel=rel, new=freeze.SITE_DIR, page=page)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(html)
+
+
+def retire_beta(dest, dry):
+    """T-7482: the beta's page sends its players to the main game, which has their saves, and beta.json says no beta is on.
+    Its assets stay, so tabs open on it keep working."""
+    print(f"   {dest}: index.html redirects to ../, {BETA_FILE}: not active; assets kept")
+    if dry:
+        return
+    write_redirect(os.path.join(dest, "index.html"), "../")
+    with open(os.path.join(dest, BETA_FILE), "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps({"active": False}) + "\n")
+
+
 def write_redirects(old, dry):
     """T-1707: the website's trainworld/ becomes redirect pages into trainsworld/, keeping the query and
     hash (JS; the meta refresh and the link for no-JS drop them). index.html keeps its front matter, as
@@ -514,7 +557,6 @@ def write_redirects(old, dry):
     if dry:
         return
     os.makedirs(old, exist_ok=True)
-    fm = web_wrap.existing_front_matter(os.path.join(old, "index.html")) or "---\nsitemap: false\n---\n"
     for name in os.listdir(old):
         p = os.path.join(old, name)
         if name in ("index.html",) + OLD_PAGES:
@@ -522,8 +564,7 @@ def write_redirects(old, dry):
         shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
     for name in ("index.html",) + OLD_PAGES:
         page = "" if name == "index.html" else name
-        html = REDIRECT.format(fm=fm, canon=PAGE + page, rel=f"../{freeze.SITE_DIR}/{page}", new=freeze.SITE_DIR, page=page)
-        open(os.path.join(old, name), "w", encoding="utf-8", newline="\n").write(html)
+        write_redirect(os.path.join(old, name), f"../{freeze.SITE_DIR}/{page}", page)
 
 
 def fetch(url, headers):
@@ -717,6 +758,7 @@ def main():
     ap.add_argument("--page", action="store_true", help="with --verify: also check the pushed page")
     ap.add_argument("--stage", help="write the website half into this folder instead (local test), nothing uploaded")
     ap.add_argument("--data-base", help="with --stage: the data URL the page reads")
+    ap.add_argument("--retire-beta", action="store_true", help="the beta's page redirects to the main game (T-7482), then stop")
     ap.add_argument("--terrain-world", action="store_true", help="upload the terrain blocks to their fixed prefix (T-2901), then stop")
     ap.add_argument("--terrain-dir", help="with --terrain-world: upload this folder of blocks instead of the build's")
     a = ap.parse_args()
@@ -728,12 +770,21 @@ def main():
     if a.terrain_world:
         sys.exit(upload_terrain_world(a.dist, a.dry_run, a.terrain_dir))
 
+    if a.retire_beta:
+        rel = site_dir_for(CHANNEL_BETA)
+        retire_beta(os.path.join(a.stage or freeze.WEBSITE, *rel.split("/")), a.dry_run)
+        if not a.stage:
+            print(f"NOT COMMITTED. In the website repo:\n   git -C ../website add {rel}/\n   git -C ../website commit -m \"anitabuilder\"\n   git -C ../website push")
+        return
+
     if a.verify:
         sys.exit(0 if verify(data_v, a.page, a.channel) else 1)
 
     problems, warnings, info = preflight(a.dist, a.allow_dirty or bool(a.stage), a.app, data_v if a.skip_data else None)
     if info:
         summary(info, a.channel, data_v)
+        if a.channel == CHANNEL_BETA and (why := beta_refusal(info["app"])):
+            problems.append(why)
     for w in warnings:
         print("warning: " + w)
     if problems:

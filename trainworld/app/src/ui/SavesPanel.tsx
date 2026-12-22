@@ -16,8 +16,8 @@ import { lastSaved } from "../game/money";
 import { storageKept } from "../game/saveSafety";
 import { choosing } from "../game/loading";
 import { exportGame, leaveToMenu, newGame, manageSaveSlot, savedByHand, saveSlotsState } from "../workers/clockClient";
-import { deleteClipsOf, listBackups, listOtherDbCloudIds, listOtherDbSlots, WHOLE_PANEL, type SaveSlot, type SlotBackup } from "../workers/saveFile";
-import { BETA_BUILD, OTHER_SAVE_DB, otherChannelHref } from "../game/trackBuild";
+import { deleteClipsOf, listBackups, listOtherSlots, WHOLE_PANEL, type OtherSlot, type SaveSlot, type SlotBackup } from "../workers/saveFile";
+import { BETA_BUILD, otherChannelHref } from "../game/trackBuild";
 import { copying, copyPickTo } from "../game/clips";
 import { describeIssues } from "../game/issues";
 import { accountConfig, accountOpen, accountState, cloudContext, session } from "../game/account";
@@ -452,22 +452,16 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
     manageSaveSlot("create", undefined, copyName(saves.slots.find((s) => s.key === saves.active)?.name));
   };
   const shownNow = Math.max(now, at);
-  // T-5215: saves from the other channel's DB (0.4 in beta, beta in live) + 0.4 account games for on-demand cloning;
-  // in live, gate accountOnly on the fast sync: id scan so synced beta games never flash as account-only cards
-  const [otherSlots, setOtherSlots] = useState<SaveSlot[]>([]);
-  const [otherIds, setOtherIds] = useState<ReadonlySet<string> | null>(() => OTHER_SAVE_DB && !BETA_BUILD ? null : new Set());
+  // T-5215: the slots and account games the beta offers copies of
+  const [otherSlots, setOtherSlots] = useState<OtherSlot[]>([]);
   useEffect(() => {
-    if (!OTHER_SAVE_DB) return;
     let live = true;
-    if (!BETA_BUILD) {
-      void listOtherDbCloudIds(OTHER_SAVE_DB).then((ids) => { if (live) setOtherIds(ids); }, () => { if (live) setOtherIds(new Set()); });
-    }
-    void listOtherDbSlots(OTHER_SAVE_DB).then((s) => { if (live) setOtherSlots(s); }, () => {});
+    void listOtherSlots().then((s) => { if (live) setOtherSlots(s); });
     return () => { live = false; };
   }, []);
   // T-2037: one card per game
   const backups = useBackups(saves.slots.map((s) => s.key), Math.floor(Math.max(0, ...saves.slots.map((s) => s.at)) / 60_000));
-  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots, otherIds) : [], backups, saves.active, ctx ? accountList.value?.games ?? [] : [], damagedAccount.value);
+  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots) : [], backups, saves.active, ctx ? accountList.value?.games ?? [] : [], damagedAccount.value);
   const actions = (group: GameGroup): VersionActions => ({
     open: (id, version) => panelOpen(id, { group, version }),
     remove: (v) => removeVersions([v]),
@@ -483,7 +477,7 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
     return why;
   };
   const removeGroup = async (g: GameGroup) => { setRemoved(await removeVersions(groupHeads(g))); void deleteClipsOf(g.origin); };
-  const otherAccount = ctx ? accountOtherOnly(otherSlots, otherIds) : [];
+  const otherAccount = ctx ? accountOtherOnly(otherSlots) : [];
   return (
     <>
       {BETA_BUILD && <div class="beta-bar">
@@ -528,20 +522,19 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
         })}
       </ul>
       {(otherSlots.length > 0 || otherAccount.length > 0) && <>
-        <h3 class="save-other-head">{t(BETA_BUILD ? "beta.copyFrom04" : "beta.copyFromBeta")}</h3>
+        <h3 class="save-other-head">{t("beta.copyFrom04")}</h3>
         <ul class="save-slots save-other-slots">
-          {otherSlots.map((slot) => <OtherItem key={slot.key} slot={slot} now={shownNow} />)}
-          {otherAccount.map((game) => <OtherItem key={game.id} slot={cardOf(game)} game={game} now={shownNow} />)}
+          {otherSlots.map((slot) => <OtherItem key={slot.db + slot.key} id={`other:${slot.db}:${slot.key}`} slot={slot} source={{ other: slot }} now={shownNow} />)}
+          {otherAccount.map((game) => <OtherItem key={game.id} id={`other-acct:${game.id}`} slot={cardOf(game)} source={{ game }} now={shownNow} />)}
         </ul>
       </>}
     </>
   );
 }
 
-function OtherItem({ slot, game, now }: { slot: SaveSlot; game?: AccountGame; now: number }) {
-  const id = game ? "other-acct:" + game.id : "other:" + slot.key;
-  const open = () => void panelOpen(id, game ? { game } : { slot, other: true }, slot.stations);
-  return <li data-other-slot={game ? undefined : slot.key} data-other-account={game?.id}>
+function OtherItem({ id, slot, source, now }: { id: string; slot: SaveSlot; source: Source; now: number }) {
+  const open = () => void panelOpen(id, source, slot.stations);
+  return <li data-other={id}>
     <div class="save-card">
       <SlotThumb slot={slot} />
       <div class="save-info">
@@ -551,7 +544,7 @@ function OtherItem({ slot, game, now }: { slot: SaveSlot; game?: AccountGame; no
     </div>
     <div class="save-versions"><div class="save-foot">
       <div class="save-actions">
-        <button class="btn text save-open" disabled={loadingSave(id)} data-tip={t(BETA_BUILD ? "beta.copyFrom04Tip" : "beta.copyFromBetaTip")} onClick={open}>{t("beta.copyOpen")}</button>
+        <button class="btn text save-open" disabled={loadingSave(id)} data-tip={t("beta.copyFrom04Tip")} onClick={open}>{t("beta.copyOpen")}</button>
       </div>
     </div></div>
     <SaveSays id={id} />
@@ -591,14 +584,7 @@ function CopyTo() {
   const ctx = useGamesOn();
   void accountList.value;
   const now = Date.now();
-  const [otherIds, setOtherIds] = useState<ReadonlySet<string> | null>(() => OTHER_SAVE_DB && !BETA_BUILD ? null : new Set());
-  useEffect(() => {
-    if (!OTHER_SAVE_DB || BETA_BUILD) return;
-    let live = true;
-    void listOtherDbCloudIds(OTHER_SAVE_DB).then((ids) => { if (live) setOtherIds(ids); }, () => { if (live) setOtherIds(new Set()); });
-    return () => { live = false; };
-  }, []);
-  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots, otherIds) : [], {}, saves.active, ctx ? accountList.value?.games ?? [] : [], damagedAccount.value)
+  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots) : [], {}, saves.active, ctx ? accountList.value?.games ?? [] : [], damagedAccount.value)
     .filter((g) => !(g.top.kind === "slot" && g.top.slot.key === saves.active));
   return (
     <>

@@ -6,11 +6,10 @@ import { accountBackupFile, downloadFailure, exportAccountGame, fetchAccountGame
 import { choosing } from "../game/loading";
 import { overBudget } from "../game/memoryEstimate";
 import { saveRefusal } from "../game/memoryCheck";
-import { OTHER_SAVE_DB } from "../game/trackBuild";
 import { display, dropMarket } from "../game/ui";
 import type { AccountGame } from "../workers/cloud";
 import { backupPending, exportSlot, filePending, leaveViewed, readFailed, saveThen, toOtherChannel, slotReady, storageErrorText, switchNow, type GameChoice } from "../workers/clockSaves";
-import { readOtherDbSlot, slotName, StorageReadError, writeClonedSlot, writePending, type Pending, type SaveSlot } from "../workers/saveFile";
+import { readOtherSlot, slotName, StorageReadError, writeClonedSlot, writePending, type OtherSlot, type Pending, type SaveSlot } from "../workers/saveFile";
 import type { GameGroup, Version } from "../workers/versions";
 import { MemoryWarn } from "./MemoryWarn";
 import { Spinner } from "./Spinner";
@@ -112,7 +111,7 @@ export function download(id: string, slot: SaveSlot, account?: AccountGame) {
   });
 }
 
-export type Source = File | { group: GameGroup; version: Version } | { slot: SaveSlot; other?: boolean } | { game: AccountGame };
+export type Source = File | { group: GameGroup; version: Version } | { slot: SaveSlot } | { other: OtherSlot } | { game: AccountGame };
 type Ready = { warn?: string; slot?: string; pending?: Pending; write?: () => Promise<string> };
 
 async function prepareSave(source: Source, menu: boolean): Promise<Ready | string> {
@@ -132,14 +131,13 @@ async function prepareSave(source: Source, menu: boolean): Promise<Ready | strin
     const why = await saveRefusal(fetched.got.stored, menu);
     return why && !why.soft ? why.text : { warn: why?.text, write: () => writeAccountGame(fetched) };
   }
-  const key = source.slot.key;
-  if (source.other) {
-    const stored = OTHER_SAVE_DB && await readOtherDbSlot(OTHER_SAVE_DB, key);
+  if ("other" in source) {
+    const stored = await readOtherSlot(source.other);
     if (!stored) return readFailed(menu);
     const why = await saveRefusal(stored, menu);
-    return why && !why.soft ? why.text : { warn: why?.text, write: () => writeClonedSlot(slotName(key, stored), stored, session.peek()?.account.id) };
+    return why && !why.soft ? why.text : { warn: why?.text, write: () => writeClonedSlot(slotName(source.other.key, stored), stored, session.peek()?.account.id) };
   }
-  const ready = await slotReady(key, menu);
+  const key = source.slot.key, ready = await slotReady(key, menu);
   return typeof ready === "string" ? ready : { ...ready, slot: key };
 }
 

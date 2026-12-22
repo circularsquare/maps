@@ -1170,6 +1170,14 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   takes the result down and is looked up as on any load.
 - **Old saves are a nicety** (Anita, 2026-10-12): only Anita has saves, so no real effort goes into
   migrations.
+- **The beta's saves** [T-5215, T-7482; `game/trackBuild.ts`, `workers/saveFile.ts` `betaSavesMoved`]: a beta series keeps its
+  games under a name of its own (`BETA_CHANNEL`: its database, its localStorage prefix and the mark on its account games), so
+  the main game never lists them. Once the series is released, `MERGED_BETA` names it and the main game takes its games in: the page moves each slot,
+  with the records beside it, into the main database before the first list. The transaction that writes a slot also
+  writes `from-beta:<beta slot>` with the copy's `at`: a beta slot the mark names is a spare and is deleted, any other
+  comes in, as a new slot when its key is taken and a new version when its account game is here already. No main save is
+  written over, and a beta slot is deleted only once its copy has been read back whole. A slot open in a beta tab (its
+  Web Lock) or without room stays for a later visit, its account card hidden.
 - **Games on the account** [T-988; `workers/cloud.ts`, `game/accountGames.ts`; the server's routes
   in shonei-server's `docs/trainworld-api.md`; notes/T-988.md]: while signed in (and only where the
   server's `/noritetsu/config` says `trainworldGames`), each slot is also kept on the account, the

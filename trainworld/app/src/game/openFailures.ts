@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 import { t, type MessageKey } from "../i18n";
 import { VERSION } from "./buildInfo";
+import { SAVE_NEWER } from "../workers/saveFile";
 
 // T-3773: games that did not open, kept in localStorage so the start menu the page goes to can say why (a notice, and
 // a line on the saved game's card) and a feedback report can carry the last one (T-3774 reads `readOpenFailures`).
@@ -57,10 +58,11 @@ export function openedFine(key: string | undefined) {
 
 const textOf = (f: OpenFailure) => f.why !== undefined ? t(f.error as MessageKey, { why: f.why }) : /^(clockWorker|issues|loadText)\.[A-Za-z]+$/.test(f.error) ? t(f.error as MessageKey) : f.error;
 
-/** Why the saved game in slot `key` last failed to open, for its card; null if it has opened since. */
+/** Why the saved game in slot `key` last failed to open, for its card; null if it has opened since, or if the build it
+ * was too new for was another one than this. */
 export function openFailText(key: string): string | null {
   const f = openFailures.value.recent.find((x) => x.from === "slot" && x.slot === key);
-  return f ? textOf(f) : null;
+  return f && !(f.error === SAVE_NEWER && f.version !== VERSION) ? textOf(f) : null;
 }
 
 /** The start menu's notice for the last failed open, once; null when it was shown or there is none. */

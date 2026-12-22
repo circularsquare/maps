@@ -23,7 +23,7 @@ import { compressGzip, decompressGzip } from "./gzip";
 import { compressGzipParts, decompressGzip as decompressSync, GZIP_DAMAGED } from "./gzipCore";
 import { editOf, slotOrigins } from "./versions";
 import type { LineShape } from "../game/lineShape";
-import { MAIN_SAVE_DB, otherSaveDb, saveDb, TRACK_BUILD } from "../game/trackBuild";
+import { isBetaChannel, MAIN_SAVE_DB, MERGED_BETA_DB, otherSaveDbs, saveDb, TRACK_BUILD } from "../game/trackBuild";
 
 export const SAVE_MAGIC = "TWG1";
 export const SAVE_FORMAT = 1;
@@ -806,10 +806,9 @@ async function makeRoom(err: unknown) {
   db = null;
   const name = (err as { name?: string } | null)?.name;
   if (name !== "QuotaExceededError" && name !== "UnknownError") return;
-  // Both channels share the origin's quota. Only trip results can be rebuilt.
+  // The channels share the origin's quota. Only trip results can be rebuilt.
   await dropDemandCaches();
-  const other = otherSaveDb();
-  if (other) await dropDemandCaches(other);
+  for (const other of otherSaveDbs()) await dropDemandCaches(other);
 }
 
 async function dropDemandCaches(other?: string) {
@@ -818,7 +817,7 @@ async function dropDemandCaches(other?: string) {
   try {
     const s = connection ? connection.transaction(STORE, "readwrite").objectStore(STORE) : await store("readwrite");
     const done = committed(s.transaction);
-    for (const k of await req(s.getAllKeys())) if (typeof k === "string" && (k.startsWith(DEMAND_PREFIX) || k.startsWith(AHEAD_PREFIX))) s.delete(k);
+    for (const k of await stringKeys(s)) if (isTripResult(k)) s.delete(k);
     await done;
   } catch { /* still retry the save */ }
   finally { connection?.close(); }
@@ -891,6 +890,30 @@ function committed(tx: IDBTransaction): Promise<void> {
   return done;
 }
 
+/** `f`'s writes to `s`, all of them or none. */
+async function together<T>(s: IDBObjectStore, f: (s: IDBObjectStore) => Promise<T>): Promise<T> {
+  const done = committed(s.transaction);
+  try {
+    const got = await f(s);
+    await done;
+    return got;
+  } catch (err) {
+    // a put refused at once fails no request, so nothing else would undo the ones before it
+    try { s.transaction.abort(); } catch { /* already aborted */ }
+    throw err;
+  }
+}
+
+const stringKeys = async (s: IDBObjectStore) => (await req(s.getAllKeys())).filter((k): k is string => typeof k === "string");
+const isSlotKey = (k: string) => k === ORIGINAL_SLOT || k.startsWith("slot-");
+const isTripResult = (k: string) => k.startsWith(DEMAND_PREFIX) || k.startsWith(AHEAD_PREFIX);
+/** The records among `keys` kept beside slot `slot`: they come and go with it. */
+const besideSlot = (slot: string, keys: string[]) => keys.filter((k) => [SYNC_PREFIX, AHEAD_PREFIX, OLD_FRAME_PREFIX, OLD_MODEL_PREFIX].some((p) => k === p + slot)
+  || k.startsWith(`${DEMAND_PREFIX}${slot}:`) || isBackupOf(k, slot) || (k.startsWith(UNREADABLE_PREFIX) && k.endsWith(":" + slot)));
+async function dropSlot(s: IDBObjectStore, slot: string) {
+  for (const k of [slot, ...besideSlot(slot, await stringKeys(s))]) s.delete(k);
+}
+
 export async function writeStored(key: string, v: StoredSave): Promise<boolean> {
   try {
     const s = await store("readwrite");
@@ -906,11 +929,12 @@ export async function writeStored(key: string, v: StoredSave): Promise<boolean> 
 const UNREADABLE = Symbol("unreadable");
 /** T-3610: `key`'s record read in a transaction of its own, so that one the browser cannot read (Chrome
  * 130+ NotFoundError when a big value's file is gone, Firefox UnknownError) aborts only itself; tried
- * twice, then UNREADABLE. A blocked storage's error is thrown. */
-async function readApart<T>(key: string): Promise<T | undefined | typeof UNREADABLE> {
+ * twice, then UNREADABLE. A blocked storage's error is thrown. `from`: another channel's database. */
+async function readApart<T>(key: string, from?: IDBDatabase): Promise<T | undefined | typeof UNREADABLE> {
   for (let tries = 0; ; tries++) {
     try {
-      return (await req((await store("readonly")).get(key))) as T | undefined;
+      const s = from ? from.transaction(STORE, "readonly").objectStore(STORE) : await store("readonly");
+      return (await req(s.get(key))) as T | undefined;
     } catch (err) {
       if (storageBlocked(err)) throw err;
       if (tries) return UNREADABLE;
@@ -937,7 +961,7 @@ export async function copyTrackGames(): Promise<number> {
       try {
         if (main.objectStoreNames.contains(STORE)) {
           const s = main.transaction(STORE, "readonly").objectStore(STORE);
-          const keys = (await req(s.getAllKeys())).filter((k): k is string => typeof k === "string" && (k === ORIGINAL_SLOT || k.startsWith("slot-")));
+          const keys = (await stringKeys(s)).filter(isSlotKey);
           const saves = await Promise.all(keys.map((k) => req<StoredSave | undefined>(s.get(k))));
           for (const v of saves) {
             if (!v?.bytes) continue;
@@ -974,91 +998,47 @@ async function openExistingDb(name: string): Promise<IDBDatabase | null> {
   });
 }
 
-/** Read one record from `other` in its own transaction so an unreadable record (T-3610) cannot abort other reads. */
+/** `f` on another channel's database, closed after; `none` when there is no such database. */
+async function inOtherDb<T>(name: string, none: T, f: (other: IDBDatabase) => Promise<T>): Promise<T> {
+  const other = await openExistingDb(name);
+  if (!other) return none;
+  try { return other.objectStoreNames.contains(STORE) ? await f(other) : none; }
+  finally { other.close(); }
+}
+const storeOf = (other: IDBDatabase, mode: IDBTransactionMode) => other.transaction(STORE, mode).objectStore(STORE);
 async function readApartFrom<T>(other: IDBDatabase, key: string): Promise<T | undefined> {
-  for (let tries = 0; ; tries++) {
-    try {
-      return (await req(other.transaction(STORE, "readonly").objectStore(STORE).get(key))) as T | undefined;
-    } catch {
-      if (tries) return undefined;
-    }
-  }
+  const v = await readApart<T>(key, other);
+  return v === UNREADABLE ? undefined : v;
 }
 
-const otherDbCache = new Map<string, SaveSlot[]>();
-
-/** T-5215: read only sync: records from another channel's DB (one getAll, no save bytes) so live builds
- * never expose synced beta games as account-only cards while full save metadata loads. */
-export async function listOtherDbCloudIds(dbName: string): Promise<Set<string>> {
-  const ids = new Set<string>();
-  if (!dbName || dbName === saveDb() || typeof IDBKeyRange === "undefined") return ids;
-  const other = await openExistingDb(dbName);
-  if (!other) return ids;
-  try {
-    if (!other.objectStoreNames.contains(STORE)) return ids;
-    const range = IDBKeyRange.bound(SYNC_PREFIX, SYNC_PREFIX + "\uffff");
-    try {
-      const recs = (await req(other.transaction(STORE, "readonly").objectStore(STORE).getAll(range))) as (SyncRecord | undefined)[];
-      for (const r of recs) if (r?.id) ids.add(r.id);
-    } catch {
-      const keys = (await req(other.transaction(STORE, "readonly").objectStore(STORE).getAllKeys(range)))
-        .filter((k): k is string => typeof k === "string");
-      for (const k of keys) {
-        const r = await readApartFrom<SyncRecord>(other, k);
-        if (r?.id) ids.add(r.id);
-      }
-    }
-    return ids;
-  } catch {
-    return ids;
-  } finally {
-    other.close();
-  }
-}
-
-/** T-5215: list slots from another channel's database readonly (0.4's "anitabuilder" in beta, or "anitabuilder-beta" in live).
- * Reads one record per transaction sequentially so an unreadable save cannot empty the list and at most one save's bytes
- * is ever held in memory at a time; caches metadata so reopening the saves panel during play avoids re-reading IndexedDB. */
-export async function listOtherDbSlots(dbName: string, fresh = false): Promise<SaveSlot[]> {
-  if (!dbName || dbName === saveDb()) return [];
-  if (!fresh && otherDbCache.has(dbName)) return otherDbCache.get(dbName)!;
-  const other = await openExistingDb(dbName);
-  if (!other) return [];
-  try {
-    if (!other.objectStoreNames.contains(STORE)) return [];
-    const keys = (await req(other.transaction(STORE, "readonly").objectStore(STORE).getAllKeys()))
-      .filter((k): k is string => typeof k === "string" && (k === ORIGINAL_SLOT || k.startsWith("slot-")));
-    const out: SaveSlot[] = [];
-    for (const key of keys) {
+/** T-5215: a slot of another channel's database `db`, which the beta offers a copy of. */
+export interface OtherSlot extends SaveSlot { db: string }
+let otherSlots: OtherSlot[] | null = null;
+/** T-5215: the slots the beta offers copies of: the main game's, and (T-7482) any the main game has not taken in yet from the beta
+ * before this one. Reads one record per transaction sequentially so an unreadable save cannot empty the list and at most one
+ * save's bytes is ever held in memory at a time; kept so reopening the saves panel during play avoids re-reading IndexedDB. */
+export async function listOtherSlots(fresh = false): Promise<OtherSlot[]> {
+  if (!isBetaChannel()) return [];
+  if (otherSlots && !fresh) return otherSlots;
+  const out: OtherSlot[] = [];
+  let read = true;
+  for (const db of [MAIN_SAVE_DB, MERGED_BETA_DB]) await inOtherDb(db, undefined, async (other) => {
+    for (const key of (await stringKeys(storeOf(other, "readonly"))).filter(isSlotKey)) {
       const v = await readApartFrom<StoredSave>(other, key);
       if (!v?.bytes) continue;
       const cloud = await readApartFrom<SyncRecord>(other, SYNC_PREFIX + key);
-      out.push(slotOf(key, v, cloud));
+      out.push({ ...slotOf(key, v, cloud && untried(cloud)), db });
     }
-    out.sort((a, b) => b.at - a.at);
-    otherDbCache.set(dbName, out);
-    return out;
-  } catch {
-    return [];
-  } finally {
-    other.close();
-  }
+  }).catch(() => { read = false; });
+  out.sort((a, b) => b.at - a.at);
+  if (read) otherSlots = out;
+  return out;
 }
 
 /** T-5215: read one slot from another channel's DB without writing anything yet (so memory checks run before cloning). */
-export async function readOtherDbSlot(dbName: string, sourceKey: string): Promise<StoredSave | null> {
-  if (!dbName || dbName === saveDb()) return null;
-  const other = await openExistingDb(dbName);
-  if (!other) return null;
-  try {
-    if (!other.objectStoreNames.contains(STORE)) return null;
-    const stored = await readApartFrom<StoredSave>(other, sourceKey);
-    return stored?.bytes ? stored : null;
-  } catch {
-    return null;
-  } finally {
-    other.close();
-  }
+export async function readOtherSlot({ db, key }: OtherSlot): Promise<StoredSave | null> {
+  const stored = await inOtherDb(db, undefined, (other) => readApartFrom<StoredSave>(other, key)).catch(() => undefined);
+  return stored?.bytes ? stored : null;
 }
 
 /** T-5215: write a cloned save into the active channel's DB with a fresh slot key, origin, and (when signed in) a fresh
@@ -1072,53 +1052,170 @@ export async function writeClonedSlot(name: string, stored: StoredSave, acct?: s
   return key;
 }
 
-/** T-5215: on explicit sign-out-and-remove, remove this account's synced slots from the other channel's DB too (leaving
+/** T-5215: on explicit sign-out-and-remove, remove this account's synced slots from the other channels' DBs too (leaving
  * local-only, unsynced, or open-in-another-tab slots untouched). */
-export async function removeOtherDbAccountSlots(dbName: string, acct: string): Promise<void> {
-  if (!dbName || dbName === saveDb() || !acct) return;
-  const other = await openExistingDb(dbName);
-  if (!other) return;
-  try {
-    if (!other.objectStoreNames.contains(STORE)) return;
-    const keys = (await req(other.transaction(STORE, "readonly").objectStore(STORE).getAllKeys()))
-      .filter((k): k is string => typeof k === "string" && (k === ORIGINAL_SLOT || k.startsWith("slot-")));
-    for (const key of keys) {
-      const rec0 = await readApartFrom<SyncRecord>(other, SYNC_PREFIX + key);
-      if (!rec0 || rec0.acct !== acct || rec0.local) continue;
+export async function removeOtherAccountSlots(acct: string): Promise<void> {
+  for (const db of otherSaveDbs()) await inOtherDb(db, undefined, async (other) => {
+    for (const key of (await stringKeys(storeOf(other, "readonly"))).filter(isSlotKey)) {
+      const mine = async () => { const rec = await readApartFrom<SyncRecord>(other, SYNC_PREFIX + key); return rec?.acct === acct && !rec.local ? rec : null; };
+      if (!await mine()) continue;
       const run = async () => {
-        const stored = await readApartFrom<StoredSave>(other, key);
-        const rec = await readApartFrom<SyncRecord>(other, SYNC_PREFIX + key);
-        if (!stored || !rec || rec.acct !== acct || rec.local || (stored.at !== rec.syncedAt && !rec.gaveWay)) return;
-        const s = other.transaction(STORE, "readwrite").objectStore(STORE);
-        const done = committed(s.transaction);
-        s.delete(key);
-        s.delete(SYNC_PREFIX + key);
-        s.delete(AHEAD_PREFIX + key);
-        s.delete(OLD_FRAME_PREFIX + key);
-        s.delete(OLD_MODEL_PREFIX + key);
-        for (const k of await req(s.getAllKeys())) if (typeof k === "string" && (k.startsWith(`${DEMAND_PREFIX}${key}:`) || k.startsWith(`${BACKUP_PREFIX}${key}:`) || (k.startsWith(UNREADABLE_PREFIX) && k.endsWith(":" + key)))) s.delete(k);
-        await done;
+        const stored = await readApartFrom<StoredSave>(other, key), rec = await mine();
+        if (!stored || !rec || (stored.at !== rec.syncedAt && !rec.gaveWay)) return;
+        await together(storeOf(other, "readwrite"), (s) => dropSlot(s, key));
       };
-      if (navigator.locks) {
-        await navigator.locks.request(`${dbName}-save-${key}`, { ifAvailable: true }, (lock) => (lock ? run() : undefined)).catch(() => {});
-      } else {
-        await run().catch(() => {});
-      }
+      await (navigator.locks
+        ? navigator.locks.request(`${db}-save-${key}`, { ifAvailable: true }, (lock) => (lock ? run() : undefined))
+        : run()).catch(() => {});
     }
-    otherDbCache.delete(dbName);
-  } catch { /* best-effort */ } finally {
-    other.close();
-  }
+  }).catch(() => { /* best-effort */ });
+  otherSlots = null;
 }
+
+// ---------------------------------------------------------------- T-7482: the released beta's saves
+//
+// Each game in the merged beta's database moves once into the main one. IndexedDB cannot commit across two databases, so the
+// main transaction that writes the game also writes a mark with the copy's `at`: a beta copy its mark names is a spare to
+// delete, any other is a game (or a version) still to bring in. No main save is ever written over.
+
+const BETA_MARK = "from-beta:";
+/** `key`: the main slot it went to; `whole`: every record of it could be read, so the beta's may go */
+interface BetaMark { at: number; key: string; whole: boolean }
+/** A game still in the merged beta's database, and why: open in a beta tab, no room here, or no readable copy. `id`: its
+ * account game, not offered as one that is not in this browser: both tabs are one device to the server, which could take
+ * one's upload for the other's retry. */
+export interface BetaLeft { why: "open" | "full" | "unread"; name: string; id?: string }
+export interface BetaMove { moved: number; left: BetaLeft[] }
+
+let betaMove: Promise<BetaMove> | null = null;
+/** The merged beta's saves moved in, once a page. Never rejects. Main game's page only: a beta's worker does not know it is
+ * one until `init` arrives. */
+export function betaSavesMoved(): Promise<BetaMove> {
+  if (typeof document === "undefined" || saveDb() !== MAIN_SAVE_DB) return Promise.resolve({ moved: 0, left: [] });
+  return betaMove ??= (async () => navigator.locks ? navigator.locks.request(`${MAIN_SAVE_DB}-merge`, moveBetaSaves) : moveBetaSaves())()
+    .catch((err) => { console.error("T-7482: the beta's saves were not moved:", err); return { moved: 0, left: [] }; }); // i18n-ignore: console text
+}
+
+function moveBetaSaves(): Promise<BetaMove> {
+  return inOtherDb<BetaMove>(MERGED_BETA_DB, { moved: 0, left: [] }, async (beta) => {
+    await moveBetaExtras(beta).catch((err) => console.error("T-7482: the beta's owed deletions and clips were not moved:", err)); // i18n-ignore: console text
+    const out: BetaMove = { moved: 0, left: [] };
+    for (const key of (await stringKeys(storeOf(beta, "readonly"))).filter(isSlotKey)) {
+      const got = navigator.locks
+        ? await navigator.locks.request(`${MERGED_BETA_DB}-save-${key}`, { ifAvailable: true }, (lock) => lock ? moveBetaSlot(beta, key) : openInBeta(beta, key))
+        : await moveBetaSlot(beta, key);
+      if (got === "moved") out.moved++;
+      else if (got) out.left.push(got);
+    }
+    return out;
+  });
+}
+
+/** The deletions the beta owes the account, without which a game deleted there would come back, and its waiting clips. */
+async function moveBetaExtras(beta: IDBDatabase) {
+  const owed = await readApartFrom<CloudDelete[]>(beta, CLOUD_DELETES) ?? [], clips = new Map<string, Clip>();
+  for (const k of (await stringKeys(storeOf(beta, "readonly"))).filter((k) => k.startsWith(CLIP_PREFIX))) {
+    const clip = await readApartFrom<Clip>(beta, k);
+    if (clip) clips.set(k, clip);
+  }
+  if (!owed.length && !clips.size) return;
+  const without = (list: CloudDelete[] | undefined, gone: CloudDelete[]) => (list ?? []).filter((d) => !gone.some((x) => x.id === d.id));
+  await withRoom(async () => together(await store("readwrite"), async (s) => {
+    for (const [k, clip] of clips) await req(s.put(clip, k));
+    if (owed.length) await req(s.put([...without(await req(s.get(CLOUD_DELETES)), owed), ...owed], CLOUD_DELETES));
+  }));
+  await together(storeOf(beta, "readwrite"), async (s) => {
+    for (const k of clips.keys()) s.delete(k);
+    const since = without(await req(s.get(CLOUD_DELETES)), owed);
+    if (since.length) s.put(since, CLOUD_DELETES); else s.delete(CLOUD_DELETES);
+  });
+}
+
+async function openInBeta(beta: IDBDatabase, key: string): Promise<BetaLeft> {
+  return { why: "open", name: slotName(key, await readApartFrom<StoredSave>(beta, key)), id: (await readApartFrom<SyncRecord>(beta, SYNC_PREFIX + key))?.id };
+}
+
+/** Move the beta's slot `key`, whose lock the caller holds; null when it was in already, or went meanwhile. */
+async function moveBetaSlot(beta: IDBDatabase, key: string): Promise<"moved" | BetaLeft | null> {
+  const records = new Map<string, unknown>();
+  let whole = true;
+  for (const k of [key, ...besideSlot(key, await stringKeys(storeOf(beta, "readonly"))).filter((k) => !isTripResult(k))]) {
+    const v = await readApart(k, beta);
+    if (v === UNREADABLE) whole = false;
+    else if (v) records.set(k, v);
+  }
+  const slot = records.get(key) as StoredSave | undefined, sync = records.get(SYNC_PREFIX + key) as SyncRecord | undefined;
+  if (!slot && whole) return null;
+  // a slot the browser cannot read comes in as its newest backup
+  const source = slot ?? [...records].filter(([k]) => isBackupOf(k, key)).map(([, v]) => v as StoredSave).sort((a, b) => b.at - a.at)[0];
+  const name = slotName(key, source);
+  if (!source) return { why: "unread", name };
+
+  const marked = await readApart<BetaMark>(BETA_MARK + key), mark = marked === UNREADABLE ? undefined : marked;
+  if (mark && mark.at === source.at && await readApart(mark.key) !== UNREADABLE) {
+    if (mark.whole) await dropBetaSlot(beta, key, source.at);
+    return null;
+  }
+
+  // an account game another slot here is tied to, or whose copy may be newer than the backup: this one is a version of it,
+  // as a game without an account is of the copy that came in before it
+  const apart = !!sync && (!slot || (await tiedIds()).has(sync.id));
+  records.set(key, { ...source, name, origin: source.origin ?? (apart ? sync.id : sync ? undefined : mark?.key) } satisfies StoredSave);
+  if (sync) records.set(SYNC_PREFIX + key, apart ? { id: newGameId(), acct: sync.acct, rev: 0, syncedAt: 0, ...(sync.local ? { local: true } : {}) } satisfies SyncRecord : untried(sync));
+  const id = slot && sync?.id;
+  let to = key;
+  try {
+    await withRoom(async () => together(await store("readwrite"), async (s) => {
+      to = (await req(s.getKey(key))) === undefined ? key : "slot-" + crypto.randomUUID();
+      for (const [k, v] of records) await req(s.put(v, k.replace(key, to)));
+      await req(s.put({ at: source.at, key: to, whole } satisfies BetaMark, BETA_MARK + key));
+    }));
+  } catch (err) {
+    console.error(`T-7482: ${key} did not fit:`, err); // i18n-ignore: console text
+    return { why: "full", name, id };
+  }
+  for (const [k, v] of records) if (!sameSave(v as StoredSave, await readApart<StoredSave>(k.replace(key, to)))) {
+    await together(await store("readwrite"), async (s) => { await dropSlot(s, to); s.delete(BETA_MARK + key); }).catch(() => { /* the next visit finds it unreadable and brings the game in again */ });
+    return { why: "unread", name };
+  }
+  if (whole) await dropBetaSlot(beta, key, source.at);
+  return "moved";
+}
+
+const sameSave = (a: StoredSave, b: StoredSave | undefined | typeof UNREADABLE) => !!b && b !== UNREADABLE
+  && a.bytes?.length === b.bytes?.length && (!a.bytes || a.bytes.every((x, i) => x === b.bytes[i]));
+
+/** The beta's spare deleted, if it is still the copy that came in: without locks a beta tab may have saved it since. */
+async function dropBetaSlot(beta: IDBDatabase, key: string, at: number) {
+  try {
+    await together(storeOf(beta, "readwrite"), async (s) => {
+      if ((await req<StoredSave | undefined>(s.get(key)))?.at === at) await dropSlot(s, key);
+    });
+  } catch { /* its mark has it deleted on the next visit */ }
+}
+
+/** The account games this database's slots are tied to. */
+async function tiedIds(): Promise<Set<string>> {
+  const ids = new Set<string>();
+  for (const k of (await stringKeys(await store("readonly"))).filter((k) => k.startsWith(SYNC_PREFIX))) {
+    const rec = await readApart<SyncRecord>(k);
+    if (rec && rec !== UNREADABLE) ids.add(rec.id);
+  }
+  return ids;
+}
+
+/** A sync record without what an upload from another build ran into. */
+const untried = ({ error: _, refused: __, ...rec }: SyncRecord): SyncRecord => rec;
 
 /** Metadata only leaves the worker; unreadable-save recovery copies are kept out of the list. Only
  * the slots are read, not the demand caches beside them (several MB each, T-328). Also read by the
  * start menu on the main thread (T-677). Throws a blocked storage's error as it is, and a
  * StorageReadError when the reads keep failing (T-2705). */
 export async function listSlots(): Promise<SaveSlot[]> {
+  await betaSavesMoved();
   if (TRACK_BUILD) await (trackCopy ??= copyTrackGames().catch((err) => { console.error("T-4126: the track games were not copied:", err); })); // i18n-ignore: console text
   const [keys, saves, syncs] = await retried("the slot list", "list", async () => { // i18n-ignore: console text
-    const keys = (await req((await store("readonly")).getAllKeys())).filter((k): k is string => typeof k === "string" && (k === ORIGINAL_SLOT || k.startsWith("slot-")));
+    const keys = (await stringKeys(await store("readonly"))).filter(isSlotKey);
     const saves = await Promise.all(keys.map((k) => readApart<StoredSave>(k)));
     const syncs = await Promise.all(keys.map(async (k) => { const v = await readApart<SyncRecord>(SYNC_PREFIX + k); return v === UNREADABLE ? undefined : v; }));
     return [keys, saves, syncs] as const;
@@ -1226,7 +1323,9 @@ export async function writeSync(key: string, v: SyncRecord | null): Promise<bool
 /** T-988: games deleted here whose deletion has not reached the account yet */
 const CLOUD_DELETES = "cloud-deletes";
 export interface CloudDelete { id: string; acct: string }
+/** Waits for the beta's owed deletions to come in (T-7482), so the move itself must not read the list through here. */
 export async function readCloudDeletes(): Promise<CloudDelete[]> {
+  await betaSavesMoved();
   try {
     return ((await req((await store("readonly")).get(CLOUD_DELETES))) as CloudDelete[] | undefined) ?? [];
   } catch {
@@ -1270,16 +1369,7 @@ export async function countUnreadable(): Promise<number> {
 }
 
 export async function deleteSlot(key: string): Promise<void> {
-  const s = await store("readwrite");
-  const done = committed(s.transaction);
-  await req(s.delete(key));
-  await req(s.delete(SYNC_PREFIX + key));
-  await req(s.delete(AHEAD_PREFIX + key));
-  await req(s.delete(OLD_FRAME_PREFIX + key));
-  await req(s.delete(OLD_MODEL_PREFIX + key));
-  // and its demand cache (T-328), backups (T-744) and copies kept aside as unreadable (T-743, T-3395)
-  for (const k of await req(s.getAllKeys())) if (typeof k === "string" && (k.startsWith(`${DEMAND_PREFIX}${key}:`) || k.startsWith(`${BACKUP_PREFIX}${key}:`) || (k.startsWith(UNREADABLE_PREFIX) && k.endsWith(":" + key)))) s.delete(k);
-  await done;
+  await together(await store("readwrite"), (s) => dropSlot(s, key));
   syncSeen.delete(key);
 }
 

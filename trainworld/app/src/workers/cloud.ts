@@ -11,7 +11,7 @@ import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSl
 export { newGameId };
 import { accountEditOf, assignOrigins, editOf, syncedEditOf, withoutForkTime } from "./versions";
 import { patientFetch, CLOUD_STALL_MS } from "./patientFetch";
-import { isBetaChannel } from "../game/trackBuild";
+import { BETA_CHANNEL, isBetaChannel, MERGED_BETA } from "../game/trackBuild";
 
 /** What a page needs to reach the account: the server, the session and this browser's device id.
  * `on`: the server keeps games (`/noritetsu/config`'s `trainworldGames`); records are still tied
@@ -30,23 +30,18 @@ export interface GameFacts {
   /** T-4014: the save level of the build that sent it (`SAVE_LEVEL`), so an older build knows not to write over it
    * even from a server that does not say (`AccountGame.level`) */
   level?: number;
-  /** T-5215: set on uploads from the beta channel so beta games are never mistaken for 0.4 games */
-  channel?: "beta";
+  /** T-5215: the beta series that sent it (`BETA_CHANNEL`); absent from the main game */
+  channel?: string;
 }
 
-/** T-4706 / T-5215: 0.4's fixed save level; account games at or below this belong to 0.4 and are never modified or deleted by beta. */
+/** T-4706: 0.4's fixed save level. */
 export const LEGACY_04_LEVEL = 41;
-/** True when an account game belongs to 0.4 (level <= 41 and not uploaded by beta). */
-export function is04AccountGame(g: AccountGame): boolean {
-  if (g.facts?.channel === "beta") return false;
-  return Math.max(g.level ?? 0, g.facts?.level ?? 0) <= LEGACY_04_LEVEL;
+/** T-5215: an account game of another channel, kept out of this one's games. A beta owns only the games it marked, and
+ * offers a copy of the rest; the main game owns the unmarked ones and those of the beta it has taken in (T-7482). */
+export function isOtherChannelGame(g: AccountGame): boolean {
+  const channel = g.facts?.channel;
+  return isBetaChannel() ? channel !== BETA_CHANNEL : !!channel && channel !== MERGED_BETA;
 }
-/** True when an account game belongs to the beta channel. */
-export function isBetaAccountGame(g: AccountGame): boolean {
-  return g.facts?.channel === "beta";
-}
-/** T-5215: an account game of the other channel, kept out of this one's games (shown only under "Copy from ..."). */
-export const isOtherChannelGame = (g: AccountGame): boolean => isBetaChannel() ? is04AccountGame(g) : isBetaAccountGame(g);
 /** One of a game's account backups (newest first in `backups`): no picture or facts, only its bytes. */
 export interface AccountBackup { rev: number; savedAt: number; bytes: number; writer: string; /** T-3395 */ check?: string }
 export interface AccountGame {
@@ -347,7 +342,7 @@ export async function upload(ctx: CloudContext, key: string, force = false): Pro
     }
     const fd = new FormData();
     // i18n-ignore: a stored name or a developer diagnostic
-    fd.append("meta", JSON.stringify({ name: clip(stored.name || "Saved game"), facts: { ...factsOf(stored), level: SAVE_LEVEL, ...(isBetaChannel() ? { channel: "beta" as const } : {}) }, baseRev: rec.rev, device: ctx.device, force, level: SAVE_LEVEL }));
+    fd.append("meta", JSON.stringify({ name: clip(stored.name || "Saved game"), facts: { ...factsOf(stored), level: SAVE_LEVEL, ...(isBetaChannel() ? { channel: BETA_CHANNEL } : {}) }, baseRev: rec.rev, device: ctx.device, force, level: SAVE_LEVEL }));
     fd.append("save", new Blob([stored.bytes as BlobPart], { type: "application/octet-stream" }), "game.save");
     const pic = pictureOf(stored.thumb);
     if (pic) fd.append("picture", pic, "game.png");
@@ -443,9 +438,11 @@ export async function tieNew(ctx: CloudContext, key: string): Promise<SyncRecord
 export async function settleSlot(ctx: CloudContext, key: string, list: AccountList): Promise<boolean> {
   const stored = await readStored(key).catch((err) => { if (err instanceof StorageReadError) return "unreadable" as const; throw err; });
   // after the slot: storage failing as a whole gives no record here, and nothing is given up
-  const rec = await readSync(key);
+  let rec = await readSync(key);
   if (!stored || !tiedTo(rec, ctx)) return false;
-  const g = list.games.find((x) => x.id === rec.id);
+  const id = rec.id, g = list.games.find((x) => x.id === id);
+  // T-7482: the card says so only while the account's copy is above this build's level
+  if (rec.error === WHY_NEWER && !(g && newerThere.has(id))) await writeSync(key, rec = { ...rec, error: undefined });
   if (stored === "unreadable") {
     if (!g || isOtherChannelGame(g)) return false;
     return await writeSync(key, { id: newGameId(), acct: ctx.acct, rev: 0, syncedAt: 0, origin: typeof g.facts?.origin === "string" ? g.facts.origin : g.id });

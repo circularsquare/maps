@@ -5,12 +5,12 @@
 
 import { effect, signal } from "@preact/signals";
 import { accountOpen, accountState, cloudContext, deviceId, forgetScoreSlots, session, signOut } from "./account";
-import { answerMerge, changedHere, damagedGames, writeFetched, ELSEWHERE_MS, fetchBackup, fetchGame, fetchGameBytes, fetchPinned, gamePicture, isBetaAccountGame, isOtherChannelGame, listGames, onDamagedGame, owe, owedDeletes, removeSlot, sendDeletes, settle, stampAll, tiedTo, untied, type AccountBackup, type AccountGame, type AccountList } from "../workers/cloud";
-import { deleteSlot, leaseSlot, listOtherDbCloudIds, listSlots, readStored, readSync, removeOtherDbAccountSlots, writeClonedSlot, type SaveSlot } from "../workers/saveFile";
+import { answerMerge, changedHere, damagedGames, writeFetched, ELSEWHERE_MS, fetchBackup, fetchGame, fetchGameBytes, fetchPinned, gamePicture, isOtherChannelGame, listGames, onDamagedGame, owe, owedDeletes, removeSlot, sendDeletes, settle, stampAll, tiedTo, untied, type AccountBackup, type AccountGame, type AccountList } from "../workers/cloud";
+import { betaSavesMoved, deleteSlot, leaseSlot, listSlots, readStored, readSync, removeOtherAccountSlots, writeClonedSlot, type BetaLeft, type SaveSlot } from "../workers/saveFile";
 import type { Version } from "../workers/versions";
 import { t } from "../i18n";
 import { clockRunning, downloadSave, leaveToMenu, postAccount, saveSlotsState } from "../workers/clockClient";
-import { BETA_BUILD, OTHER_SAVE_DB, SAVE_DB } from "./trackBuild";
+import { BETA_BUILD, SAVE_DB } from "./trackBuild";
 
 /** The account's games and tombstones, as last listed; null signed out or unreachable. */
 export const accountList = signal<AccountList | null>(null);
@@ -32,26 +32,22 @@ onDamagedGame(() => { damagedAccount.value = new Set(damagedGames.keys()); });
 /** Whether the account's games are in use on this page (signed in, a server that keeps them). */
 export const gamesOn = () => !!cloudContext()?.on;
 
-/** The account's games not in this browser (no slot here holds their id), newest first.
- * T-5215: in beta, 0.4 account games stay out of the main list (shown only under "Copy from 0.4") so they cannot be
- * deleted or duplicated from the main list; in live, beta account games (`facts.channel === "beta"`) and games already
- * held in the beta DB stay out of the main list so they appear only under "Copy from beta" and can never be deleted
- * across channels or tied twice on the same device (and while the beta DB's sync ids are still loading, no account-only
- * cards are exposed). */
-export function accountOnly(slots: SaveSlot[], otherIds?: ReadonlySet<string> | null): AccountGame[] {
-  if (!BETA_BUILD && OTHER_SAVE_DB && otherIds == null) return [];
-  const here = new Set(slots.map((s) => s.cloud?.id).filter(Boolean));
-  if (!BETA_BUILD && otherIds) for (const id of otherIds) here.add(id);
+/** T-7482: the released beta's games that could not be moved into this browser's list; null until the move is over. */
+export const betaLeft = signal<BetaLeft[] | null>(null);
+
+/** The account's games not in this browser (no slot here holds their id), newest first, but another channel's (T-5215), and
+ * those whose slot is still in the beta's saves; none until that is known. */
+export function accountOnly(slots: SaveSlot[]): AccountGame[] {
+  const left = betaLeft.value;
+  if (!left) return [];
+  const here = new Set([...slots.map((s) => s.cloud?.id), ...left.map((b) => b.id)].filter(Boolean));
   return (accountList.value?.games ?? []).filter((g) => !here.has(g.id) && !isOtherChannelGame(g));
 }
 
-/** T-5215: other-channel games on the account not already present in the local other-channel DB, shown under
- * "Copy from 0.4" (in beta) or "Copy from beta" (in live) with no delete button. */
-export function accountOtherOnly(otherSlots: SaveSlot[], otherIds?: ReadonlySet<string> | null): AccountGame[] {
-  if (!OTHER_SAVE_DB) return [];
-  if (!BETA_BUILD && otherIds == null) return [];
+/** T-5215: the account's games the beta offers a copy of, but those also in `otherSlots`. */
+export function accountOtherOnly(otherSlots: SaveSlot[]): AccountGame[] {
+  if (!BETA_BUILD) return [];
   const here = new Set(otherSlots.map((s) => s.cloud?.id).filter(Boolean));
-  if (otherIds) for (const id of otherIds) here.add(id);
   return (accountList.value?.games ?? []).filter((g) => isOtherChannelGame(g) && !here.has(g.id));
 }
 
@@ -151,10 +147,8 @@ async function settleNow(): Promise<void> {
 export async function fetchAccountGame(g: AccountGame) {
   const ctx = cloudContext();
   if (!ctx?.on) return null;
-  const clone = isOtherChannelGame(g);
-  if (!clone && !BETA_BUILD && OTHER_SAVE_DB && (await listOtherDbCloudIds(OTHER_SAVE_DB)).has(g.id)) return null;
   const got = await fetchGame(ctx, g);
-  return got && { ctx, got, clone, name: g.name };
+  return got && { ctx, got, clone: isOtherChannelGame(g), name: g.name };
 }
 
 export async function writeAccountGame({ ctx, got, clone, name }: NonNullable<Awaited<ReturnType<typeof fetchAccountGame>>>) {
@@ -173,16 +167,6 @@ export async function writeAccountGame({ ctx, got, clone, name }: NonNullable<Aw
 export async function deleteVersions(versions: Version[], playing = ""): Promise<string> {
   const ctx = cloudContext();
   const slots = versions.flatMap((v) => v.kind === "slot" ? [v.slot] : []);
-  if (!BETA_BUILD && versions.some((v) => v.kind === "account" && isBetaAccountGame(v.game))) {
-    slotsChanged.value++;
-    return t("savesPanel.deleteFailed");
-  }
-  const otherIds = !BETA_BUILD && OTHER_SAVE_DB && versions.some((v) => v.kind === "account")
-    ? await listOtherDbCloudIds(OTHER_SAVE_DB) : null;
-  if (otherIds && versions.some((v) => v.kind === "account" && otherIds.has(v.game.id))) {
-    slotsChanged.value++;
-    return t("savesPanel.deleteFailed");
-  }
   const only = versions.flatMap((v) => v.kind === "account" && !isOtherChannelGame(v.game) ? [v.game.id] : []);
   const gone = new Set([...only, ...slots.flatMap((s) => s.cloud?.id ? [s.cloud.id] : [])]);
   const list = accountList.peek();
@@ -210,6 +194,11 @@ function slotsAltered() {
   slotsChanged.value++;
   slotChannel?.postMessage({});
 }
+// here, so a page that opens straight into a game brings the beta's saves in too
+void betaSavesMoved().then(({ moved, left }) => {
+  betaLeft.value = left;
+  if (moved) slotsAltered();
+});
 
 // ---------------------------------------------------------------- the sign-in question
 
@@ -303,7 +292,7 @@ async function removeOnStart() {
         gone.push(s.key);
       } catch { /* stays */ } finally { lease.release(); }
     }
-    if (OTHER_SAVE_DB) await removeOtherDbAccountSlots(OTHER_SAVE_DB, acct).catch(() => {});
+    await removeOtherAccountSlots(acct).catch(() => {});
     forgetScoreSlots(gone);
     mergeAsk.value = null;
     signOut();

@@ -1,13 +1,14 @@
 // T-4126: in the track build (game/trackBuild.ts) localStorage and sessionStorage are views of the page's own under
 // "track:", so its settings, last slot and sign-in never mix with the main build's on the same origin.
 // T-5215: in the beta channel, only beta-specific slot, keep-state, update-banner and score-game keys are prefixed with
-// "beta:"; UI settings (trainworld-ui) and account auth/device (noritetsu.auth.v1, trainworld.device.v1) stay shared with 0.4.
+// the beta series' name; UI settings (trainworld-ui) and account auth/device (noritetsu.auth.v1, trainworld.device.v1) stay
+// shared with the main game.
 // Imported first by main.ts, before any module reads storage.
 
-import { BETA_BUILD, TRACK_BUILD } from "./trackBuild";
+import { BETA_BUILD, BETA_CHANNEL, TRACK_BUILD } from "./trackBuild";
 
 const TRACK_PREFIX = "track:";
-const BETA_PREFIX = "beta:";
+const BETA_PREFIX = `${BETA_CHANNEL}:`;
 const BETA_SCOPED_KEYS = new Set([
   "anitabuilder-save-slot",
   "anitabuilder-keep",
