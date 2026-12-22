@@ -170,10 +170,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7483 [P2] {L:edit-speed} {goal:P1} Timing keys only for the lines an edit changed (taking, 2026-12-22, agent t7483)
-  - Context: Landing 4 of notes/T-7237-plan.md, the last; landings 2 and 3 are in. After an edit the timing and gap keys still go through every line of the save.
-  - Goal: An edit's timing work grows with the lines it reaches, not with the save
-  - Other: Plan: notes/T-7237-plan.md
 - T-7488 [P3] {L:edit-speed} A stopped line's way back is in the early patch
   - Context: T-7339's game run, 12-22: the page logs 'T-4214 check: the patched rows differ' when a crossover is drawn on, or deleted from, a line that isn't running. By reading: movedPaths in clockPatchLines.ts sends such a line an empty way back until the full state arrives (c86a87cde, T-4451).
   - Goal: The early patch and the full state give the same paths for a line that isn't running, and the message is gone
@@ -705,6 +701,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7339's game scene, 12-22: a crossover drawn beyond the station where trains turn, with a track joint between them, isn't built along with the station, so the running line would stop. The old filter had the same limit. Widening it must keep one end's Construct from building the other end's crossover (T-7338).
   - Goal: Constructing the station keeps the line running wherever the track joints lie, and still leaves the other end's crossover as a blueprint
   - Other: notes/T-7339.md; the old test stub_stop
+- T-7489 [P1] {L:track-rework} A marker on the track coloring bar replaces the distance
+  - Context: Her 12-22: the row with the distance ('140 m') comes and goes with the pointer, so the note's height flickers. Instead of the number, a small marker sweeps along the color bar; it disappears when the track can't be reached or nothing is under the pointer.
+  - Goal: With a point picked, the note keeps one height; a black marker about 2 px wide, a little taller than the bar, sits at the distance under the pointer
+  - Other: app/src/ui/ToolNotes.tsx, app/src/map/trackReach.ts
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -885,7 +885,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7476 [P3] {L:checks} Prune the nightly checks and make the run short
   - Context: The first full nightly run took over 17 hours: 72 passed, 82 failed twice, at least 29 of those because landings changed the files mid-run. Anita 12-22: '17 hours is clearly too many. we should also prune these checks and reconsider whether they're all really necessary / beneficial.' See notes/T-7476.md.
   - Goal: Only checks worth their time are left, the run uses a frozen copy and is short, and what still fails is a real bug with its own task.
-- T-7486 [P2] {L:checks} A dead process's lock never holds up a build
+- T-7486 [P2] {L:checks} A dead process's lock never holds up a build (taking, 2026-12-22, agent t7486)
   - Context: 12-22: the 8800 build waited on a WASM lock whose owner had died, because Windows gave its id to the shell running that build; removed by hand. By reading: pid_alive in shared_lock.py never passes cores.alive the lock's time, which already guards against this.
   - Goal: A lock whose id now belongs to a process started after it was written is taken over at once, in every reader
   - Other: pipeline/shared_lock.py lock_file_live, tools/snap_wasm.py build_lock, checks/agent-tree.mjs wasmMarkers
