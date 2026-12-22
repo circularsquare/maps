@@ -505,10 +505,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7375 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Redraw 5, the places that still look wrong
-  - Context: Landing 5: Herald Square, station boxes and nested pairs, from the plan's table of open pictures. Neon, about 80 min.
-  - Goal: Each open picture in the plan is fixed or shown to Anita
-  - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md. Two overlaps at zoom 15 for it: Hoboken (-74.0302, 40.7357) and Warsaw lines 5 and 6 (20.9871, 52.1803), notes/T-7428-plan.md.
+- T-7375 [P1] {L:track-drawing} {goal:L3} Redraw 5, a bundle takes in the tracks inside it
+  - Context: In the new drawing, a line whose two tracks run either side of another line is drawn on top of it: Warsaw 5 and 6 (20.9871, 52.1803), Onsu in Seoul. Hoboken (-74.0302, 40.7357) overlaps for a reason not proven yet: print it first. Herald Square and station boxes stay as they are.
+  - Goal: Warsaw 5 and 6 and Onsu are drawn side by side at zoom 15, and Hoboken's cause is known
+  - Other: Plan: notes/T-7375-plan.md, checked. Whole design: notes/T-7302-build-plan.md
 - T-7376 [P1] {L:track-drawing} {after:T-7433 and T-7375} {goal:L3} Redraw 5b, every test passes with it on
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
@@ -681,7 +681,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
-- T-7436 [P2] {L:track-rework} Turning past a platform is priced with its extra stop
+- T-7436 [P2] {L:track-rework} Turning past a platform is priced with its extra stop (taking, 2026-12-22, agent t7436)
   - Context: Traced on united Korea for T-7404: a train that turns past the platform runs out and back, brakes, and stands at the opposite platform. The router prices only the metres at line speed, about 80 s too little, so a crossover before the platform looks not worth its 20 s.
   - Goal: Such a line gets the crossover before the platform when it is quicker by the clock, about 90 s a round trip
   - Other: Plan: notes/T-7436-plan.md, landing 2. Cause: notes/T-7404.md
