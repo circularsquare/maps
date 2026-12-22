@@ -146,7 +146,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7229 [P2] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes (taking, 2026-12-22, agent t7229-diag)
+- T-7229 [P2] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes (taking, 2026-12-22, agent t7229)
   - Context: Automatic turnback crossovers cut the host with blueprint nodes; middle-piece readers read the stretch, and finalizing makes the nodes real. About 70 minutes, Opus.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
   - Other: Plan: notes/T-7229-plan.md, landing 2; landing 1 was T-7422
@@ -384,7 +384,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
-- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through (taking, 2026-12-22, agent t7404)
+- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through
   - Context: Her 12-21 yes (a-2026-12-21-42): 'yes sure. whatever makes it easier for players to create realistic sensible scheduling / pathing.' A second local drawn after the passing tracks takes the through track, since expresses running through aren't counted, and blocks them. Only lines drawn or edited; picked platforms stay.
   - Goal: A local drawn at a station with passing tracks stays off the track expresses run through on
   - Other: notes/T-7403-plan.md 'Not asked for' 2
@@ -705,10 +705,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
-- T-7435 [P1] {L:track-rework} A return trip isn't refused for a stop it skips
+- T-7435 [P1] {L:track-rework} A return trip isn't refused for a stop it skips (taking, 2026-12-22, agent t7435)
   - Context: Where a stop is served one way only and the return trip reverses on the track beyond it, the last check compares that trip with both directions' stops, refuses the route, and the line runs nowhere. On master since T-5543 and T-5675.
   - Goal: Each direction's reversals are checked against that direction's own stops, everywhere
   - Other: Diagnosis: notes/T-7435.md
+- T-7436 [P2] {L:track-rework} {after:T-7404} Turning past a platform is priced with its extra stop
+  - Context: Traced on united Korea for T-7404: a train that turns past the platform runs out and back, brakes, and stands at the opposite platform. The router prices only the metres at line speed, about 80 s too little, so a crossover before the platform looks not worth its 20 s.
+  - Goal: Such a line gets the crossover before the platform when it is quicker by the clock, about 90 s a round trip
+  - Other: notes/T-7404.md. A new term in every route's price: needs a plan and a check on newly drawn lines first.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
