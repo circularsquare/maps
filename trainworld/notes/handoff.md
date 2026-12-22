@@ -23,7 +23,7 @@ Updated: 2026-12-22 11:30
 - **From Discord, 12-22** (notes/discord-triage-2026-12-22.md): T-7431 landed; T-7434 (doubling between passing loops) needs her word on a rule, and is weaker after her 12-22 on predictability. T-7436 (turning past a platform priced too low) is planned: T-7441 first (after T-7435), then T-7436 (after T-7426 too). Ctrl while drawing still snaps to track beside it (item 7.1): documented that way, a design question for her, not filed.
 - **T-7350** landed 12-21, kept open for adding new-york-2-0.4.save to the held saves. Consider a wider set for `held-saves.mjs --landing`: its 10 saves miss most of what T-7404 moved.
 - **T-7203's question for her, when she is home:** on full track, should a headway line's timetable panel also show the headway it actually runs?
-- Reports may miss the inbox: after each, `reports.py sweep --session <this id>`. Opus 5.6 runs at high effort (her yes); tell her how the medium effort builds compare (5992: one finding; 7412, 7413: none; 7419, 7431, 7430: none).
+- Reports may miss the inbox: after each, `reports.py sweep --session <this id>`. Opus 5.6 runs at **medium for everything new** since 12-22 11:40 (her words; `CLAUDE_EFFORT`); builders started before that finish on high. Tell her after about ten builds how it compares.
 - **T-7397** (P1, lag after an hour): stays open until 0.5.0.6 is out and players' reports show it. T-7423 (leftovers) landed for 0.5.1; the 75-minute session before 0.5.1 shows its MB.
 - **T-7416**: probed (notes/T-7416.md). Only New York's A at Fulton St is wrongly held; now P3, a small fix. The rest are right to stay.
 - **T-7406** is T-7401's second half.

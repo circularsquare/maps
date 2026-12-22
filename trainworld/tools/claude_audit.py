@@ -278,8 +278,9 @@ def main() -> int:
         "--append-system-prompt", SYSTEM_PROMPT,
         "--output-format", "json",
     ]
-    if a.effort:
-        cmd += ["--effort", a.effort]
+    effort = a.effort or worker_models.claude_effort(a.model)
+    if effort:
+        cmd += ["--effort", effort]
     session_id: str | None = None
     if a.resume:
         cmd += ["--resume", a.resume]

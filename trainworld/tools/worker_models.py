@@ -11,6 +11,9 @@ MODELS = {
     "claude": {"opus": "claude-opus-5-6", "sonnet": "sonnet", "fable": "claude-fable-5-2"},
 }
 
+# Anita, 12-22: "lets do everything on medium since we do have fallbacks / reviews". A flag on the run overrides it.
+CLAUDE_EFFORT = {"opus": "medium"}
+
 # The Agent tool takes short names even where the Claude CLI needs a full id.
 BUILDER_NAMES = {model: name for name, model in MODELS["claude"].items()}
 
@@ -22,6 +25,10 @@ def cli_model(name):
 def worker_model(name):
     model = cli_model(name)
     return BUILDER_NAMES.get(model, model)
+
+
+def claude_effort(name):
+    return CLAUDE_EFFORT.get(worker_model(name), "")
 
 
 def is_builder(name):

@@ -244,6 +244,7 @@ def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_confi
     else:
         cmd += ["--disallowedTools", *DISALLOWED_TOOLS, "--append-system-prompt", SYSTEM_PROMPT]
     cmd += ["--output-format", "json"]
+    effort = effort or worker_models.claude_effort(model)
     if effort:
         cmd += ["--effort", effort]
     return cmd
@@ -403,7 +404,7 @@ def run(a):
         "task": a.task,
         "model": a.model,
         "account": a.account,
-        "effort": a.effort or None,
+        "effort": a.effort or worker_models.claude_effort(a.model) or None,
         "timeout": a.timeout,
         "game_arg": a.game,
         "banner_task": getattr(a, "banner_task", None),

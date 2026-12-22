@@ -33,6 +33,8 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
     12-25 (her 12-21: "lets switch a bunch more tasks to use opus. we got a free reset that expires on the 25th"), then back to
     Neon for sim-only tasks and Astra for the rest. Neon (`gemini_agent.py`) and Astra (`codex_agent.py`, same forms) need no
     rationing: they keep what they are already building, tests and checks, and anything started while Opus is out of usage.
+  - **Opus effort is medium for everything**, builds, plans and audits (`CLAUDE_EFFORT` in `tools/worker_models.py`; her 12-22: "lets do everything on medium
+    since we do have fallbacks / reviews"). Pass `effort: medium` in the Agent call as printed. A task that fails its review twice or spins moves to high, and she is told.
   - **Helium** (`--model helium`, which is xhigh effort; a trial, her 12-20: "we can use helium xhigh effort on simple routine well scoped
     tasks. and maybe other stuff thats very well defined"): a task of about 45 minutes or less whose plan or finding already names
     the files and the change, and whose result a test, typecheck or count proves: code-health folds, small tool changes, renames,
