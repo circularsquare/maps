@@ -269,7 +269,9 @@ levels:
    per line and the barred departures' next stops, at most two, else the whole line, and the T-4064 bars, `Bar`), with its own strategy over the
    departures left; one with no other departure has none, and the alighting there leads nowhere
    for this destination. A rider may still ride out on one line and back on another (another line
-   from the stop upstream, or one parallel to the full line), as any change is allowed. A rider leaving
+   from the stop upstream, or one parallel to the full line), as any change is allowed. Once every such
+   arrival has settled another way, nobody can reach the change node: it takes no more lines and is never
+   settled (`Search::closed`, T-7442). A rider leaving
    a train may walk to another station within 300 m straight line and board there (walk at its
    weight). **A trip may start with the same walk** (T-3718, Anita 2026-11-18), so the way home
    mirrors the way out: from its station to another within 300 m or of its complex, station

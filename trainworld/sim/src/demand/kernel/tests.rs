@@ -1726,6 +1726,27 @@ fn a_change_off_a_line_takes_the_stations_other_lines() {
     assert!((via_m.1[1].wait_min - 7.5).abs() < 1e-4, "M's own headway: {}", via_m.1[1].wait_min);
 }
 
+/// T-7442 (docs/demand-kernel.md "Access and station-to-station times"): a change node whose arrivals
+/// have all settled another way takes no more lines and is never settled. Line L 0-3-1-2 (12 tph, 3 minutes a stop), P 2-0 (12 tph, 12 minutes), M and N 1-0 (3 tph;
+/// M 14 minutes); trips to 0. A rider out on L at 1 is barred L back, and rides on to P at 2 for 19.5,
+/// below what M costs there. N is offered at 22, after that rider settled, or at 17, before.
+#[test]
+fn a_change_whose_riders_all_went_another_way_is_not_priced() {
+    let p = common_test_params();
+    for (n_ride, lines) in [(22.0, 1), (17.0, 2)] {
+        let g = build_graph(&common_test_net(&[&[0, 3, 1, 2], &[2, 0], &[1, 0], &[1, 0]], &[12.0, 12.0, 3.0, 3.0], &[3.0, 12.0, 14.0, n_ride]), &p);
+        let mut d = DestSearch::new(&g, &p);
+        d.run(0, None);
+        let (q, s, l_out_at_1) = (&d.q, g.n_st, 2);
+        let at_1: Vec<usize> = (0..q.cn.len()).filter(|&k| q.cn[k].st == 1).collect();
+        assert_eq!(at_1.len(), 1, "one change node at 1, off L");
+        assert_eq!(q.cn[at_1[0]].n, lines, "N at {n_ride}");
+        assert!(!q.order.contains(&((q.n + at_1[0]) as u32)), "N at {n_ride}: never settled");
+        assert_eq!(q.next[s + l_out_at_1], (s + l_out_at_1 + 1) as u32, "riders on L out stay on at 1");
+        assert!((q.dist[s + l_out_at_1] - 19.5).abs() < 1e-4, "{}", q.dist[s + l_out_at_1]);
+    }
+}
+
 /// T-1268: a lollipop line, out along a trunk T0-T1-J, round a loop of eight stops L1..L8 and back
 /// to J (and, as a balloon, back down the trunk to T0), 12 tph, 2 minutes a stop. A rider may
 /// change onto the same line at J where it leaves for a stop that is neither the one they came

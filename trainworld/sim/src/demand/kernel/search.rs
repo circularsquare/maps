@@ -1565,8 +1565,8 @@ impl IdHeap {
 
 /// A change node being searched (`ChangeNodes`): its station, the line it was reached off and which
 /// of that line's departures it bars (`barred`), the least of its accepted lines' cost from boarding
-/// plus their spread (`cut`: a line costing that from boarding is never first), its cost, settled, its arrivals (a range of `Search::cn_feed`: the
-/// station's incoming edges off that line) and where its accepted departures' bits start in
+/// plus their spread (`cut`: a line costing that from boarding is never first), its cost, settled or closed (`Search::closed`), its arrivals (a range of `Search::cn_feed`: the
+/// station's incoming edges off that line, less settled ones passed by `closed`) and where its accepted departures' bits start in
 /// `Search::cn_bits`.
 pub(super) struct Change {
     pub(super) st: u32,
@@ -2470,14 +2470,7 @@ impl Search<'_> {
 
     /// `list_lines` in edge order (as `station_lines` and `change_lines` give them).
     fn list_by_edge(&mut self, head: u32) {
-        self.by_edge.clear();
-        let mut i = head;
-        while i != NONE {
-            let (d, f, r, nx) = self.lines_at[i as usize];
-            self.by_edge.push((self.edge_ix[r as usize], d, f, r));
-            i = nx;
-        }
-        self.by_edge_into_pl();
+        self.list_by_edge_kept(head, |_, _| true);
     }
 
     /// `by_edge` sorted into `pl` and `pk`.
@@ -2572,7 +2565,6 @@ impl Search<'_> {
         if self.lf_cand.len() > 1 {
             self.lf_cand.sort_unstable();
         }
-        // as `offer_line` joins them while the station waits in the queue
         // as `offer_line` joins them, while the station waits in the queue and after (its cost is
         // the last)
         let (mut cut, mut cur, mut nx) = (f32::INFINITY, f32::INFINITY, NONE);
@@ -2611,42 +2603,37 @@ impl Search<'_> {
         self.offer[r] = d;
         // T-4041: a line joins while its station waits in the queue, unless it is never first
         let spread = wait_spread(f, g.st_wait[from], false);
-        if !self.done[from] {
-            if d < self.cut[from] {
-                self.board[r >> 6] |= 1 << (r & 63);
-                self.cut[from] = self.cut[from].min(d + spread);
+        if d < self.cut[from] {
+            self.board[r >> 6] |= 1 << (r & 63);
+            self.cut[from] = self.cut[from].min(d + spread);
+            self.next[from] = (self.s + r) as u32;
+            if self.done[from] {
+                // offered after its station left the queue: it joins all the same (its cost and
+                // shares are made in `late_fix`)
+                self.joined[from] += 1;
+                self.st_head[from] = self.add_line(self.st_head[from], d, r);
+                self.late.push((from as u32, r as u32));
+            } else {
                 // the cost can rise as a slow line joins (`pool_cost`); the station keeps its
                 // place in the queue by the least
                 let cost = self.join_cost(from, r, d);
-                self.next[from] = (self.s + r) as u32;
                 if cost < self.dist[from] {
                     self.heap.push(cost - g.island_margin(from, self.p), from as u32);
                 }
                 self.dist[from] = cost;
             }
-            return;
         }
-        if d < self.cut[from] {
-            // a line that can be first, offered after its station left the queue: it joins all
-            // the same (its cost and shares are made in `late_fix`)
-            self.board[r >> 6] |= 1 << (r & 63);
-            self.cut[from] = self.cut[from].min(d + spread);
-            self.joined[from] += 1;
-            self.st_head[from] = self.add_line(self.st_head[from], d, r);
-            self.next[from] = (self.s + r) as u32;
-            self.late.push((from as u32, r as u32));
-        }
+        if !self.done[from] { return; }
         let (a, b) = self.cn_of[from];
         let i = self.edge_ix[r] as usize;
         for k in a as usize..b as usize {
             let c = &self.cn[k];
-            if c.done || !(d < c.cut) || self.bars(r, Bar { line: c.line, ban: c.ban, back: c.back, even: c.even }) { continue; }
+            if c.done || !(d < c.cut) || self.bars(r, Bar { line: c.line, ban: c.ban, back: c.back, even: c.even }) || self.closed(k) { continue; }
             let c = &mut self.cn[k];
             c.cut = c.cut.min(d + spread);
             c.n += 1;
             self.cn_bits[c.bits as usize + i / 64] |= 1 << (i % 64);
-            let head = self.cn[k].head;
-            self.cn[k].head = self.add_line(head, d, r);
+            self.cn[k].head = self.add_line(self.cn[k].head, d, r);
             let cost = if self.cn[k].n == 1 {
                 self.one_cost(from, r, d)
             } else {
@@ -3153,9 +3140,22 @@ impl Search<'_> {
         self.cn_of[v] = (first, self.cn.len() as u32);
     }
 
+    /// Whether change node `k` is settled, or closed (T-7442): riders come to it only from the
+    /// arrivals in its `feed` still unsettled, so once all of them have settled it takes no more
+    /// lines and is never settled.
+    #[inline]
+    fn closed(&mut self, k: usize) -> bool {
+        let c = &mut self.cn[k];
+        while c.feed.0 < c.feed.1 && self.done[self.g.rev_from[self.cn_feed[c.feed.0 as usize] as usize] as usize] {
+            c.feed.0 += 1;
+        }
+        c.done |= c.feed.0 == c.feed.1;
+        c.done
+    }
+
     pub(super) fn settle_change(&mut self, k: usize) {
         let g = self.g;
-        if self.cn[k].done { return; }
+        if self.cn[k].done || self.closed(k) { return; }
         self.cn[k].done = true;
         let id = (self.n + k) as u32;
         self.order.push(id);
@@ -3193,7 +3193,7 @@ impl Search<'_> {
         }
     }
 
-    /// This destination's change nodes, settled or not (an unsettled one is nobody's next node).
+    /// This destination's change nodes, settled or not (one closed or never settled is nobody's next node).
     pub(super) fn change_nodes(&self) -> ChangeNodes {
         let one = self.cn.iter().enumerate().all(|(k, c)| c.bits as usize == k) && self.cn_bits.len() == self.cn.len();
         ChangeNodes {
