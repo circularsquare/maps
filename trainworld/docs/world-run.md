@@ -199,7 +199,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 
 - **Country inputs** (T-1979): at the run's start `pipeline/netget.py <ISO2>...` caches the national
   figures every planned row's build reads (World Bank employment and age shares, tertiary
-  enrolment, vulnerable employment and rural people), seconds when cached; a failure
+  enrolment, vulnerable and farm employment and rural people), seconds when cached; a failure
   only goes in the report's notes. Every network request a build makes (those, GHSL tiles,
   `build_city.fetch`, ArcGIS layers, Wikidata) goes through `netget.request`: a reset connection, a
   timeout, a 429 or a 5xx waits 5, 20, 60, 120 and 240 s and asks again, so a server's bad minute
@@ -316,7 +316,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   `country`. Each solve unit a gated pack joined is solved once. A unit covers one country's part
   of a group, or one solve region in countries such as China, India and Indonesia. Neighbours
   within 150 km take part with their factors held fixed (docs/zones.md 4). Before the snapshot,
-  the runner brings members to their work-from-home share, with the farm and family share by rural people where
+  the runner brings members to their work-from-home share, with the farm and family share where
   `borders.json` lists the country (T-6307, T-7041: `work_from_home.py`, one step per member
   that differs, none for a member at its share, never a `--fixed` pack: a res-9 member through `merge_cells --through`
   since the merge counts commuters, the others where they are; it scales both commute ends by (1 - share) / (1 - the

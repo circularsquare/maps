@@ -40,7 +40,7 @@ class Share(unittest.TestCase):
         self.assertEqual((w.share(cfg), w.share(cfg)), (0.1, 0.1))
         self.assertEqual(len(calls), 1)
 
-    def test_a_listed_country_spreads_its_farm_and_family_share_by_rural_people(self):
+    def test_a_listed_country_places_farm_workers_by_rural_people_and_the_rest_evenly(self):
         import borders
         import h3
         import plan_config
@@ -52,15 +52,21 @@ class Share(unittest.TestCase):
         cut = (5000.0, 1.0, 0.5)  # the village is under the country's cut, the town over it
         with mock.patch.object(borders, "load", return_value={"vulnerable_at_home": {"FR": 0.5}}), \
                 mock.patch.object(plan_config, "vulnerable_share", return_value=0.52), \
+                mock.patch.object(plan_config, "farm_share", return_value=0.32) as farm, \
                 mock.patch.object(w, "rural_cut", return_value=cut):
-            self.assertEqual(w.share({"iso2": "FR"}, village), round(base + 0.26 / 0.5, 3))
-            self.assertEqual(w.share({"iso2": "FR"}, town), round(base, 3))
+            self.assertEqual(w.share({"iso2": "FR"}, village), round(base + 0.16 / 0.5 + 0.1, 3))
+            self.assertEqual(w.share({"iso2": "FR"}, town), round(base + 0.1, 3))
             self.assertEqual(w.share({"iso2": "FR", "wfh": 0.2}), 0.2)
             self.assertEqual(w.share({"iso2": "ZZ"}), 0.0)
             with mock.patch.object(w, "rural_cut", return_value=(5000.0, 1.0, 0.2)):
                 self.assertEqual(w.share({"iso2": "FR"}, village), w.MAX_SHARE)
             with mock.patch.object(w, "rural_cut", return_value=None):  # no rural figure: even
                 self.assertEqual(w.share({"iso2": "FR"}, town), round(base + 0.26, 3))
+            farm.return_value = 0.7  # more farm workers than vulnerable ones: all of the share is farm
+            self.assertEqual(w.share({"iso2": "FR"}, village), round(base + 0.26 / 0.5, 3))
+            self.assertEqual(w.share({"iso2": "FR"}, town), round(base, 3))
+            farm.return_value = None  # no farm figure: even
+            self.assertEqual(w.share({"iso2": "FR"}, village), round(base + 0.26, 3))
             self.assertRaises(ValueError, w.share, {"iso2": "FR"})
         parent_grid = w.grid([h3.str_to_int(parent)], [300.0 * len(kids)])
         self.assertTrue(all(np.allclose(a, b) for a, b in zip(w.grid(*village()), parent_grid)))

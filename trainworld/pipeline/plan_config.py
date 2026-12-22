@@ -84,6 +84,11 @@ def vulnerable_share(iso2):
     return worldbank_share("SL.EMP.VULN.ZS", iso2)
 
 
+def farm_share(iso2):
+    """ILO's modelled employment in agriculture (forestry and fishing with it) as a share of all employment."""
+    return worldbank_share("SL.AGR.EMPL.ZS", iso2)
+
+
 def rural_share(iso2):
     """The share of people living in rural areas, by each country's own definition (UN WUP via the World Bank)."""
     return worldbank_share("SP.RUR.TOTL.ZS", iso2)

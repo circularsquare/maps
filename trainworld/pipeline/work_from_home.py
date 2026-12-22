@@ -6,10 +6,11 @@ tier 0's build and by the pack step below. Invariant: a pack's commuters are its
    and the pack step leaves such a pack alone (it already stores that figure);
 2. the country's table entry (`iso2`), at most CAP (her 12-12; the table only, local figures stay as they are), else 0;
    plus `local_work`, the farm and family workers who work where they live (T-7041), for a country listed in
-   borders.json `vulnerable_at_home`: that fraction of ILO's vulnerable employment share (her 12-18: a half), spread
-   over the country's packs by their rural people (her 12-18: farmers live in the countryside; rural by a density cut
-   that holds the country's own rural share, `rural_cut`, since one cut fails where villages are dense), the pack's
-   total at most MAX_SHARE. A local figure counts every worker who does not travel, so it takes no local_work on top.
+   borders.json `vulnerable_at_home`: that fraction of ILO's vulnerable employment share (her 12-18: a half). Its farm
+   workers go to the country's packs by rural people, the rest evenly (her 12-22; T-7440: shopkeepers and drivers live
+   in cities). Rural is by a density cut that holds the country's own rural share, `rural_cut`, since one cut fails
+   where villages are dense. The pack's total is at most MAX_SHARE. A local figure counts every worker who does not
+   travel, so it takes no local_work on top.
 A config with `at_home` (Japan) sets the share per cell; its callers do not ask, and the pack step leaves it alone.
 
 An entry is Eurostat's "usually" and "sometimes" per cent (the days rule below, T-289) or a `share` taken whole from a
@@ -143,8 +144,9 @@ def density_cut(people, density, share_r):
 
 def local_work(iso2, cells):
     """The share of a pack's jobs held by own-account and family workers who work where they live (T-7041): the
-    country's listed fraction of ILO's vulnerable share, spread over its packs by rural people (pack's rural share /
-    the country's), so the country's total holds; 0 for a country not listed. `cells()` gives the pack's (h3, pop)."""
+    country's listed fraction of ILO's vulnerable share. Its farm part (every farm worker taken as vulnerable, up to
+    that share) goes by rural people (pack's rural share / the country's), the rest evenly, so the country's total
+    holds; 0 for a country not listed. `cells()` gives the pack's (h3, pop)."""
     f = listed(iso2)
     if not f:
         return 0.0
@@ -157,9 +159,9 @@ def local_work(iso2, cells):
     h3, pop = cells()
     total = float(np.sum(pop, dtype=np.float64))
     # no rural figure, or a country's first build with no packs to rank: even, until its solve puts each pack at its share
-    if cut is None or not cut[2] or not total:
-        return f * v
-    return f * v * rural_people(h3, pop, cut) / total / cut[2]
+    rural = rural_people(h3, pop, cut) / total / cut[2] if cut and cut[2] and total else 1.0
+    farm = min(plan_config.farm_share(iso2) or 0.0, v)
+    return f * (farm * rural + v - farm)
 
 
 def share(cfg, cells=None):
