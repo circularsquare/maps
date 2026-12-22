@@ -131,11 +131,12 @@ ramps; a save of level 18 or lower whose single only becomes two-way late in the
 
 - `trainworld/sim/src/track/loops.rs#loop_stations#loop_plans#lay_old_loops` (and the new helper and old-save test)
 - `trainworld/sim/src/track/wasm/stations.rs#with_loops`
-- `trainworld/sim/src/track/wasm/passloop_tests.rs#*` (new tests only)
 - `trainworld/sim/src/track/wasm/mend_tests.rs#t7350_her_single_to_double_stations`
 - `trainworld/docs/track-and-service.md` (the "passing loop" paragraph in "Station templates")
 - `trainworld/docs/test-scenes.md` ("Her saves": the two New York saves)
 - One changelog item, area track, fix: "0.4 saves: stations on single track open with straight platforms"
+
+New tests go in wasm/passloop_tests.rs, after its last test about old loops and not at the end of the file: T-7403 adds a test there and lands first (12-21).
 
 ## Tests
 
