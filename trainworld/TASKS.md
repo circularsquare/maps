@@ -411,6 +411,10 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: From T-7403's builder: laying a 0.4 save's old passing tracks already picks the passing platform, then something later in the load puts many stops back (1,966 of 1,967 on the Korea save), and a new last step moves them again. That step took about 28 s of 594 s on Korea in a rough test.
   - Goal: The picks stay put during a load, and old saves open a little faster
   - Other: notes/T-7403.md
+- T-7420 [P3] {L:passing-tracks} {after:T-7404} Platform picks count lines on their way back
+  - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
+  - Goal: Platform picks count every line at a station, whichever way it runs
+  - Other: notes/T-7404-plan.md, the gap under Cases
 - T-3838 [P3] {L:islands} Reggio Calabria counts as part of Sicily
   - Context: Cosenza to Reggio (10,000 trips each way) can't go by car, the Isle of Wight can drive to London, and Naval (Biliran) has no road to Leyte. Still so 12-21, and no rebuild fixes it: market_zones.py looks the landmass up from one world-map point. Fix: read it from the pack's own land part. notes/T-2216.md
   - Goal: The three are on the right landmass after their countries' next market step
