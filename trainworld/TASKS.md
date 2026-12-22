@@ -761,10 +761,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
-- T-5993 [P3] {L:demand-simplification} One tally layout for demand totals and counters
-  - Context: Market totals are position-coded lists, the trip counter has its own tallies, and weekend no-way and per-place outing counts are scaled by blended ratios instead of each purpose's.
-  - Goal: One row per purpose (trips, rail, walk, no way) for city, market and place totals; weekend figures scaled per purpose; about 100 fewer lines
-  - Other: Plan: notes/T-5993-plan.md, checked. notes/demand-simplification.md
 - T-5994 [P3] {L:demand-simplification} Outings across a zone line drawn by the local code
   - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
   - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
@@ -781,7 +777,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy (taking, 2026-12-22, agent t6848)
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7454 [P2] {L:code-health} Delete Double up from the sim
+- T-7454 [P2] {L:code-health} Delete Double up from the sim (taking, 2026-12-22, agent t7454)
   - Context: Add a track replaced Double up in the game (T-4024). Its old code, about 235 lines, stayed for three tests only. Found by the T-6455 read of 12-22.
   - Goal: The sim has no track laying code that only tests can reach through Double up; nothing changes for a player
   - Other: Plan: notes/T-7454-plan.md
