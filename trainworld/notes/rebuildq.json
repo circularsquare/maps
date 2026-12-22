@@ -2,39 +2,6 @@
   "world_cores": 4,
   "jobs": [
     {
-      "id": "t5548-pe-farm",
-      "task": "T-5548",
-      "what": "Peru at 7 km with only its farm workers kept home by rural people and the rest evenly (T-7440), solved with no cut on today's zones, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "PE",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 45,
-      "after": [
-        "t5548-fit-before2"
-      ],
-      "asked": {
-        "on": "2026-12-22",
-        "words": "yes that would make sense. lets do this going forward in general."
-      },
-      "note": "If it still looks strange, t5548-pe-back puts Peru back to its data from before 12-22 (scratch/pe-back)."
-    },
-    {
       "id": "t5548-ar-cl",
       "task": "T-5548",
       "what": "Argentina at 5 km, half its farm and family workers off the commute and Chile at 7 km: solved with no cut on today's zones, then a freeze",

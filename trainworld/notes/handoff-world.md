@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 08:17
+Updated: 2026-12-22 09:20
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 16 (local_424258cd-8cd4-4c84-ba53-8d3f926e8066). Its track landings come first: it writes
@@ -18,12 +18,9 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    were waiting; `rebuildq.py cores 6` when 5+ stay free. Accepting without her: docs/orchestrator-world.md "Before a region's run".
    Zone fixes listed for Iran, Malaysia, South Africa and Uzbekistan need zones redrawn, so they wait for a redraw. Requeue a stopped job only after
    `rebuildq.py pause` (else the next one starts in the gap), and start the runner only through start_hidden.ps1 once the old one has ended.
-   **Peru is held** (blocks publishing): the old rule kept 79% of Cajamarca's workers home. T-7440 landed 12-22 08:12 (ca04a5ad8, only farm workers by
-   rural people, her "lets do this going forward in general"); t5548-pe-farm solves Peru again with it at 7 km since 08:13. Then Argentina and
-   Chile, Algeria and Morocco, Nigeria follow by themselves. If Peru still looks strange: `rebuildq.py add` scratch/pe-back/job.json (45 min), which
-   puts it back to 2.653, 0.136, 0.897; its pe_back.py refuses live files it has no saved copy of, so delete scratch/pe-back/seven first
-   if that is still there. Never run pe_back.py without the register step in after.cmd. Colombia and the other solved countries keep the old placing until their next solve.
-   **Before the next publish: `world_run.py step @corridors`** (seconds). South Africa's and Colombia's runs ended "failed" on 12-22 only because market-corridors.bin
+   **Peru is accepted** (12-22 09:20, 7 km, solved with T-7440's placing: only farm workers stay home by rural people). Argentina and Chile, Algeria and
+   Morocco, Nigeria follow by themselves with the same placing. Colombia and the other solved countries keep the old one until their next solve.
+   **Before the next publish: `world_run.py step @corridors`** (seconds). South Africa's, Colombia's and Peru's runs ended "failed" on 12-22 only because market-corridors.bin
    could not be replaced: the nightly checks' test server (standing.mjs, port 6183) held it open. Their solves are live, so the jobs were dropped.
    A later run ending the same way while those checks run is the same case (scratch/t5548-next/who_locks.ps1 <file> names the holder). If it
    repeats, the fix to propose to her: corridor_file.mjs writes over the file in place when the rename is refused.

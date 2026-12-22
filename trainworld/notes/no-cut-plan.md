@@ -161,6 +161,8 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
   The reach isn't the cause: the farm and family rule (T-7041) places all of the stay-home half by rural people, and few Peruvians are rural, so
   79% of Cajamarca's workers never commute (7 of 26 zones at 50% or more; tables: scratch/home-share/home_share.py, predict.py). Her answer
   12-22: only farm workers by rural people, the rest evenly (T-7440). Peru, Nigeria, Argentina, Chile, Algeria and Morocco are solved with that. Colombia's La Vega has 76% (0.56M people), accepted.
+- Peru at 7 km with T-7440's placing: 2.65 -> 2.45, 0.136 -> 0.112, 0.90 -> 0.57. Accepted 12-22 under her 0.09 rule: zones now lose 20-40% of their
+  trips to other zones and 6-19% inside (Cajamarca 19%, was 29%).
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
