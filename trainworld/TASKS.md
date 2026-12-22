@@ -284,10 +284,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5692 [P3] {L:money} Rebuild after a crash skips that stretch's money
   - Context: Found in T-5630's reviews (artifacts/trainworld/gemini/t5630/, notes/T-5630.md Left): a panic rebuild resets the money position to the rebuilt clock, skipping fares and costs for that stretch (predates T-5630); since T-5630 a driving-side flip also skips up to 250 ms (about 25 game minutes at 100x). A fix keeps fares and costs together.
   - Goal: Money for a rebuild's stretch is paid once, fares and costs alike.
-- T-7407 [P1] {L:money} Money jumps by billions after a new intercity line (taking, 2026-12-21, agent t7407)
+- T-7407 [P1] {L:money} Money jumps by billions after a new intercity line
   - Context: Reports 12-21, live and beta: a game went from 202.5 billion to 2.854 trillion yen in 14 days; another's fare income turned to minus 300 billion after a new line. Cause: after an edit, weekend and holiday fare extras are divided by the few riders left on a stretch, until trips are calculated. Planned and checked.
   - Goal: An edit never makes a line's fares explode, on any day
   - Other: notes/T-7407-plan.md, notes/T-7407-diagnosis.md
+- T-7419 [P3] {L:money} {after:T-7407} Riders on an edited line can briefly read too high
+  - Context: From T-7407's builder, by reading: right after an edit, before the local result, a line's riders are scaled by riders now over riders before, so a line that had almost none can spike. Fares are held then; points may not be. Not seen in the game. Check first that points or money can really move.
+  - Goal: An edited line's riders never spike while trips are calculated
+  - Other: notes/T-7407.md
 - T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
   - Goal: Every start loads settled; rides within 2%.
@@ -396,10 +400,10 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
-- T-7203 [P2] {L:passing-tracks} On full shared track both kinds of line give way
+- T-7203 [P2] {L:passing-tracks} On full shared track both kinds of line give way (taking, 2026-12-21, agent t7203)
   - Context: Her 12-19 (a-2026-12-19-71): 'we ca have them behave consistently and both run a little less often.' Today, where shared track is full, a headway line keeps its trains and a train count line is the one cut back (notes/count-vs-headway-2026-12-19-audit.md). After T-7202 stores end waits once. Moves figures: NYC diff at landing.
   - Goal: Where shared track is full, headway and train count lines both run a little less often, by the same rule.
-- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through
+- T-7404 [P2] {L:passing-tracks} Picking a platform counts trains that pass through (taking, 2026-12-21, agent t7404)
   - Context: Her 12-21 yes (a-2026-12-21-42): 'yes sure. whatever makes it easier for players to create realistic sensible scheduling / pathing.' A second local drawn after the passing tracks takes the through track, since expresses running through aren't counted, and blocks them. Only lines drawn or edited; picked platforms stay.
   - Goal: A local drawn at a station with passing tracks stays off the track expresses run through on
   - Other: notes/T-7403-plan.md 'Not asked for' 2
