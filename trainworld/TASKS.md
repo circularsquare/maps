@@ -704,10 +704,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7422 [P2] {L:track-rework} {goal:T4} A crossover drawn from a joint leaves built track uncut (taking, 2026-12-22, agent t7422)
   - Context: T-7228's missing case, found by T-7411's builder: on built double track holding a planned junction, a planned crossover drawn from a joint makes that junction real at once, because its link counts as a change to the piece. By reading, a merge onto a loose end does the same. Details: notes/T-7411.md.
   - Goal: Drawing a crossover or merge cuts no built track until Construct, so no line there is worked out again before then.
-- T-7429 [P2] {L:track-rework} Loading a save keeps running lines off blueprint track
-  - Context: From T-7422's builder, by reading: reroute_against_ways, reroute_off_passing_sides and two calls in world/load.rs still route a running line over any track while a save loads, blueprint included. The first can stop the line until Construct. T-7422 fixes the same fault in the turnback repairs.
+- T-7429 [P2] {L:track-rework} {after:T-7426} Loading a save keeps running lines off blueprint track
+  - Context: While a save loads, several steps can move a running line onto quicker blueprint track, so it stops until Construct. T-7422 stops the turnback repairs doing it, except for a line whose way back isn't stored or was just cleared. reroute_against_ways, reroute_off_passing_sides and two calls in world/load.rs still can. All by reading.
   - Goal: A line that ran when it was saved still runs after loading, whatever blueprint track lies beside it
-  - Other: Change: View::of_built for of_quickest at those calls, checked with all 40 held saves. T-7334's plan kept them so no held route would change. After T-7426 (same file).
+  - Other: Shape: note once, before any repair, which lines ran (load already has running_before_repairs) and let every load step route those over built track only; plan_view then asks nothing again. Cases: artifacts/trainworld/review/t7422-T-7422-final-20261222050003457047-neon.md. Check with all 40 held saves. Needs a short plan.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

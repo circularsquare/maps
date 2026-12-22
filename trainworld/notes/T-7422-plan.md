@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-22 04:20 (orchestrator, to t7422):** that review found that after the refusal `write_cycle_runs` could route a running line onto a drawn, unbuilt crossover, so it stopped. Rule added: a repair on load routes a constructed line over built track only, the view chosen as `rederive_ops` does. The load test also asserts that the line is constructed and running afterwards.
 
+**Call made at landing, 12-22 05:15 (orchestrator):** the fourth review found two cases `plan_view` misses, because it asks whether the line is constructed after a first rewrite: a line whose way back isn't stored, and one that `stop_every_pass` just changed. Both are on master too, so this landing is no worse. They go to T-7429, which decides it once for the whole load.
+
 **Landing 1 of notes/T-7229-plan.md**, copied here for its own task; T-7229 is landing 2, by the same builder after this. Plan check 12-22 (notes/T-7229-check.md): pass with one fix. R13 already names 5 tests, the most a rule row may: `t7422_a_joint_keeps_planned_junctions_planned` replaces one of them there (that test stays in the suite), and the "Four tracks" and "Terminal" tests are folded into existing tests, or each gets a rule row with room.
 
 ## The rule
