@@ -1,5 +1,7 @@
 # T-7403 plan: locals move onto passing tracks built after them
 
+**Call made 12-21 21:05 (orchestrator, on the finished build):** the lines that move in the 40 held saves and natteru's (notes/T-7403.md) are approved: each moved stop fits the rule, and no line changes length, stops or whether it runs. The few lines the step searches but leaves where they are (natteru's X1, X2, X6 and KSA1; New York's A in two saves; Shanghai line 19) don't block it: T-7416. What undoes the passing picks later in the load of a 0.4 save: T-7417.
+
 **Call made mid-build, 12-21 19:28 (orchestrator, to t7403):** Construct can't be undone by the player (it clears the undo history), so "undo puts them back" is dropped from "What the player will see". The test takes the edit back by its own inverse, which is what the blueprint price quote does, and asks for the local's data exactly as before.
 
 Written 12-21 against master 18c1a92c1, by reading only; no test or build was run. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/` or `artifacts/`.

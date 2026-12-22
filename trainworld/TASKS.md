@@ -178,7 +178,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. The compiler then refuses a build that forgets one, and ten hand-copied rules get one owner. Neon, about 75 min.
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
   - Other: Plan: notes/T-7343-plan.md
-- T-7397 [P1] {L:edit-speed} {goal:P1} The game stays fast after an hour of play
+- T-7397 [P1] {L:edit-speed} {goal:P1} The game stays fast after an hour of play (taking, 2026-12-21, agent t7397)
   - Context: Her 12-21: 'people seem to be having issue with lag after abt an hour of playing'. Measured: over 75 minutes on a big beta save the page keeps 1 GB more memory and its freezes double. Three places keep old data after each edit, in 0.5.0.5 too: finished trip calculations, the click grids, the attraction and airport marks.
   - Goal: Frame time, edit time and memory after 75 minutes of play stay close to the first ten
   - Other: notes/T-7397.md
@@ -407,6 +407,14 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Her 12-21 yes (a-2026-12-21-42): 'yes sure. whatever makes it easier for players to create realistic sensible scheduling / pathing.' A second local drawn after the passing tracks takes the through track, since expresses running through aren't counted, and blocks them. Only lines drawn or edited; picked platforms stay.
   - Goal: A local drawn at a station with passing tracks stays off the track expresses run through on
   - Other: notes/T-7403-plan.md 'Not asked for' 2
+- T-7416 [P2] {L:passing-tracks} {after:T-7403} Some locals still don't move onto the passing track
+  - Context: From T-7403's builder: when a save loads, some lines the new rule wants on the passing track are searched and stay put: X1, X2, X6 (La Guardia) and KSA1 (RS Riyadh) on a player's beta save, New York's A at Fulton St, Shanghai line 19. Cause not looked into.
+  - Goal: Every local the rule covers uses the passing track, or we know why it can't
+  - Other: notes/T-7403.md; diagnosis first
+- T-7417 [P3] {L:passing-tracks} {after:T-7403} Loading a 0.4 save picks its passing platforms twice
+  - Context: From T-7403's builder: laying a 0.4 save's old passing tracks already picks the passing platform, then something later in the load puts many stops back (1,966 of 1,967 on the Korea save), and a new last step moves them again. That step took about 28 s of 594 s on Korea in a rough test.
+  - Goal: The picks stay put during a load, and old saves open a little faster
+  - Other: notes/T-7403.md
 - T-3838 [P3] {L:islands} Reggio Calabria counts as part of Sicily
   - Context: Cosenza to Reggio (10,000 trips each way) can't go by car, the Isle of Wight can drive to London, and Naval (Biliran) has no road to Leyte. Still so 12-21, and no rebuild fixes it: market_zones.py looks the landmass up from one world-map point. Fix: read it from the pack's own land part. notes/T-2216.md
   - Goal: The three are on the right landmass after their countries' next market step
@@ -676,7 +684,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
   - Plan: notes/T-7339-plan.md
   - Other: Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
-- T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole (taking, 2026-12-21, agent t7350)
+- T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
 - T-7352 [P2] {L:track-rework} {after:T-7339} Stop edits keep a running line on built track
