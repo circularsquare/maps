@@ -71,6 +71,7 @@ Written against tree t7465 (master 3d43151e9 plus the uncommitted T-7465 diff). 
 **The new field causes no extra solves.** The cache key (`canonical`, demandCache.ts:158) and the workers' network (demandPack.ts:103) list their fields by name. "Did this line change" (demandAside.ts:394, demandLodState.ts:270, demandSteps.ts:53) compares only stops, trains and cars. Leave all of these alone.
 
 ## Deletes
+symbols: runTail, applyRunFactors, runFactorsSent, runningPerHour, line_tph_period_on, daily_lead
 - `runTail`, `TEN`, `applyRunFactors` and `runFactorsSent` in `trainworld/app/src/workers/clockState.ts`
 - `HourlyCost.tail` in `trainworld/app/src/game/runningCost.ts`
 - `MoneyState.runningPerHour` in `trainworld/app/src/workers/protocolState.ts`

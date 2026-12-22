@@ -464,6 +464,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The game charges for trains still running after their service ends (T-7463: 13 of 175 US$M a day on a ferry save). The edit note, line profits, the profit view and the leaderboard's profit don't, so they are a little high. Wants one rate per line from the sim that every figure reads.
   - Goal: Every profit figure takes off the same running cost the game charges
   - Other: notes/T-7464-check.md lists who computes it
+- T-7481 [P3] {L:fares} {after:T-7466} Points count the same running cost as profit
+  - Context: From T-7466's report: points still leave out trains finishing after service ends, which profit now counts. The app also no longer calls the sim's running_cost_period, set_line_run_factors or line_run_factor.
+  - Goal: A line's points use its profit's running cost; the sim's old sums are deleted and their tests use line_run_rates
+  - Other: notes/T-7466.md
 - T-4248 [P4] {L:track-drawing} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
@@ -703,7 +707,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7479 [P1] {L:track-rework} Her one line 0.4 save still pinches at 48th Av
   - Context: Her 12-22, with a picture (artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/48th-av-after-convert.png): 'i just tried reconverting my new york one line save from 0.4 (where we had the single track stations) and it doesn't seem to be fixed?' Red banner: I5 parted rails, 2 places, worst 2.00 m, Line 1. T-7350's fix was tested on this file and is on 8800.
   - Goal: Her save opens with straight track through 48th Av, Fresh Pond Road and Middle Village, and no banner
-- T-7480 [P2] {L:track-rework} Track coloring shows what its colors mean
+- T-7480 [P2] {L:track-rework} Track coloring shows what its colors mean (taking, 2026-12-22, agent t7480)
   - Context: Her 12-22: 'for the track coloring tool, i'd like to have a little color bar legend at the bottom left like in this area' (its note, 'Coloring track by distance'; artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/track-colour-panel.png).
   - Goal: The note at the bottom left has a small color bar with the distances at its ends
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
