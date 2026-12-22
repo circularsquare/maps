@@ -20,6 +20,14 @@ It is cut from 51ade46f3, the last commit of 0.5.0.5's release branch, not from 
 
 Not in: T-7408 (Android spikes, unproven), T-7409, anything that changes a save's format, a track rule or a route.
 
+## Where it stands, 12-22 01:35
+
+- **Pictures (3b):** KEEP. Spikes gone, nothing worse (scratch/t7414/visual-review.md).
+- **75 minutes (4):** memory between finished calculations grew 198 MB from minute 5 to 70 (0.5.0.5: 996). Panning the same all through. One 0.84 s pause at the end against 1.65 s and rising. The 0.5.0.5 run was on Vite, so freezes compare only roughly (scratch/t7414/session.md).
+- **What still grows:** nothing without a limit. It is zoom shapes in use, a calculation under way and small capped lists (scratch/t7414/leak.md). The leftovers (up to about 200 MB after many edits) are T-7423, for 0.5.1: 0.5.0.6 stays as reviewed and tested.
+- **Running:** the money check on the Asia save and three more New York memory runs (scratch/t7414/money.md).
+- **Left:** held saves, smoke, changelog entry and translations, the publish build.
+
 ## Before it is offered to her
 
 1. The fixes land on master with their reviews.
