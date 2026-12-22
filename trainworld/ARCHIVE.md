@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7432 [P2] {L:track-rework} Trains use both tracks after a single is doubled (2026-12-22): Dropped, Anita 12-22: 'drop the platform change thing yeah'. It moved lines the player didn't edit and needed an exception for passing tracks. R33 keeps its old wording; taking a stop off and on makes a line choose again. notes/T-7432.md.
 - T-7439 [P1] {L:track-drawing} Train cars scatter off their line at a sharp jog (2026-12-22): A train sample's place on its line is its distance along its piece of track, stored once, and Traffic reads the same places. New York: samples over 2.5 px off their line 2,229 -> 1. t4153-net's midPieceStop on the Asia save fails the same way on master (39 cm) Close check (Neon): done.
 - T-7426 [P2] {L:track-simplify} {goal:T3} Old saves keep a line's short route when joins convert (2026-12-22): Closed without code: since T-7404 no held save shows the fault (day 324 L33 runs 12,351 s, 12,359 before), and all 114 lines the conversion breaks come back at the second repair. The planned order made 12 lines slower, sandbox L1 by 839 s. notes/T-7426.md.
 - T-7435 [P1] {L:track-rework} A return trip isn't refused for a stop it skips (2026-12-22): Each run's reversals are checked against that run's own stops, from one owner (run_stop_nodes). Before, a line that added a stop its return skips could be refused a good route and stop running. Rest: T-7438. Close check (Neon): done.

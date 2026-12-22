@@ -685,11 +685,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: While a save loads, several steps can move a running line onto quicker blueprint track, so it stops until Construct. T-7422 stops the turnback repairs doing it, except for a line whose way back isn't stored or was just cleared. reroute_against_ways, reroute_off_passing_sides and two calls in world/load.rs still can. All by reading.
   - Goal: A line that ran when it was saved still runs after loading, whatever blueprint track lies beside it
   - Other: Shape: note once, before any repair, which lines ran (load already has running_before_repairs) and let every load step route those over built track only; plan_view then asks nothing again. Cases: artifacts/trainworld/review/t7422-T-7422-final-20261222050003457047-neon.md. Check with all 40 held saves. Needs a short plan.. One rule for this, T-7352 and T-7339: which lines ran is noted once, and every route call takes its view from that (patch survey row 2)
-- T-7432 [P2] {L:track-rework} Trains use both tracks after a single is doubled
-  - Context: Discord 12-20: after adding a second track beside a running single track, trains keep running both ways on the old one until a stop is toggled. The old track stays two-way, and a new route is only taken when it is 1 s faster. Many players widen a first line this way. Needs a plan, after T-7404.
-  - Goal: Constructing a second track beside a running single line moves the line onto both
-  - Other: notes/discord-triage-2026-12-22.md item 5
-- T-7434 [P2] {L:track-rework} {after:T-7432} Doubling a single between passing loops connects both ends
+- T-7434 [P2] {L:track-rework} Doubling a single between passing loops connects both ends
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
@@ -713,7 +709,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Three lines in 2 of 40 held 0.4 saves run up to twice as long as they need to after the first load, for example Polska L24 at 6,260 s against 3,257. One more repair after the joins are converted would find the shorter routes, but the order tried made 12 other lines slower.
   - Goal: Those three lines load on their quick route and no held line gets slower
   - Other: notes/T-7426.md. Day 324 L16, Polska L24 and L25. After T-7436, whose pricing may explain part
-- T-7446 [P4] {L:track-rework} {after:T-7432} A whole single line, doubled, uses both its tracks
+- T-7446 [P4] {L:track-rework} A whole single line, doubled, uses both its tracks
   - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
   - Goal: A player who doubles a line knows trains need crossovers to reach the new track
   - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now

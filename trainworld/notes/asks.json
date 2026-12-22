@@ -6,21 +6,5 @@
     "since": "2026-12-21",
     "by": "t7397",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-22-4",
-    "title": "Crossovers only when a line needs one",
-    "text": "Should the game add a crossover by itself only when a line can't run without one? Old D1: 'The game lays new crossovers only where the line has no round trip on existing track, or where one saves more than 20 s.' New: 'The game lays new crossovers only where the line has no round trip on existing track.' Price: some lines would turn at a crossover further away until the player draws a closer one. Not measured. Terminal stations' scissors (D2) stay. From her 12-22 'creeping away from predictability'.",
-    "since": "2026-12-22",
-    "by": "orch16",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-22-5",
-    "title": "Keep stops choosing again (T-7432)?",
-    "text": "Keep the change where stops with no picked platform choose again when their station gets a new platform (T-7432, built, not landed), given her worry about predictability? It adds no crossovers but moves an existing line without the player editing it. I'd keep it: the result is then the same whichever was built first, the platform or the line.",
-    "since": "2026-12-22",
-    "by": "orch16",
-    "role": "main"
   }
 ]
