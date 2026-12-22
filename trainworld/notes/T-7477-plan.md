@@ -136,14 +136,22 @@ With `?places=1`, a bundle that opens does not go back to its tracks. It switche
 - `trainworld/app/src/map/networkEval.ts#tripAt`
 - `trainworld/app/src/map/testPlaces.ts`
 - `trainworld/app/src/workers/linePlaces.test.ts`
-- Tests: `linePlace.test.ts`, `strokeWidth.test.ts`, `drawnJoins.test.ts`, `networkEval.test.ts`, `oneWayMarks.test.ts`, `crossoverPick.test.ts`, `bandConstants.test.ts`, all in `trainworld/app/src/map/`
+- `trainworld/app/src/map/linePlace.test.ts`
+- `trainworld/app/src/map/strokeWidth.test.ts`
+- `trainworld/app/src/map/drawnJoins.test.ts`
+- `trainworld/app/src/map/networkEval.test.ts`
+- `trainworld/app/src/map/oneWayMarks.test.ts`
+- `trainworld/app/src/map/crossoverPick.test.ts`
+- `trainworld/app/src/map/bandConstants.test.ts`
 - `trainworld/docs/code-map.md`, `trainworld/docs/architecture.md` (the places paragraph)
 
 **T-7478**
 - `trainworld/sim/src/track/places/bundle.rs#strands`, `#add_run`
 - `trainworld/sim/src/track/places/near.rs#Stroke`, `#Chain`
 - `trainworld/sim/src/track/places/mod.rs` (the `strands` call and constants)
-- `trainworld/sim/src/track/places/order.rs`, `slots.rs`, `table.rs` (readers of `real_line`)
+- `trainworld/sim/src/track/places/order.rs`
+- `trainworld/sim/src/track/places/slots.rs`
+- `trainworld/sim/src/track/places/table.rs`
 - `trainworld/sim/src/track/wasm/places_tests.rs`
 - `trainworld/docs/code-map.md`
 
