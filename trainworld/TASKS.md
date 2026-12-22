@@ -180,32 +180,29 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
-- T-5905 [P3] {L:small-fixes} Trip tool snaps only to cells with trips
+- T-5905 [P2] {L:small-fixes} Trip tool snaps only to cells with trips
   - Context: Discord bug reports (triage 12-09): the trip tool snaps to cells that have no trips. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Clicking with the trip tool picks a cell that has trips
-- T-6089 [P3] {L:small-fixes} Save panel drops two tooltips and says Save and Open
+- T-6089 [P2] {L:small-fixes} Save panel drops two tooltips and says Save and Open
   - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
   - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
-- T-6090 [P3] {L:small-fixes} Crowding panel keeps the view the player picked last
+- T-6090 [P2] {L:small-fixes} Crowding panel keeps the view the player picked last
   - Context: Her 12-10, not urgent: the crowding panel resets to Current every time it opens. Whatever the player picked last should carry forward, at least within the same session.
   - Goal: Reopening the crowding panel shows the view the player last picked, for the rest of the session
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
-- T-6289 [P3] {L:small-fixes} Open file shows on the main page with no saves
+- T-6289 [P2] {L:small-fixes} Open file shows on the main page with no saves
   - Context: Live, report 1796983921: with no saved game the main page shows only New game, so a player who cleared browser data can't open a save file. Reach: some.
   - Goal: The main page always shows Open file
-- T-6290 [P3] {L:small-fixes} A copied line's symbol follows its new name
+- T-6290 [P2] {L:small-fixes} A copied line's symbol follows its new name
   - Context: Live, Discord 1581067962071388161: renaming a copied line keeps the old symbol. Report 1796574581: a two-character Chinese symbol sits off centre. Reach: few.
   - Goal: Renaming a copied line changes its symbol, and two-character symbols sit centred
-- T-6291 [P3] {L:small-fixes} A Madrid sandbox save loads
-  - Context: Live, Discord 1579565548491243651 (12-07): a day-73 world sandbox save of Madrid (60 KB, attached on Discord, not downloaded) fails to load. Needs the file; check it on the beta first. Reach: few.
-  - Goal: The player's Madrid save loads on the beta
 - T-6613 [P3] {L:small-fixes} Moved trains reset and hold limits on the right day
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
-- T-6907 [P3] {L:small-fixes} Refusal tags stay at their map spot
+- T-6907 [P2] {L:small-fixes} Refusal tags stay at their map spot
   - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
   - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
 - T-7115 [P3] {L:small-fixes} Flyover checks in the track bar check pass again
@@ -214,10 +211,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7116 [P3] {L:small-fixes} On-track check passes on Tallinn's long ferry
   - Context: checks/t4075-on-track.mjs fails only its precision part on Tallinn's line 9, a 4622 km ferry whose points sit about 9,000 km from the save's anchor, where float32 steps are about 0.5 m (short max 0.433 m, long residual 0.125 m). Found by T-6477's worker; not caused by it. A player sees nothing; the check is noise.
   - Goal: The check passes on Tallinn with every line still checked, by fixing the precision or judging far ferries in local float64
-- T-7246 [P3] {L:small-fixes} Only stations a line can use show markers while editing
+- T-7246 [P2] {L:small-fixes} Only stations a line can use show markers while editing
   - Context: Her 12-20 answer to a-2026-12-20-2: 'yes no marker. the markers should only show up for compatible modes.' While a rail line is edited, BRT stations and ports show no marker instead of a refused one; same for other modes. Needs a plan.
   - Goal: Editing a line marks only the stations it can stop at
-- T-7485 [P3] {L:small-fixes} A ferry's route hover says "on the bus"
+- T-7485 [P2] {L:small-fixes} A ferry's route hover says "on the bus"
   - Context: Seen in T-5906's picture: hovering a ferry route on the map reads '1 stop, 3h 1min on the bus after a 30min wait'. The same line is on master.
   - Goal: The route hover names the kind of vehicle: on the ferry, on the bus, on the train
   - Other: artifacts/trainworld/scratch/t5906/no-road-or-flight.png
@@ -356,7 +353,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail. Stages C1 to C8 are in notes/T-4334.md section 4.
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km
   - Other: notes/T-4334.md
-- T-6490 [P3] {L:other-modes} {goal:T6} A bus stop stays at the station clicked
+- T-6490 [P2] {L:other-modes} {goal:T6} A bus stop stays at the station clicked
   - Context: Survey 12-14 (row 5). A street stop joining a station built near it later is wanted (her 12-14: 'the existing stop can just use the brt station'), and stays. Left: a stop clicked onto one station moves to another built closer, and a click within 50 m of another stop does nothing without saying why.
   - Goal: A bus stop clicked onto a station stays at that station, and a click that can't work says why
   - Other: notes/picks-as-hints-2026-12-14.md
@@ -372,7 +369,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
   - Context: On hold (her 12-19 ~21:00: "okay we can hodl the assing track thing i guess", after her doubt "it seems hard"): no plan; look again after T-7185 lands, if players still report expresses stuck where both stop. Her 12-19 yes (a-2026-12-19-63): at a passing station where the express and the local both stop, the slower line takes the passing track and the express keeps the through platform, so it can pass. From notes/passing-tracks-sweep-2026-12-19.md and T-7119's plan 'Not asked for'.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
-- T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
+- T-7200 [P2] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
 - T-7416 [P3] {L:passing-tracks} New York's A uses the passing track at Fulton St
@@ -423,7 +420,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
   - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
   - Goal: No dark bands anywhere on the map, by one rule rather than per place
-- T-6100 [P3] {L:map-look} Rescale profit map colors up to 1000%
+- T-6100 [P2] {L:map-look} Rescale profit map colors up to 1000%
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
@@ -438,7 +435,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-7135 [P3] {L:map-look} Every panel finds a line stopping only going back
+- T-7135 [P2] {L:map-look} Every panel finds a line stopping only going back
   - Context: Her 12-19 on a-2026-12-19-5: 'yes please unite this'. After T-6979 the transfer bullets beside a stop in the line panel, the group panel's lines at each place and the city panel's top lines still read only outbound stops, so a line stopping only on its way back is missing there. Fold them onto T-6979's runsOf lookup.
   - Goal: The line, group and city panels list a line at every stop it serves either way, from one lookup
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
@@ -460,7 +457,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
-- T-7481 [P3] {L:fares} Points count the same running cost as profit
+- T-7481 [P2] {L:fares} Points count the same running cost as profit
   - Context: From T-7466's report: points still leave out trains finishing after service ends, which profit now counts. The app also no longer calls the sim's running_cost_period, set_line_run_factors or line_run_factor.
   - Goal: A line's points use its profit's running cost; the sim's old sums are deleted and their tests use line_run_rates
   - Other: notes/T-7466.md
@@ -533,7 +530,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7459 [P2] {L:memory} Measure what pausing other cities would save
+- T-7459 [P2] {L:memory} Measure what pausing other cities would save (taking, 2026-12-22, agent t7459)
   - Context: Her 12-22 idea: pause built cities. She cares most about memory and long calculations; paused cities stay paused when the game loads, and resuming recalculates. On copies of the North America and Asia saves, delete lines and stations outside New York and Tokyo, keep the track, and compare loading, memory after a reload and one edit. After 0.5.1, on a quiet machine.
   - Goal: Loading and an edit's wait compared with and without the other cities, so she can decide on building it
   - Other: notes/T-5382-pause-design.md section 8. About 60 min. Count lines crossing city borders too. Also: memory if a paused city's track isn't loaded either, since by our guess pausing alone saves only 8-17%.
@@ -562,9 +559,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7130 [P3] {L:releases} The live page check reads the entry script
-  - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
-  - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
 - T-7482 [P1] {L:releases} Beta saves join the main game's list in 0.5.1 (taking, 2026-12-22, agent t7482)
   - Context: Her 12-22: 'i think beta saves would ideally just be merged into the main game when we release 0.5.1', and on Copy from beta: 'i dont think we should be able to copy from beta to non beta'. Beta saves live apart, in the browser and the account. A later beta is newer than the main game again.
   - Goal: Opening 0.5.1 lists a player's beta saves beside their others, none lost; Copy from beta is gone, and an older game never offers a newer beta's saves
@@ -613,9 +607,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found 12-17 (play check, na640.save with ?patch=check, before any edit): T-1029 network built from cache differs from a full build (lines.seg, colour, edge, level and more), T-6077 kept line slots differ from a whole pass (lines 8, 10, 11, 21, 134), T-6673 crowding x184. NYC loads clean. 12-21 (T-7371): T-6673 crowding x70 on New York too, after copying line 62 (LinesTab.tsx cached linesPeriods against a fresh query); not compared with master. Needs a diagnosis: real drift a player could see, or a stale check.
   - Goal: Her North America save loads with no check errors, or each remaining one is fixed or removed.
   - Other: trainworld/notes/play-check-2026-12-17.md
-- T-6856 [P3] {L:track-rework} Return-run riders on asymmetric lines with unequal stop counts
-  - Context: Found 12-17 planning T-6632: an exact line whose two directions have different stop counts (her Helsinki Line 62 since Vana-Veerenni) gets no return-run riders in the boarding account; demandSums.ts copies run 1 only when the counts match, and boarding keeps one stop count for both runs. Trips are right; train loads on the return run read empty.
-  - Goal: Train loads on both runs of an asymmetric line count their riders.
 - T-6898 [P3] {L:track-rework} A refused automatic turnback shows its real issue
   - Context: Found 12-17 in T-6889's second diagnosis: when run_line_turnbacks_core's batch commit is refused (a NodeHeading, say), the unrouted line is committed instead and the player sees LinePath, which hides the real cause. About 30 min, Neon.
   - Goal: A turnback the game can't lay names the real reason, not a line path fault.
@@ -680,7 +671,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
   - Goal: A player who doubles a line knows trains need crossovers to reach the new track
   - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
-- T-7447 [P3] {L:track-rework} A line refuses waypoints its trains never reach
+- T-7447 [P2] {L:track-rework} A line refuses waypoints its trains never reach
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
   - Other: Plan: notes/T-7447-plan.md
@@ -696,10 +687,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7339's game scene, 12-22: a crossover drawn beyond the station where trains turn, with a track joint between them, isn't built along with the station, so the running line would stop. The old filter had the same limit. Widening it must keep one end's Construct from building the other end's crossover (T-7338).
   - Goal: Constructing the station keeps the line running wherever the track joints lie, and still leaves the other end's crossover as a blueprint
   - Other: notes/T-7339.md; the old test stub_stop
-- T-7490 [P1] {L:track-rework} The track coloring marker is 2 px shorter
-  - Context: Her 12-22, on the picture of the marker: make it 2 px less long. It is 12 px over an 8 px bar.
-  - Goal: The marker is 10 px tall, 1 px past the bar at both ends
-  - Other: app/src/ui/style-main.css .reach-scale b
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -720,7 +707,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7242 [P3] {L:timetables} Move arrow hover says why a train can't go further
   - Context: Her 12-20 yes to idea 1 of a-2026-12-20-5: when a manual train move has no room left one way, the arrow's hover says why before the click (e.g. 'Its train has to leave X again at 08:12'), instead of only after the click knocks. From the T-7211 plan. Astra, about 40 min; needs a plan.
   - Goal: The move arrow's hover names what stops a train moving further
-- T-7266 [P3] {L:timetables} Lone line keeps a stale passing split
+- T-7266 [P2] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
 - T-7470 [P2] {L:timetables} Timetable panel shows the headway a line really runs
@@ -744,7 +731,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'someone has an unrealistic score on profit leaderboard. maybe worth looking into and patching as an exploit of some sort', not high priority. Tokyo board: $1.19T a weekday, second place $5.83B. The page sends its own profit figure (T-3879).
   - Goal: The cause is known, and a score like it can't be posted again
   - Other: artifacts/trainworld/review/profit-leaderboard-tokyo-2026-12-14.png
-- T-6535 [P3] {L:accounts-server} A stop click right before a reload is always saved
+- T-6535 [P2] {L:accounts-server} A stop click right before a reload is always saved
   - Context: Found by the 0.5.0.2 saves review (gemini/b0502-saves-review.md, 6): on a very big save, a reload prompt waits at most 1.5 s for the save, but a stop click's train work can take 3 s first, so the click is lost. Very few players. About 30 min, Astra.
   - Goal: Reloading or closing right after a stop click keeps the click, on the biggest saves too
   - Other: artifacts/trainworld/gemini/b0502-saves-review.md
@@ -771,7 +758,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7471 [P3] {L:code-health} Crossover cuts share one function
+- T-7471 [P2] {L:code-health} Crossover cuts share one function
   - Context: The part of T-7229 that stands alone: one shared way to cut track for a crossover replaces five copies, about 350 lines fewer. Take it from tree t7229, without keeping automatic crossovers as plans. Nothing a player sees.
   - Goal: Every crossover cuts track through one function, and no test's expected result changes
   - Other: notes/T-7229-diagnosis3.md section 4. Tree t7229
@@ -779,7 +766,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7468 found checks t1965, t2018, t2682, t2794-mobile-memory, t2802 and t3264 build test lines from the nearest track point where the game expects a station number, so the line may never be made and the check tests nothing.
   - Goal: Each of the six builds its line through the shared helper and passes, or is deleted
   - Other: notes/T-7468.md. Pattern: buildLine in checks/lib.mjs. Helium
-- T-7475 [P3] {L:code-health} Publish verification reads the whole page
+- T-7475 [P2] {L:code-health} Publish verification reads the whole page
   - Context: deploy.py --verify --page reads only the page's first 2,000 bytes. The game's script tag is at byte 1,990 of 0.5.0.6's page, so the step failed though the page was right (12-22). Use fetch_all there.
   - Goal: Verifying a good beta page passes
   - Other: tools/deploy.py, the entry script check. Trivial, 10 min
