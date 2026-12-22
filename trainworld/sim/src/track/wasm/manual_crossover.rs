@@ -581,7 +581,7 @@ impl TrackApi {
         let inv = if !has_real_split {
             None
         } else {
-            match self.w.sketch_partial(Op::Batch(pre_ops.clone())) {
+            match self.w.sketch(Op::Batch(pre_ops.clone()), false) {
                 Ok(inv) => Some(inv),
                 Err(_) => {
                     self.release(&nodes, &edges);

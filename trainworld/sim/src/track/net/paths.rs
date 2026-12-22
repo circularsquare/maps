@@ -771,4 +771,21 @@ impl Network {
         }
         Ok((node, a, b, s))
     }
+
+    /// The nearest blueprint node past `s` on piece `e`, towards end b when `fwd`, and its chainage: a junction to
+    /// whatever walks or lays along `e`, though the piece runs on whole through it.
+    pub(crate) fn next_blueprint_node(&self, e: u32, s: f64, fwd: bool) -> Option<(u32, f64)> {
+        let mut nodes = self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| (b.node, b.chainage()));
+        if fwd { nodes.find(|b| b.1 > s) } else { nodes.rfind(|b| b.1 < s) }
+    }
+
+    /// The node for a cut of piece `e` at `s`: the blueprint node there, or a fresh one.
+    pub(crate) fn pick_split_node(&mut self, e: u32, s: f64, fresh: &mut Vec<u32>) -> u32 {
+        if let Some(b) = self.edge_recs[e as usize].blueprint_nodes().iter().find(|b| b.chainage() == s) {
+            return b.node;
+        }
+        let n = self.alloc_node();
+        fresh.push(n);
+        n
+    }
 }

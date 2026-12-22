@@ -96,6 +96,10 @@ fn walk(net: &Network, from: u32, first: u32, side: u8, max: f64, ok: impl Fn(u3
         }
         let s = net.port_s(n, e << 1 | u32::from(!fwd));
         segs.push((e, fwd, len, s));
+        if let Some((n, at)) = net.next_blueprint_node(e, s, fwd) {
+            len += (at - s).abs();
+            return Walk { segs, len, stop: Some((n, len)) };
+        }
         len += if fwd { net.edge_len[e as usize] - s } else { s };
         let m = net.end_node(e, u32::from(fwd));
         let p = &net.node_ports[m as usize];
@@ -512,10 +516,12 @@ impl TrackApi {
                 let fit = set_radii(&mut v, scaled, cap, floor).ok_or(grow)?;
                 let mut hits = vec![];
                 let mut s_x = f64::MAX;
-                for &(e, fwd, _, start) in &main.segs {
+                for &(e, fwd, s0, start) in &main.segs {
                     hits.clear();
                     crate::track::cross::intersect_alignments(&fit.pieces, net.edge_pieces(e), false, &mut hits);
-                    s_x = hits.iter().filter(|h| if fwd { h.1 >= start } else { h.1 <= start }).map(|h| h.0).filter(|&s| s > SHARED_NODE_CLEAR + 5.0).fold(s_x, f64::min);
+                    // (the walk can stop at a blueprint node partway along the piece)
+                    let ahead = 0.0..=main.len - s0;
+                    s_x = hits.iter().filter(|h| ahead.contains(&if fwd { h.1 - start } else { start - h.1 })).map(|h| h.0).filter(|&s| s > SHARED_NODE_CLEAR + 5.0).fold(s_x, f64::min);
                 }
                 if s_x == f64::MAX {
                     return Err(None);

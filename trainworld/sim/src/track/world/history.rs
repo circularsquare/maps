@@ -527,9 +527,12 @@ impl TrackWorld {
     /// with problems is rolled back.
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch(&mut self, op: Op, checked: bool) -> Result<Op, Vec<Issue>> {
-        let again = checked.then(|| op.clone());
-        let (inv, t, der) = self.apply_and_derive_trial(op)?;
-        let issues = if checked { self.check(&t, &der, None, &der.checked) } else { vec![] };
+        if !checked {
+            return self.apply_and_derive_trial(op).map(|(inv, _, _)| inv);
+        }
+        let again = op.clone();
+        let (inv, t, der) = self.apply_and_derive_checked_trial(op)?;
+        let issues = self.check(&t, &der, None, &der.checked);
         if issues.is_empty() {
             return Ok(inv);
         }
@@ -539,7 +542,7 @@ impl TrackWorld {
         if !added.is_empty() {
             return Err(added);
         }
-        self.apply_and_derive_trial(again.unwrap()).map(|(inv, _, _)| inv)
+        self.apply_and_derive_checked_trial(again).map(|(inv, _, _)| inv)
     }
 
     /// Unchecked `sketch` followed by the op's laid ends eased in the drawn frame,
@@ -557,7 +560,7 @@ impl TrackWorld {
     pub(crate) fn sketch_spread(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
         let again = op.clone();
         let plan = super::ops::plan_spread_edits(&self.net, &op);
-        let (mut inv, mut t, mut der) = self.apply_and_derive_trial(op)?;
+        let (mut inv, mut t, mut der) = self.apply_and_derive_checked_trial(op)?;
         let spread_issues = self.apply_spread_updates(plan.clone(), &[], None, true, false, &mut inv, &mut t, &mut der);
         if !spread_issues.is_empty() {
             self.unsketch(inv);
@@ -573,7 +576,7 @@ impl TrackWorld {
         if !added.is_empty() {
             return Err(added);
         }
-        let (mut inv, mut t, mut der) = self.apply_and_derive_trial(again)?;
+        let (mut inv, mut t, mut der) = self.apply_and_derive_checked_trial(again)?;
         let _ = self.apply_spread_updates(plan, &[], None, true, false, &mut inv, &mut t, &mut der);
         Ok(inv)
     }
@@ -591,15 +594,6 @@ impl TrackWorld {
             Err(_) => inv,
         })
     }
-    /// Inside a batch, keep planned forks on their hosts until the final edit can split
-    /// the track, station anchors and line paths together. Inverses already undo those splits.
-    pub(crate) fn sketch_partial(&mut self, op: Op) -> Result<Op, Issue> {
-        let inv = self.apply_raw(op);
-        let t = self.net.take_touch();
-        self.net.derive_trial(&t);
-        inv
-    }
-
     /// The saved flags describe only the final state, even if take_back already emptied the stack.
     pub(crate) fn roll_back(&mut self, inverses: impl IntoIterator<Item = Op>, flags: &[bool]) {
         #[cfg(test)]
@@ -629,7 +623,7 @@ impl TrackWorld {
     }
 
     pub(crate) fn unsketch(&mut self, inv: Op) {
-        let _ = self.sketch_partial(inv);
+        let _ = self.apply_and_derive_trial(inv);
     }
 
     pub fn undo(&mut self) -> Option<Result<EditResult, Vec<Issue>>> {
@@ -1523,7 +1517,10 @@ impl TrackWorld {
     fn apply_checked_inner(&mut self, op: Op, checked: bool, trial: Option<bool>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
         let probe = if checked { crate::track::invariants::EditProbe::before(&self.net, &op, trial.is_some(), (self.undo.len(), self.redo.len()), self as *const TrackWorld as usize) } else { None };
         let r = self.apply_checked_core(op, checked, trial);
-        if let Some(p) = probe { p.after(&self.net, &r, r.as_ref().map_or(&[][..], |x| &x.2.edges)); }
+        if let Some(mut p) = probe {
+            if let Ok(x) = &r { p.follow_cuts(&x.1.cuts); }
+            p.after(&self.net, &r, r.as_ref().map_or(&[][..], |x| &x.2.edges));
+        }
         #[cfg(test)]
         self.test_noted_clean();
         r

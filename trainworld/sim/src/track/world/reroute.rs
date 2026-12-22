@@ -6,7 +6,15 @@ impl TrackWorld {
         self.apply_and_derive_inner(op, true, true, true)
     }
 
+    /// Hosts stay whole at their blueprint nodes: a planner writes the records it reads here back onto the whole host,
+    /// and one cut short would drop the track past the node.
     pub(crate) fn apply_and_derive_trial(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+        self.apply_and_derive_inner(op, false, false, false)
+    }
+
+    /// A trial to check, with hosts split as the edit itself splits them.
+    #[cfg(feature = "track-api")]
+    pub(super) fn apply_and_derive_checked_trial(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         self.apply_and_derive_inner(op, false, false, true)
     }
 

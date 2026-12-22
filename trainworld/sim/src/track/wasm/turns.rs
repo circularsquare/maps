@@ -309,7 +309,7 @@ impl TrackApi {
 
     /// Sketch crossover `plan` (joining track `keys`, a turnback where `turn`) into `out`; false where it does not fit.
     pub(super) fn lay_plan(&mut self, plan: PlannedCrossover, keys: [u8; 2], turn: bool, out: &mut Laid) -> bool {
-        match self.w.sketch_partial(Op::Batch(plan.ops.clone())) {
+        match self.w.sketch(Op::Batch(plan.ops.clone()), false) {
             Ok(inv) => {
                 out.sketched.push(inv);
                 out.ops.extend(plan.ops);

@@ -246,7 +246,8 @@ fn anchors_reaching(net: &Network, e: u32, run: f64, wants: &dyn Fn(u32) -> bool
 /// The stretches of piece `e`, from end a, m, that the stations `wants` names keep or get double: from a station at
 /// an end its platform's reach and `run`, around an anchor its platform and `run` each side, followed across
 /// the joints its platform runs on over (`anchors_reaching`), extending `push_margin` past any spread push on `e`. Run
-/// together where less than `MIN_WINDOW_M` is left between, and out to an end where less than `CUT_ROOM_M` is.
+/// together where less than `MIN_WINDOW_M` is left between, and out to an end where less than `CUT_ROOM_M` is. Each
+/// stops at a blueprint node (`stop_at_blueprint`).
 pub fn station_windows(net: &Network, e: u32, run: f64, push_margin: f64, wants: &dyn Fn(u32) -> bool) -> Vec<(f64, f64)> {
     let len = net.edge_len[e as usize];
     let mut keep: Vec<(f64, f64)> = vec![];
@@ -261,7 +262,8 @@ pub fn station_windows(net: &Network, e: u32, run: f64, push_margin: f64, wants:
                     b = b.max(p.s[1] + p.l[1] + push_margin);
                 }
             }
-            keep.push((a.max(0.0), b.min(len)));
+            let from = if which == 0 { 0.0 } else { len };
+            keep.push(stop_at_blueprint(net, e, from, (a.max(0.0), b.min(len))));
         }
     }
     for (m, (mut a, mut b)) in anchors_reaching(net, e, run, wants) {
@@ -271,18 +273,37 @@ pub fn station_windows(net: &Network, e: u32, run: f64, push_margin: f64, wants:
                 b = b.max(p.s[1] + p.l[1] + push_margin);
             }
         }
-        keep.push((a.max(0.0), b.min(len)));
+        // from its middle, or from the end its platform runs on over
+        let from = match net.anchor_of(m) {
+            Some((home, mid)) if home == e => mid,
+            _ if net.platform_walk(m).iter().flatten().flat_map(|s| &s.hops).any(|h| h.piece == e && h.end == 1) => len,
+            _ => 0.0,
+        };
+        keep.push(stop_at_blueprint(net, e, from, (a.max(0.0), b.min(len))));
     }
-    merge_windows(len, keep)
+    merge_windows(net, e, keep)
 }
 
-pub(crate) fn merge_windows(len: f64, mut keep: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+/// Stretch `(a, b)` of piece `e`, laid out both ways from `from` on it, stopped at the first blueprint node each way as
+/// at a junction, and run out to one less than `CUT_ROOM_M` past its end.
+pub(crate) fn stop_at_blueprint(net: &Network, e: u32, from: f64, (a, b): (f64, f64)) -> (f64, f64) {
+    let back = net.next_blueprint_node(e, from, false).filter(|n| a < n.1 + CUT_ROOM_M);
+    let on = net.next_blueprint_node(e, from, true).filter(|n| b > n.1 - CUT_ROOM_M);
+    (back.map_or(a, |n| n.1), on.map_or(b, |n| n.1))
+}
+
+/// The stretches `keep` of piece `e` in order, run together and out to its ends (`station_windows`), but never over ground
+/// none of them holds past a blueprint node.
+pub(crate) fn merge_windows(net: &Network, e: u32, mut keep: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    let len = net.edge_len[e as usize];
+    let node_in = |a: f64, b: f64| net.edge_recs[e as usize].blueprint_nodes().iter().any(|n| (a..=b).contains(&n.chainage()));
     keep.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut out: Vec<(f64, f64)> = vec![];
     for w in keep {
-        let (a, b) = snap_window(len, w);
+        let to = snap_window(len, w);
+        let (a, b) = (if node_in(to.0, w.0) { w.0 } else { to.0 }, if node_in(w.1, to.1) { w.1 } else { to.1 });
         match out.last_mut() {
-            Some(k) if a < k.1 + MIN_WINDOW_M => k.1 = k.1.max(b),
+            Some(k) if a <= k.1 || a < k.1 + MIN_WINDOW_M && !node_in(k.1, a) => k.1 = k.1.max(b),
             _ => out.push((a, b)),
         }
     }
@@ -486,8 +507,8 @@ impl TrackWorld {
         let (mut ops, mut fresh) = (vec![], (vec![], vec![]));
         let mut ids = vec![e; bounds.len() - 1];
         for (i, &s) in cuts.iter().enumerate().rev() {
-            let (node, new_edge) = (self.net.alloc_node(), self.net.alloc_edge());
-            fresh.0.push(node);
+            let node = self.net.pick_split_node(e, s, &mut fresh.0);
+            let new_edge = self.net.alloc_edge();
             fresh.1.push(new_edge);
             ops.push(Op::Split { edge: e, s, node, new_edge });
             ids[i + 1] = new_edge;

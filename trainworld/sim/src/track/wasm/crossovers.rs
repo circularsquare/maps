@@ -453,7 +453,7 @@ impl TrackApi {
         let (ka, kb) = if s[0] <= s[1] { (0, 1) } else { (1, 0) };
         let splits = vec![Op::Split { edge: e, s: lo, node: n1, new_edge: e1 }, Op::Split { edge: e1, s: hi - lo_at, node: n2, new_edge: e2 }];
         // the three halves and the two nodes as the splits leave them
-        let read = match self.w.sketch_partial(Op::Batch(splits.clone())) {
+        let read = match self.w.sketch(Op::Batch(splits.clone()), false) {
             Ok(inv) => {
                 let net = &self.w.net;
                 let (key0, key1) = (net.edge_recs[e as usize].recs()[slots[0]].key, net.edge_recs[e as usize].recs()[slots[1]].key);
@@ -525,7 +525,7 @@ impl TrackApi {
             Op::Split { edge: a_edge, s: a_s, node: n_a, new_edge: a_new },
             Op::Split { edge: b_edge, s: b_s, node: n_b, new_edge: b_new },
         ];
-        let read = match self.w.sketch_partial(Op::Batch(splits.clone())) {
+        let read = match self.w.sketch(Op::Batch(splits.clone()), false) {
             Ok(inv) => {
                 let net = &self.w.net;
                 let got = ([a_edge, a_new, b_edge, b_new].map(|q| net.edge_data(q)), [n_a, n_b].map(|m| net.node_data(m)));

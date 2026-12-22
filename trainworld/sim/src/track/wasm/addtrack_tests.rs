@@ -1,7 +1,7 @@
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::PlatformAt;
-use crate::track::wasm::test_util::{api_rich_side as api, ends, free, mid_of, node_near, tool_station};
+use crate::track::wasm::test_util::{api_rich, api_rich_side as api, at_node, draw_xo, ends, free, mid_of, node_near, scenes, tool_station};
 
 #[test]
 fn t6491_added_tracks_join_free_tracks_they_line_up_with() {
@@ -967,4 +967,205 @@ fn t7227_a_cut_host_edits_as_its_split_twin() {
     laid.follow_cut(&cut1);
     assert_eq!(laid.added, vec![vec![(12, true, 2), (11, true, 2), (5, true, 2)]]);
     assert_eq!(laid.joints, vec![(5, 120.0, 0), (12, 0.0, 0), (11, 100.0, 1), (12, 150.0, 1)]);
+}
+
+/// The pieces along y = 0, west to east.
+fn mains(a: &TrackApi) -> Vec<u32> {
+    let net = &a.w.net;
+    let on_axis = |n: u32| net.node_y[n as usize].abs() < 1.0;
+    let mut v: Vec<u32> = (0..net.edge_count() as u32)
+        .filter(|&e| net.edge_ok(e) && !net.edge_recs[e as usize].is_crossover() && on_axis(net.edge_a[e as usize]) && on_axis(net.edge_b[e as usize]))
+        .collect();
+    let mid = |e: u32| net.node_x[net.edge_a[e as usize] as usize] + net.node_x[net.edge_b[e as usize] as usize];
+    v.sort_by(|&p, &q| mid(p).total_cmp(&mid(q)));
+    v
+}
+
+#[track_caller]
+fn edits_as_split_twin(mut a: TrackApi, undoable: bool, edit: impl Fn(&mut TrackApi) -> u32) {
+    let save = a.save();
+    assert!(a.load(&save), "{}", a.issues());
+    a.set_cash(1e9);
+    assert!(!a.w.net.dedges.bp_hosts.is_empty(), "a host left whole at its blueprint node");
+    let before = a.save();
+    let mut twin = split_bp_twin(&a, true);
+    assert_eq!(edit(&mut twin), 0, "split twin: {}", twin.issue_kinds());
+    // (kept for the end, so a lost track shows by its rails first)
+    let (r, breaks) = TrackApi::collect_breaks(|| edit(&mut a));
+    assert_eq!(r, 0, "whole host: {}", a.issue_kinds());
+    let (got, want) = (rail_samples(&a), rail_samples(&twin));
+    assert!(got == want, "drawn rails differ from the split twin's: {} and {} samples, {} and {} pieces refused", got.len(), want.len(), a.last_skipped(), twin.last_skipped());
+    if undoable {
+        let after = a.save();
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert!(a.save() == before, "undo restores the whole host");
+        assert_eq!(a.redo(), 0, "{}", a.issues());
+        assert!(a.save() == after, "redo restores the edit");
+    }
+    assert!(breaks.is_empty(), "rails as the split twin's, but: {breaks:?}");
+}
+
+/// A built double 0..4000 with stations at 1000 and 3000 on one piece.
+fn built_double() -> (TrackApi, Vec<u32>) {
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(1000.0, "W"), (3000.0, "E")]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    a.set_auto_crossovers(false);
+    (a, stations)
+}
+
+fn double_with_crossover() -> (TrackApi, Vec<u32>) {
+    let (mut a, stations) = built_double();
+    draw_xo(&mut a, 1940.0, 2.0, 2060.0, -2.0);
+    (a, stations)
+}
+
+/// A blueprint single leaving the built track along y = 0 at `x`.
+fn draw_branch(a: &mut TrackApi, x: f64) {
+    let host = scenes::piece_near(a, x, 0.0);
+    let route = ends([2.0, host as f64, x, 0.0, 0.0], free(x + 600.0, 600.0));
+    assert_eq!(a.add_route(&route, &[], 1, false), 0, "{}", a.issues());
+}
+
+fn single_with_branch(x: f64) -> TrackApi {
+    let scenes::Straight { mut a, .. } = scenes::straight(1, 3000.0, &[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    draw_branch(&mut a, x);
+    a
+}
+
+fn place_side_station(a: &mut TrackApi) -> u32 {
+    let e = scenes::piece_near(a, 1000.0, 0.0);
+    a.add_station_as(3, e, 1000.0, 0.0, 120, "M".into(), super::stations::TEMPLATE_SIDE, 2, 1000.0, 0.0)
+}
+
+/// A flyover drawn south off a built double at 1000, a branch leaving north at `branch`; how many stayed flat. The main
+/// can stay whole here, so only the rails off it are compared with the split twin's.
+fn flyover_as_split_twin(branch: f64) -> u32 {
+    let scenes::Straight { mut a, .. } = scenes::straight(2, 5000.0, &[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    draw_branch(&mut a, branch);
+    assert!(!a.w.net.dedges.bp_hosts.is_empty(), "a host left whole at its blueprint node");
+    let mut twin = split_bp_twin(&a, true);
+    let draw = |a: &mut TrackApi| {
+        let host = scenes::piece_near(a, 1000.0, 0.0);
+        a.set_route_ramp(true);
+        let r = a.add_route(&ends([2.0, host as f64, 1000.0, 0.0, 0.0], free(3500.0, -1500.0)), &[], 2, true);
+        a.set_route_ramp(false);
+        assert_eq!(r, 0, "{}", a.issues());
+        let off_main: Vec<_> = rail_samples(a).into_iter().filter(|p| p.1.abs() > 300).collect();
+        (a.route_flyovers_flat(), off_main)
+    };
+    let (got, want) = (draw(&mut a), draw(&mut twin));
+    assert!(got == want, "{} and {} flat, {} and {} samples off the main", got.0, want.0, got.1.len(), want.1.len());
+    got.0
+}
+
+#[test]
+fn t7389_edits_near_blueprint_node_keep_all_track() {
+    let cases: [(&str, fn()); 15] = [
+        ("windows neither snap nor merge across a branch", || {
+            let kept = |x: f64, windows: fn(f64) -> Vec<(f64, f64)>| {
+                let a = single_with_branch(x);
+                let e = scenes::piece_near(&a, 1000.0, 0.0);
+                let (_, at) = a.w.net.next_blueprint_node(e, 0.0, true).expect("a host left whole");
+                assert!((at - x).abs() < 0.5, "branch at {at}");
+                assert_eq!(crate::track::loops::merge_windows(&a.w.net, e, windows(at)), windows(at), "branch at {at}");
+            };
+            kept(1500.0, |n| vec![(n - 100.0, n), (n + 8.0, n + 100.0)]);
+            kept(2994.0, |n| vec![(n - 100.0, n)]);
+            kept(6.0, |n| vec![(n, n + 100.0)]);
+        }),
+        ("platform track", || {
+            let (a, st) = double_with_crossover();
+            edits_as_split_twin(a, true, |a| a.add_platform_track(st[0], 1));
+        }),
+        ("passing tracks", || {
+            let (a, st) = double_with_crossover();
+            edits_as_split_twin(a, true, |a| a.add_passing_tracks(&st));
+        }),
+        ("passing tracks reaching a crossover", || {
+            let (mut a, st) = built_double();
+            draw_xo(&mut a, 1090.0, 2.0, 1190.0, -2.0);
+            edits_as_split_twin(a, true, |a| a.add_passing_tracks(&st[..1]));
+        }),
+        ("rebuild between stations", || {
+            let (a, _) = double_with_crossover();
+            edits_as_split_twin(a, false, |a| {
+                let (mut edges, mut parts) = (vec![], vec![]);
+                for e in mains(a) {
+                    let from = a.w.net.node_x[a.w.net.edge_a[e as usize] as usize];
+                    let marks = a.part_marks(e);
+                    let mut at: Vec<f64> = marks[1..].iter().map(|s| from + s).collect();
+                    at.insert(0, from);
+                    at.push(from + marks[0]);
+                    for (k, w) in at.windows(2).enumerate() {
+                        if (1000.0..3000.0).contains(&((w[0] + w[1]) / 2.0)) {
+                            edges.push(e);
+                            parts.push(k as u32);
+                        }
+                    }
+                }
+                a.rebuild_parts(&edges, &parts, &[], 99.0, 2, 0)
+            });
+        }),
+        ("double to single past passing stations", || {
+            let (mut a, _) = built_double();
+            draw_branch(&mut a, 2000.0);
+            // (a one-way branch would keep the split twin's west half double, `single_refusal`)
+            let branch = a.route_pieces[0];
+            assert_eq!(a.set_edge_oneway(branch, 3), 0, "{}", a.issues());
+            edits_as_split_twin(a, false, |a| a.rebuild_pieces(&mains(a), &[], 99.0, 0, 1));
+        }),
+        ("one track of a stretch deleted", || {
+            let (a, _) = double_with_crossover();
+            edits_as_split_twin(a, false, |a| a.delete_track_parts(&[scenes::piece_near(a, 500.0, 0.0)], &[0], &[0]));
+        }),
+        ("passing loop far from a branch", || edits_as_split_twin(single_with_branch(1500.0), true, place_side_station)),
+        ("passing loop reaching past a branch", || edits_as_split_twin(single_with_branch(1083.0), true, place_side_station)),
+        ("passing loop ending just short of a branch", || edits_as_split_twin(single_with_branch(1088.0), true, place_side_station)),
+        ("passing loop lengthened to a branch", || {
+            let scenes::Straight { mut a, .. } = scenes::straight(1, 3000.0, &[]);
+            assert_eq!(place_side_station(&mut a), 0, "{}", a.issues());
+            let m = a.last_stations()[0];
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            draw_branch(&mut a, 1110.0);
+            edits_as_split_twin(a, false, |a| a.set_station_props(m, 200, "M".into()));
+        }),
+        ("platform lengthened on a loop with a branch", || {
+            use super::offset_tests::{assert_rails_kept, snapshot_rails};
+            let mut a = api_rich();
+            for (from, to) in [(0.0, 900.0), (1300.0, 3000.0)] {
+                assert_eq!(a.add_route(&ends(free(from, 0.0), free(to, 0.0)), &[], 1, false), 0, "{}", a.issues());
+            }
+            let [west, east] = [900.0, 1300.0].map(|x| at_node(&a, node_near(&a, x, 0.0)));
+            assert_eq!(a.add_route(&ends(west, east), &[], 2, false), 0, "{}", a.issues());
+            assert_eq!(place_side_station(&mut a), 0, "{}", a.issues());
+            let m = a.last_stations()[0];
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            draw_branch(&mut a, 1200.0);
+            assert!(crate::track::loops::on_loop(&a.w.net, m, false) && !a.w.net.dedges.bp_hosts.is_empty());
+            let before = snapshot_rails(&a.w.net, 2.0);
+            // The west end wants more loop. A piece with a branch on it takes no joins, so the loop stays as it is,
+            // whether the longer platform is laid or refused.
+            let (_, breaks) = TrackApi::collect_breaks(|| a.set_station_props(m, 180, "M".into()));
+            assert_rails_kept("longer platform", &a.w.net, &before, 1.0);
+            assert!(breaks.is_empty(), "{breaks:?}");
+        }),
+        ("flyover off built track", || assert_eq!(flyover_as_split_twin(4500.0), 0, "laid, not flat")),
+        ("flyover with a branch just ahead", || { flyover_as_split_twin(1300.0); }),
+        ("single merged onto a tail", || {
+            let scenes::Chain { mut a, nodes, .. } = scenes::chain_with_tracks(api_rich(), [2, 1, 1, 1], None);
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            a.set_route_join(&[]);
+            draw_branch(&mut a, 3000.0);
+            edits_as_split_twin(a, true, |a| {
+                let tail = scenes::piece_near(a, 2400.0, 0.0);
+                a.add_route(&ends(at_node(a, nodes[1]), [2.0, tail as f64, 2400.0, 0.0, 0.0]), &[], 1, false)
+            });
+        }),
+    ];
+    // Each on its own thread, so one lost track doesn't hide the others.
+    let failed: Vec<&str> = cases.into_iter().filter(|c| std::thread::spawn(c.1).join().is_err()).map(|c| c.0).collect();
+    assert!(failed.is_empty(), "{failed:?}");
 }

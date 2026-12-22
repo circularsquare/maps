@@ -1773,12 +1773,13 @@ impl TrackApi {
                         (w, false)
                     }
                 };
+                let stopped = loops::stop_at_blueprint(net, o, if which == 0 { 0.0 } else { o_len }, win);
                 if let Some(entry) = by_piece.iter_mut().find(|x| x.0 == o) {
-                    entry.1.push(win);
+                    entry.1.push(stopped);
                 } else {
-                    by_piece.push((o, vec![win], target));
+                    by_piece.push((o, vec![stopped], target));
                 }
-                if !whole {
+                if !whole || stopped != win {
                     break;
                 }
                 rem -= o_len;
@@ -1793,8 +1794,7 @@ impl TrackApi {
         }
         let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
         for (o, wins, target) in by_piece {
-            let o_len = self.w.net.edge_len[o as usize];
-            let plan = LoopPlan::new(o, loops::merge_windows(o_len, wins));
+            let plan = LoopPlan::new(o, loops::merge_windows(&self.w.net, o, wins));
             let (s, q, f) = self.w.loop_splits(&plan);
             splits.extend(s);
             for part in q {

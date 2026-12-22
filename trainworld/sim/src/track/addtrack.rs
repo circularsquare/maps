@@ -1,4 +1,4 @@
-use super::loops::{run_out, snap_window, LoopPlan};
+use super::loops::{run_out, LoopPlan};
 use super::net::{EdgeData, Issue, Network, PlatformAt};
 use super::params::{TrackKind, SPREAD_CLEAR_M};
 use super::tracks::{Join, TrackRec, Tracks, MAX_TRACKS};
@@ -408,7 +408,7 @@ impl Network {
         }
         // Both directions can reach one ring piece, with too little room between cuts.
         Ok(self.trim_fans(wins.into_iter().map(|(e, spans)| {
-            (e, super::loops::merge_windows(self.edge_len[e as usize], spans))
+            (e, super::loops::merge_windows(self, e, spans))
         }).collect()))
     }
 
@@ -426,12 +426,16 @@ impl Network {
             let forward = end & 1 == 1;
             let start = if forward { 0.0 } else { len };
             let from = if wins.is_empty() { anchor.map_or(start, |(_, mid)| mid) } else { start };
-            let available = if forward { len - from } else { from };
+            // (one under the platform is passed over, as the platform passes it)
+            let under = if anchor.is_some() { (walk_to - covered).max(0.0) } else { 0.0 };
+            let stop = self.next_blueprint_node(e, if forward { from + under } else { from - under }, forward);
+            let edge = stop.map_or(len - start, |n| n.1);
+            let available = (edge - from).abs();
             let spans = if wins.is_empty() && anchor.is_none() {
                 super::loops::station_windows(self, e, reach, super::loops::RUN_OUT_M, &|m| m == n)
             } else {
-                let span = if forward { (from, (from + left).min(len)) } else { ((from - left).max(0.0), from) };
-                vec![snap_window(len, span)]
+                let to = if available - left < super::loops::CUT_ROOM_M { edge } else if forward { from + left } else { from - left };
+                vec![if forward { (from, to) } else { (to, from) }]
             };
             if spans.iter().any(|&(a, b)| {
                 let cut = if forward { b } else { a };
@@ -443,6 +447,10 @@ impl Network {
             left -= available;
             covered += available;
             if left <= 0.0 { return Some(wins); }
+            if stop.is_some() {
+                if covered < platform + reach { return Some(wins); }
+                break;
+            }
             let j = self.end_node(e, end & 1);
             let c = if anchor.is_some() && covered < walk_to {
                 hops.next().filter(|&c| keeps_neighbours(news, self, j, end, c))?
@@ -607,7 +615,7 @@ impl Network {
             if snapped.is_empty() {
                 continue;
             }
-            let merged = super::loops::merge_windows(len, snapped);
+            let merged = super::loops::merge_windows(self, e, snapped);
             let adjusted: Vec<(f64, f64)> = merged
                 .into_iter()
                 .map(|(a, b)| {
@@ -617,7 +625,7 @@ impl Network {
                 })
                 .filter(|&(a, b)| b > a)
                 .collect();
-            let spans = if adjusted.len() > 1 { super::loops::merge_windows(len, adjusted) } else { adjusted };
+            let spans = if adjusted.len() > 1 { super::loops::merge_windows(self, e, adjusted) } else { adjusted };
             if !spans.is_empty() {
                 wins.push((e, rev, spans));
             }
@@ -675,7 +683,7 @@ impl TrackWorld {
             Ok(ops)
         });
         if let Some(inv) = inv {
-            let _ = self.apply_and_derive_trial(inv);
+            self.unsketch(inv);
         }
         match more {
             Ok(more) => {

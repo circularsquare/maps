@@ -42,15 +42,6 @@ impl Network {
         }
         Op::Conns { node, conns }
     }
-
-    pub(super) fn pick_split_node(&mut self, e: u32, s: f64, fresh: &mut Vec<u32>) -> u32 {
-        if let Some(b) = self.edge_recs[e as usize].blueprint_nodes().iter().find(|b| b.chainage() == s) {
-            return b.node;
-        }
-        let n = self.alloc_node();
-        fresh.push(n);
-        n
-    }
 }
 
 /// What a pick of edges can change: the ops to apply, and the picked edges the track model would refuse.
@@ -1613,7 +1604,14 @@ impl TrackApi {
         for (e, mut ops, ids, single, cut_nodes) in todo {
             // every single part keeps the same track, the one `edge_ops` would (a split keeps slot i as slot i)
             let slot = self.w.net.edge_recs[e as usize].middle()[usize::from(!left.contains(&e))];
-            match self.w.trial_check(Op::Batch(ops.clone()), |tw| ids.iter().map(|&p| tw.net.edge_data(p)).collect::<Option<Vec<_>>>()) {
+            let checked = self.w.trial_check(Op::Batch(ops.clone()), |_| ());
+            // read off a sketch: the trial also cuts the parts at their blueprint nodes
+            let ds = checked.and_then(|()| self.w.sketch(Op::Batch(ops.clone()), false)).map(|inv| {
+                let ds = ids.iter().map(|&p| self.w.net.edge_data(p)).collect::<Option<Vec<_>>>();
+                self.w.unsketch(inv);
+                ds
+            });
+            match ds {
                 Ok(Some(mut ds)) => {
                     for (d, &is_single) in ds.iter_mut().zip(&single) {
                         if is_single {
