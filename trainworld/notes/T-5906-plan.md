@@ -1,6 +1,7 @@
-**Settled after the first review, 12-22 (orchestrator; wins over the text below).** One rule decides every note about the drawn route: a route is **ridden** when transit trips are counted for the purpose and period shown and its share there is above 0. The heading's percent, the note above the route, the note under it, the row's percent and hover, and the map's hover all read that one value.
+**Settled after the review and the game run, 12-22 (orchestrator; wins over the text below).** One value, `routeRidden` (ridden.ts), decides every note about the drawn route: a route is **ridden** when transit has at least 0.5% of the trips the headline counts, before rounding, all shown purposes together, and the route has riders in the shown period. Between cities any one of the three headline bars at 0.5% counts.
+- The headline's own percent is whole trips, as on master, and doesn't read the value.
 - Ridden: today's notes (`LiftedNote` for a lifted route).
-- Not ridden: the reason (`NoRail`, "walking is quicker" and so on) or "Nobody takes this route at this time of day", one of them, never both, and no percent, "every transit user" or `busiestTip`.
+- Not ridden: the reason ("walking is quicker" and so on) or "Nobody takes this route at this time of day.", one of them, and no percent, "every transit user" or `busiestTip`.
 - While a route is drawn, no note says that none was found.
 
 # T-5906 plan: the best transit route always shows, and people who don't go are "Not traveling"
