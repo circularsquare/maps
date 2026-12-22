@@ -1,0 +1,43 @@
+{
+  "release": "v0.5.0.6",
+  "line": "update v0.5.0.6: fixes lag after playing for a while",
+  "items": [
+    {
+      "id": "t7414-3",
+      "text": "fixed spikes sticking out of wide lines when zoomed out on desktop",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7254",
+      "by": "t7414-text",
+      "at": "2026-12-22T06:34:43Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
+      "id": "t7414-2",
+      "text": "fixed money jumping by huge amounts on weekends and holidays after editing an intercity line",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7407",
+      "by": "t7414-text",
+      "at": "2026-12-22T06:34:38Z",
+      "rev": 1,
+      "area": "fares",
+      "fix": true
+    },
+    {
+      "id": "t7414-1",
+      "text": "fixed memory building up while editing, which caused lag after an hour or so",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7397",
+      "by": "t7414-text",
+      "at": "2026-12-22T06:34:33Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": true
+    }
+  ],
+  "published": "2026-12-22T06:35:04Z"
+}
