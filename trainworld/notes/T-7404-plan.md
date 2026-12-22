@@ -1,5 +1,7 @@
 # T-7404 plan: an unpicked stop keeps off the track other lines run through on
 
+**Call made mid-build 12-21 22:45 (orchestrator):** a full-built, running local moved onto planned passing track and stopped (`rederive_ops` routes a `Bridged` line with `View::of_quickest`), which breaks R33. T-7337 removes exactly that, so it is built in this tree, after T-7404's own work, and lands with it. Also approved: a Bridged line's old route is priced on the pieces as they are after the edit, so a lean alone never moves it. A planned line may take drawn track; a running one never before Construct.
+
 **Anita approved the proposed 22-word wording on 12-21 ("picking platform rule: yes", a-2026-12-21-44), rerouted lines included. Plan check: PASS (notes/T-7404-check.md). T-7403 is on master.**
 
 Written 12-21 against T-7403's commit ba89adb8d (tree t7403), which is not on master yet. By reading only; nothing was run or saved. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.

@@ -1,5 +1,7 @@
 # T-7337 plan: a running line takes drawn track when it is constructed
 
+**Built in tree t7404 with T-7404 (orchestrator, 12-21 22:45), and lands with it.** 'Start after T-7404 lands' no longer holds.
+
 **Plan check 12-21 (notes/T-7337-check.md): pass with the fixes listed there, which win over the steps below.** Starts after T-7404 lands, never beside T-7339.
 
 Read against master (last sim commit 8f9a31402), by reading only: no test, build or game run was done. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
