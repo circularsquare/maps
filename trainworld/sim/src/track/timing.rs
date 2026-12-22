@@ -51,7 +51,11 @@ pub(crate) const DAY_REF: i64 = 10;
 /// and a headway either side.
 const AROUND_S: f64 = 10.0 * 3600.0;
 
-type Memo = HashMap<(u32, u8, Vec<u64>), Profile>;
+mod group;
+pub use group::GroupKey;
+
+/// By line, then by run and what each was built from.
+pub type Memo = HashMap<u32, HashMap<(u8, Vec<u64>), Profile>>;
 type Plans = HashMap<(u32, u8, Vec<u64>), Rc<profile::HoldPlan>>;
 
 /// Profiles built this time, and those built last time to take again (`Service::timing_memo`).
@@ -99,11 +103,12 @@ impl Built {
         key.extend(stop_holds.iter().map(|x| x.to_bits()));
         key.push(u64::MAX);
         key.extend(holds.iter().flat_map(|h| [h.s.to_bits(), h.delay.to_bits(), h.span.to_bits()]));
-        let k = (l, r as u8, key);
-        if let Some(p) = self.new.get(&k) {
+        let k = (r as u8, key);
+        let new = self.new.entry(l).or_default();
+        if let Some(p) = new.get(&k) {
             return p.clone();
         }
-        let p = match self.old.remove(&k) {
+        let p = match self.old.get_mut(&l).and_then(|m| m.remove(&k)) {
             Some(p) => p,
             None => {
                 // the holds' part of a timetable reads the run and the holds only (not the stops' standing)
@@ -114,7 +119,7 @@ impl Built {
                 profile_with_plan(net, l, run, stop_holds, &plan)
             }
         };
-        self.new.insert(k, p.clone());
+        new.insert(k, p.clone());
         p
     }
 }
@@ -190,32 +195,31 @@ fn fold_prof(p: &Profile) -> u64 {
 }
 
 /// Everything `retime` reads for one cluster, as bits: its waits and following losses with their
-/// users, delays and plans, and each line's pattern, dwell, turnaround, stands and timetables. The
-/// resources are put in the order of what they hold (`c.res` too, which the passes read in): an
-/// edit elsewhere renumbers them, and their order would otherwise move the key (and the last bits
-/// of a wait summed from two at one stop).
-fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, lats: &[Option<Lattice>], moves: &[Moves]) -> Vec<u64> {
+/// users, delays and plans (shared), and each line's pattern, `moves`, dwell, turnaround, stands and
+/// timetables. The resources are put in the order of what they hold (`c.res` too, which the passes
+/// read in): an edit elsewhere renumbers them, and their order would otherwise move the key (and the
+/// last bits of a wait summed from two at one stop).
+fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, last: Option<&GroupKey>, changed: &[bool], moves: impl Fn(usize) -> Vec<u64>) -> GroupKey {
     let mut chunks: Vec<(Vec<u64>, usize)> = c.res.iter().map(|&r| (res_key(net, svc, r), r)).collect();
     chunks.sort();
     c.res = chunks.iter().map(|x| x.1).collect();
-    let mut key: Vec<u64> = chunks.into_iter().flat_map(|x| x.0).collect();
-    key.push(u64::MAX - 1);
-    key.extend(net.period_slot().map(|s| s as u64));
-    key.extend(net.slots().map(|s| s as u64));
-    for &l in &c.lines {
+    let mut shared: Vec<u64> = chunks.into_iter().flat_map(|x| x.0).collect();
+    shared.push(u64::MAX - 1);
+    shared.extend(net.period_slot().map(|s| s as u64));
+    shared.extend(net.slots().map(|s| s as u64));
+    GroupKey::read(last, changed, &c.lines, shared, |l, key| {
         let li = l as usize;
         let ls = &svc.lines[li];
-        key.push(u64::MAX - 2 - l as u64);
-        if let Some(lat) = &lats[li] {
+        if let Some(lat) = svc.lattice(net, li) {
             key.extend(lat.tph.iter().map(|x| x.to_bits() as u64));
             key.extend(lat.off.iter().chain(&lat.phase).chain([&lat.lead, &lat.shift]).map(|x| x.to_bits()));
             key.push(lat.rest_on as u64);
             key.extend(lat.period_slot.map(|s| s as u64));
             key.extend(lat.hours.words());
             if let Some(d) = &lat.daily {
-                d.words(&mut key);
+                d.words(key);
             }
-            key.extend(moves::words(moves.get(li).map_or(&[][..], |m| &**m)));
+            key.extend(moves(li));
         }
         key.extend(ls.close_stands(net, l).map(f64::to_bits));
         key.extend([net.line_dwell[li].to_bits() as u64, net.line_turn[li].to_bits() as u64, ls.is_loop() as u64, ls.one_way as u64]);
@@ -231,8 +235,12 @@ fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, lats: &[Option<Lat
                 key.extend(run.holds[lev].iter().flat_map(|h| [h.s.to_bits(), h.delay.to_bits(), h.span.to_bits()]));
             }
         }
-    }
-    key
+    })
+}
+
+/// The weekday patterns of the lines `on` marks.
+fn weekday_lats(net: &Network, svc: &Service, on: &[bool]) -> Vec<Option<Lattice>> {
+    on.iter().enumerate().map(|(l, &on)| if on { svc.lattice(net, l).map(|x| weekday(&x)) } else { None }).collect()
 }
 
 /// One wait or following loss as bits: its users, delays and plans.
@@ -255,17 +263,15 @@ fn res_key(net: &Network, svc: &Service, r: usize) -> Vec<u64> {
 
 /// What a cluster's lines' variants are now: anything else that sets them (a rebuilt line starts
 /// with none) shows here, and its cluster is worked out again.
-fn state(svc: &Service, lines: &[u32]) -> Vec<u64> {
-    let mut out = vec![];
-    for &l in lines {
+fn state(svc: &Service, lines: &[u32], last: Option<&GroupKey>, changed: &[bool]) -> GroupKey {
+    GroupKey::read(last, changed, lines, vec![], |l, out| {
         for run in &svc.lines[l as usize].runs {
             for lev in 0..SLOTS {
                 out.extend([run.vars[lev].len() as u64, fold(run.pattern[lev].iter().map(|&(p, v)| (p as u64) << 8 | v as u64))]);
                 out.extend(run.vars[lev].iter().map(|v| v.prof.duration.to_bits()));
             }
         }
-    }
-    out
+    })
 }
 
 /// The five fitting passes on `res` (`lead_in`, `passing_waits`, `floor`, `following`, `tail_follow`) with their
@@ -321,7 +327,8 @@ fn fit(
 /// T-6454: the pairs of trains timed together at the player's spacing (without the game's gap/auto moves), for every
 /// timing cluster that has a line in `lines`, cached in `Service::spaced` by each cluster's key. Leaves `timing_keys`,
 /// the lines' timetables, `pairs` and changed flags untouched, and keeps `timing_memo` entries for untouched clusters.
-pub(super) fn spaced_pairs(net: &Network, svc: &mut Service, lines: &[u32]) {
+/// `changed`: as `retime`'s.
+pub(super) fn spaced_pairs(net: &Network, svc: &mut Service, lines: &[u32], changed: &[bool]) {
     if svc.timing_held.is_some() {
         return;
     }
@@ -337,23 +344,18 @@ pub(super) fn spaced_pairs(net: &Network, svc: &mut Service, lines: &[u32]) {
         svc.spaced.clear();
         return;
     }
-    let mut in_cl = vec![false; n];
-    cl.iter().flat_map(|c| &c.lines).for_each(|&l| in_cl[l as usize] = true);
-    let lats: Vec<Option<Lattice>> = (0..n).map(|l| if in_cl[l] { svc.lattice(net, l).map(|x| weekday(&x)) } else { None }).collect();
-    let player_moves: Vec<Moves> = (0..n)
-        .map(|l| if in_cl[l] { moves::sorted(moves::player(&svc.moves_of(l))) } else { Moves::default() })
-        .collect();
-    let keys: Vec<Vec<u64>> = cl.iter_mut().map(|c| cluster_key(net, svc, c, &lats, &player_moves)).collect();
-    let mut kept: HashMap<u32, (Vec<u64>, Vec<Pair>)> = HashMap::new();
-    let mut todo: Vec<(usize, Vec<u64>)> = vec![];
-    for (i, (c, k)) in cl.iter().zip(keys).enumerate() {
-        if let Some((old_k, old_ps)) = svc.spaced.remove(&c.lines[0]) {
-            if old_k == k {
-                kept.insert(c.lines[0], (old_k, old_ps));
-                continue;
+    let player_moves = |svc: &Service, l: usize| moves::sorted(moves::player(&svc.moves_of(l)));
+    let mut kept: HashMap<u32, (GroupKey, Vec<Pair>)> = HashMap::new();
+    let mut todo: Vec<(usize, GroupKey)> = vec![];
+    for (i, c) in cl.iter_mut().enumerate() {
+        let last = svc.spaced.remove(&c.lines[0]);
+        let k = cluster_key(net, svc, c, last.as_ref().map(|x| &x.0), changed, |l| moves::words(&player_moves(svc, l)));
+        match last.filter(|x| x.0 == k) {
+            Some(same) => {
+                kept.insert(c.lines[0], same);
             }
+            None => todo.push((i, k)),
         }
-        todo.push((i, k));
     }
     if todo.is_empty() {
         svc.spaced = kept;
@@ -370,7 +372,11 @@ pub(super) fn spaced_pairs(net: &Network, svc: &mut Service, lines: &[u32]) {
         }
         res.extend(cl[i].res.iter().copied());
     }
-    let saved_moves = std::mem::replace(&mut svc.moves, player_moves);
+    let lats = weekday_lats(net, svc, &redo);
+    let saved_moves = svc.moves.clone();
+    for l in (0..saved_moves.len()).filter(|&l| redo[l]) {
+        svc.moves[l] = player_moves(svc, l);
+    }
     // Keep the original Arc pointers so unchanged lines stay pointer-equal for RunSnap (T-7316).
     let saved_lines: Vec<(usize, std::sync::Arc<super::service::LineSvc>)> = (0..n)
         .filter(|&l| redo[l])
@@ -385,15 +391,7 @@ pub(super) fn spaced_pairs(net: &Network, svc: &mut Service, lines: &[u32]) {
     clear(svc, &redo);
     // Keep timing_memo entries for clusters spaced_pairs did not touch, and reuse/keep profiles for the retime after.
     let mut memo = std::mem::take(&mut svc.timing_memo);
-    let mut old = HashMap::new();
-    memo.retain(|k, p| {
-        let l = k.0 as usize;
-        if l < n && redo[l] {
-            old.insert(k.clone(), std::mem::take(p));
-            return false;
-        }
-        true
-    });
+    let old: Memo = (0..n as u32).filter(|&l| redo[l as usize]).filter_map(|l| memo.remove_entry(&l)).collect();
     let mut built = Built { old, new: HashMap::new(), moves: svc.moves.clone(), around: HashMap::new(), pairs: vec![], days: HashMap::new(), lost: HashMap::new(), plans: HashMap::new(), plan_memos: HashMap::new() };
     if !res.is_empty() {
         let _ = fit(net, svc, &redo, &lats, &mut built, &res, &[], #[cfg(test)] None);
@@ -412,8 +410,9 @@ pub(super) fn spaced_pairs(net: &Network, svc: &mut Service, lines: &[u32]) {
     for (l, ps) in saved_pairs {
         svc.pairs.insert(l, ps);
     }
-    memo.extend(built.old);
-    memo.extend(built.new);
+    for (l, m) in built.old.into_iter().chain(built.new) {
+        memo.entry(l).or_default().extend(m);
+    }
     svc.timing_memo = memo;
     for (i, k) in todo {
         let c0 = cl[i].lines[0];
@@ -426,8 +425,9 @@ pub(super) fn spaced_pairs(net: &Network, svc: &mut Service, lines: &[u32]) {
 
 /// Work out the variants again (after an edit has settled and its phases are placed): only for
 /// the clusters whose inputs or variants moved since last time (T-4132), so an edit times the
-/// lines sharing waits with what it changed and keeps the rest.
-pub fn retime(net: &Network, svc: &mut Service, owed: &[u32]) -> Vec<(u32, [Option<[u32; 2]>; SLOTS])> {
+/// lines sharing waits with what it changed and keeps the rest. `changed`: per line, whether anything
+/// its keys read can have moved since they were written (`TrackWorld::note_moved_lines`).
+pub fn retime(net: &Network, svc: &mut Service, owed: &[u32], changed: &[bool]) -> Vec<(u32, [Option<[u32; 2]>; SLOTS])> {
     if svc.timing_held.is_some() {
         return vec![];
     }
@@ -435,15 +435,16 @@ pub fn retime(net: &Network, svc: &mut Service, owed: &[u32]) -> Vec<(u32, [Opti
     let mut t_step = crate::track::scans::start();
     let n = svc.lines.len();
     let mut cl = clusters(svc);
-    let lats: Vec<Option<Lattice>> = {
-        let mut on = vec![false; n];
-        cl.iter().flat_map(|c| &c.lines).for_each(|&l| on[l as usize] = true);
-        (0..n).map(|l| if on[l] { svc.lattice(net, l).map(|x| weekday(&x)) } else { None }).collect()
-    };
-    let keys: Vec<Vec<u64>> = cl.iter_mut().map(|c| cluster_key(net, svc, c, &lats, &svc.moves)).collect();
+    let mut keys: Vec<(GroupKey, GroupKey)> = cl
+        .iter_mut()
+        .map(|c| {
+            let last = svc.timing_keys.get(&c.lines[0]);
+            let key = cluster_key(net, svc, c, last.map(|x| &x.0), changed, |l| moves::words(&svc.moves_of(l)));
+            (key, state(svc, &c.lines, last.map(|x| &x.1), changed))
+        })
+        .collect();
     let mut redo = vec![false; n];
-    let mut states: Vec<Vec<u64>> = cl.iter().map(|c| state(svc, &c.lines)).collect();
-    let mut stood: Vec<bool> = cl.iter().enumerate().map(|(i, c)| svc.timing_keys.get(&c.lines[0]).is_some_and(|(k, s)| *k == keys[i] && *s == states[i])).collect();
+    let mut stood: Vec<bool> = cl.iter().zip(&keys).map(|(c, k)| svc.timing_keys.get(&c.lines[0]) == Some(k)).collect();
     if !owed.is_empty() {
         let mut owed_set = vec![false; n];
         for &l in owed {
@@ -471,6 +472,7 @@ pub fn retime(net: &Network, svc: &mut Service, owed: &[u32]) -> Vec<(u32, [Opti
     // lines noted as changed: any line timed otherwise than before is noted, edited or not
     let redone: Vec<u32> = (0..n as u32).filter(|&l| redo[l as usize]).collect();
     let before: Vec<Vec<std::sync::Arc<Vec<Variant>>>> = redone.iter().map(|&l| svc.lines[l as usize].runs.iter().flat_map(|r| r.vars.iter().cloned()).collect()).collect();
+    let lats = weekday_lats(net, svc, &redo);
     clear(svc, &redo);
     #[cfg(test)]
     {
@@ -481,17 +483,8 @@ pub fn retime(net: &Network, svc: &mut Service, owed: &[u32]) -> Vec<(u32, [Opti
     }
     // the profiles built last time for the lines worked out again, to take again; the rest stay
     let mut memo = std::mem::take(&mut svc.timing_memo);
-    let mut old = HashMap::new();
-    memo.retain(|k, p| {
-        let l = k.0 as usize;
-        if l < n && in_cl[l] && !redo[l] {
-            return true;
-        }
-        if l < n && redo[l] {
-            old.insert(k.clone(), std::mem::take(p));
-        }
-        false
-    });
+    let old: Memo = redone.iter().filter_map(|l| memo.remove_entry(l)).collect();
+    memo.retain(|&l, _| in_cl.get(l as usize) == Some(&true));
     let mut built = Built { old, new: HashMap::new(), moves: svc.moves.clone(), around: HashMap::new(), pairs: vec![], days: HashMap::new(), lost: HashMap::new(), plans: HashMap::new(), plan_memos: HashMap::new() };
     #[cfg(test)]
     crate::track::scans::lap(&mut t_step, "tm.memo");
@@ -509,19 +502,18 @@ pub fn retime(net: &Network, svc: &mut Service, owed: &[u32]) -> Vec<(u32, [Opti
     svc.timing_memo = memo;
     // a cluster that stands: its lines timed again where they have variants (an update marks a line
     // it touched untimed)
-    for l in (0..n).filter(|&l| in_cl[l] && !redo[l]) {
+    for l in (0..n).filter(|&l| changed[l] && in_cl[l] && !redo[l]) {
         if svc.lines[l].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty())) {
-            let mv = svc.moves_of(l);
-            let want = lats[l].as_ref().map(|x| x.timing_key(&mv));
+            let want = svc.lattice(net, l).map(|x| weekday(&x).timing_key(&svc.moves_of(l)));
             if svc.lines[l].timed != want {
                 svc.lines.make_mut(l).timed = want;
             }
         }
     }
     for (i, c) in cl.iter().enumerate().filter(|x| !stood[x.0]) {
-        states[i] = state(svc, &c.lines);
+        keys[i].1 = state(svc, &c.lines, None, changed);
     }
-    svc.timing_keys = cl.iter().zip(keys).zip(states).map(|((c, k), s)| (c.lines[0], (k, s))).collect();
+    svc.timing_keys = cl.iter().map(|c| c.lines[0]).zip(keys).collect();
     let moved: Vec<u32> = redone.iter().zip(&before).filter(|(&l, b)| svc.lines[l as usize].runs.iter().flat_map(|r| r.vars.iter()).ne(b.iter())).map(|x| *x.0).collect();
     svc.note_changed(&moved);
     #[cfg(test)]
@@ -1545,9 +1537,10 @@ fn following(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut
 /// of the shared stretch, preserving any `lead_in` holds before the first passing station.
 fn tail_follow(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut Built, res: &[usize]) -> Vec<Timed> {
     let cap = &svc.cap;
-    // Skip any run that itself owns passing waits (a 3-tier middle line keeps its own passing waits)
+    // Skip any run that itself owns passing waits (a 3-tier middle line keeps its own passing waits); a line's waits
+    // and losses are in one cluster, so `res` holds them all
     let mut has_waits: std::collections::HashSet<(u32, u8)> = Default::default();
-    for r in 0..cap.res.len() {
+    for &r in res {
         if cap.wait_point(r).is_some() {
             if let Some(o) = cap.users_of(r).iter().find(|u| u.owner) {
                 has_waits.insert((o.line, o.run));

@@ -142,8 +142,9 @@ pub(crate) mod scans {
     }
 
     pub(crate) fn without_counting(proof: impl FnOnce()) {
-        let before = take();
+        let (before, steps) = (take(), STEPS.with(|v| v.borrow().clone()));
         proof();
+        STEPS.with(|v| *v.borrow_mut() = steps);
         COUNTS.with(|c| c.iter().zip(before).for_each(|(slot, n)| slot.set(n)));
     }
 

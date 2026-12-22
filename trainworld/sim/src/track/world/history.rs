@@ -975,7 +975,7 @@ impl TrackWorld {
             }
             Some(p) if !p.stale => {
                 let der = std::mem::take(&mut o.der);
-                let (dirty, searched) = self.services_time(p.begun, &o.t, der, &edit);
+                let (dirty, searched) = self.services_time(p.begun, &o.t, der, &edit, Some(&o.snap));
                 Some(self.owed_worked(o, dirty, searched, at))
             }
             p => {
@@ -1706,7 +1706,7 @@ impl TrackWorld {
     /// The rest of `services_after`: the settle and the placing (`services_settle`), then the timing (`services_time`).
     fn services_end(&mut self, mut b: Begun, t: &super::net::Touch, der: super::net::Derived, snap: &RunSnap, edit: &EditAhead) -> Dirty {
         self.services_settle(&mut b, t, snap, edit);
-        self.services_time(b, t, der, edit).0
+        self.services_time(b, t, der, edit, None).0
     }
 
     /// `services_end` up to the timing: the settle and the departures placed. T-4442: it sets rates, so a click owed
@@ -1802,8 +1802,8 @@ impl TrackWorld {
         self.settle_scope = None;
     }
 
-    /// The rest of `services_end`: the timing, and what the edit touched.
-    fn services_time(&mut self, b: Begun, t: &super::net::Touch, der: super::net::Derived, edit: &EditAhead) -> (Dirty, Vec<u32>) {
+    /// The rest of `services_end`: the timing, and what the edit touched. `snap`: an owed run's (`retime_with`).
+    fn services_time(&mut self, b: Begun, t: &super::net::Touch, der: super::net::Derived, edit: &EditAhead, snap: Option<&RunSnap>) -> (Dirty, Vec<u32>) {
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
         let mut direct = b.lines;
@@ -1815,7 +1815,7 @@ impl TrackWorld {
         }
         let searched = self.end_k_owed.clone();
         let svc = b.svc;
-        self.retime();
+        self.retime_with(false, snap);
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.retime");
         // T-3742: a nudge's lines run other times, with nothing to settle or place

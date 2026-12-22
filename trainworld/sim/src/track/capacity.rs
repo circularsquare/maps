@@ -2005,23 +2005,23 @@ impl Capacity {
 }
 
 /// Holds per (line, run, slot): track holds and extra dwell per stop, from the solved delays.
-/// With `want`, only for the lines it marks (the others come back empty).
-pub type LineHolds = [[(Vec<Hold>, Vec<f64>); SLOTS]; 2];
+/// With `want`, only for the lines it marks.
+pub type LineHolds = std::collections::BTreeMap<u32, [[(Vec<Hold>, Vec<f64>); SLOTS]; 2]>;
 
-pub fn holds(cap: &Capacity, lines: &LineSvcs) -> Vec<LineHolds> {
+pub fn holds(cap: &Capacity, lines: &LineSvcs) -> LineHolds {
     holds_for(cap, lines, None)
 }
 
-pub fn holds_for(cap: &Capacity, lines: &LineSvcs, want: Option<&[bool]>) -> Vec<LineHolds> {
+pub fn holds_for(cap: &Capacity, lines: &LineSvcs, want: Option<&[bool]>) -> LineHolds {
     holds_with(cap, &[], lines, want)
 }
 
 /// `holds_for` with the delays `probe` gave for the resources `moved` in place of the capacity's own.
-pub fn holds_with(cap: &Capacity, moved: &[(u32, [f64; SLOTS])], lines: &LineSvcs, want: Option<&[bool]>) -> Vec<LineHolds> {
+pub fn holds_with(cap: &Capacity, moved: &[(u32, [f64; SLOTS])], lines: &LineSvcs, want: Option<&[bool]>) -> LineHolds {
     let delay_of = |r: usize| moved.binary_search_by_key(&(r as u32), |m| m.0).map_or(&cap.delay[r], |k| &moved[k].1);
     let wanted = |l: usize| want.map_or(true, |w| w.get(l).copied().unwrap_or(false));
-    let mut out: Vec<LineHolds> = lines.iter().enumerate().map(|(l, ls)| {
-        std::array::from_fn(|r| std::array::from_fn(|s| (vec![], if wanted(l) && cap.worked[s] { vec![0.0; ls.runs[r].stop_s.len()] } else { vec![] })))
+    let mut out: LineHolds = lines.iter().enumerate().filter(|x| wanted(x.0)).map(|(l, ls)| {
+        (l as u32, std::array::from_fn(|r| std::array::from_fn(|s| (vec![], if cap.worked[s] { vec![0.0; ls.runs[r].stop_s.len()] } else { vec![] }))))
     }).collect();
     // T-4444: only the resources of the lines wanted, in resource order, so the holds come out in the same order
     let some: Option<Vec<u32>> = want.map(|w| cap.resources_of_lines((0..w.len() as u32).filter(|&l| w[l as usize]), true));
@@ -2033,7 +2033,7 @@ pub fn holds_with(cap: &Capacity, moved: &[(u32, [f64; SLOTS])], lines: &LineSvc
             if !wanted(line as usize) { continue; }
             for u in cap.users_of(r).iter().filter(|u| u.owner) {
                 for lev in (0..SLOTS).filter(|&s| cap.worked[s] && delay[s] > 0.0) {
-                    out[u.line as usize][u.run as usize][lev].0.push(Hold { s: u.at, delay: delay[lev], span: (u.occ - u.at).max(0.0) });
+                    out.get_mut(&u.line).unwrap()[u.run as usize][lev].0.push(Hold { s: u.at, delay: delay[lev], span: (u.occ - u.at).max(0.0) });
                 }
             }
             continue;
@@ -2045,10 +2045,10 @@ pub fn holds_with(cap: &Capacity, moved: &[(u32, [f64; SLOTS])], lines: &LineSvc
                 if is_term {
                     td.push((u.line, u.run, cap.res[r].node, lev, u.at, d));
                 } else if u.stop >= 0 {
-                    out[u.line as usize][u.run as usize][lev].1[u.stop as usize] += d;
+                    out.get_mut(&u.line).unwrap()[u.run as usize][lev].1[u.stop as usize] += d;
                 } else {
                     let span = if u.end > 0.0 { (u.end as f64 - u.at).max(0.0) } else { 0.0 };
-                    out[u.line as usize][u.run as usize][lev].0.push(Hold { s: u.at, delay: d, span });
+                    out.get_mut(&u.line).unwrap()[u.run as usize][lev].0.push(Hold { s: u.at, delay: d, span });
                 }
             }
         }
@@ -2056,9 +2056,9 @@ pub fn holds_with(cap: &Capacity, moved: &[(u32, [f64; SLOTS])], lines: &LineSvc
     td.sort_unstable_by_key(|x| (x.0, x.1, x.2, x.3, x.4.to_bits()));
     for g in td.chunk_by(|a, b| (a.0, a.1, a.2, a.3, a.4.to_bits()) == (b.0, b.1, b.2, b.3, b.4.to_bits())) {
         let best = g.iter().max_by(|a, b| a.5.total_cmp(&b.5)).unwrap();
-        out[best.0 as usize][best.1 as usize][best.3].0.push(Hold { s: best.4, delay: best.5, span: 0.0 });
+        out.get_mut(&best.0).unwrap()[best.1 as usize][best.3].0.push(Hold { s: best.4, delay: best.5, span: 0.0 });
     }
-    for l in &mut out { for r in l { for lev in r { lev.0.sort_by(|a, b| a.s.total_cmp(&b.s).then(a.delay.total_cmp(&b.delay))); } } }
+    for l in out.values_mut() { for r in l { for lev in r { lev.0.sort_by(|a, b| a.s.total_cmp(&b.s).then(a.delay.total_cmp(&b.delay))); } } }
     out
 }
 

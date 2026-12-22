@@ -14,6 +14,7 @@ use super::moves::{self, Move, MoveKind, Moves, Pair, Train};
 use super::net::{path_dir, path_edge, LoopKind, Network, PlatformId};
 use super::params::*;
 use super::profile::{self, Hold, Profile};
+use super::timing::GroupKey;
 
 pub mod bends;
 pub mod tripkey;
@@ -828,14 +829,14 @@ pub struct Service {
     pub cal: Vec<Cal>,
     /// T-3346 stage 2: the profiles `timing::retime` built last time, by what they were built
     /// from, so an edit elsewhere builds none of them again.
-    pub timing_memo: std::collections::HashMap<(u32, u8, Vec<u64>), Profile>,
+    pub timing_memo: super::timing::Memo,
     /// T-4132: per cluster of lines `timing::retime` times together, by its first line: what it read
     /// last time and the state it left its lines' variants in; both the same again keep them.
-    pub timing_keys: std::collections::HashMap<u32, (Vec<u64>, Vec<u64>)>,
+    pub timing_keys: std::collections::HashMap<u32, (GroupKey, GroupKey)>,
     /// T-6454: per cluster of lines `timing::spaced_pairs` timed at the player's spacing (without the
     /// game's gap/auto moves), by its first line: what it read and the pairs whose timed train ran a
     /// timetable of its own, sorted. Derived, never saved.
-    pub spaced: std::collections::HashMap<u32, (Vec<u64>, Vec<Pair>)>,
+    pub spaced: std::collections::HashMap<u32, (GroupKey, Vec<Pair>)>,
     /// T-4132: while a trial times no train (`TrackWorld::trial_with`), the variants each line it
     /// rebuilds had before it, to put back after (`timing::put_back`); None otherwise.
     pub timing_held: Option<Vec<(u32, super::timing::Held)>>,

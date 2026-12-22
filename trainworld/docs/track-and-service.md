@@ -2336,7 +2336,8 @@ Greedy on
   lines leave one platform for the same next one (`span::gaps::shared_hops`), departures of different lines are at least 90 s
   apart on both kinds of day, wherever a train can move that far; one 90 s for trains and trams. It runs once per
   `TrackWorld::retime` pass, after the player's moves are clamped and before `timing::retime`, per component of lines joined by shared
-  hops or trains timed together, each kept in `gap_cache` under a key of what it reads. Each kind of day is worked out on one
+  hops or trains timed together, each kept in `gap_cache` under a key of what it reads. An owed edit reads a line's own part of that key, and of the timing
+  clusters' keys, only where the line moved since the run began (`timing::GroupKey`, T-7483). Each kind of day is worked out on one
   fixed day of the plain week (`timing::DAY_REF`, day 10 for weekdays and day 13 for weekends) from current timetables alone — never
   eras, shifts or the calendar — so moves depend only on current timetables, player moves and track. What it reads never depends on what it moved:
   each train's next departure and room come from the slot's own timetable and the player's moves (`line_trips_plain`), and the pairs

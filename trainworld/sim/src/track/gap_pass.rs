@@ -22,6 +22,7 @@ use super::params::{first_day_of_row, row_of_day, DAY_ROWS, SLOTS, WEEKDAYS, WEE
 use super::service::{Lattice, Service};
 use super::span::gaps::{shared_hops, SHARED};
 use super::params::TURN_MIN_S;
+use super::timing::GroupKey;
 use super::world::TrackWorld;
 
 mod auto;
@@ -430,25 +431,30 @@ impl Model {
 impl TrackWorld {
     /// The gap moves of every shared stretch, put into the lines' moves beside the player's (the pass above); with the gap
     /// off, none. Returns the pairs it could not clear. Each component is worked out only where something its pass reads has
-    /// changed since it last was (`gap_cache`).
-    pub(super) fn gap_moves(&mut self) -> usize {
+    /// changed since it last was (`gap_cache`). `changed`: as `timing::retime`'s.
+    pub(super) fn gap_moves(&mut self, changed: &[bool]) -> usize {
         let n = self.svc.lines.len();
         let mut fresh: Vec<Vec<Move>> = vec![vec![]; n];
+        // the unchanged lines whose component's last pass stands: their moves are as that pass left them
+        let mut stands = vec![false; n];
         let mut left = 0;
         let hops = if self.gap_on { shared_hops(&self.svc) } else { HashMap::new() };
         let mut cache = std::mem::take(&mut self.gap_cache);
         let mut kept: HashMap<u32, Vec<GapEntry>> = HashMap::new();
         if hops.values().any(|&h| h == SHARED) {
             let on = shared_lines(&self.svc, &hops);
-            super::timing::spaced_pairs(&self.net, &mut self.svc, &on);
+            super::timing::spaced_pairs(&self.net, &mut self.svc, &on, changed);
             let comps = components(&self.svc, &hops);
             let occ = self.occ_table();
             for (lines, pairs) in comps.lines.iter().zip(&comps.pairs) {
-                let key = self.comp_key(lines, pairs, &hops, &occ);
                 let mut was = cache.by.remove(&lines[0]).unwrap_or_default();
+                let key = self.comp_key(lines, pairs, &occ, was.first().map(|e| &e.key), changed);
                 let entry = match was.iter().position(|e| e.key == key) {
                     Some(i) => {
                         cache.hit += 1;
+                        if i == 0 {
+                            lines.iter().for_each(|&l| stands[l as usize] = !changed[l as usize]);
+                        }
                         was.remove(i)
                     }
                     None => {
@@ -457,21 +463,20 @@ impl TrackWorld {
                     }
                 };
                 left += entry.left;
-                for &(l, m) in &entry.out {
+                for &(l, m) in entry.out.iter().filter(|x| !stands[x.0 as usize]) {
                     fresh[l as usize].push(m);
                 }
                 was.truncate(KEEP - 1);
                 was.insert(0, entry);
                 kept.insert(lines[0], was);
             }
-            #[cfg(test)]
-            if CHECK.load(std::sync::atomic::Ordering::Relaxed) {
-                self.check_whole(&fresh, left, &hops, &occ, &on);
-            }
+        } else {
+            // (else its keys would miss the edits until a stretch is shared again)
+            self.svc.spaced.clear();
         }
         cache.by = kept;
         self.gap_cache = cache;
-        for (l, f) in fresh.into_iter().enumerate() {
+        for (l, f) in fresh.into_iter().enumerate().filter(|x| !stands[x.0]) {
             let cur = self.svc.moves_of(l);
             if f.is_empty() && cur.iter().all(|m| !m.kind.derived()) {
                 continue;
@@ -482,11 +487,15 @@ impl TrackWorld {
                 self.svc.set_eff(l, want);
             }
         }
+        #[cfg(test)]
+        if CHECK.load(std::sync::atomic::Ordering::Relaxed) && hops.values().any(|&h| h == SHARED) {
+            crate::track::scans::without_counting(|| self.check_whole(left, &hops));
+        }
         left
     }
 
     /// One component's pass: every kind of day's model solved, the moves it makes and the pairs it leaves.
-    fn solve_comp(&self, lines: &[u32], pairs: &[Pair], hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]], key: Vec<u64>) -> GapEntry {
+    fn solve_comp(&self, lines: &[u32], pairs: &[Pair], hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]], key: GroupKey) -> GapEntry {
         let (mut out, mut left) = (vec![], 0);
         for row in 0..DAY_ROWS {
             #[cfg(test)]
@@ -515,30 +524,29 @@ impl TrackWorld {
     }
 
     /// Everything a component's pass reads, as bits: each line's current departure pattern, player moves, timetables and stops,
-    /// the stretches it shares, the places its trains hold, and the pairs it moves as one (never eras, shifts or the calendar).
+    /// the places its trains hold, and the pairs it moves as one (never eras, shifts or the calendar). The stretches it shares
+    /// follow from the lines' stops: every line that runs one is in the component.
     /// Two passes that read the same bits give the same moves. (A new input to `build_row` or what `line_trips_plain` reads goes
     /// in here too: the check in the tests, `check_whole`, fails where one is missing.)
-    fn comp_key(&self, lines: &[u32], pairs: &[Pair], hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]]) -> Vec<u64> {
-        let mut key = vec![lines.len() as u64];
-        key.extend(self.net.slots().map(|s| s as u64));
-        for &l in lines {
-            self.line_words(l as usize, hops, occ, &mut key);
+    fn comp_key(&self, lines: &[u32], pairs: &[Pair], occ: &[[f64; 2]], last: Option<&GroupKey>, changed: &[bool]) -> GroupKey {
+        let mut shared: Vec<u64> = self.net.slots().map(|s| s as u64).collect();
+        for l in lines.iter().map(|&l| l as usize) {
+            shared.extend([self.net.autospace(l) as u64, occ[l][0].to_bits(), occ[l][1].to_bits()]);
         }
-        key.push(u64::MAX - 3);
         for p in pairs {
             for t in [p.timed, p.other] {
-                key.extend([t.line as u64, t.run as u64, t.lev as u64, t.place as u64]);
+                shared.extend([t.line as u64, t.run as u64, t.lev as u64, t.place as u64]);
             }
         }
-        key
+        GroupKey::read(last, changed, lines, shared, |l, out| self.line_words(l as usize, out))
     }
 
-    fn line_words(&self, l: usize, hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]], out: &mut Vec<u64>) {
+    /// Line `l`'s own part of `comp_key`.
+    fn line_words(&self, l: usize, out: &mut Vec<u64>) {
         let (net, svc) = (&self.net, &self.svc);
-        out.push(u64::MAX - 4 - l as u64);
         let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { return out.push(0) };
         let Some(lat) = svc.lattice(net, l) else { return out.push(1) };
-        out.extend([2, ls.ok as u64, (ls.kind == LoopKind::Circle) as u64, ls.is_loop() as u64, ls.one_way as u64, net.autospace(l) as u64]);
+        out.extend([2, ls.ok as u64, (ls.kind == LoopKind::Circle) as u64, ls.is_loop() as u64, ls.one_way as u64]);
         lat_words(&lat, out);
         svc.cap_words(net, l, |w| out.push(w));
         out.extend(moves::words(&moves::player(&svc.moves_of(l))));
@@ -546,7 +554,6 @@ impl TrackWorld {
         out.extend([net.line_dwell[l].to_bits() as u64, net.line_turn[l].to_bits() as u64]);
         out.extend(ls.close_stands(net, l as u32).map(f64::to_bits));
         out.extend(net.slots().map(|lev| net.line_tph_on(l, WEEKEND, lev).to_bits() as u64));
-        out.extend(occ[l].iter().map(|x| x.to_bits()));
         let n = ls.stops.len();
         for (r, run) in ls.runs.iter().enumerate() {
             for lev in 0..SLOTS {
@@ -554,9 +561,8 @@ impl TrackWorld {
             }
             for k in 0..n.saturating_sub(1) {
                 let (a, b) = (ls.stop_node(r, k), ls.stop_node(r, k + 1));
-                let shared = matches!((a, b), (Some(a), Some(b)) if hops.get(&(a, b)) == Some(&SHARED));
                 let only = ls.stop_only_at(r, k);
-                out.extend([a.map_or(u64::MAX, |x| x as u64), b.map_or(u64::MAX, |x| x as u64), shared as u64, run.passes(k) as u64, only as u64]);
+                out.extend([a.map_or(u64::MAX, |x| x as u64), b.map_or(u64::MAX, |x| x as u64), run.passes(k) as u64, only as u64]);
             }
         }
     }
@@ -617,13 +623,14 @@ impl TrackWorld {
         None
     }
 
-    /// The pass over every line at once, as before it was worked out by component, compared with what the components gave.
+    /// The pass over every line at once, as before it was worked out by component, compared with the moves the lines have now.
     #[cfg(test)]
-    fn check_whole(&self, fresh: &[Vec<Move>], left: usize, hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]], on: &[u32]) {
+    fn check_whole(&self, left: usize, hops: &HashMap<(u32, u32), u32>) {
+        let occ = &self.occ_table()[..];
         if self.svc.timing_held.is_none() {
             let mut fresh_svc = self.svc.clone();
             fresh_svc.spaced.clear();
-            super::timing::spaced_pairs(&self.net, &mut fresh_svc, on);
+            super::timing::spaced_pairs(&self.net, &mut fresh_svc, &shared_lines(&self.svc, hops), &vec![true; self.svc.lines.len()]);
             let mut got: Vec<(u32, Vec<Pair>)> = self.svc.spaced.iter().map(|(&k, (_, ps))| (k, ps.clone())).collect();
             let mut want: Vec<(u32, Vec<Pair>)> = fresh_svc.spaced.iter().map(|(&k, (_, ps))| (k, ps.clone())).collect();
             got.sort_by_key(|x| x.0);
@@ -649,7 +656,8 @@ impl TrackWorld {
             x
         };
         for l in 0..n {
-            assert_eq!(norm(&fresh[l]), norm(&whole[l]), "gap pass: line {l}'s moves from the kept components are not the whole pass's (an input missing from comp_key?)");
+            let derived: Vec<Move> = self.svc.moves_of(l).iter().copied().filter(|m| m.kind.derived()).collect();
+            assert_eq!(norm(&derived), norm(&whole[l]), "gap pass: line {l}'s moves from the kept components are not the whole pass's (an input missing from comp_key?)");
         }
         assert_eq!(left, whole_left, "gap pass: pairs left");
     }
@@ -840,7 +848,7 @@ impl TrackWorld {
 
 /// What one component's pass gave, with the key it read (`TrackWorld::comp_key`).
 pub(super) struct GapEntry {
-    key: Vec<u64>,
+    key: GroupKey,
     /// (line, move) of every gap move of every kind of day
     out: Vec<(u32, Move)>,
     left: usize,
@@ -1001,8 +1009,10 @@ pub fn overhead_ms(w: &TrackWorld) -> [f64; 4] {
     let t2 = t.elapsed().as_secs_f64() * 1e3;
     let occ = w.occ_table();
     let t3 = t.elapsed().as_secs_f64() * 1e3;
-    let keys: usize = comps.lines.iter().zip(&comps.pairs).map(|(l, p)| w.comp_key(l, p, &hops, &occ).len()).sum();
+    let every = vec![true; w.svc.lines.len()];
+    for (l, p) in comps.lines.iter().zip(&comps.pairs) {
+        std::hint::black_box(w.comp_key(l, p, &occ, None, &every));
+    }
     let t4 = t.elapsed().as_secs_f64() * 1e3;
-    eprintln!("{keys} words in all the keys");
     [t1, t2 - t1, t3 - t2, t4 - t3]
 }

@@ -275,8 +275,9 @@ pub(crate) fn update_is_whole(w: &mut super::super::world::TrackWorld, moved: &[
     let (ha, hb) = (super::holds(&w.svc.cap, &w.svc.lines), super::holds(&whole, &w.svc.lines));
     assert!(ha == hb, "holds differ");
     let some = super::holds_for(&w.svc.cap, &w.svc.lines, Some(&affected));
-    for l in (0..w.svc.lines.len()).filter(|&l| affected[l]) {
-        assert!(some[l] == hb[l], "holds_for differs for line {l}");
+    assert!(some.keys().map(|&l| l as usize).eq((0..w.svc.lines.len()).filter(|&l| affected[l])), "holds_for gives the marked lines only");
+    for (l, h) in &some {
+        assert!(*h == hb[l], "holds_for differs for line {l}");
     }
     (took, edges.len(), nodes.len())
 }

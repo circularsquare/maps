@@ -618,6 +618,99 @@ fn t7314_settle_leaves_other_lines_alone() {
     assert_eq!(one, two, "lines a stop click's settle walks grew with the save");
 }
 
+/// T-7483 (landing 4, T-7315 in its plan): a local overtaken by an express, with the 90 s gap on. The express is deleted, or
+/// moved to track of its own, in an owed edit: the lines left get the timetables of their own, pairs and gap moves a whole
+/// pass gives them, though the edit names neither.
+#[test]
+fn t7315_former_mates_are_timed_again() {
+    use crate::track::overtake::tests::{set_passing, shinkansen};
+    use crate::track::tests::{edge, headway_line, node, set_headway, station, terminals_at_dead_ends};
+    use crate::track::world::Local;
+
+    let state = |w: &TrackWorld| {
+        let vars: Vec<_> = w.svc.lines.iter().map(|ls| (ls.timed.clone(), ls.round_trip, ls.runs.each_ref().map(|r| (r.vars.clone(), r.pattern.clone())))).collect();
+        (vars, w.svc.moves.clone(), w.svc.pairs.clone())
+    };
+    for delete in [true, false] {
+        let (mut w, n, local, express) = shinkansen();
+        for (id, h) in [(local, 30.0f32), (express, 20.0)] {
+            set_headway(&mut w, id, [60.0 / h, 60.0 / h, 0.0]);
+        }
+        // (shares every hop of the local, so the gap moves trains of theirs)
+        headway_line(&mut w, &n, [3600.0 / 1620.0; 3]);
+        let apart: Vec<u32> = [0.0, 90_000.0].map(|x| node(&mut w, x, 20_000.0, 0)).to_vec();
+        edge(&mut w, apart[0], apart[1], &[], 0).unwrap();
+        for &x in &apart {
+            station(&mut w, x, 400);
+        }
+        terminals_at_dead_ends(&mut w);
+        let there = headway_line(&mut w, &apart, [3.0, 3.0, 0.0]);
+        let moved = w.net.line_data(there).unwrap();
+        w.apply(Op::Line { id: there, data: None }).unwrap();
+        set_passing(&mut w, &n[1..6], true);
+        w.gap_on = true;
+        w.retime();
+        let before = state(&w);
+        assert!(w.svc.lines[local as usize].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty())), "the local waits for expresses");
+        assert!(before.1.iter().flat_map(|m| m.iter()).any(|m| m.kind.derived()), "the gap moves trains");
+
+        let op = Op::Line { id: express, data: (!delete).then_some(moved) };
+        assert!(matches!(w.commit_local(op), Ok(Local::Answered(_))), "the edit is owed (delete: {delete})");
+        w.settle_owed();
+        let after = state(&w);
+        assert!(after.0[local as usize] != before.0[local as usize], "the local is timed again (delete: {delete})");
+        w.svc.forget_timing();
+        w.gap_cache = Default::default();
+        w.retime();
+        assert!(after == state(&w), "a whole pass gives other timetables, pairs or gap moves (delete: {delete})");
+    }
+}
+
+/// T-7483 (landing 4): corridors that share nothing, each with two locals the 90 s gap moves and an express timed behind
+/// them. One stop click on the first works out the keys of as many lines (`GroupKey::read`) with 1 and 2 corridors.
+/// (Not on `copied_city`: its New York lines form no gap group.)
+#[test]
+fn t7315_groups_read_follow_the_edit() {
+    use crate::track::tests::{edge, headway_line, node, station, terminals_at_dead_ends, world};
+    use crate::track::world::Local;
+
+    let read = |copies: usize| -> u64 {
+        let mut w = world();
+        let corridors: Vec<Vec<u32>> = (0..copies)
+            .map(|c| {
+                let n: Vec<u32> = (0..9).map(|k| node(&mut w, k as f64 * 1000.0, c as f64 * 30_000.0, 0)).collect();
+                for k in 0..8 {
+                    edge(&mut w, n[k], n[k + 1], &[], 0).unwrap();
+                }
+                for &x in &n {
+                    station(&mut w, x, 200);
+                }
+                n
+            })
+            .collect();
+        terminals_at_dead_ends(&mut w);
+        let mut clicked = u32::MAX;
+        for n in &corridors {
+            headway_line(&mut w, n, [3600.0 / 660.0; 3]);
+            clicked = clicked.min(headway_line(&mut w, n, [3600.0 / 840.0; 3]));
+            headway_line(&mut w, &[n[0], n[8]], [4.0; 3]);
+        }
+        w.gap_on = true;
+        w.retime();
+        assert_eq!((w.svc.timing_keys.len(), crate::track::gap_pass::component_lines(&w).len()), (copies, copies), "a timing and a gap group in each corridor");
+        let mut d = w.net.line_data(clicked).unwrap();
+        d.stops.remove(1);
+        let _ = crate::track::scans::take_steps();
+        assert!(matches!(w.commit_local(Op::Line { id: clicked, data: Some(d) }), Ok(Local::Answered(_))), "the stop click is owed");
+        w.settle_owed();
+        crate::track::scans::take_steps().iter().filter(|s| s.name == "tm.line_keys").map(|s| s.count).sum()
+    };
+    let (one, two) = (read(1), read(2));
+    eprintln!("line keys read: {one} with 1 corridor, {two} with 2");
+    assert!(one > 0, "the stop click read no line's key");
+    assert_eq!(one, two, "line keys read by a stop click grew with the save");
+}
+
 /// T-7316 finding 1: deleting the only 5-row line collapses `period_slot` / `slot_list` / `line_mix`
 /// and runs `reslot` -> `seed_slots`; `RunSnap` must exchange those slot tables and weekend holds
 /// when reading old trains so the surviving line's trains, eras, and save match the whole-path twin.

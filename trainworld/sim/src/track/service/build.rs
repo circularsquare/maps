@@ -935,8 +935,9 @@ impl Service {
         let holds = capacity::holds_for(&self.cap, &self.lines, touched.map(|_| &affected[..]));
         #[cfg(test)]
         crate::track::scans::lap(&mut t, "svc.holds_for");
-        for l in 0..self.lines.len() {
-            if !self.lines[l].ok || !affected[l] {
+        for (&l, holds) in &holds {
+            let l = l as usize;
+            if !self.lines[l].ok {
                 continue;
             }
             let forced = rebuilt.binary_search(&(l as u32)).is_ok();
@@ -946,7 +947,7 @@ impl Service {
             let holds_changed = unlaid || (0..2).any(|r| {
                 let run = &self.lines[l].runs[r];
                 net.slots().any(|lev| {
-                    let (h, sh) = &holds[l][r][lev];
+                    let (h, sh) = &holds[r][lev];
                     *h != run.holds[lev] || *sh != run.stop_holds[lev]
                 })
             });
@@ -965,7 +966,7 @@ impl Service {
                 // `week`'s run of a line not rebuilt here, where laid alike
                 let mut like: Option<Option<&Run>> = None;
                 for lev in net.slots() {
-                    let (h, sh) = &holds[l][r][lev];
+                    let (h, sh) = &holds[r][lev];
                     let run = &mut ls.runs[r];
                     if unlaid || *h != run.holds[lev] || *sh != run.stop_holds[lev] {
                         run.holds[lev] = h.clone();
@@ -1119,7 +1120,7 @@ impl Service {
                 }
                 let [a, b] = [0, 1].map(|r| {
                     let run = &ls.runs[r];
-                    let (h, sh) = &holds[l as usize][r][lev];
+                    let (h, sh) = &holds[&l][r][lev];
                     run.prof[lev].duration + total(h, sh) - total(&run.holds[lev], &run.stop_holds[lev])
                 });
                 ls.round_trip_at(net, l as usize, lev, a, b, stand)

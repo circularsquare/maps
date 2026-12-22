@@ -304,7 +304,7 @@ impl TrackWorld {
         if old_load {
             self.end_k_owed = (0..self.net.line_count() as u32).collect();
         }
-        self.retime_with(old_load);
+        self.retime_with(old_load, None);
     }
 
     /// Saves below `ENDS_LEVEL` have no stored ends. Preserve the rails they drew at each joint.
@@ -552,11 +552,14 @@ impl TrackWorld {
     /// T-3346 stage 2: each train's own timetable worked out again (`timing::retime`), once the
     /// service has settled and the departures are placed.
     pub fn retime(&mut self) {
-        self.retime_with(false);
+        self.retime_with(false, None);
     }
 
-    fn retime_with(&mut self, old_load: bool) {
-        let found = self.gap_and_time();
+    /// `snap`: the lines as an open owed run found them, so the keys of the timing and gap groups are read again only for
+    /// those moved since; None reads every line's.
+    pub(super) fn retime_with(&mut self, old_load: bool, snap: Option<&RunSnap>) {
+        let mut changed = vec![];
+        let found = self.gap_and_time(snap, &mut changed);
         let mut moved = vec![];
         for (l, k) in found {
             let i = l as usize;
@@ -600,23 +603,36 @@ impl TrackWorld {
         self.svc.note_changed(&moved);
         #[cfg(test)]
         crate::track::scans::lap(&mut to, "rt.own_end_settle");
-        self.gap_and_time();
+        self.gap_and_time(snap, &mut changed);
+    }
+
+    /// Marks in `changed` the lines moved since `snap` (every line with none). A mark stays for the rest of the run: a line
+    /// back as `snap` has it can still be in the keys as an earlier round left it.
+    fn note_moved_lines(&self, snap: Option<&RunSnap>, changed: &mut Vec<bool>) {
+        changed.resize(self.svc.lines.len(), snap.is_none());
+        for l in snap.map_or(vec![], |s| s.changed_lines(self)) {
+            if let Some(c) = changed.get_mut(l) {
+                *c = true;
+            }
+        }
     }
 
     /// The gap pass, then the trains' own timetables worked out from its moves. The pass reads the pairs timed at the
     /// player's spacing (`timing::spaced_pairs`) and each slot's own timetable (`line_trips_plain`), so nothing it moves
     /// feeds back into it and one round is enough.
-    fn gap_and_time(&mut self) -> Vec<(u32, [Option<[u32; 2]>; SLOTS])> {
+    fn gap_and_time(&mut self, snap: Option<&RunSnap>, changed: &mut Vec<bool>) -> Vec<(u32, [Option<[u32; 2]>; SLOTS])> {
         #[cfg(test)]
         crate::track::scans::count("rt.gap_rounds", 1);
         #[cfg(test)]
         let mut tg = crate::track::scans::start();
         self.clamp_moves();
-        self.gap_left = self.gap_moves();
+        self.note_moved_lines(snap, changed);
+        self.gap_left = self.gap_moves(changed);
         #[cfg(test)]
         crate::track::scans::lap(&mut tg, "rt.gap_moves");
         let owed = std::mem::take(&mut self.end_k_owed);
-        let found = super::timing::retime(&self.net, &mut self.svc, &owed);
+        self.note_moved_lines(snap, changed);
+        let found = super::timing::retime(&self.net, &mut self.svc, &owed, changed);
         #[cfg(test)]
         crate::track::scans::lap(&mut tg, "rt.timing_retime");
         found

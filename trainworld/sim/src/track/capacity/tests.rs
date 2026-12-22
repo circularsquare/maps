@@ -1267,7 +1267,7 @@ fn t6542_terminal_platforms_turn_separately() {
     let want_d = d_whole.max(d_p0);
     let l1_term_at = a.w.svc.cap.users_of(r_p0).iter().find(|u| u.line == l1).unwrap().at;
     let h = holds(&a.w.svc.cap, &a.w.svc.lines);
-    let at_e: Vec<&Hold> = h[l1 as usize][0][0].0.iter().filter(|x| (x.s - l1_term_at).abs() < 1e-6).collect();
+    let at_e: Vec<&Hold> = h[&l1][0][0].0.iter().filter(|x| (x.s - l1_term_at).abs() < 1e-6).collect();
     assert_eq!(at_e.len(), 1, "one deduplicated Hold at East: {at_e:?}");
     assert!((at_e[0].delay - want_d).abs() < 1e-9, "Hold delay {} != max {}", at_e[0].delay, want_d);
     let ld = a.line_delays(l1, 0);
