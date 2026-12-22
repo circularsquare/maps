@@ -140,6 +140,11 @@ farm and family workers off the commute). Weakest basis: Kazakhstan and Russia.
 | South Africa | 10 | Gauteng survey 2013, mean 14 km | no |
 | Chile | 7 | census 2024, region to region | no |
 
+Results of these runs (trips a person, share over 10 km, commuters to another zone per 100; with cut -> no cut; the board's own look:
+`artifacts/trainworld/scratch/t5548-next/show_fit.py <CC>`):
+- Taiwan: 2.81 -> 2.80, 0.174 -> 0.144, 2.43 -> 1.64 (census 1.57). Accepted 12-21.
+- North Korea: 2.60 -> 2.31, 0.148 -> 0.107, 5.24 -> 2.67. Accepted 12-21 under her 0.09 rule, freeze 20261221-194851.
+
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
 A held fix is not parked: each country's no-cut fit is prepared ahead, so its fixes and its no-cut solve run as one

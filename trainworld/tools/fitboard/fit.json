@@ -24406,7 +24406,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.599660235122164,
+          "model": 2.3052964449221185,
           "kind": null,
           "cities": [],
           "source": null,
@@ -24414,22 +24414,22 @@
         },
         "far": {
           "real": null,
-          "model": 0.148271252003125,
+          "model": 0.10676386057557777,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 5.23829473842889,
+          "model": 2.6713384264553413,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
-      "held": true,
+      "held": false,
       "drift": [],
       "ranges": {
         "trips": [
@@ -24447,7 +24447,15 @@
       },
       "off": [
         "far"
-      ]
+      ],
+      "approved": {
+        "at": "2026-12-22T00:48:38.040232+00:00",
+        "models": {
+          "trips": 2.3052964449221185,
+          "far": 0.10676386057557777,
+          "between": 2.6713384264553413
+        }
+      }
     },
     {
       "country": "AU",

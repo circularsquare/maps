@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-21 18:50
+Updated: 2026-12-21 19:55
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 16 (local_424258cd-8cd4-4c84-ba53-8d3f926e8066). Its track landings come first: it writes
@@ -13,7 +13,7 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
 
 **Anita is away about 24 h from 11:30 on 12-21** (her: "is there stuff we can work on in that time?").
 1. **T-5548 (no cut, solve-only on today's zones)**: Egypt, Vietnam (5 km), Venezuela (7 km, her pick) and Canada accepted; newest publishable freeze
-   20261221-183425. The next 18 countries (12 solve jobs, Taiwan + North Korea first, about 19 h) start on their own when cores are free; reaches in
+   20261221-194851. Of the next 18 countries Taiwan and North Korea are accepted, the other 16 (11 solve jobs, Malaysia next) start on their own; reaches and results in
    notes/no-cut-plan.md, set in borders.json; before figures on the fit board. The queue is at `cores 4` since 18:40, as the main orchestrator's builds
    were waiting; `rebuildq.py cores 6` when 5+ stay free. Accepting without her: docs/orchestrator-world.md "Before a region's run".
    Zone fixes listed for Iran, Malaysia, South Africa and Uzbekistan need zones redrawn, so they wait for a redraw. Requeue a stopped job only after
