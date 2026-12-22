@@ -1,0 +1,28 @@
+1.
+VERDICT: simplest
+Growing `TrackWorld::load_built` ([world.rs:541](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world.rs#L541), [world/load.rs:80-82](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L80-L82)) into a four-field per-line note read once before repairs and moved to `MendOut` ([wasm/mend.rs:11-16](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend.rs#L11-L16)) at the end of `load()` ([wasm/saves.rs:431](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L431)) makes the sim the single owner of all card rows, deletes `stoppedOnLoad` ([loadStopped.ts:6](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/loadStopped.ts#L6)), and shares the path-length sum from `line_plan_info` ([wasm/lines.rs:621](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L621)). No old model or parallel path is kept.
+
+2. edit time ok
+`load_built` is `None` outside a load ([world/load.rs:27](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L27), [wasm/saves.rs:431](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L431)), `load_changes` runs only in `restart()` for v0.4 saves ([clockMain.ts:840-842](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockMain.ts#L840-L842)), and moving the length helper out of `line_plan_info` adds no edit work.
+
+3. derived state: none
+The per-line before-note is captured once during `reload_with` on load and stored write-once on `MendOut` beside `mended`, `laid`, and `no_passing`; nothing is cached or kept in sync after edits.
+
+4. visible: as asked
+The two new headings match Anita's 12-22 thresholds (>5% longer route; >50% of trains and >2 trains, [TASKS.md:563](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L563)), use existing icons `train` and `route` ([icons.tsx:129,165](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/icons.tsx#L129-L165)), and the plan flags the new heading wording for Anita's review.
+
+5. limits: ok
+Stop rules ([T-7493-plan.md:137-140](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7493-plan.md#L137-L140)) use no fixed speed or memory numbers; no penalty, refusal, or test limit is removed or loosened; no `docs/track-rules.md` row is added or rewritten.
+
+6. gaps: `gates.mjs` will block the new Rust test unless it lives in an `UNKEYED` file or an existing test, and master's result for `checks/held-saves.mjs` is not stated.
+- **New Rust test blocked by track-rules gate (fix required):** Section 6.1 ([T-7493-plan.md:124-129](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7493-plan.md#L124-L129)) adds a new Rust `#[test]`, while section 1 changes no `docs/track-rules.md` row. `gates.mjs` ([gates.mjs:185-192](file:///C:/Users/anita/projects/maps/trainworld/checks/gates.mjs#L185-L192)) fails on any new `#[test]` under `sim/src/track/` outside `UNKEYED` ([track-rules.mjs:154](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L154)) unless named in `docs/track-rules.md`, and none of the plan's Rust files (`world.rs`, `world/load.rs`, `shunt.rs`, `wasm/lines.rs`, `wasm/mend.rs`, `wasm/saves.rs`, `wasm/mend_tests.rs`) is in `UNKEYED`. **Fix:** place the new unit test in an `UNKEYED` file such as `sim/src/track/world_tests.rs` (or fold its assertions into an existing test like `t6336_old_line_reversing_onto_the_other_track_is_mended` at [mend_tests.rs:286](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L286)). Also keep the top `// docs/ui-panels.md "Save update card"` comment when renaming `loadStopped.test.ts` -> `ranInV04.test.ts` so `unpointedNewTests` ([track-rules.mjs:199-206](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L199-L206)) passes.
+- **Missing master result for `checks/held-saves.mjs` (fix required):** Section 6 ([T-7493-plan.md:135](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7493-plan.md#L135)) tells the worker to run `checks/held-saves.mjs`, but line 3 notes nothing was run and master's result for it is omitted.
+- **Minor clarity notes:** Note the T-7491 folder path (`artifacts/trainworld/scratch/t7491/saves.json` and `raw/`) so the builder can map hash `689ec4726e4a` to its `.save` path; and note the four Rust test files whose `load_changes()` calls take `&[]` ([overtake/tests.rs:562,565](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/overtake/tests.rs#L562-L565), [balloon_tests.rs:526](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/balloon_tests.rs#L526), [loop_way_tests.rs:49,52](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/loop_way_tests.rs#L49-L52), [mend_tests.rs:316,380](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L316)).
+- Verified against master: `migrate_runs` populates partner returns before `load.rs:80` ([migrate_runs.rs:208-211](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L208-L211)), headway lines update `trains_of` via `set_trains_of` ([settle.rs:683,715](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/settle.rs#L683)), `c995` exists with area `track` ([next.json:139-148](file:///C:/Users/anita/projects/maps/trainworld/changelog/next.json#L139-L148)), and all planned commands are permitted by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py) and match the testing budget.
+
+## Goals
+
+T-7493 has no goal tag in [TASKS.md:562](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L562).
+goals: none further away
+
+CHECK: PASS WITH FIXES
