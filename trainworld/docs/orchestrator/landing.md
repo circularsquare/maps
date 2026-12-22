@@ -82,7 +82,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   reference. For an approved loss over 1 m, repeat `--rail-loss "<held.save>" --why "<decision and reason>"`
   per affected save. This updates only that save's rail total. Other failures still block landing.
   The landing writes approvals after master fast-forwards, while
-  it still holds the lock. Standalone `held-saves.mjs pin` accepts main or archived WASM with `--lines` for routes
+  it still holds the lock. Standalone `held-saves.mjs pin` takes one save per run (a repeated `--lines` keeps only the last) and accepts main or archived WASM with `--lines` for routes
   or `--stopped` for removals. It also accepts the same repeated `--rail-loss` and `--why` pairs.
   A missing rail total warns. Use `--rail` with master's WASM to fill only missing totals.
   Use `--all` only when Anita approves
