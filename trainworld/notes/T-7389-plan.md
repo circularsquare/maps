@@ -1,5 +1,7 @@
 # T-7389 plan: Unchecked sketches never split blueprint hosts
 
+**Call made mid-build, 12-21 18:58 and 19:20 (orchestrator, to t7389):** (1) Check I3 may count halves cut at a blueprint node as parts of their piece, whether or not the edit itself split it; tolerance and samples unchanged, and a rail that moves on such a half must still be reported. If judging unsplit pieces trips tests that have nothing to do with this task, that part comes out and is filed on its own. (2) Add passing tracks and lengthening a loop platform stop at a blueprint node too, as R97 already says. (3) From the code review: `merge_windows` neither snaps nor merges a window across a blueprint node. (4) A double with a one-way blueprint branch in its middle made single is T-7405, not this task.
+
 Revised after plan check (`notes/T-7389-check.md`) and readers check (`notes/T-7389-read-readers.md`). Written against tree `t7227` (`C:\Users\anita\projects\maps\.tw-trees\t7227`) and master's `docs/track-rules.md`. No goal in `GOALS.md` is made less true (no new refusal or rollback; Goal T9 is kept by stopping passing-loop windows at blueprint nodes); Goal T6 is preserved and nothing departs from what Anita asked.
 
 ## 0. Audit of each tool (by reading `t7227`)
