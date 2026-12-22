@@ -188,7 +188,7 @@ export const demandFinal = async (page, { timeout = 300000, polling = 500, stric
  * Returns the addLine result: `.line` its number, `.ok` whether it was made and its track built
  * (a new game's cash covers about 60 km; `.issues` says `Money:<cost>:<cash>` when it falls short).
  */
-export const buildLine = async (page, pts, { name = 'Check', colour = '#0a7d3b', trains = null, wait = {} } = {}) => {
+export const buildLine = async (page, pts, { name = 'Check', colour = '#0a7d3b', trains = null, wait = {}, editNote = false } = {}) => {
   const nodes = await page.evaluate(async ([PTS, wait]) => {
     const tw = window.tw, c = tw.client;
     const xy = PTS.map(([lng, lat]) => { const p = tw.lngLatToPack(lng, lat); return [p.x, p.y]; });
@@ -209,8 +209,9 @@ export const buildLine = async (page, pts, { name = 'Check', colour = '#0a7d3b',
     stops.push(st.station);
     if (wait.station ?? 200) await page.waitForTimeout(wait.station ?? 200);
   }
-  return page.evaluate(async ([stops, name, colour, trains, wait]) => {
-    const c = window.tw.client;
+  return page.evaluate(async ([stops, name, colour, trains, wait, editNote]) => {
+    // Only world.edit records the player's edits for the map note.
+    const c = editNote ? await import('/src/game/world.ts') : window.tw.client;
     const pause = (ms) => new Promise((d) => setTimeout(d, ms));
     const built = await c.edit({ op: 'constructAll' });
     await pause(wait.settle ?? 500);
@@ -222,7 +223,7 @@ export const buildLine = async (page, pts, { name = 'Check', colour = '#0a7d3b',
     if (trains && r?.line !== undefined) await c.edit({ op: 'setTrainCount', line: r.line, trains });
     // T-1561: a line past the cash stays planned, so nothing is built and demand has nothing to solve
     return left?.ok === false && r ? { ...r, ok: false, issues: [...(r.issues ?? []), ...left.issues] } : r;
-  }, [stops, name, colour, trains, wait]);
+  }, [stops, name, colour, trains, wait, editNote]);
 };
 
 /** a built line of three stations `km` apart, east to west across [lng, lat], three trains set; its number or null */
