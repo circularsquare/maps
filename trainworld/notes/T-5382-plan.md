@@ -123,3 +123,10 @@ Questions
 - Note: solving WASM sits at 874 MB (same as pre-R2 `stage1-nyc`), +173 MB above `nyc-alone` (701 MB), which accounts for the settled total being +209 MB while after-pan total is still -293 MB.
 - `node trainworld/checks/t5382-aux-invariants.mjs --game --port 6127`: passed (`unit: ok`, `game: ok`, `placedBy: []`, `nowhere: false`, `auxReopenedBos: true`, 0 errors, 34 s).
 - `T-5382` stays open for Stages 3-5 (ghosting) after core cleanup.
+
+## Her idea, 12-22: switch cities off from a list
+Her words: "add a feature where we show all the currently built cities and then let people deactivate them. basically deleting all the stations in them. so that they can build and do stuff in other cities without lagigng."
+- What it could save at most (12-04 figures, one city alone against the big save it sits in): New York 2.5 against 4.4 GB, first final figures 90 against 270 s; Tokyo 2.7 against 4.1 GB, 160 against 316 s (Tokyo alone also had one more solving worker). Edit waits not compared.
+- An edit already leaves untouched cities' own figures alone; an intercity line ties its cities into one market, which is worked out again.
+- My lean, not decided: a pause per city in the Cities list, not deletion. Riders and income stay at their last figures, its trains stop and aren't drawn, stations and track stay. This is the opt-in freeze she OK'd on 12-04 with the player choosing the cities.
+- Open: lines between a paused and a running city; points and leaderboards; not before or in 0.5.1 (no new modes).
