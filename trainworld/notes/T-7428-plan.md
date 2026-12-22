@@ -1,5 +1,7 @@
 # T-7428 plan: one order for a bundle's lines at zooms 13, 14 and 15
 
+**Call made 12-22 (orchestrator, on t7428's final report):** accepted: where a line's track isn't read at a place but zoom 15's bundle there lists it, it counts as in that bundle and takes its order. A bundle staying whole wins over an unread line keeping its previous side, which holds for lines in no bundle. The bar of 0 km on opposite sides is met well enough at 4.7 and 3.8 km (287.6 and 181.0 before).
+
 **Call made mid-build, 12-22 (orchestrator, to t7428), after its review:** back to the plan's sort: zoom 15's groups are ordered first and stay whole, then the lines inside each group take zoom 15's order. Pair by pair sorting goes, since three lines can go in a circle and fall back to line numbers. A tie in offset (0 included) keeps the order there was. Ranks are read once per place, so a place costs at most the square of its lines.
 
 **Call made mid-build, 12-22 (orchestrator, to t7428), on the counts and pictures:** go on as it stands. The stop rule on side changes is lifted: counted alike, zooms 14 and 13 draw 11% and 27% more crossings than 15 (291 and 332 against 261), and 12 to 23 fewer pairs cross straight back at 14.4 and 13.4. The hand-over rule stays out. Jamaica and Mott Haven look worse zoomed out, because zoom 15 puts a crossing where the tracks don't cross and 14 and 13 now copy it: T-7437, before T-7302.
