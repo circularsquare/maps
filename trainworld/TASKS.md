@@ -146,7 +146,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7229 [P2] {L:edit-speed} {after:T-7443} {goal:P1} Automatic turnback crossovers wait as blueprint nodes
+- T-7229 [P2] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes
   - Context: Built in tree t7229; 21 tests still fail. Design round 12-22: finish it, comparing planned windows last where two routes cost the same, after T-7443. About 100 minutes, Opus. An edit to a line that already runs still settles its neighbours.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
   - Other: Plan: notes/T-7229-design2.md; landing 1 was T-7422
@@ -689,10 +689,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The router sizes a train reversing past a switch by the outward trip's stops; the last check, service and drawing use the whole line's. When the shortest platform is at a stop only the return makes, a good route can be refused. By reading, in review of T-7435.
   - Goal: Router, check, service and drawing read one stored length per line
   - Other: Five call sites of shunt_m: artifacts/trainworld/review/t7435-T-7435-code-written-20261222071355717492-neon.md answer 4. Failing test first.
-- T-7443 [P2] {L:track-rework} Trains can reverse past a switch on a dead-end track
-  - Context: A train may not turn back partway along a stretch that ends at a dead end, so it runs to the end first: 2.4 km and 100 s a round trip in one test. R27 has no such exception; it came in with T-5543 as an implementation choice. Found building T-7229.
-  - Goal: A train turns back a train length past a switch on any built track, and a short stub still turns at its end
-  - Other: notes/T-7229-diagnosis2.md 1 and 2. shunt_back, far_turn_run, shunt_short in shunt.rs. Can move routes on held saves: list them. After T-7438 or before, not beside
 - T-7445 [P3] {L:track-rework} A few loaded lines keep routes twice as long
   - Context: Three lines in 2 of 40 held 0.4 saves run up to twice as long as they need to after the first load, for example Polska L24 at 6,260 s against 3,257. One more repair after the joins are converted would find the shorter routes, but the order tried made 12 other lines slower.
   - Goal: Those three lines load on their quick route and no held line gets slower
@@ -701,7 +697,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
   - Goal: A player who doubles a line knows trains need crossovers to reach the new track
   - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
-- T-7447 [P3] {L:track-rework} {after:T-7443} Trains go as far as a waypoint on turnback track
+- T-7447 [P3] {L:track-rework} Trains go as far as a waypoint on turnback track
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
   - Other: Review of T-7443, answer 4: artifacts/trainworld/review/t7443-T-7443-code-written-20261222091027003060-neon.md. vias.rs via_hits

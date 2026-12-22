@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c988",
+      "text": "fixed trains running all the way to a distant dead end to reverse. They now reverse a train length plus 40 m past the switch, as on other track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7443",
+      "by": "t7443",
+      "at": "2026-12-22T15:21:28Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c987",
       "text": "fixed the line panel showing an error with a page translator on",
       "edited": null,
