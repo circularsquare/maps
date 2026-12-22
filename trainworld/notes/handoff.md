@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 0f1b9f4b-25fe-4017-82d2-e69edf0c4763, name trainworld orchestrator 16, account 1 (app), since 2026-12-21 16:48
-Updated: 2026-12-22 09:28
+Updated: 2026-12-22 09:54
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (16 while she is away, back to 14 when she returns).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.5, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full (the launch refuses an eighth), one always a simplification. Her words today: scratch/orchestrator/her-words-orch{3,8,9,11,12,14,16}-2026-12-21.md. World data (world data orch 0) has 4 cores by day, 6 at night: Canada's full redraw is running; message it "pause for T-x", then "landed".
@@ -16,8 +16,8 @@ Updated: 2026-12-22 09:28
   - **T-7313 landing 3 landed** (2ebb83328); 3b and 4 left. New York figures, 12-22: identical from T-7202 to T-7313 landing 3 (loads hash 72ed61b80145207d with buses); none owed. **t7444** (T-7444; a39f9bcb37ff1d861): built, in review (review-t7444.log); then full suite, gates, land, a New York figure diff, and DECISIONS' 12-20 T-7212 entry reworded (no 90 min cap).
   - **t7442** (T-7442; a5ac41eeb629ca490): counted, told her; now builds the drop of changes nobody can still make (about 19% off Belgrade, identical riders), then her halves idea is counted. **t7443** (T-7443; a3749443d24624ee4): in review (review-t7443.log); it wants one line in validate.rs far_end_turns after T-7441 lands. T-7426 closed; day 324's five lines pinned.
   - **t7437 is stopped** (tree kept): Woodside tangled. She finds master's crossings fine (12-22), so T-7437 is P3 and nothing waits on it. If it is ever built: notes/T-7437-design2.md (lean added up per gap, votes merged) with its stop numbers.
-  - **T-7432 dropped** by her 12-22 ('keep the 20s thing and drop the platform change thing'): R33 and D1 stay as they are; T-7446 parked. Diff kept: scratch/orchestrator/t7432-dropped.patch. She wants predictability: fewer things the game changes by itself. **t7429** (T-7429; id: newest tw-builder) started 09:22.
-  - T-7441, T-7439 and T-7425 landed. **T-7436** can start once T-7443 lands (same files). **t7374** (T-7374; newest tw-builder) started 09:42. **t7416** (T-7416's probe, Astra since only a test file) started 09:32. T-7427 is planned (notes/T-7427-plan.md; its Neon check runs), after T-7374. Daily report sort running (sort-day-1222.log).
+  - **T-7432 dropped** by her 12-22 ('keep the 20s thing and drop the platform change thing'): R33 and D1 stay as they are; T-7446 parked. Diff kept: scratch/orchestrator/t7432-dropped.patch. She wants predictability: fewer things the game changes by itself. **t7429** (T-7429; abc07e53682161137): built, in review (review-t7429.log), then full suite, 40 held saves, gates. Its question for her, when she is home: should the game also list lines that stopped while loading for newer saves?
+  - T-7441, T-7439, T-7425 landed; T-7444 landing (finish-t7444.log). **T-7436** can start once T-7443 lands (same files). **t7374** (T-7374; a50861c3687da26a4) started 09:42; then T-7427 (planned, checked). **t7449** (T-7449, small panel fix; a2ce43af04150070c) started 09:51. Daily reports sorted 09:45, resources checked.
 - **Bus heavy saves (T-7442, her 12-22 questions):** plan done, told her; tell her what the count says. **Patch survey** (her question): notes/patch-survey-2026-12-22.md, told her.
 - **Landed 12-22 morning:** T-7404 with T-7337, T-7428, T-7372, T-7435. T-7404's accepted routes are recorded for all 40 saves (a landing takes `--pin` only for its own 10; the rest go through `held-saves.mjs pin`).
 - **From Discord, 12-22** (notes/discord-triage-2026-12-22.md): T-7431 landed; T-7434 (doubling between passing loops) needs her word on a rule, and is weaker after her 12-22 on predictability. T-7436 (turning past a platform priced too low) is planned: T-7441 first (after T-7435), then T-7436 (after T-7426 too). Ctrl while drawing still snaps to track beside it (item 7.1): documented that way, a design question for her, not filed.
@@ -25,7 +25,7 @@ Updated: 2026-12-22 09:28
 - **T-7203's question for her, when she is home:** on full track, should a headway line's timetable panel also show the headway it actually runs?
 - Reports may miss the inbox: after each, `reports.py sweep --session <this id>`. Opus 5.6 runs at high effort (her yes); tell her how the medium effort builds compare (5992: one finding; 7412, 7413: none; 7419, 7431, 7430: none).
 - **T-7397** (P1, lag after an hour): stays open until 0.5.0.6 is out and players' reports show it. T-7423 (leftovers) landed for 0.5.1; the 75-minute session before 0.5.1 shows its MB.
-- **T-7416** (locals that don't move): the probe from notes/T-7416-diagnosis.md is running (above).
+- **T-7416**: probed (notes/T-7416.md). Only New York's A at Fulton St is wrongly held; now P3, a small fix. The rest are right to stay.
 - **T-7406** is T-7401's second half.
 - **Compaction trial** (docs/orchestrator.md "Your own cycling"): she can't approve the settings changer's hook until about 12-22 14:00; don't check context size, just update this file now and then.
 - **Landed since her bedtime (12-21 22:20):** T-7203, 7350, 7401, 7228, 7415, 7343, 7411, 7423, 7398, 5991, 5992, 7412, 7422, 7413, 7419, 7421, 7431, 7430, 7373, 7313 landing 2, 7404 with 7337. New York riders: 5991 and 7412 identical, 5992 moves three lines by under 0.01 a day. Last push 12-22 07:23; push at 50 unpushed.
@@ -41,7 +41,7 @@ Updated: 2026-12-22 09:28
 **Paused:** T-6838, T-6275 (NYC packs).
 **Trees kept, no agent:** t7347, t7363, t6366 (hers), t5900 (the 0.4.7.4 backport, until 0.5.1), t6846 (world data's), t7336.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Task ids:** next free after T-7445 (world data shares the range).
+**Task ids:** next free after T-7449 (world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)

@@ -230,7 +230,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7247 [P3] {L:small-fixes} Ghost from a station's loose end starts there at once
   - Context: Her 12-20 answer to idea 3 of a-2026-12-20-9: 'yeah this is slightly annoying. if easy lets fix it'. Drawing from a station's loose end, the track ghost starts from the station's centre for a moment before the first answer comes back. From the T-6479 plan. If it isn't easy, say so and stop.
   - Goal: The ghost starts from the loose end from the first frame
-- T-7449 [P3] {L:small-fixes} Page translators don't break the line panel's timetable
+- T-7449 [P3] {L:small-fixes} Page translators don't break the line panel's timetable (taking, 2026-12-22, agent t7449)
   - Context: With a page translator on, the line panel can fail when the dots by a period's name appear late. On 0.4 it showed two timetables and never cleared (a player, 12-22). On 0.5 the panel shows an error instead. By reading. Wrap the label in its own element; about 15 min.
   - Goal: The timetable opens with a page translator on
   - Other: notes/panel-two-timetables-2026-12-22.md, LevelName in schedule.tsx. Check the same pattern elsewhere in the panel
@@ -392,10 +392,10 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
-- T-7416 [P2] {L:passing-tracks} Some locals still don't move onto the passing track (taking, 2026-12-22, agent t7416)
-  - Context: From T-7403's builder: when a save loads, some lines the new rule wants on the passing track are searched and stay put: X1, X2, X6 (La Guardia) and KSA1 (RS Riyadh) on a player's beta save, New York's A at Fulton St, Shanghai line 19. Cause not looked into.
-  - Goal: Every local the rule covers uses the passing track, or we know why it can't
-  - Other: notes/T-7403.md; diagnosis first
+- T-7416 [P3] {L:passing-tracks} New York's A uses the passing track at Fulton St
+  - Context: On loading two of her New York saves, the A stays off the passing track at Fulton St. The search finds a cheaper route on other track, which the rule refuses, and never tries the A's own track with the other platform. The other six lines looked at are right to stay: they would need a detour.
+  - Goal: A local moves to the passing track whenever its own track allows, without going another way
+  - Other: notes/T-7416.md. Search only the line's own pieces instead of refusing afterwards (only_tracks_differ), so the check may go
 - T-7417 [P3] {L:passing-tracks} Loading a 0.4 save picks its passing platforms twice
   - Context: From T-7403's builder: laying a 0.4 save's old passing tracks already picks the passing platform, then something later in the load puts many stops back (1,966 of 1,967 on the Korea save), and a new last step moves them again. That step took about 28 s of 594 s on Korea in a rough test.
   - Goal: The picks stay put during a load, and old saves open a little faster
@@ -701,7 +701,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A train may not turn back partway along a stretch that ends at a dead end, so it runs to the end first: 2.4 km and 100 s a round trip in one test. R27 has no such exception; it came in with T-5543 as an implementation choice. Found building T-7229.
   - Goal: A train turns back a train length past a switch on any built track, and a short stub still turns at its end
   - Other: notes/T-7229-diagnosis2.md 1 and 2. shunt_back, far_turn_run, shunt_short in shunt.rs. Can move routes on held saves: list them. After T-7438 or before, not beside
-- T-7444 [P3] {L:track-rework} Spacing trains evenly works on lines that rarely run (taking, 2026-12-22, agent t7444)
+- T-7444 [P3] {L:track-rework} Spacing trains evenly works on lines that rarely run
   - Context: Space trains evenly guesses where a schedule period ends from any gap of 90 minutes, so a line that runs that rarely has every train held in place and nothing moves. Found by reading in the 12-22 patch survey. About 45 min.
   - Goal: Trains are held only at a real period's first and last trip
   - Other: notes/patch-survey-2026-12-22.md row 11. From T-7212, at_edge in auto.rs: read the periods, not the gap
