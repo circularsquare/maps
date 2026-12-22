@@ -9,6 +9,7 @@
 //        [--baseline] [--cores 4] [--workers 3|auto] [--query split=0]
 //   For run or compare, --workers auto and --query imply --no-ledger and rule out --baseline and --published.
 //        [--focus nyc|tyo|sel|<lng,lat,zoom>] [--pan na|asia|<lng,lat,zoom;...>]   T-5452: --pan adds the memory after a flight
+//   node trainworld/tools/perf_bench.mjs run <dist> --leaks                         before a publish, about 65 s: exits 1 if edits leave old networks or edge maps behind (`leakRounds` says what it can't see)
 //
 // Inside .tw-trees/<name>/ the default save is nyc and a run is diffed against master's stored numbers
 // (perfbench/baseline.json) by itself; only the main tree writes the baseline, with `run <dist> --label L --baseline`
@@ -61,8 +62,10 @@ const WORKERS = workers === 'auto' ? workers : Number(workers);
 const WANT_CORES = Number(opt('cores', 4));
 const QUERY = opt('query', '');
 if (QUERY === true) throw new Error('--query needs page flags such as split=0');
-const ONE_OFF = !!QUERY || WORKERS === 'auto';
-if (ONE_OFF && (opt('baseline', false) || opt('published', false))) throw new Error('--query and --workers auto runs cannot set reference numbers');
+/** --leaks: after the usual figures, the same few edits again and again, counting what they leave behind */
+const LEAKS = !!opt('leaks', false);
+const ONE_OFF = !!QUERY || WORKERS === 'auto' || LEAKS;
+if (ONE_OFF && (opt('baseline', false) || opt('published', false))) throw new Error('--query, --workers auto and --leaks runs cannot set reference numbers');
 const NO_LEDGER = ONE_OFF || opt('no-ledger', false);
 /** --pan na|asia|"lng,lat,zoom;...": after the edit, fly across those places and back, then read memory again (T-5452) */
 const PAN = typeof opt('pan', null) === 'string' ? (PANS[opt('pan')] ?? points(opt('pan'))) : null;
@@ -357,7 +360,7 @@ const ctxName = (t) => t.type === 'page' ? 'page' : (t.url.replace(/^.*\//, '').
  * WASM memory. Workers of one script are numbered in the order they were met. */
 function contexts(raw, base) {
   const known = new Map();
-  return async function probe(deep = false) {
+  async function probe(deep = false) {
     const { targetInfos } = await raw.send('Target.getTargets', { filter: [{}] });
     const out = {};
     for (const t of targetInfos) {
@@ -383,16 +386,28 @@ function contexts(raw, base) {
       } catch { /* a worker that just ended */ }
     }
     return out;
+  }
+  /** `fn` of the session of each context still there, by name */
+  probe.each = async (fn) => {
+    const live = await probe(), out = {};
+    for (const k of known.values()) if (k.name in live) out[k.name] = await fn(k.s);
+    return out;
   };
+  return probe;
 }
-async function wasmOf(raw, s) {
+/** `fn`'s answer over the live objects made from `proto` in one context. Chrome collects garbage before it lists them;
+ * the list is let go again, so a reading never holds what the next one counts. */
+async function liveOf(raw, s, proto, fn) {
+  const objectGroup = 'liveOf';
   try {
-    const { result: proto } = await raw.send('Runtime.evaluate', { expression: 'WebAssembly.Memory.prototype' }, s);
-    const { objects } = await raw.send('Runtime.queryObjects', { prototypeObjectId: proto.objectId }, s);
-    const { result } = await raw.send('Runtime.callFunctionOn', { objectId: objects.objectId, functionDeclaration: 'function () { return this.reduce((a, m) => a + m.buffer.byteLength, 0); }', returnByValue: true }, s);
-    return result.value / MB;
-  } catch { return null; }
+    const { result: p } = await raw.send('Runtime.evaluate', { expression: proto + '.prototype', objectGroup }, s);
+    const { objects } = await raw.send('Runtime.queryObjects', { prototypeObjectId: p.objectId, objectGroup }, s);
+    const { result, exceptionDetails } = await raw.send('Runtime.callFunctionOn', { objectId: objects.objectId, functionDeclaration: 'function () { return (' + fn + ')(this); }', returnByValue: true }, s);
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    return result.value;
+  } finally { await raw.send('Runtime.releaseObjectGroup', { objectGroup }, s).catch(() => {}); }
 }
+const wasmOf = (raw, s) => liveOf(raw, s, 'WebAssembly.Memory', (all) => all.reduce((a, m) => a + m.buffer.byteLength, 0)).then((b) => b / MB, () => null);
 
 /** The client knows roles and allocator stats but can still report pack-open sizes after solving.
  * Use Chrome's deep snapshot for WASM, keeping client sizes for missing contexts. */
@@ -476,6 +491,60 @@ const PICK = () => {
   const line = w.lines.filter((l) => l.stops.length >= 3 && ids.has(mid(l))).sort((a, b) => b.stops.length - a.stops.length || a.id - b.id)[0];
   return line ? { node: mid(line), line: line.id, stops: line.stops.length, name: ids.get(mid(line)).name } : null;
 };
+
+/** What an edit replaces: `is` tells one, by the property names a released build keeps (its class names are shortened; run in
+ * the page), and `at` is where one must always be found, or a renamed property would hide every leak of it. Counted
+ * everywhere. A new row counts as proven once a build with its leak fails on it. */
+const KEPT = {
+  networks: { at: 'page', is: (o) => Object.hasOwn(o, 'edgePts') && Object.hasOwn(o, 'lineTable') },
+  'edge maps': { at: 'clock.worker', is: (o) => o instanceof Map && o.values().next().value instanceof Float64Array },
+};
+/** how many of each kind a context has alive (a class's own prototype can throw when asked) */
+const COUNT_KEPT = '(all) => { const n = {}; for (const [kind, is] of Object.entries({' + Object.entries(KEPT).map(([k, { is }]) => JSON.stringify(k) + ': ' + is).join(', ')
+  + '})) n[kind] = all.filter((o) => { try { return is(o); } catch { return false; } }).length; return n; }';
+
+/** T-7415: a warm-up round and five measured ones, each a piece of track laid and undone. Throws if a kind of KEPT rises in
+ * every measured round in the page or a worker: what fills once stops rising. Throws too when a round can't be compared: an
+ * edit that never showed, a worker gone or new, a kind not found where it must be.
+ * It sees the two leaks of 0.5.0.5 it was proven on (T-7397): old networks held by the click grids, and old edge maps
+ * chained in the clock worker. Not seen: old trip results held by the attraction and airport marks (their number moves by
+ * a few on its own), what the workers sent for a solve cut short, growth without edits, graphics memory. */
+async function leakRounds(page, raw, probe) {
+  const pick = await page.evaluate(PICK);
+  if (!pick) throw new Error('leaks: no line with 3 stops to edit near');
+  // about 600 m of tunnel near the station
+  const [from, to] = await page.evaluate((id) => {
+    const s = window.tw.world.value.save.stations.find((x) => x.id === id);
+    return [[0.003, 0.002], [0.011, 0.005]].map(([x, y]) => { const p = window.tw.lngLatToPack(s.lng + x, s.lat + y); return { kind: 'free', x: p.x, y: p.y, level: -1 }; });
+  }, pick.node);
+  // the page's network is the one the clock worker built and posted, so an edit seen in it has reached both
+  await page.evaluate(() => { window.__edges = new Set(window.tw.renderer.net.edgePts.keys()); });
+  const counts = [];
+  for (let round = 0; round <= 5; round++) {
+    const start = Date.now(), name = round ? 'round ' + round : 'warm-up';
+    for (const op of [{ op: 'route', from, to, pis: [], tracks: 2 }, { op: 'undo' }]) {
+      const { ok, issues } = await page.evaluate((op) => window.tw.client.edit(op).then(({ ok, issues }) => ({ ok, issues })), op);
+      if (!ok) throw new Error('leaks: ' + op.op + ' was refused: ' + issues);
+      await page.waitForFunction((laid) => {
+        const ids = window.tw.renderer.net.edgePts, was = window.__edges;
+        return laid ? [...ids.keys()].some((id) => !was.has(id)) : ids.size === was.size && [...was].every((id) => ids.has(id));
+      }, op.op === 'route', { timeout: 30000, polling: 50 }).catch((e) => { throw new Error('leaks: the ' + op.op + ' of ' + name + " never reached the page's network: " + e.message); });
+    }
+    const n = await probe.each((s) => liveOf(raw, s, 'Object', COUNT_KEPT));
+    counts.push(n);
+    console.log('  leaks ' + name + ' (' + r1((Date.now() - start) / 1000) + ' s): '
+      + Object.entries(n).map(([ctx, c]) => ctx + ' ' + (Object.entries(c).filter(([, x]) => x).map(([k, x]) => x + ' ' + k).join(', ') || 'none')).join('; '));
+    const moved = [...new Set([...Object.keys(counts[0]), ...Object.keys(n)])].filter((ctx) => !(ctx in counts[0] && ctx in n));
+    if (moved.length) throw new Error('leaks: ' + moved.join(', ') + ' gone or new in ' + name + ': its rounds can\'t be compared');
+    for (const [kind, { at }] of Object.entries(KEPT)) if (!n[at]?.[kind]) throw new Error('leaks: found no ' + kind + ' in ' + at + ' in ' + name + ": the check can't see them any more");
+  }
+  const faults = [];
+  for (const ctx of Object.keys(counts[0])) for (const kind of Object.keys(KEPT)) {
+    const n = counts.map((c) => c[ctx][kind]);
+    if (n.slice(1).every((x, i) => x > n[i])) faults.push(ctx + ' ' + kind + ' ' + n.join(' -> '));
+  }
+  if (faults.length) throw new Error('LEAK: ' + faults.join('; '));
+}
 
 async function runOnce(save, base, srv, label) {
   const { GAME_NAVIGATION, launchChrome, collectErrors, GL } = await import('../checks/lib.mjs');
@@ -580,8 +649,9 @@ async function runOnce(save, base, srv, label) {
       const ctx = await probe(true);
       rec.memPan = await memSnap(procs, ctx, await demandMemory(page, ctx));
     }
-    rec.ctxPeak = ctxPeak;
+    rec.ctxPeak = { ...ctxPeak };
     rec.procPeak = { ...procs.w.peak };
+    if (LEAKS) await leakRounds(page, raw, probe);
   } catch (e) {
     rec.failed = String(e.message ?? e).slice(0, 300) + (rec.last ? ' | last ' + JSON.stringify(rec.last) : '');
   } finally {
@@ -762,7 +832,7 @@ async function main() {
     return;
   }
   EDIT_TRIPS = !!opt('edit-trips', false);
-  const names = fetchSaves(String(opt('saves', TREE_NAME ? 'nyc' : 'nyc,tokyo,belgrade')).split(','));
+  const names = fetchSaves(String(opt('saves', LEAKS ? 'ref-amsterdam-converted' : TREE_NAME ? 'nyc' : 'nyc,tokyo,belgrade')).split(','));
   if (cmd === 'run') {
     const dist = pos[0];
     if (!dist || !existsSync(join(dist, 'index.html'))) throw new Error('run <dist folder with index.html> --label L');
@@ -800,11 +870,12 @@ async function main() {
       if (!NO_LEDGER && fair) appendFileSync(LEDGER, JSON.stringify(r) + '\n');
     }
     console.log('bench ' + Math.round((Date.now() - t) / 1000) + ' s on ' + cores + ' cores' + (NO_LEDGER || !fair ? '' : ', ' + rows.length + ' lines in notes/perf-ledger.jsonl'));
-    return;
+    return LEAKS && Object.values(out).flat().some((x) => x.failed) ? 1 : 0;
   }
   if (cmd === 'compare') {
     const [a, b] = pos;
     if (!a || !b) throw new Error('compare <base dist> <head dist>');
+    if (LEAKS) throw new Error('--leaks is for run, one build at a time');
     const runs = Number(opt('runs', 2));
     const name = 'perfbench-compare';
     const cores = claim(WANT_CORES, name, 'perf_bench compare', Number(opt('min-cores', 3)));
@@ -865,4 +936,4 @@ async function main() {
   console.log(readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).join('\n'));
 }
 
-main().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });
+main().then((code) => process.exit(code ?? 0), (e) => { console.error(e); process.exit(1); });

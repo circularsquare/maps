@@ -26,6 +26,7 @@ Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server
 **Only on master**: after a batch lands (fix or revert a commit that breaks master), with 1 NYC `perf_bench` run if it touched
 loading or memory, judged on bytes and memory; and before a publish. At release, pause new agents; smoke and `perf_bench` on all three saves, 1 run each.
 `node trainworld/checks/smoke.mjs [url]` from the maps root, about 3 minutes; `$env:TW_CORES='4'` for a light run on your own Vite.
+Before a publish, `node trainworld/tools/perf_bench.mjs run <release dist> --leaks` (about 65 s): a failure blocks the publish.
 
 ## Release prep (the `publish` skill)
 
