@@ -572,10 +572,14 @@ function dayResult(dayTable: ArrayLike<number>, r: DayResult, q: number, day: De
   // T-5958: a weekend's and an away day's lean towards touristy places
   const [sign, tilt] = dayWeights(dayTable, day);
   const lean = (sign || tilt) && p.lean?.length === 6 * nr ? p.lean : null;
+  // the weekday's riders added up from the same parts as the day's, never `r.seg`: a market window clamps the totals
+  // and the parts apart (`applyWindow`), and a total near 0 under parts that are not would blow up the ratios below
+  const seg0 = new Float64Array(nr), board0 = new Float64Array(nr);
   p.keys.forEach((key, i) => {
     const f = factor(key);
     const l = key === "longer" ? lean : null;
     for (let j = 0, o = i * nr; j < nr; j++, o++) {
+      seg0[j] += p.seg[o]; board0[j] += p.board[o];
       if (l) {
         const t = 3 * nr;
         ps[o] = (Math.max(0, p.seg[o] + sign * l[j]) + tilt * l[t + j]) * f;
@@ -587,12 +591,11 @@ function dayResult(dayTable: ArrayLike<number>, r: DayResult, q: number, day: De
       seg[j] += ps[o]; board[j] += pb[o]; alight[j] += pa[o];
     }
   });
-  const loadOfCrush = r.loadOfCrush.map((v, j) => (r.seg[j] > 0 ? (v * seg[j]) / r.seg[j] : 0));
   // the fare curve's extra follows the riders on the stretch where it is counted (T-1516)
-  const fareX = r.fareX?.map((v, j) => (r.seg[j] > 0 ? (v * seg[j]) / r.seg[j] : 0));
-  const baseX = r.baseX?.map((v, j) => (r.seg[j] > 0 ? (v * seg[j]) / r.seg[j] : 0));
+  const withRiders = (v: number, j: number) => (seg0[j] > 0 ? (v * seg[j]) / seg0[j] : 0);
+  const loadOfCrush = r.loadOfCrush.map(withRiders), fareX = r.fareX?.map(withRiders), baseX = r.baseX?.map(withRiders);
   // T-1255: the riders coming to a platform follow its boardings
-  const arrive = r.arrive?.map((v, j) => (r.board[j] > 0 ? (v * board[j]) / r.board[j] : v));
+  const arrive = r.arrive?.map((v, j) => (board0[j] > 0 ? (v * board[j]) / board0[j] : v));
   const citySummary: Record<CityId, number[]> = {};
   for (const [id, s0] of Object.entries(r.citySummary)) {
     const cp = r.cityParts?.[id];

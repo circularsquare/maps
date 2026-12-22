@@ -537,7 +537,9 @@ trips boarding at planned waits in both directions, T-1760). It is solved
 against the rest of the network (the touched cities' last round plus the frozen non-window market,
 less the window's old loads from `window_loads`) over up to 2 crowding rounds (skipping when uncrowded),
 then held to the trains' room with them; the result's loads are the frozen market's less those old
-loads plus the window's, each purpose to its own. A shorter edit (a city line, a train count) leaves the whole
+loads plus the window's, each purpose to its own. Whatever is counted on the market's riders (fare extra, base
+extra, load of crush, lean) keeps the share of them the window leaves at each route node, and riders it adds
+bring none until the whole solve (`applyWindow`, workers/marketWindow.ts). A shorter edit (a city line, a train count) leaves the whole
 market frozen, and so does a city edit (above), whose result is final. The
 window's pairs are taken from the market part's own tables when the new network serves the same
 zones and joins them by track the same way (`set_network_ll_beside`, T-2878), else dealt from
