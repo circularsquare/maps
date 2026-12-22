@@ -282,7 +282,14 @@ impl TrackApi {
 }
 
 impl TrackApi {
-    fn build_ground(&mut self, ops: Vec<Op>, mut edges: Vec<u32>, mut nodes: Vec<u32>) -> Vec<f64> {
+    fn build_ground(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>, mut nodes: Vec<u32>) -> Vec<f64> {
+        let turned = self.turned_past(&ops);
+        if !turned.is_empty() {
+            // The crossovers Construct brings along. (Where it is refused it builds nothing, so what is listed is enough.)
+            let mut laid = super::crossovers::Laid::default();
+            let _ = self.sketch_act(&mut ops, turned, &mut laid);
+            self.unsketch_laid(&mut laid);
+        }
         let net = &self.w.net;
         let mut moved = false;
         for op in &ops {

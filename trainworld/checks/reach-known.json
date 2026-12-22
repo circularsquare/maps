@@ -2680,7 +2680,6 @@
     {"side":"sim","file":"src/track/runs.rs","function":"has_open_return","owner":"occasional pool compaction after discarded spans","edits":["compact"]},
     {"side":"sim","file":"src/track/vias.rs","function":"line_vias","owner":"occasional pool compaction after discarded spans","edits":["compact"]},
     {"side":"sim","file":"src/track/vias.rs","function":"line_vias","owner":"T-6567","edits":["construct","copy-line","delete-line","new-line"]},
-    {"side":"sim","file":"src/track/wasm/turns.rs","function":"waits_for_stations","owner":"unassigned","edits":["planned-stop","planned-stop-hover"]},
     {"side":"sim","file":"src/track/wasm/turns.rs","function":"waits_for","owner":"unassigned","edits":["planned-stop","planned-stop-hover"]},
     {"side":"sim","file":"src/track/net/validate.rs","function":"turn_end","owner":"T-6566, T-7231","edits":["beside","beside-hover","beside-redo","beside-undo","station","station-hover","station-redo","station-undo"]},
     {"side":"sim","file":"src/shared/frame.rs","function":"wrap_dx","owner":"occasional pool compaction after discarded spans","edits":["compact"]},

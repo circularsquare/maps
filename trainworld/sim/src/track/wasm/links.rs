@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{face_plan, face_planned, PlatformAt};
+use crate::track::net::{face_plan, face_planned, PlatformAt, View};
 use crate::track::upgrades;
 
 #[wasm_bindgen]
@@ -200,21 +200,81 @@ impl TrackApi {
     }
 
     /// `construct_batch`'s edit of `ops`, given to `run`: the act and its quote, so running lines take the drawn
-    /// crossovers it constructs in both (T-7337; automatic ones move no line, T-5417).
+    /// crossovers it constructs in both (T-7337; automatic ones move no line, T-5417), those it brings along included.
     pub(super) fn construct_with<T>(&mut self, ops: Vec<Op>, run: impl FnOnce(&mut Self, Op, super::crossovers::Laid, super::crossovers::MovedCrossovers) -> T) -> Result<T, Issue> {
-        let drawn_xos = ops.iter().filter_map(|o| match o {
-            Op::Edge { id, data: Some(d) } if d.built && !self.w.net.edge_built[*id as usize] && d.tracks.is_crossover() && !self.is_auto_turnback(*id) => Some(*id),
+        let (op, laid, moved) = self.construct_batch(ops)?;
+        let net = &self.w.net;
+        let all = match &op {
+            Op::Batch(v) => v.as_slice(),
+            o => std::slice::from_ref(o),
+        };
+        // (a crossover the batch lays anew is no edge yet)
+        let drawn_xos = all.iter().filter_map(|o| match o {
+            Op::Edge { id, data: Some(d) } if d.built && net.edge_ok(*id) && !net.edge_built[*id as usize] && d.tracks.is_crossover() && !self.is_auto_turnback(*id) => Some(*id),
             _ => None,
         }).collect();
-        let (op, laid, moved) = self.construct_batch(ops)?;
         self.w.drawn_xos = drawn_xos;
         let out = run(self, op, laid, moved);
         self.w.drawn_xos.clear();
         Ok(out)
     }
 
-    /// The one edit Construct makes of `ops`, or the issue refusing it. T-5441: the blueprint quote trials this same
-    /// edit, so it prices every op Construct adds here.
+    /// The lines whose turn passes a station `ops` builds, each with the stations it turns at there (`waited_ends`).
+    pub(super) fn turned_past(&self, ops: &[Op]) -> Vec<(u32, Vec<u32>)> {
+        let net = &self.w.net;
+        let built: Vec<u32> = ops.iter().filter_map(|o| match o {
+            Op::Station { node, data: Some(d) } if d.built && net.is_station(*node) && !net.station_built(*node) => Some(*node),
+            _ => None,
+        }).collect();
+        let mut touched: Vec<u32> = vec![];
+        for &n in &built {
+            match net.anchor_of(n) {
+                Some((e, _)) => touched.push(e),
+                None => touched.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)),
+            }
+        }
+        touched.sort_unstable();
+        touched.dedup();
+        let mut lines = net.lines_over(&touched);
+        lines.sort_unstable();
+        lines.dedup();
+        lines.into_iter().map(|l| (l, self.waited_ends(l, Some(&built)))).filter(|(_, ends)| !ends.is_empty()).collect()
+    }
+
+    /// Sketch the act `ops` onto `laid`, and with it the blueprint crossovers it brings, added to `ops`: those that the
+    /// lines `turned_past` found need on the network the act leaves. On an issue nothing stays sketched.
+    pub(super) fn sketch_act(&mut self, ops: &mut Vec<Op>, turned: Vec<(u32, Vec<u32>)>, laid: &mut super::crossovers::Laid) -> Result<(), Issue> {
+        let sketch = |a: &mut Self, laid: &mut super::crossovers::Laid, op: Op| match a.w.sketch(op, false) {
+            Ok(inv) => {
+                laid.sketched.push(inv);
+                Ok(())
+            }
+            Err(v) => {
+                a.unsketch_laid(laid);
+                Err(v.into_iter().next().unwrap_or(Issue::NothingToConstruct))
+            }
+        };
+        sketch(self, laid, Op::Batch(ops.clone()))?;
+        for (l, ends) in turned {
+            let at_terminal = || self.line_turns(l).iter().any(|n| n.is_terminal && ends.contains(&n.station));
+            if !self.w.net.line_constructed(l) || (self.runs_join(l) && !at_terminal()) {
+                continue;
+            }
+            // This act's stations are built on the sketch, and the others are in nobody's way yet.
+            let needed = self.needed_crossovers(l, &ends, View { planned_stations: false, ..View::Waiting });
+            if needed.is_empty() {
+                continue;
+            }
+            let more = self.construct_ops(&needed, &[], &[]);
+            sketch(self, laid, Op::Batch(more.clone()))?;
+            ops.extend(more);
+        }
+        Ok(())
+    }
+
+    /// The one edit Construct makes of `ops`, or the issue refusing it: with them, the blueprint crossovers running lines
+    /// have no built way round without, and the built ones a platform takes the place of laid again. T-5441: the
+    /// blueprint quote trials this same edit, so it prices every op Construct adds here.
     pub(super) fn construct_batch(&mut self, mut ops: Vec<Op>) -> Result<(Op, super::crossovers::Laid, super::crossovers::MovedCrossovers), Issue> {
         if ops.is_empty() {
             return Err(Issue::NothingToConstruct);
@@ -239,18 +299,17 @@ impl TrackApi {
             ops.push(Op::Outer { stations: pass_st });
         }
         clear_st.retain(|&n| !self.w.net.crossovers_in_way(n).is_empty());
-        if clear_st.is_empty() {
+        let turned = self.turned_past(&ops);
+        if clear_st.is_empty() && turned.is_empty() {
             return Ok((Op::Batch(ops), Default::default(), Default::default()));
         }
         let users = std::cell::OnceCell::new();
-        users.get_or_init(|| self.crossover_users());
+        if !clear_st.is_empty() {
+            users.get_or_init(|| self.crossover_users());
+        }
         let pre_built = self.w.net.edge_built.clone();
         let mut laid = super::crossovers::Laid::default();
-        let inv = match self.w.sketch(Op::Batch(ops.clone()), false) {
-            Ok(inv) => inv,
-            Err(v) => return Err(v.into_iter().next().unwrap_or(Issue::NothingToConstruct)),
-        };
-        laid.sketched.push(inv);
+        self.sketch_act(&mut ops, turned, &mut laid)?;
         let b0 = self.w.net.total_and_built_cost().1;
         let mut lines = std::collections::BTreeMap::new();
         let mut moved = super::crossovers::MovedCrossovers::default();
@@ -344,34 +403,7 @@ impl TrackApi {
         let net = &self.w.net;
         let mut ops = vec![];
         let stops = self.stop_nodes(stations);
-        let mut edges: HashSet<u32> = edges.iter().copied().collect();
-        // Constructing an unbuilt station (whether alone, via a line, or in Construct all with a crossover row
-        // switched off) brings along the blueprint crossovers that running lines wait for at that station's end.
-        let unbuilt: Vec<u32> = stops.iter().copied().filter(|&n| net.node_ok(n) && !net.station_built(n)).collect();
-        if !unbuilt.is_empty() {
-            let mut touched: Vec<u32> = vec![];
-            for &n in &unbuilt {
-                if let Some((e, _)) = net.anchor_of(n) {
-                    touched.push(e);
-                } else {
-                    touched.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1));
-                }
-            }
-            if !touched.is_empty() {
-                touched.sort_unstable();
-                touched.dedup();
-                let mut waiting = net.lines_over(&touched);
-                waiting.sort_unstable();
-                waiting.dedup();
-                for l in waiting {
-                    for xo in self.waits_for_stations(l, Some(&unbuilt)) {
-                        if net.edge_ok(xo) && !net.edge_built[xo as usize] {
-                            edges.insert(xo);
-                        }
-                    }
-                }
-            }
-        }
+        let edges: HashSet<u32> = edges.iter().copied().collect();
         // T-4864: include active (non-`off`) connected `MovePlan` groups atomically: all active
         // groups for Construct all, or active groups touched by `edges`/`stations` otherwise.
         let (applying, remaining) = if net.move_plan.is_empty() {

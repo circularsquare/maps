@@ -722,7 +722,7 @@ fn t6485_one_track_of_each_double_ending_together() {
     assert_eq!(on_e1, vec![1], "expected inner (right) track of upper double e1");
 }
 
-fn t7329_scene_at(xo_a: f64, xo_b: f64, mid_x: f64) -> (TrackApi, u32, u32, u32) {
+pub(super) fn t7329_scene_at(xo_a: f64, xo_b: f64, mid_x: f64) -> (TrackApi, u32, u32, u32) {
     let mut s = scenes::straight(2, 2400.0, &[(200.0, "A"), (1800.0, "B")]);
     draw_xo(&mut s.a, xo_a, -2.0, xo_b, 2.0);
     draw_xo(&mut s.a, 1620.0, 2.0, 1700.0, -2.0);

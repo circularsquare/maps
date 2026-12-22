@@ -1,7 +1,7 @@
 //! Station placement, templates, previews, naming, binding, lengthening and removal exports.
 
 use super::*;
-use super::crossovers::{Laid, MovedCrossovers};
+use super::crossovers::{Laid, MovedCrossovers, Relay};
 use crate::track::net::{Meets, PlatformAt, PlatformsAt};
 use crate::track::world::{carry_lines, TrackRemap};
 use std::cell::OnceCell;
@@ -1488,7 +1488,7 @@ impl TrackApi {
         platform: u16,
         users: &OnceCell<HashMap<u32, Vec<u32>>>,
         laid: &mut Laid,
-        lines: &mut BTreeMap<u32, bool>,
+        lines: &mut BTreeMap<u32, Relay>,
         was_built: &dyn Fn(&Network, u32) -> bool,
     ) -> MovedCrossovers {
         let over = self.w.net.over_crossovers(node);
@@ -1507,6 +1507,8 @@ impl TrackApi {
                 let relay_built = self.w.net.edge_built[xo as usize];
                 let (value, lost) = if paid_built { self.w.net.crossover_built_parts(xo) } else { (0.0, vec![]) };
                 let mark = laid.ops.len();
+                // (read before the drop: a line that loses its crossover is not running after it)
+                let users: Vec<(u32, bool)> = users.get(&xo).into_iter().flatten().map(|&l| (l, self.w.net.line_constructed(l))).collect();
                 self.drop_turnback_ops(xo, &mut laid.sketched, &mut laid.ops);
                 if laid.ops.len() > mark {
                     if paid_built {
@@ -1514,8 +1516,8 @@ impl TrackApi {
                         moved.edges.push(xo);
                         moved.junctions.extend(lost);
                     }
-                    for &line in users.get(&xo).into_iter().flatten() {
-                        *lines.entry(line).or_insert(false) |= relay_built;
+                    for (line, running) in users {
+                        lines.entry(line).or_insert(Relay { built: false, running }).built |= relay_built;
                     }
                 }
             }

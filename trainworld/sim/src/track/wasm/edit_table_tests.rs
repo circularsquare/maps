@@ -86,7 +86,7 @@ fn draw_near(a: &mut TrackApi, draw: Draw, click: f64, lands: f64, by: f64) -> u
     match draw {
         Draw::To(..) => {}
         Draw::Crossover => assert!(net.is_crossover_single(first), "laid as a crossover"),
-        Draw::Merge => assert!(net.host_run(first).is_some_and(|r| r.tail), "laid as a merge"),
+        Draw::Merge => assert!(net.host_run(first).is_some_and(|r| r.tail) && !net.laid_crossover(first), "laid as a merge"),
     }
     let laid: Vec<_> = [first, last].iter().flat_map(|&e| [0, 1].map(|w| net.end_node(e, w) as usize)).map(|n| [net.node_x[n], net.node_y[n]]).collect();
     // (a single track drawn on from a double has its middle line up to half a double's width off x = 0)

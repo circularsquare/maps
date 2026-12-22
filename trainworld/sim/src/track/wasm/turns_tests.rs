@@ -864,6 +864,7 @@ fn t6889_turnback_laid_across_split_singles() {
     assert!(net.stub_crossover(xo, 0), "stub_crossover is true");
     assert!(!net.is_crossover_single(xo), "is_crossover_single is false");
     assert!(net.edge_recs[xo as usize].is_crossover(), "carries crossover mark");
+    assert!(net.laid_crossover(xo), "laid as a crossover");
     assert!(a.is_auto_turnback(xo), "registered as automatic turnback");
     assert_eq!(a.line_plan_info(l)[1], 1.0, "Construct counts only the auto crossovers");
 

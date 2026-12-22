@@ -339,9 +339,10 @@ impl TrackApi {
                     // T-5420: only a line a repair moved has its runs joined again, each on its own so one
                     // that cannot be leaves the others joined; every other line with a stored return stays as
                     // saved (rule 2; a two-way line saved without a return gets the load fill).
-                    let mut plan = super::crossovers::Laid { load_repair: true, ..Default::default() };
+                    let mut plan = super::crossovers::Laid::default();
                     for &l in &changed {
-                        self.write_cycle_runs(l, false, &mut plan, &mut None);
+                        let view = crate::track::net::View::of_built(self.w.was_built(l));
+                        self.write_cycle_runs(l, false, view, &mut plan, &mut None);
                     }
                     if !plan.ops.is_empty() {
                         self.w.settle_net();

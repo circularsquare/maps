@@ -6,13 +6,13 @@
 //! Which crossovers a line needs is one rule, its cheapest cycle (`turns.rs`, T-5415).
 
 use super::*;
-use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
+use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, View, DAY_UNKNOWN};
 use crate::track::pair_walk::placement::{split_pair, Walk};
 use crate::track::shunt::{FarTurn, WalkAction, WalkStep, XoStretch, WALK_LEGS};
 use crate::track::throat::{SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use manual_crossover::{invert_map, ChainSeg, ManualCrossoverReq, NodeEnd, XoEnd};
 pub(super) use turns::CycleInput;
-pub(super) use turns::{propose_cands, CycleSeed, Laid, LayErr, MidRun};
+pub(super) use turns::{propose_cands, CycleSeed, Laid, LayErr, MidRun, Relay};
 
 #[derive(Default)]
 pub(super) struct MovedCrossovers {
@@ -1050,7 +1050,7 @@ impl TrackApi {
         };
         let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id, crate::track::net::View::Planned).is_some();
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
-        let no_room = self.lay_line(id, false, MidRun::UntilClosed, refuse_room, false, &mut laid, seed).err();
+        let no_room = self.lay_line(id, false, MidRun::UntilClosed, refuse_room, false, View::Planned, &mut laid, seed).err();
         let still_empty = self.w.net.line_path(id).is_empty();
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
@@ -1262,8 +1262,8 @@ impl TrackApi {
         if on {
             for l in lines {
                 let built = self.line_turns(l).iter().filter(|n| stations.contains(&n.station)).all(|n| self.w.net.station_built(n.station));
-                self.ensure_terminal_scissors(l, built, &mut laid);
-                self.write_cycle_runs(l, false, &mut laid, &mut None);
+                self.ensure_terminal_scissors(l, built, View::Planned, &mut laid);
+                self.write_cycle_runs(l, false, View::Planned, &mut laid, &mut None);
             }
         } else {
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
@@ -1652,7 +1652,7 @@ impl TrackApi {
             let Ok(inv) = self.w.sketch(line_op.clone(), false) else { return abort(self, laid) };
             laid.sketched.push(inv);
             laid.ops.push(line_op);
-            let _ = self.lay_line(id, false, MidRun::UntilClosed, false, false, &mut laid, None);
+            let _ = self.lay_line(id, false, MidRun::UntilClosed, false, false, View::Planned, &mut laid, None);
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         } else {
             laid.ops.push(line_op);

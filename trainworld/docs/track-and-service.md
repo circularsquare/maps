@@ -1916,7 +1916,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   only blueprint beyond, so blueprint drawn on from an end never moves a running line's turn there,
   T-3541), by a stub move (at a stop or track end; walking past unbuilt stations and unbuilt crossovers on
   built track with those moves marked in `StubTurns::past`, free when unbuilt stations are ignored (`View::AsBuilt`, `View::Quickest`) and last choice under
-  `View::Planned` so running lines keep their turn until Construct, T-7319; under `View::AsBuilt` any unbuilt track or blueprint platform is last choice via `waits_on` / `waits_on_stop`, T-7334), at a lent turn point (built
+  `View::Planned` so running lines keep their turn until Construct, T-7319; under `View::AsBuilt` any unbuilt track or blueprint platform is last choice via `waits_on` / `waits_on_stop`, T-7334; `View::Waiting` counts unbuilt stations and crossovers as
+  there and other unbuilt track as last choice, so Construct brings only the crossovers a running line has no way round without), at a lent turn point (built
   stations or unbuilt stations on unbuilt track, not unbuilt stations on built track), or in a shunt right
   past a non-station switch (`shunt.rs`, also walking past unbuilt stations' cuts on built track when unbuilt
   stations are ignored, marked `past` under `View::Planned`). A shunt can follow built two-way track across several single-track pieces.

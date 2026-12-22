@@ -1710,7 +1710,7 @@ impl Network {
 
     /// Whether `entry` waits on unbuilt track under `view` (last choice in the cycle search).
     pub(in crate::track) fn waits_on(&self, view: View, entry: PathEntry) -> bool {
-        view.built_only && !self.entry_built(entry)
+        view.built_only && !self.entry_built(entry) && !(view.planned_crossovers && self.laid_crossover(path_edge(entry)))
     }
 
     /// Whether stopping at the end of `entry` waits on an unbuilt station or blueprint platform under `view`.

@@ -1041,6 +1041,12 @@ impl Network {
         self.host_run(e).filter(|r| !r.tail)
     }
 
+    /// Whether `e` was laid as a crossover: `crossover`, or by its mark where `host_run` finds no host beside it (one
+    /// laid between two single tracks past a split).
+    pub(crate) fn laid_crossover(&self, e: u32) -> bool {
+        self.host_run(e).map_or_else(|| self.edge_ok(e) && self.edge_recs[e as usize].is_crossover(), |r| !r.tail)
+    }
+
     /// Unsplit 2+ track host running beside an orphaned crossover single `e` whose linked piece at one or both ends was
     /// deleted (both ends still `Join::Link`, same side at `edge_a[e]`, same far node, length and midpoint match).
     pub(crate) fn orphan_host(&self, e: u32) -> Option<u32> {
