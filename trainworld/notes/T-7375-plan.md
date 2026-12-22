@@ -1,6 +1,7 @@
 # T-7375 plan: Redraw 5, the places that still look wrong
 
 **The orchestrator's calls, 12-22 12:25:** the bundle rule is built. Accepted: New York at zoom 13 has bundles overlapping without room over 4.7 km instead of 4.6 (64 stretches against 63, and 35 with room against 36); both kinds together stay at 99, and short crosses don't rise at any zoom. The real Warsaw save is the test for zoom 15; the small setup stays as the quick one.
+**After the review:** the new pass skips places with under two members and looks only at tracks inside (finding 1); the print helper `holes()` no longer restarts a stretch (finding 4). Finding 2 stays as it is.
 
 **Fixes from its check, 12-22 (notes/T-7375-check.md); these win over the text below.**
 - Starts now, beside T-7374 (its bundle code is untouched there); the only shared file is places_tests.rs, so whichever lands second rebases it.
