@@ -8,14 +8,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-22-1",
-    "title": "a crossover clicked under 5 m from a",
-    "text": "Ask Anita: a crossover clicked under 5 m from a built junction now moves along to 5 m instead of being refused; is that OK? (The plan check said this part waits for her yes. It is built.) (from r-e2b0418a T-7411, report)",
-    "since": "2026-12-22",
-    "by": "t7411",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-22-2",
     "title": "When a new platform is built, should Auto stops there choose their platform again?",
     "text": "Trains stay on the old track after a player doubles a single one (Discord, several players; T-7432).\n\nWhat happens now: a line runs both ways on one track. The player adds a second track beside it, adds platforms on it at the stations, and constructs it all. The trains keep using only the old track, until the player removes a stop and adds it again.\n\nWhat it would do: when the new platform is constructed, stops the player never set pick their platform again, so one direction moves to the new track where trains can reach it. Platforms the player picked stay. Track directions stay. Lines that only pass through stay.\n\nOld wording (R33): A touched line is routed again; a new station or platform lays the crossovers lines then need, but a built line keeps its route until they are constructed.\n\nNew wording (R33): A touched line is routed again, and Auto stops at a new platform choose again; a new station or platform lays needed crossovers, which a built line uses once constructed.\n\nPrice: a player who adds a platform for another reason may see a line move to it. Recommended: yes.",

@@ -33,6 +33,8 @@ Not in: T-7408 (Android spikes, unproven), T-7409, anything that changes a save'
 - **Added 12-22 05:45: the game starts again in LibreWolf, Mullvad and Firefox with fingerprinting protection.** Since 0.5.0.5 one line shader needed 9 vectors where they allow 8, and the game stopped before the start menu. T-7382's one line from master. Not tried in such a browser. The pictures, the long session and the money runs are from the build before it; the change only sets a depth value nothing reads outside the reach view.
 - **Left:** her OK on the five English lines, her publish yes, the server deploy yes; then deploy, website push, verify, merge back, open-source sync (docs/orchestrator/publish.md).
 
+**Text approved, 12-22 about 08:00:** the start-menu line and the four change lines as listed, her words "5.0.6 text fine". Still hers: the publish yes and the server deploy yes, once she is home.
+
 ## Before it is offered to her
 
 1. The fixes land on master with their reviews.
