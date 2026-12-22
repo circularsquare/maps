@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7133 [P3] {L:map-look} A tiny segment's round cap can draw a sideways spike (2026-12-21): Fixed by T-7254: a line's sideways shift is no longer carried on past the end of a very short segment. Found by T-7408's diagnosis and its plan, by reading.
 - T-6977 [P3] {L:track-rework} Very low speed limits can lose a turnback crossover (2026-12-21): No player can reach it: a track's speed limit can't be set under 40 km/h, and the loss starts under about 27. Found while folding the crossover rules (T-7396), confirmed by its review.
 - T-7403 [P1] {L:passing-tracks} Locals move onto passing tracks built after them (2026-12-21): A stopping line with no platform picked moves to the passing platform when it is alone there or a faster line shares its way; old saves are updated once on load. On the reporter's save the delay behind an express falls from 76 to 4 minutes. Full suite 1271 passed. Close check (Neon): done.
 - T-7359 [P3] {L:track-rework} A planned line isn't given a slower route by mistake (2026-12-21): A planned line's route counts as relying on unbuilt track only where the trip really does; one walker says which steps do, for the ranking, the waits-for text and the impact list. Full suite 1271 passed. Close check (Neon): done.
