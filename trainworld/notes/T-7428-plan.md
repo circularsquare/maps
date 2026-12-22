@@ -1,5 +1,7 @@
 # T-7428 plan: one order for a bundle's lines at zooms 13, 14 and 15
 
+**Call made mid-build, 12-22 06:50 (orchestrator, to t7428), after its stop on the side changes (512/405/575 to 520/1,044/1,235 at zooms 15/14/13):** the approach stays for now; it is judged on pictures. First count the changes where a line enters or leaves a zoom 15 bundle at zoom 15 too, so the three zooms are compared alike. Where two lines are each in a zoom 15 bundle, a hand-over from one bundle to the next may read either bundle's order (one rule, no distance limit, about 40 lines at most). A line whose track isn't read at a place keeps its previous side: confirmed. Then pictures, master against the tree, at Woodside and the worst places.
+
 **Fix from its check (notes/T-7428-check.md):** the timing worker copies `time.mjs` to `artifacts/trainworld/scratch/t7428/` and builds with `--label t7428` first.
 
 Written 12-22 from tree t7421's uncommitted files. Start once T-7421 is on master, and re-read the names below then. Rust paths in the text are under `trainworld/sim/src/track/`.
