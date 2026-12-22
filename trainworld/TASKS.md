@@ -507,7 +507,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7370 [P1] {L:track-drawing} {after:T-7379} {goal:L3} Redraw 1b, the order in each bundle, in Rust
+- T-7370 [P1] {L:track-drawing} {goal:L3} Redraw 1b, the order in each bundle, in Rust
   - Context: Landing 1b: the order in each bundle, both looks and the zoom each bundle opens at: her bundling rule, yes 12-21 (goal L3, notes/line-bundles-2026-12-21.md). First timing stop. Places and widths: T-7398; edits: T-7399. Opus, about 110 min.
   - Goal: Every bundle has one steady order and one zoom where it opens, and the layout so far takes no longer than today's drawing
   - Other: Plan: notes/T-7370-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -531,10 +531,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
   - Other: Plan: notes/T-7376-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7379 [P1] {L:track-drawing} {goal:L3} Redraw 1a second half, bundles in Rust (taking, 2026-12-21, agent t7379)
-  - Context: Landing 1a, second half, in notes/T-7368-plan.md: which neighbours make one bundle, trams and planned track included, then the real timing stop. The stop may trip on New York; the plan lists three things to try first. Neon, about 90 min.
-  - Goal: Rust finds the bundles on New York and Asia in at most half the time the drawing players have takes now
-  - Other: Plan: notes/T-7368-plan.md, part B
 - T-7398 [P1] {L:track-drawing} {after:T-7370} {goal:L3} Redraw 1c, easing, joints, widths and the place table
   - Context: Split from T-7370 (its plan, 12-21, says it doesn't fit one run): easing, joints, widths, the seven keys, added points, the table, pictures and the full timing stop. Opus, about 120 min. Needs its own plan.
   - Goal: The whole layout takes no longer than the drawing players have now
