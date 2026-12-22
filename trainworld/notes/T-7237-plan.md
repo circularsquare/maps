@@ -1,5 +1,7 @@
 # T-7237 plan: train work after an edit reads only the lines it reached (landing 12c)
 
+**Landing 3b (T-7462) after its review (orchestrator, 12-22 14:00):** approved: the first weekend settle after a load walks only the list when a saved weekend rate exists; `reshare_full` asks for the limits of the lines in question only; files outside the plan's list are capacity/places.rs, net.rs and capacity/limits.rs's reader.
+
 **Call made mid-build, 12-22 (orchestrator, to t7313), landing 2:** `resources_of_lines` sorts and dedups the asked lines' own resources; the bits go, since each call then costs with the save's size. `shared_caps_of` asks for paired limits only when some line is paired. `follow_targets` and `line_occ` had the same fault and are part of this landing.
 
 **Call made mid-build, 12-20 23:28 (orchestrator, to t7318):** Review: PASS, C:\Users\anita\projects\maps\artifacts\trainworld\review\t7318-opus-review.md. Two small things first. (1) The blank LineRates for a line created in the run (history.rs about 929-933) can't be reached today: keep it only if notes/T-7237-plan.md needs it, with a one-line comment naming that task; otherwise delete it. (2) In part 1 of your test, after the two undos compare save() and cash() with the twin as well as the train count, and drop part 3 if it passes without your fix. No changelog item: the review found nothing a player can see. Then run the closing steps and report. If agent_cargo.py stops saying it cannot create cores.json.lock from inside the sandbox, two jobs met at the lock: run the same command again.
