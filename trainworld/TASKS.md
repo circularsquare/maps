@@ -665,7 +665,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7168 [P3] {L:track-rework} Doubling a single main line beside a double platform
   - Context: Report 1797591059-b06e3a0e (12-18, Chinese, picture): the platform is double and the main line single; after the main line is doubled, a bottleneck is left where they meet. Reach: few. Picture not looked at yet.
   - Goal: Doubling a main line beside a double platform joins both tracks through, with no single gap.
-- T-7222 [P2] {L:track-rework} {goal:T4} Draw refusals that goal T4 doesn't list (taking, 2026-12-21, agent t7222)
+- T-7222 [P2] {L:track-rework} {goal:T4} Draw refusals that goal T4 doesn't list
   - Context: T-6492's close check (12-20): drawing track can still be refused where goal T4 doesn't list it: no room for a branch (BranchNoRoom), a stroke too short (StrokeTooShort). Her 12-20 answers (a-2026-12-20-20, -21): the 30 km water limit and a branch beside a platform stay. Branching off a ramp joined T4's list 12-21. Plan checked.
   - Goal: A track you draw is refused only in the cases goal T4 lists
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
@@ -709,7 +709,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-7401 by its plan (12-21): a two-stop line on a single off a double already runs by going the wrong way on one track. T-7401 gives the crossover only to lines with no route. This offers it to running lines too when it saves over 20 s, as D1 says. About 40 min, Opus.
   - Goal: A running line through such a junction gets the crossover when that saves over 20 seconds
   - Other: Plan: last section of notes/T-7401-plan.md
-- T-7409 [P2] {L:track-rework} Followed trains turn back at a loop's first station
+- T-7409 [P2] {L:track-rework} Followed trains turn back at a loop's first station (taking, 2026-12-21, agent t7409)
   - Context: 0.5 beta report 12-21, a Yamanote loop: trains of both directions turn back at the first station; run one way, they vanish there. Likely only a train you follow or select: at a lap's end the game looks for its next trip in the other direction. Live has it too.
   - Goal: Trains on a loop line run on past the first station, both ways
   - Other: notes/T-7409-diagnosis.md; report 1797865086-60989dff
@@ -725,6 +725,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7409's plan, by reading: riders stay on a loop train through its first station, but the train is drawn emptying and filling again there. Rider counts and money are right.
   - Goal: A train on a loop keeps its riders on screen through the first station
   - Other: notes/T-7409-plan.md, Not asked for
+- T-7418 [P3] {L:track-rework} {after:T-7222} {goal:T4} Branch from a station whose platform splits over a fork
+  - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
+  - Goal: The branch starts past the platform, on the arm it is drawn towards
+  - Other: notes/T-7222.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -807,7 +811,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7396 [P3] {L:code-health} Tight and normal crossover fits share one function each (taking, 2026-12-21, agent t7396)
+- T-7396 [P3] {L:code-health} Tight and normal crossover fits share one function each
   - Context: Code health finding 6 (track, 12-13): a yes/no flag for the tight fit runs through nine crossover functions, with the clearances set in two near copies. One named choice replaces it, about 50 lines fewer. Neon, about 40 min.
   - Goal: A crossover clearance is changed in one place
   - Other: notes/code-health-2026-12-13-track.md finding 6
