@@ -177,6 +177,8 @@ same as its whole-path twin. **Done when** `agent_cargo.py test --full` passes w
 **Done when** those and the full suite pass with no figure changed.
 
 ## Landing 3 (T-7314): the weekday settle loops over its scope. 80 min, Neon, Opus review
+
+**Call made 12-22 (orchestrator, on Neon's review at "Code written"):** one rule for weekend pacing: a new weekend service starts from the saved weekend pace where there is one, else from the weekday's, for every line, in scope or not. It replaces the special case for lines outside the scope. docs/track-and-service.md states that one rule.
 **Calls before it starts, 12-22 (orchestrator, on landing 2's questions):** (1) A weekend service made in this run gets its trains from counts for every line, once, when it is made (`trains_from_counts`); after that the scope rules. `settle_counts` keeps stepping the edit's scope there, as today: the sentence in 3b saying "every line, as today" was wrong about it. (2) Scoping `pace_merges` inside the weekend pass before 3b is fine. (3) Figures on New York may move by up to 0.1% in total and 1% for any one line without asking; more, or a line that loses its trains: stop and report. (4) `update_scoped`'s loop over lines and `holds_with`'s row per line join landing 4's list.
 
 **Invariant: during an edit the settle reads and writes only lines in `settle_scope`; a load's scope is every line.** The scope becomes a sorted list with its flags, set once, and is what every settle loop walks.
