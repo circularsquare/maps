@@ -784,9 +784,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7458 [P2] {L:code-health} Thin wrappers around commits and spreads go
-  - Context: Findings 1 and 7 of the 12-13 track review, what is left of them: wrappers in world/reroute.rs, world/history.rs and net/spread.rs, about 35-55 lines. Re-read 12-22: notes/T-6455-findings-1222.md.
-  - Goal: One name per action there, with fewer lines and nothing changed for a player
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7458 [P2] {L:code-health} Thin wrappers around commits and spreads go (2026-12-22): Five wrappers deleted, 27 lines fewer; full suite 1,324 passed, Opus review passed. notes/T-7458.md. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7454 [P2] {L:code-health} Delete Double up from the sim (2026-12-22): Double up's old code is deleted, 247 lines fewer; full suite 1,324 passed. notes/T-7454.md. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7456 [P2] {L:world-tooling} The corridor file is remade while a server holds it (2026-12-22): On EPERM, EBUSY or EACCES the rename falls back to writing over the file; the loader refuses a half-written one by its length, checksum and samples. Tested on copies held open by Python and Node. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7452 [P2] {L:track-drawing} {goal:L3} Side by side lines both show close up (2026-12-22): Not a fault to fix: lines pass over each other for about 0.2 of a zoom while a bundle opens onto its tracks. Counted at 16.2 to 16.8: Douglaston and Radburn both clear. notes/T-7453-plan.md section 5.
