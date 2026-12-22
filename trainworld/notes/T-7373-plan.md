@@ -138,7 +138,8 @@ Join gaps reported with the real table are findings to list, not to fix here. No
 - `trainworld/checks/track-rules.mjs` (`UNKEYED`)
 - `trainworld/docs/code-map.md`, `trainworld/docs/architecture.md` ("Workers": one sentence)
 
-**Overlap:** launch after T-7421 lands (it is changing `linePlace.ts`). T-7372 also edits `networkLines.ts`, in `makeSamples` and `alikeSamples`, so whichever lands second rebases.
+## Overlap
+T-7421 has landed (d5bbf37a9). T-7372 also edits networkLines.ts, in `makeSamples` and `alikeSamples`, so whichever lands second rebases.
 
 ## Landing B, outline (needs its own short plan)
 - **Line size setting (0.5 to 2):** no second layout and no message. Moves are stored in line widths, so size 2 reads the same table at the zoom where the ground is as many widths wide. One helper, `placeZoom`, for the shader, `drawnJoins` and T-7372's readers. This replaces T-7370-plan.md:136, which lays out again.
