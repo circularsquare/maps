@@ -146,7 +146,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7229 [P2] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes (taking, 2026-12-22, agent t7229)
+- T-7229 [P2] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes
   - Context: Automatic turnback crossovers cut the host with blueprint nodes; middle-piece readers read the stretch, and finalizing makes the nodes real. About 70 minutes, Opus.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
   - Other: Plan: notes/T-7229-plan.md, landing 2; landing 1 was T-7422
@@ -257,6 +257,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
+- T-7442 [P2] {L:solve-speed} Bus stops stop multiplying the calculating time
+  - Context: Her 12-22: any progress on bus heavy saves? None yet. All 231 Belgrade bus lines take the calculation from 6 to about 890 s, 94% of it route searches, since stops grow 5.5 times and searches with their square. T-7391 and T-7392 were counted and dropped. Needs a plan with counts first.
+  - Goal: Belgrade with every bus line calculates at least twice as fast, with rail riders within 1%
+  - Other: notes/T-7355.md. T-3993 (homes grouped by line stretch) is the mode choice half
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
@@ -529,7 +533,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: One order is chosen at zoom 15 and copied further out (T-7428). At Jamaica it puts a crossing 450 m from where the tracks cross, and Mott Haven weaves. New York: count such places first, and try choosing the order at the widest zoom instead.
   - Goal: On New York, a line changes sides in a bundle only where its track does, or where lines join or leave
   - Other: Before T-7302. Pictures: artifacts/trainworld/review/t7428-jamaica-13.4.png, t7428-mott-haven-13.4.png. notes/T-7428.md. Needs a plan.
-- T-7439 [P1] {L:track-drawing} Train cars scatter off their line at a sharp jog
+- T-7439 [P1] {L:track-drawing} Train cars scatter off their line at a sharp jog (taking, 2026-12-22, agent t7439)
   - Context: On her New York save, cars between Woodside and Jamaica float off the line, up to thousands of pixels, in today's drawing too. Where the drawn line jogs by 48 to 91 degrees, the walk that ties a train to its line gets stuck. 11 train rows, 1,762 of 180,268 samples.
   - Goal: Every train's cars stay together on its line
   - Other: notes/T-7372.md 'Left'; pictures artifacts/trainworld/review/t7372-woodside-loose-cars-today.png. sampleOnStroke, strokeRange. Also ask what makes the jog itself.
@@ -697,7 +701,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
   - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
-- T-7435 [P1] {L:track-rework} A return trip isn't refused for a stop it skips (taking, 2026-12-22, agent t7435)
+- T-7435 [P1] {L:track-rework} A return trip isn't refused for a stop it skips
   - Context: Where a stop is served one way only and the return trip reverses on the track beyond it, the last check compares that trip with both directions' stops, refuses the route, and the line runs nowhere. On master since T-5543 and T-5675.
   - Goal: Each direction's reversals are checked against that direction's own stops, everywhere
   - Other: Diagnosis: notes/T-7435.md
@@ -709,6 +713,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The router sizes a train reversing past a switch by the outward trip's stops; the last check, service and drawing use the whole line's. When the shortest platform is at a stop only the return makes, a good route can be refused. By reading, in review of T-7435.
   - Goal: Router, check, service and drawing read one stored length per line
   - Other: Five call sites of shunt_m: artifacts/trainworld/review/t7435-T-7435-code-written-20261222071355717492-neon.md answer 4. Failing test first.
+- T-7443 [P2] {L:track-rework} Trains can reverse past a switch on a dead-end track
+  - Context: A train may not turn back partway along a stretch that ends at a dead end, so it runs to the end first: 2.4 km and 100 s a round trip in one test. R27 has no such exception; it came in with T-5543 as an implementation choice. Found building T-7229.
+  - Goal: A train turns back a train length past a switch on any built track, and a short stub still turns at its end
+  - Other: notes/T-7229-diagnosis2.md 1 and 2. shunt_back, far_turn_run, shunt_short in shunt.rs. Can move routes on held saves: list them. After T-7438 or before, not beside
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -922,10 +930,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-7178 [P3] {L:borders} No-cut docs for the countries solved since December
   - Context: Country docs and data register rows still say the old reach. Solved so far: Ukraine, Turkey, Thailand, Myanmar, Cambodia, India, Pakistan, Haiti, Brazil, Indonesia, Egypt, Vietnam, Venezuela, Saudi Arabia, Canada (zones redrawn too); 18 more run from 12-21. Reaches and farm shares: notes/no-cut-plan.md, pipeline/borders.json. New sources: artifacts/trainworld/scratch/reach-next/findings.md.
   - Goal: Each country's doc and register row say its reach, the share where used, and the source.
-- T-7440 [P2] {L:borders} Only farm workers stay home by where rural people live (taking, 2026-12-22, agent t7440)
-  - Context: Half of farm, family and self-employed workers skip the commute, all placed by rural people. Where few are rural they pile up: 79% of Cajamarca's workers, 1% of Lima's. Her 12-22: "lets do this going forward in general". About 20 min.
-  - Goal: Farm workers go by rural people, the rest evenly, from each country's next solve. Cajamarca near 51%, Lima near 13%.
-  - Other: notes/T-7440.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
