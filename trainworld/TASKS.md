@@ -529,7 +529,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7374-plan.md, landing B
-- T-7437 [P2] {L:track-drawing} {goal:L3} Bundled lines cross where their tracks cross
+- T-7437 [P2] {L:track-drawing} {goal:L3} Bundled lines cross where their tracks cross (taking, 2026-12-22, agent t7437)
   - Context: One order is chosen at zoom 15 and copied further out (T-7428). At Jamaica it puts a crossing 450 m from where the tracks cross, and Mott Haven weaves. New York: count such places first, and try choosing the order at the widest zoom instead.
   - Goal: On New York, a line changes sides in a bundle only where its track does, or where lines join or leave
   - Other: Before T-7302. Pictures: artifacts/trainworld/review/t7428-jamaica-13.4.png, t7428-mott-haven-13.4.png. notes/T-7428.md. Needs a plan.
@@ -589,6 +589,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On the first load of a save from v0.5.0.2 or earlier, line repairs lay turning crossovers against track joins that the next step removes. Day 324 L33 loses 768 s: the one line shown, of 1,848 in 40 saves. Every 0.4 save goes through this once with 0.5.1. Likely fix: convert the joins before the first repair, after checking which old cycles need their original joins to close.
   - Goal: L33 loads within 1% of its old running time with no diagonal joins, before 0.5.1 brings 0.4 players over
   - Other: Plan: notes/T-7426-plan.md. Cause: notes/T-7404.md
+- T-7441 [P2] {L:track-simplify} {after:T-7435} One rule for standing again at a line's own platform
+  - Context: The timetable alone decides when a train that turned past its platform stands at the opposite one. The router and the crossover quote don't know about it, so T-7436 needs that rule moved to one place first. No player change. About 40 min, Opus.
+  - Goal: One function says where a train stands again, and the timetable uses it
+  - Other: Plan: notes/T-7436-plan.md, landing 1. If any held-save line's timetable changes, stop
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -701,10 +705,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where a stop is served one way only and the return trip reverses on the track beyond it, the last check compares that trip with both directions' stops, refuses the route, and the line runs nowhere. On master since T-5543 and T-5675.
   - Goal: Each direction's reversals are checked against that direction's own stops, everywhere
   - Other: Diagnosis: notes/T-7435.md
-- T-7436 [P2] {L:track-rework} Turning past a platform is priced with its extra stop
+- T-7436 [P2] {L:track-rework} {after:T-7441 and T-7426} Turning past a platform is priced with its extra stop
   - Context: Traced on united Korea for T-7404: a train that turns past the platform runs out and back, brakes, and stands at the opposite platform. The router prices only the metres at line speed, about 80 s too little, so a crossover before the platform looks not worth its 20 s.
   - Goal: Such a line gets the crossover before the platform when it is quicker by the clock, about 90 s a round trip
-  - Other: notes/T-7404.md. A new term in every route's price: needs a plan and a check on newly drawn lines first.
+  - Other: Plan: notes/T-7436-plan.md, landing 2. Cause: notes/T-7404.md
 - T-7438 [P2] {L:track-rework} {after:T-7435} One length for trains reversing past a switch
   - Context: The router sizes a train reversing past a switch by the outward trip's stops; the last check, service and drawing use the whole line's. When the shortest platform is at a stop only the return makes, a good route can be refused. By reading, in review of T-7435.
   - Goal: Router, check, service and drawing read one stored length per line
