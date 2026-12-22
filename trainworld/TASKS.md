@@ -505,11 +505,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing A of its plan: trains, which trains are drawn, and the camera following one. About 75 min.
   - Goal: A train is on its line as drawn, and clicking or following it finds it there
   - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7373 [P1] {L:track-drawing} {goal:L3} Redraw 3, the game draws from the new places (taking, 2026-12-22, agent t7373)
-  - Context: Landing 3, reshaped 12-22: a worker of its own does the whole layout on load and after an edit, and frees its memory when idle; changed lines draw on their track until then. Behind the switch.
-  - Goal: With the switch on, New York and Warsaw draw the new way in the real game
-  - Other: Plan: notes/T-7373-plan.md. Shape: notes/T-7399-options.md, pick 4. Whole design: notes/T-7302-build-plan.md.
-- T-7374 [P1] {L:track-drawing} {after:T-7373 and T-7428} {goal:L3} Redraw 4, one layout holds Traffic's places too
+- T-7374 [P1] {L:track-drawing} {after:T-7428} {goal:L3} Redraw 4, one layout holds Traffic's places too
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -529,7 +525,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7372's plan: line clicks and hover, one-way arrows, which lines are drawn at the screen's edge, and lines shown ahead of an edit read the stored line places. Behind the switch that is off.
   - Goal: A click and an arrow at one spot are on the line as drawn, and no line vanishes at the screen's edge
   - Other: Plan: notes/T-7372-plan.md, landing B.
-- T-7427 [P1] {L:track-drawing} {after:T-7373 and T-7372 and T-7428} {goal:L3} Redraw 3b, line sizes and pictures of the five places
+- T-7427 [P1] {L:track-drawing} {after:T-7372 and T-7428} {goal:L3} Redraw 3b, line sizes and pictures of the five places
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
   - Other: Outline: notes/T-7373-plan.md, landing B; needs a short plan.
