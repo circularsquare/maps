@@ -39,7 +39,8 @@ use std::collections::HashMap;
 
 #[path = "propose.rs"]
 mod propose;
-pub use propose::{Candidate, Candidates, Proposal};
+pub use propose::{Candidate, Candidates, Place, Proposal};
+use propose::MidPieces;
 
 /// Whether line `d` runs once (a closed loop that is one-way, with no run 1).
 pub fn line_runs_once(d: &LineData) -> bool {
@@ -446,6 +447,8 @@ impl RouteCost {
         (self.past, self.secs) < (other.past, other.secs)
     }
 
+    // (inline, as `add`: the stop-order search calls both in its innermost loop, and the compiler stopped folding them in)
+    #[inline]
     pub fn min(self, other: Self) -> Self {
         if other.lt(self) { other } else { self }
     }
@@ -466,6 +469,7 @@ impl RouteCost {
 
 impl std::ops::Add for RouteCost {
     type Output = Self;
+    #[inline]
     fn add(self, rhs: Self) -> Self {
         Self { past: self.past || rhs.past, secs: self.secs + rhs.secs }
     }
@@ -607,6 +611,7 @@ use super::steps::Exit;
 struct Successors {
     steps: StepCache,
     candidates: [Part<(PathEntry, f64, Candidate, Option<f64>)>; 2],
+    joins: Part<(PathEntry, f64, Candidate)>,
 }
 
 type StopNodes = [u32; 2];
@@ -780,6 +785,8 @@ struct Pass<'a> {
     xo_room: RefCell<HashMap<(u32, u64, u64, usize, usize), f64>>,
     /// Each `(station, piece, dir, slot_in, slot_out)`'s turnback room bound (`turn_room`), asked once.
     turn_room: RefCell<HashMap<(u32, u32, u32, usize, usize), xo_room::TurnRoom>>,
+    /// Each `(node, piece end there, slots)`'s room for a crossover ending at the node, m (`join_room`), asked once.
+    join_room: RefCell<HashMap<(u32, u32, [usize; 2]), f64>>,
     successors: RefCell<HashMap<PathEntry, Successors>>,
     /// Each pass gets the full budget. A capped pass marks the whole search.
     cap: usize,
@@ -851,6 +858,7 @@ impl<'a> Pass<'a> {
             room: RefCell::default(),
             xo_room: RefCell::default(),
             turn_room: RefCell::default(),
+            join_room: RefCell::default(),
             successors: RefCell::default(),
             cap,
             settled: 0,
@@ -915,13 +923,13 @@ impl<'a> Pass<'a> {
             // The far turn reverses beyond the crossover, clear of the platform.
             out.extend(self.cands(parts, st, true, off).filter_map(|(q, s, mut cand, time)| {
                 let time = time?;
-                if cand.far.is_none() && !self.turn_fits(st, cand, false) {
+                if !cand.past_stop() && !self.turn_fits(st, cand, false) {
                     if !self.any_room {
                         return None;
                     }
                     cand.short = true;
                 }
-                let rev_s = if cand.far.is_some() { self.c.turn_s.of(if free { Turn::RunEnd } else { Turn::Bare }) } else { tc };
+                let rev_s = if cand.past_stop() { self.c.turn_s.of(if free { Turn::RunEnd } else { Turn::Bare }) } else { tc };
                 Some(((q, time), rev_s + s, Some(cand), true, false, self.net.waits_on(self.c.view, q)))
             }));
         }
@@ -1064,6 +1072,10 @@ impl<'a> Pass<'a> {
                 // (not off a stub turn's wrong-way leg: a crossover there is a turnback laid away from any stop)
                 if off.mid.allows(path_edge(st.p)) && net.track_of(st.p).is_some() {
                     steps.extend(self.cands(parts, st.p, false, off).map(|(q, s, c, _)| (q, s, Some(c), ku, false, false, net.waits_on(self.c.view, q))));
+                    // (one ending at the node ahead leads on through it; never a stop's node, `join_room`)
+                    if matches!(off.mid, MidPieces::Anywhere) {
+                        steps.extend(self.join_cands(parts, st.p, off).map(|(q, s, c)| (q, s, Some(c), ku, false, false, net.waits_on(self.c.view, q))));
+                    }
                 }
                 // (an entry crossing behind a stop's platform to turn into it reverses there)
                 if !at_stop && !self.circle && may_turn {

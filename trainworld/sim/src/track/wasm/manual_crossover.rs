@@ -36,14 +36,41 @@ pub(in crate::track::wasm) struct ManualCrossoverReq {
     pub ends: [XoEnd; 2],
 }
 
-/// Result of planning a manual crossover (`TrackApi::plan_manual_crossover`).
-pub(in crate::track::wasm) struct PlannedManualCrossover {
-    pub ops: Vec<Op>,
-    pub verts: Vec<Pi>,
-    pub nodes: Vec<u32>,
-    pub edges: Vec<u32>,
-    pub single: u32,
-    pub ends: [(u32, [f64; 2]); 2],
+/// What a crossover on a bundle needs to end at an existing node: the piece past the node that the bundle carries on
+/// as (the bundle's own at a blueprint node), its end there, and which slot of each piece carries on as which.
+#[derive(Clone)]
+pub(in crate::track::wasm) struct NodeEnd {
+    node: u32,
+    pub outer_e: u32,
+    outer_w: u32,
+    to_outer: Vec<usize>,
+    pub to_host: Vec<usize>,
+}
+
+impl NodeEnd {
+    /// For a crossover on piece `e` ending at `node`, `w` the end of `e` there. None where the bundle doesn't carry on.
+    pub fn of(net: &Network, node: u32, e: u32, w: u32) -> Option<Self> {
+        if net.host_at(node, e).is_some() {
+            let id: Vec<usize> = (0..net.edge_recs[e as usize].n() as usize).collect();
+            return Some(Self { node, outer_e: e, outer_w: 1 - w, to_outer: id.clone(), to_host: id });
+        }
+        let (outer_e, outer_w, to_outer) = net.corridor_step(e, w)?;
+        let to_host = invert_map(&to_outer);
+        Some(Self { node, outer_e, outer_w, to_outer, to_host })
+    }
+
+    /// The crossover's end on slot `slot` of its own piece.
+    pub fn end(&self, slot: usize) -> XoEnd {
+        XoEnd::Node { node: self.node, outer_edge: self.outer_e, outer_w: self.outer_w, outer_slot: self.to_outer[slot], slot_map: self.to_host.clone() }
+    }
+}
+
+pub(in crate::track::wasm) fn invert_map(m: &[usize]) -> Vec<usize> {
+    let mut inv = vec![0usize; m.len()];
+    for (i, &j) in m.iter().enumerate() {
+        inv[j] = i;
+    }
+    inv
 }
 
 /// Wire one endpoint node of a crossover: at a blueprint node, read the host track's end id from
@@ -114,7 +141,7 @@ impl TrackApi {
     /// T-5121 Stage 3: plan a manually drawn crossover (adjacent, non-adjacent, multi-piece, existing-node, or scissors)
     /// along `req.segs`. Tightness is bounded only by the track kind's minimum curve radius (`min_radius`), reusing
     /// `NoRoomForCrossover`, and the single is centred at its two linked tracks' midpoint (`TrackRec::off`).
-    pub(in crate::track::wasm) fn plan_manual_crossover(&mut self, req: &ManualCrossoverReq) -> Result<PlannedManualCrossover, Issue> {
+    pub(in crate::track::wasm) fn plan_manual_crossover(&mut self, req: &ManualCrossoverReq, built: bool) -> Result<PlannedCrossover, Issue> {
         let net = &self.w.net;
         if req.segs.is_empty() {
             return Err(Issue::SplitPoint { edge: u32::MAX });
@@ -633,7 +660,7 @@ impl TrackApi {
         wire_crossover_end(&self.w.net, &bp_hosts, &mut emap, &mut conns_a, &mut next_id, end0.node, end0.bp, end0.outer.0, end0.outer.1, end0.host.0, end0.host.1, &end0.slot_map, end0.outer.2, single_id);
         wire_crossover_end(&self.w.net, &bp_hosts, &mut emap, &mut conns_b, &mut next_id, end1.node, end1.bp, end1.outer.0, end1.outer.1, end1.host.0, end1.host.1, &end1.slot_map, end1.outer.2, single_id + 1);
         let pis = single_verts[1..single_verts.len() - 1].to_vec();
-        let data = crossover_single_data(end0.node, end1.node, pis, single_id, off_a, off_b, 0, false, single_kind, ramp);
+        let data = crossover_single_data(end0.node, end1.node, pis, single_id, off_a, off_b, 0, built, single_kind, ramp);
         let verts = self.crossover_s_along(&single_fit.pieces, single_fit.len, [end0.nd.level, end1.nd.level], [off_a, off_b]);
 
         let mut ops = super::draw::order_cut_ops(&self.w.net, pre_ops, &plans);
@@ -646,13 +673,16 @@ impl TrackApi {
         ops.push(Op::Conns { node: end0.node, conns: conns_a });
         ops.push(Op::Conns { node: end1.node, conns: conns_b });
 
-        Ok(PlannedManualCrossover {
+        Ok(PlannedCrossover {
             ops,
             verts,
             nodes,
             edges,
             single,
+            single_end0: single_id,
             ends: [(end0.node, [end0.nd.x, end0.nd.y]), (end1.node, [end1.nd.x, end1.nd.y])],
+            halves: vec![],
+            halves_data: vec![],
         })
     }
 }

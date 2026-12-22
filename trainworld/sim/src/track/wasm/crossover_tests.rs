@@ -839,46 +839,66 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert!(!missing(&a));
 }
 
+/// A double from (0, 0) to (4000, 0) through `corner` (as `add_route` takes corners), constructed where `built`.
+fn double_road(built: bool, corner: &[f64]) -> TrackApi {
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), corner, 2, false), 0, "{}", a.issues());
+    if built {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+    a
+}
+
+/// The node at point `at`.
+fn node_on(a: &TrackApi, at: [f64; 2]) -> Option<u32> {
+    let n = crate::track::wasm::test_util::node_near(a, at[0], at[1]);
+    ((a.w.net.node_x[n as usize] - at[0]).hypot(a.w.net.node_y[n as usize] - at[1]) < 1.0).then_some(n)
+}
+
+/// The double's piece at `at`, the later one where two meet there.
+fn piece_on(a: &TrackApi, at: [f64; 2]) -> u32 {
+    let n = &a.w.net;
+    (0..n.edge_count() as u32).rev().find(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] >= 2 && n.project(e, at[0], at[1]).1 < 1.0).expect("a double there")
+}
+
+/// A route end on the double at `at`, and its track in `slot` picked there.
+fn pick_at(a: &TrackApi, at: [f64; 2], slot: usize) -> ([f64; 5], [f64; 3]) {
+    let e = piece_on(a, at);
+    let end = node_on(a, at).map_or(on(e, at[0], at[1]), |n| crate::track::wasm::test_util::at_node(a, n));
+    (end, [e as f64, slot as f64, a.w.net.project(e, at[0], at[1]).0])
+}
+
+/// A single drawn from 1 km west of `at` and `y` m north of it onto the double's track in `slot` there.
+fn branch_off(a: &mut TrackApi, at: [f64; 2], y: f64, slot: usize) -> u32 {
+    let (end, pick) = pick_at(a, at, slot);
+    a.set_route_pick(&[[-1.0; 3], pick].concat());
+    assert_eq!(a.add_route(&[free(at[0] - 1000.0, at[1] + y), end].concat(), &[], 1, false), 0, "{}", a.issues());
+    a.route_pieces[0]
+}
+
 /// T-7400 (R9): a crossover and a branch that end at one node of a double, on the same track, connect there, whichever
 /// was drawn first.
 #[test]
 fn t7400_crossover_and_branch_at_one_node_connect() {
-    use crate::track::wasm::test_util::{at_node, edge_at, node_near, tool_station};
+    use crate::track::wasm::test_util::{edge_at, node_near, tool_station};
 
     /// A track end at the junction as (tracks in its piece, slot, piece end): the double's and each single's differ.
     type EndName = (u8, usize, u32);
     const CROSSOVER: EndName = (1, 0, 0);
     const BRANCH: EndName = (1, 0, 1);
 
-    let double = |built: bool| {
-        let mut a = api();
-        a.set_cash(1e9);
-        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
-        if built {
-            assert_eq!(a.construct_all(), 0, "{}", a.issues());
-        }
-        a
-    };
-    let junction = |a: &TrackApi| Some(node_near(a, 2000.0, 0.0)).filter(|&n| (a.w.net.node_x[n as usize] - 2000.0).abs() < 1.0);
-    // The route end at the junction, and the double's track in `slot` picked there.
-    let pick_at = |a: &TrackApi, slot: usize| {
-        let e = edge_at(a, 2075.0);
-        let end = junction(a).map_or(on(e, 2000.0, 0.0), |n| at_node(a, n));
-        (end, [e as f64, slot as f64, a.w.net.project(e, 2000.0, 0.0).0])
-    };
+    const J: [f64; 2] = [2000.0, 0.0];
+    let double = |built: bool| double_road(built, &[]);
+    let junction = |a: &TrackApi| node_on(a, J);
     let draw_crossover = |a: &mut TrackApi| {
-        let (end, pick) = pick_at(a, 1);
+        let (end, pick) = pick_at(a, J, 1);
         let e = pick[0] as u32;
         a.set_route_pick(&[pick, [pick[0], 0.0, a.w.net.project(e, 2150.0, 0.0).0]].concat());
         assert_eq!(a.add_route(&[end, on(e, 2150.0, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
         a.route_pieces[0]
     };
-    let draw_branch = |a: &mut TrackApi, y: f64, slot: usize| {
-        let (end, pick) = pick_at(a, slot);
-        a.set_route_pick(&[[-1.0; 3], pick].concat());
-        assert_eq!(a.add_route(&[free(1000.0, y), end].concat(), &[], 1, false), 0, "{}", a.issues());
-        a.route_pieces[0]
-    };
+    let draw_branch = |a: &mut TrackApi, y: f64, slot: usize| branch_off(a, J, y, slot);
     let two_way = |a: &mut TrackApi, e: u32| assert_eq!(a.set_tracks_way(&[e], &[0], &[3]), 0, "{}", a.issues());
     let moves_at = |a: &TrackApi| -> Vec<(EndName, EndName)> {
         let (net, j) = (&a.w.net, junction(a).unwrap());
@@ -971,6 +991,190 @@ fn t7400_crossover_and_branch_at_one_node_connect() {
         assert!(got.iter().any(|m| m.0 == BRANCH || m.1 == BRANCH), "built {built}: the north branch joins its track, {got:?}");
         assert!(!got.contains(&(CROSSOVER, BRANCH)) && !got.contains(&(BRANCH, CROSSOVER)), "built {built}: {got:?}");
     }
+}
+
+/// T-7401's scene: a single off a double at `at`, drawn `y` m to one side, with station B at its end.
+struct Fork {
+    a: TrackApi,
+    at: [f64; 2],
+    branch: u32,
+    b: u32,
+}
+
+impl Fork {
+    fn new(mut a: TrackApi, at: [f64; 2], y: f64) -> Self {
+        let before = singles(&a).len();
+        let branch = branch_off(&mut a, at, y, usize::from(y < 0.0));
+        assert_eq!(singles(&a).len(), before + 1, "drawing the single lays nothing else");
+        let ends = [a.w.net.edge_a[branch as usize], a.w.net.edge_b[branch as usize]];
+        let tip = ends.into_iter().find(|&n| a.w.net.ports_at(n).n == 1).expect("the single's free end");
+        let b = crate::track::wasm::test_util::tool_station(&mut a, tip, 120, "B");
+        Fork { a, at, branch, b }
+    }
+
+    /// The scene loaded from `save`, which numbers pieces and stations anew, and line `l`'s stops in order.
+    fn load(save: &[u8], at: [f64; 2], l: u32) -> (Self, Vec<u32>) {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        assert!(a.load(save));
+        let net = &a.w.net;
+        let j = node_on(&a, at).unwrap();
+        let single = |e: &u32| net.edge_recs[*e as usize].n() == 1 && net.crossover(*e).is_none();
+        let branch = net.ports_at(j).ends().iter().map(|&c| c >> 1).find(single).expect("the single");
+        let stops = crate::track::wasm::lines::distinct_stops(&net.line_data(l).unwrap().stops);
+        (Fork { b: stops[0], a, at, branch }, stops)
+    }
+
+    /// The crossovers ending where the single joins.
+    fn crossovers(&self) -> Vec<u32> {
+        let j = node_on(&self.a, self.at).unwrap();
+        self.a.w.net.ports_at(j).ends().iter().map(|&c| c >> 1).filter(|&e| self.a.w.net.crossover(e).is_some()).collect()
+    }
+}
+
+fn stop_on(a: &mut TrackApi, at: [f64; 2]) -> u32 {
+    let e = piece_on(a, at);
+    assert_eq!(a.add_station(3, e, at[0], at[1], 120, format!("S{}", at[0].round())), 0, "{}", a.issues());
+    a.last_stations()[0]
+}
+
+fn run_line(a: &mut TrackApi, l: u32, stops: &[u32]) -> u32 {
+    a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into())
+}
+
+/// Whether line `l` runs from `x` straight onto `y`, or from `y` onto `x`, in either run.
+fn runs_over(a: &TrackApi, l: u32, x: u32, y: u32) -> bool {
+    use crate::track::net::path_edge;
+    let back = a.w.net.back_path(l).unwrap_or_default();
+    [a.w.net.line_path(l), &back[..]].iter().any(|run| run.windows(2).any(|w| [[x, y], [y, x]].contains(&[path_edge(w[0]), path_edge(w[1])])))
+}
+
+/// T-7401 (D1, R63): a line with no other route through a one-way join gets one crossover ending there, laid and undone
+/// with the line's edit, and not again once the player removes it.
+#[test]
+fn t7401_line_through_a_one_way_join_gets_its_crossover() {
+    let bend: &[f64] = &[2000.0, 600.0, 0.0, 0.0];
+    let mut cases = vec![];
+    for y in [-400.0, 400.0] {
+        cases.extend([(false, false), (false, true), (true, false), (true, true)].map(|(built, line_first)| (y, built, line_first, &[][..])));
+        cases.extend([false, true].map(|built| (y, built, false, bend)));
+    }
+    for (y, built, line_first, corner) in cases {
+        let what = format!("branch {y}, built {built}, line first {line_first}, corner {corner:?}");
+        let mut a = double_road(built, corner);
+        a.set_auto_crossovers(true);
+        let whole = piece_on(&a, [0.0, 0.0]);
+        let [at, e1, e2] = [2000.0, 2500.0, 3500.0].map(|s| {
+            let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(whole), s);
+            [x, y]
+        });
+        let l = a.new_line_id();
+        let (e1, e2) = (stop_on(&mut a, e1), stop_on(&mut a, e2));
+        if line_first {
+            assert_eq!(run_line(&mut a, l, &[e1, e2]), 0, "{what}: {}", a.issues());
+        }
+        let mut f = Fork::new(a, at, y);
+        if !line_first {
+            assert_eq!(run_line(&mut f.a, l, &[f.b, e1]), 0, "{what}: {}", f.a.issues());
+        }
+        assert!(f.crossovers().is_empty(), "{what}");
+        let before = singles(&f.a);
+
+        assert_eq!(f.a.set_stops(l, &[f.b, e1, e2]), 0, "{what}: {}", f.a.issues());
+        let runs = |f: &Fork, when: &str| {
+            assert!(!f.a.line_broken(l) && !f.a.issue_kinds().contains("LinePath"), "{what}, {when}: {}", f.a.issues());
+            let xo = f.crossovers();
+            assert!(xo.len() == 1 && runs_over(&f.a, l, xo[0], f.branch), "{what}, {when}: crossovers {xo:?}");
+        };
+        runs(&f, "laid");
+        assert_eq!(f.a.undo(), 0, "{what}: {}", f.a.issues());
+        assert_eq!(singles(&f.a), before, "{what}: one undo takes the crossover with the line's edit");
+        assert_eq!(f.a.redo(), 0, "{what}: {}", f.a.issues());
+        runs(&f, "redone");
+
+        let saved = f.a.save();
+        assert_eq!(f.a.construct_all(), 0, "{what}: {}", f.a.issues());
+        f.a.settle_owed();
+        runs(&f, "constructed");
+        runs(&Fork::load(&f.a.save(), at, l).0, "loaded");
+
+        let (mut f, stops) = Fork::load(&saved, at, l);
+        assert_eq!(stops.len(), 3, "{what}");
+        runs(&f, "planned and loaded");
+        let xo = f.crossovers()[0];
+        let spot = f.a.droppable_crossovers(l).chunks(3).find(|c| c[0] == xo as f64).map(|c| [c[1], c[2]]).expect("the player can remove it");
+        assert_eq!(f.a.drop_auto_crossover(l, spot[0], spot[1]), 0, "{what}: {}", f.a.issues());
+        assert!(f.crossovers().is_empty(), "{what}: removed");
+        assert_eq!(f.a.set_stops(l, &stops[..2]), 0, "{what}: {}", f.a.issues());
+        assert!(!f.a.line_broken(l), "{what}: two stops run without it");
+        assert_eq!(f.a.set_stops(l, &stops), 0, "{what}: {}", f.a.issues());
+        assert_eq!(f.a.w.net.line_data(l).unwrap().stops, stops, "{what}");
+        assert!(f.crossovers().is_empty(), "{what}: not laid again");
+    }
+}
+
+/// T-7401 (D1): the same crossover is offered where automatic ones are off, and none is laid where there is no room, no
+/// need or no edit.
+#[test]
+fn t7401_join_crossover_is_offered_and_only_where_needed() {
+    // B to the first stop runs already.
+    let fork = |auto: bool, xs: &[f64]| {
+        let mut a = double_road(false, &[]);
+        if auto {
+            a.set_auto_crossovers(true);
+        } else {
+            crate::track::wasm::test_util::auto_off(&mut a);
+        }
+        let stops: Vec<u32> = xs.iter().map(|&x| stop_on(&mut a, [x, 0.0])).collect();
+        let mut f = Fork::new(a, [2000.0, 0.0], -400.0);
+        let (l, stops) = (f.a.new_line_id(), [vec![f.b], stops].concat());
+        assert_eq!(run_line(&mut f.a, l, &stops[..2]), 0, "{}", f.a.issues());
+        assert!(!f.a.line_broken(l) && f.crossovers().is_empty(), "two stops run as before");
+        (f, l, stops)
+    };
+    let (mut f, l, stops) = fork(true, &[2500.0, 3500.0]);
+    assert_eq!(f.a.set_stops(l, &stops), 0, "{}", f.a.issues());
+    let laid = span_of(&f.a, f.crossovers()[0]);
+
+    let (mut f, l, stops) = fork(false, &[2500.0, 3500.0]);
+    assert_ne!(f.a.set_stops(l, &stops), 0);
+    assert!(f.a.issue_kinds().contains("NeedCrossovers") && f.crossovers().is_empty(), "{}", f.a.issue_kinds());
+    assert_eq!(f.a.accept_crossover_offer(), 0, "{}", f.a.issues());
+    let xo = f.crossovers();
+    assert!(xo.len() == 1 && !f.a.line_broken(l) && runs_over(&f.a, l, xo[0], f.branch), "{xo:?}: {}", f.a.issues());
+    assert!((span_of(&f.a, xo[0]) - laid).abs() < 0.1, "{} offered, {laid} laid", span_of(&f.a, xo[0]));
+
+    // A platform right past the join leaves no room: the line stays without a route, as it did.
+    let (mut f, l, stops) = fork(true, &[2070.0, 3500.0]);
+    assert_eq!(f.a.set_stops(l, &stops), 0, "{}", f.a.issues());
+    assert!(f.a.line_broken(l) && f.crossovers().is_empty());
+
+    // Loading neither mends a broken line nor changes a running one.
+    let (mut f, l, stops) = fork(true, &[2500.0, 3500.0]);
+    let broken = f.a.new_line_id();
+    assert_eq!(run_line(&mut f.a, broken, &stops[..2]), 0, "{}", f.a.issues());
+    let d = crate::track::wasm::lines::set_stops_data(&f.a.w.net, broken, &stops).unwrap();
+    assert_eq!(f.a.commit_unrouted(broken, &d, vec![], crate::track::wasm::crossovers::EditKind::Add), 0);
+    let before = singles(&f.a);
+    let mut loaded = api();
+    loaded.set_auto_crossovers(true);
+    assert!(loaded.load(&f.a.save()));
+    assert_eq!(singles(&loaded), before);
+    assert!(loaded.line_broken(broken) && !loaded.line_broken(l));
+
+    // A double drawn on from a single's end joins it by both tracks.
+    let mut a = api();
+    a.set_cash(1e9);
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(2000.0, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    let (tip, end) = (node_near(&a, 0.0), node_near(&a, 2000.0));
+    let b = crate::track::wasm::test_util::tool_station(&mut a, tip, 120, "B");
+    assert_eq!(a.add_route(&[crate::track::wasm::test_util::at_node(&a, end), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let stops = [b, stop_on(&mut a, [2500.0, 0.0]), stop_on(&mut a, [3500.0, 0.0])];
+    let l = a.new_line_id();
+    assert_eq!(run_line(&mut a, l, &stops), 0, "{}", a.issues());
+    let j = node_on(&a, [2000.0, 0.0]).unwrap();
+    assert!(!a.line_broken(l) && !a.w.net.ports_at(j).ends().iter().any(|&c| a.w.net.crossover(c >> 1).is_some()));
 }
 
 /// T-7006: arrival-side scissors on the outer tracks (slots 0 and 3) past a 2-to-4 widening fan are found by the

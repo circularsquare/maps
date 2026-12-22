@@ -236,6 +236,48 @@ impl Network {
         best
     }
 
+    /// The longest crossover (m) between `slots` of a piece that may end at node `n`, `c` the piece's end there, clear of
+    /// what `plan_manual_crossover` refuses by and short of the part's own end. `xo_room` can't answer: it keeps split
+    /// room clear at `n`. Zero at a station and where the double doesn't carry on past `n`.
+    pub(in crate::track) fn join_room(&self, n: u32, c: u32, slots: [usize; 2]) -> f64 {
+        let (e, low) = (c >> 1, c & 1 == 0);
+        if !self.edge_ok(e) || self.is_crossover_host(e) || self.platform_len(n) > 0
+            || (self.host_at(n, e).is_none() && self.corridor_step(e, c & 1).is_none())
+        {
+            return 0.0;
+        }
+        let at = self.port_s(n, c);
+        // chainages as distances from `n` along the piece
+        let ahead = |s: f64| if low { s - at } else { at - s };
+        let span = |(a, b): (f64, f64)| if low { (ahead(a), ahead(b)) } else { (ahead(b), ahead(a)) };
+        let mut room = ahead(if low { self.edge_len[e as usize] } else { 0.0 }) - SPLIT_ROOM;
+        // what lies behind `n` doesn't count
+        let mut keep_to = |limit: f64, end: f64| {
+            if end > 0.0 {
+                room = room.min(limit);
+            }
+        };
+        for &(_, s, _) in self.cuts_of(e) {
+            keep_to(ahead(s), ahead(s));
+        }
+        for b in self.edge_recs[e as usize].blueprint_nodes().iter().filter(|b| b.node != n) {
+            let d = ahead(b.chainage());
+            keep_to(d - SPLIT_ROOM, d);
+        }
+        let ramps = self.ramp_spans(e).into_iter().map(|(a, b)| (a - 2.0, b + 2.0));
+        for (a, b) in self.busy_spans(e, Some(slots), Fit::Normal, false).into_iter().chain(ramps).map(span) {
+            keep_to(a, b);
+        }
+        let mut others: Vec<_> = self.other_platform_split_spans(e, Some(slots)).into_iter().map(span).collect();
+        others.sort_by(|x, y| y.1.total_cmp(&x.1));
+        for (a, b) in others {
+            if room > a && room < b {
+                room = a;
+            }
+        }
+        room.max(0.0)
+    }
+
     /// Whether `window` of piece `e` has tight crossover room (`xo_room >= xo_least`, non-empty) for `slots`.
     /// Checks the window length before `xo_room` so short windows skip `platforms_on` and `ramp_spans`.
     pub(in crate::track) fn xo_fits(&self, e: u32, window: (f64, f64), slots: [usize; 2]) -> bool {

@@ -110,7 +110,7 @@ fn tail_cycles(tail: f64) -> (Option<Cycle>, Proposal) {
 fn t5415_tie_break_15s_25s() {
     let (_, far) = tail_cycles(1000.0);
     let [c] = far.laid[..] else { panic!("one crossover turns E short of a 1 km tail: {far:?}") };
-    assert!(c.far.is_none(), "{c:?}");
+    assert_eq!(c.place, Place::OnPart, "{c:?}");
     // (the candidate's cycle never runs the tail, so its cost less the tie is the same whatever the tail's length)
     let new_s = far.cycle.cost_s - XO_TIE_S;
     let plain = |tail: f64| tail_cycles(tail).0.expect("the tail turns E").cost_s;

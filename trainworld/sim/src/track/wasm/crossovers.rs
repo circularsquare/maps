@@ -10,7 +10,7 @@ use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY
 use crate::track::pair_walk::placement::{split_pair, Walk};
 use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
 use crate::track::throat::{SNAP_SLACK_M, THROAT_MAX_M};
-pub(super) use manual_crossover::{ChainSeg, ManualCrossoverReq, XoEnd};
+pub(super) use manual_crossover::{invert_map, ChainSeg, ManualCrossoverReq, NodeEnd, XoEnd};
 pub(super) use turns::CycleInput;
 pub(super) use turns::{propose_cands, CycleSeed, Laid, LayErr, MidRun};
 
@@ -1330,6 +1330,8 @@ pub(super) struct CrossoverSpec {
     pub way: u8,
     /// A turnback: a train reverses through it at a stop.
     pub turn: bool,
+    /// The node its first end meets, where that was there already (`lay_join`).
+    pub node: Option<u32>,
 }
 
 /// T-3975: the line edit paired with a pending crossover offer.
@@ -1422,6 +1424,21 @@ fn find_piece_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<(u32, [f64
         }
     }
     best.map(|b| (b.1, b.2, b.3))
+}
+
+/// Find the live 2+ track piece `spec` runs along from node `n`, returning `lay_join`'s end, slots and length.
+fn find_join_for_spec(net: &Network, n: u32, spec: &CrossoverSpec) -> Option<(u32, [usize; 2], f64)> {
+    if !net.node_ok(n) {
+        return None;
+    }
+    net.ports_at(n).ends().iter().find_map(|&c| {
+        let recs = &net.edge_recs[(c >> 1) as usize];
+        let [Some(s0), Some(s1)] = spec.keys.map(|k| recs.slot_of(k)) else { return None };
+        let (s, d) = net.project(c >> 1, spec.ends[1][0], spec.ends[1][1]);
+        let length = if c & 1 == 0 { s - net.port_s(n, c) } else { net.port_s(n, c) - s };
+        // (a centimetre over, for the stored point's rounding)
+        (s0 != s1 && d < 2.0 && length > 0.0).then_some((c, [s0 as usize, s1 as usize], length + 0.01))
+    })
 }
 
 /// Find the two live 1-track singles containing `spec.ends` with `spec.keys`, returning
@@ -1653,15 +1670,17 @@ impl TrackApi {
             laid.ops.extend(offer.pre_ops.iter().cloned());
         }
         for spec in &offer.specs {
-            let plan = if let Some((e, clicks, slots)) = find_piece_for_spec(&self.w.net, spec) {
-                Fit::ORDER.into_iter().find_map(|fit| self.plan_crossover(e, clicks, slots, spec.way, false, fit).ok())
-            } else if let Some((a, b)) = find_singles_for_spec(&self.w.net, spec) {
-                self.plan_crossover_across(a, b, spec.way, false).ok()
+            let ok = if let Some(n) = spec.node {
+                find_join_for_spec(&self.w.net, n, spec).is_some_and(|(c, slots, length)| self.lay_join(n, c, slots, length, false, &mut laid))
             } else {
-                return abort(self, laid);
+                let plan = if let Some((e, clicks, slots)) = find_piece_for_spec(&self.w.net, spec) {
+                    Fit::ORDER.into_iter().find_map(|fit| self.plan_crossover(e, clicks, slots, spec.way, false, fit).ok())
+                } else {
+                    find_singles_for_spec(&self.w.net, spec).and_then(|(a, b)| self.plan_crossover_across(a, b, spec.way, false).ok())
+                };
+                plan.is_some_and(|plan| self.lay_plan(plan, spec.keys, spec.turn, &mut laid))
             };
-            let Some(plan) = plan else { return abort(self, laid) };
-            if !self.lay_plan(plan, spec.keys, spec.turn, &mut laid) {
+            if !ok {
                 return abort(self, laid);
             }
             if !(self.auto_crossovers || spec.turn) {
