@@ -1,4 +1,5 @@
 use super::*;
+use crate::track::wasm::test_util::three_row_line;
 
 #[test]
 fn copy_defaults_are_one_answered_edit() {
@@ -219,22 +220,6 @@ fn mixed_hours_none_low_reads_zero_trains_and_tph() {
     let rest = a.line_tph_rest(id);
     assert_eq!(rest[2], 0.0, "weekend low tph must be 0, not mixed-slot blend");
     assert!(rest[0] > 0.0 && rest[1] > 0.0, "weekend high/medium still run");
-}
-
-/// T-6267: a line of three rows in a game of three at the default hours, built and run.
-fn three_row_line() -> (TrackApi, u32) {
-    let mut a = api();
-    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(5000.0, 0.0).iter()).copied().collect();
-    assert_eq!(a.add_route(&ends, &[2500.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
-    let nodes = a.nodes_info();
-    let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
-    let s0 = tool_station(&mut a, n0, 200, "West");
-    let s1 = tool_station(&mut a, n1, 200, "East");
-    let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 3, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
-    assert_eq!(a.construct_all(), 0);
-    assert_eq!(a.line_period_count(id), 3);
-    (a, id)
 }
 
 #[test]

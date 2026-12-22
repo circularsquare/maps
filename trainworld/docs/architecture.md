@@ -1055,7 +1055,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   save level and the network bytes the save writer wrote of it (`TrackApi::clip`: the picked pieces and stations, the
   lines wholly on them and the links between them, put through the checked edit into an empty track model, every piece
   blueprint, with no build days, fare zones, line groups or imported grade separation (`sep`); a station none of whose
-  track is picked is left out). A game of that origin opening in a tab that holds its slot pastes each clip, oldest
+  track is picked is left out; a line keeps the periods and hours it runs by, as its own where the game it is pasted into has others, T-7430). A game of that origin opening in a tab that holds its slot pastes each clip, oldest
   first, as one undoable edit (`pasteClip`, `TrackApi::paste`) once the masks under it are in: what the checks refuse
   is left out by name and the rest tried again, and a line name or symbol the game uses already is stepped as Copy
   line's. The clip is deleted once an autosave holding the paste is written (`pastedClips` in slots.ts), at once when

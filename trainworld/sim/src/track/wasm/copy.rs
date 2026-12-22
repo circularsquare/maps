@@ -378,6 +378,9 @@ impl TrackApi {
                     })
                     .collect();
             }
+            // T-7430: the periods and hours it runs by: this network's where they are the same, else as its own
+            let runs_by = (src.rows(l as usize) as u8, src.hours(l as usize));
+            (d.rows, d.x.hours) = if runs_by == (net.rows_default, net.hours_default) { (0, [0; 5]) } else { runs_by };
             // the Lines tab's groups are the source game's; a quad line's twin is not copied
             (d.group, d.group_look, d.day) = (0, Default::default(), 0);
             d.group_name.clear();
