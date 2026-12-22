@@ -1,5 +1,10 @@
 # T-7455: why five lines in 0.4 saves stop after loading
 
+**After the probe (orchestrator, 12-22; wins over all below).** notes/T-7455.md: all five lines find no round trip at all, for three separate reasons, so trying the next crossover (section 4) is dropped. No track the player built is gone. All five took fares in 0.4 up to the last day.
+- **No room for a crossover at an end station (C02 L445, C06 L376):** settled by T-6668 (12-18): v0.4 turning is gone and such a line shows as stopped. Both are already listed to the player. Nothing to build.
+- **A mid-line turn at a bare track end gets no crossover (C16 L27):** R27 allows the turn and D1 allows a crossover where there is no round trip, so this is a gap in the search, not a new rule. Its own task, after T-7436, which holds the same code.
+- **0.4 stop lists whose route skipped stops (C13 L60, C15 L101):** 0.4 ran them without serving 10 and 13 of their stops. The game doesn't guess which stops to drop. But these stop without a word, and that is the fault left here: **a line that took fares in the save and doesn't run after loading is always listed.**
+
 **Short answer:** all five are lines the 0.4 save can't run under today's rules. 0.5.0.5 repaired each one while loading; master tries the same repair and keeps none. The repair step is proven, but which refusal inside it is not, so one traced load has to come before any fix. The "lost track" is very probably crossovers master didn't add, not track the player built.
 
 Paths are under `trainworld/sim/src/track/`. Nothing was built. I ran two read-only git commands (`log`, `diff --stat`) before noticing my role bars commands; they changed nothing.

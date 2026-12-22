@@ -227,7 +227,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7246 [P3] {L:small-fixes} Only stations a line can use show markers while editing
   - Context: Her 12-20 answer to a-2026-12-20-2: 'yes no marker. the markers should only show up for compatible modes.' While a rail line is edited, BRT stations and ports show no marker instead of a refused one; same for other modes. Needs a plan.
   - Goal: Editing a line marks only the stations it can stop at
-- T-7247 [P3] {L:small-fixes} Ghost from a station's loose end starts there at once
+- T-7247 [P3] {L:small-fixes} Ghost from a station's loose end starts there at once (taking, 2026-12-22, agent t7247)
   - Context: Her 12-20 answer to idea 3 of a-2026-12-20-9: 'yeah this is slightly annoying. if easy lets fix it'. Drawing from a station's loose end, the track ghost starts from the station's centre for a moment before the first answer comes back. From the T-6479 plan. If it isn't easy, say so and stop.
   - Goal: The ghost starts from the loose end from the first frame
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -497,7 +497,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too (taking, 2026-12-22, agent t7374)
+- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -701,10 +701,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
   - Other: Review of T-7443, answer 4: artifacts/trainworld/review/t7443-T-7443-code-written-20261222091027003060-neon.md. vias.rs via_hits
-- T-7455 [P1] {L:track-rework} Five lines in 0.4 saves stop after loading (taking, 2026-12-22, agent t7455)
-  - Context: 25 public 0.4 saves on 6e86bb2fd: of about 4,480 lines that ran in 0.5.0.5, five stop (C02 L445, C06 L376, C13 L60, C15 L101, C16 L27), two of them new since 12-21. C13 also loses 214 m of track and C16 98 m. notes/T-7363.md has the places.
-  - Goal: Those saves load with every line that ran in 0.5.0.5 still running and no track lost, or each exception is explained
-  - Other: T-7363 is the survey
+- T-7455 [P1] {L:track-rework} Every line that stops while loading is listed
+  - Context: Probed 12-22: five lines in 0.4 saves can't run under today's rules, and two of them stop without the player being told, because the check for lines that ran misses routes that skipped stops. The save's money record shows which lines took fares. Trying other crossovers wouldn't help any of the five.
+  - Goal: A line that took fares in the save and doesn't run after loading is always in the list the player sees
+  - Other: notes/T-7455.md, notes/T-7455-plan.md (top). Needs a short plan; may answer a-2026-12-22-6 too
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -772,7 +772,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7458 [P2] {L:code-health} Thin wrappers around commits and spreads go (taking, 2026-12-22, agent t7458)
+- T-7458 [P2] {L:code-health} Thin wrappers around commits and spreads go
   - Context: Findings 1 and 7 of the 12-13 track review, what is left of them: wrappers in world/reroute.rs, world/history.rs and net/spread.rs, about 35-55 lines. Re-read 12-22: notes/T-6455-findings-1222.md.
   - Goal: One name per action there, with fewer lines and nothing changed for a player
 - T-6312 [P3] {L:board} The board rebuilds faster
