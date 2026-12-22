@@ -110,17 +110,17 @@ None. `Fit` is passed as an argument and never stored on the network.
 
 ## 8. Production files
 - `trainworld/sim/src/track/throat.rs#Fit#BRANCH_CLEAR#TIGHT_PLAT_CLEAR#turn_run_out` (`Fit` new, `BRANCH_CLEAR` moved here, `TIGHT_PLAT_CLEAR` renamed)
-- `trainworld/sim/src/track/net.rs#free_between`
 - `trainworld/sim/src/track/net/xo_room.rs#free_between#free_spans#busy_spans#busy_spans_aggressive#xo_least#xo_room#anchor_obstacle#throat_walk_dfs#turn_step_window#turn_walk_fits#turn_room` (`free_spans` and `busy_spans` new here)
 - `trainworld/sim/src/track/net/propose.rs#far_cand`
 - `trainworld/sim/src/track/net/cycle.rs#xo_room` (comment wording)
 - `trainworld/sim/src/track/shunt.rs#walk_turnback_side#parallel_host_slot_free`
-- `trainworld/sim/src/track/wasm/draw.rs#BRANCH_CLEAR`
 - `trainworld/sim/src/track/wasm/crossovers.rs#TurnbackSpot#busy_spans#free_spans_ex#single_chain#crossover_span_ex#plan_crossover#plan_crossover_ex#spot_on_piece#spot_on_piece_budget#spot_on_piece_ex#spot_past_split#spot_on_side_ex#plan_parallel_crossover#find_piece_for_spec#apply_offer_inner#lay_test_turnback`
 - `trainworld/sim/src/track/wasm/turns.rs#lay_on_part#lay_turn#lay_past_split#lay_alongside`
 - `trainworld/sim/src/track/wasm/manual_crossover.rs#plan_manual_crossover`
 - `trainworld/sim/src/track/wasm/route.rs#*` (only the four `busy_spans` calls)
 - Tests, call arguments and one comment: `trainworld/sim/src/track/tests.rs#*`, `trainworld/sim/src/track/wasm/oneleg_tests.rs#*`, `trainworld/sim/src/track/wasm/plats_tests.rs#*`, `trainworld/sim/src/track/wasm/tests/answer_tests.rs#*`, `trainworld/sim/src/track/wasm/tests/reach_tests.rs#*`
+
+**One line each, beside T-7222's build (12-21):** the network file loses its `free_between` re-export line, and the drawing file loses the `BRANCH_CLEAR` constant (moved to the throat file) and imports it instead. T-7222 edits other functions of both files, so change nothing else there; whichever lands second rebases.
 
 **Overlap:**
 - T-7229, T-7337, T-7339 and T-7389 may touch `turns.rs` or `crossovers.rs`. Don't run T-7396 beside any of them.
