@@ -1,101 +1,94 @@
-# T-7455: why five lines in 0.4 saves stop after loading
+# T-7455 plan: every line that stopped while loading is listed
 
-**After the probe (orchestrator, 12-22; wins over all below).** notes/T-7455.md: all five lines find no round trip at all, for three separate reasons, so trying the next crossover (section 4) is dropped. No track the player built is gone. All five took fares in 0.4 up to the last day.
-- **No room for a crossover at an end station (C02 L445, C06 L376):** settled by T-6668 (12-18): v0.4 turning is gone and such a line shows as stopped. Both are already listed to the player. Nothing to build.
-- **A mid-line turn at a bare track end gets no crossover (C16 L27):** R27 allows the turn and D1 allows a crossover where there is no round trip, so this is a gap in the search, not a new rule. Its own task, after T-7436, which holds the same code.
-- **0.4 stop lists whose route skipped stops (C13 L60, C15 L101):** 0.4 ran them without serving 10 and 13 of their stops. The game doesn't guess which stops to drop. But these stop without a word, and that is the fault left here: **a line that took fares in the save and doesn't run after loading is always listed.**
+**The orchestrator's calls, 12-22 (after the check, notes/T-7455-check.md; these win).**
+- In the fallback list every line whose `broken` is 1; no stop count (`lines_info` has none, and a broken bus line would be missed). Change that test case to match.
+- After the Rust exports go: `agent_cargo.py wasm`, then the app's typecheck and the game run.
+- The expected results listed below are approved as written: they only asserted the sim's own list, which goes.
+- A line the player broke in the last week of play is listed too: accepted, the save can't tell.
+- The five lines and where they are: notes/T-7455.md. Survey results and the saves: artifacts/trainworld/scratch/t7363/.
 
-**Short answer:** all five are lines the 0.4 save can't run under today's rules. 0.5.0.5 repaired each one while loading; master tries the same repair and keeps none. The repair step is proven, but which refusal inside it is not, so one traced load has to come before any fix. The "lost track" is very probably crossovers master didn't add, not track the player built.
+Read only; nothing was run. T-7429 and T-6668 have no DECISIONS.md entries, so I read their ARCHIVE.md lines.
 
-Paths are under `trainworld/sim/src/track/`. Nothing was built. I ran two read-only git commands (`log`, `diff --stat`) before noticing my role bars commands; they changed nothing.
+**Invariant:** after a v0.4 save opens, a line is on the card if it isn't running and the save's money record shows it running in the record's last 7 days. If the record can't be trusted, every broken line is listed.
 
-## 1. The five lines
-The step is `TrackApi::load` (`wasm/saves.rs:333`, or the second call at `:373`) → `mend_old_cycles` → `mend_one` (`wasm/mend.rs:122`, `:236`).
+## Simplest model
+One small function in the clock worker, run once in `restart`, compares `lines_info` with `lineDays`. The sim stops guessing from routes.
+- **Ran:** the line has an entry within 7 days of the newest entry of any line. An entry exists only if fares or running cost were non-zero (`clockMoney.ts:403-404`), so a free line counts too.
+- **Stopped:** `running` is 0.
+- **Record unusable:** it is empty, or it holds a line id at or above the number of lines. Then list lines whose `broken` is 1 and that have 2 or more stops.
 
-| Line | 0.5.0.5's repair | Master 12-21 | Master 12-22 | Player told? |
-|---|---|---|---|---|
-| C16 L27 | added crossovers | added crossovers | none, `LinePath` | yes |
-| C15 L101 | added crossovers | used existing track | none, `NoWayBack` | no |
-| C13 L60 | added crossovers | none, `StopsOffPath` | none, `NoWayBack` | no |
-| C02 L445 | used existing track | none | none, `NoWayBack` | yes |
-| C06 L376 | used existing track | none | none, `NoWayBack` | yes |
+**Why the fallback is needed:** T-4713. Before 11-29, saves wrote `lineDays` under live ids, while the track is renumbered on load. One line deleted in that session shifts the money of every later line by one. The fix shipped in v0.5, so any v0.4 save can be shifted. T-7455-already-stopped.md says `lineDays` "directly proves" running; that holds only for unshifted saves.
+**Remaining gap:** a shift goes unseen if the highest-numbered lines earned and cost nothing all month. A line could then be missed. Nothing in the save settles this.
 
-**C16 L27.** Likeliest commit: `21eebf061` (T-7404, with T-7337). **Guess.**
-- Proven: it is not in `load_stopped_links`, so dropped or converted joins didn't break it. Its saved path fails today's check from the start.
-- For: T-7404 made turns past the platform dearer (`net/propose.rs:288-346`), so the search picks other crossovers. L5, L6 and L12 in the same save also moved to other turns between the two builds (L12: 17,208 to 16,867 m).
-- So either L27's new first choice fails, or crossovers added earlier for L5, L6 or L12 get in its way (repairs run in id order).
-- Other candidates: `70cce9e63` (T-7443), `e617945c4` (T-7435), `05818b72b` (crossover tightness), `f5e311155` (T-7350), `426361bf2` (T-7422).
+**Deletes (about 70 lines of Rust):** `ran_under_saved_rules`, `running_before_repairs`, `record_stopped`, `MendOut.stopped` and `stopped_links`, `load_stopped`, `load_stopped_links`, the `ran` block in `load`, and the second `link_broken` merge (`saves.rs:374-376`). `load_changes` keeps kinds 4 and 5. Adds about 25 lines of TypeScript.
 
-**C15 L101.** Likeliest commit: `47c356dc4` (T-7360), with `5a175f954`. **Strong inference.**
-- The 12-21 build wrongly made split single track two-way. Single tracks flipped that way across the public saves fell from 2,757 to 138 after the fix.
-- L101 has 14 stops on single track, and closed over existing track only in that build. 12 of C15's 24 already stopped lines did the same and stop again now.
-- So its 12-21 pass was an accident, and T-7360 is right. The real loss is older: 0.5.0.5 found crossovers for it and master doesn't. That cause is unknown.
+## What `lineDays` holds
+| Case | Answer |
+|---|---|
+| Save versions | Since v0.4.0 (11-16). v0.3.5 and older (level 18 and below) have none: fallback. Early saves keep 8 days, later ones 31; 7 fits both |
+| Bought on the last day | Has an entry once the clock has run with it. Bought while paused and saved: none, it never ran |
+| Set to no trains | Still `running` after loading, so not listed. If its route also breaks, listed only if it ran in the last 7 days |
+| Blueprint line | Never ran, no entry, not listed. In the fallback, listed only if its route is also broken |
+| Buses and ferries | Recorded like trains, so now covered (the sim's old-route check skipped them) |
+| Weekend-only | Covered by the 7 days; "last day only" would miss them |
+| Broken by the player in the last 7 days | Listed, though loading didn't stop it. The save can't tell these apart |
 
-**C13 L60.** Same pattern: mostly one-way single track, and crossovers only in 0.5.0.5. It broke before `5079011e7`. Cause unknown.
+## What the player sees
+- The same card and heading, with more lines under "# lines stopped running". The most stopped lines in one surveyed save is about 25 (C15). The list already scrolls and the buttons stay visible.
+- How many of the 48 unknown lines join is not known; the count below settles it.
+- The card shows a chip and name, with no reason and no click, as today. Each broken line is also in the Issues list, with its reason and a click that goes to it.
+- **Strings:** none added or changed. In the fallback, "stopped running" can include a line that was already broken.
 
-**C02 L445 and C06 L376.** Existing track was enough in 0.5.0.5, and master finds no way back on it. No single-track stops, no broken joins. Also broke before `5079011e7`. Cause unknown; a reversing or join rule made stricter since 0.5.0.5 is a guess.
+**Production files**
+- trainworld/app/src/workers/loadStopped.ts#stoppedOnLoad (new)
+- trainworld/app/src/workers/loadStopped.test.ts#* (new)
+- trainworld/app/src/workers/clockMain.ts#restart
+- trainworld/sim/src/track/wasm/mend.rs#MendOut#ran_under_saved_rules#running_before_repairs#record_stopped
+- trainworld/sim/src/track/wasm/saves.rs#load#load_changes#load_stopped#load_stopped_links
+- trainworld/sim/src/bin/demand_mem.rs#save_net (print the mended count only)
+- trainworld/sim/src/track/wasm/mend_tests.rs, loop_way_tests.rs, balloon_tests.rs (below)
+- trainworld/docs/ui-panels.md (Save update card), trainworld/docs/architecture.md:832 (says 8 days; it is 31)
 
-## 2. The "lost" track in C13 and C16
-- **What is measured:** the survey compares master's finished load with 0.5.0.5's finished load, never with the save's own track.
-- **The counts fit missing crossovers.** Each crossover leg adds one piece, plus one for each node it splits, so legs = change in pieces minus change in nodes.
-  - C16: 6 pieces and 4 nodes fewer, so 2 legs of about 49 m. On 12-21, when L27 had its crossovers, the counts equalled 0.5.0.5's.
-  - C13: 10 pieces and 5 nodes fewer, so 5 legs net of about 43 m. L60's are probably among them; L95 and L97 also changed route.
-- **Step and rule:** I found no step removing built track. `mend_one` takes back only what it laid itself (`unlay_to`, `mend.rs:265`). If that holds, R3 and R103 are not broken for track.
-- **Did any line use it?** In 0.5.0.5, L27 did in C16. For C13's five legs the files don't say.
-- **Not proven** until pieces are compared with the decoded save (probe, part 4).
+## Steps
+1. Write the test, then `stoppedOnLoad(info, days)`, returning `[0, id, 0]` triples.
+2. In `restart`, put them before `load_changes()`, for v0.4 conversions only, as now. `loadLineDays` has already run and ids are still the save's.
+3. Delete the Rust. Remove any helper the compiler then calls unused.
+4. Add a raw changelog item: "Opening a v0.4 save now lists every line that stopped running."
 
-## 3. Does one cause explain several?
-One step does, but probably not one cause. `mend_one` has a real weakness: it makes one attempt.
-- `keeps_mend` (`mend.rs:227-233`) refuses the whole repair if the line fails its check, or if any other line now on the new pieces fails. A `lay_joins` error (`:252`) does the same.
-- Everything is then removed and only existing track is tried (`:268`). The next-best crossover never is, though `lay_input` already does that for crossovers that don't fit (`wasm/turns.rs:698-705`).
-- T-7404's trace saw this happen: day 324's L33 was refused because L119 and L121 then failed.
+**Test that fails first:** `loadStopped.test.ts`: a line with an entry yesterday, not running and broken, is listed. This is C13 L60's case, which the sim's check misses.
 
-It could explain L27, L60 and L101. L445 and L376 needed no crossovers in 0.5.0.5, so they probably have a cause of their own.
+**Cases in the same test:**
+- running with an entry: no
+- never ran: no
+- last entry 8 days before the newest: no
+- weekend-only, saved on a Friday: yes
+- running cost but no fares: yes
+- not broken but waiting on blueprint track, with an entry: yes
+- a key at or above the line count: every broken line
+- empty record: every broken line with 2 or more stops
 
-## 4. Plan
-**Probe first (temporary trace, one build, the five saves).** For each of the five lines and each attempt, print:
-- the crossovers proposed, and any `lay_candidate` refused;
-- which exit was taken: (a) no round trip found (`runs_join` false, `turns.rs:776`), (b) the line fails its own check, (c) another line fails, and which, (d) `lay_joins` error;
-- pieces and metres in the decoded save, before the repair and after it.
+**Expected results that change (approve with this plan):**
+- `balloon_tests.rs:522`: `load_changes()` goes from `[0, id, 0]` to empty; `:523` goes.
+- `loop_way_tests.rs:53, 56, 57` go. Line 42 already asserts the line is broken.
+- `mend_tests.rs:300, 317, 318` go. Lines 319 and 383 stay and still pass.
 
-For C16, also load once with T-7404's pricing switched back. That confirms or clears the commit.
+## Done when
+- The new test, typecheck and full Rust suite pass.
+- A scratch script joins the save headers to T-7363's stopped-line results, without loading any save. It prints per save: listed before, listed after, record usable or not. L27, L60, L101, L376 and L445 are all listed.
+- One game run opens C13, and a screenshot shows L60 on the card.
+- At landing the orchestrator runs `held-saves.mjs`: no line, route or figure differs from master.
 
-**If the exit is (b), (c) or (d):**
-- **Rule:** a line being repaired gets the quickest crossovers that leave it and every other running line working.
-- **Steps:** when `accept` refuses, undo, add that attempt's first crossover to `Candidates::disabled`, and search again within the existing `LAY_ROUNDS` limit. Existing track stays the last resort. No second search and no new saved data.
-- **Files:** `wasm/turns.rs` (`try_turns`, `lay_line`, `lay_input`) and `wasm/mend.rs` (`mend_one`).
-- **Test that fails first:** in `wasm/mend_tests.rs`, a level 41 network where the quickest crossover breaks a neighbour and the second one works. Assert that both lines run and every saved piece is still there. Use a free place on R103's row (five tests at most).
+## Stop if
+- One of the 45 known lines leaves the list. Report its `lineDays` first.
+- A save would list more than 40 lines.
+- Any route or mended line changes. This task only changes reporting.
 
-**If the exit is (a):** retrying can't help. Report the step the search refuses and plan that separately. Don't loosen the line check or undo T-7360 or T-7404.
+**Minutes:** about 45 for one agent: code and tests 15, Rust deletion and suite 15, count script 5, game run and docs 10. One landing.
 
-**Two small fixes either way:**
-- Compare rail in `survey-1222.mjs` with the decoded save. `checks/held-saves.mjs:116` compares with a pinned earlier load, so it has the same blind spot.
-- L60 and L101 stop silently because `ran_under_saved_rules` (`mend.rs:70-99`) doesn't count them as running in the save. Find out whether they ran in 0.4 before changing that.
+## Her open question (a-2026-12-22-6)
+Partly: v0.5 saves have correct ids and the same function would work, but a line she broke herself in the past week would be listed again on every load. The card's opening line ("Your save was updated for v0.5...") would also be wrong there, so it needs new text and ideally a saved list of running lines, which makes it a separate small task.
 
-**Stop and report if:** the five lines take different exits, an existing test's expected result would change, any held line stops or changes route, or load time grows noticeably on day 324 (already about 456 s).
+## Seen on the way
+`clockMoney.ts:404` leaves out `c.rowOf`, which line 154 passes for the same cost. A line's daily running cost therefore ignores its country's holidays. It doesn't affect this plan.
 
-**Done when:** the full Rust suite and `held-saves.mjs` pass, and the five saves are surveyed again with each line running or its reason written down.
-
-## 5. Would a 0.4 player meet this in 0.5.1?
-Yes, if it ships as is, but usually as one line in a big network.
-- **Public saves:** 5 of the 23 that loaded (about 1 in 5) have one such line each, 5 of about 4,484 lines (0.1%).
-- **Local saves:** 1 of 33, with 3 lines, on the 12-21 build. Those were T-7360's Singapore lines, since fixed, but the local set hasn't been rerun.
-- **For scale:** 20 of 56 saves already had 93 stopped lines in 0.5.0.5.
-- **Limits:** shared saves are probably larger than most, so 1 in 5 is likely high. 4 of 60 saves timed out. The comparison is with 0.5.0.5, not 0.4; only L27, L445 and L376 are shown to have run in the save.
-
-**Simplicity:** on the edge. Retrying inside the existing loop is the smallest change if the probe shows (b), (c) or (d), and the wrong one if it shows (a).
-
-VERDICT: FAIL - five lines that 0.5.0.5 repaired stay stopped on master; run the probe before building a fix.
-
-## The orchestrator's calls, 12-22 (after the check)
-- **Two runs.** The builder does the probe first and stops with its table. The fix is a second step, only once I have read which exits the five lines take.
-- **Probe:** a temporary trace in the builder's own tree. The survey script is copied into the builder's own scratch folder with `worker_copy.py` and changed only there, so rail is compared with the decoded save. `checks/held-saves.mjs` isn't edited in this task.
-- **Test place:** R13's row (four tests, already names `mend_one`), not R103's, which is full.
-- **Exit (d):** if it is the one, moving `lay_joins` into the retry is a design call: stop and say so.
-- **Held saves:** master's result comes first, from the same day, and the tree's is compared with it. Load time is judged by counted work against master in the same run, not by seconds.
-
-## Production files
-- trainworld/sim/src/track/wasm/turns.rs#try_turns#lay_line#lay_input
-- trainworld/sim/src/track/wasm/mend.rs#mend_one#keeps_mend
-- trainworld/sim/src/track/wasm/mend_tests.rs#*
-- trainworld/docs/track-rules.md (R13's check column)
+VERDICT: simplest
