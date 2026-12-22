@@ -497,10 +497,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7372 [P1] {L:track-drawing} {goal:L3} Redraw 2b, trains follow it
-  - Context: Landing A of its plan: trains, which trains are drawn, and the camera following one. About 75 min.
-  - Goal: A train is on its line as drawn, and clicking or following it finds it there
-  - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
@@ -517,11 +513,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
   - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7425 [P1] {L:track-drawing} {after:T-7372} {goal:L3} Redraw 2b2, clicks, arrows and edits follow it
+- T-7425 [P1] {L:track-drawing} {goal:L3} Redraw 2b2, clicks, arrows and edits follow it
   - Context: Second landing of T-7372's plan: line clicks and hover, one-way arrows, which lines are drawn at the screen's edge, and lines shown ahead of an edit read the stored line places. Behind the switch that is off.
   - Goal: A click and an arrow at one spot are on the line as drawn, and no line vanishes at the screen's edge
   - Other: Plan: notes/T-7372-plan.md, landing B.
-- T-7427 [P1] {L:track-drawing} {after:T-7372} {goal:L3} Redraw 3b, line sizes and pictures of the five places
+- T-7427 [P1] {L:track-drawing} {goal:L3} Redraw 3b, line sizes and pictures of the five places
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
   - Other: Outline: notes/T-7373-plan.md, landing B; needs a short plan.
@@ -533,7 +529,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: One order is chosen at zoom 15 and copied further out (T-7428). At Jamaica it puts a crossing 450 m from where the tracks cross, and Mott Haven weaves. New York: count such places first, and try choosing the order at the widest zoom instead.
   - Goal: On New York, a line changes sides in a bundle only where its track does, or where lines join or leave
   - Other: Before T-7302. Pictures: artifacts/trainworld/review/t7428-jamaica-13.4.png, t7428-mott-haven-13.4.png. notes/T-7428.md. Needs a plan.
-- T-7439 [P1] {L:track-drawing} {after:T-7372} Train cars scatter off their line at a sharp jog
+- T-7439 [P1] {L:track-drawing} Train cars scatter off their line at a sharp jog
   - Context: On her New York save, cars between Woodside and Jamaica float off the line, up to thousands of pixels, in today's drawing too. Where the drawn line jogs by 48 to 91 degrees, the walk that ties a train to its line gets stuck. 11 train rows, 1,762 of 180,268 samples.
   - Goal: Every train's cars stay together on its line
   - Other: notes/T-7372.md 'Left'; pictures artifacts/trainworld/review/t7372-woodside-loose-cars-today.png. sampleOnStroke, strokeRange. Also ask what makes the jog itself.
