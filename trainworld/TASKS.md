@@ -678,9 +678,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7334's report: two places work out whether a route relies on unbuilt track, and in the planned view they disagree. cycle.rs paths_past counts a pair of track pieces the search took as ordinary track, so a detour offer or reroute can accept a slower route. Likely one owner: the search's own answer, stored. About 45 min.
   - Goal: Planned lines take the quickest route their track allows
   - Other: trainworld/notes/T-7334.md
-- T-7380 [P3] {L:track-rework} Switching the driving side keeps running lines on built track (taking, 2026-12-21, agent t7380)
-  - Context: From T-7352's plan, by reading. Switching the driving side routes every line again over any track, so a running line beside a quicker blueprint bypass can come back on it and stop, and the switch can't be undone. Neon, about 35 min. How: section 10 of notes/T-7352-plan.md.
-  - Goal: Switching the driving side never moves a running line onto track that isn't built while a built way exists
 - T-7388 [P3] {L:track-rework} A double click carries on past a crossover
   - Context: Her 12-21: 'yes but doesnt matter that much'. A double click on track selects the stretch but stops at the first crossover. Needs a plan.
   - Goal: A double click selects the whole stretch of track, crossovers included

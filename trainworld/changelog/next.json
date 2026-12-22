@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c961",
+      "text": "Switching the driving side no longer moves a running line onto blueprint track when built track serves its stops",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7380",
+      "by": "agent",
+      "at": "2026-12-22T00:52:29Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c960",
       "text": "Trains can go from a crossover onto a branch that starts at the same spot.",
       "edited": null,
