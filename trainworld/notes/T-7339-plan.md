@@ -1,3 +1,7 @@
+**Settled after the first review, 12-22 (orchestrator; wins over the text below).**
+1. `needed_crossovers` looks for a built leg with `View { planned_stations: view.planned_stations, ..View::AsBuilt }`, then as `Planned`. A blueprint station is not looked past, so the leg waiting for it stays. `line_scissors` keeps plain `AsBuilt`.
+2. The ground list and Construct ask one question in one place: a single helper, on the sketch of the act's ops, says which crossovers the act brings; `construct_batch` and `build_ground` both call it. The sketch is made only when `turned_past(ops)` finds a line. So what the app fetches ground for is what Construct builds and charges, also for a line built in the same act and with another unbuilt station in between.
+
 # T-7339 plan: Construct brings only the crossovers a running line needs
 
 Written 12-21 by a read-only planner against master fe9aec8d1 (T-7334, T-7329 and T-7326 landed). Replaces section 5 of notes/T-7334-plan.md.
