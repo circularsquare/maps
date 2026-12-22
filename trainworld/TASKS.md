@@ -685,7 +685,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-7401 by its plan (12-21): a two-stop line on a single off a double already runs by going the wrong way on one track. T-7401 gives the crossover only to lines with no route. This offers it to running lines too when it saves over 20 s, as D1 says. About 40 min, Opus.
   - Goal: A running line through such a junction gets the crossover when that saves over 20 seconds
   - Other: Plan: last section of notes/T-7401-plan.md
-- T-7411 [P1] {L:track-rework} {goal:T4} Branches drawn near a planned junction are refused
+- T-7411 [P1] {L:track-rework} {goal:T4} Branches drawn near a planned junction are refused (taking, 2026-12-22, agent t7411)
   - Context: A branch, or since T-7228 a merge, that lands under 5 m from a planned junction, but not on it, is refused as too close to the end of a piece of track. Near a built junction it slides clear. A very short piece of track can refuse a branch the same way.
   - Goal: Planned and built junctions act the same, and a branch near one is laid
   - Other: Refusal SplitPoint; notes/T-7222.md after it lands; start with one failing test
@@ -874,10 +874,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7370's builder, 12-21, not confirmed: places_nyc_px_steps_and_single_owner (T-7379) reads TW_REAL_SAVE, but --save sets T6179_SAVE, so it always opens the default New York save. It may also skip converting the save to the map's plane, so its zooms could be at the wrong scale.
   - Goal: The test reads the save passed with --save, at the right scale
   - Other: sim/src/track/wasm/places_tests.rs; after T-7370 lands
-- T-7415 [P2] {L:checks} {goal:P1} A short check for memory leaks before each release (taking, 2026-12-21, agent t7415)
-  - Context: Her 12-21: 'make sure we dont release anything else with memory leak', then 'quick version of edit leak test seems okay before a release. maybe even quicker.' The leaks grow with each edit, not with time. A few quick edits on one big save, memory cleaned up and measured early and late, in as few edits as still show it.
-  - Goal: A run of about two minutes before a release fails if edits leave memory behind
-  - Other: Reuse scratch/t7397's scripts, inside perf_bench or edit_bench if it fits; must fail on 0.5.0.5; step goes in docs/orchestrator/publish.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
