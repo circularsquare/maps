@@ -174,6 +174,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 4 of notes/T-7237-plan.md, the last; landings 2 and 3 are in. After an edit the timing and gap keys still go through every line of the save.
   - Goal: An edit's timing work grows with the lines it reaches, not with the save
   - Other: Plan: notes/T-7237-plan.md
+- T-7488 [P3] {L:edit-speed} A stopped line's way back is in the early patch
+  - Context: T-7339's game run, 12-22: the page logs 'T-4214 check: the patched rows differ' when a crossover is drawn on, or deleted from, a line that isn't running. By reading: movedPaths in clockPatchLines.ts sends such a line an empty way back until the full state arrives (c86a87cde, T-4451).
+  - Goal: The early patch and the full state give the same paths for a line that isn't running, and the message is gone
+  - Other: notes/T-7339.md; artifacts/trainworld/scratch/t7339/probe4.js shows it
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
@@ -183,10 +187,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5905 [P3] {L:small-fixes} Trip tool snaps only to cells with trips
   - Context: Discord bug reports (triage 12-09): the trip tool snaps to cells that have no trips. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Clicking with the trip tool picks a cell that has trips
-- T-5906 [P3] {L:small-fixes} Trip panel says No route while it shows one (taking, 2026-12-22, agent t5906)
-  - Context: Her 12-22: always show the best transit route with its time, even when nobody takes it, between cities too; people who don't go are Not traveling. New wording in the plan waits for her review.
-  - Goal: The trip panel never says No route beside a route it draws
-  - Other: Cause, choices and drafts: notes/T-5906.md. Then a label change in the trip panel Plan: notes/T-5906-plan.md (checked, pass with fixes)
 - T-6089 [P3] {L:small-fixes} Save panel drops two tooltips and says Save and Open
   - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
   - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
@@ -569,7 +569,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7130 [P3] {L:releases} The live page check reads the entry script
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
-- T-7482 [P1] {L:releases} Beta saves join the main game's list in 0.5.1
+- T-7482 [P1] {L:releases} Beta saves join the main game's list in 0.5.1 (taking, 2026-12-22, agent t7482)
   - Context: Her 12-22: 'i think beta saves would ideally just be merged into the main game when we release 0.5.1', and on Copy from beta: 'i dont think we should be able to copy from beta to non beta'. Beta saves live apart, in the browser and the account. A later beta is newer than the main game again.
   - Goal: Opening 0.5.1 lists a player's beta saves beside their others, none lost; Copy from beta is gone, and an older game never offers a newer beta's saves
   - Other: Picture: artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/copy-from-beta.png. notes/T-5215.md, notes/T-7482.md
