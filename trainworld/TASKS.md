@@ -471,7 +471,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
   - Context: After T-7183's two landings, 3 drawn-gap places remain on her held saves (unpacked), all line 0 on pieces 520/518 (days 77, 99, 121; 2.71 px each): a single row meeting a pair stroke, not pair to pair (T-7188's report). Cause not yet found.
   - Goal: Those 3 places draw the line meeting its pair stroke at one point.
-- T-7408 [P1] {L:map-look} Shared lines draw as spikes on some Android phones (taking, 2026-12-21, agent t7408)
+- T-7408 [P1] {L:map-look} Shared lines draw as spikes on some Android phones (taking, 2026-12-21, agent t7408base)
   - Context: 0.5 beta report 12-21, Adreno 650 phone: lines sharing track draw as dense spikes, lone lines are clean. Likely the packed line data or big shader struct added since 0.4.7.4, both still on master; not provable here. The PC report's spikes were another fault, fixed on master by T-7254.
   - Goal: No line is drawn with spikes or rays, on phones or PCs
   - Other: notes/T-7408-diagnosis.md; pictures artifacts/trainworld/feedback/1797880459-4a815cdb-1.webp, -2.webp
@@ -649,9 +649,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-17: 'you can only snap next to centerlines, it seems. i'd like to be able to snap next to any single track. really. including like passing tracks.'
   - Goal: Snap beside works next to any one track of a piece, passing tracks included.
   - Other: notes/her-playtest-2026-12-17-evening.md
-- T-6977 [P3] {L:track-rework} Very low speed limits can lose a turnback crossover
-  - Context: From T-6934's review (artifacts/trainworld/claude-reviews/t6934p3.md finding 2): below about 19 km/h on rail (27 high speed, 16 tram) the normal pass lays a crossover shorter than the room test allows, so the turnback is filtered out. Only matters if a player sets limits that low; check that first.
-  - Goal: A turnback that fits is offered whatever speed limit the track has.
 - T-7125 [P3] {L:track-rework} Switchback stops with trains leaving the same way
   - Context: 1 report with pictures, 12-15: at a Hakone-style switchback station one train never leaves, then vanishes. Reach: few. Get the save from the player if possible.
   - Goal: At a switchback station every train leaves the way it came in and none vanishes.
