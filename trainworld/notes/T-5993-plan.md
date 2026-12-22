@@ -1,5 +1,11 @@
 # T-5993 plan: one row per purpose for demand totals
 
+**After the review, 12-22 (the orchestrator's calls):**
+- `summaryOnDay` returns the empty summary at once when no market is open.
+- `everyday_pairs_across_a_zone_line` compares the walking totals at 1e-4, as the test beside it does: one side adds f64 walkers, the other f32 shares, on master too.
+- `t409-worker-check.mjs` keeps an upper bound for walkers, since the results no longer carry the exact figure. Its comment says so.
+- docs/zones.md section 3 has a "Totals by purpose" heading for the code to point at. purposeRows.test.ts has two type fixes.
+
 **Fixes from its check, 12-22 (notes/T-5993-check.md); these win over the text below.**
 - `summary` keeps reading `s.rail` for slot 2 (pair order, so it stays byte-identical) and sums only columns 0, 2 and 3 of the rows.
 - `trip_bands` stays out of the task (it has no modes). The two weekend figures may move slightly: agreed; report how far on New York.
