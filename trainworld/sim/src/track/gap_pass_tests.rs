@@ -388,7 +388,77 @@ fn auto_space_uses_a_trains_end_waits() {
     assert_eq!(bd_after.last(), bd_before.last(), "daytime line: last departure must not move");
 }
 
-/// A line that shares 2 stops of 20 barely moves: its own gaps at the other 18 are worth more than the shared two.
+/// T-7444: trains hours apart are no pause: auto-space moves a line every 2 hours beside one every 3, and holds only the first
+/// and last trains of its service day.
+#[test]
+fn auto_space_moves_the_trains_of_a_line_that_rarely_runs() {
+    let mut w = world();
+    let n = five_stops(&mut w, 0.0);
+    terminals_at_dead_ends(&mut w);
+    let a = headway_line(&mut w, &n, [1.0 / 3.0, 1.0 / 3.0, 0.0]);
+    let b = headway_line(&mut w, &n, [1.0 / 2.0, 1.0 / 2.0, 0.0]);
+    w.gap_on = true;
+    w.retime();
+    let hours = |w: &TrackWorld, l: u32| -> Vec<String> { stop_deps(w, &[l]).into_iter().filter(|d| (d.0, d.1) == (0, 0)).map(|d| format!("{:.2}", d.2 / 3600.0 - 48.0)).collect() };
+    eprintln!("first stop, hours: every 3 h {:?}, every 2 h {:?}", hours(&w, a), hours(&w, b));
+    let leaves = |w: &TrackWorld, run: u8| -> Vec<f64> { stop_deps(w, &[b]).into_iter().filter(|d| (d.0, d.1) == (0, run) && d.2 >= 2.0 * DAY).map(|d| d.2).collect() };
+    let (before, plain, shapes) = ([0, 1].map(|r| leaves(&w, r)), unevenness(&w, &[a, b], 0, 0), (shape(&w, a), shape(&w, b)));
+    auto(&mut w, b, true);
+    let (after, spaced) = ([0, 1].map(|r| leaves(&w, r)), unevenness(&w, &[a, b], 0, 0));
+    eprintln!("unevenness {plain:.3} -> {spaced:.3}, every 2 h with auto-space {:?}", hours(&w, b));
+    for (was, now) in before.iter().zip(&after) {
+        assert!(was.len() >= 4, "trains between the first and the last: {was:?}");
+        assert_eq!((was[0], was.last()), (now[0], now.last()), "the service day's first and last trains stay");
+    }
+    assert!(w.svc.moves_of(b as usize).iter().any(|m| m.kind == MoveKind::Auto && m.row == 0), "trains between them move");
+    assert!(spaced < plain, "{plain} -> {spaced}");
+    assert_eq!((shape(&w, a), shape(&w, b)), shapes, "no train enters or leaves service");
+}
+
+/// Sets line `l`, every `hw` seconds all day, to leave `t` seconds from midnight.
+fn leave_at(w: &mut TrackWorld, l: u32, t: f64, hw: f64) {
+    let lead = w.svc.lattice(&w.net, l as usize).unwrap().lead;
+    let phase = (lead + t).rem_euclid(hw) as f32;
+    let set = (0..super::params::SLOTS).map(|s| super::nudge::NudgeSet { line: l, slot: s as u8, weekend: false, offset: Some(Some(0.0)), phase: Some(phase) }).collect();
+    w.apply(Op::Nudge(set)).unwrap();
+}
+
+/// T-7444: a line running all 24 hours keeps its first and last trains of the day too: its trains either side of midnight are not
+/// in the day's model, so at a stop it takes far longer to reach than the other line does, the time since the other's train
+/// reads as a long gap before its first.
+#[test]
+fn auto_space_holds_an_all_day_lines_trains_beside_midnight() {
+    let mut w = world();
+    let n = five_stops(&mut w, 0.0);
+    let far = node(&mut w, -60_000.0, 0.0, 0);
+    edge(&mut w, far, n[0], &[], 0).unwrap();
+    station(&mut w, far, 200);
+    terminals_at_dead_ends(&mut w);
+    let long: Vec<u32> = std::iter::once(far).chain(n.iter().copied()).collect();
+    let a = headway_line(&mut w, &long, [3.0; 3]);
+    let b = headway_line(&mut w, &n, [1.0 / 2.0; 3]);
+    leave_at(&mut w, a, 600.0, 1200.0);
+    leave_at(&mut w, b, 300.0, 7200.0);
+    w.gap_on = true;
+    w.retime();
+    // (departure in the pattern, seconds moved) of each of the long line's trains on day 2, by run
+    let moved = |w: &TrackWorld| -> [Vec<(f64, f32)>; 2] {
+        let from = 2.0 * DAY - w.svc.lines[a as usize].shift;
+        let trips = w.svc.line_trips(&w.net, a as usize, from - 7200.0, from + DAY + 7200.0);
+        [0, 1].map(|r| trips.iter().filter(|t| t.run == r && t.dep >= from && t.dep < from + DAY).map(|t| (t.dep - from, t.moved)).collect())
+    };
+    let before = moved(&w);
+    auto(&mut w, a, true);
+    let after = moved(&w);
+    let reach = w.svc.lines[a as usize].runs[0].prof[0].dep[1];
+    eprintln!("the first shared stop is {:.0} min in; first {:?} -> {:?}, last {:?} -> {:?}", reach / 60.0, before[0][0], after[0][0], before[0].last(), after[0].last());
+    for (was, now) in before.iter().zip(&after) {
+        assert_eq!((was[0], was.last()), (now[0], now.last()), "the day's first and last trains stay");
+    }
+    assert!(w.svc.moves_of(a as usize).iter().any(|m| m.kind == MoveKind::Auto && m.row == 0), "others move");
+}
+
+/// A line that shares 2 stops of 20 barely moves:its own gaps at the other 18 are worth more than the shared two.
 #[test]
 fn a_line_sharing_two_stops_of_twenty_moves_little() {
     let mut w = world();
@@ -725,23 +795,14 @@ fn t7412_a_shifted_train_keeps_its_stand() {
 /// T-7243: the 90 s gap pass and auto-space never move a train past its own local midnight, on weekdays or weekends.
 #[test]
 fn the_games_shifts_stop_at_midnight() {
-    use super::nudge::NudgeSet;
-    use super::params::SLOTS;
-
     let setup = |ta: f64, tb: f64| {
         let mut w = world();
         let n = five_stops(&mut w, 0.0);
         terminals_at_dead_ends(&mut w);
         let a = headway_line(&mut w, &n, [3600.0 / 1800.0; 3]);
         let b = headway_line(&mut w, &n, [3600.0 / 2400.0; 3]);
-        let hold = |w: &mut TrackWorld, l: u32, t: f64, hw: f64| {
-            let lead = w.svc.lattice(&w.net, l as usize).unwrap().lead;
-            let phase = (lead + t).rem_euclid(hw) as f32;
-            let set = (0..SLOTS).map(|s| NudgeSet { line: l, slot: s as u8, weekend: false, offset: Some(Some(0.0)), phase: Some(phase) }).collect();
-            w.apply(Op::Nudge(set)).unwrap();
-        };
-        hold(&mut w, a, ta, 1800.0);
-        hold(&mut w, b, tb, 2400.0);
+        leave_at(&mut w, a, ta, 1800.0);
+        leave_at(&mut w, b, tb, 2400.0);
         w.gap_on = true;
         w.retime();
         (w, a, b)

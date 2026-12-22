@@ -2353,12 +2353,13 @@ Greedy on
 - **Auto-space** (T-4554; `gap_pass/auto.rs`, `Network::line_autospace`, `Op::AutoSpace`, the flag in `LMV1`): a per-line option,
   off by default. In each component's pass a flagged line's trains (line id order, time order, two sweeps) go to the place within
   their auto-space range (`Model::auto_range`), 15 s steps: as far as each train stands at the ends, stays clear of its own
-  line's trains (the first two rules of a move), stays on its own local day (`moves::day_room`), and moves at most 30 min (`SHIFT_MAX_S`), except any train whose gap on either side
-  (on its own line or on a shared hop) is at or past the 5,400 s score cap (`GAP_CAP_S`: a service period's first and last
-  trains, any train beside a pause of 90 min or more, and the day model's edge departures) has range zero so the service day
-  never gets shorter or longer. The score is the least sum of squared gaps at the hops they leave, T-4514's wait over twice
-  the day, a gap capped at 5,400 s: at a shared hop every line's departures together, at a stop the line runs alone its own two
-  gaps to its neighbours, so a line with a short shared stretch barely moves. The player's moved trains stay; a weekday partner
+  line's trains (the first two rules of a move), stays on its own local day (`moves::day_room`), and moves at most 30 min (`SHIFT_MAX_S`). A train stays put when
+  the train before or after it on its own line is not one of the day's trains, or leaves the other side of a pause
+  (`Model::at_edge`), so the service day never gets shorter or longer. A pause is a period of the line's own timetable with no
+  trains, however short (`Lattice::pauses`); a long gap between trains is not one. The score is the least sum of squared gaps at the hops
+  they leave, T-4514's wait over twice the day: at a shared hop every line's departures together, at a stop the line runs alone
+  its own two gaps to its neighbours, so a line with a short shared stretch barely moves. A pause never counts in it: a train that
+  may move has its own line running all through the gaps it changes. The player's moved trains stay; a weekday partner
   timed with a ticked train moves with it as one group (even on an unticked line), bounded by both trains' auto-space ranges.
   The 90 s pass then starts from where auto put each train; the moves are `MoveKind::Auto`, derived and never saved, and worked
   out again with every edit near them, not on a button. **Caveat**: as in the 90 s pass, each day is taken alone, so on a line

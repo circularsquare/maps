@@ -276,6 +276,26 @@ fn stretch_start(lat: &Lattice, day: i64, st: &Stretch) -> f64 {
     day as f64 * DAY_S + st.h0 * 3600.0 - lat.lead
 }
 
+impl Lattice {
+    /// The middle, in game time, of each time the pattern's periods run no trains on local days `days` of the plain week (no
+    /// calendar). A pause runs from the end of the period before it to `lead` before the next period (`stretch_points`), so the
+    /// departures either side of its middle are the last of one and the first of the other.
+    pub(crate) fn pauses(&self, days: std::ops::RangeInclusive<i64>) -> Vec<f64> {
+        let lat = Lattice { cal: Cal::NONE, ..self.clone() };
+        let mut out: Vec<(f64, f64)> = vec![];
+        for day in days {
+            let at = |h: f64| day as f64 * DAY_S + h * 3600.0;
+            for st in day_stretches(&lat, day).iter().filter(|st| st.tph <= 0.0) {
+                match out.last_mut() {
+                    Some(p) if p.1 == at(st.h0) => p.1 = at(st.h1),
+                    _ => out.push((at(st.h0), at(st.h1))),
+                }
+            }
+        }
+        out.into_iter().map(|(a, b)| 0.5 * (a + b - lat.lead) - lat.shift).collect()
+    }
+}
+
 #[cfg(test)]
 impl Lattice {
     pub(crate) fn stretch_starts(&self, day: i64) -> Vec<(f64, usize)> {

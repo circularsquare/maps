@@ -92,6 +92,8 @@ struct Tr {
     /// the train of its line and run before and after it
     before: Option<u32>,
     after: Option<u32>,
+    /// one of those is not among the day's trains, or leaves the other side of a pause (`Lattice::pauses`)
+    edge: bool,
     /// the departure its train takes next, the one whose train it takes, and the room the stand between gives (s)
     next: Option<u32>,
     prev: Option<u32>,
@@ -738,6 +740,7 @@ impl TrackWorld {
                     pos: vec![],
                     before: None,
                     after: None,
+                    edge: false,
                     next: None,
                     prev: None,
                     room: 0.0,
@@ -748,10 +751,16 @@ impl TrackWorld {
                     cause: None,
                 });
             }
+            let local_day = |g: f64| ((g + lat.shift) / DAY).floor() as i64;
+            let pauses = lat.pauses(local_day(day - pad)..=local_day(day + DAY + pad));
             for (i, t) in trips.iter().enumerate() {
                 if let Some(j) = trips[..i].iter().rposition(|u| u.run == t.run) {
                     trs[ids[i] as usize].before = Some(ids[j]);
                     trs[ids[j] as usize].after = Some(ids[i]);
+                    if !in_day(&trips[j]) || !in_day(t) || pauses.iter().any(|&p| trips[j].dep < p && p < t.dep) {
+                        trs[ids[i] as usize].edge = true;
+                        trs[ids[j] as usize].edge = true;
+                    }
                 }
                 if let Some(nx) = t.next {
                     // (`line_trips_plain` sorts by `draw`)
