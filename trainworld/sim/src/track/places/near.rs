@@ -651,7 +651,7 @@ fn cell_hash(k: i64) -> usize {
 }
 
 /// Enumerate every grid cell `(cx, cy)` whose `pad`-expanded square intersects segment `(ax, ay)-(bx, by)`.
-fn seg_cells(ax: f64, ay: f64, bx: f64, by: f64, cell: f64, pad: f64, mut emit: impl FnMut(i64, i64)) {
+pub(super) fn seg_cells(ax: f64, ay: f64, bx: f64, by: f64, cell: f64, pad: f64, mut emit: impl FnMut(i64, i64)) {
     let inv = 1.0 / cell;
     let x_min = ax.min(bx);
     let x_max = ax.max(bx);

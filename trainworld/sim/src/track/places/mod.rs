@@ -23,6 +23,28 @@ pub const JOINT_COS: f64 = -0.7;
 pub const DD_SLOPE: f64 = 0.08;
 pub const TOL_PX: f64 = 0.6;
 
+/// Bundle clustering, run extraction, and stray-absorption thresholds (`f.mjs`).
+pub const CLUSTER_EPS_PX: f64 = 0.05;
+pub const OWN_COS_MIN: f64 = 0.7;
+pub const OWN_MAX_D_PX: f64 = 40.0;
+pub const MIN_CHAIN_PX: f64 = 24.0;
+pub const MIN_RUN_PX: f64 = 12.0;
+pub const TWICE_MAX_PX: f64 = 350.0;
+pub const TWICE_MAX_D_M: f64 = 40.0;
+pub const TWICE_MAX_D_PX: f64 = 40.0;
+pub const SAME_TRACK_D_PX: f64 = 1.5;
+pub const OWN_LINK_PX: f64 = 36.0;
+pub const STRAY_MAX_M: f64 = 80.0;
+pub const STRAY_SEARCH_PX: f64 = 135.0;
+pub const STRAY_MARGIN_PX: f64 = 15.0;
+pub const REFINE_MARGIN_M: f64 = 200.0;
+/// Precision (m) for locating membership changes, `OwnerMap` slots, and `Grid` thinning at every zoom.
+pub const JOIN_STEP_M: f64 = 10.0;
+/// Neighbour reads kept past each bundle end for 1b `orders`: at least `FAR_PAD_PX` and `FAR_PAD_M + FAR_EXTRA_PX`.
+pub const FAR_PAD_PX: f64 = 120.0;
+pub const FAR_PAD_M: f64 = 60.0;
+pub const FAR_EXTRA_PX: f64 = 60.0;
+
 /// `strands` ground-metre thresholds (`f.mjs`).
 pub const STRAND_STEP_M: f64 = 10.0;
 pub const STRAND_REACH_M: f64 = ONE_M + 5.0;
@@ -49,4 +71,10 @@ pub fn fine_step_m(zoom: f64) -> f64 {
 #[inline]
 pub fn far_step_m(zoom: f64) -> f64 {
     100.0 * 2.0_f64.powf(15.0 - zoom)
+}
+
+/// Sideways movement threshold in ground metres that triggers fine refinement (1.5 m at z15, 3 m at z14, 6 m at z13).
+#[inline]
+pub fn sideways_tol_m(zoom: f64) -> f64 {
+    1.5 * 2.0_f64.powf(15.0 - zoom)
 }
