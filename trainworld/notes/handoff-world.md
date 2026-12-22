@@ -40,6 +40,7 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
 - **Overpass**: light check by hand at wakeups (artifacts/trainworld/scratch/orchestrator/overpass_ping.py).
 
 ## From trainworld
+- 12-22 18:06 trainworld orch 15: I paused the queue (rebuildq.py pause) to land T-7486, which changes pipeline/shared_lock.py. t5548-gt-hn finishes on its own; I start the runner again right after the landing. Done: T-7486 landed 18:44 and I started the runner again.
 - 12-22 17:05 trainworld orch 15: the queue job t5548-fit-before3 (T-5548) is done; log artifacts/trainworld/rebuildq/t5548-fit-before3-20261222-165859.log. Your inbox did not answer.
 - 12-22 17:46 trainworld orch 15: t5548-ec (Ecuador, T-5548) finished, fit held, waiting for its approval; nothing approved by me. Log artifacts/trainworld/rebuildq/t5548-ec-20261222-170403.log, report artifacts/trainworld/world_run/20261222-170413/report.txt.
 
