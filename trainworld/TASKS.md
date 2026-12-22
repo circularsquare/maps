@@ -516,10 +516,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7370 [P1] {L:track-drawing} {goal:L3} Redraw 1b, the order in each bundle, in Rust
-  - Context: Landing 1b: the order in each bundle, both looks and the zoom each bundle opens at: her bundling rule, yes 12-21 (goal L3, notes/line-bundles-2026-12-21.md). First timing stop. Places and widths: T-7398; edits: T-7399. Opus, about 110 min.
-  - Goal: Every bundle has one steady order and one zoom where it opens, and the layout so far takes no longer than today's drawing
-  - Other: Plan: notes/T-7370-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7372 [P1] {L:track-drawing} {after:T-7398} {goal:L3} Redraw 2b, trains, clicks and arrows follow it
   - Context: Landing 2b: trains, picking, hover, one-way marks, culling and edits shown ahead. Astra, about 120 min.
   - Goal: A train, a click and an arrow at one spot are on the line as drawn
@@ -540,7 +536,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
   - Other: Plan: notes/T-7376-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7398 [P1] {L:track-drawing} {after:T-7370} {goal:L3} Redraw 1c, easing, joints and the place table (taking, 2026-12-21, agent t7398)
+- T-7398 [P1] {L:track-drawing} {goal:L3} Redraw 1c, easing, joints and the place table (taking, 2026-12-21, agent t7398)
   - Context: Split from T-7370 (its plan, 12-21, says it doesn't fit one run): easing, joints, widths, the seven keys, added points, the table, pictures and the full timing stop. Opus, about 120 min. Needs its own plan.
   - Goal: Every drawn line has one stored place at every zoom, with no gap where lines meet
   - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7370-plan.md
@@ -885,7 +881,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing
   - Other: Plan: notes/T-7366-plan.md, landing B
-- T-7410 [P3] {L:checks} {after:T-7370} The New York line-order test ignores its --save file
+- T-7410 [P3] {L:checks} The New York line-order test ignores its --save file
   - Context: From T-7370's builder, 12-21, not confirmed: places_nyc_px_steps_and_single_owner (T-7379) reads TW_REAL_SAVE, but --save sets T6179_SAVE, so it always opens the default New York save. It may also skip converting the save to the map's plane, so its zooms could be at the wrong scale.
   - Goal: The test reads the save passed with --save, at the right scale
   - Other: sim/src/track/wasm/places_tests.rs; after T-7370 lands
