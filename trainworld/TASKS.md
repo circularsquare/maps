@@ -525,15 +525,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
   - Other: Plan: notes/T-7376-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7398 [P1] {L:track-drawing} {goal:L3} Redraw 1c, easing, joints and the place table (taking, 2026-12-21, agent t7398)
-  - Context: Split from T-7370 (its plan, 12-21, says it doesn't fit one run): easing, joints, widths, the seven keys, added points, the table, pictures and the full timing stop. Opus, about 120 min. Needs its own plan.
-  - Goal: Every drawn line has one stored place at every zoom, with no gap where lines meet
-  - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7370-plan.md
 - T-7399 [P1] {L:track-drawing} {after:T-7421} {goal:L3} Redraw 1d, an edit redraws only its bundles
   - Context: Split from T-7370: an edit makes again only the bundles it reached. Opus, about 110 min. Needs its own plan.
   - Goal: An edit moves only the bundles it reached
   - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7370-plan.md
-- T-7421 [P1] {L:track-drawing} {after:T-7398} {goal:L3} Redraw 1c2, line widths and the full timing
+- T-7421 [P1] {L:track-drawing} {goal:L3} Redraw 1c2, line widths and the full timing
   - Context: Split from T-7398, whose plan has the text at its end: widths read from the stored places, the other pictures, and the full timing against today's drawing on New York and Asia. Opus, about 110 min. Needs its own plan.
   - Goal: No two lines overlap where there is room to draw them thinner, and the whole layout takes no longer than the drawing players have now
   - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7398-plan.md
