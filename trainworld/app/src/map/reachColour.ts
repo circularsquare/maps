@@ -17,6 +17,6 @@ export const REACH_PLACE_GLSL = `float reachPlace(float m) {
 export const REACH_RAMP = STOPS.map(([m, colour]): [number, string] => [place(m), colour]);
 
 export const REACH_END_M = STOPS[STOPS.length - 1][0];
-/** How far along the color bar a distance is, as a CSS percentage. */
-export const reachPercent = (m: number) => `${(100 * place(m) / place(REACH_END_M)).toFixed(2)}%`;
+/** How far along the color bar a distance is, as a CSS percentage; farther than the end sits at the end. */
+export const reachPercent = (m: number) => `${(100 * place(Math.min(m, REACH_END_M)) / place(REACH_END_M)).toFixed(2)}%`;
 export const REACH_GRADIENT = `linear-gradient(to right, ${STOPS.map(([m, colour]) => `${colour} ${reachPercent(m)}`).join(", ")})`;

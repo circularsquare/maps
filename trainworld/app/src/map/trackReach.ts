@@ -1,10 +1,8 @@
 import { computed, effect, signal } from "@preact/signals";
-import { shortDistance } from "../game/format";
 import { trackWay } from "../game/trackShare";
 import { tool } from "../game/ui";
 import { rightHand, world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
-import { t } from "../i18n";
 import { queryClock } from "../workers/clockClient";
 import { OneRead } from "../workers/oneRead";
 import { trackPoint } from "./lineTool";
@@ -96,9 +94,10 @@ export function watchReach() {
   });
 }
 
-export const readout = computed(() => {
+/** Metres by train from the pinned point to the pointer; null off track and where no train can get. */
+export const hoverM = computed(() => {
   const a = answer.value, p = hover.value;
-  if (!a || !p || !pinned.value || calculating.value) return "";
+  if (!a || !p || !pinned.value || calculating.value) return null;
   const [offB, offA, s, way] = offsets.value, x = Math.fround(position(a.world, p));
   let best = Infinity;
   for (const [slot, lo, hi, abB, baB, abA, baA] of a.rows.get(p.edge) ?? []) {
@@ -106,5 +105,5 @@ export const readout = computed(() => {
     best = Math.min(best, Math.min(abB + offB, abA + offA) + x - lo, Math.min(baB + offB, baA + offA) + hi - x);
     if (same(a.start, p) && lo <= s && s <= hi && (way & (x >= s ? 1 : 2) || x === s)) best = Math.min(best, Math.abs(x - s));
   }
-  return isFinite(best) ? shortDistance(best) : t("toolNotes.unreachable");
+  return isFinite(best) ? best : null;
 });

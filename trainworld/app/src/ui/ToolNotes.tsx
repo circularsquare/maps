@@ -9,7 +9,7 @@ import { InvariantPill } from "./InvariantPill";
 import { savesOpen } from "./SavesPanel";
 import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
-import { answer, reachOn, pinned, calculating, readout } from "../map/trackReach";
+import { answer, reachOn, pinned, calculating, hoverM } from "../map/trackReach";
 import { REACH_END_M, REACH_GRADIENT, reachPercent } from "../map/reachColour";
 import { metresFromShown, shortDistance, wholeDistance } from "../game/format";
 import { clickColour, clickMode, type ClickMode } from "./ToolBar";
@@ -113,12 +113,15 @@ function Ask() {
   );
 }
 
-/** Track coloring's color bar: round distances in the shown unit, each under its place on the scale. */
+/** Track coloring's color bar: round distances in the shown unit, each under its place on the scale, and a marker
+ * at the pointer's distance. */
 function ReachScale() {
   const round = (display.value.usUnits ? [1, 10] : [2, 20]).map(metresFromShown);
+  const at = hoverM.value;
   return (
     <div class="reach-scale muted" dir="ltr">
       <i style={{ background: REACH_GRADIENT }} />
+      {at !== null && <b style={{ left: reachPercent(at) }} />}
       {[0, ...round, REACH_END_M].map((m) => <span key={m} style={{ left: reachPercent(m) }}>{m ? wholeDistance(m) : shortDistance(m)}</span>)}
     </div>
   );
@@ -144,7 +147,7 @@ function Notice() {
   const looping = loopTap.value;
   const viaing = viaTap.value;
   const rowAdd = tl === "line" && stopRowAdd.value?.mode === "rail" && stopRowAdd.value.line === draft.line ? stopRowAdd.value : null;
-  const hint = reachOn.value ? (pinned.value ? readout.value : t("toolNotes.reachHint", { touch }))
+  const hint = reachOn.value ? (pinned.value ? "" : t("toolNotes.reachHint", { touch }))
     : looping ? t("toolNotes.loopTap", { what: tl === "bus" ? "point" : tl === "ferry" ? "port" : "stop" }) // i18n-ignore (select values)
     : viaing ? t("toolNotes.viaTap")
     : tl === "ferry" && stopRowAdd.value?.mode === "ferry" ? t("ferryDraw.addPortHint")
@@ -237,7 +240,7 @@ function Notice() {
         </p>
       )}
       {hint && <p class="muted">{hint}</p>}
-      {answer.value && <ReachScale />}
+      {(pinned.value || answer.value) && <ReachScale />}
       {show && n.bad ? <p class="bad">{n.text}</p>
         : ghostBad ? <p class="bad">{ghostBad}</p>
         : show ? <p>{n.text}</p>
