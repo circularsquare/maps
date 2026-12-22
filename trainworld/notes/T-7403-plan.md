@@ -1,5 +1,7 @@
 # T-7403 plan: locals move onto passing tracks built after them
 
+**Call made mid-build, 12-21 19:28 (orchestrator, to t7403):** Construct can't be undone by the player (it clears the undo history), so "undo puts them back" is dropped from "What the player will see". The test takes the edit back by its own inverse, which is what the blueprint price quote does, and asks for the local's data exactly as before.
+
 Written 12-21 against master 18c1a92c1, by reading only; no test or build was run. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/` or `artifacts/`.
 
 **Read first**
