@@ -589,10 +589,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old saves still hold stations at track ends and junctions as nodes pinned to a piece of track (822 of 1,756 on the real New York save), and saves at levels 48-80 never merge theirs. Merging the last ones moves platforms up to half a length, against goal Track 1: ask her first.
   - Goal: Every station on track is stored one way, the station junction and family code is deleted, and no platform moves without her yes.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7426 [P2] {L:track-simplify} {goal:T3} Old saves keep a line's short route when joins convert
+- T-7426 [P2] {L:track-simplify} {after:T-7404} {goal:T3} Old saves keep a line's short route when joins convert
   - Context: On the first load of a save from v0.5.0.2 or earlier, line repairs lay turning crossovers against track joins that the next step removes. Day 324 L33 loses 768 s: the one line shown, of 1,848 in 40 saves. Every 0.4 save goes through this once with 0.5.1. Likely fix: convert the joins before the first repair, after checking which old cycles need their original joins to close.
   - Goal: L33 loads within 1% of its old running time with no diagonal joins, before 0.5.1 brings 0.4 players over
-  - Other: Cause: notes/T-7404.md
+  - Other: Plan: notes/T-7426-plan.md. Cause: notes/T-7404.md
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
