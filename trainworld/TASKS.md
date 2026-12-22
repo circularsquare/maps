@@ -221,6 +221,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7246 [P3] {L:small-fixes} Only stations a line can use show markers while editing
   - Context: Her 12-20 answer to a-2026-12-20-2: 'yes no marker. the markers should only show up for compatible modes.' While a rail line is edited, BRT stations and ports show no marker instead of a refused one; same for other modes. Needs a plan.
   - Goal: Editing a line marks only the stations it can stop at
+- T-7485 [P3] {L:small-fixes} A ferry's route hover says "on the bus"
+  - Context: Seen in T-5906's picture: hovering a ferry route on the map reads '1 stop, 3h 1min on the bus after a 30min wait'. The same line is on master.
+  - Goal: The route hover names the kind of vehicle: on the ferry, on the bus, on the train
+  - Other: artifacts/trainworld/scratch/t5906/no-road-or-flight.png
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -411,10 +415,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
-- T-7484 [P2] {L:community} Players by version moves from twboard to twstats
-  - Context: Her 12-22: 'i asked for this to be in twstats not twboard'. Its players column was also far too low today: the server only notes a play's version since the 12-22 deploy (20:19 UTC), so 280 showed of 5,018.
-  - Goal: twstats shows players and plays per version by day, twboard no longer does, and a day without full version data shows no player count
-  - Other: notes/T-6365.md
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -783,10 +783,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The part of T-7229 that stands alone: one shared way to cut track for a crossover replaces five copies, about 350 lines fewer. Take it from tree t7229, without keeping automatic crossovers as plans. Nothing a player sees.
   - Goal: Every crossover cuts track through one function, and no test's expected result changes
   - Other: notes/T-7229-diagnosis3.md section 4. Tree t7229
-- T-7472 [P2] {L:code-health} Moving a line's stop shows zero trips for a moment (taking, 2026-12-22, agent t7472)
-  - Context: From T-7468's check t2125, New York: after moving an only line's end stop, the edit note said trips went from 659,772 to 0, though the network still showed 659,772. A guess: the note publishes while the new end's crossover is still being built. First find out whether the note corrects itself.
-  - Goal: After a stop edit the note settles on the network's real figures, and t2125 passes
-  - Other: notes/T-7468.md, t2125
 - T-7474 [P3] {L:code-health} Six game checks name stops by station number
   - Context: T-7468 found checks t1965, t2018, t2682, t2794-mobile-memory, t2802 and t3264 build test lines from the nearest track point where the game expects a station number, so the line may never be made and the check tests nothing.
   - Goal: Each of the six builds its line through the shared helper and passes, or is deleted
