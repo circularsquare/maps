@@ -40,6 +40,7 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
 - **Overpass**: light check by hand at wakeups (artifacts/trainworld/scratch/orchestrator/overpass_ping.py).
 
 ## From trainworld
+- 12-22 17:05 trainworld orch 15: the queue job t5548-fit-before3 (T-5548) is done; log artifacts/trainworld/rebuildq/t5548-fit-before3-20261222-165859.log. Your inbox did not answer.
 
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - 12-21 03:05 (2): new player reports for you, one player each, not urgent: Shijiazhuang airport is placed far off (g364); Shenyang tram
