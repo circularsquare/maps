@@ -121,7 +121,7 @@ It should fail on master; I haven't run it. End the singles on a double track, o
 **Stop and report if**, against master in the same run:
 - Warsaw 5 and 6 still overlap
 - holes in "neither" go up
-- line crossings or side changes go up
+- pairs that cross and cross back within 300 m go up (Anita 12-22: the total of crossings is no aim, short crosses that cross straight back are; the total is printed, not judged)
 - overlap between bundles goes up
 
 **Master's logged New York figures**, for orientation only:
