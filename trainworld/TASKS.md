@@ -681,15 +681,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-21: yes, 'tho feel like it should add track by the station too but not confident on that / doesnt matter much'. Today a box select with double track and a station in it shows no +, as T-7157 built it. The plan settles whether the station gets a track too, leaning yes.
   - Goal: Box selecting double track with a station in it shows the +, and it adds a track along the whole stretch
   - Other: notes/T-7157-plan.md, notes/T-7354-plan.md
-- T-7389 [P1] {L:track-rework} {goal:T6} Edits near blueprint crossovers keep all the track (taking, 2026-12-21, agent t7389)
-  - Context: From T-7227's design, by reading, not yet run: tools that try an edit first (platform and passing tracks, rebuild, links, routes, stations) read a piece cut short at a blueprint crossover, write it back whole, and could lose the track past it. Master has it for branches. Start with one failing test. Neon. Before 0.5.1.
-  - Goal: Editing a station or track beside a drawn crossover never removes or shortens other track
-  - Other: notes/T-7227-design-split-ids.md section 8
 - T-7401 [P2] {L:track-rework} A single drawn off a double serves both ways
   - Context: Player HWTra, Discord 12-21: a two-way single drawn off a double joins only the nearer track, with no crossover, so trains run the wrong way on one track (2 stops) or have no route (3 stops). Doubling past a single's end joins both. The game lays a crossover at the junction when a line needs one (D1, no rule change).
   - Goal: A line on a two-way single that joins a double runs both ways without the player working out a crossover
   - Other: Diagnosis: notes/discord-2026-12-21.md B.1, B.2; design: last section of notes/T-7400-plan.md, needs its own plan
-- T-7405 [P3] {L:track-rework} {after:T-7389} Making a double single asks about blueprint branches
+- T-7405 [P3] {L:track-rework} Making a double single asks about blueprint branches
   - Context: Found by T-7389 (12-21): with a one-way blueprint branch joined in the middle of a built double, Make single turns the whole piece single and ignores the branch. If the piece were really split there, the half the branch joins would be refused. single_refusal reads only the end nodes. A drawn crossover probably does the same (not tried).
   - Goal: Making a double single treats a blueprint branch or crossover in its middle as it treats a built one
   - Other: notes/T-7389.md 'Still untrue'
