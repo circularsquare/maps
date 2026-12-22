@@ -499,10 +499,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too
-  - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
-  - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
-  - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7376 [P1] {L:track-drawing} {after:T-7433} {goal:L3} Redraw 5b, every test passes with it on
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
@@ -511,7 +507,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
   - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7427 [P1] {L:track-drawing} {after:T-7374 and T-7437} {goal:L3} Redraw 3b, line sizes and pictures of the five places
+- T-7427 [P1] {L:track-drawing} {after:T-7437} {goal:L3} Redraw 3b, line sizes and pictures of the five places
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
   - Other: Plan: notes/T-7427-plan.md, checked. Whole design: notes/T-7302-build-plan.md.
@@ -519,7 +515,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7433-plan.md, landing 2
-- T-7437 [P1] {L:track-drawing} {after:T-7374} {goal:L3} Lines don't cross and cross straight back
+- T-7437 [P1] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back
   - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Counted against today's drawing: 1,349-1,532 in New York became 11-16 at zooms 13.4 to 15, and 380 became 194 at 16.5. Worst: Vernon Blvd and Forest Hills.
   - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
   - Other: Plan: notes/T-7437-plan.md. notes/T-7437-compare.md (list and pictures). Stopped build: tree t7437; its idea: notes/T-7437-design2.md
@@ -531,7 +527,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
   - Other: notes/T-7375.md, add_run in places/bundle.rs
-- T-7453 [P2] {L:track-drawing} {after:T-7374} {goal:L3} Warsaw's new drawing has no gaps in a line
+- T-7453 [P2] {L:track-drawing} {goal:L3} Warsaw's new drawing has no gaps in a line
   - Context: Anita's Warsaw save of day 382 opened with ?places=1 shows the red banner 'I5 drawn gap, found later: 22 places, worst line 3 S1 drawn 27.09 px apart (banded, z18.5)'. Never with today's drawing. Cause not looked into.
   - Goal: That save opens with no drawn gap banner in the new drawing
 - T-7461 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Redraw 4b1, Traffic's places hold each line's width
@@ -707,7 +703,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
   - Other: Review of T-7443, answer 4: artifacts/trainworld/review/t7443-T-7443-code-written-20261222091027003060-neon.md. vias.rs via_hits
-- T-7455 [P1] {L:track-rework} Every line that stops while loading is listed
+- T-7455 [P1] {L:track-rework} Every line that stops while loading is listed (taking, 2026-12-22, agent t7455)
   - Context: Probed 12-22: five lines in 0.4 saves can't run under today's rules, and two of them stop without the player being told, because the check for lines that ran misses routes that skipped stops. The save's money record shows which lines took fares. Trying other crossovers wouldn't help any of the five.
   - Goal: A line that took fares in the save and doesn't run after loading is always in the list the player sees
   - Other: Plan: notes/T-7455-plan.md. Causes: notes/T-7455.md
@@ -738,7 +734,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P3] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
-- T-7463 [P3] {L:timetables} A line's daily running cost follows its country's holidays
+- T-7463 [P3] {L:timetables} A line's daily running cost follows its country's holidays (taking, 2026-12-22, agent t7463)
   - Context: Found while planning T-7455, by reading: the running cost saved per line and day leaves out the country's holidays, which the money total right beside it counts. So on a holiday a line's own cost can differ from what is paid. clockMoney.ts, two calls.
   - Goal: The daily figures of all lines add up to the running cost paid, holidays included
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
