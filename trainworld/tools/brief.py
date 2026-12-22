@@ -78,6 +78,11 @@ def budget_row(root, kind):
     return hit[0]
 
 
+def master_path(path):
+    """Absolute forward-slash path to a file on master, so workers don't open a stale worktree copy."""
+    return os.path.abspath(path).replace(os.sep, "/")
+
+
 def task_info(live, tid, out_root):
     title, other = "", ""
     for l in text(os.path.join(live, "TASKS.md")).split("\n"):
@@ -96,7 +101,7 @@ def task_info(live, tid, out_root):
     if os.path.exists(os.path.join(live, own)):
         return title, own
     m = re.search(r"notes/[\w.-]+\.md", other)
-    return title, (m.group(0) if m else f"{own} (create if needed)")
+    return title, (master_path(os.path.join(live, m.group(0))) if m else f"{own} (create if needed)")
 
 
 def todo_item(live, needle):
@@ -262,13 +267,10 @@ def plan_lines(live, tid, block):
     except PlanError as exc:
         sys.exit(str(exc))
 
-    def relative(p):
-        return os.path.relpath(p, live).replace(os.sep, "/")
-
-    plan, check = relative(path), relative(plan_check(path))
+    plan, check = master_path(path), master_path(plan_check(path))
     after = [t for m in AFTER_TAG.finditer(block) for t in re.findall(r"T-\d+", m.group(1))]
     shared = {}
-    for pid in dict.fromkeys(re.findall(r"notes/(T-\d+)-plan\d*\.md", block) + after):
+    for pid in dict.fromkeys(re.findall(r"notes/(T-\d+)-(?:plan\d*|design[\w.-]*)\.md", block) + after):
         if pid == tid or len(shared) >= FILED_CAP:
             continue
         try:
@@ -285,19 +287,19 @@ def plan_lines(live, tid, block):
     drafts = []
     if os.path.exists(path):
         if plan_checked(path):
-            out.append(f"Plan: trainworld/{plan} is approved and newer than the task text. Its model and invariant, its readers and "
+            out.append(f"Plan: {plan} is approved and newer than the task text. Its model and invariant, its readers and "
                        f"owners, its Deletes list and what the player will see are settled. Its steps and line numbers were written "
                        f"without a compiler: where the code disagrees with them, take the route that keeps the settled parts and say "
                        f"in your report what you changed and why. Stop and report when a settled part can't hold, or a test the plan "
-                       f"names fails. Fix every gap its check lists (trainworld/{check}).")
+                       f"names fails. Fix every gap its check lists ({check}).")
         else:
             drafts.append((tid, check))
-            out.append(f"Plan: trainworld/{plan} is a draft plan, not approved (no passing check in trainworld/{check}): read it, "
+            out.append(f"Plan: {plan} is a draft plan, not approved (no passing check in {check}): read it, "
                        "and where it disagrees with the task text or the code, stop and report.")
     if shared:
-        drafts += [(pid, relative(plan_check(p))) for p, pid in shared.items() if not plan_checked(p)]
+        drafts += [(pid, master_path(plan_check(p))) for p, pid in shared.items() if not plan_checked(p)]
         out.append("Other plans this task shares or follows (read what touches it): " + ", ".join(
-            f"trainworld/{relative(p)} ({'approved' if plan_checked(p) else 'draft plan'})" for p in shared) + ".")
+            f"{master_path(p)} ({'approved' if plan_checked(p) else 'draft plan'})" for p in shared) + ".")
     for pid, missing in drafts:
         warn(f"{pid}'s plan has no passing check ({missing} lacks \"VERDICT: simplest\"); the brief calls it a draft plan")
     return out
@@ -312,7 +314,7 @@ def finding_lines(live, tid):
     out = []
     for p in hits[:FILED_CAP]:
         verdict = next((l.strip() for l in text(p).split("\n") if VERDICT.match(l)), "") if p.endswith((".md", ".txt")) else ""
-        out.append(f"- {os.path.abspath(p).replace(os.sep, '/')}" + (f": {verdict[:160]}" if verdict else ""))
+        out.append(f"- {master_path(p)}" + (f": {verdict[:160]}" if verdict else ""))
     return [f"Earlier findings on {tid}, newest first; read them before you start:"] + out if out else []
 
 
@@ -402,7 +404,9 @@ def build(a, root):
     kind, row = budget_row(root, a.kind)
     tree_path = twpaths.maps() / ".tw-trees" / a.tree
     block = task_block(live, a.task)
-    L = [f"Task {a.task}: {title}. Grep trainworld/TASKS.md for {a.task}; notes: {notes}."]
+    L = [f"Task {a.task}: {title}. Grep {master_path(os.path.join(live, 'TASKS.md'))} for {a.task}; notes: {notes}. "
+         f"Any other notes/ file named here or in TASKS.md is master's: read it under "
+         f"{master_path(os.path.join(live, 'notes'))}/. Only your own notes/{a.task}.md is in your tree."]
     L += purpose_lines(live, a.task, block) + her_word_lines(live, a.task, getattr(a, "her_words", None))
     if kind == "Translate":
         L += [f"Kind: {kind}. Budget: {row}.", *translation_job(a, root)]

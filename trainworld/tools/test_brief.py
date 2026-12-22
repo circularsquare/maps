@@ -142,19 +142,20 @@ class FiledUnderTheId(unittest.TestCase):
                 self.assertNotIn("Stop your Vite", out, model)
 
     def test_plan_approved_only_with_a_passing_check(self):
-        self.write("notes/T-100-plan.md", "plan")
+        plan = self.write("notes/T-100-plan.md", "plan")
         with self.assertRaisesRegex(tasks.PlanError, "Production files"):
-            brief.production_files(str(self.root), "T-100", [str(self.root / "notes/T-100-plan.md")])
+            brief.production_files(str(self.root), "T-100", [str(plan)])
         out, err = self.brief()
-        self.assertIn("Plan: trainworld/notes/T-100-plan.md is a draft plan", out)
+        self.assertIn(f"Plan: {brief.master_path(plan)} is a draft plan", out)
+        check = self.write("notes/T-100-check.md", "VERDICT: simpler exists: one file\n")
+        self.assertIn(f"no passing check in {brief.master_path(check)}", out)
         self.assertIn("T-100's plan has no passing check", err)
-        self.write("notes/T-100-check.md", "VERDICT: simpler exists: one file\n")
         self.assertIn("draft plan", self.brief()[0])
         self.write("notes/T-100-check.md", "# Check\nVERDICT: simplest\nedit time ok\n")
         out, err = self.brief()
-        self.assertIn("Plan: trainworld/notes/T-100-plan.md is approved and newer than the task text.", out)
+        self.assertIn(f"Plan: {brief.master_path(plan)} is approved and newer than the task text.", out)
         self.assertIn("take the route that keeps the settled parts", out)
-        self.assertIn("Fix every gap its check lists (trainworld/notes/T-100-check.md)", out)
+        self.assertIn(f"Fix every gap its check lists ({brief.master_path(check)})", out)
         self.assertEqual(err, "")
 
     def test_named_plan_owns_check_launch_and_calls(self):
@@ -167,8 +168,9 @@ class FiledUnderTheId(unittest.TestCase):
         self.assertIn("not checked", tasks.plan_problem(root, "T-100"))
         check = self.write("notes/T-100-plan4-check.md", "VERDICT: simplest")
         out, err = self.brief()
-        self.assertIn("Plan: trainworld/notes/T-100-plan4.md is approved", out)
-        self.assertIn("Fix every gap its check lists (trainworld/notes/T-100-plan4-check.md)", out)
+        self.assertIn(f"Plan: {brief.master_path(plan)} is approved", out)
+        self.assertIn(f"Fix every gap its check lists ({brief.master_path(check)})", out)
+        self.assertIn(f"notes: {brief.master_path(plan)}.", out)
         self.assertNotIn("T-100-plan.md", out)
         self.assertIn("node trainworld/checks/agent-tree.mjs continue t100", out)
         self.assertEqual(err, "")
@@ -199,7 +201,7 @@ class FiledUnderTheId(unittest.TestCase):
         for name in ("T-80-plan", "T-80-plan4", "T-90-plan", "T-90-design"):
             self.write(f"notes/{name}.md", "plan")
         out, err = self.brief()
-        self.assertIn("trainworld/notes/T-80-plan4.md (draft plan)", out)
+        self.assertIn(f"{brief.master_path(self.root / 'notes/T-80-plan4.md')} (draft plan)", out)
         self.assertNotIn("trainworld/notes/T-90-plan.md", out)
         self.assertIn("omitting shared plan: T-90", err)
 
@@ -208,10 +210,61 @@ class FiledUnderTheId(unittest.TestCase):
         self.write("notes/T-90-plan.md", "plan")
         self.write("notes/T-90-check.md", "VERDICT: simplest")
         out, err = self.brief()
-        self.assertIn("Other plans this task shares or follows (read what touches it): trainworld/notes/T-80-plan.md (draft plan), "
-                      "trainworld/notes/T-90-plan.md (approved).", out)
+        self.assertIn(f"Other plans this task shares or follows (read what touches it): "
+                      f"{brief.master_path(self.root / 'notes/T-80-plan.md')} (draft plan), "
+                      f"{brief.master_path(self.root / 'notes/T-90-plan.md')} (approved).", out)
         self.assertIn("T-80's plan has no passing check", err)
         self.assertNotIn("T-90's plan", err)
+
+    def test_stale_tree_copy_still_points_to_masters_plan(self):
+        tree_tw = self.root.parent / ".tw-trees" / "t100" / "trainworld"
+        master_plan = self.write("notes/T-100-plan.md", "# Rewrite 6\n")
+        master_check = self.write("notes/T-100-check.md", "VERDICT: simplest\n")
+        master_shared = self.write("notes/T-80-plan.md", "# Master shared\n")
+        stale_plan = self.write("notes/T-100-plan.md", "# Rewrite 4\n", base=tree_tw)
+        stale_check = self.write("notes/T-100-check.md", "VERDICT: simpler exists\n", base=tree_tw)
+        stale_shared = self.write("notes/T-80-plan.md", "# Stale shared\n", base=tree_tw)
+        self.write("notes/T-80-check.md", "VERDICT: simplest\n", base=tree_tw)
+        with mock.patch.object(brief, "closing_lines", return_value=[]):
+            out, err = self.brief()
+        for expected in (master_plan, master_check, master_shared):
+            self.assertIn(brief.master_path(expected), out)
+        for stale in (stale_plan, stale_check, stale_shared):
+            self.assertNotIn(brief.master_path(stale), out)
+        self.assertNotRegex(out, r"(?<!/)trainworld/notes/T-(?:100|80)-plan\.md")
+        self.assertNotRegex(out, r"(?<!/)trainworld/notes/T-100-check\.md")
+        self.assertIn(f"Grep {brief.master_path(self.root / 'TASKS.md')} for T-100", out)
+        self.assertIn(f"Any other notes/ file named here or in TASKS.md is master's: read it under "
+                      f"{brief.master_path(self.root / 'notes')}/. Only your own notes/T-100.md is in your tree.", out)
+        self.assertIn("is approved and newer than the task text.", out)
+        self.assertIn(f"{brief.master_path(master_shared)} (draft plan)", out)
+        self.assertIn("T-80's plan has no passing check", err)
+        self.assertNotIn("T-100's plan", err)
+
+        # Fallback refs (like T-7376, T-7414) use master's path instead of being dropped or relative.
+        for ref in ("notes/T-99-build-plan.md", "notes/plan-0.5.0.6.md"):
+            self.write("TASKS.md", f"- T-100 [P1] The task\n  - Other: Whole design: {ref}.\n")
+            fallback = self.write(ref, "# Master fallback\n")
+            with mock.patch.object(brief, "closing_lines", return_value=[]):
+                out3, _ = self.brief()
+            self.assertIn(f"notes: {brief.master_path(fallback)}.", out3)
+            self.assertNotIn(f"notes: {ref}", out3)
+
+        # Design plans named in Other: Plan: (like T-7229) and shared -design*.md plans use master's path.
+        self.write("TASKS.md", "- T-100 [P2] The task\n  - Context: see notes/T-70-design2.md\n"
+                               "  - Other: Plan: notes/T-100-design2.md; landing 1 was T-90\n")
+        design_plan = self.write("notes/T-100-design2.md", "# Design 2\n")
+        design_check = self.write("notes/T-100-design2-check.md", "VERDICT: simplest\n")
+        shared_design = self.write("notes/T-70-design2.md", "# Shared design 2\n")
+        stale_design = self.write("notes/T-100-design2.md", "# Stale design\n", base=tree_tw)
+        with mock.patch.object(brief, "closing_lines", return_value=[]):
+            out2, err2 = self.brief()
+        for expected in (design_plan, design_check, shared_design):
+            self.assertIn(brief.master_path(expected), out2)
+        self.assertNotIn(brief.master_path(stale_design), out2)
+        self.assertIn(f"notes: {brief.master_path(design_plan)}.", out2)
+        self.assertNotRegex(out2, r"(?<!/)trainworld/notes/T-(?:100|70)-design2\.md")
+        self.assertIn("T-70's plan has no passing check", err2)
 
     def test_earlier_findings_newest_first_capped_with_their_verdicts(self):
         for i in range(7):
@@ -366,7 +419,7 @@ class CommittedPlan(unittest.TestCase):
         # both committed: brief and launch both pass
         self.git("add", "trainworld/notes/T-100-check.md")
         self.git("commit", "-q", "-m", "check")
-        self.assertIn("Plan: trainworld/notes/T-100-plan.md is approved", self.build_brief())
+        self.assertIn(f"Plan: {brief.master_path(self.root / 'notes/T-100-plan.md')} is approved", self.build_brief())
         code, out = self.launch()
         self.assertEqual(code, 0, out)
         tasks.release(self.r, {"t100"}, match_tree=False)
