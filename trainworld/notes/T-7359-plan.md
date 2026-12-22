@@ -1,5 +1,7 @@
 # T-7359 plan: planned lines agree on unbuilt-track reliance (`past`)
 
+**Call made mid-build, 12-21 18:40 and 19:12 (orchestrator, to t7359):** two plan changes from the code review (artifacts/trainworld/review/, t7359 code-written), both approved. (1) A shunt's last move out is skipped only where `shunt_out_ok` holds, as `train_steps` does. (2) `StubTurns::past` stores what each stub walk passed (the unbuilt station's node, or none for a crossover), and a stored station counts only where the trip runs through it; it replaces the walk behind and ahead, at 4 more lines overall. The shunt exit rule has no test of its own: its layout could not be drawn in three tries, the rule copies the router's own, and the search's assert runs across the whole Rust suite (tests only, not held saves).
+
 Revised 12-21 after three plan reads (`notes/T-7359-read-saves.md`, `notes/T-7359-read-readers.md`) and plan check (`notes/T-7359-check.md`, PASS WITH FIXES). **Tally for T-7323: 3 of 3 read findings held up (0 rejected); 7 of 7 plan-check fixes held up (0 rejected).**
 Nothing was built, run, or measured; all findings are read from master's code. Paths are under `trainworld/sim/src/track/` unless prefixed with `trainworld/`.
 
