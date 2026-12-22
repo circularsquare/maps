@@ -233,7 +233,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
-- T-4242 [P2] {L:timetables} Weekend riders follow weekend trains
+- T-4242 [P2] {L:timetables} Weekend riders follow weekend trains (taking, 2026-12-22, agent t4242)
   - Context: You, 11-25: decide once loads are faster (it makes loads 45-55% longer where weekends differ). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
 - T-3572 [P4] {L:accounts-server} Money and costs much higher on another device
@@ -501,7 +501,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too (taking, 2026-12-22, agent t7374)
+- T-7374 [P1] {L:track-drawing} {goal:L3} Redraw 4, one layout holds Traffic's places too
   - Context: First of two landings. The background layout gives each line the same bundle and order in both views, with a second set of places wide enough for its riders. Nothing uses them until T-7433. Opus, about 80 min.
   - Goal: One layout pass returns Line's and Traffic's places, and Midtown's overlap in Traffic is measured
   - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -567,7 +567,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7130 [P3] {L:releases} The live page check reads the entry script
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
-- T-7363 [P1] {L:releases} Convert every 0.4 save we hold, list what breaks
+- T-7363 [P1] {L:releases} Convert every 0.4 save we hold, list what breaks (taking, 2026-12-22, agent t7363)
   - Context: Her 12-21: 'we really wanna try converting with high success rate'. Today 40 held saves are checked, and only 10 at most landings. Gather every 0.4 save on this machine, players' reports included, plus community saves as the server's limit allows, convert each and list lines that stop, stations refused or squeezed, and track that moved. Group by cause.
   - Goal: One list of what still breaks when 0.4 saves convert, by cause and by how many saves, before 0.5.1
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one

@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c990",
+      "text": "Trips are calculated faster on saves with many bus lines",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7442",
+      "by": "t7442",
+      "at": "2026-12-22T16:13:57Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
       "id": "c989",
       "text": "Loading a save no longer moves running lines onto track that isn't constructed yet",
       "edited": null,
