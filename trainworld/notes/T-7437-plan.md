@@ -1,4 +1,6 @@
 
+
+**At landing (orchestrator, 12-22 14:08):** review passed, nothing changed in production code after it. New York at zoom 16.5 goes from 194 short crosses to 102, and up to 5.5 m over from 125 to 42; those left are circles of three (T-7467). The 6.7 m on the wrong side, past 5.5 m, comes from the same circles and is accepted.
 # T-7437 plan: zoomed in, lines ignore a short, shallow cross
 
 Paths are under `trainworld/sim/src/track/` unless whole. Start after T-7374 and T-7375 land, and re-read the names then.

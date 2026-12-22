@@ -146,7 +146,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7229 [P2] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes
+- T-7229 [P2] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes (taking, 2026-12-22, agent t7229)
   - Context: Built in tree t7229; 21 tests still fail. Design round 12-22: finish it, comparing planned windows last where two routes cost the same, after T-7443. About 100 minutes, Opus. An edit to a line that already runs still settles its neighbours.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
   - Other: Plan: notes/T-7229-design2.md; landing 1 was T-7422
@@ -516,7 +516,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7433-plan.md, landing 2
-- T-7437 [P1] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back (taking, 2026-12-22, agent t7437c)
+- T-7437 [P1] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back
   - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Counted against today's drawing: 1,349-1,532 in New York became 11-16 at zooms 13.4 to 15, and 380 became 194 at 16.5. Worst: Vernon Blvd and Forest Hills.
   - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
   - Other: Plan: notes/T-7437-plan.md. notes/T-7437-compare.md (list and pictures). Stopped build: tree t7437; its idea: notes/T-7437-design2.md
@@ -535,6 +535,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First half of T-7433's plan of 12-22. A line's place eases past a station but its width jumps there, so wide lines cover each other by up to 30 px. Storing the width beside the place moves both together. First a count with real riders, against the ribbons players have now.
   - Goal: Lines in Traffic no longer cover each other where their widths change
   - Other: notes/T-7433-plan.md, landing 1. About 85 min, Opus
+- T-7467 [P3] {L:track-drawing} {after:T-7302} {goal:L3} Three lines swapping sides don't make a short cross
+  - Context: Left from T-7437: when three lines' sides go in a circle, the drawing can still cross two of them and back. New York has 42 at zoom 16.5, for example yellow and brown at Mott Haven. Only worth it if Anita still sees them once the new drawing is on.
+  - Goal: New York shows no short cross where tracks go up to 5.5 m over
+  - Other: notes/T-7437.md, circles of three. Needs a design first
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
