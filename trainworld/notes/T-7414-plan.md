@@ -1,5 +1,7 @@
 # T-7414 plan: beta 0.5.0.6, two fixes carried onto 0.5.0.5's code
 
+**Call made mid-build, 12-21 22:40 (orchestrator, to t7414-session):** Part 1 is fine and done. Part 2 was refused because of the form of the command: your rules allow `node <your scratch folder>/<name>.mjs` with plain arguments, not with `--name` style options. T-7397's worker ran the same script as: node C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7397/session.mjs long75 75 5 2 (name, minutes, reading every, speed). The script already takes those positions, and a free CDP port default is in it. So run: node C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7414/session.mjs dry5 5 5 2 and, when that works, the same with: long75 75 5 2. Use forward slashes. If that form is refused too, stop and report the exact text; try no other way. Another worker has a game open on the same build, so the default port must differ from its: if the port is taken, change the default inside your copy of the script. Wait for the long run with a light check every few minutes; it takes about 12 minutes to load and 75 to play. Then finish session.md with the table and the three answers. 
+
 Written by the orchestrator, 12-21 21:55. The update's scope, checks and what waits for Anita: notes/plan-0.5.0.6.md. Paths are from `trainworld/`.
 
 ## Simplest model
