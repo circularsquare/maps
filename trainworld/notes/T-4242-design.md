@@ -79,3 +79,6 @@ In November you wanted loads down before deciding. Today's speedup cuts about 19
 
 Questions
 - Should weekend riders be calculated again only around lines that run on weekends but not weekdays, or the reverse, while lines with just more or fewer weekend trains stay as they are? It adds no wait for saves without such lines and about 1% for a few cities on your Asia save, but weekend numbers could take noticeably longer in one big city like New York, so I'd time that before building.
+
+## Her answer, 12-22
+On hold: "lets hold off on building weekend, willt hink about it later". Also: "if people switch off a line its almost always in all 5 parts", so judge the cost by a city's full weekend being calculated again (up to about double for that city), not by one part of day.

@@ -1,5 +1,7 @@
 # T-7454 plan: delete Double up from the sim
 
+**After the plan (orchestrator, 12-22):** `Network::pair_price` (net/costs.rs) goes too, with its mention in net/derive.rs: only Double up called it. Neon review 12-22: nothing to fix.
+
 From notes/T-6455-findings-1222.md, where the pick is explained.
 
 **Invariant:** the sim has no track-laying code that only tests can reach through Double up; tests lay a second pair the way the player does.

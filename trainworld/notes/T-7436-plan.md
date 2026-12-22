@@ -1,5 +1,10 @@
 # T-7436 plan: a turn past the platform costs what the clock says
 
+**Calls after its build (orchestrator, 12-22)**
+- Anita, on a crossover drawn past the last station: "lets not add complexity. if we in standard case make a new one according to the rule thats what we should do." D1 stays; no exception. The two `her_t5348` tests keep their asserts with automatic turnbacks off, plus one assert that with them on the new crossover is laid.
+- The stop order table skips pairs that stand twice (`t6283`), if it only ranks or bounds orders.
+- Six tests that only need a turn past the platform: automatic turnbacks off, asserts unchanged. Four more once a run shows the same cause.
+
 **Fixes from its check (notes/T-7436-check.md), these win over the text below (orchestrator, 12-22)**
 - Landing 1 is T-7441. T-7436 is landing 2.
 - New cases go inside existing named tests (`t7404_a_turn_past_the_platform_costs_what_it_was_quoted`, `t6348_router_price_is_the_stored_price`), since R21, R80 and D1 have five tests each; `stand_loss` gets its unit test in `profile.rs`.

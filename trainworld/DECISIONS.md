@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-22 (Anita, T-7436): A crossover the player drew past the last station gets no exception from D1: the game still adds its own before the platform when that saves more than 20 s ("lets not add complexity"). Replaces the 12-08 Cromakill expectation (T-5348) that none is added.
 - 2026-12-22 (Anita, T-7432): A new platform never makes a running line choose its platform again; the player takes the stop off and on. Built and dropped: it moved lines nobody edited and needed an exception for passing tracks ("creeping away from predictability"). Automatic crossovers stay as D1 has them, the 20 s part included. notes/T-7432.md
 - 2026-12-20 (T-7255): the reach tool shares `Network::train_steps` with the cycle router but skips its whole-path check that one stub turn is used one way, so a leg reached only through two opposite halves of one turn can show as reached. Rare, and fine for an overlay.
 - 2026-12-17 (Anita, a-2026-12-17-25, T-6827): stop clicks never change a track's direction (D5 dropped: "its confusing ing ameplay"); stop circles follow each track's way, plus turning platforms where a line ends, and old saves keep opened tracks as set two-way.
