@@ -839,6 +839,140 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert!(!missing(&a));
 }
 
+/// T-7400 (R9): a crossover and a branch that end at one node of a double, on the same track, connect there, whichever
+/// was drawn first.
+#[test]
+fn t7400_crossover_and_branch_at_one_node_connect() {
+    use crate::track::wasm::test_util::{at_node, edge_at, node_near, tool_station};
+
+    /// A track end at the junction as (tracks in its piece, slot, piece end): the double's and each single's differ.
+    type EndName = (u8, usize, u32);
+    const CROSSOVER: EndName = (1, 0, 0);
+    const BRANCH: EndName = (1, 0, 1);
+
+    let double = |built: bool| {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        if built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        a
+    };
+    let junction = |a: &TrackApi| Some(node_near(a, 2000.0, 0.0)).filter(|&n| (a.w.net.node_x[n as usize] - 2000.0).abs() < 1.0);
+    // The route end at the junction, and the double's track in `slot` picked there.
+    let pick_at = |a: &TrackApi, slot: usize| {
+        let e = edge_at(a, 2075.0);
+        let end = junction(a).map_or(on(e, 2000.0, 0.0), |n| at_node(a, n));
+        (end, [e as f64, slot as f64, a.w.net.project(e, 2000.0, 0.0).0])
+    };
+    let draw_crossover = |a: &mut TrackApi| {
+        let (end, pick) = pick_at(a, 1);
+        let e = pick[0] as u32;
+        a.set_route_pick(&[pick, [pick[0], 0.0, a.w.net.project(e, 2150.0, 0.0).0]].concat());
+        assert_eq!(a.add_route(&[end, on(e, 2150.0, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+        a.route_pieces[0]
+    };
+    let draw_branch = |a: &mut TrackApi, y: f64, slot: usize| {
+        let (end, pick) = pick_at(a, slot);
+        a.set_route_pick(&[[-1.0; 3], pick].concat());
+        assert_eq!(a.add_route(&[free(1000.0, y), end].concat(), &[], 1, false), 0, "{}", a.issues());
+        a.route_pieces[0]
+    };
+    let two_way = |a: &mut TrackApi, e: u32| assert_eq!(a.set_tracks_way(&[e], &[0], &[3]), 0, "{}", a.issues());
+    let moves_at = |a: &TrackApi| -> Vec<(EndName, EndName)> {
+        let (net, j) = (&a.w.net, junction(a).unwrap());
+        let nt = net.node_compiled(j);
+        let name = |x: u16| {
+            let x = &nt.ends[x as usize];
+            let (c, t) = (net.port_end(j, x.port).0, net.track(x.track));
+            (net.edge_tracks[t.piece as usize], net.edge_recs[t.piece as usize].slot_of(t.key).unwrap() as usize, c & 1)
+        };
+        let mut v: Vec<_> = nt.moves.iter().map(|&(x, y)| (name(x), name(y))).collect();
+        v.sort();
+        v
+    };
+
+    let cases = [(false, true), (false, false), (true, true), (true, false)].map(|(built, branch_first)| {
+        let what = format!("built {built}, branch first {branch_first}");
+        let mut a = double(built);
+        let (br, xo) = if branch_first {
+            let br = draw_branch(&mut a, -400.0, 1);
+            (br, draw_crossover(&mut a))
+        } else {
+            let xo = draw_crossover(&mut a);
+            (draw_branch(&mut a, -400.0, 1), xo)
+        };
+        let tip = node_near(&a, 1000.0, -400.0);
+        let b = tool_station(&mut a, tip, 120, "B");
+        for (x, name) in [(2500.0, "E1"), (3500.0, "E2")] {
+            let e = edge_at(&a, x);
+            assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{what}: {}", a.issues());
+        }
+        let (net, j) = (&a.w.net, junction(&a).unwrap());
+        assert!(net.crossover(xo).is_some(), "{what}: a crossover");
+        let w = u32::from(net.edge_b[xo as usize] == j);
+        let onto = net.linked_ends(xo << 1 | w, 0);
+        assert!(onto.len() == 1 && onto[0].1 == 1, "{what}: linked to the south track alone, {onto:?}");
+        let end = |e: u32| net.node_compiled(j).ends.iter().find(|x| net.track(x.track).piece == e).unwrap();
+        assert!(end(xo).arrive && end(br).leave, "{what}: ways {:?} and {:?}", net.slot_ways(xo), net.slot_ways(br));
+        (what, a, br, xo, b)
+    });
+
+    for (what, mut a, br, xo, b) in cases {
+        assert!(moves_at(&a).contains(&(CROSSOVER, BRANCH)), "{what}: {:?}", moves_at(&a));
+        let l = a.new_line_id();
+        let stops = [b, node_near(&a, 2500.0, 0.0), node_near(&a, 3500.0, 0.0)];
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{what}: {}", a.issues());
+        let runs = |a: &TrackApi| {
+            assert!(!a.line_broken(l) && !a.issue_kinds().contains("LinePath"), "{what}: {}", a.issues());
+            let back: Vec<u32> = a.w.net.back_path(l).unwrap().iter().map(|&p| path_edge(p)).collect();
+            assert!(back.windows(2).any(|p| p == [xo, br]), "{what}: {back:?} takes the crossover {xo} onto the branch {br}");
+        };
+        runs(&a);
+        assert_eq!(a.construct_all(), 0, "{what}: {}", a.issues());
+        a.settle_owed();
+        assert!(moves_at(&a).contains(&(CROSSOVER, BRANCH)), "{what}, constructed: {:?}", moves_at(&a));
+        runs(&a);
+        let mut loaded = api();
+        assert!(loaded.load(&a.save()));
+        assert_eq!(moves_at(&loaded), moves_at(&a), "{what}: after a load");
+    }
+
+    for built in [false, true] {
+        let [branch_alone, crossover_alone] = [true, false].map(|branch| {
+            let mut a = double(built);
+            if branch {
+                let br = draw_branch(&mut a, -400.0, 1);
+                two_way(&mut a, br);
+            } else {
+                draw_crossover(&mut a);
+            }
+            moves_at(&a)
+        });
+        let mut a = double(built);
+        let xo = draw_crossover(&mut a);
+        let br = draw_branch(&mut a, -400.0, 1);
+        two_way(&mut a, br);
+        let both = moves_at(&a);
+        assert!(both.contains(&(CROSSOVER, BRANCH)) && both.contains(&(BRANCH, CROSSOVER)), "built {built}: {both:?}");
+        for (e, left) in [(br, &crossover_alone), (xo, &branch_alone)] {
+            assert_eq!(a.delete_edge(e), 0, "{}", a.issues());
+            assert_eq!(&moves_at(&a), left, "built {built}: {e} deleted");
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+            assert_eq!(moves_at(&a), both, "built {built}: {e} back");
+        }
+
+        let mut n = double(built);
+        draw_crossover(&mut n);
+        let north = draw_branch(&mut n, 400.0, 0);
+        two_way(&mut n, north);
+        let got = moves_at(&n);
+        assert!(got.iter().any(|m| m.0 == BRANCH || m.1 == BRANCH), "built {built}: the north branch joins its track, {got:?}");
+        assert!(!got.contains(&(CROSSOVER, BRANCH)) && !got.contains(&(BRANCH, CROSSOVER)), "built {built}: {got:?}");
+    }
+}
+
 /// T-7006: arrival-side scissors on the outer tracks (slots 0 and 3) past a 2-to-4 widening fan are found by the
 /// shared `throat_walk` finder, mated when one leg is deleted, and stay isolated from a nearer single on slots 1 and 2.
 #[test]

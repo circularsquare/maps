@@ -728,13 +728,15 @@ impl Network {
                 first = end;
             }
         }
+        // The end of the track a crossover leaves, as an index into `layout` (and `ends`, laid in the same order).
+        let left = |(q, target): (usize, TrackId)| range(q).find(|&h| layout[h].0 == target).unwrap();
         let mut nt = NodeTracks::default();
         for j in 0..k {
             let (out, inn) = if p.end[j] & 1 == 0 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
             for &(t, off) in &layout[range(j)] {
                 let tr = self.track(t);
                 let pos = match onto[j] {
-                    Some((q, target)) => place[q] + layout[range(q)].iter().find(|r| r.0 == target).unwrap().1,
+                    Some(on) => place[on.0] + layout[left(on)].1,
                     None => place[j] + off,
                 };
                 nt.ends.push(TrackEnd { track: t, port: PortIx(j as u16), arrive: tr.way & inn != 0, leave: tr.way & out != 0, pos: pos as f32 });
@@ -750,6 +752,14 @@ impl Network {
             .collect();
         {
             let connect = self.connector(n, &p, &at, true);
+            // R9: a crossover's end lies on the track it leaves, so it also meets all that the piece carrying that track on meets.
+            let along = |a: usize, b: usize| {
+                onto[at[a].port as usize].is_some_and(|on| {
+                    let w = left(on);
+                    (0..k).filter(|&j| range(j).len() >= 2).flat_map(range).any(|h| connect(h, w) && connect(h, b))
+                })
+            };
+            let connect = |a, b| connect(a, b) || along(a, b) || along(b, a);
             for (a, x) in nt.ends.iter().enumerate() {
                 if !x.arrive {
                     continue;
