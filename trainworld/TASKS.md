@@ -693,7 +693,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The router sizes a train reversing past a switch by the outward trip's stops; the last check, service and drawing use the whole line's. When the shortest platform is at a stop only the return makes, a good route can be refused. By reading, in review of T-7435.
   - Goal: Router, check, service and drawing read one stored length per line
   - Other: Five call sites of shunt_m: artifacts/trainworld/review/t7435-T-7435-code-written-20261222071355717492-neon.md answer 4. Failing test first.
-- T-7443 [P2] {L:track-rework} Trains can reverse past a switch on a dead-end track (taking, 2026-12-22, agent t7443)
+- T-7443 [P2] {L:track-rework} Trains can reverse past a switch on a dead-end track
   - Context: A train may not turn back partway along a stretch that ends at a dead end, so it runs to the end first: 2.4 km and 100 s a round trip in one test. R27 has no such exception; it came in with T-5543 as an implementation choice. Found building T-7229.
   - Goal: A train turns back a train length past a switch on any built track, and a short stub still turns at its end
   - Other: notes/T-7229-diagnosis2.md 1 and 2. shunt_back, far_turn_run, shunt_short in shunt.rs. Can move routes on held saves: list them. After T-7438 or before, not beside
@@ -765,8 +765,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Every demand-worker check under checks/ passes or is gone
 - T-5993 [P3] {L:demand-simplification} One tally layout for demand totals and counters
   - Context: Market totals are position-coded lists, the trip counter has its own tallies, and weekend no-way and per-place outing counts are scaled by blended ratios instead of each purpose's.
-  - Goal: One flat purpose-by-mode layout for summaries, market tallies and trip_bands; weekend figures scaled per purpose.
-  - Other: notes/demand-simplification.md
+  - Goal: One row per purpose (trips, rail, walk, no way) for city, market and place totals; weekend figures scaled per purpose; about 100 fewer lines
+  - Other: Plan: notes/T-5993-plan.md, checked. notes/demand-simplification.md
 - T-5994 [P3] {L:demand-simplification} Outings across a zone line drawn by the local code
   - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
   - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
