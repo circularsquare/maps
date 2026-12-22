@@ -696,7 +696,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-7422 [P2] {L:track-rework} {goal:T4} A crossover drawn from a joint leaves built track uncut
+- T-7422 [P2] {L:track-rework} {goal:T4} A crossover drawn from a joint leaves built track uncut (taking, 2026-12-22, agent t7422)
   - Context: T-7228's missing case, found by T-7411's builder: on built double track holding a planned junction, a planned crossover drawn from a joint makes that junction real at once, because its link counts as a change to the piece. By reading, a merge onto a loose end does the same. Details: notes/T-7411.md.
   - Goal: Drawing a crossover or merge cuts no built track until Construct, so no line there is worked out again before then.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
@@ -872,6 +872,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7370's builder, 12-21, not confirmed: places_nyc_px_steps_and_single_owner (T-7379) reads TW_REAL_SAVE, but --save sets T6179_SAVE, so it always opens the default New York save. It may also skip converting the save to the map's plane, so its zooms could be at the wrong scale.
   - Goal: The test reads the save passed with --save, at the right scale
   - Other: sim/src/track/wasm/places_tests.rs; after T-7370 lands
+- T-7424 [P3] {L:checks} Real New York network tests get a file that lasts
+  - Context: Several demand tests that only run on request read data/work/realnet/nyc_real_track.json, which is gone, so they stop at once. The only known copy is artifacts/trainworld/t3233-realnet, not committed either; sim/src/bin/realsave.rs rebuilds it from the real save. Found by T-5991.
+  - Goal: The trip explorer and ferries can be checked on real New York again, from a committed file or one the test rebuilds.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
