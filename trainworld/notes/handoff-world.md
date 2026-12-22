@@ -23,7 +23,7 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    T-5993 landed (12-22 midday). Colombia and the other solved countries keep the old one until their next solve.
    **Nigeria is held** for her (ask on the board, 12-22 12:55): between 0.29, as Lagos has no neighbour zone. Yes: `fit_board.py yes NG`; no: back from
    data/work/pre-T5548. The newest publishable freeze meanwhile is 20261222-115523, with the other 17. Then widen changelog c940 to name the 18.
-   Lagos and 23 other lone zones keep the old curve (no-cut-plan.md): a solve doesn't touch them, each needs its zone built again.
+   Lagos and 24 other lone zones keep the old curve (no-cut-plan.md): a solve doesn't touch them, each needs its zone built again.
    The corridor file was remade 12:47 (T-7456's in-place write; the port 6183 server no longer blocks runs).
    **Players on Discord say demand is higher** (her, 12-22): told her 0.5.0.4's long-trip refit (T-6732), which had no changelog item (added, c991). She may send a save.
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
