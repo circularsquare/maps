@@ -12,20 +12,28 @@ Raw changelog items for the profit figure and the clip message.
 
 ## Production files
 - trainworld/app/src/game/profitEstimate.ts
+- trainworld/app/src/game/clips.ts
+- trainworld/app/src/game/periods.ts
+- trainworld/app/src/game/world.ts
+- trainworld/app/src/game/editNote.ts
+- trainworld/app/src/game/moneyRules.ts
+- trainworld/app/src/game/points.ts
+- trainworld/app/src/game/pointsRules.ts
+- trainworld/app/src/game/editCap.ts
+- trainworld/app/src/game/pieceAhead.ts
 - trainworld/app/src/workers/clockEdits.ts
 - trainworld/app/src/workers/clock.worker.ts
 - trainworld/app/src/workers/protocolEdits.ts
+- trainworld/app/src/workers/protocolState.ts
 - trainworld/app/src/workers/editTraits.ts
 - trainworld/app/src/workers/clockMoney.ts
-- trainworld/app/src/game/clips.ts
-- trainworld/app/src/game/periods.ts
-- trainworld/app/src/game/world.ts, regionMoney.ts, editNote.ts, moneyRules.ts, points.ts, pointsRules.ts (finding 10)
-- trainworld/app/src/workers/protocolState.ts
-- trainworld/app/src/game/editCap.ts
-- trainworld/app/src/game/pieceAhead.ts
-- trainworld/app/src/workers/clockWord.ts, clockWordPieces.ts, trainworld/app/src/buildSound.ts or wherever it lives (finding 4)
-- trainworld/app/src/ui/inspector/PurposeBreakdown.tsx (finding 10)
-- trainworld/checks/t2125-edit-note.mjs, t3164-unusable-oneway.mjs, t3346-schedule-panel.mjs
+- trainworld/app/src/workers/clockWord.ts
+- trainworld/app/src/workers/clockWordPieces.ts
+- trainworld/app/src/map/buildSound.ts
+- trainworld/app/src/ui/inspector/PurposeBreakdown.tsx
+- trainworld/checks/t2125-edit-note.mjs
+- trainworld/checks/t3164-unusable-oneway.mjs
+- trainworld/checks/t3346-schedule-panel.mjs
 
 ## Done when
 Typecheck, the app tests of the files touched and `gates.mjs --change fix` pass; one game run shows the edit note's profit on a save with ports equal to fares minus what the clock charges. The checks changed are run once each, on the save they already use; if one fails, run it on master before looking further, and stop after two runs. The orchestrator allows these three on top of the one game run. Pick the save with ports from artifacts/trainworld/scratch/t7363/ or perfbench/saves by its port count and name it.
