@@ -230,6 +230,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7247 [P3] {L:small-fixes} Ghost from a station's loose end starts there at once
   - Context: Her 12-20 answer to idea 3 of a-2026-12-20-9: 'yeah this is slightly annoying. if easy lets fix it'. Drawing from a station's loose end, the track ghost starts from the station's centre for a moment before the first answer comes back. From the T-6479 plan. If it isn't easy, say so and stop.
   - Goal: The ghost starts from the loose end from the first frame
+- T-7449 [P3] {L:small-fixes} Page translators don't break the line panel's timetable
+  - Context: With a page translator on, the line panel can fail when the dots by a period's name appear late. On 0.4 it showed two timetables and never cleared (a player, 12-22). On 0.5 the panel shows an error instead. By reading. Wrap the label in its own element; about 15 min.
+  - Goal: The timetable opens with a page translator on
+  - Other: notes/panel-two-timetables-2026-12-22.md, LevelName in schedule.tsx. Check the same pattern elsewhere in the panel
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -535,6 +539,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
+- T-7448 [P2] {L:memory} Huge connected networks use less memory calculating long trips
+  - Context: On a save with thousands of stations in one cluster, long trips keep up to 11 full columns per destination in memory, mostly zeros: about 600 MB by arithmetic at 7,200 stations, never given back. Found from a player's ideas, 12-22. Measure how full they are first; build only if they are most of the peak.
+  - Goal: A 7,200 station cluster calculates with a few hundred MB less and the same riders
+  - Other: notes/speed-ideas-2026-12-22.md, pass_window. Fusing the walks isn't worth it
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
