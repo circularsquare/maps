@@ -2,7 +2,9 @@
 import { HOME_ANCHOR, toLocal } from "./geo";
 import { assignPeerClearance, CHEVRON_LOOK, CHEVRON_PEER, CHEVRON_SEP, CHEVRON_STRIDE, chevronLook, OneWayChevrons, sampleOneWayTracks, stopGridFlat, trainChevrons, type OneWayTrack } from "./oneWayMarks";
 import { joinStrokes } from "./lineAhead";
-import { placeAt } from "./linePlace";
+import { placeAt, placeZoom } from "./linePlace";
+import type { LocalCamera } from "./gl";
+import { lineRampPx } from "./strokeWidth";
 import type { LineStrokes } from "./networkTypes";
 import { placeRows, placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
@@ -108,11 +110,14 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
 // put through the shader's own place functions.
 {
   const standIn = () => {
-    const names: string[] = [], attrs = new Map<string, { size: number; stride: number; at: number }>();
+    const uniforms = new Map<unknown, number>(), names: string[] = [], attrs = new Map<string, { size: number; stride: number; at: number }>();
     const got: { source: string; data: Float32Array } = { source: "", data: new Float32Array(0) };
     const calls: Record<string, (...a: any[]) => unknown> = {
       isContextLost: () => false,
       shaderSource: (_: unknown, src: string) => (got.source += src),
+      getUniformLocation: (_: unknown, name: string) => name,
+      uniform1f: (name: unknown, v: number) => uniforms.set(name, v),
+      uniform1i: (name: unknown, v: number) => uniforms.set(name, v),
       getAttribLocation: (_: unknown, name: string) => names.push(name) - 1,
       bufferData: (_: unknown, data: Float32Array) => (got.data = data),
       vertexAttribPointer: (loc: number, size: number, _t: unknown, _n: unknown, stride: number, at: number) => attrs.set(names[loc], { size, stride: stride / 4, at: at / 4 }),
@@ -123,11 +128,12 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
       assert(a, `${name} uploaded`);
       return got.data.subarray(i * a.stride + a.at, i * a.stride + a.at + a.size);
     };
-    return { gl, got, read };
+    return { gl, got, read, uniforms };
   };
 
-  const points = 25, zoom = 14.6, width = 9, turn = (2 * Math.PI) / points;
-  for (const reverse of [false, true]) {
+  const points = 25, turn = (2 * Math.PI) / points;
+  for (const size of [1, 2]) for (const reverse of [false, true]) {
+    const zoom = placeZoom(14.6, size), width = lineRampPx(14.6, 1, size);
     const track = Array.from({ length: points }, (_, i) => [900 * Math.cos(i * turn), 900 * Math.sin(i * turn)]);
     const rows = placeRows(points, (i) => [2 + 0.5 * Math.sin(i * turn), -1 + 0.3 * Math.cos(i * turn), 0.5 + 0.02 * i]);
     const strokes = (line: number, places: Int16Array) => {
@@ -138,11 +144,13 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
     const own = strokes(1, rows), lines = joinStrokes([strokes(0, placeRows(points, () => [-4, 4, 1])), own]), base = lines.count - own.count;
     const marks: number[] = [];
     trainChevrons(own as unknown as LineStrokes, 1, new Map([[1, 1]]), [], 1, 0, marks, base);
-    const { gl, got, read } = standIn(), chevrons = new OneWayChevrons();
+    const { gl, got, read, uniforms } = standIn(), chevrons = new OneWayChevrons();
     chevrons.init(gl);
     chevrons.setNetwork(Float32Array.from(marks), lines);
     assert(chevrons.size > 3, `arrows on the loop: ${chevrons.size}`);
     assert(got.source.includes("off += placeOffset(place.xy, a_mark.zw, dir, nrm, u_line)"), "the arrow shader moves an arrow by its place");
+    chevrons.draw({} as LocalCamera, [800, 600], 14.6, 1, { wLine: width, band: 1, places: {}, placeZoom: zoom, mPx: 1, sel: -1 });
+    assert(uniforms.get("u_places") === 1 && uniforms.get("u_place_zoom") === zoom, "arrows read places at the lines' zoom, not the screen's");
     const glsl = placeShader(lines.places!);
     for (let m = 0; m < chevrons.size; m++) {
       const [x, y, ux, uy] = read("a_mark", m), [r0, r1, t] = read("a_place", m);

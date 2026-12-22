@@ -6,7 +6,7 @@ import "./testLocation";
 import { LANE_ONE, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
 import { joinStrokes } from "./lineAhead";
-import { placeAt, placeReach } from "./linePlace";
+import { placeAt, placeReach, placeZoom } from "./linePlace";
 import { placeRows } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
 
@@ -111,13 +111,13 @@ for (const y of [15, -15, 60, -60]) assert(!linesAt(island, 0, y, null, 1).lengt
 
 // Two lines on one track at their stored places (linePlace.ts), either way along, on single track and on a double whose
 // halves close as the line narrows into its slot: a click where a line is drawn takes that line, at no distance
-const LINE_PX = 8, HALF_PX = 10, STEP = 40, zoom = 14.6, points = 12;
+const HALF_PX = 10, STEP = 40, points = 12;
 let placedChecks = 0;
-for (const lane of [0, LANE_ONE]) for (const reverse of [false, true]) {
+for (const [LINE_PX, zoom, flags] of [[8, 14.6, 0], [16, placeZoom(14.6, 2), 0], [8, 14.6, F_BLUEPRINT]]) for (const lane of [0, LANE_ONE]) for (const reverse of [false, true]) {
   const rows = [3, -3].map((side) => placeRows(points, (i) => [0.4 * Math.sin(i / 3), side - 0.05 * i, 0.3 + 0.05 * i]));
   const lines = joinStrokes(rows.map((places, line) => {
     const b = new StrokeBuilder(true);
-    b.add(Array.from({ length: points }, (_, i) => [i * STEP, 0, 0]).flat(), line, HOST, 0, reverse, 0, 0, lane, undefined, undefined, undefined, undefined, undefined, undefined, undefined, places);
+    b.add(Array.from({ length: points }, (_, i) => [i * STEP, 0, 0]).flat(), line, HOST, flags, reverse, 0, 0, lane, undefined, undefined, undefined, undefined, undefined, undefined, undefined, places);
     return b.build();
   }));
   const ov = overlay([host], 0, 1), r = ov.renderer;

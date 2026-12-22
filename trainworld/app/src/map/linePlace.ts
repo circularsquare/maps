@@ -42,6 +42,18 @@ export function placeLodError(table: Int16Array, lo: number, v: number, hi: numb
 /** How many line widths a fixed distance on the ground is, times a constant. A line drawn a fixed number of widths from
  * its neighbour has a move that goes straight with this, not with the zoom, so places between two keys are read by it. */
 const placeScale = (zoom: number) => 2 ** (zoom - keys[0]) / lineRampPx(zoom, 1, 1);
+/** The zoom to read places at for lines drawn `size` times their width: where the ground is as many line widths at size 1
+ * as it is now on screen. Never under the first key, below which a place no longer changes. */
+export function placeZoom(zoom: number, size: number) {
+  if (size === 1) return zoom;
+  const scale = placeScale(zoom) / size;
+  let at = Math.max(keys[0], zoom);
+  // (from the first key up a line widens slower than the ground does, so each step lands nearer)
+  for (let i = 0; i < 16; i++) at = Math.max(keys[0], keys[0] + Math.log2(scale * lineRampPx(at, 1, 1)));
+  return at;
+}
+/** Zoomed-out copies of the strokes are checked only at the first three keys (`placeLodError`), so they hold up to here. */
+export const PLACE_COPY_ZOOM = keys[2];
 const float = (v: number) => v.toFixed(4);
 /** `lineRampPx(zoom, 1, 1)` in the shader. */
 const LINE_RAMP_GLSL = LINE_PX.slice(1).reduce((below, [z, px], i) => {

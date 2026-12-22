@@ -1,4 +1,4 @@
-import { placesOn } from "./linePlace";
+import { placesOn, placeZoom } from "./linePlace";
 // The renderer's per-frame draw, one function a pass, moved out of renderer.ts (T-2374).
 
 import { rgbf } from "../game/palette";
@@ -202,8 +202,8 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.bindTexture(gl.TEXTURE_2D, rnd.lines!.placeTex!.tex);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(u.u_line_places, units.places);
-  rnd.placeZoom = zoom;
-  gl.uniform1f(u.u_place_zoom, zoom);
+  rnd.placeZoom = placeZoom(zoom, k);
+  gl.uniform1f(u.u_place_zoom, rnd.placeZoom);
   gl.uniform1f(u.u_band_m, pxPerUnitAt(zoom) * kAtY(0) * dpr);
   gl.uniform1i(u.u_band_traffic, setup.trafficUniform); // view: ridersWidth
   gl.uniform1f(u.u_band_gap, bandGapPx(BAND_SHARE * wLine / dpr) * dpr);
@@ -266,7 +266,8 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
   // `cap` > 0: the track drawn through station boxes (T-236), no wider than that and no casing
   const stroke = (s0: StrokeVao | null, kind: number, width: number, sel: boolean, cap = 0, phase: "all" | "under" | "over" = "all", blueprint = false) => {
     if (!s0 || !s0.count) return;
-    gl.uniform1i(u.u_places, placesOn && s0.placeTex && c.bandOn > 0 ? 1 : 0);
+    const placed = placesOn && !!s0.placeTex && c.bandOn > 0;
+    gl.uniform1i(u.u_places, placed ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0 + units.places);
     gl.bindTexture(gl.TEXTURE_2D, (s0.placeTex ?? rnd.lines!.placeTex!).tex);
     gl.activeTexture(gl.TEXTURE0 + units.bends);
@@ -296,7 +297,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     // (T-2184's red edges of bands with riders waiting are drawn by the colour pass, in the line's order, T-2347)
     if (kind === 1 && fullPass && cap === 0) passes.unshift([casing, 0, 2], [casing, 0, 1]);
     if (sel) passes.push(...(cap > 0 ? [[0, 1, 0]] as [number, number, number][] : [[casing, 1, 0], [0, 1, 0]] as [number, number, number][]));
-    const look = kind === 0 ? "rails" : kind === 1 && !blueprint ? "line" : "band";
+    const look = kind === 0 ? "rails" : kind === 1 && (!blueprint || placed) ? "line" : "band";
     const apart = look === "rails" ? bareApart : lanes.t > 0;
     const strokeModes = laneModes(apart, look);
     for (const [cas, only, full] of passes) {
@@ -435,7 +436,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "built"); // view: trackOverlay
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)
   if (c.setup.oneWayChevrons)
-    rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, pitch: rnd.bandPitch, bends: rnd.lines?.bendTex?.tex, places: rnd.lines!.placeTex!.tex, placed: !!rnd.place, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1, selLine: opt.selLine, ease: [lanes.share * G, c.wSel, lanes.t] });
+    rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, pitch: rnd.bandPitch, bends: rnd.lines?.bendTex?.tex, places: rnd.lines!.placeTex!.tex, placeZoom: rnd.place?.zoom, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1, selLine: opt.selLine, ease: [lanes.share * G, c.wSel, lanes.t] });
   // T-5264, T-6069: track chevrons, shown in the Direction view and while placing track/stations, editing stops, or deleting
   if (opt.showOneWayTrack) {
     rnd.oneWayTrack.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, lanes.share * G * 1.25)), band: 0, places: rnd.lines!.placeTex!.tex, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(c, c.paintCode === 5 ? 0 : c.paintCode) }); // view: trackOverlay

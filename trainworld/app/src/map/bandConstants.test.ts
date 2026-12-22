@@ -1,5 +1,5 @@
 import { placeRow, writePlace } from "./bandConstants";
-import { PLACE_SCALE, PLACE_STRIDE, placeAt } from "./linePlace";
+import { PLACE_COPY_ZOOM, PLACE_SCALE, PLACE_STRIDE, placeAt, placeZoom } from "./linePlace";
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { bandGapPx, BAND_SHARE, bandWidth, copyBands, lineShiftPx, ribbonMember, newBand, readRailOff, sampleOnStroke, slotShift, strokeWalk, writeBandEnd, writeRailOff } from "./bandConstants";
 import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, curveRefs, joinBand, writeAcross, BAND_STRIDE, BEND_FLOATS, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
@@ -49,10 +49,14 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
     assert(simplified(s, sig, 0, null).strokes.count === 2, "a bend survives fine tolerance");
     for (let z = 10; z <= 14; z++) {
       const copy = simplified(s, sig, LOD_TOL_PX / pxPerUnitAt(z), null).strokes;
-      const move = (i: number, side: number) => placeAt(copy.places!, placeRow(copy.band!, i, side), z);
-      const a = move(0, 0), b = move(0, 1), actual = placeAt(places, 1, z);
-      const error = (j: number) => actual[j] - (copy.count === 1 ? (a[j] + b[j]) / 2 : b[j]);
-      for (const size of [1, 2]) assert(Math.hypot(error(0), error(1)) * lineRampPx(z, 1, size) <= 1, `copy strays at ${z}, size ${size}`);
+      for (const size of [0.5, 1, 2]) {
+        const at = placeZoom(z, size);
+        if (at > PLACE_COPY_ZOOM) continue;
+        const move = (i: number, side: number) => placeAt(copy.places!, placeRow(copy.band!, i, side), at);
+        const a = move(0, 0), b = move(0, 1), actual = placeAt(places, 1, at);
+        const error = (j: number) => actual[j] - (copy.count === 1 ? (a[j] + b[j]) / 2 : b[j]);
+        assert(Math.hypot(error(0), error(1)) * lineRampPx(z, 1, size) <= 1, `copy strays at ${z}, size ${size}`);
+      }
     }
   }
 }

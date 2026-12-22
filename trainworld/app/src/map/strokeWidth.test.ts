@@ -166,6 +166,19 @@ for (const zoom of [15, 17.2, 18.5, 20]) for (const lane of [0, 1]) {
   assert(placed(0) === drawnOf(base)!.w, "unbundled place keeps the lone width");
   assert(Math.abs(placed(1) - (width * BAND_SHARE - gap)) < 1e-6, "bundled width survives lane easing");
 }
+// At its stored place a planned line of any kind is as wide as a built one, with the same pair and the same open middle.
+for (const zoom of [13.5, 15, 16.4, 17.2, 18.5, 20]) for (const size of [0.5, 1, 2]) for (const [tram, hsr] of [[false, undefined], [true, undefined], [false, 1]] as const) for (const lane of [0, 1]) for (const share of [0, 0.5, 1]) {
+  const lanes = laneState(zoom), width = lineRampPx(zoom, 1, size), lt = lanes.share * lanes.gap;
+  for (const mode of laneModes(lanes.t > 0, "line")) {
+    const [built, planned] = [false, true].map((blueprint) => {
+      const e = env({ kind: 1, traffic: 0, z: lanes.grow, flags: 0, lane, mode, width, G: lanes.gap, t: lanes.t, lt, blueprint, tram, hsr, bp: bpRailsPx(width, 1) });
+      // (the parted width blueprint would take, `u_lanes.w`, as the renderer sets it)
+      return drawnOf({ ...e, u_lanes: { ...e.u_lanes, w: lt }, u_places: true, u_band: 1, u_band_gap: bandGapPx(width * BAND_SHARE), placeAt: () => ({ z: share }) });
+    });
+    assert(JSON.stringify(built) === JSON.stringify(planned), `planned ${tram ? "tram" : hsr ? "high speed" : "rail"} line at ${zoom}, size ${size}, lane ${lane}, share ${share}, mode ${mode}: ${JSON.stringify(planned)}, built ${JSON.stringify(built)}`);
+    assert(built || mode === 1, "a line is drawn");
+  }
+}
 setPlaces(false);
 
 // The double's extra width must fade with the band too, including before the pools touch.

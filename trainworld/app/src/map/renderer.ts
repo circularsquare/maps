@@ -20,7 +20,7 @@ import { checkPatches } from "../game/worldDiff";
 import { PlatformCrowds } from "./platformCrowds";
 import { TransferBubbles } from "./transferBubbles";
 import { BusLayer } from "./busLayer";
-import { pxPerUnitAt } from "./geo";
+import { kAtY, pxPerUnitAt } from "./geo";
 import { compile, GpuTimer, interp, PROJECT_UNIFORMS, uniforms, type Camera } from "./gl";
 import { GradeMarks } from "./gradeMarks";
 import { OneWayChevrons } from "./oneWayMarks";
@@ -252,12 +252,12 @@ export class NetworkRenderer {
   get sampleBand(): Float32Array | undefined {
     return this.trafficBands?.sample ?? this.net?.sampleBand; // view: ridersRibbon
   }
-  /** the zoom the lines were last drawn at */
+  /** the zoom the lines' stored places were last read at (`placeZoom`) */
   placeZoom = 0;
   /** The stored places the lines were last drawn at (linePlace.ts); null while they are drawn by their bands or on their track. */
   get place(): PlaceLook | null {
     const table = this.net?.lines.places;
-    return placesOn && this.bandOn > 0 && table ? { table, zoom: this.placeZoom, width: this.bandPx / pxPerUnitAt(this.placeZoom) } : null;
+    return placesOn && this.bandOn > 0 && table ? { table, zoom: this.placeZoom, width: this.bandShiftM * kAtY(0) } : null;
   }
   /** The farthest a line's stored place moved it at the last draw, line widths (culling and picking allow for it). */
   get placeReach(): number {

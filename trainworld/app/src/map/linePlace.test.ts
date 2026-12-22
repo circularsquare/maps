@@ -1,6 +1,6 @@
 // docs/code-map.md "Map, rendering and strokes" — CPU and shader must agree on each stored place.
 import "./testLocation";
-import { PLACE_SCALE, PLACE_STRIDE, placeAt, placeKeys, placeLodError, placeReach, placeRests } from "./linePlace";
+import { PLACE_SCALE, PLACE_STRIDE, placeAt, placeKeys, placeLodError, placeReach, placeRests, placeZoom } from "./linePlace";
 import { BAND_SHARE, looksAt, placeRow } from "./bandConstants";
 import { lineRampPx } from "./strokeWidth";
 import { placeShader } from "./testPlaces";
@@ -74,6 +74,14 @@ for (const [i, zoom] of keys.entries()) {
   for (let zoom = 13; zoom <= swap - 0.1; zoom += 0.05) {
     const gap = 4 * perM(zoom) + placeAt(two, 1, zoom)[0] - placeAt(two, 0, zoom)[0];
     assert(Math.abs(gap - BAND_SHARE) < 0.002, `bundled neighbours ${gap} line widths apart at ${zoom}`);
+  }
+  // At any line size the places are read where size 1 sees the ground as many line widths wide.
+  for (const size of [0.5, 1, 1.3, 2]) for (let zoom = 12; zoom <= 20; zoom += 0.05) {
+    const at = placeZoom(zoom, size), ground = 4 * perM(zoom) / size;
+    if (size === 1) assert(at === zoom, "size 1 reads at the screen's own zoom");
+    else assert(at === 13 ? ground <= 4 * perM(13) + 1e-6 : Math.abs(4 * perM(at) - ground) < 1e-6, `size ${size} reads zoom ${at} at ${zoom}`);
+    const gap = ground + placeAt(two, 1, at)[0] - placeAt(two, 0, at)[0];
+    if (zoom >= 13 && at > 13 && at <= swap - 0.1) assert(Math.abs(gap - BAND_SHARE) < 0.002, `bundled neighbours ${gap} line widths apart at ${zoom}, size ${size}`);
   }
 }
 {

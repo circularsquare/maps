@@ -219,7 +219,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     const isSel = !!pe && (col === pe.selLine || !!pe.selLines?.includes(col));
     const baseW = lineW * (wide ? wide[i] : 1) * lineK;
     const loneW = pe ? lineWidthEased(baseW, pe.lt * tw, isSel ? 1 : pe.muteW, isSel ? pe.extra : 0, pe.t, 0) : baseW;
-    const growth = !line || (flags & F_BLUEPRINT) !== 0 ? 1 : lineGrowth(G, loneW);
+    const growth = !line || (!place && (flags & F_BLUEPRINT) !== 0) ? 1 : lineGrowth(G, loneW);
     const d0 = bands ? readRailOff(bands, i, 0) * rawMPx : 0, d1 = bands ? readRailOff(bands, i, 1) * rawMPx : 0;
     const o0 = start || d0 ? lineShiftPx(bandOn, (start?.slot ?? 0) * slotUnit, (start?.metres ?? 0) * rawMPx, lineW, 0, 1, d0, growth, loneW, start?.n) : 0;
     const o1 = finish || d1 ? lineShiftPx(bandOn, (finish?.slot ?? 0) * slotUnit, (finish?.metres ?? 0) * rawMPx, lineW, 0, 1, d1, growth, loneW, finish?.n) : 0;

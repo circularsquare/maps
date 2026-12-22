@@ -554,8 +554,8 @@ export interface ChevronStyle {
   bends?: WebGLTexture;
   /** the lines' place texture, bound for every mark: the shader's whole-number sampler refuses another kind even unread */
   places: WebGLTexture;
-  /** the lines are drawn at their stored places */
-  placed?: boolean;
+  /** the zoom the lines' stored places are read at, absent while they are not drawn at them */
+  placeZoom?: number;
   /** device px per ground metre (`u_band_m`) */
   mPx: number;
   /** the line kept at full strength while the others are muted (stop editing), -1 none */
@@ -659,8 +659,8 @@ export class OneWayChevrons {
     gl.uniform1i(u.u_stroke_bends, 3);
     gl.activeTexture(gl.TEXTURE0 + STROKE_STATION_UNITS.places);
     gl.bindTexture(gl.TEXTURE_2D, s.places);
-    gl.uniform1i(u.u_places, s.placed ? 1 : 0);
-    gl.uniform1f(u.u_place_zoom, zoom);
+    gl.uniform1i(u.u_places, s.placeZoom === undefined ? 0 : 1);
+    gl.uniform1f(u.u_place_zoom, s.placeZoom ?? 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.u_band_m, s.mPx);
     gl.uniform1f(u.u_every, 1);

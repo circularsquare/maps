@@ -2,7 +2,7 @@ import { F_BLUEPRINT, F_TRAM, LANE_ONE } from "./networkTypes";
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
 import { consecutiveRows, I5_JOIN_M, isPairCrossover, LINE_PAIR, type I5Break } from "../workers/railPolylines";
 import { acrossAt, BAND_SHARE, bandAt, bandGapPx, bandPitch, bandWidth, lineShiftPx, pairExtra, pitchAt, placeRow, readRailOff } from "./bandConstants";
-import { placeAt, placeKeys } from "./linePlace";
+import { placeAt, placeKeys, placeZoom } from "./linePlace";
 import { kAtY, pxPerUnitAt, toLngLat, WORLD_ANCHOR } from "./geo";
 import { bandFold, bandStrength, LANE_M } from "./rendererParts";
 import { LINE_K, LINE_SCALE_MAX, LINE_SCALE_MIN, lineGrowth, lineRampPx, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
@@ -10,6 +10,7 @@ import type { LineEntry } from "./networkLines";
 
 export interface BandView {
   zoom: number;
+  placeZoom: number;
   px: number;
   pitch: number;
   line: number;
@@ -30,7 +31,7 @@ function bandView(k: number, zoom: number, scale = 1): BandView {
   const px = pxPerUnitAt(zoom), line = lineRampPx(zoom, 1, scale);
   const G = LANE_M * k * px;
   const on = bandStrength(line, G);
-  return { zoom, px, pitch: pitchAt(zoom, scale, k), line, on, perM: px * k, G, gapPx: bandGapPx(bandPitch(line)) };
+  return { zoom, placeZoom: placeZoom(zoom, scale), px, pitch: pitchAt(zoom, scale, k), line, on, perM: px * k, G, gapPx: bandGapPx(bandPitch(line)) };
 }
 
 function bandViews(k: number, extra?: Set<number>): BandView[] {
@@ -79,12 +80,12 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
   const blueprint = (flags & F_BLUEPRINT) !== 0;
   const lineK = LINE_K * ((flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1);
   const place = s.places && s.band ? placeRow(s.band, seg, side) : -1;
-  const at = ({ zoom, pitch, line, on, perM, G, gapPx }: BandView) => {
+  const at = ({ placeZoom, pitch, line, on, perM, G, gapPx }: BandView) => {
     const loneW = line * lineK;
-    const growth = blueprint ? 1 : lineGrowth(G, loneW);
+    const growth = blueprint && !s.places ? 1 : lineGrowth(G, loneW);
     const spread = lineSpreadPx(laneVal * G, growth, loneW, 0);
     if (s.places) {
-      const [mx, my, share] = placeAt(s.places, place, zoom);
+      const [mx, my, share] = placeAt(s.places, place, placeZoom);
       return { shift: 0, dx: mx * line, dy: my * line, spread: spread * (1 - share), width: line * bandWidth(lineK, share * (1 - BAND_SHARE)) };
     }
     if (!s.band) return { shift: 0, spread, width: loneW };

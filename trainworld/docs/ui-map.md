@@ -245,7 +245,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   track is four tracks 4 m apart; a crossover between double tracks is two double tracks in an
   X. Clicks and the hover reach half the pair's width from the centre line once it has grown.
 
-### High-speed track and lines sharing track
+### High-speed track
 
 - **High-speed track** [T-817, `F_HSR` in `map/network.ts`, the stroke shaders in
   `map/rendererShaders.ts`]: bare track and the drawing ghost carry a centre stripe (casing colour
@@ -268,6 +268,9 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   gap takes over as before [T-7004]. A stroke on one track (single track, or one track of a crossover or
   four-track piece) loses its white in that same first quarter [T-7003]. Track widths still change over
   the full parting, as 4 m grows from 7 px to 10 px on screen.
+
+### Lines sharing track
+
 - **Lines sharing track side by side** [T-1799, `map/lineBands.ts`, design notes/T-1799.md], only
   with the Settings checkbox "Lines side by side" on (on by default, T-2346, a stored choice from before settings version 12
   dropped once since the old default was stored with the rest; `display.lineBands`,
@@ -387,7 +390,9 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   run on the band of the stroke they are on, in either view and either way, at their distance along its piece (`sampleOnStroke`
   in `map/bandConstants.ts`, read into `sampleCurve` and `sampleBand` for both views; `tripAt`'s `look`). With `?places=1` trains, the
   camera following one, clicks and hovers on lines and trains, one-way arrows and what counts as on screen all take the
-  line's stored place there (`map/linePlace.ts`). `CORRIDORS` in `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
+  line's stored place there (`map/linePlace.ts`). Every line size reads the same places, at the zoom where size 1 sees
+  the ground as many line widths wide (`placeZoom`), so thick lines part onto their own tracks closer in and thin ones
+  sooner; a planned line at its place is drawn as wide as a built one, in its lighter colour. `CORRIDORS` in `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
   Elevation and Speed views are drawn as below.
 - **Lines sharing track drawn over each other** [T-190, T-533] where they are not side by side
   (the setting off, zoomed out, close in, the other views): one order for all lines: a line with no trains (fleet
@@ -502,7 +507,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   track view: a light blue middle (#a9cdf3) between dark blue rails (#2f62b3). The whole width is 75%
   (`BP_NARROW`) of a line plus a rail of 16% of a line width (at least 1 px) either side, the rails
   never under 1 px: 6.5 px at zoom 15 (4.5 middle), 4.4 at zoom 12. A line planned along it fills
-  the middle (not a full line width) in its colour mixed 45% towards white; in Elevation and
+  the middle (not a full line width, except in Line view with `?places=1`) in its colour mixed 45% towards white; in Elevation and
   Speed (the limit: no trains run on a blueprint) the middle is the view's colour mixed the same, and a selected blueprint's middle the
   selection ink mixed so. Lines that do not run stay see-through at 55%. **Switched off** [T-333,
   T-543]: grey rails (#9aa3ae) round a nearly white middle (#f2f4f7) in the light theme, a dim

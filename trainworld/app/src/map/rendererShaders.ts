@@ -426,8 +426,9 @@ void main() {
   // the track, and show through its road
   road = busway && !blueprint && !placement;
   if ((u_only_sel == 1 && !sel) || (u_casing > 0.0 && blueprint && !placement && !bpTrack) || (road && u_kind == 0 && u_casing > 0.0) || (u_bp_part == 1 && blueprint) || (u_bp_part == 2 && !blueprint)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  // a line planned along blueprint fills the track's middle (T-331: narrower than a line now)
-  bpLine = blueprint && !placement && u_kind == 1;
+  // a line planned along blueprint fills the track's middle (T-331: narrower than a line now), but at its stored place it
+  // is drawn as a built line is, in its lighter colour and without a casing, which would cut into the built lines under it
+  bpLine = blueprint && !placement && u_kind == 1 && !u_places;
   // double track (T-658, track-rules R38): each of its two tracks lies 2 m off its middle (G / 2) at every zoom, drawn as
   // a single track is; while they touch, one stroke a single's width plus G covers both. \`t\` and \`u_lanes.z\` only ease widths
   // a single-lead crossover (T-3161, F_TURNBACK) goes from one track to the other: drawn once, as a track
@@ -460,7 +461,7 @@ void main() {
     : trafficLine ? 1.0 // view: ridersWidth
     : u_kind == 0 ? ${TRACK_K.toFixed(2)} : ${LINE_K.toFixed(2)};
   lineK = tw * tk;
-  lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * tw;
+  lt = bpShape ? u_lanes.w : u_width.z * tw;
   core = bpShape ? u_bp.x * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
   int id = gl_VertexID;
   float along = float(id & 1);

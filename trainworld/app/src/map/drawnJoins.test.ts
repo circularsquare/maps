@@ -1,23 +1,23 @@
-// docs/ui-map.md "High-speed track and lines sharing track"
+// docs/ui-map.md "Lines sharing track"
 // T-7029, T-7148: I5's drawn join check places every stroke end through lineShiftPx (shared with STROKE_VS),
 // with the shader's own drawn spread allowance 0.5 * |S_a - S_b| and visible gap threshold max(1 px, 0.25 * min width).
 // Run with: npm run test:ts --prefix trainworld/app src/map/drawnJoins.test.ts
 import "./testLocation";
 import { bendWriter, KNOT, lineShiftPx, newBand, writeBandEnd, writePlace, writeRailOff } from "./bandConstants";
-import { PLACE_SCALE, PLACE_STRIDE } from "./linePlace";
+import { PLACE_SCALE, PLACE_STRIDE, placeKeys } from "./linePlace";
 import { drawnJoinBreaks, joinGapPx, type BandView, type DrawnEnd } from "./drawnJoins";
-import { kAtY, WORLD_ANCHOR } from "./geo";
+import { kAtY, pxPerUnitAt, WORLD_ANCHOR } from "./geo";
 import type { LineEntry } from "./networkLines";
-import { LANE_ONE, type Strokes } from "./networkTypes";
+import { F_BLUEPRINT, LANE_ONE, type Strokes } from "./networkTypes";
 import { LINE_PAIR, LINE_STROKE } from "../workers/railPolylines";
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
-import { LINE_K, lineGrowth, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
+import { LINE_K, lineGrowth, lineRampPx, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-const closeView: BandView = { zoom: 15.7, px: 1, pitch: 10, line: 8.58, on: 1, perM: 1, G: 4, gapPx: 1 };
+const closeView: BandView = { zoom: 15.7, placeZoom: 15.7, px: 1, pitch: 10, line: 8.58, on: 1, perM: 1, G: 4, gapPx: 1 };
 const end = (y: number, lane: number, metres: number, slot = 0, lineK = LINE_K): DrawnEnd => ({
   x: 0,
   y,
@@ -134,6 +134,24 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     places[3] = 0;
     places[21] += PLACE_SCALE / 2;
     assert(gaps().length === 1, "east/west mismatch inside the swap");
+  }
+
+  {
+    // Two ends `m` metres apart, the first a double's (`lane`), stored `moved` of the way onto the second at each key.
+    const gaps = (m: number, moved: number, lane: number, flags: number) => {
+      const rows = [makeRow(0, 0, 0, 0, -1, 0, [0, 0, 0, k, 0, 0]), makeRow(0, 1, 1, 0, -1, 0, [k, m * k, 0, 2 * k, m * k, 0])];
+      const line = { key, rows, strokes: [] }, band = newBand(2), places = new Int16Array(2 * PLACE_STRIDE);
+      for (const i of [0, 1]) for (const side of [0, 1]) writePlace(band, i, side, i);
+      for (const i of [0, 1]) places[i * PLACE_STRIDE + 21] = 3 * PLACE_SCALE;
+      for (const [i, zoom] of placeKeys(places, 0).entries()) places[2 * i + 1] = Math.round(moved * m * k * pxPerUnitAt(zoom) / lineRampPx(zoom, 1, 1) * PLACE_SCALE);
+      const entry = { rails: line, rowSegs: Int32Array.of(0, 1, 1, 2), strokes: {
+        band, places, seg: Float32Array.of(0, 0, k, 0, k, m * k, 2 * k, m * k), lane: Uint8Array.of(lane, lane, 0, 0), flags: new Float32Array(2).fill(flags),
+      } } as unknown as LineEntry;
+      return drawnJoinBreaks(new Map([[1, line]]), new Map([[1, entry]]), Uint32Array.of(1)).filter((b) => b.cause === "drawn gap").map((b) => b.detail);
+    };
+    assert(gaps(12, 0, 0, 0).length === 1 && !gaps(12, 1, 0, 0).length, `ends stored on one spot meet at every size: ${gaps(12, 1, 0, 0)}`);
+    const built = gaps(4, 0, LANE_ONE, 0), planned = gaps(4, 0, LANE_ONE, F_BLUEPRINT);
+    assert(built.length === 1 && built.join() === planned.join(), `a planned line spreads as a built one: ${built} vs ${planned}`);
   }
 
   // Pair 0 on host piece 11 (7 m gap, rails at +-3.5 m, middle y = 0); pair 1 on crossover piece 13 (6.24 m gap,
