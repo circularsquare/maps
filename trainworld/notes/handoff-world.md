@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 17:02
+Updated: 2026-12-22 17:06
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -14,7 +14,8 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
 1. **T-5548 (no cut, solve-only on today's zones)**: Egypt, Vietnam, Venezuela, Canada and the 18 of 12-21/22 are all accepted (Nigeria by Anita, 12-22 14:55);
    newest publishable freeze: the last in data/frozen. Running again since 12-22 16:59: a fit measure, then 8 countries in 5 jobs (`rebuildq.py status`), reach 5 km.
    Each end: scratch/t5548-next/show_fit.py <CC>, then accept or put back (docs/orchestrator-world.md "Before a region's run"), one country per
-   `fit_board.py yes`. After them 35 more countries of two zones or more (no-cut-plan.md; estimates scratch/reach-next/light_next.log and light_next2.log), then the lone zones
+   `fit_board.py yes`. After them 30 more countries in 8 jobs are queued
+   (reaches in no-cut-plan.md), then Puerto Rico (needs a reach from the census), Trinidad and the lone zones
    (Lagos and 24 others, and 29 one-zone countries), which need the zone built again; Nigeria isn't a priority (hers, 12-22).
    Requeue a stopped job only after `rebuildq.py pause`; start the runner only through start_hidden.ps1 once the old one has ended.
    `world_run.py solve ... --dry` takes over 5 min a country: units2.py shows the groups in seconds.

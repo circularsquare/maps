@@ -173,6 +173,14 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
 Queued 12-22: Ecuador, Guatemala, Honduras, Afghanistan, Tunisia, Azerbaijan, Cuba and the Dominican Republic, all at 5 km by analogy (every measured
 country near them is at the 5 km floor) and on the farm list (7.0% of jobs or more, 2025).
 
+Queued behind those, 12-22 (30 countries, jobs-1222b.json; predictions of between and far: `scratch/reach-next/predict.py`). Farm list: all of 7% or more.
+- 5 km, like their measured neighbours: Laos, Tajikistan, Kyrgyzstan, Turkmenistan, Georgia, Armenia, Moldova (Ukraine), Nicaragua, El Salvador, Costa
+  Rica, Panama, Paraguay, Uruguay (Argentina), Jamaica, Lesotho, the Palestinian territories (Jordan), Timor-Leste.
+- 7 km: Mongolia, like Kazakhstan; 5 would leave far at about 0.084, under her 0.09. 8 km: Belarus, like Russia. 15 km: New Zealand, like Australia.
+- 10 km: Serbia, Bosnia, Albania, North Macedonia and Kosovo like the rest of the Balkans; the UAE, Israel, Kuwait, Oman and Qatar like Saudi Arabia.
+Not queued: Puerto Rico (the US's 25 km would send about 7 per 100 to other zones; its reach should come from the US census's county flows, which cover it);
+Trinidad and Tobago (two islands, about 0.2 between at any reach); Guyana, the Bahamas and the US Virgin Islands (each zone alone), with the one-zone countries.
+
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
 A held fix is not parked: each country's no-cut fit is prepared ahead, so its fixes and its no-cut solve run as one
