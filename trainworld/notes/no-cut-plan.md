@@ -151,6 +151,8 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
 - Iran: 2.30 -> 2.20, 0.119 -> 0.095, 1.17 -> 0.58. Accepted 12-22 under her 0.09 rule.
 - Iraq: 2.42 -> 2.37, 0.110 -> 0.092, 1.78 -> 0.97. Accepted 12-22 under her 0.09 rule.
   Countries on the farm list land at about two thirds to three quarters of findings.md's between estimate, which leaves the farm share out.
+- Kazakhstan: 2.62 -> 2.53, 0.122 -> 0.105, 1.16 -> 0.96. Accepted 12-22 under her 0.09 rule.
+- Uzbekistan: 2.58 -> 2.48, 0.158 -> 0.128, 4.59 -> 3.26. Accepted 12-22 under her 0.09 rule.
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
