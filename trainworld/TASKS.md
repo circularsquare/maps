@@ -174,7 +174,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7414 [P1] {L:edit-speed} {goal:P1} Beta 0.5.0.6 with the lag and money fixes
+- T-7414 [P1] {L:edit-speed} {goal:P1} Beta 0.5.0.6 with the lag and money fixes (taking, 2026-12-22, agent t7414-shader)
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
@@ -541,6 +541,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In the new layout, zooms 13, 14 and 15 and the opened look each order a bundle's lines on their own, so lines pass over each other in between: 85 km of New York at 13.4 and 14.4, Woodside at 14.5, and at Times Square a line vanishes behind others at 15.6 as the bundle opens.
   - Goal: No line passes over a neighbor or vanishes while zooming, except in the 0.2 zoom where a bundle opens and their tracks lie the other way round
   - Other: Plan: notes/T-7428-plan.md. Measured in notes/T-7421.md. Also there, cause unknown: Hoboken (180 m) and Warsaw lines 5 and 6 (160 m at zoom 15). Those two are T-7375's.
+- T-7431 [P2] {L:track-drawing} Tracks added to a built station offer Construct
+  - Context: Discord 12-21: tracks added to a built station are blueprint, but clicking them offers no Construct, only a greyed out Rebuild: the bar counts the whole piece as built (ui/Blueprint.tsx). The sim can already build them.
+  - Goal: Clicking a built piece with added blueprint tracks shows Construct, and it builds them
+  - Other: notes/discord-triage-2026-12-22.md item 4
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -697,6 +701,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: While a save loads, several steps can move a running line onto quicker blueprint track, so it stops until Construct. T-7422 stops the turnback repairs doing it, except for a line whose way back isn't stored or was just cleared. reroute_against_ways, reroute_off_passing_sides and two calls in world/load.rs still can. All by reading.
   - Goal: A line that ran when it was saved still runs after loading, whatever blueprint track lies beside it
   - Other: Shape: note once, before any repair, which lines ran (load already has running_before_repairs) and let every load step route those over built track only; plan_view then asks nothing again. Cases: artifacts/trainworld/review/t7422-T-7422-final-20261222050003457047-neon.md. Check with all 40 held saves. Needs a short plan.
+- T-7432 [P2] {L:track-rework} Trains use both tracks after a single is doubled
+  - Context: Discord 12-20: after adding a second track beside a running single track, trains keep running both ways on the old one until a stop is toggled. The old track stays two-way, and a new route is only taken when it is 1 s faster. Many players widen a first line this way. Needs a plan, after T-7404.
+  - Goal: Constructing a second track beside a running single line moves the line onto both
+  - Other: notes/discord-triage-2026-12-22.md item 5
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -720,6 +728,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P3] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
+- T-7430 [P2] {L:timetables} Copying a line between saves keeps all its periods
+  - Context: Discord 12-21: a line copied to another save lost its midday trains. The copy is made in a scratch network that has 3 schedule periods, so a line that follows its save's 4 or 5 periods loses the rest (wasm/copy.rs clip). Players who copy lines between saves meet it.
+  - Goal: A line copied to another save keeps all its schedule periods and trains
+  - Other: notes/discord-triage-2026-12-22.md item 3
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 

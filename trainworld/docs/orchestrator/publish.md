@@ -34,6 +34,7 @@ Before a publish, `node trainworld/tools/perf_bench.mjs run <release dist> --lea
    `notes/release-findings.md`; one fix round; one full text and translation sweep across all locales (`i18n.mjs` + player wording); then the
    skill's checks. Clear the list after the publish.
    Generate the translation job with `trainworld/tools/brief.py <task-id> --no-start --kind translate --files none --tree <release-tree>` and never rebase that tree.
+   A source check that fails on the release branch isn't excused by the last release failing it too: say what a player would see, and bring over master's fix if one exists (12-22: one that stopped the game in some browsers was nearly shipped twice).
 2. Before smoke, start both checks early in the background from the maps root on the release commit on master.
    Run `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (about 8 minutes) alongside
    `node trainworld/checks/held-saves.mjs` (all 40 saves, about 10 minutes). Use the main tree's WASM.
