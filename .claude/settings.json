@@ -122,6 +122,13 @@
       "Bash(where *)"
     ],
     "deny": [
+      "mcp__claude-artifacts",
+      "Artifact",
+      "ArtifactComments",
+      "ArtifactData",
+      "mcp__1a59c906-04da-521d-bda7-7f71b9f9e01c",
+      "mcp__computer-use",
+      "mcp__claude-in-chrome",
       "Bash(git worktree remove*)",
       "Bash(git * worktree remove*)",
       "Bash(git worktree add*)",
