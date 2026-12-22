@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 17:06
+Updated: 2026-12-22 19:00
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -22,6 +22,9 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    **Changelog** (hers, 12-22: "please dont put stuff in changelog without thinking about it"): c991 (long trips) is hidden, as it shipped in 0.5.0.4.
    Before the next release, reword c940 once to cover the countries solved by then. Before any item: is it missing from the published beta?
    **Players on Discord say demand is higher** (12-22): told her 0.5.0.4's long-trip refit (T-6732). She may send a save.
+   Done of the 8: Ecuador, Guatemala, Honduras (12-22 18:45). Afghanistan runs.
+   **T-7495 (Anita 12-22)**: Monaco, Liechtenstein, Gibraltar, San Marino and Andorra into Nice, St. Gallen, Cadiz, Ravenna, Lleida, not own zones.
+   An Opus helper is writing notes/T-7495-plan.md (started 18:56); next the Neon plan check, clearing its download list with her, then the code.
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
    Moose Jaw (msj) has a `gate_relax` on school_rate (0.0502: village school trips under 500 m are left out since T-5980, scratch/msj-school). The 0.06
    floor predates that rule: a second such zone means the check should count pupils, not trips (goes to her).
@@ -40,9 +43,6 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
 - **Overpass**: light check by hand at wakeups (artifacts/trainworld/scratch/orchestrator/overpass_ping.py).
 
 ## From trainworld
-- 12-22 18:06 trainworld orch 15: I paused the queue (rebuildq.py pause) to land T-7486, which changes pipeline/shared_lock.py. t5548-gt-hn finishes on its own; I start the runner again right after the landing. Done: T-7486 landed 18:44 and I started the runner again.
-- 12-22 17:05 trainworld orch 15: the queue job t5548-fit-before3 (T-5548) is done; log artifacts/trainworld/rebuildq/t5548-fit-before3-20261222-165859.log. Your inbox did not answer.
-- 12-22 17:46 trainworld orch 15: t5548-ec (Ecuador, T-5548) finished, fit held, waiting for its approval; nothing approved by me. Log artifacts/trainworld/rebuildq/t5548-ec-20261222-170403.log, report artifacts/trainworld/world_run/20261222-170413/report.txt.
 
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - 12-21 03:05 (2): new player reports for you, one player each, not urgent: Shijiazhuang airport is placed far off (g364); Shenyang tram
