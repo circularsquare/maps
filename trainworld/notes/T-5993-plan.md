@@ -3,7 +3,7 @@
 **Fixes from its check, 12-22 (notes/T-5993-check.md); these win over the text below.**
 - `summary` keeps reading `s.rail` for slot 2 (pair order, so it stays byte-identical) and sums only columns 0, 2 and 3 of the rows.
 - `trip_bands` stays out of the task (it has no modes). The two weekend figures may move slightly: agreed; report how far on New York.
-- T-7448 holds the intercity pass and has temporary probes in bin/demand_mem.rs; T-7442 holds kernel/search.rs and lands first. Keep the demand_mem.rs edit to the one print line.
+- T-7448 is measuring in the intercity pass and has temporary probes in the demand memory program, which it takes out; T-7442 holds the route search and lands first. Change only the one print line there (section 2); it is left off the file list below on purpose.
 
 **Say first**
 - **All of the task's Context still holds.** T-5991 and T-5992 merged the mode choice, not the tallies. Both weekend blends are still on master, in `summaryOnDay` and `dayResult`.
@@ -133,7 +133,6 @@ The rows in `Period` are written where its totals are written today (`solve`, `e
 - `trainworld/sim/src/demand/intercity/setup.rs#each_e_rail`
 - `trainworld/sim/src/demand/intercity/selection.rs#place_legs_on#partner_legs_on#each_everyday#pack_everyday`
 - `trainworld/sim/src/bin/calib.rs#main`
-- `trainworld/sim/src/bin/demand_mem.rs#main`
 - `trainworld/pipeline/calib.py`
 - `trainworld/app/src/workers/marketParts.ts#*` (deleted)
 - `trainworld/app/src/workers/demandSums.ts#summaryOnDay#dayResult#alignParts#dayViewsOf`
@@ -146,7 +145,7 @@ The rows in `Period` are written where its totals are written today (`solve`, `e
 
 **Docs:** `docs/zones.md`, `docs/demand-market.md`, `docs/regional.md`, `docs/code-map.md`, `notes/demand-simplification.md`.
 
-**Beside open work:** T-7442 (`kernel/search.rs`) shares no file. T-7448 shares only `bin/demand_mem.rs`, not the pass itself. Both can run beside this; whichever of T-7448 and this lands second redoes that small print.
+**Beside open work:** T-7442 (the route search) shares no file. T-7448 shares only the demand memory program, not the pass itself. Both can run beside this; whichever of T-7448 and this lands second redoes that small print.
 
 ## 9. Done command and tests
 **Commands**
