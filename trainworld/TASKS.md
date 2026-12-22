@@ -65,6 +65,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), the Levant and Yemen (63M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
+- T-7495 [P2] {L:new-countries} People and jobs for Monaco, Liechtenstein, Gibraltar, San Marino, Andorra
+  - Context: Anita 12-22: add data for these, merged into the zones beside them, not zones of their own. Today those zones hold almost none of their people. Homes: Monaco in Nice, Liechtenstein in St. Gallen, Gibraltar in Cadiz, San Marino in Ravenna, Andorra in Lleida (under 100,000 people, my pick).
+  - Goal: Each place's published people and jobs are in its neighbour's zone, and its outline is inside that zone.
 - T-3659 [P3] {L:solve-speed} Contributors' speed-up pull requests
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
@@ -516,11 +519,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
   - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
   - Other: notes/T-7437.md. Needs a design first
-- T-7477 [P1] {L:track-drawing} {goal:L3} Zoomed in, every line sits exactly on its track (taking, 2026-12-22, agent t7477)
-  - Context: Her 12-22, with pictures (artifacts/trainworld/review/line-drawing-2026-12-22/1 to 3): red and yellow lie off their track zoomed in, and one line is far thinner than the next. 'zoomed fully in every line should sit exactly on its track. nothing should be side by side. the zoomed in view should be trivial to show.' Likely the same cause as T-7453's gaps.
-  - Goal: In the new drawing, zoomed in close, every line is on its track at one width; Traffic adds the faded ribbon behind
-  - Other: Plan: notes/T-7477-plan.md
-- T-7478 [P1] {L:track-drawing} {after:T-7477} {goal:L3} Zoomed out, a line's two tracks draw as one line
+- T-7478 [P1] {L:track-drawing} {goal:L3} Zoomed out, a line's two tracks draw as one line (taking, 2026-12-22, agent t7478)
   - Context: Her 12-22, with a picture (artifacts/trainworld/review/line-drawing-2026-12-22/4): green runs on both sides of yellow. 'when fully zoomed out they should be next to each other.' Replaces T-7453's proposal to split a line where another runs between its tracks.
   - Goal: Zoomed out in the new drawing, a line whose tracks run either side of another is drawn once, beside it
   - Other: Plan: notes/T-7477-plan.md
@@ -559,10 +558,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7482 [P1] {L:releases} Beta saves join the main game's list in 0.5.1 (taking, 2026-12-22, agent t7482)
-  - Context: Her 12-22: 'i think beta saves would ideally just be merged into the main game when we release 0.5.1', and on Copy from beta: 'i dont think we should be able to copy from beta to non beta'. Beta saves live apart, in the browser and the account. A later beta is newer than the main game again.
-  - Goal: Opening 0.5.1 lists a player's beta saves beside their others, none lost; Copy from beta is gone, and an older game never offers a newer beta's saves
-  - Other: Picture: artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/copy-from-beta.png. notes/T-5215.md, notes/T-7482.md
 - T-7491 [P1] {L:releases} What 0.4 saves lose on 0.5, measured against 0.4 (taking, 2026-12-22, agent t7491)
   - Context: Her 12-22: 'compile something approximating a comprehensive list of cases', 'one of the most important things we can do now'. T-7363's sweep of 60 saves compared with 0.5.0.5, never with 0.4 itself. This opens each save in 0.4.7.4 and on master.
   - Goal: One table of cases with how many saves and lines meet each, how bad it is and what the player is told, plus each save's before and after
@@ -695,7 +690,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7339's game scene, 12-22: a crossover drawn beyond the station where trains turn, with a track joint between them, isn't built along with the station, so the running line would stop. The old filter had the same limit. Widening it must keep one end's Construct from building the other end's crossover (T-7338).
   - Goal: Constructing the station keeps the line running wherever the track joints lie, and still leaves the other end's crossover as a blueprint
   - Other: notes/T-7339.md; the old test stub_stop
-- T-7494 [P1] {L:track-rework} Find why each 0.4 line stops on 0.5
+- T-7494 [P1] {L:track-rework} Find why each 0.4 line stops on 0.5 (taking, 2026-12-22, agent t7494)
   - Context: Her 12-22: 'this is the main issue. so i'd like a further breakdown of this. how many of these are understood cases and how many are not?' In the first 25 saves, 23 of 713 lines that ran in 0.4 don't run, in 10 saves. Only five lines were ever traced (T-7455), with three causes.
   - Goal: Every stopped line has a named cause, grouped, with how many each has and what would make it run again
   - Other: notes/T-7491.md, notes/T-7455.md, T-7460
@@ -879,10 +874,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7476 [P3] {L:checks} Prune the nightly checks and make the run short
   - Context: The first full nightly run took over 17 hours: 72 passed, 82 failed twice, at least 29 of those because landings changed the files mid-run. Anita 12-22: '17 hours is clearly too many. we should also prune these checks and reconsider whether they're all really necessary / beneficial.' See notes/T-7476.md.
   - Goal: Only checks worth their time are left, the run uses a frozen copy and is short, and what still fails is a real bug with its own task.
-- T-7486 [P2] {L:checks} A dead process's lock never holds up a build (taking, 2026-12-22, agent t7486)
-  - Context: 12-22: the 8800 build waited on a WASM lock whose owner had died, because Windows gave its id to the shell running that build; removed by hand. By reading: pid_alive in shared_lock.py never passes cores.alive the lock's time, which already guards against this.
-  - Goal: A lock whose id now belongs to a process started after it was written is taken over at once, in every reader
-  - Other: pipeline/shared_lock.py lock_file_live, tools/snap_wasm.py build_lock, checks/agent-tree.mjs wasmMarkers
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
