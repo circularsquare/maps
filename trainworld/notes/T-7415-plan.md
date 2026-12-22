@@ -1,5 +1,7 @@
 # T-7415 plan: a leak check before each release
 
+**Calls made mid-build 12-21 23:45 (orchestrator), which win over the text below:** two kinds are counted, page networks and the clock worker's edge maps; trip results (they move by up to 3 on their own) and solves cut short come out. A round lays about 600 m of track and undoes it, with no stop removal, day change or wait for trips; one warm-up and five measured rounds. Anita wants it quick ('maybe even quicker'), and both kinds are proven on 0.5.0.5. The comment above `leakRounds` says what it can't see.
+
 **Plan check 12-21 (notes/T-7415-check.md): PASS.** The builder's tree must be named t7415: the bench label has to start with the tree's name.
 
 Written 12-21 against master 133e27eaa. T-7397 is already on master (a0009ab22). **Nothing here was run**: the figures come from the code, notes/T-7397.md and the bench ledger.
