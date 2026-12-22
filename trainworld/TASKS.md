@@ -645,7 +645,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7168 [P3] {L:track-rework} Doubling a single main line beside a double platform
   - Context: Report 1797591059-b06e3a0e (12-18, Chinese, picture): the platform is double and the main line single; after the main line is doubled, a bottleneck is left where they meet. Reach: few. Picture not looked at yet.
   - Goal: Doubling a main line beside a double platform joins both tracks through, with no single gap.
-- T-7222 [P2] {L:track-rework} {goal:T4} Draw refusals that goal T4 doesn't list
+- T-7222 [P2] {L:track-rework} {goal:T4} Draw refusals that goal T4 doesn't list (taking, 2026-12-21, agent t7222)
   - Context: T-6492's close check (12-20): drawing track can still be refused where goal T4 doesn't list it: no room for a branch (BranchNoRoom), a stroke too short (StrokeTooShort). Her 12-20 answers (a-2026-12-20-20, -21): the 30 km water limit and a branch beside a platform stay. Branching off a ramp joined T4's list 12-21. Plan checked.
   - Goal: A track you draw is refused only in the cases goal T4 lists
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
