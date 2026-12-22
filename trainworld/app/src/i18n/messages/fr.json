@@ -3800,6 +3800,7 @@
   "updates.v0506Change1": "correction des sauts importants d’argent les week-ends et jours fériés après la modification d’une ligne interurbaine",
   "updates.v0506Change2": "correction des pointes qui dépassaient des lignes larges en dézoomant sur ordinateur",
   "updates.v0506Change3": "correction de l’accumulation de mémoire lors de l’édition, qui provoquait des ralentissements après environ une heure",
+  "updates.v0506Change4": "correction du jeu qui ne démarrait pas dans LibreWolf, Mullvad et Firefox avec protection contre l’empreinte",
   "updates.v0506Line": "mise à jour v0.5.0.6 : corrige les ralentissements après avoir joué un moment",
   "updates.v0501Change1": "Désactiver et Activer basculent désormais ensemble une station et sa voie en projet",
   "updates.v0501Change2": "les lignes qui rebroussent sans communication affichent une alerte indiquant la station",

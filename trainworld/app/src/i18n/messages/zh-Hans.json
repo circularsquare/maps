@@ -3800,6 +3800,7 @@
   "updates.v0506Change1": "修复了编辑城际线路后，周末和节假日资金大幅跳动的问题",
   "updates.v0506Change2": "修复了桌面端缩小时较宽线路伸出尖刺的问题",
   "updates.v0506Change3": "修复了编辑时内存不断累积，导致约一小时后卡顿的问题",
+  "updates.v0506Change4": "修复了在LibreWolf、Mullvad和开启指纹保护的Firefox中无法启动游戏的问题",
   "updates.v0506Line": "更新v0.5.0.6：修复游玩一段时间后卡顿的问题",
   "updates.v0501Change1": "停用和启用现在会同时切换车站及其规划轨道",
   "updates.v0501Change2": "无渡线折返的线路会显示标明车站的提示",

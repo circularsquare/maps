@@ -3800,6 +3800,7 @@
   "updates.v0506Change1": "s’ha corregit que els diners saltessin en grans quantitats els caps de setmana i festius després d’editar una línia interurbana",
   "updates.v0506Change2": "s’ha corregit que sortissin puntes de les línies amples en allunyar el zoom a l’ordinador",
   "updates.v0506Change3": "s’ha corregit l’acumulació de memòria mentre s’edita, que provocava lentitud al cap d’una hora aproximadament",
+  "updates.v0506Change4": "s’ha corregit que el joc no arrenqués a LibreWolf, Mullvad i Firefox amb protecció contra empremtes",
   "updates.v0506Line": "actualització v0.5.0.6: corregeix la lentitud després de jugar una estona",
   "updates.v0501Change1": "Desactivar i Activar ara commuten juntes una estació i la seva via en projecte",
   "updates.v0501Change2": "les línies que giren cua sense escapament mostren una alerta amb el nom de l’estació",

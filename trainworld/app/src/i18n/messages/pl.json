@@ -3975,6 +3975,7 @@
   "updates.v0506Change1": "naprawiono gwałtowne skoki pieniędzy w weekendy i święta po edycji linii międzymiastowej",
   "updates.v0506Change2": "naprawiono kolce wystające z szerokich linii przy oddaleniu na komputerze",
   "updates.v0506Change3": "naprawiono narastanie pamięci podczas edycji, które po około godzinie powodowało spowolnienie",
+  "updates.v0506Change4": "naprawiono brak uruchamiania się gry w przeglądarkach LibreWolf, Mullvad i Firefox z ochroną przed śledzeniem odcisku przeglądarki",
   "updates.v0506Line": "aktualizacja v0.5.0.6: naprawia spowolnienie po dłuższym graniu",
   "updates.v0501Change1": "Wyłącz i Włącz przełączają teraz razem stację i jej tor w projekcie",
   "updates.v0501Change2": "linie zawracające bez przejścia rozjazdowego pokazują ostrzeżenie z nazwą stacji",

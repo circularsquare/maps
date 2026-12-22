@@ -763,7 +763,8 @@ void main() {
   // (a centre line as near both tracks of a double piece, one picked, is drawn picked: the two are drawn as one)
   if (v_unpicked > ${PICK_TIE_M.toFixed(2)}) discard;
   float past = -min(v_cap.x, v_cap.y);
-  gl_FragDepth = gl_FragCoord.z;
+  // Only Reach enables depth testing. Reading gl_FragCoord for the ignored depth costs a ninth varying vector.
+  gl_FragDepth = 0.0;
   if (u_paint == 5) {
     float dist = length(vec2(max(0.0, past), v_cap.z));
     gl_FragDepth = dist / (1.0 + dist);
