@@ -1,7 +1,7 @@
 //! The place table: where every point of a drawn line lies at each zoom, one row a point.
 //!
-//! A row holds the point's move off its own track at seven zooms (east and south, in line widths), its share
-//! bundled at each, and the zoom its bundle opens at. Between two pieces of a layout a line jumps, and each jump
+//! A row holds the point's move off its own track at seven zooms (east and south, in line widths), its share at each
+//! (0 at a line's full width, 1 at a slot's), and the zoom its bundle opens at. Between two pieces of a layout a line jumps, and each jump
 //! is spread over the track either side of it (`f.mjs` `ease`). Ends that meet store one place.
 
 use std::collections::HashMap;
@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use crate::track::frame::merc_k;
 
 use super::bundle::smooth_weighted;
-use super::near::{Chain, PolylineLayout, Stroke};
+use super::near::{Chain, PolylineLayout, Stroke, Tracks};
 use super::slots::{bundled_middles, ease_left, slot_px};
 use super::{px_per_unit, Laid, LaidZoom, Widths, JOINT_M, OPEN_COMPARE_ZOOM};
 
@@ -80,7 +80,7 @@ impl Key {
     }
 }
 
-/// A move in px along the plane's axes, and the share bundled.
+/// A move in px along the plane's axes, and the share.
 type Move = [f64; 3];
 
 /// A row's moves and shares, without its swap zoom.
@@ -468,10 +468,12 @@ impl<'a> Look<'a> {
         // A stray has no place of its own here: it goes as its track does next to it, or stays where it is.
         let (a, b) = (a.or(b).unwrap_or_default(), b.or(a).unwrap_or_default());
         let by = lerp(a.0, b.0, f);
-        [nx * by, ny * by, if f < 0.5 { a.1 } else { b.1 }]
+        [nx * by, ny * by, lerp(a.1, b.1, f)]
     }
 
-    /// The push at place `j` of the chain's track nearest offset `d`, and 1 where another line lies right beside it.
+    /// The push at place `j` of the chain's track nearest offset `d`, and its share: none where the next line either
+    /// side leaves room for its full width, all where that is a slot away or nearer, and even in between, so two lines'
+    /// half widths come to no more than what lies between them.
     fn push_at(&mut self, c: usize, r: usize, j: usize, d: f64, px_u: f64) -> Option<(f64, f64)> {
         let (look, own) = (&self.laid.looks[r], &mut self.own[r]);
         let per_m = px_u * own.k;
@@ -481,7 +483,6 @@ impl<'a> Look<'a> {
             .filter(|t| t.chain as usize == c)
             .map(|t| (t, t.at_px(per_m, px_u, self.w.lone_px)))
             .min_by(|a, b| (a.1 - d * px_u).abs().total_cmp(&(b.1 - d * px_u).abs()))?;
-        let slot_w = self.w.slot_px;
         let at = look.groups_from(j);
         let at = at..at + look.groups_at(j).len();
         if own.at[j] != px_u {
@@ -490,9 +491,15 @@ impl<'a> Look<'a> {
             own.at[j] = px_u;
         }
         let (g, groups, px) = (t.group as usize, look.groups_at(j), &own.px[at]);
-        let beside = |o: usize| groups[o].real_line != groups[g].real_line && (px[o] - px[g]).abs() < slot_w + SAME_PX;
-        let beside = (g > 0 && beside(g - 1)) || (g + 1 < groups.len() && beside(g + 1));
-        Some((px[g] - from, f64::from(u8::from(beside))))
+        let other = |o: &usize| groups[*o].real_line != groups[g].real_line;
+        let next = [(0..g).rev().find(other), (g + 1..groups.len()).find(other)];
+        let apart = next.into_iter().flatten().map(|o| (px[o] - px[g]).abs()).fold(f64::INFINITY, f64::min);
+        Some((px[g] - from, ((self.w.lone_px - apart) / self.thins_px()).clamp(0.0, 1.0)))
+    }
+
+    /// How much thinner a line is in a slot than alone, px.
+    fn thins_px(&self) -> f64 {
+        self.w.lone_px - self.w.slot_px
     }
 
     /// A chain's places before easing, and where they jump. Empty for a chain in no bundle.
@@ -543,9 +550,10 @@ impl<'a> Look<'a> {
                     (Some(a), Some(b)) => a.run == b.run && a.stretch == b.stretch && (a.s - b.s).abs() <= 3.0 * at.step_m,
                     _ => false,
                 };
-                let len = if same && !key.own { 0.0 } else { by[0].hypot(by[1]) };
-                let runs_on = if key.own { len <= EASE_SLOPE * ds * k * px_u && by[2] == 0.0 } else { same };
-                if !runs_on && (len > SAME_PX || by[2] != 0.0) {
+                // A line that gets thinner by some px counts as one that moves by as much.
+                let len = if same && !key.own { 0.0 } else { by[0].hypot(by[1]).max(by[2].abs() * self.thins_px()) };
+                let runs_on = if key.own { len <= EASE_SLOPE * ds * k * px_u } else { same };
+                if !runs_on && len > SAME_PX {
                     // A cut in a bundle's order lies at one place for all its lines.
                     let f = match (was, here) {
                         (Some(a), Some(b)) if a.run == b.run && a.stretch != b.stretch && a.s != b.s => {
@@ -595,23 +603,39 @@ pub fn places(laid: &Laid) -> Places {
     }
     let mut joints: Vec<(f64, Stored)> = set.iter().map(|z| (z.map_or(ALONE_SWAP, |z| z[0]), [0; SWAP_AT])).collect();
 
-    let points: Vec<Vec<Sampled>> = (0..n).map(|c| points_of(&tracks.chains[c], samples[c])).collect();
-    let lifts: Vec<Vec<(f64, f64)>> = (0..n).map(|c| lifts_of(laid, c, samples[c])).collect();
-
+    // Every place goes into its row before it is eased, a chain at a time: as `Move`s they take four times the memory.
     let mut stored: Vec<Vec<Stored>> = vec![Vec::new(); n];
-    for (k, &key) in KEY.iter().enumerate() {
-        let mut look = Look::new(laid, key);
-        let runs = &look.z.res.runs;
-        let mut need: Vec<Vec<f64>> = runs.iter().map(|r| vec![0.0; r.s_m.len()]).collect();
-        let mut moves: Vec<(Vec<Move>, Vec<Jump>)> =
-            (0..n).map(|c| look.moves(c, samples[c], &points[c], &lifts[c], &swap[c])).collect();
-        for j in moves.iter().flat_map(|v| &v.1) {
-            for (r, p) in j.ends.into_iter().flatten() {
-                need[r][p] = need[r][p].max(j.reach_m);
+    let mut looks = KEY.map(|key| Look::new(laid, key));
+    // By key: how far a jump at each place of each bundle is spread, and each chain's jumps.
+    let mut needs = KEY.map(|key| -> Vec<Vec<f64>> {
+        laid.zooms[key.layout].res.runs.iter().map(|r| vec![0.0; r.s_m.len()]).collect()
+    });
+    let mut jumps = KEY.map(|_| -> Vec<Vec<Jump>> { Vec::with_capacity(n) });
+    for c in 0..n {
+        let at = samples[c];
+        let (points, lifts) = (points_of(&tracks.chains[c], at), lifts_of(laid, c, at));
+        for (k, look) in looks.iter_mut().enumerate() {
+            let (v, js) = look.moves(c, at, &points, &lifts, &swap[c]);
+            for j in &js {
+                for (r, p) in j.ends.into_iter().flatten() {
+                    needs[k][r][p] = needs[k][r][p].max(j.reach_m);
+                }
+            }
+            jumps[k].push(js);
+            if !v.is_empty() {
+                if stored[c].is_empty() {
+                    stored[c] = vec![[0; SWAP_AT]; at.n];
+                }
+                store(&mut stored[c], &v, k, per_width(look.w.line_px));
             }
         }
+    }
+    drop(looks);
+
+    let mut v: Vec<Move> = Vec::new();
+    for (k, ((key, mut need), jumps)) in KEY.iter().zip(needs).zip(jumps).enumerate() {
         // Lines side by side shift over one length, so they stay a slot apart on the way.
-        for (f, run) in need.iter_mut().zip(runs) {
+        for (f, run) in need.iter_mut().zip(&laid.zooms[key.layout].res.runs) {
             let s = &run.s_m;
             for j in 1..f.len() {
                 f[j] = f[j].max(f[j - 1] - EASE_DECAY * (s[j] - s[j - 1]));
@@ -621,29 +645,26 @@ pub fn places(laid: &Laid) -> Places {
             }
         }
 
-        let per_width = f64::from(SCALE) / look.w.line_px;
+        let per_width = per_width(laid.widths[key.layout].line_px);
         let mut set: Vec<Option<Move>> = vec![None; tracks.meets.len()];
         for &c in &laid.chains {
             let (at, here) = (samples[c], &stops.by_chain[c]);
-            let (mut v, jumps) = std::mem::take(&mut moves[c]);
-            if v.is_empty() {
+            if stored[c].is_empty() {
                 if here.iter().all(|s| set[s.joint].map_or(true, |m| m == [0.0; 3])) {
                     here.iter().for_each(|s| set[s.joint] = Some([0.0; 3]));
                     continue;
                 }
-                v = vec![[0.0; 3]; at.n];
+                stored[c] = vec![[0; SWAP_AT]; at.n];
             }
-            for j in &jumps {
+            load(&stored[c], &mut v, k, per_width);
+            for j in &jumps[c] {
                 let reach = j.ends.iter().flatten().fold(j.reach_m, |h, &(r, p)| h.max(need[r][p]));
                 ease(at, &mut v, j, reach);
             }
             meet(at, &mut v, here, &mut set, |m, by| {
-                let i = at.at(m).0;
-                spread_px(by[0].hypot(by[1])) / (px_per_unit(key.zoom(swap[c][i])) * points[c][i].k)
+                let y = tracks.chains[c].pos_at(m, &mut 0).1;
+                spread_px(by[0].hypot(by[1])) / (px_per_unit(key.zoom(swap[c][at.at(m).0])) * merc_k(y))
             });
-            if stored[c].is_empty() {
-                stored[c] = vec![[0; SWAP_AT]; at.n];
-            }
             store(&mut stored[c], &v, k, per_width);
         }
         for ((_, row), m) in joints.iter_mut().zip(set) {
@@ -651,6 +672,21 @@ pub fn places(laid: &Laid) -> Places {
         }
     }
     Places { samples, stops, swap, stored, joints }
+}
+
+/// Table units a px.
+fn per_width(line_px: f64) -> f64 {
+    f64::from(SCALE) / line_px
+}
+
+/// Read key `k` of `rows` back into `v`, as `store` wrote it.
+#[inline(never)]
+fn load(rows: &[Stored], v: &mut Vec<Move>, k: usize, per_width: f64) {
+    v.clear();
+    v.extend(rows.iter().map(|row| {
+        let [x, y, share] = [2 * k, 2 * k + 1, SHARES_AT + k].map(|q| f64::from(row[q]));
+        [x / per_width, -y / per_width, share / f64::from(SCALE)]
+    }));
 }
 
 /// Write the moves `v` in as key `k` of `rows`, at `per_width` units a px.
@@ -706,7 +742,7 @@ impl Places {
             let k = merc_k(y);
             for (q, key) in KEY.iter().enumerate() {
                 let w = &widths[key.layout];
-                let per_width = f64::from(SCALE) / w.line_px;
+                let per_width = per_width(w.line_px);
                 let (x, y) = lift_px(off, px_per_unit(key.zoom(swap)), k, w.lone_px);
                 now[2 * q] += x * per_width;
                 now[2 * q + 1] -= y * per_width;
@@ -777,8 +813,7 @@ pub struct Table {
 }
 
 /// Write the places to the rows they were laid out from.
-pub fn write(laid: &Laid, places: &Places, polylines: &[f64], layout: PolylineLayout) -> Table {
-    let tracks = &laid.tracks;
+pub fn write(tracks: &Tracks, widths: &[Widths; 3], places: &Places, polylines: &[f64], layout: PolylineLayout) -> Table {
     let n_rows = polylines.first().map_or(0, |&n| n as usize);
     let pts_at = (1 + n_rows * layout.row_stride).min(polylines.len());
     let col = |i: usize, c: usize| polylines[1 + i * layout.row_stride + c];
@@ -808,12 +843,12 @@ pub fn write(laid: &Laid, places: &Places, polylines: &[f64], layout: PolylineLa
         let points = &polylines[pts_at + first * layout.pt_stride..][..count * layout.pt_stride];
         let new_first = out.places.len() / STRIDE;
         if let Some(si) = stroke_of[i] {
-            write_stroke(laid, places, si, points, layout.pt_stride, &mut work, &mut out);
+            write_stroke(&tracks.strokes[si], si, widths, places, points, layout.pt_stride, &mut work, &mut out);
         } else {
             let drawn_by = usize::try_from(col(i, layout.col_drawn_by) as i32).ok();
             let line = col(i, layout.col_line) as u32;
             let by = drawn_by.and_then(|n| stroke_of[*drawing.get(&line)?.get(n)?]);
-            write_drawn(laid, places, by, points, layout.pt_stride, &mut out);
+            write_drawn(by.map(|si| (si, &tracks.strokes[si])), widths, places, points, layout.pt_stride, &mut out);
         }
         let r = 1 + i * layout.row_stride;
         out.polylines[r + layout.col_first] = new_first as f64;
@@ -831,10 +866,12 @@ struct Work {
     kept: Vec<Point>,
 }
 
-/// Write the row that stroke `si` was laid out from, with points added where its place bends.
+/// Write the row that stroke `s`, the `si`th, was laid out from, with points added where its place bends.
 #[inline(never)]
-fn write_stroke(laid: &Laid, places: &Places, si: usize, points: &[f64], stride: usize, work: &mut Work, out: &mut Table) {
-    let s = &laid.tracks.strokes[si];
+#[allow(clippy::too_many_arguments)]
+fn write_stroke(
+    s: &Stroke, si: usize, widths: &[Widths; 3], places: &Places, points: &[f64], stride: usize, work: &mut Work, out: &mut Table,
+) {
     let c = s.chain as usize;
     let on = &places.samples[c];
     let still = places.stored[c].is_empty() && s.own.is_empty();
@@ -842,7 +879,7 @@ fn write_stroke(laid: &Laid, places: &Places, si: usize, points: &[f64], stride:
     let metres = |k: usize| places.stops.vertex_m(si, s, k);
     let vertex = |k: usize| {
         let m = metres(k);
-        Point { m, f: 0.0, row: places.row(&laid.widths, c, m, lift(s, k), s.y[k]) }
+        Point { m, f: 0.0, row: places.row(widths, c, m, lift(s, k), s.y[k]) }
     };
     let Work { at, inner, kept } = work;
     let count = points.len() / stride;
@@ -879,7 +916,7 @@ fn write_stroke(laid: &Laid, places: &Places, si: usize, points: &[f64], stride:
                 for i in on.within(lo, 0.0).start..on.within(hi, 0.0).end {
                     let m = on.m(i);
                     if m > lo + 1e-6 && m < hi - 1e-6 {
-                        inner.push(Point { m, f: share(m), row: places.row(&laid.widths, c, m, s.lift_at(m), s.y[v]) });
+                        inner.push(Point { m, f: share(m), row: places.row(widths, c, m, s.lift_at(m), s.y[v]) });
                     }
                 }
                 if s.chain_dir < 0 {
@@ -904,11 +941,13 @@ fn write_stroke(laid: &Laid, places: &Places, si: usize, points: &[f64], stride:
     }
 }
 
-/// Write a row that stroke `by` draws, at the places it has there, or that nothing moves.
+/// Write a row that stroke `by` (its index and itself) draws, at the places it has there, or that nothing moves.
 #[inline(never)]
-fn write_drawn(laid: &Laid, places: &Places, by: Option<usize>, points: &[f64], stride: usize, out: &mut Table) {
+fn write_drawn(
+    by: Option<(usize, &Stroke)>, widths: &[Widths; 3], places: &Places, points: &[f64], stride: usize, out: &mut Table,
+) {
     out.polylines.extend_from_slice(points);
-    let Some(si) = by else {
+    let Some((si, s)) = by else {
         let mut alone = [0; STRIDE];
         alone[SWAP_AT] = swap_word(ALONE_SWAP);
         for _ in 0..points.len() / stride {
@@ -916,13 +955,12 @@ fn write_drawn(laid: &Laid, places: &Places, by: Option<usize>, points: &[f64], 
         }
         return;
     };
-    let s = &laid.tracks.strokes[si];
     let mut last: Option<(usize, f64, f64)> = None;
     for p in points.chunks_exact(stride) {
         let (seg, f) = nearest(s, (p[0], p[1]), last);
         last = Some((seg, p[0], p[1]));
         let m = lerp(places.stops.vertex_m(si, s, seg), places.stops.vertex_m(si, s, seg + 1), f);
-        out.places.extend_from_slice(&places.row(&laid.widths, s.chain as usize, m, s.lift_at(m), p[1]));
+        out.places.extend_from_slice(&places.row(widths, s.chain as usize, m, s.lift_at(m), p[1]));
     }
 }
 

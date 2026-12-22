@@ -1,3 +1,5 @@
+import { LINE_PX, lineRampPx } from "./strokeWidth";
+
 export let placesOn = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("places") === "1";
 export function setPlaces(on: boolean) { placesOn = on; }
 
@@ -33,7 +35,17 @@ export function placeLodError(table: Int16Array, lo: number, v: number, hi: numb
   return worst / PLACE_SCALE;
 }
 
-/** East and south in line widths, then the share bundled. */
+/** How many line widths a fixed distance on the ground is, times a constant. A line drawn a fixed number of widths from
+ * its neighbour has a move that goes straight with this, not with the zoom, so places between two keys are read by it. */
+const placeScale = (zoom: number) => 2 ** (zoom - keys[0]) / lineRampPx(zoom, 1, 1);
+const float = (v: number) => v.toFixed(4);
+/** `lineRampPx(zoom, 1, 1)` in the shader. */
+const LINE_RAMP_GLSL = LINE_PX.slice(1).reduce((below, [z, px], i) => {
+  const from = LINE_PX[i][0];
+  return `mix(${below}, ${float(px)}, clamp((zoom - ${float(from)}) / ${float(z - from)}, 0.0, 1.0))`;
+}, float(LINE_PX[0][1]));
+
+/** East and south in line widths, then the share: 0 at a line's full width, 1 at a slot's. */
 export function placeAt(table: Int16Array, row: number, zoom: number): [number, number, number] {
   if (row < 0) return [0, 0, 0];
   const base = row * PLACE_STRIDE;
@@ -41,7 +53,8 @@ export function placeAt(table: Int16Array, row: number, zoom: number): [number, 
   const key = (i: number) => keyZoom(i, swap);
   let i = 0;
   while (i < keys.length - 2 && zoom > key(i + 1)) i++;
-  const t = Math.max(0, Math.min(1, (zoom - key(i)) / (key(i + 1) - key(i))));
+  const lo = placeScale(key(i));
+  const t = Math.max(0, Math.min(1, (placeScale(zoom) - lo) / (placeScale(key(i + 1)) - lo)));
   const read = (at: number, step: number) => (table[base + at] * (1 - t) + table[base + at + step] * t) / PLACE_SCALE;
   return [read(i * 2, 2), read(i * 2 + 1, 2), read(widths + i, 1)];
 }
@@ -57,6 +70,9 @@ float placeWord(int i) {
 vec3 placeKey(int base, int k) {
   return vec3(placeWord(base + 2*k), placeWord(base + 2*k + 1), placeWord(base + ${widths} + k));
 }
+float placeScale(float zoom) {
+  return exp2(zoom - ${keys[0]}.0) / ${LINE_RAMP_GLSL};
+}
 vec3 placeAt(float mark, int row, float zoom) {
   if (mark >= 0.0) return vec3(0.0);
   int base = row * ${PLACE_STRIDE};
@@ -65,7 +81,9 @@ vec3 placeAt(float mark, int row, float zoom) {
   float hi = ${keys[1]}.0;
   int k = 0;
 ${keys.slice(2).map((z, i) => `  if (zoom > hi) { lo = hi; hi = ${relative(i + 2) ? "swapZoom + " : ""}${z.toFixed(1)}; k = ${i + 1}; }`).join("\n")}
-  return mix(placeKey(base, k), placeKey(base, k+1), clamp((zoom-lo)/(hi-lo), 0.0, 1.0));
+  float from = placeScale(lo);
+  float t = clamp((placeScale(zoom) - from) / (placeScale(hi) - from), 0.0, 1.0);
+  return mix(placeKey(base, k), placeKey(base, k+1), t);
 }
 vec2 placeOffset(vec2 move, vec2 dir, vec2 nrm) {
   vec2 delta = a_seg.zw - a_seg.xy;

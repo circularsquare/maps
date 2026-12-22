@@ -340,6 +340,7 @@ fn run_bundles_zoom(
         zoom,
         px_u,
         slot_w_px: slot_w_px_for(zoom),
+        lone_w_px: widths_for(zoom).lone_px,
         fine_step_m: fine_m,
         far_step_m: far_m,
         sideways_tol_m: sideways_tol_m(zoom),
@@ -378,18 +379,18 @@ fn assert_bundles_identical(a: &BundleResult, b: &BundleResult, px_u: f64) {
 #[test]
 fn places_bundles_zoom_spacing_hook_crossing_tram_planned_prymasa_and_order() {
     // 1. Tracks too close to fit at z13 are one bundle, and at z15 are not.
-    let pair_22m = pack_rows(&[
+    let pair_30m = pack_rows(&[
         (1, 0, &[(0.0, 0.0, 0.0), (800.0, 0.0, 0.0)]),
-        (2, 0, &[(0.0, 22.0, 0.0), (800.0, 22.0, 0.0)]),
+        (2, 0, &[(0.0, 30.0, 0.0), (800.0, 30.0, 0.0)]),
     ]);
-    let mut t_sp = Tracks::from_polylines(&pair_22m, LINE_LAYOUT);
+    let mut t_sp = Tracks::from_polylines(&pair_30m, LINE_LAYOUT);
     strands(&mut t_sp);
     let o_sp = chain_order(&t_sp);
     let r13 = run_bundles_zoom(&t_sp, &o_sp, 13.0, fine_step_m(13.0), far_step_m(13.0), 0.0);
     let r15 = run_bundles_zoom(&t_sp, &o_sp, 15.0, fine_step_m(15.0), far_step_m(15.0), 0.0);
-    assert_eq!(r13.runs.len(), 1, "22 m apart must bundle at z13");
+    assert_eq!(r13.runs.len(), 1, "30 m apart must bundle at z13");
     assert_eq!(r13.runs[0].lines.len(), 2);
-    assert_eq!(r15.runs.len(), 0, "22 m apart must NOT bundle at z15");
+    assert_eq!(r15.runs.len(), 0, "30 m apart must NOT bundle at z15");
 
     // 2. A hook / open-end turn-back inside a bundle stays in it (`strays`), even where `cos = 0`
     //    prevents clustering and gap filling from claiming it.
@@ -1063,6 +1064,15 @@ fn places_warsaw_lone_line_stays_out_of_bundles() {
     }
 }
 
+/// The first of the two `keys` round `zoom`, and how far on it is to the next by how many line widths a metre takes
+/// (`linePlace.ts` `placeScale`).
+fn between_keys(keys: &[f64], zoom: f64) -> (usize, f64) {
+    let scale = |z: f64| 2.0_f64.powf(z) / widths_for(z).line_px;
+    let last = keys.len() - 2;
+    let i = (0..last).find(|&i| zoom <= keys[i + 1]).unwrap_or(last);
+    (i, ((scale(zoom) - scale(keys[i])) / (scale(keys[i + 1]) - scale(keys[i]))).clamp(0.0, 1.0))
+}
+
 /// Rows and their place table, read the way the app reads them (`linePlace.ts` `placeAt`).
 struct Drawn {
     lines: Vec<f64>,
@@ -1094,16 +1104,19 @@ impl Drawn {
         &self.places[22 * p..][..22]
     }
 
-    /// Where point `p` is drawn at `zoom` (plane units), and its share bundled.
+    /// The zoom point `p`'s bundle opens at.
+    fn swap(&self, p: usize) -> f64 {
+        13.0 + f64::from(self.place(p)[21]) / 1024.0
+    }
+
+    /// Where point `p` is drawn at `zoom` (plane units), and its share.
     fn at(&self, p: usize, zoom: f64) -> (f64, f64, f64) {
         let layout = TrackApi::line_place_layout();
         assert_eq!(layout, [22, 1024]);
         let row = self.place(p);
         let word = |i: usize| f64::from(row[i]) / f64::from(layout[1]);
-        let swap = 13.0 + word(21);
-        let keys = [13.0, 14.0, 15.0, swap - 0.1, swap + 0.1, 17.2, 18.5];
-        let i = (0..5).find(|&i| zoom <= keys[i + 1]).unwrap_or(5);
-        let f = ((zoom - keys[i]) / (keys[i + 1] - keys[i])).clamp(0.0, 1.0);
+        let swap = self.swap(p);
+        let (i, f) = between_keys(&[13.0, 14.0, 15.0, swap - 0.1, swap + 0.1, 17.2, 18.5], zoom);
         let read = |a: usize, b: usize| word(a) * (1.0 - f) + word(b) * f;
         let (east, south) = (read(2 * i, 2 * i + 2), read(2 * i + 1, 2 * i + 3));
         let unit = widths_for(zoom).line_px / px_per_unit(zoom);
@@ -1126,7 +1139,7 @@ fn places_table_keeps_bundled_lines_a_slot_apart_and_turns_gently() {
     let laid = lay_out(&buf);
     let d = Drawn::of(&buf);
     let (cx, cy) = (0.0, 1200.0);
-    let swap = 13.0 + f64::from(d.place(d.points(0).start)[21]) / 1024.0;
+    let swap = d.swap(d.points(0).start);
     assert!(laid.opens[0].iter().any(|p| (p.opens - swap).abs() < 0.01), "{:?} {swap}", laid.opens);
     for zoom in zooms_round(swap) {
         let (px_u, slot) = (px_per_unit(zoom), slot_w_px_for(zoom));
@@ -1164,19 +1177,12 @@ fn places_table_keeps_bundled_lines_a_slot_apart_and_turns_gently() {
             if (1150..=1250).contains(&m) {
                 gaps.push(at[2] - at[1]);
             }
-            let own = |z: f64| 4.0 * px_per_unit(z);
-            // A slot at each key. Between two, the moves go straight and the tracks' own gap doubles a zoom, until
-            // T-7421 reads them by the map's scale: then it is a slot all the way.
-            let keys = [13.0, 14.0, 15.0, swap - 0.1];
-            let (least, most) = match (0..3).find(|&k| zoom <= keys[k + 1] + 1e-9) {
-                Some(k) => {
-                    let f = (zoom - keys[k]) / (keys[k + 1] - keys[k]);
-                    let [a, b] = [keys[k], keys[k + 1]].map(|z| (slot_w_px_for(z) - own(z)) / widths_for(z).line_px);
-                    let gap = own(zoom) + (a + (b - a) * f) * widths_for(zoom).line_px;
-                    (gap, gap)
-                }
-                // Once the bundle is open, tracks that lie more than a slot apart stay where they are.
-                None => (slot - 0.3, slot.max(own(zoom))),
+            // Once the bundle is open, tracks that lie more than a slot apart stay where they are. On the way there the
+            // gap is at most the one at the swap's far end.
+            let (least, most) = if zoom <= swap - 0.1 + 1e-9 {
+                (slot, slot)
+            } else {
+                (slot - 0.3, slot.max(4.0 * px_per_unit(zoom.max(swap + 0.1))))
             };
             for gap in gaps {
                 // Each of the two may lie 0.1 px off between its stored points.
@@ -1286,7 +1292,7 @@ fn places_table_draws_a_branch_from_where_its_line_is_drawn() {
     assert_eq!(lay_out(&buf).tracks.ties.len(), 1, "no chain runs on into the stub");
 
     let (through, stub) = (d.points(0).end - 1, d.points(2).start);
-    let swap = 13.0 + f64::from(d.place(through)[21]) / 1024.0;
+    let swap = d.swap(through);
     let mut most = 0.0_f64;
     for zoom in zooms_round(swap) {
         let px_u = px_per_unit(zoom);
@@ -1324,7 +1330,7 @@ fn meetings(laid: &Laid, d: &Drawn) -> Vec<[End; 2]> {
 /// How much further apart two ends are drawn than they lie on the ground, px, at each of `zooms_round`.
 fn wider_px(d: &Drawn, [a, b]: [End; 2]) -> Vec<(f64, f64)> {
     let ground = (a.own.0 - b.own.0).hypot(a.own.1 - b.own.1);
-    zooms_round(13.0 + f64::from(d.place(a.p)[21]) / 1024.0)
+    zooms_round(d.swap(a.p))
         .into_iter()
         .map(|zoom| {
             let (p, q) = (d.at(a.p, zoom), d.at(b.p, zoom));
@@ -1444,6 +1450,320 @@ fn places_table_keeps_two_places_that_lie_within_one_step() {
     }
 }
 
+/// How two lines are drawn at a zoom.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Look {
+    /// They are in no bundle together.
+    Apart,
+    /// Where their bundle begins to open, or past that on their own tracks.
+    Own,
+    /// In one bundle, near a place where its lines or their order change.
+    Easing,
+    /// Between two layout zooms, which have the two in another order or only one of which bundles them.
+    Changing,
+    /// In one bundle and clear of all that.
+    Settled,
+}
+
+/// A stretch along which the strokes of two lines overlap as drawn.
+#[derive(Debug)]
+struct Overlap {
+    lines: [u32; 2],
+    /// Where it is worst, on the first line's own track (plane units).
+    at: (f64, f64),
+    len_m: f64,
+    most_px: f64,
+    /// The least the two tracks lie apart there, px.
+    tracks_px: f64,
+    /// The last of `Look` along it.
+    look: Look,
+    /// How far the other line gets to the right (below 0) and to the left, px.
+    sides: [f64; 2],
+}
+
+impl Overlap {
+    /// The one line goes over to the other's other side, half a slot clear of it on both.
+    fn crosses(&self, zoom: f64) -> bool {
+        let clear = 0.5 * slot_w_px_for(zoom);
+        self.sides[0] < -clear && self.sides[1] > clear
+    }
+}
+
+/// Every place where two lines that go the same way are drawn overlapping by more than `over_px` at `zoom`, outside
+/// their swaps, read every 10 m.
+fn overlaps(laid: &Laid, d: &Drawn, zoom: f64, over_px: f64) -> Vec<Overlap> {
+    struct Spot {
+        line: u32,
+        at: (f64, f64),
+        own: (f64, f64),
+        width: f64,
+        /// Of the table's points before and after it, which open at zooms of their own.
+        swaps: [f64; 2],
+        strand: u32,
+        /// By layout: the bundle, and metres along it.
+        runs: [(i32, f64); 2],
+        /// The next spot is on the same stroke.
+        goes_on: bool,
+    }
+    let px_u = px_per_unit(zoom);
+    let line_px = widths_for(zoom).line_px;
+    // The layouts of the zooms either side, one layout twice at its own zoom.
+    let layouts = [zoom.ceil(), zoom.floor()].map(|z| (15.0 - z).clamp(0.0, 2.0) as usize);
+    let look = |p: &Spot, q: &Spot, opens: bool| {
+        let one: Vec<bool> = p.runs.iter().zip(&q.runs).map(|(a, b)| a.0 == b.0 && a.0 >= 0).collect();
+        if !one.contains(&true) {
+            return Look::Apart;
+        }
+        if opens {
+            return Look::Own;
+        }
+        if one.contains(&false) {
+            return Look::Changing;
+        }
+        // A jump is spread over 120 px at most of the times (`EASE_LONG_PX`), at the key zoom below this one.
+        let clear_m = 240.0 / (px_u * merc_k(p.own.1));
+        let (mut settled, mut first) = (true, Vec::new());
+        for ((&z, a), b) in layouts.iter().zip(&p.runs).zip(&q.runs) {
+            let (run, order) = (&laid.zooms[z].res.runs[a.0 as usize], &laid.zooms[z].orders[a.0 as usize]);
+            let ends = order.cuts.iter().map(|&c| run.s_m[c.min(run.s_m.len() - 1)]).chain(run.s_m.last().copied());
+            settled &= ends.into_iter().all(|e| (e - a.1).abs() > clear_m && (e - b.1).abs() > clear_m);
+            let lines = order.lines_at(run.place_from(a.1, None));
+            first.push(lines.iter().find(|&&l| l == p.strand || l == q.strand).copied());
+        }
+        if first[0] != first[1] { Look::Changing } else if settled { Look::Settled } else { Look::Easing }
+    };
+    let mut spots: Vec<Spot> = Vec::new();
+    for s in &laid.tracks.strokes {
+        let ps: Vec<usize> = d.points(s.orig_row as usize).collect();
+        let mut on = vec![0.0];
+        for w in ps.windows(2) {
+            let (a, b) = (d.point(w[0]), d.point(w[1]));
+            on.push(on.last().unwrap() + (a[0] - b[0]).hypot(a[1] - b[1]) / merc_k(0.5 * (a[1] + b[1])));
+        }
+        let drawn: Vec<(f64, f64, f64)> = ps.iter().map(|&p| d.at(p, zoom)).collect();
+        let tot = *on.last().unwrap();
+        let n = (tot / 10.0).ceil().max(1.0) as usize;
+        let mut k = 0;
+        for i in 0..=n {
+            let m = tot * i as f64 / n as f64;
+            while k + 2 < on.len() && on[k + 1] < m {
+                k += 1;
+            }
+            let f = if on[k + 1] > on[k] { ((m - on[k]) / (on[k + 1] - on[k])).clamp(0.0, 1.0) } else { 0.0 };
+            let mix = |a: f64, b: f64| a + (b - a) * f;
+            let (a, b, p, q) = (drawn[k], drawn[k + 1], d.point(ps[k]), d.point(ps[k + 1]));
+            let share = mix(a.2, b.2);
+            let along = if s.turned == (s.chain_dir > 0) { s.tot_m - m } else { m };
+            spots.push(Spot {
+                line: s.real_line,
+                at: (mix(a.0, b.0) * px_u, mix(a.1, b.1) * px_u),
+                own: (mix(p[0], q[0]), mix(p[1], q[1])),
+                // `bandWidth` in `bandConstants.ts`.
+                width: (1.24 - 0.24 * share) * (1.0 - 0.2 * share) * line_px,
+                swaps: [d.swap(ps[k]), d.swap(ps[k + 1])],
+                strand: s.line,
+                runs: layouts.map(|z: usize| {
+                    let (owners, c, m) = (&laid.zooms[z].res.owners, s.chain as usize, s.chain_off_m + along);
+                    (owners.owner_at(c, m), owners.own_s_at(c, m))
+                }),
+                goes_on: i < n,
+            });
+        }
+    }
+
+    let cell = 5.0 * px_u * 1.7 + widths_for(zoom).lone_px;
+    let cell_of = |p: (f64, f64)| ((p.0 / cell).floor() as i64, (p.1 / cell).floor() as i64);
+    let mut grid: std::collections::HashMap<(i64, i64), Vec<usize>> = Default::default();
+    for i in (0..spots.len()).filter(|&i| spots[i].goes_on) {
+        let (a, b) = (spots[i].at, spots[i + 1].at);
+        grid.entry(cell_of((0.5 * (a.0 + b.0), 0.5 * (a.1 + b.1)))).or_default().push(i);
+    }
+    let ahead = |i: usize| {
+        let i = if spots[i].goes_on { i } else { i - 1 };
+        let (a, b) = (spots[i].at, spots[i + 1].at);
+        let len = (b.0 - a.0).hypot(b.1 - a.1).max(1e-9);
+        ((b.0 - a.0) / len, (b.1 - a.1) / len)
+    };
+
+    // By spot and other line: how far to the left that line's nearest drawn place is, and between which spots.
+    let nearest: Vec<BTreeMap<u32, (f64, usize, f64)>> = (0..spots.len())
+        .map(|i| {
+            let (p, u) = (&spots[i], ahead(i));
+            let mut near: BTreeMap<u32, (f64, usize, f64)> = BTreeMap::new();
+            let (cx, cy) = cell_of(p.at);
+            for j in (-1..=1).flat_map(|x| (-1..=1).map(move |y| (cx + x, cy + y))).filter_map(|c| grid.get(&c)).flatten() {
+                let v = ahead(*j);
+                if spots[*j].line <= p.line || (u.0 * v.0 + u.1 * v.1).abs() < 0.85 {
+                    continue;
+                }
+                let (a, b) = (spots[*j].at, spots[*j + 1].at);
+                let len = (b.0 - a.0).hypot(b.1 - a.1);
+                let f = ((p.at.0 - a.0) * v.0 + (p.at.1 - a.1) * v.1) / len.max(1e-9);
+                let past_end = (f < 0.0 && (*j == 0 || !spots[*j - 1].goes_on)) || (f > 1.0 && !spots[*j + 1].goes_on);
+                if past_end {
+                    continue;
+                }
+                let f = f.clamp(0.0, 1.0);
+                let (x, y) = (a.0 + (b.0 - a.0) * f - p.at.0, a.1 + (b.1 - a.1) * f - p.at.1);
+                let here = (x.hypot(y).copysign(u.0 * y - u.1 * x), *j, f);
+                near.entry(spots[*j].line).and_modify(|n| if here.0.abs() < n.0.abs() { *n = here }).or_insert(here);
+            }
+            near
+        })
+        .collect();
+
+    let mut out = Vec::new();
+    let mut open: BTreeMap<u32, Overlap> = BTreeMap::new();
+    for i in 0..spots.len() {
+        let p = &spots[i];
+        let mut still: BTreeMap<u32, Overlap> = BTreeMap::new();
+        for (&line, &(left, j, f)) in &nearest[i] {
+            let (a, b) = (&spots[j], &spots[j + 1]);
+            let mix = |a: f64, b: f64| a + (b - a) * f;
+            let q = if f > 0.5 { b } else { a };
+            let over = 0.5 * (p.width + mix(a.width, b.width)) - left.abs();
+            if over <= over_px || [p, q].iter().any(|s| s.swaps.iter().all(|w| (zoom - w).abs() < 0.1 - 1e-6)) {
+                continue;
+            }
+            let mut o = open.remove(&line).unwrap_or(Overlap {
+                lines: [p.line, line], at: p.own, len_m: 0.0, most_px: 0.0, tracks_px: f64::INFINITY, look: Look::Apart, sides: [0.0; 2],
+            });
+            if over > o.most_px {
+                (o.most_px, o.at) = (over, p.own);
+            }
+            o.len_m += 10.0;
+            o.tracks_px = o.tracks_px.min((p.own.0 - mix(a.own.0, b.own.0)).hypot(p.own.1 - mix(a.own.1, b.own.1)) * px_u);
+            // The other line is read between two spots, so an opening at either one moves it.
+            let opens = [p, a, b].iter().flat_map(|s| s.swaps).any(|s| zoom > s - 0.1 + 1e-6);
+            o.look = o.look.max(look(p, q, opens));
+            // The spots just before and after count too: the strokes overlap no more once they are well past each other.
+            for n in (i.saturating_sub(2)..(i + 3).min(spots.len())).filter_map(|k| nearest[k].get(&line)) {
+                o.sides = [o.sides[0].min(n.0), o.sides[1].max(n.0)];
+            }
+            still.insert(line, o);
+        }
+        out.extend(std::mem::take(&mut open).into_values());
+        if p.goes_on {
+            open = still;
+        } else {
+            out.extend(still.into_values());
+        }
+    }
+    out
+}
+
+/// A straight line of 2,000 m along `y`.
+fn straight(y: f64) -> Vec<(f64, f64, f64)> {
+    (0..=40).map(|i| (f64::from(i) * 50.0, y, 0.0)).collect()
+}
+
+/// What two strokes may overlap by, px: lines that shift over together at 1 in 2.5 come 7% of a slot nearer each other,
+/// and each may lie 0.1 px off between its stored points. The app leaves 1 px between two bands (`BAND_GAP_PX`).
+const OVERLAP_PX: f64 = 0.75;
+
+/// No two lines in `buf` overlap outside a swap.
+fn assert_no_overlap(buf: &[f64]) -> Drawn {
+    let (laid, d) = (lay_out(buf), Drawn::of(buf));
+    for zoom in zooms_round(d.swap(d.points(0).start)) {
+        let over = overlaps(&laid, &d, zoom, OVERLAP_PX);
+        assert!(over.is_empty(), "z{zoom:.2}: {over:?}");
+    }
+    d
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_table_two_lines_are_only_as_thin_as_they_must_be() {
+    // Closer than a slot at zoom 15, between a slot and full width there, and further than full width at zoom 13.
+    let [w13, w15] = [13.0, 15.0].map(|z| (widths_for(z), px_per_unit(z)));
+    let gaps = [0.5 * w15.0.slot_px / w15.1, 0.5 * (w15.0.slot_px + w15.0.lone_px) / w15.1, 1.1 * w13.0.lone_px / w13.1];
+    for (i, gap) in gaps.into_iter().enumerate() {
+        let d = assert_no_overlap(&pack_rows(&[(1, 0, &straight(0.0)), (2, 0, &straight(gap))]));
+        let still = (0..2).flat_map(|r| d.points(r)).all(|p| d.place(p)[..21].iter().all(|&w| w == 0));
+        assert_eq!(still, i == 2, "{gap:.0} m apart");
+    }
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_table_four_tracks_get_their_full_width_when_there_is_room() {
+    let rows: Vec<Vec<(f64, f64, f64)>> = (0..4).map(|i| straight(4.0 * f64::from(i))).collect();
+    let d = assert_no_overlap(&pack_rows(&[(1, 0, &rows[0]), (2, 0, &rows[1]), (3, 0, &rows[2]), (4, 0, &rows[3])]));
+    let w = widths_for(17.2);
+    let share = (w.lone_px - 4.0 * px_per_unit(17.2)) / (w.lone_px - w.slot_px);
+    assert!(share > 0.1 && share < 0.9);
+    for p in (0..4).flat_map(|r| d.points(r)) {
+        let (at, own) = (d.at(p, 17.2), d.point(p));
+        assert!((at.0 - own[0]).hypot(at.1 - own[1]) * px_per_unit(17.2) < 0.02, "on its own track at 17.2");
+        assert!((at.2 - share).abs() < 0.01, "a share of {:.2} at 17.2, not {share:.2}", at.2);
+        assert_eq!(d.at(p, 18.5).2, 0.0, "full width at 18.5");
+    }
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_table_lines_dont_overlap_while_one_joins_and_leaves() {
+    assert_no_overlap(&curve_with_a_line_joining());
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_table_one_line_on_two_tracks_stays_full_width() {
+    let d = Drawn::of(&pack_rows(&[(1, 0, &straight(0.0)), (1, 0, &straight(4.0))]));
+    for p in (0..2).flat_map(|r| d.points(r)) {
+        assert_eq!(d.place(p)[14..21], [0; 7]);
+    }
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+#[ignore]
+fn places_real_save_settled_lines_dont_overlap() {
+    let path = std::env::var("T6179_SAVE")
+        .unwrap_or_else(|_| format!("{}/../T-007-real-nyc.save", env!("CARGO_MANIFEST_DIR")));
+    let api = load_on_map_plane(&path);
+    let buf = api.line_polylines();
+    let (laid, d) = (lay_out(&buf), Drawn::of(&buf));
+    let mut worst: Vec<(f64, Overlap)> = Vec::new();
+    for zoom in [13.0, 13.4, 14.0, 14.4, 15.0, 15.4, 15.8, 16.2, 16.6, 17.2, 17.8, 18.5] {
+        let slot = slot_w_px_for(zoom);
+        let all = overlaps(&laid, &d, zoom, OVERLAP_PX);
+        let sum = |what: &dyn Fn(&Overlap) -> bool| {
+            let v: Vec<&Overlap> = all.iter().filter(|o| what(o)).collect();
+            let km = v.iter().map(|o| o.len_m).sum::<f64>() / 1000.0;
+            format!("{} of {km:.1} km, most {:.1} px", v.len(), v.iter().fold(0.0_f64, |m, o| m.max(o.most_px)))
+        };
+        // Lines settled in one bundle don't cross.
+        let crosses = |o: &Overlap| o.look != Look::Settled && o.crosses(zoom);
+        println!("OVERLAP z{zoom:.1}: crossing {}", sum(&crosses));
+        for look in [Look::Settled, Look::Changing, Look::Easing, Look::Own] {
+            println!("  one bundle, {look:?}: {}", sum(&|o| !crosses(o) && o.look == look));
+        }
+        println!("  two bundles, with room: {}", sum(&|o| !crosses(o) && o.look == Look::Apart && o.tracks_px >= slot));
+        println!("  two bundles, without: {}", sum(&|o| !crosses(o) && o.look == Look::Apart && o.tracks_px < slot));
+        worst.extend(all.into_iter().filter(|o| !crosses(o)).map(|o| (zoom, o)));
+    }
+    worst.sort_by(|a, b| (b.1.len_m * b.1.most_px).total_cmp(&(a.1.len_m * a.1.most_px)));
+    for look in [Look::Settled, Look::Changing, Look::Easing, Look::Own, Look::Apart] {
+        let has_room = |o: &&(f64, Overlap)| look != Look::Apart || o.1.tracks_px >= slot_w_px_for(o.0);
+        for (zoom, o) in worst.iter().filter(|o| o.1.look == look).filter(has_room).take(10) {
+            let at = api.to_lonlat(o.at.0, o.at.1);
+            println!(
+                "WORST {look:?} z{zoom:.1} lines {:?} at {:.5}, {:.5}: {:.0} m, {:.1} px over, tracks {:.1} px apart",
+                o.lines, at[0], at[1], o.len_m, o.most_px, o.tracks_px
+            );
+        }
+    }
+    // Known fault, New York at Woodside: these tracks jog 5 to 10 m sideways within 25 m. The table has a place every
+    // `JOIN_STEP_M` and a straight line between, so the lines keep some of the jog and come up to 1.8 px too near.
+    let jog = api.from_lonlat(-73.90255, 40.74563);
+    let known = |o: &Overlap| {
+        [[36, 59], [42, 55]].contains(&o.lines) && (o.at.0 - jog[0]).hypot(o.at.1 - jog[1]) < 50.0 * merc_k(jog[1])
+    };
+    let settled: Vec<_> = worst.iter().filter(|o| o.1.look == Look::Settled && !known(&o.1)).collect();
+    assert!(settled.is_empty(), "lines overlap in a bundle where nothing changes: {settled:?}");
+}
+
 // docs/ui-map.md "High-speed track and lines sharing track"
 #[test]
 #[ignore]
@@ -1521,29 +1841,6 @@ fn places_nyc_table_closes_every_joint_and_eases_the_swap() {
     });
     println!("strokes the easing folds back: {} of {}", folds.count(), laid.tracks.strokes.len());
 
-    // How far from a slot apart two neighbours are drawn, at worst, between zoom 15 and where their bundle opens.
-    let z = &laid.zooms[0];
-    let mut off: Vec<f64> = Vec::new();
-    for (r, (run, order)) in z.res.runs.iter().zip(&z.orders).enumerate() {
-        for j in 0..run.s_m.len() {
-            let dz = laid.opens_at(r, j) - 0.1 - 15.0;
-            let bow = (1..20)
-                .map(|i| {
-                    let f = f64::from(i) / 20.0;
-                    1.0 + (2.0_f64.powf(dz) - 1.0) * f - 2.0_f64.powf(dz * f)
-                })
-                .fold(0.0, f64::max);
-            let at = |l: u32| run.lines.iter().find(|q| q.line == l).map_or(f64::NAN, |q| q.d_px[j]);
-            off.extend(order.lines_at(j).windows(2).map(|w| ((at(w[1]) - at(w[0])) * bow).abs()).filter(|d| !d.is_nan()));
-        }
-    }
-    off.sort_by(f64::total_cmp);
-    print!("neighbours off a slot apart between zoom 15 and the swap, px:");
-    for share in [50, 75, 90, 95, 99, 100] {
-        print!(" {share}% {:.2}", off[(off.len() - 1) * share / 100]);
-    }
-    println!(" of {} pairs at places", off.len());
-
     // Steps over 4 px along a line at zooms where bundles open, with the swap zoom eased and as the bundles have it.
     let placed = places::table::places(&laid);
     let mut steps = [0usize; 2];
@@ -1553,9 +1850,7 @@ fn places_nyc_table_closes_every_joint_and_eases_the_swap() {
             for zoom in [15.8, 16.0, 16.2, 16.4, 16.6] {
                 let at = |i: usize| {
                     let (z, v) = (swaps[i], &stored[i]);
-                    let keys = [15.0, z - 0.1, z + 0.1, 17.2];
-                    let k = (0..2).find(|&k| zoom <= keys[k + 1]).unwrap_or(2);
-                    let f = (zoom - keys[k]) / (keys[k + 1] - keys[k]);
+                    let (k, f) = between_keys(&[15.0, z - 0.1, z + 0.1, 17.2], zoom);
                     let unit = widths_for(zoom).line_px / 1024.0;
                     [4, 5].map(|q| (f64::from(v[q + 2 * k]) * (1.0 - f) + f64::from(v[q + 2 * k + 2]) * f) * unit)
                 };

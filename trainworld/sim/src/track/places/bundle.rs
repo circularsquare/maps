@@ -566,6 +566,8 @@ pub struct BundleParams {
     pub px_u: f64,
     /// Slot pitch per line in a bundle (px), passed in by the caller (e.g. `BAND_SHARE * lineRampPx`).
     pub slot_w_px: f64,
+    /// A line's full width, which it has where it is in no bundle (px).
+    pub lone_w_px: f64,
     pub fine_step_m: f64,
     pub far_step_m: f64,
     pub sideways_tol_m: f64,
@@ -863,7 +865,8 @@ struct ClusterGroup {
 struct ClusterScratch {
     groups: Vec<ClusterGroup>,
     group_of: Vec<u32>,
-    by_line: Vec<(u32, f64, u32, f64)>,
+    /// Each line of a group, and the sum and count of its tracks' offsets.
+    by_line: Vec<(u32, f64, u32)>,
 }
 
 impl ClusterScratch {
@@ -871,7 +874,8 @@ impl ClusterScratch {
         Self { groups: Vec::new(), group_of: Vec::new(), by_line: Vec::new() }
     }
 
-    /// Merge tracks whose lines side by side would overlap, over and over until none do (`f.mjs` `cluster`).
+    /// Merge tracks whose lines would overlap, over and over until none do (`f.mjs` `cluster`). A line by itself is
+    /// `lone_w_px` wide, and lines side by side `slot_w_px` each.
     /// Appends sorted, deduplicated member chain indices of the cluster containing `own_idx` into `out_pool`
     /// and returns `(start, end)` in `out_pool`.
     fn run(
@@ -879,11 +883,10 @@ impl ClusterScratch {
         hits: &[Hit],
         own_idx: usize,
         tracks: &Tracks,
-        px_u: f64,
-        slot_w_px: f64,
+        params: &BundleParams,
         out_pool: &mut Vec<usize>,
     ) -> (u32, u32) {
-        let sw = slot_w_px;
+        let px_u = params.px_u;
         self.groups.clear();
         self.group_of.clear();
         for (idx, h) in hits.iter().enumerate() {
@@ -892,7 +895,7 @@ impl ClusterScratch {
             self.groups.push(ClusterGroup {
                 id,
                 c: h.d * px_u,
-                w: sw,
+                w: params.lone_w_px,
                 min_key: (h.chain, h.stroke, (h.chain_m * 1000.0).round() as i64),
             });
         }
@@ -923,22 +926,14 @@ impl ClusterScratch {
                             if let Some(entry) = self.by_line.iter_mut().find(|e| e.0 == line) {
                                 entry.1 += d_px;
                                 entry.2 += 1;
-                                if sw > entry.3 {
-                                    entry.3 = sw;
-                                }
                             } else {
-                                self.by_line.push((line, d_px, 1, sw));
+                                self.by_line.push((line, d_px, 1));
                             }
                         }
                     }
-                    let mut c_sum = 0.0;
-                    let mut w_sum = 0.0;
-                    for &(_, d_sum, cnt, w) in &self.by_line {
-                        c_sum += d_sum / cnt as f64;
-                        w_sum += w;
-                    }
-                    left.c = c_sum / self.by_line.len() as f64;
-                    left.w = w_sum;
+                    let lines = self.by_line.len() as f64;
+                    left.c = self.by_line.iter().map(|&(_, d_sum, cnt)| d_sum / f64::from(cnt)).sum::<f64>() / lines;
+                    left.w = if self.by_line.len() == 1 { params.lone_w_px } else { lines * params.slot_w_px };
                     merged = true;
                     break;
                 }
@@ -1129,8 +1124,7 @@ fn eval_place_at(
                 &arenas.cluster_hits,
                 own_in_cluster,
                 tracks,
-                params.px_u,
-                params.slot_w_px,
+                params,
                 &mut arenas.mem_pool,
             );
             PlaceSlot { has_own: true, mem_lo, mem_hi, items_lo, items_hi, seen_lo, seen_hi }

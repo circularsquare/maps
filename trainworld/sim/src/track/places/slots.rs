@@ -354,7 +354,7 @@ pub fn opening_zooms(
     let mut index = vec![usize::MAX; bundles.runs.len()];
     let mut member = vec![false; tracks.chains.len()];
 
-    // By bundle and place: whether the two looks agree there within one slot, and which part it is in.
+    // By bundle and place: whether the two looks agree there, in order and within one slot, and which part it is in.
     let mut calm: Vec<Vec<bool>> = Vec::with_capacity(list.len());
     let mut part: Vec<Vec<usize>> = Vec::with_capacity(list.len());
     let mut starts: Vec<(usize, usize)> = Vec::new();
@@ -374,15 +374,20 @@ pub fn opening_zooms(
         for (a, b, lines) in order.stretches(n) {
             for j in a..b {
                 look.places_px(j, per_m, px_u, w, &mut own);
+                let slot_of = |chain: u32| {
+                    let line = tracks.chains[chain as usize].line;
+                    lines.iter().position(|&l| l == line).expect("a track's line is in the order")
+                };
                 // How far the two looks lie apart, and the furthest a track lies off the bundle's middle.
                 let (mut off, mut out) = (0.0f64, 0.0f64);
                 for t in look.tracks_at(j) {
-                    let line = tracks.chains[t.chain as usize].line;
-                    let slot = lines.iter().position(|&l| l == line).expect("a track's line is in the order");
-                    off = off.max((own[t.group as usize] - middle[j] - slot_px(slot, lines.len(), slot_w_px)).abs());
+                    off = off.max((own[t.group as usize] - middle[j] - slot_px(slot_of(t.chain), lines.len(), slot_w_px)).abs());
                     out = out.max((t.at_px(per_m, px_u, w.lone_px) - middle[j]).abs());
                 }
-                let is_calm = off < slot_w_px;
+                let same_order = look.groups_at(j).windows(2).all(|g| slot_of(g[0].chain) <= slot_of(g[1].chain));
+                // A bundle is cut only where opening one side and not the other changes nothing: neither where a line
+                // lies nor in what order. Near a crossing the lines close up, so how far apart the looks are isn't enough.
+                let is_calm = same_order && off < slot_w_px;
                 if j == 0 || (is_calm && !calm_r[j - 1]) {
                     starts.push((at, j));
                     bare.push(Vec::new());

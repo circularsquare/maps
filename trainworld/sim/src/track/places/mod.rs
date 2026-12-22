@@ -194,6 +194,7 @@ impl Laid {
                     zoom,
                     px_u,
                     slot_w_px: w.slot_px,
+                    lone_w_px: w.lone_px,
                     fine_step_m: fine_step_m(zoom),
                     far_step_m: far_step_m(zoom),
                     sideways_tol_m: sideways_tol_m(zoom),
@@ -240,6 +241,11 @@ pub fn lay_out(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3]) -
 
 /// Where every line is drawn: the rows with points added where a place bends, and the place table.
 pub fn place_lines(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3]) -> Table {
-    let laid = lay_out(polylines, layout, widths);
-    table::write(&laid, &table::places(&laid), polylines, layout)
+    // The bundles are let go before the rows are written, which is when the most memory is held.
+    let (tracks, places) = {
+        let laid = lay_out(polylines, layout, widths);
+        let places = table::places(&laid);
+        (laid.tracks, places)
+    };
+    table::write(&tracks, &widths, &places, polylines, layout)
 }

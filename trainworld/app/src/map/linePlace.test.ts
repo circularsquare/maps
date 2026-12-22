@@ -1,7 +1,8 @@
 // docs/code-map.md "Map, rendering and strokes" — CPU and shader must agree on each stored place.
 import "./testLocation";
 import { PLACE_GLSL, PLACE_SCALE, PLACE_STRIDE, PLACE_TEXTURE_WIDTH, placeAt, placeKeys, placeLodError } from "./linePlace";
-import { placeRow } from "./bandConstants";
+import { BAND_SHARE, placeRow } from "./bandConstants";
+import { lineRampPx } from "./strokeWidth";
 import { StrokeBuilder } from "./trackStrokes";
 
 function assert(ok: unknown, label: string): asserts ok {
@@ -35,7 +36,7 @@ assert(placeKeys(table, -1).join() === "13,14,15,17.2,18.5", "fixed keys");
   }
 }
 const source = PLACE_GLSL.slice(PLACE_GLSL.indexOf("float placeWord"), PLACE_GLSL.indexOf("vec2 placeOffset"))
-  .replace(/(float|vec3) (placeWord|placeKey|placeAt)\(/g, "function $2(")
+  .replace(/(float|vec3) (placeWord|placeKey|placeScale|placeAt)\(/g, "function $2(")
   .replace(/\b(int|float) (\w+)\s*=/g, "let $2 =")
   .replace(/\b(int|float) (\w+)/g, "$2")
   .replace("i / 4", "Math.floor(i / 4)").replace("pixel /", "Math.floor(pixel /").replace("), 0)[", ")), 0)[");
@@ -47,7 +48,9 @@ const shader = new Function("env", `with (env) {
   ivec2: (x: number, y: number) => [x, y],
   texelFetch: (a: Int16Array, [x, y]: number[]) => a.subarray((y * PLACE_TEXTURE_WIDTH + x) * 4),
   vec3: (x: number, y = x, z = x) => [x, y, z],
-  mix: (a: number[], b: number[], t: number) => a.map((x, i) => x + (b[i] - x) * t),
+  mix: (a: number | number[], b: number | number[], t: number) =>
+    Array.isArray(a) ? a.map((x, i) => x + ((b as number[])[i] - x) * t) : a + ((b as number) - a) * t,
+  exp2: (x: number) => 2 ** x,
   clamp: (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)),
 });
 for (const zoom of [10, ...keys, 13.5, 14.25, 15.7, 15.99, 16, 16.02, 16.4, 18, 20]) {
@@ -60,6 +63,17 @@ for (const [i, zoom] of keys.entries()) {
   assert(x * PLACE_SCALE === table[base + i * 2] && y * PLACE_SCALE === table[base + i * 2 + 1], "wrong move");
   assert(width * PLACE_SCALE === table[base + 14 + i], "wrong width");
   for (const d of [-1e-7, 1e-7]) assert(Math.abs(width - placeAt(table, row, zoom + d)[2]) < 1e-6, "width step");
+}
+{
+  // Two lines on tracks 4 m apart in one bundle: the second is stored a slot from the first at each key up to the swap.
+  const swap = 16.3, perM = (zoom: number) => 2 ** zoom / 78271.5 / lineRampPx(zoom, 1, 1);
+  const two = new Int16Array(2 * PLACE_STRIDE);
+  for (const row of [0, 1]) two[row * PLACE_STRIDE + 21] = Math.round((swap - 13) * PLACE_SCALE);
+  for (const [k, zoom] of [13, 14, 15, swap - 0.1].entries()) two[PLACE_STRIDE + 2 * k] = Math.round((BAND_SHARE - 4 * perM(zoom)) * PLACE_SCALE);
+  for (let zoom = 13; zoom <= swap - 0.1; zoom += 0.05) {
+    const gap = 4 * perM(zoom) + placeAt(two, 1, zoom)[0] - placeAt(two, 0, zoom)[0];
+    assert(Math.abs(gap - BAND_SHARE) < 0.002, `bundled neighbours ${gap} line widths apart at ${zoom}`);
+  }
 }
 const pts = [0, 0, 0, 3, 0, 0, 6, 0, 0, 6.01, 0, 0];
 const rows = new Int16Array(4 * PLACE_STRIDE);
