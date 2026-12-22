@@ -775,6 +775,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
+- T-7464 [P2] {L:code-health} Profit figures count port upkeep and late trains
+  - Context: Code health 12-22, findings 1, 2, 4 and 10. The edit note's profit and the profit sent to the leaderboard leave out port upkeep and trains finishing after service ends, so they are too high. A pasted clip that can't be read gets the wrong message. Six edit messages nothing sends, and a few small copies, go.
+  - Goal: Profit shown and sent matches what the game charges, and a bad clip says so
+  - Other: notes/code-health-2026-12-22-workers.md, round A. About 80 min, Opus
+- T-7465 [P2] {L:code-health} {after:T-7464} An hour's fares are worked out once per line
+  - Context: Code health 12-22, findings 3 and 5. The hour's fares and rides are worked out three ways, for the total, the regions and each line, so they can disagree for a moment. About ten money functions in the sim have no caller in the game.
+  - Goal: Total, region and line money come from the same numbers, about 95 lines fewer
+  - Other: notes/code-health-2026-12-22-workers.md, round B. About 75 min, Opus
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
