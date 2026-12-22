@@ -251,7 +251,7 @@ fn lengthen_onto_connector(a: &mut TrackApi, st: u32, e: u32, pieces: &[u32]) {
             }
         }
     }
-    let fresh = net.compute_station_spread_full(st, false).1.unwrap();
+    let fresh = net.compute_station_spread(st, crate::track::net::SpreadAsk::default()).1.unwrap();
     let stored = net.stored_spread(st);
     assert_eq!(stored.len(), fresh.len());
     for p in stored {

@@ -461,7 +461,7 @@ fn kinds_of<T>(r: &Result<T, Vec<Issue>>) -> Option<Vec<String>> {
     Some(k)
 }
 
-/// What `TrackWorld::apply_checked_inner` keeps of the world before an edit for I3 and I4 (only while the checks are
+/// What `TrackWorld::apply_checked` keeps of the world before an edit for I3 and I4 (only while the checks are
 /// on); `after` checks the edit against it.
 pub struct EditProbe {
     world: usize,

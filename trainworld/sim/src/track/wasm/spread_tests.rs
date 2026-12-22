@@ -2221,7 +2221,7 @@ fn t6578_a_lost_curve_comes_back() {
     assert!(a.w.sketch(Op::Spread { node: st, pushes: vec![] }, false).is_ok());
     assert!(a.w.net.stored_spread(st).is_empty());
     assert_eq!(a.set_station_props(st, 220, "S".into()), 0, "{}", a.issues());
-    let full = a.w.net.compute_station_spread_full(st, false).1.unwrap();
+    let full = a.w.net.compute_station_spread(st, crate::track::net::SpreadAsk::default()).1.unwrap();
     assert!(!full.is_empty());
     assert_eq!(a.w.net.stored_spread(st), full);
 }

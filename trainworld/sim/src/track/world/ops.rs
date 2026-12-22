@@ -186,7 +186,7 @@ pub(super) fn put_at<T: Copy + PartialEq>(v: &mut Vec<T>, l: usize, x: T, none: 
     v[l] = x;
 }
 
-/// How a cluster's worked-out spread (`compute_station_spread_*`) is stored: its leader (the cluster's first node, `sn`
+/// How a cluster's worked-out spread (`compute_station_spread`) is stored: its leader (the cluster's first node, `sn`
 /// when empty) holds `pushes`, every other member that stores a spread holds none.
 pub(crate) fn cluster_spread_ops(net: &Network, sn: u32, cluster: &[u32], pushes: Vec<super::net::Push>) -> Vec<Op> {
     let leader = cluster.first().copied().unwrap_or(sn);

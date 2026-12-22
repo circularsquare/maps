@@ -84,7 +84,7 @@ impl TrackWorld {
     /// Apply, validate, recompute. On problems nothing changes and the problems come back.
     pub fn apply(&mut self, op: Op) -> Result<EditResult, Vec<Issue>> {
         debug_assert!(!self.net.cycle_lenient, "an edit while a load judges cycles leniently");
-        let (r, inv) = self.commit(op)?;
+        let (r, inv) = self.commit_recorded(op, None, None)?;
         self.undo.push(Back { step: inv, again: None });
         self.redo.clear();
         Ok(r)
@@ -124,7 +124,7 @@ impl TrackWorld {
             (None, Some(extra(self)), self.commit_off_history(op))
         } else {
             let schedule = op.schedule_lines(&self.net).map(|lines| (self.shared_caps_of(&lines), lines));
-            (schedule, None, self.commit(op))
+            (schedule, None, self.commit_recorded(op, None, None))
         };
         let (mut r, inv) = result.map_err(ChargeError::Issues)?;
         let full = schedule.filter(|(_, lines)| lines.iter().any(|s| s.raised(&self.net))).and_then(|(before, lines)| self.cap_fell_below(&before, &lines));
@@ -308,7 +308,7 @@ impl TrackWorld {
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);
         let flags = self.net.line_broken.clone();
-        let (inv, t, der, _) = self.apply_checked_inner(op, true, Some(false))?;
+        let (inv, t, der, _) = self.apply_checked(op, true, Some(false))?;
         let crossings = flat_crossings_of(&self.net, mp_before.as_ref(), &t.cuts);
         let use_partial = can_partial && t.stations.is_empty();
         let (edges, nodes) = if use_partial {
@@ -395,7 +395,7 @@ impl TrackWorld {
     pub(crate) fn dry_apply(&mut self, op: Op, mend: bool) -> Result<(Op, Vec<LineImpact>), Vec<Issue>> {
         #[cfg(test)]
         let _dry = crate::track::scans::scope("tw.dry");
-        self.apply_checked_inner(op, true, Some(mend)).map(|(inv, _, _, rows)| (inv, rows))
+        self.apply_checked(op, true, Some(mend)).map(|(inv, _, _, rows)| (inv, rows))
     }
 
     /// Apply `op` on top of what `stack` has kept (mend off); keep on accept, or roll back that
@@ -529,7 +529,7 @@ impl TrackWorld {
             return self.apply_and_derive_trial(op).map(|(inv, _, _)| inv);
         }
         let again = op.clone();
-        let (inv, t, der) = self.apply_and_derive_checked_trial(op)?;
+        let (inv, t, der) = self.apply_and_derive_with(op, false, false)?;
         let issues = self.check(&t, &der, None, &der.checked);
         if issues.is_empty() {
             return Ok(inv);
@@ -540,7 +540,7 @@ impl TrackWorld {
         if !added.is_empty() {
             return Err(added);
         }
-        self.apply_and_derive_checked_trial(again).map(|(inv, _, _)| inv)
+        self.apply_and_derive_with(again, false, false).map(|(inv, _, _)| inv)
     }
 
     /// Unchecked `sketch` followed by the op's laid ends eased in the drawn frame,
@@ -558,7 +558,7 @@ impl TrackWorld {
     pub(crate) fn sketch_spread(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
         let again = op.clone();
         let plan = super::ops::plan_spread_edits(&self.net, &op);
-        let (mut inv, mut t, mut der) = self.apply_and_derive_checked_trial(op)?;
+        let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, false, false)?;
         let spread_issues = self.apply_spread_updates(plan.clone(), &[], None, true, false, &mut inv, &mut t, &mut der);
         if !spread_issues.is_empty() {
             self.unsketch(inv);
@@ -574,7 +574,7 @@ impl TrackWorld {
         if !added.is_empty() {
             return Err(added);
         }
-        let (mut inv, mut t, mut der) = self.apply_and_derive_checked_trial(again)?;
+        let (mut inv, mut t, mut der) = self.apply_and_derive_with(again, false, false)?;
         let _ = self.apply_spread_updates(plan, &[], None, true, false, &mut inv, &mut t, &mut der);
         Ok(inv)
     }
@@ -632,14 +632,10 @@ impl TrackWorld {
         self.step(true)
     }
 
-    fn commit(&mut self, op: Op) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
-        self.commit_recorded(op, None, None)
-    }
-
-    /// `commit` for an edit the game makes off the history (T-3655: no re-share, `off_history`).
+    /// `commit_recorded` for an edit the game makes off the history (T-3655: no re-share, `off_history`).
     fn commit_off_history(&mut self, op: Op) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
         self.off_history = true;
-        let r = self.commit(op);
+        let r = self.commit_recorded(op, None, None);
         self.off_history = false;
         r
     }
@@ -683,7 +679,7 @@ impl TrackWorld {
     pub fn commit_local(&mut self, op: Op) -> Result<Local, Vec<Issue>> {
         debug_assert!(self.owed_rejoins(), "a click owed with train work it cannot begin again (`owed_rejoins`)");
         let snap = self.owed.is_none().then(|| RunSnap::capture(self));
-        let (inv, mut t, der, rows) = self.apply_checked(op, true)?;
+        let (inv, mut t, der, rows) = self.apply_checked(op, true, None)?;
         t.cuts.clear();
         if !t.schedules.is_empty() || !t.weekend.is_empty() {
             let _ = self.apply_and_derive_raw(inv, true);
@@ -764,7 +760,7 @@ impl TrackWorld {
         }
         let snap = RunSnap::capture(self);
         let (op, back) = if redo { self.redo.pop()?.0 } else { self.undo.pop()?.step };
-        let (inv, t, der, _) = match self.apply_checked(op.clone(), false) {
+        let (inv, t, der, _) = match self.apply_checked(op.clone(), false, None) {
             Ok(x) => x,
             Err(e) => {
                 if redo {
@@ -1444,7 +1440,7 @@ impl TrackWorld {
         let ahead = self.ahead(&op);
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.reads");
-        let (inv, t, der, rows) = self.apply_checked(op, forward)?;
+        let (inv, t, der, rows) = self.apply_checked(op, forward, None)?;
         let crossings = flat_crossings_of(&self.net, pricing.as_ref().and_then(|(_, _, p)| p.as_ref()), &t.cuts);
         self.impact = if forward { rows } else { vec![] };
         #[cfg(test)]
@@ -1498,13 +1494,9 @@ impl TrackWorld {
 
     /// The edit applied and derived; `checked`: refused for the problems it adds, nothing changed then. Problems
     /// already there (an old save under a newer water mask, say) must not block fixing things nearby.
-    fn apply_checked(&mut self, op: Op, checked: bool) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
-        self.apply_checked_inner(op, checked, None)
-    }
-
     /// `trial`: None for a real edit, else a trial rolled back by the caller (`dry_apply`), which mends lines broken
     /// before it only where `Some(true)` (T-5417: hover previews skip routing every broken line).
-    fn apply_checked_inner(&mut self, op: Op, checked: bool, trial: Option<bool>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
+    fn apply_checked(&mut self, op: Op, checked: bool, trial: Option<bool>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
         let probe = if checked { crate::track::invariants::EditProbe::before(&self.net, &op, trial.is_some(), (self.undo.len(), self.redo.len()), self as *const TrackWorld as usize) } else { None };
         let r = self.apply_checked_core(op, checked, trial);
         if let Some(mut p) = probe {

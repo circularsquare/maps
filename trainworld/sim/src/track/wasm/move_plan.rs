@@ -718,7 +718,7 @@ fn planned_spreads(net: &Network, pieces: impl Iterator<Item = u32>, stations: i
         let (cluster, res, _) = if planned {
             net.planned_spread(n)
         } else {
-            net.compute_station_spread_full(n, false)
+            net.compute_station_spread(n, crate::track::net::SpreadAsk::default())
         };
         done.extend(cluster.iter().copied());
         if let Ok(pushes) = res {

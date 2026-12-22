@@ -653,7 +653,8 @@ impl Network {
     }
 
     pub(crate) fn planned_spread(&self, n: u32) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
-        self.planned_spread_with(n, None, &[], None)
+        let before = self.spread_before(n, self.stored_spread_group(n).0);
+        self.compute_station_spread(n, SpreadAsk { node: n, planned: true, before: Some(&before), ..Default::default() })
     }
 
     /// On a constructed station, lay the planned sides of blueprint platforms in `indices` when doing so in the
@@ -719,26 +720,8 @@ impl Network {
         })
     }
 
-    fn planned_spread_with(&self, n: u32, active: Option<&[u32]>, off: &[u32], widen: Option<(u32, u8)>)
-        -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>)
-    {
-        let before = self.spread_before(n, self.stored_spread_group(n).0);
-        let ask = SpreadAsk { node: n, planned: true, before: Some(&before), built_only: !off.is_empty(), room: Room::Others(off), ..Default::default() };
-        match active {
-            None => self.compute_station_spread(n, ask),
-            Some(members) => {
-                let (nodes, plats) = gather_members(members, |m| self.station_plats_with(m, true, (m == n).then_some(widen).flatten(), None));
-                self.solve_cluster(&nodes, &plats, members.to_vec(), ask)
-            }
-        }
-    }
-
     /// T-5170: compute station `n`'s spread from its platforms for a platform edit (or held-plan validation /
     /// `MovePlan` preview): returns `(cluster spread_nodes, pushes or NoRoomToSpread, seamed neighbor spread_nodes)`.
-    pub(crate) fn compute_station_spread_full(&self, n: u32, planned: bool) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
-        self.compute_station_spread(n, SpreadAsk { planned, ..Default::default() })
-    }
-
     pub(crate) fn compute_station_spread(&self, n: u32, ask: SpreadAsk<'_>) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
         let (nodes, plats) = self.station_plats_with(n, ask.planned, None, ask.relaid);
         let (all_nodes, all_plats, cluster) = self.expand_cluster(&nodes, plats, ask.planned, ask.allowed);
@@ -1843,7 +1826,10 @@ impl Network {
         if active.is_empty() {
             return Some((0.0, 0.0));
         }
-        let pushes = self.planned_spread_with(n, Some(active), off, widen).1.ok()?;
+        let before = self.spread_before(n, self.stored_spread_group(n).0);
+        let ask = SpreadAsk { node: n, planned: true, before: Some(&before), built_only: !off.is_empty(), room: Room::Others(off), ..Default::default() };
+        let (nodes, plats) = gather_members(active, |m| self.station_plats_with(m, true, (m == n).then_some(widen).flatten(), None));
+        let pushes = self.solve_cluster(&nodes, &plats, active.to_vec(), ask).1.ok()?;
         Some(self.pushes_price(&pushes))
     }
 

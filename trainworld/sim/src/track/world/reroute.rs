@@ -12,16 +12,11 @@ impl TrackWorld {
         self.apply_and_derive_inner(op, false, false, false)
     }
 
-    /// A trial to check, with hosts split as the edit itself splits them.
-    #[cfg(feature = "track-api")]
-    pub(super) fn apply_and_derive_checked_trial(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        self.apply_and_derive_inner(op, false, false, true)
-    }
-
     pub(super) fn apply_and_derive_raw(&mut self, op: Op, note: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         self.apply_and_derive_inner(op, true, note, false)
     }
 
+    /// Applies and derives with hosts split as the edit itself splits them.
     pub(super) fn apply_and_derive_with(&mut self, op: Op, check_back_watch: bool, note: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         self.apply_and_derive_inner(op, check_back_watch, note, true)
     }

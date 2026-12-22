@@ -946,7 +946,7 @@ fn t7329_island_quad_and_beside_crossover() {
     assert_eq!(a.set_station_props(st, 340, "Isl".into()), 0, "quad island over own xo: {}", a.issues());
     assert_eq!(a.rail_polylines(), rails0, "built tracks stay put at click");
     let e2_pre = edge_under(&a, 1020.0, y2);
-    let planned_pushes = a.w.net.compute_station_spread_full(st, true).1.expect("planned spread");
+    let planned_pushes = a.w.net.compute_station_spread(st, crate::track::net::SpreadAsk { planned: true, ..Default::default() }).1.expect("planned spread");
     assert!(planned_pushes.iter().any(|p| p.piece == e2_pre && p.d.abs() > 0.1), "planned spread must include pair 3-4");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_no_xo_in(&a, 850.0, 1190.0);
