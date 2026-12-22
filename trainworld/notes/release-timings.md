@@ -3,6 +3,18 @@
 Read this before giving Anita a publish estimate (her 12-13: "deploying updates takes longer than your estimates").
 Estimate from these rows, not from each step's ideal time; add a row after every publish.
 
+## Beta 0.5.0.6 (12-22, orchestrator 16)
+
+**From her yes (14:56) to live (15:20): about 25 min**, with one text change after it (the start-menu line). Read from the logs' times.
+The first build was at 01:41, but the final one is from 15:06: a start failure in privacy browsers was fixed at 05:43, and the menu line changed at 14:59.
+
+| Step | Took | Note |
+|---|---|---|
+| Final build, leak check | 15:00 to 15:09 | after the menu line in every language |
+| Dry run, smoke | to 15:16 | side by side |
+| Deploy, verify | 15:17 to 15:20 | one false failure in `--verify` (T-7475) |
+| Merge back, open-source copy | 15:42 to 15:50 | after her reboot. Master already had every code fix, so the merge took master's side of each code conflict |
+
 ## Beta 0.5.0.5 (12-20, orchestrators 18 to 21)
 
 **From the cut (about 20:00) to live (21:27): about 1 h 30**, with her yes at about 20:45. The bench rerun and its diagnosis ran inside that time.
