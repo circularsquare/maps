@@ -701,6 +701,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 0.5 beta report 12-21, a Yamanote loop: trains of both directions turn back at the first station; run one way, they vanish there. Likely only a train you follow or select: at a lap's end the game looks for its next trip in the other direction. Live has it too.
   - Goal: Trains on a loop line run on past the first station, both ways
   - Other: notes/T-7409-diagnosis.md; report 1797865086-60989dff
+- T-7411 [P3] {L:track-rework} {after:T-7222} {goal:T4} Branches drawn near a planned junction are refused
+  - Context: From T-7222's builder, read in the code, not reproduced: a branch that lands under 5 m from a planned junction, but not on it, is refused as too close to the end of a piece of track. Near a built junction it slides clear. A very short piece of track can refuse a branch the same way.
+  - Goal: Planned and built junctions act the same, and a branch near one is laid
+  - Other: Refusal SplitPoint; notes/T-7222.md after it lands; start with one failing test
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -783,7 +787,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7396 [P3] {L:code-health} Tight and normal crossover fits share one function each
+- T-7396 [P3] {L:code-health} Tight and normal crossover fits share one function each (taking, 2026-12-21, agent t7396)
   - Context: Code health finding 6 (track, 12-13): a yes/no flag for the tight fit runs through nine crossover functions, with the clearances set in two near copies. One named choice replaces it, about 50 lines fewer. Neon, about 40 min.
   - Goal: A crossover clearance is changed in one place
   - Other: notes/code-health-2026-12-13-track.md finding 6
