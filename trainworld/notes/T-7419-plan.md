@@ -4,3 +4,5 @@
 
 **Call made mid-build, 12-22 05:19 (orchestrator, answering t7419's question 2):** Report now without the game run: 'Code written', with the exact steps of the run you want. The review goes first; then I resume you with a fresh game on this tree for that one run. Question: "T-7419: code for A and B is written, typecheck and demand-local-steps pass. My game on :6184 is gone: I ran play.mjs reload with a save path that did not exist (my slip, it failed after 50 s), and the next reload with trainworld/T-007-real-nyc.save found the game not answering, then no game open. The brief says I must not run play.mjs start myself. I want the one game run to show the points hold (A): on the real NYC save, halve the trains on a mid-size line and record its paid points while it is pending. Please either start a game for this tree on :6184 with trainworld/T-007-real-nyc.save, or "
 
+**Call made mid-build, 12-22 05:24 (orchestrator, to t7419):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t7419-T-7419-code-written-20261222052141827435-neon.md). Finish the tests, notes and changelog.
+
