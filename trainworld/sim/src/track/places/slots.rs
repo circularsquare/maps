@@ -9,7 +9,7 @@ use crate::track::params::TRACK_PITCH_M;
 
 use super::bundle::{smooth_weighted, BundleResult, Run};
 use super::near::{root, Tracks};
-use super::order::{middles_px, place_len_m, BundleOrder};
+use super::order::{middles_px, place_len_m, side_in, BundleOrder};
 use super::{
     px_per_unit, Widths, CENTRE_M, CENTRE_PX, OPEN_COMPARE_ZOOM, OPEN_FIRST_ZOOM, OPEN_LAST_ZOOM, OPEN_LINK_PX,
     OPEN_SHARE, OWN_SAME_M, SAME_TRACK_M, SIDE_RAMP_PX,
@@ -166,27 +166,25 @@ struct PairSides {
 
 impl PairSides {
     /// Settle the places on one track up to `self.last`; `next` is the side after them, 0 for none.
-    fn close(&mut self, next: i8, run: &Run, order: &BundleOrder) {
+    fn close(&mut self, next: i8, order: &BundleOrder) {
         let Some(from) = self.open.take() else { return };
-        let to = self.last;
+        let (to, [a, b]) = (self.last, self.lines);
         if self.side == 0 {
             let side = if next != 0 {
                 next
             } else {
-                let v = order.lines_at((from + to) / 2);
-                let rank = |l: u32| v.iter().position(|&x| x == l);
-                match (rank(self.lines[0]), rank(self.lines[1])) {
-                    (Some(a), Some(b)) if b < a => -1,
-                    _ => 1,
-                }
+                if side_in(order.lines_at((from + to) / 2), a, b) < 0 { -1 } else { 1 }
             };
             self.sides.push((from, side, false));
             self.side = side;
         } else if next != 0 && next != self.side {
-            let mid = 0.5 * (run.s_m[from] + run.s_m[to]);
-            let j = from + run.s_m[from..=to].partition_point(|&s| s < mid);
-            self.sides.push((j, next, true));
-            self.side = next;
+            // They change sides where the bundle has them the next way, so on the shared track nothing passes as the
+            // bundle opens. Where it never has, they do once off that track, which the caller sees.
+            let turn = (order.stretch_at(from)..=order.stretch_at(to)).find(|&c| side_in(&order.lines[c], a, b) == next);
+            if let Some(c) = turn {
+                self.sides.push((order.cuts[c].max(from), next, true));
+                self.side = next;
+            }
         }
     }
 
@@ -252,13 +250,13 @@ fn own_look(tracks: &Tracks, run: &Run, order: &BundleOrder) -> OwnLook {
                 }
                 let p = &mut pairs[*id as usize];
                 if p.last + 1 < j {
-                    p.close(0, run, order);
+                    p.close(0, order);
                     p.side = 0;
                 }
                 let d = look.groups[k].d - look.groups[i].d;
                 if d.abs() > same {
                     let side = if d > 0.0 { 1 } else { -1 };
-                    p.close(side, run, order);
+                    p.close(side, order);
                     if p.side != side {
                         p.sides.push((j, side, p.side != 0));
                         p.side = side;
@@ -272,7 +270,7 @@ fn own_look(tracks: &Tracks, run: &Run, order: &BundleOrder) -> OwnLook {
     }
     let mut turned = vec![false; n];
     for p in &mut pairs {
-        p.close(0, run, order);
+        p.close(0, order);
         for &(j, _, _) in &p.sides {
             turned[j] = true;
         }

@@ -15,7 +15,7 @@ use crate::track::frame::WORLD_W;
 
 use bundle::{chain_order, find_bundles, strands, BundleParams, BundleResult};
 use near::{Grid, PolylineLayout, Tracks};
-use order::{order_bundles, BundleOrder, Nearer};
+use order::{carry_order, order_bundles, BundleOrder};
 use slots::{opening_zooms, own_looks, OwnLook, Piece};
 use table::Table;
 
@@ -54,7 +54,8 @@ pub const JOIN_STEP_M: f64 = 10.0;
 /// Which way a line leaves a bundle, and what a pair of lines' order weighs (`f.mjs` `P`, `orders`, `solve`).
 pub const LEAVE_NEAR_PX: f64 = 60.0;
 pub const LEAVE_NEAR_M: f64 = 60.0;
-pub const LEAVE_PAST_PX: f64 = 60.0;
+/// How far past where a line leaves a bundle its track is read: about 870 m in New York at zoom 15.
+pub const LEAVE_REACH_PX: f64 = 480.0;
 pub const LEAVE_GAP_PX: f64 = 18.0;
 pub const LEAVE_MIN_PX: f64 = 24.0;
 /// Two tracks nearer than this count as one (ground metres).
@@ -69,10 +70,6 @@ pub const TURN_COST: f64 = 1.02;
 /// A vote's worth of tracks lying apart, and the most it counts.
 pub const LEAN_PX: f64 = 500.0;
 pub const LEAN_MAX: f64 = 2.5;
-/// The same for the order at the next zoom in.
-pub const NEARER_PX: f64 = 200.0;
-pub const NEARER_MAX: f64 = 1.5;
-pub const NEARER_WEIGHT: f64 = 1.5;
 pub const FREE_WEIGHT: f64 = 0.002;
 /// Changes of side this near each other in a bundle happen at one place.
 pub const TOGETHER_PX: f64 = 135.0;
@@ -106,12 +103,6 @@ pub fn leave_near_px(per_m: f64) -> f64 {
     LEAVE_NEAR_PX.max(LEAVE_NEAR_M * per_m)
 }
 
-/// How far past where a line leaves a bundle its track is read (px): `Run.far` holds this much past both ends.
-#[inline]
-pub fn leave_reach_px(per_m: f64) -> f64 {
-    leave_near_px(per_m) + LEAVE_PAST_PX
-}
-
 /// CSS px per sim plane unit at map zoom `zoom` (512 * 2^zoom px round the world).
 #[inline]
 pub fn px_per_unit(zoom: f64) -> f64 {
@@ -136,8 +127,8 @@ pub fn sideways_tol_m(zoom: f64) -> f64 {
     1.5 * 2.0_f64.powf(15.0 - zoom)
 }
 
-/// The zooms with a layout of their own, nearest first: each keeps the order of the one before it, and the
-/// first is drawn from there in, since a slot has one width from zoom 15.
+/// The zooms with a layout of their own, nearest first. The first decides every order and the others copy it, and it
+/// is drawn from there in, since a slot has one width from zoom 15.
 pub const LAYOUT_ZOOMS: [f64; 3] = [15.0, 14.0, 13.0];
 
 /// What the drawing's widths are at a layout zoom (CSS px), all from the app (`strokeWidth.ts`, `bandConstants.ts`).
@@ -199,6 +190,7 @@ impl Laid {
                     far_step_m: far_step_m(zoom),
                     sideways_tol_m: sideways_tol_m(zoom),
                     s0_offset_m: 0.0,
+                    keeps_far: zoom == LAYOUT_ZOOMS[0],
                 };
                 let res = find_bundles(&tracks, &chains, &grid, &params);
                 let orders = vec![BundleOrder::default(); res.runs.len()];
@@ -211,17 +203,18 @@ impl Laid {
 
     /// Settle the order, looks and opening zooms of the bundles `lists` (indices, by `LAYOUT_ZOOMS`).
     fn settle(&mut self, lists: &[Vec<usize>; 3]) {
-        for (z, list) in lists.iter().enumerate() {
-            let (nearer, here) = self.zooms.split_at_mut(z);
-            let nearer = nearer.last().map(|n| Nearer { bundles: &n.res, orders: &n.orders });
-            let here = &mut here[0];
-            let orders = order_bundles(&self.tracks, &here.res, list, px_per_unit(here.zoom), nearer);
-            for (&r, o) in list.iter().zip(orders) {
-                here.orders[r] = o;
+        let (near, further) = self.zooms.split_at_mut(1);
+        let (list, near) = (&lists[0], &mut near[0]);
+        let orders = order_bundles(&self.tracks, &near.res, list, px_per_unit(near.zoom));
+        for (&r, o) in list.iter().zip(&orders) {
+            near.orders[r] = o.clone();
+        }
+        for (z, list) in further.iter_mut().zip(&lists[1..]) {
+            let carried = carry_order(&self.tracks, near, z, list, px_per_unit(z.zoom));
+            for (&r, o) in list.iter().zip(carried) {
+                z.orders[r] = o;
             }
         }
-        let (list, near) = (&lists[0], &self.zooms[0]);
-        let orders: Vec<BundleOrder> = list.iter().map(|&r| near.orders[r].clone()).collect();
         let looks = own_looks(&self.tracks, &near.res, list, &orders);
         let opens = opening_zooms(&self.tracks, &near.res, list, &orders, &looks, near.zoom, &self.widths[0]);
         for ((&r, look), pieces) in list.iter().zip(looks).zip(opens) {

@@ -7,7 +7,7 @@ use crate::track::frame::merc_k;
 
 use super::near::{seg_cells, Chain, Grid, Hit, Tracks};
 use super::{
-    leave_reach_px, CLUSTER_EPS_PX, COS_MIN, FILL_PX, JOIN_STEP_M,
+    CLUSTER_EPS_PX, COS_MIN, FILL_PX, JOIN_STEP_M, LEAVE_REACH_PX,
     MIN_CHAIN_PX, MIN_RUN_PX, OWN_COS_MIN, OWN_LINK_PX, OWN_MAX_D_PX, REACH_PX, REFINE_MARGIN_M,
     SAME_TRACK_D_PX, SHORT_PX, SPINE_M, SPINE_PX, STRAND_EPS_M, STRAND_GAP_M, STRAND_MIN_M,
     STRAND_MORE_M, STRAND_REACH_M, STRAND_STEP_M, STRAND_STRIDE, STRAND_TOL_M, STRAY_MARGIN_PX,
@@ -572,6 +572,8 @@ pub struct BundleParams {
     pub far_step_m: f64,
     pub sideways_tol_m: f64,
     pub s0_offset_m: f64,
+    /// Its bundles keep `Run.far`: only the layout that decides the orders reads it.
+    pub keeps_far: bool,
 }
 
 /// Per-line offset and slot width profile along a bundle (`Run`).
@@ -609,7 +611,7 @@ pub struct Run {
     /// Per-line profiles (sorted by `line`).
     pub lines: Vec<RunLine>,
     /// Ground metres along the leading chain for `far` (includes already-asked places past both ends
-    /// of the run, out to `leave_reach_px`, so `order` never asks again).
+    /// of the run, out to `LEAVE_REACH_PX`, so `order` never asks again). Empty without `BundleParams::keeps_far`.
     pub far_s_m: Vec<f64>,
     /// `PURE` neighbour hits seen at each place in `far_s_m` (including owned tracks).
     pub far: Vec<Vec<Hit>>,
@@ -1715,26 +1717,17 @@ fn add_run(
     // Keep already-asked `PURE` neighbour reads past both ends of the run so `order` never asks again.
     let y_mid = 0.5 * (y[0] + y[n - 1]);
     let per_m = (params.px_u * merc_k(y_mid)).max(1e-9);
-    let far_pad_m = leave_reach_px(per_m) / per_m;
-    let s_start_far = s_m[0] - far_pad_m;
-    let s_end_far = s_m[n - 1] + far_pad_m;
-    let mut far_lo = j0;
-    while far_lo > 0 && sampled[far_lo - 1].s_m >= s_start_far {
-        far_lo -= 1;
-    }
-    let mut far_hi = j1;
-    while far_hi + 1 < sampled.len() && sampled[far_hi + 1].s_m <= s_end_far {
-        far_hi += 1;
-    }
-    let far_j0 = j0 - far_lo;
-    let far_len = far_hi - far_lo + 1;
-    let mut far_s_m = Vec::with_capacity(far_len);
-    let mut far = Vec::with_capacity(far_len);
-    for sp in &sampled[far_lo..=far_hi] {
-        let ev = arenas.evals[sp.eval_idx];
-        let seen = &arenas.seen_pool[ev.seen_lo as usize..ev.seen_hi as usize];
-        far_s_m.push(sp.s_m);
-        far.push(seen.to_vec());
+    let (mut far_s_m, mut far, mut far_j0) = (Vec::new(), Vec::new(), 0);
+    if params.keeps_far {
+        let far_pad_m = LEAVE_REACH_PX / per_m;
+        let far_lo = sampled[..j0].partition_point(|p| p.s_m < s_m[0] - far_pad_m);
+        let past = j1 + 1 + sampled[j1 + 1..].partition_point(|p| p.s_m <= s_m[n - 1] + far_pad_m);
+        for sp in &sampled[far_lo..past] {
+            let ev = arenas.evals[sp.eval_idx];
+            far_s_m.push(sp.s_m);
+            far.push(arenas.seen_pool[ev.seen_lo as usize..ev.seen_hi as usize].to_vec());
+        }
+        far_j0 = j0 - far_lo;
     }
 
     // Mark ownership on each member chain (storing metres along the leading chain).

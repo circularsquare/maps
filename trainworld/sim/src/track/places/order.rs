@@ -1,16 +1,16 @@
 //! The one order of the lines in each bundle (`f.mjs` `orders` and `solve`, a bundle's own lines only).
 //!
-//! Two lines that share a stretch of a bundle have one answer to which lies left, and it changes only
-//! at a stored place. A line's sideways side is the sign of its offset along the bundle's normal.
+//! Which of two lines lies left at a place is decided once, at zoom 15 (`order_bundles`), and the layouts further out
+//! copy it (`carry_order`). It changes only at a stored place. A line's sideways side is the sign of its offset along
+//! the bundle's normal.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use super::bundle::{BundleResult, OwnerMap, Run};
 use super::near::{Hit, Tracks};
 use super::{
-    leave_near_px, leave_reach_px, APART_BIN_PX, APART_M, APART_WEIGHT, FREE_WEIGHT, LEAN_MAX, LEAN_PX,
-    LEAVE_GAP_PX, LEAVE_MIN_PX, NEARER_MAX, NEARER_PX, NEARER_WEIGHT, SAME_TRACK_M, SPLIT_WEIGHT,
-    TOGETHER_PX, TURN_COST,
+    leave_near_px, LaidZoom, APART_BIN_PX, APART_M, APART_WEIGHT, FREE_WEIGHT, LEAN_MAX, LEAN_PX, LEAVE_GAP_PX,
+    LEAVE_MIN_PX, LEAVE_REACH_PX, SAME_TRACK_M, SPLIT_WEIGHT, TOGETHER_PX, TURN_COST,
 };
 
 /// The order of one bundle's lines, stretch by stretch.
@@ -20,11 +20,6 @@ pub struct BundleOrder {
     pub cuts: Vec<usize>,
     /// Each stretch's lines, from the lowest offset along the bundle's normal to the highest.
     pub lines: Vec<Vec<u32>>,
-    /// Each stretch's pairs that only the tie rule (`FREE_WEIGHT`) put in order, lower line first.
-    pub tied: Vec<Vec<(u32, u32)>>,
-    /// Pairs of lines times the stretches they share.
-    pub pairs: usize,
-    pub side_changes: usize,
 }
 
 impl BundleOrder {
@@ -44,13 +39,30 @@ impl BundleOrder {
             (self.cuts[c], self.cuts.get(c + 1).copied().unwrap_or(n), v.as_slice())
         })
     }
+
+    /// The order from place `j` on, unless it is still the last one.
+    fn push(&mut self, j: usize, v: &[u32]) {
+        if self.lines.last().is_none_or(|last| last != v) {
+            self.cuts.push(j);
+            self.lines.push(v.to_vec());
+        }
+    }
 }
 
-/// The next zoom in, whose order this one keeps unless a crossing is saved or a tie made it. `orders` holds one per run.
-#[derive(Clone, Copy)]
-pub struct Nearer<'a> {
-    pub bundles: &'a BundleResult,
-    pub orders: &'a [BundleOrder],
+/// Which of two lines lies higher in the order `v`: 1 the second, -1 the first, 0 where one is not in it.
+pub(super) fn side_in(v: &[u32], first: u32, second: u32) -> i8 {
+    let at = |l: u32| v.iter().position(|&x| x == l);
+    match (at(first), at(second)) {
+        (Some(a), Some(b)) if a != b => if b > a { 1 } else { -1 },
+        _ => 0,
+    }
+}
+
+/// The side a lower line number takes when nothing else decides, 1 the higher, seen from the bundle's north-west end.
+fn free_side(run: &Run) -> i8 {
+    let last = run.s_m.len() - 1;
+    // North is up in the plane, so a bundle read from its north-west end runs towards (0.8, -0.6).
+    if (run.x[last] - run.x[0]) * 0.8 - (run.y[last] - run.y[0]) * 0.6 > 0.0 { -1 } else { 1 }
 }
 
 /// Ground metres of bundle that each place stands for (half way to its neighbours).
@@ -144,7 +156,6 @@ fn leavings(tracks: &Tracks, owners: &OwnerMap, run: &Run, px_u: f64, per_m: f64
         }
     }
 
-    let reach_px = leave_reach_px(per_m);
     let mut out = Vec::new();
     for (&x, v) in &stays {
         let line = line_index(run, tracks.chains[x].line);
@@ -161,7 +172,7 @@ fn leavings(tracks: &Tracks, owners: &OwnerMap, run: &Run, px_u: f64, per_m: f64
                 while i >= 0 && (i as usize) < run.far.len() {
                     let u = i as usize;
                     let away_px = (run.far_s_m[u] - run.far_s_m[at]).abs() * per_m;
-                    if away_px > reach_px {
+                    if away_px > LEAVE_REACH_PX {
                         break;
                     }
                     if let Some(q) = nearest_to(&run.far[u], x, d) {
@@ -216,78 +227,12 @@ struct Shared {
     side: i8,
     /// Places where the two change sides (ascending).
     turns: Vec<usize>,
-    /// Only the tie rule chose the side.
-    tied: bool,
 }
 
 impl Shared {
     fn side_at(&self, j: usize) -> i8 {
         let turned = self.turns.iter().take_while(|&&t| t <= j).count();
         if turned % 2 == 0 { self.side } else { -self.side }
-    }
-}
-
-/// Which side each pair takes in the next zoom in's order, at each place of a bundle.
-struct NearerSides {
-    lines: usize,
-    /// Per place and line: 0 for none, else 1 + index in `sides`, negative where that bundle runs the other way.
-    at: Vec<i32>,
-    /// Per stretch of the nearer layout met, by pair: 1 where the first is on the higher side, -1 on the
-    /// lower, 0 where one is absent or only a tie put them in order.
-    sides: Vec<Vec<i8>>,
-}
-
-impl NearerSides {
-    fn new(tracks: &Tracks, run: &Run, near: Nearer) -> NearerSides {
-        let lines = run.lines.len();
-        let mut at = vec![0i32; run.s_m.len() * lines];
-        let mut sides: Vec<Vec<i8>> = Vec::new();
-        let mut known: HashMap<(i32, usize), i32> = HashMap::new();
-        for (j, hits) in run.hits.iter().enumerate() {
-            for q in hits {
-                let ch = q.chain as usize;
-                let slot = j * lines + line_index(run, tracks.chains[ch].line);
-                let owners = &near.bundles.owners;
-                let o = owners.owner_at(ch, q.chain_m);
-                if at[slot] != 0 || o < 0 {
-                    continue;
-                }
-                let other = &near.bundles.runs[o as usize];
-                let oj = other.place_near(owners.own_s_at(ch, q.chain_m));
-                let order = &near.orders[o as usize];
-                let c = order.stretch_at(oj);
-                let id = *known.entry((o, c)).or_insert_with(|| {
-                    let here = |line: u32| run.lines.binary_search_by_key(&line, |l| l.line).ok();
-                    let v: Vec<usize> = order.lines[c].iter().filter_map(|&l| here(l)).collect();
-                    let mut side = vec![0i8; lines * lines];
-                    for (i, &lower) in v.iter().enumerate() {
-                        for &higher in &v[i + 1..] {
-                            side[higher * lines + lower] = 1;
-                            side[lower * lines + higher] = -1;
-                        }
-                    }
-                    for &(a, b) in &order.tied[c] {
-                        if let (Some(a), Some(b)) = (here(a), here(b)) {
-                            side[a * lines + b] = 0;
-                            side[b * lines + a] = 0;
-                        }
-                    }
-                    sides.push(side);
-                    sides.len() as i32
-                });
-                let same_way = other.nx[oj] * run.nx[j] + other.ny[oj] * run.ny[j] > 0.0;
-                at[slot] = if same_way { id } else { -id };
-            }
-        }
-        NearerSides { lines, at, sides }
-    }
-
-    fn side(&self, j: usize, a: usize, b: usize) -> f64 {
-        let id = self.at[j * self.lines + a];
-        if id == 0 {
-            return 0.0;
-        }
-        f64::from(i32::from(self.sides[id.unsigned_abs() as usize - 1][a * self.lines + b]) * id.signum())
     }
 }
 
@@ -300,9 +245,7 @@ struct Bundle<'a> {
     len_px: Vec<f64>,
     /// By line: its ends of stay.
     leaving: Vec<Vec<Leaving>>,
-    nearer: Option<NearerSides>,
-    /// The side a lower line number takes when nothing else decides, seen from the bundle's north-west end.
-    free_side: f64,
+    free_side: i8,
 }
 
 impl Bundle<'_> {
@@ -389,8 +332,8 @@ impl Bundle<'_> {
         let (da, db) = (&self.run.lines[a].d_px, &self.run.lines[b].d_px);
         let votes = self.votes(a, b, first, last);
 
-        // Between votes, a pair leans to the side its tracks lie on and to the next zoom in's order.
-        let mut lean = vec![[0.0f64; 2]; votes.len()];
+        // Between votes, a pair leans to the side its tracks lie on.
+        let mut lean = vec![0.0f64; votes.len()];
         let mut k = 0;
         for j in first..=last {
             while k + 1 < votes.len() && votes[k + 1].j <= j {
@@ -398,11 +341,7 @@ impl Bundle<'_> {
             }
             let d = da[j] - db[j];
             if d.abs() >= self.same_px {
-                lean[k][0] += sign(d) * self.len_px[j] / LEAN_PX;
-            }
-            // Only an order with evidence behind it is passed on: one that came from the tie rule weighs nothing.
-            if let Some(n) = &self.nearer {
-                lean[k][1] += n.side(j, a, b) * self.len_px[j] / NEARER_PX;
+                lean[k] += sign(d) * self.len_px[j] / LEAN_PX;
             }
         }
         // Side 0 is the lower, side 1 the higher: a wish for one is a price on the other.
@@ -411,11 +350,7 @@ impl Bundle<'_> {
             .zip(&lean)
             .map(|(v, l)| {
                 let mut c = [0.0; 2];
-                for (side, weight) in [
-                    (v.pull, v.pull.abs()),
-                    (l[0], l[0].abs().min(LEAN_MAX)),
-                    (l[1], NEARER_WEIGHT * l[1].abs().min(NEARER_MAX)),
-                ] {
+                for (side, weight) in [(v.pull, v.pull.abs()), (*l, l.abs().min(LEAN_MAX))] {
                     if side > 0.0 {
                         c[0] += weight;
                     } else if side < 0.0 {
@@ -425,9 +360,8 @@ impl Bundle<'_> {
                 c
             })
             .collect();
-        let evidence: f64 = cost.iter().map(|c| c[0] - c[1]).sum();
         for c in &mut cost {
-            c[usize::from(self.free_side < 0.0)] += FREE_WEIGHT;
+            c[usize::from(self.free_side < 0)] += FREE_WEIGHT;
         }
         let sides = cheapest_sides(&cost, TURN_COST);
 
@@ -445,10 +379,7 @@ impl Bundle<'_> {
             };
             turns.push(at.unwrap_or(to));
         }
-        let side: i8 = if sides[0] == 1 { 1 } else { -1 };
-        // One side all the way, the free one, with no more evidence for it than against it.
-        let tied = turns.is_empty() && f64::from(side) == self.free_side && evidence * self.free_side <= 0.0;
-        Shared { first, last, side, turns, tied }
+        Shared { first, last, side: if sides[0] == 1 { 1 } else { -1 }, turns }
     }
 }
 
@@ -468,18 +399,12 @@ fn spans(d_px: &[f64]) -> Vec<(usize, usize)> {
 }
 
 /// The order of the bundles `list` (indices in `bundles.runs`), one each, in the list's order.
-/// `px_u` is px per plane unit at the layout's zoom.
-pub fn order_bundles(
-    tracks: &Tracks,
-    bundles: &BundleResult,
-    list: &[usize],
-    px_u: f64,
-    nearer: Option<Nearer>,
-) -> Vec<BundleOrder> {
-    list.iter().map(|&r| order_one(tracks, &bundles.owners, &bundles.runs[r], px_u, nearer)).collect()
+/// `px_u` is px per plane unit at the layout's zoom, the nearest one's.
+pub fn order_bundles(tracks: &Tracks, bundles: &BundleResult, list: &[usize], px_u: f64) -> Vec<BundleOrder> {
+    list.iter().map(|&r| order_one(tracks, &bundles.owners, &bundles.runs[r], px_u)).collect()
 }
 
-fn order_one(tracks: &Tracks, owners: &OwnerMap, run: &Run, px_u: f64, nearer: Option<Nearer>) -> BundleOrder {
+fn order_one(tracks: &Tracks, owners: &OwnerMap, run: &Run, px_u: f64) -> BundleOrder {
     let n = run.s_m.len();
     let n_lines = run.lines.len();
     let per_m = run.per_m(px_u);
@@ -488,8 +413,6 @@ fn order_one(tracks: &Tracks, owners: &OwnerMap, run: &Run, px_u: f64, nearer: O
     for o in leavings(tracks, owners, run, px_u, per_m, &middle) {
         leaving[o.line].push(o);
     }
-    // North is up in the plane, so a bundle read from its north-west end runs towards (0.8, -0.6).
-    let from_nw = (run.x[n - 1] - run.x[0]) * 0.8 - (run.y[n - 1] - run.y[0]) * 0.6 > 0.0;
     let b = Bundle {
         run,
         per_m,
@@ -497,8 +420,7 @@ fn order_one(tracks: &Tracks, owners: &OwnerMap, run: &Run, px_u: f64, nearer: O
         middle,
         len_px: place_len_m(&run.s_m).into_iter().map(|m| m * per_m).collect(),
         leaving,
-        nearer: nearer.map(|near| NearerSides::new(tracks, run, near)),
-        free_side: if from_nw { -1.0 } else { 1.0 },
+        free_side: free_side(run),
     };
 
     let stays: Vec<Vec<(usize, usize)>> = run.lines.iter().map(|l| spans(&l.d_px)).collect();
@@ -548,33 +470,238 @@ fn order_one(tracks: &Tracks, owners: &OwnerMap, run: &Run, px_u: f64, nearer: O
     places.sort_unstable();
     places.dedup();
 
-    let mut out = BundleOrder { pairs: shared.len(), side_changes: flips.len(), ..Default::default() };
+    let mut out = BundleOrder::default();
     let mut wins = vec![0usize; n_lines];
     for j in places {
         let mut v: Vec<usize> = (0..n_lines).filter(|&l| !run.lines[l].d_px[j].is_nan()).collect();
         for &l in &v {
             wins[l] = 0;
         }
-        let mut tied = Vec::new();
         for (i, &a) in v.iter().enumerate() {
             for &c in &v[i + 1..] {
                 let (lo, hi) = of_pair[a * n_lines + c];
                 let s = shared[lo..hi].iter().find(|s| s.first <= j && j <= s.last).expect("both lines are here");
                 wins[if s.side_at(j) > 0 { a } else { c }] += 1;
-                if s.tied {
-                    tied.push((run.lines[a].line, run.lines[c].line));
-                }
             }
         }
-        v.sort_by(|&p, &q| {
-            wins[p].cmp(&wins[q]).then_with(|| if b.free_side > 0.0 { q.cmp(&p) } else { p.cmp(&q) })
-        });
-        let v: Vec<u32> = v.into_iter().map(|l| run.lines[l].line).collect();
-        if out.lines.last() != Some(&v) {
-            out.cuts.push(j);
-            out.lines.push(v);
-            out.tied.push(tied);
-        }
+        v.sort_by(|&p, &q| wins[p].cmp(&wins[q]).then_with(|| if b.free_side > 0 { q.cmp(&p) } else { p.cmp(&q) }));
+        out.push(j, &v.into_iter().map(|l| run.lines[l].line).collect::<Vec<u32>>());
     }
     out
+}
+
+/// A line at one place of a bundle, with its bundle at zoom 15 there.
+struct Carried<'a> {
+    line: u32,
+    /// Its tracks' offset (px).
+    d: f64,
+    /// Its track is read at this place, not filled in over a gap.
+    read: bool,
+    /// Index in the place's groups.
+    group: Option<usize>,
+    /// The order of its zoom 15 bundle where its own track is.
+    order: &'a [u32],
+}
+
+/// The lines at one place of a bundle that are one bundle at zoom 15.
+struct Group<'a> {
+    run: usize,
+    /// That bundle's order. Its lines can come to a change of order at two places here, and take it together.
+    order: &'a [u32],
+    /// 1 where it runs the same way as this bundle, else -1.
+    way: isize,
+    /// Of its tracks' offsets here (px).
+    sum: f64,
+    count: f64,
+}
+
+/// A group, or a line in none: what is ordered at a place, whole.
+struct Unit {
+    /// Offset of its tracks (px).
+    d: f64,
+    read: bool,
+    /// Its lowest line number.
+    line: u32,
+    /// The places its lines had in the order before: their sum, and how many had one.
+    was: (f64, f64),
+    /// Units with one `tie` have tracks too near each other to tell which lies higher. Lower ties lie lower.
+    tie: usize,
+}
+
+impl Unit {
+    fn new(d: f64, read: bool) -> Self {
+        Unit { d, read, line: u32::MAX, was: (0.0, 0.0), tie: 0 }
+    }
+
+    /// Its place in the order before, if it was there.
+    fn rank(&self) -> Option<f64> {
+        (self.was.1 > 0.0).then(|| self.was.0 / self.was.1)
+    }
+}
+
+/// The lines `here` (by line number) from the lowest to the highest, after a place where they were in the order `was`.
+///
+/// It is one sort, so no three lines can go round in a circle. Groups stay whole, with zoom 15's order inside. Units go
+/// by their tracks, and where those tie by the order before, then new ones by line number.
+fn carried_lines(here: &[Carried], groups: &[Group], was: &[u32], same_px: f64, free: i8) -> Vec<u32> {
+    let mut units: Vec<Unit> = groups.iter().map(|g| Unit::new(g.sum / g.count, true)).collect();
+    let mut of: Vec<usize> = Vec::with_capacity(here.len());
+    for l in here {
+        let u = l.group.unwrap_or(units.len());
+        if u == units.len() {
+            units.push(Unit::new(l.d, l.read));
+        }
+        of.push(u);
+        units[u].line = units[u].line.min(l.line);
+        if let Some(rank) = was.iter().position(|&x| x == l.line) {
+            units[u].was.0 += rank as f64;
+            units[u].was.1 += 1.0;
+        }
+    }
+
+    // A track filled in over a gap says nothing, so its line stays next to the unit it was above, or else below.
+    let held = |u: &Unit| !u.read && u.rank().is_some();
+    let (unread, mut order): (Vec<usize>, Vec<usize>) = (0..units.len()).partition(|&u| held(&units[u]));
+    order.sort_by(|&p, &q| units[p].d.total_cmp(&units[q].d));
+    for i in 1..order.len() {
+        let (p, q) = (order[i - 1], order[i]);
+        units[q].tie = units[p].tie + usize::from(units[q].d - units[p].d > same_px);
+    }
+    let told: Vec<(f64, usize)> = order.iter().filter_map(|&u| Some((units[u].rank()?, units[u].tie))).collect();
+    for u in unread {
+        let below = told.iter().filter(|t| units[u].rank().is_some_and(|rank| t.0 <= rank)).max_by(|p, q| p.0.total_cmp(&q.0));
+        let beside = below.or_else(|| told.iter().min_by(|p, q| p.0.total_cmp(&q.0)));
+        units[u].tie = beside.map_or(0, |t| t.1);
+        order.push(u);
+    }
+    order.sort_by(|&p, &q| {
+        let (p, q) = (&units[p], &units[q]);
+        let rank = |u: &Unit| u.rank().unwrap_or(f64::INFINITY);
+        let number = if free > 0 { q.line.cmp(&p.line) } else { p.line.cmp(&q.line) };
+        p.tie.cmp(&q.tie).then(rank(p).total_cmp(&rank(q))).then(number)
+    });
+    let mut place = vec![0; units.len()];
+    for (i, &u) in order.iter().enumerate() {
+        place[u] = i;
+    }
+
+    // Inside a group, by its order. A line that joins or leaves the bundle nearby can be missing from it, and goes next
+    // to the line it is above in its own order, or else below.
+    let seat: Vec<Option<isize>> = here
+        .iter()
+        .map(|l| groups[l.group?].order.iter().position(|&x| x == l.line).map(|i| i as isize))
+        .collect();
+    let mut v: Vec<(usize, isize, isize, u32)> = Vec::with_capacity(here.len());
+    for (i, l) in here.iter().enumerate() {
+        let (at, by) = match (l.group, seat[i]) {
+            (None, _) => (0, 0),
+            (_, Some(at)) => (at, 0),
+            _ => {
+                let seated = |x: &u32| {
+                    let k = here.binary_search_by_key(x, |o| o.line).ok()?;
+                    seat[k].filter(|_| here[k].group == l.group)
+                };
+                let own = l.order.iter().position(|&x| x == l.line).unwrap_or(0);
+                let (below, above) = l.order.split_at(own);
+                match below.iter().rev().find_map(seated) {
+                    Some(at) => (at, 1 + own as isize),
+                    None => (above.iter().find_map(seated).unwrap_or(0), own as isize - l.order.len() as isize),
+                }
+            }
+        };
+        let way = l.group.map_or(1, |g| groups[g].way);
+        v.push((place[of[i]], at * way, by * way, l.line));
+    }
+    v.sort_unstable();
+    v.into_iter().map(|x| x.3).collect()
+}
+
+/// The orders of the bundles `list` of the layout `z`, one each, as zoom 15 (`near`) draws the lines: those in one
+/// bundle there in its order, and others by where that bundle, or their own track, lies.
+pub fn carry_order(tracks: &Tracks, near: &LaidZoom, z: &LaidZoom, list: &[usize], px_u: f64) -> Vec<BundleOrder> {
+    list.iter().map(|&r| carry_one(tracks, near, &z.res.runs[r], px_u)).collect()
+}
+
+fn carry_one(tracks: &Tracks, near: &LaidZoom, run: &Run, px_u: f64) -> BundleOrder {
+    let same_px = SAME_TRACK_M * run.per_m(px_u);
+    let free = free_side(run);
+    let owners = &near.res.owners;
+    let mut out = BundleOrder::default();
+    let mut here: Vec<Carried> = Vec::new();
+    let mut groups: Vec<Group> = Vec::new();
+    for (j, hits) in run.hits.iter().enumerate() {
+        here.clear();
+        here.extend(run.lines.iter().filter(|l| !l.d_px[j].is_nan()).map(|l| Carried {
+            line: l.line,
+            d: l.d_px[j],
+            read: false,
+            group: None,
+            order: &[],
+        }));
+        groups.clear();
+        for q in hits {
+            let ch = q.chain as usize;
+            let i = here.binary_search_by_key(&tracks.chains[ch].line, |l| l.line).expect("a member's line is here");
+            let l = &mut here[i];
+            l.read = true;
+            let Ok(r) = usize::try_from(owners.owner_at(ch, q.chain_m)) else { continue };
+            // A line with two tracks goes by the first that is in a bundle.
+            if l.group.is_some_and(|g| groups[g].run != r) {
+                continue;
+            }
+            let g = groups.iter().position(|g| g.run == r);
+            if g.is_none() || l.group.is_none() {
+                let other = &near.res.runs[r];
+                let at = other.place_near(owners.own_s_at(ch, q.chain_m));
+                l.order = near.orders[r].lines_at(at);
+                if g.is_none() {
+                    let way = if other.nx[at] * run.nx[j] + other.ny[at] * run.ny[j] > 0.0 { 1 } else { -1 };
+                    groups.push(Group { run: r, order: l.order, way, sum: 0.0, count: 0.0 });
+                }
+            }
+            let g = g.unwrap_or(groups.len() - 1);
+            l.group = Some(g);
+            groups[g].sum += q.d * px_u;
+            groups[g].count += 1.0;
+        }
+        // Zoom 15 fills in the same gaps, so its bundle still lists a line whose track isn't read here.
+        for l in here.iter_mut().filter(|l| !l.read) {
+            l.group = groups.iter().position(|g| g.order.contains(&l.line));
+        }
+        let was = out.lines.last().map_or(&[][..], |v| v);
+        let lines = carried_lines(&here, &groups, was, same_px, free);
+        out.push(j, &lines);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // docs/ui-map.md "High-speed track and lines sharing track"
+    #[test]
+    fn places_carried_order_has_no_circle() {
+        let lone = |line, d, read| Carried { line, d, read, group: None, order: &[] };
+        let order = [2, 1];
+        let grouped = |line, d| Carried { line, d, read: true, group: Some(0), order: &order };
+
+        // Lines 1 and 2 enter one bundle, 2 lower, where line 3 was between them the other way round. Its track isn't
+        // read, so pair by pair 2 is below 1, 1 below 3 and 3 below 2.
+        for (way, want) in [(1, [2, 1]), (-1, [1, 2])] {
+            for free in [1, -1] {
+                let group = Group { run: 0, order: &order, way, sum: 10.0, count: 2.0 };
+                let v = carried_lines(&[grouped(1, 6.0), grouped(2, 4.0), lone(3, 5.0, false)], &[group], &[1, 3, 2], 1.0, free);
+                assert!(v[..2] == want || v[1..] == want, "the bundle stays whole: {v:?}");
+            }
+        }
+        // Two tracks cross beside the unread line 1, which goes with the one it was above.
+        let v = carried_lines(&[lone(1, 0.0, false), lone(2, 0.0, true), lone(3, 9.0, true)], &[], &[3, 1, 2], 1.0, 1);
+        assert_eq!(v, [2, 3, 1]);
+        // Each is within a track of the next, and exactly on it: the order before stays.
+        for step in [0.0, 0.8] {
+            let v = carried_lines(&[1, 2, 3].map(|l| lone(l, l as f64 * step, true)), &[], &[3, 2, 1], 1.0, -1);
+            assert_eq!(v, [3, 2, 1], "{step} px apart");
+        }
+    }
 }
