@@ -844,7 +844,7 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   `lineTail` and read by `trainRowAt` in `map/terminalBays.ts`), taking only the real track and crossovers; past a
   turning stop, it lies on the sim's walk of that platform's track (`runRows.walks`), and `endClear` caps the overhang
   at that walk's length.
-  Where no crossover fits (v0.4 turning), a train steps across to the departing track as it leaves. A line ending on single track has one place
+  A line ending on single track has one place
   (null at a dead end, kind 0 through), since the sim never spreads on one track. A train standing at an end with two places holds no one on its track; one due at a place still
   taken (its train standing there, or leaving and not yet off the platform, or another due there
   ahead of it and already past its own hold point; but not one standing for the single track until it

@@ -62,7 +62,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: A player in Japan asked for Tottori Sand Dunes and Amanohashidate. Nature counts only for a few scenic classes; dunes, sandbars, gorges, waterfalls and caves are missed. Bangkok's Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missed the same way: their Wikidata classes reach no counted kind.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, batch 4 next
-  - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), the Levant and Yemen (63M), Africa beside built countries, Papua New Guinea and the Pacific.
+  - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), Yemen (29M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
 - T-7495 [P2] {L:new-countries} Rebuild the five zones that take in small countries
@@ -141,15 +141,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
-- T-6804 [P3] {L:edit-speed} {goal:P2} Undo is as quick as on live
+- T-6804 [P3] {L:edit-speed} Undo is as quick as on live
   - Context: NYC undo built after-run against live 0.4.7.4, then the worker legs the split names (buffers, queued, state; notes/T-6804-split.md)
   - Goal: Undo on NYC built within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6805 [P3] {L:edit-speed} {goal:P2} Panel rows keep up with quick stop clicks
+- T-6805 [P3] {L:edit-speed} Panel rows keep up with quick stop clicks
   - Context: NYC edit_bench, two passes 12-17, master against live 0.4.7.4: burst panel rows at 0.4 s +61%/+35% (long) and +109%/+57% (short), groups name and split rows +24-70%, click-run first confirm +59-164% (35 vs 22 ms). The line path itself is 2-5x faster on master.
   - Goal: Those panel rows on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P3] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
+- T-6807 [P3] {L:edit-speed} Dropping an end stop is as quick as on live
   - Context: Dropping an end stop on NYC was 560-860 ms built against live's 177-250. The plan's fix (a faded line keeps its keys) is on master since 12-17, so the plan is used up. Left: measure again against v0.4.7.4 in the paired speed session, then plan what remains (crossover band geometry, speed tables, the middle drop's gap).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Plan: notes/T-6807-plan.md
@@ -494,7 +494,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
   - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
   - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').. Also tighten the drawn-gap check back to 1 px (T-7148, patch survey row 6) Before the switch: a line click takes 2.5-3 ms at zoom 15, bound its reach per grid cell (notes/T-7425.md).
-- T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
+- T-7362 [P1] {L:track-drawing} {after:T-7302 and T-7453} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
 - T-7376 [P1] {L:track-drawing} {after:T-7433} {goal:L3} Redraw 5b, every test passes with it on
@@ -902,6 +902,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7476 [P3] {L:checks} First full night of the shorter nightly checks
   - Context: Landed 12-23: 62 checks instead of 163, in their own tree, under one lock, 90 minutes at most. A real start, handing over the lock and removing the tree afterwards have never run.
   - Goal: One night finishes within 90 minutes, removes its tree and files each real failure as its own task
+- T-7524 [P3] {L:checks} {goal:T7} Drawn crossovers that are not real track are counted
+  - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
+  - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
+  - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -913,6 +917,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6599 [P3] {L:airports} {goal:D5} Japanese players' low airport reports get their own fix
   - Context: Her 12-06: 'players complain about specific smaller airports, often just across a city boundary'. Two Japanese players' reports were folded into T-3270, a Europe-only source that cannot answer them.
   - Goal: The airports Japanese players say are too low are looked at and fixed, not only Europe's
+- T-7525 [P3] {L:airports} Docs agree on airport trips across a zone line
+  - Context: For world data to settle. docs/demand-sources.md says airport trips do not cross a zone line, and a hundred lines on says they do, except in the US and Ontario packs. The code sends them across (airport_draw in cross.rs), so the first line looks left over from before T-2896.
+  - Goal: The docs say one thing about airport trips across a zone line, checked against the US and Ontario packs
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
 ### Europe's next rebuild (T-1189's Europe replan ran without these, T-2302, 2026-11-05)
@@ -954,8 +961,8 @@ T-1345's LODES lumps (T-043).
 
 ### China's next rebuild
 - T-4918 [P3] {L:region-redraws} {goal:D4} People in no zone, added at their country's next rebuild
-  - Context: Inhabited land in no zone: the Andamans (a player's ask), Lakshadweep, Con Dao, Fernando de Noronha (her 11-30: islands get a little priority), Solola (0.56M), Bhamo (0.44M), Carora (0.20M), Isfahan's strip (about 100,000), Altamira, Itaituba, Sharurah, Dawid Kruiper and central Malaysia (a player's ask). By country: notes/zone-fixes-by-country.md
-  - Goal: Each is in a zone after its country's next rebuild, the Andamans in Port Blair's.
+  - Context: Inhabited land in no zone: Lakshadweep, Car Nicobar, San Andres, the Galapagos, Con Dao, Fernando de Noronha (her 11-30: islands get a little priority), Solola (0.56M), Bhamo (0.44M), Carora (0.20M), Isfahan's strip (about 100,000), Altamira, Itaituba, Sharurah, Dawid Kruiper and central Malaysia (a player's ask). By country: notes/zone-fixes-by-country.md
+  - Goal: Each is in a zone after its country's next rebuild.
 - T-5059 [P2] {L:region-redraws} Zone border fixes, made at their country's next rebuild
   - Context: Specs ready for Belarus, Egypt, Russia (pls) and Colombia pieces; Kharga alone, Abu Dhabi and Al Ain apart, Norway's islands to Ostfold, players' four (Madrid west, Almalyk and Samarkand, Dazhou, Chicago), two Pakistani names in capitals. By country: notes/zone-fixes-by-country.md and notes/T-5059.md. A redraw needs her look at a map first.
   - Goal: Every listed fix ships with its country's next rebuild.
