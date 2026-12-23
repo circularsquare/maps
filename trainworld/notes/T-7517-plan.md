@@ -13,6 +13,9 @@
 - **A train that would run less than about 0.01% of its time isn't kept.** `whole_trains` uses the headway box's tolerance, `ceil(fit * FULL_RHO / each - 1e-6)`, in place of `trim_auto`'s exact formula. So plus then minus returns to the same count.
 - **`a_fleet_beyond_capacity_waits_at_the_ends` changes:** 30 trains set where 6 fit gives 6 (was: the count stays as set). Rename the test to what it now shows.
 - **Other changed results, approved:** the two "new line on full track" tests get 0 at the peak; `t6430` (2) and `t7203` (4) are replaced by two tests where the edit is accepted and other lines don't change; load-lowering gives what runs together; two fleet tests hold no trains and the box shows 4:00.
+- **A row that ran keeps at least one train (12-23, morning).** The 4 hour cutoff in `whole_trains` only decides whether a row that ran nothing gets its first train. A row that ran keeps the whole trains that fit, however slow: otherwise 18 slow lines in two held saves lost every train. This is the rule itself, "a line keeps the trains it runs". Edits and loading alike.
+- **`edit-work.mjs` up to 3% more in some steps is accepted**, with one line in the notes on what the extra work is.
+- **World sandbox (day 73), Lines 6 and 9** (12.2 to 7.3 trains an hour, 0.5 to 4.0): explained before landing. No line on full track may lose more than its own share because of the order lines are read in on load.
 - **Both landings land together,** since the panel reads a full row's cap of 0 as "no cap" until landing 2. Landing 1 gets its own review first.
 
 ## Production files
