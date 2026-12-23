@@ -59,7 +59,7 @@ function fixture(t) {
         ops.onCheck?.();
         assert.equal(git(dir, 'rev-parse', 'HEAD^'), onto);
         assert.equal(git(dir, 'log', '-1', '--format=%s'), spec.message);
-        assert.match(git(dir, 'log', '-1', '--format=%B'), /Co-Authored-By: Another/);
+        assert.match(git(dir, 'log', '-1', '--format=%B'), /Co-Authored-By: Another.*\nCo-Authored-By: Claude Opus \d+(\.\d+)? </);
         calls.push({ locked: ops.locked(), commit: head(dir), sim: simAt(dir, 'HEAD'), files, owed, approvalsOnly });
         if (ops.fail) throw new Error('suite failed');
         return { checks: 'passed', publish: spec.pins?.length ? () => approvalsOnly : undefined };

@@ -568,12 +568,6 @@ def write_redirects(old, dry):
 
 
 def fetch(url, headers):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, **headers})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.status, r.headers, r.read(2000)
-
-
-def fetch_all(url, headers):
     """The whole body, a gzip Content-Encoding undone."""
     req = urllib.request.Request(url, headers={"User-Agent": UA, **headers})
     with urllib.request.urlopen(req, timeout=60) as r:
@@ -584,7 +578,7 @@ def fetch_all(url, headers):
 def served_header(base, zid):
     """A zone pack's header as served, parsed; None when it is not there (404)."""
     try:
-        _, _, body = fetch_all(f"{base}{zid}.json", {"Accept-Encoding": "gzip", "Origin": "https://anita.garden"})
+        _, _, body = fetch(f"{base}{zid}.json", {"Accept-Encoding": "gzip", "Origin": "https://anita.garden"})
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
@@ -618,12 +612,12 @@ def range_through_members(base, zid="nyc", name="water_row"):
     ends = [p[0] for p in parts[1:]] + [z["size"]]
     ks = [k for k, p in enumerate(parts) if p[0] < e and ends[k] > s]
     z0, z1 = parts[ks[0]][1], parts[ks[-1]][1] + parts[ks[-1]][2]
-    c, _, buf = fetch_all(f"{base}{zid}.bin", {"Range": f"bytes={z0}-{z1 - 1}", "Origin": "https://anita.garden"})
+    c, _, buf = fetch(f"{base}{zid}.bin", {"Range": f"bytes={z0}-{z1 - 1}", "Origin": "https://anita.garden"})
     if c != 206:
         return False, f"Range answered {c}"
     span = b"".join(zlib.decompress(buf[parts[k][1] - z0:parts[k][1] - z0 + parts[k][2]], 31) for k in ks)
     got = span[s - parts[ks[0]][0]:e - parts[ks[0]][0]]
-    _, _, whole = fetch_all(f"{base}{zid}.bin", {"Origin": "https://anita.garden"})
+    _, _, whole = fetch(f"{base}{zid}.bin", {"Origin": "https://anita.garden"})
     raw = b"".join(zlib.decompress(whole[p[1]:p[1] + p[2]], 31) for p in parts)
     if len(raw) != z["size"]:
         return False, f"whole file inflates to {len(raw)}, not {z['size']}"
@@ -682,7 +676,9 @@ def verify(version, page, channel=CHANNEL_LIVE):
                 ok &= has_meta
             js = html.split('src="./assets/')[1].split('"')[0]
             c, h, _ = fetch(page_url + "assets/" + js, {})
-            print(f"   {'PASS' if 'javascript' in (h.get('Content-Type') or '') else 'FAIL'} entry script type {h.get('Content-Type')}")
+            good = "javascript" in (h.get("Content-Type") or "")
+            print(f"   {'PASS' if good else 'FAIL'} entry script type {h.get('Content-Type')}")
+            ok &= good
         except Exception as e:  # noqa: BLE001
             print(f"   FAIL entry script: {e}")
             ok = False

@@ -1031,7 +1031,8 @@ export function buildLanding({ dir, message, coauthor = [], skipChecks }, base) 
   const ignored = ignoredByMaster(dir, stagedAdded, base);
   if (ignored.length) { gitLoud(dir, 'reset', '-q', base); fail(ignoredError(ignored)); }
   // one trailer paragraph, so GitHub credits a contributor (--coauthor) beside the agent
-  const trailers = [...coauthor.map((c) => `Co-Authored-By: ${c}`), 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'];
+  const [, opus] = fs.readFileSync(new URL('../tools/worker_models.py', import.meta.url), 'utf8').match(/"claude-opus-([\d-]+)"/);
+  const trailers = [...coauthor, `Claude Opus ${opus.replace('-', '.')} <noreply@anthropic.com>`].map((c) => `Co-Authored-By: ${c}`);
   gitLoud(dir, 'commit', '-q', '-m', message, '-m', trailers.join('\n'));
   return wiki.note;
 }

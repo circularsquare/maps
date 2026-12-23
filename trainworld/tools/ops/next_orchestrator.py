@@ -2,7 +2,7 @@
 desktop app or in a Windows Terminal tab, as PLACE below says.
 
     venv\Scripts\python.exe trainworld/tools/ops/next_orchestrator.py <project> [--role main|world]
-        [--place app|terminal] [--model claude-opus-5-6] [--advisor fable] [--account 1|2] [--standby] [--new-window] [--dry-run]
+        [--place app|terminal] [--model <id>] [--advisor fable] [--account 1|2] [--standby] [--new-window] [--dry-run]
 
 app: run from inside an app session, it prints the start_session call that session makes (a script can't start an
 app session itself). Run from anywhere else, or with --account other than APP_ACCOUNT (the app's login), it starts a
@@ -30,7 +30,9 @@ for _p in (str(MAPS), str(TOOLS)):
 import claude2  # noqa: E402
 import claude_audit  # noqa: E402
 import twpaths  # noqa: E402
+import worker_models  # noqa: E402
 
+MODEL = worker_models.cli_model("opus")
 # Where orchestrator sessions start (her 12-08): "app" (the Claude desktop app) or "terminal" (Windows Terminal).
 # docs/orchestrator.md "Current settings" points here; the watchdog and open_questions_tab.py read it too.
 PLACE = "app"
@@ -105,7 +107,7 @@ def in_app():
     return os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "claude-desktop"
 
 
-def start(prompt, title, *, place, account, model="claude-opus-5-6", advisor=None, new_window=False, code_mode=True,
+def start(prompt, title, *, place, account, model=MODEL, advisor=None, new_window=False, code_mode=True,
           name=None, dry_run=False):
     """Start one session where `place` says; returns what was done, as one line."""
     if place == "app" and account != APP_ACCOUNT:
@@ -144,7 +146,7 @@ def main():
     ap.add_argument("--role", choices=tuple(ROLES), default="main",
                     help="which orchestrator to start: main (notes/handoff.md) or world (notes/handoff-world.md)")
     ap.add_argument("--place", choices=("app", "terminal"), default=PLACE, help=f"where it starts (default {PLACE})")
-    ap.add_argument("--model", default="claude-opus-5-6")
+    ap.add_argument("--model", default=MODEL)
     ap.add_argument("--advisor", help="advisor model, terminal only, e.g. fable (Anita 2026-11-16 trial)")
     ap.add_argument("--standby", action="store_true",
                     help="a standby session that detaches, takes the A/B standby title, and waits (Anita 2026-11-21)")
