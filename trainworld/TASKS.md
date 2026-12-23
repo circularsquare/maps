@@ -108,6 +108,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: In five lines from 0.4 saves (S13, S16 and S17 line 3, S35 lines 59 and 61) the second repair after loading doesn't help, though all five run when their stops are set again by hand. The first three are one line in three saves of the same game. At least two of the three lines are mended, then broken again by a later loading step.
   - Goal: The five lines run after loading, or the conversion panel says why they can't
   - Other: After T-7503, before T-7508's landing 1. First one trace: notes/T-7530-diagnosis.md, last line. Simplest fix to try: one repair at the end of loading in place of two
+- T-7526 [P2] {L:loading} {goal:S1} Repaired old lines don't take a long detour one way
+  - Context: Ten lines from 0.4 saves that run again after T-7503 go much further one way: C15 line 12 is 35 km out and 190 back, where 0.4 ran 35 both ways. By reading, the last repair stops adding crossovers as soon as any round trip closes, so the line keeps the long way.
+  - Goal: Each runs about the 0.4 distance both ways, or the conversion panel says it takes a longer route
+  - Other: After T-7503, with T-7530. Lines: notes/T-7503.md, detour table
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -502,7 +506,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
   - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7433 [P1] {L:track-drawing} {goal:L3} Traffic view draws from its places
+- T-7433 [P1] {L:track-drawing} {goal:L3} Traffic view draws from its places (taking, 2026-12-23, agent t7433)
   - Context: The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'), and widths and places always change together. When the purpose filter or the day changes, lines keep their old widths until the new layout is in, about 3 s on New York: Anita is asked, and it is built meanwhile.
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7461-plan.md
