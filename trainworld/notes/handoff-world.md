@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 21:52
+Updated: 2026-12-22 23:01
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -28,6 +28,8 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    world_plan.before.json). St. Gallen rebuilt and checked good 21:50 (41,145 people, 43,370 jobs inside
    Liechtenstein, 23,000 commute in, host unmoved, CH fit fine). Queue job t7495-four (nic, cad, lle, rvn, about 3 h) runs next; check each with scratch/microstates/check.py <id>
    (gone.py says where cells went), then the search names (the line in handoff.md) and one changelog item once they ship.
+   **Queue paused 22:59 for the trainworld orchestrator's T-7476** (lands after t7495-four ends, before about 03:00): tell it when the job ends, start the runner
+   (start_hidden.ps1 with rebuildq-run.cmd) after it writes "landed".
    Builders' reports are recorded only for a registered session and `handoff.py status` registers only the main one: a world successor runs
    `reports.py register <its session id>` at takeover (I did, 12-22 19:44), else close_check says "no builder report".
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
