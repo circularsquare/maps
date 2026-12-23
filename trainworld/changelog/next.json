@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1043",
+      "text": "track colored by distance keeps changing color up to 3,000 km (was 300 km)",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7562",
+      "by": "t7562",
+      "at": "2026-12-23T18:06:49Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "note": "the color bar it also changes (T-7480) is unreleased"
+    },
+    {
       "id": "c1042",
       "text": "Points now count the running cost of trains finishing their trips after service ends.",
       "edited": null,

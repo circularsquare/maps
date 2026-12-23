@@ -678,9 +678,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: After T-7526, C19 L19 L42, S29 L29, S35 L62, S13 L2, S18 L3, C22 L55, azqns4mi L15 and 7f9muenw L20 run much longer one way than the other or than in 0.4. S35's readable stops are on two-way track, so T-7526's rule doesn't fit. S35 L59 to L64 and C22 L108 L111 L112 need the same look.
   - Goal: They run within 5% of their 0.4 distance, or the cause is written down
   - Other: After T-7526. notes/T-7526.md, notes/T-7493.md, notes/old-saves-0.5.md
-- T-7562 [P1] {L:track-rework} Track distance colors go to 3000 km, steady marker (taking, 2026-12-23, agent t7562)
-  - Context: Anita 12-23: the marker flips between 1 and 2 px wide; make it white in dark mode; '300km isn't enough to top out'. Purple and indigo stay where they are, green sits at about 600 km, pale green at 1500, pale yellow green at 3000.
-  - Goal: The bar and the track run to 3000 km in those colors, and the marker keeps its width as it moves
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -843,7 +840,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7551 [P2] {L:checks} Core reservations nobody uses are dropped
+- T-7551 [P2] {L:checks} Core reservations nobody uses are dropped (taking, 2026-12-23, agent t7551)
   - Context: Anita 12-23: 'yes please auto drop'. That day 8 of 16 cores worked while 13 were reserved, and four checks waited; one hand-made claim held 2 cores 50 minutes with nothing running. In cores.py, shared by all projects. After 0.5.1.
   - Goal: A reservation with nothing running on it for about 10 minutes goes to whoever is waiting
   - Other: A claim with no pid can't be measured: require a pid, or keep it short. A job waiting for its own next step, or a timing run that needs quiet, must not lose its cores mid-run
