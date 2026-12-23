@@ -1,0 +1,35 @@
+VERDICT: simplest
+
+1. One thing with two places (`Network` for running trains, `MovePlan` for the planned place) is already how moves work ([move_plan.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/move_plan.rs#L14-L24)), deletes `Issue::PendingMove` and the duplicate apply loop in [links.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/links.rs#L435-L506), and adds no second model or old-save fallback.
+   rule: Drawing track or placing a station onto track with a pending move joins it at the planned blue place, and constructing that new piece also builds the move; exceptions:
+   - Discarding a move is refused if track or stations added to it cannot fit when bent back to the old place — keep (otherwise [history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L1519) would forgive invalid geometry on a later Construct).
+   - Construct all skips on-track joined to a switched-off move — keep (otherwise Construct all would either build the switched-off move or bend the new track to the old place).
+
+2. edit time risk: `try_with_planned_view(true, ...)` ([move_plan.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/move_plan.rs#L19-L28)) scans `0..node_count()` on every call even when `move_plan` is empty. Calling it from `preview_route`, `add_route`, and station preview/place will add a whole-world node scan to every hover frame and edit unless gated on `!self.w.net.move_plan.is_empty()` (or `include_faces = false` when only `move_plan` is needed).
+
+3. derived state: app planned tool network beside `pickNet` ([tools.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/tools.ts#L432-L434)), derived from `pickNet` + `world.movePlan` and refreshed when either changes (same incremental grid cache as [clickMap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/clickMap.ts#L82-L120); recomputing the snap grid per pointer move would regress hover speed).
+
+4. visible: as asked (removing the refusal; the two behaviour choices — constructing a joined move even when switched off, and refusing Discard when new track can't bend back — are already queued as `Ask Anita: ack:` in [T-7546-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7546-plan.md#L141-L143)).
+
+5. limits: rewritten R37 (34 words) and R78 (35 words) in [T-7546-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7546-plan.md#L119-L120) both exceed the 30-word cap in [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L10-L114). Also, removing `Issue::PendingMove` names no table row in [edit_table_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edit_table_tests.rs#L1-L90). No fixed speed/memory stop rule or loosened test limit.
+
+6. gaps:
+   - **Readers of `MovePlan.anchors` assuming station-only keys** (putting `BlueprintNode` joints in `MovePlan.anchors` breaks or silently skips them unless updated):
+     - [Blueprint.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/Blueprint.tsx#L391-L402) (`moveGroupLabel`) counts every id in `g.anchors` (exported by [move_plan.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/move_plan.rs#L463)) as a station, so a moved piece with a branch joint would read as moving a station.
+     - [move_plan.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/move_plan.rs#L555-L560) (`move_plan_rows`) skips `anchor_group` entries where `net.anchor_of(m)` is `None`, so joint node positions are not sent to the app (contradicting Landing 2's claim that `move_plan_rows` already sends them).
+     - [frame.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/frame.rs#L155-L169) rescales `move_plan.anchors` only via `net.anchor_of(m)?`.
+     - [reroute.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/reroute.rs#L187-L196) (`anchor_pieces` / lines 329-339) prunes `move_plan.anchors` only via `net.anchor_of(m)?`.
+     - [ops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/ops.rs#L1265-L1269) pushes applied `move_plan.anchors` keys into `plan.laid_validate` (station validation).
+   - **Existing test broken by Landing 2 step 7**: `t4864_off_group_and_off_blueprint_station_not_constructed` ([move_plan_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/move_plan_tests.rs#L99-L133), listed on R81 in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L89)) asserts that `construct_all()` constructs an ON blueprint edge joined to a switched-OFF move group (`edge_built[e_bp]` and `selection_ground` at lines 121, 127). The plan must explicitly approve updating that test (and check whether R81 needs wording for Construct all skipping track joined to an off move).
+   - **App node snapping**: [trackSnap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackSnap.ts#L67-L76) reads node positions and `nodesNear(w, ...)` ([snapIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/snapIndex.ts#L67-L70)) from `clickWorld()` (`WorldView.nodes`), not `pickNet` (`NetworkBuffers`). Patching `pickNet` alone leaves node snapping at old laid coordinates.
+   - **Minor master details**: `station_pick` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L192)) takes `&self` and will need `&mut self` for `try_with_planned_view`; deleting `issues.pendingMove` also touches `app/src/i18n/sources/*.json` and [context.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/i18n/context.json#L4170).
+   - **5-test cap**: R3, R37, and R102 in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L43) (and lines 169, 176) already have 5 named tests each; `move_plan_tests.rs` is not in `UNKEYED` ([track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L154)). The plan names three new `t7546_*` test names while also saying "fold the new one into an existing test" — clarify which existing tests they fold into (R43 has 3 Rust tests, so room for 1).
+   - **Master result**: the plan does not state master's result for `held-saves.mjs` (run in Landing 1). All cited commands are allowed in [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L83-L88) and match the task's budget. Pricing/quoting callers ([money.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/money.rs#L350-L364), [money.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/money.rs#L484-L508)) all go through `construct_ops` / `construct_all_ops`.
+
+## Goals
+
+T-7546 has no `{goal:...}` tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L661) (it moves T4 and T9 closer by deleting `Issue::PendingMove`).
+
+goals: none further away (the new refusal is on Discard move, not drawing track [T4] or placing a station [T9], and is already queued as an ack for Anita).
+
+CHECK: PASS WITH FIXES
