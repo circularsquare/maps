@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7579 [P1] {L:releases} The short v0.5 changelog is on twboard too (2026-12-23): The board's Changelog view switches between the next update and the short v0.5 list, each saved to its own file. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7576 [P1] {L:releases} The v0.5 changelogs are short enough to read (2026-12-23): The seven beta changelogs are one v0.5 entry with 166 lines, and 269 unused texts are gone from every language. Close check (Neon): done.
 - T-7573 [P2] {L:track-rework} Stop circles show up at once while editing stops (2026-12-23): Every station gets its circle at once while editing stops, and the loop question is asked only on a right click or a resting pointer. Close check (Neon): done.
 - T-7572 [P1] {L:track-rework} Traffic widths stay while trips are calculated (2026-12-23): In Traffic a line keeps its last width through edits until newer finished trips arrive; loads, crash repairs and purpose or day switches drop the old ones. Left: old figures matched by stop count alone, T-7578. Close check (Neon): done.
