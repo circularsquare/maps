@@ -118,7 +118,9 @@ PAD_LOCK = threading.Lock()
 # a group with nothing under it. {"op": "move", "id", "before", "under"} puts an item before another with the same parent (under: a group's id or null to change it)
 # (null: last): the file's order is her order.
 # Both take ?list=<name> from this table (default next); a list whose file is gone is a 404. GET adds "lists", those there are.
-CHANGELOGS = {"twboard": {"next": "trainworld/changelog/next.json", "v0.5": "trainworld/changelog/v0.5-short.json"}}
+# Newest first: with nothing in next, the board opens the one after it. A list leaves once its release is online: notes/T-7579.md.
+CHANGELOGS = {"twboard": {"next": "trainworld/changelog/next.json", "v0.5.1": "trainworld/changelog/v0.5.1.json",
+                          "v0.5": "trainworld/changelog/v0.5-short.json"}}
 PAD_MAX = 256 * 1024
 
 # Read-only pictures for a page (the board's thumbnails of screenshots named in tasks and notes):
