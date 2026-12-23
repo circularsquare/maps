@@ -14,5 +14,13 @@
     "since": "2026-12-23",
     "by": "world data orch 0",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-23-18",
+    "title": "One more beta before 0.5.1?",
+    "text": "Put out one more beta (0.5.0.7) before 0.5.1, around tomorrow (12-24), then 0.5.1 around Monday 12-28?\nFor it: master has about 100 changelog items since 0.5.0.6 that no player has tried, among them full track as first come, first served and most of the 0.4 save repairs. In 0.5.1 everyone's 0.4 saves convert, so it is better if beta players try those first.\nAgainst it: one more publish, and 0.5.1 comes a few days later than it could.\nI'd do it. The new line drawing stays off for players in both unless you say you like it.",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
   }
 ]
