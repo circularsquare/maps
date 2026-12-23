@@ -130,7 +130,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Those panel rows on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
 - T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
-  - Context: Dropping an end stop on NYC is still about 560-860 ms built against live's 177-250: the new crossover's band geometry (b.steady) and the gap every stop drop has (middle drop 276 vs 172 ms). From T-6837: count the speed tables remade after dropStop(1, 0) on real NYC; 106 were remade twice (40-49 ms), now only the changed line's should be.
+  - Context: Dropping an end stop on NYC was 560-860 ms built against live's 177-250. The plan's fix (a faded line keeps its keys) is on master since 12-17, so the plan is used up. Left: measure again against v0.4.7.4 in the paired speed session, then plan what remains (crossover band geometry, speed tables, the middle drop's gap).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Plan: notes/T-6807-plan.md
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -890,6 +890,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7476 [P3] {L:checks} Prune the nightly checks and make the run short
   - Context: The first full nightly run took over 17 hours: 72 passed, 82 failed twice, at least 29 of those because landings changed the files mid-run. Anita 12-22: '17 hours is clearly too many. we should also prune these checks and reconsider whether they're all really necessary / beneficial.' See notes/T-7476.md.
   - Goal: Only checks worth their time are left, the run uses a frozen copy and is short, and what still fails is a real bug with its own task.
+- T-7507 [P2] {L:checks} Timing tests run on the laptop
+  - Context: Anita offered her laptop as a quiet computer for timings, 12-22. SSH works. i7-13620H (fast and slow cores), 16 GB, Intel graphics, Windows 11, Chrome, no Node. The speed goals against v0.4.7.4 wait for a quiet computer (T-6260, T-6596, T-6804, T-6805).
+  - Goal: A timing of one build against itself says how steady the laptop is, and one command runs a pair there
+  - Other: ssh anita@192.168.1.159
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
