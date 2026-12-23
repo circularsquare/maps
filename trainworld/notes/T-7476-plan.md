@@ -1,5 +1,7 @@
 # T-7476 plan: prune the nightly checks and make the run short
 
+**Changed after the review (12-22), over anything below:** the first part of `t3239-hsr-market-route.mjs` stays and runs nightly: no browser, under a second, it checks `marketFareWeight` and `fareFactors` for every country in market-rows.json. Its browser part and `demandClient.marketTrip` still go. Nothing kept covered the fare weighing that once sent most long high-speed trips onto slower lines.
+
 **Settled after the plan check, 12-22 (orchestrator):**
 1. Files are deleted with `git rm trainworld/<file> ...`, not `agent-tree.mjs delete`.
 2. `stagedAt` goes from rendererTrains.ts too, where it is written.
