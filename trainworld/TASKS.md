@@ -663,7 +663,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On asianita day 633 (saved 12-17, 0.5.0.3) two tracks are joined where the rules say they shouldn't be, and loading keeps it. Nobody has looked at the spot.
   - Goal: Known whether a train uses the join and what a player sees there; fixed if it's wrong
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs in a new real network game
-  - Context: On 12-23, 30 of the 1,838 lines on the 41 real networks stop when a new game opens: Berlin 6, New York 6, Osaka 4, Moscow, Fukuoka, Hong Kong 3 each, Madrid, Toronto 2 each, Saint Petersburg 1. All but two have no way back. All ran on 12-14. Nice for 0.5.1, does not hold it up (her 12-23).
+  - Context: On 12-23, 30 of the 1,838 lines on the 41 real networks stop when a new game opens: Berlin 6, New York 6, Osaka 4, Moscow, Fukuoka, Hong Kong 3 each, Madrid, Toronto 2 each, Saint Petersburg 1. All ran on 12-14. T-7526 mends none, and the files' missing save level isn't the cause. After 0.5.1.
   - Goal: All 1,838 lines on the 41 real networks run when a new game opens
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log
 - T-7554 [P2] {L:track-rework} {goal:S1} Seven more old lines run after converting
