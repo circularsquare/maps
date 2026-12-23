@@ -1237,10 +1237,11 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   selected panning does not change the focused zone. It is asked again at each published round,
   and when the purpose filter or the day changes. In a zone no station reaches (open bare) the aux
   worker's no-rail copy answers, every period at once [T-979]. A trip with an end in another zone
-  opens the focused zone's market pack, as a bubble selection does. An empty answer on a final
-  result is asked once more after 3 s (`RETRY_MS` in map/tripView.ts), then the panel reads "This trip
-  could not be worked out." rather than waiting; while one trip is asked it reads "Working out this
-  trip", while the solve runs "Calculating demand" [T-1242].
+  opens the focused zone's market pack, as a bubble selection does. While trips are
+  calculating anywhere (the quiet recalculation after edits too) an empty answer isn't counted: the trip is
+  asked again once they are done [T-7588]. With nothing calculating it is asked 3 more times, 3 s apart
+  (`RETRIES`, `RETRY_MS` in map/tripView.ts), then the panel reads "This trip could not be worked out."
+  Until then it reads "Working out this trip" [T-1242].
 - **No train route** [T-1252]: once answered, when the period shown has no train route (or there is
   no answer), a dotted straight line in map ink on a casing joins the two ends, so the pair still
   shows. Hover: "No train route between these two points" (or "No train route at this time of

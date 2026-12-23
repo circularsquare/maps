@@ -14,7 +14,7 @@ import type { Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import { clock } from "../game/clock";
 import { activeCity, CITIES } from "../game/cities";
 import { groundScale, lngLatToPack, packToLngLat } from "../game/coords";
-import { askZoneNear, cityCells, demandView, flows, intercitySelection, viewFinal, viewUpdating } from "../game/demand";
+import { askZoneNear, cityCells, demandAskTurn, demandView, flows, intercitySelection, solving } from "../game/demand";
 import { dealFlows } from "../game/farChunks";
 import { distance, minutesText, roughDistance } from "../game/format";
 import { loadMarketRows, rowsAnswer, stationNear } from "../game/marketRule";
@@ -30,6 +30,7 @@ import { purposeFilter, selection, shownDay } from "../game/ui";
 import { metresBetween } from "../game/frame";
 import { lineVehicle, stationNames, stopsById, world } from "../game/world";
 import { placeAt, zoneAt } from "../game/zones";
+import { demandPending } from "../ui/Spinner";
 import { heldLegs } from "./cellLegs";
 import { addFinder } from "./demandHover";
 import { toLngLat, toLocal, unitPerPxAt } from "./geo";
@@ -52,9 +53,11 @@ export const routeRidden = computed(() => {
 
 /** Hit distance for the hover, px. */
 const HIT_PX = 6;
-/** T-979: how long after an empty answer on a final result the trip is asked again, ms. */
+/** T-979: how long after an empty answer the trip is asked again, ms, and how many times with nothing calculating. */
 const RETRY_MS = 3000;
 const RETRIES = 3;
+/** Trips are calculating, or the view's first figures are still to come. */
+const calculating = () => solving() || demandPending.peek();
 /** Opacity of the land-coloured veil over the map under a trip's routes. */
 const VEIL = 0.6;
 /** Ground-metre radius of one H3 res 9 cell (~174 m circumradius): clicks farther than this landed in an empty gap. */
@@ -276,21 +279,25 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
     const opened = tripOpenedFrom.peek();
     const to = sel.to;
     const current = () => asked === ask && askedMarket === market;
-    const run = (retries: number) => explore(sel.from, to, filter, opened?.trip === sel ? opened.places : null, sel.far, sel.near).then((shown) => {
+    const run = async (retries: number): Promise<void> => {
+      const turn = demandAskTurn.peek();
+      const shown = await explore(sel.from, to, filter, opened?.trip === sel ? opened.places : null, sel.far, sel.near).catch((err) => { console.error("trip explorer:", err); return null; });
       if (!current()) return;
       if (shown) tripView.value = { key, ...shown, asking: false };
-      // null: the workers moved on and the next result asks again. T-979: on a final result none
-      // comes, so it is asked once more (a pack the trip needs may have been opening), then the
-      // explorer says there is no answer
-      else if (!(viewFinal.peek() && !viewUpdating.peek())) tripView.value = { ...tripView.peek()!, asking: true };
-      // (T-4063: a few times, a zone reopening at another level can take longer than one wait)
-      else if (retries < RETRIES) setTimeout(() => { if (current()) run(retries + 1); }, RETRY_MS);
+      else if (calculating() || retries < RETRIES) retry(retries + 1, turn);
       else tripView.value = { ...tripView.peek()!, asking: false, failed: true };
-    }, (err) => {
-      console.error("trip explorer:", err);
-      if (current()) tripView.value = { ...tripView.peek()!, asking: false, failed: true };
-    });
-    run(0);
+    };
+    // T-7588: while trips calculate anywhere the workers can be past the figures shown, so an empty answer says
+    // nothing about the trip: it isn't counted, and the trip is asked again once they are done (or, before that, when
+    // the views' questions go elsewhere). Asking on a timer meanwhile would slow them. With nothing calculating a pack
+    // may still be opening, so it is asked a few times more
+    const retry = (retries: number, turn: number) => setTimeout(() => {
+      if (!current()) return;
+      if (!calculating()) void run(retries);
+      else if (demandAskTurn.peek() !== turn) void run(0);
+      else retry(0, turn);
+    }, RETRY_MS);
+    void run(0);
   });
   // ---- drawing: the shown period's routes ----
   // the network the rides were drawn along: a new one (it can land after `world`) redraws them
