@@ -21,18 +21,18 @@ try {
     const page = await ctx.newPage();
     collectErrors(page, errors);
     try {
-      await page.goto(`${url}/?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
+      await page.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
       await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client && window.twDemand?.view?.(), undefined, { timeout: 180000 });
       const before = await page.evaluate(() => { window.tw.client.lastLoad = null; return window.twDemand.view().version; });
       const t0 = Date.now();
       await importSave(page, readFileSync(FIX(s.file)));
-      await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file', undefined, { timeout: 120000 })
-        .catch(() => { throw new Error(`no load answer in 120 s (a hang in the clock worker's load)`); });
+      await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && (window.tw.client.lastLoad.error || window.tw.world.value.save.lines.length > 0), undefined, { timeout: 120000 })
+        .catch(() => { throw new Error(`no file load result with lines in 120 s`); });
       const load = await page.evaluate(() => ({ ...window.tw.client.lastLoad, lines: window.tw.world.value.save.lines.length }));
       assert.ok(!load.error, `load error: ${load.error} ${load.why ?? ''}`);
       assert.equal(load.lines, s.lines, 'lines loaded');
       const loadS = (Date.now() - t0) / 1000;
-      await demandFinal(page, { after: before, timeout: 240000 });
+      await demandFinal(page, { after: before, lines: 0, held: true, timeout: 240000 });
       const finalS = (Date.now() - t0) / 1000;
       const riders = await page.evaluate(() => [...window.twDemand.view().lines.values()].reduce((a, l) => a + (l.ridersPerDay ?? 0), 0));
       assert.ok(riders > 0, 'riders a day on the lines');

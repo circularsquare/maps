@@ -36,7 +36,7 @@ const named = (h) => ({
   cities: [...realReg.cities.map((c) => c.id), MADE_UP], start: 'nyc', opened: ['nyc', 'wnd', MADE_UP, 'nlc', TO],
   regions: { [TO]: { ledger: [day(1, 2)], hours: [] }, wnd: { ledger: [day(1, 3), day(2, 4)], hours: [] }, nlc: { ledger: [day(1, 5)], hours: [] }, [MADE_UP]: { ledger: [day(1, 7)], hours: [] } },
   stars: { wnd: 250000, nlc: 200000, [TO]: 240000, [MADE_UP]: 1000 },
-  notes: { 900: [3, 'lit'], 901: [5, MADE_UP] },
+  notes: { 0: [3, 'lit'], 901: [5, MADE_UP] },
 });
 
 const require = createRequire(APP + '/package.json');
@@ -70,7 +70,7 @@ try {
     await page.waitForTimeout(1500);
     return (await exported()).header;
   };
-  const check = (what, h) => {
+  const check = (what, h, expectedNote) => {
     const ids = JSON.stringify([h.cities, h.opened, h.start, Object.keys(h.regions ?? {}), Object.keys(h.stars ?? {})]);
     for (const z of [...GONE, MADE_UP]) assert.ok(!ids.includes(`"${z}"`), `${what}: still names ${z}`);
     assert.equal(h.opened[0], 'nyc', `${what}: opened ${h.opened}`);
@@ -80,14 +80,14 @@ try {
     assert.equal((h.regions?.[TO]?.ledger ?? []).find((d) => d.day === 2)?.fares, 4, `${what}: hfd's day 2 fares`);
     assert.ok(d1('') >= 7, `${what}: the made-up zone's fares outside every zone`);
     assert.equal(h.stars?.[TO], 200000, `${what}: hfd's star`);
-    assert.deepEqual(h.notes?.[900], [3, TO], `${what}: a line note's city`);
+    assert.deepEqual(h.notes?.[0], expectedNote, `${what}: a line note's city`);
     console.log(`PASS  ${what}  (opened ${h.opened.join(' ')}; hfd day 1 fares ${d1(TO)}, star ${h.stars[TO]}; ${h.cities.length} cities)`);
   };
 
   const empty = await exported();
-  check('new game save naming removed zones', await load(encode(named(empty.header), empty.track), 0));
+  check('new game save naming removed zones', await load(encode(named(empty.header), empty.track), 0), undefined);
   const real = decode(await readFile(REAL_SAVE));
-  check('real save naming removed zones', await load(encode(named(real.header), real.track), 109));
+  check('real save naming removed zones', await load(encode(named(real.header), real.track), 109), [3, TO]);
   const plain = await load(await readFile(REAL_SAVE), 109);
   assert.ok(plain.cities.every((z) => z !== 'wnd'), 'the real save, unchanged, loads');
   console.log(`PASS  real save as it is  (${plain.cities.length} cities)`);

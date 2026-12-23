@@ -276,7 +276,7 @@ async function openPage() {
   page.on('pageerror', e => errors.push(e.message));
   // Chrome's "Failed to load resource" text has no URL
   page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(NET_ERROR.test(m.text()) ? `${m.text()} (${m.location().url})` : m.text()); });
-  const url = `${BASE}/?debug=1&new=1${multi ? '&mode=sandbox' : ''}&opened=all&paused=1&demandWorkers=${WORKERS}&v=${Date.now()}`;
+  const url = `${BASE}?debug=1&new=1${multi ? '&mode=sandbox' : ''}&opened=all&paused=1&demandWorkers=${WORKERS}&v=${Date.now()}`;
   const load = async () => {
     await page.goto(url, { ...GAME_NAVIGATION, timeout: 0 });
     await page.waitForFunction(() => window.tw?.world.value && window.twDemand?.client && window.twDemand.view()?.round >= 0, undefined, { timeout: 0 });

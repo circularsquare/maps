@@ -14,6 +14,8 @@
 //   --switch-drops: a tool switch goes at once and drops the clicks waiting (the first waiting clicks' way): the last
 //     case must fail.
 //   --no-patch: the edits' patches are dropped in the page, so clicks wait for the held networks: every sequence must fail.
+import { join } from 'node:path';
+import { SHOTS } from './lib.mjs';
 import { openGame } from './lib/play.mjs';
 
 const URL_ = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'http://localhost:6173/';
@@ -55,7 +57,7 @@ try {
     };
     T.hold = () => { T.held = []; };
     T.release = () => { const q = T.held ?? []; T.held = null; for (const m of q) recv(m); return q.length; };
-    T.waiting = () => ({ clicks: tw.tools.waitingClicks.length, out: pm.pendingNow().out.length, unanswered: c.pending.size, held: T.held?.length ?? 0 });
+    T.waiting = () => ({ clicks: tw.tools.waitingClicks.length, out: pm.pendingNow().out.length, unanswered: c.pending.size, clicksOut: tw.tools.clicksOut, placing: tw.tools.placing, net: tw.renderer.netVersion, world: tw.world.value?.version, same: cm.clickWorld() === tw.world.value, held: T.held?.length ?? 0 });
     /** every click carried out and every edit answered (with states held, only a patched edit is answered) */
     T.acted = () => c.pending.size === 0 && !tw.tools.waitingClicks.length && !tw.tools.clicksOut && !tw.tools.placing;
     T.mark = () => T.sends.length;
@@ -182,7 +184,7 @@ try {
   report(a4 && c6.stations === c5.stations + 2 && onP.every((n) => n === 1) && atGH.every((n) => n === 0), 'stations then a switch to delete: both stations went in, then the delete, before the network', { acted: a4, waiting: w4, before: c5, after: c6, stationsOnTrack: onP, leftAtDeleted: atGH });
   const wsAll = await page.evaluate(() => window.t4214.worldSets);
   report(wsAll === 0, 'no `world` set while the states were held, in all four', { worldSets: wsAll });
-  await g.shot('t4214_after.png');
+  await g.shot(join(SHOTS, 't4214_after.png'));
 } finally {
   await g.close();
 }

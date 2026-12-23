@@ -11,10 +11,10 @@
 //   node trainworld/checks/t2123-tutorial.mjs [url]     (about 4 minutes)
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { GAME_NAVIGATION, ARTIFACTS, GL, NOISE, launchChrome, collectErrors } from './lib.mjs';
+import { GAME_NAVIGATION, SHOTS, GL, NOISE, launchChrome, collectErrors } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6161/';
-const OUT = join(ARTIFACTS, 't2123');
+const OUT = join(SHOTS, 't2123');
 await mkdir(OUT, { recursive: true });
 let fail = 0;
 const check = (ok, what) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}`); if (!ok) fail++; };
@@ -164,10 +164,15 @@ const startGame = async (page) => {
       await c.edit({ op: 'route', from: { kind: 'free', x: pts[0][0], y: pts[0][1], level: -1 }, to: { kind: 'free', x: pts[1][0], y: pts[1][1], level: -1 }, pis: [], tracks: 2 });
       for (let k = 2; k < pts.length; k++) { await pause(400); await c.edit({ op: 'route', from: { kind: 'node', node: near(pts[k - 1]) }, to: { kind: 'free', x: pts[k][0], y: pts[k][1], level: -1 }, pis: [], tracks: 2 }); }
       await pause(700);
-      for (const p of pts.slice(0, 3)) { await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name: '' }); await pause(300); }
+      const stops = [];
+      for (const p of pts.slice(0, 3)) {
+        const r = await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name: '' });
+        stops.push(r.stations[0]);
+        await pause(300);
+      }
       await c.edit({ op: 'constructAll' });
       await pause(800);
-      return pts.slice(0, 3).map(near);
+      return stops;
     });
     check(await waitStep(page, 'line', 20000), `track, stations and construct tick (now ${await stepNow(page)})`);
     await page.waitForTimeout(1500);
@@ -179,6 +184,8 @@ const startGame = async (page) => {
 
     // the line and its stops end the first card
     const made = await page.evaluate(async (stops) => window.tw.client.edit({ op: 'addLine', stops, name: 'Tutorial', colour: '#0a7d3b' }), c);
+    // Adding the line can leave its turnbacks as blueprints. Planned lines have no crowding dot.
+    await page.evaluate(() => window.tw.client.edit({ op: 'constructAll' }));
     const L = String(made.line);
     await page.waitForTimeout(1000);
     await page.evaluate((id) => window.tw.select({ kind: 'line', line: id }), L);
@@ -233,7 +240,7 @@ const startGame = async (page) => {
     check(await waitStep(page, 'star', 5000), `Traffic ticks (now ${await stepNow(page)})`);
     const star = await page.$eval('.guide-steps li[data-step="star"]', (l) => l.textContent);
     console.log('star step', star);
-    check(/^Reach 1% train share in New York/.test(star), `the share step asks for 1% (${star})`);
+    check(/^Reach 1% transit share in New York/.test(star), `the share step asks for 1% (${star})`);
     await shotCard(page, '13-card-two-star');
 
     // closing, then Start again in Settings

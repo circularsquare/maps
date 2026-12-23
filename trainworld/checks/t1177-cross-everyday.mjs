@@ -15,11 +15,11 @@
 // Run from the maps root: node trainworld/checks/t1177-cross-everyday.mjs
 import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { ARTIFACTS, bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows, registry } from './lib.mjs';
+import { join, relative } from 'node:path';
+import { ARTIFACTS, SHOTS, bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows, registry } from './lib.mjs';
 import { KINDS, TRIPS, WALK, NAMES, pairData, lineNet } from './t1177-data.mjs';
 import { CROSS_KINDS, PURPOSE_DAYS } from '../app/src/game/purposeTable.ts';
-const wrapper = await bundleDemandWorker('t1177');
+const wrapper = await bundleDemandWorker(relative(ARTIFACTS, join(SHOTS, 't1177')));
 const ids = (process.env.IDS ?? 'bos,pvd').split(',');
 const real = !!process.env.IDS;
 const [homeId, awayId] = ids;
@@ -68,7 +68,13 @@ for (let q = 0; q < 5; q++) {
   // nothing counted twice: the market's trips grow by the pairs' legs, the cities' do not
   close(r.intercitySummary[1] - c.intercitySummary[1], pairSum(ps, 0), 1e-6, `period ${q} market trips grow by the pairs' legs`);
   close(r.summary[1] - c.summary[1], pairSum(ps, 0), 1e-4, `period ${q} the total grows by the same`);
-  for (const id of Object.keys(c.citySummary)) assert.deepEqual(r.citySummary[id].filter((_, i) => i !== 4), c.citySummary[id].filter((_, i) => i !== 4), `period ${q} ${id}: city figures do not move`);
+  for (const [id, expected] of Object.entries(c.citySummary)) {
+    const actual = r.citySummary[id], what = `period ${q} ${id}: city figures do not move`;
+    // Peak load is an f32 ratio. Allow four rounding units relative to its size, even below 1.
+    assert(Math.abs(actual[7] - expected[7]) <= 4 * 2 ** -23 * Math.abs(expected[7]), `${what}: peak load ${actual[7]} vs ${expected[7]}`);
+    const exact = v => v.filter((_, i) => i !== 4 && i !== 7);
+    assert.deepEqual(exact(actual), exact(expected), what);
+  }
 }
 if (!real) {
   KINDS.forEach((k) => {
@@ -155,7 +161,7 @@ for (const [near, far, end] of [[homePlace, awayPlace, 0], [awayPlace, homePlace
 }
 
 for (const k of [kc, kp]) await k.w.terminate();
-mkdirSync(join(ARTIFACTS, 't1177'), { recursive: true });
-writeFileSync(join(ARTIFACTS, 't1177', 't1177-cross-everyday.json'), JSON.stringify(out, null, 1));
+mkdirSync(join(SHOTS, 't1177'), { recursive: true });
+writeFileSync(join(SHOTS, 't1177', 't1177-cross-everyday.json'), JSON.stringify(out, null, 1));
 console.log(JSON.stringify(out));
 console.log('PASS t1177-cross-everyday');

@@ -12,66 +12,59 @@ import { GAME_NAVIGATION, launchChrome } from './lib.mjs';
 const url = (process.argv[2] ?? 'http://localhost:6171/').replace(/\/?$/, '/');
 const { ctx, close } = await launchChrome({ prefix: 'tw-workerretry-', size: [1200, 800] });
 let failed = false;
-const SCRIPT = /demand\.worker\.(ts|js)/;
-
-/** demand's status once it is ready or failed, or 'failure screen' */
-const outcome = (page) => page.waitForFunction(() => {
-  const s = String(window.twDemand?.client?.status ?? '');
-  return s === 'ready' || s.startsWith('failed') || document.querySelector('.loading-screen') ? s || 'failure screen' : null;
-}, undefined, { timeout: 180000, polling: 500 }).then((h) => h.jsonValue());
-
-try {
-  // 1
-  const page = await ctx.newPage();
+async function exercise(worker, always) {
+  const page = await ctx.newPage(), warned = [];
   let cut = 0, asked = 0;
-  await page.route(SCRIPT, (route) => {
+  // Leave Vite's URL module and workerWarm's fetch intact so the worker itself sees the failure.
+  await page.route(u => u.pathname.endsWith('/' + worker + '.worker.ts') && u.searchParams.has('worker_file'), route => {
+    if (route.request().resourceType() === 'fetch') return route.continue();
     asked++;
-    if (cut) return route.continue();
+    if (cut && !always) return route.continue();
     cut++;
     return route.abort('connectionreset');
   });
-  const warned = [];
-  page.on('console', (m) => { if (m.text().includes('did not download; trying again')) warned.push(m.text()); });
-  await page.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
-  const status = await outcome(page);
-  assert.equal(cut, 1, 'one script download cut');
-  assert.equal(status, 'ready', `demand after its worker's script was cut: ${status}`);
-  assert.ok(warned.length === 1, `one retry in the console: ${JSON.stringify(warned)}`);
-  console.log(`PASS  a cut worker download is tried again  (${asked} script requests, "${warned[0]}")`);
-  await page.close();
+  page.on('console', m => {
+    if (m.text().startsWith(worker) && m.text().includes('did not download; trying again')) warned.push(m.text());
+  });
+  try {
+    await page.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
+    await page.waitForFunction(() => {
+      const s = String(window.twDemand?.client?.status ?? '');
+      return (s === 'ready' && !!window.tw?.world?.value) || s.startsWith('failed') || document.querySelector('.loading-screen .load-why')?.textContent;
+    }, undefined, { timeout: 180000, polling: 500 });
+    assert.ok(cut, `no ${worker} worker download intercepted`);
+    if (always) {
+      const why = await page.locator('.loading-screen .load-why').textContent({ timeout: 120000 });
+      assert.match(why, worker === 'clock' ? /could not start/ : /could not be downloaded/, `the reason: ${why}`);
+      console.log(`PASS  ${worker} never downloads, load stops: ${why}`);
+    } else {
+      assert.equal(cut, 1);
+      const loaded = await page.evaluate(() => ({
+        status: window.twDemand?.client.status,
+        world: !!window.tw?.world?.value,
+        why: document.querySelector('.loading-screen .load-why')?.textContent ?? '',
+      }));
+      assert.deepEqual(loaded, { status: 'ready', world: true, why: '' });
+      assert.equal(warned.length, 1, JSON.stringify(warned));
+      console.log(`PASS  ${worker} retried once, game and demand started (${asked} requests)`);
+    }
+  } catch (e) {
+    const state = await page.evaluate(() => {
+      const c = window.twDemand?.client;
+      return { status: c?.status, isReady: [...(c?.memCtrl.isReady ?? [])], respawn: [...(c?.respawn.keys() ?? [])] };
+    }).catch(() => ({}));
+    console.log({ worker, always, cut, asked, warned, ...state });
+    throw e;
+  } finally {
+    await page.close();
+  }
+}
 
-  // 2
-  const p2 = await ctx.newPage();
-  await p2.route(SCRIPT, (route) => route.abort('connectionreset'));
-  await p2.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`);
-  const why = await p2.waitForFunction(() => document.querySelector('.loading-screen .load-why')?.textContent, undefined, { timeout: 120000, polling: 250 }).then((h) => h.jsonValue());
-  assert.match(why, /could not be downloaded/, `the reason: ${why}`);
-  console.log(`PASS  a worker that never downloads stops the load with its reason  ("${why}")`);
-  await p2.close();
-
-  // 3 (T-2710): the clock worker's script cut off once, then on every try
-  const CLOCK = /clock\.worker\.(ts|js)/;
-  const p3 = await ctx.newPage();
-  let cut3 = 0;
-  await p3.route(CLOCK, (route) => { if (cut3) return route.continue(); cut3++; return route.abort('connectionreset'); });
-  const warned3 = [];
-  p3.on('console', (m) => { if (m.text().startsWith('clock worker: its script did not download')) warned3.push(m.text()); });
-  await p3.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
-  const s3 = await outcome(p3);
-  const world = await p3.waitForFunction(() => !!window.tw?.world?.value || !!document.querySelector('.loading-screen'), undefined, { timeout: 120000, polling: 250 })
-    .then(() => p3.evaluate(() => !!window.tw?.world?.value));
-  assert.equal(cut3, 1, 'one clock script download cut');
-  assert.ok(s3 === 'ready' && world && warned3.length === 1, `after the clock worker's script was cut: demand ${s3}, game ${world}, ${JSON.stringify(warned3)}`);
-  console.log(`PASS  a cut clock worker download is tried again  (the game and demand start)`);
-  await p3.close();
-
-  const p4 = await ctx.newPage();
-  await p4.route(CLOCK, (route) => route.abort('connectionreset'));
-  await p4.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`);
-  const why4 = await p4.waitForFunction(() => document.querySelector('.loading-screen .load-why')?.textContent, undefined, { timeout: 120000, polling: 250 }).then((h) => h.jsonValue());
-  assert.match(why4, /could not start/, `the reason: ${why4}`);
-  console.log(`PASS  a clock worker that never downloads stops the load with its reason  ("${why4}")`);
-  await p4.close();
+try {
+  for (const worker of ['demand', 'clock']) {
+    await exercise(worker, false);
+    await exercise(worker, true);
+  }
 } catch (e) {
   failed = true;
   console.log('FAIL  ' + e.message.split('\n')[0]);

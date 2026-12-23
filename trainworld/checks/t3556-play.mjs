@@ -2,7 +2,7 @@
 // at a projected point is the point asked for; the Build tab's tool and the track bar's options picked by name;
 // double track drawn through three points, then single track; stations placed with the station tool; Construct
 // blueprints; a line made with New line, named, three stops; its trains typed into the panel's three rows and read
-// back from the schedule table; the money figure; a press under a map button or off the map refused; a crop of the panel and of a
+// back from the schedule table; the money figure; a pan to press a covered or offscreen point; a crop of the panel and of a
 // lon/lat box. Then the real save (T-007-real-nyc.save) opened through Saved games, Open a file: 109 lines and
 // 1,756 stations, a station pressed on the map opens its panel, demand reaches a final. Between them, by touch (a
 // touch screen, taps): two segments of track and a station.
@@ -10,7 +10,7 @@
 //   node trainworld/checks/t3556-play.mjs [dev url]      (about 5 minutes; NEW=0, TOUCH=0, SAVE=0 skip a part)
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { MAPS, REAL_SAVE } from './lib.mjs';
+import { MAPS, SHOTS, REAL_SAVE, dismissLoadDialogs } from './lib.mjs';
 import { openGame } from './lib/play.mjs';
 import { STATE } from './lib/reads.mjs';
 
@@ -70,17 +70,19 @@ try {
   check(sched.schedule.every((r) => /min/.test(r.headway)), 'each row shows a headway', sched.schedule.map((r) => r.headway).join(', '));
   const money = await g.see.money();
   check(/^\$[\d.]+[MB]$/.test(money?.cash ?? ''), 'the money figure', money?.cash);
-  // a press where the map's layer buttons cover it is refused, naming what is there; one off the map too
   const box = await g.page.locator('button:text-is("Destinations")').first().boundingBox();
   const [under] = await g.toLngLat([[box.x + box.width / 2, box.y + box.height / 2]]);
-  const refused = await g.act.press(under).then(() => '', (e) => e.message);
-  check(/can't press .* is there/.test(refused) && !/outside/.test(refused), 'a press under a map button is refused', refused.slice(0, 140));
-  const off = await g.act.press(P(-40, 0)).then(() => '', (e) => e.message);
-  check(/outside the view/.test(off), 'a press off the map is refused', off.slice(0, 100));
-  const f1 = await g.shot('t3556_panel.png', { element: '#inspector' });
+  for (const [point, where] of [[under, 'under a button'], [P(-40, 0), 'outside the view']]) {
+    const [before] = await g.toScreen([point]);
+    const hit = await g.act.press(point);
+    const [back] = await g.toLngLat([[hit.x, hit.y]]);
+    check(!before.onMap && hit.onMap && Math.hypot(back[0] - point[0], back[1] - point[1]) < 1e-7,
+      `press pans to reach a point ${where}`, before.cover);
+  }
+  const f1 = await g.shot(join(SHOTS, 't3556_panel.png'), { element: '#inspector' });
   await g.act.camera(C, 13);
   const clip = await g.page.evaluate(STATE.clipOf, { box: [P(-2, -1.5), P(2, 1)], pad: 10 });
-  const f2 = await g.shot('t3556_box.png', { box: [P(-2, -1.5), P(2, 1)], pad: 10 });
+  const f2 = await g.shot(join(SHOTS, 't3556_box.png'), { box: [P(-2, -1.5), P(2, 1)], pad: 10 });
   // the box is 4 km by 2.5 km: about 550 by 345 px at zoom 13 here, with the pad
   check(existsSync(f1) && existsSync(f2) && clip.width > 500 && clip.width < 600 && clip.height > 300 && clip.height < 400, 'crops of the panel and of a lon/lat box', `${f1}, ${f2}; box ${Math.round(clip.width)} x ${Math.round(clip.height)} px`);
   const errs = g.pageErrors();
@@ -115,6 +117,8 @@ if (process.env.SAVE !== '0') {
   try {
     const n = await g.state.counts();
     check(n.lines === 109 && n.stations === 1756, 'the real save through Saved games, Open a file', `${n.lines} lines, ${n.stations} stations, ${n.trackKm} km`);
+    await g.page.locator('.loading-card').waitFor({ state: 'hidden', timeout: 300000 });
+    await dismissLoadDialogs(g.page);
     const [times] = await g.state.stations({ near: [-73.9866, 40.7553], limit: 1 });
     await g.act.camera([times.lng, times.lat], 15.5);
     const p = await g.act.selectAt([times.lng, times.lat]);
@@ -122,7 +126,7 @@ if (process.env.SAVE !== '0') {
     check(sel?.kind === 'station' && !!p?.title, 'a station pressed on the map opens its panel', `${times.name}: ${p?.title} / ${p?.subtitle}`);
     await g.waitDemand({ timeout: 300000 });
     check((await g.state.demand()).final, 'demand reaches a final on the real save');
-    await g.shot('t3556_station.png', { element: '#inspector' });
+    await g.shot(join(SHOTS, 't3556_station.png'), { element: '#inspector' });
     const errs = g.pageErrors();
     check(errs.length === 0, 'no console errors (real save)', errs.slice(0, 3).join(' | '));
   } catch (e) {
