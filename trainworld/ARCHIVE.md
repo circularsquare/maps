@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7503 [P1] {L:track-rework} {goal:S1} Converting adds a crossover partway where a line needs one (2026-12-23): Old 0.4 lines with no way back get the crossovers they need at junctions and bare track ends, so they run again; ten take a longer way around for now (T-7526).
+- T-7501 [P1] {L:track-rework} {goal:S1} Loading looks again for lines that found no route (2026-12-23): closed without code: All ten lines run after converting, landed with T-7503 in 46d6a390a. The crossovers some of them needed are allowed (orchestrator, 12-22). notes/T-7503-plan.md.
 - T-7461 [P1] {L:track-drawing} {goal:L3} Redraw 4b1, Traffic's places hold each line's width (2026-12-23): closed without code: Not needed: with real riders, storing each line's width in Traffic's table changes almost nothing (83.3 against 83.3 km covered at zoom 14 in New York, 338.5 for players now). T-7433 draws from the places master already makes. notes/T-7461-plan.md.
 - T-7513 [P2] {L:track-drawing} Lines keep their side of the bundle at every zoom (2026-12-23): With ?places=1, lines in a bundle no longer swap sides or jump when zoomed out. No settled overlaps at zooms 13 to 14.4 on Warsaw and New York. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-6065 [P3] {L:checks} The everyday trips cross check passes again (2026-12-23): closed without code: Merged into T-7531 (t1177 is one of its ten checks) notes/nightly-2026-12-23.md.

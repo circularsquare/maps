@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1020",
+      "text": "Some lines from v0.4 saves that stopped after loading run again: loading adds the crossovers they need at junctions and track ends",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7503",
+      "by": "t7503",
+      "at": "2026-12-23T09:31:26Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1019",
       "text": "0.4 saves: a line whose two directions take different tracks and stop at different stations no longer stops running",
       "edited": null,

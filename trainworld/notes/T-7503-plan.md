@@ -1,5 +1,7 @@
 # Plan: T-7503 and T-7460, crossovers for a line with no round trip
 
+**Mid-build call (orchestrator, 12-23):** only a load's last try may lay crossovers at bare track ends. The first repair, and lines being drawn, search as before: T-7460 stays open for drawn lines, because a line split over S1, N, S2 would get a crossover 1.2 km past its last station.
+
 **Settled (orchestrator, 12-22), over anything below:** the check's three fixes stand. T-7491's survey tool lands first, so it runs from the worker's own tree. R63 is about dropped crossovers, not junctions: only the test is listed there. The worker reports rows 3 and 7; the orchestrator updates notes/old-saves-0.5.md. The long-way-around offer may suggest a crossover at a bare end: kept, it is only an offer. Anita is told. T-7460's change (`search` in the cycle file) is made once T-7511 has landed, so that file isn't in the block below.
 
 ## Context
