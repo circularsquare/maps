@@ -654,7 +654,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line's trains pass every waypoint it accepts, and it accepts every one they can pass
   - Other: Plan: notes/T-7447-plan.md
 - T-7460 [P2] {L:track-rework} {goal:S1} Drawn lines can turn at a bare track end
-  - Context: Done for loading (T-7503): the last repair of an old save may lay a crossover at a bare track end. Left: lines the player draws. Cases: t7199, t5199 and the S1, N, S2 split in t7496's scene (notes/T-7503.md).
+  - Context: Done for loading (T-7503). Left: lines the player draws. Anita 12-23: the normal rule holds here too: lay a crossover if the line can't run without it or it saves much time, else don't. Cases: t7199, t5199 and the S1, N, S2 split in t7496's scene (notes/T-7503.md).
   - Goal: A drawn line whose route turns at a bare track end gets its crossover and runs, and those three cases keep their results
   - Other: notes/T-7455.md, first cause: net/cycle.rs and net/propose.rs
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
@@ -684,8 +684,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7546 [P2] {L:track-rework} Track can join track that is planned to move
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
   - Goal: Drawing onto track with a planned move works, and joins it where it will be
-- T-7547 [P2] {L:track-rework} {goal:T3} One odd join on the Asia save
-  - Context: On asianita day 633 (saved 12-17, 0.5.0.3) two tracks are joined where the rules say they shouldn't be, and loading keeps it. Nobody has looked at the spot. Goal T3 waits for it.
+- T-7547 [P2] {L:track-rework} One odd join on the Asia save
+  - Context: On asianita day 633 (saved 12-17, 0.5.0.3) two tracks are joined where the rules say they shouldn't be, and loading keeps it. Nobody has looked at the spot.
   - Goal: Known whether a train uses the join and what a player sees there; fixed if it's wrong
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.

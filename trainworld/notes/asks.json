@@ -8,14 +8,6 @@
     "role": "world"
   },
   {
-    "id": "a-2026-12-23-3",
-    "title": "Mark goal T3 achieved: trains stay on track you can see?",
-    "text": "Goal T3: 'Trains run only on the track you can see, and turn back only where that track lets them.'\nCan I mark it achieved?\nFor it: the v0.4 way of turning without a crossover is gone from the game, old saves included. Fake diagonal joins between multi-track pieces, where a train crossed with no real track under it, went from 20 to 0 on the old saves we keep as tests.\nAgainst it: one odd join, on your Asia save (day 633, saved 12-17 on 0.5.0.3). Two tracks are joined there that the rules say shouldn't be. Loading doesn't clear it. Nobody has looked at that spot, so we don't know if a train uses it or what it looks like.\nI'd look at that join first and ask you again. Or say yes now and the join gets handled as its own bug.",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-23-5",
     "title": "Reword goal D4, which islands count?",
     "text": "The islands goal (D4) has no end as written: there is always a smaller island.\nOld: 'Islands people live on are in the game, sparse ones too.'\nNew: 'Every island with over 10,000 people is in the game.'\nThe number is yours. From rough populations I haven't checked: 10,000 brings in Reunion, Mayotte, San Andres and the main Galapagos island, and leaves out Easter Island, Fernando de Noronha and Lord Howe. 2,000 would bring in Easter Island and Fernando de Noronha too. You asked for islands to get a little priority on 11-30, when Fernando de Noronha came up.\n10,000, 2,000 or another number?",
@@ -32,28 +24,12 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-23-13",
-    "title": "Should a line you draw get a crossover at a bare track end?",
-    "text": "When a line's only way to turn is at the end of track with no station there, loading an old save now adds the crossover it needs. Lines you draw don't get that: the game says trains can't turn, and you draw the crossover yourself. Should drawing add it too?\nFor it: more drawn lines would run straight away.\nAgainst it: while you split a line over two branches with shift-click, the middle click would lay two crossovers the finished split doesn't need, one of them at the track end about 1.2 km past the last station in our test. They go again at the next click.\nI'd leave drawing as it is, and close the task (T-7460).",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-23-15",
     "title": "New Zealand without the commuter cut",
     "text": "OK to ship New Zealand without the commuter cut? Every figure moves the right way or stays normal: trips per person 2.81 to 2.65, the share of trips over 10 km 0.158 to 0.164, commuters to another zone 0.30 to 0.34 per 100 people. That last one is still just under the usual minimum of 0.36, because the country is only 6 big zones. I'd ship it.",
     "since": "2026-12-23",
     "by": "world data orch 0",
     "role": "world"
-  },
-  {
-    "id": "a-2026-12-23-16",
-    "title": "Goals T4 and T9 as what is allowed: OK?",
-    "text": "Goals T4 and T9, written as what is allowed (your 12-23). OK to put these in?\nT4: You can draw track anywhere and join it to other rail or tram track, as long as:\n- it starts and ends in different places\n- it has room: a full level from track it crosses without joining, no platform in the way, at most 16 tracks side by side\n- it doesn't branch off a ramp\n- its curves and slopes are within its kind's limits\n- it stays between 30 levels up and 30 down, and 5 degrees from the poles\n- ground track is on land, and viaducts and cut and cover cross at most 30 km of open water\n- you can pay for it\nT9: You can place a station anywhere on rail or tram track, as long as:\n- its platform fits, with no other station, junction or track end in the way\n- there is room to push the tracks apart, if it needs that\n- one or two tracks meet there, all rail or all tram\n- one of the tracks still has no platform, and an island platform has two tracks\n- the track is level and straight enough, and the platform length is within its kind's limits\n- a ground station is on land\n- you can pay for it\nLeft out on purpose, since they should work: crossing the 180th meridian (T-4248) and track that is planned to move (T-7546).",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
   },
   {
     "id": "a-2026-12-23-17",

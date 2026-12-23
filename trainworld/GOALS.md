@@ -4,13 +4,16 @@
 
 1. A placed track stays exactly where it is unless you edit that track or its own station.
 2. Laying or deleting a track only affects that track.
-3. Trains run only on the track you can see, and turn back only where that track lets them.
+3. Train routes use only the track you can see, and turn back only where that track lets them.
 4. A track you draw is refused only in these cases:
    - it overlaps another track that is between 0 and 1 track level apart
    - it runs directly over an identical track
    - it intersects with a platform
    - it would put more than 16 tracks side by side
    - it would branch off a ramp
+   - it starts and ends at the same place
+   - it goes more than 30 levels up or down, or within 5 degrees of a pole
+   - it would connect kinds of track that don't connect: train, high-speed and tram track connect to each other, and any other kind only to its own
    - curve too tight, slope too steep, ground track over water, not enough money
    - a viaduct or cut and cover over more than 30 km of open water
 5. Drawing or extending track starts and ends on the track you actually clicked.
@@ -21,6 +24,8 @@
    - its platform runs into another station, a junction or the end of the track
    - its platforms need the tracks pushed apart, and another track or platform is in the way
    - it sits where more than two tracks meet, or where tram track meets rail
+   - there is already a station there
+   - the track is the wrong kind for it: train stations go on train and high-speed track, tram stops on tram track, bus stations on busways
    - an island platform on single track, or a platform where every track already has one
    - platform on a slope or across another track, track curves too tightly, platform shorter or longer than its kind allows, ground station over water, not enough money
 
