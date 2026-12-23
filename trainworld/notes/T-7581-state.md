@@ -1,0 +1,39 @@
+# T-7581 planning session: where it stands (12-23, first table shown)
+
+For whoever picks this up. Her calls are the table at the top of notes/T-7581.md, with her words. There is no plan file
+yet (notes/T-7581-plan.md comes once the design is agreed). This file is only the state.
+
+## Done
+- Read: the 11-27 design (notes/T-4334.md), the monorail plans and landings (T-4335, T-4483 to T-4485, T-7299), the
+  decisions, goals, her list, the wiki pages and the code for every mode's numbers.
+- Settled from the record: monorail crosses other track flat (her 12-20, built); monorail runs from ground up at any
+  level, not only to +3; the sim side of monorail is in, no tool; the mode gear exists and is switched off.
+- The first table, today's modes from the code and first guesses for metro, rubber-tyred metro and commuter rail:
+  notes/T-7581.md "The table, first version". Shown to her 12-23.
+- Her 12-23 direction after the session started (in the calls table): trains stay about as they are; metro and commuter
+  rail get trade-offs that make them slightly better in some cases, taken from the good end of real; rubber-tyred metro
+  is on the list; upkeep that grows with trains run and riders is to be discussed here.
+
+## Waiting on her
+- Her reaction to the table. Three questions were put to her: whether "train" stays as it is and counts as the commuter
+  train (with metro below and maybe intercity above) or becomes the intercity train; how big the metro's edge should be;
+  whether rubber-tyred metro is its own mode.
+- Also from her 12-23: normal, metro and commuter run on the same track and a line switches between them easily, so
+  train stats need not stay close to today's. An intercity guess row was added to the table after her question.
+
+## Next
+1. Her answers, then a second table with the three new rows firmed up and sourced (car prices, running and upkeep costs
+   not looked up yet).
+2. Train type or track kind for each new mode, read against the code (`FLEET_ROWS` in sim/src/track/wasm/money.rs, a
+   line's `fast` flag, `TRACK_SPECS`).
+3. Upkeep by use: today's rule, real figures, a worked example on one line.
+4. Mockups of picking a mode (artifacts/trainworld/scratch/t7581/).
+5. The plan, its check (docs/orchestrator/plan-check.md), landings.
+
+## Files
+- artifacts/trainworld/scratch/t7581/stops.py and stops.txt: what a stop costs and average speeds, from the rules.
+
+## Limits this session works under
+Edits and commits only trainworld/notes/T-7581*.md, by explicit path; no push. Scripts on one core in the scratch
+folder. No code, data, TASKS.md, handoff or .claude edits. Demand questions go to the session "world data orch 0", not
+to her. WebSearch: 4 of 200 used.
