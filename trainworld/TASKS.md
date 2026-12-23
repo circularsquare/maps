@@ -542,6 +542,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: New drawing, Warsaw at zoom 13: yellow goes over green and back within 330 m (about 33 px) near Reduta, at 20.943 to 20.948, 52.2147. Lines 5 and 6 do the same within 500 m near 20.940, 52.207. At zoom 15 a pair's side is decided separately for each stretch they share, so nothing keeps it across a gap.
   - Goal: Neither pair crosses over and back there at zooms 13 to 15
   - Other: After T-7509. notes/T-7509.md
+- T-7529 [P2] {L:track-drawing} {goal:L3} A line doesn't vanish while bundles open
+  - Context: New drawing, 7th Avenue in New York at zoom 16.3: the teal line is hidden under red and blue, in Traffic and in Line view. It shows at 15 and at 17.2. In Traffic, lines have moved to their own tracks by 16.7 but stay wide until 17.2, so they cover each other.
+  - Goal: Teal shows on 7th Avenue at every zoom from 15 to 18.5, unless it shares its track there
+  - Other: After T-7433. Pictures: artifacts/trainworld/scratch/t7433/box_times_16p3.png. Idea: width and place change over the same zooms
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
