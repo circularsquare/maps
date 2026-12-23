@@ -1,0 +1,28 @@
+1.
+VERDICT: simplest
+- Reuses `LineView::own` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L92-L95)) and `for_each_past_step` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1729-L1768)) across two production files ([turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs), [links.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/links.rs)), deletes the `stub_stop` filter from `needed_crossovers` ([turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L1057)) and its adjacent-piece fallback ([turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L995-L996)), and keeps no old model beside it.
+- rule: Constructing a station also builds any drawn crossover a running line needs to keep running once that station is built; exceptions: Terminal arrival-side scissors still build both legs even if the line could turn on one (keep: the player bought both legs), and when two drawn crossovers would each work, the one on the quickest route is built rather than the cheapest (keep: matches existing quickest-route selection under R33).
+
+2. edit time ok
+- `turned_past` ([links.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/links.rs#L223-L242)) remains gated by `net.lines_over(&touched)` and now `rests_on(l, Some(&built))`, so a Construct with no running line turning past its stations still does zero route searches.
+- `needed_crossovers` ([turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L1040-L1066)) keeps 1 search when a built way exists and 2 searches when 0–1 unbuilt crossovers are on the route; extra drop searches run only when 2+ unbuilt crossovers appear on a line's quickest route after losing its built turn. `waits_for` stays gated by `edit_from(l).running` and `rests_on_unbuilt(l)`.
+
+3. derived state: none
+- No new fields, caches, tables, or saved state are added; needed crossovers are computed on demand from the current network and sketch.
+
+4. visible: as asked
+- Matches T-7487's Goal in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L685-L688): constructing the station builds the needed drawn crossover past a track joint and leaves the other end's unneeded crossover as a blueprint, with no new UI, text, or refusals.
+
+5. limits: ok
+- Stop rules in [T-7487-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7487-plan.md#L113-L116) use no fixed speed or memory numbers; no penalty, refusal, rule, or test limit is removed or loosened; R33 in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L158) is unchanged.
+
+6. gaps: 1 fix in the done command (and 1 minor wording note)
+- **Fix**: Section 7 ([T-7487-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7487-plan.md#L105)) runs `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t7487`, which will match 0 tests because Section 6 ([T-7487-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7487-plan.md#L90)) puts `t7487_*` as plain helper functions called from `#[test] fn t7334_built_route_first_through_construct_and_delete` ([tram_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tram_tests.rs#L1410-L1427), since R33 is at `MAX_TESTS = 5` in [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L11)). Change that command to `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t7334_built_route_first_through_construct_and_delete`.
+- **Minor clarity**: In Section 5 step 1 ([T-7487-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7487-plan.md#L74)), make explicit that "the rest as the list" excludes crossovers already dropped earlier in the loop so two alternative crossovers are never both dropped.
+- **Verified ok**: All 5 `waits_for` readers (`crossover_users` [turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L319), `run_remove_line_turnbacks` [crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L1010), `plan_terminal_scissors_ops` [crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L1136), `run_move_nodes` [edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L727), `apply_removal` [links.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/links.rs#L952)), all pricing/ground paths (`construct_cost` [money.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/money.rs#L350), `line_costs` [money.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/money.rs#L360), `blueprint_quote` [money.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/money.rs#L484), `build_ground` [world_data.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/world_data.rs#L285)), changelog area `track` ([changelog.py](file:///C:/Users/anita/projects/maps/trainworld/tools/changelog.py#L58)), worker allowlist rules ([worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L277-L302)), budget row, and the 2-try scene stop rule all check out.
+
+## Goals
+- T-7487 has no `{goal:...}` tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L685).
+- goals: none further away (checked all sections of [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md); no new refusals, no new track rules, no load-path or edit-time regressions).
+
+CHECK: PASS WITH FIXES
