@@ -689,6 +689,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). Look again if T-7494 counts more.
   - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
   - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
+- T-7498 [P1] {L:track-rework} Stopped 0.4 lines get a stop order that runs
+  - Context: Some 0.4 lines list both one-way halves of a station as separate stops, so the train would have to double back. 0.4 skipped stops to run them; now they stop. Anita 12-22, on reordering them automatically and listing them on the conversion card: 'ok we can do that for reordering.' T-7494 is testing whether another order runs.
+  - Goal: Such a line runs after converting with all its stops, and the card lists it as reordered
+  - Other: Never exact lines. notes/T-7455.md, L60 and L101; order_table.rs quickest_runs. Card heading goes to her
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
