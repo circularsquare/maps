@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1037",
+      "text": "fixed line waypoints accepted past where trains reverse, and refused past a stop only the other direction makes",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7447",
+      "by": "t7447",
+      "at": "2026-12-23T15:07:11Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1033",
       "text": "v0.4 saves convert better",
       "edited": null,

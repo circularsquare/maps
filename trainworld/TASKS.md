@@ -112,7 +112,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-23: 'i've complained about this at least 10 times'. Found by reading: panning to a connected city that was off screen when the last calculation finished waits for the whole next one. T-4265 fixed it on 11-24, T-3493 undid it on 11-29 to save memory. Plan: the first drawing never waits for a solving worker, three landings. After 0.5.1.
   - Goal: The bubbles of the city on screen show within about 20 s, on one core and any save we hold, while trips are still calculating
   - Other: Earlier fixes: notes/T-4501.md, notes/T-4265.md, notes/T-4263.md, notes/T-2756.md
-- T-7555 [P1] {L:loading} The diagnostics panel can be moved and shrunk (taking, 2026-12-23, agent t7555)
+- T-7555 [P1] {L:loading} The diagnostics panel can be moved and shrunk
   - Context: Anita 12-23: she stopped the recording because its panel covered the map, so the minutes-long wait for a city's bubbles (T-7552) left no record. 'could we make this little panel thing movable'. Local and opt-in (diagnostics=1); players never see it.
   - Goal: Drag the panel anywhere, and it stays there after a reload; one click shrinks it to a small dot that keeps recording
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
@@ -486,10 +486,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Players get the new drawing in 0.5.1 (T-7362). The old code stays for that release, so it can be turned back on. Anita 12-23: no more work on the drawing itself. Delete the old drawing, its tests and the ?places switch once 0.5.1 has been out a few days without a drawing problem.
   - Goal: One line drawing in the code, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
-- T-7550 [P3] {L:track-drawing} {goal:L3} Very big saves draw their lines on every graphics card
-  - Context: Found by T-7362's review: the texture holding the lines' places has no check against the card's largest texture. New York fills 516 rows; a card that takes 2,048 or 4,096 rows runs out at about 3.5 or 7 times New York's rail lines. Traffic and Line views.
-  - Goal: A save past the card's limit still draws every line, on its own track at least
-  - Other: Before the 0.5.1 cut if it stays small. Biggest rail save we have: measure its rows
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -638,7 +634,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
   - Goal: A player who doubles a line knows trains need crossovers to reach the new track
   - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
-- T-7447 [P2] {L:track-rework} Waypoints near the end of a short dead end
+- T-7447 [P3] {L:track-rework} Waypoints near the end of a short dead end
   - Context: Two spots are still refused: near the end of a dead end 420 to 600 m past the stop, with one crossover beside the stop (cause not known; notes/T-7447.md, Known edges), and the exact 10 cm where a shunting train reverses, since a waypoint at a cut counts on the part before. Clicks don't snap to that spot.
   - Goal: A waypoint near the end of a dead end 420 to 600 m past the stop is taken, or the message says why not.
   - Other: Plan: notes/T-7447-plan.md
