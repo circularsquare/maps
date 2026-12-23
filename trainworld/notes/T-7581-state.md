@@ -21,6 +21,10 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
 - Also from her 12-23: normal, metro and commuter run on the same track and a line switches between them easily, so
   train stats need not stay close to today's. An intercity guess row was added to the table after her question.
 
+- Second round, 12-23: rubber-tyred metro is its own mode on its own track like monorail (decided); every train mode
+  keeps one car length (decided). She asked whether train's room should come down a little; shown real 160 km/h trains
+  (about 145 riders per 20 m in London against the game's 160) and asked: 160 kept, or about 145.
+
 ## Next
 1. Her answers, then a second table with the three new rows firmed up and sourced (car prices, running and upkeep costs
    not looked up yet).
@@ -36,4 +40,4 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
 ## Limits this session works under
 Edits and commits only trainworld/notes/T-7581*.md, by explicit path; no push. Scripts on one core in the scratch
 folder. No code, data, TASKS.md, handoff or .claude edits. Demand questions go to the session "world data orch 0", not
-to her. WebSearch: 4 of 200 used.
+to her. WebSearch: 8 of 200 used.
