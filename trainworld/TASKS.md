@@ -678,6 +678,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: C15 L122 passes the same 412 m of single track at 73 km and at 220 km, and the game counts that as holding it for the two hours between. So the track looks 18 times full and L122 and L124 load with about 5% of their trains. T-7526 mends that detour for 0.5.1; this mends the count, after it.
   - Goal: A line that passes a single track twice, far apart, holds it for the two passes only
   - Other: notes/T-7493.md, notes/T-7517.md. C15 L122 and L124 also take a detour (T-7526)
+- T-7558 [P3] {L:track-rework} {goal:S1} Four old lines still take a long detour one way
+  - Context: After T-7526, C19 L19 L42, S29 L29 and S35 L62 still run over 5% longer one way than in 0.4. The stops on S35 that could be read are on track that runs both ways, so T-7526's rule doesn't fit. S35 L59 to L64 and C22 L108 L111 L112 need the same look.
+  - Goal: They run within 5% of their 0.4 distance, or the cause is written down
+  - Other: After T-7526. notes/T-7526.md, notes/old-saves-0.5.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
