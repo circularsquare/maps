@@ -701,9 +701,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23, Asahikawa: 'sometimes stations dont show a bubble for me to click to add it as a stop. it takes like ~5s... they can show up fast if i just zoom in'.
   - Goal: Every station in view has its circle as soon as Edit stops opens or the map moves
   - Other: Probably waits for the same slow answers as T-7571
-- T-7574 [P1] {L:track-rework} Community games from 0.4 show the update card too (taking, 2026-12-23, agent t7574)
-  - Context: Anita 12-23 opened Asahikawa fresh from the community: 'it still didnt show a card'. The game skips the card there, and a kept copy is saved already converted, so it never comes.
-  - Goal: Opening a 0.4 community game shows what changed, once
 - T-7575 [P1] {L:track-rework} Adding a stop on Asahikawa takes about 3 seconds
   - Context: Anita 12-23, on a fresh copy of Asahikawa: 'adding a stop does take like 3s still sometimes'. An older converted copy took 13 to 19 s for a stop. Reopens T-7571.
   - Goal: A stop click on this save answers in about a second
