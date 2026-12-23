@@ -104,13 +104,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
   - Goal: One layout to read, once the published data has market-zones.bin
   - Other: After T-7520 and a data release
-- T-7530 [P2] {L:loading} {goal:S1} Five old lines still stop after the last repair
-  - Context: In five lines from 0.4 saves (S13, S16 and S17 line 3, S35 lines 59 and 61) the second repair after loading doesn't help, though all five run when their stops are set again by hand. The first three are one line in three saves of the same game. At least two of the three lines are mended, then broken again by a later loading step.
-  - Goal: The five lines run after loading, or the conversion panel says why they can't
-  - Other: After T-7503, before T-7508's landing 1. First one trace: notes/T-7530-diagnosis.md, last line. Simplest fix to try: one repair at the end of loading in place of two
 - T-7526 [P2] {L:loading} {goal:S1} Repaired old lines don't take a long detour one way
-  - Context: Ten lines from 0.4 saves that run again go much further one way. Traced 12-23: C15 L22 needs one more crossover (building with T-7530). Five more in C15 go around to stop at a platform their direct track passes 17-48 m away. C19 L19 and L42 probably miss a join. S23 L22 and S29 L29 aren't traced.
-  - Goal: Each runs about the 0.4 distance both ways, or the conversion panel says it takes a longer route
+  - Context: In 0.4 some stops were made one way only, and the way back passed them. Loading puts them on both ways, so C15 L12 L79 L81 L105 L122 and probably L124 and S35 L62 go around to reach them. C19 L19 L42 probably miss a join; S29 L29 isn't traced.
+  - Goal: A stop 0.4 made one way only stays one way after loading, and each line runs about its 0.4 distance.
   - Other: After T-7503, with T-7530. Lines: notes/T-7503.md, detour table
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
@@ -502,7 +498,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: New drawing. 7th Avenue at zoom 16.3: teal is hidden under red and blue, because the bundle's order is the reverse of the tracks', so they pass over each other as they slide apart. Same in 39 places in Warsaw and 30 in Helsinki. Next: step 2A's print and the HIDDEN count, then 2B.
   - Goal: Teal shows on 7th Avenue at every zoom from 15 to 18.5, and fewer lines pass through each other in Warsaw and Helsinki
   - Other: Plan: notes/T-7529-plan.md, checked. Landing 1 after T-7376 and T-7450; step 2A after T-7509 and T-7453
-- T-7545 [P2] {L:track-drawing} {goal:L3} Bundles open over half the zoom range (taking, 2026-12-23, agent t7545)
+- T-7545 [P2] {L:track-drawing} {goal:L3} Bundles open over half the zoom range
   - Context: Anita 12-23: lines slide between their tracks and their bundle over too long a zoom range, starting too far out. In New York it runs from about zoom 15.9 to 16.7; the end stays, the start moves closer in. bandFold in rendererParts.ts, new drawing only.
   - Goal: Zooming in, bundles stay closed until about zoom 16.3 and every line is on its track by 16.7
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
@@ -568,7 +564,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
   - Other: notes/T-6609-plan.md
-- T-6338 [P3] {L:track-rework} Ship real network starts already repaired
+- T-6338 [P2] {L:track-rework} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
   - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
