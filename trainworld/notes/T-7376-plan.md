@@ -117,7 +117,13 @@ These are guesses. Similar drawing tasks ran long (T-7478 took 162, T-7513 took 
 
 - `trainworld/app/src/map/linePlace.ts`
 
-Tests: `app/src/map/{strokeWidth,strokePost,linePlace}.test.ts`, `app/src/workers/linePlaces.test.ts`.
-Docs that say "with `?places=1`": `docs/architecture.md`, `docs/code-map.md`, `docs/ui-map.md`.
+- `trainworld/app/src/map/strokeWidth.test.ts`
+- `trainworld/app/src/map/strokePost.test.ts`
+- `trainworld/app/src/map/linePlace.test.ts`
+- `trainworld/app/src/workers/linePlaces.test.ts`
+- `trainworld/docs/architecture.md`
+- `trainworld/docs/code-map.md`
+
+ui-map.md also says "with ?places=1"; T-7509 and T-7453 hold it, so leave that sentence to the landing agent and give its new text in the report.
 
 VERDICT: PASS - fold T-7376 into T-7302: one small landing after T-7433 makes the new drawing the default on dev pages and 8800, the ordinary nightly tests it, and the old tests go with the old drawing.
