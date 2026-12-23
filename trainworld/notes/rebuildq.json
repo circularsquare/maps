@@ -2,41 +2,17 @@
   "world_cores": 4,
   "jobs": [
     {
-      "id": "t5548-fit-before3",
-      "task": "T-5548",
-      "what": "the next 8 no-cut countries measured on the fit board with the cut, before their solves",
-      "kind": "check",
-      "cmd": [
-        "{py}",
-        "trainworld/pipeline/fit_board.py",
-        "measure",
-        "AF",
-        "EC",
-        "GT",
-        "HN",
-        "TN",
-        "CU",
-        "DO",
-        "AZ",
-        "--label",
-        "with cut 12-22"
-      ],
-      "cores": 2,
-      "writes": [],
-      "est_min": 25
-    },
-    {
-      "id": "t5548-ec",
-      "task": "T-5548",
-      "what": "Ecuador at 5 km, half the farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "id": "t7495-stg",
+      "task": "T-7495",
+      "what": "St. Gallen rebuilt with Liechtenstein inside it, then Switzerland solved: the small test before the other four",
       "kind": "rebuild",
       "cmd": [
         "{py}",
         "-I",
         "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "EC",
+        "rebuild",
+        "T-7495",
+        "stg",
         "--jobs",
         "{cores}"
       ],
@@ -47,82 +23,13 @@
       ],
       "locks": "own",
       "backup": true,
-      "need_gb": 3,
-      "est_min": 35,
-      "after": [
-        "t5548-fit-before3"
-      ],
+      "need_gb": 5,
+      "est_min": 85,
       "asked": {
         "on": "2026-12-22",
-        "words": "yeah i dont really care about nigeria ... whtas next"
+        "words": "oh btw could we add data for liechtenstein and monaco?"
       },
-      "note": "No zone built again. Reach 5 km by analogy (measured neighbours all at the 5 km floor), estimates in scratch/reach-next/light.json. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
-    },
-    {
-      "id": "t5548-gt-hn",
-      "task": "T-5548",
-      "what": "Guatemala and Honduras at 5 km, half the farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "GT,HN",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 50,
-      "after": [
-        "t5548-fit-before3"
-      ],
-      "asked": {
-        "on": "2026-12-22",
-        "words": "yeah i dont really care about nigeria ... whtas next"
-      },
-      "note": "No zone built again. Reach 5 km by analogy (measured neighbours all at the 5 km floor), estimates in scratch/reach-next/light.json. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
-    },
-    {
-      "id": "t5548-af",
-      "task": "T-5548",
-      "what": "Afghanistan at 5 km, half the farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "AF",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 50,
-      "after": [
-        "t5548-fit-before3"
-      ],
-      "asked": {
-        "on": "2026-12-22",
-        "words": "yeah i dont really care about nigeria ... whtas next"
-      },
-      "note": "No zone built again. Reach 5 km by analogy (measured neighbours all at the 5 km floor), estimates in scratch/reach-next/light.json. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+      "note": "Plan notes/T-7495-plan.md sections 7 and 8. After: people 41,237 and jobs 43,441 inside Liechtenstein, stg's own people within 0.1% and jobs within 0.5%, in-commuters 20,000-30,000, CH fit unmoved under 2%; then queue nic, cad, lle, rvn."
     },
     {
       "id": "t5548-tn-az",

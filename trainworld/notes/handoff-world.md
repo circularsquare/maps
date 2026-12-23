@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 19:50
+Updated: 2026-12-22 20:35
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -22,11 +22,11 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    **Changelog** (hers, 12-22: "please dont put stuff in changelog without thinking about it"): c991 (long trips) is hidden, as it shipped in 0.5.0.4.
    Before the next release, reword c940 once to cover the countries solved by then. Before any item: is it missing from the published beta?
    **Players on Discord say demand is higher** (12-22): told her 0.5.0.4's long-trip refit (T-6732). She may send a save.
-   Done of the 8: Ecuador, Guatemala, Honduras (12-22 18:45). Afghanistan runs.
+   Done of the 8: Ecuador, Guatemala, Honduras (12-22 18:45). Afghanistan accepted 20:22 (freeze 20261222-202240). Tunisia/Azerbaijan next, after St. Gallen.
    **T-7495 (Anita 12-22)**: Monaco, Liechtenstein, Gibraltar, San Marino and Andorra into Nice, St. Gallen, Cadiz, Ravenna, Lleida, not own zones.
-   Plan: notes/T-7495-plan.md. Code written in tree t7495 (12-22 19:41), under review. The figures are checked. Next: land it between queue jobs
-   (it edits net_commuting.json), scratch/microstates/plan_rows.py --go (tried, sets the five rows), outlines only, scratch builds, `stg` alone, then nic, cad, lle, rvn;
-   then the search names (the line in handoff.md) and one changelog item once they ship.
+   Plan: notes/T-7495-plan.md. Code landed (ac7871650), the five plan rows set in world_plan.json (uncommitted as always; before-copy scratch/microstates/
+   world_plan.before.json). Queue job t7495-stg runs first (about 85 min). Check it by plan section 8 (never Natural Earth's outlines), then queue nic, cad, lle, rvn
+   as one job before the other countries; then the search names (the line in handoff.md) and one changelog item once they ship.
    Builders' reports are recorded only for a registered session and `handoff.py status` registers only the main one: a world successor runs
    `reports.py register <its session id>` at takeover (I did, 12-22 19:44), else close_check says "no builder report".
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.

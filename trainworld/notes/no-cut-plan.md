@@ -167,6 +167,7 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
 - Morocco: 2.20 -> 2.11, 0.144 -> 0.117, 2.17 -> 1.26. Accepted 12-22 under her 0.09 rule (T-7440's placing).
 - Ecuador: 2.58 -> 2.38, 0.131 -> 0.098, 2.35 -> 1.33. Accepted 12-22 18:45 on the 0.09 rule (freeze 20261222-184528).
 - Guatemala: 2.49 -> 2.37, 0.191 -> 0.155, 4.13 -> 2.73. Honduras: 2.43 -> 2.33, 0.161 -> 0.132, 3.03 -> 1.91. Both as expected.
+- Afghanistan: 2.03 -> 1.91, 0.116 -> 0.095, 1.09 -> 0.42. Accepted 12-22 20:22 on the 0.09 rule (freeze 20261222-202240); between is near the 0.36 floor, as predicted (0.45).
 - Nigeria: 2.97 -> 2.86, 0.132 -> 0.122, 0.73 -> 0.29. Accepted 12-22 by Anita ("only has 4 zones currently makes these numbers almost meaningless"): between is under the 0.36 floor because Lagos (two thirds of the people) has no
   neighbour zone; among Owerri, Aba and Aboh it is about 0.9. Lagos kept its old curve and no stay-home share.
 - **A zone with no neighbour in its group isn't touched by a solve** and keeps the old curve: Lagos 13.8M; Tenerife and Mallorca 1M each, and 22 small
