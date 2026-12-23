@@ -1,5 +1,11 @@
 # The next update: 0.5.1, the beta merged into the main game
 
+**12-23 09:15, Anita decides (this replaces the dates and scope below):** "i'd like to just ship 0.5.1 around tomorrow. it's been too long i think. and we can get more testers. i think there are no game breaking bugs anymore. ideally we get most of the other stopped lines fixed today but it's not a must." On the drawing: "i like new line drawing i think its fine as is basically. would like to have the bundles open over half the zoom range."
+- **Goes in:** the new line drawing for players (T-7362 flips the switch, the old code stays until after the release), with T-7545. 0.4 save fixes as they land: T-7493, T-7508, T-7526, what T-7506 finds. Everything else that is on master by the cut.
+- **An open row in old-saves-0.5.md no longer blocks** (her "it's not a must"); each stays listed.
+- **Today:** code lands until about 20:00, then the cut. **Tonight:** full suite, held saves on all 40, the 157-save survey, release review, paired speed run against 0.4.7.4 and 0.5.0.6, the 75-minute session. **Morning:** text OK, playtest list, her yes, publish by day. No publish overnight.
+- **Her yes is still needed** for the publish, the website push and the server deploy (T-7293, T-7296), each asked when it is ready.
+
 Her calls 12-21: the new line drawing goes in; not tomorrow but in a few days, so more complaints and data come in from the beta first, "since the merge is such a risky thing to do, with respect to annoying players."
 
 **12-22 17:15:** she asked whether 0.5.1 is basically the track drawing and "might want to aim for a slightly earlier merge but not totally sure". My answer: merge without the new drawing, which goes in the update after; still a few days of beta complaints first. Needed for the merge: T-7482 (beta saves join the main list, starts when T-5906 lands), the paired speed session against v0.4.7.4 (T-6260, T-6596, T-6804, T-6805, T-6807), T-7397's 75-minute test and a few days of reports, T-7363's old-save survey rerun. These go before drawing work when they compete. She gets the speed numbers when they exist; her call on the date is open. The redraw rows below no longer decide 0.5.1.
