@@ -96,9 +96,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
   - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
   - Other: notes/T-7518-plan.md
-- T-7520 [P2] {L:loading} {goal:P2} A game downloads only its own area's market tables
-  - Context: Planned: fetching zone detours by place saves about 8 MB of a game's download, and two smaller changes about 2 MB. First landing: the reader in the sim and app.
-  - Goal: A first game downloads about 10 MB less, figures unchanged
+- T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less
+  - Context: The app's reader landed, measured on New York: 8.0 MB less, same trips. World data writes the file next (A2 in notes/T-7520-plan.md), then a data release.
+  - Goal: A New York game downloads about 8 MB less, with the same trips
   - Other: notes/T-7520-plan.md
 - T-7521 [P3] {L:loading} Delete the old market drives layout
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
@@ -539,7 +539,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Line 15 is drawn unbroken there, and separate tracks 4 m apart stay unjoined
   - Other: Left from T-7453; notes/T-7514.md. Save: artifacts/trainworld/scratch/her-pics-1222-places/helsinki-day-305.save
 - T-7523 [P3] {L:track-drawing} Lines don't pass through each other as a bundle opens
-  - Context: With ?places=1 in Warsaw around zoom 15.8, 39 places where two lines of a bundle cross over each other while sliding onto their tracks, because their order in the bundle is the reverse of their tracks' order (lines 3 to 6, up to 7.7 px).
+  - Context: With ?places=1 in Warsaw around zoom 15.8, 39 places where two lines of a bundle cross over each other while sliding onto their tracks, because their order in the bundle is the reverse of their tracks' order (lines 3 to 6, up to 7.7 px). New York has 2 such places by Woodside at zooms 15 and 15.4 (1.4 px).
   - Goal: Lines slide apart without crossing, and none changes sides zoomed out
   - Other: After T-7513. notes/T-7514.md 'Left for T-7513'. T-7437's first try added side changes in New York
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory

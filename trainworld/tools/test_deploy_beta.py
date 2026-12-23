@@ -84,6 +84,7 @@ class DeployBeta(unittest.TestCase):
             with mock.patch.object(deploy.freeze, "WEBSITE", d), mock.patch.object(deploy.urllib.request, "urlopen", urlopen), \
                     mock.patch.object(deploy, "served_header", return_value={"bin_gz": {"parts": []}}), \
                     mock.patch.object(deploy, "range_through_members", return_value=(True, "")), \
+                    mock.patch.object(deploy, "detours_by_range", return_value=(True, "")), \
                     contextlib.redirect_stdout(io.StringIO()):
                 return deploy.verify("v9", True, "beta")
 
