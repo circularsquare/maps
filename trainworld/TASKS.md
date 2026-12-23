@@ -679,6 +679,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: After T-7526, C19 L19 L42, S29 L29, S35 L62, S13 L2, S18 L3, C22 L55, azqns4mi L15 and 7f9muenw L20 run much longer one way than the other or than in 0.4. S35's readable stops are on two-way track, so T-7526's rule doesn't fit. S35 L59 to L64 and C22 L108 L111 L112 need the same look.
   - Goal: They run within 5% of their 0.4 distance, or the cause is written down
   - Other: After T-7526. notes/T-7526.md, notes/T-7493.md, notes/old-saves-0.5.md
+- T-7562 [P1] {L:track-rework} Track distance colors go to 3000 km, steady marker (taking, 2026-12-23, agent t7562)
+  - Context: Anita 12-23: the marker flips between 1 and 2 px wide; make it white in dark mode; '300km isn't enough to top out'. Purple and indigo stay where they are, green sits at about 600 km, pale green at 1500, pale yellow green at 3000.
+  - Goal: The bar and the track run to 3000 km in those colors, and the marker keeps its width as it moves
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
