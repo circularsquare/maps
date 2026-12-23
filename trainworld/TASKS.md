@@ -530,6 +530,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23: 'generate the standard like added zones red/blue map ... including like everything in 0.5. should only show area that has been added, not jst redrawn'. The tool paints a redrawn zone red when its id is new.
   - Goal: A picture of all area 0.5.1 adds over live 0.4.7.4, for the release post
   - Other: tools/release/new_zones_map.py
+- T-7582 [P1] {L:releases} Agents may run the added zones map tool (taking, 2026-12-23, agent t7582)
+  - Context: The agent that made the map of what v0.5 added couldn't run new_zones_map.py. Anita 12-23: 'can we set it up so agents are allowed to run it'.
+  - Goal: An agent makes the added zones picture on its own, and the rest of tools/release stays refused
+  - Other: tools/worker_allowlist.py
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
