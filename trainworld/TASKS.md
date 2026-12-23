@@ -530,6 +530,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-22, Warsaw with ?places=1: zooming from far out to medium, red and yellow go from south of the other lines to north of them, as if they overshoot by about 100% when fully zoomed out.
   - Goal: In Warsaw and New York no line changes sides as you zoom
   - Other: artifacts/trainworld/scratch/her-pics-1222-places/ (1 far out, 2 medium)
+- T-7514 [P2] {L:track-drawing} A line stays equally wide inside a station box
+  - Context: Anita, 12-22, Warsaw Central with ?places=1: at some zooms a line drops from thick to very thin inside the station box. The ratio of outside to inside goes from 1 to 10 and back to 1 as you zoom in.
+  - Goal: The same width on both sides of a station box's edge, at every zoom
+  - Other: artifacts/trainworld/scratch/her-pics-1222-places/ (3 and 5 medium, 4 zoomed in); plan with T-7513
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
