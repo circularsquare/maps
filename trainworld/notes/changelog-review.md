@@ -238,3 +238,13 @@ Files in artifacts/trainworld/scratch/release-0.5.1/: cl-ops5 to cl-ops7.json, l
 - Reworded for readers from 0.4, who never saw the beta: c1020, c1012, c958, c1001 no longer compare with it.
 - Hidden until the timing run shows them (Anita, 12-23): c934, c1039. c940 waits for world data's wording (see its note).
 - For older lists, once Anita OKs them: c991's line in v0.5.0.4, and Sort stops being gone (ff5c5ffdc) in v0.5.0.2.
+
+## 2026-12-23, the whole of v0.5 for players from 0.4.7.4 (T-7576)
+
+Anita: cut lines that a later one replaced or that fix something the beta added, and merge. 487 shown before, 194 after. Reasons are in each hidden item's note;
+the fold and how to undo it are in notes/T-7576.md. Files: artifacts/trainworld/scratch/release-0.5.1/v05/ (decide.py has every decision, neon-out, neon2-out, blind-out, blind2-out).
+- Neon checked against the code and 0.4.7.4: brought back c871, c512, c877, c880, c534, c918, c592; hid c425, c975; fixed c118, c715, c087, c461.
+- Blind reader, twice: c680 out of the highlights for c239; t7564-2 hidden (0.4 orders stops itself); c993 takes c1042.
+- c1028 was a group with every sub-item hidden, which never reaches the game: Anita's words are now the plain item c1049.
+- c1048 is the commute highlight in Anita's final words; it replaces c940 and c853.
+- Edit speed lines against the beta (c569, c598, c629, c643, c647, c699, c861, c910) stay hidden until the timing against 0.4.7.4 shows them.

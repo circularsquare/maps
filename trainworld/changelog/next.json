@@ -178,16 +178,17 @@
       "id": "c951",
       "text": "The station panel shows the price beside Construct station",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7344",
       "by": "t7344",
       "at": "2026-12-21T18:45:34Z",
-      "rev": 2,
+      "rev": 4,
       "area": "track",
       "fix": false,
       "reworded": "the station panel shows the price beside Construct station",
-      "changed": "2026-12-23T14:13:29Z",
-      "reviewedRev": 2
+      "changed": "2026-12-23T20:14:31Z",
+      "reviewedRev": 4,
+      "note": "hidden 12-23 (T-7576): no player would notice"
     },
     {
       "id": "c949",
@@ -594,16 +595,17 @@
       "id": "c1009",
       "text": "The line crowding panel opens on the day and time you picked last, until you close the game.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6090",
       "by": "agent",
       "at": "2026-12-23T00:26:08Z",
-      "rev": 2,
+      "rev": 4,
       "area": "scheduling",
       "fix": false,
       "reworded": "the line crowding panel opens on the day and time you picked last",
-      "changed": "2026-12-23T14:13:29Z",
-      "reviewedRev": 2
+      "changed": "2026-12-23T20:14:31Z",
+      "reviewedRev": 4,
+      "note": "hidden 12-23 (T-7576): tunes the crowding panel, new in v0.5 (c205)"
     },
     {
       "id": "c938",
@@ -760,12 +762,12 @@
       "task": "T-7463",
       "by": "t7463",
       "at": "2026-12-22T18:33:00Z",
-      "rev": 4,
+      "rev": 5,
       "area": "fares",
       "fix": true,
       "reworded": "fixed profit and points leaving out each day's last trains, and profit leaving out port upkeep and using the wrong running costs on holidays",
-      "changed": "2026-12-23T20:12:42Z",
-      "reviewedRev": 4
+      "changed": "2026-12-23T20:14:31Z",
+      "reviewedRev": 5
     },
     {
       "id": "c1042",
