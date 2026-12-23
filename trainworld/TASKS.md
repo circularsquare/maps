@@ -380,6 +380,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-6597 [P3] {L:other-modes} Bring back the Choose modes gear
   - Context: Her 12-02: 'Hide Choose modes for v0.5 ... polish post-0.5'. 0.5 is out as a beta and the gear is still hidden (SHOW_MODES_GEAR is false). Only a Left line in notes/T-5257.md names it.
   - Goal: Choose modes is shown again and polished, as she asked for after 0.5
+- T-7544 [P3] {L:other-modes} {goal:T6} A bus route's end stops stay at their stations
+  - Context: Found planning T-6490. A bus route's first and last stop are worked out again on every edit, so a tram stop built nearer to the route's end can take the stop from the station it was drawn to. T-6490 stores the station for stops in between only.
+  - Goal: A bus route drawn to a station keeps ending there when another station is built closer
+  - Other: notes/T-6490-plan.md, Left out. After T-6490
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
