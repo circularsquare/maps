@@ -126,15 +126,16 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   The eyedropper [T-7205] ends the current drawing and paints track by shortest distance from the nearest
   track point. Click or tap track to pin or move the point. Hover after pinning to see the distance.
   Click or tap off track, press Esc, use the cross or press the eyedropper again to resume placement.
-  While colors show, the tool note has a color bar, labeled below at 0, 2, 20 and 300 km (0, 1, 10 and 186 mi)
-  [T-7480]; the scale is fixed (`map/reachColour.ts`, also the shader's), and farther track keeps the last color.
+  While colors show, the tool note has a color bar, labeled below at 0, 2, 50 and 3,000 km (0, 1, 30 and 1,864 mi)
+  [T-7480, T-7562], and a marker at the pointer's distance, black, or white in dark mode; the scale is fixed (`map/reachColour.ts`, also the shader's), and farther track keeps the last color.
   Reach hides the ordinary track hover tag. While reach colors are shown, no Track display button is lit.
   Leaving restores the saved choice. Where rail strokes overlap, the nearest center wins.
   The search follows one-way track and joins, including
   blueprints, and turns back, shunts and makes stub turns wherever a train with a stop there could, by the router's own steps.
   Unreachable track is grey. The ramp runs linearly from pink at
   zero to yellow at 300 m, then logarithmically through orange at 1 km, red at 3 km, dark red at 10 km, purple at 30 km and blue
-  at 100 km to green from 300 km.
+  at 100 km, green at 600 km and pale green at 1,500 km to pale yellow green from 3,000 km. The palest colors, at both
+  ends, get a rim in the plain track color.
   The second row: coloured mode icons (`ModeIcons` over `trackTypeIcons()`) for **Regular**, **High speed**, **Tram** or **Busway** track [T-255, T-817, T-2926, T-3378, T-7067: Busway hides the snaps but beside, the count buttons and the ramp switch, and gives the snaps and count back when another type is picked; on a phone the type button shows the picked type's icon in its colour and opens the icon group above the bar], then three icon buttons, **Single track** (one line), **Double track** (two lines)
   and More, named with its count: **4 tracks** until the Advanced row's **Tracks** picks another, 3 to 16; its icon is that
   number above up to four lines, and it is on for any count above 2 [T-2931, T-3093, T-3950, T-3968, T-5047]. Price and upkeep scale with track count

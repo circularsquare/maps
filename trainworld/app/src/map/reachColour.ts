@@ -3,7 +3,8 @@
 /** Metres along track, colour; farther track keeps the last colour. */
 const STOPS: [number, string][] = [
   [0, "#fbe4ec"], [300, "#f2d03b"], [1000, "#f08c2a"], [3000, "#d9352b"],
-  [10000, "#8c1d2a"], [30000, "#7d3fa6"], [100000, "#2f6dc8"], [300000, "#3a9e57"],
+  [10000, "#8c1d2a"], [30000, "#7d3fa6"], [100000, "#2f6dc8"], [600000, "#3a9e57"],
+  [1500000, "#93d18f"], [3000000, "#d6e88c"],
 ];
 /** Linear up to here, then logarithmic: a log scale all the way to zero would hide the pale start within one pixel. */
 const LINEAR_M = STOPS[1][0];

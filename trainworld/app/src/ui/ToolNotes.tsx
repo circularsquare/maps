@@ -11,7 +11,7 @@ import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
 import { answer, reachOn, pinned, calculating, hoverM } from "../map/trackReach";
 import { REACH_END_M, REACH_GRADIENT, reachPercent } from "../map/reachColour";
-import { metresFromShown, shortDistance, wholeDistance } from "../game/format";
+import { bigDistance, metresFromShown, shortDistance } from "../game/format";
 import { clickColour, clickMode, type ClickMode } from "./ToolBar";
 import { busDraft } from "../map/busDraw";
 import { ferryDraft } from "../map/ferryDraw";
@@ -116,13 +116,13 @@ function Ask() {
 /** Track coloring's color bar: round distances in the shown unit, each under its place on the scale, and a marker
  * at the pointer's distance. */
 function ReachScale() {
-  const round = (display.value.usUnits ? [1, 10] : [2, 20]).map(metresFromShown);
+  const round = (display.value.usUnits ? [1, 30] : [2, 50]).map(metresFromShown);
   const at = hoverM.value;
   return (
     <div class="reach-scale muted" dir="ltr">
       <i style={{ background: REACH_GRADIENT }} />
-      {at !== null && <b style={{ left: reachPercent(at) }} />}
-      {[0, ...round, REACH_END_M].map((m) => <span key={m} style={{ left: reachPercent(m) }}>{m ? wholeDistance(m) : shortDistance(m)}</span>)}
+      {at !== null && <svg><rect x={reachPercent(at)} width="2" height="10" /></svg>}
+      {[0, ...round, REACH_END_M].map((m) => <span key={m} style={{ left: reachPercent(m) }}>{m ? bigDistance(m) : shortDistance(m)}</span>)}
     </div>
   );
 }

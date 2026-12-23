@@ -779,9 +779,10 @@ vec3 reachRgb() {
   float v = reachPlace(d);
   vec3 c;
   ${rampBlend(REACH_RAMP, "v", "c")}
-  // Give pale track a contrasting rim on light land without changing the ramp at its centre.
+  // Give pale track (both ends of the ramp) a contrasting rim on light land without changing the ramp at its centre.
+  float pale = smoothstep(0.79, 0.9, dot(c, vec3(0.299, 0.587, 0.114)));
   float rim = smoothstep(0.35, 0.9, abs(v_cap.z) / v_cap.w);
-  return mix(c, u_track, rim * (1.0 - smoothstep(0.0, 1.0, v)));
+  return mix(c, u_track, rim * pale);
 }
 void main() {
   // (a centre line as near both tracks of a double piece, one picked, is drawn picked: the two are drawn as one)
