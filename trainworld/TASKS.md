@@ -65,7 +65,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), the Levant and Yemen (63M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
-- T-7495 [P2] {L:new-countries} People and jobs for Monaco, Liechtenstein, Gibraltar, San Marino, Andorra
+- T-7495 [P2] {L:new-countries} People and jobs for Monaco, Liechtenstein, Gibraltar, San Marino, Andorra (taking, 2026-12-22, agent t7495)
   - Context: Anita 12-22: add data for these, merged into the zones beside them, not zones of their own. Today those zones hold almost none of their people. Homes: Monaco in Nice, Liechtenstein in St. Gallen, Gibraltar in Cadiz, San Marino in Ravenna, Andorra in Lleida (under 100,000 people, my pick).
   - Goal: Each place's published people and jobs are in its neighbour's zone, and its outline is inside that zone.
 - T-3659 [P3] {L:solve-speed} Contributors' speed-up pull requests
@@ -195,9 +195,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
-- T-6289 [P2] {L:small-fixes} Open file shows on the main page with no saves
-  - Context: Live, report 1796983921: with no saved game the main page shows only New game, so a player who cleared browser data can't open a save file. Reach: some.
-  - Goal: The main page always shows Open file
 - T-6290 [P2] {L:small-fixes} A copied line's symbol follows its new name
   - Context: Live, Discord 1581067962071388161: renaming a copied line keeps the old symbol. Report 1796574581: a two-character Chinese symbol sits off centre. Reach: few.
   - Goal: Renaming a copied line changes its symbol, and two-character symbols sit centred
@@ -423,7 +420,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
   - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
   - Goal: No dark bands anywhere on the map, by one rule rather than per place
-- T-6100 [P2] {L:map-look} Rescale profit map colors up to 1000%
+- T-6100 [P2] {L:map-look} Rescale profit map colors up to 1000% (taking, 2026-12-22, agent t6100)
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
@@ -438,9 +435,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-7135 [P2] {L:map-look} Every panel finds a line stopping only going back (taking, 2026-12-22, agent t7135)
-  - Context: Her 12-19 on a-2026-12-19-5: 'yes please unite this'. After T-6979 the transfer bullets beside a stop in the line panel, the group panel's lines at each place and the city panel's top lines still read only outbound stops, so a line stopping only on its way back is missing there. Fold them onto T-6979's runsOf lookup.
-  - Goal: The line, group and city panels list a line at every stop it serves either way, from one lookup
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
   - Context: After T-7183's two landings, 3 drawn-gap places remain on her held saves (unpacked), all line 0 on pieces 520/518 (days 77, 99, 121; 2.71 px each): a single row meeting a pair stroke, not pair to pair (T-7188's report). Cause not yet found.
   - Goal: Those 3 places draw the line meeting its pair stroke at one point.
