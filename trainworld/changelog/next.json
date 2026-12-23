@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1054",
+      "text": "fixed lines passing the same track twice in a round trip getting almost no trains",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7557",
+      "by": "t7557",
+      "at": "2026-12-23T23:54:46Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "on C15 L125 and L128 lose about 30% at the peak; no gain on the surveyed saves since T-7526"
+    },
+    {
       "id": "c1053",
       "text": "lines in v0.4 saves get the blueprint track their way back needs built for free",
       "edited": null,
