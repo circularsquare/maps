@@ -701,6 +701,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23, Asahikawa: 'sometimes stations dont show a bubble for me to click to add it as a stop. it takes like ~5s... they can show up fast if i just zoom in'.
   - Goal: Every station in view has its circle as soon as Edit stops opens or the map moves
   - Other: Probably waits for the same slow answers as T-7571
+- T-7574 [P1] {L:track-rework} Community games from 0.4 show the update card too (taking, 2026-12-23, agent t7574)
+  - Context: Anita 12-23 opened Asahikawa fresh from the community: 'it still didnt show a card'. The game skips the card there, and a kept copy is saved already converted, so it never comes.
+  - Goal: Opening a 0.4 community game shows what changed, once
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
