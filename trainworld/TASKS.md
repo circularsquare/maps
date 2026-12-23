@@ -694,7 +694,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-22, on reordering stops and listing the lines on the conversion card: 'ok we can do that for reordering.' T-7494 found no stopped line that needs it: loading itself moves the stops (T-7500, T-7502). C13 L60 is the one candidate left; look again after those land.
   - Goal: Such a line runs after converting with all its stops, and the card lists it as reordered
   - Other: Never exact lines. notes/T-7455.md, L60 and L101; order_table.rs quickest_runs. Card heading goes to her
-- T-7500 [P1] {L:track-rework} 0.4 street lines keep running when their route is good
+- T-7500 [P1] {L:track-rework} 0.4 street lines keep running when their route is good (taking, 2026-12-22, agent t7500)
   - Context: Traced in T-7494: 34 of 102 stopped 0.4 lines, 33 of them trams. Loading re-sorts the stop list, then the check wants each direction to pass stops it doesn't serve, in that order. With 0.4's order today's check passes on all 18 lines tried.
   - Goal: Those lines run after converting, with no crossover added and no stop order changed
   - Other: StopsOffPath in the load repair; T-7494 is testing which of the two to change
@@ -710,10 +710,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Traced in T-7494: 11 stopped 0.4 lines meet a junction with no link between their tracks, and a crossover fits. The load repair doesn't add crossovers partway; allowed to, it works.
   - Goal: Those lines run after converting, and the card lists their free crossovers
   - Other: MidRun in wasm/mend.rs. T-7460 is the same for turns at a bare track end
-- T-7506 [P2] {L:track-rework} Explain the last 0.4 lines that stop when converted
-  - Context: Left from T-7494, which traced 102 stopped lines and explained 92. Not explained: five loops, three where the search offers a crossover the builder refuses, one that hits the search's step limit, and C13 L60. Run the survey again first, once T-7500 to T-7503 have landed.
-  - Goal: Every line that stops in the surveyed saves has a cause, and a fix or a reason to leave it
+- T-7506 [P1] {L:track-rework} No loss in converted 0.4 saves is dropped before 0.5.1
+  - Context: Ten stopped lines T-7494 didn't explain, and the survey's rerun once T-7500 to T-7503, T-7460 and T-7508 have landed. The full list of losses and their state is notes/old-saves-0.5.md. Anita 12-22: 'keep track of progress on these and make sure not to let any just drop unintentionally.'
+  - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
+- T-7508 [P2] {L:track-rework} The last eight 0.4 lines with a known cause run
+  - Context: Left out of T-7500 to T-7503 so nothing drops. C15 L78 to L81 list a platform 0.4 never stopped at; C15 L12 and L105 are given a platform the return can't reach; C14 L95 and S30 L148 are repaired onto platforms or track that isn't built. After T-7501 to T-7503.
+  - Goal: Each of the eight runs with the player's stops, or Anita has said to leave it
+  - Other: notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -890,7 +894,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7476 [P3] {L:checks} Prune the nightly checks and make the run short
   - Context: The first full nightly run took over 17 hours: 72 passed, 82 failed twice, at least 29 of those because landings changed the files mid-run. Anita 12-22: '17 hours is clearly too many. we should also prune these checks and reconsider whether they're all really necessary / beneficial.' See notes/T-7476.md.
   - Goal: Only checks worth their time are left, the run uses a frozen copy and is short, and what still fails is a real bug with its own task.
-- T-7507 [P2] {L:checks} Timing tests run on the laptop
+- T-7507 [P2] {L:checks} Timing tests run on the laptop (taking, 2026-12-22, agent t7507)
   - Context: Anita offered her laptop as a quiet computer for timings, 12-22. SSH works. i7-13620H (fast and slow cores), 16 GB, Intel graphics, Windows 11, Chrome, no Node. The speed goals against v0.4.7.4 wait for a quiet computer (T-6260, T-6596, T-6804, T-6805).
   - Goal: A timing of one build against itself says how steady the laptop is, and one command runs a pair there
   - Other: ssh anita@192.168.1.159
