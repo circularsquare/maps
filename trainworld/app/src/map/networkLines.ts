@@ -813,21 +813,27 @@ function sampleValuesDiffer(a: LineSamples, b: LineSamples): number {
   return out;
 }
 
+/** The longest entry of a run, m, that has no drawn row (the sim's `SAME_S`): a station on a joint starts or ends its run
+ * with a zero-length entry on the piece before it (T-7154) */
+export const UNDRAWN_M = 1e-3;
+
 /** T-4153: a run's first sample on each entry of its path, and `count` past the last: sample k (k * step metres along)
- * is on the first entry whose end it is not past, or on the last */
+ * is on the first drawn entry (longer than `UNDRAWN_M`) whose end it is not past, or on the last drawn one */
 function entrySamples(lens: readonly number[], count: number, step: number): Int32Array {
-  const n = lens.length, ks = new Int32Array(n + 1);
+  const n = lens.length, ks = new Int32Array(n + 1).fill(count);
+  let last = n - 1;
+  while (last > 0 && !(lens[last] > UNDRAWN_M)) last--;
   let end = 0, k = 0;
-  for (let j = 0; j < n - 1; j++) {
+  for (let j = 0; j < last; j++) {
     ks[j] = k;
     end += lens[j];
+    if (!(lens[j] > UNDRAWN_M)) continue;
     let e = step > 0 && Number.isFinite(end) ? Math.max(k, Math.min(count, Math.floor(end / step))) : k;
     while (e < count && !(e * step > end)) e++;
     while (e > k && (e - 1) * step > end) e--;
     k = e;
   }
-  if (n) ks[n - 1] = k;
-  ks[n] = count;
+  if (n) ks[last] = k;
   return ks;
 }
 
@@ -859,13 +865,8 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
     rel.fill(strokeOf[j]?.first ?? -1, ka, kb);
     let k = ka;
     if (was && j < upTo) {
-      let cb = Math.min(kb, was.count);
-      // (a sample past the path's end is on its last entry, which need not be where the last path had it)
-      if (j === n - 1 && j !== was.path.length - 1) {
-        let e = ka;
-        while (e < cb && e * step <= end) e++;
-        cb = e;
-      }
+      // (a sample past the path's end is on its last drawn entry, which need not be where the last path had it)
+      const cb = Math.min(kb, was.ks[j + 1]);
       if (cb > ka) {
         rel.set(was.rel.subarray(ka, cb), ka);
         lane.set(was.lane.subarray(ka, cb), ka);
