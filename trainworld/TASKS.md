@@ -246,6 +246,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
+- T-7510 [P2] {L:solve-speed} Find why some openings calculate trips 50% slower
+  - Context: Laptop timing 12-22, New York, v0.5.0.5, 1 of 8 identical runs: trips 187 s, not 122; after an edit 136 s, not 71, with 15 periods recalculated, not 5. One worker did twice the work; 9 more data files fetched. Same trip total.
+  - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
+  - Other: artifacts/trainworld/perfbench/laptop/2026-12-230235-fast/compare.json (head, run 3)
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
@@ -510,10 +514,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
   - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
   - Other: notes/T-7437.md. Needs a design first
-- T-7478 [P1] {L:track-drawing} {goal:L3} Zoomed out, a line's two tracks draw as one line (taking, 2026-12-22, agent t7478)
-  - Context: Her 12-22, with a picture (artifacts/trainworld/review/line-drawing-2026-12-22/4): green runs on both sides of yellow. 'when fully zoomed out they should be next to each other.' Replaces T-7453's proposal to split a line where another runs between its tracks.
-  - Goal: Zoomed out in the new drawing, a line whose tracks run either side of another is drawn once, beside it
-  - Other: Plan: notes/T-7477-plan.md
 - T-7509 [P2] {L:track-drawing} Zoomed out, a line's far track joins its bundle
   - Context: Seen in T-7478 behind ?places=1, Warsaw 20.9386, 52.2088, zooms 14 to 15: line 6 is drawn either side of line 5, and green either side of red just west. Their outer tracks lie too far off to join the bundle. Anita 12-22: zoomed out 'they should be next to each other'.
   - Goal: Each line is drawn once there from zoom 13 to 15
