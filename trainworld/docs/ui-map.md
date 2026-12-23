@@ -382,7 +382,8 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   `bandPoints` cutting the stroke at each). Zoomed out the bands fold into one stroke as a line narrows from
   1.75 to 1.25 px (`BAND_FOLD_PX`, about zoom 10 to 9.5), and close in they close up onto the
   centre line as track spacing grows from 4/7 of the fold width (`min(7 px, LINE_K * TRAM_WIDTH * linePx)`) to it,
-  the same in both Line and Traffic views (`bandFold` in `map/rendererParts.ts`, matching `drawnJoins.ts`).
+  the same in both Line and Traffic views (`bandFold` in `map/rendererParts.ts`, matching `drawnJoins.ts`). With `placesOn` it
+  starts later (below).
   Traffic keeps the pale riders band behind the tracks once they part (with `placesOn`, once bundles start to open).
   In the **Traffic view** (stage 2) the same ribbons and knots,
   each slot as wide as its line's riders on that stretch (between two of its stations, T-6060; a line drawn on two
@@ -398,8 +399,8 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   in `map/bandConstants.ts`, read into `sampleCurve` and `sampleBand` for both views; `tripAt`'s `look`). With `placesOn` trains, the
   camera following one, clicks and hovers on lines and trains, one-way arrows and what counts as on screen all take the
   line's stored place there (`map/linePlace.ts`). Two ends of a line meet at one place where their middles are no further apart
-  than half of each one's own width plus 0.1 m (`JOINT_SLACK_M`), so a double stays joined to the singles it parts into, and to a double it shares a rail with. All bundles open together as 4 m goes through that same fold
-  (`placesClosed`), and closer in every line is on its own track, lines sharing one on top of each other. A place is
+  than half of each one's own width plus 0.1 m (`JOINT_SLACK_M`), so a double stays joined to the singles it parts into, and to a double it shares a rail with. All bundles open together over the near half of that fold's zoom range, as 4 m grows from 0.76 (`PLACE_OPEN_FROM`) of the fold width to all of it
+  (`placesClosed`; zoom 16.3 to 16.7 in New York), and closer in every line is on its own track, lines sharing one on top of each other. A place is
   the way to the bundle's middle, which shrinks with the ground, plus the line's slot, which doesn't. So below zoom 13 every line is in its slot
   beside the bundle's middle, however far its own track is. Lines in a bundle keep one order at every zoom until it opens, and change
   sides only along the line: zoom 15 decides the order and further out copies it. A line takes its side

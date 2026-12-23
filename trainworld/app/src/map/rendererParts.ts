@@ -84,10 +84,14 @@ export const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** With places on, bundles start to open at this share of the fold's end: the square root of the share with places off, so
+ * the slide takes half as many zoom levels (Anita 12-23: it started too early and lasted too long). */
+export const PLACE_OPEN_FROM = Math.sqrt(LANE_GROW_PX / LANE_PART_PX);
+
 // Slot offsets must be gone by the first possible split (a tram line's width).
 export function bandFold(linePx: number) {
   const end = Math.min(LANE_PART_PX, LINE_K * TRAM_WIDTH * linePx);
-  return { start: end * LANE_GROW_PX / LANE_PART_PX, end };
+  return { start: end * (placesOn ? PLACE_OPEN_FROM : LANE_GROW_PX / LANE_PART_PX), end };
 }
 
 /** How closed the map's bundles are, 1 to 0 as 4 m on screen (`gap`) goes through the fold. A line is drawn at its track

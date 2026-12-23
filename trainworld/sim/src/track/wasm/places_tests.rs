@@ -1131,7 +1131,8 @@ fn places_warsaw_lone_line_stays_out_of_bundles() {
 /// every line on its own track.
 fn closed(zoom: f64, y: f64) -> f64 {
     let end = (1.24 * 0.75 * widths_for(zoom).line_px).min(7.0);
-    ((end - 4.0 * px_per_unit(zoom) * merc_k(y)) / (end * 3.0 / 7.0)).clamp(0.0, 1.0)
+    let start = end * (4.0_f64 / 7.0).sqrt();
+    ((end - 4.0 * px_per_unit(zoom) * merc_k(y)) / (end - start)).clamp(0.0, 1.0)
 }
 
 /// The first of a row's two moves to read at `zoom`, and how far on it is to the next, by how many line widths a metre

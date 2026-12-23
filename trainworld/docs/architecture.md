@@ -520,7 +520,7 @@ Web first, so it can be shared as a link.
   `workers/railPolylines.ts`). Once it is told how wide Traffic
   draws each line (`trafficWidths`), one layout gives each point a second place, Traffic's: the same bundles and
   orders, with slots as wide as the lines. Only the bundled places are stored. The app fades them out on the whole map
-  at once as 4 m grows from 4 to 7 px on screen (`placesClosed` in `map/rendererParts.ts`), and closer in every line is
+  at once as 4 m grows from 5.3 to 7 px on screen (`placesClosed` in `map/rendererParts.ts`), and closer in every line is
   drawn on its own track. The page sends the widths (`map/trafficHold.ts`). The runtime check for drawn gaps leaves the
   lines' joins until the layout of their rows is in or has failed (`placesFinal`).
 - **Previews** [T-1039, `ClockClient.preview`]: the clock worker works out one preview (a ghost) at
