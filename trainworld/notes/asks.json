@@ -22,5 +22,21 @@
     "since": "2026-12-23",
     "by": "trainworld orchestrator",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-23-40",
+    "title": "0.5.1 changelog and new text OK",
+    "text": "The text for 0.5.1 is in C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\release-0.5.1\\text-for-anita.md: the whole changelog as players see it, one missed line each for the 0.5.0.4 and 0.5.0.2 changelogs, and one changed in-game string. OK as it is, or which lines should change? Translations into 15 languages start after your OK, so an OK this evening keeps tomorrow's publish on time. The commute line (Egypt, Vietnam, Venezuela) isn't final: new wording comes through world data.",
+    "since": "2026-12-23",
+    "by": "trainworld-orchestrator",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-23-41",
+    "title": "a way to open the 0.4 original again",
+    "text": "When a 0.4 save is opened in 0.5.1 it is converted, and the browser keeps the 0.4 original beside it, but nothing in the game lets the player get at it. Later updates will convert more lines, so a player whose lines stop tomorrow could convert the original again then, losing what they built since. Should I file a task for a way to do that, for an update after 0.5.1? I'd file it: the copy is already there, so it would mostly be a button in the saves panel.",
+    "since": "2026-12-23",
+    "by": "trainworld-orchestrator",
+    "role": "main"
   }
 ]

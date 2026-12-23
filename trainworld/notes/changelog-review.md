@@ -228,3 +228,13 @@ All 102 items in next.json, none edited by Anita. Briefs, outputs and ops: artif
 - No memory figure (c934 said up to 900 MB): perf_bench against 0.5.0.6 and 0.4.7.4 hasn't run.
 - c1018 (Monaco and others) needs a freeze from 20261223-025134 on; the kept one, 20261223-051216, is.
 - Start-menu line not set: it is Anita's. Items that land after this pass have no reviewedRev.
+
+## 2026-12-23, 0.5.1 second pass (items to c1047, master at 517970f3f)
+
+Files in artifacts/trainworld/scratch/release-0.5.1/: cl-ops5 to cl-ops7.json, late-*, blind2-*, last-* (Neon), next-before2.json, text-for-anita.md.
+- Opens with Anita's "v0.5 beta merged into the main game" (c1044), with c1006 under it. 7 highlights.
+- Folded: c1038 into c995, c1041 into c1020, c1043 into c1001. c1040 went into the 0.4 saves group, c1037 into the track fixes. Added c1045 (Unreachable
+  stop), c1046 (boat and tram in ride hovers), c1047 (free crossovers).
+- Reworded for readers from 0.4, who never saw the beta: c1020, c1012, c958, c1001 no longer compare with it.
+- Hidden until the timing run shows them (Anita, 12-23): c934, c1039. c940 waits for world data's wording (see its note).
+- For older lists, once Anita OKs them: c991's line in v0.5.0.4, and Sort stops being gone (ff5c5ffdc) in v0.5.0.2.
