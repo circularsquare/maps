@@ -494,8 +494,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: New drawing, Warsaw at zoom 13: yellow goes over green and back within 330 m (about 33 px) near Reduta, at 20.943 to 20.948, 52.2147. Lines 5 and 6 do the same within 500 m near 20.940, 52.207. At zoom 15 a pair's side is decided separately for each stretch they share, so nothing keeps it across a gap.
   - Goal: Neither pair crosses over and back there at zooms 13 to 15
   - Other: After T-7509. notes/T-7509.md
-- T-7529 [P2] {L:track-drawing} {goal:L3} Lines don't cover each other while bundles open (taking, 2026-12-23, agent t7529)
-  - Context: New drawing. 7th Avenue at zoom 16.3: teal is hidden under red and blue, because the bundle's order is the reverse of the tracks', so they pass over each other as they slide apart. Same in 39 places in Warsaw and 30 in Helsinki. Next: step 2A's print and the HIDDEN count, then 2B.
+- T-7529 [P2] {L:track-drawing} {goal:L3} Lines don't cover each other while bundles open
+  - Context: One cost for changing sides does not fit all cities (12-23, notes/T-7529.md): at 2.5 New York hides 27% less, but Warsaw more (17.1 against 13.5). Not in 0.5.1. Look at T-7545 in the game first; then find a rule without a flat price. Helsinki 55 and 56 swap where two bundles meet: a pair going on together could keep its side.
   - Goal: Teal shows on 7th Avenue at every zoom from 15 to 18.5, and fewer lines pass through each other in Warsaw and Helsinki
   - Other: Plan: notes/T-7529-plan.md, checked. Landing 1 after T-7376 and T-7450; step 2A after T-7509 and T-7453
 - T-7545 [P2] {L:track-drawing} {goal:L3} Bundles open over half the zoom range
