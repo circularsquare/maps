@@ -14,5 +14,13 @@
     "since": "2026-12-23",
     "by": "t7306: T-7306",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-23-30",
+    "title": "City bubbles at once, train share filling in later?",
+    "text": "T-7552: when you pan to a city during a trip calculation, its bubbles now can wait until the whole calculation ends (minutes on your big saves). The fix draws the bubbles within seconds. In a city your lines already reach, the blue train share would be missing at first and fill in later, sometimes only when the calculation ends; a second step after that brings the share from the last finished results sooner. OK? I'd say yes.",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
   }
 ]
