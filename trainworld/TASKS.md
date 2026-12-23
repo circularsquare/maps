@@ -202,7 +202,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7339's game run, 12-22: the page logs 'T-4214 check: the patched rows differ' when a crossover is drawn on, or deleted from, a line that isn't running. By reading: movedPaths in clockPatchLines.ts sends such a line an empty way back until the full state arrives (c86a87cde, T-4451).
   - Goal: The early patch and the full state give the same paths for a line that isn't running, and the message is gone
   - Other: notes/T-7339.md; artifacts/trainworld/scratch/t7339/probe4.js shows it
-- T-7541 [P2] {L:edit-speed} A click's quick reply builds station rows one way (taking, 2026-12-23, agent t7541)
+- T-7541 [P2] {L:edit-speed} A click's quick reply builds station rows one way
   - Context: After a click the app first gets a quick reply with the changed stations, then the full state. For some stations the quick reply patches two fields onto old rows, so others (upgrade upkeep) are stale for a moment. Players see nothing: panels wait for the full state. But t4153 fails there on New York and stops testing.
   - Goal: Every station row is made in one place, and t4153 passes on New York
   - Other: Found while landing T-7536; same on master before it
@@ -506,7 +506,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302 and T-7453} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7376 [P1] {L:track-drawing} {goal:L3} 8800 and the nightly checks use the new drawing (taking, 2026-12-23, agent t7376)
+- T-7376 [P1] {L:track-drawing} {goal:L3} 8800 and the nightly checks use the new drawing
   - Context: Players keep the old drawing until T-7302. The switch's default changes on 8800 and test pages only, so the nightly checks become the test of the new drawing; the old drawing's own tests go with T-7302. After T-7433 and T-7531.
   - Goal: 8800 opens with the new drawing, and no drawing check fails that passed before
   - Other: Plan: notes/T-7376-plan.md, checked. Whole design: notes/T-7302-build-plan.md
