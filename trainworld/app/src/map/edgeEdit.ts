@@ -23,6 +23,7 @@ import { strokesFromPreview } from "./trackStrokes";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
 import { marksLayer, placeAt } from "./screenPlace";
+import { suppressTap } from "./touch";
 import { edgeOff, onBlueprintsHidden } from "./visibility";
 import { curveLabelled, curveLabels, CurveLabelPool, rampLabels, slowestFirst, type CurveLabel } from "./trackTagRows";
 
@@ -170,6 +171,7 @@ export class EdgeEditor {
     const d = this.drag;
     if (!d) return;
     this.drag = null;
+    suppressTap();
     const edge = this.edge;
     if (d.moved && edge >= 0) {
       const pv = this.preview, e = world.peek()?.edges.find((x) => x.id === edge);

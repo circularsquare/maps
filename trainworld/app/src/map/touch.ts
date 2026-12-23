@@ -9,15 +9,17 @@ import { signal } from "@preact/signals";
  * tap with mouse events of their own; while this is true the map's mouse moves are those. */
 export const touchInput = signal(false);
 
-// A browser can send a click even after a short drag or a long press.
-let handled = false, liftedAt = 0;
+// A browser sends a finger's click after pointerup, to whatever is under it by then: the map, once a handle that acted
+// on the press has hidden. It can come after a short drag or a long press too, or not at all, so the next press clears the mark.
+let handled = false;
 
+/** The press under way was acted on already: its click is no tap on the map. */
 export function suppressTap() {
   handled = true;
 }
 
 export function consumeHandledTap() {
-  const skip = handled && performance.now() - liftedAt < 400;
+  const skip = handled;
   handled = false;
   return skip;
 }
@@ -28,7 +30,6 @@ export function watchInput() {
     const t = e.pointerType === "touch";
     if (touchInput.peek() !== t) touchInput.value = t;
   }, true);
-  addEventListener("pointerup", () => { liftedAt = performance.now(); }, true);
   // A real mouse moving again (a laptop with a touch screen) takes the hover back. Only a move to a
   // new spot counts: Firefox for Android follows a page change with a mouse move at the last mouse
   // spot, the tap's own (T-4076), which took the hover back after every tap and dropped the end

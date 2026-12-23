@@ -246,7 +246,8 @@ while no line is picked yet), trip explorer `#268769`, station building `#a15b7b
 DECISIONS.md] A finger has no hover, so on a touch screen a tap with a build tool shows what a click
 there would do, and a second tap on the same spot (within 24 px) or the control bar's confirm does it.
 The mouse keeps the click flow below unchanged; whichever was pressed last on the page decides (a
-mouse moving again takes it back).
+mouse moving again takes it back). A press a handle acted on (a tap, drag or hold) is never also a tap on
+the map: the handle calls `suppressTap` and the map's click asks `consumeHandledTap` [T-7528].
 
 - **While selecting**, drag a white square on a selected track end, junction or blueprint
   station end to move it. Lift to place it or touch with a second finger to cancel. Drag

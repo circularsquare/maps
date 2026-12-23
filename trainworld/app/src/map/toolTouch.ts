@@ -4,7 +4,7 @@ import { t as tr } from "../i18n";
 import { type MapMouseEvent } from "maplibre-gl";
 import { inClickOrder, tool } from "../game/ui";
 import { hiddenOnGlobe } from "./live";
-import { SAME_TAP_PX, touchCtl, touchInput, type TouchCtl } from "./touch";
+import { SAME_TAP_PX, suppressTap, touchCtl, touchInput, type TouchCtl } from "./touch";
 import { TOUCH_GAP_PX, type LngLatish } from "./toolParts";
 import { stationClick } from "./stationTool";
 import { freeCancel, freeFirst, freeStarted } from "./stationFree";
@@ -103,6 +103,7 @@ export function dragHandle(tk: Tools, e: PointerEvent) {
     el.removeEventListener("pointermove", move);
     el.removeEventListener("pointerup", up);
     el.removeEventListener("pointercancel", up);
+    suppressTap();
     // a tap on the handle is a second tap on the point
     if (!moved && u.type === "pointerup") void touchConfirm(tk);
   };
