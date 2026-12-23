@@ -1,6 +1,6 @@
 # Plan for T-7497: lines run where the last station has no crossover room
 
-**Orchestrator, 12-22 20:00:** nothing is built from this yet. T-7494 counts how many stopped lines run when searched again after the joins settle (Step 1); if it holds, Step 1 is built with the check's five fixes. The full version (a crossover past the second to last station) waits for T-7494's count of lines that need it, then goes to Anita with that number.
+**Orchestrator, 12-22 20:00:** nothing is built from this yet. T-7494 counts how many stopped lines run when searched again after the joins settle (Step 1); if it holds, Step 1 is built with the check's five fixes. The full version (a crossover past the second to last station) waits for T-7494's count of lines that need it, then goes to Anita with that number. (20:05, Anita: "no last station idea for now"; looking again while loading: "i'd be down if it helps".)
 
 ## Recommendation
 **Don't build Anita's full version yet.** It is not self-contained when the crossover has to go before the second-to-last station. I can name only one line that surely needs that: S36 L21, a Madrid tram.

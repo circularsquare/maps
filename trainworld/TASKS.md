@@ -417,10 +417,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
   - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
   - Goal: No dark bands anywhere on the map, by one rule rather than per place
-- T-6100 [P2] {L:map-look} Rescale profit map colors up to 1000% (taking, 2026-12-22, agent t6100)
-  - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
-  - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
-  - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
 - T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
   - Context: Her 12-11: the color-by-speed map mode should look at which trains run on each individual track. With a local and an express on one track bundle, the express's track should look fast and the local's slow. For later.
   - Goal: In speed mode, each track of a bundle shows the speed of the trains that run on it
@@ -689,8 +685,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22, with a picture: a double track splits into two double tracks with stops on both, and the line goes down one branch, turns and comes back. Shift-clicking the left station, its last stop, does nothing. 'i can do a split fine if i split the 2 track line into two single tracks'; here 'there are strictly more tracks'.
   - Goal: Shift-clicking a stop on the other branch, last stop or not, sends one direction down each branch
   - Other: 0.4 did this better. wasm/lines.rs one_way_stop_in returns early for an end stop
-- T-7497 [P1] {L:track-rework} Lines run where the last station has no crossover room
-  - Context: Her 12-22: 'have a crossvover before the second to last station (or wherever it first fits) and then run the train two-way on just one of the tracks.' 0.4 turned trains with no crossover; since T-6668 such a line stops on loading (at least four in the surveyed 0.4 saves).
+- T-7497 [P3] {L:track-rework} Lines run where the last station has no crossover room
+  - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). Look again if T-7494 counts more.
   - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
   - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
@@ -716,7 +712,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P2] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
-- T-7470 [P2] {L:timetables} Timetable panel shows the headway a line really runs
+- T-7470 [P2] {L:timetables} Timetable panel shows the headway a line really runs (taking, 2026-12-22, agent t7470)
   - Context: Her 12-22: yes. On full track a line can run less often than the headway typed in. The panel shows only the typed headway, in red. Lines set by train count already show the real one.
   - Goal: On full track, the panel shows both the headway you set and the one trains run at
   - Other: notes/T-7203-plan.md, Timetable panel. Wording goes to her
