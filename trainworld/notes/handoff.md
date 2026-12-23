@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session b13149fe-c953-4c30-be9b-717375da2bef, name trainworld orchestrator 15, account 1 (app), since 2026-12-22 15:24
-Updated: 2026-12-23 05:50
+Updated: 2026-12-23 05:48
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14 while she is home).** **Goals: trainworld/GOALS.md.** Live: **beta 0.5.0.6 (published 12-22 15:20)**, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full, one always a simplification. Opus builds by default until 12-25, all at medium effort (docs/orchestrator.md "Current settings"). Never mention Claude usage to her. No new modes before 0.5.1. World data is its own orchestrator (world data orch 0).
@@ -29,7 +29,7 @@ Updated: 2026-12-23 05:50
 **Unchecked:** "I6 off-track pairs [(30048, 30050)]" on asianita; "I5 parted rails, 4 places, Line 1a" on caracas-day-45; Vicar Lane grey wedge z16.4 Leeds.
 **Paused:** T-6838, T-6275 (NYC packs).
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Task ids:** next free T-7541; T-7530 to T-7540 are taken (grep first; world data shares the range).
+**Task ids:** next free T-7543; T-7530 to T-7542 are taken (grep first; world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)

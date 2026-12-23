@@ -202,6 +202,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7339's game run, 12-22: the page logs 'T-4214 check: the patched rows differ' when a crossover is drawn on, or deleted from, a line that isn't running. By reading: movedPaths in clockPatchLines.ts sends such a line an empty way back until the full state arrives (c86a87cde, T-4451).
   - Goal: The early patch and the full state give the same paths for a line that isn't running, and the message is gone
   - Other: notes/T-7339.md; artifacts/trainworld/scratch/t7339/probe4.js shows it
+- T-7541 [P2] {L:edit-speed} A station's upkeep shows right after a new link
+  - Context: On New York the quick reply to a click leaves out the extra upkeep of an upgraded station (Kings Hwy). By reading, its upkeep could show too low until the full state arrives; not seen in the game. The nightly's edit check (t4153, New York) stops there, so it tests nothing after step 2. It passed on 12-19.
+  - Goal: A station's upkeep is right straight after an edit, and t4153 passes on New York
+  - Other: Found while landing T-7536; same on master before it
+- T-7542 [P3] {L:edit-speed} Edits stop looking for train position samples to copy
+  - Context: After an edit, a line's samples (where its trains are drawn) are copied where nothing changed, to save time. Older runs copied 5,000 to 17,000; now 0 on New York and Asia, and nobody knows why. Edits are fast enough without it, so the copy can go, unless a quick look shows a simple slip that switched it off.
+  - Goal: makeSamples in networkLines.ts is simpler, and edits take as long as now
+  - Other: notes/T-7536.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
@@ -506,10 +514,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: New drawing. Any change to a line takes it out of its bundles along its whole length until the layout is done: 2.4 s on New York, up to 6.2 s on Asia. A station on a shared trunk does it to every line there. Planned: a changed line keeps its old place where its track is the same.
   - Goal: After an edit only new pieces of line leave their bundle, in Line view and Traffic, before players get the new drawing
   - Other: Plan: notes/T-7399-plan.md, checked; after T-7376 and T-7453. notes/T-7399-options.md: laying out only nearby lines, open until she answers
-- T-7450 [P1] {L:track-drawing} {goal:L3} Hovers and clicks find lines fast in the new drawing
-  - Context: With the new drawing on, finding the line under the pointer takes about 3 ms at zoom 15, against 0.2 ms without the wider search: every search reaches as far as the farthest moved line anywhere on the map. By reading: store the farthest move per map cell and skip cells out of reach. Before T-7302.
-  - Goal: A hover at zoom 15 in New York takes well under 1 ms with the new drawing on
-  - Other: notes/T-7375-plan.md 'The click', notes/T-7425.md
 - T-7451 [P2] {L:track-drawing} {after:T-7453} {goal:L3} A track looping back beside itself is bundled both ways
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
@@ -682,7 +686,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
   - Goal: A player who doubles a line knows trains need crossovers to reach the new track
   - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
-- T-7447 [P2] {L:track-rework} A line refuses waypoints its trains never reach
+- T-7447 [P2] {L:track-rework} A line refuses waypoints its trains never reach (taking, 2026-12-23, agent t7447)
   - Context: A waypoint far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The other way around too: one placed past a stop only the other direction makes is refused as no route (via_slot counts the full stop list, T-7500's report).
   - Goal: A line's trains pass every waypoint it accepts, and it accepts every one they can pass
   - Other: Plan: notes/T-7447-plan.md
