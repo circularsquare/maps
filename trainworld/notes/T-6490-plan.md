@@ -131,7 +131,7 @@ Take one screenshot after step 2 and one at step 3.
 
 ## Production files
 
-Landing 1:
+Landing 1 (landing 2's are under their own heading):
 - `trainworld/app/src/map/busStopPick.ts`
 - `trainworld/app/src/map/busStops.ts`
 - `trainworld/app/src/map/busStops.test.ts`
@@ -139,7 +139,8 @@ Landing 1:
 - `trainworld/app/src/i18n/context.json`
 - `trainworld/docs/ui-building.md`
 
-Landing 2:
+## Files of landing 2
+
 - `trainworld/sim/src/track/bus.rs`
 - `trainworld/sim/src/track/bus/tests.rs`
 - `trainworld/sim/src/track/net.rs` (`same_service`)
