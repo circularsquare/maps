@@ -346,3 +346,4 @@ Stalled: session ff571e64-be24-4ab7-8b2f-0c3b636b9d04, name world, hit its usage
 - 2026-12-22 ~23:10, orchestrator 15: a compaction while answering "what are the open questions?". Nothing lost in it. Found by her right after: 8 of 9 open questions had never been filed with asks.py, over the whole evening, so the board showed one (not the compaction's doing; the rule in docs/orchestrator.md item 6 was not followed).
 - 2026-12-22 23:40 (orch 15): compacted; handoff reread about 15 min late, nothing lost or repeated.
 - 2026-12-23 ~01:45 and ~02:05 (orch 15): compacted twice; handoff reread 02:08, about 20 min after the first. Nothing lost or repeated.
+- 2026-12-23 ~03:40 (orch 15): compacted; handoff, orchestrator.md and her words reread 04:30, about 50 min late. Nothing lost or repeated.
