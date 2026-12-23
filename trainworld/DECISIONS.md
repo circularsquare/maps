@@ -544,6 +544,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
+- 2026-12-23 (T-6338): a release's real network starts are converted by its own build (`freeze.py build`); data/packs/real and freezes keep the originals.
 - 2026-12-22 (Anita): edit speed is good enough as it is, calculation speed is set aside, and no speedups that only help players with many cores. notes/T-7518-plan.md
 - 2026-12-18 (T-6948): the draw anchor moves at moveend only when the view centre is beyond both 2^20 screen pixels at the current zoom (rounding then stays under 1/16 px) and 100 km of ground (so the 1-degree anchor grid can't make it move every pan at zoom 20-22). At zoom 10-11 it never moves; each move rebuilds the whole network (450-820 ms on her Asia save), which was the stall on long pans. A hi/lo float pair to drop the anchor was not pursued: several landings for a lie no player sees. notes/T-6948-plan.md
 - 2026-12-17 (orchestrator, from her a-2026-12-16-37 "can draw track first, doesn't matter that much to me"; T-6269 closed): NYC's first map counts as loaded when track and stations show (9.5 s on the 0.4 save, 5.5 s re-saved, against v0.4.7.2's 9.0 s); lines may follow seconds later. Placing lines once per stretch instead of every 25 m was not pursued: it would cost goal Lines 3. notes/T-6269-next-plan.md
