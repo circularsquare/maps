@@ -1,6 +1,6 @@
 # Plan: T-7503 and T-7460, crossovers for a line with no round trip
 
-**Settled (orchestrator, 12-22), over anything below:** the check's three fixes stand. T-7491's survey tool lands first, so it runs from the worker's own tree. R63 is about dropped crossovers, not junctions: only the test is listed there. The worker reports rows 3 and 7; the orchestrator updates notes/old-saves-0.5.md. The long-way-around offer may suggest a crossover at a bare end: kept, it is only an offer. Anita is told.
+**Settled (orchestrator, 12-22), over anything below:** the check's three fixes stand. T-7491's survey tool lands first, so it runs from the worker's own tree. R63 is about dropped crossovers, not junctions: only the test is listed there. The worker reports rows 3 and 7; the orchestrator updates notes/old-saves-0.5.md. The long-way-around offer may suggest a crossover at a bare end: kept, it is only an offer. Anita is told. T-7460's change (`search` in the cycle file) is made once T-7511 has landed, so that file isn't in the block below.
 
 ## Context
 
@@ -39,8 +39,6 @@ This adds no pass, stored state, setting or text.
 - `trainworld/sim/src/track/wasm/mend.rs#mend_cycles`
 - `trainworld/sim/src/track/wasm/mend.rs#mend_old_cycles`
 - `trainworld/sim/src/track/wasm/saves.rs#load`
-
-Later, once T-7511 has landed (step 3, T-7460): `search` in net/cycle.rs.
 
 ## Docs
 
