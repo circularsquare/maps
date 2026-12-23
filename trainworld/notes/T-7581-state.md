@@ -31,6 +31,11 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
   are 3 km and 14 km the break-evens she wants; may intercity run 200 km/h on train track; does high speed keep 160
   riders a car.
 
+- Fourth round, 12-23: one acceleration number agreed. Intercity at 160 km/h is her leaning; she asked what real
+  intercity trains' advantage is. Answered: seats and fares, not speed; three options put to her (comfort 0.9, cheaper
+  running, or no intercity mode). High speed dropping to 150 with the train is her leaning. The metro guess (3.1 km
+  break-even) was not objected to: "people are mostly gonna be building metros then. which is fine."
+
 ## Next
 1. Her answers, then a second table with the three new rows firmed up and sourced (car prices, running and upkeep costs
    not looked up yet).
