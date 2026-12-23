@@ -151,7 +151,7 @@ Landing 2:
 Tests and notes:
 - `trainworld/app/src/map/strokeWidth.test.ts`
 - `trainworld/app/src/map/crossoverPick.test.ts`
-- `trainworld/sim/src/track/wasm/places_tests.rs`
+- `trainworld/sim/src/track/wasm/places_tests.rs#places_print_hidden` (new; T-7503 changes the save loading helper in this file, leave that alone)
 - `trainworld/notes/T-7529.md` (new)
 
 **On the edge:** landing 2B. Its cause is inferred from pictures and code, so 2A must confirm it first.
