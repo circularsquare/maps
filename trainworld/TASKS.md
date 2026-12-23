@@ -651,8 +651,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7339's game scene, 12-22: a crossover drawn beyond the station where trains turn, with a track joint between them, isn't built along with the station, so the running line would stop. The old filter had the same limit. Widening it must keep one end's Construct from building the other end's crossover (T-7338).
   - Goal: Constructing the station keeps the line running wherever the track joints lie, and still leaves the other end's crossover as a blueprint
   - Other: notes/T-7339.md; the old test stub_stop
-- T-7497 [P3] {L:track-rework} Lines run where the last station has no crossover room
-  - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). Look again if T-7494 counts more.
+- T-7497 [P2] {L:track-rework} Lines run where the last station has no crossover room
+  - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). 12-23: ten lines in the surveyed saves need it, so it is worth another look after 0.5.1.
   - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
   - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
 - T-7498 [P3] {L:track-rework} {goal:S1} Stopped 0.4 lines get a stop order that runs
@@ -660,12 +660,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Such a line runs after converting with all its stops, and the card lists it as reordered
   - Other: Never exact lines. notes/T-7455.md, L60 and L101; order_table.rs quickest_runs. Card heading goes to her
 - T-7506 [P1] {L:track-rework} {goal:S1} No loss in converted 0.4 saves is dropped before 0.5.1
-  - Context: The finished survey has 178 stopped lines in 157 saves; T-7494 explained 92 of the 102 it traced, so 10 aren't explained and 75 aren't traced. Rerun those saves with T-7500 to T-7502 in, trace what still stops, and survey everything again at the end. All listed in notes/old-saves-0.5.md. Anita 12-22: 'make sure not to let any just drop unintentionally.'
+  - Context: The survey of 157 old saves had 178 stopped lines. On 12-23 every one is traced: 48 still stop, each with a cause in notes/old-saves-0.5.md. Left: survey all the saves again on tonight's build, and the few lines the card can't name. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
-- T-7508 [P2] {L:track-rework} {goal:S1} Eight more stopped 0.4 lines run after converting
-  - Context: Landing 2 is in: S21 L41 runs. Left: landing 1's eight lines and S30 L148, after T-7503. Its plan is in notes/T-7508.md.
-  - Goal: Landing 1's eight lines and S30 L148 run after converting
+- T-7508 [P2] {L:track-rework} {goal:S1} More stopped 0.4 lines run after converting
+  - Context: Landing 2 is in. Landing 1 (four Osaka lines, perhaps yyq5ymt3 L1 L6) is in its last tests. Left after T-7493: on load a built line is repaired on built track only, for C14 L95, 4eg8fxpm L3 L17 and iz9i9rnp L51 (cause 10 in notes/T-7506.md).
+  - Goal: Those lines run after converting, on the track they were built on
   - Other: C15 L12 L105: one retry in mend_one without the added platforms, about 20 lines (notes/T-7502.md), after T-7503; Anita 12-22: pick one that works rather than stop the line. notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
 - T-7546 [P2] {L:track-rework} Track can join track that is planned to move
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
@@ -681,6 +681,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Causes 11, 13, 14, 15 in notes/T-7506.md. Three need a small fix each (C06 L415, j8nvmwsa L7, dz7ycnuc L52). Four were partly built in 0.4, which ran the built part (k9sj7wvk L32 L39, qmdm82q3 L4, S30 L148): could they run on the built part with the rest still planned, as an edited running line does?
   - Goal: All seven run after loading, with nothing the player planned lost
   - Other: After 0.5.1. Until then the card names the ones it can
+- T-7553 [P1] {L:track-rework} {goal:S1} Old loop lines set Both ways run after converting
+  - Context: Seven loops in 0.4 saves (Osaka Loop, Pyongyang and Sapporo trams) stop on load: they are set to Both ways, but their track only goes around one way. All run when set One way. Anita 12-22 on such a choice: 'of course we should just pick one of them that works rather than stop the line'. For 0.5.1 if small.
+  - Goal: Loading an old save sets such a loop to One way, the card says so, and all seven run
+  - Other: Cause 12 in notes/T-7506.md. After T-7493 (load files). Undoes part of T-6668 (12-16: old saves keep their settings), for this case only
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
