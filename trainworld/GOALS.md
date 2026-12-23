@@ -26,7 +26,7 @@
 
 ## Lines and trains on the map
 
-1. A line's width depends only on how many lines run beside it.
+1. In Line view, a built line keeps one width along its way, unless other lines run beside it or you're close enough to see its two tracks.
 2. A line's drawn path has no gaps at joins, on any save.
 3. A line leaves its track only to run beside lines it would otherwise overlap. They run as one bundle, in one steady order, until it can't cover all their tracks.
 4. Trains are always drawn on the track they run on.

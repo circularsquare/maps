@@ -494,18 +494,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
   - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
   - Other: notes/T-7437.md. Needs a design first
-- T-7509 [P2] {L:track-drawing} Zoomed out, a line's far track joins its bundle
-  - Context: Waits for Anita: near zoom 14.5, should a line whose outer track lies too far off to join its bundle be drawn once (line 6 around line 5 in Warsaw) or on both tracks? The sides half is in. One line would be a second, separate rule in cluster: notes/T-7509-plan.md, last part.
-  - Goal: From zoom 13 to 15 each line is drawn once there
-  - Other: artifacts/trainworld/scratch/t7478/shots/warsaw-line-6-over-5-z14.5.png, notes/T-7478.md; sides: Reduta 20.965, 52.216, reduta-z13-after.png and reduta-z14-after.png in scratch/t7513/shots
 - T-7527 [P3] {L:track-drawing} {goal:L3} Two lines keep their sides across a short gap
   - Context: New drawing, Warsaw at zoom 13: yellow goes over green and back within 330 m (about 33 px) near Reduta, at 20.943 to 20.948, 52.2147. Lines 5 and 6 do the same within 500 m near 20.940, 52.207. At zoom 15 a pair's side is decided separately for each stretch they share, so nothing keeps it across a gap.
   - Goal: Neither pair crosses over and back there at zooms 13 to 15
   - Other: After T-7509. notes/T-7509.md
-- T-7529 [P2] {L:track-drawing} {goal:L3} Lines don't cover each other while bundles open (taking, 2026-12-23, agent t7529)
+- T-7529 [P2] {L:track-drawing} {goal:L3} Lines don't cover each other while bundles open
   - Context: New drawing. 7th Avenue at zoom 16.3: teal is hidden under red and blue, because the bundle's order is the reverse of the tracks', so they pass over each other as they slide apart. Same in 39 places in Warsaw and 30 in Helsinki. Next: step 2A's print and the HIDDEN count, then 2B.
   - Goal: Teal shows on 7th Avenue at every zoom from 15 to 18.5, and fewer lines pass through each other in Warsaw and Helsinki
   - Other: Plan: notes/T-7529-plan.md, checked. Landing 1 after T-7376 and T-7450; step 2A after T-7509 and T-7453
+- T-7545 [P2] {L:track-drawing} {goal:L3} Bundles open over half the zoom range (taking, 2026-12-23, agent t7545)
+  - Context: Anita 12-23: lines slide between their tracks and their bundle over too long a zoom range, starting too far out. In New York it runs from about zoom 15.9 to 16.7; the end stays, the start moves closer in. bandFold in rendererParts.ts, new drawing only.
+  - Goal: Zooming in, bundles stay closed until about zoom 16.3 and every line is on its track by 16.7
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -682,6 +681,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 is in: S21 L41 runs. Left: landing 1's eight lines and S30 L148, after T-7503. Its plan is in notes/T-7508.md.
   - Goal: Landing 1's eight lines and S30 L148 run after converting
   - Other: C15 L12 L105: one retry in mend_one without the added platforms, about 20 lines (notes/T-7502.md), after T-7503; Anita 12-22: pick one that works rather than stop the line. notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
+- T-7546 [P2] {L:track-rework} Track can join track that is planned to move
+  - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
+  - Goal: Drawing onto track with a planned move works, and joins it where it will be
+- T-7547 [P2] {L:track-rework} {goal:T3} One odd join on the Asia save
+  - Context: On asianita day 633 (saved 12-17, 0.5.0.3) two tracks are joined where the rules say they shouldn't be, and loading keeps it. Nobody has looked at the spot. Goal T3 waits for it.
+  - Goal: Known whether a train uses the join and what a player sees there; fixed if it's wrong
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -705,10 +710,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P2] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
-- T-7517 [P2] {L:timetables} A headway can't be set shorter than the line runs
-  - Context: Anita 12-22, on 'Runs every 8 min' under the box: 'can we just have it say 8 min instead of 4 min? you shouldn't be able to set a headway lower than what is possible to run. it should just snap'. And the hover: 'just say whats limiting the line'. T-7470 added both.
-  - Goal: The headway box shows what runs, no extra line; the hover names the limit only
-  - Other: Being planned again: full track is first come, first served (Anita 12-22: 'can we make it first come first serve? i feel like thats less confusing'). After T-7499. Anita 12-22: a new line on full track can get no trains; pressing up must say the track is full, for headway lines too.
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 

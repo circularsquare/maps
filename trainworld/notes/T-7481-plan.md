@@ -1,6 +1,6 @@
 # T-7481 plan: points use the running cost that profit uses
 
-**Settled (orchestrator, 12-23):** landing B (the sim's old sums go, nothing visible) builds now. Landing A (points) waits for Anita's answer, asked the morning of 12-23. In `old-save-survey.mjs` divide `line_run_rates` by 1e6; `frontier.rs` drops its `* 1e6`.
+**Settled (orchestrator, 12-23):** landing B (the sim's old sums go, nothing visible) builds now. Anita said yes to landing A on 12-23 ("should align with profit. these probably shouldnt be allowed to diverge"), so A and B are built together; old leaderboard scores stay. In `old-save-survey.mjs` divide `line_run_rates` by 1e6; `frontier.rs` drops its `* 1e6`.
 
 **Read first**
 - **The brief is missing a second difference.** Points read `line_demand_tph`, the rate riders wait by. The charge uses the trains actually run. The two differ wherever a line's or the game's hours change partway through a period, so some 24-hour lines move too (section 2).
