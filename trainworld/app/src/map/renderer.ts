@@ -1101,8 +1101,8 @@ export class NetworkRenderer {
     this.ahead = m;
     if (build) this.buildAhead();
   }
-  /** T-4114: the version of the state the network drawn came in (main.ts), so a guess at a click knows whether it
-   * shows the stops the world holds */
+  /** T-4114: the version of the last full state put in (main.ts), whose edits the network drawn holds, so a guess at a
+   * click knows whether it shows the stops the world holds; -1 for track drawn ahead of a load's first state */
   netVersion = -1;
 
   private buildAhead() {

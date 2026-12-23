@@ -438,13 +438,15 @@ client.onState = (s) => {
       const held = pendingTaken(s.upTo, { net: s.net });
       renderer.setNetwork(s.net, s.touched); // built in the worker (T-063)
       if (import.meta.env.DEV) timed("dev.checkHeld", () => checkHeld(s.net!, held));
-      renderer.netVersion = s.version;
       timed("net.grids", () => { carryGrids(was, s.net!, renderer.checkPatch); carryEdgeGrid(was, s.net!, renderer.checkPatch); }); // T-1030
       // T-1047; T-1021: a task of its own right after, so a big network's first state is two tasks
       if (!trackSoon) { trackSoon = true; setTimeout(() => { trackSoon = false; followTrack(renderer.net, world.peek()); }, 0); }
       // the placers that follow the network (the select tool's squares) run on map frames, which a paused game has none of (T-1537)
       map.triggerRepaint();
     }
+    // a full state without a network changed nothing drawn: the worker posts it only after the network of every edit in it
+    // (`later` in clockFollowUp.ts runs an earlier edit's state first, or joins it and keeps its network)
+    renderer.netVersion = s.version;
     views.networkChanged();
     const mp = buildMovePlanDraw(world.peek(), renderer.net);
     renderer.setMovePlan(mp?.strokes ?? null, mp?.stations ?? null, mp?.stationIds ?? []);
