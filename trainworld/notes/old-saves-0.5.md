@@ -50,6 +50,6 @@ when it runs, or moves into the table with its cause.
 | Over half its trains and more than 2 | 7 lines: S22 L53 L66; S36 L25; C03 L361 L542; C13 L38 L73 | T-7493, named on the card | planned |
 | Round trip over 5% slower, route the same | about 700 lines | none | asked Anita whether the card lists them; I'd leave them out |
 | Passing tracks, split stations, profit, stop order | see T-7491 | none | Anita, 12-22: "dont care" |
-| Converting takes minutes on big saves | C13 54 s on the current build. The others (S31, C08, S33, C06, C15, C01) are being timed again: the first figures came from an older build | T-7504 | measuring |
+| Converting takes minutes on big saves | Current build, seconds: C15 49, C13 54, C06 122, S33 233, S31 390, C08 484, C01 721. Once per save | T-7511 (30-40% off, same routes), then T-7512 (the slowest under two minutes) | diagnosed 12-22, being planned |
 | Trams sharing streets take longer around once the stopped ones run again | C22 L112: 5,753 s in 0.4, 4,081 on master, 8,225 with T-7500; 32 trams longer in 3 saves | T-7506, not traced | open |
 | Trips take longer to calculate after opening | C13 147 s against 75 s in 0.4, one run each | T-6260, on the laptop (T-7507) | open |

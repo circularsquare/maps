@@ -91,6 +91,14 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: T-7491's survey, 12-22: six of 124 saves took 2 to 20 minutes to read on master and 1 to 14 s in 0.4, timed on a busy computer. Korea day 1737 took about 10 minutes in an earlier rough test too. Everyone converts their saves on release day.
   - Goal: The slowest saves in the survey convert in under two minutes on an idle computer, with the same lines running
   - Other: T-7417 is one small part. notes/T-7491.md. T-7501 adds searches, so land this beside it
+- T-7511 [P1] {L:loading} {goal:P2} Convert big 0.4 saves 30-40% faster, same routes
+  - Context: T-7504 found four fixes and tried them: reread only near an edit; no line checks on undone plans; no repeat search when no blueprint was met; passing tracks don't search again for a line that failed. Every saved network came out identical.
+  - Goal: C06 about 40 s, C13 25, S33 under two minutes; no route changed
+  - Other: notes/T-7504.md
+- T-7512 [P1] {L:loading} {goal:P2} The slowest 0.4 saves convert in under two minutes
+  - Context: After T-7511 the slowest are still over: C01 about 250-300 s, C08 245, S31 165 (estimates). Most of it is route searches that find nothing. Ideas not tried are in the note. S31 also spends 36 s on service (T-7417).
+  - Goal: Every surveyed save converts in under two minutes
+  - Other: notes/T-7504.md; after T-7511
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
