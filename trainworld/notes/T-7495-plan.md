@@ -3,6 +3,15 @@
 Written 2026-12-22 from master's code. Nothing was built, solved or queued. Figures marked "estimate" come from
 `artifacts/trainworld/scratch/microstates/plan/` (geo.py, grav.py, units3.py). Paths start at `trainworld/`.
 
+Revised the same day with `notes/T-7495-check.md` (pass with fixes) and Anita's answers.
+
+## Calls made
+
+- **Downloads: yes** (Anita, 12-22: "yea of course fine to download"). This covers section 6's list. The Gibraltar fallback file
+  (0.8 MB) was not on the list she saw, so it is **not cleared**. The code and its tests need no download.
+- **Search: yes** (Anita, 12-22: "searching for these countries should find the zone"). In the build: section 2, "Search names".
+- **No Italy-to-Nice commuter row**, for the reasons in section 2.
+
 **Andorra stays merged into Lleida.** It has 89,058 people, under the 100,000 at which a unit may stand alone. The
 "travels with most" half of the rule is not proven: I found no published commuter count for Andorra.
 
@@ -40,31 +49,56 @@ Track rule rows added or removed: none. No goal becomes less true.
 
 ## 2. What changes, by file
 
-- **`pipeline/guests.py` (new)**: reads the table; `of(row)`, `mask(sig, row)`, `people(...)`, `jobs(...)`. Spreading uses
-  `england.spread_totals`: people by `pop_ghsl` in each unit, jobs over the whole guest by the proxy weight.
+- **`pipeline/guests.py` (new)**: reads the table; finds guest cells; spreads the published totals with
+  `england.spread_totals`: people by `pop_ghsl` in each unit, jobs over the whole guest by the proxy weight of its own cells.
+  **A guest cell has its centre in a guest unit and outside the module's own outline.** So where IGN's and geoBoundaries'
+  lines overlap, the host keeps its cell, and Beausoleil loses nobody.
 - **`pipeline/osm_units.py#_country_units`**: a new source kind, "geoBoundaries as drawn", read with
-  `gb_file_units`. It must not go through `gb_source`: `fill_gaps` gives a country any Natural Earth land over 5 km² its
-  units miss, which would hand Monaco about 17 km² of France.
-- **`pipeline/osm_units.py#guest_outline` (new)**: the guests' units, cut to land and by other packs, for hosts whose module draws its own outline.
-- **`pipeline/plan_config.py#with_country_keys`**: when a module supplies `boundary_file` and the row has guests, the
+  `plan_sources.gb_file_units`. It must not go through `gb_source`: `fill_gaps` gives a country any Natural Earth land over
+  5 km² its units miss, which would hand Monaco about 17 km² of France.
+- **`pipeline/osm_units.py#guest_outline` (new)**: for hosts whose module draws its own outline. The guests' geoBoundaries units,
+  cut to the coastline and by other packs (`cut_packs`, skipping the host's own old pack). It must not read `admin_areas`:
+  `world_run` skips `--admin` for `MODULE_OUTLINES` rows, so Nice has no fresh admin file. `world_run` stays as it is.
+- **`pipeline/plan_config.py#global_config`**: puts `cfg["guests"]` on the config, made from the row and `sources`, which it already
+  has. `with_country_keys` removes `plan_row` and never sees `sources`, so this key is how both it and tier 0 get the guests.
+- **`pipeline/plan_config.py#with_country_keys`**: when a module supplies `boundary_file` and `cfg["guests"]` is set, the
   outline is the module's joined with `guest_outline`. The file goes under a name in `row_caches.ROW_CACHES`, so a rebuild
-  clears it. IGN's and OSM's lines differ by metres: close gaps under about 30 m so no slit shows in the outline.
-- **`pipeline/tier0.py#signals`**: `cap_places` judges host places only, so guest shops do not move the host's jobs.
-- **`pipeline/tier0.py#main`**, in this order:
-  1. host people as now (France's hook included), with guest cells at 0;
-  2. host jobs as now, from host people and host signals only;
-  3. `airport_staff` for the host, skipping guest cells;
-  4. guest people and jobs added;
+  clears it. Close gaps under about 30 m between the two sources so no slit shows. Monaco's file is only 1 KB, so if the
+  picture still shows a slit, stop and report.
+- **`pipeline/tier0.py#signals`**, two host-only sums: `cap_places` judges host places only, and the factor that brings `pop` back to
+  `pop_ghs`'s total is worked out from host cells.
+- **`pipeline/tier0.py#main`**. The host is worked out on a **host-only view**: every per-cell array of `sig` with the guest cells
+  removed, single numbers (`osm_w0`, `osm_wcap`) kept. Zeroing guest people is not enough: `job_shares` divides by the sums
+  of non-residential volume and OSM places too. In this order:
+  1. on the view, as now: the `population` hook, `P`, the `jobs` hook or `jobs_from`, `airport_staff`, `osm_signal_line`;
+  2. host results go back to their cells, then guest people and jobs are added;
+  3. `P`, `J` and `jpr` are worked out again over all cells, before `work_c`, `home_c`, errands, leisure, `totals` and the log line. The
+     jobs source text keeps the host's own rate;
+  4. the work-from-home share is read from all cells after step 2, as `work_from_home.scale_pack` does at each solve;
   5. the header's `sources` name each guest's figures.
-- **`pipeline/tier0.py#airport_staff`**: skips guest cells. Gibraltar's airport staff are already in its published jobs.
+- **`pipeline/tier0.py#airport_staff`**: leaves out airports standing on guest land. The view already hides guest cells, but
+  Gibraltar's airport is beside La Linea and `STAFF_RADIUS_M` is 3 km, so its staff would land on Spanish cells and
+  shrink the rest of Cádiz's jobs. They are already in Gibraltar's published jobs. Trips to the airport are not affected.
 - **`pipeline/geofabrik.py#url`**: a short table of extracts hosted elsewhere: `europe/san-marino` from openstreetmap.fr.
 - **`pipeline/airport_passengers.csv`**: Gibraltar (LXGB), 2025.
-- **`pipeline/net_commuting.json`**: one row, Austria to `stg`, about 8,600 (Liechtenstein's workers living in Austria),
-  beside the existing 7,985. An Italy to `nic` row (8% of Monaco's employees, about 5,200) is the same kind of line.
-  `to_country` stays CH and FR, so the "no Monaco row" tests in `test_border_slice.py` and `border_slice.rs` stay true.
+- **`pipeline/net_commuting.json`**: **change** the existing Austria to `stg` row from 7,985 to 16,615; a second row with the same key is
+  refused by `test_border_slice.py` and `border_slice.rs`. The 7,985 has no Liechtenstein jobs in it: it is the Swiss register's
+  count for five Swiss cantons of work. The added 8,630 is 34.6% of Liechtenstein's 24,943 in-commuters (2024). The row's
+  source and definition name both counts and years. `to_country` stays CH, and "no Monaco row" stays true.
+  Edit it while no solve batch is running: a finished solve still waiting in its stage would be done again.
+  - **Italy to `nic` is left out.** The 5,200 would be a 2022 survey share times 2025 jobs, not a count. The file's rule drops a
+    pair's check line once a hub row covers it, and IT to FR's 8,000 does not say whether Monaco is in it. The ordinary
+    border model already sends Italians to France (1,190 or 5,018, by which solve is read, `notes/T-6174.md`).
 - **`pipeline/world_plan.json`** (has uncommitted changes: the orchestrator edits it, not a builder): on the five rows,
   `units` gains the guest, `extracts` gains its file, `people` gains its people; `unit_sources` gains five entries.
   `countries` and `iso2` do not change. All five guests lie inside the rows' present `bbox`.
+- **Search names**: `app/src/game/zone-names.json`, extra `aliases`: `nic` Monaco, `stg` Liechtenstein, `cad` Gibraltar, `rvn` San Marino,
+  `lle` Andorra. `stg` and `rvn` keep their `name`; the other three have no entry yet.
+  - **Owner: the trainworld orchestrator, not this builder**, since it is under `app/`. Data only, no app or sim code: `zoneNames.ts` bundles
+    the file, `cities.ts` puts the aliases on each zone, and `search.ts#cityMatch` serves both the map search and the new game sheet.
+  - Not `zone-aliases.json`: `zone_aliases.py` rewrites that one. No pipeline step writes `zone-names.json`.
+  - It reaches master through a freeze (`run_commit.sync`), so edit the main checkout's copy before job B freezes. All
+    five go in one publish with the packs, so no name finds a zone that lacks the place.
 - **Docs**: `docs/zones.md` 2 (the guest rule), `docs/demand-sources.md` 4.1, `docs/demand-worldwide.md` (the lines
   saying Gibraltar stays out of Spain and Monaco is inside Nice), `docs/data-register.md` (FR, CH, ES, IT).
 
@@ -87,10 +121,13 @@ Spain and Italy are not being replanned.
 | Place (zone) | People | Jobs | Source |
 |---|---|---|---|
 | Monaco (nic) | 38,857, 31 Dec 2025 | 65,117 employees, 2025 | IMSEE census, reported at https://www.monaco-tribune.com/2026/05/population-emploi-logement-ce-quil-faut-retenir-du-dernier-recensement-de-monaco/ ; jobs https://www.imsee.mc/content/download/527529/6055878/file/Observatoire%20Emploi%202024.pdf |
-| Liechtenstein (stg) | 41,237, 31 Dec 2025, preliminary | 43,441, 31 Dec 2024, final | Amt für Statistik, https://www.statistikportal.li (population p42384, employment p32544; the site refused my reader, figures are from search results) |
+| Liechtenstein (stg) | 41,237, 31 Dec 2025, preliminary **[check]** | 43,441, 31 Dec 2024, final **[check]** | Amt für Statistik, https://www.statistikportal.li (population p42384, employment p32544; the site refused my reader, figures are from search results) |
 | Gibraltar (cad) | 37,936, census Nov 2022 | 31,634 employee jobs, Oct 2024 | https://www.citypopulation.de/en/gibraltar/cities (Statistics Office); https://www.gibraltar.gov.gi/uploads/statistics/2024/Reports/Employment%20Survey%20Report%202024.pdf (read) |
-| San Marino (rvn) | 34,172, 31 Dec 2025 | 24,467 (22,944 employees, 1,523 self-employed), 31 Dec 2025 | Ufficio di Statistica, https://www.statistica.sm/pub2/dam/jcr:de178c4f-bcc1-433b-aae8-a66007e46cf7/Comunicato_IV_Trim_2025.pdf (site timed out, from search results) |
-| Andorra (lle) | 89,058, 31 Dec 2025 | 49,409 employees, Dec 2025 | Departament d'Estadística, https://www.altaveu.com/uploads/s1/23/30/72/4/poblacio-desembre-25.pdf (read); jobs https://www.altaveu.com/uploads/s1/23/87/71/1/a149-20260312-a.pdf (from search results) |
+| San Marino (rvn) | 34,172, 31 Dec 2025 **[check]** | 24,467 (22,944 employees, 1,523 self-employed), 31 Dec 2025 **[check]** | Ufficio di Statistica, https://www.statistica.sm/pub2/dam/jcr:de178c4f-bcc1-433b-aae8-a66007e46cf7/Comunicato_IV_Trim_2025.pdf (site timed out, from search results) |
+| Andorra (lle) | 89,058, 31 Dec 2025 | 49,409 employees, Dec 2025 **[check]** | Departament d'Estadística, https://www.altaveu.com/uploads/s1/23/30/72/4/poblacio-desembre-25.pdf (read); jobs https://www.altaveu.com/uploads/s1/23/87/71/1/a149-20260312-a.pdf (from search results) |
+
+**[check]** = read from search results only: compare with the original page before it goes in `guests.csv`. The same goes for
+Liechtenstein's 24,943 in-commuters and their 34.6% Austrian share.
 
 - **Choices.** Monaco's employment office also counts 78,364 jobs, which includes non-employee work and is a count of jobs,
   not workers. 65,117 is nearer to what INSEE counts next door. Liechtenstein's 2025 job figures disagree (43,330 and
@@ -131,7 +168,7 @@ For Nice this is a real gap being filled: the census jobs leave out people who w
   `border_factors` counts cells inside the outline as home. The world field keeps its own country cells; the difference is
   too small to matter. Realms go by the zone's centre and do not move.
 
-## 6. Files to download (none fetched; the orchestrator clears these first)
+## 6. Files to download (none fetched; cleared by Anita 12-22, except the fallback)
 
 New:
 
@@ -148,7 +185,7 @@ Fetched again by any rebuild of these rows (the raw files are no longer on disk)
 https://download.geofabrik.de/europe/ and ending `-latest.osm.pbf`: `switzerland` 554 MB, `spain/andalucia` 200 MB,
 `spain/cataluna` 276 MB, `italy/centro` 389 MB, `italy/nord-est` 629 MB, `france/provence-alpes-cote-d-azur` 394 MB.
 **Total about 2.45 GB.** Disk has 96 GB free.
-Only if Gibraltar turns out thin in `andalucia`: https://download.openstreetmap.fr/extracts/europe/gibraltar-latest.osm.pbf, 0.8 MB.
+**Not cleared**, ask first, and only if Gibraltar turns out thin in `andalucia`: https://download.openstreetmap.fr/extracts/europe/gibraltar-latest.osm.pbf, 0.8 MB.
 Licences: OSM and four of the geoBoundaries files are ODbL or public domain; Gibraltar's is CC BY 4.0. All pass `fill_licence_ok`.
 
 ## 7. Order of runs
@@ -187,6 +224,9 @@ Measured inside the new outlines, never Natural Earth's:
   A bigger job change may be newer OSM data: build the same row without its guest from the same extracts and compare.
 - The gate passes with no new relaxation. Nice's top 2 km zone holds about 10% of jobs, far below the 25% warning.
 - Fit board: FR, CH, ES, IT get no new miss, and trips per person and share over 10 km move under 2%.
+- **Search**: in the running app, typing Monaco, Liechtenstein, Gibraltar, San Marino and Andorra gives Nice, St. Gallen, Cádiz, Ravenna
+  and Lleida as the first zone, in the map search and the new game sheet. A one-time check by whoever edits the names:
+  the file reaches master by a freeze, so a standing test would fail until then.
 - Would a player see something wrong? Bubbles in Monte Carlo, Vaduz, Gibraltar town, San Marino and Andorra la Vella, no
   slit in the outlines, and Gibraltar's airport drawing trips.
 
@@ -203,17 +243,17 @@ None: nothing is replaced. The "Gibraltar stays out" and "Monaco sits inside Nic
 ## What the player will see
 
 Monaco, Liechtenstein, Gibraltar, San Marino and Andorra have people, jobs and trips, and a station there gets riders. They
-belong to the Nice, St. Gallen, Cádiz, Ravenna and Lleida zones, whose outlines grow to take them in. No new text or control.
+belong to the Nice, St. Gallen, Cádiz, Ravenna and Lleida zones, whose outlines grow to take them in. Searching
+for any of the five names finds its zone. No new control.
 One changelog item: "Added people and jobs for Andorra, Gibraltar, Liechtenstein, Monaco and San Marino".
 
 ## Not asked for
 
-- Should search find these zones by the small country's name ("Andorra" finds Lleida)? A town in the zone's place list may
-  already do part of it. I would add the five names as aliases: one line each in `zone-names.json`.
+Nothing left: the search names were the one item, and Anita said yes.
 
 ## Edit time and derived state
 
-None. Pipeline only: no app or sim code, nothing worked out per edit, nothing to keep in sync at runtime.
+None. No app or sim code (the search names are data), nothing worked out per edit, nothing to keep in sync at runtime.
 
 ## Production files
 
@@ -232,15 +272,19 @@ None. Pipeline only: no app or sim code, nothing worked out per edit, nothing to
 - `trainworld/docs/demand-worldwide.md`
 - `trainworld/docs/data-register.md`
 
-`trainworld/pipeline/world_plan.json` is the orchestrator's edit, after the code lands.
+Not this builder's: `trainworld/pipeline/world_plan.json` (world-data orchestrator, after the code lands) and
+`trainworld/app/src/game/zone-names.json` (trainworld orchestrator).
 
 ## Tests
 
 `python -m unittest test_guests test_osm_units_reclaim test_osm_units_held test_osm_units_cut_packs test_border_slice` from
 `trainworld/pipeline`. `test_guests` must show, on made-up cells:
 - guest cells sum to the table's people and jobs, with a module's `population` and `jobs` hooks and without;
-- host cells are equal, cell by cell, with and without a guest, including when the guest holds the biggest OSM place
-  and when it holds an airport;
+- host people and jobs are equal, cell by cell, with and without a guest (work from home and commuters aside, which are pack-wide),
+  including when the guest holds the biggest OSM place and most of the non-residential volume, and when its airport is
+  within 3 km of host cells;
+- the pack's totals and commuters come from people and jobs with the guests in;
+- a cell inside both the module's outline and a guest unit stays the host's;
 - a guest unit is not grown by Natural Earth land around it;
 - a row with two countries and no table entry (`lom`) comes out as before.
 
