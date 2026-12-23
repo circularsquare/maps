@@ -34,7 +34,7 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
 
 ## Running and waiting
 
-- Helpers: unsurveyed/ (India, Pakistan, Indonesia, Mexico, Brazil) and small/ (small countries' home trips of 25-50,
+- All four helpers are back (china/, testset/, unsurveyed/, small/). Was: unsurveyed/ (India, Pakistan, Indonesia, Mexico, Brazil) and small/ (small countries' home trips of 25-50,
   50-100, 100-300 km; Switzerland's trips abroad), each ending in report.md under artifacts/trainworld/scratch/t7600/.
   About 150 of the session's 200 web searches are used; small/ was given 30.
 - The trips abroad session answered 12-23 ~18:05 (T-7600.md "Point 5: the trips abroad session's answers"). Owed to it and to the
@@ -47,7 +47,9 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
 1. Separate: home trips never depend on what is abroad. Home-only sharing-out.
 2. A country's home total is set directly. Over 300 km: world number x income factor x far share, with her flat 1.2x
    (14.4 in all). Misses to fix: Canada and Russia (too high), Korea (Jeju).
-3. 25-300 km: needs its own size term (how much of the country is within reach), tested on small countries. Not designed.
+3. 25-300 km: first test done (T-7600.md "First test of separate sharing"): home-only sharing with one world level
+   works for most; open is a small stay-home constant (Ireland, Austria, Singapore against Germany, Britain). Next: the
+   same test at zone level, the 25-100 km band with the local layer counted in, and Europe's far level under the rule.
 4. Crowding and density only move trips inside a country.
 5. Where trips go inside a country: a little more on trunk pairs (China: Beijing's pairs), a general rule for holiday
    places with published visitors (Jeju, Florida, Gold Coast).
