@@ -1359,11 +1359,12 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
                     }
                 }
             }
-            let (inp, runs) = super::vias::route_via_cand(net, *id, &d, true, f64::INFINITY, laid.see(net, &d)).map(|(i, c)| (i, c.runs))?;
-            let r = relocated.run as usize;
-            let rr = d.run_rules(net);
-            let rules = StopRules { plats: &[], ..d.rules(&rr, *id) }.for_run(relocated.run);
-            if runs[r].is_empty() || !net.path_hits_via_in_hop(&inp.runs[r], &runs[r], rules, relocated.hop_idx, net.via_target(relocated.hop_via())) {
+            // (a search leaves out a waypoint whose piece is gone)
+            if !net.via_live(&relocated) {
+                return None;
+            }
+            let runs = super::vias::route_via_cand(net, *id, &d, true, f64::INFINITY, laid.see(net, &d))?.runs;
+            if runs[relocated.run as usize].is_empty() {
                 return None;
             }
             d.back = CycleInput::apply_runs(net, *id, &mut d, runs);

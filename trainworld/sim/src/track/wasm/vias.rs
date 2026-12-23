@@ -118,8 +118,8 @@ impl TrackApi {
         }
         d.vias.remove(k as usize);
         let from = self.w.net.edit_from(id);
-        if let Some((_, cy)) = route_via_cand(&self.w.net, id, &d, false, f64::INFINITY, from.see(&self.w.net, &d))
-            .filter(|(_, cy)| !cy.runs[0].is_empty() && (closed(&d.stops) || (!cy.runs[1].is_empty() && self.w.net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_none())))
+        if let Some(cy) = route_via_cand(&self.w.net, id, &d, false, f64::INFINITY, from.see(&self.w.net, &d))
+            .filter(|cy|!cy.runs[0].is_empty() && (closed(&d.stops) || (!cy.runs[1].is_empty() && self.w.net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_none())))
         {
             d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, cy.runs);
         }
@@ -206,19 +206,18 @@ fn run_hop_cands(
 /// Route a waypoint candidate or drop as its cheapest cycle on existing track under `ub` (`free_plats`: drop Auto
 /// platform picks, matching the crossover planner's Via input). When `no_partway` is set, its first try stays
 /// unbounded so a cut by `ub` never triggers the fallback retry without `no_partway`.
-pub(super) fn route_via_cand(net: &Network, id: u32, d: &LineData, free_plats: bool, ub: f64, view: LineView) -> Option<(CycleInput, Cycle)> {
+pub(super) fn route_via_cand(net: &Network, id: u32, d: &LineData, free_plats: bool, ub: f64, view: LineView) -> Option<Cycle> {
     let inp = CycleInput::filled(net, id, d, view)?;
     let inp = if free_plats { inp.without_plats() } else { inp };
     let mut cr = inp.runs();
-    let cy = if cr.no_partway {
+    if cr.no_partway {
         net.route_cycle(&cr).or_else(|| {
             cr.no_partway = false;
             net.route_cycle_under(&cr, ub)
         })
     } else {
         net.route_cycle_under(&cr, ub)
-    }?;
-    Some((inp, cy))
+    }
 }
 
 enum ViaSlot {
@@ -227,14 +226,13 @@ enum ViaSlot {
 }
 
 /// `d`'s waypoints with `v` put in, and which pass priced it: Pass 1 routes every hop candidate on existing track
-/// (`route_via_cand`), pricing both runs and ranking by `Cycle::cost_s` (forward wins ties; `keeps_back` first) and
-/// verifying `v` is hit in its exact hop. Where Pass 1 finds nothing, Pass 3 prices every hop on both runs with
-/// `propose_cycle` (`without_plats`), checking the input's resolved `vias` (a lane-change proposal repeats a piece/part
-/// so `path_hits_vias_in_hop` would misread it) and ranking by `cost_s`. None where no cycle passes it.
+/// (`route_via_cand`), pricing both runs and ranking by `Cycle::cost_s` (forward wins ties; `keeps_back` first). Where
+/// Pass 1 finds nothing, Pass 3 prices every hop on both runs with `propose_cycle` (`without_plats`), ranking by
+/// `cost_s`. The hops are the line's rows, which list the stops only the other run makes too: the search puts each
+/// waypoint in the run's own hop (`hop_vias`), and only returns a cycle that passes it there. None where none does.
 #[allow(clippy::too_many_arguments)]
 fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32, Option<(u32, u32)>)>, prefer: Option<(u8, u32)>, insert: Option<u32>, from: &EditFrom) -> Option<ViaSlot> {
     let positions = |n: usize| (0..=n).filter(move |&j| insert.is_none_or(|slot| n > 0 && slot as usize == j));
-    let target = net.via_target(v.hop_via());
     let is_loop = closed(&d.stops);
     let one_way_loop = crate::track::net::line_runs_once(d);
     let had_back = !one_way_loop && (!is_loop || !net.runs_once(id, &d.stops, &d.path));
@@ -246,7 +244,6 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
     } else {
         cur_back.as_ref().map_or_else(|| d.stops.iter().rev().copied().collect(), |b| b.0.clone())
     };
-    let rr = d.run_rules(net);
     let fwd_cands = run_hop_cands(0, &d.stops, fwd_visits.as_deref().unwrap_or(&d.stops), after, prefer);
     let mut ret_cands: Option<Vec<(u8, u32, (u32, u32))>> = None;
     let build_ret = || run_hop_cands(1, &back_stops, &back_stops, after, prefer);
@@ -264,13 +261,6 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                 if held.len() >= MAX_HOP_VIAS {
                     continue;
                 }
-                let mut targets = Vec::with_capacity(held.len() + 1);
-                targets.push(target);
-                for &h in &held {
-                    if net.via_live(&d.vias[h]) {
-                        targets.push(net.via_target(d.vias[h].hop_via()));
-                    }
-                }
                 for j in positions(held.len()) {
                     let pos = held.get(j).copied().unwrap_or_else(|| held.last().map_or(d.vias.len(), |&h| h + 1));
                     let placed = Via { hop, hop_idx, run, ..v };
@@ -278,18 +268,12 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                     cand.vias.insert(pos, placed);
                     // Only bound once `best` keeps its return and is non-past: a `keeps_back` or non-past candidate beats it at any cost.
                     let ub = best.as_ref().filter(|b| b.0).map_or(f64::INFINITY, |b| b.1.search_limit() - 0.001);
-                    let Some((inp, cy)) = route_via_cand(net, id, &cand, false, ub, from.see(net, &cand)) else { continue };
+                    let Some(cy) = route_via_cand(net, id, &cand, false, ub, from.see(net, &cand)) else { continue };
                     capped |= cy.capped;
                     if cy.runs[0].is_empty()
                         || (!is_loop && (cy.runs[1].is_empty() || net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_some()))
                         || ((run == 1 || (is_loop && had_back)) && cy.runs[1].is_empty())
                     {
-                        continue;
-                    }
-                    let rules = StopRules { vias: &cand.vias, plats: &[], ..d.rules(&rr, id) };
-                    let r = run as usize;
-                    let hit = net.path_hits_vias_in_hop(&inp.runs[r], &cy.runs[r], if r == 0 { rules } else { rules.for_run(1) }, hop_idx, &targets);
-                    if !hit {
                         continue;
                     }
                     let keeps_back = one_way_loop || !is_loop || !cy.runs[1].is_empty();
@@ -346,15 +330,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                 cand.vias.insert(pos, placed);
                 let Some(inp) = CycleInput::of(net, id, &cand, from.see(net, &cand)) else { continue };
                 let inp = inp.without_plats();
-                let r = run as usize;
-                let cr = inp.runs();
-                let want = (hop_idx as usize, placed.hop_via());
-                if !cr.vias[r].contains(&want)
-                    || !held.iter().all(|&h| !net.via_live(&d.vias[h]) || cr.vias[r].contains(&(hop_idx as usize, d.vias[h].hop_via())))
-                {
-                    continue;
-                }
-                let Some(prop) = net.propose_cycle(&cr, &mut Candidates::default()) else { continue };
+                let Some(prop) = net.propose_cycle(&inp.runs(), &mut Candidates::default()) else { continue };
                 // `runs_gap` checks compiled moves only and rejects proposed crossovers; `propose_cycle` only returns a
                 // closed cycle over existing + proposed moves.
                 if prop.cycle.runs[0].is_empty()

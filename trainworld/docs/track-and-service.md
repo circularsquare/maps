@@ -1853,10 +1853,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   hold points it passes through without stopping, each on one single track (a piece's track at a place along it) and
   bound to one run and exact hop index (`hop_idx`, `run`: `0` forward along `stops`, `1` return along `back_run`), at
   most 4 a hop. A waypoint belongs to its own run alone, like an exact stop: a fresh route of that run's hop goes
-  through its waypoints in order without repeating a directed `(piece, part, dir)` segment across sub-legs, each the
-  first arrival on its own track, never turning back at one but at a bare track end; one whose track is gone is passed
-  over, and one no loop-free route reaches leaves the hop with no route (so a track edit breaks the line and a click is
-  refused, T-6022). Unpinned placement (`add_line_via`) prices every hop on both runs with `route_cycle_under` on
+  through its waypoints in order without repeating a directed `(piece, window, dir)` segment across sub-legs, each the
+  first arrival on its own track. It counts only on the stretch the trains travel (`travelled`): one farther along the
+  piece than they go before reversing past a switch is not passed, and they never shunt farther to reach it. A new
+  route is judged as if the drawn crossovers it turns by were built. One whose
+  track is gone is passed over, and one no loop-free route reaches leaves the hop with no route (so a track edit breaks
+  the line and a click is refused, T-6022). Unpinned placement (`add_line_via`) prices every hop on both runs with `route_cycle_under` on
   existing track (bounded by the best cycle found so far) and `propose_cycle` where crossovers are needed, picking the
   cheapest cycle in seconds (run 0 wins ties); Exact Stops "Add waypoint" (`add_line_via_at`) pins `(run, hop_idx)`
   directly. A waypoint row in either stop list also fixes the insertion slot among that hop's waypoints. Both searches

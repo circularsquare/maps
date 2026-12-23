@@ -263,12 +263,12 @@ fn stop_twice_line_binds_waypoint_to_exact_hop_occurrence() {
     assert_eq!((v.hop, v.hop_idx, v.run), ((sa, sb), 2, 0));
 
     // Hop 0 (`A -> B` first time) stays direct; hop 2 (`A -> B` second time) detours through `far`.
-    let target = a_api.w.net.via_target(v.hop_via());
+    let e = a_api.w.net.shunt_m(&a_api.w.net.line_run_stops(l));
     let rules = a_api.w.net.line_rules(l);
     let path = a_api.w.net.line_path(l);
     let stops = a_api.w.net.line_stops(l);
-    assert!(!a_api.w.net.path_hits_via_in_hop(stops, path, rules, 0, target), "hop 0 stays direct");
-    assert!(a_api.w.net.path_hits_via_in_hop(stops, path, rules, 2, target), "hop 2 detours via far");
+    assert!(!a_api.w.net.path_hits_vias_in_hop(e, stops, path, rules, &[(0, v.hop_via())]), "hop 0 stays direct");
+    assert!(a_api.w.net.path_hits_vias_in_hop(e, stops, path, rules, &[(2, v.hop_via())]), "hop 2 detours via far");
 
     // Save/load round-trip keeps exact hop_idx = 2.
     a_api.settle_owed();

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::derived::DEntry;
-use crate::track::runs::{serve_walk, stand_list, Visits};
+use crate::track::runs::{run_visits, serve_walk, stand_list, Visits};
 use crate::track::shunt::Reversal;
 
 /// `match_rows`' answer for a run: each row's place among its path's nodes, and whether the run stops there.
@@ -847,7 +847,7 @@ impl Network {
 
     /// Internal turns covered by the terminus stands, without platform or waypoint constraints.
     pub fn end_turns(&self, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>) -> Vec<usize> {
-        let visits = serve_walk(self, &stand_list(stops, &[]), &[], path);
+        let visits = serve_walk(self, &stand_list(stops, &[]), &[], 0.0, path);
         self.end_turns_on(stops, path, &visits, kind, came_in, &mut [false; 2]).0
     }
 
@@ -931,13 +931,13 @@ impl Network {
     }
 
     pub(crate) fn far_end_turns<'a>(&self, c: &CycleRuns, paths: [&'a [PathEntry]; 2]) -> Vec<FarEnd<'a>> {
-        use crate::track::runs::{run_stands, stops_closed};
+        use crate::track::runs::stops_closed;
         use crate::track::throat::THROAT_MAX_M;
 
         if c.one_way || stops_closed(c.runs[0]) {
             return vec![];
         }
-        let visits = [0, 1].map(|r| serve_walk(self, &run_stands(c, r), c.vias[r], paths[r]));
+        let visits = [0, 1].map(|r| run_visits(self, c, r, paths[r]));
         let turns = self.open_end_turns(c, paths, [&visits[0], &visits[1]]);
         let mut ends = Vec::new();
         for (r, run) in turns.iter().enumerate() {

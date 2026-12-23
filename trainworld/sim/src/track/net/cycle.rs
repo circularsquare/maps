@@ -34,7 +34,7 @@ use super::*;
 use super::validate::{Lends, Turn, TurnState};
 use crate::track::compile::TrackId;
 use crate::track::shunt::{FarTurn, LapBan};
-use crate::track::runs::{hop_targets, run_stands, serve_walk, stand_at, Stand, Visits};
+use crate::track::runs::{hop_targets, run_stands, run_visits, serve_walk, stand_at, Stand, Visits};
 use crate::track::platgoal::{Aim, PlatUses};
 use crate::track::vias::HopVia;
 use std::cell::RefCell;
@@ -586,7 +586,7 @@ impl CycleRuns<'_> {
     #[cfg(test)]
     pub(crate) fn assert_visits(&self, net: &Network, paths: [&[PathEntry]; 2], entries: &[Vec<u32>; 2], slot: Option<usize>) {
         for r in 0..2 {
-            let visits = serve_walk(net, &run_stands(self, r), self.vias[r], paths[r]);
+            let visits = run_visits(net, self, r, paths[r]);
             assert_eq!(entries[r], visits.entries().collect::<Vec<_>>(),
                 "line {:?}, run {r}, slot {slot:?}, router vs walk {visits:?}", self.line);
         }
@@ -609,17 +609,7 @@ enum Layer {
         stand: Stand,
         pref: Option<(u8, Option<u8>)>,
     },
-    Via((u32, u8, u32)),
-}
-
-fn past_vias(net: &Network, layers: &[Layer], p: PathEntry, mut k: usize) -> usize {
-    while let Some(Layer::Via(t)) = layers.get(k) {
-        if !net.via_hits(*t, p) {
-            break;
-        }
-        k += 1;
-    }
-    k
+    Via(HopVia),
 }
 
 /// Different starts at the same entry still need different closing moves.
@@ -1016,6 +1006,57 @@ impl<'a> Pass<'a> {
         })
     }
 
+    /// The layer a train is in once it has run `path` on from entry `from`, in layer `k` before.
+    fn past_vias(&self, path: &[PathEntry], from: usize, mut k: usize) -> usize {
+        for i in from..path.len() {
+            while let Some(&Layer::Via(via)) = self.layers.get(k) {
+                if !self.net.via_hits(via, self.shunt_m, self.c.runs[self.run(k)], path, i) {
+                    break;
+                }
+                k += 1;
+            }
+        }
+        k
+    }
+
+    /// The legs of the shunt of run `run` whose way back out of its switch is `back`, through any joints and switches on
+    /// the way: `[h_0, .., h_{m-1}, back_{m-1}, .., back_0]`.
+    fn shunt_path(&self, back: PathEntry, run: usize) -> Option<Vec<PathEntry>> {
+        let h0 = self.net.shunt_back(back)?;
+        let (mut legs, _) = self.net.shunt_walk(h0, self.shunt_m, self.c.runs[run], |p| self.barred(p))?;
+        for i in (0..legs.len()).rev() {
+            legs.push(self.net.shunt_back(legs[i])?);
+        }
+        Some(legs)
+    }
+
+    /// The states of the route ending at label `i`, a shunt's legs put in.
+    fn route_to(&self, labels: &[Label], i: usize) -> Option<Vec<State>> {
+        let mut path = vec![];
+        for Label { st, shunt, .. } in std::iter::successors(Some(i), |&j| labels[j].prev).map(|j| &labels[j]) {
+            if *shunt {
+                let legs = self.shunt_path(st.p, self.run(st.k as usize))?;
+                path.extend(legs.into_iter().rev().map(|p| State { p, ..*st }));
+            } else {
+                path.push(*st);
+            }
+        }
+        path.reverse();
+        Some(path)
+    }
+
+    /// Whether the route ending at label `i` passes its waypoints as its trains run it, now and once its drawn crossovers
+    /// are built (`turns_cut`). Running on to a track end and turning short of it in a shunt are stored alike, so a search
+    /// can reach a waypoint its trains turn short of.
+    fn passes_vias(&self, labels: &[Label], i: usize) -> bool {
+        self.c.vias.iter().all(|v| v.is_empty()) || self.route_to(labels, i).is_some_and(|route| {
+            (0..if self.c.one_way { 1 } else { 2 }).all(|r| {
+                let path: Vec<_> = route.iter().filter(|st| self.run(st.k as usize) == r).map(|st| st.p).collect();
+                !serve_walk(self.net, &run_stands(self.c, r), self.c.vias[r], self.shunt_m, &self.net.turns_cut(&path)).served.contains(&false)
+            })
+        })
+    }
+
     fn far_turn(&self) -> FarTurn<'_> {
         FarTurn { shunt_m: self.shunt_m, tram: self.c.tram, mirror: &self.mirror }
     }
@@ -1161,7 +1202,7 @@ impl<'a> Pass<'a> {
         let stands_again = !self.circle && !self.c.is_exact;
         for (start, &p) in starts.iter().enumerate().filter(|(_, p)| !self.barred(**p)) {
             let lend = TurnState::open(net, self.c.runs[0][0], !self.circle && net.track_of(p).is_some());
-            let st = State { start, p, k: past_vias(net, &self.layers, p, 0) as u16, lend };
+            let st = State { start, p, k: self.past_vias(&[p], 0, 0) as u16, lend };
             let cost = net.entry_time(p);
             let past = net.waits_on(self.c.line_view(), p);
             met_blueprint |= past;
@@ -1246,11 +1287,11 @@ impl<'a> Pass<'a> {
                 met_blueprint |= step_past;
                 let rev = matches!(leaves, Leaves::Back | Leaves::Beyond(..));
                 let shunt = matches!(leaves, Leaves::Beyond(..)) && cand.is_none();
-                // Within a hop that has passed a waypoint, never repeat a directed `(piece, part, dir)` segment
+                // Within a hop that has passed a waypoint, never repeat a directed `(piece, window, dir)` segment
                 // (so a wrong-way one-way waypoint cannot be reached by a giant loop).
                 if k2 == ku && hop0 < ku {
-                    let seg = (path_edge(q), path_part(q), path_dir(q));
-                    let same_piece_cand = cand.is_some() && seg == (path_edge(st.p), path_part(st.p), path_dir(st.p));
+                    let seg = (path_edge(q), part_field(q), path_dir(q));
+                    let same_piece_cand = cand.is_some() && seg == (path_edge(st.p), part_field(st.p), path_dir(st.p));
                     if !same_piece_cand {
                         let mut j = Some(i);
                         let mut repeat = false;
@@ -1259,7 +1300,7 @@ impl<'a> Pass<'a> {
                             if (l.st.k as usize) < hop0 {
                                 break;
                             }
-                            if (path_edge(l.st.p), path_part(l.st.p), path_dir(l.st.p)) == seg {
+                            if (path_edge(l.st.p), part_field(l.st.p), path_dir(l.st.p)) == seg {
                                 repeat = true;
                                 break;
                             }
@@ -1308,7 +1349,8 @@ impl<'a> Pass<'a> {
                         cut.set(true);
                     } else if best.as_ref().is_none_or(|b| rank < b.0) {
                         let reversed = std::iter::successors(Some(i), |&j| labels[j].prev).map(|j| labels[j].st.p);
-                        if net.stubs_use_single(reversed) {
+                        // (a route that lays crossovers is checked once they are laid)
+                        if net.stubs_use_single(reversed) && (lays || !self.fixed.is_empty() || self.passes_vias(&labels, i)) {
                             best = Some((rank, i, cand));
                         }
                     }
@@ -1323,7 +1365,13 @@ impl<'a> Pass<'a> {
                 } else {
                     passed
                 };
-                let st2 = State { start: st.start, p: q, k: past_vias(net, &self.layers, q, k2) as u16, lend };
+                let k = if shunt && matches!(self.layers[k2], Layer::Via(_)) {
+                    let Some(legs) = self.shunt_path(q, run) else { continue };
+                    self.past_vias(&[&[st.p], &legs[..]].concat(), 1, k2)
+                } else {
+                    self.past_vias(&[q], 0, k2)
+                };
+                let st2 = State { start: st.start, p: q, k: k as u16, lend };
                 push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, past, st: st2, prev: Some(i), cand, lays, shunt, leg, home }, c2 + self.rest(&st2));
             }
         }
@@ -1335,27 +1383,9 @@ impl<'a> Pass<'a> {
             counts.set((settled + self.settled, capped + usize::from(self.settled == self.cap), proposals));
         });
         let ((past, cost, ..), i, last) = best?;
-        let (mut path, mut uses): (Vec<State>, Vec<Candidate>) = (vec![], last.into_iter().collect());
-        let mut at = Some(i);
-        while let Some(j) = at {
-            path.push(labels[j].st);
-            if labels[j].shunt {
-                // (reconstruct the shunt's in-legs and out-legs through any intervening joints and switches; reversed below into
-                // [h_0, .., h_{m-1}, back_{m-1}, .., back_0])
-                let h0 = net.shunt_back(labels[j].st.p)?;
-                let run = self.run(labels[j].st.k as usize);
-                let (legs, _) = net.shunt_walk(h0, self.shunt_m, self.c.runs[run], |p| self.barred(p))?;
-                for &h in &legs[1..] {
-                    path.push(State { p: net.shunt_back(h)?, ..labels[j].st });
-                }
-                for &h in legs.iter().rev() {
-                    path.push(State { p: h, ..labels[j].st });
-                }
-            }
-            uses.extend(labels[j].cand);
-            at = labels[j].prev;
-        }
-        path.reverse();
+        let path = self.route_to(&labels, i)?;
+        let steps = std::iter::successors(Some(i), |&j| labels[j].prev);
+        let mut uses: Vec<Candidate> = last.into_iter().chain(steps.filter_map(|j| labels[j].cand)).collect();
         uses.reverse();
         let (laid, more) = propose::recount(&uses, prepaid);
         Some(Found { cost: cost + more, past, path, laid })
@@ -1817,7 +1847,7 @@ impl Network {
             if runs[r].is_empty() || c.runs[r].is_empty() {
                 return false;
             }
-            let visits = serve_walk(self, &run_stands(c, r), c.vias[r], &runs[r]);
+            let visits = run_visits(self, c, r, &runs[r]);
             let hit = visits.entries().filter(|&k| k > 0).any(|k| self.waits_on_stop(c.view, runs[r][k as usize - 1]));
             hit
         })
@@ -1852,7 +1882,7 @@ impl Network {
                     .sum(),
             );
         }
-        let visits = [0, 1].map(|r| self.priced_visits(c, r, &runs[r]));
+        let visits = [0, 1].map(|r| run_visits(self, c, r, &runs[r]));
         let turns = self.open_end_turns(c, [&runs[0], &runs[1]], [&visits[0], &visits[1]]);
         let ends = if runs[1].is_empty() { 1.0 } else { 2.0 };
         Some(ends * c.turn_s.terminus_s + (0..2).map(|r| self.run_price(c, &runs[r], &visits[r], &turns[r], LoopKind::None, e)).sum::<f64>())
@@ -1901,12 +1931,12 @@ impl Network {
     /// What the price of run `r` rests on: its stops, the turns it charges nothing for, and its `extra_stands`.
     #[cfg(test)]
     pub(crate) fn price_visits(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], r: usize) -> (Visits, Vec<usize>, Vec<(usize, bool)>) {
-        let visits = self.priced_visits(c, r, paths[r]);
+        let visits = run_visits(self, c, r, paths[r]);
         let (turns, kind) = if c.one_way || stops_closed(c.runs[0]) {
             let kind = self.priced_lap_kind(c, r, paths[r]);
             (self.run_turns(c.runs[r], paths[r], &visits, kind, paths[r].last().copied(), &mut [false; 2]), kind)
         } else {
-            let other = self.priced_visits(c, 1 - r, paths[1 - r]);
+            let other = run_visits(self, c, 1 - r, paths[1 - r]);
             let mut pair = [&visits, &other];
             pair.swap(0, r);
             (self.open_end_turns(c, paths, pair).into_iter().nth(r).unwrap(), LoopKind::None)
@@ -1923,13 +1953,9 @@ impl Network {
         }
     }
 
-    fn priced_visits(&self, c: &CycleRuns, r: usize, path: &[PathEntry]) -> Visits {
-        serve_walk(self, &run_stands(c, r), c.vias[r], path)
-    }
-
     fn lap_price(&self, c: &CycleRuns, r: usize, lap: &[PathEntry], balloon: bool, e: f64) -> f64 {
         let kind = if balloon { LoopKind::Balloon } else { LoopKind::Circle };
-        let visits = self.priced_visits(c, r, lap);
+        let visits = run_visits(self, c, r, lap);
         let turns = self.run_turns(c.runs[r], lap, &visits, kind, lap.last().copied(), &mut [false; 2]);
         let mut cost = self.run_price(c, lap, &visits, &turns, kind, e);
         if balloon {

@@ -3,7 +3,7 @@
 //! and on through X onto `b`. The train reverses `shunt_m` in from X, so `h` and its way back each run that far, not
 //! their whole part: the router, the line check, timing, capacity and every reader of a run's windows take it from here.
 
-use super::net::{entry, part_field, path_dir, path_edge, path_key, path_part, with_field, with_part, Network, PathEntry, View};
+use super::net::{entry, part_field, path_dir, path_edge, path_key, path_part, path_span, with_field, with_part, with_span, Network, PathEntry, View};
 use super::pair_walk::placement::{pair_on, Walk};
 use super::params::{BARE_END_CLEAR_M, CAR_LEN};
 use super::throat::{Fit, THROAT_MAX_M};
@@ -509,24 +509,56 @@ impl Network {
             .collect()
     }
 
-    /// Per entry of the `path` of line `l`'s run `r`, the window of its piece it runs over (`path_window`),
-    /// each shunt's reversal legs cut to their remaining stretch past intervening joints and switches.
+    /// The stretch of its piece a train of a run over `stops` that shunts `e` m in runs on `path[i]`: the entry's window
+    /// (`path_window`), a shunt's reversal legs cut to where the train turns.
+    pub fn travelled(&self, e: f64, stops: &[u32], path: &[PathEntry], i: usize) -> Option<(f64, f64)> {
+        let x = self.d_entry(path[i])?;
+        let turn = |k: usize, into: bool| match self.reversal(e, stops, path, k) {
+            Reversal::Shunt { rem, .. } => Some((Some(into), rem)),
+            _ => None,
+        };
+        let (leg, cut) = turn(i, false).or_else(|| turn(i + 1, true)).unwrap_or((None, e));
+        let (a, b, _) = shunt_window(self.d_window(x.edge()), path_dir(path[i]), leg, cut);
+        Some((a, b))
+    }
+
+    /// `path` with the way in and the way back of each turn cut to the same window, as building the drawn crossover that
+    /// one of them runs past and the other uses will cut them. Until then such a turn doesn't read as a shunt (`reversal`).
+    pub(super) fn turns_cut(&self, path: &[PathEntry]) -> Vec<PathEntry> {
+        let mut out: Vec<PathEntry> = Vec::with_capacity(path.len() + 2);
+        for &p in path {
+            // (both windows' sides: `at` the turn, and `off` it, where 0 is the part's own end)
+            let at = path_dir(p) as usize;
+            let off = 1 - at;
+            let turn = out.last().copied().filter(|&h| {
+                self.shunt_back(h).is_some_and(|b| with_field(b, part_field(p)) == p && path_part(b) == path_part(p) && path_span(b)[at] == path_span(p)[at])
+            });
+            let Some(h) = turn.filter(|&h| path_span(h) != path_span(p)) else {
+                out.push(p);
+                continue;
+            };
+            let cut = match (path_span(h)[off], path_span(p)[off]) {
+                (0, n) | (n, 0) => n,
+                (x, y) => if at == 0 { x.min(y) } else { x.max(y) },
+            };
+            let split = |q: PathEntry| {
+                let (mut near, mut rest) = (path_span(q), path_span(q));
+                let longer = near[off] != cut;
+                (near[off], rest[at]) = (cut, cut);
+                (with_span(q, near), longer.then(|| with_span(q, rest)))
+            };
+            out.pop();
+            let ((h, before), (p, after)) = (split(h), split(p));
+            out.extend(before.into_iter().chain([h, p]).chain(after));
+        }
+        out
+    }
+
+    /// `travelled` on each entry of the `path` of line `l`'s run `r`.
     pub fn line_windows(&self, l: u32, r: usize, path: &[PathEntry]) -> Vec<Option<(f64, f64)>> {
         let own = self.line_run_stops(l);
         let e = self.shunt_m(&own);
-        let sh: Vec<(usize, f64)> = self.each_shunt(e, &own[r], path).map(|(k, _, rem)| (k, rem)).collect();
-        path.iter()
-            .enumerate()
-            .map(|(i, &p)| {
-                let x = self.d_entry(p)?;
-                let (leg, cut) = sh
-                    .iter()
-                    .find_map(|&(k, rem)| if k == i + 1 { Some((Some(true), rem)) } else if k == i { Some((Some(false), rem)) } else { None })
-                    .unwrap_or((None, e));
-                let (a, b, _) = shunt_window(self.d_window(x.edge()), path_dir(p), leg, cut);
-                Some((a, b))
-            })
-            .collect()
+        (0..path.len()).map(|i| self.travelled(e, &own[r], path, i)).collect()
     }
 }
 

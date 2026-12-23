@@ -619,8 +619,8 @@ fn end_past_turn(net: &Network, id: u32, d: &LineData) -> bool {
         if net.line_runs(id)[r].get(1).is_some_and(|s| (s.node, s.side) == (next.node, next.side)) {
             return false;
         }
-        let nodes: Vec<_> = run.iter().map(|s| s.node).collect();
-        let visits = serve_walk(net, &stand_list(&nodes, run), &net.cycle_vias(&nodes, &d.vias, r), path);
+        let own = crate::track::net::run_stop_nodes(d);
+        let visits = serve_walk(net, &stand_list(&own[r], run), &net.cycle_vias(&own[r], &d.vias, r), net.shunt_m(&own), path);
         let hop = &path[..visits.at[1] as usize];
         net.path_reversals(hop).first().is_some_and(|&turn| hop[..turn].iter().any(|&p| net.path_nodes(p).0 == next.node))
     })

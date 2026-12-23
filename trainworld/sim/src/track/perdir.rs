@@ -569,27 +569,7 @@ impl Network {
                 missed.is_empty() || { let fwd = self.platform_misses(fwd_nodes, path, rules); missed.iter().all(|s| fwd.contains(s)) }
             };
             // T-5175: explicit return-run waypoints (`run == 1`) must be passed in their own hops, else route run 1.
-            let back_vias_ok = || {
-                if !rules.vias.iter().any(|v| v.run == 1 && self.via_live(v)) {
-                    return true;
-                }
-                if own.len() < 2 || back.is_empty() {
-                    return false;
-                }
-                let sn = self.stop_nodes_for(&back, own);
-                let Some((at, _)) = self.match_run(&sn.nodes, own, &self.stop_turns(&sn, &back), rules.for_run(1), &sn.arr) else {
-                    return false;
-                };
-                rules.vias.iter().filter(|v| v.run == 1 && self.via_live(v)).all(|v| {
-                    let k = v.hop_idx as usize;
-                    if k + 1 >= own.len() {
-                        return false;
-                    }
-                    let target = self.via_target(v.hop_via());
-                    let (a, b) = (at[k].min(back.len()), at[k + 1].min(back.len()));
-                    back[a..b].iter().any(|&p| self.via_hits(target, p))
-                })
-            };
+            let back_vias_ok = || self.path_hits_vias_in_hop(self.shunt_m(&nodes), own, &back, rules.for_run(1), &self.cycle_vias(own, rules.vias, 1));
             if fits && self.run_at_picks(own, &back, rules) && on_platforms() && back_vias_ok() {
                 return Ok((own.to_vec(), back));
             }

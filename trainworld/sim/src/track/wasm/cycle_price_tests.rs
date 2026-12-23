@@ -3,7 +3,7 @@ use crate::track::net::{with_bound, Bound, CycleInput, CycleRuns, LapMode, TurnC
 
 #[test]
 fn t6348_unpinned_one_way_waits_for_the_return_side() {
-    use crate::track::runs::{run_stands, serve_walk, RunStop};
+    use crate::track::runs::{run_visits, RunStop};
     let (t, l, [_, _, _, d, _]) = super::exact_tests::t5348_corridor(false);
     let net = &t.w.net;
     let (_, path) = net.back_run(l).unwrap();
@@ -16,7 +16,7 @@ fn t6348_unpinned_one_way_waits_for_the_return_side() {
     line.runs[1].insert(1, RunStop { one: true, side, ..RunStop::auto(d) });
     let input = CycleInput::of(net, l, &line, crate::track::net::View::Planned).unwrap();
     let c = input.runs();
-    let visits = serve_walk(net, &run_stands(&c, 1), c.vias[1], &path);
+    let visits = run_visits(net, &c, 1, &path);
     assert!(visits.served[1]);
     assert_eq!(visits.at[1] as usize, i + 1);
 }

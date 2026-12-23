@@ -160,7 +160,7 @@ pub(crate) fn stand_list(nodes: &[u32], exact: &[RunStop]) -> Vec<Stand> {
 }
 
 pub(crate) fn hop_targets<'a>(net: &'a Network, vias: &'a [(usize, HopVia)], hop: usize) -> impl Iterator<Item = HopVia> + 'a {
-    vias.iter().filter(move |v| v.0 == hop && net.hop_via_live(v.1)).map(|v| net.via_target(v.1))
+    vias.iter().filter(move |v| v.0 == hop && net.hop_via_live(v.1)).map(|v| v.1)
 }
 
 #[derive(Debug)]
@@ -179,8 +179,15 @@ impl Visits {
     }
 }
 
-/// Entry zero is the departure. A pass before a required waypoint cannot consume a stop.
-pub(crate) fn serve_walk(net: &Network, stands: &[Stand], vias: &[(usize, HopVia)], path: &[PathEntry]) -> Visits {
+/// Where the trains of `c`'s run `r` stop on `path` (`serve_walk`). `c` holds both runs, never one lap of a loop.
+pub(crate) fn run_visits(net: &Network, c: &super::net::CycleRuns, r: usize, path: &[PathEntry]) -> Visits {
+    serve_walk(net, &run_stands(c, r), c.vias[r], net.shunt_m(&c.runs), path)
+}
+
+/// Entry zero is the departure. A pass before a required waypoint cannot consume a stop. The trains shunt `e` m in
+/// (`Network::shunt_m`), which only a run with waypoints asks.
+pub(crate) fn serve_walk(net: &Network, stands: &[Stand], vias: &[(usize, HopVia)], e: f64, path: &[PathEntry]) -> Visits {
+    let own: Vec<u32> = if vias.is_empty() { vec![] } else { stands.iter().map(|s| s.node).collect() };
     let mut visits = Visits { at: vec![0; stands.len()], served: vec![false; stands.len()] };
     let mut from = 0;
     for (j, stand) in stands.iter().enumerate() {
@@ -192,7 +199,7 @@ pub(crate) fn serve_walk(net: &Network, stands: &[Stand], vias: &[(usize, HopVia
         let last = j + 1 == stands.len();
         let start = if last && targets.peek().is_none() { from.max(path.len().saturating_sub(1)) } else { from };
         let hit = (start..path.len()).find(|&i| {
-            while targets.peek().is_some_and(|&v| net.via_hits(v, path[i])) {
+            while targets.peek().is_some_and(|&v| net.via_hits(v, e, &own, path, i)) {
                 targets.next();
             }
             targets.peek().is_none() && (!last || i + 1 == path.len()) && stand_at(net, stand, path[i]).is_some()
@@ -851,6 +858,8 @@ pub fn run_ins(runs: &Runs, paths: [&[PathEntry]; 2], balloon: bool) -> [Option<
 pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2], balloon: bool, exact: bool, vias: &[Via]) {
     let ins = run_ins(runs, [&cy_runs[0], &cy_runs[1]], balloon).map(|x| x.map(|(_, p)| p));
     let has_other = [!runs[1].is_empty(), !runs[0].is_empty()];
+    // (before any stop settles on a stand-in: what the search went by)
+    let shunt_m = net.shunt_m(&runs.each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>()));
     for r in 0..2 {
         let path = &cy_runs[r];
         if runs[r].len() < 2 || path.is_empty() {
@@ -887,7 +896,7 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
         }
         let nodes: Vec<_> = run.iter().map(|s| s.node).collect();
         let stands = stand_list(&nodes, run);
-        let visits = serve_walk(net, &stands, &net.cycle_vias(&nodes, vias, r), path);
+        let visits = serve_walk(net, &stands, &net.cycle_vias(&nodes, vias, r), shunt_m, path);
         for (k, s) in run.iter_mut().enumerate().skip(1) {
             if visits.served[k] {
                 let (node, side, place) = stand_at(net, &stands[k], path[visits.at[k] as usize - 1]).unwrap();

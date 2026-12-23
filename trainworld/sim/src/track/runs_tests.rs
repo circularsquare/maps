@@ -139,6 +139,16 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     assert_eq!(hops, [(0, (next, s.east), 2), (1, (next, s.mid), 1)]);
     assert_eq!(state(&load(a.save())), after, "and a save gives it all back");
 
+    // Each waypoint is past a stop only the other way makes. Clicked in again, both go back where they were.
+    let clicks: Vec<_> = a.line_vias(l).chunks(6).map(|v| (v[0] as u32, v[1] as u32, v[2])).collect();
+    for _ in 0..2 {
+        assert_eq!(a.drop_line_via(l, 0), 0, "{}", a.issue_text());
+    }
+    for (e, slot, at) in clicks {
+        assert_eq!(a.add_line_via(l, e, slot, at), 0, "{}", a.issue_text());
+    }
+    assert_eq!(state(&a), after);
+
     // The same line with no route keeps the stored order, and takes the street's when it is routed again.
     let mut a = load(old);
     let mut d = a.w.net.line_data(l).unwrap();
