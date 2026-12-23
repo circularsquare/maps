@@ -562,7 +562,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `diag_report.mjs`: reads player diagnostics downloads
 - `frontier.py`, `frontier_chart.py`, `frontier_fares.ts`, `frontier_shim.js`: mode frontier runner and chart
 - `deploy.py`, `packzip.py`, `keep_assets.py`, `r2_purge.py`: R2/website publish, pack gzip, asset retention, R2 cleanup
-- `release/builds.py`, `release/new_zones_map.py`: release builds and new-zones map
+- `release/builds.py`, `release/new_zones_map.py`: release builds and new-zones map (the one release script a worker may run, with `--out` in its scratch folder)
 - `corridor_file.mjs`, `fare_bits.mjs`, `country_table.mjs`, `flags.mjs`, `place_names.mjs`, `place_names_rules.mjs`, `place_names_check.py`: generated tables, flags, localized place names
 - `wiki_build.py`, `wiki_site.py`: wiki figure fill and website build
 - `analytics/index.html`, `analytics/make_countries.py`, `feedback-inbox/index.html`, `sharepreview/worker.js`, `opensource/export.py`: analytics, inbox, share preview worker, OSS export
