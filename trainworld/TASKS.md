@@ -718,6 +718,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 is in: S21 L41 runs. Left: landing 1's eight lines and S30 L148, after T-7503. Its plan is in notes/T-7508.md.
   - Goal: Landing 1's eight lines and S30 L148 run after converting
   - Other: C15 L12 L105: one retry in mend_one without the added platforms, about 20 lines (notes/T-7502.md), after T-7503; Anita 12-22: pick one that works rather than stop the line. notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
+- T-7528 [P1] {L:track-rework} Drawing track by touch goes on after the first stretch
+  - Context: On a touchscreen, lifting your finger off the confirm handle also counts as a tap on the map, which resets where the next stretch starts (map/toolTouch.ts:107, main.ts:684, map/tools.ts:634). So a second stretch can't follow the first. Found by the nightly check t3556-play, 12-23.
+  - Goal: By touch, each stretch starts where the last one ended, with its preview, and t3556 passes
+  - Other: notes/T-7531.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
