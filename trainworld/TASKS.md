@@ -482,9 +482,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {goal:L3} Players get the new line drawing (taking, 2026-12-23, agent t7362)
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7545 [P2] {L:track-drawing} {goal:L3} Bundles open over half the zoom range
-  - Context: Anita 12-23: lines slide between their tracks and their bundle over too long a zoom range, starting too far out. In New York it runs from about zoom 15.9 to 16.7; the end stays, the start moves closer in. bandFold in rendererParts.ts, new drawing only.
-  - Goal: Zooming in, bundles stay closed until about zoom 16.3 and every line is on its track by 16.7
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7545 [P2] {L:track-drawing} {goal:L3} Bundles open over half the zoom range (2026-12-23): With the new drawing on, bundles start to open where 4 m is 5.3 px on screen (it was 4) and are open at 7 px as before: about zoom 16.26 to 16.7 in New York, half the range of before. The old drawing is unchanged. Traffic is checked by code only; T-7362 looks at it in the game. Close check (Neon): done. goal L3 still untrue: players do not yet have the new drawing on, and in the new drawing lines still cover each other while bundles open and on brief shares; held by T-7362, T-7302, T-7529, T-7451, T-7467, T-7527.
 - T-7527 [P3] {L:track-drawing} {goal:L3} Two lines keep their sides across a short gap (2026-12-23): closed without code: Anita 12-23: no more work on the line drawing, 8800 looks fine, ship what we have.
 - T-7467 [P3] {L:track-drawing} {goal:L3} The short crosses still left in the new drawing (2026-12-23): closed without code: Anita 12-23: no more work on the line drawing, 8800 looks fine, ship what we have.
 - T-7451 [P2] {L:track-drawing} {goal:L3} Lines sharing a bundle only briefly reach their slots (2026-12-23): closed without code: Anita 12-23: no more work on the line drawing, 8800 looks fine, ship what we have.
