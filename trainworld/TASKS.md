@@ -526,8 +526,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7513 [P2] {L:track-drawing} Lines keep their side of the bundle at every zoom
   - Context: Anita, 12-22, Warsaw with ?places=1: zooming from far out to medium, red and yellow go from south of the other lines to north of them, as if they overshoot by about 100% when fully zoomed out.
   - Goal: In Warsaw and New York no line changes sides as you zoom
-  - Other: artifacts/trainworld/scratch/her-pics-1222-places/ (1 far out, 2 medium)
-- T-7514 [P2] {L:track-drawing} A line stays equally wide inside a station box
+  - Other: Plan: notes/T-7513b-plan.md, after T-7514. Zooms 13 to 15 are T-7509. Pictures: artifacts/trainworld/scratch/her-pics-1222-places/ (1 far out, 2 medium)
+- T-7514 [P2] {L:track-drawing} A line stays equally wide inside a station box (taking, 2026-12-22, agent t7514)
   - Context: Anita, 12-22, Warsaw Central with ?places=1: at some zooms a line drops from thick to very thin inside the station box. The ratio of outside to inside goes from 1 to 10 and back to 1 as you zoom in.
   - Goal: The same width on both sides of a station box's edge, at every zoom
   - Other: Plan: notes/T-7513-plan.md. artifacts/trainworld/scratch/her-pics-1222-places/ (3 and 5 medium, 4 zoomed in); plan with T-7513
@@ -802,7 +802,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7471 [P2] {L:code-health} Crossover cuts share one function
+- T-7471 [P2] {L:code-health} Crossover cuts share one function (taking, 2026-12-22, agent t7471)
   - Context: The part of T-7229 that stands alone: one shared way to cut track for a crossover replaces five copies, about 350 lines fewer. Take it from tree t7229, without keeping automatic crossovers as plans. Nothing a player sees.
   - Goal: Every crossover cuts track through one function, and no test's expected result changes
   - Other: notes/T-7229-diagnosis3.md section 4. Tree t7229
@@ -810,6 +810,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7468 found checks t1965, t2018, t2682, t2794-mobile-memory, t2802 and t3264 build test lines from the nearest track point where the game expects a station number, so the line may never be made and the check tests nothing.
   - Goal: Each of the six builds its line through the shared helper and passes, or is deleted
   - Other: notes/T-7468.md. Pattern: buildLine in checks/lib.mjs. Helium
+- T-7515 [P3] {L:code-health} Delete code that only the deleted checks used
+  - Context: T-7476 deleted 97 nightly checks. Left over: lanes_parity.rs with its Cargo entry and two accessors, the JavaScript schematic solver in sheetLines.ts, and comments naming deleted checks in timing.rs, timing/tests.rs and lanes_parity.rs. About 40 min.
+  - Goal: They are gone, once it is confirmed the game never falls back to the JavaScript solver
+  - Other: notes/T-7476-plan.md; after T-7476
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
@@ -907,10 +911,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7476 [P3] {L:checks} Prune the nightly checks and make the run short (taking, 2026-12-22, agent t7476)
   - Context: The first full nightly run took over 17 hours: 72 passed, 82 failed twice, at least 29 of those because landings changed the files mid-run. Anita 12-22: '17 hours is clearly too many. we should also prune these checks and reconsider whether they're all really necessary / beneficial.' See notes/T-7476.md.
   - Goal: Only checks worth their time are left, the run uses a frozen copy and is short, and what still fails is a real bug with its own task.
-- T-7507 [P2] {L:checks} Timing tests run on the laptop (taking, 2026-12-22, agent t7507)
-  - Context: Anita offered her laptop as a quiet computer for timings, 12-22. SSH works. i7-13620H (fast and slow cores), 16 GB, Intel graphics, Windows 11, Chrome, no Node. The speed goals against v0.4.7.4 wait for a quiet computer (T-6260, T-6596, T-6804, T-6805).
-  - Goal: A timing of one build against itself says how steady the laptop is, and one command runs a pair there
-  - Other: ssh anita@192.168.1.159
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

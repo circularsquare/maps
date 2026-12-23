@@ -75,7 +75,7 @@ Below 14 there are no boxes. That gives her "1 to 10 to 1", though the real rati
 - This replaces the older per-double rail gap rule in tree t7453. Drop that tree's version.
 - **Stop and report the shape** if any of the 30 is not a missing joint. The 4 others need their shape printed before anyone fixes them, so this landing may not clear the banner alone.
 
-**3. Zoomed out (Rust and app, about 120 min)**
+**3. Zoomed out (Rust and app, about 120 min)** Replaced by notes/T-7513b-plan.md.
 - Store one more move per point: the slot offset alone, from layout 13. Put it in words 12 and 13, after the present 12, so no existing index moves. It uses zoom 13's share. `STRIDE` becomes 14, which stays even as the shader needs.
 - Below 13, blend from that move to zoom 13's by `placeScale(zoom) / placeScale(13)`. This is exact, not an estimate.
 - In `table.rs`, only the ground part is zero for this move. Jump spreading must keep zoom 13's pixels, or it divides by zero. `row` must add no lift to it.
