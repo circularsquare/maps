@@ -526,7 +526,7 @@ The stops (above Schedule while being edited [T-670]),
   its riders over the day shown (both directions, the map's purpose filter, `dailyRiders`; after an
   edit, until demand has riders for the new stops, the last figures carried onto them by station or
   complex, 0 for a new stop's stretch, blank when under half the stops remain, `carryLoads`
-  [T-1419], as on the map's line widths and hover), from 2 px
+  [T-1419], as in the map's hover; the map's line widths fill those in, ui-demand-views.md "Line width by riders"), from 2 px
   for none to 14 px for the line's own busiest stretch (`STRETCH_MIN_PX`, `STRETCH_MAX_PX`), so a quiet
   line varies as much as a busy one, with round ends under its stops' dots [T-1886]; a stretch the map marks as crowded (`Renderer.fullStretch`,
   read every half second) has its darkening and red edges 2 px each side, 1 px of the panel's colour

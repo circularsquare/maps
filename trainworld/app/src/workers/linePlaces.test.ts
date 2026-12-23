@@ -176,8 +176,8 @@ await nothingOwed(new Map(), "once every line is gone");
 assert(last.ended, "the last line's deletion ends the pass under way");
 
 // Riders' widths are laid out with the lines' rows as they are, and their number comes back with the places.
-const riders = (figures: number, widths: [number, number[]][]): TrafficWidths =>
-  ({ kind: "trafficWidths", game: 1, figures, widths: new Map(widths.map(([id, w]) => [id, Float32Array.from(w)])), plain: 0.75, faded: 0.25 });
+const riders = (figures: number, widths: [number, number[], number[]?][]): TrafficWidths =>
+  ({ kind: "trafficWidths", game: 1, figures, widths: new Map(widths.map(([id, w, stops]) => [id, { stops: (stops ?? lines[id - 1].stops).map(String), own: Float32Array.from(w) }])), plain: 0.75, faded: 0.25 });
 const both = railsOf(one, two), was = Array.from(both.values(), (lr) => lr.key);
 askPlaces(both);
 const plain = await worker(9);
@@ -191,11 +191,11 @@ askPlaces(both);
 const older = await worker(10);
 assert(older.ask.riders?.join() === "2,4,3", `each row has its stretch's width, not ${older.ask.riders?.join()}`);
 older.finish();
-// Newer widths replace that pass, and its answer still waiting to be taken. Line 2's are of other stretches.
-setTrafficWidths(riders(2, [[1, [2, 4]], [2, [3, 3]]]));
+// Newer widths replace that pass, and its answer still waiting to be taken. Line 1 had another stop then, and line 2 no figures.
+setTrafficWidths(riders(2, [[1, [2, 5, 4], [1, 9, 2, 3]]]));
 askPlaces(both);
 const newer = await worker(11);
-assert(newer.ask.riders?.join() === "2,4,0.75", "a line with other stretches counts as one without figures");
+assert(newer.ask.riders?.join() === "5,4,0.75", `a line with other stops keeps its widths, and only one without figures is plain, not ${newer.ask.riders?.join()}`);
 assert(!settlePass(both, passes[5], world).size && placeFigures === undefined && !newer.ended, "a pass of older widths is dropped");
 setTrafficWidths(riders(3, [[1, [1, 4]], [2, [3]]]));
 askPlaces(both);

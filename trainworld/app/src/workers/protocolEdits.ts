@@ -6,6 +6,7 @@ import type { FareArea } from "../game/fareCurve";
 import type { Achieved, GuideSave, NewGameSpec, NewHeadways, Pending } from "./saveFile";
 import type { CloudContext } from "./cloud";
 import type { PackedOutlines } from "../map/coarseOutlines";
+import type { LineWidths } from "../map/trafficHold";
 import type { DemandFeed } from "./protocolWorked";
 
 /** A point of intersection (PI), pack metres: a point the player clicked, where the track turns
@@ -370,16 +371,16 @@ export type EditOp =
   | { op: "undo"; after?: number }
   | { op: "redo"; after?: number };
 
-/** How wide Traffic draws each line, for its places with `placesOn`: in line widths, by line number and stretch of run
- * 0. The network posted with those places says `figures` (`NetworkBuffers.placeFigures`). */
+/** How wide Traffic draws each line, for its places with `placesOn`: in line widths, by line number, with the
+ * stops they are between. The network posted with those places says `figures` (`NetworkBuffers.placeFigures`). */
 export interface TrafficWidths {
   kind: "trafficWidths";
-  /** `gameStamp`: another game's are dropped, and a load clears these */
+  /** `gameStamp`: another game's are dropped, and a load or a repair clears these */
   game: number;
   /** counts up with each message */
   figures: number;
-  widths: ReadonlyMap<number, Float32Array>;
-  /** of a line without figures, and of one with other stretches than its figures */
+  widths: ReadonlyMap<number, LineWidths>;
+  /** of a line without figures */
   plain: number;
   /** of a stretch no trains run on yet */
   faded: number;

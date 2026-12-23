@@ -1108,7 +1108,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     // T-3297: every train, tram and bus to the other side, in place (ids kept); what changes is every figure, so
     // the game goes on as after a rebuilt model: the hour's accounts afresh, demand asked again
     const data = cs.api!.flip_right_hand();
-    restart(gameNow(), "autosave", "rebuilt");
+    restart(gameNow(), "autosave", "sideSwitched");
     saves.dirty = true;
     send({ kind: "answer", seq: msg.seq, data }, [data.buffer]);
   },

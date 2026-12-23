@@ -6,6 +6,7 @@ import wasmUrl from "../wasm/track/sim_bg.wasm?url";
 import { BAND_SHARE } from "../map/bandConstants";
 import { placeLooks, PLACE_STRIDE, placesOn } from "../map/linePlace";
 import { LINE_K, lineRampPx } from "../map/strokeWidth";
+import { widthsOn } from "../map/trafficHold";
 import { sameBytes } from "../same";
 import type { ClockLine, LineRails, TrafficWidths } from "./protocol";
 import { drawnPoints, joinLines, LINE_FADED, lineEntryRows, lineRailsOf, linesById, run0StretchOf } from "./railPolylines";
@@ -62,8 +63,9 @@ export const placesFinal = (rails: ReadonlyMap<number, LineRails>) => !placesOn 
 function ridersOf({ keys }: Given, { widths, plain, faded }: TrafficWidths, lines: readonly ClockLine[]): Float64Array {
   const byId = new Map(lines.map((l) => [l.id, l]));
   return Float64Array.from(Array.from(keys).flatMap(([id, key]) => {
-    const l = byId.get(id), own = widths.get(id), rows = lineEntryRows(key);
-    if (!l || own?.length !== l.stops.length - 1) return rows.map(() => plain);
+    const l = byId.get(id), had = widths.get(id), rows = lineEntryRows(key);
+    const own = l && had && widthsOn(had, l.stops.map(String));
+    if (!own) return rows.map(() => plain);
     const stretchOf = run0StretchOf(l);
     return rows.map((q) => q.flags & LINE_FADED ? faded : own[stretchOf(q)] ?? faded);
   }));

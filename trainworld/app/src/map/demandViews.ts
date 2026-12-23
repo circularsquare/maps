@@ -12,8 +12,7 @@
 import { computed, effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { clock } from "../game/clock";
-import { stopKey } from "../game/complexView";
-import { demandByDay, demandUpdating, demandView, type DemandView } from "../game/demand";
+import { demandByDay, demandUpdating, demandView, figuresKept, type DemandView } from "../game/demand";
 import { gameReady } from "../game/loading";
 import { periodAt } from "../game/periods";
 import type { Selection } from "../game/types";
@@ -22,7 +21,7 @@ import { world, worldIsRows } from "../game/world";
 import { startAirportMarks } from "./airportMarks";
 import { startAttractionMarks } from "./attractionMarks";
 import { commuterStats, startCommuterView } from "./commuterView";
-import { buildLayers, FADED_WIDTH, PLAIN_WIDTH, ridersWidths, type DrawnWidths } from "./demandLayers";
+import { buildLayers, FADED_WIDTH, PLAIN_WIDTH, ridersWidths, widthsNow, type RidersWidths } from "./demandLayers";
 import { timed } from "../game/stepTimes";
 import { hoverAbove, hoverAt, startHover } from "./demandHover";
 import { DemandOverlay } from "./demandOverlay";
@@ -31,7 +30,7 @@ import type { Overlay } from "./overlay";
 import { placesOn } from "./linePlace";
 import { StationCircles, stationCircles } from "./stationCircles";
 import { TrafficHold } from "./trafficHold";
-import { gameStamp } from "../workers/clockSaves";
+import { gameStamp, numberedAt } from "../workers/clockSaves";
 import type { TrafficWidths } from "../workers/protocol";
 
 /** The period in force on the clock; changes five times a game day. */
@@ -71,17 +70,35 @@ export function startDemandViews(overlay: Overlay, map: MlMap, post: (msg: Traff
   let netSeen: unknown = null;
   let inputs: unknown[] = [];
   const hold = new TrafficHold(({ game, figures, riders }) => post({ kind: "trafficWidths", game, figures, widths: riders.widths, plain: PLAIN_WIDTH, faded: FADED_WIDTH }));
-  /** each kind of day's last final trips in this game: Traffic's widths don't follow the estimates between two finals */
-  let finalDays: (DemandView | null)[] | null = null;
-  const heldWidths = (w: NonNullable<typeof world.value>, traffic: boolean): DrawnWidths | null => {
+  /** Every line's last calculated widths in this game, and what they were made from. They change only with final trips, or the
+   * purpose or day shown: an edit leaves them, and they are read onto the stops the lines have now (`widthsOn`). */
+  let figures: RidersWidths | null = null, madeFrom: unknown[] = [];
+  let finalDays: (DemandView | null)[] = [];
+  let numbered = numberedAt.peek();
+  /** the trips in hand when the lines were numbered again: of the old numbers, unless demand then keeps them */
+  let stale: { days: unknown; kept: number } | null = null;
+  const heldWidths = (w: NonNullable<typeof world.value>, traffic: boolean): RidersWidths | null => {
+    const days = demandByDay.peek();
+    if (numbered !== numberedAt.peek()) {
+      numbered = numberedAt.peek();
+      figures = null;
+      finalDays = madeFrom = [];
+      stale = { days, kept: figuresKept.peek() };
+      hold.forget();
+    }
+    if (stale && (days !== stale.days || figuresKept.peek() !== stale.kept)) stale = null;
+    // (trips that stopped part way leave an estimate)
+    if (!stale && gameReady.peek() && !demandUpdating.peek() && days.every((x) => x.view?.final !== false)) finalDays = days.map((x) => x.view);
+    const day = shownDay.peek(), purpose = purposeFilter.peek(), from = [day, purpose, ...finalDays];
+    if (finalDays.length && (from.length !== madeFrom.length || from.some((v, i) => v !== madeFrom[i]))) {
+      figures = timed("layers.riders", () => ridersWidths(w, finalDays, day, purpose, day === madeFrom[0] && purpose === madeFrom[1] ? figures : null));
+      madeFrom = from;
+    }
+    if (!placesOn) return traffic ? figures : null;
     hold.network(renderer.net?.placeFigures);
-    // a load leaves the last game's trips in place until its own are in
-    if (!gameReady.peek()) finalDays = null;
-    else if (!demandUpdating.peek()) finalDays = demandByDay.peek().map((x) => x.view);
     if (!traffic) return null;
-    const asked = finalDays ? ridersWidths(w, finalDays[shownDay.peek()] ?? null, period.peek(), { stopKey, purpose: purposeFilter.peek(), days: finalDays }) : undefined;
-    if (asked) hold.want(gameStamp.peek(), asked);
-    return hold.drawn && { ...hold.drawn, asked };
+    if (figures) hold.want(gameStamp.peek(), figures);
+    return hold.drawn;
   };
   const rebuild = () => {
     const n = renderer.net, w = world.peek();
@@ -90,16 +107,15 @@ export function startDemandViews(overlay: Overlay, map: MlMap, post: (msg: Traff
     // stop editing (T-233) draws plain widths: the demand is out of the way
     const traffic = d.trackColour === "traffic" && !stopEditing.peek();
     const dv = demandView.peek();
-    const on = { stopKey, purpose: purposeFilter.peek(), days: demandByDay.peek().map((x) => x.view) };
     // an edit changes the network and then the world: one build for both when nothing else moved
     // a stop click's rows-only world has the network it came after: the layers wait for the full state (T-3159)
-    const rest = [dv, period.peek(), traffic, on.purpose, demandByDay.peek(), ...(placesOn ? [demandUpdating.peek(), gameReady.peek(), gameStamp.peek()] : [])];
+    const rest = [dv, period.peek(), traffic, purposeFilter.peek(), shownDay.peek(), demandByDay.peek(), figuresKept.peek(), demandUpdating.peek(), gameReady.peek(), gameStamp.peek()];
     const same = n === inputs[0] && worldIsRows.value ? inputs[1] : w;
     if ([n, same, ...rest].every((v, i) => v === inputs[i])) return;
     inputs = [n, w, ...rest];
     const t0 = performance.now();
-    const riders = timed("layers.riders", () => placesOn ? heldWidths(w, traffic) : traffic ? ridersWidths(w, dv, period.peek(), on) : null);
-    const layers = timed("layers.build", () => buildLayers(n, w, dv, period.peek(), on, riders));
+    const held = heldWidths(w, traffic), riders = held && widthsNow(w, held);
+    const layers = timed("layers.build", () => buildLayers(n, w, dv, period.peek(), riders));
     timed("layers.set", () => renderer.setLayers(layers));
     timed("layers.buses", () => renderer.buses.setTraffic(riders?.widths ?? null));
     viewStats.layersMs = performance.now() - t0;
@@ -127,7 +143,7 @@ export function startDemandViews(overlay: Overlay, map: MlMap, post: (msg: Traff
     void d.trackColour;
     purposeFilter.value;
     stopEditing.value;
-    if (placesOn) void [demandUpdating.value, gameReady.value, gameStamp.value];
+    void [shownDay.value, figuresKept.value, demandUpdating.value, gameReady.value, gameStamp.value];
     schedule();
   });
 

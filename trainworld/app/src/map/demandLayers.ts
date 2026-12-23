@@ -9,31 +9,19 @@
 import { backLoadAt, backLoads, figuresFit } from "../game/lineRuns";
 import { lineLoadsFor, type DemandView } from "../game/demand";
 import { loadFailure, tripsOff } from "../game/loading";
-import type { StopKey } from "../game/carryLoads";
 import type { PurposeFilter } from "../game/purposes";
-import type { WorldView } from "../game/types";
+import type { LineInput, LineStats, WorldView } from "../game/types";
 import type { NetworkBuffers } from "./networkTypes";
 import type { NetworkLayers } from "./renderer";
-import { LINE_VIEW_WIDTH, looksAt } from "./bandConstants";
+import { LINE_VIEW_WIDTH } from "./bandConstants";
 import { placesOn } from "./linePlace";
+import { widthsOn, type LineWidths } from "./trafficHold";
 import { trafficBands, type TrafficBands, type TrafficBandsCache } from "./trafficBands";
 import { checkPatches, freshly, freshNow, PerRecord, sameBuilt } from "../game/worldDiff";
 import { backBaseOf, strokeSpans } from "./networkEval";
 import { rowKey } from "./trainSlots";
 import { stepSince, timed } from "../game/stepTimes";
 import { sameBytes, sameNumbers } from "../same";
-
-export interface LayerSwitches {
-  /** the map's purpose filter (T-158): line widths count this purpose only; train fill counts
-   * everyone */
-  purpose?: PurposeFilter;
-  /** every kind of day's view (T-260): the widest line is the busiest stretch-day of any of
-   * them, so a weekend's lines are drawn thinner than a weekday's rather than rescaled */
-  days?: (DemandView | null)[];
-  /** a station and its complex are one place when a line's riders are carried onto stops it was
-   * not solved for (T-1419) */
-  stopKey?: StopKey;
-}
 
 /**
  * Line width (T-227, Anita: "the scaling should be linear. the most used line should be a fixed
@@ -58,112 +46,98 @@ export function widthFor(ridersPerDay: number, busiest: number): number {
  * yet (T-324); -1 is no gauge at all (train loads off, or the line not running). */
 export const PENDING = -2;
 
-/** Riders a day on each stop-to-stop stretch of run 0, both directions, every period (the purpose
- * filter's purpose only); null when demand has no answer that fits the line's `stops`, its last
- * answer for other stops carried onto them (T-1419). */
-function stretchDay(dv: DemandView | null, lineId: string, stops: readonly string[], purpose: PurposeFilter, key?: StopKey, back?: readonly string[]): Float32Array | null {
-  const n = stops.length;
-  const all = lineLoadsFor(dv, lineId, purpose, stops, key, back?.length);
-  if (!all?.length || n < 2) return null;
-  const day = new Float32Array(n - 1);
+/** A line's riders a day on each stop-to-stop stretch of run 0, both directions, every period (the purpose filter's
+ * purpose only), with the stops they are of; null when `dv` has none that can be put on stops. */
+function stretchDay(dv: DemandView | null, l: LineInput, st: LineStats | undefined, purpose: PurposeFilter): { stops: readonly string[]; riders: Float32Array } | null {
+  const d = dv?.lines.get(l.id);
+  if (!d) return null;
+  // (demand can name another station of a split or a pair where the line stops, so the line's own list goes first)
+  const own = figuresFit(d.loads, l.stops.length, st?.backRun?.length, d);
+  if (!own && d.backCount !== undefined) return null;
+  const stops = own ? l.stops : d.stops, back = own ? st?.backRun : undefined;
+  const all = stops && lineLoadsFor(dv, l.id, purpose, stops, undefined, back?.length);
+  if (!all?.length) return null;
+  const riders = new Float32Array(stops!.length - 1);
   for (const shown of all) {
-    const projected = backLoads(shown, stops, back);
-    for (let k = 0; k < n - 1; k++) day[k] += shown[k] + backLoadAt(shown, stops, back, k, projected);
+    const projected = backLoads(shown, stops!, back);
+    for (let k = 0; k < riders.length; k++) riders[k] += shown[k] + backLoadAt(shown, stops!, back, k, projected);
   }
-  return day;
+  return { stops: stops!, riders };
 }
 
-/** Per line id: per stop-to-stop stretch of run 0, riders a day (both directions; the purpose
- * filter's purpose only), whether demand has figures that fit its stops, whether it runs trains
- * in the period in force (so `TRAIN_VS` shows its boarding-account gauge), and its stretch count. */
-type LineNums = { perDay: Float32Array; hasFigures: boolean; hasTrains: boolean; stretches: number };
+/** Of a running line whose figures fit its stops: whether it runs trains in the period in force (so `TRAIN_VS` shows its
+ * boarding-account gauge), and its stretch count. A line edited since is not here: the boarding account has not run its
+ * trains yet. */
+type LineNums = { hasTrains: boolean; stretches: number };
 /** T-4284, T-4314: each line's numbers kept while what they are made from is the same (its row, its demand figures, the
- * period, the purpose shown): an edit or a trips landing makes again only the lines that changed */
+ * period): an edit or a trips landing makes again only the lines that changed */
 const numsKept = new PerRecord<string, LineNums | null>();
-/** The same for the last final trips while newer ones are calculated, so that the two don't push each other out */
-const finalNumsKept = new PerRecord<string, LineNums | null>();
-const busiestKept = new WeakMap<DemandView, PerRecord<string, number>>();
-const keptOf = <V>(by: WeakMap<DemandView, PerRecord<string, V>>, dv: DemandView): PerRecord<string, V> => by.get(dv) ?? by.set(dv, new PerRecord()).get(dv)!;
 
-function lineNumbers(w: WorldView, dv: DemandView | null, period: number, purpose: PurposeFilter = "all", key?: StopKey, made = numsKept) {
-  // hasFigures is false for a line whose riders are carried from before its edit (T-1419): its trains
-  // stay unknown, as the boarding account has not run them yet
+function lineNumbers(w: WorldView, dv: DemandView | null, period: number) {
   const out = new Map<number, LineNums>();
   if (!dv) return out;
-  made.trim(w.save.lines.length);
-  const pLines = purpose === "all" ? undefined : dv.purposes?.get(purpose)?.lines;
+  numsKept.trim(w.save.lines.length);
   for (const l of w.save.lines) {
     const st = w.lineStats[l.id];
     const dm = dv.lines.get(l.id);
-    const pm = pLines?.get(l.id);
-    const v = made.get(l.id, [l, st, dm, pm, period, purpose, key], (): LineNums | null => {
-      const n = l.stops.length;
-      const loads = dm?.loads[period];
-      const perDay = stretchDay(dv, l.id, l.stops, purpose, key, st?.backRun);
-      if (!st || st.status !== "running" || !perDay || n < 2) return null;
-      const hasFigures = !!loads && figuresFit([loads], n, st.backRun?.length, dm);
-      return { perDay, hasFigures, hasTrains: hasFigures && l.tphP[period] > 0, stretches: n - 1 };
+    const v = numsKept.get(l.id, [l, st, dm, period], (): LineNums | null => {
+      const n = l.stops.length, loads = dm?.loads[period];
+      if (st?.status !== "running" || !loads || !figuresFit([loads], n, st.backRun?.length, dm)) return null;
+      return { hasTrains: l.tphP[period] > 0, stretches: n - 1 };
     });
     if (v) out.set(l.num, v);
   }
   return out;
 }
 
-/** The network's busiest stretch, riders a day both directions together (the purpose shown): the
- * widest line (T-227, T-274). */
-export function busiestDay(w: WorldView, dv: DemandView | null, purpose: PurposeFilter = "all", key?: StopKey): number {
-  let best = 0;
-  if (!dv) return best;
-  // (a max over each line's max is the max over every stretch, whatever the order)
-  const kept = keptOf(busiestKept, dv);
-  kept.trim(w.save.lines.length);
-  for (const l of w.save.lines) {
-    const st = w.lineStats[l.id];
-    if (st?.status !== "running") continue;
-    best = Math.max(best, kept.get(l.id, [l, st, purpose, key], () => {
-      let most = 0;
-      const day = stretchDay(dv, l.id, l.stops, purpose, key, st.backRun);
-      if (day) for (const v of day) most = Math.max(most, v);
-      return most;
-    }));
-  }
-  return best;
-}
-
-/** Traffic's width of every running line demand has figures for, rail, bus (T-2274) and ferry alike: by line number, each
- * stretch of run 0 as a share of a rail line's width in the Line view. `busiest`: the stretch they are measured against. */
-export interface RidersWidths { busiest: number; widths: Map<number, Float32Array> }
-/** The widths `net` was laid out for, and the last ones asked for */
-export interface DrawnWidths extends RidersWidths { asked?: RidersWidths }
-/** Of a line without figures that fit its stops, and of a stretch no trains run on yet */
+/** Traffic's width of every line that has had figures, rail, bus (T-2274) and ferry alike: by line number, each stretch as a
+ * share of a rail line's width in the Line view. `busiest`: the stretch they are measured against, riders a day both
+ * directions together, of every line and every kind of day (T-227, T-274). */
+export interface RidersWidths { busiest: number; widths: ReadonlyMap<number, LineWidths> }
+/** The same on the stops the lines have now (`widthsNow`), each stretch of run 0 */
+export interface DrawnWidths { busiest: number; widths: Map<number, Float32Array> }
+/** Of a line that never had figures, and of a stretch no trains run on yet */
 export const PLAIN_WIDTH = TRAFFIC_WIDTH, FADED_WIDTH = TRAFFIC_WIDTH * W_MIN;
 
-export function ridersWidths(w: WorldView, dv: DemandView | null, period: number, on: LayerSwitches): RidersWidths {
-  const most = () => Math.max(busiestDay(w, dv, on.purpose, on.stopKey), ...(on.days ?? []).map((d) => busiestDay(w, d, on.purpose, on.stopKey)));
-  const busiest = most();
-  if (import.meta.env.DEV && checkPatches() && !sameBuilt(busiest, freshly(most))) console.error("T-4284 check: the busiest stretch kept per line differs from a whole build");
-  const nums = lineNumbers(w, dv, period, on.purpose, on.stopKey, placesOn ? finalNumsKept : numsKept);
-  return { busiest, widths: new Map(Array.from(nums, ([num, v]) => [num, v.perDay.map((riders) => TRAFFIC_WIDTH * widthFor(riders, busiest))])) };
+/** The widths of the final trips `days`, as the day `shown`. A line they have nothing for keeps the width it
+ * had in `last` (the same day and purpose), but not a stopped bus or ferry: its route is drawn as wide as if it ran. */
+export function ridersWidths(w: WorldView, days: readonly (DemandView | null)[], shown: number, purpose: PurposeFilter, last: RidersWidths | null): RidersWidths {
+  let busiest = 0;
+  const of = new Map<number, NonNullable<ReturnType<typeof stretchDay>>>();
+  for (const l of w.save.lines) days.forEach((dv, day) => {
+    const v = stretchDay(dv, l, w.lineStats[l.id], purpose);
+    if (!v) return;
+    for (const riders of v.riders) busiest = Math.max(busiest, riders);
+    if (day === shown) of.set(l.num, v);
+  });
+  const widths = new Map<number, LineWidths>();
+  for (const { id, num } of w.save.lines) {
+    const v = of.get(num), had = last?.widths.get(num), st = w.lineStats[id];
+    if (v) widths.set(num, { stops: v.stops, own: v.riders.map((riders) => TRAFFIC_WIDTH * widthFor(riders, busiest)) });
+    else if (had && !(st?.bus && st.status !== "running")) widths.set(num, had);
+  }
+  return { busiest, widths };
 }
 
-/** `riders` of the lines whose stretches they still are. Another line takes the widths asked for while it has no places,
- * and is `PLAIN_WIDTH` once it has, as it is laid out (workers/linePlaces.ts `ridersOf`). */
-function fittingWidths(w: WorldView, L: NetworkBuffers["lines"], riders: DrawnWidths): Map<number, Float32Array> {
-  const out = new Map<number, Float32Array>(), unplaced = new Map<number, Float32Array>();
+const nowKept = new PerRecord<number, Float32Array | null>();
+let lastNow: DrawnWidths | null = null;
+/** `riders` on the stops of `w`'s lines; the same object while nothing in it changed. */
+export function widthsNow(w: WorldView, { busiest, widths }: RidersWidths): DrawnWidths {
+  const out = new Map<number, Float32Array>();
+  nowKept.trim(w.save.lines.length);
   for (const l of w.save.lines) {
-    const fits = (own?: Float32Array) => own?.length === l.stops.length - 1;
-    const own = riders.widths.get(l.num), asked = riders.asked?.widths.get(l.num);
-    if (fits(own)) out.set(l.num, own!);
-    else if (fits(asked)) unplaced.set(l.num, asked!);
+    const had = widths.get(l.num), own = had && nowKept.get(l.num, [l, had], () => widthsOn(had, l.stops));
+    if (own) out.set(l.num, own);
   }
-  if (unplaced.size && L.band) for (let i = 0; i < L.count; i++) if (looksAt(L.band, i, 0) || looksAt(L.band, i, 1)) unplaced.delete(L.colour[i]);
-  return new Map([...out, ...unplaced]);
+  const was = lastNow;
+  if (was?.busiest === busiest && was.widths.size === out.size && Array.from(out).every(([num, own]) => was.widths.get(num) === own)) return was;
+  return (lastNow = { busiest, widths: out });
 }
 
 /** T-4314: whether two lines' train fill-visibility state matches (so a trips landing keeps rows whose state did not change) */
 function sameFill(a: LineNums | undefined, b: LineNums | undefined): boolean {
   if (a === b) return true;
-  return !!a?.hasFigures === !!b?.hasFigures && !!a?.hasTrains === !!b?.hasTrains && (a?.stretches ?? 0) === (b?.stretches ?? 0);
+  return !!a === !!b && a?.hasTrains === b?.hasTrains && a?.stretches === b?.stretches;
 }
 
 /** T-4314: work counters for the trains' fill pass (last call and totals) */
@@ -212,14 +186,14 @@ function fillTrafficRange(lineWidth: Float32Array, L: NetworkBuffers["lines"], s
 }
 
 /** Build the renderer's layers for `net`. `riders`: Traffic's widths, null while the lines are plain. */
-export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | null, period: number, on: LayerSwitches, riders: DrawnWidths | null): NetworkLayers {
+export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | null, period: number, riders: DrawnWidths | null): NetworkLayers {
   const L = net.lines;
   const nSeg = L.count;
   const fresh = freshNow();
   let t = import.meta.env.DEV ? performance.now() : 0;
-  const nums = lineNumbers(w, dv, period, on.purpose, on.stopKey);
+  const nums = lineNumbers(w, dv, period);
   t = stepSince("layers.nums", t);
-  if (import.meta.env.DEV && checkPatches() && timed("dev.check.nums", () => !sameBuilt(nums, freshly(() => lineNumbers(w, dv, period, on.purpose, on.stopKey))))) console.error("T-4284 check: the demand layers' line numbers kept per line differ from a whole build");
+  if (import.meta.env.DEV && checkPatches() && timed("dev.check.nums", () => !sameBuilt(nums, freshly(() => lineNumbers(w, dv, period))))) console.error("T-4284 check: the demand layers' line numbers kept per line differ from a whole build");
   const stretchOf = L.stretch;
   const T = net.lineTable, base = backBaseOf(T, net.meta);
 
@@ -233,7 +207,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
     t = stepSince("layers.bands", t);
   } else {
     trafficWork.calls++;
-    const { busiest } = riders, widths = fittingWidths(w, L, riders);
+    const { busiest, widths } = riders;
     const wt = !fresh && lastTraffic && lastTraffic.busiest === busiest && (lastTraffic.net === net || (!!net.patch && lastTraffic.net.serial !== undefined && lastTraffic.net.serial === net.patch.base)) ? lastTraffic : null;
     let widthMoved: Set<number> | null = null;
     if (wt) {
@@ -330,7 +304,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
   // figures for yet (T-324: drawn striped, never like a full train)
   const strokeOf = net.sampleStroke;
   const pending = new Set<number>();
-  if (!loadFailure.peek() && !tripsOff.peek()) for (const l of w.save.lines) if (w.lineStats[l.id]?.status === "running" && l.stops.length >= 2 && !nums.get(l.num)?.hasFigures) pending.add(l.num);
+  if (!loadFailure.peek() && !tripsOff.peek()) for (const l of w.save.lines) if (w.lineStats[l.id]?.status === "running" && l.stops.length >= 2 && !nums.has(l.num)) pending.add(l.num);
   // (a sample's stroke is its line's own, its slot's base added: T-4153)
   const strokeBase = net.sampleStrokeBase;
   const fillRow = (r: number, first: number, c: number): Float32Array => {
@@ -347,7 +321,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
         lastLine = L.colour[i];
         v = nums.get(lastLine);
       }
-      if (!v?.hasFigures) {
+      if (!v) {
         if (pending.has(lastLine)) out[j * 2] = out[j * 2 + 1] = PENDING;
         continue;
       }

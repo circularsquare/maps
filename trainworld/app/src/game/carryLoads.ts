@@ -1,5 +1,6 @@
 // A line's riders per stretch carried onto a changed stop list (T-1419): while demand solves for an
-// edited network, the Traffic view keeps showing the line's last figures where its stops still are.
+// edited network, the map's hover and the panels keep showing the line's last figures where its stops still are (Traffic's
+// widths: map/trafficHold.ts `widthsOn`).
 // Pure, no signals (checks/t1419-carry.mjs runs it in node).
 
 import { figuresFit } from "./lineRuns";
@@ -65,7 +66,7 @@ export function carryLoads(loads: readonly Float32Array[], was: readonly string[
   });
 }
 
-/** A line's riders per segment and period as the map draws them: one purpose's, or all. With
+/** A line's riders per segment and period as the hover and the panels show them: one purpose's, or all. With
  * `now`, the line's stops as they are, and figures for other stops than those, the figures carried
  * onto `now` (T-1419, `carryLoads`) while demand solves for the edit; `key` makes a station and its
  * complex one place. */

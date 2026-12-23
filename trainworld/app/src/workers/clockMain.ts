@@ -807,8 +807,8 @@ export function sendHome() {
 }
 
 /** After a load or a new game: the clock, fresh state, a new snapshot for demand. */
-export function restart(t: number, from: "autosave" | "file" | "new", source?: "rebuilt" | "v0.4") {
-  const reason = source === "rebuilt" ? source : undefined;
+export function restart(t: number, from: "autosave" | "file" | "new", source?: "rebuilt" | "sideSwitched" | "v0.4") {
+  const sameNumbers = source === "sideSwitched", reason = sameNumbers || source === "rebuilt" ? "rebuilt" : undefined;
   cs.midLoad = false;
   forgetKeeps();
   cs.clk = { t, rate: cs.clk.rate, at: wallNow() };
@@ -826,7 +826,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   forgetWorked(); // the new network's income, shares and points are worked out once demand lands
   cs.api!.clear_riders(); // and its riders (T-164)
   demandState.xferSet = null;
-  setTrafficWidths(undefined);
+  if (!sameNumbers) setTrafficWidths(undefined);
   forget(true);
   keep();
   sendOpened();
@@ -841,7 +841,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   // Someone only looking (a view loads into no slot) isn't asked to redraw stations.
   const skipLegacy = cs.legacyAsked || !conversion || saves.loadingInto === "";
   const changes = conversion ? [...conversion.load_changes(Uint32Array.from(ranInV04(conversion.lines_info(), lineDays)))] : [];
-  send({ kind: "loaded", from, clock: t, converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), changes });
+  send({ kind: "loaded", from, clock: t, converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(sameNumbers ? { sameNumbers } : {}), ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), changes });
   // T-3734: a game started in the active slot itself is that slot's now, and the page hears so
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }
   mainState.convertedOnLoad = false;

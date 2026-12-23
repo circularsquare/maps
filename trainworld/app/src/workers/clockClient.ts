@@ -63,7 +63,7 @@ import { breakRun, canLayPatch, pendingAnswer, pendingClear, pendingOutside, pen
 import { clickNetClear, clickUpTo, clickWorld, redrawClickBase, setClickBase } from "../map/clickMap";
 import { laidRows, nextWorld, sameObjects } from "./clockSnapshot";
 import {
-  downloadSave, endOpening, gameStamp, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
+  downloadSave, endOpening, gameStamp, numberedAt, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
   storageErrorText, toStartMenu, type GameChoice, type LeaveRequest,
 } from "./clockSaves";
 import { attachClockFeeds } from "../game/clockFeeds";
@@ -1232,6 +1232,7 @@ export class ClockClient {
         this.forgetSent();
         // T-715: the clock the hold above sent is the old game's, which the worker ignores; T-5494: the figures sent again
         // after it carry the new game's stamp
+        if (msg.game !== gameStamp.peek() && !msg.sameNumbers) numberedAt.value = msg.game;
         gameStamp.value = msg.game;
         if (msg.reason === "rebuilt") this.resendFigures(); // T-2848: only here; a real load would send the last game's
         pendingClear();

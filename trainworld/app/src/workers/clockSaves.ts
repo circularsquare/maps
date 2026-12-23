@@ -37,6 +37,9 @@ export const savedByHand = signal<number | null>(null);
 /** T-3734: the stamp of the game in hand, `loaded`'s `game` (the worker's load count): per-game page state starts
  * again when it moves (T-2124), and work taken under one stamp is dropped under another (T-3731's stop clicks) */
 export const gameStamp = signal(0);
+/** The `gameStamp` its lines and stations were numbered at: a load or a repair numbers them again, a side switch doesn't. Set
+ * before `gameStamp`. */
+export const numberedAt = signal(0);
 
 /** Which game the page opens (T-677). */
 export interface GameChoice {
