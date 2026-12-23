@@ -13,6 +13,10 @@ Line ids are the survey's (save, line). Causes: notes/T-7494.md. Survey: notes/T
 were not explained again on 12-23 with T-7500 to T-7503 in (track build 20c6c495c180, taken as dfb04ba51): 48 run and 36
 still stop, each with a cause in the table. Traces: notes/T-7506.md. C02 L445 was found by hand.
 
+**Final count for 0.5.1 (12-23 14:40, all 157 saves in 0.4.7.4 and on 8800's build cd7def8e7): 35 lines stop, in 23 saves; 30 are named on
+the card, 5 are not (iz9i9rnp L51, k9sj7wvk L39, qmdm82q3 L4, 4eg8fxpm L3 L17).** All 35 have a row below, every save opened. 9 lines in 2 saves
+lose over half their trains, on the card. Survey: artifacts/trainworld/scratch/t7491/survey-a0377ef5d719-bf095b6f751b.json.
+
 | Cause | Lines | Which | Task | State |
 |---|---|---|---|---|
 | 1. The check refuses a good route | 33 | C22 L59 L61 L62 L63 L66 L67 L68 L69 L70 L93 L94 L113; C14 L53 L54 L59 L60 L86 L87 L122 L123 L124; S19 L19 L25 L26; C15 L97; S35 L73, and S35 L58 to L64 (need T-7502 too) | T-7500 | landed 9453b76c9 (12-22): 26 of its 27 run, no running line worse, 29 more crossovers in 5 saves. Still stopped: S21 L41 (T-7508). Of the seven that needed T-7502 too, S35 L58 runs since. L59 and L61 run since e1eb0ac20 (T-7530, 12-23) |
