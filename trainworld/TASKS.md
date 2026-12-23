@@ -709,7 +709,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7575 [P1] {L:track-rework} Quick stop clicks on Asahikawa take 2 to 6 seconds
   - Context: The loop question is off the clicks (12-23). Left: each click first reads back the 116 to 137 lines the click before changed, and overdue follow-ups run whole before it. Anita 12-23: 'adding a stop does take like 3s still sometimes'.
   - Goal: Several stop clicks in a row on this save each answer in about a second
-  - Other: Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
+  - Other: Plan: notes/T-7575-plan.md (checked, pass with fixes), after T-7505. Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
 - T-7578 [P3] {L:track-rework} A new line can borrow a deleted line's traffic width
   - Context: Delete a line, draw one with as many stops, then switch purpose or day before trips are calculated. The new line gets the old line's width, because figures are matched by number and stop count only (found in T-7572's review).
   - Goal: A new line is plain in Traffic until its own trips are calculated
