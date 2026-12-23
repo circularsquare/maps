@@ -1,5 +1,7 @@
 # T-7493 plan: the converting card names longer routes and big train losses
 
+**Settled by Anita, 12-22:** lines that only got slower on the same route are left out of the card ("leave it out"). Only routes over 5% longer, and lines losing over half their trains and more than 2, are listed.
+
 This is a plan only: nothing was run. It isn't saved to the plan file, because I have no write tool here, so the orchestrator needs to save it as `trainworld/notes/T-7493-plan.md`. Paths are under `trainworld/`.
 
 ## Context

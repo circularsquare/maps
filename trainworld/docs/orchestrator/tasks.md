@@ -45,7 +45,7 @@ Size and estimates: `agents.md` "Size".
 
 ## Asks
 
-- Each open ask goes through `tools/asks.py add`: a few-word title, the whole question as text. Wording she is to review (a PR reply, a
+- Each open ask goes through `tools/asks.py add` before the message that asks it (`docs/orchestrator.md` "Short final messages"): a few-word title, the whole question as text. Wording she is to review (a PR reply, a
   string) is quoted in the ask and the message, never left in a notes file to find.
 - When she answers (chat, or `ask-answer` in the inbox, maybe a dismissal): act on it, `asks.py answer <id> --note "<her words>"`, mark the
   inbox item handled.

@@ -8,6 +8,8 @@ S21 L41, the one line of the 27 that still stops, is T-7508.
 
 The plan-mode file isn't written because I have no Write tool. Please save this as `trainworld/notes/T-7500-plan.md`.
 
+**Landing 2 (T-7502) is a yes, 12-22.** Anita: "of course we should just pick one of them that works rather than stop the line." So the return uses the platform the player picked when one serves that way; a running line may lose the extra stop. Her sentence goes one step further than the plan: a stop the game itself adds never stops the line. If the train can't reach the platform the game would add, the game takes one it can reach, or adds none.
+
 ## Context
 
 About 1.4% of lines that ran in 0.4 stop when 0.5 converts the save. T-7494 traced 102 of them, and causes 1, 2, 4 and 5 cover 68, plus C02 L445. This plan should bring back 62 of the 102, plus C02 L445, in three small landings. It leaves out 6 lines, all in one save (C15), because each would need its own special repair.

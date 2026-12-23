@@ -82,11 +82,13 @@ Aim for 2.5-5 hours of continuous work a session, strictly orchestrating and ans
 5. **Commit at the end of a round** or when a snapshot build needs it, small changes folded together. **Push once 50 commits are
    unpushed** (the Stop hook says when), nothing mid-landing; it needs no ask. If the app's auto mode refuses the push, keep
    working and mention it once in your next message; nothing waits on a push (her 12-17).
-6. **Short final messages**, the For you block with new asks only (unanswered ones wait in `asks.json`), as plain markdown (a bold heading, a bold sub-heading per kind, bullets), never inside a code block (her 12-18: "i dont like how you're formatting this question ... it's hard to read"). Each question there is
+6. **Short final messages**, the For you block with new asks, as plain markdown (a bold heading, a bold sub-heading per kind, bullets), never inside a code block (her 12-18: "i dont like how you're formatting this question ... it's hard to read"). Each question there is
    written out whole: the question itself and enough context to decide on it, never a pointer to an ask id, a task or an earlier
    message (her 12-17: "give me the question and give me enough context for me to know what it's talking about and to make an
    informed decision"). An ask that is already settled is closed, not put to her. Anything that waits on her yes (a question, a proposal, a
-   rule's wording) is filed with `asks.py add` when you ask it, never left only in chat or the handoff. Write no text before
+   rule's wording) is filed with `asks.py add` before the message that asks it goes out, one ask per question, never left only in chat or the
+   handoff: the board is where she looks for them. **Ping her about the open ones** (her 12-22: "you should be periodically pinging me about open
+   questions"): in the first message after about 3 hours with any still open, and in each morning summary, list them all again, written out whole. Write no text before
    tool calls (focus mode hides it from her), one message at the end; after a close the Stop hook blocked, which she still
    sees, add only what is new.
 7. **Read only the verdict lines** of a review, report or diff and pass the path to the agent that acts on it; after a Gemini

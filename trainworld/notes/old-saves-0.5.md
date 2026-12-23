@@ -15,7 +15,7 @@ Line ids are the survey's (save, line). Causes: notes/T-7494.md. Survey: notes/T
 |---|---|---|---|---|
 | 1. The check refuses a good route | 33 | C22 L59 L61 L62 L63 L66 L67 L68 L69 L70 L93 L94 L113; C14 L53 L54 L59 L60 L86 L87 L122 L123 L124; S19 L19 L25 L26; C15 L97; S35 L73, and S35 L58 to L64 (need T-7502 too) | T-7500 | landed 9453b76c9 (12-22): 26 of its 27 run, no running line worse, 29 more crossovers in 5 saves. Still stopped: S21 L41 (T-7508), and the seven that need T-7502 too |
 | 1. The same, but the return never passes a listed stop | 1 | S21 L41 | T-7508 | open |
-| 2. Sent to an extra platform | 19 | C15 L1 L3 L17 L18 L26 L28 L65 L76 L83 L96 L101 L122 L128; C22 L92 L123; S20 L170; S13, S16 and S17 L3 | T-7502 | planned, waits for Anita |
+| 2. Sent to an extra platform | 19 | C15 L1 L3 L17 L18 L26 L28 L65 L76 L83 L96 L101 L122 L128; C22 L92 L123; S20 L170; S13, S16 and S17 L3 | T-7502 | building; Anita 12-22: "of course we should just pick one of them that works rather than stop the line" |
 | 2. The same, other half not listed | 2 | C15 L12 L105 | T-7508 | open |
 | 3. Needs a crossover partway | 11 | C06 L250; C09 L61; C14 L76; C15 L22 L70 L71; C19 L4 L12 L27; S19 L10; S31 L9 | T-7503 | open, after T-7501 |
 | 4. Not tried again once the joins settle | 9, and C02 L445 | C06 L376; C19 L19 L38 L42 L50; C20 L19; S23 L22; S29 L29; S33 L48 | T-7501 | planned |
@@ -48,7 +48,10 @@ when it runs, or moves into the table with its cause.
 |---|---|---|---|
 | Route over 5% longer | 23 lines | T-7493, named on the card | planned |
 | Over half its trains and more than 2 | 7 lines: S22 L53 L66; S36 L25; C03 L361 L542; C13 L38 L73 | T-7493, named on the card | planned |
-| Round trip over 5% slower, route the same | about 700 lines | none | asked Anita whether the card lists them; I'd leave them out |
+| Round trip over 5% slower, route the same | about 700 lines | none | Anita, 12-22: "leave it out" of the card |
+| Stopped but not named on the card | 6 lines in 5 saves (S20 L170 one of them) | T-7506: name them, or they run by then | open |
+| Stops lost | 14 in S10 | T-7506, not traced | open |
+| Stops gained | 87 in 16 saves (S21 L18) | T-7502 for the added return stops; T-7506 counts what is left | open |
 | Passing tracks, split stations, profit, stop order | see T-7491 | none | Anita, 12-22: "dont care" |
 | Converting takes minutes on big saves | Current build, seconds: C15 49, C13 54, C06 122, S33 233, S31 390, C08 484, C01 721. Once per save | T-7511 (30-40% off, same routes), then T-7512 (the slowest under two minutes) | diagnosed 12-22, being planned |
 | Trams sharing streets take longer around once the stopped ones run again | C22 L112: 5,753 s in 0.4, 4,081 on master, 8,225 with T-7500; 32 trams longer in 3 saves | T-7506, not traced | open |

@@ -715,7 +715,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Traced in T-7494: 25 stopped 0.4 lines. Both halves of a station are listed, and loading adds a third platform the train can't reach (C15 L1, Ochanomizu). In 4, 0.4 skipped a second platform of one station. Without the extra platform all 8 tried run, order unchanged. C15 L101 may have a second cause, from 12-21 or 12-22 (notes/T-7504.md).
   - Goal: Those lines run after converting, stopping once at each place each way
   - Other: Stand-ins in the load repair; notes/T-7494.md once its report is in
-- T-7503 [P1] {L:track-rework} Converting adds a crossover partway where a line needs one
+- T-7503 [P1] {L:track-rework} Converting adds a crossover partway where a line needs one (taking, 2026-12-22, agent t7503)
   - Context: Traced in T-7494: 11 stopped 0.4 lines meet a junction with no link between their tracks, and a crossover fits. The load repair doesn't add crossovers partway; allowed to, it works.
   - Goal: Those lines run after converting, and the card lists their free crossovers
   - Other: MidRun in wasm/mend.rs. T-7460 is the same for turns at a bare track end
@@ -754,6 +754,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in T-7470's game run, 12-22: two lines given 4 min headways as blueprints, then constructed, got 45 trains each on track that takes one train every 4 min. Setting 4 min again changed nothing; going to 2 min and back gave 5 trains each. The player pays for 90 trains instead of 10.
   - Goal: Constructing a line gives the same trains and headways as setting them afterwards
   - Other: world/settle.rs trim_auto and settle_edited; cause not traced. notes in T-7470's report
+- T-7517 [P2] {L:timetables} A headway can't be set shorter than the line runs
+  - Context: Anita 12-22, on 'Runs every 8 min' under the box: 'can we just have it say 8 min instead of 4 min? you shouldn't be able to set a headway lower than what is possible to run. it should just snap'. And the hover: 'just say whats limiting the line'. T-7470 added both.
+  - Goal: The headway box shows what runs, no extra line; the hover names the limit only
+  - Other: notes/T-7470-plan.md; after T-7499
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
