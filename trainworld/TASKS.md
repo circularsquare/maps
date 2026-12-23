@@ -524,7 +524,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7564 [P1] {L:releases} Two missed lines in the beta's changelogs (taking, 2026-12-23, agent t7564)
   - Context: 0.5.0.4 changed long trips and 0.5.0.2 took out the Sort stops button; no changelog says so, and players from 0.4 will read those lists in 0.5.1. Anita 12-23: 'i think if a major change was left out of changelog we can retroactively put it in where it should be'; both texts OK.
   - Goal: Both lines show in their own version's changelog
-- T-7566 [P1] {L:releases} The main menu no longer offers the 0.5 beta
+- T-7566 [P1] {L:releases} The main menu no longer offers the 0.5 beta (taking, 2026-12-23, agent t7566)
   - Context: The release review found it: after 0.5.1 is out, the start menu would still say '0.5 beta is out, saves stay separate from 0.4' with a button to the older 0.5.0.6, until the beta is retired. That version can't open games saved in 0.5.1.
   - Goal: The start menu of 0.5.1 has no beta row
 - T-7567 [P2] {L:releases} A publish stops when its uploaded data fails the check
@@ -695,6 +695,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A line copied onto full track has its headway lowered while its trains are worked out. If another edit comes at that moment, the lowered headway stays. Found by reading in the release review, not seen in play.
   - Goal: The copied line runs the headway it was copied with, wherever it fits
   - Other: put_back_run in world/history.rs; notes/release-review-0.5.1.md, item 4
+- T-7569 [P2] {L:track-rework} The real networks' repairs survive a rebuild
+  - Context: For 0.5.1 a few stopped lines on the premade networks (New York, Hong Kong, Toronto, Moscow, Berlin and maybe more) were mended in the network files. Building one of those networks again from its sources would lose that.
+  - Goal: realnet.py applies the same repairs whenever it builds a network
+  - Other: The table of moves: artifacts/trainworld/scratch/t7549/mended, notes/T-7549.md. Until then no 'realnet.py ship' for those cities
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
