@@ -113,9 +113,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
   - Other: notes/speed-0.4.7.4-vs-0.5.0.6.md, notes/T-6192.md
 - T-7561 [P2] {L:loading} {goal:P2} Two workers share an edit's trips evenly
-  - Context: With 2 workers, 0.5.0.6 splits the trips after an edit 57 to 27 seconds, where 0.4.7.4 had 43 to 42, so New York's wait went from 48 to 67 s. T-7265 changed the sharing on master: check there first with 2 workers.
-  - Goal: Trips after an edit on New York with 2 workers are within 20% of 0.4.7.4
-  - Other: notes/speed-0.4.7.4-vs-0.5.0.6.md, notes/T-7265.md
+  - Context: With 2 workers, a city edit on New York gives one worker 57 s and the other 27. The split is balanced for a whole calculation, and an edit skips the part that evened it out. By reading, still so on master. An even split saves about a fifth of that wait.
+  - Goal: Trips after a city edit with 2 workers are split within 10% of each other
+  - Other: notes/T-7561-plan.md (checked; about 80 lines). Build it only if tonight's comparison still shows the gap: `cpu.editThreads` in its JSON; if even, close
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -840,7 +840,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7551 [P2] {L:checks} Core reservations nobody uses are dropped (taking, 2026-12-23, agent t7551)
+- T-7551 [P2] {L:checks} Core reservations nobody uses are dropped
   - Context: Anita 12-23: 'yes please auto drop'. That day 8 of 16 cores worked while 13 were reserved, and four checks waited; one hand-made claim held 2 cores 50 minutes with nothing running. In cores.py, shared by all projects. After 0.5.1.
   - Goal: A reservation with nothing running on it for about 10 minutes goes to whoever is waiting
   - Other: A claim with no pid can't be measured: require a pid, or keep it short. A job waiting for its own next step, or a timing run that needs quiet, must not lose its cores mid-run
