@@ -1,0 +1,4 @@
+# T-7542 plan
+
+**Call made mid-build, 12-23 07:31 (orchestrator, answering t7542's question 1):** Option 2: skip edit-work.mjs in your tree. The landing rebases the tree and runs edit-work.mjs then. Finish the typecheck, the existing tests that cover the samples and gates, and report. Say in the report that edit-work is still to run at landing. Question: "edit-work.mjs t7542 failed because master moved ahead in app/ (f43b1ff82, touching pick/rendererDraw/rendererShaders/strokeWidth; sim/ is unchanged), asking for node trainworld/checks/agent-tree.mjs rebase t7542 which is not in the worker command list. Options: (1) rebase t7542 onto master for me so I can rerun edit-work.mjs (no sim change, so WASM stays valid unless .sim-tree changes), (2) skip edit-work.mjs in this tree since the brief says the copy already did 0 on NYC and Asia and t4153-net.mjs verifies every rebuilt network equals a fresh build byte for byte, and run edit-work.mjs at land"
+
