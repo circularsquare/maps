@@ -72,3 +72,12 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
 - Its read of the code: longhaul.json, `market_zones.py --rows` (every row), the corridor file, a new freeze. No zone files. Not run.
 - The release is the trainworld orchestrator's; whether a new freeze fits tonight is not known. Promise her nothing on timing.
 - It pins today's levels for the trips abroad fit, so the dampening moves only trips at home.
+
+## 12-23 ~18:40
+
+- Her conditional yes on the dampening and her words on abroad are in the calls table and were sent to the world data
+  orchestrator (with the final list) and the trips abroad session.
+- Running: the double check (a fresh Opus reviewer, output in artifacts/trainworld/scratch/t7600/check/). When it
+  reports: send its verdict to the orchestrator at once (it builds; it must not land before the verdict), then tell her.
+- Landing order she set: T-7600's real change and the trips abroad fit land together in one later update, the abroad
+  fit run on T-7600's size-free levels.
