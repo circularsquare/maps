@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7471 [P2] {L:code-health} Crossover cuts share one function (2026-12-23): One function cuts track for every crossover and one joins it, about 300 lines fewer; no expected test result changed, New York lines within 0.00006%. Close check (Neon): done.
 - T-7518 [P1] {L:solve-speed} {goal:P2} Find what still speeds up normal loads and recalculating (2026-12-22): Four real leads, none proven above 10% on ordinary saves: no wait between rounds on a load (about 4% on New York), everyday trips off the busiest worker (5-10% of an edit), quiet networks skip a crowding round (needs changed figures). Next: T-7519.
 - T-7491 [P1] {L:releases} What 0.4 saves lose on 0.5, measured against 0.4 (2026-12-22): 157 saves, 17,236 lines that ran in 0.4: 178 stop on 0.5. The one table of cases is notes/old-saves-0.5.md, each with its task. The tool stays for T-7506's last survey before 0.5.1, which deletes it. Rest: T-7506, T-7493. Close check (Neon): done.
 - T-7500 [P1] {L:track-rework} 0.4 street lines keep running when their route is good (2026-12-22): 26 of 27 lines run; no line that ran before stops or changes stops, order or length. 29 more crossovers in five saves, 28 of them by a line that runs again. S21 L41 is T-7508. Switching the driving side turns the return too. Rest: T-7508. Close check (Neon): done.

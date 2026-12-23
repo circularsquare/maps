@@ -99,7 +99,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
   - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
   - Other: notes/T-7518-plan.md
-- T-7520 [P2] {L:loading} {goal:P2} A game downloads only its own area's market tables
+- T-7520 [P2] {L:loading} {goal:P2} A game downloads only its own area's market tables (taking, 2026-12-23, agent t7520)
   - Context: Planned: fetching zone detours by place saves about 8 MB of a game's download, and two smaller changes about 2 MB. First landing: the reader in the sim and app.
   - Goal: A first game downloads about 10 MB less, figures unchanged
   - Other: notes/T-7520-plan.md
@@ -806,10 +806,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7471 [P2] {L:code-health} Crossover cuts share one function (taking, 2026-12-22, agent t7471)
-  - Context: The part of T-7229 that stands alone: one shared way to cut track for a crossover replaces five copies, about 350 lines fewer. Take it from tree t7229, without keeping automatic crossovers as plans. Nothing a player sees.
-  - Goal: Every crossover cuts track through one function, and no test's expected result changes
-  - Other: notes/T-7229-diagnosis3.md section 4. Tree t7229
 - T-7474 [P3] {L:code-health} Six game checks name stops by station number
   - Context: T-7468 found checks t1965, t2018, t2682, t2794-mobile-memory, t2802 and t3264 build test lines from the nearest track point where the game expects a station number, so the line may never be made and the check tests nothing.
   - Goal: Each of the six builds its line through the shared helper and passes, or is deleted
