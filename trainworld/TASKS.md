@@ -108,7 +108,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: In 0.4 some stops were made one way only, and the way back passed them. Loading puts them on both ways, so C15 L12 L79 L81 L105 L122 and probably L124 and S35 L62 go around to reach them. C19 L19 L42 probably miss a join; S29 L29 isn't traced.
   - Goal: A stop 0.4 made one way only stays one way after loading, and each line runs about its 0.4 distance.
   - Other: After T-7503, with T-7530. Lines: notes/T-7503.md, detour table
-- T-7552 [P1] {L:loading} {goal:P3} A city's bubbles never wait minutes on a big save
+- T-7552 [P1] {L:loading} {goal:P3} A city's bubbles never wait minutes on a big save (taking, 2026-12-23, agent t7552)
   - Context: Anita 12-23: 'i've complained about this at least 10 times'. Found by reading: panning to a connected city that was off screen when the last calculation finished waits for the whole next one. T-4265 fixed it on 11-24, T-3493 undid it on 11-29 to save memory. The fix: the first drawing never waits for a solving worker, two landings. After 0.5.1.
   - Goal: The bubbles of the city on screen show within about 20 s, on one core and any save we hold, while trips are still calculating
   - Other: Plan: notes/T-7552-plan.md
@@ -649,9 +649,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
 - T-7508 [P2] {L:track-rework} {goal:S1} More stopped 0.4 lines run after converting
-  - Context: Landing 2 is in. Landing 1 (four Osaka lines, perhaps yyq5ymt3 L1 L6) is in its last tests. Left after T-7493: on load a built line is repaired on built track only, for C14 L95, 4eg8fxpm L3 L17 and iz9i9rnp L51 (cause 10 in notes/T-7506.md).
-  - Goal: Those lines run after converting, on the track they were built on
-  - Other: C15 L12 L105: one retry in mend_one without the added platforms, about 20 lines (notes/T-7502.md), after T-7503; Anita 12-22: pick one that works rather than stop the line. notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
+  - Context: Its first half is dropped: T-7526's rule runs the four Osaka lines and C14 L95. Left: 4eg8fxpm L3 L17 and iz9i9rnp L51 stop because the load repairs them onto track that isn't built yet. Check first that each is marked as built in the save.
+  - Goal: A built line is repaired on built track only while an old save loads, and those three run
+  - Other: After T-7526 (mend.rs). notes/T-7508.md, cause 10 in notes/T-7506.md
 - T-7546 [P2] {L:track-rework} Track can join track that is planned to move
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
   - Goal: Drawing onto track with a planned move works, and joins it where it will be
