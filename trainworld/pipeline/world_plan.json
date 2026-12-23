@@ -7805,7 +7805,6 @@
     "run_batch": "20261222-220613",
     "built": "2026-12-22T22:41:32",
     "shipped": "2026-12-23T01:03:42",
-    "claim": "20261222-220613",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 71.6,
@@ -265935,7 +265934,7 @@
    "id": "cad",
    "name": "Cádiz",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "ESP"
@@ -265977,8 +265976,7 @@
    "run": {
     "run_batch": "20261222-220613",
     "built": "2026-12-22T22:51:21",
-    "shipped": "2026-10-20T05:07:37",
-    "claim": "20261222-220613",
+    "shipped": "2026-12-23T02:44:09",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 62.3,
@@ -265998,9 +265996,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "9ecd100fbf07fe0242b3fa9fef0e9c81ae6cf555aac762b1ad38bce3509ec20b",
-     "bin_sha256": "d9332655e8aa7d19cdbb49785b3eaab527375209f5a2e57d04b4eacdf96519ce"
-    }
+     "json_sha256": "3c2fd54ab703bcf4e95e92e80cbf4d5368c25128b522f67ea75e8fe561c70cf9",
+     "bin_sha256": "16482514c46b6375991ae1b1b50889c22d1d193320dcb033fd070e4eaba88a96"
+    },
+    "claim": "20261223-012848"
    }
   },
   {
@@ -267315,7 +267314,7 @@
    "id": "lle",
    "name": "Lleida",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "ESP"
@@ -267364,8 +267363,7 @@
    "run": {
     "run_batch": "20261222-220613",
     "built": "2026-12-22T23:02:39",
-    "shipped": "2026-10-20T05:07:38",
-    "claim": "20261222-220613",
+    "shipped": "2026-12-23T02:44:10",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 95.0,
@@ -267385,9 +267383,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "11a622a499b72a4a4399428f354571964351077174d614a56dca169b7304422b",
-     "bin_sha256": "aef0f8e2f8136c5734b4bee0e8cd15c7c2416295432560225ffcf4ac0acadafc"
-    }
+     "json_sha256": "d4ba041301ce1eabb30178b5973c81687a2fd7d09709fa38298b44f91675bce1",
+     "bin_sha256": "3be94cc38bcb0317be7d92d68bd763fcdc0ec35f509a9b6b8da5bcbf2f39f458"
+    },
+    "claim": "20261223-012848"
    }
   },
   {
@@ -277308,7 +277307,6 @@
     "run_batch": "20261222-220613",
     "built": "2026-12-22T23:25:33",
     "shipped": "2026-12-23T01:03:43",
-    "claim": "20261222-220613",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 67.9,
