@@ -208,9 +208,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
-- T-5905 [P2] {L:small-fixes} Trip tool snaps only to cells with trips
-  - Context: Discord bug reports (triage 12-09): the trip tool snaps to cells that have no trips. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
-  - Goal: Clicking with the trip tool picks a cell that has trips
 - T-6089 [P2] {L:small-fixes} Save panel drops two tooltips and says Save and Open
   - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
   - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
