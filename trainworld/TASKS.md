@@ -251,7 +251,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
 - T-7510 [P2] {L:solve-speed} Find why some openings calculate trips 50% slower
-  - Context: Laptop timing 12-22, New York, v0.5.0.5, 1 of 8 identical runs: trips 187 s, not 122; after an edit 136 s, not 71, with 15 periods recalculated, not 5. One worker did twice the work; 9 more data files fetched. Same trip total.
+  - Context: New York, same build each time: 1 of 8 runs on the laptop took 187 s for trips, not 122, and 1 of 8 on this PC 150 s, not 96-128. Both times one worker did most of the work: 111 s, the others 18 s; normally 56, 48 and 47. The split between workers is the lead.
   - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
   - Other: artifacts/trainworld/perfbench/laptop/2026-12-230235-fast/compare.json (head, run 3)
 
