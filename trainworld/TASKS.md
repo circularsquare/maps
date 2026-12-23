@@ -210,7 +210,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6089 [P2] {L:small-fixes} Save panel drops two tooltips and says Save and Open
   - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
   - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
-- T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses (taking, 2026-12-23, agent t6091)
+- T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
 - T-6290 [P2] {L:small-fixes} A copied line's symbol follows its new name
@@ -508,7 +508,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: New drawing, Warsaw at zoom 13: yellow goes over green and back within 330 m (about 33 px) near Reduta, at 20.943 to 20.948, 52.2147. Lines 5 and 6 do the same within 500 m near 20.940, 52.207. At zoom 15 a pair's side is decided separately for each stretch they share, so nothing keeps it across a gap.
   - Goal: Neither pair crosses over and back there at zooms 13 to 15
   - Other: After T-7509. notes/T-7509.md
-- T-7529 [P2] {L:track-drawing} {goal:L3} Lines don't cover each other while bundles open
+- T-7529 [P2] {L:track-drawing} {goal:L3} Lines don't cover each other while bundles open (taking, 2026-12-23, agent t7529)
   - Context: New drawing. 7th Avenue at zoom 16.3: teal is hidden under red and blue, because the bundle's order is the reverse of the tracks', so they pass over each other as they slide apart. Same in 39 places in Warsaw and 30 in Helsinki. Next: step 2A's print and the HIDDEN count, then 2B.
   - Goal: Teal shows on 7th Avenue at every zoom from 15 to 18.5, and fewer lines pass through each other in Warsaw and Helsinki
   - Other: Plan: notes/T-7529-plan.md, checked. Landing 1 after T-7376 and T-7450; step 2A after T-7509 and T-7453
@@ -711,7 +711,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P2] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
-- T-7517 [P2] {L:timetables} A headway can't be set shorter than the line runs (taking, 2026-12-23, agent t7517)
+- T-7517 [P2] {L:timetables} A headway can't be set shorter than the line runs
   - Context: Anita 12-22, on 'Runs every 8 min' under the box: 'can we just have it say 8 min instead of 4 min? you shouldn't be able to set a headway lower than what is possible to run. it should just snap'. And the hover: 'just say whats limiting the line'. T-7470 added both.
   - Goal: The headway box shows what runs, no extra line; the hover names the limit only
   - Other: Being planned again: full track is first come, first served (Anita 12-22: 'can we make it first come first serve? i feel like thats less confusing'). After T-7499. Anita 12-22: a new line on full track can get no trains; pressing up must say the track is full, for headway lines too.
