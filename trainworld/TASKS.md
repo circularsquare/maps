@@ -737,7 +737,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P2] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
-- T-7585 [P1] {L:timetables} The line panel shows an Exact line's real schedule
+- T-7585 [P1] {L:timetables} The line panel shows an Exact line's real schedule (taking, 2026-12-23, agent t7585)
   - Context: On a line set to Exact, the side panel still shows High, Medium and Low steppers. They change nothing you can see, but overwrite the Simple schedule kept for going back, and Headway there reads 8 min when trains run every 100.
   - Goal: The side panel of an Exact line shows its daily trains and changes nothing hidden
   - Other: Found playing it before 0.5.1; scratch/exactmode/16_side_headway.png
