@@ -210,12 +210,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6089 [P2] {L:small-fixes} Save panel drops two tooltips and says Save and Open
   - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
   - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
-- T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
-  - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
-  - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
-- T-6290 [P2] {L:small-fixes} A copied line's symbol follows its new name
-  - Context: Live, Discord 1581067962071388161: renaming a copied line keeps the old symbol. Report 1796574581: a two-character Chinese symbol sits off centre. Reach: few.
-  - Goal: Renaming a copied line changes its symbol, and two-character symbols sit centred
 - T-6613 [P3] {L:small-fixes} Moved trains reset and hold limits on the right day
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
@@ -680,7 +674,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-22, on reordering stops and listing the lines on the conversion card: 'ok we can do that for reordering.' T-7494 found no stopped line that needs it: loading itself moves the stops (T-7500, T-7502). C13 L60 is the one candidate left; look again after those land.
   - Goal: Such a line runs after converting with all its stops, and the card lists it as reordered
   - Other: Never exact lines. notes/T-7455.md, L60 and L101; order_table.rs quickest_runs. Card heading goes to her
-- T-7506 [P1] {L:track-rework} {goal:S1} No loss in converted 0.4 saves is dropped before 0.5.1
+- T-7506 [P1] {L:track-rework} {goal:S1} No loss in converted 0.4 saves is dropped before 0.5.1 (taking, 2026-12-23, agent t7506)
   - Context: The finished survey has 178 stopped lines in 157 saves; T-7494 explained 92 of the 102 it traced, so 10 aren't explained and 75 aren't traced. Rerun those saves with T-7500 to T-7502 in, trace what still stops, and survey everything again at the end. All listed in notes/old-saves-0.5.md. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
