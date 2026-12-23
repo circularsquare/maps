@@ -95,10 +95,14 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7511 the slowest are still over: C01 about 250-300 s, C08 245, S31 165 (estimates). Most of it is route searches that find nothing. Ideas not tried are in the note. S31 also spends 36 s on service (T-7417).
   - Goal: Every surveyed save converts in under two minutes
   - Other: Anita 12-22: 'conversion is not that big of an issue cuz it only happens once', so nothing waits for it. notes/T-7504.md; after T-7511
-- T-7519 [P1] {L:loading} {goal:P2} Time what a middle player save really waits for
-  - Context: Anita 12-22 cares about normal first loads and recalculating. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York. Also count how long workers wait for each other on a New York load, and how many sampled saves are quiet.
-  - Goal: A middle save's load and edit split into steps, at a normal download speed, and the biggest step has a task
+- T-7519 [P2] {L:loading} {goal:P2} Time what a middle player save really waits for
+  - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
+  - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
   - Other: notes/T-7518-plan.md
+- T-7520 [P2] {L:loading} {goal:P2} A game downloads only its own area's market tables
+  - Context: Planned: fetching zone detours by place saves about 8 MB of a first game (est.), and two smaller changes about 3 MB. Fold in the plan check's fixes first.
+  - Goal: A first game downloads about 11 MB less, figures unchanged
+  - Other: notes/T-7520-plan.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -129,7 +133,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
-- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live
+- T-6804 [P3] {L:edit-speed} {goal:P2} Undo is as quick as on live
   - Context: NYC undo built after-run against live 0.4.7.4, then the worker legs the split names (buffers, queued, state; notes/T-6804-split.md)
   - Goal: Undo on NYC built within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -137,7 +141,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, two passes 12-17, master against live 0.4.7.4: burst panel rows at 0.4 s +61%/+35% (long) and +109%/+57% (short), groups name and split rows +24-70%, click-run first confirm +59-164% (35 vs 22 ms). The line path itself is 2-5x faster on master.
   - Goal: Those panel rows on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
+- T-6807 [P3] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
   - Context: Dropping an end stop on NYC was 560-860 ms built against live's 177-250. The plan's fix (a faded line keeps its keys) is on master since 12-17, so the plan is used up. Left: measure again against v0.4.7.4 in the paired speed session, then plan what remains (crossover band geometry, speed tables, the middle drop's gap).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Plan: notes/T-6807-plan.md
@@ -154,7 +158,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Asia z10 pan timed 12-18 (notes/pan-timings-2026-12-18.md): 4 re-anchors to 0, worst frame 618 to 52 ms. Left: t2261 and the NYC part of t4170, owed until US packs return.
   - Goal: Panning across empty ground at city zoom no longer freezes for half a second.
   - Other: notes/T-6946.md
-- T-7103 [P2] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search
+- T-7103 [P3] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search
   - Context: 6 of 9 capped searches on Seoul clicks without a hover are unroutable slots searched before any best exists (notes/T-7103.md). Bounding or reordering them changes picks (notes/T-7103-plan-L2.md: L14 Geumjeong gets a 28 min longer trip), so picks stay master's. The 12-19 build (report r-03caae37) disproved notes/T-7103-design.md: all three capped Seoul slots do route on existing track past the 200k cap, so a reachability pass skips none. Plan 2 (notes/T-7103-plan2.md) found no exact way to skip the follow-on searches; only the 200k cap decides those clicks. Waits on her cap answer (ask a-2026-12-19-55); close if she keeps the cap.
   - Goal: A Seoul stop click without a hover first runs at most one capped search
   - Other: notes/T-6972.md
@@ -165,10 +169,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Set aside 12-22 after three tries: at least seven places misread track that has a planned crossover on it, one of them storing stops in the wrong order. Some can already matter on master for crossovers the player draws. Needs the other design (splitting track while trains keep their places, 4-5 landings), after 0.5.1. The cleanup is T-7471.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
   - Other: notes/T-7229-diagnosis3.md lists the places. Designs: notes/T-7229-design2.md, option 2. Tree t7229 kept until T-7471 lands
-- T-7231 [P2] {L:edit-speed} {after:T-7311} {goal:P1} An unbuilt station on built track leaves it uncut
+- T-7231 [P3] {L:edit-speed} {after:T-7311} {goal:P1} An unbuilt station on built track leaves it uncut
   - Context: Three landings of notes/T-7231-plan.md, in order: 11b2a (was T-7312), trains' parts exist beside path parts; 11b2b (was T-7320), running lines run on them, starting with its 10 minute probe; 11b3, an unbuilt station stops cutting built track, after T-7219, T-4484 and T-4485. Neon, about 75, 85 and 80 min.
   - Goal: A station placed on a busy trunk is as fast as one on empty track, and changes no running line's delay before Construct, long wrong-way legs included (throat.rs, left by T-7319)
-- T-7236 [P2] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
+- T-7236 [P3] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
   - Context: Landing 12b of notes/T-6567-plan.md: Construct and New line take the answered path, one pricing helper shared with the whole path; trains bought after the answer. Neon, about 90 min.
   - Goal: Construct and New line show up at the click on big saves
 - T-7244 [P3] {L:edit-speed} {after:T-7229} Passing loops and planned track wait for Construct
@@ -177,7 +181,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7249 [P3] {L:edit-speed} Held station changes draw their new curve over real track
   - Context: Her 12-20 yes to a-2026-12-20-14 and -15: a built station's change that waits for Construct (platform side, added platform) draws its new curve in blueprint blue, the built track still drawn as is; an unbuilt station on built track marks held platforms 'held until Construct'. Needs a plan after T-6566.
   - Goal: Every change waiting for Construct shows on the map and in the station picture
-- T-7311 [P2] {L:edit-speed} {goal:P1} Placing a station renumbers line paths in one step
+- T-7311 [P3] {L:edit-speed} {goal:P1} Placing a station renumbers line paths in one step
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
@@ -757,7 +761,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7517 [P2] {L:timetables} A headway can't be set shorter than the line runs
   - Context: Anita 12-22, on 'Runs every 8 min' under the box: 'can we just have it say 8 min instead of 4 min? you shouldn't be able to set a headway lower than what is possible to run. it should just snap'. And the hover: 'just say whats limiting the line'. T-7470 added both.
   - Goal: The headway box shows what runs, no extra line; the hover names the limit only
-  - Other: Being planned again: full track is first come, first served (Anita 12-22: 'can we make it first come first serve? i feel like thats less confusing'). After T-7499
+  - Other: Being planned again: full track is first come, first served (Anita 12-22: 'can we make it first come first serve? i feel like thats less confusing'). After T-7499. Anita 12-22: a new line on full track can get no trains; pressing up must say the track is full, for headway lines too.
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
