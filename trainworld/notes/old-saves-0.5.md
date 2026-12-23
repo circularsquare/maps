@@ -7,7 +7,9 @@ it; T-7506 (the rerun before 0.5.1) can't close while a row is open.
 
 Line ids are the survey's (save, line). Causes: notes/T-7494.md. Survey: notes/T-7491.md.
 
-## Lines that stop (102 traced, in 54 saves)
+## Lines that stop: 178 of the 17,236 that ran in 0.4, in 53 of 157 saves (survey finished 12-22)
+
+102 are traced (the first 54 saves), in the table here. The other 75 are listed under it, and C02 L445 was found by hand.
 
 | Cause | Lines | Which | Task | State |
 |---|---|---|---|---|
@@ -24,15 +26,28 @@ Line ids are the survey's (save, line). Causes: notes/T-7494.md. Survey: notes/T
 | 10. Repaired onto platforms or track not built | 2 | C14 L95; S30 L148 | T-7508 | open |
 | Not explained | 10 | C15 L23 L24; S31 L125 L151 L152; C22 L117 L118; S21 L33; C06 L415; C13 L60 | T-7506 | open |
 
-The survey has read more saves since (its newest three stopped lines aren't traced): add them when it ends.
+### Stopped, not traced yet (75 lines, 29 saves)
+
+Task T-7506. Rerun these saves with T-7500, T-7501 and T-7502 in, then trace only what still stops. A line leaves this list
+when it runs, or moves into the table with its cause.
+
+- C01 (14): L37 L173 L208 L222 L252 L331 L455 L510 L511 L658 L659 L791 L827 L828
+- yyq5ymt3 (7): L1 L3 L4 L5 L6 L11 L12
+- dz7ycnuc (5): L50 L52 L66 L69 L92. msfexau5 (5): L34 L35 L39 L40 L52
+- gyvahn9m (4): L74 L77 L78 L79
+- 8ng66bk6: L32 L33 L34. C03: L251 L260 L621. efvqsrw8: L14 L15 L16. p8wmu5fz: L31 L35 L38
+- 4eg8fxpm: L3 L17. 7f9muenw: L52 L57. h9rxxgyr: L16 L17. i3nadw9s: L3 L4. ifh2gg37: L2 L19. k9sj7wvk: L32 L39.
+  kg7ixe2w: L55 L136. sb5dg8cm: L43 L171
+- 2rxa7mzv L9; 54wwcscq L114; C02 L128; C10 L73; bvbyphpx L28; iz9i9rnp L51; j8nvmwsa L7; qmdm82q3 L4; u9c5z5y6 L102;
+  uf9iyu57 L2; uzxkzg2x L47; whigy6j9 L45
 
 ## Everything else a save loses
 
-| Loss | How many (124 of 157 saves read) | Task | State |
+| Loss | How many (all 157 saves) | Task | State |
 |---|---|---|---|
-| Route over 5% longer | 16 lines | T-7493, named on the card | planned |
+| Route over 5% longer | 23 lines | T-7493, named on the card | planned |
 | Over half its trains and more than 2 | 7 lines: S22 L53 L66; S36 L25; C03 L361 L542; C13 L38 L73 | T-7493, named on the card | planned |
-| Round trip over 5% slower, route the same | about 336 lines | none | asked Anita whether the card lists them; I'd leave them out |
+| Round trip over 5% slower, route the same | about 700 lines | none | asked Anita whether the card lists them; I'd leave them out |
 | Passing tracks, split stations, profit, stop order | see T-7491 | none | Anita, 12-22: "dont care" |
 | Converting takes minutes on big saves | S31 349 s, C08 past 190 s, S33 132 s, C06 125 s (optimised build) | T-7504 | measuring |
 | Trips take longer to calculate after opening | C13 147 s against 75 s in 0.4, one run each | T-6260, on the laptop (T-7507) | open |

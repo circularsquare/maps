@@ -678,10 +678,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7339's game scene, 12-22: a crossover drawn beyond the station where trains turn, with a track joint between them, isn't built along with the station, so the running line would stop. The old filter had the same limit. Widening it must keep one end's Construct from building the other end's crossover (T-7338).
   - Goal: Constructing the station keeps the line running wherever the track joints lie, and still leaves the other end's crossover as a blueprint
   - Other: notes/T-7339.md; the old test stub_stop
-- T-7494 [P1] {L:track-rework} Find why each 0.4 line stops on 0.5 (taking, 2026-12-22, agent t7494)
-  - Context: Her 12-22: 'this is the main issue. so i'd like a further breakdown of this. how many of these are understood cases and how many are not?' In the first 25 saves, 23 of 713 lines that ran in 0.4 don't run, in 10 saves. Only five lines were ever traced (T-7455), with three causes.
-  - Goal: Every stopped line has a named cause, grouped, with how many each has and what would make it run again
-  - Other: notes/T-7491.md, notes/T-7455.md, T-7460
 - T-7496 [P1] {L:track-rework} A line splits over two double track branches (taking, 2026-12-22, agent t7496)
   - Context: Her 12-22, with a picture: a double track splits into two double tracks with stops on both, and the line goes down one branch, turns and comes back. Shift-clicking the left station, its last stop, does nothing. 'i can do a split fine if i split the 2 track line into two single tracks'; here 'there are strictly more tracks'.
   - Goal: Shift-clicking a stop on the other branch, last stop or not, sends one direction down each branch
@@ -711,7 +707,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Those lines run after converting, and the card lists their free crossovers
   - Other: MidRun in wasm/mend.rs. T-7460 is the same for turns at a bare track end
 - T-7506 [P1] {L:track-rework} No loss in converted 0.4 saves is dropped before 0.5.1
-  - Context: Ten stopped lines T-7494 didn't explain, and the survey's rerun once T-7500 to T-7503, T-7460 and T-7508 have landed. The full list of losses and their state is notes/old-saves-0.5.md. Anita 12-22: 'keep track of progress on these and make sure not to let any just drop unintentionally.'
+  - Context: The finished survey has 178 stopped lines in 157 saves; T-7494 explained 92 of the 102 it traced, so 10 aren't explained and 75 aren't traced. Rerun those saves with T-7500 to T-7502 in, trace what still stops, and survey everything again at the end. All listed in notes/old-saves-0.5.md. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
 - T-7508 [P2] {L:track-rework} The last eight 0.4 lines with a known cause run
