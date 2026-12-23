@@ -8,6 +8,7 @@
 - **`trafficHold.test.ts`** opens with its pointer: docs/ui-demand-views.md "Line width by riders".
 - **The sender** is `app/src/workers/clockClient.ts`.
 - **The first count comes before any code.** Stop and report if zoom 14 is clearly over 83 km or zoom 15 over 43.
+- **`places_tests.rs` is T-7509's until it lands.** Put the real-riders reader in for the first count, take it out again, and add it back after the rebase on T-7509.
 - **Not yours:** removing tree `t7461` and the `perf_bench` run. Take the real-riders reader from the parked tree with `git show` or Read; its scratch `riders.txt` stays.
 
 ## Context
@@ -131,7 +132,6 @@ Tests and docs:
 - `trainworld/app/src/map/trafficHold.test.ts` (new)
 - `trainworld/app/src/map/strokeWidth.test.ts`
 - `trainworld/app/src/map/crossoverPick.test.ts`
-- `trainworld/sim/src/track/wasm/places_tests.rs` (real-riders reader only)
 - `trainworld/docs/ui-map.md`
 - `trainworld/docs/ui-demand-views.md`
 - `trainworld/notes/T-7433.md` (new)
