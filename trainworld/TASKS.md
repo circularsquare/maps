@@ -526,6 +526,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Seen in T-7478 behind ?places=1, Warsaw 20.9386, 52.2088, zooms 14 to 15: line 6 is drawn either side of line 5, and green either side of red just west. Their outer tracks lie too far off to join the bundle. Anita 12-22: zoomed out 'they should be next to each other'.
   - Goal: Each line is drawn once there from zoom 13 to 15
   - Other: artifacts/trainworld/scratch/t7478/shots/warsaw-line-6-over-5-z14.5.png, notes/T-7478.md
+- T-7513 [P2] {L:track-drawing} Lines keep their side of the bundle at every zoom
+  - Context: Anita, 12-22, Warsaw with ?places=1: zooming from far out to medium, red and yellow go from south of the other lines to north of them, as if they overshoot by about 100% when fully zoomed out.
+  - Goal: In Warsaw and New York no line changes sides as you zoom
+  - Other: artifacts/trainworld/scratch/her-pics-1222-places/ (1 far out, 2 medium)
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
