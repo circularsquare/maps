@@ -513,7 +513,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-7375.md, add_run in places/bundle.rs
 - T-7453 [P2] {L:track-drawing} {goal:L3} Warsaw's new drawing has no gaps in a line
   - Context: Anita's Warsaw save of day 382 opened with ?places=1 shows the red banner 'I5 drawn gap, found later: 22 places, worst line 3 S1 drawn 27.09 px apart (banded, z18.5)'. Never with today's drawing. Cause not looked into.
-  - Goal: That save opens with no drawn gap banner in the new drawing
+  - Goal: Both saves zoom from 12 to 18.5 with no drawn gap banner in the new drawing
 - T-7461 [P1] {L:track-drawing} {goal:L3} Redraw 4b1, Traffic's places hold each line's width
   - Context: First half of T-7433's plan of 12-22. A line's place eases past a station but its width jumps there, so wide lines cover each other by up to 30 px. Storing the width beside the place moves both together. First a count with real riders, against the ribbons players have now.
   - Goal: Lines in Traffic no longer cover each other where their widths change
