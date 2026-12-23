@@ -6,20 +6,21 @@
       "id": "c657",
       "text": "fixed a false warning on loop lines that they run the same track twice",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6536",
       "by": "t6536",
       "at": "2026-12-14T18:23:44Z",
       "rev": 1,
       "area": "scheduling",
       "fix": true,
-      "reviewedRev": 1
+      "reviewedRev": 1,
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c656",
       "text": "track bug fixes",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": null,
       "by": "neon",
       "at": "2026-12-14T18:00:11Z",
@@ -28,13 +29,14 @@
       "fix": true,
       "reviewedRev": 1,
       "group": true,
-      "collapsed": true
+      "collapsed": true,
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c655",
       "text": "R renames the selected bus stop",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6288",
       "by": "t6288",
       "at": "2026-12-14T17:08:39Z",
@@ -42,13 +44,14 @@
       "area": "schematic",
       "fix": false,
       "changed": "2026-12-14T18:03:27Z",
-      "reviewedRev": 3
+      "reviewedRev": 3,
+      "note": "hidden 12-23 (T-7576): into v0.5 c250 (R hotkey)"
     },
     {
       "id": "c654",
       "text": "fixed a branch near a station moving the track it was drawn from",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6478",
       "by": "agent",
       "at": "2026-12-14T16:52:35Z",
@@ -58,7 +61,8 @@
       "parent": "c656",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "reworded": "fixed drawing a branch near a station moving the track it branches from"
+      "reworded": "fixed drawing a branch near a station moving the track it branches from",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c653",
@@ -80,7 +84,7 @@
       "id": "c652",
       "text": "fixed a selection of single tracks growing to every track of a piece after part of it was constructed or deleted",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6489",
       "by": "t6489",
       "at": "2026-12-14T15:12:23Z",
@@ -90,13 +94,14 @@
       "reworded": "fixed one selected track of a double turning into both after constructing or deleting part of it",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "parent": "c656"
+      "parent": "c656",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c651",
       "text": "fixed the station preview showing platforms too far out next to some stations",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6472",
       "by": "t6472",
       "at": "2026-12-14T15:04:37Z",
@@ -106,7 +111,8 @@
       "reworded": "fixed the preview and price being off when placing a station next to another station",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "parent": "c656"
+      "parent": "c656",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c650",
@@ -141,7 +147,7 @@
       "id": "c648",
       "text": "fixed small gaps in lines where single track bends",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6473",
       "by": "t6473",
       "at": "2026-12-14T14:22:36Z",
@@ -150,20 +156,21 @@
       "fix": true,
       "changed": "2026-12-14T18:00:11Z",
       "reviewedRev": 3,
-      "reworded": "fixed gaps and steps where line colors meet at bends, corners and double-to-single track joins"
+      "reworded": "fixed gaps and steps where line colors meet at bends, corners and double-to-single track joins",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c646",
       "text": "Track drawn from one track to another starts and ends in line with them, with no sideways move at either end.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6452",
       "by": "orch2",
       "at": "2026-12-14T08:25:15Z",
       "rev": 3,
       "area": "track",
       "fix": true,
-      "note": "supersedes T-6422's item (same release)",
+      "note": "supersedes T-6422's item (same release); hidden 12-23 (T-7576): beta fault",
       "parent": "c656",
       "changed": "2026-12-14T18:00:11Z",
       "reviewedRev": 3,
@@ -173,14 +180,14 @@
       "id": "c645",
       "text": "Chengdu's real world network: line 7 runs as a ring again",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6434",
       "by": "world data orch 1",
       "at": "2026-12-14T06:52:58Z",
       "rev": 3,
       "area": "track",
       "fix": true,
-      "note": "T-6434; pack data, no game change",
+      "note": "T-6434; pack data, no game change; hidden 12-23 (T-7576): beta fault",
       "parent": "c656",
       "changed": "2026-12-14T18:00:11Z",
       "reviewedRev": 3,
@@ -204,14 +211,14 @@
       "id": "c643",
       "text": "Quick stop clicks on a line show up much sooner on big saves",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6426",
       "by": "agent",
       "at": "2026-12-14T05:53:06Z",
       "rev": 3,
       "area": "performance",
       "fix": false,
-      "note": "grouping landed f4fc130f9 (T-6320 L2); measured T-6426 on boblovespi's save",
+      "note": "grouping landed f4fc130f9 (T-6320 L2); measured T-6426 on boblovespi's save; hidden 12-23 (T-7576): speed against the beta only: unhide if the 0.4.7.4 timing shows it",
       "reworded": "adding several stops quickly shows up much faster on big saves",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 3
@@ -251,7 +258,7 @@
       "id": "c640",
       "text": "A station no longer pushes its tracks into neighboring tracks laid with wider spacing.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6447",
       "by": "agent",
       "at": "2026-12-14T03:52:08Z",
@@ -261,7 +268,8 @@
       "parent": "c656",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "reworded": "fixed stations pushing their tracks into other tracks beside them"
+      "reworded": "fixed stations pushing their tracks into other tracks beside them",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c639",
@@ -282,7 +290,7 @@
       "id": "c638",
       "text": "Tracks between two stations, or running on to loose ends past a station, now all curve in or all stay apart.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6443",
       "by": "agent",
       "at": "2026-12-14T03:33:16Z",
@@ -292,13 +300,14 @@
       "parent": "c656",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "reworded": "fixed side by side tracks bending by different amounts near stations"
+      "reworded": "fixed side by side tracks bending by different amounts near stations",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c637",
       "text": "A ferry's Edit route lists its ports at the top, with a button to add a stop after any port except the last.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6445",
       "by": "t6445",
       "at": "2026-12-14T03:21:32Z",
@@ -307,13 +316,14 @@
       "fix": false,
       "reworded": "Edit route lists a ferry's ports at the top, with buttons to add or remove them",
       "changed": "2026-12-14T18:14:21Z",
-      "reviewedRev": 3
+      "reviewedRev": 3,
+      "note": "hidden 12-23 (T-7576): into c639 (ferry ports)"
     },
     {
       "id": "c636",
       "text": "Clicking track selects it through stations all the way to its ends.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6440",
       "by": "agent",
       "at": "2026-12-14T03:17:05Z",
@@ -322,7 +332,8 @@
       "fix": false,
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "reworded": "clicking track selects all of it, through stations, out to the next junction or track end"
+      "reworded": "clicking track selects all of it, through stations, out to the next junction or track end",
+      "note": "hidden 12-23 (T-7576): into v0.5 c391 (selecting track)"
     },
     {
       "id": "c635",
@@ -342,7 +353,7 @@
       "id": "c634",
       "text": "Platform buttons show at the same zoom on big stations as on small ones, staggered so each track's pair is easy to tell apart.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6442",
       "by": "trainworld orchestrator 18",
       "at": "2026-12-14T02:42:36Z",
@@ -351,13 +362,14 @@
       "fix": true,
       "reworded": "fixed platform stop buttons at big stations overlapping, or only showing when zoomed far in",
       "changed": "2026-12-14T18:03:27Z",
-      "reviewedRev": 3
+      "reviewedRev": 3,
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c633",
       "text": "When an old save opens, one card lists lines that stopped running, lines using v0.4 turning, loops made one way and lines given free crossovers. It also offers to redraw legacy stations for free.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6305",
       "by": "agent",
       "at": "2026-12-14T02:41:15Z",
@@ -367,7 +379,8 @@
       "reworded": "opening a v0.4 save lists the lines that changed, and offers to redraw old stations in the new layout for free",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "highlight": true
+      "highlight": true,
+      "note": "hidden 12-23 (T-7576): into 0.5.1 c995 and v0.5 c295"
     },
     {
       "id": "c632",
@@ -387,7 +400,7 @@
       "id": "c631",
       "text": "A line's train count and headway now both turn red when it can't take more trains.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6449",
       "by": "trainworld orchestrator 18",
       "at": "2026-12-14T02:04:52Z",
@@ -396,13 +409,14 @@
       "fix": true,
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "reworded": "fixed the train count and headway not both turning red at a line's train limit"
+      "reworded": "fixed the train count and headway not both turning red at a line's train limit",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c630",
       "text": "Track drawn straight ahead off a station runs straight, and building onto it later no longer shifts it sideways.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6433",
       "by": "trainworld orchestrator 18",
       "at": "2026-12-14T01:49:16Z",
@@ -412,13 +426,14 @@
       "parent": "c656",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "reworded": "fixed track bending sideways just past a station, or moving when extended later"
+      "reworded": "fixed track bending sideways just past a station, or moving when extended later",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c629",
       "text": "Moving an exact stop between platforms of a big station shows up much faster.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6438",
       "by": "trainworld orchestrator 18",
       "at": "2026-12-14T01:29:06Z",
@@ -427,7 +442,8 @@
       "fix": false,
       "changed": "2026-12-14T18:00:11Z",
       "reviewedRev": 3,
-      "reworded": "moving an exact stop between platforms of a big station shows up much faster"
+      "reworded": "moving an exact stop between platforms of a big station shows up much faster",
+      "note": "hidden 12-23 (T-7576): speed against the beta only: unhide if the 0.4.7.4 timing shows it"
     },
     {
       "id": "c628",
@@ -536,7 +552,7 @@
       "id": "c621",
       "text": "Track can branch off a station's curving tracks, and stays joined when the station changes.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6121",
       "by": "agent",
       "at": "2026-12-13T20:55:18Z",
@@ -545,13 +561,14 @@
       "fix": false,
       "reworded": "track can branch off a station's curving tracks and stays joined when the station moves or lengthens",
       "changed": "2026-12-14T18:00:11Z",
-      "reviewedRev": 2
+      "reviewedRev": 2,
+      "note": "hidden 12-23 (T-7576): into v0.5 c210 (branches anywhere)"
     },
     {
       "id": "c620",
       "text": "Track drawn from a loose end a station spreads apart no longer flickers between two start points.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6417",
       "by": "agent",
       "at": "2026-12-13T20:36:09Z",
@@ -561,13 +578,14 @@
       "parent": "c656",
       "changed": "2026-12-14T18:00:11Z",
       "reviewedRev": 3,
-      "reworded": "fixed track drawn from a loose end next to a station flickering between two start points"
+      "reworded": "fixed track drawn from a loose end next to a station flickering between two start points",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c619",
       "text": "A line ending where no turnback fits before the station turns back past it.",
       "edited": "automatic turnback crossovers can go after a station or junction when there's no room before it",
-      "hidden": false,
+      "hidden": true,
       "task": "T-6390",
       "by": "agent",
       "at": "2026-12-13T20:09:20Z",
@@ -577,7 +595,8 @@
       "reworded": "automatic turnback crossovers can go past a station or junction when there's no room before it",
       "changed": "2026-12-14T18:12:55Z",
       "reviewedRev": 4,
-      "highlight": true
+      "highlight": true,
+      "note": "hidden 12-23 (T-7576): into v0.5 c248 (turning over crossovers)"
     },
     {
       "id": "c618",
@@ -612,7 +631,7 @@
       "id": "c616",
       "text": "Trains now stop at the platform you set, even when they pass the station going the other way first.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6348,T-6393",
       "by": "t6348",
       "at": "2026-12-13T18:48:03Z",
@@ -622,7 +641,8 @@
       "parent": "c656",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "reworded": "fixed trains skipping a platform you chose when they pass the station in the other direction first"
+      "reworded": "fixed trains skipping a platform you chose when they pass the station in the other direction first",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c615",
@@ -642,14 +662,14 @@
       "id": "c614",
       "text": "Passing tracks added at an end station now show as added and aren't offered again.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6418",
       "by": "t6418",
       "at": "2026-12-13T18:04:03Z",
       "rev": 3,
       "area": "track",
       "fix": true,
-      "note": "beta only",
+      "note": "beta only; hidden 12-23 (T-7576): beta fault",
       "parent": "c656",
       "changed": "2026-12-14T18:00:11Z",
       "reviewedRev": 3,
@@ -659,7 +679,7 @@
       "id": "c613",
       "text": "Tracks drawn side by side no longer show a flat crossing between them, or slow trains there.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6416",
       "by": "trainworld orchestrator 10",
       "at": "2026-12-13T17:41:57Z",
@@ -668,13 +688,14 @@
       "fix": true,
       "reworded": "fixed side by side tracks showing crossing marks that weren't there, and trains slowing down at them",
       "changed": "2026-12-14T18:03:27Z",
-      "reviewedRev": 3
+      "reviewedRev": 3,
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c612",
       "text": "Opening a 0.4 save keeps one-way stops on loop lines one way.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6419",
       "by": "trainworld orchestrator 10",
       "at": "2026-12-13T17:20:50Z",
@@ -684,13 +705,14 @@
       "parent": "c656",
       "changed": "2026-12-14T18:00:11Z",
       "reviewedRev": 3,
-      "reworded": "fixed opening a v0.4 save turning one-way stops on loop lines two-way"
+      "reworded": "fixed opening a v0.4 save turning one-way stops on loop lines two-way",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c611",
       "text": "When an edit leaves a line more trains than its track can run, its train count is lowered in that edit, and undo puts it back.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6412",
       "by": "trainworld orchestrator 10",
       "at": "2026-12-13T17:19:15Z",
@@ -699,7 +721,8 @@
       "fix": false,
       "reworded": "when a track edit leaves room for fewer trains, lines drop the extra ones, and undo brings them back",
       "changed": "2026-12-14T18:03:27Z",
-      "reviewedRev": 3
+      "reviewedRev": 3,
+      "note": "hidden 12-23 (T-7576): into 0.5.1 c1026 (first come, first served)"
     },
     {
       "id": "c610",
@@ -733,14 +756,14 @@
       "id": "c608",
       "text": "Share achievements like Transit city, Tram city and Grounded can be earned again in the beta.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6413",
       "by": "trainworld orchestrator 10",
       "at": "2026-12-13T15:52:53Z",
       "rev": 3,
       "area": "other",
       "fix": true,
-      "note": "fixes beta-only regression from T-4607 (11-28); live 0.4.7.4 unaffected",
+      "note": "fixes beta-only regression from T-4607 (11-28); live 0.4.7.4 unaffected; hidden 12-23 (T-7576): beta fault",
       "reworded": "fixed Transit city, Tram city, Grounded and the national railway achievements not unlocking",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 3
@@ -809,7 +832,7 @@
       "id": "c603",
       "text": "Lengthening a platform moves a built automatic crossover past it, charged as a new crossover.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6340",
       "by": "agent",
       "at": "2026-12-13T13:30:46Z",
@@ -818,7 +841,8 @@
       "fix": false,
       "reworded": "lengthening a platform moves any crossover in the way past its new end",
       "changed": "2026-12-14T18:03:27Z",
-      "reviewedRev": 3
+      "reviewedRev": 3,
+      "note": "hidden 12-23 (T-7576): tunes something new in v0.5"
     },
     {
       "id": "c602",
@@ -883,14 +907,14 @@
       "id": "c598",
       "text": "More lines on old saves find room to turn back when a game loads, and big games load faster.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6333",
       "by": "trainworld orchestrator 6",
       "at": "2026-12-13T11:25:21Z",
       "rev": 4,
       "area": "track",
       "fix": true,
-      "note": "T-6333; Korea load 223 -> 162 s",
+      "note": "T-6333; Korea load 223 -> 162 s; hidden 12-23 (T-7576): speed against the beta only: unhide if the 0.4.7.4 timing shows it",
       "reworded": "big old saves load faster, and more of their lines find a turnback crossover",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
@@ -900,7 +924,7 @@
       "id": "c597",
       "text": "A branch near a station now leaves 20 m past the curve so editing the platforms later won't shorten it.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6395",
       "by": "t6395",
       "at": "2026-12-13T11:19:39Z",
@@ -910,13 +934,14 @@
       "parent": "c656",
       "changed": "2026-12-14T18:00:11Z",
       "reviewedRev": 3,
-      "reworded": "fixed branches near a station shortening when platforms are edited later"
+      "reworded": "fixed branches near a station shortening when platforms are edited later",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "t7564-2",
       "text": "stops are put in the quickest order automatically again, so the Sort stops button is gone",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7564",
       "by": "t7564",
       "at": "2026-12-23T18:40:06Z",
@@ -924,13 +949,13 @@
       "area": "track",
       "fix": false,
       "reviewedRev": 1,
-      "note": "added after publish, her 12-23 OK; the change is T-6283 (c596)"
+      "note": "added after publish, her 12-23 OK; the change is T-6283 (c596); hidden 12-23 (T-7576): v0.4 already orders stops automatically; only early betas had the button"
     },
     {
       "id": "c596",
       "text": "On a normal line, each stop you add or remove puts all the stops in the quickest order the game finds, so the order you click stations in no longer matters. To set the order yourself, use exact mode.",
       "edited": "fixed lines taking unnecessarily indirect routes depending on click order",
-      "hidden": false,
+      "hidden": true,
       "task": "T-6283",
       "by": "agent",
       "at": "2026-12-13T10:26:47Z",
@@ -940,13 +965,14 @@
       "reworded": "a line's stops go in the quickest order by themselves as you edit them (exact stops keep your order)",
       "changed": "2026-12-14T18:12:35Z",
       "reviewedRev": 4,
-      "highlight": true
+      "highlight": true,
+      "note": "hidden 12-23 (T-7576): v0.4 already orders stops automatically; only early betas did not"
     },
     {
       "id": "c595",
       "text": "Stations with many parallel tracks now move every track out for its platforms, so none are left hidden on the map.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6314",
       "by": "trainworld orchestrator 4",
       "at": "2026-12-13T09:53:50Z",
@@ -956,7 +982,8 @@
       "parent": "c656",
       "changed": "2026-12-14T18:00:11Z",
       "reviewedRev": 3,
-      "reworded": "fixed some tracks being hidden on the map at stations with many parallel tracks"
+      "reworded": "fixed some tracks being hidden on the map at stations with many parallel tracks",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c594",
@@ -976,7 +1003,7 @@
       "id": "c593",
       "text": "Long blueprints now show an estimated cost while roads and terrain load.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6351",
       "by": "agent",
       "at": "2026-12-13T07:27:06Z",
@@ -985,7 +1012,8 @@
       "fix": false,
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "reworded": "long blueprints show an estimated cost right away while roads and terrain load"
+      "reworded": "long blueprints show an estimated cost right away while roads and terrain load",
+      "note": "hidden 12-23 (T-7576): no player would notice"
     },
     {
       "id": "c592",
@@ -1020,14 +1048,14 @@
       "id": "c590",
       "text": "fixed renamed bus stops' names showing in the map's top left corner",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6367",
       "by": "trainworld orchestrator 0",
       "at": "2026-12-13T05:55:05Z",
       "rev": 2,
       "area": "schematic",
       "fix": true,
-      "note": "Discord 12-12; lands with tree t6367",
+      "note": "Discord 12-12; lands with tree t6367; hidden 12-23 (T-7576): beta fault",
       "reworded": "fixed renamed bus stop names showing in the map's top-left corner",
       "changed": "2026-12-14T18:00:11Z",
       "reviewedRev": 2
@@ -1066,14 +1094,14 @@
       "id": "c587",
       "text": "Lines in older saves that reversed partway onto the other track with no crossover run again.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6336",
       "by": "t6336",
       "at": "2026-12-13T00:51:48Z",
       "rev": 6,
       "area": "track",
       "fix": true,
-      "note": "T-6336 reverted for 0.5.0.1 (3c153c41c); show again when it re-lands",
+      "note": "T-6336 reverted for 0.5.0.1 (3c153c41c); show again when it re-lands; hidden 12-23 (T-7576): beta fault",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 6,
       "reworded": "fixed lines that reverse partway not running in old saves"
@@ -1578,7 +1606,7 @@
       "id": "c647",
       "text": "Adding or removing a stop on lines that share track shows up faster.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6454",
       "by": "t6454c",
       "at": "2026-12-14T13:59:19Z",
@@ -1588,7 +1616,8 @@
       "reworded": "adding or removing stops shows up faster on lines that share track",
       "changed": "2026-12-14T18:03:27Z",
       "reviewedRev": 4,
-      "highlight": true
+      "highlight": true,
+      "note": "hidden 12-23 (T-7576): speed against the beta only: unhide if the 0.4.7.4 timing shows it"
     },
     {
       "id": "c311",

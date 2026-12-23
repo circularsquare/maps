@@ -6,13 +6,14 @@
       "id": "t7414-3",
       "text": "fixed spikes sticking out of wide lines when zoomed out on desktop",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7254",
       "by": "t7414-text",
       "at": "2026-12-22T06:34:43Z",
       "rev": 1,
       "area": "schematic",
-      "fix": true
+      "fix": true,
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "t7414-2",
@@ -30,25 +31,27 @@
       "id": "t7414-1",
       "text": "fixed memory building up while editing, which caused lag after an hour or so",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7397",
       "by": "t7414-text",
       "at": "2026-12-22T06:34:33Z",
       "rev": 1,
       "area": "performance",
-      "fix": true
+      "fix": true,
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "t7414-4",
       "text": "fixed the game not starting in LibreWolf, Mullvad and Firefox with fingerprinting protection",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7382",
       "by": "t7414-shader",
       "at": "2026-12-22T10:45:00Z",
       "rev": 1,
       "area": "bug",
-      "fix": true
+      "fix": true,
+      "note": "hidden 12-23 (T-7576): beta fault"
     }
   ],
   "published": "2026-12-22T06:35:04Z"

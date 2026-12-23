@@ -21,14 +21,14 @@
       "id": "c660",
       "text": "Stations can sit over a mix of built and blueprint track, and are enabled and disabled separately from the track under them",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6362",
       "by": "t6362",
       "at": "2026-12-14T19:53:37Z",
       "rev": 5,
       "area": "track",
       "fix": false,
-      "note": "supersedes T-6349's one switch per platform",
+      "note": "supersedes T-6349's one switch per platform; hidden 12-23 (T-7576): into v0.5 c136 (stations on blueprint track)",
       "reworded": "stations can be placed over track that is partly built and partly blueprint",
       "changed": "2026-12-15T07:19:45Z",
       "reviewedRev": 5
@@ -37,7 +37,7 @@
       "id": "c659",
       "text": "Stations can have side platforms on only the outer tracks of wide track",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6316",
       "by": "t6316",
       "at": "2026-12-14T19:21:41Z",
@@ -46,13 +46,14 @@
       "fix": false,
       "reworded": "stations on 3+ tracks can have side platforms on only the outer tracks",
       "changed": "2026-12-15T07:16:14Z",
-      "reviewedRev": 3
+      "reviewedRev": 3,
+      "note": "hidden 12-23 (T-7576): into v0.5 c114 (platform kinds)"
     },
     {
       "id": "c668",
       "text": "deleting or adding tracks no longer shifts the tracks beside them onto each other",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6551",
       "by": "t6551",
       "at": "2026-12-15T04:50:06Z",
@@ -61,13 +62,14 @@
       "fix": true,
       "reworded": "fixed tracks moving or overlapping when a track beside them is added or deleted",
       "changed": "2026-12-15T07:19:45Z",
-      "reviewedRev": 4
+      "reviewedRev": 4,
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c662",
       "text": "fixed extending track from a station moving the track already there",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6501",
       "by": "t6501",
       "at": "2026-12-14T21:25:39Z",
@@ -76,13 +78,14 @@
       "fix": true,
       "reworded": "fixed extending track from a station moving the station's track",
       "changed": "2026-12-15T07:16:14Z",
-      "reviewedRev": 3
+      "reviewedRev": 3,
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c664",
       "text": "new track no longer cuts across the ends of platforms",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6571",
       "by": "t6571",
       "at": "2026-12-14T23:38:23Z",
@@ -91,26 +94,28 @@
       "fix": true,
       "reworded": "fixed new track cutting across platform ends",
       "changed": "2026-12-15T05:05:19Z",
-      "reviewedRev": 2
+      "reviewedRev": 2,
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c670",
       "text": "fixed gaps drawn in track far from where a save opens",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6550",
       "by": "trainworld orchestrator 21",
       "at": "2026-12-15T05:06:25Z",
       "rev": 1,
       "area": "track",
       "fix": true,
-      "reviewedRev": 1
+      "reviewedRev": 1,
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c671",
       "text": "fixed the simulation stopping after a line was deleted or a bus stop was given to a rail line",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6512",
       "by": "trainworld orchestrator 21",
       "at": "2026-12-15T05:06:28Z",
@@ -119,13 +124,14 @@
       "fix": true,
       "reworded": "fixed the simulation stopping after deleting a line or giving a rail line a bus stop",
       "changed": "2026-12-15T07:16:14Z",
-      "reviewedRev": 2
+      "reviewedRev": 2,
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c663",
       "text": "fixed edits in very old games running out of memory",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6569",
       "by": "t6569",
       "at": "2026-12-14T23:14:01Z",
@@ -134,7 +140,8 @@
       "fix": true,
       "reviewedRev": 2,
       "reworded": "fixed running out of memory when editing games that have run for a long time",
-      "changed": "2026-12-15T05:06:05Z"
+      "changed": "2026-12-15T05:06:05Z",
+      "note": "hidden 12-23 (T-7576): beta fault"
     },
     {
       "id": "c665",
