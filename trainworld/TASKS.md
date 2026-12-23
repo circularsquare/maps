@@ -87,7 +87,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7504 [P1] {L:loading} {goal:P2} Big 0.4 saves convert in under two minutes
+- T-7504 [P1] {L:loading} {goal:P2} Big 0.4 saves convert in under two minutes (taking, 2026-12-22, agent t7504)
   - Context: T-7491's survey, 12-22: six of 124 saves took 2 to 20 minutes to read on master and 1 to 14 s in 0.4, timed on a busy computer. Korea day 1737 took about 10 minutes in an earlier rough test too. Everyone converts their saves on release day.
   - Goal: The slowest saves in the survey convert in under two minutes on an idle computer, with the same lines running
   - Other: T-7417 is one small part. notes/T-7491.md. T-7501 adds searches, so land this beside it
@@ -524,6 +524,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22 idea: pause built cities. She cares most about memory and long calculations; paused cities stay paused when the game loads, and resuming recalculates. On copies of the North America and Asia saves, delete lines and stations outside New York and Tokyo, keep the track, and compare loading, memory after a reload and one edit. After 0.5.1, on a quiet machine.
   - Goal: Loading and an edit's wait compared with and without the other cities, so she can decide on building it
   - Other: notes/T-5382-pause-design.md section 8. About 60 min. Count lines crossing city borders too. Also: memory if a paused city's track isn't loaded either, since by our guess pausing alone saves only 8-17%.
+- T-7505 [P2] {L:memory} Players can pause a city they built
+  - Context: Her 12-22 idea, for memory and long calculations. T-7459 measured it: with only one city left, opening is about 80% shorter and an edit's trips 31-48%. Memory falls 47% at best, about 28% (5.1 to 3.7 GB) if a real pause keeps everything but the trip workers. Paused cities stay paused on loading; resuming recalculates.
+  - Goal: A paused city's lines stop, its trips aren't calculated, and it resumes as it was
+  - Other: notes/T-5382-pause-design.md, notes/T-7459.md. Plan first, then her yes
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -736,10 +740,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P2] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
-- T-7470 [P2] {L:timetables} Timetable panel shows the headway a line really runs (taking, 2026-12-22, agent t7470)
-  - Context: Her 12-22: yes. On full track a line can run less often than the headway typed in. The panel shows only the typed headway, in red. Lines set by train count already show the real one.
-  - Goal: On full track, the panel shows both the headway you set and the one trains run at
-  - Other: notes/T-7203-plan.md, Timetable panel. Wording goes to her
 - T-7499 [P2] {L:timetables} Newly built lines count full track before running trains
   - Context: Found in T-7470's game run, 12-22: two lines given 4 min headways as blueprints, then constructed, got 45 trains each on track that takes one train every 4 min. Setting 4 min again changed nothing; going to 2 min and back gave 5 trains each. The player pays for 90 trains instead of 10.
   - Goal: Constructing a line gives the same trains and headways as setting them afterwards
@@ -796,7 +796,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7468 found checks t1965, t2018, t2682, t2794-mobile-memory, t2802 and t3264 build test lines from the nearest track point where the game expects a station number, so the line may never be made and the check tests nothing.
   - Goal: Each of the six builds its line through the shared helper and passes, or is deleted
   - Other: notes/T-7468.md. Pattern: buildLine in checks/lib.mjs. Helium
-- T-7475 [P2] {L:code-health} Publish verification reads the whole page
+- T-7475 [P2] {L:code-health} Publish verification reads the whole page (taking, 2026-12-22, agent t7475)
   - Context: deploy.py --verify --page reads only the page's first 2,000 bytes. The game's script tag is at byte 1,990 of 0.5.0.6's page, so the step failed though the page was right (12-22). Use fetch_all there.
   - Goal: Verifying a good beta page passes
   - Other: tools/deploy.py, the entry script check. Trivial, 10 min
