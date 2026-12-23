@@ -2,39 +2,6 @@
   "world_cores": 4,
   "jobs": [
     {
-      "id": "t5548-la-mn",
-      "task": "T-5548",
-      "what": "Laos at 5 km and Mongolia at 7: solved with no cut on today's zones, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "LA,MN",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 45,
-      "after": [
-        "t5548-fit-before4"
-      ],
-      "asked": {
-        "on": "2026-12-22",
-        "words": "yeah i dont really care about nigeria ... whtas next"
-      },
-      "note": "No zone built again. Reaches by analogy and predictions: notes/no-cut-plan.md, scratch/reach-next/predict.py. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
-    },
-    {
       "id": "t5548-by-md",
       "task": "T-5548",
       "what": "Belarus at 8 km and Moldova at 5: solved with no cut on today's zones, then a freeze",

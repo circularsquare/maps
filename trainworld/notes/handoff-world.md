@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-23 09:05
+Updated: 2026-12-23 09:26
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -26,16 +26,13 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    T-7495 (five small countries in their neighbours' zones) is done and archived 12-23: freeze 20261223-025134, search names 11407a026, changelog c1018.
    Queue on since 03:29 on 12-23; Tunisia, Azerbaijan, Cuba and the Dominican Republic accepted by 05:15; Laos passed. **Mongolia is held for Anita** (asked 12-23 06:20,
    board and chat): yes = `fit_board.py yes MN`; no = put it back. pre-T5548 holds only packs from 12-14 to 12-17, so no tool puts one country back: brief a worker if she says no.
-   Newest publishable freeze: 20261223-051216 (all up to Cuba). Then the rest of the 30 small countries: the Balkans passed 07:13. **New Zealand is held for Anita too** (asked 08:20): yes = `fit_board.py yes NZ`. t5548-mideast runs; t5548-by-md, -casia, -camerica, -rest wait to 09:00 for World Bank figures (scratch/t5548-next/wbcache.py saves them, log beside it), then start the runner. note.py there records each end.
+   Newest publishable freeze: 20261223-091943 (old drives layout; all up to the Middle East, with Mongolia, New Zealand, the Palestinian territories accepted). Then the rest of the 30 small countries: t5548-by-md, -casia, -camerica, -rest are ready, their World Bank figures saved. note.py records each end.
    Builders' reports are recorded only for a registered session: a world successor runs `reports.py register <its session id>` at takeover, else close_check says "no builder report".
-   **0.5.1 ships about 12-24, cut from master about 20:00 on 12-23** (trainworld orchestrator): name the freeze to it by 19:00 and remake the corridor file for it first. Fallback
-   20261223-051216 (marked kept). A newer one needs Anita's answers on Mongolia (7 km is copied from Kazakhstan; she asked about trying other reaches; asked 09:00 whether to check Iraq,
-   Afghanistan, Ecuador, Azerbaijan, Argentina and Mongolia against real commuting data) and New Zealand (15 km from Australia). Reword c940 once the freeze is chosen (it names only Egypt,
-   Vietnam, Venezuela). No pipeline change after 20:00; no long solve started after 18:00. T-7520's file goes in only if its test is OK'd by about 15:00.
-   **T-7520 A2 is ready to land, held for Anita's answer** (asked 12-23 03:37 in chat): may I run trainworld/tools/ops/test_pack_integrity.py, which its builder was refused?
-   Tree t7520w; review PASS (Neon), gates, ruff and 461 pipeline tests ok. After a yes: run that test on the tree, pause the queue, `finish t7520w --left T-7520`, then
-   `market_drives.py build` on the live table (converts, routes nothing) and the corridor file. Before the live build: trees branched before 741d78242 read the new table as having no
-   detours, so check which are open; and trainworld/tools/aws/benchdata/nyc.txt line 22 needs market-zones.bin beside it (tell the trainworld orchestrator). Ships with the next data release.
+   **0.5.1 ships about 12-24, cut from master about 20:00 on 12-23** (trainworld orchestrator): give it the final freeze name by 19:00, with the corridor file remade for it. Fallback 20261223-051216 (kept).
+   Asked Anita 09:22: are drops of 17-37% in trips over 10 km in about 25 countries OK for 0.5.1 (against the beta; per country: scratch/t5548-next/impact.py)? 051216 has most of them already. No comparison
+   with 0.4.7.4's data yet. Once she answers, reword c940 (it names only Egypt, Vietnam, Venezuela). No pipeline change after 20:00; no long solve started after 18:00.
+   After 0.5.1: real commuting data for Argentina first (she expects it higher), then Iraq, Afghanistan, Ecuador, Azerbaijan (no-cut-plan.md).
+   **T-7520 landed 12-23 (de8eb34e7)**; the live table converts with scratch/microstates/convert7520.sh (log beside it), then a new freeze in the new layout goes to 0.5.1. T-6338 (trainworld orchestrator) rebases on it.
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
    Moose Jaw (msj) has a `gate_relax` on school_rate (0.0502: village school trips under 500 m are left out since T-5980, scratch/msj-school). The 0.06
    floor predates that rule: a second such zone means the check should count pupils, not trips (goes to her).

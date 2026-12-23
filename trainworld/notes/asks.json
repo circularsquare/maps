@@ -1,21 +1,5 @@
 [
   {
-    "id": "a-2026-12-23-15",
-    "title": "New Zealand without the commuter cut",
-    "text": "OK to ship New Zealand without the commuter cut? Every figure moves the right way or stays normal: trips per person 2.81 to 2.65, the share of trips over 10 km 0.158 to 0.164, commuters to another zone 0.30 to 0.34 per 100 people. That last one is still just under the usual minimum of 0.36, because the country is only 6 big zones. I'd ship it.",
-    "since": "2026-12-23",
-    "by": "world data orch 0",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-23-19",
-    "title": "Mongolia at 7 km, no commuter cut",
-    "text": "OK to ship Mongolia without the commuter cut, at a 7 km commute distance? 7 is copied from Kazakhstan, not measured. Trips per person 2.38 to 2.26, share of trips over 10 km 0.077 to 0.063 (you agreed to 0.09 or more), commuters to another zone 0.50 to 0.27 per 100 people. My rough estimates: 10 km would give about 0.07 and 0.32, 15 km about 0.08 and 0.41, so neither reaches 0.09. I'd ship 7. Data made after 05:15 on 12-23 can't be published until this is settled.",
-    "since": "2026-12-23",
-    "by": "world data orch 0",
-    "role": "world"
-  },
-  {
     "id": "a-2026-12-23-20",
     "title": "0.5.1 text: OK these new in-game lines?",
     "text": "New or changed in-game text in 0.5.1 you haven't approved yet. OK, or name the ones to change?\n1. Placing a train or tram station on a busway. Old: \"Stations can't go on busways. Place a BRT station beside one.\" New: \"Train and tram stations can't go on busways.\"\n2. Adding a bus station to a train or tram line. Old: \"BRT stations are for BRT lines.\" New: \"Trains and trams can't stop at bus stations.\"\n3. Trip, city and selection panels, for people who don't make the trip. Old: \"No route\". New: \"Not traveling\"\n4. Trip panel, under a route with no riders. New: \"Nobody takes this route at this time of day.\"\n5. Start menu, slow save list. New: \"Your saved games are still loading. If they don't show up, reload the page.\"\n6. Start menu, a beta save that couldn't move over. New: \"\\\"{name}\\\" is open in the beta. Close that tab, then reload.\"\n7. Same place. New: \"No room for \\\"{name}\\\" from the beta. Delete saved games you don't need, then reload.\"\n8. Same place. New: \"A beta game could not be read. It is still in this browser.\"\n9. Start menu errors: \"Browser storage is full. Delete saved games you don't need or free up space on this device, then try again.\" / \"Browser storage is unavailable. Reload the page to try again.\" / \"This game could not be read. Reload the page to try again.\" / \"This game could not be downloaded. Check your connection and try again.\" / \"This backup could not be downloaded. Check your connection and try again.\"",

@@ -174,7 +174,9 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
 - Laos at 5 km: 2.31 -> 2.04, 0.202 -> 0.144, 1.90 -> 0.81. Passed the board by itself.
 - Mongolia at 7 km: 2.38 -> 2.26, 0.077 -> 0.063, 0.50 -> 0.27. **Held, asked Anita 12-23**: far is under 0.09, but was with the cut too; between is under the 0.36 floor. 53% live in Ulaanbaatar and the other towns are far apart.
 - Balkans at 10 km, all passed by themselves 12-23: Serbia 2.53 -> 2.42, 0.169 -> 0.164, 2.31 -> 2.51; Bosnia 2.35 -> 2.27, 0.176 -> 0.171, 1.58 -> 1.77; Albania 2.61 -> 2.44, 0.149 -> 0.140, 2.53 -> 2.42; North Macedonia 2.34 -> 2.29, 0.144 -> 0.140, 1.20 -> 1.16; Kosovo 2.24 -> 2.24, 0.165 -> 0.166, 0.76 -> 1.04.
-- New Zealand at 15 km: 2.81 -> 2.65, 0.158 -> 0.164, 0.30 -> 0.34. **Held, asked Anita 12-23**: between is just under the 0.36 floor, but better than with the cut (6 big zones).
+- New Zealand at 15 km: 2.81 -> 2.65, 0.158 -> 0.164, 0.30 -> 0.34. Accepted by Anita 12-23 ("mongolia 7 and nz 15 seem fine"), Mongolia too.
+- UAE 3.04 -> 3.03, 0.203 -> 0.202, 1.57 -> 1.74; Israel 2.79 -> 2.78, 0.161 -> 0.161, 1.53 -> 1.60; Kuwait 2.96 -> 2.95, 0.174 -> 0.172, 1.71 -> 1.90; Oman 2.73 -> 2.72, 0.163 -> 0.162, 1.76 -> 2.08; Qatar 3.15 -> 3.15, 0.173 -> 0.176, 3.57 -> 3.86 (all passed); the Palestinian territories 2.39 -> 2.38, 0.114 -> 0.100, 1.07 -> 0.78 (accepted, over 0.09).
+- After 0.5.1: look for real commuting data for Argentina (Anita thinks it is higher; 7 like Chile if there is none), Iraq, Afghanistan, Ecuador, Azerbaijan. Estimates at other reaches: scratch/reach-next/light.py. Try longer reaches before saying none would help.
 - Nigeria: 2.97 -> 2.86, 0.132 -> 0.122, 0.73 -> 0.29. Accepted 12-22 by Anita ("only has 4 zones currently makes these numbers almost meaningless"): between is under the 0.36 floor because Lagos (two thirds of the people) has no
   neighbour zone; among Owerri, Aba and Aboh it is about 0.9. Lagos kept its old curve and no stay-home share.
 - **A zone with no neighbour in its group isn't touched by a solve** and keeps the old curve: Lagos 13.8M; Tenerife and Mallorca 1M each, and 22 small

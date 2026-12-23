@@ -20,6 +20,7 @@ packs/lhg.boundary.geojson
 packs/lhg.json
 packs/lhg.market.json
 packs/market-drives.bin
+packs/market-zones.bin
 packs/nhv.bin
 packs/nhv.boundary.geojson
 packs/nhv.json
