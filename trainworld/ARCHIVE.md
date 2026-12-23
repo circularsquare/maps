@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7522 [P2] {L:world-rebuild} Spain's zones can be solved again (2026-12-23): packio.RETIRED_LAYER names the retired layer once and pack_gate.pack_hashes leaves it out; every other array and header key still counts. Shown on copies of val, mad and alb; Spain's own solve runs next under T-7495. Close check (Neon): done.
 - T-7116 [P3] {L:small-fixes} On-track check passes on Tallinn's long ferry (2026-12-23): closed without code: Its check was deleted from the nightly run by T-7476 (5be56f154): it guarded nothing a player would see that another check doesn't.
 - T-7115 [P3] {L:small-fixes} Flyover checks in the track bar check pass again (2026-12-23): closed without code: Its check was deleted from the nightly run by T-7476 (5be56f154): it guarded nothing a player would see that another check doesn't.
 - T-6755 [P3] {L:checks} Diagram hidden-lines check loads no NYC lines (2026-12-23): closed without code: Its check was deleted from the nightly run by T-7476 (5be56f154): it guarded nothing a player would see that another check doesn't.

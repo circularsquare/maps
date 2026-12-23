@@ -87,9 +87,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7511 [P1] {L:loading} Convert big 0.4 saves 30-40% faster, same routes (taking, 2026-12-22, agent t7511)
-  - Context: T-7504 found four fixes and tried them: reread only near an edit; no line checks on undone plans; no repeat search when no blueprint was met; passing tracks don't search again for a line that failed. Every saved network came out identical.
-  - Goal: C06 about 40 s, C13 25, S33 under two minutes; no route changed
+- T-7511 [P3] {L:loading} Big old saves convert faster
+  - Context: Part A landed: C13 converts in 59% less time, S33 and C08 in about 24% less, C06 7%, with the same result.
+  - Goal: C08 converts in under 5 minutes
   - Other: notes/T-7504.md
 - T-7512 [P3] {L:loading} The slowest 0.4 saves convert in under two minutes
   - Context: After T-7511 the slowest are still over: C01 about 250-300 s, C08 245, S31 165 (estimates). Most of it is route searches that find nothing. Ideas not tried are in the note. S31 also spends 36 s on service (T-7417).
@@ -1012,9 +1012,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7217 [P3] {L:world-rebuild} No country far outside every other on a demand factor
   - Context: Her 12-19: everyday outings held to 0.4-1.2 a resident a weekday (landed cab458301). Brazil's 178 rows (rebuilt 12-20) and Korea's 24 packs (patched 12-20, freeze 20261220-192931; trips 1.86 to 1.98) now carry it; all BR, KR and ID rows checked. Left: a check listing any other country factor far outside the rest.
   - Goal: Each country's demand factors stay inside a band of the others', and a check lists any that fall outside.
-- T-7522 [P2] {L:world-rebuild} Spain's zones can be solved again (taking, 2026-12-23, agent t7522)
-  - Context: Since T-926 a pack loses its unread nocar layer when it is merged again, and the check after a joint solve counts that as a forbidden change. Spain's solve for Cadiz and Lleida (T-7495) was thrown away over it, 12-23; 34 packs, all Spanish, are in that state.
-  - Goal: Spain's joint solve passes its check, so Gibraltar and Andorra can go in.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
