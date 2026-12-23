@@ -1,8 +1,8 @@
-import { localExtras } from "../game/localExtras";
 import { lineRampPx } from "./strokeWidth";
 
-/** Lines are drawn at their stored places. The clock worker, whose URL lacks the page query, is given the page's value. */
-export let placesOn = localExtras() || new URLSearchParams(globalThis.location?.search).get("places") === "1";
+/** Lines are drawn at their stored places; `?places=0` draws them the old way. The clock worker, whose URL lacks the page
+ * query, is given the page's value. */
+export let placesOn = new URLSearchParams(globalThis.location?.search).get("places") !== "0";
 export function setPlaces(on: boolean) { placesOn = on; }
 
 export const PLACE_STRIDE = 14, PLACE_SCALE = 1024, PLACE_TEXTURE_WIDTH = 2048;

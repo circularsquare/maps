@@ -236,7 +236,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `editLeft.ts`: time-left estimate for solves
 - `busy.ts`: busy tag and frame-holding estimates
 - `stepTimes.ts`: DEV per-step edit timing log
-- `invariants.ts`: track, station, line, pack and edit rules checked at state, pack and edit boundaries; each break logged once as `[invariant] <rule> <id>: <cause>`, on dev servers and localhost only (`invariantsOn()`). `?published=1` skips these checks, runtime track checks and experimental line packing, and draws lines the published way, on the page and in the clock worker. Explicit `invariants=1` still requests runtime track checks.
+- `invariants.ts`: track, station, line, pack and edit rules checked at state, pack and edit boundaries; each break logged once as `[invariant] <rule> <id>: <cause>`, on dev servers and localhost only (`invariantsOn()`). `?published=1` skips these checks, runtime track checks and the line packing of the old drawing (`?places=0`), on the page and in the clock worker. Explicit `invariants=1` still requests runtime track checks.
 - `patchMode.ts`: `?patch=` verification mode
 - `saveState.ts`, `saveSafety.ts`, `openFailures.ts`: save slot, persistent storage, open errors
 - `memoryCheck.ts`, `memoryEstimate.ts`, `oomRetry.ts`: memory estimate, refusal, OOM retry
@@ -343,7 +343,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `overlay.ts`, `gl.ts`: WebGL2 overlay canvas, frame loop, flat/globe projection
 - `webgl2.ts`, `graphicsInfo.ts`, `wasmSimd.ts`, `canvasRead.ts`: capability checks and PNG fallback
 - `renderer.ts`, `rendererParts.ts`, `rendererDraw.ts`, `rendererShaders.ts`, `rendererStrokes.ts`, `rendererSelect.ts`, `rendererHidden.ts`, `rendererTrains.ts`: WebGL2 track/station/train renderer, passes, shaders, strokes, selection/picking, visibility, train tables/trips (test: `strokeWidth.test.ts`, built stroke widths run from `STROKE_VS` itself)
-- `linePlace.ts`, `linePlace.test.ts`: whether lines are drawn at stored places (`placesOn`: on dev servers and 8800, or with `?places=1`; off in published builds and with `?published=1`). With it on, each rail stroke end references its point's stored places, Line view's row and then Traffic's if it has one. CPU and shader interpolate the same map-axis move and width share between zoom keys (further out than the first, towards the line's slot alone), independent of travel direction.
+- `linePlace.ts`, `linePlace.test.ts`: whether lines are drawn at stored places (`placesOn`: on everywhere, published builds included; `?places=0` draws them the old way). With it on, each rail stroke end references its point's stored places, Line view's row and then Traffic's if it has one. CPU and shader interpolate the same map-axis move and width share between zoom keys (further out than the first, towards the line's slot alone), independent of travel direction.
 - `strokeSlots.ts`, `strokeCache.ts`, `strokeLod.ts`, `strokeGather.ts`, `strokePost.ts`: GPU stroke slots, cache, LOD, gather, incremental posting
 - `stationCull.ts`, `trainCull.ts`: viewport culling and gather VAOs for stations, platforms, bridges, connectors and trains; spatial `stationAt()` picking
 - `network.ts`: worker buffer builder and `NetPatch` merge

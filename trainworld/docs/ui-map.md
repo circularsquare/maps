@@ -178,7 +178,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   then easing smoothly to its parted width `lt` so neighbouring tracks merge cleanly without
   jumping into a solid block, at its own offset at every zoom), and there each line's ribbon
   and its trains follow the same rail, including the approach to a junction. The simulation gives the map
-  both the stroke and the train path. Zoomed out, a line and its trains fold onto one band. In published builds
+  both the stroke and the train path. Zoomed out, a line and its trains fold onto one band. Without `placesOn` and packing
   that band starts on the piece's centre line (T-5265). With packing on it starts at the mean of the tracks
   the line uses on that piece (T-6495). A single stroke stays on its rail unless another line pushes it.
   Strokes, trains, picks and chevrons read the same shift from the rail to the band. So each leg
@@ -326,8 +326,8 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   each at zoom 15 (`FIT_UNITS`, the pitch where a line stops growing on screen, 12.4 m at New York), a ribbon of n lines n
   pitches wide round the mean of its lines' tracks, and two ribbons that would overlap are one, so across a gap
   wide enough for them (a held gap too) lines go back to their own tracks. A ribbon over 70 m across (a throat or yard,
-  `SPAN_M`) or a place with over 32 tracks leaves each track as it is. In dev builds and on 8800 only (T-6163,
-  `localExtras()` in `game/localExtras.ts`, off with `?published=1` and in published builds): a walk splits into ribbons at 70 m across.
+  `SPAN_M`) or a place with over 32 tracks leaves each track as it is. With packing on (T-6163; with `?places=0` in dev builds and on 8800 only,
+  `localExtras()` in `game/localExtras.ts`, never in published builds or with `?published=1`): a walk splits into ribbons at 70 m across.
   Within each ribbon, strokes follow the ground order of the rails. Lines on the same or nested tracks
   keep network order when their average ranks tie.
   A line's strokes less than the sim's pair limit apart (7 m) share a place. Otherwise each starts on its own track
