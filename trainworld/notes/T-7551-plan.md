@@ -124,6 +124,6 @@ To undo it, revert that commit. The old code ignores the extra row keys.
 - `trainworld/DECISIONS.md`
 - `trainworld/tools/test_cores.py`
 
-And two at the maps root, which the board can't list: `cores.py` and `CLAUDE.md`.
+And two at the maps root, which the board can't list: the core ledger script and the root CLAUDE.md.
 
 VERDICT: PASS - ready to build after 0.5.1, provided the builder's CPU readings support the 5% line
