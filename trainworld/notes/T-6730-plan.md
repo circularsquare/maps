@@ -6,33 +6,29 @@ three reads (notes/T-6730-check.md, T-6730-read-undo.md, -saves.md, -readers.md)
 each pair's target is set (GTMD decides much less; the flat 17% is gone). Her calls are in the table at the top of
 notes/T-6730.md; her 12-17 answers still hold. The old plan's L1 is in (T-6845: `pipeline/border_fit.py`,
 `border_factors.json`); nothing in the game reads it yet. Prototype scripts and outputs:
-artifacts/trainworld/scratch/t6730-plan. The final run is the sixth, r2_neigh6-final.txt (every pair in
-r2_final_pairs6.csv), made by r2_neigh.py, which holds the rules in code; where the ladder below differs from it is said
-under "World long trips abroad a day". curve.txt has the surveys, live.txt the live
+artifacts/trainworld/scratch/t6730-plan. The final run is the seventh, r2_neigh7-final.txt (every
+pair in r2_final_pairs7.csv), made by r2_neigh.py, which holds the rules in code. curve.txt has the surveys, live.txt the live
 check. The proto files predate the 12-23 find and overcount. Field level at the place centres, legs on the average day;
 no solve was run.
 
-**OPEN, 12-23: the 5% lift.** Its size and form are being looked at again for how it treats rich and poor countries
-("maybe we should bring income into the "no border" estimate?"), and so is how "no border" is worked out. Being measured
-(r2_income.md), nothing decided. Every figure below uses both as they stand.
-
-**Decided 12-23 (open: the 5% lift, above, and the multiplier, which she decides last; the
-rules under "How a pair's target is set" are her standing best attempt, approved as a set on 12-23: "yeah i approve this
-proposal"; the similar pair has her own yes, below, and the neighbours' share for touching pairs came after both)**
+**Decided 12-23 (open: the multiplier, which she decides last; the rules under "How a pair's target is set" are her
+standing best attempt, approved as a set on 12-23: "yeah i approve this proposal"; the similar pair and the lift by
+income have their own yes, below, and the neighbours' share for touching pairs came after the first)**
 - Trips at home stay exactly as today; the no-border budget is used for trips abroad only (world data orchestrator,
   told to Anita). Using it at home too would move home trips in 100 of 126 countries by over 10% (median -26%, Laos
   -83%, Canada -22%) and need far levels of 3.8 (US), 9.0 (Japan), 12.6 (France).
 - The fix lands together with the per-border factors; visitors come later as a pass of their own (world data
   orchestrator, told to Anita). The fix alone with today's income factors is not a release state: it about halves
   world trips abroad, and countries under 40% of US income come out at 1% to 23% of the real figures.
-- The level (Anita): 5% of the gap to no border, then every pair times one multiplier ("i do want 5% rule. i want like
-  5% and then times 1.2 or something"). Both are stored numbers, never solved for. The multiplier waits: "no need to
-  think about multiplier until we have everything else pretty much deicided. its just a final tune." It is one number
-  in `border_fit.py`; figures below are at 1.2 where they need one.
+- The level (Anita): a share of the gap to no border, then every pair times one multiplier ("i do want 5% rule. i want
+  like 5% and then times 1.2 or something"). The share now rises mildly with the origin's income ("okay, yeah. we could
+  do a mild shift."): 5% on the world's average, more for rich countries and less for poor ones. All stored numbers, never
+  solved for again. The multiplier waits: "no need to think about multiplier until we have everything else pretty much
+  deicided. its just a final tune." Figures below are at 1.2 where they need one.
 - Nothing is hard tied to real travel (Anita): "i'm not really a fan of the 10 times limit ... we deliberately dont
   hard tie anything to "real"". A result that is a high multiple of real is not a fault in itself. The yardstick is
   real plus the 5%: "i think the issue is if we produce numbers that are high multiples of real + 5% no border". So
-  India to China at about 80,000 a day (4,548 real) "is fine in principle yeah".
+  India to China at about 80,000 a day "is fine in principle yeah" (48,000 now, 4,548 real).
 - Long trips stay defined by distance (25 km and up). Each of our long legs is counted by the share likely to be
   overnight at its distance (her option e), in the fit only.
 - Eurostat wherever it has a count, touching or not; a neighbour with only a GTMD figure never above its no-border
@@ -81,8 +77,8 @@ it never moves to another country. Trips at home and every other border's trips 
     abroad:       trips(p > q) = budget x factor(A > B)  x w(q, d) / N_world(p)
     N_home  = sum over home cells of w + sum over foreign cells of (today's border weight x w)   (today's normaliser)
     N_world = sum over every cell of w                                                            (new, stored once)
-    factor(A > B) = m x (target + 0.05 x max(0, A's domestic level - target)), in units of the no-border share;
-                    m the multiplier, applied last (her order: "5% and then times 1.2"); a closed border takes a tenth of it
+    factor(A > B) = m x (target + s(A) x max(0, A's domestic level - target)), in units of the no-border share;
+                    s(A) = 0.07526 x inc(A)^0.5, the lift; m the multiplier, applied last; a closed border takes a tenth
 
 - Stored once per zone and part: the world normaliser (`zone_wg`, `zone_wt`), beside today's (`zone_ng`, `zone_nt`).
   The sim keeps two more rates per zone and place (`g_ab`, `t_ab` = budget / world normaliser) for pairs abroad.
@@ -92,7 +88,7 @@ it never moves to another country. Trips at home and every other border's trips 
   target is set". The income rule, the open-area factor and `border_floors` leave the trip side. Today's border weight stays in the pipeline only (longhaul.json), as the weight places abroad compete at for trips
   at home, so trips at home don't move.
 - Nothing simpler works: one normaliser for both sides moves trips at home (above); today's normaliser leaves "no
-  border" meaningless (Bangladesh to China 22M a day, more than its whole budget), so 5% of it is 388,705.
+  border" meaningless (Bangladesh to China 22M a day, more than its whole budget), so a flat 5% of it was 388,705.
 
 ## How a pair's target is set
 
@@ -124,26 +120,39 @@ distance: in EMP that holds from 140 km up, and abroad is lower under it (30% to
 | GTMD | don't touch, only GTMD's own figure | all visits, no limit |
 | Neighbours' share | touching, no real figure | the middle of target / no border over the first country's other neighbours that have a real figure, times this pair's no-border legs, never above no border. It needs at least two such neighbours |
 | Similar pair | don't touch, no real figure | the first country's real figure for a destination like this one, scaled (below), never above no border |
-| None of these | | 0, and the 5% does the work |
+| None of these | | 0, and the lift does the work |
 
 - **Flights are a floor** on every pair that doesn't touch (her 12-16 and 12-23): where the pair's flights figure is
   higher than its target, the target is the flights figure.
-- **Then** 5% of the gap to no border, then one multiplier on every pair. A closed border takes a tenth, last.
+- **Then the lift**: s0 x inc^0.5 of the gap to no border, then one multiplier on every pair. A closed border takes a
+  tenth, last. inc is the origin's income as the game holds it: GDP per head at PPP over the US's, at most 1. s0 is
+  0.07526, set once so the world's lift adds up to a flat 5%'s.
+
+  | US | Germany | France | Japan | China | Egypt | India | Bangladesh | all 143 origins |
+  |---|---|---|---|---|---|---|---|---|
+  | 7.53% | 6.80% | 6.37% | 5.96% | 4.30% | 3.57% | 2.72% | 2.53% | 1.20% to 7.53% |
+
+  Why (r2_income.md): on 11,608 pairs with a real figure, poor origins make 6% of their no-border trips, middle ones 15%
+  and rich ones 22%. The slope of that share on origin income is about 0.5 to 1. Today's game has income in its border
+  rule (0.26 x inc^1.503), which a flat 5% dropped. The slope rests on GTMD: the counted pairs alone can't confirm it.
 - **Similar pair**, approved 12-23 ("ok soure we can use similar country held to no border for all the pairs"). Take the
   10 destinations nearest this one that don't touch the first country, have a real GTMD figure from it and a UN Tourism
   count of visitors by region. Scale each by the two destinations' visitors from the first country's part of the world.
   Leave out those that need more than 6 times scaling, where two or more are left. Use the middle one (the lower of two).
-  A destination with no count by region uses its total arrivals. Of 19,158 pairs (5,856 where GTMD lacks the direction,
-  13,302 with no figure either way) 12,535 have a similar pair.
+  A destination with no count by region uses its total arrivals. 12,614 pairs have a similar pair. 6,832 have none: 278 of
+  those take their flights figure and 6,554 get 0.
 - **Flights between two countries are split** between their residents by the two directions' real figures, a missing one
-  by its similar pair. A territory and its own country keep the old split (Puerto Rico and the US Virgin Islands with the
-  US), and so do pairs with no similar pair: 23, 17,458 legs a day of target.
+  by its similar pair. The old split, by GTMD with its crossings fill, stays where there is no similar pair and between a
+  territory and its own country (37 pairs from Natural Earth, the run's section 5).
 - **Eurostat's counts are scaled for children.** The survey covers residents aged 15 and over (its metadata, 3.6), so
   each origin's counts are multiplied by 1 / (1 - its share aged 0-14), World Bank SP.POP.0014.TO.ZS, 2019: 1.15
   (Italy) to 1.26 (Ireland). Not applied to StatCan, INEGI or the official counts (Georgia's is raised in the file).
-- **Rule 1** sets 95 touching pairs (93 from Eurostat) and 410 that don't touch. On those 410 it takes the targets from
-  1.47M to 0.85M legs a day (Netherlands to Austria 52,731 to 7,621). Another 72 Eurostat pairs keep their flights figure.
-  With the official counts, 13 touching pairs are held to all visits; Ireland to Britain is held up at its count.
+- **Rule 1** sets 95 touching pairs (93 from Eurostat). On the 482 Eurostat pairs that don't touch, the counts come to
+  1.04M legs a day against GTMD's 1.72M (Netherlands to Austria 7,621 against 52,731). Flights are above the count on 192
+  of them and lift the total to 1.27M. With the official counts, 13 touching pairs are held to all visits; Ireland to
+  Britain is held up at its count.
+- **The neighbours' share** sets 41 pairs. 16 have fewer than two such neighbours and get 0, since one neighbour would
+  just be copied. In the build only neighbours with an open border count (the run used closed ones too).
 - **Macau counts as touching China.** It is missing from the land list today.
 - **Every country in the field is fitted.** Syria, Jordan and Lebanon are missing from `border_factors.json`.
 - **Nothing about everyday trips enters the fit.** The earlier ceiling, all visits less our everyday trips, is gone: it
@@ -188,55 +197,43 @@ in r8_counts_verdict.md; the set is r8_official.json. Visits a year:
 - Six were not read at their source: four on a copy, two worked out. The build reads them again; one that still can't be
   read at source keeps that mark in the file.
 - **No "upper limit only" kind** ("yes we can drop the upper limit only kinds of counts i guess", 12-23). Five counts
-  were only good for that; those pairs follow the ladder like any other. It changes one: Thailand to Myanmar gets 23,534,
-  against 14,653 with the limit. Turkey to Iraq gets 10,507 from its neighbours' share, under its limit of 10,701. Moldova
-  to Ukraine, Myanmar to China and Vietnam to China are the same either way.
+  were only good for that; those pairs follow the ladder like any other.
 - Andorra, Monaco, San Marino, Liechtenstein, the Vatican and Gibraltar have no zone or market place of their own, so they
   get no official count.
 
-**World long trips abroad a day** (the sixth run)
+**World long trips abroad a day** (the seventh run)
 
-| Today | Targets | x1.0 | x1.2 | x1.35 | x1.4 | x1.45 | x1.5 | Holds today's |
-|---|---|---|---|---|---|---|---|---|
-| 19.34M | 10.50M | 13.20M (-32%) | 15.84M (-18%) | 17.82M (-8%) | 18.48M (-4%) | 19.14M (-1%) | 19.80M (+2%) | x1.466 |
+| Today | Targets | x1.0 | x1.2 | x1.35 | x1.4 | x1.45 | x1.5 | x1.6 | Holds today's | Holds the live game's 18.7M |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 19.34M | 10.67M | 13.36M (-31%) | 16.04M (-17%) | 18.04M (-7%) | 18.71M (-3%) | 19.38M (+0%) | 20.05M (+4%) | 21.38M (+11%) | x1.447 | x1.399 |
 
 | Set by | Pairs | Target, M legs a day | Today |
 |---|---|---|---|
-| Rule 1, touching | 95 | 1.76 | 5.97 |
-| Rule 1, don't touch | 410 | 0.85 | 1.35 |
 | Official, overnight | 21 | 1.66 | 1.71 |
 | Official, all visitors | 7 | 0.14 | 0.09 |
-| Upper limit only (4 of the 5) | 4 | 0.12 | 0.08 |
-| Rule 2 | 259 | 1.31 | 1.33 |
-| GTMD, don't touch | 11,076 | 2.88 | 5.95 |
-| Flights | 1,582 | 1.58 | 2.15 |
-| Similar pair | 12,337 | 0.15 | 0.57 |
-| No similar pair | 6,614 | 0.04 | 0.15 |
-
-**The sixth run is not quite the ladder above.** With the ladder as written its totals come to about 10.56M, 13.26M and
-15.91M (x1.2), 0.5% more, worked out from r2_neigh6-final.npz. The differences:
-- *Touching pairs with no real figure* (57 pairs). The run used a mix: a similar neighbour, else halfway to the typical
-  factor. Over the 52 that have such a neighbour the neighbours' share was sized only roughly: about 140,000 legs a day
-  before the two-neighbour condition, against 35,000 in the run. With the condition 41 pairs get about 107,000 and 16 get
-  0. Two are needed because one just copies that border: Kuwait to Iraq would get 32,914 from one neighbour that sits at
-  no border.
-- *No similar pair* (6,578 pairs that don't touch). The run gave them the typical factor or halfway to it: 12,804 legs a
-  day of target, 0 in the ladder.
-- *Upper limits* were used, and *territories* were split the new way.
+| Rule 1, touching | 95 | 1.76 | 5.97 |
+| Rule 1, don't touch | 290 | 0.69 | 1.06 |
+| Rule 2 | 263 | 1.44 | 1.41 |
+| GTMD, don't touch | 11,086 | 2.89 | 5.95 |
+| Neighbours' share | 41 | 0.11 | 0.05 |
+| Similar pair | 12,313 | 0.14 | 0.56 |
+| Flights | 1,679 | 1.84 | 2.44 |
+| None of these | 6,570 | 0 | 0.11 |
 
 ## How good the rules are
 
-The measure is the typical miss of the plan against real plus the 5%, before the multiplier; x1 is perfect.
+The measure is the typical miss of the plan against real plus the lift, before the multiplier; x1 is perfect. The rule 2
+table uses the lift by income; the other tests were run with the flat 5%.
 
 **Rule 2 on touching pairs that have a count**, set as if the count were not known (r3_landscale.txt's test, done again on
 the checked counts):
 
 | Pairs | Rule 2 | Today's game |
 |---|---|---|
-| The big seven outside Europe (US with Canada and Mexico, both ways; Hong Kong with China, both ways; Singapore to Malaysia) | x1.04 | x2.23 |
-| All 28 official counts (five of the big seven are among them) | x1.50, 19 within 2 times | x1.98, 14 within 2 times |
-| Surveys, a side outside the open area (11) | x2.00, too high | x1.58 |
-| Surveys, inside the open area (81) | x3.30, too high | x3.88 |
+| The big seven outside Europe (US with Canada and Mexico, both ways; Hong Kong with China, both ways; Singapore to Malaysia) | x1.04 | x2.18 |
+| All 28 official counts (five of the big seven are among them) | x1.51, 19 within 2 times | x1.97, 14 within 2 times |
+| Surveys, a side outside the open area (11) | x1.88, too high | x1.54 |
+| Surveys, inside the open area (81) | x2.98, too high | x3.53 |
 
 - On ten official pairs GTMD's figure is that count itself, which proves nothing. Where GTMD's own figure is over 2 times
   off, it is too high, never too low (r8_counts_verdict.md).
@@ -254,15 +251,15 @@ crossings (r7_plain5.md):
 
 In the game it adds 1.2% to the world's plan over the 5% alone, two thirds of it on 350 pairs.
 
-**The neighbours' share**, on 116 counted touching pairs as if they had no figure, against the target itself
-(r2_neigh6-final.txt, section 2; before the two-neighbour condition): x2.25, against x3.08 for a similar neighbour, x3.37
-for rule 2 and x3.97 for a far similar pair.
+**The neighbours' share**, on the 106 counted touching pairs with two such neighbours, as if they had no figure, against
+the target itself: x2.27, a middle of 1.33 of it, 45 within 2 times. Before the two-neighbour condition it was x2.25 on 116
+pairs, against x3.08 for a similar neighbour, x3.37 for rule 2 and x3.97 for a far similar pair (the sixth run).
 
 **Pairs that don't touch, GTMD alone**: on the 408 with a Eurostat count whose target came from GTMD, x1.78 against
 today's x2.27 (r3_landscale.txt).
 
 **The flights split**, against survey overnight counts, 17 pairs each way (r2_check6.txt): the direction GTMD lacks was off
-x3.2 with the old split and x1.5 now, the other direction x2.0 and x1.4. It takes the world plan down 37,387 legs a day.
+x3.2 with the old split and x1.5 now, the other direction x2.0 and x1.4.
 
 ## Why GTMD runs about twice Eurostat on pairs that don't touch
 
@@ -310,6 +307,8 @@ country, not by pair: one factor per origin and one per destination take the typ
   people living in Hong Kong), South Africa to Zimbabwe. A count by passport stays where papers and home are nearly the
   same people.
 - **Official counts as an upper limit only**: five pairs, and it changed one.
+- **The same 5% for every country**: it gave poor countries with huge neighbours most of their trips (India to China 69,277
+  before the multiplier, 39,744 now). Steeper powers of income (0.76, 0.97) and no lift at all are sized in r2_income.md.
 
 ## Known weak points
 
@@ -323,70 +322,74 @@ country, not by pair: one factor per origin and one per destination take the typ
   get. Belarus to Poland and Serbia to Hungary probably lean the same way.
 - **Short hops are counted twice where the target is all visits.** All visits include short hops, and everyday trips
   come on top: US to Mexico has 723,057 long and everyday trips a day at x1.2 against 352,636 visits; China to Macau has
-  70,440 everyday trips and Singapore to Malaysia 73,785. On 111 of the run's 259 rule 2 pairs the target plus everyday
+  70,440 everyday trips and Singapore to Malaysia 73,785. On 113 of the 263 rule 2 pairs the target plus everyday
   trips is over 1.5 times all visits. That is T-7559's.
 - **The similar pair is weak under 800 km** (off x2.9 on 247 known pairs, usually too low) **and for emigrant ties**: Serbia
   to Germany gets 757 from Serbia to Belgium.
-- **The flights split goes wrong where a similar pair can't fit.** A territory and its own country (US Virgin Islands to
-  the US 2,838 to 2, Puerto Rico to the US 738 to 75), so those keep the old split. Migrant workers' routes (UAE to
-  Pakistan 3,429 to 54) are left as they are.
-- **Several rich countries fall and big poor ones rise.** Before the multiplier, trips abroad come to 0.36 of today's for
-  Japan, 0.38 France, 0.45 the Netherlands, 0.51 Poland, 0.56 Italy and 0.58 Spain, against 3.20 for China and 3.27 for
-  India. Germany is at 0.83, the US 1.23, Britain 1.28. The middle of 137 countries is 0.64. The open line on the 5% at
-  the top is about this.
-- **The 5% is most of the figure** where a huge neighbour sits behind a border with little counted travel: India to
-  China 83,133 at x1.2 (32,472 today, target 4,548), India to Bangladesh 74,663 (29,992, target 3,796). She is fine with
-  India to China in principle.
+- **The flights split goes wrong where a similar pair can't fit**, as on migrant workers' routes: UAE to Bangladesh went
+  from 1,066 to 3.
+- **Several rich countries still fall.** Before the multiplier trips abroad come to 0.38 of today's for Japan, 0.41 France,
+  0.51 the Netherlands, 0.55 Poland, 0.60 Italy and 0.65 Spain, against 2.37 for India and 3.08 for China. Germany is at
+  0.86, the US 1.29, Britain 1.31; the middle of 137 countries is 0.65. The lift by income adds at most 0.03 for Japan
+  and France. France's fall is all inside the open area, where today's 0.5 gives 0.56 of no border against a real 0.11
+  (r5_fr-FR.txt); outside it France rises to 1.39 of today's. Japan falls most to China, 235,384 to 50,145.
+- **Small places get no long trips from most far countries in the prototype**: Hong Kong, Macau, Sint Maarten, Luxembourg,
+  Monaco, Bahrain. A small place's coarse map cell goes to its neighbour. 3,523 pairs, whose real figures come to 129,243
+  legs a day. Landing A1 checks it.
+- **The neighbours' share ignores wars and closures**: Saudi Arabia to Yemen 18,417, Palestine to Israel 10,269, Albania to
+  Kosovo 8,588. The build puts a few such pairs in the hand table. **Kosovo is lopsided**: with the lift, Serbia to Kosovo is
+  7,087 and Kosovo to Serbia 813, since Kosovo has no figure of its own as an origin.
+- **The lift is most of the figure** where a huge neighbour sits behind a border with little counted travel: India to
+  China 47,693 at x1.2 (32,472 today, target 4,548), India to Bangladesh 42,675 (29,992, target 3,796).
 
 ## Prototype: legs a day by residents of the first country
 
-The sixth run, everything on the average day, the plan at x1.2 (South Africa to Zimbabwe worked out by the ladder as
-written; the run has 3,364). Everyday trips and commutes are the game's own today, each
-everyday kind at its own weekend rate. All visits are GTMD's own figure, or the official count of all visitors where there is one; "none" where GTMD lacks the
-direction.
+The seventh run, everything on the average day, the plan at x1.2. Everyday trips and commutes are the game's own today,
+each everyday kind at its own weekend rate. All visits are GTMD's own figure, or the official count of all visitors where
+there is one; "none" where GTMD lacks the direction.
 Commuters are in neither all visits nor the overnight count, so commutes stand apart. "Don't touch" marks pairs with no
 land border. A count from the rows comes out 3% to 7% under the long trips.
 
 | Pair | long now | long, plan | everyday now | long + everyday now | long + everyday, plan | all visits | overnight count | no border | commutes now | what set the target |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Canada to US | 221,080 | 246,731 | 28,857 | 249,937 | 275,588 | 193,569 | 107,849 | 593,522 | 20,338 | rule 1: overnight count (StatCan) x 1.72 |
-| US to Canada | 173,315 | 178,590 | 20,965 | 194,281 | 199,556 | 131,275 | 78,765 | 527,004 | 95,424 | official overnight count x 1.64 |
-| Mexico to US | 121,709 | 236,326 | 60,516 | 182,225 | 296,842 | 181,846 | 102,570 | 483,679 | 96,986 | rule 1: overnight count (INEGI) x 1.87, held to all visits |
+| Canada to US | 221,080 | 254,248 | 28,857 | 249,937 | 283,105 | 193,569 | 107,849 | 593,522 | 20,338 | rule 1: overnight count (StatCan) x 1.72 |
+| US to Canada | 173,315 | 190,657 | 20,965 | 194,281 | 211,623 | 131,275 | 78,765 | 527,004 | 95,424 | official overnight count x 1.64 |
+| Mexico to US | 121,709 | 232,764 | 60,516 | 182,225 | 293,280 | 181,846 | 102,570 | 483,679 | 96,986 | rule 1: overnight count (INEGI) x 1.87, held to all visits |
 | US to Mexico | 110,156 | 423,163 | 299,894 | 410,050 | 723,057 | 352,636 | 193,762 | 338,933 | 85,301 | official overnight count x 2.16, held to all visits |
 | Germany to Austria | 73,451 | 174,379 | 23,884 | 97,335 | 198,264 | 784,766 | 73,695 | 143,453 | 22,110 | rule 1: overnight count (Eurostat) x 1.97 |
-| Austria to Germany | 121,663 | 43,923 | 20,391 | 142,054 | 64,314 | 73,179 | 15,851 | 180,234 | 16,905 | rule 1: overnight count (Eurostat) x 1.83 |
-| Germany to Netherlands | 251,934 | 128,028 | 38,330 | 290,265 | 166,358 | 656,179 | 44,594 | 502,152 | 51,375 | rule 1: overnight count (Eurostat) x 1.93 |
-| France to Spain | 95,928 | 66,772 | 9,151 | 105,078 | 75,923 | 111,141 | 33,129 | 192,099 | 12,016 | rule 1: overnight count (Eurostat) x 1.46 |
+| Austria to Germany | 121,663 | 47,303 | 20,391 | 142,054 | 67,693 | 73,179 | 15,851 | 180,234 | 16,905 | rule 1: overnight count (Eurostat) x 1.83 |
+| Germany to Netherlands | 251,934 | 137,024 | 38,330 | 290,265 | 175,355 | 656,179 | 44,594 | 502,152 | 51,375 | rule 1: overnight count (Eurostat) x 1.93 |
+| France to Spain | 95,928 | 69,135 | 9,151 | 105,078 | 78,285 | 111,141 | 33,129 | 192,099 | 12,016 | rule 1: overnight count (Eurostat) x 1.46 |
 | Netherlands to Austria | 1,615 | 9,146 | 0 | 1,615 | 9,146 | 52,731 | 7,240 | 4,063 | 0 | rule 1: overnight count (Eurostat) x 1.05, don't touch |
 | Germany to Spain | 21,001 | 82,898 | 0 | 21,001 | 82,898 | 58,703 | 69,081 | 52,477 | 0 | rule 1: overnight count (Eurostat) x 1.03, held up at the count, don't touch |
-| Britain to France | 104,887 | 75,329 | 0 | 104,887 | 75,329 | 54,259 | 51,010 | 224,574 | 0 | official overnight count x 1.31, held to all visits |
+| Britain to France | 104,887 | 77,996 | 0 | 104,887 | 77,996 | 54,259 | 51,010 | 224,574 | 0 | official overnight count x 1.31, held to all visits |
 | Slovenia to Croatia | 24,016 | 41,687 | 8,537 | 32,553 | 50,224 | 113,131 | 10,066 | 32,749 | 6,232 | rule 1: overnight count (Eurostat) x 3.45 |
-| Croatia to Slovenia | 28,316 | 6,701 | 6,709 | 35,025 | 13,411 | 28,590 | 1,277 | 37,576 | 6,341 | rule 1: overnight count (Eurostat) x 3.06 |
-| Thailand to Malaysia | 11,141 | 18,729 | 6,929 | 18,070 | 25,659 | 12,035 | 10,200 | 83,495 | 10,076 | official overnight count x 2.04, held to all visits |
-| Malaysia to Thailand | 12,169 | 53,641 | 13,504 | 25,673 | 67,146 | 47,784 | 20,638 | 63,754 | 3,061 | official overnight count x 2.12 |
-| Singapore to Malaysia | 336,800 | 120,002 | 73,785 | 410,585 | 193,787 | 90,047 | 53,732 | 289,139 | 344,728 | official overnight count x 3.89, held to all visits |
-| Hong Kong to China | 733,467 | 395,347 | 65,083 | 798,549 | 460,430 | 311,380 | 148,485 | 672,904 | 137,478 | official overnight count x 3.41, held to all visits |
-| China to Hong Kong | 53,134 | 316,808 | 44,051 | 97,185 | 360,859 | 239,800 | 88,744 | 723,932 | 59,149 | official overnight count x 3.51, held to all visits |
-| India to China | 32,472 | 83,133 | 191 | 32,662 | 83,323 | 4,548 | none | 1,299,121 | 0 | rule 2: all visits |
-| India to Bangladesh | 29,992 | 74,663 | 613,251 | 643,243 | 687,914 | 3,796 | none | 1,172,254 | 401,155 | rule 2: all visits |
-| Russia to China | 97,012 | 35,265 | 28,777 | 125,789 | 64,042 | 15,098 | none | 300,888 | 16,427 | rule 2: all visits |
-| Afghanistan to China | 2,395 | 565 | 0 | 2,395 | 565 | 74 | none | 8,014 | 0 | rule 2: all visits |
-| Argentina to Brazil | 14,359 | 18,167 | 8,447 | 22,806 | 26,615 | 22,783 | 10,434 | 48,551 | 6,855 | official overnight count x 1.28 |
-| Bangladesh to China | 111,678 | 14,717 | 0 | 111,678 | 14,717 | 586 | none | 234,156 | 0 | all visits, don't touch |
-| Egypt to Japan | 14,086 | 2,387 | 0 | 14,086 | 2,387 | 33 | none | 39,157 | 0 | all visits, don't touch |
-| Japan to China | 235,384 | 53,366 | 0 | 235,384 | 53,366 | 14,995 | none | 604,573 | 0 | all visits, don't touch |
-| South Africa to Zimbabwe | 109 | 3,279 | 0 | 109 | 3,279 | none | none | 2,803 | 0 | neighbours' share: 0.97 of no border |
+| Croatia to Slovenia | 28,316 | 6,985 | 6,709 | 35,025 | 13,695 | 28,590 | 1,277 | 37,576 | 6,341 | rule 1: overnight count (Eurostat) x 3.06 |
+| Thailand to Malaysia | 11,141 | 17,927 | 6,929 | 18,070 | 24,856 | 12,035 | 10,200 | 83,495 | 10,076 | official overnight count x 2.04, held to all visits |
+| Malaysia to Thailand | 12,169 | 53,668 | 13,504 | 25,673 | 67,172 | 47,784 | 20,638 | 63,754 | 3,061 | official overnight count x 2.12 |
+| Singapore to Malaysia | 336,800 | 126,037 | 73,785 | 410,585 | 199,822 | 90,047 | 53,732 | 289,139 | 344,728 | official overnight count x 3.89, held to all visits |
+| Hong Kong to China | 733,467 | 404,515 | 65,083 | 798,549 | 469,598 | 311,380 | 148,485 | 672,904 | 137,478 | official overnight count x 3.41, held to all visits |
+| China to Hong Kong | 53,134 | 312,718 | 44,051 | 97,185 | 356,769 | 239,800 | 88,744 | 723,932 | 59,149 | official overnight count x 3.51, held to all visits |
+| India to China | 32,472 | 47,693 | 191 | 32,662 | 47,884 | 4,548 | none | 1,299,121 | 0 | rule 2: all visits |
+| India to Bangladesh | 29,992 | 42,675 | 613,251 | 643,243 | 655,926 | 3,796 | none | 1,172,254 | 401,155 | rule 2: all visits |
+| Russia to China | 97,012 | 37,269 | 28,777 | 125,789 | 66,046 | 15,098 | none | 300,888 | 16,427 | rule 2: all visits |
+| Afghanistan to China | 2,395 | 203 | 0 | 2,395 | 203 | 74 | none | 8,014 | 0 | rule 2: all visits |
+| Argentina to Brazil | 14,359 | 17,968 | 8,447 | 22,806 | 26,415 | 22,783 | 10,434 | 48,551 | 6,855 | official overnight count x 1.28 |
+| Bangladesh to China | 111,678 | 7,787 | 0 | 111,678 | 7,787 | 586 | none | 234,156 | 0 | all visits, don't touch |
+| Egypt to Japan | 14,086 | 1,714 | 0 | 14,086 | 1,714 | 33 | none | 39,157 | 0 | all visits, don't touch |
+| Japan to China | 235,384 | 60,174 | 0 | 235,384 | 60,174 | 14,995 | none | 604,573 | 0 | all visits, don't touch |
+| South Africa to Zimbabwe | 109 | 3,277 | 0 | 109 | 3,277 | none | none | 2,803 | 0 | neighbours' share: 0.973 of no border |
 | Moldova to Ukraine | 1,803 | 20,361 | 7,316 | 9,119 | 27,677 | 82,394 | none | 16,968 | 4,530 | rule 2: held to no border |
 | Serbia to Montenegro | 319 | 4,992 | 417 | 736 | 5,409 | 48,827 | 2,491 | 2,265 | 71 | official overnight count x 1.67 |
 | China to Macau | 2,458 | 183,557 | 70,440 | 72,898 | 253,997 | 152,964 | 72,474 | 35,011 | 192,211 | official overnight count x 3.08, held to all visits |
 | Macau to China | 55,697 | 118,971 | 16,457 | 72,154 | 135,428 | 143,533 | 32,736 | 50,128 | 28,077 | official overnight count x 3.03 |
-| Georgia to Armenia | 1,749 | 2,343 | 368 | 2,117 | 2,710 | 1,575 | none | 9,113 | 432 | official count of all visitors |
-| Saudi Arabia to Bahrain | 38,769 | 67,621 | 388 | 39,157 | 68,008 | 51,371 | none | 150,953 | 8,761 | official count of all visitors |
-| Britain to Ireland | 48,029 | 51,207 | 3,502 | 51,531 | 54,709 | 74,128 | 23,359 | 96,232 | 9,806 | official overnight count x 1.71 |
-| Ukraine to Poland | 5,690 | 25,666 | 3,659 | 9,349 | 29,324 | 56,283 | 12,674 | 59,435 | 8,101 | official overnight count x 1.53 |
-| Egypt to France | 9,356 | 1,680 | 0 | 9,356 | 1,680 | none | none | 25,925 | 0 | flights, above the similar pair, don't touch |
-| Serbia to Germany | 763 | 951 | 0 | 763 | 951 | none | none | 1,469 | 0 | similar pair: Serbia to Belgium x 3.84, don't touch |
-| Saudi Arabia to Germany | 7,347 | 4,375 | 0 | 7,347 | 4,375 | none | none | 16,256 | 0 | similar pair: Saudi Arabia to Bosnia and Herzegovina x 4.67, don't touch |
+| Georgia to Armenia | 1,749 | 2,279 | 368 | 2,117 | 2,647 | 1,575 | none | 9,113 | 432 | official count of all visitors |
+| Saudi Arabia to Bahrain | 38,769 | 69,788 | 388 | 39,157 | 70,175 | 51,371 | none | 150,953 | 8,761 | official count of all visitors |
+| Britain to Ireland | 48,029 | 52,090 | 3,502 | 51,531 | 55,592 | 74,128 | 23,359 | 96,232 | 9,806 | official overnight count x 1.71 |
+| Ukraine to Poland | 5,690 | 24,920 | 3,659 | 9,349 | 28,579 | 56,283 | 12,674 | 59,435 | 8,101 | official overnight count x 1.53 |
+| Egypt to France | 9,356 | 1,235 | 0 | 9,356 | 1,235 | none | none | 25,925 | 0 | flights, above the similar pair, don't touch |
+| Serbia to Germany | 763 | 947 | 0 | 763 | 947 | none | none | 1,469 | 0 | similar pair: Serbia to Belgium x 3.84, don't touch |
+| Saudi Arabia to Germany | 7,347 | 4,664 | 0 | 7,347 | 4,664 | none | none | 16,256 | 0 | similar pair: Saudi Arabia to Bosnia and Herzegovina x 4.67, don't touch |
 
 The plan at x1.0 is each figure divided by 1.2. Trips at home are identical to today in every country, by construction
 (same normaliser, same levels).
@@ -399,10 +402,10 @@ The plan at x1.0 is each figure divided by 1.2. Trips at home are identical to t
 | General border factor 0.26 x income^1.503 | trip side and normaliser | trips abroad a resident of the US, Britain and India (T-376; loosely pinned, powers 0.4 to 1.7 scored alike) | leaves the trip side; stays only as the weight at home |
 | Open-Europe factor 0.5 | same | T-5960: 3 in 4 cross-border survey pairs reach their count | leaves the trip side; the six pairs are printed against the table as checks (her 12-17: read loosely) |
 | Per-border factors, 35,140 | fitted on today's unit legs | overnight counts, official counts, GTMD 2019, similar pairs, flights, hand table | `border_fit.py` run again on the new unit legs and the new targets |
-| Lift | 0.0177, solved each run to hold a world total | | 0.05, stored, hers (its size and form are open again, 12-23); the step that solves for it goes |
-| Multiplier on every pair, new | none | her 12-23 "times 1.2 or something" | stored; she sets it last. 1.2 gives 15.84M legs a day, 1.466 holds today's 19.34M |
+| Lift | 0.0177, solved each run to hold a world total | | 0.07526 x the origin's income^0.5, two stored numbers, her mild shift; the step that solves for it goes |
+| Multiplier on every pair, new | none | her 12-23 "times 1.2 or something" | stored; she sets it last. 1.2 gives 16.04M legs a day, 1.447 holds today's 19.34M |
 | Touching pairs' targets | overnight x the origin's home ratio (Germany 10), or GTMD x 0.86 | Eurostat, StatCan, INEGI and official counts | overnight count x the pair's day-trip multiple (median 1.78), never above all visits; with only GTMD, the lower of all visits and no border |
-| Targets of pairs that don't touch, where Eurostat has a count | GTMD | Eurostat | the same rule 1; 410 pairs, 1.47M to 0.85M legs a day |
+| Targets of pairs that don't touch, where Eurostat has a count | GTMD | Eurostat | the same rule 1, flights a floor; 482 pairs, 1.72M to 1.27M legs a day |
 | Official counts, new | none | 28 checked counts, more in A2 | take GTMD's place and lift the no-border limit |
 | Pairs with no real figure | the crossings fill, or the typical factor | GTMD's own figures and UN Tourism's regional arrivals | a similar pair; the neighbours' share where they touch; else 0 |
 | Flights between two countries, whose they are | GTMD with its fills | the same | the two directions' real figures or similar pairs |
@@ -421,30 +424,34 @@ trainworld orchestrator's to schedule. Minutes are builder time.
   trips' own terms (the ground formula with its fade past 300 km) and the unweighted sums; `border_fit.py` takes its
   unit legs, today's legs and "no border" from them (each place's legs times today's normaliser over the world one,
   ground and far formula apart, at the place centre for now), keeps `closed_share` as it is (a tenth on the factor
-  and on the room), holds the lift as the stored 0.05 and the multiplier as a stored number applied last
-  (`fit_lambda` and the world total it aimed at go). A worker may run `border_fit.py --dry` only; writing
+  and on the room), holds the lift as two stored numbers (0.07526 and the power 0.5, on the `gdp` in
+  world_field.countries.json over the US's, at most 1) and the multiplier as a third, applied last (`fit_lambda` and the
+  world total it aimed at go). It also checks how the fit and the game treat small places whose coarse cell belongs to a
+  neighbour (Hong Kong, Macau, Luxembourg, Bahrain): where the game makes trips to them, the fit must have unit legs. A worker may run `border_fit.py --dry` only; writing
   `border_factors.json` is the orchestrator's run.
 - **A2. The new targets, and the preview** (world data; pipeline, tools; about 150 min, a guess).
   - *Look-ups first*, by a web agent before the builder starts: the six official counts not read at source (Macau to
     China, China to Hong Kong, Iran to Iraq, Argentina to Paraguay, Saudi Arabia to Bahrain, Georgia to Armenia), then
-    counts for the largest rule 2 pairs not tried yet, Ukraine to Russia and Belarus to Ukraine first. The 30 largest hold 40% of
+    counts for the largest rule 2 pairs not tried yet, Ukraine to Russia and Belarus to Ukraine first. The 30 largest hold 43% of
     rule 2's targets. Each new count is checked for like against like as in r8_counts_verdict.md, which also lists the
     pairs already tried.
   - *Inputs.* `border_targets.json`: `overnight` keeps the surveys (StatCan, INEGI); a new block `official`, copied from
     r8_official.json without its `ceiling` rows and Andorra (kind `overnight` or `all`, the counts, year, source, read at
     source or not); `under15`, the World Bank's SP.POP.0014.TO.ZS for 2019 (a copy of the download is r2_pop0014_2019.json);
-    `territories`, a short hand list of territories and their country. New source: UN Tourism's 2019 arrivals by region
+    hand rows in `guesses` for the few neighbours' share pairs with a war or closure (Saudi Arabia to Yemen, Palestine to
+    Israel, Kosovo's borders). Territories and their country come from Natural Earth's countries file, already in
+    data/raw/world_field. New source: UN Tourism's 2019 arrivals by region
     of origin (its free bulk file, 02_Inbound/03_Total_arrivals_by_region; r7_region.py reads it, r7_auto.py has the
     country-to-region table and uses 2017 or 2018 where 2019 is missing). Read its terms before the file goes in.
   - *`border_fit.py`*: the curve's two numbers with their sources; the ladder in its order; the similar pair as `figure`
-    in r7_auto.py does it, first on the region's arrivals, then on total arrivals; the flights split. The crossings fill
+    in r7_auto.py does it, first on the region's arrivals, then on total arrivals; the neighbours' share, on
+    open neighbours only; the flights split. The crossings fill
     stays only to split flights where there is no similar pair or the pair is a territory and its country. Every country
     in the field gets rows, Syria, Jordan and Lebanon too. The home ratio, the 0.86 land share and the typical factor go.
     It reads no everyday files. Macau joins the land list.
   - *The multiple* is worked out per cell, with no distance bands: `Field._sum_parts` returns, beside each pair's unit
     legs, the same legs weighted by the curve at each cell's distance; the multiple is the first over the second.
-  - *Flights*: a pair that does not touch takes the larger of its target and its flights figure. (The prototype kept
-    T-6845's flights target on Eurostat pairs wherever flights were above GTMD, which differs only on some of 72 pairs.)
+  - *Flights*: every pair that does not touch takes the larger of its target and its flights figure, Eurostat pairs too.
   - As in A1, a worker runs `border_fit.py --dry` only: the orchestrator runs `border_fit.py` to write
     `border_factors.json`, then `gtmdview_plan.py` to rebuild `plan-countries.json` for the twtrips "Before and after" tab.
 - **B. The sim reads the world normalisers** (trainworld; sim build only; about 45 min). `ZoneRaw` takes `zone_wg`,
@@ -542,14 +549,14 @@ and market_tourism.py (market_tourism.csv stays: the published counts).
 ## What the player will see
 
 When F ships, long trips abroad change country by country and trips at home do not change anywhere. The multiplier is
-still open: at 1.2 the world's long trips abroad fall 18% (19.34M to 15.84M legs a day), 1.35 gives 17.82M, 1.5 gives
-19.80M and 1.466 holds today's. Figures below are at 1.2. Open European borders fall the most, since today's game sends several times
-what the overnight counts support (Germany to the Netherlands 252,000 to 128,000, France to Germany 243,000 to 48,000);
-Singapore to Malaysia goes from 337,000 to 120,000 and Hong Kong to China from 733,000 to 395,000. Far pairs that were
-inflated drop a lot: Cairo to Tokyo from about 7,200 a day to about 1,200, Dhaka to China from 43,500 to about 5,700,
-Singapore to Indonesia from 298,000 to about 27,000, Japan to China from 235,000 to about 53,000. Some rise: US to
-Mexico 110,000 to 423,000, China to Hong Kong 53,000 to 317,000, China to Macau 2,500 to 184,000, Ukraine to Poland 5,700
-to 25,700, Germany to Austria 73,000 to 174,000, Mexico to the US 122,000 to 236,000, India to China 32,000 to 83,000. Pairs with strong
+still open: at 1.2 the world's long trips abroad fall 17% (19.34M to 16.04M legs a day), 1.35 gives 18.04M, 1.5 gives
+20.05M and 1.447 holds today's. Figures below are at 1.2. Open European borders fall the most, since today's game sends
+several times what the overnight counts support (Germany to the Netherlands 252,000 to 137,000, France to Germany 243,000 to
+54,000); Singapore to Malaysia goes from 337,000 to 126,000 and Hong Kong to China from 733,000 to 405,000. Far pairs that
+were inflated drop a lot: Cairo to Tokyo from about 7,200 a day to about 900, Dhaka to China from 43,500 to about 3,000,
+Singapore to Indonesia from 298,000 to about 35,000, Japan to China from 235,000 to about 60,000. Some rise: US to Mexico
+110,000 to 423,000, China to Hong Kong 53,000 to 313,000, China to Macau 2,500 to 184,000, Ukraine to Poland 5,700 to
+24,900, Germany to Austria 73,000 to 174,000, Mexico to the US 122,000 to 233,000, India to China 32,000 to 48,000. Pairs with strong
 ties rise (Egypt to Saudi Arabia, India to the Emirates, China to Japan, New Zealand to Australia). A line across a
 border gains or loses riders with its pair; lines inside one country carry what they carried. The country view's
 Border multipliers list shows factors above 1 for some pairs, and in a sandbox a value above 1 can be typed, stepped
@@ -574,17 +581,18 @@ trips to unzoned cells abroad would fall out of "elsewhere" (Nigeria has 20M of 
 ## Done when (set before the first run; no figure here is a multiple of a pair's real travel)
 
 - A1: today's legs abroad from the fit within 3% of a place-to-place count from the rows (prototype 19.3M against
-  19.4M); every pair with a target within 1% of multiplier x (target + 0.05 x room) in the fit's own legs; a closed
+  19.4M); every pair with a target within 1% of multiplier x (target + the origin's lift x room) in the fit's own legs; a closed
   pair at a tenth of its open figure; Bangladesh to China and Egypt to Japan under a third of master's in the same
-  run (prototype: 13% and 17%).
+  run (prototype: 7% and 12%); the lift printed by origin, 1.20% to 7.53%; the small places' pairs listed with what the game
+  makes of them.
 - A2: every pair with an overnight count at the count x its own day-trip multiple, held to all visits and never under the
-  count; the multiples printed (sixth run, touching pairs: 1.14 to 3.89, median 1.78); every rule 2 pair at the lower of
+  count; the multiples printed (the run, touching pairs: 1.14 to 3.89, median 1.78); every rule 2 pair at the lower of
   GTMD and no border; every official count in with its kind, year, source and whether it was read there; no target from
   the crossings fill or the typical factor; every pair with no real figure at its similar pair or neighbours' share, never
-  above no border unless its flights are, or at 0; no touching pair on fewer than two neighbours; Puerto Rico and the US
-  Virgin Islands to the US on the old flights split; Syria, Jordan and Lebanon in the table; China and Macau touching; no
-  everyday file read. The world totals printed beside today's (targets, with the 5%, with the multiplier) and, on the
-  same counts and the same lift, within 3% of the sixth run's 10.50M, 13.20M and 15.84M (x1.2). The table above printed
+  above no border unless its flights are, or at 0; no neighbours' share on fewer than two open neighbours; territories
+  and their country on the old flights split; no pair that doesn't touch under its flights figure; Syria, Jordan and Lebanon in the table; China and Macau touching; no
+  everyday file read. The world totals printed beside today's (targets, with the lift, with the multiplier) and, on the
+  same counts, within 3% of the seventh run's 10.67M, 13.36M and 16.04M (x1.2). The table above printed
   again from the fit, with nothing in it a player would call obviously wrong.
 - B, E: Rust suite passes; t1148 passes as on master (4 PASS lines, worst trips 5.8e-8 of the sim's); master's rows
   unchanged in `g`, `t`, `a`, `ta`, `dep`, `near`.

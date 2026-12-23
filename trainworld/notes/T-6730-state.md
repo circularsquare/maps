@@ -1,49 +1,41 @@
-# T-6730 planning session: where it stands (12-23, evening)
+# T-6730 planning session: where it stands (12-23, late)
 
 For whoever picks this up (the planning session after a compaction, or a successor). Her calls are the table at the top of
-T-6730.md; the plan is T-6730-plan.md (checked: T-6730-check.md, pass with fixes, fixes made). This file is only the state.
+T-6730.md, with her words; the plan is T-6730-plan.md. This file is only the state.
 
-## Agreed by her on 12-23 (all in T-6730.md's table, with her words)
-- How a pair's target is set: an overnight count x its day-trip multiple, never above all visits; a neighbour with only GTMD
-  the lower of GTMD and no border; an official count replaces GTMD without that limit; pairs that don't touch use Eurostat
-  where it has a count, else GTMD; then the 5%, then the multiplier last ("yeah i approve this proposal").
-- The multiplier is the final tune, after everything else. India to China at about 80,000 a day is fine in principle.
-- Eurostat scaled up for children: ok. Flights stay a floor: fine.
-- Pairs that fill to 0: a figure from a similar pair, looked at by hand, not the typical factor.
-- Official counts: looked up by Sonnet helpers, each checked for like against like before use.
-- Microstates with no zone of their own (Andorra, Monaco, San Marino, Liechtenstein, the Vatican, Gibraltar) need nothing.
+## Settled with her on 12-23
+Everything about how a pair's target is set (the ladder in the plan's "How a pair's target is set"), the lift (a share of
+the gap to no border that rises mildly with the origin's income: 0.07526 x income^0.5, the world's total lift as a flat 5%
+gives), two kinds of official count, the similar-pair rule, flights as a floor, the children's scaling of Eurostat. She has
+been told plainly, and did not object to: flights as a floor on Eurostat pairs too; only open neighbours as references for
+the neighbours' share; small far places (Hong Kong, Macau, Luxembourg, Bahrain) as a check for the first build step.
 
-## Open with her (asked, not answered)
-- Should the similar-pair method be the rule for every pair where GTMD lacks a direction (5,856 pairs) and every pair with
-  no figure (13,302), held to no border, replacing the crossings fill and the typical factor? Sized: world long trips abroad
-  at x1.0 go from 14.12M to 13.65M a day. Test on 5,061 known pairs of that kind: similar pair x2.1, the fill x5.1 (5 times
-  too high), the typical factor x9.7.
-- Her review of the 40 hand figures: artifacts/trainworld/scratch/t6730-plan/r7_zero_pairs.md.
-- The multiplier (last).
+## Open with her
+- The multiplier, the final tune. Asked with the table: x1.4 gives 18.71M long trips abroad a day (the live game's level),
+  x1.45 19.38M (today's 19.34M), x1.5 20.05M (+4%). I suggested x1.5. France would be about 0.62 of today's trips abroad
+  at x1.5 and Japan 0.57; she called the fall in Europe and Japan "a bit of a problem", so the pick is hers.
 
-## Running or just back (all files in artifacts/trainworld/scratch/t6730-plan/)
-- Like-for-like check of the official counts (Opus helper): writes r8_counts_verdict.md and r8_official.json. Inputs:
-  r4_hotspots.md, r6_counts_europe.md, r6_counts_seasia.md, r6_counts_mideast.md, r6_counts_samerica.md, r2_sources.md.
-- Similar-pair method sized: r7_general.md, r7_similar_all.csv, r7_zero_pairs.md (scripts r7_*.py).
-- The final run so far: r2_neigh4-eufar-guard-official.txt, r2_final_pairs.csv, made by r2_neigh.py (earlier passes kept as
-  r2_neigh_pass1.py to _pass3.py).
+## Done
+- The final run is the seventh pass: artifacts/trainworld/scratch/t6730-plan/r2_neigh7-final.txt, every pair in
+  r2_final_pairs7.csv, made by r2_neigh.py (earlier passes kept as r2_neigh_pass1.py to _pass6.py).
+- The plan follows it (third update, 654 lines). Its first rework passed its check with fixes (T-6730-check.md); a re-check
+  of the reworked plan is the next step if not yet in T-6730-check.md.
+- Supporting files in the same scratch folder: r8_counts_verdict.md and r8_official.json (official counts, checked for like
+  against like), r7_general.md and r7_plain5.md (the similar-pair rule and its test), r2_income.md (income and the lift),
+  r3_*.txt (ways tried and dropped), r4_hotspots.md and r6_counts_*.md (the look-ups), r2_sources.md.
 
 ## Next steps
-1. When the like-for-like check is back: one table of counts with a verdict each for her; replace the plan's 10 official
-   counts with the ones that pass (r8_official.json).
-2. With her answer on the similar-pair rule: one more run of r2_neigh.py (a fifth pass) with the checked counts, the
-   similar-pair figures (r7_similar_all.csv) and Andorra out; then the plan's tables, totals and A2 landing brought into line,
-   and a short re-check of the changed parts.
-3. Then the multiplier with her, on the final totals.
-4. Then tell the world data orchestrator (the session that started this one) that the plan is ready to schedule.
+1. Her pick of the multiplier: put it in the plan ("Decided", the totals row, the re-tuned table, landing A1) and in
+   T-6730.md's table.
+2. Plan re-check by Neon (gemini_audit.py, brief in artifacts/trainworld/gemini/): fix what it finds, save it as
+   T-6730-check.md, commit.
+3. Tell the world data orchestrator (the session that started this one, local_f52f6ae6-68d2-4be7-983e-b2f839e341d1) that
+   the plan is ready to schedule after 0.5.1: landings A1, A2, C, G are its own; B, D, E, F are the trainworld
+   orchestrator's. An ack is due for the second normaliser and for income in the lift (complicating factors in demand).
+4. T-7559 (everyday trips over borders) is the follow-on: its notes hold her idea (long plus everyday adds up to all
+   visits), the join with this plan (the hold at all visits on about nine busy borders), and the faults found in how
+   everyday trips over borders are added up.
 
-## For the build, found along the way (put in the plan at the next edit if not there yet)
-- Syria, Jordan and Lebanon are missing from border_factors.json, so the prototype skipped their GTMD figures on pairs that
-  don't touch (230 pairs get 4,502 legs a day instead of 18,263). The fit must cover every country in the field.
-- Fills from crossings also distort the typical factor (Algeria's is set by its Spain fill): take filled values out of the
-  medians.
-- The similar-pair method is weak under 800 km and for emigrant ties (Serbia to Germany), and one big neighbour can swamp a
-  region's count (South Africa to Tunisia), hence the hold at no border.
-- Everyday trips over borders are added up wrongly in the old everyday.py (fixed copy: r2_everyday.py); details are in
-  T-7559.md.
-- WebSearch budget for this session is nearly used (about 150 of 200).
+## Limits this session worked under
+Edits and commits only to trainworld/notes/T-6730*.md and T-7559.md, by explicit path; no push. Scripts on one core in the
+scratch folder. WebSearch for this session is nearly used up (about 150 of 200).
