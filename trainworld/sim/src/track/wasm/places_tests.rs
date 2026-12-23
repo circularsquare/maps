@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 use crate::track::frame::merc_k;
+use crate::track::params::{PAIR_COVER_M, TRACK_PITCH_M};
 use crate::track::places::bundle::{chain_order, find_bundles, BundleParams, BundleResult, Run};
 use crate::track::places::near::{Grid, Hit, Tracks};
 use crate::track::places::order::{cheapest_sides, BundleOrder};
@@ -1550,6 +1551,36 @@ fn wider_px(d: &Drawn, [a, b]: [End; 2]) -> Vec<(f64, f64)> {
             (zoom, ((p.0 - q.0).hypot(p.1 - q.1) - ground) * px_per_unit(zoom))
         })
         .collect()
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_drawn_gap_none_where_a_double_meets_its_singles() {
+    // Line 1's tracks part from a double as wide as one gets. Its singles are in a bundle with other lines, the double in
+    // none, as at Astangu in Helsinki.
+    let along = |a: i32, b: i32, y: f64, lane: f64| -> Vec<(f64, f64, f64)> {
+        (a..=b).map(|i| (f64::from(i) * 25.0, y, lane)).collect()
+    };
+    let double = along(0, 100, 0.0, PAIR_COVER_M / TRACK_PITCH_M);
+    let singles = [0.5, -0.5].map(|side| along(-60, 0, side * PAIR_COVER_M, 0.0));
+    let beside = [10.0, 14.0, 18.0, 22.0].map(|y| along(-60, 0, y, 0.0));
+    let d = Drawn::of(&pack_rows(&[
+        (1, LINE_PAIR, &double), (1, 0, &singles[0]), (1, 0, &singles[1]),
+        (2, 0, &beside[0]), (3, 0, &beside[1]), (4, 0, &beside[2]), (5, 0, &beside[3]),
+    ]));
+    for zoom in zooms() {
+        let (px_u, w) = (px_per_unit(zoom), widths_for(zoom));
+        let (x, y, share) = d.at(d.points(0).start, zoom);
+        let rails_px = PAIR_COVER_M * px_u * merc_k(0.0);
+        let spread_px = (rails_px * (1.0 - closed(zoom, 0.0))).max(rails_px - w.lone_px) * (1.0 - share);
+        for row in [1, 2] {
+            let single = d.at(d.points(row).end - 1, zoom);
+            // How the map's own check has it (`drawnJoins.ts` `joinGapPx`).
+            let gap_px = (x - single.0).hypot(y - single.1) * px_u - 0.5 * spread_px;
+            let limit_px = (0.25 * w.line_px * d.width(0, share).min(d.width(row, single.2))).max(1.0);
+            assert!(gap_px <= limit_px, "single {row} is {gap_px:.2} px off the double at zoom {zoom:.1} (limit {limit_px:.2})");
+        }
+    }
 }
 
 // docs/ui-map.md "High-speed track and lines sharing track"

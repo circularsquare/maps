@@ -10,7 +10,7 @@ import { F_PAIR_XO, LANE_ONE } from "./networkTypes";
 import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, smoothstep, viewStrokeSetup } from "./rendererParts";
 import { STROKE_FS, STROKE_VS } from "./rendererShaders";
-import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
+import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
 import { kAtLat, kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M, StrokeBuilder } from "./trackStrokes";
@@ -187,6 +187,19 @@ for (const zoom of [13.5, 15, 16.4, 17.2, 18.5, 20]) for (const size of [0.5, 1,
     assert(built || mode === 1, "a line is drawn");
   }
 }
+// At its stored place a line is as wide through a station's box, whose limit is `boxCap`, as outside it.
+for (let zoom = 14; zoom <= 18.5; zoom += 0.1) for (const lane of [0, 1]) for (const share of [0, 0.5, 1]) for (const hsr of [undefined, 1]) {
+  const lanes = laneState(zoom), width = lineRampPx(zoom, 1, 1), boxCap = 2.6;
+  const widthAt = (view: "line" | "traffic", inBox: boolean) => {
+    const setup = viewStrokeSetup(view, zoom, lanes, 1, { lineBands: true, paint: false, hasTrafficBands: true });
+    return drawnOf({ ...env({ kind: 1, traffic: setup.trafficUniform, z: lanes.grow, flags: 0, lane, width, G: lanes.gap, t: lanes.t, lt: lanes.share * lanes.gap, hsr }),
+      u_cap: inBox ? lineCapPx(boxCap, setup.placed) : 0, u_places: setup.placed, u_place_closed: setup.closed, u_band: setup.bandOn, u_band_gap: bandGapPx(width * BAND_SHARE), placeAt: () => ({ z: share }) })!.w;
+  };
+  assert(widthAt("line", true) === widthAt("line", false), `a placed line at ${zoom}, lane ${lane}, share ${share}: ${widthAt("line", true)} px in a box, ${widthAt("line", false)} outside`);
+  assert(widthAt("traffic", true) < widthAt("traffic", false), `Traffic keeps the box's limit at ${zoom}, lane ${lane}`);
+}
+const lineCaps = [...rendererDrawSrc.matchAll(/\bdrawLines\(\s*([^,)]+)/g)].map((m) => m[1].trim());
+assert(lineCaps.length > 0 && lineCaps.every((cap) => cap === "lineCap") && /\blineCap = lineCapPx\(/.test(rendererDrawSrc), `rendererDraw must draw every line by lineCapPx's limit, not ${lineCaps}`);
 setPlaces(false);
 
 // The double's extra width must fade with the band too, including before the pools touch.

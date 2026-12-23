@@ -332,10 +332,12 @@ fn lifts_of(laid: &Laid, c: usize, at: Samples) -> Vec<(f64, f64)> {
     out
 }
 
-/// A lift (plane units) at `px_u`, in px: onto the middle of the double it meets, and half a line's width at the most.
-fn lift_px(off: (f64, f64), px_u: f64, lone_px: f64) -> (f64, f64) {
+/// A lift (plane units) at `px_u`, in px: onto the middle of the double it meets. On its own track (share 0) that is half
+/// a line's width at the most, since a double reaches over both rails there; in a slot (share 1) it is all of it.
+fn lift_px(off: (f64, f64), px_u: f64, lone_px: f64, share: f64) -> (f64, f64) {
     let (x, y) = (off.0 * px_u, off.1 * px_u);
-    let left = (0.5 * lone_px / x.hypot(y).max(1e-9)).min(1.0);
+    // Easing can take a share past 1, and more than the whole lift would draw the single past the double.
+    let left = lerp((0.5 * lone_px / x.hypot(y).max(1e-9)).min(1.0), 1.0, share.clamp(0.0, 1.0));
     (x * left, y * left)
 }
 
@@ -392,8 +394,9 @@ impl<'a> Look<'a> {
         Look { laid, px_u: px_per_unit(key.zoom), z, w, slots, middles }
     }
 
-    /// From the track's point `p` to its line's slot, px. None where the bundle has no slot for the line.
-    fn to_slot(&self, c: usize, q: Spot, p: (f64, f64)) -> Option<Move> {
+    /// To its line's slot from the track's point, which `at_share` gives by share, px. None where the bundle has no slot for
+    /// the line.
+    fn to_slot(&self, c: usize, q: Spot, at_share: impl Fn(f64) -> (f64, f64)) -> Option<Move> {
         let (run, slots, px_u) = (&self.z.res.runs[q.run], &self.slots[q.run], self.px_u);
         let lines = &slots.lines[q.stretch];
         let line = self.laid.tracks.chains[c].line;
@@ -403,7 +406,9 @@ impl<'a> Look<'a> {
         let mid = &self.middles[q.run];
         let d = lerp(mid[j], mid[i], f) + off;
         let (x, y, nx, ny) = run.spine_on(q.spine, q.s);
-        Some([(x - p.0) * px_u + nx * d, (y - p.1) * px_u + ny * d, f64::from(u8::from(lines.len() > 1))])
+        let share = f64::from(u8::from(lines.len() > 1));
+        let p = at_share(share);
+        Some([(x - p.0) * px_u + nx * d, (y - p.1) * px_u + ny * d, share])
     }
 
     /// A chain's places before easing, and where they jump. Empty for a chain in no bundle.
@@ -427,13 +432,14 @@ impl<'a> Look<'a> {
                 continue;
             }
             // The point with its lift as drawn, which its row adds back.
-            let mut p = points[i].at;
-            if let Some(&off) = lifts.get(i).filter(|o| **o != (0.0, 0.0)) {
-                let left = lift_px(off, px_u, self.w.lone_px);
-                p = (p.0 - off.0 + left.0 / px_u, p.1 - off.1 + left.1 / px_u);
-            }
+            let at_share = |share: f64| {
+                let p = points[i].at;
+                let Some(&off) = lifts.get(i).filter(|o| **o != (0.0, 0.0)) else { return p };
+                let left = lift_px(off, px_u, self.w.lone_px, share);
+                (p.0 - off.0 + left.0 / px_u, p.1 - off.1 + left.1 / px_u)
+            };
             let v = match here {
-                Some(q) => self.to_slot(c, q, p).unwrap_or_else(|| {
+                Some(q) => self.to_slot(c, q, at_share).unwrap_or_else(|| {
                     here = None;
                     [0.0; 3]
                 }),
@@ -624,7 +630,8 @@ impl Places {
             for (q, key) in KEY.iter().enumerate() {
                 let w = &widths[key.layout];
                 let per_width = per_width(w.line_px);
-                let (x, y) = lift_px(off, px_per_unit(key.zoom), w.lone_px);
+                let share = now[SHARES_AT + q] / f64::from(SCALE);
+                let (x, y) = lift_px(off, px_per_unit(key.zoom), w.lone_px, share);
                 now[2 * q] += x * per_width;
                 now[2 * q + 1] -= y * per_width;
             }

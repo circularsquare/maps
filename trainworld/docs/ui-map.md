@@ -121,7 +121,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
 
 ### Widths and double track
 
-For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exceptions to a uniform width along the route (tracks parting close up, narrowing through station boxes and following the blueprint width on planned single and double track).
+For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exceptions to a uniform width along the route (tracks parting close up, narrowing through station boxes without `?places=1`, and following the blueprint width on planned single and double track).
 
 - **Widths** [T-191, T-205, T-1821]: a line is 1.1 px at zoom 9, 5.1 at 12 and 8.6 at 15 (linear
   between, held outside; `LINE_PX`: 0.85, 3.9 and 6.6 times `LINE_VIEW_WIDTH` 1.3; the Traffic view
@@ -267,7 +267,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   during the first quarter of the parting (`HSR_SOLID_BY` in `strokeWidth.ts` [T-7091]). Once the tracks start
   to part, the pale middle draws in the under-pass so bare track (including crossovers) and lines
   over it show through, as with a regular double's gap, and inside station boxes the see-through
-  gap takes over as before [T-7004]. A stroke on one track (single track, or one track of a crossover or
+  gap takes over as before [T-7004], except that Line view with `?places=1` keeps the middle there too. A stroke on one track (single track, or one track of a crossover or
   four-track piece) loses its white in that same first quarter [T-7003]. Track widths still change over
   the full parting, as 4 m grows from 7 px to 10 px on screen.
 
@@ -388,12 +388,13 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   `NetworkBuffers.corridor`, each segment's ends placed among its line's knots as the Line view places them,
   `Strokes.knot`; segments between knots that differ are `F_EASE`). A station's box
   or dot stays as wide as for one line (T-1821); through the box (T-236) the bands take the Line
-  view's slots, narrowed to fit; a ribbon of many tracks runs past a box on one of them as it is (a
+  view's slots, narrowed to fit (with `?places=1`, Line view's lines aren't narrowed); a ribbon of many tracks runs past a box on one of them as it is (a
   box holds only the middle bands). A click or hover takes the band under the pointer, else the nearest within the slop; trains
   run on the band of the stroke they are on, in either view and either way, at their distance along its piece (`sampleOnStroke`
   in `map/bandConstants.ts`, read into `sampleCurve` and `sampleBand` for both views; `tripAt`'s `look`). With `?places=1` trains, the
   camera following one, clicks and hovers on lines and trains, one-way arrows and what counts as on screen all take the
-  line's stored place there (`map/linePlace.ts`). All bundles open together as 4 m goes through that same fold
+  line's stored place there (`map/linePlace.ts`). Ends of a line within 3.6 m (`JOINT_M`) meet at one place, so a double and
+  the singles it parts into stay joined however wide it is there. All bundles open together as 4 m goes through that same fold
   (`placesClosed`), and closer in every line is on its own track, lines sharing one on top of each other. Every line size reads the same places, at the zoom where size 1 sees
   the ground as many line widths wide (`placeZoom`); a planned line at its place is drawn as wide as a built one, in its lighter colour. `CORRIDORS` in `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
   Elevation and Speed views are drawn as below.
@@ -683,7 +684,7 @@ number) and shows n as its symbol.
   face each other across a 6–80 m gap (at most 45°) fuse into one tapering box with end-cap rims, a faint
   grey tapered island surface between the inner tracks, and polygon picking across the interior.
 - **Inside the white** [T-236], over the crowd fill: the track and line strokes run through the
-  box (drawn where a stencil marks the white, without casing, each track capped at 30% of the white before adding the spacing). Zoomed in (from zoom 14.5), faint grey platform strips show each station's side or island layout [T-5092], with chevrons along any edge set to boarding only (pointing toward its track) or disembarking only (pointing away) [T-4998]. Where strips from one or more stations overlap, the map paints the grey once so it stays the same shade [T-6775]. Where track spacing changes along an anchored platform, its strips follow the tracks and the white box covers the widest span.
+  box (drawn where a stencil marks the white, without casing, each track capped at 30% of the white before adding the spacing). With `?places=1` Line view's lines run through as wide as outside, casing included, so from zoom 14 to about 15.5 they can cover the crowd fill (`lineCapPx`). Zoomed in (from zoom 14.5), faint grey platform strips show each station's side or island layout [T-5092], with chevrons along any edge set to boarding only (pointing toward its track) or disembarking only (pointing away) [T-4998]. Where strips from one or more stations overlap, the map paints the grey once so it stays the same shade [T-6775]. Where track spacing changes along an anchored platform, its strips follow the tracks and the white box covers the widest span.
 - **A platform each side, close in** [T-658c]: on a double-track station, or one where single track splits (T-3212, T-3564; flag 16 in the
   station buffer), each direction's riders stand on their own platform, from the outer edge of its track (2 m off
   the middle plus half a track, at every zoom, T-6143) out to the rim [T-1121], instead of filling half the box:

@@ -49,6 +49,9 @@ export const LINE_WIDTH_GLSL = `float lineWidthEased(float baseW, float lt, floa
   float w = mix(baseW * muteW + extra, lt * muteW, t);
   return cap > 0.0 ? min(w, cap) : w;
 }`;
+/** The most a line's stroke may be through a station's box, from the box's own limit `boxCap` (0: none). A line drawn at
+ * its stored place (`?places=1`) is as wide inside as outside. */
+export const lineCapPx = (boxCap: number, placed: boolean) => (placed ? 0 : boxCap);
 /** One Line-view track in device pixels. The centre spacing sets the lane width once the ramp ends. */
 export function lineWidthPx(zoom: number, dpr: number, k: number, lanes: { gap: number; share: number; t: number }, tramWidth = 1) {
   return lineWidthEased(linePx(zoom, dpr, k) * tramWidth, lanes.share * lanes.gap * dpr * tramWidth, 1, 0, lanes.t, 0);
@@ -143,7 +146,7 @@ export const WIDTH_CHANGES: readonly {
   },
   {
     key: "stationBox",
-    reason: "The station box limits the width of the line through it (T-236).",
+    reason: "The station box limits the width of a line through it that has no stored place (`lineCapPx`, T-236).",
     predicate: ({ cap }) => cap > 0,
   },
   {

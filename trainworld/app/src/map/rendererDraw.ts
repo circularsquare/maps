@@ -19,7 +19,7 @@ import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTrackPaint, type TrackPaint } from "./rendererShaders";
 import { headingTable } from "./directionColour";
-import { bpRailsPx, bpTrackPx, casingPx, railHalfPx, LINE_PX, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
+import { bpRailsPx, bpTrackPx, casingPx, railHalfPx, LINE_PX, lineCapPx, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
 import { flatMode } from "./gradeMarks";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, MUTE, smoothstep, laneState, laneOffPx, laneModes, viewStrokeSetup, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
@@ -85,7 +85,7 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   const midX = mid ? (mid[0] - a.merc[0]) * EARTH_C : n.stations[0] ?? 0, midY = mid ? (mid[1] - a.merc[1]) * EARTH_C : n.stations[1] ?? 0;
   // The track through the boxes (T-236, Anita: "maybe the track on top of the station"): the
   // track and line strokes drawn again, no wider than TRACK_IN_BOX of the box's white and
-  // without casing, where the stencil marks a station's white (1 the unselected, 2 the selected).
+  // without casing (a line at its stored place as outside, `lineCapPx`), where the stencil marks a station's white (1 the unselected, 2 the selected).
   const through = n.stationCount > 0 && boxes && rnd.hasStencil;
   // every box has one width on the ground (T-239): a plain box at the view's middle gives it on screen
   const kMid = kAtY(midY, a);
@@ -254,7 +254,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
 }
 
 function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
-  const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, project, redraw, u, lanes, fullPass, G, bareApart } = c;
+  const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, project, redraw, u, setup, lanes, fullPass, G, bareApart } = c;
   const linesApart = lanes.t > 0 || G >= c.narrowest;
   const picked = new Map<StrokeVao, { vao: StrokeVao; ranges: number[] | null }>();
   if (redraw) {
@@ -268,7 +268,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
   // `cap` > 0: the track drawn through station boxes (T-236), no wider than that and no casing
   const stroke = (s0: StrokeVao | null, kind: number, width: number, sel: boolean, cap = 0, phase: "all" | "under" | "over" = "all", blueprint = false) => {
     if (!s0 || !s0.count) return;
-    const placed = c.setup.placed && !!s0.placeTex;
+    const placed = setup.placed && !!s0.placeTex;
     gl.uniform1i(u.u_places, placed ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0 + units.places);
     gl.bindTexture(gl.TEXTURE_2D, (s0.placeTex ?? rnd.lines!.placeTex!).tex);
@@ -357,16 +357,16 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     for (const part of rnd.hasBlueprint ? (vis.blueprints ? [1] : [1, 2]) : [0]) {
       gl.uniform1i(u.u_bp_part, part);
       // through a station's box blueprint track is drawn whole (rails and middle) over a blueprint box
-      const c = part === 2 ? 0 : cap;
+      const c = part === 2 ? 0 : cap, lineCap = lineCapPx(c, setup.placed);
       // T-5198: built track strokes draw above inter-track corridor fill (mode 1) and below line tracks (modes 2, 3)
-      if (!byOverlay && linesApart && c === 0 && part !== 2) { // view: trackOverlay
+      if (!byOverlay && linesApart && lineCap === 0 && part !== 2) { // view: trackOverlay
         drawTrack(c, "under");
-        drawLines(c, "under");
+        drawLines(lineCap, "under");
         drawTrack(c, "over");
-        drawLines(c, "over");
+        drawLines(lineCap, "over");
       } else {
         drawTrack(c, "all");
-        if (!byOverlay) drawLines(c, "all", part === 2); // view: trackOverlay
+        if (!byOverlay) drawLines(lineCap, "all", part === 2); // view: trackOverlay
       }
       // T-4864: pending built-track moves (`MovePlan`) drawn in blueprint blue over laid track and lines
       if (rnd.movePlan && !vis.blueprints && (part === 2 || part === 0)) {

@@ -1,5 +1,7 @@
 # Plan for T-7513, landing 3: lines keep their side when zoomed out
 
+**Start with "Left for T-7513" in [T-7514.md](T-7514.md):** a double shift where a double parts by Warsaw Central, 41 overlaps at zoom 15.8, and what the overlap test should measure.
+
 Written from reading only; nothing was run. This replaces landing 3 of notes/T-7513-plan.md.
 
 **Settled (orchestrator, 12-22), over anything below:** Anita's rule: zoomed out, only the bundle counts: its middle path, each line in its slot, and a line slides from there to its own track as you zoom in. The three fixes of notes/T-7513b-check.md item 6 are part of this. Bundles that cover each other far out stay as they are; she sees pictures afterwards.

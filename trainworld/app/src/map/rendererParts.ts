@@ -159,7 +159,7 @@ export const CROWD_ZOOM = STATION_BOX_ZOOM;
 export const CONFLICT_ZOOM = STATION_BOX_ZOOM;
 export const CROWD_RGB = rgbf("#a4a19d");
 /** The track drawn through a station box (T-236) is at most this share of the box's white, so the
- * crowd shows beside it. */
+ * crowd shows beside it; `lineCapPx` lifts it for lines at their stored places. */
 export const TRACK_IN_BOX = 0.3;
 /** Stations as the complex rule's distances group them (game/complexView.ts `dotGroups`): zoomed out
  * each group's dots are joined by connectors, the shortest set that links them all (T-313). */
