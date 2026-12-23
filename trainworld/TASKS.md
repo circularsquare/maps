@@ -874,7 +874,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: 49 countries have no cut. Read from the packs 12-21, 94 still have it: 1,480 zones, about 1.5 billion people, the biggest Bangladesh, Russia, Egypt, Vietnam and Iran. Each needs a solve on today's zones, no redraw. Venezuela early: players say trips to Caracas are low. Then the continuous-city list and near-line fade are deleted. List: notes/no-cut-plan.md
   - Goal: No commuter cut between any country's own zones, each country's no-cut figures looked at on the fit board before it ships
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md; notes/T-4053.md
-- T-5549 [P2] {L:borders} Cross-border commuters checked against published counts
+- T-5549 [P2] {L:borders} {goal:D6} Cross-border commuters checked against published counts
   - Context: Split from T-4053 (her 12-06). Japan was re-solved 12-10. Europe's check runs after Europe's no-cut re-solve (T-6263): Luxembourg and the Swiss cantons from net_commuting.json, and the open-border pairs T-6174 fitted. China's Hong Kong and Macau rows after China's re-solve. Method: notes/T-5548-europe-plan.md section 4.
   - Goal: Those crossings within 25% of published counts.
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md; notes/T-4053.md
@@ -889,6 +889,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-7178 [P3] {L:borders} No-cut docs for the countries solved since December
   - Context: Country docs and data register rows still say the old reach. Solved so far: Ukraine, Turkey, Thailand, Myanmar, Cambodia, India, Pakistan, Haiti, Brazil, Indonesia, Egypt, Vietnam, Venezuela, Saudi Arabia, Canada (zones redrawn too); 18 more run from 12-21. Reaches and farm shares: notes/no-cut-plan.md, pipeline/borders.json. New sources: artifacts/trainworld/scratch/reach-next/findings.md.
   - Goal: Each country's doc and register row say its reach, the share where used, and the source.
+- T-7559 [P3] {L:borders} {goal:D6} Commute and everyday border multipliers for each border
+  - Context: Nine borders use official worker counts; open Europe shares 0.07 from four borders, most of the world takes 0.05. A multiplier works the same both ways, real commuting doesn't. Everyday trips were never fitted. The country view shows only the long trip multiplier beside trips that include commutes. Her 12-23: a lot of work before showing it.
+  - Goal: Each border's multiplier has a stated source, and the country view shows commutes and long trips separately.
+  - Other: notes/T-6174.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)

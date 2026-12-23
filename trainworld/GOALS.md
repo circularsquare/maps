@@ -51,3 +51,4 @@
 2. A city's hover on the world map shows its inter-city trips.
 3. Beaches and other attractions count as places people travel to.
 5. An airport gets the trips of the city it serves, even across a city boundary.
+6. Commutes and everyday trips across a border match real counts where they exist, in both directions.
