@@ -104,7 +104,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
   - Goal: One layout to read, once the published data has market-zones.bin
   - Other: After T-7520 and a data release
-- T-7526 [P2] {L:loading} {goal:S1} Repaired old lines don't take a long detour one way
+- T-7526 [P2] {L:loading} {goal:S1} Repaired old lines don't take a long detour one way (taking, 2026-12-23, agent t7526)
   - Context: In 0.4 some stops were made one way only, and the way back passed them. Loading puts them on both ways, so C15 L12 L79 L81 L105 L122 and probably L124 and S35 L62 go around to reach them. C19 L19 L42 probably miss a join; S29 L29 isn't traced.
   - Goal: A stop 0.4 made one way only stays one way after loading, and each line runs about its 0.4 distance.
   - Other: After T-7503, with T-7530. Lines: notes/T-7503.md, detour table
@@ -522,7 +522,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: 'line still runs but takes a longer route: yes we should build this, if the route is >5% longer', and trains lost only when 'its like >50% of trains and >2 trains'. In the first 25 saves measured, 4 lines get a longer route and 3 lose over half their trains. The card says nothing about either.
   - Goal: The converting card names each line whose route grows over 5%, and each that loses over half its trains and more than 2
   - Other: notes/T-7491.md, T-7469 changes the same card. Wording goes to her
-- T-7548 [P1] {L:releases} 0.5.1 shows the beta's changelogs in the main game
+- T-7548 [P1] {L:releases} 0.5.1 shows the beta's changelogs in the main game (taking, 2026-12-23, agent t7548)
   - Context: updates.ts still marks v0.5, v0.5.0.1 and v0.5.0.2 channel beta, which the main game hides, so 0.4 players would never see the track rework listed. Also her 12-23 text answers: the short busway refusal; no text while saves list slowly; two beta save messages (wording in Other).
   - Goal: A player coming from 0.4.7.4 sees every 0.5 changelog, and the start menu says nothing while saves are slow to list
   - Other: beta.waitFull: `No room to copy "{name}" from the beta. Delete saved games you don't need, then reload.`; beta.waitUnread: `Couldn't read "{name}" from the beta.` (one per game). After T-7493 (en.json); then translations. The publish skill gets the step for the next beta merge
@@ -685,6 +685,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23: since a click now adds any station, even one the line can't reach, the hover should still say so, 'like in red text. like as the first line "Unreachable stop"'. The game already tries the click while you hover, so it knows. Today both cases read 'Click to add a stop'.
   - Goal: Hovering a station whose click would break the line shows 'Unreachable stop' in red on the first line, and never on one the line can reach
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
+- T-7557 [P1] {L:track-rework} {goal:S1} Full track never leaves an old line almost without trains (taking, 2026-12-23, agent t7557)
+  - Context: Since T-7517 (12-23) C15 L124 falls from 4.5 to 0.25 trains per hour after converting, and L122 from 9.5 to 0.5, with trains held about 5 hours. In the survey from before it, L124 ran 20 trains. S22 L49 L54 and S36 L0 L1 L4 L7 L16 lose about half, which may be Anita's rule (first come, first served).
+  - Goal: The cause of C15 L124's loss is known and mended, and each other loss is the rule she chose or mended too
+  - Other: notes/T-7493.md, notes/T-7517.md. C15 L122 and L124 also take a detour (T-7526)
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
