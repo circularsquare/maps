@@ -104,7 +104,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
   - Goal: One layout to read, once the published data has market-zones.bin
   - Other: After T-7520 and a data release
-- T-7530 [P2] {L:loading} {goal:S1} Five old lines still stop after the last repair
+- T-7530 [P2] {L:loading} {goal:S1} Five old lines still stop after the last repair (taking, 2026-12-23, agent t7503)
   - Context: In five lines from 0.4 saves (S13, S16 and S17 line 3, S35 lines 59 and 61) the second repair after loading doesn't help, though all five run when their stops are set again by hand. The first three are one line in three saves of the same game. At least two of the three lines are mended, then broken again by a later loading step.
   - Goal: The five lines run after loading, or the conversion panel says why they can't
   - Other: After T-7503, before T-7508's landing 1. First one trace: notes/T-7530-diagnosis.md, last line. Simplest fix to try: one repair at the end of loading in place of two
@@ -518,7 +518,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
   - Other: notes/T-7375.md, add_run in places/bundle.rs
-- T-7453 [P2] {L:track-drawing} {goal:L3} No gaps in the new line drawing
+- T-7453 [P2] {L:track-drawing} {goal:L3} No gaps in the new line drawing (taking, 2026-12-23, agent t7453b)
   - Context: The red drawn gap banner with ?places=1. T-7514 fixed Warsaw's places and 44 of 46 in Anita's Helsinki day 305 save. Two are left, both on line 15: its double track shifts over by one track and the drawing jumps 4 m there. By reading, joins allow 3.6 m whatever the line's width.
   - Goal: Her Warsaw and Helsinki saves zoom from 12 to 18.5 with no drawn gap banner
   - Other: Plan: notes/T-7453-left.md
