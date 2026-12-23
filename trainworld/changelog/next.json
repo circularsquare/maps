@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1039",
+      "text": "real network games open faster, with no converting",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6338",
+      "by": "t6338",
+      "at": "2026-12-23T16:10:57Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false,
+      "note": "against the 0.5 beta: 0.4 starts did not convert"
+    },
+    {
       "id": "c1038",
       "text": "Opening a v0.4 save also lists lines whose route got over 5% longer and lines that lost over half their trains.",
       "edited": null,
