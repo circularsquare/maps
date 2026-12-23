@@ -1,6 +1,6 @@
 # T-7517: full track is first come, first served, and the headway box shows what runs
 
-**From T-7499 (12-23):** `reshare_full`'s last step takes every line in the network and sets any that is a hair over its fleet to 0.001 trains under, also lines on track with room. T-7499 stops calling it on load; ordinary edits still do, so it must go here. notes/T-7499.md.
+**From T-7499 (12-23):** `reshare_full`'s last step takes every line in the network and sets any that is a hair over its fleet to 0.001 trains under, also lines on track with room. T-7499 stops calling it on load; ordinary edits still do, so it must go here. notes/T-7499.md. Put `whole_line_counts_include_congestion_and_odd_fleets` back to within 0.001 trains (T-7499 let it be 0.05 under).
 
 **Settled (orchestrator, 12-22):** Anita answered the plan's question: "yes new line on full track can get no trains. if u click up it says the track is full already, right?" So no exception for a second line. Fix the three gaps in notes/T-7517-check.md first. Starts after T-7499 lands.
 

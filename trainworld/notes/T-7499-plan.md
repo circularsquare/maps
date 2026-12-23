@@ -1,6 +1,6 @@
 # T-7499 plan: a line never counts its trains from a round trip on over-full track
 
-**Added while building (orchestrator, 12-22 and 12-23):** the weekend limits read each day's own trains and rates (`weekend_limits`, `occ_at` with `LineSchedule`, `line_row_limits_rest`): the review's second finding, approved. Approved expected results: the junction example at 300 s (80% full), both weekend tests' stale lines [local, express]. Added 12-23: the cut no longer hands over to `reshare_full`, which moved 32 New York lines that weren't on over-full track by up to 0.10%; the congestion test keeps its 0.001.
+**Added while building (orchestrator, 12-22 and 12-23):** the weekend limits read each day's own trains and rates (`weekend_limits`, `occ_at` with `LineSchedule`, `line_row_limits_rest`): the review's second finding, approved. Approved expected results: the junction example at 300 s (80% full), both weekend tests' stale lines [local, express]. Added 12-23: the cut no longer hands over to `reshare_full`, which moved 32 New York lines that weren't on over-full track by up to 0.10%; the congestion test allows 0.05 trains under (0.001 over) until T-7517, since an edit's own sharing stops there, on master too.
 
 Written from reading the code; nothing was run.
 
