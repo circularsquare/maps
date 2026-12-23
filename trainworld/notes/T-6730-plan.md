@@ -92,6 +92,16 @@ it never moves to another country. Trips at home and every other border's trips 
   at home, so trips at home don't move.
 - Nothing simpler works: one normaliser for both sides moves trips at home (above); today's normaliser leaves "no
   border" meaningless (Bangladesh to China 22M a day, more than its whole budget), so a flat 5% of it was 388,705.
+- **The tie to T-7600** (her 12-23 there: trips at home and abroad become separate, "yes lets go separate"; no plan
+  yet). T-7600 would replace the home line: a home-only normaliser, each country's level solved to its own total, today's
+  border weight gone. Nothing abroad needs `N_home` once C is in. The one tie is "A's domestic level": longhaul.json's
+  [kR, kT] for the origin, mixed for the pair's ground and far legs, read when `border_fit.py` runs. It sets "no border",
+  so the lift (about 2.7M of the 13.24M legs before the multiplier) and the limits in rule 2 and the similar pair. After
+  T-7600 the fit needs each origin's level without the country's size in it (the rate with everything in reach): a level
+  solved to a small country's home total would put Switzerland's far "no border" at 0. A real correction (China's far
+  level about halving) should carry over, and would shrink China's 3.69x rise. A refit on changed levels moves the
+  figures she approved, so it goes to her with the table. Not agreed with her; told to the T-7600 session 12-23
+  (notes/T-7600.md point 5). Until then the fit keeps today's four blends.
 
 ## How a pair's target is set
 

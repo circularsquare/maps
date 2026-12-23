@@ -35,6 +35,9 @@ its third check is T-6730-check.md (pass with fixes, fixes made). This file is o
 3. T-7559 (everyday trips over borders) is the follow-on: its notes hold her idea (long plus everyday adds up to all
    visits), the join with this plan (the hold at all visits on 14 busy borders), and the faults found in how everyday trips
    over borders are added up.
+4. T-7600 (trips at home set separately, her 12-23 call there) ties in through the origin's domestic level, which sets "no
+   border": the plan's "Simplest model", last bullet. Its session asked on 12-23; answered the same day. Open: which
+   size-free level the fit reads after T-7600, and whether landing C's pass also stores T-7600's home-only sums.
 
 ## Limits this session worked under
 Edits and commits only to trainworld/notes/T-6730*.md and T-7559.md, by explicit path; no push. Scripts on one core in the
