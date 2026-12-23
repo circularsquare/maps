@@ -422,21 +422,17 @@ impl TrackApi {
             })
             .collect()
     }
-    /// T-3117: the path of the line's return run, last stop to first, where it is not its path run
-    /// backward (round one-way track, T-3094); else empty. As `line_path`, the app's entries:
-    /// "backward" is each piece the other way, on whatever track.
+    /// T-3117: the path of the line's return run, last stop to first, as `line_path`'s entries; empty where it mirrors
+    /// the path (`runrows::mirrors`). Read from the network, so while services are owed it is already the pieces of the
+    /// return rows `line_run_rows` sends once they settle.
     pub fn line_back_path(&self, id: u32) -> Vec<u32> {
-        // (T-3966: the app's entries backward, so a piece the path runs in two parts, as at a station placed on it, is one entry
-        // both ways and the return is not sent as a way of its own)
-        let backward = |fwd: &[PathEntry]| app_path(fwd).into_iter().rev().map(|p| p ^ 1).collect::<Vec<_>>();
         let n = &self.w.net;
         let rail = n.line_bus.get(id as usize).map_or(true, |b| b.is_none()) && n.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
         if !n.line_ok(id) || !rail || n.line_runs_once(id) {
             return vec![];
         }
-        let back = app_path(&n.back_path(id).unwrap_or_default());
-        // T-3348: a return run to a one-track station beside may leave the path on two-way track too
-        if back == backward(n.line_path(id)) { vec![] } else { back }
+        let back = n.back_path(id).unwrap_or_default();
+        if super::runrows::mirrors(n, n.line_path(id), &back) { vec![] } else { app_path(&back) }
     }
     /// T-4038, T-6108: the pieces of two or more tracks running ways other than the running side's (`Tracks::own_ways`),
     /// drawn track by track, each as its edge id, its track count and each slot's way (`WAY_*`, slots from the left looking a to b).

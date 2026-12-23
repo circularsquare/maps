@@ -2,7 +2,7 @@
 // decides which noted lines can be patched (moved paths, newly broken, gone, or new) and applies those patches.
 
 import type { TrackApi } from "../wasm/track/sim";
-import { backPathOf, runRowsOf } from "../map/runRows";
+import { backPathOf } from "../map/runRows";
 import type { ClockLine, PatchLine } from "./protocol";
 import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 
@@ -62,15 +62,10 @@ export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, Clock
       continue;
     }
     const path = api.line_path(id);
-    // When services are owed, `line_run_rows` still holds pre-edit edge ids, while `line_back_path` reads the updated
-    // network directly (non-empty whenever the return path diverges at piece level, else mirrored or reversed `path`).
-    const back = !owed ? backPathOf(runRowsOf(api.line_run_rows(id)))
-      : !row.running ? []
-      : (() => {
-        const bp = api.line_back_path(id);
-        return bp.length ? bp : row.runRows?.back.length ? Array.from(path, (p) => p ^ 1).reverse() : [];
-      })();
     const ok = now[0] === 1, running = now[1] === 1;
+    // The state's row has a way back wherever the line has a service (`ok`), running or not. `line_run_rows` would name
+    // pieces from before the edits while services are owed; the network's own path is already the next state's.
+    const back = ok ? api.line_back_path(id) : [];
     if (ok === row.ok && running === row.running && same(path, row.path) && same(back, backPathOf(row.runRows))) continue;
     if (row.bus) return `line ${id} bus`;
     if (!same(api.line_stops(id), row.stops) || !same(api.line_back_stops(id), row.backStops ?? []) ||

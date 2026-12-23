@@ -44,6 +44,23 @@ fn rows(net: &Network, path: &[PathEntry], wins: &[Option<(f64, f64)>], stretch:
     out
 }
 
+/// Whether the return path `back` is `path` run backward on each track's partner (`MIRROR`).
+pub(super) fn mirrors(net: &Network, path: &[PathEntry], back: &[PathEntry]) -> bool {
+    path.len() == back.len()
+        && path.iter().rev().zip(back).all(|(&a, &b)| {
+            net.reverse_entry(a) == b && {
+                // A paired piece negates `sampleSide` when mirrored (putting run 1 on the partner track), so
+                // `MIRROR` holds only when the two runs take opposite tracks there; unpaired pieces have side 0.
+                let paired = net
+                    .piece_tracks(path_edge(a))
+                    .find(|&t| net.track(t).key == path_key(a))
+                    .and_then(|t| net.paired_partner(t))
+                    .is_some();
+                if paired { path_key(a) != path_key(b) } else { path_key(a) == path_key(b) }
+            }
+        })
+}
+
 /// Each of run `r`'s entries' windows (`Run::window`).
 fn windows(net: &Network, r: &Run) -> Vec<Option<(f64, f64)>> {
     (0..r.segs.len()).map(|i| net.d_live(r.segs[i].edge()).then(|| r.window(net, i)).map(|(a, b, _)| (a, b))).collect()
@@ -139,20 +156,7 @@ impl TrackApi {
         if let Some(r1) = self.drawn_geom(id, 1) {
             let r1 = &r1.runs[1];
             let p1 = r1.piece_path(net);
-            if p0.len() == p1.len()
-                && p0.iter().rev().zip(&p1).all(|(&a, &b)| {
-                    net.reverse_entry(a) == b && {
-                        // A paired piece negates `sampleSide` when mirrored (putting run 1 on the partner track), so
-                        // `MIRROR` holds only when the two runs take opposite tracks there; unpaired pieces have side 0.
-                        let paired = net
-                            .piece_tracks(path_edge(a))
-                            .find(|&t| net.track(t).key == path_key(a))
-                            .and_then(|t| net.paired_partner(t))
-                            .is_some();
-                        if paired { path_key(a) != path_key(b) } else { path_key(a) == path_key(b) }
-                    }
-                })
-            {
+            if mirrors(net, &p0, &p1) {
                 flags += MIRROR;
             } else {
                 back = rows(net, &p1, &windows(net, r1), &stretches(r1));

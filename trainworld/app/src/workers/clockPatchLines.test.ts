@@ -18,7 +18,6 @@ interface FakeLine {
   path: number[];
   stops: number[];
   backStops?: number[];
-  runRows?: number[];
   backPath?: number[];
   bus?: boolean;
 }
@@ -103,7 +102,6 @@ function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean;
     },
     line_broken: (id: number) => byId.get(id)?.broken ?? false,
     line_path: (id: number) => Uint32Array.from(byId.get(id)?.path ?? []),
-    line_run_rows: (id: number) => Float64Array.from(byId.get(id)?.runRows ?? []),
     line_back_path: (id: number) => Uint32Array.from(byId.get(id)?.backPath ?? []),
     line_stops: (id: number) => Uint32Array.from(byId.get(id)?.stops ?? []),
     line_back_stops: (id: number) => Uint32Array.from(byId.get(id)?.backStops ?? []),
@@ -285,7 +283,7 @@ function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean;
   const undoApi = makeFakeApi({
     noted: [1],
     owes: false,
-    live: [{ id: 1, ok: true, running: true, broken: false, path: [10, 12], stops: [1, 2], runRows: [0, 1, 5, 0, 0, 1, 0, 0, -1, 1, 5, 0, 0, 1, 1, 0, -1, 0, 0, 0] }],
+    live: [{ id: 1, ok: true, running: true, broken: false, path: [10, 12], stops: [1, 2] }],
   });
   const undoRes = movedPaths(undoApi, posted, patchedLines);
   assert(typeof undoRes === "string" && undoRes !== NEED_SETTLE, `undo after fast breaking delete must refuse patch without NEED_SETTLE, got: ${JSON.stringify(undoRes)}`);
@@ -367,6 +365,22 @@ function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean;
   assert(movedPaths(makeFakeApi({ noted: [7], owes: true, live }), posted, undefined, rowOf) === NEED_SETTLE, "owed: settle first");
   const busApi = makeFakeApi({ noted: [7], owes: false, live: [live[0], { ...live[1], bus: true }] });
   assert(movedPaths(busApi, posted, undefined, rowOf) === "line 7 new", "a new bus line waits for the state");
+}
+
+// 14. The way back is the network's for every line with a service, running or not, owed or not; a broken line has none
+{
+  const runRows = { mirror: false, runsOn: [false, false], spreads: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [7, 0, 0, 1, 1, 0, -1], throat: [0, 0], alt: [], walks: [] } as unknown as ClockLine["runRows"];
+  const backOf = (running: boolean, owes: boolean, backPath: number[], broken = false) => {
+    const row = makeLineRow(1, { ok: !broken, running, broken, path: [10], runRows: broken ? undefined : runRows });
+    const res = movedPaths(makeFakeApi({ noted: [1], owes, live: [{ id: 1, ok: !broken, running, broken, path: [10, 12], stops: [1, 2], backPath }] }), new Map([[1, row]]));
+    assert(typeof res !== "string" && res.lines.length === 1, `expected one patched line, got ${JSON.stringify(res)}`);
+    return (res.lines[0].back ?? []).join();
+  };
+  for (const running of [true, false]) for (const owes of [true, false]) {
+    assert(backOf(running, owes, [17, 11]) === "17,11", `way back sent (running ${running}, owed ${owes})`);
+    assert(backOf(running, owes, []) === "", `a way back that now mirrors the path is empty (running ${running}, owed ${owes})`);
+  }
+  assert(backOf(false, true, [17, 11], true) === "", "a broken line has no way back");
 }
 
 console.log("clockPatchLines.test.ts: all assertions passed");

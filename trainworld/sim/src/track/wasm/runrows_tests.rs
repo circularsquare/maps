@@ -41,7 +41,7 @@ pub(in crate::track::wasm) fn sent(a: &TrackApi, l: u32) -> Sent {
     let mut at = 1;
     let mut block = || {
         let n = v[at] as usize;
-        let rows = v[at + 1..at + 1 + n * ROW].chunks(ROW).map(|r| r.to_vec()).collect();
+        let rows: Vec<Vec<f64>> = v[at + 1..at + 1 + n * ROW].chunks(ROW).map(|r| r.to_vec()).collect();
         at += 1 + n * ROW;
         rows
     };
@@ -70,6 +70,11 @@ pub(in crate::track::wasm) fn sent(a: &TrackApi, l: u32) -> Sent {
         walks.push(SentWalk { run, end, place, s0, s1, pts });
     }
     assert_eq!(at, v.len());
+    if !a.w.owes() {
+        let mut pieces: Vec<u32> = back.iter().map(|r| (r[0] as u32) << 1 | r[4] as u32).collect();
+        pieces.dedup();
+        assert_eq!(a.line_back_path(l), pieces, "an edit's map patch sends the way back the settled rows have");
+    }
     Sent { flags: v[0] as u32, own, back, throat, ways, walks }
 }
 impl Sent {
