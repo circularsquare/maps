@@ -910,7 +910,8 @@ export type FromClock =
    * hand (T-715, T-3734), which "clock", "money", "saveSlots" and stop edits carry; `slot`, the
    * slot the game goes into (a file's new slot is made active only after this message, T-2552) */
   // (`reason` "rebuilt", T-2848: the same game, on a model rebuilt after a panic; `skipLegacyPrompt`: the legacy station
-  // redraw is not offered, as this save was offered it already (T-5258) or is a network viewed from Community (T-5325))
+  // redraw is not offered, as this save was offered it already (T-5258), is a network viewed from Community (T-5325) or
+  // isn't from v0.4; `changes`: `TrackApi::load_changes` of a v0.4 save, a viewed one's too)
   | { kind: "loaded"; from: "autosave" | "file" | "new"; clock: number; error?: string; why?: string; converted?: boolean; game: number; slot?: string; reason?: "rebuilt"; skipLegacyPrompt?: true; changes?: number[] }
   /** T-3773: the game the page started with did not open (`error` a message key or text, `why` a panic's): the worker
    * holds no slot and the page goes to the start menu. `slot`: the saved game's slot, `from` what was opened, `name` it */

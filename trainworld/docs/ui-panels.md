@@ -417,7 +417,8 @@ having run (`workers/ranInV04.ts`). Lines appear with
 their chips and names and can appear in more than one group. Stations appear by name. Only the lists scroll. The redraw
 question and its Keep legacy and Redraw all buttons stay visible below them. Without a redraw offer,
 the button is Close. Only the buttons dismiss the card. Opening a v0.5 save skips the card, even
-when the game lays crossovers while restoring routes.
+when the game lays crossovers while restoring routes. A v0.4 network viewed from Community shows the card without the
+redraw question. A copy saved from it is a v0.5 save.
 
 ## Tutorial card
 

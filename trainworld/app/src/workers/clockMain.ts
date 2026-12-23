@@ -836,10 +836,10 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   send({ kind: "hiddenLines", lines: [...cs.hiddenLines] });
   send({ kind: "diagramCities", cities: cs.diagramCities });
   send({ kind: "newHeadway", seconds: cs.newLineHeadway });
-  // Community views load into no slot.
-  const load = reason !== "rebuilt" && saves.loadingInto !== "" ? cs.api : null;
-  const conversion = source === "v0.4" ? load : null;
-  const skipLegacy = cs.legacyAsked || !conversion;
+  // A Community view lists its changes too: Save writes the copy converted, so a later open has none to list.
+  const conversion = source === "v0.4" ? cs.api : null;
+  // Someone only looking (a view loads into no slot) isn't asked to redraw stations.
+  const skipLegacy = cs.legacyAsked || !conversion || saves.loadingInto === "";
   const changes = conversion ? [...conversion.load_changes(Uint32Array.from(ranInV04(conversion.lines_info(), lineDays)))] : [];
   send({ kind: "loaded", from, clock: t, converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), changes });
   // T-3734: a game started in the active slot itself is that slot's now, and the page hears so
