@@ -112,7 +112,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: the old drawing's 44 bytes per segment go with T-7302 (about 14 MB). First read 0.4.7.4 again with its map drawn (T-7306).
   - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
   - Other: notes/speed-0.4.7.4-vs-0.5.0.6.md, notes/T-6192.md
-- T-7561 [P2] {L:loading} {goal:P2} Two workers share an edit's trips evenly
+- T-7561 [P2] {L:loading} {goal:P2} Two workers share an edit's trips evenly (taking, 2026-12-23, agent t7561)
   - Context: With 2 workers, a city edit on New York gives one worker 57 s and the other 27. The split is balanced for a whole calculation, and an edit skips the part that evened it out. By reading, still so on master. An even split saves about a fifth of that wait.
   - Goal: Trips after a city edit with 2 workers are split within 10% of each other
   - Other: notes/T-7561-plan.md (checked; about 80 lines). Build it only if tonight's comparison still shows the gap: `cpu.editThreads` in its JSON; if even, close
@@ -530,7 +530,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23: 'generate the standard like added zones red/blue map ... including like everything in 0.5. should only show area that has been added, not jst redrawn'. The tool paints a redrawn zone red when its id is new.
   - Goal: A picture of all area 0.5.1 adds over live 0.4.7.4, made by an agent itself; in an agent's run the tool saves to its scratch folder, Gemini workers included
   - Other: tools/release/new_zones_map.py; what T-7582 leaves
-- T-7584 [P1] {L:releases} The 0.5.1 update reads right in every language (taking, 2026-12-23, agent r051)
+- T-7584 [P1] {L:releases} The 0.5.1 update reads right in every language
   - Context: The release copy (tree r051, from the locked c220d8030) has Anita's changelog edits. Texts added or reworded since beta 0.5.0.6 are still English or out of date in the other languages.
   - Goal: i18n.mjs --stale lists nothing in the release copy
   - Other: docs/localization.md
