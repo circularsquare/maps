@@ -137,7 +137,7 @@ symbols: runPricesOf, runPerKm, RunPrices, busRunKm, BusRates, keptRun, runNow, 
 - `trainworld/sim/src/bin/frontier.rs`, `trainworld/sim/src/bin/edit_fuzz.rs`
 - `trainworld/tools/old-save-survey.mjs#extract`
 - `trainworld/checks/reach-known.json`
-- Tests, in `trainworld/sim/src/track/wasm/`: `balloon_tests.rs`, `bus_tests.rs`, `ferry_tests.rs`, `kept_tests.rs`, `t1071_tests.rs`, `tests/blueprint_tests.rs`, `tests/fleet_tests.rs`, `tests/ground_tests.rs`, `tests/util.rs`
+- Tests: `trainworld/sim/src/track/wasm/balloon_tests.rs`, `trainworld/sim/src/track/wasm/bus_tests.rs`, `trainworld/sim/src/track/wasm/ferry_tests.rs`, `trainworld/sim/src/track/wasm/kept_tests.rs`, `trainworld/sim/src/track/wasm/t1071_tests.rs`, `trainworld/sim/src/track/wasm/tests/blueprint_tests.rs`, `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`, `trainworld/sim/src/track/wasm/tests/ground_tests.rs`, `trainworld/sim/src/track/wasm/tests/util.rs`
 - Docs: `trainworld/docs/track-and-service.md`, `trainworld/docs/architecture.md`, `trainworld/docs/track-rules.md`
 
 ## 6. Minutes and builder
