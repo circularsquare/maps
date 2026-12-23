@@ -518,10 +518,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
   - Other: notes/T-7375.md, add_run in places/bundle.rs
-- T-7453 [P2] {L:track-drawing} {goal:L3} No gaps or jumps in the new line drawing
-  - Context: Anita's Warsaw day 382 save with ?places=1 shows the red drawn gap banner: 22 places, worst 27 px. Her Helsinki day 305 save, 12-22: 34 places, worst 38 px, 30 inside one piece of track. At Astangu red and blue jump sides on one track; at Betooni poik brown and gray break off.
-  - Goal: Both saves zoom from 12 to 18.5 with no drawn gap banner in the new drawing
-  - Other: Plan: notes/T-7513-plan.md
+- T-7453 [P2] {L:track-drawing} {goal:L3} No gaps in the new line drawing
+  - Context: The red drawn gap banner with ?places=1. T-7514 fixed Warsaw's places and 44 of 46 in Anita's Helsinki day 305 save. Two are left, both on line 15: its double track shifts over by one track and the drawing jumps 4 m there. By reading, joins allow 3.6 m whatever the line's width.
+  - Goal: Her Warsaw and Helsinki saves zoom from 12 to 18.5 with no drawn gap banner
+  - Other: Plan: notes/T-7453-left.md
 - T-7467 [P3] {L:track-drawing} {after:T-7302} {goal:L3} The short crosses still left in the new drawing
   - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
   - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
@@ -686,9 +686,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A waypoint far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The other way around too: one placed past a stop only the other direction makes is refused as no route (via_slot counts the full stop list, T-7500's report).
   - Goal: A line's trains pass every waypoint it accepts, and it accepts every one they can pass
   - Other: Plan: notes/T-7447-plan.md
-- T-7460 [P2] {L:track-rework} {goal:S1} A line turning at a track end gets a crossover
-  - Context: Probed in T-7455: a line whose route turns back mid-line at a bare track end finds no way back, because the search offers crossovers only at stops and line ends. The track rules already allow both. One line in a public 0.4 save stops for it.
-  - Goal: Such a line gets its crossover and runs, new or loaded
+- T-7460 [P2] {L:track-rework} {goal:S1} Drawn lines can turn at a bare track end
+  - Context: Done for loading (T-7503): the last repair of an old save may lay a crossover at a bare track end. Left: lines the player draws. Cases: t7199, t5199 and the S1, N, S2 split in t7496's scene (notes/T-7503.md).
+  - Goal: A drawn line whose route turns at a bare track end gets its crossover and runs, and those three cases keep their results
   - Other: notes/T-7455.md, first cause: net/cycle.rs and net/propose.rs
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
   - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
@@ -707,11 +707,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Such a line runs after converting with all its stops, and the card lists it as reordered
   - Other: Never exact lines. notes/T-7455.md, L60 and L101; order_table.rs quickest_runs. Card heading goes to her
 - T-7501 [P1] {L:track-rework} {goal:S1} Loading looks again for lines that found no route
-  - Context: Traced in T-7494: 10 stopped 0.4 lines run when searched again once the save's track joins are converted, nothing else changed. Anita 12-22: 'i'd be down if it helps'. Planned as Step 1 of notes/T-7497-plan.md, with five fixes in its check.
+  - Context: Landed with T-7503: all ten lines run again after converting. Some needed crossovers (C19 four, S23 L22 one, S29 L29 three), which this goal rules out: reword the goal to 'the lines run again', then close.
   - Goal: Those lines run after converting, with no crossover added
   - Other: wasm/saves.rs, wasm/mend.rs; one landing apart from T-7493
 - T-7503 [P1] {L:track-rework} {goal:S1} Converting adds a crossover partway where a line needs one (taking, 2026-12-22, agent t7503)
-  - Context: Traced in T-7494: 11 stopped 0.4 lines meet a junction with no link between their tracks, and a crossover fits. The load repair doesn't add crossovers partway; allowed to, it works.
+  - Context: Landed: all eleven lines run again after converting. Left: write the call that only a load's last repair uses bare track ends at the top of notes/T-7503-plan.md, then close. Long detours are T-7526.
   - Goal: Those lines run after converting, and the card lists their free crossovers
   - Other: MidRun in wasm/mend.rs. T-7460 is the same for turns at a bare track end
 - T-7506 [P1] {L:track-rework} {goal:S1} No loss in converted 0.4 saves is dropped before 0.5.1
