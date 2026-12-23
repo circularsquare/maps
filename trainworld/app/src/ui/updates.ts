@@ -5,7 +5,7 @@
 // long as it is in the build, unless this browser has dismissed that version.
 
 import type { MessageKey } from "../i18n";
-import { BETA_BUILD, PREVIEW_OPTIN, TRACK_BUILD, isBetaChannel } from "../game/trackBuild";
+import { isBetaChannel } from "../game/trackBuild";
 
 export const releaseSeries = (version: string) => version.split(".").slice(0, 2).join(".");
 
@@ -937,7 +937,6 @@ export const UPDATES: Update[] = [
 
 const SHOW_MS = 2 * 24 * 3600_000;
 const STORE = "trainworld-update-dismissed";
-const BETA_BANNER_STORE = "trainworld-beta-banner-dismissed";
 
 /** The updates this build's channel shows, newest first: every reader of UPDATES goes through this, so a beta entry
  * never reaches the live build. A function, since a worker learns its channel at init (setBetaChannel). */
@@ -957,25 +956,4 @@ export function updateToShow(now = Date.now()): Update | null {
 /** Remember that this browser has dismissed `version`. */
 export function dismissUpdate(version: string) {
   try { localStorage.setItem(STORE, version); } catch { /* this page only */ }
-}
-
-/** T-5217: remember that this browser has dismissed the 0.5 beta opt-in banner. */
-export function dismissBetaBanner() {
-  try { localStorage.setItem(BETA_BANNER_STORE, "1"); } catch { /* this page only */ }
-}
-
-/** T-5217: true on the live 0.4 channel when beta/beta.json marks the 0.5 beta active and the banner has not been dismissed, or
- * previewed (T-5340). */
-export async function checkBetaActive(signal?: AbortSignal): Promise<boolean> {
-  if (BETA_BUILD || TRACK_BUILD) return false;
-  if (PREVIEW_OPTIN) return true;
-  try { if (localStorage.getItem(BETA_BANNER_STORE) === "1") return false; } catch { /* storage unavailable */ }
-  try {
-    const res = await fetch(new URL("beta/beta.json", document.baseURI).href, { cache: "no-store", signal });
-    if (!res.ok) return false;
-    const data = await res.json() as { active?: unknown };
-    return data?.active === true;
-  } catch {
-    return false;
-  }
 }

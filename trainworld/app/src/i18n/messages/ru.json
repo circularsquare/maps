@@ -4167,8 +4167,6 @@
   "beta.copyFrom04": "Копировать из 0.4",
   "beta.copyFrom04Tip": "Открывает копию в бете, не трогая сохранение 0.4",
   "beta.copyOpen": "Копировать и открыть",
-  "beta.optInLine": "Вышла 0.5 бета, сохранения хранятся отдельно от 0.4",
-  "beta.optInButton": "Попробовать 0.5 бету",
   "changelog.area.track": "Пути",
   "changelog.area.demand": "Спрос",
   "changelog.area.scheduling": "Расписание",

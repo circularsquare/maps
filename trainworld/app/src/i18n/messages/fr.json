@@ -4167,8 +4167,6 @@
   "beta.copyFrom04": "Copier depuis 0.4",
   "beta.copyFrom04Tip": "Ouvre une copie dans la bêta, sans toucher à votre sauvegarde 0.4",
   "beta.copyOpen": "Copier et ouvrir",
-  "beta.optInLine": "La 0.5 bêta est disponible, les sauvegardes restent séparées de la 0.4",
-  "beta.optInButton": "Essayer la 0.5 bêta",
   "changelog.area.track": "Voies",
   "changelog.area.demand": "Demande",
   "changelog.area.scheduling": "Horaires",

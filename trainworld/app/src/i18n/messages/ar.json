@@ -194,8 +194,6 @@
   "beta.copyFrom04": "نسخ من 0.4",
   "beta.copyFrom04Tip": "يفتح نسخة في البيتا، مع ترك حفظ 0.4 كما هو",
   "beta.copyOpen": "نسخ وفتح",
-  "beta.optInButton": "جرّب 0.5 بيتا",
-  "beta.optInLine": "إصدار 0.5 بيتا متاح الآن، والملفات تبقى منفصلة عن 0.4",
   "beta.returnTo04": "العودة إلى 0.4.x",
   "beta.saveAndReturnTo04": "حفظ والعودة إلى 0.4.x",
   "beta.separateSavesTip": "تُحفظ المحفوظات بشكل منفصل عن v0.4.x.",

@@ -4151,8 +4151,6 @@
   "beta.waitOpen": "Line on the main game's start menu about a beta saved game not moved into its list yet, because the beta has it open in another tab. {name}: the saved game's name, e.g. New York.",
   "beta.waitUnread": "Line on the main game's start menu about a beta saved game the browser could not read, so it is not in the list. {name}: the saved game's name, e.g. New York.",
   "beta.waitFull": "Line on the main game's start menu about a beta saved game not moved into its list yet, because the browser's storage is full. {name}: the saved game's name, e.g. New York.",
-  "beta.optInLine": "Short casual lowercase line in the start menu's opt-in banner on 0.4 announcing the 0.5 beta and noting that 0.4 saves stay separate.",
-  "beta.optInButton": "Button in the start menu's opt-in banner on 0.4 that opens the 0.5 beta.",
   "changelog.area.track": "Collapsible section heading in a long changelog update for track and station changes.",
   "changelog.area.demand": "Collapsible section heading in a long changelog update for demand and ridership changes.",
   "changelog.area.scheduling": "Collapsible section heading in a long changelog update for scheduling and timetable changes.",

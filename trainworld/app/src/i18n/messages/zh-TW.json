@@ -4167,8 +4167,6 @@
   "beta.copyFrom04": "從0.4複製",
   "beta.copyFrom04Tip": "在測試版中開啟複本，原0.4存檔維持不變",
   "beta.copyOpen": "複製並開啟",
-  "beta.optInLine": "0.5測試版已推出，存檔與0.4分開儲存",
-  "beta.optInButton": "試用0.5測試版",
   "changelog.area.track": "軌道",
   "changelog.area.demand": "需求",
   "changelog.area.scheduling": "時刻表",

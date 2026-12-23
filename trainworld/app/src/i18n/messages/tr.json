@@ -4167,8 +4167,6 @@
   "beta.copyFrom04": "0.4'ten kopyala",
   "beta.copyFrom04Tip": "0.4 kaydını olduğu gibi bırakarak betada bir kopya açar",
   "beta.copyOpen": "Kopyala ve aç",
-  "beta.optInLine": "0.5 beta çıktı, kayıtlar 0.4'ten ayrı tutulur",
-  "beta.optInButton": "0.5 betayı dene",
   "changelog.area.track": "Raylar",
   "changelog.area.demand": "Talep",
   "changelog.area.scheduling": "Sefer planı",

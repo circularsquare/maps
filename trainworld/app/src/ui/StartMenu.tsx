@@ -28,7 +28,7 @@ import { DeleteAsk, pickSaveFile, SlotFacts, SlotThumb, SlotTitle, useBackups, V
 import { Icon } from "./widgets";
 import { Changelog } from "./Changelog";
 import { CommunityButton } from "./Community";
-import { checkBetaActive, dismissBetaBanner, dismissUpdate, updateToShow } from "./updates";
+import { dismissUpdate, updateToShow } from "./updates";
 import { accountList, accountOnly, accountOtherOnly, betaLeft, cardOf, damagedAccount, deleteOwed, deleteVersions, settleOnStart, slotsChanged, stopStartSettle } from "../game/accountGames";
 import { t } from "../i18n";
 import { takeOpenFailNotice } from "../game/openFailures";
@@ -109,23 +109,6 @@ function UpdateRow({ onChangelog }: { onChangelog: () => void }) {
   return <div class="start-update">
     <span class="start-update-line">{t(update.line)}</span>
     <button class="btn" onClick={onChangelog}>{t("startMenu.changelog")}</button>
-    <button class="btn icon mini" aria-label={t("startMenu.hideUpdate")} data-tip={t("startMenu.hideUpdate")} onClick={hide}><Icon.cross /></button>
-  </div>;
-}
-
-/** T-5217: opt-in banner for the 0.5 beta on live 0.4, gated by beta/beta.json. */
-function BetaOptInRow() {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    const ctl = new AbortController();
-    void checkBetaActive(ctl.signal).then((active) => { if (!ctl.signal.aborted && active) setShow(true); });
-    return () => ctl.abort();
-  }, []);
-  if (!show) return null;
-  const hide = () => { dismissBetaBanner(); setShow(false); };
-  return <div class="start-update start-beta-optin">
-    <span class="start-update-line">{t("beta.optInLine")}</span>
-    <a class="btn" href={otherChannelHref()} onClick={endSaveRun}>{t("beta.optInButton")}</a>
     <button class="btn icon mini" aria-label={t("startMenu.hideUpdate")} data-tip={t("startMenu.hideUpdate")} onClick={hide}><Icon.cross /></button>
   </div>;
 }
@@ -332,7 +315,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
       </>}
     </div>}
     {/* T-6310: the update row on the new game sheet too, where a first visit lands (a beta player new to this browser) */}
-    <StartFoot update={<>{!sheet && <BetaOptInRow />}<UpdateRow onChangelog={() => setChangelog(true)} /></>} />
+    <StartFoot update={<UpdateRow onChangelog={() => setChangelog(true)} />} />
     <Changelog open={changelog} onClose={() => setChangelog(false)} />
   </div>;
 }

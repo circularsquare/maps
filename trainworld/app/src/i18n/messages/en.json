@@ -4177,8 +4177,6 @@
   "beta.waitOpen": "\"{name}\" is open in the beta. Close that tab, then reload.",
   "beta.waitUnread": "Couldn't read \"{name}\" from the beta.",
   "beta.waitFull": "No room to copy \"{name}\" from the beta. Delete saved games you don't need, then reload.",
-  "beta.optInLine": "0.5 beta is out, saves stay separate from 0.4",
-  "beta.optInButton": "Try the 0.5 beta",
   "changelog.area.track": "Track",
   "changelog.area.demand": "Demand",
   "changelog.area.scheduling": "Scheduling",

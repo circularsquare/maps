@@ -4167,8 +4167,6 @@
   "beta.copyFrom04": "Von 0.4 kopieren",
   "beta.copyFrom04Tip": "Öffnet eine Kopie in der Beta, dein 0.4-Spielstand bleibt unverändert",
   "beta.copyOpen": "Kopieren und öffnen",
-  "beta.optInLine": "Die 0.5 Beta ist da, Spielstände bleiben getrennt von 0.4",
-  "beta.optInButton": "0.5 Beta ausprobieren",
   "changelog.area.track": "Gleise",
   "changelog.area.demand": "Nachfrage",
   "changelog.area.scheduling": "Fahrplan",

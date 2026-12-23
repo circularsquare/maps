@@ -4167,8 +4167,6 @@
   "beta.copyFrom04": "Kopiuj z 0.4",
   "beta.copyFrom04Tip": "Otwiera kopię w wersji beta, pozostawiając zapis z 0.4 bez zmian",
   "beta.copyOpen": "Kopiuj i otwórz",
-  "beta.optInLine": "Wersja 0.5 beta jest dostępna, zapisy pozostają oddzielone od 0.4",
-  "beta.optInButton": "Wypróbuj 0.5 beta",
   "changelog.area.track": "Tory",
   "changelog.area.demand": "Popyt",
   "changelog.area.scheduling": "Rozkład jazdy",

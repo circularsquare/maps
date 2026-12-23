@@ -8,8 +8,8 @@
 // account auth with the main game. T-7482: each beta series has a name of its own (`BETA_CHANNEL`), so a series that has
 // been released is taken into the main game's saves (`MERGED_BETA`) while the next one's stay apart.
 //
-// T-5340: on localhost and dev servers, where there is no /beta/ folder or beta.json, the URL previews either side:
-// ?beta (or ?channel=beta) runs this build as the beta channel, ?beta=optin shows live 0.4's opt-in row.
+// T-5340: on localhost and dev servers, where there is no /beta/ folder, ?beta (or ?channel=beta) in the URL runs this
+// build as the beta channel.
 
 declare const __TW_TRACK__: boolean | undefined;
 declare const __TW_BETA__: boolean | undefined;
@@ -24,17 +24,14 @@ let betaChannel = !TRACK_BUILD && ((typeof __TW_BETA__ !== "undefined" && __TW_B
 
 /** True on the main thread when this page is running the beta channel. */
 export const BETA_BUILD = betaChannel;
-/** T-5340: ?beta=optin on localhost, which shows live 0.4's beta opt-in row without beta.json or a past dismissal. */
-export const PREVIEW_OPTIN = !BETA_BUILD && previewQuery?.get("beta") === "optin";
 
-/** The page this one's channel switches to from its links: the beta folder or back up to 0.4 on the live site, the
- * same page with the preview switch flipped when previewing. */
+/** The main game's page, for the beta's links back to it: the folder above on the live site, the same page without the
+ * preview switch when previewing. Only a beta page links to another channel. */
 export function otherChannelHref(): string {
-  if (!previewBeta && !PREVIEW_OPTIN) return BETA_BUILD ? "../" : "beta/";
+  if (!previewBeta) return "../";
   const u = new URL(location.href);
   u.searchParams.delete("channel");
   u.searchParams.delete("beta");
-  if (!BETA_BUILD) u.searchParams.set("beta", "1");
   return u.href;
 }
 /** True on either thread; workers update this via `setBetaChannel` on init when the page detected beta at runtime. */

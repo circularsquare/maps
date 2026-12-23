@@ -194,8 +194,6 @@
   "beta.copyFrom04": "Copy from 0.4",
   "beta.copyFrom04Tip": "Opens a copy in the beta, leaving your 0.4 save as is",
   "beta.copyOpen": "Copy and open",
-  "beta.optInButton": "Try the 0.5 beta",
-  "beta.optInLine": "0.5 beta is out, saves stay separate from 0.4",
   "beta.returnTo04": "Return to 0.4.x",
   "beta.saveAndReturnTo04": "Save and return to 0.4.x",
   "beta.separateSavesTip": "Saves are kept separate from v0.4.x.",
