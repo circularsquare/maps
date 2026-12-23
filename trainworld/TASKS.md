@@ -109,7 +109,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: The five lines run after loading, or the conversion panel says why they can't
   - Other: After T-7503, before T-7508's landing 1. First one trace: notes/T-7530-diagnosis.md, last line. Simplest fix to try: one repair at the end of loading in place of two
 - T-7526 [P2] {L:loading} {goal:S1} Repaired old lines don't take a long detour one way
-  - Context: Ten lines from 0.4 saves that run again after T-7503 go much further one way: C15 line 12 is 35 km out and 190 back, where 0.4 ran 35 both ways. By reading, the last repair stops adding crossovers as soon as any round trip closes, so the line keeps the long way.
+  - Context: Ten lines from 0.4 saves that run again go much further one way. Traced 12-23: C15 L22 needs one more crossover (building with T-7530). Five more in C15 go around to stop at a platform their direct track passes 17-48 m away. C19 L19 and L42 probably miss a join. S23 L22 and S29 L29 aren't traced.
   - Goal: Each runs about the 0.4 distance both ways, or the conversion panel says it takes a longer route
   - Other: After T-7503, with T-7530. Lines: notes/T-7503.md, detour table
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
@@ -722,7 +722,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 is in: S21 L41 runs. Left: landing 1's eight lines and S30 L148, after T-7503. Its plan is in notes/T-7508.md.
   - Goal: Landing 1's eight lines and S30 L148 run after converting
   - Other: C15 L12 L105: one retry in mend_one without the added platforms, about 20 lines (notes/T-7502.md), after T-7503; Anita 12-22: pick one that works rather than stop the line. notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
-- T-7528 [P1] {L:track-rework} Drawing track by touch goes on after the first stretch (taking, 2026-12-23, agent t7528)
+- T-7528 [P1] {L:track-rework} Drawing track by touch goes on after the first stretch
   - Context: On a touchscreen, lifting your finger off the confirm handle also counts as a tap on the map, which resets where the next stretch starts (map/toolTouch.ts:107, main.ts:684, map/tools.ts:634). So a second stretch can't follow the first. Found by the nightly check t3556-play, 12-23.
   - Goal: By touch, each stretch starts where the last one ended, with its preview, and t3556 passes
   - Other: notes/T-7531.md
