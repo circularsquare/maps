@@ -1,4 +1,5 @@
-//! Manual crossover planning along a 1+ piece bundle chain (`TrackApi::plan_manual_crossover`).
+//! How every crossover, drawn or laid by the game, cuts and joins the track it links, and its planning along a 1+ piece
+//! bundle chain (`TrackApi::plan_manual_crossover`).
 
 use super::*;
 use crate::track::throat::min_radius_s_len;
@@ -77,26 +78,72 @@ pub(in crate::track::wasm) fn invert_map(m: &[usize]) -> Vec<usize> {
     inv
 }
 
-/// Wire one endpoint node of a crossover: at a blueprint node, read the host track's end id from
-/// `bp_hosts` / `end_id_at` and write nothing on the host; at a real node, ensure every slot of `outer`
-/// and `host` at that node has `Join::Link` and a nonzero end id (preserving any existing ids and pairs
-/// on scissors/existing nodes), pair each slot of `outer` with its continuing slot in `slot_map` on `host`,
-/// and pair `outer[outer_xo_slot]` with `single_end_id`.
-#[allow(clippy::too_many_arguments)]
+/// Where a planned crossover meets the track it links, at one of its two nodes.
+pub(super) struct XoMeet {
+    pub node: u32,
+    /// The node is a planned junction, so its host keeps its own end ids there.
+    bp: bool,
+    /// The track end beyond the node that the single links to: piece, end, slot.
+    outer: (u32, usize, usize),
+    /// The piece end the single runs beside.
+    host: (u32, usize),
+    /// For each slot of `outer`'s piece, the slot carrying it on along `host`'s.
+    slot_map: Vec<usize>,
+    at: [f64; 2],
+}
+
+/// How a crossover cuts the track it links.
+#[derive(Clone, Copy)]
+pub(super) enum XoCut {
+    /// Always split.
+    Real,
+    /// A planned junction on built track, split only where `cut_at` can't add one.
+    Planned,
+}
+
+/// The cuts one crossover makes, and what they allocated.
+pub(super) struct XoCuts {
+    how: XoCut,
+    pub nodes: Vec<u32>,
+    pub edges: Vec<u32>,
+    ops: Vec<Op>,
+    plans: Vec<crate::track::world::TrackRemap>,
+    /// Built pieces as their new planned junctions leave them.
+    hosts: std::collections::BTreeMap<u32, EdgeData>,
+    /// The last real split, as `PriorCut::Split`.
+    split: Option<(u32, f64, u32)>,
+    next_id: u32,
+}
+
+impl XoCuts {
+    pub fn new(net: &Network, how: XoCut) -> Self {
+        Self { how, nodes: vec![], edges: vec![], ops: vec![], plans: vec![], hosts: Default::default(), split: None, next_id: net.next_end }
+    }
+}
+
+/// The single a planned crossover lays.
+pub(super) struct XoSingle {
+    pub verts: Vec<Pi>,
+    pub pis: Vec<Pi>,
+    pub offs: [f64; 2],
+    pub way: u8,
+    pub built: bool,
+    pub kind: TrackKind,
+    pub ramp: u16,
+}
+
+/// Wire one endpoint of a crossover: at a planned junction, read the host track's end id from
+/// `bp_hosts` / `end_id_at` and write nothing on the host; at a real node, ensure every slot of `m.outer`
+/// and `m.host` there has `Join::Link` and a nonzero end id (preserving any existing ids and pairs
+/// on scissors/existing nodes), pair each slot of `m.outer` with its continuing slot on `m.host`,
+/// and pair the linked track with `single_end_id`.
 fn wire_crossover_end(
     net: &Network,
     bp_hosts: &std::collections::BTreeMap<u32, EdgeData>,
     edges: &mut std::collections::BTreeMap<u32, (EdgeData, bool)>,
     conns: &mut Vec<(u32, u32)>,
     next_id: &mut u32,
-    node: u32,
-    bp: bool,
-    outer_e: u32,
-    outer_w: usize,
-    host_e: u32,
-    host_w: usize,
-    slot_map: &[usize],
-    outer_xo_slot: usize,
+    m: &XoMeet,
     single_end_id: u32,
 ) {
     let mut add_pair = |x: u32, y: u32| {
@@ -105,21 +152,17 @@ fn wire_crossover_end(
             conns.push(p);
         }
     };
-    if bp {
-        let key = net.edge_recs[outer_e as usize].recs()[outer_xo_slot].key;
+    let (outer_e, outer_w, outer_slot) = m.outer;
+    if m.bp {
+        let key = net.edge_recs[outer_e as usize].recs()[outer_slot].key;
         let xo_oid = bp_hosts
             .get(&outer_e)
-            .and_then(|d| d.tracks.blueprint_nodes().iter().find(|b| b.node == node))
-            .map_or_else(|| net.end_id_at(node, outer_e, key, outer_w), |b| b.end_id(key, outer_w));
+            .and_then(|d| d.tracks.blueprint_nodes().iter().find(|b| b.node == m.node))
+            .map_or_else(|| net.end_id_at(m.node, outer_e, key, outer_w), |b| b.end_id(key, outer_w));
         add_pair(xo_oid, single_end_id);
         return;
     }
-    let mut alloc = || {
-        let id = *next_id;
-        *next_id += 1;
-        id
-    };
-    let mut ensure = |e: u32, w: usize, slot: usize| -> u32 {
+    let mut ensure = |(e, w): (u32, usize), slot: usize| -> u32 {
         let (d, dirty) = edges.get_mut(&e).expect("crossover endpoint edge loaded");
         let rec = &mut d.tracks.recs_mut()[slot];
         if rec.join[w] != Join::Link {
@@ -127,18 +170,18 @@ fn wire_crossover_end(
             *dirty = true;
         }
         if rec.end[w] == 0 {
-            rec.end[w] = alloc();
+            rec.end[w] = *next_id;
+            *next_id += 1;
             *dirty = true;
         }
         rec.end[w]
     };
-    for (s, &hs) in slot_map.iter().enumerate() {
-        let oid = ensure(outer_e, outer_w, s);
-        let hid = ensure(host_e, host_w, hs);
+    for (s, &hs) in m.slot_map.iter().enumerate() {
+        let oid = ensure((outer_e, outer_w), s);
+        let hid = ensure(m.host, hs);
         add_pair(oid, hid);
     }
-    let xo_oid = edges[&outer_e].0.tracks.recs()[outer_xo_slot].end[outer_w];
-    add_pair(xo_oid, single_end_id);
+    add_pair(ensure((outer_e, outer_w), outer_slot), single_end_id);
 }
 
 impl TrackApi {
@@ -301,10 +344,27 @@ impl TrackApi {
             return Err(Issue::NoRoomForCrossover { edge: e_first });
         }
 
-        // Compute the crossover single's geometry directly from `stretch_plan` (no sketch needed).
-        let mut parts: Vec<(Vec<Pi>, Vec<f64>)> = Vec::with_capacity(m);
-        for (seg, &(s0_at, s1_at)) in req.segs.iter().zip(&seg_spans) {
-            let mut v = net.stretch_plan(seg.edge, s0_at, s1_at)?;
+        let snapped = [0, 1].map(|k| end_nd[k].take().map(|nd| (end_at[k], nd)));
+        self.lay_along(req, snapped, &seg_spans, [off_a, off_b], built, XoCut::Planned)
+    }
+
+    /// Cut the track at both ends of `req` and lay its single between them, along the stretch `spans` gives of each of
+    /// its pieces. `snapped`: where each mid-piece end's cut goes, as `split_plan_at` gives it. `offs`: how far left of
+    /// the chain (m, looking along the crossover) the track linked at each end lies.
+    pub(super) fn lay_along(
+        &mut self,
+        req: &ManualCrossoverReq,
+        snapped: [Option<(f64, NodeData)>; 2],
+        spans: &[(f64, f64)],
+        offs: [f64; 2],
+        built: bool,
+        how: XoCut,
+    ) -> Result<PlannedCrossover, Issue> {
+        let net = &self.w.net;
+        let e_first = req.segs[0].edge;
+        let mut parts: Vec<(Vec<Pi>, Vec<f64>)> = Vec::with_capacity(spans.len());
+        for (seg, &(lo, hi)) in req.segs.iter().zip(spans) {
+            let mut v = net.stretch_plan(seg.edge, lo, hi)?;
             let mut r = net.fit(&v).radius;
             if !seg.fwd {
                 v.reverse();
@@ -312,377 +372,154 @@ impl TrackApi {
             }
             parts.push((v, r));
         }
-        let single_verts = concat_part_pis(net, parts);
-        let single_fit = net.fit(&single_verts);
-        // the slowest host kind (one family, step 1), so a crossover off mixed HSR/regular track stays regular
-        let single_kind = req
-            .segs
-            .iter()
-            .map(|s| net.edge_kind[s.edge as usize])
-            .min_by(|x, y| x.spec().v_cap_kmh.total_cmp(&y.spec().v_cap_kmh))
-            .unwrap_or(net.edge_kind[e_first as usize]);
-        let ramp = net.edge_ramp[e_first as usize];
-
-        // 4. Cut endpoints via `cut_at` (blueprint nodes on built track, real splits on unbuilt or at node cap).
-        use super::draw::{Cut, PriorCut};
-        let mut nodes: Vec<u32> = vec![];
-        let mut edges: Vec<u32> = vec![];
-        let mut pre_ops: Vec<Op> = vec![];
-        let mut plans: Vec<crate::track::world::TrackRemap> = vec![];
-        let mut bp_hosts: std::collections::BTreeMap<u32, EdgeData> = std::collections::BTreeMap::new();
-        let mut has_real_split = false;
-        let mut next_id = self.w.net.next_end;
-        let id_map: Vec<usize> = (0..n).collect();
-
-        struct EndPlan {
-            node: u32,
-            bp: bool,
-            outer: (u32, usize, usize),
-            host: (u32, usize),
-            slot_map: Vec<usize>,
-            nd: NodeData,
+        let line = concat_part_pis(net, parts);
+        let fit = net.fit(&line);
+        let last = line.len() - 1;
+        let s = XoSingle {
+            verts: self.crossover_s_along(&fit.pieces, fit.len, [line[0].level, line[last].level], offs),
+            pis: line[1..last].to_vec(),
+            offs,
+            way: req.way,
+            built,
+            // the slowest host kind (one family, step 1), so a crossover off mixed HSR/regular track stays regular
+            kind: req
+                .segs
+                .iter()
+                .map(|s| net.edge_kind[s.edge as usize])
+                .min_by(|x, y| x.spec().v_cap_kmh.total_cmp(&y.spec().v_cap_kmh))
+                .unwrap_or(net.edge_kind[e_first as usize]),
+            ramp: net.edge_ramp[e_first as usize],
+        };
+        let mut cuts = XoCuts::new(net, how);
+        let meets = self.cut_ends(&mut cuts, req, snapped).and_then(|m| {
+            if m[0].node == m[1].node { Err(Issue::EdgeLoop { edge: e_first }) } else { Ok(m) }
+        });
+        match meets {
+            Ok(meets) => self.join_crossover(cuts, meets, s, e_first),
+            Err(err) => {
+                self.release(&cuts.nodes, &cuts.edges);
+                Err(err)
+            }
         }
-        let node_data_of = |net: &Network, n: u32| net.node_data(n).unwrap();
-        let (end0, end1): (EndPlan, EndPlan) = if m == 1 {
-            let e = req.segs[0].edge;
-            let fwd = req.segs[0].fwd;
-            match (&req.ends[0], &req.ends[1]) {
-                (XoEnd::Split { s: sa, slot: sl0, .. }, XoEnd::Split { s: sb, slot: sl1, .. }) => {
-                    let (lo_k, hi_k) = if sa <= sb { (0, 1) } else { (1, 0) };
-                    let (lo, hi) = (sa.min(*sb), sa.max(*sb));
-                    let (sl_lo, sl_hi) = if sa <= sb { (*sl0, *sl1) } else { (*sl1, *sl0) };
-                    let lo_nd = end_nd[lo_k].clone().unwrap();
-                    let hi_nd = end_nd[hi_k].clone().unwrap();
-                    let c_lo = match self.cut_at(e, lo, lo_nd.clone(), end_at[lo_k], None, &mut next_id, &mut nodes, &mut edges) {
-                        Ok(c) => c,
-                        Err(err) => {
-                            self.release(&nodes, &edges);
-                            return Err(err);
-                        }
-                    };
-                    let (lo_end, lo_split_edge, prior_cut) = match c_lo {
-                        Cut::Reuse(bn) => (
-                            EndPlan { node: bn, bp: true, outer: (e, 1, sl_lo), host: (e, 0), slot_map: id_map.clone(), nd: node_data_of(&self.w.net, bn) },
-                            None,
-                            None,
-                        ),
-                        Cut::Plan { node, host, remap, ops } => {
-                            pre_ops.extend(ops);
-                            plans.push(remap);
-                            bp_hosts.insert(e, host);
-                            (
-                                EndPlan { node, bp: true, outer: (e, 1, sl_lo), host: (e, 0), slot_map: id_map.clone(), nd: lo_nd },
-                                None,
-                                Some(PriorCut::Plan { edge: e, node, host: bp_hosts.get(&e).unwrap() }),
-                            )
-                        }
-                        Cut::Split { node, new_edge, op } => {
-                            has_real_split = true;
-                            pre_ops.push(op);
-                            (
-                                EndPlan { node, bp: false, outer: (e, 1, sl_lo), host: (new_edge, 0), slot_map: id_map.clone(), nd: lo_nd },
-                                Some(new_edge),
-                                Some(PriorCut::Split { edge: e, s: lo, new_edge }),
-                            )
-                        }
-                    };
-                    // Drop borrow of `bp_hosts` before calling `cut_at` again; clone if needed.
-                    let prior_host = match prior_cut {
-                        Some(PriorCut::Plan { host, .. }) => Some(host.clone()),
-                        _ => None,
-                    };
-                    let prior_for_hi = match prior_cut {
-                        Some(PriorCut::Plan { edge, node, .. }) => Some(PriorCut::Plan { edge, node, host: prior_host.as_ref().unwrap() }),
-                        Some(PriorCut::Split { edge, s, new_edge }) => Some(PriorCut::Split { edge, s, new_edge }),
-                        None => None,
-                    };
-                    let c_hi = match self.cut_at(e, hi, hi_nd.clone(), end_at[hi_k], prior_for_hi, &mut next_id, &mut nodes, &mut edges) {
-                        Ok(c) => c,
-                        Err(err) => {
-                            self.release(&nodes, &edges);
-                            return Err(err);
-                        }
-                    };
-                    let hi_end = match c_hi {
-                        Cut::Reuse(bn) => {
-                            if bn == lo_end.node {
-                                self.release(&nodes, &edges);
-                                return Err(Issue::EdgeLoop { edge: e });
-                            }
-                            EndPlan { node: bn, bp: true, outer: (e, 0, sl_hi), host: (e, 1), slot_map: id_map, nd: node_data_of(&self.w.net, bn) }
-                        }
-                        Cut::Plan { node, host, remap, ops } => {
-                            pre_ops.extend(ops);
-                            plans.push(remap);
-                            bp_hosts.insert(e, host);
-                            EndPlan { node, bp: true, outer: (e, 0, sl_hi), host: (e, 1), slot_map: id_map, nd: hi_nd }
-                        }
-                        Cut::Split { node, new_edge, op } => {
-                            has_real_split = true;
-                            pre_ops.push(op);
-                            let mid_e = lo_split_edge.unwrap_or(e);
-                            EndPlan { node, bp: false, outer: (new_edge, 0, sl_hi), host: (mid_e, 1), slot_map: id_map, nd: hi_nd }
-                        }
-                    };
-                    if fwd { (lo_end, hi_end) } else { (hi_end, lo_end) }
-                }
-                (XoEnd::Node { node: na, outer_edge, outer_w, outer_slot, slot_map }, XoEnd::Split { s: sb, slot: sl1, .. }) => {
-                    let nd1 = end_nd[1].clone().unwrap();
-                    let bp0 = self.w.net.host_at(*na, *outer_edge).is_some();
-                    let nd0 = node_data_of(&self.w.net, *na);
-                    let c1 = match self.cut_at(e, *sb, nd1.clone(), end_at[1], None, &mut next_id, &mut nodes, &mut edges) {
-                        Ok(c) => c,
-                        Err(err) => {
-                            self.release(&nodes, &edges);
-                            return Err(err);
-                        }
-                    };
-                    let (end1, host0) = match c1 {
-                        Cut::Reuse(bn) => {
-                            if bn == *na {
-                                self.release(&nodes, &edges);
-                                return Err(Issue::EdgeLoop { edge: e });
-                            }
-                            (
-                                EndPlan { node: bn, bp: true, outer: (e, usize::from(!fwd), *sl1), host: (e, usize::from(fwd)), slot_map: id_map, nd: node_data_of(&self.w.net, bn) },
-                                (e, usize::from(!fwd)),
-                            )
-                        }
-                        Cut::Plan { node, host, remap, ops } => {
-                            pre_ops.extend(ops);
-                            plans.push(remap);
-                            bp_hosts.insert(e, host);
-                            (
-                                EndPlan { node, bp: true, outer: (e, usize::from(!fwd), *sl1), host: (e, usize::from(fwd)), slot_map: id_map, nd: nd1 },
-                                (e, usize::from(!fwd)),
-                            )
-                        }
-                        Cut::Split { node, new_edge, op } => {
-                            has_real_split = true;
-                            pre_ops.push(op);
-                            if fwd {
-                                (EndPlan { node, bp: false, outer: (new_edge, 0, *sl1), host: (e, 1), slot_map: id_map, nd: nd1 }, (e, 0))
-                            } else {
-                                (EndPlan { node, bp: false, outer: (e, 1, *sl1), host: (new_edge, 0), slot_map: id_map, nd: nd1 }, (new_edge, 1))
-                            }
-                        }
-                    };
-                    let end0 = EndPlan { node: *na, bp: bp0, outer: (*outer_edge, *outer_w as usize, *outer_slot), host: host0, slot_map: slot_map.clone(), nd: nd0 };
-                    (end0, end1)
-                }
-                (XoEnd::Split { s: sa, slot: sl0, .. }, XoEnd::Node { node: nb, outer_edge, outer_w, outer_slot, slot_map }) => {
-                    let nd0 = end_nd[0].clone().unwrap();
-                    let bp1 = self.w.net.host_at(*nb, *outer_edge).is_some();
-                    let nd1 = node_data_of(&self.w.net, *nb);
-                    let c0 = match self.cut_at(e, *sa, nd0.clone(), end_at[0], None, &mut next_id, &mut nodes, &mut edges) {
-                        Ok(c) => c,
-                        Err(err) => {
-                            self.release(&nodes, &edges);
-                            return Err(err);
-                        }
-                    };
-                    let (end0, host1) = match c0 {
-                        Cut::Reuse(bn) => {
-                            if bn == *nb {
-                                self.release(&nodes, &edges);
-                                return Err(Issue::EdgeLoop { edge: e });
-                            }
-                            (
-                                EndPlan { node: bn, bp: true, outer: (e, usize::from(fwd), *sl0), host: (e, usize::from(!fwd)), slot_map: id_map, nd: node_data_of(&self.w.net, bn) },
-                                (e, usize::from(fwd)),
-                            )
-                        }
-                        Cut::Plan { node, host, remap, ops } => {
-                            pre_ops.extend(ops);
-                            plans.push(remap);
-                            bp_hosts.insert(e, host);
-                            (
-                                EndPlan { node, bp: true, outer: (e, usize::from(fwd), *sl0), host: (e, usize::from(!fwd)), slot_map: id_map, nd: nd0 },
-                                (e, usize::from(fwd)),
-                            )
-                        }
-                        Cut::Split { node, new_edge, op } => {
-                            has_real_split = true;
-                            pre_ops.push(op);
-                            if fwd {
-                                (EndPlan { node, bp: false, outer: (e, 1, *sl0), host: (new_edge, 0), slot_map: id_map, nd: nd0 }, (new_edge, 1))
-                            } else {
-                                (EndPlan { node, bp: false, outer: (new_edge, 0, *sl0), host: (e, 1), slot_map: id_map, nd: nd0 }, (e, 0))
-                            }
-                        }
-                    };
-                    let end1 = EndPlan { node: *nb, bp: bp1, outer: (*outer_edge, *outer_w as usize, *outer_slot), host: host1, slot_map: slot_map.clone(), nd: nd1 };
-                    (end0, end1)
-                }
-                (
-                    XoEnd::Node { node: na, outer_edge: oa, outer_w: ow0, outer_slot: os0, slot_map: sm0 },
-                    XoEnd::Node { node: nb, outer_edge: ob, outer_w: ow1, outer_slot: os1, slot_map: sm1 },
-                ) => {
-                    let (hw0, hw1) = if fwd { (0, 1) } else { (1, 0) };
-                    let bp0 = self.w.net.host_at(*na, *oa).is_some();
-                    let bp1 = self.w.net.host_at(*nb, *ob).is_some();
-                    (
-                        EndPlan { node: *na, bp: bp0, outer: (*oa, *ow0 as usize, *os0), host: (e, hw0), slot_map: sm0.clone(), nd: node_data_of(&self.w.net, *na) },
-                        EndPlan { node: *nb, bp: bp1, outer: (*ob, *ow1 as usize, *os1), host: (e, hw1), slot_map: sm1.clone(), nd: node_data_of(&self.w.net, *nb) },
-                    )
-                }
-            }
-        } else {
-            let e0 = req.segs[0].edge;
-            let fwd0 = req.segs[0].fwd;
-            let end0 = match &req.ends[0] {
-                XoEnd::Split { s, slot, .. } => {
-                    let nd0 = end_nd[0].clone().unwrap();
-                    let c0 = match self.cut_at(e0, *s, nd0.clone(), end_at[0], None, &mut next_id, &mut nodes, &mut edges) {
-                        Ok(c) => c,
-                        Err(err) => {
-                            self.release(&nodes, &edges);
-                            return Err(err);
-                        }
-                    };
-                    match c0 {
-                        Cut::Reuse(bn) => EndPlan { node: bn, bp: true, outer: (e0, usize::from(fwd0), *slot), host: (e0, usize::from(!fwd0)), slot_map: id_map.clone(), nd: node_data_of(&self.w.net, bn) },
-                        Cut::Plan { node, host, remap, ops } => {
-                            pre_ops.extend(ops);
-                            plans.push(remap);
-                            bp_hosts.insert(e0, host);
-                            EndPlan { node, bp: true, outer: (e0, usize::from(fwd0), *slot), host: (e0, usize::from(!fwd0)), slot_map: id_map.clone(), nd: nd0 }
-                        }
-                        Cut::Split { node, new_edge, op } => {
-                            has_real_split = true;
-                            pre_ops.push(op);
-                            if fwd0 {
-                                EndPlan { node, bp: false, outer: (e0, 1, *slot), host: (new_edge, 0), slot_map: id_map.clone(), nd: nd0 }
-                            } else {
-                                EndPlan { node, bp: false, outer: (new_edge, 0, *slot), host: (e0, 1), slot_map: id_map.clone(), nd: nd0 }
-                            }
-                        }
-                    }
-                }
-                XoEnd::Node { node, outer_edge, outer_w, outer_slot, slot_map } => {
-                    let bp = self.w.net.host_at(*node, *outer_edge).is_some();
-                    EndPlan { node: *node, bp, outer: (*outer_edge, *outer_w as usize, *outer_slot), host: (e0, usize::from(!fwd0)), slot_map: slot_map.clone(), nd: node_data_of(&self.w.net, *node) }
-                }
-            };
-            let e_last = req.segs[m - 1].edge;
-            let fwd_last = req.segs[m - 1].fwd;
-            let end1 = match &req.ends[1] {
-                XoEnd::Split { s, slot, .. } => {
-                    let nd1 = end_nd[1].clone().unwrap();
-                    let c1 = match self.cut_at(e_last, *s, nd1.clone(), end_at[1], None, &mut next_id, &mut nodes, &mut edges) {
-                        Ok(c) => c,
-                        Err(err) => {
-                            self.release(&nodes, &edges);
-                            return Err(err);
-                        }
-                    };
-                    match c1 {
-                        Cut::Reuse(bn) => EndPlan { node: bn, bp: true, outer: (e_last, usize::from(!fwd_last), *slot), host: (e_last, usize::from(fwd_last)), slot_map: id_map, nd: node_data_of(&self.w.net, bn) },
-                        Cut::Plan { node, host, remap, ops } => {
-                            pre_ops.extend(ops);
-                            plans.push(remap);
-                            bp_hosts.insert(e_last, host);
-                            EndPlan { node, bp: true, outer: (e_last, usize::from(!fwd_last), *slot), host: (e_last, usize::from(fwd_last)), slot_map: id_map, nd: nd1 }
-                        }
-                        Cut::Split { node, new_edge, op } => {
-                            has_real_split = true;
-                            pre_ops.push(op);
-                            if fwd_last {
-                                EndPlan { node, bp: false, outer: (new_edge, 0, *slot), host: (e_last, 1), slot_map: id_map, nd: nd1 }
-                            } else {
-                                EndPlan { node, bp: false, outer: (e_last, 1, *slot), host: (new_edge, 0), slot_map: id_map, nd: nd1 }
-                            }
-                        }
-                    }
-                }
-                XoEnd::Node { node, outer_edge, outer_w, outer_slot, slot_map } => {
-                    let bp = self.w.net.host_at(*node, *outer_edge).is_some();
-                    EndPlan { node: *node, bp, outer: (*outer_edge, *outer_w as usize, *outer_slot), host: (e_last, usize::from(fwd_last)), slot_map: slot_map.clone(), nd: node_data_of(&self.w.net, *node) }
-                }
-            };
-            (end0, end1)
-        };
-        let single = self.w.net.alloc_edge();
-        edges.push(single);
+    }
 
-        // 5. Read pre-wiring EdgeData/conns; sketch only when a real `Op::Split` fell back (never on the blueprint path).
-        let inv = if !has_real_split {
-            None
-        } else {
-            match self.w.sketch(Op::Batch(pre_ops.clone()), false) {
-                Ok(inv) => Some(inv),
-                Err(_) => {
-                    self.release(&nodes, &edges);
-                    return Err(Issue::SplitPoint { edge: e_first });
-                }
+    /// Where each end of `req` meets its bundle, its mid-piece ends cut at `snapped`.
+    fn cut_ends(&mut self, cuts: &mut XoCuts, req: &ManualCrossoverReq, mut snapped: [Option<(f64, NodeData)>; 2]) -> Result<[XoMeet; 2], Issue> {
+        let last = req.segs.len() - 1;
+        let segs = [req.segs[0], req.segs[last]];
+        // whether each end is at the high end of the stretch its piece carries
+        let high = [!segs[0].fwd, segs[1].fwd];
+        let mut meets: [Option<XoMeet>; 2] = [None, None];
+        // A cut leaves its piece's id on the low half, so on one piece the lower end is cut first.
+        for k in if last == 0 && high[0] { [1, 0] } else { [0, 1] } {
+            if let XoEnd::Split { edge, s, slot } = req.ends[k] {
+                let snapped = snapped[k].take().expect("a mid-piece end is snapped");
+                meets[k] = Some(self.cut_end(cuts, edge, s, snapped, slot, high[k])?);
+            }
+        }
+        let net = &self.w.net;
+        for k in 0..2 {
+            if let XoEnd::Node { node, outer_edge, outer_w, outer_slot, slot_map } = &req.ends[k] {
+                let host = match &meets[1 - k] {
+                    Some(m) if last == 0 => (m.host.0, 1 - m.host.1),
+                    _ => (segs[k].edge, usize::from(high[k])),
+                };
+                meets[k] = Some(XoMeet {
+                    node: *node,
+                    bp: net.host_at(*node, *outer_edge).is_some(),
+                    outer: (*outer_edge, *outer_w as usize, *outer_slot),
+                    host,
+                    slot_map: slot_map.clone(),
+                    at: [net.node_x[*node as usize], net.node_y[*node as usize]],
+                });
+            }
+        }
+        Ok(meets.map(|m| m.expect("each end is a cut or a node")))
+    }
+
+    /// Cut piece `e` at `s` (`snapped` as `split_plan_at` gives it) for a crossover end linked to track `slot` of the
+    /// part beyond the cut, the high one where `high`.
+    pub(super) fn cut_end(&mut self, cuts: &mut XoCuts, e: u32, s: f64, snapped: (f64, NodeData), slot: usize, high: bool) -> Result<XoMeet, Issue> {
+        use super::draw::{Cut, PriorCut};
+        let (at, nd) = snapped;
+        let slot_map = (0..self.w.net.edge_recs[e as usize].n() as usize).collect();
+        let xy = [nd.x, nd.y];
+        let prior = match (cuts.hosts.get(&e), cuts.split) {
+            (Some(host), _) => cuts.nodes.last().map(|&node| PriorCut::Plan { edge: e, node, host }),
+            (None, Some((edge, s, new_edge))) => Some(PriorCut::Split { edge, s, new_edge }),
+            (None, None) => None,
+        };
+        let (outer_w, host_w) = if high { (0, 1) } else { (1, 0) };
+        let whole = |node, at| XoMeet { node, bp: true, outer: (e, outer_w, slot), host: (e, host_w), slot_map, at };
+        let cut = match cuts.how {
+            XoCut::Real => self.split_at(e, s, prior, &mut cuts.nodes, &mut cuts.edges)?,
+            XoCut::Planned => self.cut_at(e, s, nd, at, prior, &mut cuts.next_id, &mut cuts.nodes, &mut cuts.edges)?,
+        };
+        Ok(match cut {
+            Cut::Reuse(node) => whole(node, [self.w.net.node_x[node as usize], self.w.net.node_y[node as usize]]),
+            Cut::Plan { node, host, remap, ops } => {
+                cuts.ops.extend(ops);
+                cuts.plans.push(remap);
+                cuts.hosts.insert(e, host);
+                whole(node, xy)
+            }
+            Cut::Split { node, new_edge, op } => {
+                let Op::Split { edge: low, .. } = op else { unreachable!() };
+                cuts.ops.push(op);
+                cuts.split = Some((e, s, new_edge));
+                let (outer, host) = if high { (new_edge, low) } else { (low, new_edge) };
+                XoMeet { bp: false, outer: (outer, outer_w, slot), host: (host, host_w), ..whole(node, xy) }
+            }
+        })
+    }
+
+    /// Lay single `s` between `meets`, already cut: the cuts, the links at both nodes and the single, on piece `e`.
+    pub(super) fn join_crossover(&mut self, mut cuts: XoCuts, meets: [XoMeet; 2], s: XoSingle, e: u32) -> Result<PlannedCrossover, Issue> {
+        let single = self.w.net.alloc_edge();
+        cuts.edges.push(single);
+        // Only a real split moves track ends the links read, so only then is anything sketched.
+        let inv = match cuts.split.map(|_| self.w.sketch(Op::Batch(cuts.ops.clone()), false)).transpose() {
+            Ok(inv) => inv,
+            Err(_) => {
+                self.release(&cuts.nodes, &cuts.edges);
+                return Err(Issue::SplitPoint { edge: e });
             }
         };
-        let read = {
-            let net = &self.w.net;
-            let mut need_edges = vec![];
-            for end in [&end0, &end1] {
-                if !end.bp {
-                    need_edges.extend([end.outer.0, end.host.0]);
-                }
-            }
-            need_edges.sort_unstable();
-            need_edges.dedup();
-            let mut emap = std::collections::BTreeMap::new();
-            let mut ok = true;
-            let edge_rec = |q: u32| (!has_real_split).then(|| bp_hosts.get(&q)).flatten().cloned().or_else(|| net.edge_data(q));
-            for q in need_edges {
-                match edge_rec(q) {
-                    Some(d) => {
-                        emap.insert(q, (d, false));
-                    }
-                    None => ok = false,
-                }
-            }
-            if ok {
-                let conns_a = if net.node_ok(end0.node) { net.conns_at(end0.node).to_vec() } else { vec![] };
-                let conns_b = if net.node_ok(end1.node) { net.conns_at(end1.node).to_vec() } else { vec![] };
-                Some((emap, conns_a, conns_b))
-            } else {
-                None
-            }
-        };
+        let net = &self.w.net;
+        let split = inv.is_some();
+        let pieces: Option<std::collections::BTreeMap<u32, (EdgeData, bool)>> = meets.iter().filter(|m| !m.bp).flat_map(|m| [m.outer.0, m.host.0]).map(|q| {
+            let d = cuts.hosts.get(&q).filter(|_| !split).cloned().or_else(|| net.edge_data(q))?;
+            Some((q, (d, false)))
+        }).collect();
+        let mut conns = meets.each_ref().map(|m| if net.node_ok(m.node) { net.conns_at(m.node).to_vec() } else { vec![] });
         if let Some(inv) = inv {
             self.w.unsketch(inv);
         }
-        let Some((mut emap, mut conns_a, mut conns_b)) = read else {
-            self.release(&nodes, &edges);
-            return Err(Issue::SplitPoint { edge: e_first });
+        let Some(mut pieces) = pieces else {
+            self.release(&cuts.nodes, &cuts.edges);
+            return Err(Issue::SplitPoint { edge: e });
         };
 
-        // 6. Wire both endpoint nodes (preserving existing links/conns on scissors nodes) and build the crossover single.
-        let single_id = next_id;
-        next_id += 2;
-        wire_crossover_end(&self.w.net, &bp_hosts, &mut emap, &mut conns_a, &mut next_id, end0.node, end0.bp, end0.outer.0, end0.outer.1, end0.host.0, end0.host.1, &end0.slot_map, end0.outer.2, single_id);
-        wire_crossover_end(&self.w.net, &bp_hosts, &mut emap, &mut conns_b, &mut next_id, end1.node, end1.bp, end1.outer.0, end1.outer.1, end1.host.0, end1.host.1, &end1.slot_map, end1.outer.2, single_id + 1);
-        let pis = single_verts[1..single_verts.len() - 1].to_vec();
-        let data = crossover_single_data(end0.node, end1.node, pis, single_id, off_a, off_b, req.way, built, single_kind, ramp);
-        let verts = self.crossover_s_along(&single_fit.pieces, single_fit.len, [end0.nd.level, end1.nd.level], [off_a, off_b]);
-
-        let mut ops = super::draw::order_cut_ops(&self.w.net, pre_ops, &plans);
-        for (id, (d, dirty)) in emap {
-            if dirty {
-                ops.push(Op::Edge { id, data: Some(d) });
-            }
+        let net = &self.w.net;
+        let end0 = cuts.next_id;
+        cuts.next_id += 2;
+        for ((m, conns), end) in meets.iter().zip(&mut conns).zip([end0, end0 + 1]) {
+            wire_crossover_end(net, &cuts.hosts, &mut pieces, conns, &mut cuts.next_id, m, end);
         }
+        let nodes = meets.each_ref().map(|m| m.node);
+        let data = crossover_single_data(nodes[0], nodes[1], s.pis, end0, s.offs[0], s.offs[1], s.way, s.built, s.kind, s.ramp);
+        let mut ops = super::draw::order_cut_ops(net, cuts.ops, &cuts.plans);
+        ops.extend(pieces.into_iter().filter(|(_, (_, dirty))| *dirty).map(|(id, (d, _))| Op::Edge { id, data: Some(d) }));
         ops.extend(Op::lay(single, data));
-        ops.push(Op::Conns { node: end0.node, conns: conns_a });
-        ops.push(Op::Conns { node: end1.node, conns: conns_b });
-
+        ops.extend(nodes.into_iter().zip(conns).map(|(node, conns)| Op::Conns { node, conns }));
         Ok(PlannedCrossover {
             ops,
-            verts,
-            nodes,
-            edges,
+            verts: s.verts,
+            nodes: cuts.nodes,
+            edges: cuts.edges,
             single,
-            single_end0: single_id,
-            ends: [(end0.node, [end0.nd.x, end0.nd.y]), (end1.node, [end1.nd.x, end1.nd.y])],
-            halves: vec![],
-            halves_data: vec![],
+            single_end0: end0,
+            ends: meets.map(|m| (m.node, m.at)),
         })
     }
 }

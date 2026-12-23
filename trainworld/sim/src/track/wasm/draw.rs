@@ -90,7 +90,7 @@ impl TrackApi {
     pub(super) fn cut_at(
         &mut self,
         e: u32,
-        mut s: f64,
+        s: f64,
         nd: NodeData,
         at: f64,
         prior: Option<PriorCut<'_>>,
@@ -124,11 +124,18 @@ impl TrackApi {
             let host = updated.clone();
             return Ok(Cut::Plan { node, host, remap: TrackRemap::Plan { edge: e, i }, ops });
         }
+        self.split_at(e, s, prior, nodes, edges)
+    }
+
+    /// Cut piece `e` at chainage `s` by a real split, in the half a prior split in the same edit left it.
+    pub(super) fn split_at(&mut self, e: u32, mut s: f64, prior: Option<PriorCut<'_>>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Cut, Issue> {
         let mut target = e;
         if let Some(PriorCut::Split { edge: oe, s: os, new_edge }) = prior {
             if oe == e {
-                // The first split keeps `e` for 0..os; anything beyond is in its new half.
-                let (_, _, _, os) = net.split_plan_at(e, os)?;
+                // The first split keeps `e` for 0..os; anything beyond is in its new half, which starts at the node as
+                // laid, up to 0.71 mm from the cut.
+                let (nd, _, _) = self.w.net.split_plan(e, os)?;
+                let os = self.w.net.project(e, nd.x, nd.y).0;
                 if s > os {
                     target = new_edge;
                     s -= os;
