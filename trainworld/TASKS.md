@@ -666,7 +666,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7547 [P2] {L:track-rework} One odd join on the Asia save
   - Context: On asianita day 633 (saved 12-17, 0.5.0.3) two tracks are joined where the rules say they shouldn't be, and loading keeps it. Nobody has looked at the spot.
   - Goal: Known whether a train uses the join and what a player sees there; fixed if it's wrong
-- T-7549 [P2] {L:track-rework} {goal:S1} Every line runs in a new real network game
+- T-7549 [P2] {L:track-rework} {goal:S1} Every line runs in a new real network game (taking, 2026-12-23, agent t7549)
   - Context: On 12-23, 30 of the 1,838 lines on the 41 real networks stop when a new game opens: Berlin 6, New York 6, Osaka 4, Moscow, Fukuoka, Hong Kong 3 each, Madrid, Toronto 2 each, Saint Petersburg 1. All but two have no way back. All ran on 12-14. Nice for 0.5.1, does not hold it up (her 12-23).
   - Goal: All 1,838 lines on the 41 real networks run when a new game opens
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log
@@ -687,7 +687,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line that passes a single track twice, far apart, holds it for the two passes only
   - Other: notes/T-7493.md, notes/T-7517.md. C15 L122 and L124 also take a detour (T-7526)
 - T-7558 [P3] {L:track-rework} {goal:S1} Nine old lines still take a long detour one way
-  - Context: After T-7526, C19 L19 L42, S29 L29, S35 L62, S13 L2, S18 L3, C22 L55, azqns4mi L15 and 7f9muenw L20 run much longer one way than the other or than in 0.4. The stops on S35 that could be read are on track that runs both ways, so T-7526's rule doesn't fit. S35 L59 to L64 and C22 L108 L111 L112 need the same look.
+  - Context: After T-7526, C19 L19 L42, S29 L29, S35 L62, S13 L2, S18 L3, C22 L55, azqns4mi L15 and 7f9muenw L20 run much longer one way than the other or than in 0.4. S35's readable stops are on two-way track, so T-7526's rule doesn't fit. S35 L59 to L64 and C22 L108 L111 L112 need the same look.
   - Goal: They run within 5% of their 0.4 distance, or the cause is written down
   - Other: After T-7526. notes/T-7526.md, notes/T-7493.md, notes/old-saves-0.5.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
