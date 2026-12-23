@@ -1351,14 +1351,16 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
 
 - track section (a run with the same set of lines, on through a junction where the same trains come in
   and go on, as where double track parts into a track each way and meets again: no queue starts
-  there), per direction: `s = 70 s + v / 0.6 m/s²`
+  there), per direction and per pass (a line that comes over the same track again the same way loads it
+  each time, T-7557, and a section ends where the number of passes changes; one that carries on past a
+  passing station is one pass): `s = 70 s + v / 0.6 m/s²`
   (v the top speed reached on it), so at most 41 trains/h at 40 km/h, 34 at 80, 29 at 120, 25 at
   160, 16 at 320 (T-517). Tram track (both kinds) holds 60 s + v / 0.6 (41 an hour at the street
   tram's 60 km/h), its platform dwell + 60 s (40 an hour at the 30 s dwell), its own crossings
   and junction moves 45 s (T-3125, Anita 2026-11-10)
 - single-track section between passing points (every station but a one-track one, T-3332; T-3971: held from the stop of
   the loop station at each end, as while loops were only drawn, `loop_reach`: where the run's entry next to the section is
-  directed track from a station within its platform's reach, `loop_run_out` and `CUT_ROOM_M` of the joint): run time + 120 s (`SINGLE_TRACK_MARGIN_S`, T-3112, halved by T-4662), counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone; T-3201): a headway each way of
+  directed track from a station within its platform's reach, `loop_run_out` and `CUT_ROOM_M` of the joint): run time + 120 s (`SINGLE_TRACK_MARGIN_S`, T-3112, halved by T-4662), each pass on its own unless the train is off the section no longer than that margin (T-7557), counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone; T-3201): a headway each way of
   about 6 minutes over 1 km, 8 over 2 km, 10 over 5 km, 16 over 10 km; single track that every
   running train uses one way (whatever its set way: her 12-10), or set one way, or one way by its
   run's joins (6.1) takes the track-section rule above, per direction (T-3094, T-3137)
