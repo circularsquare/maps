@@ -93,22 +93,12 @@ three touch `vite.config.ts`.
 
 ## Production files
 
-For the first landing, A1.
+For the second landing, A2 (A1's landed in 741d78242).
 
-- `trainworld/sim/src/demand/intercity/drives.rs`
-- `trainworld/sim/src/demand/intercity/build.rs#MarketPacks`
-- `trainworld/app/src/workers/demandClientPacks.ts#fetchMarket`
-- `trainworld/app/src/workers/demandClientMemory.ts`
-- `trainworld/app/src/workers/demandWorkerPacks.ts`
-- `trainworld/app/src/workers/demandProtocol.ts`
-- `trainworld/app/src/workers/rangeFetch.ts`
-- `trainworld/app/vite.config.ts`
-- `trainworld/tools/packzip.py`
-- `trainworld/tools/deploy.py`
-- `trainworld/checks/lib.mjs`
-- `trainworld/checks/t1148-market-rule.mjs`
-- `trainworld/docs/regional.md`
-- `trainworld/docs/code-map.md`
+- `trainworld/pipeline/market_drives.py`
+- `trainworld/pipeline/freeze.py`
+- `trainworld/tools/ops/pack_integrity.py`
+- `trainworld/checks/build_inputs.py`
 
 ## Readers of the drives file (A)
 
