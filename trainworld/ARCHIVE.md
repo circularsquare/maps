@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7547 [P2] {L:track-rework} One odd join on the Asia save (2026-12-23): Harmless: no train uses the join and nothing wrong shows. It most likely came from converting the 0.4 save on a build before 12-21; builds since don't make it. Only Add a track beside it sets off the self-check.
 - T-7508 [P2] {L:track-rework} {goal:S1} More stopped 0.4 lines run after converting (2026-12-23): Loading builds the track a built line's way back lacks, for free, and 4eg8fxpm L3 and L17 and iz9i9rnp L51 run. Rule row E37. Close check (Neon): done. goal S1 still untrue: C06 L415, j8nvmwsa L7 and dz7ycnuc L52 still stop, qmdm82q3 L4 is not named on the card, and the full 157-save re-survey is not yet closed; held by T-7554, T-7506.
 - T-7580 [P1] {L:releases} One map of everywhere v0.5 added (2026-12-23): One world map of all the ground 0.5.1 adds over the zones the live page serves, without labels, new islands ringed; land only redrawn stays blue. In an agent's run it saves to the scratch folder. Close check (Neon): done.
 - T-7588 [P1] {L:small-fixes} The Trip panel waits for calculations before giving up (2026-12-23): The Trip panel counts an empty answer only when no trips are calculating anywhere; until then it waits and asks again once they are done. A city whose data would not open twice no longer keeps it waiting for good. Close check (Neon): done.

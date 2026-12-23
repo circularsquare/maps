@@ -112,7 +112,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: the old drawing's 44 bytes per segment go with T-7302 (about 14 MB). First read 0.4.7.4 again with its map drawn (T-7306).
   - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
   - Other: notes/speed-0.4.7.4-vs-0.5.0.6.md, notes/T-6192.md
-- T-7561 [P2] {L:loading} {goal:P2} Two workers share an edit's trips evenly (taking, 2026-12-23, agent t7561)
+- T-7561 [P2] {L:loading} {goal:P2} Two workers share an edit's trips evenly
   - Context: With 2 workers, a city edit on New York gives one worker 57 s and the other 27. The split is balanced for a whole calculation, and an edit skips the part that evened it out. By reading, still so on master. An even split saves about a fifth of that wait.
   - Goal: Trips after a city edit with 2 workers are split within 10% of each other
   - Other: notes/T-7561-plan.md (checked; about 80 lines). Build it only if tonight's comparison still shows the gap: `cpu.editThreads` in its JSON; if even, close
@@ -663,9 +663,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7546 [P2] {L:track-rework} Track can join track that is planned to move
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
   - Goal: Drawing onto track with a planned move works, and joins it where it will be
-- T-7547 [P2] {L:track-rework} One odd join on the Asia save (taking, 2026-12-23, agent t7547)
-  - Context: On asianita day 633 (saved 12-17, 0.5.0.3) two tracks are joined where the rules say they shouldn't be, and loading keeps it. Nobody has looked at the spot.
-  - Goal: Known whether a train uses the join and what a player sees there; fixed if it's wrong
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs in a new real network game
   - Context: On 12-23, 30 of the 1,838 lines on the 41 real networks stop when a new game opens: Berlin 6, New York 6, Osaka 4, Moscow, Fukuoka, Hong Kong 3 each, Madrid, Toronto 2 each, Saint Petersburg 1. All ran on 12-14. T-7526 mends none, and the files' missing save level isn't the cause. After 0.5.1.
   - Goal: All 1,838 lines on the 41 real networks run when a new game opens
