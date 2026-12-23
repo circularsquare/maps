@@ -41,6 +41,10 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
   the high-speed train on train track (160 today) then is the intercity train with no new mode. Asked: train at 140,
   and intercity as the high-speed train.
 
+- Sixth round, 12-23: intercity is an explicit mode (hers); train at 140 km/h (hers). She asked whether everything is
+  being nerfed. Answered with the table "the change against today's train": close stops faster, the rest 2 to 6%
+  slower and 6 to 12% less room. Asked: is that acceptable, or pay long lines back in running cost.
+
 ## Next
 1. Her answers, then a second table with the three new rows firmed up and sourced (car prices, running and upkeep costs
    not looked up yet).
