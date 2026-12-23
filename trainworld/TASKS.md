@@ -160,7 +160,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: No frame over 50 ms while panning her Asia save, apart from sound starting once
   - Other: Plan: notes/T-6946-plan2.md (its L1); notes/pan-lag-world-size-2026-12-17.md; folded in: notes/T-6891-plan.md, notes/T-6963-plan2.md, notes/pan-timings-2026-12-18.md, notes/T-7009-bench.md
 - T-6948 [P2] {L:edit-speed} {goal:P1} No anchor move while panning over empty ground
-  - Context: Asia z10 pan timed 12-18 (notes/pan-timings-2026-12-18.md): 4 re-anchors to 0, worst frame 618 to 52 ms. Left: t2261 and the NYC part of t4170, owed until US packs return.
+  - Context: Asia z10 pan timed 12-18 (notes/pan-timings-2026-12-18.md): 4 re-anchors to 0, worst frame 618 to 52 ms. The code is on master and t4170 passed on New York 12-23. Left: one look that undo on the Asia save still draws right after a pan.
   - Goal: Panning across empty ground at city zoom no longer freezes for half a second.
   - Other: notes/T-6946.md
 - T-7103 [P3] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search
