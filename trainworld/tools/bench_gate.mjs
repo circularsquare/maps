@@ -61,7 +61,8 @@ export function claim(want, name, what, min = want) {
   return r.status === 0 && n >= 1 ? n : null;
 }
 
-export const release = (name) => CORE_LEDGER && spawnSync('python', [join(MAPS, 'cores.py'), 'release', name], { stdio: 'ignore', windowsHide: true, cwd: MAPS });
+/** gives back what `claim` took: under a hold it took nothing, and the name may be another run's */
+export const release = (name) => CORE_LEDGER && !process.env.TW_CORE_HOLD && spawnSync('python', [join(MAPS, 'cores.py'), 'release', name], { stdio: 'ignore', windowsHide: true, cwd: MAPS });
 
 // ---------------------------------------------------------------------------------------------- dist identity & verification
 
@@ -73,7 +74,7 @@ function readOptionalJson(path) {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
 }
 
-/** Single reader of a built dist's identity: entry bundle from `index.html` (required) and optional `build.json` / `perf-build.json`. */
+/** Single reader of a built dist's identity: entry bundle from `index.html` (required) and optional `build.json` / `perf-build.json` / `frozen.json` (pipeline/freeze.py build). */
 export function readDistIdentity(dist) {
   const absDist = resolve(dist);
   const indexPath = join(absDist, 'index.html');
@@ -83,14 +84,16 @@ export function readDistIdentity(dist) {
   if (!m) throw new Error(`dist index.html has no built entry bundle (assets/index-*.js): ${absDist}`);
   const b = readOptionalJson(join(absDist, 'build.json'));
   const p = readOptionalJson(join(absDist, 'perf-build.json'));
+  const f = readOptionalJson(join(absDist, 'frozen.json'));
   return {
     dist: absDist,
     bundle: m[1],
     build: b.build ?? null,
     version: b.version ?? null,
     label: p.label ?? null,
-    commit: p.commit ?? null,
+    commit: p.commit ?? f.commit ?? null,
     wasm: p.wasm ?? null,
+    freeze: f.stamp ?? null,
   };
 }
 

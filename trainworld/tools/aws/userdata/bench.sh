@@ -78,7 +78,7 @@ main() {
     case $j in
       perf:*)
         step "perf $s"
-        if [ -d /w/base ]; then PERF_REQLOG=$OUT/req-perf-$s.txt node trainworld/tools/perf_bench.mjs compare $BD $HD --saves $s --runs $RUNS --min-cores $MIN 2>&1 | tee $OUT/perf-$s.txt || echo "!! perf $s failed"
+        if [ -d /w/base ]; then PERF_REQLOG=$OUT/req-perf-$s.txt node trainworld/tools/perf_bench.mjs compare $BD $HD --saves $s --pairs $RUNS --min-cores $MIN 2>&1 | tee $OUT/perf-$s.txt || echo "!! perf $s failed"
         else PERF_REQLOG=$OUT/req-perf-$s.txt node trainworld/tools/perf_bench.mjs run $HD --label head --saves $s --runs $RUNS --no-ledger --min-cores $MIN 2>&1 | tee $OUT/perf-$s.txt || echo "!! perf $s failed"; fi ;;
       edit:*)
         step "edit $s"

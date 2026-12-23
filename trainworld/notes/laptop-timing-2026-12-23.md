@@ -3,6 +3,7 @@
 Anita's laptop (i7-13620H, Intel UHD graphics, on mains, locked, none of her programs open), 07:53 to 09:14. Save T-007-real-nyc (a converted 0.4 save).
 Master is the dist 8800 served from 06:55 (build my02qhfn), opened with `?published=1` (old line drawing). v0474 ignores that flag.
 Five pairs, the starting build alternating, Chrome on 4 fast processors (0x154). Auto started 2 solving workers in both builds.
+(How to run one now: docs/orchestrator/publish.md "The full speed test". What follows is how this one was run.)
 Command there: `perf_bench.mjs compare <a> <b> --saves nyc --runs 1 --edit-trips --no-core-ledger --workers auto --query published=1`, one connection a pair.
 Record: `artifacts/trainworld/perfbench/laptop/2026-12-231414-fast-auto/compare.json` (base = v0474, head = master, whichever ran first).
 

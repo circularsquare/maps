@@ -570,7 +570,8 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 ### ops/, aws/ and country/
 
 - `ops/bench_hold.ps1`: physical-core hold for timing runs
-- `ops/laptop_bench.mjs`: `perf_bench.mjs compare` on Anita's laptop over ssh (fit check, files, run, result, clean-up); `ops/own_job.mjs`: a process and all it starts end together, also when its ssh connection drops
+- `perf_compare.mjs`: what `perf_bench.mjs compare` must find alike in two builds, the normal ranges and the verdict
+- `ops/laptop_bench.mjs`: the openings of `perf_bench.mjs compare --on laptop` on Anita's laptop over ssh (fit check, files, result, clean-up); `ops/own_job.mjs`: a process and all it starts end together, also when its ssh connection drops
 - `ops/snap8800.py`, `ops/snaptrack.py`, `ops/restart_serve.py`, `ops/serve-8800.cmd`: 8800 main/track rebuilds and WMI server restart
 - `ops/next_orchestrator.py`, `ops/next_gemini_orch.py`, `ops/orch_watchdog.py`: orchestrator rollover and watchdog
 - `ops/check_resources.py`, `ops/disk.py`, `ops/worktrees.py`, `ops/first_load_requests.mjs`: resource, disk, stale-worktree, first-load checks

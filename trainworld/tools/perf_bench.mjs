@@ -7,7 +7,8 @@
 //   node trainworld/tools/perf_bench.mjs run <dist> --label L [--saves nyc,tokyo,belgrade] [--runs 1]
 //        [--published vX.Y.Z] [--no-ledger] [--edit-trips] [--min-cores 3]       measure, append to the ledger
 //        [--baseline] [--cores 4] [--workers 3|auto] [--query split=0]
-//   For run or compare, --workers auto, --query and --no-core-ledger imply --no-ledger and rule out --baseline and --published.
+//   --workers auto, --query and --no-core-ledger imply --no-ledger and rule out --baseline and --published.
+//   --no-core-ledger: a computer without cores.py (ops/laptop_bench.mjs)
 //        [--focus nyc|tyo|sel|<lng,lat,zoom>] [--pan na|asia|<lng,lat,zoom;...>]   T-5452: --pan adds the memory after a flight
 //   node trainworld/tools/perf_bench.mjs run <dist> --leaks                         before a publish, about 65 s: exits 1 if edits leave old networks or edge maps behind (`leakRounds` says what it can't see)
 //
@@ -15,12 +16,14 @@
 // (perfbench/baseline.json) by itself; only the main tree writes the baseline, with `run <dist> --label L --baseline`
 // (all three saves, replaces those saves' lines). A run with more than 4 other cores claimed at its start or end is
 // stamped NOISY (n) in the output and its ledger line: report its numbers as noisy and stop.
-//   node trainworld/tools/perf_bench.mjs compare <base dist> <head dist> [--saves ...] [--runs 2]
-//                                                     base and head interleaved on the same cores: the only fair wall-clock
-//        [--edit-trips] [--no-core-ledger]           --no-core-ledger, also for run: a computer without cores.py (ops/laptop_bench.mjs)
-//   node trainworld/tools/perf_bench.mjs spread <compare json> [--beside <compare json>]
-//                                                     how far each figure moved between a compare's pairs, and the smallest difference
-//                                                     that many pairs can show; --beside: the same of another compare
+//   node trainworld/tools/perf_bench.mjs compare <old> <new> [--saves nyc] [--pairs 3] [--on laptop] [--first-open] [--setup]
+//                                                     two builds in turns: the only fair wall-clock. Each side a release (v0.5.0.6) or a
+//                                                     build's folder. It makes the saves, checks that both sides are alike, times them
+//                                                     and prints the verdict (perf_compare.mjs; docs/orchestrator/publish.md "The full speed test")
+//        It takes 2 cores to see what loads and holds 4 (ops/bench_hold.ps1) only during each timed opening: start it without a hold
+//        --workers n: Cores set to n in both builds, when Auto gives them different numbers
+//        --first-open: opening the save as it is for the first time, converting included. --setup: makes the saves, compares
+//        what each build loaded and stops. --on laptop: the timing runs on Anita's laptop (ops/laptop_bench.mjs; --anyway: when it isn't fit)
 //   For run and compare, --saves also takes names in perfbench/saves/<name>.save or key=path items
 //   (unique keys of lowercase letters, digits and hyphens, excluding bench names). Full run records include riders
 //   by line id before the fixed edit. The ledger keeps only the summary.
@@ -35,18 +38,20 @@
 //
 // From the maps root or a tree; the ledger is always the main tree's. Builds go through checks/agent-tree.mjs; dists,
 // Cargo target dirs, saves and each run's full record live in the main tree's artifacts/trainworld/perfbench/. Each run
-// is a fresh headless Chrome with its own profile and by default 3 demand workers whatever the cores, so the work counts compare
+// is a fresh headless Chrome with its own profile and by default 3 demand workers whatever the cores (compare: Auto, as Anita plays), so the work counts compare
 // however busy the machine is; the cores claimed in cores.py only decide how fast it goes.
 import { spawn, spawnSync } from 'node:child_process';
 import { ownerAlive } from '../checks/cores.mjs';
 import { progress } from '../checks/lib/progress.mjs';
-import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync, rmSync, cpSync, utimesSync, linkSync, copyFileSync, mkdirSync as mkdirLock, rmdirSync, readdirSync as ls } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync, rmSync, cpSync, utimesSync, linkSync, copyFileSync, renameSync, mkdirSync as mkdirLock, rmdirSync, readdirSync as ls } from 'node:fs';
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve, basename, delimiter } from 'node:path';
 import { HERE, TREE, MAPS, TREE_NAME, refuseReferenceInTree, noiseWatch, CORE_LEDGER, withinCap, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
 import { PANS, PLACES, matchDemand, points } from '../checks/lib/memory.mjs';
 import { STATE } from '../checks/lib/reads.mjs';
+import { badOptions, dataOf, drift, faults, findBuild, refusal, report, unlike, workDone } from './perf_compare.mjs';
 
 const HOME = join(MAPS, 'artifacts', 'trainworld', 'perfbench');
 const LEDGER = join(MAPS, 'trainworld', 'notes', 'perf-ledger.jsonl');
@@ -54,8 +59,6 @@ const BASELINE = join(HOME, 'baseline.json');                            // mast
 const readBaseline = () => { try { return JSON.parse(readFileSync(BASELINE, 'utf8')); } catch { return {}; } };   // the main tree's, from any tree
 const MB = 1048576;
 const WORSE = 0.10;
-/** --edit-trips: also wait for the trips after the edit (about the load's whole solve again on NYC); off by default */
-let EDIT_TRIPS = false;                                                  // the page, the clock worker and 3 demand workers
 
 const args = process.argv.slice(2);
 const cmd = args[0];
@@ -72,6 +75,10 @@ const LEAKS = !!opt('leaks', false);
 const ONE_OFF = !!QUERY || WORKERS === 'auto' || LEAKS || !CORE_LEDGER;
 if (ONE_OFF && (opt('baseline', false) || opt('published', false))) throw new Error('--query, --workers auto, --leaks and --no-core-ledger runs cannot set reference numbers');
 const NO_LEDGER = ONE_OFF || opt('no-ledger', false);
+/** how a run's page is opened; `editTrips`: also wait for the trips after the edit (about the load's whole solve again on NYC) */
+const PAGE = { workers: WORKERS, query: QUERY, editTrips: !!opt('edit-trips', false) };
+/** compare's, for both sides: Cores on Auto as Anita plays (or --workers n for both), and the drawing players get */
+const AS_PLAYERS = { workers: String(opt('workers', 'auto')), query: 'published=1', editTrips: true };
 /** --pan na|asia|"lng,lat,zoom;...": after the edit, fly across those places and back, then read memory again (T-5452) */
 const PAN = typeof opt('pan', null) === 'string' ? (PANS[opt('pan')] ?? points(opt('pan'))) : null;
 /** --focus nyc|tyo|sel|"lng,lat,zoom": jump the map there once the lines are drawn, so a big save is read at one city */
@@ -244,8 +251,10 @@ function build(src, label) {
 /** checks/static-serve.mjs with the bytes it sent counted, packs apart.
  * PERF_REQLOG=<file>: each request's status and path appended to it (tools/aws/bench.py lists the missing packs of a machine's partial data). */
 async function serve(dist) {
-  const st = { bytes: 0, packs: 0, requests: 0 };
+  const st = { bytes: 0, packs: 0, requests: 0, asked: new Set(), missing: new Set() };
   const onRequest = ({ path, status, bytes }, res) => {
+    // (404s elsewhere are files of other maps, which no build holds)
+    if (/^\/(packs|assets)\//.test(path)) (status === 404 ? st.missing : st.asked).add(path.slice(1));
     if (status === 404) return;
     st.requests++;
     res.on('finish', () => { st.bytes += bytes; if (path.startsWith('/packs/')) st.packs += bytes; });
@@ -486,6 +495,20 @@ const COUNTS = (t0) => {
   };
 };
 
+/** What the page really loaded and how it runs it, for a compare's checks. `shared`: the most workers that calculate one city
+ * together; `trains`: at each line's busiest level. */
+const FACTS = (t0) => {
+  const d = window.twDemand, w = window.tw.world.value, s = d.log.findLast((x) => x.arrivedAt >= t0 && !d.client.fversions?.has(x.version));
+  const solvers = Object.fromEntries((s?.plan?.cities ?? []).map((c) => [c.id, [...new Set(c.solver?.length ? c.solver : [c.by])]]));
+  const fleets = w.save.lines.map((l) => Math.max(0, ...(w.lineStats[l.id]?.trainsNeeded ?? [])));
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const graphics = gl ? String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)) : 'none';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return { converted: !!window.tw.client.lastLoad?.converted, lines: w.save.lines.length, running: fleets.filter((n) => n > 0).length, trains: fleets.reduce((a, n) => a + n, 0),
+    zones: s ? [...(s.sent?.cities ?? s.cities)].sort() : null, markets: s ? [...(s.sent?.markets ?? s.markets)].sort() : null,
+    workers: d.client.memory().filter((m) => !m.aux).length, solvers, shared: Math.max(0, ...Object.values(solvers).map((x) => x.length)) || null, measured: !!s?.plan?.cities.some((c) => c.solver), graphics };
+};
+
 /** the station removed by the fixed edit: the middle stop of the line with the most stops (ties: the lowest id) */
 const PICK = () => {
   const w = window.tw.world.value.save;
@@ -549,12 +572,13 @@ async function leakRounds(page, raw, probe) {
   if (faults.length) throw new Error('LEAK: ' + faults.join('; '));
 }
 
-async function runOnce(save, base, srv, label) {
+/** `saveTo`: also writes the game to that file once its trips are calculated, as this build saves it */
+async function runOnce(save, base, srv, label, { workers, query, editTrips } = PAGE, saveTo = null) {
   const { GAME_NAVIGATION, launchChrome, collectErrors, GL } = await import('../checks/lib.mjs');
   const port = 9300 + Math.floor(Math.random() * 600);
-  const chrome = await launchChrome({ prefix: 'tw-perf-', size: [1400, 900], args: [...GL, '--remote-debugging-port=' + port, '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
+  const chrome = await launchChrome({ prefix: 'tw-perf-', size: [1400, 900], args: [...GL, '--remote-debugging-port=' + port, '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'], acceptDownloads: true });
   const procs = procWatch(chrome.profile);
-  const errors = [];
+  const errors = [], unopened = new Set();
   const raw = await rawCdp(port);
   const probe = contexts(raw, base);
   const ctxPeak = {};
@@ -567,9 +591,13 @@ async function runOnce(save, base, srv, label) {
   } });
   try {
     const page = await chrome.ctx.newPage();
+    // a build that can't read a data file carries on without it and only warns
+    page.on('console', (m) => { if (/would not open|market drives:/.test(m.text())) unopened.add(m.text().slice(0, 300)); });
     collectErrors(page, errors, /favicon|openfreemap|AJAXError|ERR_NAME_NOT_RESOLVED|Failed to load resource/);
     srv.st.bytes = 0; srv.st.packs = 0; srv.st.requests = 0;
-    await page.goto(base + '?debug=1&new=1&demandWorkers=' + WORKERS + (QUERY ? '&' + new URLSearchParams(QUERY) : '') + '&v=' + Date.now(), GAME_NAVIGATION);
+    srv.st.asked.clear(); srv.st.missing.clear();
+    const flags = '?debug=1&new=1&demandWorkers=' + workers + (query ? '&' + new URLSearchParams(query) : '');
+    await page.goto(base + flags + '&v=' + Date.now(), GAME_NAVIGATION);
     await page.waitForFunction(() => { const d = window.twDemand, v = d?.view?.(); return window.tw?.world?.value && v?.final && !d.client.waiting && window.tw.clock?.held?.peek() === false; }, undefined, { timeout: 240000, polling: 100 });
     rec.boot = await page.evaluate(() => Math.round(performance.now()));
     rec.verifiedBuild = await srv.verifyPage(page);
@@ -614,6 +642,7 @@ async function runOnce(save, base, srv, label) {
     const { tripsPerDay, railTripsPerDay, byId } = await page.evaluate(STATE.trips, { byId: true });
     rec.counts.railTripsPerDay = railTripsPerDay ?? 0;
     rec.riders = { tripsPerDay, railTripsPerDay, byId };
+    rec.facts = { flags, ...await page.evaluate(FACTS, t0) };
     // T-4182: where the load went, ms from the import: each pack's request, download and open, and each solve's sending
     rec.timeline = await page.evaluate((t0) => { const d = window.twDemand, r = (x) => (x == null ? null : Math.round(x - t0));
       return { loads: (d.start?.loads ?? []).map((l) => ({ item: l.item, bare: !!l.bare, asked: r(l.requestedAt), got: r(l.downloadedAt), open: r(l.openedAt) })),
@@ -626,15 +655,20 @@ async function runOnce(save, base, srv, label) {
     rec.cpuLoad = { renderer: (cpu1.renderer ?? 0) - (cpu0.renderer ?? 0), gpu: (cpu1['gpu-process'] ?? 0) - (cpu0['gpu-process'] ?? 0),
       byContext: Object.fromEntries(Object.entries(ctx1).map(([k, v]) => [k, v.cpu !== null && ctx0[k]?.cpu != null ? v.cpu - ctx0[k].cpu : v.cpu])) };
     rec.ctxEnd = ctx1;
+    if (saveTo) {
+      const download = page.waitForEvent('download', { timeout: 60000 });
+      await page.evaluate(() => window.tw.client.post({ kind: 'export' }));
+      await (await download).saveAs(saveTo);
+    }
     // the fixed edit
     const pick = await page.evaluate(PICK);
     rec.edit = pick;
     if (pick) {
       const e0 = await procs.cpu(), te0 = threadCpu(tabPid);
       await page.evaluate(({ PROBE, node }) => { const t = performance.now(); (0, eval)('(' + PROBE + ')')({ t0: t, edit: node }); window.__e0 = t; window.tw.client.edit({ op: 'removeStation', node }); }, { PROBE: PROBE.toString(), node: pick.node });
-      if (EDIT_TRIPS) await page.waitForFunction(() => window.__b?.marks?.final !== undefined, undefined, { timeout: 600000, polling: 250 }).catch(() => {});
+      if (editTrips) await page.waitForFunction(() => window.__b?.marks?.final !== undefined, undefined, { timeout: 600000, polling: 250 }).catch(() => {});
       else await page.waitForFunction(() => window.__b?.marks?.shown !== undefined, undefined, { timeout: 120000, polling: 50 }).catch(() => {});
-      await page.waitForTimeout(EDIT_TRIPS ? 1000 : 3000);
+      await page.waitForTimeout(editTrips ? 1000 : 3000);
       const e1 = await procs.cpu(), te1 = threadCpu(tabPid);
       rec.threadsEdit = threadDelta(te0, te1);
       rec.editMarks = await page.evaluate(() => window.__b.marks);
@@ -658,6 +692,7 @@ async function runOnce(save, base, srv, label) {
   } catch (e) {
     rec.failed = String(e.message ?? e).slice(0, 300) + (rec.last ? ' | last ' + JSON.stringify(rec.last) : '');
   } finally {
+    if (rec.facts) Object.assign(rec.facts, { missing: [...srv.st.missing].sort(), errors: [...errors], unopened: [...unopened].sort() });
     status.done();
     sampling = false; await sampler; procs.stop(); raw.close(); await chrome.close().catch(() => {});
   }
@@ -738,50 +773,6 @@ function line(r) {
     'tab ' + m.tabPeak + 'MB', 'page ' + m.pageHeap, 'clock ' + m.clockWasm, 'demand ' + m.demandWasmSum, r.bytes.allMB + 'MB down',
     ...(m.settled ? ['settled ' + m.settled.total + 'MB (gpu ' + m.settled.gpu + ', native ' + m.settled.native + ')'] : []), ...(m.panGrowthMB != null ? ['pan +' + m.panGrowthMB + 'MB'] : []),
     k.zones + ' zones', (k.markets ?? '?') + ' markets', 'solver ' + r1((k.periodMs ?? 0) / 1000) + 's', k.solves + ' solves', k.railTripsPerDay + ' rail/day'].join('  ');
-}
-
-// ---------------------------------------------------------------------------------------------- spread
-
-/** what `spread` reads: name, place in a summary, unit, the step `summarise` rounds to */
-const FIGURES = [['track shown', 'wall.trackShown', 's', 0.1], ['first map', 'wall.firstMap', 's', 0.1], ['trips calculated', 'wall.trips', 's', 0.1],
-  ['edit shows', 'wall.editShows', 's', 0.1], ['trips after edit', 'wall.editTrips', 's', 0.1], ['CPU', 'cpu.load', 's', 0.1], ['tab peak', 'mem.tabPeak', 'MB', 1], ['settled memory', 'mem.settled.total', 'MB', 1]];
-/** Student's t, 95% two-sided, by pairs - 1 */
-const T95 = [NaN, 12.71, 4.3, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23];
-
-/** One figure over a compare's pairs, all but `mid` in %: `range` every reading's highest minus lowest over their median; `gap` the
- * largest difference inside one pair, so what one pair alone can't tell from noise; `mean` head against base; `least` the smallest
- * mean difference this many pairs can tell from 0 (95%), never under the rounding step. Null without two pairs that have it. */
-function figureSpread(base, head, path, step) {
-  const both = base.map((b, i) => [get(b, path), get(head[i], path)]).filter((p) => p.every((x) => typeof x === 'number' && x > 0));
-  const n = both.length;
-  if (n < 2) return null;
-  const all = both.flat(), mid = median(all), diffs = both.map(([b, h]) => 100 * (h / b - 1));
-  const mean = diffs.reduce((a, x) => a + x, 0) / n, sd = Math.sqrt(diffs.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1));
-  return { mid, range: 100 * (Math.max(...all) - Math.min(...all)) / mid, gap: Math.max(...diffs.map(Math.abs)), mean, least: Math.max((T95[n - 1] ?? 2.23) * sd / Math.sqrt(n), 100 * step / mid) };
-}
-
-function spread(file, besideFile) {
-  const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
-  const c = read(file), other = besideFile ? read(besideFile) : null;
-  const pct = (x) => (x == null ? '-' : r1(x) + '%');
-  console.log('base ' + c.base + '\nhead ' + c.head + (other ? '\nbeside ' + besideFile : ''));
-  if (other && [...new Set([other.base, other.head].map((d) => basename(d)))].join() !== [...new Set([c.base, c.head].map((d) => basename(d)))].join()) console.log('NOTE: the compare beside it ran other builds: ' + other.base + ', ' + other.head);
-  for (const save of Object.keys(c.res.base)) {
-    const [base, head] = [c.res.base[save], c.res.head[save]], runs = [...base, ...head];
-    const beside = other?.res.base[save] ? [other.res.base[save], other.res.head[save]] : null;
-    console.log('\n### ' + save + ', ' + base.length + ' pairs' + (beside ? '; beside: ' + beside[0].length + ' pairs' : '') + '\n');
-    console.log(table(['figure', 'middle', 'highest - lowest', 'largest gap in one pair', 'head against base', 'smallest difference it can show', ...(beside ? ['beside: highest - lowest', 'beside: largest gap', 'beside: smallest'] : [])],
-      FIGURES.map(([name, path, unit, step]) => {
-        const s = figureSpread(base, head, path, step), o = beside && figureSpread(...beside, path, step);
-        return [name, s ? r1(s.mid) + ' ' + unit : '-', pct(s?.range), pct(s?.gap), pct(s?.mean), pct(s?.least), ...(beside ? [pct(o?.range), pct(o?.gap), pct(o?.least)] : [])];
-      })));
-    const failed = runs.filter((r) => r.failed), ok = runs.filter((r) => !r.failed);
-    console.log('\nsolves a run: ' + ok.map((r) => r.work.solves).join(' ') + ' (a run with more solves is slower: same build, more work)');
-    console.log('whole computer busy during the load: ' + ok.map((r) => r.busy + '%').join(' '));
-    const errors = ok.reduce((n, r) => n + r.errors, 0);
-    if (errors) console.log('page errors: ' + errors);
-    if (failed.length) console.log('FAILED runs, left out: ' + failed.length + ' (' + failed[0].failed + ')');
-  }
 }
 
 // ---------------------------------------------------------------------------------------------- trend
@@ -868,22 +859,188 @@ async function measure(dist, names, runs, name) {
   return { cores, out, noisy: noise.stamp() };
 }
 
+// ---------------------------------------------------------------------------------------------- compare
+
+/** One opening of a build with a save, on its own server: all a compare or the laptop runs. Everything it depends on is in `spec`. */
+async function opening({ dist, save, label, workers, saveTo = null }) {
+  const srv = await serve(dist);
+  try {
+    const rec = await runOnce(save, srv.url, srv, label, { ...AS_PLAYERS, workers }, saveTo);
+    return { at: new Date().toISOString(), ...summarise(rec), facts: rec.facts ?? null, asked: [...srv.st.asked].filter((f) => f.startsWith('packs/')), riders: rec.riders };
+  } finally { srv.close(); }
+}
+/** `opening` on cores claimed for just as long: 2 are enough to see what loads, and only a timed one takes a bench's share */
+async function claimedOpening(spec, want = 2) {
+  const name = 'perfbench-compare-' + process.pid, cores = claim(want, name, spec.label, Math.min(want, Number(opt('min-cores', 3))));
+  if (!cores) throw new Error('no free cores within 30 minutes: not compared');
+  process.env.TW_CORES = String(cores);
+  try { return await opening(spec); } finally { release(name); }
+}
+/** the laptop's end of `opening`: the spec in base64, so no shell on the way has anything to quote */
+async function openFor(spec, out) {
+  writeFileSync(out, JSON.stringify(await claimedOpening(JSON.parse(Buffer.from(spec, 'base64url')), WANT_CORES)));
+}
+
+/** a save's header (level, the calculation times a build keeps in it) */
+function saveHeader(file) {
+  const raw = gunzipSync(readFileSync(file));
+  return JSON.parse(raw.subarray(8, 8 + raw.readUInt32LE(4)).toString('utf8'));
+}
+
+/** `side`'s own save of a network, made once and kept: opened in that build, trips calculated, saved by it. So no timed opening
+ * converts, and Auto deals the cities by times the build itself measured, as in a game somebody plays. */
+async function ownSave(side, name) {
+  const from = SAVES[name], dir = join(HOME, 'saves', 'resaved');
+  const { workers } = AS_PLAYERS;
+  const file = join(dir, name + '-' + side.key + '-' + sha(readFileSync(from.file)) + (workers === 'auto' ? '' : '-w' + workers) + '.save'), about = file + '.json';
+  if (existsSync(file) && existsSync(about)) return { file, ...JSON.parse(readFileSync(about, 'utf8')) };
+  mkdirSync(dir, { recursive: true });
+  const part = file + '.part';
+  const made = await claimedOpening({ dist: side.dist, workers, save: { ...from }, label: name + ', ' + side.name + ' makes its own save', saveTo: part });
+  if (made.failed) throw new Error(side.name + ' could not open and save ' + name + ': ' + made.failed);
+  const { level, release, demandCosts } = saveHeader(part);
+  if (made.facts.measured && !demandCosts) throw new Error(side.name + ' saved ' + name + ' without the calculation times Auto deals its cities by');
+  const kept = { side: side.name, level, release: release ?? null, facts: made.facts, asked: made.asked };
+  if (!faults(made.facts, { converts: true }).length) { renameSync(part, file); writeFileSync(about, JSON.stringify(kept)); }
+  return { file: existsSync(file) ? file : part, ...kept };
+}
+
+const LAPTOP = join(HERE, 'ops', 'laptop_bench.mjs');
+/** the same opening by another process: on the laptop over a connection of its own, or here on processors held for just this long */
+function openingElsewhere(spec, laptop) {
+  const out = join(HOME, 'opening-' + process.pid + '.json').replaceAll('\\', '/'), b64 = Buffer.from(JSON.stringify(spec)).toString('base64url');
+  rmSync(out, { force: true });
+  const r = laptop ? spawnSync(process.execPath, [LAPTOP, 'open', b64, out], { stdio: 'inherit', windowsHide: true })
+    : spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'ops', 'bench_hold.ps1'), '-Cores', String(WANT_CORES),
+      '-Run', 'node trainworld/tools/perf_bench.mjs open ' + b64 + ' ' + out], { cwd: TREE, stdio: 'inherit', windowsHide: true });
+  try { return r.status === 0 ? JSON.parse(readFileSync(out, 'utf8')) : { failed: 'the opening ended with ' + r.status, facts: null }; }
+  finally { rmSync(out, { force: true }); }
+}
+// (the hold is Windows' own; a machine of tools/aws/ runs nothing else)
+const HOLDS = process.platform === 'win32' && !process.env.TW_CORE_HOLD;
+function toLaptop(command, ...a) {
+  if (spawnSync(process.execPath, [LAPTOP, command, ...a], { stdio: 'inherit', windowsHide: true }).status !== 0) throw new Error('laptop_bench.mjs ' + command + ' failed: nothing timed');
+}
+
+/** one New York opening with its edit, on this PC and on the laptop */
+const NYC_MINUTES = 3.5;
+/** Times one save in both builds. Returns true when the pair was fair and every pair ran. */
+async function compareSave(name, sides, { pairs, laptop, firstOpen, setupOnly, write, record }) {
+  const [a, b] = sides, from = SAVES[name], machine = laptop ? 'laptop' : 'pc';
+  const title = `${name}: ${b.name} (new) against ${a.name} (old), ` + (firstOpen ? 'the first opening of this save, converting included' : 'each opening its own save of the same network');
+  const refuse = (why) => { const text = refusal(title, why); console.log('\n' + text); record[name] = { ...record[name], refused: why }; write(); return false; };
+
+  const since = Date.now(), minutes = () => Math.round((Date.now() - since) / 60000);
+  const openings = new Set(sides.map((s) => s.key)).size * (setupOnly ? 1 : 2) + (setupOnly ? 0 : 2 * pairs);
+  console.log(`up to ${openings} openings` + (name === 'nyc' ? `, about ${Math.round(openings * NYC_MINUTES)} minutes` : '') + ', waiting for free cores not counted');
+  const own = {};
+  for (const s of sides) own[s.key] ??= firstOpen && !laptop ? { file: from.file } : await ownSave(s, name);
+  record[name] = { own: Object.fromEntries(Object.entries(own).map(([k, { asked, ...o }]) => [k, o])), untimed: {}, order: [], dropped: [] };
+  write();
+  /** what is unfair between the two readings `of(side)`, each side's own faults first */
+  const unfair = (of, converts) => [...new Set(sides.flatMap((s) => faults(of(s), { converts }).map((w) => s.name + ': ' + w))), ...unlike(a.name, of(a), b.name, of(b))];
+  if (own[a.key].facts && own[b.key].facts) {
+    const why = unfair((s) => own[s.key].facts, true);
+    // read again next time: the fix may be new data in the same folder
+    if (why.length) { for (const o of Object.values(own)) rmSync(o.file + '.json', { force: true }); return refuse(why); }
+  }
+  if (setupOnly) { console.log('\n' + title + '\nBoth loaded the same: ' + JSON.stringify(own[a.key].facts)); return true; }
+
+  const file = (s) => (firstOpen ? from.file : own[s.key].file);
+  const send = () => { const list = join(HOME, 'laptop', 'send.json'); mkdirSync(join(HOME, 'laptop'), { recursive: true });
+    writeFileSync(list, JSON.stringify({ saves: sides.map(file), dists: sides.map((s) => ({ key: s.key, dist: s.dist, packs: own[s.key].asked })) })); toLaptop('setup', list); };
+  if (laptop) send();
+  const open = (s, label, timed) => {
+    const spec = { key: s.key, dist: s.dist, workers: AS_PLAYERS.workers, save: { file: file(s), timeoutS: from.timeoutS }, label: `${name}, ${s.name}, ${label}` };
+    return laptop || (timed && HOLDS) ? openingElsewhere(spec, laptop) : claimedOpening(spec, timed ? WANT_CORES : 2);
+  };
+  const untimed = record[name].untimed;
+  for (const s of sides) {
+    if (untimed[s.key]) continue;   // a build against itself
+    for (let tries = 0; ; tries++) {
+      const o = await open(s, 'not timed');
+      if (o.failed) return refuse([s.name + ' did not open the save: ' + o.failed]);
+      const unsent = laptop ? o.facts.missing.filter((f) => existsSync(join(s.dist, f))) : [];
+      untimed[s.key] = o;
+      if (!unsent.length || tries === 2) break;
+      own[s.key].asked = [...new Set([...own[s.key].asked, ...unsent])];
+      send();
+    }
+    write();
+  }
+  const why = unfair((s) => untimed[s.key].facts, firstOpen);
+  if (why.length) return refuse(why);
+
+  /** an opening that did the same work as its side's untimed one; one that didn't is recorded, and run again */
+  const good = async (s, side, i) => {
+    for (;;) {
+      const o = await open(s, `pair ${i + 1} of ${pairs}`, true);
+      const bad = o.failed ? [o.failed] : [...faults(o.facts, { converts: firstOpen }), ...drift(untimed[s.key].facts, o.facts), ...(o.wall.editTrips ? [] : ['its trips after the edit never finished'])];
+      record[name].order.push({ side, pair: i + 1, at: o.at, dropped: bad.length ? bad : undefined });
+      if (!bad.length) return o;
+      record[name].dropped.push({ side, pair: i + 1, why: bad, run: o });
+      write();
+      console.log('DROPPED, and run again: ' + s.name + ', pair ' + (i + 1) + ': ' + bad.join('; '));
+      if (record[name].dropped.length > pairs) return null;
+    }
+  };
+  const base = (record.res.base[name] = []), head = (record.res.head[name] = []);
+  for (let i = 0; i < pairs; i++) {
+    const got = {};
+    for (const side of i % 2 ? ['head', 'base'] : ['base', 'head']) if (!(got[side] = await good(side === 'base' ? a : b, side, i))) break;
+    if (!got.base || !got.head) break;
+    base.push(got.base); head.push(got.head);
+    write();
+  }
+  if (!base.length) return refuse(['no pair finished: ' + record[name].dropped.map((d) => d.why[0]).join('; ')]);
+  const dropped = record[name].dropped;
+  const spoiled = !laptop && !withinCap(Math.floor(since / 1000)) ? 'more cores were claimed than this PC may use while it ran' : null;
+  record[name].notFair = spoiled;
+  write();
+  console.log('\n' + report({ title: title + ', ' + base.length + (base.length === 1 ? ' pair' : ' pairs') + ' in turns on ' + (laptop ? 'the laptop' : 'this PC') + ', Cores on ' + (AS_PLAYERS.workers === 'auto' ? 'Auto' : AS_PLAYERS.workers), oldName: a.name, newName: b.name, base, head, machine, unfair: spoiled, notes: [
+    workDone(a.name, base), workDone(b.name, head), 'Data: ' + a.name + ' on ' + dataOf(a) + '. ' + b.name + ' on ' + dataOf(b) + '.',
+    ...(dropped.length ? ['Dropped and run again: ' + dropped.length + ' (' + [...new Set(dropped.map((d) => d.why[0]))].join('; ') + ').'] : []),
+    ...(base.length < pairs ? ['STOPPED after ' + base.length + ' of ' + pairs + ' pairs: too many runs did other work than before timing.'] : []),
+    `The comparison took ${minutes()} minutes, waiting for free cores included.`,
+  ] }));
+  return base.length === pairs && !spoiled;
+}
+
+async function compare() {
+  const bad = badOptions(args);
+  if (bad) throw new Error(bad);
+  if (pos.length !== 2) throw new Error('compare <old> <new>: each a release (v0.5.0.6) or a build\'s folder, before any option');
+  const on = opt('on', 'pc'), laptop = on === 'laptop', pairs = Number(opt('pairs', 3)), setupOnly = !!opt('setup', false);
+  if (!['pc', 'laptop'].includes(on)) throw new Error('--on pc or laptop, not ' + on);
+  if (!Number.isInteger(pairs) || pairs < 1) throw new Error('--pairs needs a whole number');
+  const sides = pos.map(findBuild).map((s) => ({ ...s, key: s.bundle.replace(/\.js$/, '') + '-' + sha(s.dist.toLowerCase() + statSync(join(s.dist, 'index.html')).mtimeMs).slice(0, 8) }));
+  for (const [k, s] of [['old', sides[0]], ['new', sides[1]]]) { console.log(k + ': ' + s.name + ', build ' + s.build + (s.commit ? ', commit ' + s.commit.slice(0, 9) : '') + ', ' + s.dist + ', ' + dataOf(s)); touchDist(s.dist); }
+  const names = fetchSaves(String(opt('saves', 'nyc')).split(','));
+  if (laptop && !setupOnly && !opt('anyway', false)) toLaptop('check');
+  const file = join(HOME, 'compare-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '') + '.json');
+  const record = { sides, machine: on, pairs, page: AS_PLAYERS, res: { base: {}, head: {} } };
+  const write = () => writeFileSync(file, JSON.stringify(record, null, 1));
+  if (!withinCap()) throw new Error('the cores ledger is over its cap: not compared');
+  let fine = true;
+  try {
+    for (const name of names) fine = await compareSave(name, sides, { pairs, laptop, firstOpen: !!opt('first-open', false), setupOnly, write, record }) && fine;
+  } finally { write(); }
+  console.log('every run: ' + file);
+  return fine ? 0 : 1;
+}
+
 async function main() {
   if (cmd === 'check-keys') { args.slice(1).forEach(checkSaveKey); return; }
   refuseReferenceInTree((opt('baseline', false) && '--baseline') || ((cmd === 'published' || opt('published', false)) && 'published'));
   if (cmd === 'trend' || args.includes('--trend')) { trend(); return; }
-  if (cmd === 'spread') {
-    if (!pos[0]) throw new Error('spread <compare json> [--beside <compare json>]');
-    spread(pos[0], opt('beside', null));
-    return;
-  }
   if (cmd === 'prune') { pruneDists(Number(opt('days', DIST_KEEP_DAYS))); return; }
   if (cmd === 'build') {
     if (!pos[0]) throw new Error('build <commit | tree folder> [--label L]');
     build(pos[0], opt('label', basename(resolve(pos[0])).replace(/[^\w.-]/g, '').slice(0, 20) || 'build'));
     return;
   }
-  EDIT_TRIPS = !!opt('edit-trips', false);
+  if (cmd === 'compare') return compare();
+  if (cmd === 'open') { await openFor(pos[0], pos[1]); return; }
   const names = fetchSaves(String(opt('saves', LEAKS ? 'ref-amsterdam-converted' : TREE_NAME ? 'nyc' : 'nyc,tokyo,belgrade')).split(','));
   if (cmd === 'run') {
     const dist = pos[0];
@@ -923,46 +1080,6 @@ async function main() {
     }
     console.log('bench ' + Math.round((Date.now() - t) / 1000) + ' s on ' + cores + ' cores' + (NO_LEDGER || !fair ? '' : ', ' + rows.length + ' lines in notes/perf-ledger.jsonl'));
     return LEAKS && Object.values(out).flat().some((x) => x.failed) ? 1 : 0;
-  }
-  if (cmd === 'compare') {
-    const [a, b] = pos;
-    if (!a || !b) throw new Error('compare <base dist> <head dist>');
-    if (LEAKS) throw new Error('--leaks is for run, one build at a time');
-    const runs = Number(opt('runs', 2));
-    const name = 'perfbench-compare';
-    const cores = claim(WANT_CORES, name, 'perf_bench compare', Number(opt('min-cores', 3)));
-    if (!cores) throw new Error('no free cores within 30 minutes: not compared');
-    process.env.TW_CORES = String(cores);
-    if (!withinCap()) throw new Error('the cores ledger is over its cap: not compared');
-    const since = Math.floor(Date.now() / 1000);
-    const ida = readDistIdentity(a), idb = readDistIdentity(b);
-    for (const [k, d, id] of [['base', a, ida], ['head', b, idb]]) { const w = id.wasm; console.log(k + ' ' + d + ' wasm track ' + (w?.track ?? '?') + ' demand ' + (w?.demand ?? '?') + ' sim ' + (w?.simSrc ?? '?')); }
-    const wa = ida.wasm, wb = idb.wasm;
-    if (wa && wb && wa.simSrc !== wb.simSrc && wa.track === wb.track) console.log('WARNING: the sim source differs but the track WASM is the same: the compare may measure one build twice');
-    if (wa && wb && wa.demand === wb.demand && wa.simSrc !== wb.simSrc) console.log('note: the demand WASM is the same in both builds (the sim change did not reach the demand build, or it was reused)');
-    touchDist(a); touchDist(b);
-    const sa = await serve(resolve(a)), sb = await serve(resolve(b));
-    const res = { base: {}, head: {} };
-    try {
-      for (let i = 0; i < runs; i++) for (const n of names) {
-        const order = i % 2 ? [['head', sb], ['base', sa]] : [['base', sa], ['head', sb]];
-        for (const [k, srv] of order) {
-          const label = `${n} ${k} run ${i + 1} of ${runs}`;
-          (res[k][n] ??= []).push(summarise(await runOnce(SAVES[n], srv.url, srv, label)));
-          console.log('  ' + label);
-        }
-      }
-    } finally { sa.close(); sb.close(); release(name); }
-    if (!withinCap(since)) console.log('THE CORES LEDGER WENT OVER ITS CAP DURING THE COMPARE: its wall-clock is not fair');
-    for (const n of names) {
-      const ra = { save: n, ...combine(res.base[n]) }, rb = { save: n, ...combine(res.head[n]) };
-      console.log('base ' + line(ra)); console.log('head ' + line(rb));
-      for (const f of flags(rb, ra)) console.log('    ' + f);
-    }
-    const f = join(HOME, 'compare-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '') + '.json');
-    writeFileSync(f, JSON.stringify({ base: a, head: b, cores, res }, null, 1));
-    console.log('runs in ' + f);
-    return;
   }
   if (cmd === 'published') {
     const [label, version] = pos;
