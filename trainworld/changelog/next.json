@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1017",
+      "text": "constructing lines on shared track no longer buys trains the track has no room for. saves with too many are corrected on load, and the extra cars stay as spares",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7499",
+      "by": "t7499",
+      "at": "2026-12-23T07:12:43Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c1016",
       "text": "A line that lists two platforms of one station no longer gets an extra stop at a third platform there. Some 0.4 lines that stopped because of it run again.",
       "edited": null,

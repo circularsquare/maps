@@ -2,7 +2,29 @@
 
 **From T-7499 (12-23):** `reshare_full`'s last step takes every line in the network and sets any that is a hair over its fleet to 0.001 trains under, also lines on track with room. T-7499 stops calling it on load; ordinary edits still do, so it must go here. notes/T-7499.md. Put `whole_line_counts_include_congestion_and_odd_fleets` back to within 0.001 trains (T-7499 let it be 0.05 under).
 
-**Settled (orchestrator, 12-22):** Anita answered the plan's question: "yes new line on full track can get no trains. if u click up it says the track is full already, right?" So no exception for a second line. Fix the three gaps in notes/T-7517-check.md first. Starts after T-7499 lands.
+**Settled (orchestrator, 12-22):** Anita answered the plan's question: "yes new line on full track can get no trains. if u click up it says the track is full already, right?" So no exception for a second line. T-7499 is on master (a50c4058f). The check's three gaps are fixed here:
+- **What an edit can move:** the snap writes headways, counts and manual weekend rows, so `LineTables::line_moved` (`net/service.rs:77`) reads those fields under `rates`, not `setup`, and `world::LineRates` carries them. Otherwise undo and redo miss an edit that only snapped a box.
+- **Other readers of deleted state:** `der.own_lines` in `net.rs:1164`, `world/history.rs` and `world/reroute.rs` goes with `cap_lines`. In landing 2, the dead `need === null` branch (`game/world.ts:196`) and `fullTip` (`ui/inspector/schedule.tsx:170`) go with `TrackFull`.
+- **Held saves on master:** 0 failures at a50c4058f; New York's landing hash is e21ba9813480f0b1. Don't run master again.
+
+**`world/load.rs` belongs to T-7503 until it lands.** Leave that file for last: when the landing agent says T-7503 is in, rebase and make the load part.
+
+**This build is landing 1 only.** Landing 2 follows in the same tree.
+
+## Production files
+
+- `trainworld/sim/src/track/capacity.rs`
+- `trainworld/sim/src/track/capacity/fill.rs`
+- `trainworld/sim/src/track/capacity/limits.rs`
+- `trainworld/sim/src/track/net.rs`
+- `trainworld/sim/src/track/net/service.rs`
+- `trainworld/sim/src/track/wasm.rs`
+- `trainworld/sim/src/track/wasm/copy.rs`
+- `trainworld/sim/src/track/wasm/service.rs`
+- `trainworld/sim/src/track/world.rs`
+- `trainworld/sim/src/track/world/history.rs`
+- `trainworld/sim/src/track/world/reroute.rs`
+- `trainworld/sim/src/track/world/settle.rs`
 
 This replaces the first-round plan. It comes from reading the code; nothing was run.
 
@@ -121,7 +143,7 @@ Both come after T-7499.
 ### Landing 1: the rule (Opus, about 80-110 min)
 Safe alone: once set equals running, today's panel has nothing to put in "Runs every".
 
-**Production files**, under `sim/src/track/`: `capacity/fill.rs`, `capacity/limits.rs`, `world.rs`, `world/settle.rs`, `world/history.rs`, `world/load.rs`, `net.rs`, `wasm.rs`, `wasm/copy.rs`, `wasm/service.rs`.
+Files: the list at the top, then `world/load.rs`.
 
 **New Rust tests**, using `long_line` and `second_line` in `wasm/t1071_tests.rs`:
 1. A second line on full track gets none, and the first keeps its rate and headway.
@@ -146,7 +168,7 @@ Safe alone: once set equals running, today's panel has nothing to put in "Runs e
 
 `shared_track_splits_its_capacity` should pass as it is, because its lines start together. Any other changed result: stop and ask.
 
-**Checks:** full Rust suite (`test --full`); WASM build; `held-saves.mjs` with master's result first; one `edit-work.mjs`, which should show no extra work per edit. The orchestrator runs the real New York save at landing: total trips and the lines that move most.
+**Checks:** full Rust suite (`test --full`); WASM build; `held-saves.mjs` (master: 0 failures); one `edit-work.mjs`, which should show no extra work per edit. The orchestrator runs the real New York save at landing: total trips and the lines that move most.
 
 **Docs:**
 - `docs/track-and-service.md`: the sharing rules (1576-1628), the full merge (2157-2160), counts and refusals (2180-2217)
@@ -155,7 +177,7 @@ Safe alone: once set equals running, today's panel has nothing to put in "Runs e
 
 ### Landing 2: the panel (Sonnet, about 35-45 min)
 
-**Production files**, under `app/src/`: `ui/inspector/schedule.tsx`, `game/world.ts`, `game/issues.ts`, `game/format.ts`, `ui/style-inspector.css`, `i18n/`.
+Files, under `app/src/`: `ui/inspector/schedule.tsx`, `game/world.ts`, `game/issues.ts`, `game/format.ts`, `ui/style-inspector.css`, `i18n/`.
 
 - Minus and typing stop at the limit, for weekday and weekend rows. When nothing changes they return false, which gives the existing shake. The weekend typing callback at `schedule.tsx:256` throws its result away today, so it needs this too.
 - Typing the value already shown does nothing.
