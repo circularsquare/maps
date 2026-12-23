@@ -548,7 +548,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7505 [P2] {L:memory} Players can pause a city they built
   - Context: Her 12-22 idea, for memory and long calculations. T-7459 measured it: with only one city left, opening is about 80% shorter and an edit's trips 31-48%. Memory falls 47% at best, about 28% (5.1 to 3.7 GB) if a real pause keeps everything but the trip workers. Paused cities stay paused on loading; resuming recalculates.
   - Goal: A paused city's lines stop, its trips aren't calculated, and it resumes as it was
-  - Other: notes/T-5382-pause-design.md, notes/T-7459.md. Plan first, then her yes
+  - Other: Plan: notes/T-7505-plan.md, waits for her yes (asked 12-22) and for 0.5.1. notes/T-5382-pause-design.md, notes/T-7459.md
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
