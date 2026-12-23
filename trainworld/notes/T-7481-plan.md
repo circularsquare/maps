@@ -117,7 +117,7 @@ symbols: runPricesOf, runPerKm, RunPrices, busRunKm, BusRates, keptRun, runNow, 
 
 ## Production files
 
-**Landing A**
+Landing A only; landing B has its own list below.
 - `trainworld/app/src/game/pointsRules.ts#runPricesOf#coverFor#CoverLine#coverLine`
 - `trainworld/app/src/game/runningCost.ts#RunPrices#runPerKm#weekdayCost`
 - `trainworld/app/src/game/profitEstimate.ts#lineRunningADay`
@@ -128,7 +128,7 @@ symbols: runPricesOf, runPerKm, RunPrices, busRunKm, BusRates, keptRun, runNow, 
 - Tests: `trainworld/app/src/game/runningCost.test.ts`, `trainworld/app/src/game/moneyRules.test.ts`
 - Docs: `trainworld/docs/track-and-service.md`, `trainworld/docs/code-map.md`
 
-**Landing B**
+## Files of landing B, for its own launch
 - `trainworld/sim/src/track/wasm/money.rs#running_cost#set_line_run_factors#line_run_factor#running_cost_period#kept_check#running_cost_with`
 - `trainworld/sim/src/track/wasm/kept.rs#LineMoney#Kept#default#line_money#note_lines#everything#refresh#from_whole#whole#money_moved#lines_moved#fleets_and_running#running`
 - `trainworld/sim/src/track/wasm.rs#TrackApi`
