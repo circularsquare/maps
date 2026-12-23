@@ -16,7 +16,7 @@ import type { ToClock } from "../workers/protocol";
 import type { FedDay, FedLine, WorkedFigures } from "../workers/protocolWorked";
 import { laterTask } from "../workers/yieldNow";
 
-export const fedLine = (x: LineDemand): FedLine => ({ ridersPerDay: x.ridersPerDay, boardings: x.boardings, tripStarts: x.tripStarts, backCount: x.backCount, loads: x.loads, board: x.board, alight: x.alight, fareX: x.fareX, baseX: x.baseX, stops: x.stops, tph: x.tph, cars: x.cars, solvedFares: x.solvedFares });
+export const fedLine = (x: LineDemand): FedLine => ({ ridersPerDay: x.ridersPerDay, boardings: x.boardings, tripStarts: x.tripStarts, backCount: x.backCount, loads: x.loads, board: x.board, alight: x.alight, fareX: x.fareX, baseX: x.baseX, stops: x.stops, runCost: x.runCost, solvedFares: x.solvedFares });
 /** the places as the stars read them, once per day's figures */
 const starRows = new WeakMap<object, { intercity: unknown; rows: [string, number, boolean][] }>();
 function starsOf(d: DayDemand | undefined): [string, number, boolean][] {

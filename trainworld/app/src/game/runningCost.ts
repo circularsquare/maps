@@ -1,22 +1,14 @@
-// What a line's running costs: a km of its vehicles, and an hour of its timetable on its own calendar. The network's
+// What a line's trains cost to run: a weekday, and an hour of its timetable on its own calendar. The network's
 // running cost is the sum of its lines' hours, so no total can count a day another way than its lines do. Plain
 // functions: the clock worker imports them.
 
-import { boatOf, boatRunKm, type Boat } from "./boats";
-import { busRunKm, busSizeOf, type BusSize } from "./buses";
 import type { DayRow } from "./holidayCalendar";
 import { lagged } from "./moneyTiming";
-import { PERIODS } from "./periods";
-import type { MoneyState } from "../workers/protocol";
+import { PERIOD_HOURS, PERIODS } from "./periods";
 
-export type RunPrices = Pick<MoneyState, "runCostTrainKm" | "runCostCarKm" | "hsRunCostTrainKm" | "hsRunCostCarKm" | "runCostBusKm" | "runCostArtBusKm" | "runCostBoatKm" | "runCostSmallBoatKm" | "runCostLargeBoatKm" | "economy">;
-
-/** Running cost of a km of a line's train, bus or boat, real US$ (sim `FLEET_ROWS`). */
-export function runPerKm(m: Omit<RunPrices, "economy">, v: { fast?: boolean; bus?: { size?: BusSize; ferry?: { boat?: Boat } } }, cars: number): number {
-  if (v.bus?.ferry) return boatRunKm(m, boatOf(v.bus));
-  if (v.bus) return busRunKm(m, busSizeOf(v.bus));
-  return v.fast ? m.hsRunCostTrainKm + cars * m.hsRunCostCarKm : m.runCostTrainKm + cars * m.runCostCarKm;
-}
+/** A line's running cost a weekday, US$: its weekday rates (`LineInput.runCost`) over each period's hours, at its
+ * countries' prices (`factor`, `runFactorOf`). */
+export const weekdayCost = (rates: readonly number[], factor: number): number => rates.reduce((a, v, p) => a + v * PERIOD_HOURS[p], 0) * factor;
 
 /** A line's running cost, or several lines' of one local time and calendar added up (`byCalendar`), US$M. */
 export interface HourlyCost {

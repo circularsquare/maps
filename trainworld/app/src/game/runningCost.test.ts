@@ -4,7 +4,7 @@
 import { rowOfDay, rowOfIn, type HolidayData } from "./holidayCalendar";
 import { dayOfYear, newYearWeekday } from "./days";
 import { PERIODS } from "./periods";
-import { byCalendar, costHour, runPerKm, type HourlyCost, type RunPrices } from "./runningCost";
+import { byCalendar, costHour, type HourlyCost } from "./runningCost";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -37,9 +37,5 @@ for (const d of [day - 1, day, day + 1]) {
   assert(near(own, total), `day ${d - day} from the holiday: the lines add up to ${own}, the total is ${total}`);
 }
 assert(lines[0].run[0] === 1, "adding up leaves the lines' own figures alone");
-
-const m: RunPrices = { economy: 100, runCostTrainKm: 4, runCostCarKm: 2, hsRunCostTrainKm: 5, hsRunCostCarKm: 3, runCostBusKm: 6, runCostArtBusKm: 8, runCostBoatKm: 20, runCostSmallBoatKm: 10, runCostLargeBoatKm: 40 };
-const rates = [runPerKm(m, {}, 8), runPerKm(m, { fast: true }, 8), runPerKm(m, { bus: {} }, 1), runPerKm(m, { bus: { size: 1 } }, 1), runPerKm(m, { bus: { ferry: {} } }, 1), runPerKm(m, { bus: { ferry: { boat: 2 } } }, 1)];
-assert(rates.join() === "20,29,6,8,20,40", `each vehicle at its own rate: ${rates}`);
 
 console.log("runningCost.test: ok");

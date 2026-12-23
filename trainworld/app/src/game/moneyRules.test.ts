@@ -1,5 +1,6 @@
 // T-6525: the clock worker's paid base on a one-way 1x to 19.9x line (through `fedLine` -> `lineBaseScale`)
-// equals the mean base that riders weigh (`meanScale`), in both directions and on a one-fare line.
+// equals the mean base that riders weigh (`meanScale`), in both directions and on a one-fare line. T-7481: a line's
+// cover divides by the running cost its profit does, at the service its riders were solved with.
 // Run with: npm run test:ts --prefix trainworld/app src/game/moneyRules.test.ts
 import type { DemandView, LineDemand } from "./demand";
 import type { WorldView } from "./types";
@@ -133,4 +134,14 @@ const unitFares = { ...fares, scales: { [EVERY]: 1 } };
 const hourly = incomeFor(express, { ...terms, fares: unitFares }, view, undefined, 1).lines.get(exact.id)!.perHour[0];
 const expected = (30 * fares.base + (10 * 4 + 20 * 5) * fares.perKm) / 4 / 1e6;
 assert(hourly === expected, `express hourly income ${hourly}, want ${expected}`);
+
+const { coverFor } = await import("./pointsRules");
+const { weekdayCost } = await import("./runningCost");
+const solved = [0, 1, 2, 3, 4], line = { id: "loss", num: 7, stops: ["A", "B"], runCost: [9, 9, 9, 9, 9] };
+const losing = { save: { lines: [line], stations: [] }, lineStats: { loss: { status: "running" } } } as unknown as WorldView;
+const paid = { lines: new Map([[line.id, { perHour: [1e-6, 1e-6, 1e-6, 1e-6, 1e-6] }]]) } as unknown as Parameters<typeof coverFor>[1];
+const coverOf = (runCost?: number[]) => coverFor(losing, paid, { lines: new Map([[line.id, fedLine({ ...fwd, runCost })]]) } as unknown as DemandView, new Map(), null).cover.get(line.num)!;
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-12;
+assert(near(coverOf(solved), 24 / weekdayCost(solved, 1)), "cover is over the running cost its figures were solved with");
+assert(near(coverOf(), 24 / weekdayCost(line.runCost, 1)), "a cached result's cover is over the line's running cost now");
 console.log("moneyRules.test: ok");

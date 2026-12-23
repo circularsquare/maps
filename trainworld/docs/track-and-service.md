@@ -2117,7 +2117,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   weekends (`TrackWorld::weekend_limits`, T-4728) is the shortest headway with every line's weekend rate
   (`line_tph_rest`) and trains, over the weekdays' service's occupancies (`Capacity::line_limits_at`); the weekdays' limit where no line
   runs other trains on weekends. The fleet a line needs is its most trains on
-  either kind of day (`cars_needed`); running cost is per kind of day (`running_cost` 3-5). Saved
+  either kind of day (`cars_needed`); running cost is per kind of day (`line_run_rates`). Saved
   in a trailing `LWE1` block (save level 21). A load keeps the exact saved weekend rates unless a
   line's weekend rate is past what its track carries on weekends by more than 0.01% (T-7499), or a
   count line needs more or fewer trains than its weekend fleet on the drawn round trip by more than the
@@ -2698,7 +2698,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   line. The track model gives each line's running cost an hour in each period, on weekdays and on
   weekends, at world prices (`TrackApi::line_run_rates`, with the trains that finish after service
   ends, "Fares and the ledgers"). The charge and every profit figure (line panel, Lines tab, Profit
-  track display, edit note, leaderboard) are those times the line's factor, and a network total is
+  track display, edit note, leaderboard) and the points' cover are those times the line's factor, and a network total is
   the sum of its lines. Upkeep, construction and trains stay at world prices.
   The Money tab's Running trains hover adds "Running costs in Mexico: 0.39x" for the country it shows,
   and the line panel's train length hover "Running costs on this line: 0.39x", where not 1.
@@ -2958,9 +2958,9 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   riders all board at another region's stations scores no trips). Passenger-km are each line's
   period loads times its stretches' lengths, carried by the period's boardings onto the line
   (each boarding the line's average km), so they count where riders get on. **Cover** (T-3657,
-  `lineCover`): each line's points are times its fare income on the forecast weekday over its running
-  cost that day (the trains, buses or boats it runs at the service its riders were solved with, as the
-  line's money chart counts it; upkeep not included), at most 1, and 1 for a line with no running
+  `coverFor`): each line's points are times its fare income on the forecast weekday over the running
+  cost its profit counts that day (`weekdayCost`, at the service its riders were solved with; upkeep
+  not included), at most 1, and 1 for a line with no running
   cost. A trip's points sit on its
   boardings, so each leg takes its own line's cover (a free feeder costs the paying line it feeds
   nothing), and free fares cannot raise a score. The same weekday cover scales every kind of day's

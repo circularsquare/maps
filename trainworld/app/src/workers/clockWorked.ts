@@ -9,8 +9,7 @@ import { DAY_KINDS, PLAIN_KIND } from "../game/days";
 import { PERIODS } from "../game/periods";
 import { forgetIncomeLines, incomeFor, keptEqual, termsOf, type Income, type LineMoney, type MoneyTerms } from "../game/moneyRules";
 import { forgetShareLines, lineSharesFor, upkeepSharesFor, type LineShares } from "../game/regionRules";
-import { assemble, coverFor, covered, dayPoints, forgetPointLines, runPricesOf, type CoverLine, type LinePoints } from "../game/pointsRules";
-import type { RunPrices } from "../game/runningCost";
+import { assemble, coverFor, covered, dayPoints, forgetPointLines, type CoverLine, type LinePoints } from "../game/pointsRules";
 import { goalsDue } from "../game/goalRules";
 import { onZonesIn, zonesIn } from "../game/zonePlace";
 import { sameBuilt } from "../game/worldDiff";
@@ -57,10 +56,9 @@ const fresh = () => ({
   timer: 0 as ReturnType<typeof setTimeout> | 0,
 });
 let st = fresh();
-const keptTerms = keptEqual(termsOf), keptRun = keptEqual(runPricesOf);
+const keptTerms = keptEqual(termsOf);
 // (a copy of the fares: the rules keep their curves by the fares object)
 const termsNow = () => keptTerms({ ...cs.prices, fares: { ...cs.fares } } as MoneyTerms)!;
-const runNow = () => keptRun(cs.prices as RunPrices)!;
 
 /** After a load or a rebuilt model (`restart`): nothing of the last game's is kept, in this thread's sums or in what the
  * clock settles from them (line ids repeat between games), and the page's next feed is whole. */
@@ -77,10 +75,10 @@ export function forgetWorked() {
   forgetPointLines();
 }
 
-/** The count of this thread's own inputs to the sums (money terms, run prices, zone outlines), moved when one changes. */
+/** The count of this thread's own inputs to the sums (money terms, zone outlines), moved when one changes. */
 export function workedInputs(): number {
   if (!st.on) return st.inputs;
-  const key = `${zonesIn()}|${JSON.stringify(termsNow())}|${JSON.stringify(runNow())}`;
+  const key = `${zonesIn()}|${JSON.stringify(termsNow())}`;
   if (key !== st.inputsKey) {
     st.inputsKey = key;
     st.inputs++;
@@ -141,14 +139,14 @@ function work(fed: boolean) {
   }
   const w = st.world;
   if (!w) return;
-  const inputs = workedInputs(), t = termsNow(), r = runNow(), zl = zonesIn();
+  const inputs = workedInputs(), t = termsNow(), zl = zonesIn();
   st.owed = false;
   const inc = incomeNow(w, t, zl);
   const dv0 = st.views[0];
   const sh = st.shares?.w === w && st.shares.t === t && st.shares.zl === zl && st.shares.dv === dv0 ? st.shares.out : lineSharesFor(w, t, dv0);
   st.shares = { w, t, zl, dv: dv0, out: sh };
   const full = pointsNow(w, zl);
-  const cov = coverFor(w, r, inc[0], dv0, sh, st.coverLast);
+  const cov = coverFor(w, inc[0], dv0, sh, st.coverLast);
   st.coverLast = cov.next;
   const pts = pay(inc, covered(full, cov.cover), w.version, fed);
   cs.lineShares = sh;

@@ -16,6 +16,7 @@ import { stationCity, type Income } from "./money";
 import { stopsById } from "./world";
 import { PERIOD_HOURS, PERIODS } from "./periods";
 import { lineRunFactor, lineShares, upkeepShares } from "./regionMoney";
+import { weekdayCost } from "./runningCost";
 import type { LineInput, WorldView } from "./types";
 import type { MoneyState } from "../workers/protocol";
 
@@ -36,7 +37,7 @@ export interface EstimateBase {
  * hours always includes each period exactly once. Splitting at the current time makes rounding drift as the clock runs,
  * invalidating otherwise unchanged list rows. */
 export function lineRunningADay(l: LineInput, held?: readonly number[]): number {
-  return (held ?? l.runCost).reduce((a, v, p) => a + v * PERIOD_HOURS[p], 0) * lineRunFactor(l.num);
+  return weekdayCost(held ?? l.runCost, lineRunFactor(l.num));
 }
 
 /** The network's running cost a weekday, US$: its lines' added up. */

@@ -6,14 +6,14 @@ import { CITIES, zoneCountry, type CityId } from "./cities";
 import { DAY_KINDS } from "./days";
 import type { DayDemand, DemandView, LineDemand } from "./demand";
 import { freshNow, perLineOf, type PerLine } from "./worldDiff";
-import { runPerKm, type RunPrices } from "./runningCost";
+import { weekdayCost } from "./runningCost";
 import { lineGeo, type Income, type LineMoney } from "./moneyRules";
 import { PERIOD_HOURS, PERIODS } from "./periods";
 import type { Shares } from "./regionRules";
 import { runFactorOf } from "./income";
 import { stopsById } from "./stops";
 import { zonesIn } from "./zonePlace";
-import type { LineInput, LineStats, WorldView } from "./types";
+import type { LineInput, WorldView } from "./types";
 
 export const POINTS_PER_TRIP = 20;
 export const POINTS_PER_KM = 1;
@@ -144,44 +144,28 @@ function regsOf(loc: NonNullable<PointsLine["local"]>, pbs: number[]): Map<strin
   });
   return regs;
 }
-export const runPricesOf = (m: RunPrices): RunPrices => ({ runCostTrainKm: m.runCostTrainKm, runCostCarKm: m.runCostCarKm, hsRunCostTrainKm: m.hsRunCostTrainKm, hsRunCostCarKm: m.hsRunCostCarKm, runCostBusKm: m.runCostBusKm, runCostArtBusKm: m.runCostArtBusKm, runCostBoatKm: m.runCostBoatKm, runCostSmallBoatKm: m.runCostSmallBoatKm, runCostLargeBoatKm: m.runCostLargeBoatKm, economy: m.economy });
 /** T-3657: each running line's cover, by line number: its fare income on the forecast weekday over its running cost
- * that day, at the trains and cars its riders were solved with (the running cost the line's money chart counts, no
- * upkeep), at most 1; 1 with no running cost. A line run on parallel tracks and its shares share one,
- * from the two together. Those of a line kept (`last`) while what they read is the same objects (T-4284). */
-export function coverFor(w: WorldView, r: RunPrices, inc: Income, dv: DemandView | null | undefined, shares: ReadonlyMap<number, { run: Shares }>, last: ReadonlyMap<string, CoverLine> | null) {
+ * that weekday (`weekdayCost`, as its profit counts it, no upkeep), at the service its riders were solved with, at most
+ * 1; 1 with no running cost. Those of a line kept (`last`) while what they read is the same objects (T-4284). */
+export function coverFor(w: WorldView, inc: Income, dv: DemandView | null | undefined, shares: ReadonlyMap<number, { run: Shares }>, last: ReadonlyMap<string, CoverLine> | null) {
   const cover = new Map<number, number>();
-  const pair = new Map<string, { fares: number; run: number; nums: number[] }>();
   const next = new Map<string, CoverLine>();
   for (const l of w.save.lines) {
-    const st = w.lineStats[l.id];
-    if (!st || st.status !== "running") continue;
+    if (w.lineStats[l.id]?.status !== "running") continue;
     const money = inc.lines.get(l.id), dm = dv?.lines.get(l.id), runShares = shares.get(l.num)?.run;
     let e = last?.get(l.id);
-    if (!e || e.money !== money || e.dm !== dm || e.st !== st || e.l !== l || e.runShares !== runShares || e.r !== r) e = coverLine(l, st, money, dm, runShares, r);
+    if (!e || e.money !== money || e.dm !== dm || e.l !== l || e.runShares !== runShares) e = coverLine(l, money, dm, runShares);
     next.set(l.id, e);
-    const key = l.id;
-    let p = pair.get(key);
-    if (!p) pair.set(key, (p = { fares: 0, run: 0, nums: [] }));
-    p.fares += e.fares; p.run += e.run; p.nums.push(l.num);
-  }
-  for (const { fares, run, nums } of pair.values()) {
-    const c = run > 0 ? Math.max(0, Math.min(1, fares / run)) : 1;
-    for (const n of nums) cover.set(n, c);
+    cover.set(l.num, e.cover);
   }
   return { cover, next };
 }
-export type CoverLine = { l: LineInput; st: LineStats; money: LineMoney | undefined; dm: LineDemand | undefined; runShares: Shares | undefined; r: RunPrices; fares: number; run: number };
-/** One running line's fare income and running cost on the forecast weekday (`coverFor`). */
-function coverLine(l: LineInput, st: LineStats, money: LineMoney | undefined, dm: LineDemand | undefined, runShares: Shares | undefined, r: RunPrices): CoverLine {
+export type CoverLine = { l: LineInput; money: LineMoney | undefined; dm: LineDemand | undefined; runShares: Shares | undefined; cover: number };
+function coverLine(l: LineInput, money: LineMoney | undefined, dm: LineDemand | undefined, runShares: Shares | undefined): CoverLine {
   let fares = 0;
   money?.perHour.forEach((v, p) => { fares += v * PERIOD_HOURS[p] * 1e6; });
-  const tph = dm?.tph ?? l.tphP, cars = dm?.cars ?? st.cars;
-  const perKm = runPerKm(r, st, cars);
-  let run = 0;
-  PERIODS.forEach((_, i) => { run += tph[i] * st.lapKm * perKm * r.economy * PERIOD_HOURS[i]; });
-  run *= runFactorOf(runShares, zoneCountry); // T-2669, as `lineRunFactor`
-  return { l, st, money, dm, runShares, r, fares, run };
+  const run = weekdayCost(dm?.runCost ?? l.runCost, runFactorOf(runShares, zoneCountry));
+  return { l, money, dm, runShares, cover: run > 0 ? Math.max(0, Math.min(1, fares / run)) : 1 };
 }
 
 /** Every running line's points per game hour, `[region, perHour[dayKind][period]]` by line number. */

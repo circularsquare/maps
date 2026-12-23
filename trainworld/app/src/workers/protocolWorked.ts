@@ -6,7 +6,7 @@ import type { LineDemand } from "../game/demand";
 import type { LinePoints } from "../game/pointsRules";
 
 /** the fields of a line's figures the money, points and region rules read */
-export type FedLine = Pick<LineDemand, "ridersPerDay" | "boardings" | "tripStarts" | "backCount" | "loads" | "board" | "alight" | "fareX" | "baseX" | "stops" | "tph" | "cars" | "solvedFares">;
+export type FedLine = Pick<LineDemand, "ridersPerDay" | "boardings" | "tripStarts" | "backCount" | "loads" | "board" | "alight" | "fareX" | "baseX" | "stops" | "runCost" | "solvedFares">;
 /** one kind of day's figures: `lines` only those whose figures changed since the last feed, `order` every line's id */
 export interface FedDay { version: number; final: boolean; railTripsPerDay: number; lines: [string, FedLine][]; order: string[] }
 
@@ -39,7 +39,7 @@ export interface WorkedFigures {
   world: number;
   /** the last feed's `seq` they include, 0 before any */
   seq: number;
-  /** the worker's own input count (money terms, run prices, zone outlines) they were made at */
+  /** the worker's own input count (money terms, zone outlines) they were made at */
   inputs: number;
   /** each running line's points per game hour by region, those whose entries changed; `pointsOrder` every line's */
   points: LinePoints;

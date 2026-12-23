@@ -1,5 +1,5 @@
-// T-5565: bus sizes (sim `bus::BusSize`, notes/T-5565-design.md 4): what each holds, and its fleet, price and running
-// cost from the money state. Every reader of a bus's size or money goes through here.
+// T-5565: bus sizes (sim `bus::BusSize`, notes/T-5565-design.md 4): what each holds, and its fleet and price from
+// the money state. Every reader of a bus's size or fleet goes through here.
 
 import type { MoneyState } from "../workers/protocol";
 
@@ -17,12 +17,6 @@ export const BUSES: readonly { cars: number }[] = [
 /** A line's bus size from its row (Standard for a line with none). */
 export function busSizeOf(bus: { size?: BusSize } | undefined): BusSize {
   return bus?.size ?? STANDARD;
-}
-
-type BusRates = Pick<MoneyState, "runCostBusKm" | "runCostArtBusKm">;
-/** Running cost a bus-km of a bus size, real US$. */
-export function busRunKm(m: BusRates, size: BusSize): number {
-  return size === 1 ? m.runCostArtBusKm : m.runCostBusKm;
 }
 
 type BusFleet = Pick<MoneyState, "fleetBus" | "busesNeeded" | "busPrice" | "fleetBusArt" | "busesNeededArt" | "artBusPrice">;
