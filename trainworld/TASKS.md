@@ -698,13 +698,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.
   - Goal: Opening such a game mends those lines and shows the card; no running line gets much slower
   - Other: Save and diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi
-- T-7573 [P2] {L:track-rework} Stop circles show up at once while editing stops
-  - Context: Anita 12-23, Asahikawa: 'sometimes stations dont show a bubble for me to click to add it as a stop. it takes like ~5s... they can show up fast if i just zoom in'.
-  - Goal: Every station in view has its circle as soon as Edit stops opens or the map moves
-  - Other: Probably waits for the same slow answers as T-7571
-- T-7575 [P1] {L:track-rework} Adding a stop on Asahikawa takes about 3 seconds
-  - Context: Anita 12-23, on a fresh copy of Asahikawa: 'adding a stop does take like 3s still sometimes'. An older converted copy took 13 to 19 s for a stop. Reopens T-7571.
-  - Goal: A stop click on this save answers in about a second
+- T-7575 [P1] {L:track-rework} Quick stop clicks on Asahikawa take 2 to 6 seconds
+  - Context: The loop question is off the clicks (12-23). Left: each click first reads back the 116 to 137 lines the click before changed, and overdue follow-ups run whole before it. Anita 12-23: 'adding a stop does take like 3s still sometimes'.
+  - Goal: Several stop clicks in a row on this save each answer in about a second
   - Other: Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
 - T-7578 [P3] {L:track-rework} A new line can borrow a deleted line's traffic width
   - Context: Delete a line, draw one with as many stops, then switch purpose or day before trips are calculated. The new line gets the old line's width, because figures are matched by number and stop count only (found in T-7572's review).

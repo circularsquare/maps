@@ -3,6 +3,18 @@
   "line": "update v0.5.1! track rework merge",
   "items": [
     {
+      "id": "c1051",
+      "text": "station circles show up at once when you edit stops",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7575",
+      "by": "t7575",
+      "at": "2026-12-23T20:18:59Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c1050",
       "text": "in Traffic, lines keep their last width while trips are calculated",
       "edited": null,
