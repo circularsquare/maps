@@ -1,9 +1,17 @@
 [
   {
-    "id": "a-2026-12-22-14",
-    "title": "Changelog: never list what already shipped?",
-    "text": "A line in the world-data rules says a major change that was left out of a release's changelog goes in the next one. That's why I listed the long-trip change, which has been out since beta 0.5.0.4. I'd drop that part.\nOld: \"add the raw item (tools/changelog.py add) then, never during release prep (\"dont want to hold up release juts for the future\"); one missed before a cut goes in the next release.\"\nNew: \"add the raw item (tools/changelog.py add) then, never during release prep (\"dont want to hold up release juts for the future\"). Only for a change the published beta doesn't have; check that first.\"",
-    "since": "2026-12-22",
+    "id": "a-2026-12-23-1",
+    "title": "far out, two bundles on nearby streets can",
+    "text": "Ask Anita: far out, two bundles on nearby streets can cover each other (at zoom 10, 8.6 km of lines in Warsaw, 172 km in New York). Should they join into one wide bundle? I'd leave it. (from r-db5a3f02 T-7513, report)",
+    "since": "2026-12-23",
+    "by": "t7513",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-23-2",
+    "title": "Mongolia without the commuter cut",
+    "text": "OK to ship Mongolia without the commuter cut? Trips per person go from 2.38 to 2.26, the share of trips over 10 km from 0.077 to 0.063 (you agreed to 0.09 or more), and commuters to another zone from 0.50 to 0.27 per 100 people. It was under 0.09 with the cut too, and no commute distance I can set gets it there: over half the people live in Ulaanbaatar and the other towns are very far apart. I'd ship it. Until you answer, data made after 05:15 on 12-23 can't be published; the 05:12 version can.",
+    "since": "2026-12-23",
     "by": "world data orch 0",
     "role": "world"
   }
