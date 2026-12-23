@@ -222,7 +222,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
-- T-7485 [P2] {L:small-fixes} A ferry's route hover says "on the bus"
+- T-7485 [P2] {L:small-fixes} A ferry's route hover says "on the bus" (taking, 2026-12-23, agent t7485)
   - Context: Seen in T-5906's picture: hovering a ferry route on the map reads '1 stop, 3h 1min on the bus after a 30min wait'. The same line is on master.
   - Goal: The route hover names the kind of vehicle: on the ferry, on the bus, on the train
   - Other: artifacts/trainworld/scratch/t5906/no-road-or-flight.png
@@ -686,10 +686,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: C15 L122 passes the same 412 m of single track at 73 km and at 220 km, and the game counts that as holding it for the two hours between. So the track looks 18 times full and L122 and L124 load with about 5% of their trains. T-7526 mends that detour for 0.5.1; this mends the count, after it.
   - Goal: A line that passes a single track twice, far apart, holds it for the two passes only
   - Other: notes/T-7493.md, notes/T-7517.md. C15 L122 and L124 also take a detour (T-7526)
-- T-7558 [P3] {L:track-rework} {goal:S1} Four old lines still take a long detour one way
-  - Context: After T-7526, C19 L19 L42, S29 L29 and S35 L62 still run over 5% longer one way than in 0.4. The stops on S35 that could be read are on track that runs both ways, so T-7526's rule doesn't fit. S35 L59 to L64 and C22 L108 L111 L112 need the same look.
+- T-7558 [P3] {L:track-rework} {goal:S1} Nine old lines still take a long detour one way
+  - Context: After T-7526, C19 L19 L42, S29 L29, S35 L62, S13 L2, S18 L3, C22 L55, azqns4mi L15 and 7f9muenw L20 run much longer one way than the other or than in 0.4. The stops on S35 that could be read are on track that runs both ways, so T-7526's rule doesn't fit. S35 L59 to L64 and C22 L108 L111 L112 need the same look.
   - Goal: They run within 5% of their 0.4 distance, or the cause is written down
-  - Other: After T-7526. notes/T-7526.md, notes/old-saves-0.5.md
+  - Other: After T-7526. notes/T-7526.md, notes/T-7493.md, notes/old-saves-0.5.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

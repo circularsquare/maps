@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c1041",
+      "text": "Lines from 0.4 saves no longer take a long detour to serve a stop they only served one way.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7526",
+      "by": "agent",
+      "at": "2026-12-23T17:35:36Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c1040",
+      "text": "Loops from 0.4 saves keep running where their track only goes around one way.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7553",
+      "by": "agent",
+      "at": "2026-12-23T17:35:35Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1039",
       "text": "real network games open faster, with no converting",
       "edited": null,
