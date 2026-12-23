@@ -2972,7 +2972,7 @@
   "tripView.noRoute": "Keine ÖPNV-Verbindung zwischen diesen beiden Punkten",
   "tripView.noRoutePeriod": "Zu dieser Tageszeit keine ÖPNV-Verbindung",
   "tripView.ride": "{line} von {from} nach {to}",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, one {# Haltestelle} other {# Haltestellen}}, {time} im Bus nach {wait} Warten; effektive Zeit {perceived} mit Gedränge} other {{stops, plural, one {# Haltestelle} other {# Haltestellen}}, {time} im Bus nach {wait} Warten}}} other {{crowded, select, true {{stops, plural, one {# Haltestelle} other {# Haltestellen}}, {time} im Zug nach {wait} Warten; effektive Zeit {perceived} mit Gedränge} other {{stops, plural, one {# Haltestelle} other {# Haltestellen}}, {time} im Zug nach {wait} Warten}}}}",
+  "tripView.rideDetail": "{stops, plural, one {# Haltestelle} other {# Haltestellen}}, {time} {vehicle, select, train {im Zug} tram {in der Tram} bus {im Bus} other {im Boot}} nach {wait} Warten{crowded, select, true {; effektive Zeit {perceived} mit Gedränge} other {}}",
   "tripView.share": "{share} % der ÖPNV-Reisen zwischen diesen Orten nehmen diese Route",
   "tripView.startsAt": "Die Reise beginnt an Station {name}",
   "tripView.startsWhere": "Hier beginnt die Reise",

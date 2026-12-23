@@ -3277,7 +3277,7 @@
   "tripView.noRoute": "لا يوجد مسار نقل عام بين هاتين النقطتين",
   "tripView.noRoutePeriod": "لا يوجد مسار نقل عام في هذا الوقت من اليوم",
   "tripView.ride": "{line} من {from} إلى {to}",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, zero {0 محطة توقف} one {محطة توقف واحدة} two {محطتا توقف} few {# محطات توقف} many {# محطة توقف} other {# محطة توقف}}، {time} على الحافلة بعد انتظار {wait}؛ الوقت الفعلي {perceived} مع الازدحام} other {{stops, plural, zero {0 محطة توقف} one {محطة توقف واحدة} two {محطتا توقف} few {# محطات توقف} many {# محطة توقف} other {# محطة توقف}}، {time} على الحافلة بعد انتظار {wait}}}} other {{crowded, select, true {{stops, plural, zero {0 محطة توقف} one {محطة توقف واحدة} two {محطتا توقف} few {# محطات توقف} many {# محطة توقف} other {# محطة توقف}}، {time} على القطار بعد انتظار {wait}؛ الوقت الفعلي {perceived} مع الازدحام} other {{stops, plural, zero {0 محطة توقف} one {محطة توقف واحدة} two {محطتا توقف} few {# محطات توقف} many {# محطة توقف} other {# محطة توقف}}، {time} على القطار بعد انتظار {wait}}}}}",
+  "tripView.rideDetail": "{stops, plural, zero {0 محطة توقف} one {محطة توقف واحدة} two {محطتا توقف} few {# محطات توقف} many {# محطة توقف} other {# محطة توقف}}، {time} على {vehicle, select, train {القطار} tram {الترام} bus {الحافلة} other {القارب}} بعد انتظار {wait}{crowded, select, true {؛ الوقت الفعلي {perceived} مع الازدحام} other {}}",
   "tripView.share": "يستخدم {share}% من تنقلات النقل العام بين هذه الأماكن هذا المسار",
   "tripView.startsAt": "يبدأ التنقل في {name}",
   "tripView.startsWhere": "حيث يبدأ التنقل",

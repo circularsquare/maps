@@ -2972,7 +2972,7 @@
   "tripView.noRoute": "Tidak ada rute angkutan umum antara dua titik ini",
   "tripView.noRoutePeriod": "Tidak ada rute angkutan umum pada jam ini",
   "tripView.ride": "{line} dari {from} ke {to}",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, other {# perhentian}}, {time} di bus setelah menunggu {wait}; waktu efektif {perceived} karena padat} other {{stops, plural, other {# perhentian}}, {time} di bus setelah menunggu {wait}}}} other {{crowded, select, true {{stops, plural, other {# perhentian}}, {time} di kereta setelah menunggu {wait}; waktu efektif {perceived} karena padat} other {{stops, plural, other {# perhentian}}, {time} di kereta setelah menunggu {wait}}}}}",
+  "tripView.rideDetail": "{stops, plural, other {# perhentian}}, {time} di {vehicle, select, train {kereta} tram {trem} bus {bus} other {kapal}} setelah menunggu {wait}{crowded, select, true {; waktu efektif {perceived} karena padat} other {}}",
   "tripView.share": "{share}% perjalanan angkutan umum antara tempat-tempat ini lewat rute ini",
   "tripView.startsAt": "Perjalanan dimulai di {name}",
   "tripView.startsWhere": "Tempat perjalanan dimulai",

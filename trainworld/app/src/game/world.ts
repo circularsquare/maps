@@ -252,8 +252,8 @@ const buysOf = (op: EditOp): Buys | undefined => TRAITS[op.op].buys;
 
 const num = (id: LineId) => Number(id);
 
-/** What a line runs, by its id or number (a train where it is unknown), for words about buying its vehicles. */
-const lineVehicle = (line: LineId | number | undefined): Vehicle => { const st = line === undefined ? undefined : world.peek()?.lineStats[String(line)]; return st ? vehicleOf(st) : "train"; };
+/** What a line runs, by its id or number (a train where it is unknown), for words that name its vehicle. */
+export const lineVehicle = (line: LineId | number | undefined): Vehicle => { const st = line === undefined ? undefined : world.peek()?.lineStats[String(line)]; return st ? vehicleOf(st) : "train"; };
 
 // ---- T-3521: weekend trains (`RowFigs.weekend`): a percent of the weekdays' or counts set by
 // hand; the sim settles weekends on the track on their own and buys what the busier kind of day needs.

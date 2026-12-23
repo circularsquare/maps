@@ -2972,7 +2972,7 @@
   "tripView.noRoute": "Aucun itinéraire en transports en commun entre ces deux points",
   "tripView.noRoutePeriod": "Aucun itinéraire en transports en commun à cette heure de la journée",
   "tripView.ride": "{line} depuis {from} vers {to}",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, one {# arrêt} other {# arrêts}}, {time} dans le bus après {wait} d’attente ; temps effectif avec l’affluence : {perceived}} other {{stops, plural, one {# arrêt} other {# arrêts}}, {time} dans le bus après {wait} d’attente}}} other {{crowded, select, true {{stops, plural, one {# arrêt} other {# arrêts}}, {time} dans le train après {wait} d’attente ; temps effectif avec l’affluence : {perceived}} other {{stops, plural, one {# arrêt} other {# arrêts}}, {time} dans le train après {wait} d’attente}}}}",
+  "tripView.rideDetail": "{stops, plural, one {# arrêt} other {# arrêts}}, {time} {vehicle, select, train {dans le train} tram {dans le tram} bus {dans le bus} other {sur le bateau}} après {wait} d’attente{crowded, select, true { ; temps effectif avec l’affluence : {perceived}} other {}}",
   "tripView.share": "{share} % des déplacements en transports en commun entre ces lieux passent par cet itinéraire",
   "tripView.startsAt": "Le déplacement commence à {name}",
   "tripView.startsWhere": "Où le déplacement commence",

@@ -2972,7 +2972,7 @@
   "tripView.noRoute": "Sin ruta de transporte público entre estos dos puntos",
   "tripView.noRoutePeriod": "Sin ruta de transporte público a esta hora del día",
   "tripView.ride": "{line} de {from} a {to}",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, one {# parada} other {# paradas}}, {time} en el autobús tras esperar {wait}; tiempo efectivo de {perceived} por ir lleno} other {{stops, plural, one {# parada} other {# paradas}}, {time} en el autobús tras esperar {wait}}}} other {{crowded, select, true {{stops, plural, one {# parada} other {# paradas}}, {time} en el tren tras esperar {wait}; tiempo efectivo de {perceived} por ir lleno} other {{stops, plural, one {# parada} other {# paradas}}, {time} en el tren tras esperar {wait}}}}}",
+  "tripView.rideDetail": "{stops, plural, one {# parada} other {# paradas}}, {time} en el {vehicle, select, train {tren} tram {tranvía} bus {autobús} other {barco}} tras esperar {wait}{crowded, select, true {; tiempo efectivo de {perceived} por ir lleno} other {}}",
   "tripView.share": "El {share}% de los desplazamientos en transporte público entre estos lugares usa esta ruta",
   "tripView.startsAt": "El desplazamiento empieza en {name}",
   "tripView.startsWhere": "Donde empieza el desplazamiento",

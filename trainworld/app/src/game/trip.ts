@@ -18,8 +18,8 @@ import { PERIODS } from "./periods";
 import { EVERYDAY_KEYS, FILTER_PURPOSES, LONG_LEGS, shownKey, type PurposeFilter, type PurposeKey } from "./purposes";
 import type { CommutersOneWay, Selection } from "./types";
 import { MARKET_TRIP_LAYOUT, TRIP_LAYOUT } from "../workers/demandProtocol";
-import { stationNames, stationsById, world } from "./world";
-import { vehicleOf, type Vehicle } from "./vehicle";
+import { lineVehicle, stationNames, stationsById, world } from "./world";
+import type { Vehicle } from "./vehicle";
 
 /** One leg of a route: a ride on a line, or a walk after a ride, to another station or between the
  * platforms of one (T-717). */
@@ -548,11 +548,7 @@ export function plannedFirstWait(r: TripRoute): TripRoute {
 export const routeVehicle = (r: TripRoute): Vehicle | "ride" => ridesVehicle(r.legs.filter((l) => l.kind === "ride"));
 
 function ridesVehicle(rides: TripLeg[]): Vehicle | "ride" {
-  const kinds = new Set<Vehicle>();
-  for (const l of rides) {
-    const st = world.peek()?.lineStats[l.line];
-    kinds.add(st ? vehicleOf(st) : "train");
-  }
+  const kinds = new Set(rides.map((l) => lineVehicle(l.line)));
   return kinds.size === 1 ? [...kinds][0] : kinds.size === 0 ? "train" : "ride"; // i18n-ignore: code id
 }
 

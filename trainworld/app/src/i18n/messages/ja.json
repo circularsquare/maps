@@ -2972,7 +2972,7 @@
   "tripView.noRoute": "この2地点間に公共交通の経路がありません",
   "tripView.noRoutePeriod": "この時間帯は公共交通の経路がありません",
   "tripView.ride": "{line}で{from}から{to}まで",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, other {停留所#か所}}、{wait}待ってからバスで{time}、混雑を含めた実効時間は{perceived}} other {{stops, plural, other {停留所#か所}}、{wait}待ってからバスで{time}}}} other {{crowded, select, true {{stops, plural, other {#駅}}、{wait}待ってから列車で{time}、混雑を含めた実効時間は{perceived}} other {{stops, plural, other {#駅}}、{wait}待ってから列車で{time}}}}}",
+  "tripView.rideDetail": "{vehicle, select, train {{stops, plural, other {#駅}}} tram {{stops, plural, other {停留場#か所}}} bus {{stops, plural, other {停留所#か所}}} other {{stops, plural, other {#港}}}}、{wait}待ってから{vehicle, select, train {列車} tram {トラム} bus {バス} other {船}}で{time}{crowded, select, true {、混雑を含めた実効時間は{perceived}} other {}}",
   "tripView.share": "これらの地点間の公共交通での移動の{share}%がこの経路を使います",
   "tripView.startsAt": "移動は{name}から始まります",
   "tripView.startsWhere": "移動の始まる場所",

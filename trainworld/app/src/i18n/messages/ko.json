@@ -2972,7 +2972,7 @@
   "tripView.noRoute": "두 지점 사이에 대중교통 경로 없음",
   "tripView.noRoutePeriod": "이 시간대에는 대중교통 경로 없음",
   "tripView.ride": "{line}, {from}에서 {to}까지",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, other {#정거장}}, {wait} 대기 후 버스로 {time}, 혼잡 반영 체감 시간 {perceived}} other {{stops, plural, other {#정거장}}, {wait} 대기 후 버스로 {time}}}} other {{crowded, select, true {{stops, plural, other {#정거장}}, {wait} 대기 후 열차로 {time}, 혼잡 반영 체감 시간 {perceived}} other {{stops, plural, other {#정거장}}, {wait} 대기 후 열차로 {time}}}}}",
+  "tripView.rideDetail": "{stops, plural, other {#정거장}}, {wait} 대기 후 {vehicle, select, train {열차로} tram {트램으로} bus {버스로} other {배로}} {time}{crowded, select, true {, 혼잡 반영 체감 시간 {perceived}} other {}}",
   "tripView.share": "이 두 곳 사이 대중교통 이동의 {share}%가 이 경로를 이용해요",
   "tripView.startsAt": "{name}에서 이동 시작",
   "tripView.startsWhere": "이동이 시작되는 곳",

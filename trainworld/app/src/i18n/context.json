@@ -3092,7 +3092,7 @@
   "tripView.stopsHere": "Hover tag row over a station the trip passes through. line: \"Line 4\".",
   "tripView.walk": "Hover tag title over a walking leg between two stations. from, to: station names; time: \"5 min\".",
   "tripView.ride": "Hover tag title over a ride leg of a trip. line: \"Line 4\"; from, to: station names.",
-  "tripView.rideDetail": "Hover tag second row over a ride leg. stops: 6; time: \"14 min\"; bus: true for a bus line, false for a train; wait: \"4 min\"; crowded: true when crowding adds noticeable time; perceived: \"17 min\".",
+  "tripView.rideDetail": "Hover tag second row over a ride leg. stops: 6; time: \"14 min\"; vehicle: train, tram, bus or boat (a ferry); wait: \"4 min\"; crowded: true when crowding adds noticeable time; perceived: \"17 min\".",
   "troubleList.crowding": "A row of the Issues list (map's lower right): a line whose vehicles leave full or leave riders behind. name: the line's name, e.g. \"Red\".",
   "troubleList.capacity": "First line of the hover on a row of the trouble list: a spot that is nearly full or over capacity. name: the kind of spot, e.g. \"Junction\" or \"Platform\"; pct: e.g. 95.",
   "troubleList.full": "Hover on a row of the Issues list: a line whose vehicles often leave full. full: e.g. \"12\"; trains: e.g. \"30\"; vehicle: train, bus or boat. h is hours.",

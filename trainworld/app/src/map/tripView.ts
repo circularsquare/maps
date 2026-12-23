@@ -28,7 +28,7 @@ import { marketRidden, tripRidden, withRiders } from "../game/ridden";
 import { nobodyRides } from "../game/tripText";
 import { purposeFilter, selection, shownDay } from "../game/ui";
 import { metresBetween } from "../game/frame";
-import { stationNames, stopsById, world } from "../game/world";
+import { lineVehicle, stationNames, stopsById, world } from "../game/world";
 import { placeAt, zoneAt } from "../game/zones";
 import { heldLegs } from "./cellLegs";
 import { addFinder } from "./demandHover";
@@ -697,7 +697,7 @@ function build(t: Pick<TripPeriod, "routes" | "pairs"> | MarketPeriod, fromPack:
     if (a && pair) out.parts.push({ pts: [start, a], colour: NET_INK, width: main ? 2.5 : 1.5, dash: true, alpha, tip: area
       ? [tr("tripView.to", { name: tipName(first.from) }), tr("tripView.accessArea", { time: minutes(pair.accessPerceived) })]
       : [tr("tripView.access", { drive: !!pair.accessRide, distance: distance(pair.accessM), name: tipName(first.from), time: minutes(pair.accessMin) }), tr(pair.accessRide ? "tripView.straightHomes" : "tripView.straightHome")] });
-    for (const l of legs) out.parts.push(legPart(l, main, alpha, width, ln, pos, tipName, share(r), track, !!w.lineStats[l.line]?.bus));
+    for (const l of legs) out.parts.push(legPart(l, main, alpha, width, ln, pos, tipName, share(r), track));
     if (b && pair) out.parts.push({ pts: [b, end], colour: NET_INK, width: main ? 2.5 : 1.5, dash: true, alpha, tip: area
       ? [tr("tripView.from", { name: tipName(last.to) }), tr("tripView.egressArea", { time: minutes(pair.egressPerceived) })]
       : [tr("tripView.egress", { distance: distance(pair.egressM), name: tipName(last.to), time: minutes(pair.egressMin) }), tr("tripView.straightPlace")] });
@@ -719,7 +719,7 @@ function build(t: Pick<TripPeriod, "routes" | "pairs"> | MarketPeriod, fromPack:
   return out;
 }
 
-function legPart(l: TripLeg, main: boolean, alpha: number, width: number, ln: Map<string, { name: string; colour: string }>, pos: (id: string) => [number, number] | null, name: (id: string) => string, share: string, track: (l: TripLeg) => [number, number][] | null, bus = false) {
+function legPart(l: TripLeg, main: boolean, alpha: number, width: number, ln: Map<string, { name: string; colour: string }>, pos: (id: string) => [number, number] | null, name: (id: string) => string, share: string, track: (l: TripLeg) => [number, number][] | null) {
   if (l.kind === "walk") {
     const pts = [pos(l.from), pos(l.to)].filter((p): p is [number, number] => !!p);
     return { pts, colour: NET_INK, width: main ? 2.5 : 1.5, dash: true, alpha, tip: [tr("tripView.walk", { from: name(l.from), to: name(l.to), time: minutes(l.min) }), share] };
@@ -731,7 +731,7 @@ function legPart(l: TripLeg, main: boolean, alpha: number, width: number, ln: Ma
     pts, colour: line?.colour ?? NET_INK, width, dash: false, alpha,
     tip: [
       tr("tripView.ride", { line: escapeHtml(line?.name ?? tr("tripView.aLine")), from: name(l.from), to: name(l.to) }),
-      tr("tripView.rideDetail", { stops: l.stops, time: minutes(l.min), bus, wait: minutes(l.waitMin), crowded: crowd >= 0.5, perceived: minutes(l.perceived) }),
+      tr("tripView.rideDetail", { stops: l.stops, time: minutes(l.min), vehicle: lineVehicle(l.line), wait: minutes(l.waitMin), crowded: crowd >= 0.5, perceived: minutes(l.perceived) }),
       share,
     ],
   };

@@ -3146,7 +3146,7 @@
   "tripView.noRoute": "Brak trasy transportu publicznego między tymi dwoma punktami",
   "tripView.noRoutePeriod": "Brak trasy transportu publicznego o tej porze dnia",
   "tripView.ride": "{line} z {from} do {to}",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, one {# przystanek} few {# przystanki} many {# przystanków} other {# przystanku}}, {time} w autobusie po {wait} czekania; czas efektywny {perceived} z tłokiem} other {{stops, plural, one {# przystanek} few {# przystanki} many {# przystanków} other {# przystanku}}, {time} w autobusie po {wait} czekania}}} other {{crowded, select, true {{stops, plural, one {# przystanek} few {# przystanki} many {# przystanków} other {# przystanku}}, {time} w pociągu po {wait} czekania; czas efektywny {perceived} z tłokiem} other {{stops, plural, one {# przystanek} few {# przystanki} many {# przystanków} other {# przystanku}}, {time} w pociągu po {wait} czekania}}}}",
+  "tripView.rideDetail": "{stops, plural, one {# przystanek} few {# przystanki} many {# przystanków} other {# przystanku}}, {time} {vehicle, select, train {w pociągu} tram {w tramwaju} bus {w autobusie} other {na łodzi}} po {wait} czekania{crowded, select, true {; czas efektywny {perceived} z tłokiem} other {}}",
   "tripView.share": "{share}% podróży transportem publicznym między tymi miejscami wybiera tę trasę",
   "tripView.startsAt": "Podróż zaczyna się na {name}",
   "tripView.startsWhere": "Gdzie zaczyna się podróż",

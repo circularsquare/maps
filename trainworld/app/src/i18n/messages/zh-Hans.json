@@ -2972,7 +2972,7 @@
   "tripView.noRoute": "这两点之间没有公共交通路线",
   "tripView.noRoutePeriod": "这个时段没有公共交通路线",
   "tripView.ride": "{line}，{from}到{to}",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, other {#站}}，等车{wait}后乘公交{time}；计入拥挤，等效时间{perceived}} other {{stops, plural, other {#站}}，等车{wait}后乘公交{time}}}} other {{crowded, select, true {{stops, plural, other {#站}}，等车{wait}后乘列车{time}；计入拥挤，等效时间{perceived}} other {{stops, plural, other {#站}}，等车{wait}后乘列车{time}}}}}",
+  "tripView.rideDetail": "{stops, plural, other {#站}}，{vehicle, select, train {等车} tram {等车} bus {等车} other {等船}}{wait}后乘{vehicle, select, train {列车} tram {有轨电车} bus {公交} other {船}}{time}{crowded, select, true {；计入拥挤，等效时间{perceived}} other {}}",
   "tripView.share": "这两地之间的公共交通出行有{share}%走这条路线",
   "tripView.startsAt": "这次出行从{name}开始",
   "tripView.startsWhere": "出行的起点",

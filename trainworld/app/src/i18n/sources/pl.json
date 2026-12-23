@@ -3146,7 +3146,7 @@
   "tripView.noRoute": "No transit route between these two points",
   "tripView.noRoutePeriod": "No transit route at this time of day",
   "tripView.ride": "{line} from {from} to {to}",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, one {# stop} other {# stops}}, {time} on the bus after a {wait} wait; effective time {perceived} with crowding} other {{stops, plural, one {# stop} other {# stops}}, {time} on the bus after a {wait} wait}}} other {{crowded, select, true {{stops, plural, one {# stop} other {# stops}}, {time} on the train after a {wait} wait; effective time {perceived} with crowding} other {{stops, plural, one {# stop} other {# stops}}, {time} on the train after a {wait} wait}}}}",
+  "tripView.rideDetail": "{stops, plural, one {# stop} other {# stops}}, {time} on the {vehicle, select, train {train} tram {tram} bus {bus} other {boat}} after a {wait} wait{crowded, select, true {; effective time {perceived} with crowding} other {}}",
   "tripView.share": "{share}% of the transit trips between these places take this route",
   "tripView.startsAt": "The trip starts at {name}",
   "tripView.startsWhere": "Where the trip starts",

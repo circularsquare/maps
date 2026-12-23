@@ -2972,7 +2972,7 @@
   "tripView.noRoute": "這兩點之間沒有大眾運輸路徑",
   "tripView.noRoutePeriod": "這個時段沒有大眾運輸路徑",
   "tripView.ride": "{line}從{from}到{to}",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, other {#站}}，候車{wait}後在公車上{time}；計入擁擠的等效時間{perceived}} other {{stops, plural, other {#站}}，候車{wait}後在公車上{time}}}} other {{crowded, select, true {{stops, plural, other {#站}}，候車{wait}後在列車上{time}；計入擁擠的等效時間{perceived}} other {{stops, plural, other {#站}}，候車{wait}後在列車上{time}}}}}",
+  "tripView.rideDetail": "{stops, plural, other {#站}}，{vehicle, select, train {候車} tram {候車} bus {候車} other {候船}}{wait}後在{vehicle, select, train {列車} tram {路面電車} bus {公車} other {船}}上{time}{crowded, select, true {；計入擁擠的等效時間{perceived}} other {}}",
   "tripView.share": "這兩地之間的大眾運輸旅次有{share}%走這條路徑",
   "tripView.startsAt": "旅次從{name}出發",
   "tripView.startsWhere": "旅次的起點",

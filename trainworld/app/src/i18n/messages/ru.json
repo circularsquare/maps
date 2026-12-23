@@ -2972,7 +2972,7 @@
   "tripView.noRoute": "Между этими точками нет маршрута общественного транспорта",
   "tripView.noRoutePeriod": "В это время суток маршрута общественного транспорта нет",
   "tripView.ride": "{line}: от станции {from} до станции {to}",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, one {# остановка} few {# остановки} many {# остановок} other {# остановки}}, {time} в автобусе после ожидания {wait}; эффективное время с учётом переполненности: {perceived}} other {{stops, plural, one {# остановка} few {# остановки} many {# остановок} other {# остановки}}, {time} в автобусе после ожидания {wait}}}} other {{crowded, select, true {{stops, plural, one {# остановка} few {# остановки} many {# остановок} other {# остановки}}, {time} в поезде после ожидания {wait}; эффективное время с учётом переполненности: {perceived}} other {{stops, plural, one {# остановка} few {# остановки} many {# остановок} other {# остановки}}, {time} в поезде после ожидания {wait}}}}}",
+  "tripView.rideDetail": "{stops, plural, one {# остановка} few {# остановки} many {# остановок} other {# остановки}}, {time} {vehicle, select, train {в поезде} tram {в трамвае} bus {в автобусе} other {на пароме}} после ожидания {wait}{crowded, select, true {; эффективное время с учётом переполненности: {perceived}} other {}}",
   "tripView.share": "{share}% поездок на общественном транспорте между этими местами идут этим маршрутом",
   "tripView.startsAt": "Поездка начинается: {name}",
   "tripView.startsWhere": "Где начинается поездка",

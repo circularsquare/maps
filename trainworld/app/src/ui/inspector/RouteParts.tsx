@@ -7,8 +7,8 @@ import { t, tNumber, tRich } from "../../i18n";
 import { PERIODS } from "../../game/periods";
 import { tripPeriod, type TripLeg, type TripRoute } from "../../game/trip";
 import type { LineInput } from "../../game/types";
-import { nameBeforeNoun, vehicleOf } from "../../game/vehicle";
-import { world } from "../../game/world";
+import { nameBeforeNoun } from "../../game/vehicle";
+import { lineVehicle, world } from "../../game/world";
 import { live } from "../../map/live";
 import { shownPeriod } from "../../map/tripView";
 import { Chip } from "../widgets";
@@ -57,8 +57,7 @@ export function legRows(r: TripRoute, name: (station: string) => string, ln: Rea
       );
     }
     const line = ln.get(l.line);
-    const st = world.peek()?.lineStats[l.line];
-    const v = st ? vehicleOf(st) : "train";
+    const v = lineVehicle(l.line);
     const bus = v === "bus" ? "true" : v === "tram" ? "tram" : "false";
     return (
       <li data-tip={rideTip(l)}>

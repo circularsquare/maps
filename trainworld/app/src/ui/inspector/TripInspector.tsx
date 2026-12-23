@@ -160,11 +160,8 @@ function RouteLegs({ t, r }: { t: TripPeriod; r: TripRoute }) {
           <span class="val">{minText(pair.accessMin)}</span>
         </li>
       )}
-      {legRows(r, name, ln, (l) => {
-        // T-842: riders arriving when no train is due for hours weigh on the wait as felt
-        const st = w.lineStats[l.line];
-        return rideTip(l, st, l.fullWaitMin, Math.max(0, l.waitPerceived - l.waitMin));
-      })}
+      {/* T-842: riders arriving when no train is due for hours weigh on the wait as felt */}
+      {legRows(r, name, ln, (l) => rideTip(l, l.fullWaitMin, Math.max(0, l.waitPerceived - l.waitMin)))}
       {pair && last && (
         <li data-tip={walkTip(pair.egressM, pair.egressMin)}>
           <span class="grow">{tRich("tripInspector.walkFrom", { station: <StationLink id={last.to} name={name(last.to)} /> })}</span>

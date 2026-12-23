@@ -2972,7 +2972,7 @@
   "tripView.noRoute": "Bu iki nokta arasında toplu taşıma güzergâhı yok",
   "tripView.noRoutePeriod": "Günün bu saatinde toplu taşıma güzergâhı yok",
   "tripView.ride": "{line}: {from} → {to}",
-  "tripView.rideDetail": "{bus, select, true {{crowded, select, true {{stops, plural, one {# durak} other {# durak}}, {wait} bekleyip otobüste {time}; kalabalık etkisiyle etkin süre {perceived}} other {{stops, plural, one {# durak} other {# durak}}, {wait} bekleyip otobüste {time}}}} other {{crowded, select, true {{stops, plural, one {# durak} other {# durak}}, {wait} bekleyip trende {time}; kalabalık etkisiyle etkin süre {perceived}} other {{stops, plural, one {# durak} other {# durak}}, {wait} bekleyip trende {time}}}}}",
+  "tripView.rideDetail": "{stops, plural, one {# durak} other {# durak}}, {wait} bekleyip {vehicle, select, train {trende} tram {tramvayda} bus {otobüste} other {vapurda}} {time}{crowded, select, true {; kalabalık etkisiyle etkin süre {perceived}} other {}}",
   "tripView.share": "Bu yerler arasındaki toplu taşıma yolculuklarının %{share} kadarı bu güzergâhı kullanıyor",
   "tripView.startsAt": "Yolculuk başı: {name}",
   "tripView.startsWhere": "Yolculuğun başladığı yer",
