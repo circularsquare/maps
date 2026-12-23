@@ -13,7 +13,8 @@ Line ids are the survey's (save, line). Causes: notes/T-7494.md. Survey: notes/T
 
 | Cause | Lines | Which | Task | State |
 |---|---|---|---|---|
-| 1. The check refuses a good route | 34 | C22 L59 L61 L62 L63 L66 L67 L68 L69 L70 L93 L94 L113; C14 L53 L54 L59 L60 L86 L87 L122 L123 L124; S19 L19 L25 L26; C15 L97; S21 L41; S35 L73, and S35 L58 to L64 (need T-7502 too) | T-7500 | building 12-22 |
+| 1. The check refuses a good route | 33 | C22 L59 L61 L62 L63 L66 L67 L68 L69 L70 L93 L94 L113; C14 L53 L54 L59 L60 L86 L87 L122 L123 L124; S19 L19 L25 L26; C15 L97; S35 L73, and S35 L58 to L64 (need T-7502 too) | T-7500 | building; 25 of 27 run in its first survey, L93 not yet |
+| 1. The same, but the return never passes a listed stop | 1 | S21 L41 | T-7508 | open |
 | 2. Sent to an extra platform | 19 | C15 L1 L3 L17 L18 L26 L28 L65 L76 L83 L96 L101 L122 L128; C22 L92 L123; S20 L170; S13, S16 and S17 L3 | T-7502 | planned, waits for Anita |
 | 2. The same, other half not listed | 2 | C15 L12 L105 | T-7508 | open |
 | 3. Needs a crossover partway | 11 | C06 L250; C09 L61; C14 L76; C15 L22 L70 L71; C19 L4 L12 L27; S19 L10; S31 L9 | T-7503 | open, after T-7501 |
@@ -50,4 +51,5 @@ when it runs, or moves into the table with its cause.
 | Round trip over 5% slower, route the same | about 700 lines | none | asked Anita whether the card lists them; I'd leave them out |
 | Passing tracks, split stations, profit, stop order | see T-7491 | none | Anita, 12-22: "dont care" |
 | Converting takes minutes on big saves | C13 54 s on the current build. The others (S31, C08, S33, C06, C15, C01) are being timed again: the first figures came from an older build | T-7504 | measuring |
+| Trams sharing streets take longer around once the stopped ones run again | C22 L112: 5,753 s in 0.4, 4,081 on master, 8,225 with T-7500; 32 trams longer in 3 saves | T-7506, not traced | open |
 | Trips take longer to calculate after opening | C13 147 s against 75 s in 0.4, one run each | T-6260, on the laptop (T-7507) | open |

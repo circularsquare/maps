@@ -714,9 +714,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The finished survey has 178 stopped lines in 157 saves; T-7494 explained 92 of the 102 it traced, so 10 aren't explained and 75 aren't traced. Rerun those saves with T-7500 to T-7502 in, trace what still stops, and survey everything again at the end. All listed in notes/old-saves-0.5.md. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
-- T-7508 [P2] {L:track-rework} The last eight 0.4 lines with a known cause run
-  - Context: Left out of T-7500 to T-7503 so nothing drops. C15 L78 to L81 list a platform 0.4 never stopped at; C15 L12 and L105 are given a platform the return can't reach; C14 L95 and S30 L148 are repaired onto platforms or track that isn't built. After T-7501 to T-7503.
-  - Goal: Each of the eight runs with the player's stops, or Anita has said to leave it
+- T-7508 [P2] {L:track-rework} The last nine 0.4 lines with a known cause run
+  - Context: Left out of T-7500 to T-7503 so nothing drops. C15 L78 to L81 list a platform 0.4 never stopped at; C15 L12 and L105 are given a platform the return can't reach; C14 L95 and S30 L148 are repaired onto platforms or track that isn't built; S21 L41's return never passes a listed stop. After T-7501 to T-7503.
+  - Goal: Each of the nine runs with the player's stops, or Anita has said to leave it
   - Other: notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
@@ -1119,7 +1119,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: You want it, not urgent.
   - Goal: A city's real network can be added to a running game.
   - Other: notes/someday.md
-- T-678 [P2] {L:map-look} Day and night tint on the base map
+- T-678 [P2] {L:map-look} Day and night tint on the base map (taking, 2026-12-22, agent t678)
   - Context: Anita 12-22: a 'Day/Night shading' toggle under Theme. Only the base map (water, land, streets). Light mode: day as now, night slightly darker and bluer. Dark mode: night slightly darker and bluer than now, day slightly lighter. Sunrise and sunset fade between, 'a littl warmer' if easy.
   - Goal: The base map tints by time of day.
   - Other: notes/T-676.md
