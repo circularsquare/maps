@@ -197,5 +197,5 @@ A world session that stalls, dies or runs out of usage gets its successor from t
 world` itself. The Windows task that used to start a terminal tab on the other account is off (her 12-20; handover.md
 "Watchdog").
 
-- **Before asking Anita about a design, read its task note's record of her answers** (her 12-23, after T-6730's 5% and border jumps, both answered 12-17, were asked again): a settled call is not
+- **Before asking Anita about a design, read its task note's record of her answers** (her 12-23, after T-6730's 5% and border jumps, both answered 12-17, were asked again): the methods worked out there are carried forward, not dropped or worked out again, and a settled call is not
   asked again. When its figures have moved since, say which call, what she saw then and what it is now, all in one review.
