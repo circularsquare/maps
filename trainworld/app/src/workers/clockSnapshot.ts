@@ -588,6 +588,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       periodsOwn: l.periodsOwn,
       hours: l.hours,
       hoursOwn: l.hoursOwn,
+      ...(l.daily ? { daily: l.daily } : {}),
       rows: rowFigsOf(l.rows),
       ...(l.bus ? { bus: l.bus } : {}),
     };

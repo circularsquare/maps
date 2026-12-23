@@ -230,15 +230,17 @@ export interface LineRead {
   periodsOwn: number;
   hours: number[];
   hoursOwn: boolean;
+  daily?: [number, number];
   rows: ClockLine["rows"];
 }
 
 /** T-3542: a line's trains an hour per period, its rows and its figures per row. */
-export function periodsOf(a: TrackApi, id: number, rowWeekend: ArrayLike<number>): Pick<LineRead, "tphP" | "periods" | "periodsOwn" | "hours" | "hoursOwn" | "rows"> {
+export function periodsOf(a: TrackApi, id: number, rowWeekend: ArrayLike<number>): Pick<LineRead, "tphP" | "periods" | "periodsOwn" | "hours" | "hoursOwn" | "daily" | "rows"> {
   const periods = a.line_period_count(id), periodsOwn = a.line_periods_own(id), tphP = Array.from(a.line_tph_by_period(id));
   const hours = Array.from(a.line_hours(id)), hoursOwn = a.line_hours_own(id).length > 0;
   const auto = a.line_row_headways(id);
-  return { tphP, periods, periodsOwn, hours, hoursOwn, rows: { figs: Array.from(a.line_rows(id)), ...(auto.length ? { auto: Array.from(auto) } : {}), weekend: Array.from(rowWeekend) } };
+  const daily: [number, number] | undefined = a.line_daily_mode(id) ? [a.line_daily_deps(id, false)[3], a.line_daily_deps(id, true)[3]] : undefined;
+  return { tphP, periods, periodsOwn, hours, hoursOwn, daily, rows: { figs: Array.from(a.line_rows(id)), ...(auto.length ? { auto: Array.from(auto) } : {}), weekend: Array.from(rowWeekend) } };
 }
 
 /** T-4149: `TrackApi.line_weekends` of these lines, by id: each line's `line_weekend` and `line_row_weekend`
@@ -288,7 +290,7 @@ export function lineIssue(a: TrackApi, li: ArrayLike<number>, i: number): string
 
 /** a line's row from its `lines_info` entry at `i` and what was read of it (the state read's, and a patch's line new to the page) */
 export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i" | "bus" | "prev" | "fresh">, issue: string | undefined): ClockLine {
-  const { id, ok, running, heavy, upkeep, auto, fast, tram, loopKind, runsOn, oneWay, limit, fareDist, weekend, restTph, shift, tphP, runRates, periods, periodsOwn, hours, hoursOwn, rows, busRow } = r;
+  const { id, ok, running, heavy, upkeep, auto, fast, tram, loopKind, runsOn, oneWay, limit, fareDist, weekend, restTph, shift, tphP, runRates, periods, periodsOwn, hours, hoursOwn, daily, rows, busRow } = r;
   const broken = li[i + LINE_COL.broken] === 1;
   const t3 = (k: number) => [li[i + k], li[i + k + 1], li[i + k + 2]] as [number, number, number];
   return {
@@ -327,6 +329,7 @@ export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i
     ...(weekend.length ? { weekend } : {}),
     restTph,
     tphP, runRates, periods, periodsOwn, hours, hoursOwn,
+    ...(daily ? { daily } : {}),
     rows,
     ...(busRow ? { bus: busRow } : {}),
   };

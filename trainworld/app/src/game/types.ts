@@ -388,6 +388,8 @@ export interface LineStats {
   /** T-3542: the hours it splits its day at (five, `Cuts`), and whether they are its own */
   hours: number[];
   hoursOwn: boolean;
+  /** on an Exact timetable: its trains each way a day, weekdays then weekends (`ClockLine.daily`); absent on Simple */
+  daily?: [number, number];
   /** T-3542: its figures per row in the day's order (`RowFigs`), 3, 4 or 5 rows */
   rows: RowFigs;
   /** T-1464: a bus line's route and stops (its stops that are no station are in `nodes` only,

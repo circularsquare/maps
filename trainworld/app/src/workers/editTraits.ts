@@ -13,6 +13,9 @@ export interface Traits {
   /** Changes only the service, which takes effect a moment ahead (T-1071); "step": an undo or redo does when the step it
    * takes back was one (`isServiceOp`) */
   service?: true | "step";
+  /** Sets the Simple schedule of the line it names: nothing on an Exact line, which keeps that schedule for going back
+   * (clockEdits `apply`) */
+  simple?: true;
   /** Changes only what a station or line is called (asked before it is applied): no train's run changes, and the network
    * drawn has no names. "when": by the op's content (clockDemand `nameOnly`) */
   nameOnly?: true | "when";
@@ -47,6 +50,7 @@ const FARE_NARROW: Traits = { ownState: true, snapshot: true, journal: "unjourna
 const BUILDING: Traits = { ownState: true, snapshot: true, journal: "kept", history: "drawn", demand: "wide" };
 const SERVICE: Traits = { service: true };
 const TRAINS: Traits = { buys: "trains" };
+const SIMPLE: Traits = { ...SERVICE, ...TRAINS, simple: true };
 const LINE_STOPS: Traits = { ...TRAINS, lineStops: true };
 const STOP: Traits = { ...LINE_STOPS, replayable: true };
 const BUILD: Traits = { buys: "construction" };
@@ -138,19 +142,19 @@ export const TRAITS: Record<OpName, Traits> = {
   dropCrossover: LINE_STOPS,
   turnEnd: LINE_STOPS,
   openLoop: LINE_STOPS,
-  setTrainCount: { ...SERVICE, ...TRAINS },
-  setHeadway: { ...SERVICE, ...TRAINS },
-  weekendShare: { ...SERVICE, ...TRAINS },
+  setTrainCount: SIMPLE,
+  setHeadway: SIMPLE,
+  weekendShare: SIMPLE,
   weekendShareAll: { ...SERVICE, ...TRAINS },
-  setPeriods: { ...SERVICE, ...TRAINS },
-  setRowTrains: { ...SERVICE, ...TRAINS },
-  setRowHeadways: { ...SERVICE, ...TRAINS },
-  setHours: { ...SERVICE, ...TRAINS },
-  rowWeekend: { ...SERVICE, ...TRAINS },
-  nudgeRow: SERVICE,
+  setPeriods: SIMPLE,
+  setRowTrains: SIMPLE,
+  setRowHeadways: SIMPLE,
+  setHours: SIMPLE,
+  rowWeekend: SIMPLE,
+  nudgeRow: { ...SERVICE, simple: true },
   moveTrain: SERVICE,
   resetMoves: SERVICE,
-  autoSpace: SERVICE,
+  autoSpace: { ...SERVICE, simple: true },
   setDailyMode: { ...SERVICE, ...TRAINS },
   setDailyCount: { ...SERVICE, ...TRAINS },
   addDailyTrain: { ...SERVICE, ...TRAINS },

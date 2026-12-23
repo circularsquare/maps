@@ -1567,8 +1567,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
 - **A line's**: opened from the bigger icon by a running line's schedule heading (a station timetable,
   hover "Detailed schedule"); a centred modal in the saved games panel's frame, up to 1320 px wide; closed by its
   close button, Esc or a click outside it. Heading: the
-  line's bullet and name, "schedule" in grey, then the mode choice, drawn only once Detailed and
-  Exact are built (stages 3 and 6; Simple alone shows no choice). A player who never opens it sees nothing else new.
+  line's bullet and name, "schedule" in grey, then on a rail or tram line the Simple / Exact choice. On an Exact line
+  the line panel has no steppers and no Trains / Headway switch: under its Schedule heading and buttons is "Daily trains",
+  the window's count for today's kind of day.
 - **Left**: the line panel's schedule table, its steppers, dots and hovers, under a "Set by" Trains / Headway
   switch; an edit here is the line panel's edit. **Periods** (T-3542; a bus or ferry line's window too, T-3767): under Set by,
   "Periods" 3 / 4 / 5 sets every line's rows for the whole game (lines with their own setting aside); "Set for this

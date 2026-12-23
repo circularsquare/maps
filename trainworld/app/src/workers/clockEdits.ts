@@ -23,6 +23,7 @@ import { settleOwedNow } from "./clockFollowUp";
 import { gameNow, renumberLineDays } from "./clockMoney";
 import { cs, freezeCheckpoint, loanOp, send, TRAM_MAX_CARS, TRAM_NEW_CARS } from "./clockState";
 import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
+import { TRAITS } from "./editTraits";
 
 // ---------------------------------------------------------------- edits
 
@@ -226,7 +227,12 @@ export function apply(op: EditOp): Applied {
   freezeCheckpoint("apply-start", { op: op.op });
   const start = performance.now();
   const rounds0 = cs.api?.settle_rounds() ?? 0;
-  try { return withKindHeadways(op, () => applyInner(op)); }
+  // an Exact line's Simple schedule comes back as it was left: no edit reaches it, nor a change of train kind
+  const exact = "line" in op && typeof op.line === "number" && cs.api!.line_daily_mode(op.line);
+  try {
+    if (exact) return TRAITS[op.op].simple ? { r: 0, noop: true } : applyInner(op);
+    return withKindHeadways(op, () => applyInner(op));
+  }
   finally {
     cs.api?.join_edit(false);
     const rounds = (cs.api?.settle_rounds() ?? 0) - rounds0;
