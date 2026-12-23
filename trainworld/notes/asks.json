@@ -1,21 +1,5 @@
 [
   {
-    "id": "a-2026-12-23-24",
-    "title": "should 0.5.1's list open with \"this update brings",
-    "text": "Ask Anita: should 0.5.1's list open with \"this update brings the 0.5 beta to everyone; the track rework is under v0.5\"? I'd add it. The list only covers changes since 0.5.0.6. (from r-6ff0968e Release text for 0.5.1, report)",
-    "since": "2026-12-23",
-    "by": "Release text for 0.5.1",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-23-29",
-    "title": "do you want a speed number against 0.4.7.4?",
-    "text": "Ask Anita: do you want a speed number against 0.4.7.4? It needs the market files of the 2026-11-25 data downloaded from the published site. I'd skip it for 0.5.1. (from r-3568ceb6 T-7306, report)",
-    "since": "2026-12-23",
-    "by": "t7306: T-7306",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-23-30",
     "title": "City bubbles at once, train share filling in later?",
     "text": "T-7552: when you pan to a city during a trip calculation, its bubbles now can wait until the whole calculation ends (minutes on your big saves). The fix draws the bubbles within seconds. In a city your lines already reach, the blue train share would be missing at first and fill in later, sometimes only when the calculation ends; a second step after that brings the share from the last finished results sooner. OK? I'd say yes.",
