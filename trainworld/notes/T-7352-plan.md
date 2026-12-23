@@ -3,6 +3,12 @@
 Written 12-21 by a read-only planner against master fe9aec8d1. Nothing was built, run or measured: faults are read from the code, minutes are estimates.
 Paths in the text are under `trainworld/sim/src/track/`.
 
+**Changed after review (the orchestrator's calls, 12-22)**
+- `check_detour_offer` searches and measures the saving under the line's own view (`EditFrom::see`, `Laid::see`), not `Quickest`, so it never offers or charges for a crossover the line won't use. This replaces "`check_detour_offer`'s own searches stay `Quickest`" in section 3.
+- `turn_offers` and `turn_end` read one view, `EditFrom::see`. This replaces "`turn_offers` stays `Quickest`" in section 3.
+- `runs::autofill` takes its caller's view and has no `Planned` default, so a one-way station's direction is decided on the track the line is routed on.
+- A new line keeps to built track once it runs ("Not asked for" 1): running is running.
+
 **At the top**
 - **Track rules: 0 rows added, removed or reworded.** R33 and R56 already say it; only R33's code and check columns change.
 - No goal gets less true, nothing new is refused, nothing new is saved.
