@@ -1,5 +1,7 @@
 # Plan for T-7513, T-7514 and T-7453: sides, station boxes and gaps in the new line drawing
 
+**Added while building T-7514 (orchestrator, 12-23):** `lift_px` in table.rs keeps a single track's whole shift when it sits in a slot, scaled by share: the review named this cause and Warsaw showed it at 2 places. The overlap test on Warsaw fails the same way at 3.0 m, so it doesn't hold this landing; the place by Warsaw Central, the 41 places left at zoom 15.8 and the test's new measure go to T-7513 (notes/T-7514.md "Left for T-7513").
+
 ## Context
 With `?places=1` in Line view, Anita sees three faults:
 - Lines cross to the other side of their bundle as she zooms out.
