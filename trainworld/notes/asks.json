@@ -1,10 +1,1 @@
-[
-  {
-    "id": "a-2026-12-23-23",
-    "title": "Run two commands our agents were refused?",
-    "text": "Agents can only run Python scripts on a fixed list, and two they need for 0.5.1 aren't on it. (1) T-6338: convert the New York and Osaka real network starts from the kept map data into two new files in the agent's scratch folder. Originals stay, nothing is uploaded. Without it the conversion is untested and real networks keep converting on opening. (2) T-7508: a script that reads one saved game and lists what was built on one old line that stops, S30 L148. OK for me to run both for them?",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  }
-]
+[]
