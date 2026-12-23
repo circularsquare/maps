@@ -44,7 +44,8 @@ says yes to that action. Commands run from the maps root.
 10. **The bench, all three saves** (T-4025, about 40 minutes with the build): `node trainworld/tools/perf_bench.mjs build
    <hash> --label <version>`, then `run artifacts/trainworld/perfbench/dist/<version> --label <version>`. Anything it
    flags (more than 10% worse than the last publish on CPU, memory, bytes or solver time) goes to her as a trade-off
-   with the numbers, before the yes. After the publish: `perf_bench.mjs published <version> <version>`.
+   with the numbers, before the yes. Whether it is slower than the last release comes only from
+   trainworld/docs/orchestrator/publish.md "The full speed test". After the publish: `perf_bench.mjs published <version> <version>`.
 
 ## Publishing the game
 
