@@ -818,7 +818,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7182 [P3] {L:checks} Held saves swept for drawing banners after each 8800 build
   - Context: Landing 2 of notes/T-7149-plan.md: the clock worker's drawn sweep as one function shared by workers and a Node runner, run hidden after each 8800 build on held saves and her saves; new places go to the inbox. 0 s at landing (the gate form costs 15-40% of an app landing). About 45-60 min, Astra.
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
-- T-7306 [P2] {L:checks} First speed comparison on the laptop, and a fair 0.4.7.4
+- T-7306 [P2] {L:checks} First speed comparison on the laptop, and a fair 0.4.7.4 (taking, 2026-12-23, agent t7306)
   - Context: The compare command (T-7306) has not run with --on laptop yet, nor its core hold around each timed opening. 0.4.7.4 needs the market files of its own data (2026-11-25), which are not on this PC.
   - Goal: A release gets a laptop verdict, and a 0.4.7.4 number when its data is there
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans

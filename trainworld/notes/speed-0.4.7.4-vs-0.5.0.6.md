@@ -1,6 +1,6 @@
 # 0.5.0.6 against 0.4.7.4 on New York (12-23, one pair, 2 workers in both)
 
-**Not like with like (found 12:25, by reading, not yet proven):** 0.4.7.4 very likely ran with a blank map. perf_bench blocks outside addresses, and builds before 13477921c (12-06, T-5402) fetch the map style from OpenFreeMap; without it neither the map nor the lines are drawn. So its graphics memory, page time and "lines shown" are too low, and perhaps its waits. Don't use the memory, page or lines rows. The double calculation finding stands. To fix: answer the old style address from our own file and check that both sides drew the map (T-7306).
+**Not like with like (found 12:13, by reading, not yet proven):** 0.4.7.4 very likely ran with a blank map. perf_bench blocks outside addresses, and builds before 13477921c (12-06, T-5402) fetch the map style from OpenFreeMap; without it neither the map nor the lines are drawn. So its graphics memory, page time and "lines shown" are too low, and perhaps its waits. Don't use the memory, page or lines rows. The double calculation finding stands. To fix: answer the old style address from our own file and check that both sides drew the map (T-7306).
 
 Record: artifacts/trainworld/perfbench/compare-2026-12-23164208.json. Read by an Explore agent, nothing rerun.
 
