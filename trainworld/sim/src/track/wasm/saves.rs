@@ -426,18 +426,34 @@ impl TrackApi {
                         self.w.svc.shifts.clear();
                     }
                 }
-                self.w.load_built = None;
+                self.mend.was = self.w.load_lines.take().unwrap_or_default();
                 true
             }
             Err(_) => false,
         }
     }
 
-    /// [kind, id, value] triples in display order. Kind 5 uses a station node, all others a line.
-    /// Kind 0, the lines that stopped, is the app's (`stoppedOnLoad`); kind 1 is reserved for growth in per mille.
-    pub fn load_changes(&self) -> Vec<u32> {
+    /// [kind, id, 0] triples in display order: 0 stopped, 1 lost over half its trains, 2 a longer route, 4 crossovers
+    /// laid, 5 a station that lost its passing tracks. `ran`: the lines that ran in the save, which its track bytes
+    /// don't say. Read before any edit.
+    pub fn load_changes(&self, ran: &[u32]) -> Vec<u32> {
         let m = &self.mend;
-        let mut out = Vec::new();
+        let (mut stopped, mut fewer, mut longer) = (vec![], vec![], vec![]);
+        for &l in ran {
+            let (true, Some(was)) = (self.w.net.line_ok(l), m.was.get(l as usize)) else { continue };
+            if !self.w.svc_any(l).is_some_and(|s| s.running) {
+                stopped.extend([0, l, 0]);
+                continue;
+            }
+            let now = crate::track::world::LineNote::of(&self.w.net, l);
+            if was.lost_trains(&now) {
+                fewer.extend([1, l, 0]);
+            }
+            if was.longer(&now) {
+                longer.extend([2, l, 0]);
+            }
+        }
+        let mut out = [stopped, fewer, longer].concat();
         for &line in &m.laid {
             out.extend([4, line, 0]);
         }

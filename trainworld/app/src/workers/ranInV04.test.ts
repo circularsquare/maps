@@ -1,8 +1,8 @@
 // docs/ui-panels.md "Save update card": which lines a v0.4 save's card lists as stopped (no WASM).
-// Run with: npm run test:ts --prefix trainworld/app src/workers/loadStopped.test.ts
+// Run with: npm run test:ts --prefix trainworld/app src/workers/ranInV04.test.ts
 
 import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
-import { stoppedOnLoad } from "./loadStopped";
+import { ranInV04 } from "./ranInV04";
 
 type Line = "running" | "broken" | "waiting"; // waiting: on blueprint track, so neither running nor broken
 type Days = [day: number, fares: number, running: number][];
@@ -15,9 +15,9 @@ function check(what: string, lines: Line[], days: Record<number, Days>, want: nu
     info[at + LINE_COL.running] = l === "running" ? 1 : 0;
     info[at + LINE_COL.broken] = l === "broken" ? 1 : 0;
   });
-  const got = stoppedOnLoad(info, new Map(Object.entries(days).map(([id, d]) => [Number(id), d])));
-  const triples = want.flatMap((id) => [0, id, 0]);
-  if (JSON.stringify(got) !== JSON.stringify(triples)) throw new Error(`${what}: expected ${JSON.stringify(triples)}, got ${JSON.stringify(got)}`);
+  // `load_changes` lists as stopped the lines that ran and don't run now
+  const got = ranInV04(info, new Map(Object.entries(days).map(([id, d]) => [Number(id), d]))).filter((id) => lines[id] !== "running");
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
 }
 
 // Line 0 runs throughout and sets the record's newest day (a Friday, 26).
@@ -33,4 +33,4 @@ check("waiting on blueprint track", ["running", "waiting"], { 0: today, 1: [[26,
 check("a line id past the last line", ["running", "broken", "waiting", "broken"], { 0: today, 2: today, 4: today }, [1, 3]);
 check("an empty record", ["running", "broken", "waiting"], {}, [1]);
 
-console.log("loadStopped.test.ts: all assertions passed");
+console.log("ranInV04.test.ts: all assertions passed");

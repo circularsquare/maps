@@ -406,11 +406,14 @@ the button is gone.
 
 ## Save update card
 
-When a v0.4 save opens, one confirmation lists previously running lines that stopped,
-lines given free crossovers and stations that lost their passing tracks, in that order. A line ran if the save's
+When a v0.4 save opens, one confirmation lists previously running lines that stopped, lines that lost over half
+their trains, lines with a longer route, lines given free crossovers and stations that lost their passing tracks, in that
+order (`TrackApi::load_changes`). A line lost its trains if some row of its schedule has under half of them, more than 2
+fewer, and over 5% fewer trains an hour. Its route is longer if either direction is over 5% longer; a return the save
+didn't hold is not compared. Buses and ferries are in neither group. A line that only got slower on the same route is not listed. A line ran if the save's
 money record (`lineDays`) has fares or running cost for it in the record's last 7 days, so one the player broke in
-that week is listed too. A save whose record is missing or under other line ids lists every broken line
-(`workers/loadStopped.ts`). Lines appear with
+that week is listed too. A save whose record is missing or under other line ids counts every running or broken line as
+having run (`workers/ranInV04.ts`). Lines appear with
 their chips and names and can appear in more than one group. Stations appear by name. Only the lists scroll. The redraw
 question and its Keep legacy and Redraw all buttons stay visible below them. Without a redraw offer,
 the button is Close. Only the buttons dismiss the card. Opening a v0.5 save skips the card, even

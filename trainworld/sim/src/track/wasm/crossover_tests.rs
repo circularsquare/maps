@@ -1176,7 +1176,7 @@ fn t7401_join_crossover_is_offered_and_only_where_needed() {
     assert!(loaded.line_broken(broken) && !loaded.line_broken(l));
     let old = load_old(&f.a.save());
     assert!(!old.line_broken(broken) && !old.line_broken(l), "{}", old.issues());
-    assert_eq!(old.load_changes(), [4, broken, 0]);
+    assert_eq!(old.load_changes(&[]), [4, broken, 0]);
     // (a crossover splits pieces the running line uses, so its route is compared by length)
     let length = |a: &TrackApi| -> f64 { a.stored_paths(l).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
     assert_eq!([&alone, &old].map(|a| singles(a).len()), [before.len(), drawn], "only what drawing the broken line lays");

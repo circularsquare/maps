@@ -51,6 +51,12 @@ function rows(flat, stride) {
   return Array.from({ length: flat.length / stride }, (_, i) => Array.from(flat.slice(i * stride, (i + 1) * stride)));
 }
 
+const daysOf = lineDays => new Map(Object.entries(lineDays ?? {}).filter(([, v]) => v.length).map(([id, v]) => [Number(id), rows(v, 3)]));
+async function ranBefore(lineDays, info) {
+  const { ranInV04 } = await loadApp("export { ranInV04 } from '@app/src/workers/ranInV04.ts';");
+  return ranInV04(info, daysOf(lineDays));
+}
+
 async function extract({ js, wasm }, savePath, layout) {
   const { initSync, TrackApi } = await import(pathToFileURL(js));
   initSync({ module: readFileSync(wasm) });
@@ -94,10 +100,10 @@ async function extract({ js, wasm }, savePath, layout) {
   const hours = layout.PERIOD_HOURS;
   return {
     ok: true, seconds, city: head.city, level: head.level, day: Math.floor(head.clock / 86400), sandbox: head.mode === 'sandbox',
-    lineDays: head.lineDays, info, stations, edges, lines,
+    stations, edges, lines,
     needed: Array.from(api.fleet_needed()), owned: layout.FLEET_FIELDS.map(k => head[k] ?? 0),
     running: hours.reduce((sum, h, i) => sum + h * api.running_cost_period(i), 0), upkeep: Array.from(api.upkeep()),
-    changes: now ? Array.from(api.load_changes()) : [], legacy: now ? api.legacy_station_count() : 0,
+    changes: now ? Array.from(api.load_changes(Uint32Array.from(await ranBefore(head.lineDays, info)))) : [], legacy: now ? api.legacy_station_count() : 0,
     lowered: now ? api.take_counts_lowered() : false,
   };
 }
@@ -271,16 +277,16 @@ function compare(before, after) {
     ok: true, city: before.city, day: before.day, level: before.level, sandbox: before.sandbox,
     seconds: [before.seconds, after.seconds], costs, running: [before.running, after.running], upkeep: [before.upkeep, after.upkeep],
     rail: [rail(before), rail(after)].map(Math.round), track: { ...old, added: Math.round(fresh.moved + fresh.gone) },
-    lowered: after.lowered, changes: after.changes, much, info: after.info, lineDays: before.lineDays, found, lines,
+    lowered: after.lowered, changes: after.changes, much, found, lines,
   };
 }
 
 // ---- the result ----
 
-// What the update card lists: load_changes' kinds, and kind 0, the app's own.
-const CARD = { 4: 'given crossovers (card)', 5: 'passing tracks lost (card)' };
+// What the update card lists: load_changes' kinds.
+const CARD = { 1: 'lost over half its trains (card)', 2: 'longer route (card)', 4: 'given crossovers (card)', 5: 'passing tracks lost (card)' };
 const BROKEN = /^(stopped|line gone|stops lost|station gone|track gone|does not open now|opens slowly in now)/;
-const UNSEEN = /^(already stopped|given crossovers|passing tracks lost \(card\)|asked to redraw|opens slowly in 0.4|starts running|on the card)/;
+const UNSEEN = /^(already stopped|given crossovers|lost over half its trains \(card\)|longer route \(card\)|passing tracks lost \(card\)|asked to redraw|opens slowly in 0.4|starts running|on the card)/;
 
 function verdict(save) {
   const keys = Object.keys(save.found);
@@ -343,7 +349,7 @@ async function main() {
   globalThis.self ??= globalThis;
   globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
   const app = await loadApp("export { MERC_FRAME_KIND } from '@app/src/game/frame.ts'; export { PERIOD_HOURS } from '@app/src/game/periods.ts';" +
-    "export { FLEET_FIELDS } from '@app/src/workers/saveFile.ts'; export { stoppedOnLoad } from '@app/src/workers/loadStopped.ts';" +
+    "export { FLEET_FIELDS } from '@app/src/workers/saveFile.ts';" +
     "export { EDGE_INFO_STRIDE, NODE_INFO_STRIDE, LINE_INFO_STRIDE, LINE_COL } from '@app/src/workers/infoRows.ts';");
   const builds = [args.before, args.after].map(dir => {
     const b = findBuild(resolve(dir));
@@ -388,10 +394,8 @@ async function main() {
   done.sort((a, b) => order.get(a.id) - order.get(b.id));
   for (const save of done) {
     if (!save.ok) continue;
-    const days = new Map(Object.entries(save.lineDays ?? {}).filter(([, v]) => v.length).map(([id, v]) => [Number(id), rows(v, 3)]));
-    const card = [...app.stoppedOnLoad(save.info, days), ...save.changes];
     const told = new Set();
-    for (const [kind, id] of rows(card, 3)) {
+    for (const [kind, id] of rows(save.changes, 3)) {
       if (kind === 0) told.add(id);
       else (save.found[CARD[kind] ?? 'card kind ' + kind] ??= []).push(kind === 5 ? { station: id } : { line: id });
     }
@@ -401,9 +405,9 @@ async function main() {
       const stopped = line.cases.find(c => c.startsWith('stopped'));
       if (stopped) (save.found[line.told ? 'stopped, on the card' : 'stopped, not on the card'] ??= []).push({ line: line.line, at: line.at });
     }
-    const given = new Set((save.found[CARD[4]] ?? []).map(x => x.line)), silent = save.much.filter(x => !given.has(x.line));
+    const listed = new Set([1, 2, 4].flatMap(k => save.found[CARD[k]] ?? []).map(x => x.line)), silent = save.much.filter(x => !listed.has(x.line));
     if (silent.length) save.found['runs over 20% slower, longer or rarer, not on the card'] = silent;
-    delete save.much; delete save.info; delete save.lineDays;
+    delete save.much;
   }
   for (const save of done) save.verdict = verdict(save);
   const base = join(folder, 'survey-' + builds.map(b => b.hash).join('-'));

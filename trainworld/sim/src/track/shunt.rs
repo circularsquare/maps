@@ -560,6 +560,11 @@ impl Network {
         let e = self.shunt_m(&own);
         (0..path.len()).map(|i| self.travelled(e, &own[r], path, i)).collect()
     }
+
+    /// How far line `l`'s run `r` goes over `path`, m: of a piece it reverses on, only the stretch it covers.
+    pub fn line_run_m(&self, l: u32, r: usize, path: &[PathEntry]) -> f64 {
+        path.iter().zip(self.line_windows(l, r, path)).map(|(&p, w)| w.map_or_else(|| self.edge_len[path_edge(p) as usize], |(a, b)| b - a)).sum()
+    }
 }
 
 /// Whether entry `i` of a path with shunts `sh` (`Network::shunts`, each the index of its way back) is a leg of one:

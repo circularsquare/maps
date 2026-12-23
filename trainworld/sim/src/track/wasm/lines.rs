@@ -623,8 +623,7 @@ impl TrackApi {
         if !net.line_ok(line) || net.is_bus(line) || net.is_ferry(line) {
             return vec![];
         }
-        let path = net.line_path(line);
-        let len: f64 = path.iter().zip(net.line_windows(line, 0, path)).map(|(&p, w)| w.map_or_else(|| net.edge_len[path_edge(p) as usize], |(a, b)| b - a)).sum();
+        let len = net.line_run_m(line, 0, net.line_path(line));
         let Some((edges, stops, buses)) = self.line_parts(line) else { return vec![] };
         let ops = self.construct_ops(&edges, &stops, &buses);
         let is_xo = |o: &Op| matches!(*o, Op::Edge { id, .. } if net.is_crossover_single(id) || self.is_auto_turnback(id));

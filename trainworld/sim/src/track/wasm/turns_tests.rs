@@ -490,7 +490,7 @@ fn t7460_a_bare_track_end_partway_gets_its_crossover() {
     old.set_auto_crossovers(true);
     old.set_load_level(crate::track::save::OLD_CYCLES);
     assert!(old.load(&a.save()));
-    let loaded = (old.line_broken(broken), stub(&old), old.load_changes());
+    let loaded = (old.line_broken(broken), stub(&old), old.load_changes(&[]));
 
     let (mut a, l, stops) = scene();
     assert_eq!(a.set_stops(l, &stops), 0, "{}", a.issues());

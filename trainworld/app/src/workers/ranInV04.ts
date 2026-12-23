@@ -1,0 +1,21 @@
+import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
+
+/** The lines that ran in a v0.4 save, for `load_changes`. `info` is `lines_info` before any edit renumbers a line,
+ * `days` the save's own `lineDays`. A line ran if it has an entry in the record's last 7 days, which a line that runs
+ * only on weekends has too. */
+export function ranInV04(info: Float64Array, days: ReadonlyMap<number, readonly (readonly [number, number, number])[]>): number[] {
+  const newest = Math.max(...[...days.values()].map((l) => l[l.length - 1][0]));
+  // v0.3 saves have no record, and v0.4 wrote it under ids that no longer matched once a line had been deleted
+  // (T-4713), which shows only as an id past the last line. Neither says which lines ran, so every line not waiting on
+  // blueprint track counts.
+  const unusable = !days.size || Math.max(...days.keys()) >= info.length / LINE_INFO_STRIDE;
+  const out: number[] = [];
+  for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) {
+    const id = info[i + LINE_COL.id], last = days.get(id)?.at(-1)?.[0];
+    const ran = unusable
+      ? info[i + LINE_COL.running] === 1 || info[i + LINE_COL.broken] === 1
+      : last !== undefined && last > newest - 7;
+    if (ran) out.push(id);
+  }
+  return out;
+}

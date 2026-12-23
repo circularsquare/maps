@@ -762,6 +762,8 @@ fn an_older_saves_bus_lines_keep_three_rows() {
     let saved = a.save();
     assert!(a.load(&saved));
     assert_eq!((a.line_period_count(b), a.line_periods_own(b), a.line_hours(b)), (5, 0, vec![5, 10, 16, 20, 24]));
+    let was = &a.mend.was[b as usize];
+    assert!(was.rows.is_empty() && was.len == [None; 2], "the update card compares no bus line's buses or route");
     a.set_load_level(crate::track::save::OLD_BUS_ROWS);
     assert!(a.load(&saved));
     assert_eq!((a.line_period_count(b), a.line_periods_own(b), a.line_hours(b)), (3, 3, CUTS_DEFAULT.iter().map(|&c| c as u32).collect::<Vec<_>>()));

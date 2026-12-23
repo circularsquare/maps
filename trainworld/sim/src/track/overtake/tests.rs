@@ -560,10 +560,10 @@ fn t6899_lost_passing_tracks_reach_the_update_card() {
     let bytes = TrackApi::of_world(w).save();
     let mut loaded = TrackApi::of_world(world());
     assert!(loaded.load(&bytes));
-    assert_eq!(loaded.load_changes(), [5, joint, 0]);
+    assert_eq!(loaded.load_changes(&[]), [5, joint, 0]);
     let updated = loaded.save();
     assert!(loaded.load(&updated));
-    assert!(loaded.load_changes().is_empty());
+    assert!(loaded.load_changes(&[]).is_empty());
 }
 
 /// T-4796: a built 4-track A A B B anchor station (either way on the left) takes passing tracks, becoming 6 tracks

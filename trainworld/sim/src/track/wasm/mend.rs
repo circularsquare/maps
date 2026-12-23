@@ -9,6 +9,8 @@ use crate::track::runs::RunStop;
 /// What the last load's mend did.
 #[derive(Default)]
 pub(crate) struct MendOut {
+    /// Every line as saved, for `load_changes`.
+    pub was: Vec<crate::track::world::LineNote>,
     /// The lines mended, in id order.
     pub mended: Vec<u32>,
     pub laid: Vec<u32>,

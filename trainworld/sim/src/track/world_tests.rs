@@ -1,5 +1,23 @@
 use super::*;
 
+// docs/ui-panels.md "Save update card"
+#[test]
+fn t7493_a_load_reports_longer_routes_and_big_train_losses() {
+    let len = |out, back| LineNote { len: [out, back], ..Default::default() };
+    let longer = |was: [Option<f64>; 2], now: [Option<f64>; 2]| len(was[0], was[1]).longer(&len(now[0], now[1]));
+    assert!(!longer([Some(1000.0); 2], [Some(1050.0); 2]), "exactly 5%");
+    assert!(longer([Some(1000.0); 2], [Some(1051.0), Some(1000.0)]));
+    assert!(longer([Some(1000.0); 2], [Some(1000.0), Some(1051.0)]), "the return alone");
+    assert!(!longer([Some(1000.0), None], [Some(1000.0), Some(2000.0)]), "the save had no return to compare");
+
+    let rows = |rows: &[(u32, f32)]| LineNote { rows: rows.to_vec(), ..Default::default() };
+    let lost = |was, now| rows(&[(2, 1.0), was]).lost_trains(&rows(&[(2, 1.0), now]));
+    assert!(lost((4, 12.0), (1, 3.0)));
+    assert!(!lost((3, 12.0), (1, 4.0)), "only 2 lost");
+    assert!(!lost((10, 12.0), (5, 6.0)), "exactly half");
+    assert!(!lost((10, 12.0), (4, 12.0)), "the same service with fewer trains");
+}
+
 #[test]
 fn restoring_a_stop_edit_skips_construction_pricing() {
     use crate::track::{overtake::tests::shinkansen, scans};

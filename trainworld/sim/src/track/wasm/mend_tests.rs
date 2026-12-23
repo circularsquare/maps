@@ -311,7 +311,8 @@ fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
     b.set_load_level(OLD_CYCLES);
     assert!(b.load(&a.save()));
     assert!(b.line_broken(0) && b.load_mended().is_empty());
-    assert!(b.load_changes().is_empty(), "no crossover is laid for the disconnected line");
+    assert!(b.load_changes(&[]).is_empty(), "no crossover is laid for the disconnected line");
+    assert_eq!(b.load_changes(&[0]), [0, 0, 0], "it ran and now has no route");
 }
 
 // Inspect the fill before TrackApi takes its list for the relay.
@@ -375,7 +376,7 @@ fn t6400_load_routed_line_gets_the_edit_crossovers() {
     b.set_load_level(OLD_CYCLES);
     assert!(b.load(&bytes));
     assert!(b.load_mended().is_empty());
-    assert!(b.load_changes().is_empty(), "the relay is not an old-save mend");
+    assert!(b.load_changes(&[]).is_empty(), "the relay is not an old-save mend");
     let net = &b.w.net;
     assert!(!b.line_broken(0) && net.check_line(0).is_ok());
     assert_eq!(pins(&net.line_data(0).unwrap()), pinned);

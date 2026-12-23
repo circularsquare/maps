@@ -454,14 +454,25 @@ pub(super) struct StopMemo {
     pub(super) outcome: Option<(super::wasm::platforms::CommitKey, super::wasm::platforms::CommitOutcome)>,
 }
 
+/// What a load compares of a line, read before its first repair and again once it is done.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct LineNote {
+    /// Whether its route was all built.
+    pub built: bool,
+    /// Its run's and its return's length, m. None where no path is stored, as on a bus or ferry.
+    pub len: [Option<f64>; 2],
+    /// Each schedule row's trains, and its trains an hour. Empty for a bus or ferry.
+    pub rows: Vec<(u32, f32)>,
+}
+
 pub struct TrackWorld {
     /// Returns to retry once the load's mend has laid its crossovers.
     pub(super) load_routed: Vec<u32>,
     /// Stations to report once the load's repairs finish.
     pub(super) load_no_passing: Vec<u32>,
-    /// Per line, whether its saved route was all built, from before any load step routes a line until the load ends.
-    /// Empty until read; None outside a load. Ask `was_built`.
-    pub(super) load_built: Option<Vec<bool>>,
+    /// Every line as saved, from before any load step routes a line until the load ends. Empty until read; None outside
+    /// a load.
+    pub(super) load_lines: Option<Vec<LineNote>>,
     pub(super) order_table: Option<Box<super::wasm::order_table::HopTable>>,
     pub(super) stop_memo: StopMemo,
     pub net: Network,

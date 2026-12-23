@@ -2692,6 +2692,8 @@
   "toolNotes.moreLines": "and {count, plural, one {# more line} other {# more lines}}",
   "toolNotes.changesLead": "Your save was updated for v0.5. Trains need real track to turn back now.",
   "toolNotes.changesStopped": "{count, plural, one {# line stopped running} other {# lines stopped running}}",
+  "toolNotes.changesTrains": "{count, plural, one {# line lost over half its trains} other {# lines lost over half their trains}}",
+  "toolNotes.changesRoute": "{count, plural, one {# line takes a longer route} other {# lines take a longer route}}",
   "toolNotes.changesCrossovers": "{count, plural, one {# line got free crossovers} other {# lines got free crossovers}}",
   "toolNotes.changesPassing": "{count, plural, one {# station lost its passing tracks} other {# stations lost their passing tracks}}",
   "toolNotes.passage": "New passage from {name}",

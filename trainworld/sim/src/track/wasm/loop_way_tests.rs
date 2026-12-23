@@ -46,10 +46,10 @@ fn t6668_old_ring_on_one_way_track_loads_broken() {
         b
     };
     let current = load(LEVEL);
-    assert!(current.load_changes().is_empty());
+    assert!(current.load_changes(&[]).is_empty());
 
     let overlap = load(crate::track::save::LOOPS_LEVEL - 1);
-    assert!(overlap.load_changes().is_empty());
+    assert!(overlap.load_changes(&[]).is_empty());
 
     load(OLD_CYCLES);
 }
