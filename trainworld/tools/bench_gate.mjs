@@ -18,8 +18,16 @@ export function refuseReferenceInTree(asked) {
   process.exit(2);
 }
 
+/** `--no-core-ledger`: every core counts as free and none is claimed, on a computer without cores.py (ops/laptop_bench.mjs) */
+export const CORE_LEDGER = !process.argv.includes('--no-core-ledger');
+if (!CORE_LEDGER && existsSync(join(MAPS, 'cores.py'))) throw new Error('--no-core-ledger is for a computer without cores.py: this one shares its cores through it');
+
+/** cores.py total: false when the ledger is over the cap now, or was at any point since `since` (epoch s) */
+export const withinCap = (since) => !CORE_LEDGER || spawnSync('python', [join(MAPS, 'cores.py'), 'total', ...(since ? ['--since', String(since)] : [])], { stdio: 'ignore', windowsHide: true, cwd: MAPS }).status === 0;
+
 /** cores claimed by anyone, from the ledger (cores.py list's last line); null when unreadable */
 export function claimedNow() {
+  if (!CORE_LEDGER) return null;
   const r = spawnSync('python', [join(MAPS, 'cores.py'), 'list'], { encoding: 'utf8', windowsHide: true, cwd: MAPS });
   const m = /claimed (\d+) of cap (\d+)/.exec(r.stdout ?? '');
   return m ? Number(m[1]) : null;
@@ -47,12 +55,13 @@ export const median = (a) => {
 /** Claim cores from the root ledger (cores.py); TW_CORE_HOLD bypasses when bench_hold.ps1 already claimed them. */
 export function claim(want, name, what, min = want) {
   if (process.env.TW_CORE_HOLD) return Number(process.env.TW_CORE_HOLD);
+  if (!CORE_LEDGER) return want;
   const r = spawnSync('python', [join(MAPS, 'cores.py'), 'claim', String(want), name, '--pid', String(process.pid), '--min', String(min), '--timeout', '1800', what], { encoding: 'utf8', windowsHide: true, cwd: MAPS, stdio: ['ignore', 'pipe', 'inherit'] });
   const n = Number((r.stdout ?? '').trim().split('\n').at(-1));
   return r.status === 0 && n >= 1 ? n : null;
 }
 
-export const release = (name) => spawnSync('python', [join(MAPS, 'cores.py'), 'release', name], { stdio: 'ignore', windowsHide: true, cwd: MAPS });
+export const release = (name) => CORE_LEDGER && spawnSync('python', [join(MAPS, 'cores.py'), 'release', name], { stdio: 'ignore', windowsHide: true, cwd: MAPS });
 
 // ---------------------------------------------------------------------------------------------- dist identity & verification
 

@@ -36,17 +36,18 @@ export const GL = [...ANGLE, '--ignore-gpu-blocklist'];
 /** network noise that is not the game's: the basemap's tiles and fonts when offline, the favicon */
 export const NOISE = /favicon|openfreemap|AJAXError/;
 
-/** PLAYWRIGHT_MODULE (a file URL of playwright/index.mjs), else `playwright`, else the npx cache */
-export async function playwright() {
-  if (process.env.PLAYWRIGHT_MODULE) return import(process.env.PLAYWRIGHT_MODULE);
-  try { return await import('playwright'); } catch { /* not installed here */ }
+/** where Playwright is: PLAYWRIGHT_MODULE (a file URL of playwright/index.mjs), else `playwright`, else the npx cache */
+export function playwrightUrl() {
+  if (process.env.PLAYWRIGHT_MODULE) return process.env.PLAYWRIGHT_MODULE;
+  try { return import.meta.resolve('playwright'); } catch { /* not installed here */ }
   const npx = join(process.env.LOCALAPPDATA ?? '', 'npm-cache', '_npx');
   for (const d of existsSync(npx) ? readdirSync(npx) : []) {
     const p = join(npx, d, 'node_modules', 'playwright', 'index.mjs');
-    if (existsSync(p)) return import(pathToFileURL(p).href);
+    if (existsSync(p)) return pathToFileURL(p).href;
   }
   throw new Error('no Playwright: set PLAYWRIGHT_MODULE to a file URL of playwright/index.mjs');
 }
+export const playwright = async () => import(playwrightUrl());
 
 const TEMP_PROFILES = new Set();
 let EXIT_HOOKED = false;

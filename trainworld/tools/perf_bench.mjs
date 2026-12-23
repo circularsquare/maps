@@ -7,7 +7,7 @@
 //   node trainworld/tools/perf_bench.mjs run <dist> --label L [--saves nyc,tokyo,belgrade] [--runs 1]
 //        [--published vX.Y.Z] [--no-ledger] [--edit-trips] [--min-cores 3]       measure, append to the ledger
 //        [--baseline] [--cores 4] [--workers 3|auto] [--query split=0]
-//   For run or compare, --workers auto and --query imply --no-ledger and rule out --baseline and --published.
+//   For run or compare, --workers auto, --query and --no-core-ledger imply --no-ledger and rule out --baseline and --published.
 //        [--focus nyc|tyo|sel|<lng,lat,zoom>] [--pan na|asia|<lng,lat,zoom;...>]   T-5452: --pan adds the memory after a flight
 //   node trainworld/tools/perf_bench.mjs run <dist> --leaks                         before a publish, about 65 s: exits 1 if edits leave old networks or edge maps behind (`leakRounds` says what it can't see)
 //
@@ -17,6 +17,10 @@
 // stamped NOISY (n) in the output and its ledger line: report its numbers as noisy and stop.
 //   node trainworld/tools/perf_bench.mjs compare <base dist> <head dist> [--saves ...] [--runs 2]
 //                                                     base and head interleaved on the same cores: the only fair wall-clock
+//        [--edit-trips] [--no-core-ledger]           --no-core-ledger, also for run: a computer without cores.py (ops/laptop_bench.mjs)
+//   node trainworld/tools/perf_bench.mjs spread <compare json> [--beside <compare json>]
+//                                                     how far each figure moved between a compare's pairs, and the smallest difference
+//                                                     that many pairs can show; --beside: the same of another compare
 //   For run and compare, --saves also takes names in perfbench/saves/<name>.save or key=path items
 //   (unique keys of lowercase letters, digits and hyphens, excluding bench names). Full run records include riders
 //   by line id before the fixed edit. The ledger keeps only the summary.
@@ -40,7 +44,7 @@ import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendF
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve, basename, delimiter } from 'node:path';
-import { HERE, TREE, MAPS, TREE_NAME, refuseReferenceInTree, noiseWatch, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
+import { HERE, TREE, MAPS, TREE_NAME, refuseReferenceInTree, noiseWatch, CORE_LEDGER, withinCap, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
 import { PANS, PLACES, matchDemand, points } from '../checks/lib/memory.mjs';
 import { STATE } from '../checks/lib/reads.mjs';
 
@@ -65,8 +69,8 @@ const QUERY = opt('query', '');
 if (QUERY === true) throw new Error('--query needs page flags such as split=0');
 /** --leaks: after the usual figures, the same few edits again and again, counting what they leave behind */
 const LEAKS = !!opt('leaks', false);
-const ONE_OFF = !!QUERY || WORKERS === 'auto' || LEAKS;
-if (ONE_OFF && (opt('baseline', false) || opt('published', false))) throw new Error('--query, --workers auto and --leaks runs cannot set reference numbers');
+const ONE_OFF = !!QUERY || WORKERS === 'auto' || LEAKS || !CORE_LEDGER;
+if (ONE_OFF && (opt('baseline', false) || opt('published', false))) throw new Error('--query, --workers auto, --leaks and --no-core-ledger runs cannot set reference numbers');
 const NO_LEDGER = ONE_OFF || opt('no-ledger', false);
 /** --pan na|asia|"lng,lat,zoom;...": after the edit, fly across those places and back, then read memory again (T-5452) */
 const PAN = typeof opt('pan', null) === 'string' ? (PANS[opt('pan')] ?? points(opt('pan'))) : null;
@@ -86,8 +90,6 @@ const git = (dir, ...a) => spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8
 
 // ---------------------------------------------------------------------------------------------- cores
 
-/** cores.py total: false when the ledger is over the cap now, or was at any point since `since` (epoch s) */
-const withinCap = (since) => spawnSync('python', [join(MAPS, 'cores.py'), 'total', ...(since ? ['--since', String(since)] : [])], { stdio: 'ignore', windowsHide: true, cwd: MAPS }).status === 0;
 const cpuSnap = () => cpus().map((c) => c.times);
 function busyPct(a, b) {
   let busy = 0, all = 0;
@@ -275,7 +277,7 @@ function procWatch(profile) {
   let stop;
   if (process.platform === 'win32') {
     const needle = profile.replace(/\//g, '\\').replace(/'/g, "''");
-    const ps = "while ($true) { $o = @(); Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('" + needle + "') } | ForEach-Object { $t = if ($_.CommandLine -match '--type=(\\S+)') { $matches[1] } else { 'browser' }; if ($t -eq 'renderer' -and $_.CommandLine -match '--extension-process') { $t = 'ext' }; $o += ('{0}:{1}:{2}:{3}' -f $t, $_.PrivatePageCount, ($_.KernelModeTime + $_.UserModeTime), $_.ProcessId) }; [Console]::Out.WriteLine('S ' + ($o -join ' ')); [Console]::Out.Flush(); Start-Sleep -Milliseconds 1000 }";
+    const ps = "while (Get-Process -Id " + process.pid + " -ErrorAction SilentlyContinue) { $o = @(); Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('" + needle + "') } | ForEach-Object { $t = if ($_.CommandLine -match '--type=(\\S+)') { $matches[1] } else { 'browser' }; if ($t -eq 'renderer' -and $_.CommandLine -match '--extension-process') { $t = 'ext' }; $o += ('{0}:{1}:{2}:{3}' -f $t, $_.PrivatePageCount, ($_.KernelModeTime + $_.UserModeTime), $_.ProcessId) }; [Console]::Out.WriteLine('S ' + ($o -join ' ')); [Console]::Out.Flush(); Start-Sleep -Milliseconds 1000 }";
     const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true });
     let buf = '';
     p.stdout.on('data', (d) => {
@@ -738,6 +740,50 @@ function line(r) {
     k.zones + ' zones', (k.markets ?? '?') + ' markets', 'solver ' + r1((k.periodMs ?? 0) / 1000) + 's', k.solves + ' solves', k.railTripsPerDay + ' rail/day'].join('  ');
 }
 
+// ---------------------------------------------------------------------------------------------- spread
+
+/** what `spread` reads: name, place in a summary, unit, the step `summarise` rounds to */
+const FIGURES = [['track shown', 'wall.trackShown', 's', 0.1], ['first map', 'wall.firstMap', 's', 0.1], ['trips calculated', 'wall.trips', 's', 0.1],
+  ['edit shows', 'wall.editShows', 's', 0.1], ['trips after edit', 'wall.editTrips', 's', 0.1], ['CPU', 'cpu.load', 's', 0.1], ['tab peak', 'mem.tabPeak', 'MB', 1], ['settled memory', 'mem.settled.total', 'MB', 1]];
+/** Student's t, 95% two-sided, by pairs - 1 */
+const T95 = [NaN, 12.71, 4.3, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23];
+
+/** One figure over a compare's pairs, all but `mid` in %: `range` every reading's highest minus lowest over their median; `gap` the
+ * largest difference inside one pair, so what one pair alone can't tell from noise; `mean` head against base; `least` the smallest
+ * mean difference this many pairs can tell from 0 (95%), never under the rounding step. Null without two pairs that have it. */
+function figureSpread(base, head, path, step) {
+  const both = base.map((b, i) => [get(b, path), get(head[i], path)]).filter((p) => p.every((x) => typeof x === 'number' && x > 0));
+  const n = both.length;
+  if (n < 2) return null;
+  const all = both.flat(), mid = median(all), diffs = both.map(([b, h]) => 100 * (h / b - 1));
+  const mean = diffs.reduce((a, x) => a + x, 0) / n, sd = Math.sqrt(diffs.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1));
+  return { mid, range: 100 * (Math.max(...all) - Math.min(...all)) / mid, gap: Math.max(...diffs.map(Math.abs)), mean, least: Math.max((T95[n - 1] ?? 2.23) * sd / Math.sqrt(n), 100 * step / mid) };
+}
+
+function spread(file, besideFile) {
+  const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
+  const c = read(file), other = besideFile ? read(besideFile) : null;
+  const pct = (x) => (x == null ? '-' : r1(x) + '%');
+  console.log('base ' + c.base + '\nhead ' + c.head + (other ? '\nbeside ' + besideFile : ''));
+  if (other && [...new Set([other.base, other.head].map((d) => basename(d)))].join() !== [...new Set([c.base, c.head].map((d) => basename(d)))].join()) console.log('NOTE: the compare beside it ran other builds: ' + other.base + ', ' + other.head);
+  for (const save of Object.keys(c.res.base)) {
+    const [base, head] = [c.res.base[save], c.res.head[save]], runs = [...base, ...head];
+    const beside = other?.res.base[save] ? [other.res.base[save], other.res.head[save]] : null;
+    console.log('\n### ' + save + ', ' + base.length + ' pairs' + (beside ? '; beside: ' + beside[0].length + ' pairs' : '') + '\n');
+    console.log(table(['figure', 'middle', 'highest - lowest', 'largest gap in one pair', 'head against base', 'smallest difference it can show', ...(beside ? ['beside: highest - lowest', 'beside: largest gap', 'beside: smallest'] : [])],
+      FIGURES.map(([name, path, unit, step]) => {
+        const s = figureSpread(base, head, path, step), o = beside && figureSpread(...beside, path, step);
+        return [name, s ? r1(s.mid) + ' ' + unit : '-', pct(s?.range), pct(s?.gap), pct(s?.mean), pct(s?.least), ...(beside ? [pct(o?.range), pct(o?.gap), pct(o?.least)] : [])];
+      })));
+    const failed = runs.filter((r) => r.failed), ok = runs.filter((r) => !r.failed);
+    console.log('\nsolves a run: ' + ok.map((r) => r.work.solves).join(' ') + ' (a run with more solves is slower: same build, more work)');
+    console.log('whole computer busy during the load: ' + ok.map((r) => r.busy + '%').join(' '));
+    const errors = ok.reduce((n, r) => n + r.errors, 0);
+    if (errors) console.log('page errors: ' + errors);
+    if (failed.length) console.log('FAILED runs, left out: ' + failed.length + ' (' + failed[0].failed + ')');
+  }
+}
+
 // ---------------------------------------------------------------------------------------------- trend
 
 /** big save, the city alone it is judged against (the T-5382 scorecard's pairs) */
@@ -826,6 +872,11 @@ async function main() {
   if (cmd === 'check-keys') { args.slice(1).forEach(checkSaveKey); return; }
   refuseReferenceInTree((opt('baseline', false) && '--baseline') || ((cmd === 'published' || opt('published', false)) && 'published'));
   if (cmd === 'trend' || args.includes('--trend')) { trend(); return; }
+  if (cmd === 'spread') {
+    if (!pos[0]) throw new Error('spread <compare json> [--beside <compare json>]');
+    spread(pos[0], opt('beside', null));
+    return;
+  }
   if (cmd === 'prune') { pruneDists(Number(opt('days', DIST_KEEP_DAYS))); return; }
   if (cmd === 'build') {
     if (!pos[0]) throw new Error('build <commit | tree folder> [--label L]');
