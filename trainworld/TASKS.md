@@ -722,9 +722,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The finished survey has 178 stopped lines in 157 saves; T-7494 explained 92 of the 102 it traced, so 10 aren't explained and 75 aren't traced. Rerun those saves with T-7500 to T-7502 in, trace what still stops, and survey everything again at the end. All listed in notes/old-saves-0.5.md. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
-- T-7508 [P2] {L:track-rework} {goal:S1} The last nine 0.4 lines with a known cause run (taking, 2026-12-23, agent t7508)
-  - Context: Left out of T-7500 to T-7503 so nothing drops. C15 L78 to L81 list a platform 0.4 never stopped at; C15 L12 and L105 are given a platform the return can't reach; C14 L95 and S30 L148 are repaired onto platforms or track that isn't built; S21 L41's return never passes a listed stop. After T-7501 to T-7503.
-  - Goal: Each of the nine runs with the player's stops, or Anita has said to leave it
+- T-7508 [P2] {L:track-rework} {goal:S1} Eight more stopped 0.4 lines run after converting (taking, 2026-12-23, agent t7508)
+  - Context: Landing 2 is in: S21 L41 runs. Left: landing 1's eight lines and S30 L148, after T-7503. Its plan is in notes/T-7508.md.
+  - Goal: Landing 1's eight lines and S30 L148 run after converting
   - Other: C15 L12 L105: one retry in mend_one without the added platforms, about 20 lines (notes/T-7502.md), after T-7503; Anita 12-22: pick one that works rather than stop the line. notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
@@ -781,9 +781,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
-- T-6065 [P3] {L:checks} The everyday trips cross check passes again
-  - Context: checks/t1177-cross-everyday.mjs:77 fails on an expected value that drifted while the demand worker check couldn't run. T-7476 found that the other three checks pass. Update the value if the rule still holds, or delete the check if it guards nothing a player would see. About 15 min.
-  - Goal: The check passes on master or is gone
 - T-5994 [P3] {L:demand-simplification} Outings across a zone line drawn by the local code
   - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
   - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
@@ -903,35 +900,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7531 [P3] {L:checks} Repair standing check t1053-load-check.mjs
-  - Context: t1053-load-check.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t1053-load-check.mjs.retry.log FAIL new game save naming removed zones: a line note's city chrome at close: 9 processes, affinity 0x380 t1053 load: FAILED
-  - Goal: The check passes on master or is deleted if nothing needs it.
-- T-7532 [P3] {L:checks} Repair standing check t3302-player-saves.mjs
-  - Context: t3302-player-saves.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t3302-player-saves.mjs.retry.log FAIL t3302-tokyo-day77.save lines loaded chrome at close: 8 processes, affinity 0x1C00 t3302 player saves: FAILED
-  - Goal: The check passes on master or is deleted if nothing needs it.
-- T-7533 [P3] {L:checks} Repair standing check t1174-panic-recover.mjs
-  - Context: t1174-panic-recover.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t1174-panic-recover.mjs.retry.log PASS no console errors chrome at close: 9 processes, affinity 0x380 T1174 FAILED: 3
-  - Goal: The check passes on master or is deleted if nothing needs it.
-- T-7534 [P3] {L:checks} Repair standing check t2704-worker-retry.mjs
-  - Context: t2704-worker-retry.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t2704-worker-retry.mjs.retry.log FAIL page.waitForFunction: Timeout 180000ms exceeded. chrome at close: 9 processes, affinity 0x1C00 t2704-worker-retry: FAILED
-  - Goal: The check passes on master or is deleted if nothing needs it.
-- T-7535 [P3] {L:checks} Repair standing check t3303-local-fares.mjs
-  - Context: t3303-local-fares.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t3303-local-fares.mjs.retry.log PASS figures settle to the full solve at the new fares priced 21/21, riders 0.00e+0, income 0.00e+0 PASS no console errors chrome at close: 9 processes, affinity 0x1C00
-  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7531 [P3] {L:checks} Ten nightly checks pass again
+  - Context: Failed in the first run of the shorter nightly list, 12-23. Six are out of date: the game changed on purpose. Four need one run with more printing, since each could be a real fault: a page stuck on Loading when a worker's script drops, station riders after a crash, waiting clicks, a second track segment by touch. notes/nightly-2026-12-23.md
+  - Goal: All ten pass or are deleted, and any real fault found is named with what a player sees
 - T-7536 [P3] {L:checks} Repair standing check t4153-net.mjs
   - Context: t4153-net.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t4153-net.mjs.retry.log FAIL owed stop scenes: T-6974 midPieceStop: line 221 run 0 end at 0.0 m on piece 8661 matched stroke -1 (line undefined, piece undefined) | T-6974 midPieceStop: line 221 run 0 end at 40.0 m on piece 8658 is 393.8 mm off its matched stroke 2873 (tol 60.2 mm) 16 checked
-  - Goal: The check passes on master or is deleted if nothing needs it.
-- T-7537 [P3] {L:checks} Repair standing check t4214-waiting-clicks.mjs
-  - Context: t4214-waiting-clicks.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t4214-waiting-clicks.mjs.retry.log PASS stations then a switch to delete: both stations went in, then the delete, before the network {"acted":true,"waiting":{"clicks":0,"out":0,"unanswered":0,"held":5},"before":{"lines":0,"stations":2,"edges":4,"nodes":10,"trackKm":3.9},"after":{"lines":0,"stations":4,"edges":3,"nodes":10,"trackKm":2.9},"stationsOnTrack":[1,1],"leftAtDeleted":[0,0]} PASS no `world` set while the states were held, in all four {"worldSets":0} chrome at close: 9 processes, affinity 0xE000
-  - Goal: The check passes on master or is deleted if nothing needs it.
-- T-7538 [P3] {L:checks} Repair standing check t4509-zoom-edits.mjs
-  - Context: t4509-zoom-edits.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t4509-zoom-edits.mjs.retry.log PASS after the removal no copy holds a segment past its set ({"lines":[],"track":[false]}) PASS no console errors chrome at close: 8 processes, affinity 0x380
-  - Goal: The check passes on master or is deleted if nothing needs it.
-- T-7539 [P3] {L:checks} Repair standing check t3556-play.mjs
-  - Context: t3556-play.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t3556-play.mjs.retry.log PASS no console errors (real save) chrome at close: 9 processes, affinity 0x1C T-3556 FAILED: 3
-  - Goal: The check passes on master or is deleted if nothing needs it.
-- T-7540 [P3] {L:checks} Repair standing check t2123-tutorial.mjs
-  - Context: t2123-tutorial.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t2123-tutorial.mjs.retry.log } Node.js v22.23.2
   - Goal: The check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild

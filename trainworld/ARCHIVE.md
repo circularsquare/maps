@@ -1,6 +1,15 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6065 [P3] {L:checks} The everyday trips cross check passes again (2026-12-23): closed without code: Merged into T-7531 (t1177 is one of its ten checks) notes/nightly-2026-12-23.md.
+- T-7540 [P3] {L:checks} Repair standing check t2123-tutorial.mjs (2026-12-23): closed without code: Merged into T-7531: one repair of the nightly checks (notes/nightly-2026-12-23.md) notes/nightly-2026-12-23.md.
+- T-7539 [P3] {L:checks} Repair standing check t3556-play.mjs (2026-12-23): closed without code: Merged into T-7531: one repair of the nightly checks (notes/nightly-2026-12-23.md) notes/nightly-2026-12-23.md.
+- T-7538 [P3] {L:checks} Repair standing check t4509-zoom-edits.mjs (2026-12-23): closed without code: Merged into T-7531: one repair of the nightly checks (notes/nightly-2026-12-23.md) notes/nightly-2026-12-23.md.
+- T-7537 [P3] {L:checks} Repair standing check t4214-waiting-clicks.mjs (2026-12-23): closed without code: Merged into T-7531: one repair of the nightly checks (notes/nightly-2026-12-23.md) notes/nightly-2026-12-23.md.
+- T-7535 [P3] {L:checks} Repair standing check t3303-local-fares.mjs (2026-12-23): closed without code: Merged into T-7531: one repair of the nightly checks (notes/nightly-2026-12-23.md) notes/nightly-2026-12-23.md.
+- T-7534 [P3] {L:checks} Repair standing check t2704-worker-retry.mjs (2026-12-23): closed without code: Merged into T-7531: one repair of the nightly checks (notes/nightly-2026-12-23.md) notes/nightly-2026-12-23.md.
+- T-7533 [P3] {L:checks} Repair standing check t1174-panic-recover.mjs (2026-12-23): closed without code: Merged into T-7531: one repair of the nightly checks (notes/nightly-2026-12-23.md) notes/nightly-2026-12-23.md.
+- T-7532 [P3] {L:checks} Repair standing check t3302-player-saves.mjs (2026-12-23): closed without code: Merged into T-7531: one repair of the nightly checks (notes/nightly-2026-12-23.md) notes/nightly-2026-12-23.md.
 - T-7495 [P2] {L:new-countries} Rebuild the five zones that take in small countries (2026-12-23): People and jobs of Monaco, Liechtenstein, Gibraltar, San Marino and Andorra are in nic, stg, cad, rvn and lle (freeze 20261223-025134), within 1.2% of the published totals; searching each name finds its zone (11407a026, not tried in the game); changelog c1018. notes/T-7495.md.
 - T-7525 [P3] {L:airports} Docs agree on airport trips across a zone line (2026-12-23): docs/demand-sources.md now says once that airport trips cross a zone line by their own rule, except in the US and Ontario packs, as cross.rs airport_draw does.
 - T-7499 [P2] {L:timetables} Newly built lines count full track before running trains (2026-12-23): Constructing a line gives the same trains as setting them afterwards; saves with too many are corrected on load (Seoul day 26: 46 to 34 and 23 to 17), the extra cars stay as spares. Close check (Neon): done.
