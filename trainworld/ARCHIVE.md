@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7566 [P1] {L:releases} The main menu no longer offers the 0.5 beta (2026-12-23): The beta row, its website read, its dismissed flag, its localhost preview and its two strings are gone from the start menu. Beta pages still link back and beta saves still move in. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7564 [P1] {L:releases} Two missed lines in the beta's changelogs (2026-12-23): The published changelogs have one more line each: long trips in v0.5.0.4, stops in the quickest order in v0.5.0.2. Two new keys wait for the translation batch. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7565 [P1] {L:small-fixes} Unreachable stop is the last line of the hover (2026-12-23): The red Unreachable stop line is last in the station hover while editing stops, and wraps inside the box, so the box keeps its place and width when it arrives. Close check (Neon): done.
 - T-7562 [P1] {L:track-rework} Track distance colors go to 3000 km, steady marker (2026-12-23): The distance colors run on past 300 km: green at 600, pale green at 1,500, pale yellow green from 3,000 km. The color bar's marker is an SVG shape 2 px wide everywhere, white in dark mode. The palest colors at both ends get a rim in the plain track color. Close check (Neon): done. (on the worker's report; tree unchanged).

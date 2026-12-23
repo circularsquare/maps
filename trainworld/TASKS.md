@@ -518,9 +518,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7566 [P1] {L:releases} The main menu no longer offers the 0.5 beta
-  - Context: The release review found it: after 0.5.1 is out, the start menu would still say '0.5 beta is out, saves stay separate from 0.4' with a button to the older 0.5.0.6, until the beta is retired. That version can't open games saved in 0.5.1.
-  - Goal: The start menu of 0.5.1 has no beta row
 - T-7567 [P2] {L:releases} A publish stops when its uploaded data fails the check
   - Context: tools/deploy.py checks the data after uploading, but ignores a failure and still prints the push commands. So a broken upload could go live. For 0.5.1 the orchestrator reads that check by eye.
   - Goal: A failed data check stops the publish and says what failed
