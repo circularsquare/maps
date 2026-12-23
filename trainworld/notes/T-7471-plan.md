@@ -1,5 +1,7 @@
 # T-7471 plan: every crossover cuts track through one function
 
+**Added while building (12-22, settled by the orchestrator), over anything below:** a second cut in the same piece is measured from the first node as laid (rounded), not from its exact place, for real and planned cuts alike (`split_at` in draw.rs). It holds for every caller that cuts one piece twice. Without it a node lands 1 mm off and an exact tie between two equal routes can swap. The files crossovers.rs, draw.rs and manual_crossover.rs belong to the change.
+
 Written from reading code and git; no tests were run. Short paths are under `trainworld/sim/src/track/`.
 
 ## Context
