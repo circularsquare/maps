@@ -1701,6 +1701,56 @@
    "release": "gbOpen, built Dec 12, 2023",
    "licence": "Public Domain",
    "count": 68
+  },
+  "MCO": {
+   "kind": "geoBoundaries as drawn",
+   "level": "ADM1",
+   "urls": {
+    "ADM1": "https://github.com/wmgeolab/geoBoundaries/raw/9469f09/releaseData/gbOpen/MCO/ADM1/geoBoundaries-MCO-ADM1_simplified.geojson"
+   },
+   "release": "gbOpen, built Dec 12, 2023",
+   "licence": "Open Data Commons Open Database License 1.0",
+   "count": 1
+  },
+  "LIE": {
+   "kind": "geoBoundaries as drawn",
+   "level": "ADM1",
+   "urls": {
+    "ADM1": "https://github.com/wmgeolab/geoBoundaries/raw/9469f09/releaseData/gbOpen/LIE/ADM1/geoBoundaries-LIE-ADM1_simplified.geojson"
+   },
+   "release": "gbOpen, built Dec 12, 2023",
+   "licence": "Open Data Commons Open Database License 1.0",
+   "count": 11
+  },
+  "GIB": {
+   "kind": "geoBoundaries as drawn",
+   "level": "ADM0",
+   "urls": {
+    "ADM0": "https://github.com/wmgeolab/geoBoundaries/raw/9469f09/releaseData/gbOpen/GIB/ADM0/geoBoundaries-GIB-ADM0_simplified.geojson"
+   },
+   "release": "gbOpen, built Dec 12, 2023",
+   "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+   "count": 1
+  },
+  "SMR": {
+   "kind": "geoBoundaries as drawn",
+   "level": "ADM1",
+   "urls": {
+    "ADM1": "https://github.com/wmgeolab/geoBoundaries/raw/9469f09/releaseData/gbOpen/SMR/ADM1/geoBoundaries-SMR-ADM1_simplified.geojson"
+   },
+   "release": "gbOpen, built Dec 12, 2023",
+   "licence": "Open Data Commons Open Database License 1.0",
+   "count": 9
+  },
+  "AND": {
+   "kind": "geoBoundaries as drawn",
+   "level": "ADM1",
+   "urls": {
+    "ADM1": "https://github.com/wmgeolab/geoBoundaries/raw/9469f09/releaseData/gbOpen/AND/ADM1/geoBoundaries-AND-ADM1_simplified.geojson"
+   },
+   "release": "gbOpen, built Dec 12, 2023",
+   "licence": "Public Domain",
+   "count": 7
   }
  },
  "metros": [
@@ -7717,7 +7767,7 @@
     "FRA"
    ],
    "iso2": "FR",
-   "people": 1041665,
+   "people": 1080522,
    "origin": [
     7.2585,
     43.6989
@@ -7733,6 +7783,9 @@
    "units": {
     "FRA": [
      "FRL03"
+    ],
+    "MCO": [
+     "64170238B96397749018979"
     ]
    },
    "bbox": [
@@ -259930,7 +259983,7 @@
     "CHE"
    ],
    "iso2": "CH",
-   "people": 851983,
+   "people": 893220,
    "origin": [
     9.3756,
     47.4277
@@ -259938,7 +259991,8 @@
    "tz": "Europe/Zurich",
    "utc_offset": 1,
    "extracts": [
-    "europe/switzerland"
+    "europe/switzerland",
+    "europe/liechtenstein"
    ],
    "archetype": "D",
    "module": null,
@@ -259949,6 +260003,19 @@
      "CH053",
      "CH051",
      "CH054"
+    ],
+    "LIE": [
+     "41692755B66371769109520",
+     "41692755B68962474767900",
+     "41692755B90684947638296",
+     "41692755B18610673403937",
+     "41692755B941757218579",
+     "41692755B33734108210637",
+     "41692755B54662867343220",
+     "41692755B26730620500431",
+     "41692755B63992629942054",
+     "41692755B23424129986871",
+     "41692755B54479018835512"
     ]
    },
    "bbox": [
@@ -259965,30 +260032,41 @@
      "Appenzell Ausserrhoden",
      "Glarus",
      "Appenzell Innerrhoden"
-    ]
+    ],
+    "rebuilt_for": "T-7495"
    },
    "gate_relax": {
     "drive_factor_median": "2.02-2.59: St. Gallen (with Graubuenden), Valais, Tyrol and Salzburg are Alpine valleys, so drives between valleys run down and up again; road snapping was normal and the browser check passed (T-788) (carried by a replan from stl, which shared 5 of this zone's 5 units)"
    },
    "run": {
-    "run_batch": "20261105-001625",
+    "run_batch": "20261222-203324",
+    "built": "2026-12-22T21:04:09",
+    "shipped": "2026-12-22T21:38:54",
+    "claim": "20261222-203324",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 107.4,
-     "stations": 1.3,
-     "places": 6.9,
-     "routes": 62.3,
-     "merge": 1.5,
-     "nocar": 2.3,
+     "build": 98.2,
+     "stations": 14.8,
+     "places": 7.0,
+     "routes": 68.8,
+     "merge": 1.6,
      "everyday": 1.0
     },
-    "built": "2026-11-05T00:44:56",
+    "built_sha": {
+     "json_sha256": "34de6ff1b09e3bc92553a2a09ec7c9fe99b8fb38eaafb44c401f7e651531081b",
+     "bin_sha256": "01cc206b428e48975e6d067d3c0efb3f9e83c9cbdc39dfe78c15e1330c5c2d94"
+    },
+    "built_on": "90a84aa7a912722f",
+    "gated": "2026-12-22T21:06:11",
     "gate": {
      "warn": [
-      "drive_factor_median 2.218596968679145"
+      "drive_factor_median 2.184200810815618"
      ]
     },
-    "gated": "2026-11-05T09:32:13",
-    "shipped": "2026-11-05T16:30:41"
+    "gate_sha": {
+     "json_sha256": "488a1bde2b957621c7b8e3344013c23a376e628c9fe8be4d5b504490ad2e20dc",
+     "bin_sha256": "2a7675e88564386d4b8b7c9921dbcdd317249e6690799a02bab8aa6a3e8b0279"
+    }
    }
   },
   {
@@ -265855,7 +265933,7 @@
     "ESP"
    ],
    "iso2": "ES",
-   "people": 1164308,
+   "people": 1202244,
    "origin": [
     -6.2792,
     36.5171
@@ -265870,6 +265948,9 @@
    "units": {
     "ESP": [
      "ES612"
+    ],
+    "GIB": [
+     "6346334B38615135095594"
     ]
    },
    "bbox": [
@@ -267221,7 +267302,7 @@
     "ESP"
    ],
    "iso2": "ES",
-   "people": 457520,
+   "people": 546578,
    "origin": [
     0.6157,
     41.6186
@@ -267229,13 +267310,23 @@
    "tz": "Europe/Madrid",
    "utc_offset": 1,
    "extracts": [
-    "europe/spain/cataluna"
+    "europe/spain/cataluna",
+    "europe/andorra"
    ],
    "archetype": "D",
    "module": null,
    "units": {
     "ESP": [
      "ES513"
+    ],
+    "AND": [
+     "23515209B82836637605816",
+     "23515209B25074230340039",
+     "23515209B96881004874456",
+     "23515209B12259378502884",
+     "23515209B87138494217820",
+     "23515209B43580600008856",
+     "23515209B24107209170284"
     ]
    },
    "bbox": [
@@ -277136,7 +277227,7 @@
     "ITA"
    ],
    "iso2": "IT",
-   "people": 1126966,
+   "people": 1161138,
    "origin": [
     12.1866,
     44.4227
@@ -277145,7 +277236,8 @@
    "utc_offset": 1,
    "extracts": [
     "europe/italy/centro",
-    "europe/italy/nord-est"
+    "europe/italy/nord-est",
+    "europe/san-marino"
    ],
    "archetype": "D",
    "module": null,
@@ -277154,6 +277246,17 @@
      "ITH57",
      "ITH58",
      "ITH59"
+    ],
+    "SMR": [
+     "276375B74977268893733",
+     "276375B67153494303952",
+     "276375B88489846739211",
+     "276375B27851101452101",
+     "276375B67355364129568",
+     "276375B66072919049103",
+     "276375B96225212173401",
+     "276375B17354965621201",
+     "276375B76751821521009"
     ]
    },
    "bbox": [
