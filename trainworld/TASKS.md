@@ -719,7 +719,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Those lines run after converting, with no crossover added
   - Other: wasm/saves.rs, wasm/mend.rs; one landing apart from T-7493
 - T-7502 [P1] {L:track-rework} Converting never sends a line to one place twice
-  - Context: Traced in T-7494: 25 stopped 0.4 lines. Both halves of a station are listed, and loading adds a third platform the train can't reach (C15 L1, Ochanomizu). In 4 of them 0.4 skipped a second platform of one station. Without the extra platform all 8 lines tried run, order unchanged.
+  - Context: Traced in T-7494: 25 stopped 0.4 lines. Both halves of a station are listed, and loading adds a third platform the train can't reach (C15 L1, Ochanomizu). In 4, 0.4 skipped a second platform of one station. Without the extra platform all 8 tried run, order unchanged. C15 L101 may have a second cause, from 12-21 or 12-22 (notes/T-7504.md).
   - Goal: Those lines run after converting, stopping once at each place each way
   - Other: Stand-ins in the load repair; notes/T-7494.md once its report is in
 - T-7503 [P1] {L:track-rework} Converting adds a crossover partway where a line needs one

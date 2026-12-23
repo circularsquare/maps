@@ -25,7 +25,7 @@ Line ids are the survey's (save, line). Causes: notes/T-7494.md. Survey: notes/T
 | 8. Reversed where no turn fits | 2 | C21 L18 L23 | none: the player changes the line; the card names it | closes with the rerun |
 | 9. No crossover room at the last station | 2 | C13 L30; S36 L21 | T-7497 | set aside by Anita, 12-22 |
 | 10. Repaired onto platforms or track not built | 2 | C14 L95; S30 L148 | T-7508 | open |
-| Not explained | 10 | C15 L23 L24; S31 L125 L151 L152; C22 L117 L118; S21 L33; C06 L415; C13 L60 | T-7506 | open |
+| Not explained | 10 | C15 L23 L24; S31 L125 L151 L152; C22 L117 L118; S21 L33; C06 L415; C13 L60 | T-7506. Lead for C15 L23: look at the one-way single track on its loop first (notes/T-7504.md) | open |
 
 ### Stopped, not traced yet (75 lines, 29 saves)
 
