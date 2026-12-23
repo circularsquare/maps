@@ -460,7 +460,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   A working real turn stays even if it runs slowly. A line still without a cycle loads broken, as it would in a new game,
   except a loop set both ways whose track goes around only one way, which is set One way (E26).
   0.4 served a middle stop on one-way track once a round trip and stored no mark, so it loads as a one-way stop on the
-  run along its track.
+  run along its track. A line whose saved route was built gets the planned track on its way back built free,
+  only if it then runs (E37).
   Lines from a save before full cycles that turn back more than 450 m past
   their last stop get the crossover an edit would lay (R80).
   The [save update card](ui-panels.md#save-update-card) shows the results of the load's repairs once.

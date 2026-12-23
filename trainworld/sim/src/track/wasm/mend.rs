@@ -162,6 +162,35 @@ impl TrackApi {
         self.settle_mended(&lines, Some(&lines));
     }
 
+    /// 0.4 ran a line without asking whether its way back was built, so an old save's line can load with it on planned
+    /// track. That track is built free only where the line then runs and no other line breaks. Track in a planned move
+    /// stays: building it makes the move.
+    pub(super) fn build_old_returns(&mut self) {
+        let net = &self.w.net;
+        let ran: Vec<u32> = self.rail_lines().filter(|&l| net.check_line(l).is_ok()).collect();
+        let waiting: Vec<u32> = ran.iter().copied().filter(|&l| self.w.was_built(l) && !net.line_constructed(l)).collect();
+        if waiting.is_empty() {
+            return;
+        }
+        let fleet = SavedFleet::of(net);
+        for l in waiting {
+            let net = &self.w.net;
+            let mut edges: Vec<u32> = self.stored_paths(l).into_iter().flatten().filter(|&&p| !net.entry_built(p)).map(|&p| path_edge(p)).collect();
+            edges.sort_unstable();
+            edges.dedup();
+            if edges.is_empty() || edges.iter().any(|&e| net.move_plan.touches_edge(net, e)) {
+                continue;
+            }
+            let ops = self.construct_ops(&edges, &[], &[]);
+            let Ok((inv, _, _)) = self.w.apply_rerouted(Op::Batch(ops), true) else { continue };
+            let net = &self.w.net;
+            if !net.line_constructed(l) || ran.iter().any(|&x| net.check_line(x).is_err()) {
+                let _ = self.w.apply_rerouted(inv, false);
+            }
+        }
+        fleet.restore(&mut self.w.net);
+    }
+
     fn settle_mended(&mut self, lines: &[u32], only: Option<&[u32]>) {
         // Closing the lenient window can stop even a line whose mend made no edit.
         self.w.net.touch_lines(lines);

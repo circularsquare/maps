@@ -387,6 +387,9 @@ impl TrackApi {
                 if level < save::LOCALS_OUT_LEVEL {
                     self.move_lines_once(move_off_through_tracks);
                 }
+                if level <= save::LEGACY_04_LEVEL {
+                    self.build_old_returns();
+                }
                 if level < save::BUS_STATIONS_LEVEL {
                     crate::track::bus::keep_hand_stops(&mut self.w.net);
                 }

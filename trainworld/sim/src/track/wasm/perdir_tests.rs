@@ -372,6 +372,60 @@ fn t7496_shift_clicks_split_two_double_branches() {
     assert!(left.is_empty(), "{left:?}");
 }
 
+/// 0.4 ran a line whose way back was still planned. Its save loads with that track built and no other, and the line runs.
+/// A save from a later version loads as it was, and so does a line that would still wait for a planned station on its way back.
+#[test]
+fn t7508_a_built_line_gets_its_way_back() {
+    way_back_loads(false);
+    way_back_loads(true);
+}
+
+fn way_back_loads(planned_stop: bool) {
+    use test_util::scenes::piece_near;
+    let (mut a, p, q, n, s) = split_world(true, 2);
+    assert_eq!(a.link_stations(n, s), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(1000.0, 2000.0), free(3000.0, 2000.0)), &[], 1, false), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    a.settle_owed();
+
+    let net = &a.w.net;
+    let legs = [n, s].map(|st| net.anchor_of(st).unwrap().0);
+    let way_out: Vec<u32> = net.line_path(l).iter().map(|&p| crate::track::net::path_edge(p)).collect();
+    let k = legs.iter().position(|e| !way_out.contains(e)).expect("a leg only the way back takes");
+    let (back_y, spare) = ([75.0, -75.0][k], piece_near(&a, 2000.0, 2000.0));
+    let first: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && e != legs[k] && e != spare).collect();
+    let (back_stop, out_stop) = ([n, s][k], [n, s][1 - k]);
+    if planned_stop {
+        assert_eq!(a.add_stop(l, out_stop), 0, "{}", a.issues());
+        assert_eq!(stand_in_of(&a.w.net, l), &[(out_stop, back_stop)], "premise: the way back stops on its own leg");
+    }
+    assert_eq!(a.construct(&first, &[p, q, out_stop]), 0, "{}", a.issues());
+    a.settle_owed();
+    let built = |a: &TrackApi, x: f64, y: f64| a.w.net.edge_built[piece_near(a, x, y) as usize];
+    let planned = |a: &TrackApi| [(3000.0, back_y), (2000.0, 2000.0)].map(|(x, y)| !built(a, x, y));
+    assert_eq!(planned(&a), [true; 2], "premise: the way back and the spare track are planned");
+
+    a.allow_invariant_breaks();
+    if !planned_stop {
+        // (kept otherwise: the load would make the stop one way)
+        a.w.net.line_runs[l as usize] = Default::default();
+    }
+    a.w.net.line_back[l as usize] = None;
+    let bytes = a.save();
+    for (level, old) in [(crate::track::save::LEGACY_04_LEVEL, true), (crate::track::save::LEVEL, false)] {
+        let mut b = api(true);
+        b.set_load_level(level);
+        assert!(b.load(&bytes));
+        let (ctx, given) = (format!("level {level}, planned stop {planned_stop}"), old && !planned_stop);
+        assert!(!b.line_broken(l), "{ctx}: {}", b.line_issue(l));
+        assert!(b.mend.was[l as usize].built, "{ctx}: premise: its saved route was built");
+        assert_eq!(!stand_in_of(&b.w.net, l).is_empty(), planned_stop, "{ctx}: premise: the way back's own stop");
+        assert_eq!(b.w.svc.lines[l as usize].running, given, "{ctx}");
+        assert_eq!(planned(&b), [!given, true], "{ctx}: no track but the way back is built, and that only where the line then runs");
+    }
+}
+
 /// T-7496: a shift-click on an end trains can't run straight through changes nothing and says why.
 #[test]
 fn t7496_shift_click_refuses_an_end_trains_cannot_pass() {
