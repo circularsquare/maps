@@ -210,7 +210,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: After an edit, a line's samples (where its trains are drawn) are copied where nothing changed, to save time. Older runs copied 5,000 to 17,000; now 0 on New York and Asia, and nobody knows why. Edits are fast enough without it, so the copy can go, unless a quick look shows a simple slip that switched it off.
   - Goal: makeSamples in networkLines.ts is simpler, and edits take as long as now
   - Other: notes/T-7536.md
-- T-7543 [P3] {L:edit-speed} The drawn network counts as current after a rename
+- T-7543 [P3] {L:edit-speed} The drawn network counts as current after a rename (taking, 2026-12-23, agent t7543)
   - Context: When a station's street name arrives after its edit, or a train count changes, new state comes without a network, and the drawing's version number stays behind. Until the next edit, an end stop you remove isn't shown as gone at once. The nightly's t4214 fails at random from it. Likely fix: set the number on every full state.
   - Goal: Removing an end stop shows at once after a rename, and t4214 passes every time
   - Other: main.ts client.onState, lineToolAhead.ts; notes/T-7376.md. By reading, not seen in the game
@@ -794,7 +794,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7468 found checks t1965, t2018, t2682, t2794-mobile-memory, t2802 and t3264 build test lines from the nearest track point where the game expects a station number, so the line may never be made and the check tests nothing.
   - Goal: Each of the six builds its line through the shared helper and passes, or is deleted
   - Other: notes/T-7468.md. Pattern: buildLine in checks/lib.mjs. Helium
-- T-7515 [P3] {L:code-health} Delete code that only the deleted checks used
+- T-7515 [P3] {L:code-health} Delete code that only the deleted checks used (taking, 2026-12-23, agent t7515)
   - Context: T-7476 deleted 97 nightly checks. Left over: lanes_parity.rs with its Cargo entry and two accessors, the JavaScript schematic solver in sheetLines.ts, and comments naming deleted checks in timing.rs, timing/tests.rs and lanes_parity.rs. About 40 min.
   - Goal: They are gone, once it is confirmed the game never falls back to the JavaScript solver
   - Other: notes/T-7476-plan.md; after T-7476
