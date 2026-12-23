@@ -493,7 +493,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7505 [P2] {L:memory} Players can deactivate cities they built
+- T-7505 [P2] {L:memory} Players can deactivate cities they built (taking, 2026-12-23, agent t7505)
   - Context: Her 12-22 idea, for memory and long calculations. T-7459 measured it: with only one city left, opening is about 80% shorter and an edit's trips 31-48%. Memory falls 47% at best, about 28% (5.1 to 3.7 GB) if a real pause keeps everything but the trip workers. Paused cities stay paused on loading; resuming recalculates.
   - Goal: A paused city's lines stop, its trips aren't calculated, and it resumes as it was
   - Other: Her yes 12-22, with her own way in: a button in the Cities panel, bubbles on the map to deactivate or activate in bulk, then confirm and reload. After 0.5.1. Plan: notes/T-7505-plan.md, being redone. notes/T-7459.md
