@@ -3,20 +3,48 @@
 
 const CL_IDLE_MS = 1200;
 const CL_ALL_KEY = 'twboard.changelogAll';
-CL.all = false;
 try { CL.all = localStorage.getItem(CL_ALL_KEY) === '1'; } catch (e) { /* default view */ }
 
+/** Ids repeat between lists, so a request keeps the list it started from (`cl`), whatever is on screen when it answers. */
+const clUrl = (cl) => (cl.list === 'next' ? '_changelog' : `_changelog?list=${encodeURIComponent(cl.list)}`);
+const clKey = (id, cl = CL) => `cl:${cl.list}:${id}`;
+const clLabel = (list) => (list === 'next' ? 'Next update' : list);
+
 async function loadChangelog() {
+  const cl = CL;
   try {
-    const r = await fetch('_changelog', { cache: 'no-store' });
+    const r = await fetch(clUrl(cl), { cache: 'no-store' });
+    if (r.status === 404 && cl.list !== 'next') {      // its file was deleted after the publish
+      if (cl === CL) clSwitch('next');
+      return;
+    }
     if (!r.ok) throw new Error(r.status);
-    CL.data = await r.json();
-    CL.ok = true;
+    cl.data = await r.json();
+    clLists = cl.data.lists || ['next'];
+    cl.ok = true;
   } catch (e) {
-    CL.ok = false;
+    cl.ok = false;
   }
   if (view === 'changelog') renderChangelog();
 }
+
+function clSwitch(list) {
+  if (list === CL.list) return;
+  CL.menu = null;
+  CL = CLS[list] = CLS[list] || clState(list);
+  if (view === 'changelog') renderChangelog(null);
+  loadChangelog();
+}
+
+function clSwitchRow() {
+  if (clLists.length < 2) return null;
+  return el('div', { class: 'cl-lists' }, ...clLists.map((list) => el('button', {
+    class: `btn plain${list === CL.list ? ' on' : ''}`, type: 'button', 'aria-pressed': String(list === CL.list),
+    onclick: () => clSwitch(list) }, clLabel(list))));
+}
+
+/** an edit in any list still waits to be saved */
+const clTyping = () => Object.values(CLS).some((cl) => Object.values(cl.timers).some(Boolean));
 
 function clShown(it) { return it.edited || it.reworded || it.text; }
 
@@ -103,15 +131,16 @@ function clTarget(id, rowId, frac) {
 }
 
 async function clMove(id, before, under) {
+  const cl = CL;
   clMoveLocal(id, before, under);
-  CL.status[id] = 'Saving';
+  cl.status[id] = 'Saving';
   renderChangelog();
   try {
     const r = await clPost({ op: 'move', id, before, under });
     if (!r.ok) throw new Error(r.status);
-    CL.status[id] = 'Saved';
+    cl.status[id] = 'Saved';
   } catch (e) {
-    CL.status[id] = 'Not saved: could not reorder';
+    cl.status[id] = 'Not saved: could not reorder';
   }
   await loadChangelog();
 }
@@ -120,8 +149,8 @@ function clAreaIcon(area) {
   return el('span', { class: `cl-area cl-a-${area || 'none'}` }, icon(`a-${area || 'other'}`));
 }
 
-async function clPost(body) {
-  const r = await fetch('_changelog', {
+async function clPost(body, cl = CL) {
+  const r = await fetch(clUrl(cl), {
     method: 'POST', headers: { 'X-Maps-Run': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   if (!r.ok && r.status !== 409) throw new Error(r.status);
@@ -129,28 +158,31 @@ async function clPost(body) {
 }
 
 async function clAddGroup() {
+  const cl = CL;
   try {
     const r = await clPost({ op: 'group', text: 'new group', area: 'bug', fix: true });
     const it = await r.json();
-    CL.data.items.unshift(it);
-    CL.menu = it.id;
+    cl.data.items.unshift(it);
+    cl.menu = it.id;
   } catch (e) {
-    CL.ok = false;
+    cl.ok = false;
   }
+  if (cl !== CL) return;
   renderChangelog();
   const a = document.querySelector(`#changelog [data-item="${CL.menu}"] textarea.cl-text`);
   if (a) { a.focus(); a.select(); }
 }
 
 async function clDelete(it) {
+  const cl = CL;
   try {
     const r = await clPost({ op: 'delete', id: it.id, rev: it.rev });
-    if (r.status === 409) clSetItem(await r.json());
-    else CL.data.items = CL.data.items.filter((x) => x.id !== it.id);
+    if (r.status === 409) clSetItem(await r.json(), cl);
+    else cl.data.items = cl.data.items.filter((x) => x.id !== it.id);
   } catch (e) {
-    CL.status[it.id] = 'Not deleted: server not reachable';
+    cl.status[it.id] = 'Not deleted: server not reachable';
   }
-  CL.menu = null;
+  cl.menu = null;
   renderChangelog();
 }
 
@@ -172,15 +204,17 @@ function clMenu(it) {
         el('option', { value: '' }, 'no group'),
         ...groups.map((g) => el('option', { value: g.id, selected: it.parent === g.id }, clShown(g))))));
 }
-function clDraft(it) { const d = drafts[`cl:${it.id}`]; return d === undefined ? clShown(it) : d; }
+function clDraft(it) { const d = drafts[clKey(it.id)]; return d === undefined ? clShown(it) : d; }
+
+let clSig = null;
 
 function renderChangelog(anchor = '.cl-item[data-item]') {
   const cols = document.querySelector('#changelog .rm-cols');
   const left = cols ? cols.scrollLeft : 0;
   // T-3587: the poll re-renders every 15 s; nothing changed, nothing to redraw
-  const sig = JSON.stringify([CL.data, CL.ok, CL.menu, CL.folded, CL.byArea, CL.all, CL.conflict, CL.status, RM.doc, RM.status, RM.ok, query(), drafts]);
-  if (sig === CL.sig && $('#changelog').childElementCount) return;
-  CL.sig = sig;
+  const sig = JSON.stringify([CL.list, clLists, CL.data, CL.ok, CL.menu, CL.folded, CL.byArea, CL.all, CL.conflict, CL.status, RM.doc, RM.status, RM.ok, query(), drafts]);
+  if (sig === clSig && $('#changelog').childElementCount) return;
+  clSig = sig;
   keepFocus($('#changelog'), () => {
     drawChangelog();
     for (const a of document.querySelectorAll('#changelog textarea.cl-text, #changelog .rm textarea')) clGrow(a);
@@ -194,39 +228,34 @@ function clGrow(a) {
   a.style.height = `${a.scrollHeight + 2}px`;
 }
 
-function clSetItem(item) {
-  const i = CL.data.items.findIndex((x) => x.id === item.id);
-  if (i >= 0) CL.data.items[i] = item;
+function clSetItem(item, cl) {
+  const i = cl.data.items.findIndex((x) => x.id === item.id);
+  if (i >= 0) cl.data.items[i] = item;
 }
 
-async function clSave(id, fields) {
-  const it = CL.data && CL.data.items.find((x) => x.id === id);
+async function clSave(id, fields, cl = CL) {
+  const it = cl.data && cl.data.items.find((x) => x.id === id);
   if (!it) return;
-  const key = `cl:${id}`;
+  const key = clKey(id, cl);
   const sent = drafts[key];
   const body = { id, rev: it.rev, ...fields };
   if (!fields) { delete body.undefined; body.edited = sent; }
-  CL.status[id] = 'Saving';
-  clStatus(id);
+  cl.status[id] = 'Saving';
+  if (cl === CL) clStatus(id);
   try {
-    const r = await fetch('_changelog', {
-      method: 'POST', headers: { 'X-Maps-Run': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-    });
+    const r = await clPost(body, cl);
+    const cur = await r.json();
+    clSetItem(cur, cl);
     if (r.status === 409) {
-      const cur = await r.json();
-      clSetItem(cur);
-      CL.conflict[id] = fields ? null : sent;
+      cl.conflict[id] = fields ? null : sent;
       delete drafts[key];
-      CL.status[id] = '';
-    } else if (!r.ok) throw new Error(r.status);
-    else {
-      const cur = await r.json();
-      clSetItem(cur);
+      cl.status[id] = '';
+    } else {
       if (drafts[key] === sent) delete drafts[key];
-      CL.status[id] = drafts[key] === undefined ? 'Saved' : 'Saving';
+      cl.status[id] = drafts[key] === undefined ? 'Saved' : 'Saving';
     }
   } catch (e) {
-    CL.status[id] = `Not saved: ${e.message === '503' ? 'busy, try again' : 'server not reachable'}`;
+    cl.status[id] = `Not saved: ${e.message === '503' ? 'busy, try again' : 'server not reachable'}`;
   }
   if (view === 'changelog') renderChangelog();
 }
@@ -250,7 +279,9 @@ function clBold(s) {
 }
 
 function clItem(it, nKids) {
+  const cl = CL;
   const id = it.id;
+  const key = clKey(id);
   const when = new Date(it.at).toLocaleDateString([], { day: 'numeric', month: 'short' });
   const folded = !!CL.folded[id];
   const taskCell = it.group ? el('button', { class: `link fold cl-task cl-fold${folded ? '' : ' open'}`, type: 'button',
@@ -275,21 +306,21 @@ function clItem(it, nKids) {
   }
   const bv = el('div', { class: 'cl-view', 'aria-hidden': 'true' }, ...clBold(clDraft(it)));
   const area = el('textarea', {
-    class: 'input cl-text', rows: 1, spellcheck: 'true', 'data-key': `cl:${id}`,
+    class: 'input cl-text', rows: 1, spellcheck: 'true', 'data-key': key,
     oninput: (e) => {
-      drafts[`cl:${id}`] = e.target.value;
+      drafts[key] = e.target.value;
       bv.replaceChildren(...clBold(e.target.value));
       clGrow(e.target);
       CL.status[id] = 'Saving';
       clStatus(id);
       clearTimeout(CL.timers[id]);
-      CL.timers[id] = setTimeout(() => clSave(id), CL_IDLE_MS);
+      CL.timers[id] = setTimeout(() => { cl.timers[id] = null; clSave(id, undefined, cl); }, CL_IDLE_MS);
     },
     onblur: () => {
-      if (drafts[`cl:${id}`] === undefined || !CL.timers[id]) return;
-      clearTimeout(CL.timers[id]);
-      CL.timers[id] = null;
-      clSave(id);
+      if (drafts[key] === undefined || !cl.timers[id]) return;
+      clearTimeout(cl.timers[id]);
+      cl.timers[id] = null;
+      clSave(id, undefined, cl);
     },
   });
   area.value = clDraft(it);
@@ -340,7 +371,7 @@ function clItem(it, nKids) {
       el('span', { class: 'cl-by' }, `added by ${it.by || 'an agent'}, ${when}`, it.edited ? ', edited' : it.reworded ? ', reworded by an agent' : ''),
       el('span', { class: 'cl-state' }, CL.status[id] || ''),
       it.edited ? el('button', { class: 'icon-btn', type: 'button', title: `Use the ${it.reworded ? 'reworded' : 'agent\'s'} wording: ${it.reworded || it.text}`, 'aria-label': 'Use the agent\'s wording',
-        onclick: () => { delete drafts[`cl:${id}`]; clSave(id, { edited: null }); } }, icon('undo')) : el('span', { class: 'icon-btn ghost' }),
+        onclick: () => { delete drafts[key]; clSave(id, { edited: null }); } }, icon('undo')) : el('span', { class: 'icon-btn ghost' }),
       it.child ? el('span', { class: 'icon-btn ghost' })
         : el('button', { class: 'icon-btn star', type: 'button', 'aria-pressed': String(!!it.highlight),
           'aria-label': it.highlight ? 'Remove from the highlights' : 'Make a highlight',
@@ -353,7 +384,7 @@ function clItem(it, nKids) {
       el('p', { class: 'meta' }, 'This item changed while you were editing, so it shows the new wording. What you typed:'),
       el('textarea', { class: 'input', rows: 2, readonly: true }, mine),
       el('div', { class: 'controls' },
-        el('button', { class: 'btn', type: 'button', onclick: () => { drafts[`cl:${id}`] = mine; CL.conflict[id] = null; clSave(id); } }, 'Use my wording'),
+        el('button', { class: 'btn', type: 'button', onclick: () => { drafts[key] = mine; CL.conflict[id] = null; clSave(id); } }, 'Use my wording'),
         el('button', { class: 'btn plain', type: 'button', onclick: () => { CL.conflict[id] = null; renderChangelog(); } }, 'Discard'))) : null);
 }
 
@@ -361,7 +392,8 @@ const CL_LINE_MAX = 80; // changelog.py LINE_MAX
 
 /** the start-menu line, edited in place; saved like an item's text, refused over CL_LINE_MAX */
 function clLineRow() {
-  const key = 'cl:line';
+  const cl = CL;
+  const key = clKey('line');
   const cur = () => (drafts[key] === undefined ? CL.data.line || '' : drafts[key]);
   const count = el('span', { class: 'cl-line-count meta' });
   const state = el('span', { class: 'cl-state' }, CL.status.line || '');
@@ -372,18 +404,19 @@ function clLineRow() {
     return n;
   };
   const save = async () => {
-    clearTimeout(CL.timers.line);
+    clearTimeout(cl.timers.line);
+    cl.timers.line = null;
     const v = drafts[key];
     if (v === undefined) return;
-    if (paint(v) > CL_LINE_MAX) { CL.status.line = 'Not saved: over the limit'; state.textContent = CL.status.line; return; }
+    if (paint(v) > CL_LINE_MAX) { cl.status.line = 'Not saved: over the limit'; state.textContent = cl.status.line; return; }
     try {
-      const r = await clPost({ op: 'line', line: v });
+      const r = await clPost({ op: 'line', line: v }, cl);
       if (!r.ok) throw new Error(r.status);
-      CL.data.line = (await r.json()).line;
+      cl.data.line = (await r.json()).line;
       if (drafts[key] === v) delete drafts[key];
-      CL.status.line = drafts[key] === undefined ? 'Saved' : 'Saving';
+      cl.status.line = drafts[key] === undefined ? 'Saved' : 'Saving';
     } catch (e) {
-      CL.status.line = `Not saved: ${e.message === '503' ? 'busy, try again' : e.message === '400' ? 'over the limit' : 'server not reachable'}`;
+      cl.status.line = `Not saved: ${e.message === '503' ? 'busy, try again' : e.message === '400' ? 'over the limit' : 'server not reachable'}`;
     }
     if (view === 'changelog') renderChangelog();
   };
@@ -411,14 +444,15 @@ function clWithHeadings(items, hits) {
 function drawChangelog() {
   const box = $('#changelog');
   if (!CL.data) {
-    box.replaceChildren(el('p', { class: 'meta' }, CL.ok ? 'Loading' : 'The changelog can\'t be read until serve.py is restarted'));
+    box.replaceChildren(...[clSwitchRow(), el('p', { class: 'meta' }, CL.ok ? 'Loading' : 'The changelog can\'t be read until serve.py is restarted')].filter(Boolean));
     return;
   }
   const q = query();
   const { since, items, lineVersion, released = [] } = CL.data;
   const hasAll = !!(since || released.length);
   const recent = hasAll && !CL.all;
-  const sinceLabel = since ? `Since ${since}` : 'Next update';
+  const listLabel = clLabel(CL.list);
+  const sinceLabel = since ? `Since ${since}` : listLabel;
   const allLabel = hasAll && `All of ${lineVersion || since.split('.').slice(0, 2).join('.')}`;
   const scope = recent ? (since ? items.filter((i) => i.isNew) : items) : [...items, ...released];
   const rows = recent && since ? clWithHeadings(items, scope) : scope;
@@ -426,10 +460,12 @@ function drawChangelog() {
   const all = q ? clWithHeadings(rows, rows.filter(matches)) : rows;
   const row = (it) => clItem(it, it.group ? rows.filter((c) => c.parent === it.id).length : 0);
   const hid = scope.filter((i) => i.hidden).length;
+  const next = CL.list === 'next';        // the roadmap and the start-menu line belong to the next update
   const kids = [
-    drawRoadmap(),
+    clSwitchRow(),
+    next ? drawRoadmap() : null,
     el('div', { class: 'cl-head' },
-      el('h2', { class: 'section' }, recent ? sinceLabel : allLabel || 'Next update',
+      el('h2', { class: 'section' }, recent ? sinceLabel : allLabel || listLabel,
         el('span', { class: 'n' }, ` ${scope.length - hid} shown, ${hid} hidden`)),
       el('div', { class: 'cl-head-actions' },
         hasAll ? el('button', { class: 'btn plain', type: 'button', onclick: () => {
@@ -441,8 +477,8 @@ function drawChangelog() {
           title: 'Preview grouped by area as shown in the game',
           onclick: () => { CL.byArea = !CL.byArea; renderChangelog(); } }, CL.byArea ? 'File order' : 'Group by area'),
         el('button', { class: 'btn', type: 'button', onclick: clAddGroup }, 'Add group'))),
-    clLineRow(),
-  ];
+    next ? clLineRow() : null,
+  ].filter(Boolean);
   if (!CL.ok) kids.push(el('p', { class: 'meta' }, 'Not saved: server not reachable'));
   if (!rows.length) kids.push(el('p', { class: 'meta' }, 'Nothing here yet'));
   const ordered = clOrdered(all).filter((i) => q || !i.child || !CL.folded[i.parent]);

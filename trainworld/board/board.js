@@ -28,7 +28,11 @@ let confirm = null;         // {key, action}: a select change waiting for Queue 
 const withdrawn = new Set();
 let REQ = null;             // requests.json: player request groups, their reports, pasted items
 let view = 'board';         // 'board' | 'requests' | 'changelog' | 'track' (a task panel opens over the board or the track view)
-const CL = { data: null, ok: true, status: {}, timers: {}, conflict: {}, menu: null, folded: {}, byArea: false }; // the changelog (T-3424); menu: the item whose area menu is open (T-3466)
+// one changelog list's state (T-3424); menu: the item whose area menu is open (T-3466)
+const clState = (list) => ({ list, data: null, ok: true, status: {}, timers: {}, conflict: {}, menu: null, folded: {}, byArea: false, all: false });
+const CLS = { next: clState('next') };
+let CL = CLS.next;          // the list on screen
+let clLists = ['next'];     // the lists serve.py has a file for
 const expanded = new Set(); // request groups showing their reports
 let lastGroup = null;       // the group last opened, kept in the URL hash
 let groupForm = null;       // {gid, kind: 'accept' | 'merge' | 'dismiss' | 'comment'}
@@ -156,7 +160,7 @@ let lastRebuild = Date.now();
 function boardBusy() {
   const a = document.activeElement;
   const typing = a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
-  return !!typing || !!clDrag.id || !!RM.drag || !!RM.timer || Object.values(CL.timers).some(Boolean) || $('#refresh').disabled;
+  return !!typing || !!clDrag.id || !!RM.drag || !!RM.timer || clTyping() || $('#refresh').disabled;
 }
 async function rebuild() {
   const btn = $('#refresh');
