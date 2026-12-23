@@ -81,3 +81,11 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   reports: send its verdict to the orchestrator at once (it builds; it must not land before the verdict), then tell her.
 - Landing order she set: T-7600's real change and the trips abroad fit land together in one later update, the abroad
   fit run on T-7600's size-free levels.
+
+## 12-23 ~19:00
+
+- The dampening is decided and handed over: adjusted list with the world data orchestrator, her words passed on. This
+  session has nothing more to do on it unless the orchestrator asks. Timing against tonight's release: the orchestrators'.
+- Back to the design. Next: the near kind's home-only test at zone level and with the 25-100 km band; the far share's
+  misses (Canada, Russia, Korea); candidate size-free levels per country for the trips abroad session; then the plan.
+- Her "idrc about smoothness" (12-23) means the plan need not keep T-6732's 0.25 turn limit as a gate.
