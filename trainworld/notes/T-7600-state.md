@@ -30,13 +30,14 @@ docs/orchestrator/planning-session.md. Her calls: the table at the top of notes/
 
 ## Asked of her, unanswered
 
-Nothing. 12-23 ~18:40 she agreed the concept with a flat 1.2x on top (calls table).
+- 12-23 ~19:45: go separate (home trips set by the country's own income and size, abroad by T-6730), small countries
+  included? My recommendation is yes. If yes: extend the rule to 25-300 km, and agree the shared market pass and what
+  "domestic level" means in T-6730's border formula with the trips abroad session (local_b36dd195-1aad-4e10-be88-3d83bdd9cd66).
 
 ## Running
 
-Three research helpers, started 12-23 ~18:45: china/, unsurveyed/, testset/ under artifacts/trainworld/scratch/t7600/,
-each ending in report.md. When they report: check their arithmetic, put the figures against 14.4 x income x far
-share, settle the world number and the far share's form (Australia and Canada), then point 4 for China.
+The unsurveyed helper (India, Pakistan, Indonesia, Mexico, Brazil), started 12-23 ~18:45, report in
+artifacts/trainworld/scratch/t7600/unsurveyed/report.md. The china and testset helpers are back (T-7600.md, "Helpers' figures").
 
 ## Limits to remember
 
