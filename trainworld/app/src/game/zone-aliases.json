@@ -1141,7 +1141,6 @@
 "zen": ["Sarajevo", "Ilidža", "Mostar", "Široki Brijeg", "Široki Brig", "Široki", "Lištica"],
 "brk": ["Tuzla", "Soli", "Bijeljina", "Brčko", "Banovići"],
 "vux": ["Lausanne", "La Chaux-de-Fonds", "Fribourg", "Neuchâtel", "Yverdon-les-Bains", "Yverdon", "Bulle"],
-"stg": ["Chur", "Rapperswil", "Wil SG"],
 "vai": ["Sion", "Martigny"],
 "tci": ["Lugano", "Bellinzona"],
 "tgu": ["Schaffhausen", "Frauenfeld", "Kreuzlingen"],
@@ -4080,5 +4079,6 @@
 "ged": ["Greater Sudbury", "North Bay", "Timmins"],
 "hlf": ["Hfx", "Dartmouth", "Bedford"],
 "skj": ["Prince Albert"],
-"skq": ["Saint John's", "San Juan de Pasajes", "City of St. John's", "Conception Bay South"]
+"skq": ["Saint John's", "San Juan de Pasajes", "City of St. John's", "Conception Bay South"],
+"stg": ["Chur", "Rapperswil", "Wil SG"]
 }
