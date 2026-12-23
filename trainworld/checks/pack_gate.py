@@ -1318,16 +1318,18 @@ def _round(v):
 
 
 def pack_hashes(city):
-    """{item: sha} for one pack: each array of its .bin, its header without the arrays' offsets
-    and the gravity block, the gravity block, and its outline."""
+    """{item: sha} for one pack: each array of its .bin, its header without the arrays' offsets,
+    the gravity block and any retired layer, the gravity block, and its outline."""
     import packio
     out = {}
     h = shared_lock.read_json(os.path.join(PACKS, f"{city}.json"))
     buf = shared_lock.read_bytes(os.path.join(PACKS, f"{city}.bin"))
     for arr in h["arrays"]:
+        if arr["name"] == packio.RETIRED_LAYER:
+            continue
         size = packio.SIZES.get(arr["dtype"], 1)
         out[arr["name"]] = hashlib.sha1(buf[arr["offset"]:arr["offset"] + arr["count"] * size]).hexdigest()
-    rest = {k: v for k, v in h.items() if k not in ("arrays", "gravity")}
+    rest = {k: v for k, v in h.items() if k not in ("arrays", "gravity", packio.RETIRED_LAYER)}
     # the merge's stamp of the res-9 pack it came from changes with the res-9 pack's gravity (T-540)
     stamp = (rest.get("merged") or {}).get("source") if isinstance(rest.get("merged"), dict) else None
     if stamp is not None:

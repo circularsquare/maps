@@ -58,7 +58,6 @@ REACH = 700.0  # m, a lone cell's group at most this far from its centre: about 
 # trip ends a weekday under which a cell joins its zone part's nearest cell at or over it (T-850b,
 # notes/archive/t0500-0999/T-850.md 5)
 FLOOR = 50.0
-RETIRED_LAYER = "nocar"  # per-cell array and header block no pack is written with since T-926
 RES_MASK = np.uint64(0xF) << np.uint64(52)
 INT_SAME = ("zone", "region", "walk_part", "part")  # integer per-cell arrays, equal within a merged cell
 
@@ -443,8 +442,8 @@ def write_pack(stem, header, a, cells, block):
     """The pack at `stem` from `header`/`a` with its per-cell arrays replaced by `cells`, the .bin
     laid out afresh. The retired `nocar` layer (T-926) is left out, so a pack that still holds it loses it here."""
     h = json.loads(json.dumps(header))
-    h["arrays"] = [s for s in h["arrays"] if s["name"] != RETIRED_LAYER]
-    h.pop(RETIRED_LAYER, None)
+    h["arrays"] = [s for s in h["arrays"] if s["name"] != packio.RETIRED_LAYER]
+    h.pop(packio.RETIRED_LAYER, None)
     h["cells"] = block["cells"]
     h["merged"] = block
     buf = bytearray()

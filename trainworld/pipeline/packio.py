@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shared_lock  # noqa: E402
 
 SIZES = {"f32": 4, "f64": 8, "u8": 1, "u16": 2, "u32": 4, "u64": 8, "i32": 4}  # bytes per value
+RETIRED_LAYER = "nocar"  # per-cell array and header block no pack is written with since T-926
 
 
 def _dump(path, header):
