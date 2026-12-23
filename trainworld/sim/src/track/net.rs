@@ -956,7 +956,6 @@ pub enum Issue {
     /// T-2797: the piece is only the track a station stands on; removing it would lay it back.
     StationTrack { edge: u32 },
     NoSuchLine { line: u32 },
-    TrackFull { line: u32, kind: u8, node: u32, x: f64, y: f64 },
     EdgeLoop { edge: u32 },
     Tracks { edge: u32 },
     /// An edge end does not leave along the node's heading.
@@ -1158,10 +1157,9 @@ pub struct Derived {
     /// T-6480: pieces whose drawn rails (spreads and end-node neighbours carrying lead ramps) may
     /// have moved. Sorted.
     pub rails: Vec<u32>,
-    /// The lines an edit has to rebuild, and those of them whose own track, stops or route it changed, both sorted: found
-    /// once, as each step of the edit applies (`TrackWorld::note_lines`). Empty on a trial.
+    /// The lines an edit has to rebuild, sorted: found once, as each step of the edit applies (`TrackWorld::note_lines`).
+    /// Empty on a trial.
     pub(crate) lines: Vec<u32>,
-    pub(crate) own_lines: Vec<u32>,
 }
 
 pub struct Network {
@@ -1751,7 +1749,7 @@ pub fn match_stops(nodes: &[u32], stops: &[u32], must: &[usize]) -> Option<Vec<u
 use super::{building, bus, ferry, frame, streets, upgrades};
 
 mod service;
-pub(crate) use service::{kept_slice, LineSchedule, LineTables};
+pub(crate) use service::{kept_slice, LineAsk, LineSchedule, LineTables};
 mod store;
 mod beside;
 mod stations;

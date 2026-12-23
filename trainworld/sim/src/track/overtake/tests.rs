@@ -300,8 +300,9 @@ fn a_rare_local_behind_a_frequent_express_settles() {
     set_passing(&mut w, &n[1..6], true);
     VISITS.take();
     // off headways onto these counts, as a count set in the game does (`TrackApi::set_train_counts`)
-    w.apply(Op::AutoTrains { id: express, auto: None, trains: Some([24, 24, 0]) }).unwrap();
+    // (the local first: with fewer trains it leaves the express the room)
     w.apply(Op::AutoTrains { id: local, auto: None, trains: Some([2, 2, 0]) }).unwrap();
+    w.apply(Op::AutoTrains { id: express, auto: None, trains: Some([24, 24, 0]) }).unwrap();
     let visits = VISITS.take();
     for lev in [HIGH, MEDIUM] {
         let (tph, trip) = (w.net.line_tph[local as usize][lev] as f64, w.svc.lines[local as usize].round_trip[lev]);

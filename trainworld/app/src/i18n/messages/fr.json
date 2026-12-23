@@ -2077,7 +2077,6 @@
   "schedule.leftBehindTip": "{left}/{all} voyageurs sont restés à quai.",
   "schedule.levelTimes": "{demand, select, high {Période de forte demande : {hours}} medium {Période de demande moyenne : {hours}} other {Période de faible demande : {hours}}}",
   "schedule.limit": "{full, select, true {{what} : plus de place} other {{what} : {vehicle, select, train {un train} tram {un tram} bus {un bus} other {un bateau}} toutes les {time} au plus}}",
-  "schedule.limitWait": "{text}, donc {vehicle, select, train {les trains en trop attendent} tram {les trams en trop attendent} bus {les bus en trop attendent} other {les bateaux en trop attendent}} aux deux bouts",
   "schedule.loadTip": "Remplissage moyen ({day}) sur toute la ligne",
   "schedule.many": "{vehicle, select, train {trains} tram {trams} bus {bus} other {bateaux}}",
   "schedule.manyCap": "{vehicle, select, train {Trains} tram {Trams} bus {Bus} other {Bateaux}}",

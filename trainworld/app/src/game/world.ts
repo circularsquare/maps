@@ -192,8 +192,6 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   const ctxBefore = editContext?.();
   const stamp = game ?? ctxBefore?.game;
   const a = await asRun(run, () => sink!(op, early, game));
-  // The clock can post a previous edit's follow-up after a refusal.
-  if (a.ok && refusedRaise.peek()?.need === null) refusedRaise.value = null;
   const wantFinalize = a.ok && early !== "rows" && TRAITS[op.op].lineStops && "line" in op && typeof op.line === "number";
   const shouldFinalizeOutside = () => {
     if (!wantFinalize) return false;
@@ -279,16 +277,17 @@ export function weekendHeadwayAt(headwayS: number, share: number, trip: number):
 /** Where a weekend headway step (`stepRowWeekendHeadway`) goes from `n` trains: the count and the
  * headway it was stepped to (0 none); null where it cannot step. `dir`'s size is minutes a step, as
  * the weekdays' (Shift, Ctrl). It steps from `shown`, the headway the row shows (the rate settled
- * for weekends, which a full track or held trains make longer than the round trip over the count):
- * from the shorter one, + could land below what is shown and read backwards. */
-export function restHeadwayStep(n: number, dir: number, trip: number, loop: boolean, shown: number): { to: number; h: number } | null {
+ * for weekends, which held trains make longer than the round trip over the count): from the shorter
+ * one, + could land below what is shown and read backwards. `least`: as `nextHeadway`'s. */
+export function restHeadwayStep(n: number, dir: number, trip: number, loop: boolean, shown: number, least: number): { to: number; h: number } | null {
   if (!(trip > 0) || dir === 0) return null;
   const up = dir > 0;
   const now = shown > 0 ? shown : n > 0 ? trip / n : 0;
   // past the longest headway is no service; at the shortest, minus has nowhere to go
   if (up && now >= HEADWAY_MAX_S) return n > 0 ? { to: 0, h: 0 } : null;
-  const h = nextHeadway(now, Math.sign(dir), trip, Math.abs(dir));
-  if (h <= 0 || h === now) return null;
+  const h = nextHeadway(now, Math.sign(dir), trip, Math.abs(dir), least);
+  // (the shown headway comes from a rate, so it can be a hair off the whole seconds it was set to)
+  if (!Number.isFinite(h) || Math.abs(h - now) < 0.5) return null;
   return { to: autoTrainsFor(trip, h, loop), h };
 }
 
@@ -307,13 +306,11 @@ export function trainStep(id: LineId): number {
   return st && loopHalves(st) ? 2 : 1;
 }
 
-type RaiseRefusal = { need: number } | { need: null; tip: string };
-export const refusedRaise = signal<{
-  id: LineId; levs: boolean[]; at: number;
-} & RaiseRefusal | null>(null);
+/** The last raise the cash didn't cover: its rows and the cash it needs, US$M. */
+export const refusedRaise = signal<{ id: LineId; levs: boolean[]; at: number; need: number } | null>(null);
 
-function noteRefusal(id: LineId, sent: number[], had: readonly number[] | null | undefined, reason: RaiseRefusal) {
-  refusedRaise.value = { id, levs: sent.map((v, i) => v !== had?.[i]), at: performance.now(), ...reason };
+function noteRefusal(id: LineId, sent: number[], had: readonly number[] | null | undefined, need: number) {
+  refusedRaise.value = { id, levs: sent.map((v, i) => v !== had?.[i]), at: performance.now(), need };
 }
 
 function noteAnswer(id: LineId, a: EditAnswer, sent: number[], had: readonly number[] | null | undefined) {
@@ -321,10 +318,8 @@ function noteAnswer(id: LineId, a: EditAnswer, sent: number[], had: readonly num
     if (refusedRaise.peek()?.id === id) refusedRaise.value = null;
     return;
   }
-  const issue = a.issues.find((k) => k.startsWith("Money:") || k.startsWith("TrackFull:"));
-  if (issue) noteRefusal(id, sent, had, issue.startsWith("Money:")
-    ? { need: Number(issue.split(":")[1]) }
-    : { need: null, tip: describeIssues([issue], "trains", lineVehicle(id)) });
+  const issue = a.issues.find((k) => k.startsWith("Money:"));
+  if (issue) noteRefusal(id, sent, had, Number(issue.split(":")[1]));
 }
 
 /** Shows a line's value in `pending` at once and sends it with `send`, one edit in flight per line:
@@ -419,15 +414,16 @@ export function headwayFloor(trip: number): number {
  * goes to 6 or 5 and 5 min to 6 or 4; with `minutes` 5 (shift-click, T-1888) to the multiple of 5, so
  * 7 goes to 5 or 10. From 1 hour up the step is a multiple of 15 minutes (T-2519). From 1 minute down
  * a click halves or doubles, down to `headwayFloor`. From no service (0), plus gives 15 minutes and
- * minus 5; no step down leads back to it. */
-export function nextHeadway(s: number, dir: number, trip: number, minutes = 1): number {
+ * minus 5; no step down leads back to it. A line on full track may run less often than the longest, and plus stays there. `least`: the shortest headway the track has room for (`Limit.s`), which
+ * stops a step down and one from no service; Infinity from no service on full track. */
+export function nextHeadway(s: number, dir: number, trip: number, minutes = 1, least = 0): number {
   const floor = headwayFloor(trip);
-  if (s <= 0) return Math.max(floor, dir > 0 ? 900 : 300);
+  if (s <= 0) return Math.max(floor, least, dir > 0 ? 900 : 300);
   const long = dir > 0 ? s >= LONG_HEADWAY_S : s > LONG_HEADWAY_S;
   const k = Math.max(long ? LONG_STEP_MIN : 1, minutes), m = s / 60 / k, near = Math.round(m), whole = Math.abs(m - near) < 1e-6;
-  if (dir > 0) return Math.max(floor, s < 60 ? Math.min(60, Math.round(s * 2)) : Math.min(HEADWAY_MAX_S, (whole ? near + 1 : Math.ceil(m)) * k * 60));
+  if (dir > 0) return Math.max(floor, s < 60 ? Math.min(60, Math.round(s * 2)) : Math.min(Math.max(HEADWAY_MAX_S, s), (whole ? near + 1 : Math.ceil(m)) * k * 60));
   const down = s <= 60 ? Math.round(s / 2) : Math.max(60, (whole ? near - 1 : Math.floor(m)) * k * 60);
-  return Math.min(s, Math.max(floor || 60, down));
+  return Math.min(s, Math.max(floor || 60, least, down));
 }
 /** The fewest trains that keep a headway over a round trip, as the sim works it out (`fleet_for`),
  * with no track-limit clamp. A loop (T-798) keeps it each way over half its round trip with half its trains. */
@@ -482,10 +478,6 @@ const pendingRowTrains = signal<ReadonlyMap<LineId, number[]>>(new Map());
 const pendingRowHeadway = signal<ReadonlyMap<LineId, number[] | null>>(new Map());
 const pendingRowWeekend = signal<ReadonlyMap<LineId, WeekendRows>>(new Map());
 
-/** Whether a schedule edit of line `id` is on its way: `world` then holds the rates of the settings before it. */
-export const scheduleEditPending = (id: LineId): boolean =>
-  pendingRowTrains.value.has(id) || pendingRowHeadway.value.has(id) || pendingRowWeekend.value.has(id);
-
 /** A line's trains per row as the player last set them. */
 export function rowTrainsShown(id: LineId): number[] | null {
   const st = world.value?.lineStats[id];
@@ -525,7 +517,7 @@ function setRowCounts(id: LineId, trains: number[]) {
   const was = rowTrainsShown(id);
   const short = trainBuyCheck?.(id, trains);
   if (short) {
-    noteRefusal(id, trains, was, short);
+    noteRefusal(id, trains, was, short.need);
     return sayShort(id, short);
   }
   if (!was || trains.some((n, i) => n !== was[i])) clickSound({ op: "setTrainCount" });
@@ -577,7 +569,7 @@ function queueRowHeadway(id: LineId, secs: number[] | null) {
   if (trains) {
     const short = trainBuyCheck!(id, trains);
     if (short) {
-      noteRefusal(id, secs!, was, short);
+      noteRefusal(id, secs!, was, short.need);
       return sayShort(id, short);
     }
   }
@@ -585,24 +577,31 @@ function queueRowHeadway(id: LineId, secs: number[] | null) {
   sendRowHeadway(id, secs);
 }
 
-/** Set a line's headway in row `row`. */
-export function setRowHeadway(id: LineId, row: number, seconds: number) {
+/** Set a line's headway in row `row`; false when that changes nothing. */
+function setRowHeadway(id: LineId, row: number, seconds: number): boolean {
   const base = rowHeadwayShown(id);
-  if (!base) return;
+  if (!base) return true;
+  if (!Number.isFinite(seconds) || seconds === base[row]) return false;
   const h = [...base];
   h[row] = seconds;
   queueRowHeadway(id, h);
+  return true;
+}
+/** A typed headway, minutes, no shorter than `least` (`nextHeadway`); false when the row can't have it. */
+export function typeRowHeadway(id: LineId, row: number, minutes: number, least: number): boolean {
+  const trip = world.peek()?.lineStats[id]?.rows.roundTrip[row] ?? 0;
+  const want = headwayFromMinutes(minutes, trip);
+  if (want === null) return false;
+  const to = want && Math.max(want, least);
+  return setRowHeadway(id, row, to) && to === want;
 }
 /** Step a line's headway in row `row`; false when it is at its limit already (T-1844): the stepper shakes. `dir`'s size
- * is the step in minutes (the stepper's 1, 5 or 20), its sign the direction. */
-export function stepRowHeadway(id: LineId, row: number, dir: number): boolean {
+ * is the step in minutes (the stepper's 1, 5 or 20), its sign the direction; `least` as `nextHeadway`'s. */
+export function stepRowHeadway(id: LineId, row: number, dir: number, least: number): boolean {
   const base = rowHeadwayShown(id);
   if (!base) return true;
   const trip = world.value!.lineStats[id].rows.roundTrip[row];
-  const now = base[row], to = nextHeadway(now, Math.sign(dir), trip, Math.abs(dir));
-  if (to === now) return false;
-  setRowHeadway(id, row, to);
-  return true;
+  return setRowHeadway(id, row, nextHeadway(base[row], Math.sign(dir), trip, Math.abs(dir), least));
 }
 /** Every row's headway at once, as one edit (T-3767: a default's); a line on counts is switched to Headway by it. */
 export function setRowHeadways(id: LineId, secs: readonly number[]) {
@@ -717,19 +716,19 @@ function setRowWeekendHeadway(id: LineId, row: number, to: number, h: number, mo
 /** Step the headway a line's weekend count gives in row `row` (`dir` 1 longer, -1 shorter), by the weekdays' headway
  * steps (`nextHeadway`), to the count that keeps it at the weekdays' round trip `trip` (`autoTrainsFor`), and sends the
  * headway with them so the weekends run it (T-3557). */
-export function stepRowWeekendHeadway(id: LineId, row: number, dir: number, trip: number, loop: boolean, most: number, shown: number): boolean {
+export function stepRowWeekendHeadway(id: LineId, row: number, dir: number, trip: number, loop: boolean, most: number, shown: number, least: number): boolean {
   const n = rowWeekendShown(id)?.counts[row];
-  const step = n === undefined ? null : restHeadwayStep(n, dir, trip, loop, shown);
+  const step = n === undefined ? null : restHeadwayStep(n, dir, trip, loop, shown, least);
   return step !== null && setRowWeekendHeadway(id, row, step.to, step.h, most);
 }
 /** A weekend headway typed in minutes in row `row`: it runs that headway (to 5 s, as the weekdays'), with
  * the count it needs; 0 or less is no service. Weekends store a count with the headway, so with the round
- * trip unknown only a typed 0 goes through. */
-export function typeRowWeekendHeadway(id: LineId, row: number, minutes: number, trip: number, loop: boolean, most: number): boolean {
-  const h = headwayFromMinutes(minutes, trip);
-  if (h === null || (h && !(trip > 0))) return false;
-  const to = autoTrainsFor(trip, h, loop);
-  return setRowWeekendHeadway(id, row, to, h, most);
+ * trip unknown only a typed 0 goes through. As `typeRowHeadway`. */
+export function typeRowWeekendHeadway(id: LineId, row: number, minutes: number, trip: number, loop: boolean, most: number, least: number): boolean {
+  const want = headwayFromMinutes(minutes, trip);
+  if (want === null || (want && !(trip > 0))) return false;
+  const h = want && Math.max(want, least);
+  return Number.isFinite(h) && setRowWeekendHeadway(id, row, autoTrainsFor(trip, h, loop), h, most) && h === want;
 }
 
 /** Set the game's rows (`line` undefined) or line `line`'s own (0: the game's). */

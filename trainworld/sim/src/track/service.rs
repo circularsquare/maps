@@ -541,13 +541,12 @@ impl LineSvc {
     pub fn end_stand(&self, net: &Network, l: usize, lev: usize, r: usize) -> f64 {
         self.close_stand(net, l as u32, r) + self.gaps_s(net, l, lev, r)
     }
-    /// T-7202: trains of line `l` busy in slot `lev` at rate `tph` (trains/h) and round trip `trip`
-    /// (s), counting standing overtake-wait trains whole (`k`) and scaling the rest by `tph / 3600`.
-    /// With no stored gaps this is `tph * trip / 3600.0`.
-    pub fn busy_trains(&self, net: &Network, l: usize, lev: usize, trip: f64, tph: f64) -> f64 {
+    /// T-7202: round trip `trip` (s) of line `l` in slot `lev` (`round_trip_at`) as its running part (s) and the whole
+    /// headways its trains wait at the ends: it lasts the first plus the second times the headway.
+    pub fn trip_parts(&self, net: &Network, l: usize, lev: usize, trip: f64) -> (f64, f64) {
         let k = net.end_k_of(l)[lev].map_or(0, |[a, b]| a + b);
         if k == 0 {
-            return tph * trip / 3600.0;
+            return (trip, 0.0);
         }
         let gap = if let Some(hw) = net.auto_at(l, lev).filter(|&a| a > 0) {
             hw as f64
@@ -555,8 +554,13 @@ impl LineSvc {
             let n = net.trains_at(l, lev) as f64;
             if (k as f64) < n { trip / n } else { 0.0 }
         };
-        let run = (trip - k as f64 * gap).max(0.0);
-        tph * run / 3600.0 + k as f64
+        ((trip - k as f64 * gap).max(0.0), k as f64)
+    }
+    /// T-7202: trains of line `l` busy in slot `lev` at rate `tph` (trains/h) and round trip `trip`
+    /// (s), counting the trains waiting at the ends whole and scaling the rest by `tph / 3600`.
+    pub fn busy_trains(&self, net: &Network, l: usize, lev: usize, trip: f64, tph: f64) -> f64 {
+        let (run, k) = self.trip_parts(net, l, lev, trip);
+        tph * run / 3600.0 + k
     }
     /// `trip_len` for a trip with variant `var`: a train that ran its own timetable still takes
     /// its next departure as the slot's would, standing less at the end where it waited longer on

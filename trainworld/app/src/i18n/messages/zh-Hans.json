@@ -2077,7 +2077,6 @@
   "schedule.leftBehindTip": "{left}/{all}名乘客没能上车。",
   "schedule.levelTimes": "{demand, select, high {高需求时段：{hours}} medium {中等需求时段：{hours}} other {低需求时段：{hours}}}",
   "schedule.limit": "{full, select, true {{what}已满} other {{what}最多每{time}发一{vehicle, select, train {趟列车} tram {班电车} bus {班公交} other {班船}}}}",
-  "schedule.limitWait": "{text}，所以多出的{vehicle, select, train {列车} tram {有轨电车} bus {公交车} other {船}}在两端等待",
   "schedule.loadTip": "全线{day}的平均满载率",
   "schedule.many": "{vehicle, select, train {列车} tram {有轨电车} bus {公交车} other {船}}",
   "schedule.manyCap": "{vehicle, select, train {列车} tram {有轨电车} bus {公交车} other {船}}",

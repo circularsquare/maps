@@ -121,8 +121,12 @@ fn t3542_five_rows_round_trip() {
     w.apply(op).unwrap();
     assert_eq!(w.net.period_slot(), [0, 1, 2, 3, 4]);
     let l = running(&w)[3] as usize;
+    // its track is full, so midday can only be the busiest by the other rows running fewer
+    let trains = [w.net.line_trains[l].unwrap()[0] - 2; 3];
+    let tph = crate::track::params::slots_to_rows(w.net.line_tph[l]);
+    w.apply(Op::TrainCounts { id: l as u32, trains: Some(trains), tph }).unwrap();
     let mut x = w.net.line_x[l];
-    x.trains[0] += 2;
+    x.trains[0] = trains[0] + 2;
     w.apply(Op::Extra { id: l as u32, x }).unwrap();
     assert_eq!(w.net.trains_at(l, 1), w.net.trains_at(l, 0) + 2, "midday its own");
     // the fleet (what the line is charged for, `cars_needed`) is the most of every slot's

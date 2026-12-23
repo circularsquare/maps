@@ -57,10 +57,6 @@ impl LineTables {
         }
     }
 
-    pub fn worked(&self) -> [bool; SLOTS] {
-        std::array::from_fn(|s| self.slot_list.0[..self.slot_list.1].contains(&s))
-    }
-
     /// Whether line `l`'s rates moved between these and `n`, and whether its setup did.
     #[deny(unused_variables)]
     pub(crate) fn line_moved(&self, n: &Network, l: usize) -> (bool, bool) {
@@ -68,18 +64,19 @@ impl LineTables {
             was.get(l).unwrap_or(&none) != now.get(l).unwrap_or(&none)
         }
         let LineTables {
-            line_tph, line_tph_rest, line_pace, line_pace_rest, line_trains, line_auto, line_weekend, line_x, line_phase,
+            line_tph, line_tph_rest, line_pace, line_pace_rest, line_x, line_phase,
             line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
             line_end_k, line_dwell, line_turn, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
+            // (`ask_of` below)
+            line_trains: _, line_auto: _, line_weekend: _,
         } = self;
         let (z, half, id) = ([0.0; SLOTS], [0.5; SLOTS], l as u32);
-        let trains = |t: &[Option<[u32; ROWS]>], x: &[Extra]| t.get(l).copied().flatten().map(|t| (t, x.get(l).map_or([0; 2], |x| x.trains)));
         // The rates are what an undo puts back: a list the settle writes belongs here and in `world::LineRates`.
         let rates = moved(line_tph, &n.line_tph, l, z)
             || moved(line_tph_rest, &n.line_tph_rest, l, z)
             || moved(line_pace, &n.line_pace, l, z)
             || moved(line_pace_rest, &n.line_pace_rest, l, z)
-            || trains(line_trains, line_x) != trains(&n.line_trains, &n.line_x)
+            || self.schedule().ask_of(l) != n.schedule().ask_of(l)
             || moved(line_phase, &n.line_phase, l, z)
             || moved(line_split, &n.line_split, l, half)
             || moved(line_phase_rest, &n.line_phase_rest, l, z)
@@ -92,8 +89,6 @@ impl LineTables {
             || *rows_default != n.rows_default
             || *period_slot != n.period_slot
             || *slot_list != n.slot_list
-            || moved(line_auto, &n.line_auto, l, None)
-            || moved(line_weekend, &n.line_weekend, l, Weekend::default())
             || line_x.get(l) != n.line_x.get(l)
             || moved(line_offset_rest, &n.line_offset_rest, l, [None; SLOTS])
             || moved(line_hold_rest, &n.line_hold_rest, l, z)
@@ -121,7 +116,36 @@ pub(crate) struct LineSchedule<'a> {
     pub rest_solved: bool,
 }
 
+/// T-7517: what a line is set to run: its trains and headways, on weekdays and weekends. An edit sets it, and a settle
+/// lowers it to what runs, so an undo puts it back with the rates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct LineAsk {
+    trains: Option<[u32; ROWS]>,
+    auto: Option<[u32; ROWS]>,
+    weekend: Weekend,
+    /// `Extra::trains`, `auto`, `weekend_counts` and `weekend_headways`
+    x: [[u32; 2]; 4],
+}
+
+impl Network {
+    /// Sets line `l` to run `a`.
+    pub(crate) fn put_ask(&mut self, l: usize, a: LineAsk) {
+        (self.line_trains[l], self.line_auto[l], self.line_weekend[l]) = (a.trains, a.auto, a.weekend);
+        let x = &mut self.line_x[l];
+        [x.trains, x.auto, x.weekend_counts, x.weekend_headways] = a.x;
+    }
+}
+
 impl<'a> LineSchedule<'a> {
+    pub fn ask_of(self, l: usize) -> LineAsk {
+        let x = self.line_x.get(l).copied().unwrap_or_default();
+        LineAsk {
+            trains: self.line_trains.get(l).copied().flatten(),
+            auto: self.line_auto.get(l).copied().flatten(),
+            weekend: self.line_weekend.get(l).copied().unwrap_or_default(),
+            x: [x.trains, x.auto, x.weekend_counts, x.weekend_headways],
+        }
+    }
     /// T-3542: line `l`'s `Mix`, None where its hours put one row alone in every slot, the one its
     /// periods have at the default hours.
     #[inline]

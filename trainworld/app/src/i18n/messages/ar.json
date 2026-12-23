@@ -2253,7 +2253,6 @@
   "schedule.leftBehindTip": "تبقّى {left}/{all} راكب في المحطة.",
   "schedule.levelTimes": "{demand, select, high {فترة الطلب المرتفع: {hours}} medium {فترة الطلب المتوسط: {hours}} other {فترة الطلب المنخفض: {hours}}}",
   "schedule.limit": "{full, select, true {{what} ممتلئ} other {يستوعب {what} {vehicle, select, train {قطاراً} tram {تراماً} bus {حافلة} other {قارباً}} واحداً كل {time} كحد أقصى}}",
-  "schedule.limitWait": "{text}، لذا تنتظر {vehicle, select, train {القطارات} tram {عربات الترام} bus {الحافلات} other {القوارب}} الإضافية عند الأطراف",
   "schedule.loadTip": "متوسط الامتلاء في {day} على طول الخط بأكمله",
   "schedule.many": "{vehicle, select, train {قطارات} tram {ترام} bus {حافلات} other {قوارب}}",
   "schedule.manyCap": "{vehicle, select, train {القطارات} tram {الترام} bus {الحافلات} other {القوارب}}",

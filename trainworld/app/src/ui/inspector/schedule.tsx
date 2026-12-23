@@ -6,7 +6,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { lineMoneyTip, Money } from "../MoneyText";
-import { count, duration, headway, headwayPrinted, headwaySet, money, speed, trainKind } from "../../game/format";
+import { count, duration, headway, headwaySet, money, speed, trainKind } from "../../game/format";
 import { boatFleet } from "../../game/boats";
 import { busFleet } from "../../game/buses";
 import { lowerWord, t, tDurationMin, tList, tSeries } from "../../i18n";
@@ -28,7 +28,7 @@ import { rowRuns } from "../../game/lineRunning";
 import { headwaysFor, lineKind, makeDefaultHeadway, newHeadway, applyDefaultHeadway } from "../../game/newHeadway";
 import { liveMoney, moneyState, type MoneyState } from "../../game/money";
 import { demandView, lineFiguresIn } from "../../game/demand";
-import { AUTO_SLACK, autoTrainsFor, headwayFromMinutes, nextHeadway, refusedRaise, restHeadwayStep, restRowTphShown, rowCount, rowHeadwayShown, rowTrainsShown, rowWeekendShown, knock, scheduleEditPending, setHours, setRowAuto, setRowCount, setRowHeadway, setRowWeekendCount, setRowWeekendShare, setWeekendShareAll, stepRowCount, stepRowHeadway, stepRowWeekendCount, stepRowWeekendHeadway, typeRowWeekendHeadway, world, MAX_TYPED_VEHICLES, WEEKEND_SHARE_STEP } from "../../game/world";
+import { autoTrainsFor, nextHeadway, refusedRaise, restHeadwayStep, restRowTphShown, rowCount, rowHeadwayShown, rowTrainsShown, rowWeekendShown, knock, setHours, setRowAuto, setRowCount, setRowWeekendCount, setRowWeekendShare, setWeekendShareAll, stepRowCount, stepRowHeadway, stepRowWeekendCount, stepRowWeekendHeadway, typeRowHeadway, typeRowWeekendHeadway, world, MAX_TYPED_VEHICLES, WEEKEND_SHARE_STEP } from "../../game/world";
 import { Icon, Row, Segmented, shakeEl, Stepper } from "../widgets";
 import { demandComing } from "../Spinner";
 import { composing } from "../../game/keys";
@@ -97,8 +97,8 @@ function changeTip(counts: readonly number[], lev: number, to: number, st: LineS
 
 // ---------------------------------------------------------------- the schedule table
 
-/** What limits a rail line per level (T-679): its shortest headway in seconds with the other lines
- * as they run, and the spot named as the capacity alerts name it ("Turning at West"). */
+/** What limits a rail line per level (T-679): the shortest headway its box takes, in seconds, with the other
+ * lines as they run (Infinity: full), and the spot named as the capacity alerts name it ("Turning at West"). */
 export interface Limit { s: number; what: string }
 export const NO_LIMITS: (Limit | null)[] = [null, null, null];
 
@@ -125,36 +125,21 @@ function busyTip(st: LineStats, f: RowsOf, counts: readonly number[], lev: numbe
   return delay >= 1 && trip > least * 1.05 ? t("schedule.busyTip", { trip: duration(trip), wait: duration(delay) }) : undefined;
 }
 
-function rowLimit(n: number, cap: number, trip: number, h: number | null, limit: Limit | null, v: Vehicle, fullTip?: string) {
-  const full = fullTip !== undefined || (h === null && n >= cap);
-  const held = limit !== null && (h === null
-    ? n > 0 && n - trip / limit.s > 0.01
-    : h > 0 && h * AUTO_SLACK < limit.s);
-  // A refused raise can leave the current trains running without a wait.
-  const waitTip = held ? t("schedule.limitWait", { text: limitText(limit, v), vehicle: v }) : undefined;
-  return { full, limited: full || held, waitTip };
+/** Where a row's track limit stands: `full`, no more trains fit; `none`, it runs nothing and has no room (red); `least`,
+ * the shortest headway its box takes; `tip`, what the limit is. `h`: the headway set (s), null on a line set by count. */
+function rowLimit(n: number, cap: number, h: number | null, limit: Limit | null, v: Vehicle) {
+  const least = limit?.s ?? 0;
+  const full = h === null || !(h > 0) ? n >= cap : h <= least + 0.5;
+  return { full, none: full && n < 1, least, tip: full && limit ? limitText(limit, v) : undefined };
 }
 
-/** A row's Headway cell: the headway it runs at `tph` trains an hour. On a line set by headway, `set` is that headway (s)
- * with its stepper, and the one it runs shows under it where it is longer, since full track keeps the set one. */
-function HeadwayCell({ id, st, tph, warning, tip, waitTip, set }: { id: string; st: LineStats; tph: number; warning?: string; tip?: string; waitTip?: string; set?: { s: number; stepper: ComponentChildren } }) {
-  if (!set) return <td class={warning} data-tip={waitTip ?? tip}>{headway(tph)}</td>;
-  const real = 3600 / tph;
-  const longer = st.status === "running" && tph > 0 && set.s > 0 && !scheduleEditPending(id)
-    && real > set.s * AUTO_SLACK && headwayPrinted(real) > headwayPrinted(set.s);
-  return (
-    <td class={warning}>
-      {set.stepper}
-      {longer && <span class="sched-runs" data-tip={waitTip}>{t("schedule.runsEvery", { headway: headway(tph) })}</span>}
-    </td>
-  );
-}
+/** A headway as its box holds it for typing, minutes */
+const headwayTyped = (s: number): string => String(+(s / 60).toFixed(2));
 
 function LevelCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: LineStats; lev: number; auto: readonly number[] | null; limits: (Limit | null)[]; caps: number[] }) {
   const v = vehicleOf(st);
   const f = rowsFigs(st);
   const trip = f.trip[lev];
-  const limit = limits[lev] ?? null;
   const loop = loopHalves(st);
   // T-1276: a headway or count still on its way to the worker (an edit takes seconds on a big
   // network) shows the other cell as it will be, not the world's from an edit or two before
@@ -167,10 +152,9 @@ function LevelCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Line
   const others = rowWeekendShown(l.id)?.counts ?? [];
   const r = refusedRaise.value;
   const refused = r && r.id === l.id && r.levs[lev] ? r : null;
-  const fullTip = refused?.need === null ? refused.tip : undefined;
   const cap = caps[lev] ?? MAX_TYPED_VEHICLES;
-  const { full, limited, waitTip } = rowLimit(counts[lev], cap, trip, auto?.[lev] ?? null, limit, v, fullTip);
-  const warning = limited || (refused?.need != null && liveMoney.value.cash < refused.need) ? "bad" : undefined;
+  const lim = rowLimit(counts[lev], cap, auto?.[lev] ?? null, limits[lev] ?? null, v);
+  const warning = lim.none || (refused && liveMoney.value.cash < refused.need) ? "bad" : undefined;
   const shake = refused !== null && performance.now() - refused.at < SHAKE_MS;
   // the tutorial's marks are on a train line's cells
   const guide = !onRails(v) ? undefined : lev === 0 ? "trains" : counts[lev] < 1 ? "levels" : undefined;
@@ -185,33 +169,35 @@ function LevelCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Line
       <>
         <td class={warning}>
           {wrap(<Stepper value={counts[lev]} label={t("schedule.stepperLabel", { vehicle: v })} jump
-            onStep={(s) => (s > 0 ? !full && grow(counts[lev] + s * k) : stepRowCount(l.id, lev, s))}
+            onStep={(s) => (s > 0 ? !lim.full && grow(counts[lev] + s * k) : stepRowCount(l.id, lev, s))}
             type={{ text: String(counts[lev]), set: (x) => {
               const to = Math.max(0, Math.round(x)), now = counts[lev];
               if (to === now) return;
               if (to < now) { setRowCount(l.id, lev, to); return; }
-              return !full && setRowCount(l.id, lev, Math.min(to, cap)) && to <= cap ? undefined : false;
+              return !lim.full && setRowCount(l.id, lev, Math.min(to, cap)) && to <= cap ? undefined : false;
             } }}
             tipDown={changeTip(counts, lev, Math.max(0, counts[lev] - k), st, others)}
-            tipUp={fullTip ?? (full && limit !== null ? limitText(limit, v) : changeTip(counts, lev, counts[lev] + k, st, others))} />)}
+            tipUp={lim.tip ?? changeTip(counts, lev, counts[lev] + k, st, others)} />)}
         </td>
-        <HeadwayCell id={l.id} st={st} tph={tph} warning={warning} waitTip={waitTip} tip={busyTip(st, f, counts, lev)} />
+        <td class={warning} data-tip={busyTip(st, f, counts, lev)}>{headway(tph)}</td>
       </>
     );
   }
   return (
     <>
       <td class={warning}>
-        <span key={fullTip ? refused?.at : undefined} class={fullTip && shake ? "num shake" : "num"} data-tip={loop
+        <span class="num" data-tip={loop
           ? t("schedule.lapTip", { vehicles: vehiclesText(v, counts[lev]), half: counts[lev] / 2, lap: duration(trip / 2) })
           : st.loop ? t("schedule.lapOneWayTip", { vehicles: vehiclesText(v, counts[lev]), lap: duration(trip) })
           : t("schedule.roundTip", { vehicles: vehiclesText(v, counts[lev]), count: counts[lev], trip: duration(trip) })}>{counts[lev]}</span>
       </td>
-      <HeadwayCell id={l.id} st={st} tph={st.rows.tph[lev]} warning={warning} waitTip={waitTip} set={{ s: auto[lev], stepper:
-        wrap(<Stepper wide jump jumpUnit={t("schedule.minUnit")} label={t("schedule.headwayLabel")} value={headwayText(auto[lev])} onStep={(s) => stepRowHeadway(l.id, lev, s)}
-          tipDown={fullTip ?? changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], -1, trip), loop), st, others)}
-          tipUp={changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], 1, trip), loop), st, others)}
-          type={{ text: auto[lev] ? String(+(auto[lev] / 60).toFixed(2)) : "0", set: (v) => { const s = headwayFromMinutes(v, trip); if (s === null) return false; return setRowHeadway(l.id, lev, s); }, tip: waitTip }} />) }} />
+      <td class={warning}>
+        {wrap(<Stepper wide jump jumpUnit={t("schedule.minUnit")} label={t("schedule.headwayLabel")} value={headwayText(auto[lev])}
+          onStep={(s) => stepRowHeadway(l.id, lev, s, lim.least)}
+          tipDown={lim.tip ?? changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], -1, trip, 1, lim.least), loop), st, others)}
+          tipUp={lim.none ? lim.tip : changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], 1, trip, 1, lim.least), loop), st, others)}
+          type={{ text: headwayTyped(auto[lev]), set: (x) => (headwayTyped(x * 60) === headwayTyped(auto[lev]) ? undefined : typeRowHeadway(l.id, lev, x, lim.least)), tip: lim.none ? lim.tip : undefined }} />)}
+      </td>
     </>
   );
 }
@@ -227,17 +213,17 @@ function WeekendCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Li
   const week = rowTrainsShown(l.id) ?? f.settled;
   const counts = rowWeekendShown(l.id)?.counts ?? week;
   const n = counts[lev];
-  const trip = f.trip[lev], limit = limits[lev] ?? null;
+  const trip = f.trip[lev];
   // the weekends' own cap (T-3165, T-4728): `limits` here are the track's with every other line's weekend trains
   const most = caps[lev] ?? MAX_TYPED_VEHICLES;
   const tph = restRowTphShown(l.id, st, lev, n);
   const loop = loopHalves(st), k = loop ? 2 : 1;
   const h = tph > 0 ? 3600 / tph : 0;
-  const { full, limited, waitTip } = rowLimit(n, most, trip, auto ? h : null, limit, v);
-  const warning = limited ? "bad" : undefined;
+  const lim = rowLimit(n, most, auto ? h : null, limits[lev] ?? null, v);
+  const warning = lim.none ? "bad" : undefined;
   if (auto) {
     const stepTip = (dir: number) => {
-      const s = restHeadwayStep(n, dir, trip, loop, h);
+      const s = restHeadwayStep(n, dir, trip, loop, h, lim.least);
       return s === null ? undefined : changeTip(counts, lev, Math.min(s.to, most), st, week);
     };
     return (
@@ -248,12 +234,13 @@ function WeekendCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Li
             : st.loop ? t("schedule.lapOneWayTip", { vehicles: vehiclesText(v, n), lap: duration(trip) })
             : t("schedule.roundTip", { vehicles: vehiclesText(v, n), count: n, trip: duration(trip) })}>{n}</span>
         </td>
-        <HeadwayCell id={l.id} st={st} tph={st.rows.restTph[lev]} warning={warning} waitTip={waitTip} set={{ s: h, stepper:
+        <td class={warning}>
           <Stepper wide jump jumpUnit={t("schedule.minUnit")} label={t("schedule.weekendHeadwayLabel")}
             value={headwayText(h)}
-            onStep={(s) => stepRowWeekendHeadway(l.id, lev, s, trip, loop, most, h)}
-            tipDown={stepTip(-1)} tipUp={stepTip(1)}
-            type={{ text: h ? String(+(h / 60).toFixed(2)) : "0", set: (x) => { typeRowWeekendHeadway(l.id, lev, x, trip, loop, most); } }} /> }} />
+            onStep={(s) => stepRowWeekendHeadway(l.id, lev, s, trip, loop, most, h, lim.least)}
+            tipDown={lim.tip ?? stepTip(-1)} tipUp={lim.none ? lim.tip : stepTip(1)}
+            type={{ text: headwayTyped(h), set: (x) => (headwayTyped(x * 60) === headwayTyped(h) ? undefined : typeRowWeekendHeadway(l.id, lev, x, trip, loop, most, lim.least)), tip: lim.none ? lim.tip : undefined }} />
+        </td>
       </>
     );
   }
@@ -261,17 +248,17 @@ function WeekendCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Li
     <>
       <td class={warning}>
         <Stepper value={n} label={t("schedule.weekendLabel", { vehicle: v })} jump
-          onStep={(s) => (s > 0 ? !full && setRowWeekendCount(l.id, lev, n + s * k, most) : stepRowWeekendCount(l.id, lev, s, most))}
+          onStep={(s) => (s > 0 ? !lim.full && setRowWeekendCount(l.id, lev, n + s * k, most) : stepRowWeekendCount(l.id, lev, s, most))}
           type={{ text: String(n), set: (x) => {
             const to = Math.max(0, Math.round(x));
             if (to === n) return;
             if (to < n) { setRowWeekendCount(l.id, lev, to, most); return; }
-            return !full && setRowWeekendCount(l.id, lev, to, most) && to <= most ? undefined : false;
+            return !lim.full && setRowWeekendCount(l.id, lev, to, most) && to <= most ? undefined : false;
           } }}
           tipDown={changeTip(counts, lev, Math.max(0, n - k), st, week)}
-          tipUp={full && limit !== null && most < MAX_TYPED_VEHICLES ? limitText(limit, v) : changeTip(counts, lev, n + k, st, week)} />
+          tipUp={lim.tip ?? changeTip(counts, lev, n + k, st, week)} />
       </td>
-      <HeadwayCell id={l.id} st={st} tph={tph} warning={warning} waitTip={waitTip} />
+      <td class={warning}>{headway(tph)}</td>
     </>
   );
 }

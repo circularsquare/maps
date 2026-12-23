@@ -2077,7 +2077,6 @@
   "schedule.leftBehindTip": "Остались на платформе: {left} из {all} пассажиров.",
   "schedule.levelTimes": "{demand, select, high {Период высокого спроса: {hours}} medium {Период среднего спроса: {hours}} other {Период низкого спроса: {hours}}}",
   "schedule.limit": "{full, select, true {{what}: больше {vehicle, select, train {поездов} tram {трамваев} bus {автобусов} other {паромов}} не вместить} other {{what}: не чаще {vehicle, select, train {одного поезда} tram {одного трамвая} bus {одного автобуса} other {одного парома}} раз в {time}}}",
-  "schedule.limitWait": "{text}, поэтому лишние {vehicle, select, train {поезда} tram {трамваи} bus {автобусы} other {паромы}} ждут на конечных",
   "schedule.loadTip": "Средняя загрузка по всей линии ({day})",
   "schedule.many": "{vehicle, select, train {поезда} tram {трамваи} bus {автобусы} other {паромы}}",
   "schedule.manyCap": "{vehicle, select, train {Поезда} tram {Трамваи} bus {Автобусы} other {Паромы}}",

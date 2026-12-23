@@ -2077,7 +2077,6 @@
   "schedule.leftBehindTip": "{left}/{all} pasajeros se quedaron sin subir.",
   "schedule.levelTimes": "{demand, select, high {Franja de demanda alta: {hours}} medium {Franja de demanda media: {hours}} other {Franja de demanda baja: {hours}}}",
   "schedule.limit": "{full, select, true {{what} no admite más {vehicle, select, train {trenes} tram {tranvías} bus {autobuses} other {barcos}}} other {{what} admite como máximo {vehicle, select, train {un tren} tram {un tranvía} bus {un autobús} other {un barco}} cada {time}}}",
-  "schedule.limitWait": "{text}, así que {vehicle, select, train {los trenes que sobran esperan} tram {los tranvías que sobran esperan} bus {los autobuses que sobran esperan} other {los barcos que sobran esperan}} en los extremos",
   "schedule.loadTip": "Ocupación media en toda la línea: {day}",
   "schedule.many": "{vehicle, select, train {trenes} tram {tranvías} bus {autobuses} other {barcos}}",
   "schedule.manyCap": "{vehicle, select, train {Trenes} tram {Tranvías} bus {Autobuses} other {Barcos}}",

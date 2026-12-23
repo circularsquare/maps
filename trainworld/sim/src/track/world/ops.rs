@@ -35,7 +35,7 @@ pub(super) fn op_lines(op: &Op) -> Option<Vec<u32>> {
 pub(crate) fn last_line_mut(ops: &mut [Op], l: u32) -> Option<&mut Option<LineData>> {
     for o in ops.iter_mut().rev() {
         match o {
-            Op::Line { id, data } if *id == l => return Some(data),
+            Op::Line { id, data } | Op::CarryLine { id, data } if *id == l => return Some(data),
             Op::Batch(v) => {
                 if let Some(d) = last_line_mut(v, l) {
                     return Some(d);
@@ -50,7 +50,7 @@ pub(crate) fn last_line_mut(ops: &mut [Op], l: u32) -> Option<&mut Option<LineDa
 /// T-5418: the data the last op in `ops` setting line `l` gives it, as `last_line_mut`, to read.
 pub(crate) fn last_line(ops: &[Op], l: u32) -> Option<&Option<LineData>> {
     ops.iter().rev().find_map(|o| match o {
-        Op::Line { id, data } if *id == l => Some(data),
+        Op::Line { id, data } | Op::CarryLine { id, data } if *id == l => Some(data),
         Op::Batch(v) => last_line(v, l),
         _ => None,
     })
@@ -82,7 +82,7 @@ pub(super) fn lines_renamed(net: &Network, ops: &mut Vec<Op>, prior: &[Op], has:
             None => {
                 let Some(mut d) = earlier.map_or_else(|| net.line_data(l), Clone::clone) else { continue };
                 if rename(&mut d) {
-                    ops.push(Op::Line { id: l, data: Some(d) });
+                    ops.push(Op::CarryLine { id: l, data: Some(d) });
                 }
             }
         }
@@ -144,21 +144,21 @@ pub(super) fn line_service_changed(net: &Network, id: u32, was: &Option<LineData
 pub(super) fn sets_rates(net: &Network, inv: &Op) -> bool {
     match inv {
         Op::Batch(v) => v.iter().any(|o| sets_rates(net, o)),
-        Op::Line { id, data } | Op::RestoreLine { id, data } => line_service_changed(net, *id, data),
+        Op::Line { id, data } | Op::RestoreLine { id, data } | Op::CarryLine { id, data } => line_service_changed(net, *id, data),
         _ => false,
     }
 }
 
-/// T-7318: for each line whose service `inv` changed, record the post-apply `(tph, trains)` (or drop it if deleted)
-/// so `put_back_run` restores the edit's own rates instead of the pre-run ones.
-pub(super) fn collect_set_rates(net: &Network, inv: &Op, out: &mut Vec<(u32, [f32; SLOTS], Option<[u32; 5]>)>) {
+/// T-7318: for each line whose service `inv` changed, record the post-apply rates and settings (or drop it if deleted)
+/// so `put_back_run` restores the edit's own instead of the pre-run ones.
+pub(super) fn collect_set_rates(net: &Network, inv: &Op, out: &mut Vec<(u32, [f32; SLOTS], LineAsk)>) {
     match inv {
         Op::Batch(v) => v.iter().for_each(|o| collect_set_rates(net, o, out)),
-        Op::Line { id, data } | Op::RestoreLine { id, data } if line_service_changed(net, *id, data) => {
+        Op::Line { id, data } | Op::RestoreLine { id, data } | Op::CarryLine { id, data } if line_service_changed(net, *id, data) => {
             out.retain(|e| e.0 != *id);
             if net.line_ok(*id) {
                 let i = *id as usize;
-                out.push((*id, net.line_tph[i], net.trains_of(i)));
+                out.push((*id, net.line_tph[i], net.schedule().ask_of(i)));
             }
         }
         _ => {}
@@ -767,9 +767,10 @@ impl TrackWorld {
                 }
                 Op::Conns { node, conns: n.set_conns(node, conns) }
             }
-            op @ (Op::Line { .. } | Op::RestoreLine { .. }) => {
+            op @ (Op::Line { .. } | Op::RestoreLine { .. } | Op::CarryLine { .. }) => {
                 let restore = matches!(op, Op::RestoreLine { .. });
-                let (Op::Line { id, data } | Op::RestoreLine { id, data }) = op else { unreachable!() };
+                let rerouted = matches!(op, Op::CarryLine { .. }).then(|| self.net.touch.route_lines.len());
+                let (Op::Line { id, data } | Op::RestoreLine { id, data } | Op::CarryLine { id, data }) = op else { unreachable!() };
                 let gone = data.is_none();
                 // T-4547: a line removed takes its moved trains with it, one turned round (its first and last stops swapped)
                 // keeps each in the other direction; the undo gives them back
@@ -807,6 +808,7 @@ impl TrackWorld {
                 } else {
                     self.net.set_line_with_service(id, data, running)?
                 };
+                if let Some(n) = rerouted { self.net.touch.route_lines.truncate(n); }
                 let inv = Op::RestoreLine { id, data: old };
                 // T-3742: a line removed holds none of its rows; its undo holds them again
                 let held = if gone { super::nudge::release(&mut self.net, id) } else { vec![] };

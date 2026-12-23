@@ -2077,7 +2077,6 @@
   "schedule.leftBehindTip": "{left}/{all}名乘客被留在月台。",
   "schedule.levelTimes": "{demand, select, high {高需求時段：{hours}} medium {中需求時段：{hours}} other {低需求時段：{hours}}}",
   "schedule.limit": "{full, select, true {{what}已滿} other {{what}最多每{time}一班{vehicle, select, train {列車} tram {路面電車} bus {公車} other {船}}}}",
-  "schedule.limitWait": "{text}，所以超出的{vehicle, select, train {列車} tram {路面電車} bus {公車} other {船}}會在兩端等候",
   "schedule.loadTip": "整條路線{day}的平均承載率",
   "schedule.many": "{vehicle, select, train {列車} tram {路面電車} bus {公車} other {船}}",
   "schedule.manyCap": "{vehicle, select, train {列車} tram {路面電車} bus {公車} other {船}}",

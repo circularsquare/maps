@@ -156,7 +156,7 @@ fn fill_tram_crossing(a: &mut TrackApi, want: [(u32, f64); 2]) -> Vec<f64> {
     let cap = &mut a.w.svc.cap;
     let net = &mut a.w.net;
     for (l, tph) in want { net.line_tph[l as usize][0] = tph as f32; }
-    let got = cap.fill(net, &want, 0);
+    let got = cap.fill(net, &want, &[], 0);
     for ((l, _), &tph) in want.into_iter().zip(&got) {
         net.line_tph[l as usize][0] = tph as f32;
         assert_eq!(net.line_tph[l as usize][0] as f64, tph);

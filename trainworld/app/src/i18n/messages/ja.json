@@ -2077,7 +2077,6 @@
   "schedule.leftBehindTip": "乗客{all}人のうち{left}人が乗れずに残されました。",
   "schedule.levelTimes": "{demand, select, high {高需要の時間帯：{hours}} medium {中需要の時間帯：{hours}} other {低需要の時間帯：{hours}}}",
   "schedule.limit": "{full, select, true {{what}がいっぱい} other {{what}は{time}に{vehicle, select, train {列車1本} tram {トラム1本} bus {バス1台} other {船1便}}まで}}",
-  "schedule.limitWait": "{text}のため、超えた分の{vehicle, select, train {列車} tram {トラム} bus {バス} other {船}}は両端で待ちます",
   "schedule.loadTip": "路線全体の{day}の平均乗車率",
   "schedule.many": "{vehicle, select, train {列車} tram {トラム} bus {バス} other {船}}",
   "schedule.manyCap": "{vehicle, select, train {列車} tram {トラム} bus {バス} other {船}}",

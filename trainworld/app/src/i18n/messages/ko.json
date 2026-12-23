@@ -2077,7 +2077,6 @@
   "schedule.leftBehindTip": "승객 {left}/{all}명이 타지 못하고 남았어요.",
   "schedule.levelTimes": "{demand, select, high {높은 수요 시간대: {hours}} medium {중간 수요 시간대: {hours}} other {낮은 수요 시간대: {hours}}}",
   "schedule.limit": "{full, select, true {{what}: 꽉 참} other {{what}: {time}마다 {vehicle, select, train {열차 최대 1대} tram {트램 최대 1대} bus {버스 최대 1대} other {배 최대 1척}}}}",
-  "schedule.limitWait": "{text}. 넘치는 {vehicle, select, train {열차} tram {트램} bus {버스} other {배}}는 종점에서 대기",
   "schedule.loadTip": "노선 전체의 {day} 평균 혼잡도",
   "schedule.many": "{vehicle, select, train {열차} tram {트램} bus {버스} other {배}}",
   "schedule.manyCap": "{vehicle, select, train {열차} tram {트램} bus {버스} other {배}}",

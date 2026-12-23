@@ -1574,40 +1574,36 @@ expresses.
 
 #### Capacity limits in the clock worker
 
-**No resource carries more trains than its capacity** (T-517). Whole-line fleets are cut to fit:
-on every resource `rho` stops at 100%. Where the lines a resource carries want more, each line's rate is scaled down
-in proportion to the rate its fleet would give, until the first resource it uses is full
-(progressive filling, `Capacity::fill`). The trains that do not fit wait at the ends of the line
-(the hand-over below sends them out of service), so a fleet past capacity buys no shorter headway
-and no rider waits longer than at 100%. So the shortest headway a line can have is its fullest
-resource's `s`, 1m47s on track at 80 km/h. A count level held this way counts as settled, so
-an edit elsewhere leaves it to the bit, except past full on single track only that line runs over:
-only its own rate can do that (a lone train's, which keeps no margin, when a second comes), so it is
-cut to the stretch (T-3526). Nor is a line the edit changed at a level where it ran no trains before
-(a new line, one given trains there): no fill has given it a share, so it
-steps with the lines already filling the track until its rate moves less than 0.01 trains an hour
-a round, on weekdays and weekends alike, and takes its share at the edit rather than 0 until some later
-edit nearby (T-3482). A line the edit gives other trains or another headway at a level, on full track
-there or with a fleet that would fill it, takes its share at the edit too (T-3655): it, every line on
-full track with it and every line on full track with those in turn run the rate their fleets would
-give over their round trips as they stand, and one fill cuts them together, the other lines keeping
-their rates; so the share follows the fleets on that track, the same share at the same fleets
-whichever way edits that re-share came, not the rates the lines had. As round trips move with the new rates,
-a line left off its fleet by more than 0.1% of it (at most 0.05 trains) and not held, and any line
-on track the share filled, joins them and the fill is made again, up to 8 times, each line aiming
-by the secant of its last two passes. Then a line over its fleet is taken just under it (which only
-shortens round trips), and one up to 0.05 trains under it is left there, as a line whose round
-trip swings is (T-1283), or up to 0.5 trains where its shortfall turned 3 times in the passes with
-its rate within 0.2% of the last (a round trip that jumps as a hold comes and goes has no rate that
-fits it): its trains wait that much longer at
-the ends, rather than every line of the level being stepped for it. An edit the game makes for the
-player shares out only where it leaves a line fewer trains than its rate runs: a held line lowered to
-what it runs plus one keeps the rate it had.
-A headway line and a train count line give way by this one rule: each keeps the headway or count the
-player set and runs less often, in proportion to the rate it wants (T-7203).
-Every settle, weekdays or weekends, starts by cutting the lines on over-full track to what it carries and
-sharing it out by the same rule (T-7499, `TrackWorld::cut_to_capacity`). Lines constructed together, a track edit
-that lowers a limit, exact daily trains added there and a save with too many trains are all cut this way, before a headway line's trains are
+**No resource carries more trains than its capacity** (T-517): `rho` stops at 100% on every one.
+**Full track is first come, first served** (T-7517). A line keeps the trains an hour it ran just before the edit, and only
+the room left goes to what an edit asks past that (`Capacity::fill` with the rates of before, `FirstCome`). So a new line, one
+given more trains or one rerouted onto full track takes nothing from the lines there, and what a line stops running is free for the next edit
+that asks. Nothing extra is saved: the saved rates are each line's place, and a load sets every line to what it runs (weekends too:
+`stale_weekend_lines`). A save with no settled rates starts every line level.
+- **Room that shrinks** (a track edit that lowers a limit, exact daily trains added there, a save made when the track carried more) cuts every line
+  on it by the same percent. A line cut further somewhere else leaves the rest of its share to the others. After the cut, what a line got is
+  its place, so the last train of a line set by count, which may wait, takes nothing from the others.
+- **Lines that start in one edit** (constructed together, or put on headways or counts together) share what is left by the
+  same percent of what they ask.
+- **A line whose stops, route or run times the edit changed** starts over with the room left. One whose track was only
+  split under it has not moved.
+- **Exact daily timetables** are never cut.
+- Track 99.99% full (`FULL_RHO`) has no room.
+
+**The boxes hold what runs.** After the settle, each row of a line the edit set, and of one it cut below what it ran, is set to what the
+full track gives it (`TrackWorld::snap_once`): its headway to the one it runs, rounded up to 5 s (1 s under a minute), its trains to the whole
+trains that takes. The last of those may wait at the ends for part of its round trip. A row that ran no trains gets its first
+only where there is room for one every 4 hours. A row that ran keeps at least one, however slow, on a load too. A row over several slots takes its fullest, so it keeps one headway all through. The weekends do the same on
+their own rates. A line not on full track keeps what is set, and so does a blueprint until it is constructed. Changing how a line is set (counts or
+headways) buys and sells no train.
+
+A count level held this way counts as settled, so an edit elsewhere leaves it to the bit, except past full on single track only that
+line runs over: only its own rate can do that (a lone train's, which keeps no margin, when a second comes), so it is
+cut to the stretch (T-3526). Nor is a line the edit changed that ran nothing at that level before, or one still under what it
+ran: it steps with the lines already filling the track until its rate moves less than 0.01 trains an hour
+a round (T-3482). The settle's trial step, which finds how round trips answer to 1% more trains, starts every line level.
+Every settle, weekdays or weekends, starts by cutting the lines on over-full track to what it carries by the same rule
+(T-7499, `TrackWorld::cut_to_capacity`), before a headway line's trains are
 counted: the queue of over-full track would lengthen its round trip and give it trains that can't run.
 
 **Settled in the clock worker before demand runs.** Whole-line train allocations derive their
@@ -2153,7 +2149,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   saved with the settled rates in `LPC1`, so a load keeps it rather than pacing again, T-3233; the
   spacing places where it stands, 6.3 "Departures"). The pacing holds still (T-3388, `PACE_HOLD`):
   a merge's lines at one level are paced again only when one of them has moved, its headway by more
-  than 0.5% or past its pace, or joined or left, or the merge filled or emptied; then a line that
+  than 0.5% or past its pace, or joined or left; then a line that
   has not moved stays in its set, and a set that ran one pace keeps it while every line can run it
   and it is within 0.5% of the new one. The move a pacing makes in the paced lines' own round trips
   counts as part of that pacing, not as a move. Without this London's 130 lines at one merge paced each
@@ -2161,10 +2157,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   pacing runs on the weekend counts and service (T-3584: inside `settle_weekend`, from the weekdays'
   pacing at first, then from their own; saved in `LWP1`, and a load takes it and its sets as they are,
   as the weekdays'), so lines sharing track are paced from their weekend headways. A headway line there counts with its
-  set headway and is never moved. Where a merge is full (98%, `PACE_FULL_RHO`) its count lines share
-  it evenly: each that could run more often keeps the even share of their trains an hour together
-  (a line left at its own headway counts at the rate it now runs, so the share is the same on every
-  edit and a line's rate does not fade, T-3252), so the queue is no one line's. So two branches of different lengths take even turns at the merge
+  set headway and is never moved. So two branches of different lengths take even turns at the merge
   all day, for at most 3% fewer trains an hour on the faster.
   An open line's round trip includes both runs and the stand at each end. Where a train carries on
   into the next run without reversing, it takes the usual dwell and holds the platform as a stopping
@@ -2190,27 +2183,14 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   nothing decides it), standing at the terminal platform (6.3 "Departures"), so the departures, the drawn trains, demand's rates and the running cost are
   the headway set's; the waits are not counted as terminal occupancy (6.2). Only a fleet short of
   the headway (the 0.5% above, or held by the track below) runs at its round trip over its trains.
-  A headway line never runs, or buys, more trains than its track can carry (T-7499): the track is
-  shared out (6.2) before the trains are counted. Past the limit it keeps the headway set, runs less
-  often and the panel warns. A shorter headway never gives fewer trains (T-7137).
-  A hand-set count is held by the panel to one train (a loop's two) more than the whole trains the
-  limit allows: it refuses a rise at that and clamps a typed number to it (ui-inspectors.md; T-3165),
-  so one train is held and shows as such. The game lowers a stored weekday count only in an edit that
-  changes that line's own track, stops or route, in the same undo step, and only to what the line could
-  run with its track to itself, plus one (`Capacity::line_own_limits`, `TrackWorld::cap_lines`; T-7203).
-  Where track shared with other lines is full, no count is lowered: the lines run less often (6.2), and a
-  count over the shared limit shows red. A schedule edit
-  (counts, headways, periods or hours) that adds trains in any of the five slots is refused if it
-  brings the shared cap of a count line outside the edit down below that line's count; a line already
-  over a cap the edit leaves alone refuses nothing. A game-wide change edits the lines
+  A line never has, runs or buys more trains than its track carries with the other lines as they run: past that its
+  headway or count is set to what runs (6.2 "Capacity limits in the clock worker", T-7517). A shorter headway never gives fewer trains (T-7137).
+  The panel stops at the same limit before it sends an edit (`line_held`'s limit and cap, `TrackWorld::count_caps`; ui-inspectors.md).
+  A copy, the game's defaults and Construct are set to what runs like any edit. A game-wide change edits the lines
   following the game's schedule. Automatic follow-ups to line edits belong to those edits.
-  For a refused count or headway, the count turns red and the notice and hover name what is full
-  [T-6430]. Each row takes the
-  lowest cap across its slots. Loading a save from before `save::END_GAPS_LEVEL` lowers each count to its
-  line's own track once, for free. Headways and exact daily schedules are excluded.
-  The limit the count is held to counts single track's margin even for a
-  lone train (`line_held`'s count cap, `line_limits_lone`; T-3526), so a line of one train is
-  capped by what two would meet, not by its lone figure (T-3201).
+  A count takes the lowest limit across its row's slots, with single track's margin even for a
+  lone train (`line_limits_lone`; T-3526), so a line of one train is
+  capped by what two would meet, not by its lone figure (T-3201). Exact daily schedules are excluded.
   Every edit that changes the line, its track or shared track settles the counts
   again (`TrackWorld::settle_train_counts`: count from the round trip, settle the rates, repeat up
   to 5 rounds), and whole trains that full track would keep waiting at the ends (6.2) are dropped,

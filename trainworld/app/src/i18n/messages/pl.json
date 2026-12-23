@@ -2172,7 +2172,6 @@
   "schedule.leftBehindTip": "{left}/{all} pasażerów nie zmieściło się.",
   "schedule.levelTimes": "{demand, select, high {Pora wysokiego popytu: {hours}} medium {Pora średniego popytu: {hours}} other {Pora niskiego popytu: {hours}}}",
   "schedule.limit": "{full, select, true {{what}: pełna przepustowość} other {{what} przyjmuje najwyżej {vehicle, select, train {jeden pociąg} tram {jeden tramwaj} bus {jeden autobus} other {jedną łódź}} co {time}}}",
-  "schedule.limitWait": "{text}, więc nadmiarowe {vehicle, select, train {pociągi} tram {tramwaje} bus {autobusy} other {łodzie}} czekają na końcach",
   "schedule.loadTip": "Średnie zapełnienie ({day}) na całej linii",
   "schedule.many": "{vehicle, select, train {pociągi} tram {tramwaje} bus {autobusy} other {łodzie}}",
   "schedule.manyCap": "{vehicle, select, train {Pociągi} tram {Tramwaje} bus {Autobusy} other {Łodzie}}",

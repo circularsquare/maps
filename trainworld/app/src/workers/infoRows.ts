@@ -82,10 +82,10 @@ export const HELD_COL = {
   y: 4,
   most: 5,
   cross: 6,
-  limitS: 7,
+  limitS: 7, // the shortest headway the row's box takes, Infinity on full track, 0 for no limit
   limitKind: 8,
   limitNode: 9,
   limitX: 10,
   limitY: 11,
-  cap: 12, // whole trains, 0 for no cap
+  cap: 12, // whole trains, where there is a limit
 } as const;

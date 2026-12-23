@@ -2077,7 +2077,6 @@
   "schedule.leftBehindTip": "{left}/{all} Fahrgäste wurden zurückgelassen.",
   "schedule.levelTimes": "{demand, select, high {Tageszeit mit hoher Nachfrage: {hours}} medium {Tageszeit mit mittlerer Nachfrage: {hours}} other {Tageszeit mit niedriger Nachfrage: {hours}}}",
   "schedule.limit": "{full, select, true {{what} ist voll} other {{what} schafft höchstens alle {time} {vehicle, select, train {einen Zug} tram {eine Tram} bus {einen Bus} other {ein Boot}}}}",
-  "schedule.limitWait": "{text}, daher warten {vehicle, select, train {die Züge} tram {die Trams} bus {die Busse} other {die Boote}} danach an den Enden",
   "schedule.loadTip": "Durchschnittliche Auslastung der ganzen Linie am {day}",
   "schedule.many": "{vehicle, select, train {Züge} tram {Trams} bus {Busse} other {Boote}}",
   "schedule.manyCap": "{vehicle, select, train {Züge} tram {Trams} bus {Busse} other {Boote}}",

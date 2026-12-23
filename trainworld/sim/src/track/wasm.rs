@@ -605,7 +605,6 @@ fn issue_kind(net: &Network, i: &Issue) -> String {
         },
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
         Issue::Crossing { overlap: false, ramp, .. } => format!("Crossing:{ramp}"),
-        Issue::TrackFull { kind, node, x, y, .. } => format!("TrackFull:{kind}:{}:{x}:{y}", if *node == u32::MAX { -1 } else { *node as i64 }),
         Issue::NeedCrossovers { line } => format!("NeedCrossovers:{line}"),
         Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{line}:{from}:{to}"),
         // T-3964: the station panel names the line

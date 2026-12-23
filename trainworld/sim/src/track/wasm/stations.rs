@@ -1399,7 +1399,7 @@ impl TrackApi {
             ]);
             if d.platform > net.platform_len(node) {
                 for op in &mut line_ops {
-                    if let Op::Line { data: Some(line), .. } = op {
+                    if let Op::CarryLine { data: Some(line), .. } = op {
                         trim_terminus(line, node, hop.piece, k);
                     }
                 }

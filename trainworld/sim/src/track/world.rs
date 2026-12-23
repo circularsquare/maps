@@ -4,7 +4,7 @@
 
 use crate::track::net::PathEntry;
 use super::capacity::ResKind;
-use super::net::{path_edge, EdgeData, Extra, Issue, LineData, LineSchedule, LineTables, Network, NodeData, PlatformAt, StationData, Weekend};
+use super::net::{path_edge, EdgeData, Extra, Issue, LineAsk, LineData, LineSchedule, LineTables, Network, NodeData, PlatformAt, StationData, Weekend};
 #[cfg(test)]
 use super::net::RoutedBack;
 use super::lv::Lv;
@@ -38,10 +38,10 @@ pub(crate) use remap::{carry_lines, home_saved, TrackRemap};
 use ops::{collect_set_rates, merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 use reroute::{merge_derived, same_issue};
 pub use settle::{auto_trains, fleet_for, SETTLE_UPDATES};
-pub(crate) use settle::AUTO_SLACK;
-use settle::{PaceIn, SETTLED};
+pub(crate) use settle::{shown_headway, AUTO_SLACK};
+use settle::{FirstCome, PaceIn};
 #[cfg(test)]
-use settle::{hold_circles, repeat_period, Swing, CYCLE_MAX, SETTLE_ROUNDS, SWING_NEAR, SWING_SHARE};
+use settle::{SETTLED,hold_circles, repeat_period, Swing, CYCLE_MAX, SETTLE_ROUNDS, SWING_NEAR, SWING_SHARE};
 
 /// The weekdays' trains, headways and midday and afternoon rows, put back after a weekend settle.
 type WeekdayRows = (Vec<Option<[u32; ROWS]>>, Vec<Option<[u32; ROWS]>>, Vec<Extra>);
@@ -57,6 +57,9 @@ pub enum Op {
     Line { id: u32, data: Option<LineData> },
     /// An inverse's line, put back verbatim as stored (R102).
     RestoreLine { id: u32, data: Option<LineData> },
+    /// A line running where it did under other piece or cut numbers (`lines_renamed`): written as `Line`, and not a
+    /// reroute, so it keeps its place on full track (`FirstCome`).
+    CarryLine { id: u32, data: Option<LineData> },
     TrainCounts { id: u32, trains: Option<[u32; ROWS]>, tph: [f32; ROWS] },
     /// T-625: set a line's headways in seconds per level (`None`: counts set by hand) with the
     /// counts it starts from; the settle then keeps the counts to the headways.
@@ -116,18 +119,6 @@ pub enum Op {
     Batch(Vec<Op>),
 }
 
-struct ScheduleBefore {
-    line: u32,
-    trains: [u32; SLOTS],
-}
-
-impl ScheduleBefore {
-    fn raised(&self, net: &Network) -> bool {
-        // Hours and periods can move service between slots without changing a row's count.
-        (0..SLOTS).any(|s| net.trains_at(self.line as usize, s) > self.trains[s])
-    }
-}
-
 impl Network {
     fn game_schedule_lines(&self) -> impl Iterator<Item = u32> + '_ {
         (0..self.line_count() as u32).filter(|&l| self.line_ok(l) && self.line_rows[l as usize] == 0)
@@ -135,30 +126,6 @@ impl Network {
 }
 
 impl Op {
-    fn schedule_lines(&self, net: &Network) -> Option<Vec<ScheduleBefore>> {
-        fn collect(op: &Op, lines: &mut Vec<u32>, game: &mut bool) -> Option<()> {
-            match op {
-                Op::TrainCounts { id, .. } | Op::AutoTrains { id, .. } | Op::Extra { id, .. }
-                | Op::Rows { line: Some(id), .. } | Op::Hours { line: Some(id), .. } => lines.push(*id),
-                Op::Rows { line: None, .. } | Op::Hours { line: None, .. } => *game = true,
-                // A period change remaps the weekend rows in the same batch.
-                Op::Weekend { .. } => {}
-                Op::Batch(ops) => ops.iter().try_for_each(|o| collect(o, lines, game))?,
-                _ => return None,
-            }
-            Some(())
-        }
-        let mut lines = vec![];
-        let mut game = false;
-        collect(self, &mut lines, &mut game)?;
-        if game { lines.extend(net.game_schedule_lines()); }
-        lines.sort_unstable();
-        lines.dedup();
-        Some(lines.into_iter().map(|line| ScheduleBefore {
-            line, trains: std::array::from_fn(|s| net.trains_at(line as usize, s)),
-        }).collect())
-    }
-
     /// T-5724: piece `id` laid as `data`, its ends marked laid.
     pub fn lay(id: u32, data: EdgeData) -> [Op; 2] {
         [Op::Edge { id, data: Some(data) }, Op::Laid(super::ends::LaidEnds::of(&[id]))]
@@ -166,8 +133,8 @@ impl Op {
 }
 
 /// T-3646: what a settle and the departures' placing leave on one line, weekdays and weekends, as
-/// an undo or redo puts it back: re-settling from the edited state lands elsewhere, since held
-/// shares of full track and the pacing's sets depend on the way there. A table not reaching the
+/// an undo or redo puts it back: re-settling from the edited state lands elsewhere, since a line's
+/// place on full track and the pacing's sets depend on the way there. A table not reaching the
 /// line reads as its default, as the code that grows it fills it.
 #[derive(Clone, Debug, PartialEq)]
 struct LineRates {
@@ -177,7 +144,7 @@ struct LineRates {
     pace_rest: [f32; SLOTS],
     pace_in: [PaceIn; SLOTS],
     pace_in_rest: [PaceIn; SLOTS],
-    trains: Option<[u32; 5]>,
+    ask: LineAsk,
     /// phase, split, and the weekends' (`TrackWorld::phases`)
     phases: [[f32; SLOTS]; 4],
     /// its `settle_kept` and `settle_kept_rest` entries
@@ -276,7 +243,7 @@ impl RunSnap {
             pace_rest: t.line_pace_rest.get(i).copied().unwrap_or(z),
             pace_in: self.pace_in.get(i).copied().unwrap_or(p),
             pace_in_rest: self.pace_in_rest.get(i).copied().unwrap_or(p),
-            trains: t.schedule().trains_of(i),
+            ask: t.schedule().ask_of(i),
             phases: [(&t.line_phase, z), (&t.line_split, SPLIT_NONE), (&t.line_phase_rest, z), (&t.line_split_rest, SPLIT_NONE)]
                 .map(|(v, d)| v.get(i).copied().unwrap_or(d)),
             kept: [net::kept_slice(&t.settle_kept, l).to_vec(), net::kept_slice(&t.settle_kept_rest, l).to_vec()],
@@ -315,41 +282,6 @@ impl RunSnap {
         }).collect()
     }
 
-    /// The levels each of `lines` ran no trains at (every worked level of a line not there before).
-    fn none_at(&self, lines: &[u32], row: usize) -> Vec<(u32, [bool; SLOTS])> {
-        let (worked, was) = (self.tables.worked(), self.tables.schedule());
-        lines
-            .iter()
-            .map(|&l| {
-                let at = if self.line_ok(l) {
-                    std::array::from_fn(|s| worked[s] && was.line_tph_on(l as usize, row, s) == 0.0)
-                } else {
-                    worked
-                };
-                (l, at)
-            })
-            .filter(|e| e.1.contains(&true))
-            .collect()
-    }
-
-    /// The levels each of `lines` the edit gave other trains or another headway at, where it ran trains before (the
-    /// others are `none_at`'s).
-    fn reshare_at(&self, net: &Network, lines: &[u32]) -> Vec<(u32, [bool; SLOTS])> {
-        let worked = self.tables.worked();
-        let (was, now) = (self.tables.schedule(), net.schedule());
-        let zero = self.none_at(lines, 0);
-        lines
-            .iter()
-            .filter(|&&l| net.line_ok(l) && self.line_ok(l))
-            .filter_map(|&l| {
-                let i = l as usize;
-                let z = zero.iter().find(|e| e.0 == l).map_or([false; SLOTS], |e| e.1);
-                let at: [bool; SLOTS] = std::array::from_fn(|s| worked[s] && !z[s] && fleet_key(was, i, s) != fleet_key(now, i, s));
-                at.contains(&true).then_some((l, at))
-            })
-            .collect()
-    }
-
     /// T-7316/T-7267: exchange `self`'s services, moves, pacing and tables with `w`'s in one place.
     #[deny(unused_variables)]
     fn swap_into(&mut self, w: &mut TrackWorld) {
@@ -384,8 +316,8 @@ struct Owed {
     run: u64,
     /// T-7316: pre-run `LineSvcs`, moves, and flat rate tables taken before the first click applied.
     snap: RunSnap,
-    /// T-7318: per alive line whose service an answered edit in this run set, the `(tph, trains)` its last apply left (for `put_back_run`)
-    set_rates: Vec<(u32, [f32; SLOTS], Option<[u32; 5]>)>,
+    /// T-7318: per alive line whose service an answered edit in this run set, the rates and settings its last apply left (for `put_back_run`)
+    set_rates: Vec<(u32, [f32; SLOTS], LineAsk)>,
     /// T-4442: the train work begun a piece at a time (`settle_owed_step`)
     part: Option<Part>,
     /// T-7316 test check: whole-save `before_edit` taken at the start of a one-click run to assert against the late scoped read.
@@ -409,8 +341,6 @@ const RATES_SET: u8 = 3;
 /// T-4442: what `services_after` worked out up to the weekdays' services rebuilt (`services_begin`), for its pieces after.
 struct Begun {
     lines: Vec<u32>,
-    /// for `TrackWorld::cap_lines`
-    cap_lines: Vec<u32>,
     changed: Vec<u32>,
     was_sharing: Vec<u32>,
     /// T-7192: lines sharing a passing station or merge with `changed` before the edit
@@ -455,17 +385,10 @@ struct Ahead {
     edit: EditAhead,
 }
 
-/// T-3655: a line's fleet at a level: its headway, or a count line's trains (a headway line's trains follow from its
-/// headway, and an edit setting it sends them anew); T-4297: in a slot its hours share between places, every one's
-/// (`mix_key`), as `trains_key` reads every one's trains.
-fn fleet_key(n: LineSchedule, l: usize, s: usize) -> (u32, Option<u32>) {
-    match n.auto_of(l) { Some(a) => (u32::MAX, Some(n.mix_key(l, s, a))), None => (n.trains_key(l, s), None) }
-}
-
-/// T-4283: line `l`'s weekend headways per slot, as `swap_in_weekend` puts them in `line_auto` and `fleet_key` reads them.
-fn rest_auto(n: LineSchedule, l: usize) -> [Option<u32>; SLOTS] {
-    let a = n.weekend_auto(l);
-    std::array::from_fn(|s| a.map(|a| n.mix_key(l, s, a)))
+/// T-4239, T-4283: line `l`'s headways `auto` (its weekdays' or weekends') per slot, None for a line set by count; T-4297:
+/// in a slot its hours share between places, every one's (`mix_key`).
+fn auto_keys(n: LineSchedule, l: usize, auto: Option<[u32; 5]>) -> [Option<u32>; SLOTS] {
+    std::array::from_fn(|s| auto.map(|a| n.mix_key(l, s, a)))
 }
 
 /// One entry of the undo history: the step back (the inverse and what it puts back) and, for an edit
@@ -566,29 +489,11 @@ pub struct TrackWorld {
     /// T-1863, T-7313: the only lines an edit's settle reads and writes: those sharing track, directly or through others,
     /// with what the edit changed. None is every line (a load, a bulk edit). Read through `TrackWorld::scope`.
     settle_scope: Option<std::rc::Rc<Scope>>,
-    /// T-3482: the lines the edit itself changed (their path, stops, trains or headways), sorted, with
-    /// the levels they ran no trains at before it (every level of a line the edit made or brought
-    /// back): no fill has given them a share there, so being short on full track does not settle them
-    /// in the edit's first settle (`settle_unpaced`, up to its trim). Empty outside an edit.
-    settle_edited: Vec<(u32, [bool; SLOTS])>,
-    /// T-7203: the lines whose own track, stops or route the edit changed (every line, on an older save's load): only
-    /// their counts can be lowered, to what their own track takes. Every other line on full track keeps its count and runs
-    /// less often (`Capacity::fill`). Emptied by the settle that reads it.
-    cap_lines: Vec<u32>,
-    /// Whether the last edit or load lowered a line's train count.
+    /// T-7517: each line's place on full track, from an edit's settle to its timing (`services_settle`, `services_time`).
+    /// None outside an edit: every line starts level, and every line in scope is set to what it runs.
+    first: Option<FirstCome>,
+    /// Whether the last edit or load set a line's trains or headways to what runs.
     pub(crate) counts_lowered: bool,
-    /// T-3482: `settle_edited` for the weekends' settle (`settle_weekend`), by the weekend rates.
-    settle_edited_rest: Vec<(u32, [bool; SLOTS])>,
-    /// T-3655: the lines the edit gave other trains or another headway, sorted, with the levels where
-    /// it did (besides `settle_edited`'s): on full track there they take their share from their new
-    /// fleets in the edit's first settle (`reshare_full`). Empty outside an edit.
-    settle_reshare: Vec<(u32, [bool; SLOTS])>,
-    /// T-3655: `settle_reshare` for the weekends' settle.
-    settle_reshare_rest: Vec<(u32, [bool; SLOTS])>,
-    /// T-3655: an edit the game makes off the history is being committed (`apply_off_history`,
-    /// `make_again`): it seeds a re-share only where it leaves a line fewer trains than its rate
-    /// runs.
-    off_history: bool,
     /// T-3521: the weekend service (`settle_weekend`) where weekends were settled on their own; not
     /// saved. None: worked out again from the weekdays' at the next weekend settle.
     svc_rest: Option<Box<Service>>,

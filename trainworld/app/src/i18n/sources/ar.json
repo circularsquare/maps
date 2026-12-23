@@ -2253,7 +2253,6 @@
   "schedule.leftBehindTip": "{left}/{all} riders were left behind.",
   "schedule.levelTimes": "{demand, select, high {High demand period: {hours}} medium {Medium demand period: {hours}} other {Low demand period: {hours}}}",
   "schedule.limit": "{full, select, true {{what} is full} other {{what} takes one {vehicle, select, train {train} tram {tram} bus {bus} other {boat}} every {time} at most}}",
-  "schedule.limitWait": "{text}, so the {vehicle, select, train {trains} tram {trams} bus {buses} other {boats}} past that wait at the ends",
   "schedule.loadTip": "Average {day} load over the entire line",
   "schedule.many": "{vehicle, select, train {trains} tram {trams} bus {buses} other {boats}}",
   "schedule.manyCap": "{vehicle, select, train {Trains} tram {Trams} bus {Buses} other {Boats}}",

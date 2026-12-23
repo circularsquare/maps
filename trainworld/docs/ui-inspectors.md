@@ -361,16 +361,16 @@ purpose filter the purpose drawn is ringed in the bar.
 
 - **Sections**, in order: Schedule (trains for each demand level, with the resulting headway;
   [track-and-service.md](track-and-service.md) 6.3; columns Demand, Trains and Headway, every
-  cell one line but a set headway the line doesn't keep (below), the Demand column cut with an ellipsis when short of room [T-692]; beside the
+  cell one line, the Demand column cut with an ellipsis when short of room [T-692]; beside the
   heading two muted icon buttons (26 px) [T-3543, T-3456]: the **schedule panel** (hover "Detailed
   schedule", [ui-panels.md](ui-panels.md#schedule-panel), T-3346), which holds the timetable and its chart (below), and the **Line crowding and upgrades panel** (hover "Line crowding and upgrades", [ui-panels.md](ui-panels.md#line-crowding-and-upgrades-panel), T-3456; also opened by clicking any row's crowding dot); each level's count or headway is set on its own, a new line's included (T-2123 took
   back T-2092's fill of every level; the tutorial asks for trains at each level instead); a Trains / Headway switch in the heading
-  chooses what the player sets [T-625]: with Trains a click on the count types it (Enter or leaving applies, Escape cancels, a loop's rounded up to even) [T-3152]. A count is raised to at most one train (a loop's two) more than the whole trains the line's track lets run at that level (the round trip over its shortest headway, `limits`; a loop's even, one at least; `TrackWorld::count_caps`) and 1000, so one train is held and the held messages, the issue and the red headway show: a plus or a typed number at or past that is refused with the shake and the refusal knock, a typed number above it sets the cap and shakes, and the plus's hover says what limits the line. Lowering is free. An edit to a line's own track, stops or route can lower its weekday count to what that track takes, in the same undo step. Where track shared with other lines is full, counts stay as set and show red, and every line on it runs less often [T-7203]. A schedule change that adds trains in any period and takes another line's cap below its count is refused. This includes changes to periods and hours. For a refused count or headway, the count shakes and stays red until the next accepted edit. The notice and the hover on the count's plus say what is full [T-6430]. Loading an older save lowers counts over their line's own track limit once. Weekend count controls use the weekend track limits. With Headway the headway column holds a stepper (steps to
+  chooses what the player sets [T-625]: with Trains a click on the count types it (Enter or leaving applies, Escape cancels, a loop's rounded up to even) [T-3152]. A count is raised to at most the whole trains the line's track takes at that level with the other lines as they run (a loop's even; `TrackWorld::count_caps`) and 1000. A plus at that is refused with the shake and the refusal knock, a typed number above it sets the limit and shakes, and the plus's hover says what limits the line. Lowering is free. Full track is first come, first served, so an edit never takes trains from another line, and every box shows what runs ([track-and-service.md](track-and-service.md) 6.2) [T-7517]. Weekend count controls use the weekend track limits. With Headway the headway column holds a stepper (steps to
   the whole minute above or below, so 5.37 min goes to 6 or 5 and 5 min to 6 or 4; none, or up to 240
   minutes; from 60 minutes up a click moves to the multiple of 15 above or below; minus from none gives 5 min, plus gives 15 [T-1872, T-2519,
   `nextHeadway`]; from 1 min down a click halves or doubles, shown as a duration ("30s"), and minus never gives
   none: at the shortest headway, the one 1000 vehicles give over the round trip (`headwayFloor`, whole seconds),
-  it is refused; a headway turns into at most 1000 vehicles (`app/src/game/maxVehicles.json`, read by the sim too),
+  it is refused, and so is a minus at the shortest headway the track leaves the line, a typed one under that setting the limit with the shake [T-7517]; a headway turns into at most 1000 vehicles (`app/src/game/maxVehicles.json`, read by the sim too),
   so one left under the floor by a line that grew, or by a weekend percent over 100, runs the floor's vehicles, and with
   the round trip unknown there is no floor and no step goes under 1 min [T-5702]; Shift-click steps to the multiple of 5 minutes (7 goes to 5 or 10, 5 to 10 or 1) and
   Ctrl-click to the multiple of 20, the hover saying "Shift-click for 5 min,
@@ -381,11 +381,8 @@ cell shows what it gives (the headway's count by `autoTrainsFor`, a count's
 headway over the round trip), so stepping fast never
 shows an earlier edit's figures [T-1276]; each button's hover names the train
   count it leads to and, on a running line, the cars it buys at the car price, takes from the
-  depot, or frees [T-631]; a headway shorter than the track's limit, or by hand more
-  trains than fit, is red, with a hover naming what limits it (from `TrackApi.line_held`); the Headway column always gives the headway that
-  runs (`st.rows`): on a line set by headway the set one stays in the stepper, and where the real one is longer by
-  over 0.5% "Runs every 8 min" shows under it with the same hover, red when the track is the limit, hidden while an
-  edit of the line's schedule is on its way (`HeadwayCell`) [T-7470]; an edit refused for cash shakes its control for
+  depot, or frees [T-631]; a row with no trains whose track has no room for one is red, with a hover naming
+  what is full (from `TrackApi.line_held`) [T-7517]; an edit refused for cash shakes its control for
   300 ms and paints the level's train count red until the cash covers it or another edit to the
   line goes through (`refusedRaise` in `game/world.ts`) [T-625]; hovering High, Medium or Low gives that
   level's times of day in the line's local time, the same every kind of day (T-2335), from the period table in

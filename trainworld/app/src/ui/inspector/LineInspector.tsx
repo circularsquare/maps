@@ -139,7 +139,7 @@ function heldFrom(v: Float64Array, vehicle: Vehicle): Held[] {
 }
 
 export function capsFrom(v: Float64Array): number[] {
-  return Array.from({ length: rowsIn(v) }, (_, row) => v[row * HELD_STRIDE + HELD_COL.cap] || MAX_TYPED_VEHICLES);
+  return Array.from({ length: rowsIn(v) }, (_, row) => (v[row * HELD_STRIDE + HELD_COL.limitS] > 0 ? v[row * HELD_STRIDE + HELD_COL.cap] : MAX_TYPED_VEHICLES));
 }
 
 /** What limits a line per row (T-679, `Limit`); null where nothing does. From `TrackApi.line_row_held`. */

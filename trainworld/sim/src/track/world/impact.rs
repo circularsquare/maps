@@ -150,7 +150,7 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
         // The piece there before the op that `e` was cut from, itself where the op cut it from none.
         let whole = |e: u32| halves.iter().find(|h| h.0 == e).map_or(e, |h| h.1);
         match op {
-            Op::Line { id, data } | Op::RestoreLine { id, data } => sets.push((*id, data.as_ref())),
+            Op::Line { id, data } | Op::RestoreLine { id, data } | Op::CarryLine { id, data } => sets.push((*id, data.as_ref())),
             Op::Edge { id, data } => {
                 info.track_or_station = true;
                 pieces.push(*id);

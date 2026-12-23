@@ -1133,7 +1133,7 @@ fn fill_cut_rate_cast_to_f32_does_not_overshoot_capacity() {
         let l = line(&mut w, &[a, b], [2.0, 0.0, 0.0]);
         set_counts(&mut w, l, [2, 0, 0]);
         let r = w.svc.cap.res.iter().position(|r| r.kind == ResKind::SingleTrack).expect("a single-track stretch");
-        let got = w.svc.cap.fill(&w.net, &[(l, 40.0)], HIGH);
+        let got = w.svc.cap.fill(&w.net, &[(l, 40.0)], &[], HIGH);
         w.net.line_tph[l as usize][HIGH] = got[0] as f32;
         solve(&mut w.svc.cap, &w.net);
         assert!(w.svc.cap.rho[r][HIGH] <= 1.0 + 1e-12, "len {len}: rho {} after f32 store", w.svc.cap.rho[r][HIGH]);
@@ -1233,11 +1233,11 @@ fn t6542_terminal_platforms_turn_separately() {
     assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issue_text());
     let (ws, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
     let l1 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l1, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l1, &[ws, es], 1, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issue_text());
     assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, true), 0, "{}", a.issue_text());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     let l2 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l2, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l2, &[ws, es], 1, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issue_text());
     assert_eq!(a.set_line_exact(l1, true), 0, "{}", a.issue_text());
     let p_edge = a.w.net.home_of(es).unwrap().0;
     let keys: Vec<u8> = a.w.net.edge_recs[p_edge as usize].recs().iter().map(|r| r.key).collect();
@@ -1278,7 +1278,7 @@ fn t6542_terminal_platforms_turn_separately() {
 
     // Deduplicated turning delay: add a 3rd line on the other platform so both {p} and {all} have positive delay.
     let l3 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l3, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l3, &[ws, es], 1, 2, 0, 30.0, 180.0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
     if a.w.net.line_runs(l3)[0].last().unwrap().place != Some(k1) {
         assert_eq!(a.platform_stop(l3, es, side0, k1 as u32), 0, "move L3 to k1: {}", a.issue_text());
     }
@@ -1461,4 +1461,73 @@ fn t7000_quad_end_counts_its_own_platforms() {
     assert!(eq_occ(&ts[1], &pair), "2-place pair pools picked subset: {:?}", ts[1]);
     assert!(eq_occ(&ts[2], &pool), "4-place whole station pool: {:?}", ts[2]);
     same_as_global(&s.a.w, "quad terminal subset pooling");
+}
+
+#[test]
+fn a_fleet_beyond_capacity_is_set_to_what_fits() {
+    use crate::track::tests::{corridor, line, set_counts, fullest, new_line, terminals_at_dead_ends, node, edge, station};
+    let (mut w, ns) = corridor(5);
+    let id = line(&mut w, &ns, [8.0, 3.0, 1.0]);
+    set_counts(&mut w, id, [6, 3, 0]);
+    let (rate, trip) = (w.net.line_tph[id as usize][HIGH], w.svc.lines[id as usize].round_trip[HIGH]);
+    assert!((fullest(&w, HIGH) - 1.0).abs() < 1e-4, "{}", fullest(&w, HIGH));
+    assert!(rate as f64 * trip / 3600.0 < 6.0, "the fleet is held by the track");
+    for n in [30, 300, 3000] {
+        set_counts(&mut w, id, [n, 3, 0]);
+        assert_eq!(w.net.line_tph[id as usize][HIGH].to_bits(), rate.to_bits(), "{n} trains");
+        assert_eq!(w.svc.lines[id as usize].round_trip[HIGH], trip, "surplus trains add no delay");
+        assert_eq!(w.svc.lines[id as usize].trains[HIGH], 6, "{n} trains: the count is what fits");
+    }
+    // a fleet that fits runs at its own rate again
+    set_counts(&mut w, id, [4, 3, 0]);
+    let ls = &w.svc.lines[id as usize];
+    assert!((w.net.line_tph[id as usize][HIGH] as f64 * ls.round_trip[HIGH] / 3600.0 - 4.0).abs() < 1e-3);
+    assert!(fullest(&w, HIGH) < 0.9);
+}
+
+#[test]
+fn a_new_line_on_full_track_takes_only_the_room_left() {
+    use crate::track::tests::{corridor, line, set_counts, fullest, new_line, terminals_at_dead_ends, node, edge, station};
+    // T-7517: a busy line fills the shared stretch at the peak, then a new line comes onto it
+    for headway in [false, true] {
+        let (mut w, ns) = corridor(5);
+        terminals_at_dead_ends(&mut w);
+        let busy = line(&mut w, &ns, [8.0, 3.0, 1.0]);
+        set_counts(&mut w, busy, [40, 4, 2]);
+        // elsewhere, a line sharing nothing with them
+        let far: Vec<u32> = (0..3).map(|i| node(&mut w, i as f64 * 2000.0, 50_000.0, 0)).collect();
+        for i in 0..2 { edge(&mut w, far[i], far[i + 1], &[], 0).unwrap(); }
+        for &n in &far { station(&mut w, n, 200); }
+        let other = line(&mut w, &far, [8.0, 3.0, 1.0]);
+        set_counts(&mut w, other, [4, 3, 2]);
+        assert!((fullest(&w, HIGH) - 1.0).abs() < 1e-4, "{}", fullest(&w, HIGH));
+        let before = w.net.line_tph[busy as usize];
+        // as the game adds a line: no trains, then trains or headways
+        let new = new_line(&mut w, &ns[1..4], [0, 0, 0]);
+        if headway {
+            w.apply(Op::AutoTrains { id: new, auto: Some([300, 600, 1800]), trains: Some([0, 0, 0]) }).unwrap();
+        } else {
+            set_counts(&mut w, new, [8, 4, 2]);
+        }
+        let at_edit = w.net.line_tph.clone();
+        let counts = w.net.line_trains.clone();
+        assert_eq!(at_edit[new as usize][HIGH], 0.0, "no room is left at the peak: {:?}", at_edit[new as usize]);
+        assert!(at_edit[new as usize][MEDIUM] > 0.5, "there is at other times: {:?}", at_edit[new as usize]);
+        assert_eq!(at_edit[busy as usize][HIGH].to_bits(), before[HIGH].to_bits(), "the busy line keeps its trains");
+        assert!(fullest(&w, HIGH) <= 1.0 + 1e-4, "{}", fullest(&w, HIGH));
+        // the same trains or headways sent again move nothing: the line has its share
+        if headway {
+            w.apply(Op::AutoTrains { id: new, auto: Some([300, 600, 1800]), trains: counts[new as usize] }).unwrap();
+        } else {
+            set_counts(&mut w, new, counts[new as usize].unwrap());
+        }
+        for l in [busy, new, other] {
+            assert_eq!(w.net.line_tph[l as usize].map(f32::to_bits), at_edit[l as usize].map(f32::to_bits), "line {l} moved: {:?} -> {:?}", at_edit[l as usize], w.net.line_tph[l as usize]);
+        }
+        // T-1787: an edit elsewhere leaves them as they are
+        set_counts(&mut w, other, [5, 3, 2]);
+        for l in [busy, new] {
+            assert_eq!(w.net.line_tph[l as usize].map(f32::to_bits), at_edit[l as usize].map(f32::to_bits), "line {l} moved on an edit elsewhere");
+        }
+    }
 }

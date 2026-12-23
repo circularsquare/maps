@@ -128,7 +128,7 @@ fn a_headway_at_the_track_limit_holds_no_train_out() {
     assert_eq!(held[service::HELD_CAP] as u32, up, "manual cap equals count at the limit (rowLimit applies cap only to manual rows)");
     assert_eq!(a.line_auto(id), vec![240.0, 480.0, 0.0], "the typed headway stays");
 
-    // fine-stepped sweep below the limit (every second from 240 s down 70 s): trim_auto never drops trains
+    // fine-stepped sweep below the limit (every second from 240 s down 70 s) never drops trains
     let mut prev = s.trains[0];
     for h in (170..=240).rev() {
         assert_eq!(a.set_auto_headway(id, h, 480, 0), 0, "{}", a.issues());
@@ -137,10 +137,11 @@ fn a_headway_at_the_track_limit_holds_no_train_out() {
         prev = n;
     }
 
-    // well under the limit the count is the player's, and the panel warns
+    // well under the limit the box takes the headway that runs
     assert_eq!(a.set_auto_headway(id, 120, 480, 0), 0, "{}", a.issues());
-    assert!(a.w.svc.lines[id as usize].trains[0] >= up, "the whole trains that wait are dropped, the last part train is not");
-    assert!(a.line_held(id)[0] > 0.0, "trains held out at 2:00 against a 4:00 limit");
+    assert_eq!(a.w.svc.lines[id as usize].trains[0], up, "the whole trains that wait are dropped, the last part train is not");
+    assert_eq!(a.line_auto(id), vec![240.0, 480.0, 0.0]);
+    assert!(a.line_held(id)[0] < 1.0, "no whole train held out: {:?}", a.line_held(id));
 }
 
 /// T-7137: on a two-way balloon like Adapazari Line 5, stepping every row's headway down through
@@ -164,8 +165,8 @@ fn a_balloon_never_drops_trains_as_headway_shortens() {
     let lim_s = lim.round() as u32;
     let mut steps = vec![lim_s + 240, lim_s + 120, lim_s + 60, lim_s + 10];
     steps.extend((lim_s.saturating_sub(60)..=lim_s).rev());
-    // First call switches to headways (T-752 keeps trains); 150% weekend share ensures weekend_places
-    // is always Some and its weekend headway also crosses the track limit.
+    // First call switches to headways (T-752 keeps trains); at a 150% weekend share the weekend
+    // headway also crosses the track limit.
     assert_eq!(a.set_auto_headway(id, steps[0], steps[0], steps[0]), 0, "{}", a.issues());
     assert_eq!(a.set_line_weekend_share(id, 150), 0, "{}", a.issues());
     let mut prev_wk = [0u32; SLOTS];
@@ -173,7 +174,8 @@ fn a_balloon_never_drops_trains_as_headway_shortens() {
     for h in steps {
         assert_eq!(a.set_auto_headway(id, h, h, h), 0, "{}", a.issues());
         let wk = a.w.svc.lines[l].trains;
-        let we = a.w.weekend_places(l).expect("150% weekend share has own weekend places");
+        // (weekends that fit no more than the weekdays run the same)
+        let we = a.w.weekend_places(l).or(a.w.net.trains_of(l)).unwrap();
         for s in 0..SLOTS {
             assert!(wk[s] >= prev_wk[s], "weekday slot {s} dropped at h={h} (lim={lim:.1}): {} < {}", wk[s], prev_wk[s]);
         }
@@ -195,10 +197,13 @@ fn a_part_train_is_not_marked_as_held() {
     assert_eq!(a.set_train_counts(id, up, 1, 1), 0, "{}", a.issues());
     assert!(a.line_held(id)[0] > 0.0 && a.line_held(id)[0] < 0.99, "part of a train past the limit: {}", a.line_held(id)[0]);
     assert!(!marked(&a));
-    // Switching to a headway keeps the supplied fleet, including whole trains waiting at the ends.
+    // Switching to a headway keeps the supplied fleet, but its box takes the headway that runs, so its whole trains to
+    // spare are not held back by the track.
     assert_eq!(a.run(Op::AutoTrains { id, auto: Some([120, 480, 480]), trains: Some([up + 2, 1, 1]) }), 0, "{}", a.issues());
-    assert!(a.line_held(id)[0] >= 1.0);
-    assert!(marked(&a));
+    assert_eq!(a.w.svc.lines[id as usize].trains[0], up + 2);
+    assert_eq!(a.line_auto(id)[0], 240.0);
+    assert!(a.line_held(id)[0] < 1.0);
+    assert!(!marked(&a));
 }
 
 #[test]
@@ -403,104 +408,6 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
     let b_needed = b.fleet_needed();
     assert_eq!(b_needed[8], need);
     assert_eq!(b_needed[0], 0);
-}
-
-/// T-3655: on London's shared save (`data/work/realnet/lon_real.twt2`; skipped where it is not
-/// there), its busiest line, held on full track, takes its share at each new headway or count, up
-/// and down: the same share at the same fleet whichever way it came, no line beside it swinging,
-/// in at most 20 settle rounds an edit (a stepped level runs to hundreds); undo and redo put back the exact shares.
-#[test]
-fn a_new_count_or_headway_on_full_track_takes_its_share() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../data/work/realnet/lon_real.twt2");
-    let Ok(bytes) = std::fs::read(path) else {
-        eprintln!("skipped: no {path}");
-        return;
-    };
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_load_level(0);
-    assert!(a.load(&bytes));
-    a.set_unlimited(true);
-    let medium_all = |a: &TrackApi| -> Vec<(u32, f64)> { a.lines_info().chunks(LINE_INFO_STRIDE).map(|c| (c[0] as u32, c[6])).collect() };
-    let line = a.lines_info().chunks(LINE_INFO_STRIDE).max_by_key(|c| c[14] as u32).map(|c| c[0] as u32).unwrap();
-    let medium = |a: &TrackApi| medium_all(a).iter().find(|r| r.0 == line).unwrap().1;
-    let state = |a: &TrackApi| crate::track::save::encode(&a.world().net);
-    let mut now = 111600.0;
-    // the settle rounds an edit runs (`SETTLE_UPDATES`), each a service update of every line
-    let mut edit = |a: &mut TrackApi, f: &dyn Fn(&mut TrackApi) -> u32| -> u32 {
-        now += 30.0;
-        a.set_now(now);
-        crate::track::world::SETTLE_UPDATES.with(|c| c.set(0));
-        assert_eq!(f(a), 0);
-        crate::track::world::SETTLE_UPDATES.with(|c| c.get())
-    };
-    // `ups` then `downs` edits, each giving (the line's medium rate, every line's, rounds)
-    let sweep = |a: &mut TrackApi, edit: &mut dyn FnMut(&mut TrackApi, &dyn Fn(&mut TrackApi) -> u32) -> u32, set: &dyn Fn(&mut TrackApi, u32) -> u32, steps: &[u32]| {
-        steps.iter().map(|&s| {
-            let r = edit(a, &|a| set(a, s));
-            (medium(a), medium_all(a), r)
-        }).collect::<Vec<_>>()
-    };
-    // the same fleet up and down: every line within 1% (the pacing's own noise is up to 3%, T-3388)
-    let same = |x: &[(u32, f64)], y: &[(u32, f64)], what: &str| {
-        for (p, q) in x.iter().zip(y) {
-            assert!((p.1 - q.1).abs() <= 0.01 * p.1.max(q.1) + 1e-3, "{what}: line {} {:.4} going up, {:.4} coming down", p.0, p.1, q.1);
-        }
-    };
-    // no line beside it turns back as the line's fleet keeps growing (or shrinking)
-    let no_swing = |runs: &[(f64, Vec<(u32, f64)>, u32)], what: &str| {
-        for (k, &(l, _)) in runs[0].1.iter().enumerate().filter(|(_, x)| x.0 != line) {
-            let v: Vec<f64> = runs.iter().map(|r| r.1[k].1).collect();
-            let d: Vec<f64> = v.windows(2).map(|w| w[1] - w[0]).filter(|d| d.abs() > 0.005 * v[0].max(0.1)).collect();
-            assert!(d.iter().all(|&x| x > 0.0) || d.iter().all(|&x| x < 0.0), "{what}: line {l} swings: {v:?}");
-        }
-    };
-    let headway = |a: &mut TrackApi, m: u32| a.set_auto_headway(line, 300, m, 1200);
-    edit(&mut a, &|a| headway(a, 600));
-    let up = sweep(&mut a, &mut edit, &headway, &[540, 450, 360]);
-    let down_mid = sweep(&mut a, &mut edit, &headway, &[450]);
-    let before_hw = state(&a);
-    let down_end = sweep(&mut a, &mut edit, &headway, &[540]);
-    let after_hw = state(&a);
-    assert!(after_hw != before_hw);
-    assert_eq!(a.undo(), 0);
-    assert!(state(&a) == before_hw, "headway undo lands elsewhere");
-    assert_eq!(a.redo(), 0);
-    assert!(state(&a) == after_hw, "headway redo lands elsewhere");
-    let down: Vec<_> = down_mid.into_iter().chain(down_end).collect();
-    let down_with_peak: Vec<_> = std::iter::once(up[2].clone()).chain(down.iter().cloned()).collect();
-    let rates: Vec<f64> = up.iter().chain(&down).map(|r| r.0).collect();
-    assert!(up.windows(2).all(|w| w[1].0 > w[0].0 + 0.05), "a shorter headway runs more often: {rates:?}");
-    assert!(down_with_peak.windows(2).all(|w| w[1].0 < w[0].0 - 0.05), "a longer one less often: {rates:?}");
-    assert!(up[2].0 > 1.3 * up[0].0, "360 s runs well over 540 s: {rates:?}");
-    for (k, d) in down.iter().enumerate() {
-        same(&up[1 - k].1, &d.1, &format!("headway {}", [450, 540][k]));
-    }
-    no_swing(&up, "headways going up");
-    no_swing(&down_with_peak, "headways coming down");
-    assert!(up.iter().chain(&down).all(|r| r.2 <= 20), "settle rounds an edit: {:?}", up.iter().chain(&down).map(|r| r.2).collect::<Vec<_>>());
-    // counts, after the switch back (`set_train_counts` clears auto-headway)
-    let counts = |a: &mut TrackApi, n: u32| a.set_train_counts(line, 20, n, 4);
-    let up = sweep(&mut a, &mut edit, &counts, &[11, 13, 14]);
-    let down_mid = sweep(&mut a, &mut edit, &counts, &[13]);
-    let before_ct = state(&a);
-    let down_end = sweep(&mut a, &mut edit, &counts, &[11]);
-    let after_ct = state(&a);
-    assert!(after_ct != before_ct);
-    assert_eq!(a.undo(), 0);
-    assert!(state(&a) == before_ct, "counts undo lands elsewhere");
-    assert_eq!(a.redo(), 0);
-    assert!(state(&a) == after_ct, "counts redo lands elsewhere");
-    let down: Vec<_> = down_mid.into_iter().chain(down_end).collect();
-    let down_with_peak: Vec<_> = std::iter::once(up[2].clone()).chain(down.iter().cloned()).collect();
-    let rates: Vec<f64> = up.iter().chain(&down).map(|r| r.0).collect();
-    assert!(up.windows(2).all(|w| w[1].0 > w[0].0 + 0.05), "more trains run more often: {rates:?}");
-    assert!(down_with_peak.windows(2).all(|w| w[1].0 < w[0].0 - 0.05), "fewer less often: {rates:?}");
-    for (k, d) in down.iter().enumerate() {
-        same(&up[1 - k].1, &d.1, &format!("{} trains", [13, 11][k]));
-    }
-    no_swing(&up, "counts going up");
-    no_swing(&down_with_peak, "counts coming down");
-    assert!(up.iter().chain(&down).all(|r| r.2 <= 20), "settle rounds an edit: {:?}", up.iter().chain(&down).map(|r| r.2).collect::<Vec<_>>());
 }
 
 #[test]

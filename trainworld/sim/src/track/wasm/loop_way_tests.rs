@@ -60,7 +60,7 @@ fn t6122_both_ways_ring_on_one_way_track_is_broken() {
     let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
     assert!(!a.line_one_way(l) && back_nodes(&a, l) == vec![n[0], n[2], n[1], n[0]], "two-way track: both ways round");
     // its count set first, as a save loads: kept across the change
-    assert_eq!(a.set_train_counts(l, 4, 2, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_train_counts(l, 2, 2, 2), 0, "{}", a.issues());
     let back_before = a.w.net.line_back[l as usize].clone();
     // AB one way: both-ways ring has no return lap -> broken with NoLapBack, setting and stored lap 1 kept
     assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
@@ -82,7 +82,7 @@ fn t6122_both_ways_ring_on_one_way_track_is_broken() {
         (ls.round_trip[lev] - (ls.runs[0].prof[lev].duration + a.w.net.line_dwell[l as usize] as f64)).abs() < 1e-6
     };
     assert!(one_lap(&a));
-    assert_eq!(a.w.net.line_trains[l as usize], Some([4, 2, 2]), "the count stays");
+    assert_eq!(a.w.net.line_trains[l as usize], Some([2, 2, 2]), "the count stays");
     assert!(ROW_SLOT.iter().all(|&lev| a.w.net.line_tph[l as usize][lev] > 0.0));
     // one way, an odd count is kept
     assert_eq!(a.set_train_counts(l, 3, 2, 1), 0, "{}", a.issues());

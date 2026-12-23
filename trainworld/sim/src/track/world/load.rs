@@ -39,7 +39,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { load_routed: vec![], load_no_passing: vec![], load_built: Some(vec![]), #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_memo: Default::default(), net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, cap_lines: vec![], counts_lowered: false,settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, impact: vec![], drawn_xos: vec![], end_k_owed: vec![], #[cfg(test)] invariants: true, #[cfg(test)] plans_on: 0 };
+        let mut w = TrackWorld { load_routed: vec![], load_no_passing: vec![], load_built: Some(vec![]), #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_memo: Default::default(), net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, first: None, counts_lowered: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, impact: vec![], drawn_xos: vec![], end_k_owed: vec![], #[cfg(test)] invariants: true, #[cfg(test)] plans_on: 0 };
         w.reload_with(merge, true);
         w
     }
@@ -278,9 +278,7 @@ impl TrackWorld {
     pub(crate) fn rebuild_service(&mut self) {
         use crate::progress::step;
         self.counts_lowered = false;
-        if self.net.end_k_old {
-            self.cap_lines = (0..self.net.line_count() as u32).collect();
-        }
+        self.first = self.net.rates_from_save.then(|| FirstCome::saved(&self.net));
         self.owed = None;
         self.owed_done = None;
         self.svc.note_all();
@@ -323,6 +321,7 @@ impl TrackWorld {
             self.end_k_owed = (0..self.net.line_count() as u32).collect();
         }
         self.retime_with(old_load, None);
+        self.first = None;
     }
 
     /// Saves below `ENDS_LEVEL` have no stored ends. Preserve the rails they drew at each joint.

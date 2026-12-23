@@ -157,6 +157,33 @@ mod circle_tests {
         (w, local, express)
     }
 
+    /// T-7517: a split and a join only renumber the lines through them; a line the same edit changes is rerouted.
+    #[test]
+    fn a_renumbered_line_is_not_rerouted() {
+        let (mut w, local, express) = weekend_express();
+        let edge = w.net.line_path(express).iter().map(|&p| crate::track::net::path_edge(p)).max_by(|&a, &b| w.net.edge_len[a as usize].total_cmp(&w.net.edge_len[b as usize])).unwrap();
+        let s = w.net.edge_len[edge as usize] / 2.0;
+        let (node, new_edge) = (w.net.alloc_node(), w.net.alloc_edge());
+        let split = Op::Split { edge, s, node, new_edge };
+        let mut cut = weekend_express().0;
+        // (applied raw to read what it marks, so left underived; the split below is checked as an edit)
+        cut.allow_invariant_breaks();
+        cut.net.touch.route_lines.clear();
+        cut.apply_raw(split.clone()).unwrap();
+        assert_eq!(cut.net.touch.route_lines, [0; 0]);
+        w.apply(split).unwrap();
+        assert!(w.net.line_path(express).iter().any(|&p| crate::track::net::path_edge(p) == new_edge));
+        let (mut ops, _) = w.unjoin_near(edge, s - 1.0, 2.0).expect("the halves join");
+        let mut slower = crate::track::world::ops::last_line(&ops, local).cloned().flatten().expect("the join carries both lines");
+        slower.dwell_s += 10.0;
+        ops.push(Op::Line { id: local, data: Some(slower) });
+        w.allow_invariant_breaks();
+        w.net.touch.route_lines.clear();
+        w.apply_raw(Op::Batch(ops)).unwrap();
+        assert!(!w.net.edge_ok(new_edge));
+        assert_eq!(w.net.touch.route_lines, [local]);
+    }
+
     #[test]
     fn a_stale_saved_weekend_rate_is_settled_at_load() {
         use crate::track::save::{decode, encode};

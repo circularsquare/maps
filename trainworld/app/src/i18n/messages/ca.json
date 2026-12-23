@@ -2077,7 +2077,6 @@
   "schedule.leftBehindTip": "{left}/{all} passatgers s’han quedat sense pujar.",
   "schedule.levelTimes": "{demand, select, high {Període de demanda alta: {hours}} medium {Període de demanda mitjana: {hours}} other {Període de demanda baixa: {hours}}}",
   "schedule.limit": "{full, select, true {{what}: no hi caben més {vehicle, select, train {trens} tram {tramvies} bus {autobusos} other {vaixells}}} other {{what}: com a màxim {vehicle, select, train {un tren} tram {un tramvia} bus {un autobús} other {un vaixell}} cada {time}}}",
-  "schedule.limitWait": "{text}, així que els {vehicle, select, train {trens} tram {tramvies} bus {autobusos} other {vaixells}} que sobren esperen als extrems",
   "schedule.loadTip": "Ocupació mitjana a tota la línia: {day}",
   "schedule.many": "{vehicle, select, train {trens} tram {tramvies} bus {autobusos} other {vaixells}}",
   "schedule.manyCap": "{vehicle, select, train {Trens} tram {Tramvies} bus {Autobusos} other {Vaixells}}",

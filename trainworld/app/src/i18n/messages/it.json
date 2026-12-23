@@ -2170,7 +2170,6 @@
   "schedule.leftBehindTip": "{left}/{all} passeggeri sono rimasti a terra.",
   "schedule.levelTimes": "{demand, select, high {Fascia di domanda alta: {hours}} medium {Fascia di domanda media: {hours}} other {Fascia di domanda bassa: {hours}}}",
   "schedule.limit": "{full, select, true {{what} al completo} other {{what} accetta al massimo un {vehicle, select, train {treno} tram {tram} bus {autobus} other {battello}} ogni {time}}}",
-  "schedule.limitWait": "{text}, quindi i {vehicle, select, train {treni} tram {tram} bus {autobus} other {battelli}} oltre quel limite attendono ai capolinea",
   "schedule.loadTip": "Riempimento medio ({day}) sull'intera linea",
   "schedule.many": "{vehicle, select, train {treni} tram {tram} bus {autobus} other {battelli}}",
   "schedule.manyCap": "{vehicle, select, train {Treni} tram {Tram} bus {Autobus} other {Battelli}}",

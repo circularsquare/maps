@@ -352,9 +352,6 @@ export function headway(tph: number): string {
   return headwayWords(60 / tph, (m) => (Number.isInteger(m) ? String(m) : m.toFixed(1)));
 }
 
-/** Headway `s` in seconds at the precision `headway` prints: a tenth of a minute, or a second under a minute. */
-export const headwayPrinted = (s: number): number => (s < 59.5 ? Math.max(1, Math.round(s)) : Math.round(s / 6) * 6);
-
 /** A headway as set, in seconds: "2.25 min", "30s" */
 export const headwaySet = (s: number): string => headwayWords(s / 60, (m) => tNumber(m, { maximumFractionDigits: 2 }));
 

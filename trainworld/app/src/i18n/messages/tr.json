@@ -2077,7 +2077,6 @@
   "schedule.leftBehindTip": "{left}/{all} yolcu peronda kaldı.",
   "schedule.levelTimes": "{demand, select, high {Yüksek talep dönemi: {hours}} medium {Orta talep dönemi: {hours}} other {Düşük talep dönemi: {hours}}}",
   "schedule.limit": "{full, select, true {{what} dolu} other {{what} en fazla {time} aralıkla bir {vehicle, select, train {tren} tram {tramvay} bus {otobüs} other {vapur}} alır}}",
-  "schedule.limitWait": "{text}, bu yüzden fazladan {vehicle, select, train {trenler} tram {tramvaylar} bus {otobüsler} other {vapurlar}} uçlarda bekler",
   "schedule.loadTip": "Tüm hat boyunca ortalama {day} doluluğu",
   "schedule.many": "{vehicle, select, train {trenler} tram {tramvaylar} bus {otobüsler} other {vapurlar}}",
   "schedule.manyCap": "{vehicle, select, train {Trenler} tram {Tramvaylar} bus {Otobüsler} other {Vapurlar}}",
