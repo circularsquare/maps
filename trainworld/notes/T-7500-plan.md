@@ -1,5 +1,11 @@
 # Plan for T-7500, T-7501 and T-7502: 0.4 lines that stop on 0.5
 
+**Added while building landing 1 (12-22, settled by the orchestrator), over anything below:** three rules the plan didn't have.
+1. A line keeps its stored stop order while that order still fits its runs; the street order is used only where it doesn't.
+2. Waypoints move with the stop order (`rehop_vias`), so stops, return and waypoints always change together. `apply_runs` in net/cycle.rs sets both runs' new paths before it works out the order (the review's finding).
+3. Switching the driving side (world/load.rs) turns the return's path as well as the outward one: the same fault, found while looking for other callers.
+S21 L41, the one line of the 27 that still stops, is T-7508.
+
 The plan-mode file isn't written because I have no Write tool. Please save this as `trainworld/notes/T-7500-plan.md`.
 
 ## Context
