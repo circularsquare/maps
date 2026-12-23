@@ -13,7 +13,7 @@ Line ids are the survey's (save, line). Causes: notes/T-7494.md. Survey: notes/T
 
 | Cause | Lines | Which | Task | State |
 |---|---|---|---|---|
-| 1. The check refuses a good route | 33 | C22 L59 L61 L62 L63 L66 L67 L68 L69 L70 L93 L94 L113; C14 L53 L54 L59 L60 L86 L87 L122 L123 L124; S19 L19 L25 L26; C15 L97; S35 L73, and S35 L58 to L64 (need T-7502 too) | T-7500 | building; 25 of 27 run in its first survey, L93 not yet |
+| 1. The check refuses a good route | 33 | C22 L59 L61 L62 L63 L66 L67 L68 L69 L70 L93 L94 L113; C14 L53 L54 L59 L60 L86 L87 L122 L123 L124; S19 L19 L25 L26; C15 L97; S35 L73, and S35 L58 to L64 (need T-7502 too) | T-7500 | 26 of its 27 run, no running line worse; last review fix, then lands |
 | 1. The same, but the return never passes a listed stop | 1 | S21 L41 | T-7508 | open |
 | 2. Sent to an extra platform | 19 | C15 L1 L3 L17 L18 L26 L28 L65 L76 L83 L96 L101 L122 L128; C22 L92 L123; S20 L170; S13, S16 and S17 L3 | T-7502 | planned, waits for Anita |
 | 2. The same, other half not listed | 2 | C15 L12 L105 | T-7508 | open |
