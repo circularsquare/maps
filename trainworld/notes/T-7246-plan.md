@@ -2,7 +2,7 @@
 
 This comes from reading the code; nothing was run. The two changes share a file but no code, so they are two landings for one builder, in one tree.
 
-**Settled by the orchestrator (12-23):** both changes land together, as one landing. In step 3 of the first, `tk.stops` is optional outside the first guard: use `tk.stops?.isRefused(id)`. T-7517 also edits text files: rebase over it if it lands first.
+**Settled by the orchestrator (12-23):** both changes land together, as one landing. In step 3 of the first, `tk.stops` is optional outside the first guard: use `tk.stops?.isRefused(id)`. T-7517 holds `context.json`: leave step 4 (two translator notes) for last, after rebasing onto T-7517, and report before it if T-7517 is still out.
 
 ## Context
 
@@ -103,7 +103,6 @@ This comes from reading the code; nothing was run. The two changes share a file 
 
 - `trainworld/app/src/map/stopMarkers.ts`
 - `trainworld/app/src/map/lineTool.ts#lineClick`
-- `trainworld/app/src/i18n/context.json`
 - `trainworld/docs/ui-building.md`
 
 VERDICT: PASS - simplest: hide the marker by the tier the click already refuses on, and store a refusal tag's map point once
