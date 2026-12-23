@@ -198,14 +198,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7488 [P3] {L:edit-speed} A stopped line's way back is in the early patch
+- T-7488 [P3] {L:edit-speed} A stopped line's way back is in the early patch (taking, 2026-12-23, agent t7488)
   - Context: T-7339's game run, 12-22: the page logs 'T-4214 check: the patched rows differ' when a crossover is drawn on, or deleted from, a line that isn't running. By reading: movedPaths in clockPatchLines.ts sends such a line an empty way back until the full state arrives (c86a87cde, T-4451).
   - Goal: The early patch and the full state give the same paths for a line that isn't running, and the message is gone
   - Other: notes/T-7339.md; artifacts/trainworld/scratch/t7339/probe4.js shows it
-- T-7541 [P2] {L:edit-speed} A click's quick reply builds station rows one way
-  - Context: After a click the app first gets a quick reply with the changed stations, then the full state. For some stations the quick reply patches two fields onto old rows, so others (upgrade upkeep) are stale for a moment. Players see nothing: panels wait for the full state. But t4153 fails there on New York and stops testing.
-  - Goal: Every station row is made in one place, and t4153 passes on New York
-  - Other: Found while landing T-7536; same on master before it
 - T-7542 [P3] {L:edit-speed} Edits stop looking for train position samples to copy
   - Context: After an edit, a line's samples (where its trains are drawn) are copied where nothing changed, to save time. Older runs copied 5,000 to 17,000; now 0 on New York and Asia, and nobody knows why. Edits are fast enough without it, so the copy can go, unless a quick look shows a simple slip that switched it off.
   - Goal: makeSamples in networkLines.ts is simpler, and edits take as long as now
@@ -778,7 +774,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7468 found checks t1965, t2018, t2682, t2794-mobile-memory, t2802 and t3264 build test lines from the nearest track point where the game expects a station number, so the line may never be made and the check tests nothing.
   - Goal: Each of the six builds its line through the shared helper and passes, or is deleted
   - Other: notes/T-7468.md. Pattern: buildLine in checks/lib.mjs. Helium
-- T-7515 [P3] {L:code-health} Delete code that only the deleted checks used (taking, 2026-12-23, agent t7515)
+- T-7515 [P3] {L:code-health} Delete code that only the deleted checks used
   - Context: T-7476 deleted 97 nightly checks. Left over: lanes_parity.rs with its Cargo entry and two accessors, the JavaScript schematic solver in sheetLines.ts, and comments naming deleted checks in timing.rs, timing/tests.rs and lanes_parity.rs. About 40 min.
   - Goal: They are gone, once it is confirmed the game never falls back to the JavaScript solver
   - Other: notes/T-7476-plan.md; after T-7476
