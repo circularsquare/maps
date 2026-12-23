@@ -13,7 +13,7 @@ docs/orchestrator/planning-session.md. Her calls: the table at the top of notes/
   level should not depend on trips abroad; crowding must not scale a country's total.
 - Shown to her: the candidate "T x income x far share" with T = 12 (T-7600.md, "A candidate for what sets a
   country's total"), and that levels alone can't give China both its total and its big pairs.
-- Nothing decided.
+- 12-23 ~18:40: she agreed the concept with a flat 1.2x. Open: the world number, the far share's form, where trips go inside a country.
 
 ## Next, in order
 
@@ -28,11 +28,15 @@ docs/orchestrator/planning-session.md. Her calls: the table at the top of notes/
 5. Point 5: T-6742 (purposes), T-6730 (trips abroad holds trips at home unchanged; setting totals directly keeps that).
 6. Plan in notes/T-7600-plan.md, plan check, landings with owner, order, minutes; then message the orchestrator.
 
-## Asked of her 12-23 ~18:30, unanswered
+## Asked of her, unanswered
 
-- Should Japan drop to its real figure too (8.4 to about 5; Tokyo - Osaka 327k to about 190k against 138k real)? Her
-  12-16 call kept the US and Japan "as is ... since we think they work"; Japan's row turned out 1.5x high.
-- Does "one world number x income x how much of the country is far away" read as the consistent rule she wants?
+Nothing. 12-23 ~18:40 she agreed the concept with a flat 1.2x on top (calls table).
+
+## Running
+
+Three research helpers, started 12-23 ~18:45: china/, unsurveyed/, testset/ under artifacts/trainworld/scratch/t7600/,
+each ending in report.md. When they report: check their arithmetic, put the figures against 14.4 x income x far
+share, settle the world number and the far share's form (Australia and Canada), then point 4 for China.
 
 ## Limits to remember
 
