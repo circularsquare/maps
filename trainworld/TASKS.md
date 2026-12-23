@@ -253,7 +253,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7510 [P2] {L:solve-speed} Find why some openings calculate trips 50% slower
   - Context: New York, same build each time: 1 of 8 runs on the laptop took 187 s for trips, not 122, and 1 of 8 on this PC 150 s, not 96-128. Both times one worker did most of the work: 111 s, the others 18 s; normally 56, 48 and 47. The split between workers is the lead.
   - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
-  - Other: artifacts/trainworld/perfbench/laptop/2026-12-230235-fast/compare.json (head, run 3)
+  - Other: Plan: notes/T-7510-plan.md. Likely fixed by T-7336 (12-21), after the slow builds; confirm in the speed session before 0.5.1: every New York opening has one solve and evenly loaded workers
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
