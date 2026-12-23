@@ -1,3 +1,5 @@
+**Old plan, not to be built (12-23): its cause was already fixed by T-7478; see notes/T-7451.md.**
+
 # T-7451: a line that loops back beside itself is two chains
 
 Planned with T-7453 (notes/T-7453-plan.md), which lands first. Check: notes/T-7453-check.md, landing B.

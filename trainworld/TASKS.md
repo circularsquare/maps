@@ -198,10 +198,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7542 [P3] {L:edit-speed} Edits stop looking for train position samples to copy
-  - Context: After an edit, a line's samples (where its trains are drawn) are copied where nothing changed, to save time. Older runs copied 5,000 to 17,000; now 0 on New York and Asia, and nobody knows why. Edits are fast enough without it, so the copy can go, unless a quick look shows a simple slip that switched it off.
-  - Goal: makeSamples in networkLines.ts is simpler, and edits take as long as now
-  - Other: notes/T-7536.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
@@ -214,22 +210,16 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6089 [P2] {L:small-fixes} Save panel drops two tooltips and says Save and Open
   - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
   - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
-- T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
+- T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses (taking, 2026-12-23, agent t6091)
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
-- T-6290 [P2] {L:small-fixes} A copied line's symbol follows its new name (taking, 2026-12-23, agent t6290)
+- T-6290 [P2] {L:small-fixes} A copied line's symbol follows its new name
   - Context: Live, Discord 1581067962071388161: renaming a copied line keeps the old symbol. Report 1796574581: a two-character Chinese symbol sits off centre. Reach: few.
   - Goal: Renaming a copied line changes its symbol, and two-character symbols sit centred
 - T-6613 [P3] {L:small-fixes} Moved trains reset and hold limits on the right day
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
-- T-6907 [P2] {L:small-fixes} Refusal tags stay at their map spot
-  - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
-  - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
-- T-7246 [P2] {L:small-fixes} Only stations a line can use show markers while editing
-  - Context: Her 12-20 answer to a-2026-12-20-2: 'yes no marker. the markers should only show up for compatible modes.' While a rail line is edited, BRT stations and ports show no marker instead of a refused one; same for other modes. Needs a plan.
-  - Goal: Editing a line marks only the stations it can stop at
 - T-7485 [P2] {L:small-fixes} A ferry's route hover says "on the bus"
   - Context: Seen in T-5906's picture: hovering a ferry route on the map reads '1 stop, 3h 1min on the bus after a 30min wait'. The same line is on master.
   - Goal: The route hover names the kind of vehicle: on the ferry, on the bus, on the train
@@ -495,21 +485,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
-- T-7302 [P1] {L:track-drawing} {after:T-7399} {goal:L3} Lines stay on their track and bundle only where they would overlap
+- T-7302 [P1] {L:track-drawing} {goal:L3} Lines stay on their track and bundle only where they would overlap
   - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
   - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
   - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').. Also tighten the drawn-gap check back to 1 px (T-7148, patch survey row 6) Before the switch: a line click takes 2.5-3 ms at zoom 15, bound its reach per grid cell (notes/T-7425.md).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7399 [P1] {L:track-drawing} {goal:L3} After an edit, lines keep their places while laid out
-  - Context: New drawing. Any change to a line takes it out of its bundles along its whole length until the layout is done: 2.4 s on New York, up to 6.2 s on Asia. A station on a shared trunk does it to every line there. Planned: a changed line keeps its old place where its track is the same.
-  - Goal: After an edit only new pieces of line leave their bundle, in Line view and Traffic, before players get the new drawing
-  - Other: Plan: notes/T-7399-plan.md, checked; after T-7376 and T-7453. notes/T-7399-options.md: laying out only nearby lines, open until she answers
-- T-7451 [P2] {L:track-drawing} {goal:L3} A track looping back beside itself is bundled both ways (taking, 2026-12-23, agent t7451)
-  - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
-  - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
-  - Other: notes/T-7375.md, add_run in places/bundle.rs
+- T-7451 [P2] {L:track-drawing} {goal:L3} Lines sharing a bundle only briefly reach their slots
+  - Context: New drawing, Hoboken (-74.0302, 40.7357), zoom 15. Light rail lines 31, 32 and 33 share a 13-line bundle for only about 300 m. They are still sliding in when they start sliding out, so they cover each other and line 95 for up to 400 m. Line 31's loop itself is fixed (T-7478).
+  - Goal: Lines 31, 32, 33 and 95 are drawn clear of each other at Hoboken at zoom 15
+  - Other: notes/T-7451.md. After T-7529; needs a new plan: maybe such short stretches should not join a bundle at all
 - T-7467 [P3] {L:track-drawing} {after:T-7302} {goal:L3} The short crosses still left in the new drawing
   - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
   - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
