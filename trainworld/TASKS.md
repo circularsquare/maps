@@ -479,7 +479,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Players get the new drawing in 0.5.1 (T-7362). The old code stays for that release, so it can be turned back on. Anita 12-23: no more work on the drawing itself. Delete the old drawing, its tests and the ?places switch once 0.5.1 has been out a few days without a drawing problem.
   - Goal: One line drawing in the code, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
-- T-7550 [P1] {L:track-drawing} {goal:L3} Very big saves draw their lines on every graphics card
+- T-7550 [P1] {L:track-drawing} {goal:L3} Very big saves draw their lines on every graphics card (taking, 2026-12-23, agent t7550)
   - Context: Found by T-7362's review: the texture holding the lines' places has no check against the card's largest texture. New York fills 516 rows; a card that takes 2,048 or 4,096 rows runs out at about 3.5 or 7 times New York's rail lines. Traffic and Line views.
   - Goal: A save past the card's limit still draws every line, on its own track at least
   - Other: Before the 0.5.1 cut if it stays small. Biggest rail save we have: measure its rows
@@ -925,7 +925,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning the long-trip level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-6716 sets only how many long trips there are; this sets where they go.
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
-- T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures
+- T-6730 [P2] {L:world-rebuild} One long-trip factor per border, fitted to real figures
   - Context: Plan written (notes/T-6730-plan.md); preview viewer landed (twtrips tabs Before and after, Airports, Visitors). Left: her calls on the viewer, the visitors landing (T-6846), then the build with her 12-17 answers (notes/T-6730.md), and landing L4: airport catchments in the explorer, about 45 min, any time.
   - Goal: Trips abroad from each country near its real figure, one factor per border
 - T-6742 [P3] {L:world-rebuild} Long trips by purpose, and fewer from isolated places

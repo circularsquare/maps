@@ -32,6 +32,7 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    Anita 12-23 on the drops: "i think these drops are probably mostly fine, none are super extreme". By distance (scratch/t5548-next/bands.py, bands_show.py; Vietnam, Colombia, Ecuador, Peru): 10-20 km -16 to -24%,
    20-100 km -33 to -47%, 100-300 km -7 to -12%, over 300 km unchanged. Vietnam now sits with its neighbours; no Vietnamese commuting data looked for. No comparison with 0.4.7.4's data yet. Far trips abroad: T-6730's notes, 12-23.
    Queue paused 09:55 for the release checks (trainworld orchestrator asked): t5548-by-md finishes, the other three groups wait until it says the cores are free; they are not needed for 0.5.1.
+   **T-6730 is high priority (her 12-23), not for 0.5.1**: a Fable planner (her ask) rewrites notes/T-6730-plan.md; then plan check (Neon) and the three Helium reads, her questions, build. A second worker checks longer reaches for Vietnam, Ecuador, Colombia, Peru, Azerbaijan, Laos (scratch/reach-six).
    After 0.5.1: real commuting data for Argentina first (she expects it higher), then Iraq, Afghanistan, Ecuador, Azerbaijan (no-cut-plan.md).
    **T-7520 landed 12-23 (de8eb34e7)**, the live table was converted 09:27 (scratch/microstates/convert7520.log), and 20261223-092806 carries it. Left: it ships with 0.5.1. T-6338 (trainworld orchestrator) rebases on it.
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
