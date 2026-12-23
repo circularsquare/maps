@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-23 03:40
+Updated: 2026-12-23 04:30
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -24,7 +24,7 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    **Players on Discord say demand is higher** (12-22): told her 0.5.0.4's long-trip refit (T-6732). She may send a save.
    Done of the 8: Ecuador, Guatemala, Honduras (12-22 18:45). Afghanistan accepted 20:22 (freeze 20261222-202240). Tunisia/Azerbaijan next, after St. Gallen.
    T-7495 (five small countries in their neighbours' zones) is done and archived 12-23: freeze 20261223-025134, search names 11407a026, changelog c1018.
-   Queue on since 03:29 on 12-23; t5548-tn-az runs since 03:31, then t5548-cu-do.
+   Queue on since 03:29 on 12-23; Tunisia and Azerbaijan accepted 04:30; t5548-cu-do runs next, then t5548-fit-before4 and the 30 small countries.
    Builders' reports are recorded only for a registered session: a world successor runs `reports.py register <its session id>` at takeover, else close_check says "no builder report".
    **T-7520 A2 is ready to land, held for Anita's answer** (asked 12-23 03:37 in chat): may I run trainworld/tools/ops/test_pack_integrity.py, which its builder was refused?
    Tree t7520w; review PASS (Neon), gates, ruff and 461 pipeline tests ok. After a yes: run that test on the tree, pause the queue, `finish t7520w --left T-7520`, then
