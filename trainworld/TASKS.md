@@ -65,9 +65,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), the Levant and Yemen (63M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
-- T-7495 [P2] {L:new-countries} People and jobs for Monaco, Liechtenstein, Gibraltar, San Marino, Andorra (taking, 2026-12-22, agent t7495)
-  - Context: Anita 12-22: add data for these, merged into the zones beside them, not zones of their own. Today those zones hold almost none of their people. Homes: Monaco in Nice, Liechtenstein in St. Gallen, Gibraltar in Cadiz, San Marino in Ravenna, Andorra in Lleida (under 100,000 people, my pick).
-  - Goal: Each place's published people and jobs are in its neighbour's zone, and its outline is inside that zone.
+- T-7495 [P2] {L:new-countries} Rebuild the five zones that take in small countries
+  - Context: The code and figures are in; the five zones (nic, stg, cad, rvn, lle) aren't rebuilt yet. Left: their plan rows, outlines, scratch builds, St. Gallen's run, then the other four, the search names and a changelog item. Anita 12-22: merged into the zones beside them; searching a country's name finds its zone. notes/T-7495.md
+  - Goal: Each place's published people and jobs are in its neighbour's zone, and searching its name finds that zone.
 - T-3659 [P3] {L:solve-speed} Contributors' speed-up pull requests
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
@@ -520,10 +520,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7459 [P2] {L:memory} Measure what pausing other cities would save (taking, 2026-12-22, agent t7459)
-  - Context: Her 12-22 idea: pause built cities. She cares most about memory and long calculations; paused cities stay paused when the game loads, and resuming recalculates. On copies of the North America and Asia saves, delete lines and stations outside New York and Tokyo, keep the track, and compare loading, memory after a reload and one edit. After 0.5.1, on a quiet machine.
-  - Goal: Loading and an edit's wait compared with and without the other cities, so she can decide on building it
-  - Other: notes/T-5382-pause-design.md section 8. About 60 min. Count lines crossing city borders too. Also: memory if a paused city's track isn't loaded either, since by our guess pausing alone saves only 8-17%.
 - T-7505 [P2] {L:memory} Players can pause a city they built
   - Context: Her 12-22 idea, for memory and long calculations. T-7459 measured it: with only one city left, opening is about 80% shorter and an edit's trips 31-48%. Memory falls 47% at best, about 28% (5.1 to 3.7 GB) if a real pause keeps everything but the trip workers. Paused cities stay paused on loading; resuming recalculates.
   - Goal: A paused city's lines stop, its trips aren't calculated, and it resumes as it was
@@ -635,9 +631,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7319's fourth review: with blueprint stations near both ends of a running line and no room for a crossover at one end, the one laid for the other end isn't kept, so constructing the station there stops the line. Rare. About 75 min.
   - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
   - Other: notes/T-7334-plan.md section 10
-- T-7352 [P2] {L:track-rework} Stop edits keep a running line on built track (taking, 2026-12-22, agent t7352)
-  - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 105 min, after T-7339. Driving side: T-7380.
-  - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists
 - T-7388 [P3] {L:track-rework} A double click carries on past a crossover
   - Context: Her 12-21: 'yes but doesnt matter that much'. A double click on track selects the stretch but stops at the first crossover. Needs a plan.
   - Goal: A double click selects the whole stretch of track, crossovers included
@@ -697,24 +690,24 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). Look again if T-7494 counts more.
   - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
   - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
-- T-7498 [P1] {L:track-rework} Stopped 0.4 lines get a stop order that runs
-  - Context: Some 0.4 lines list both one-way halves of a station as separate stops, so the train would have to double back. 0.4 skipped stops to run them; now they stop. Anita 12-22, on reordering them automatically and listing them on the conversion card: 'ok we can do that for reordering.' T-7494 is testing whether another order runs.
+- T-7498 [P3] {L:track-rework} Stopped 0.4 lines get a stop order that runs
+  - Context: Anita 12-22, on reordering stops and listing the lines on the conversion card: 'ok we can do that for reordering.' T-7494 found no stopped line that needs it: loading itself moves the stops (T-7500, T-7502). C13 L60 is the one candidate left; look again after those land.
   - Goal: Such a line runs after converting with all its stops, and the card lists it as reordered
   - Other: Never exact lines. notes/T-7455.md, L60 and L101; order_table.rs quickest_runs. Card heading goes to her
 - T-7500 [P1] {L:track-rework} 0.4 street lines keep running when their route is good
-  - Context: Found by T-7494: 34 of about 100 stopped 0.4 lines, 33 of them trams. Loading finds a round trip, re-sorts the stop list while writing the way back, then the check refuses the route because a direction doesn't pass stops only the other direction serves. All 34 run with only that changed.
+  - Context: Traced in T-7494: 34 of 102 stopped 0.4 lines, 33 of them trams. Loading re-sorts the stop list, then the check wants each direction to pass stops it doesn't serve, in that order. With 0.4's order today's check passes on all 18 lines tried.
   - Goal: Those lines run after converting, with no crossover added and no stop order changed
   - Other: StopsOffPath in the load repair; T-7494 is testing which of the two to change
 - T-7501 [P1] {L:track-rework} Loading looks again for lines that found no route
-  - Context: Found by T-7494: 15 stopped 0.4 lines run when searched again once the save's track joins are converted, nothing else changed. Anita 12-22: 'i'd be down if it helps'. Planned as Step 1 of notes/T-7497-plan.md, with five fixes in its check.
+  - Context: Traced in T-7494: 10 stopped 0.4 lines run when searched again once the save's track joins are converted, nothing else changed. Anita 12-22: 'i'd be down if it helps'. Planned as Step 1 of notes/T-7497-plan.md, with five fixes in its check.
   - Goal: Those lines run after converting, with no crossover added
   - Other: wasm/saves.rs, wasm/mend.rs; one landing apart from T-7493
 - T-7502 [P1] {L:track-rework} Converting never sends a line to one place twice
-  - Context: Found by T-7494: loading gives the way back a second platform at a place it already stops at, in place of a one-way stop on the way out (C15 L1, Ochanomizu, 15 m apart). Proved on 6 stopped 0.4 lines; about 17 more trains in one save look the same.
+  - Context: Traced in T-7494: 25 stopped 0.4 lines. Both halves of a station are listed, and loading adds a third platform the train can't reach (C15 L1, Ochanomizu). In 4 of them 0.4 skipped a second platform of one station. Without the extra platform all 8 lines tried run, order unchanged.
   - Goal: Those lines run after converting, stopping once at each place each way
   - Other: Stand-ins in the load repair; notes/T-7494.md once its report is in
 - T-7503 [P1] {L:track-rework} Converting adds a crossover partway where a line needs one
-  - Context: Found by T-7494: 8 stopped 0.4 lines meet a junction with no link between their tracks. The load repair doesn't add crossovers partway; allowed to, all 8 run.
+  - Context: Traced in T-7494: 11 stopped 0.4 lines meet a junction with no link between their tracks, and a crossover fits. The load repair doesn't add crossovers partway; allowed to, it works.
   - Goal: Those lines run after converting, and the card lists their free crossovers
   - Other: MidRun in wasm/mend.rs. T-7460 is the same for turns at a bare track end
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
@@ -796,10 +789,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7468 found checks t1965, t2018, t2682, t2794-mobile-memory, t2802 and t3264 build test lines from the nearest track point where the game expects a station number, so the line may never be made and the check tests nothing.
   - Goal: Each of the six builds its line through the shared helper and passes, or is deleted
   - Other: notes/T-7468.md. Pattern: buildLine in checks/lib.mjs. Helium
-- T-7475 [P2] {L:code-health} Publish verification reads the whole page (taking, 2026-12-22, agent t7475)
-  - Context: deploy.py --verify --page reads only the page's first 2,000 bytes. The game's script tag is at byte 1,990 of 0.5.0.6's page, so the step failed though the page was right (12-22). Use fetch_all there.
-  - Goal: Verifying a good beta page passes
-  - Other: tools/deploy.py, the entry script check. Trivial, 10 min
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
