@@ -925,9 +925,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning the long-trip level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-6716 sets only how many long trips there are; this sets where they go.
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
-- T-6730 [P2] {L:world-rebuild} One long-trip factor per border, fitted to real figures
-  - Context: Plan written (notes/T-6730-plan.md); preview viewer landed (twtrips tabs Before and after, Airports, Visitors). Left: her calls on the viewer, the visitors landing (T-6846), then the build with her 12-17 answers (notes/T-6730.md), and landing L4: airport catchments in the explorer, about 45 min, any time.
-  - Goal: Trips abroad from each country near its real figure, one factor per border
+- T-6730 [P2] {L:world-rebuild} Too many far trips abroad from some countries
+  - Context: Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Everyone's far trips are a fixed number, so where most far places are abroad the border blocks little. Plan being redrafted (Fable, her ask), then its check. Not for 0.5.1. Causes: notes/T-6730.md
+  - Goal: Bangladesh to China near real travel, trips abroad still generous overall, trips at home unchanged
 - T-6742 [P3] {L:world-rebuild} Long trips by purpose, and fewer from isolated places
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md
   - Goal: A design she agrees with before any fit or build; isolated places then make a believable number of long trips
