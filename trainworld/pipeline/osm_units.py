@@ -40,6 +40,9 @@ INSIDE = 0.5           # share of an OSM relation that must lie inside a plan un
 # islets, and has no sibling unit a relation could belong to instead (T-1144: Kwai Tsing, 0.44 inside)
 TERRITORY = "Natural Earth admin 0"
 TERRITORY_INSIDE = 0.25
+# T-7495: the unit source of guests.csv's countries: the geoBoundaries file without gb_units' fill from Natural Earth,
+# whose Monaco (19 km2) lies mostly on French towns
+AS_DRAWN = "geoBoundaries as drawn"
 REST_MIN = 0.1         # share of a plan unit OSM leaves uncovered at which the unit's own polygon fills it
 # cap the 10% threshold on huge desert/rural units (> 2,000 km2) so a neighbour holding hundreds of km2
 # (kuw 491 km2 of Bar Jahra at 7%; ksg 753 km2 and yrk 485 km2 of Akto/Peyziwat at 3-6%) is still cut & filled (T-3033)
@@ -133,6 +136,9 @@ def _country_units(iso, sources, st=None):
     src = sources[iso]
     if src["kind"] == "geoBoundaries":
         return gb_source(iso, sources, st=st)
+    if src["kind"] == AS_DRAWN:
+        import plan_sources
+        return [u for adm, url in src["urls"].items() for u in plan_sources.gb_file_units(iso, adm, url=url)]
     if src["kind"] == "NUTS3":
         return wp.load_nuts({iso})[iso]
     if src["kind"] == "ITL3":
@@ -494,10 +500,7 @@ def build(cid, row, sources):
         geoms[j] = overlay(geoms[j], "union", piece)
     out_units = [{"type": "Feature", "properties": props, "geometry": mapping(g)} for props, g in zip(feats, geoms)]
     whole = unite([shape(f["geometry"]) for f in out_units]).buffer(0)
-    shells = [shapely.Polygon(p.exterior) for p in shapely.get_parts(whole) if p.geom_type == "Polygon"]
-    filled = shapely.MultiPolygon(shells)  # holes are water or enclaves; cut below if packs
-    if not filled.is_valid:  # a part inside another's hole: the shells overlap (Daegu, T-1262)
-        filled = unite(shells)
+    filled = without_holes(whole)  # holes are water or enclaves; cut below if packs
     enc = enclaves(row, sources, overlay(filled, "difference", whole))
     whole = overlay(filled, "difference", enc) if not enc.is_empty else filled
     import world_plan as wp
@@ -540,14 +543,44 @@ def build(cid, row, sources):
           f"{sum(km2(p, lat0) for p in dropped):.2f} km2), {km2(whole, lat0):,.0f} km2", flush=True)
     units_path, outline_path = (os.path.join(b.WORK, n.format(cid)) for n in (row_caches.UNITS, row_caches.OUTLINE))
     os.makedirs(b.WORK, exist_ok=True)
-    for path, doc in ((units_path, {"type": "FeatureCollection", "features": out_units}),
-                      (outline_path, {"type": "FeatureCollection", "features": [
-                          {"type": "Feature", "properties": {"city": cid}, "geometry": mapping(whole)}]})):
-        with open(path + ".part", "w", encoding="utf-8") as f:
-            json.dump(doc, f, ensure_ascii=False)
-        os.replace(path + ".part", path)
-    return outline_path
+    write_features(units_path, out_units)
+    return write_features(outline_path, [{"type": "Feature", "properties": {"city": cid}, "geometry": mapping(whole)}])
 
+
+def write_features(path, features):
+    with open(path + ".part", "w", encoding="utf-8") as f:
+        json.dump({"type": "FeatureCollection", "features": features}, f, ensure_ascii=False)
+    os.replace(path + ".part", path)
+    return path
+
+
+def without_holes(g, fill=lambda hole: True):
+    """g with its holes filled: all, or those `fill` (hole polygon -> bool) picks."""
+    shells = shapely.MultiPolygon([shapely.Polygon(p.exterior, [r for r in p.interiors if not fill(shapely.Polygon(r))])
+                                   for p in poly_parts(g)])
+    # a part inside another's hole: the shells overlap (Daegu, T-1262)
+    return shells if shells.is_valid else unite(shapely.get_parts(shells))
+
+
+def guest_outline(cid, guests):
+    """T-7495: tier0's `boundary_file` for a row whose country module draws its own outline: that outline with the
+    row's guests' units and the gaps between the two sources' lines (the joined outline's holes that a guest borders),
+    cut to the coast and by the other packs. Built if missing. It reads no admin relations, which world_run does not
+    fetch for such a row."""
+    path = os.path.join(b.WORK, row_caches.OUTLINE.format(cid))
+    if os.path.exists(path):
+        return path
+    own, land = guests.module_land, unite([g for _, _, g in guests.units])
+    lat0 = (land.bounds[1] + land.bounds[3]) / 2
+    filled = without_holes(overlay(own, "union", land), lambda hole: shapely.dwithin(hole, land, STRIP_TOUCH_DEG))
+    added = overlay(overlay(filled, "difference", own), "difference", sea_union(land.bounds, lat0))
+    added = cut_packs(added, {cid, guests.row.get("test_of")})
+    # the last union can leave rings of no area where the cut edges are rejoined
+    whole = without_holes(overlay(own, "union", added), lambda hole: km2(hole, lat0) < 1e-6)
+    print(f"{cid}: {len(guests.units)} guest units, {km2(land, lat0):.2f} km2; the outline grows by "
+          f"{km2(added, lat0):.2f} km2", flush=True)
+    os.makedirs(b.WORK, exist_ok=True)
+    return write_features(path, [{"type": "Feature", "properties": {"city": cid}, "geometry": mapping(whole)}])
 
 
 def reclaimed(geoms, sea, lat0, foreign=None):
@@ -721,8 +754,7 @@ def row_gb_units(row, sources):
 def row_shell(row, sources):
     """The row's geoBoundaries units united, holes filled (Mollweide): all of them, so a ring of units the build's box
     would cut is closed."""
-    shells = [shapely.Polygon(p.exterior) for p in poly_parts(unite(row_gb_units(row, sources)))]
-    return unite(shells) if shells else shapely.Polygon()
+    return without_holes(unite(row_gb_units(row, sources)))
 
 
 def host_of(part, near, exclude, shell_of):

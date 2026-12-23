@@ -43,7 +43,7 @@ census or registers then upgrade single inputs by replacing one function. What e
   (enrich_airports.PUBLISHED) or Wikidata patronage (P3872) / 2 (best_boardings), O&D share 1 except the config's judgement values for hubs, pack share
   from the GHSL population around the airport (exp(-d/20 km), as enrich_airports; people in another
   country at the border factor, T-3501); the rest goes in the header's airport.sites for cross_everyday
-  (T-2896). The jobs proxy puts each airport's staff on its land (airport_staff, T-4657).
+  (T-2896). The jobs proxy puts each airport's staff on its land (enrich_airports.airport_staff, T-4657).
 - Medical and parks: the shared scripts, OSM from the Geofabrik extract's cached features
   (osm_features, through osm_elements). Job places and schools read the same cache.
 - Water: the config's `water_source` (lon/lat polygons, as water.build_mask takes); for any country
@@ -79,7 +79,8 @@ name[, the pack the concentration test was passed on])}, optional: a country's j
 small area; the third item makes the pack run only the level test, for a source judged on the
 country's best-mapped metro, since sparse packs' OSM misses roadside malls and resorts), everyday_level
 ({"errand" and/or "leisure": (low, high)}, optional: the sector source's plausible share of jobs in place of
-SECTOR_LEVEL's, for a country whose economy sits outside it).
+SECTOR_LEVEL's, for a country whose economy sits outside it), guests (guests.Guests, optional: small countries inside
+the pack, whose published people and jobs people_and_jobs puts on their own cells).
 """
 import os
 os.environ.setdefault("OMP_NUM_THREADS", "2")
@@ -703,16 +704,17 @@ def signals(city, cfg, boundary, mask):
     cells, ll, arrays = gather_cells(cells, boundary, list(grids.values()) + [pop_ghs, res_v], sea_test(near.bounds))
     index = {int(c): i for i, c in enumerate(cells)}
     out = {"h3": cells, "lat": ll[:, 0], "lon": ll[:, 1], **dict(zip(kinds, arrays))}
-    have = out["pop"].sum()
+    # both of a pack's sums below are its host's alone, so guests (guests.py) move nothing on the host's cells
+    host = cfg["guests"].unit_at(out["lat"], out["lon"]) < 0 if cfg.get("guests") else np.ones(len(cells), bool)
+    have = out["pop"][host].sum()
     if have > 0:
-        out["pop"] *= out["pop_ghs"].sum() / have
+        out["pop"] *= out["pop_ghs"][host].sum() / have
     print(f"  GHSL people {out['pop_ghs'].sum():,.0f}; bounded within {POP_BOUND:g}x of the {POP_BOUND_SIGMA_M / 1000:g} km neighbourhood, "
           f"{0.5 * np.abs(out['pop'] - out['pop_ghs']).sum() / max(out['pop_ghs'].sum(), 1.0):.1%} of them change cell", flush=True)
     pk = places.kind.to_numpy()
-    blend_osm = cfg.get("job_blend", JOB_BLEND)
-    blend_osm = (blend_osm() if callable(blend_osm) else blend_osm)["osm"]
+    blend_osm = blend_of(cfg)["osm"]
     if not cfg.get("jobs") and blend_osm > 0:  # jobs from the proxy alone: T-583's place cap
-        in_pack = np.array([int(c) in index for c in pids], bool)
+        in_pack = np.array([int(c) in index and host[index[int(c)]] for c in pids], bool)
         place_w, out["osm_w0"], out["osm_wcap"] = cap_places(places, place_w, in_pack, blend_osm)
     for kind in ("errand", "leisure", "job", "land"):
         out["osm_" + kind] = np.zeros(len(cells))
@@ -829,6 +831,13 @@ def place_keys(pl):
     own = np.char.add(np.char.add(pl.lat.astype(float).round(5).astype(str).to_numpy(), ","),
                       pl.lon.astype(float).round(5).astype(str).to_numpy())
     return np.where(ref != "", ref, own)
+
+
+def blend_of(cfg):
+    """The config's jobs proxy blend; a planned city's is a rule (plan_config.job_blend, T-537), resolved once."""
+    if callable(cfg.get("job_blend")):
+        cfg["job_blend"] = cfg["job_blend"]()
+    return cfg.get("job_blend", JOB_BLEND)
 
 
 def job_shares(sig, blend, height_pow=HEIGHT_POW, capped=False, total=1.0):
@@ -1230,6 +1239,51 @@ def work_rule(cfg, wfh):
     return work_from_home.PLAIN.format(wfh)
 
 
+def cells_of(sig, sel):
+    """The signals of the cells `sel` alone; single numbers (osm_w0, osm_wcap) as they are."""
+    return {k: v[sel] if np.shape(v) == np.shape(sig["h3"]) else v for k, v in sig.items()}
+
+
+def people_and_jobs(city, cfg, boundary, sig):
+    """(people per cell, jobs per cell, their source texts): the host's worked out on its own cells alone, since the
+    proxy's shares divide by sums over them all, then its guests' published figures (guests.py)."""
+    if not cfg.get("guests"):
+        return host_people_and_jobs(city, cfg, boundary, sig)
+    at = cfg["guests"].unit_at(sig["lat"], sig["lon"])
+    pop, jobs = np.zeros(len(at)), np.zeros(len(at))
+    pop[at < 0], jobs[at < 0], pop_name, jobs_name = host_people_and_jobs(city, cfg, boundary, cells_of(sig, at < 0))
+    cfg["guests"].place(sig, at, pop, jobs, blend_of(cfg))
+    return pop, jobs, pop_name, jobs_name
+
+
+def host_people_and_jobs(city, cfg, boundary, sig):
+    """people_and_jobs of a pack's own country: its config's hooks, else GHSL and the jobs proxy."""
+    at = cfg.get("admin_totals")
+    pop_name = ghsl_pop_name(sig, cfg.get("epoch", 2020)) + (f", scaled to {getattr(at, 'source', 'admin totals')}" if at else "")
+    if cfg.get("population"):
+        sig["pop"], pop_name = cfg["population"](city, boundary, sig)
+    job_blend = blend_of(cfg)
+    blend =", ".join(f"{k} {v:.0%}" for k, v in job_blend.items())
+    proxy = f"spread by {blend} (GHSL GHS-BUILT-V NRES x (height up to {HEIGHT_CAP_M:.0f} m / 10 m)^{HEIGHT_POW}, OSM job places, population)"
+    if cfg.get("jobs"):
+        jobs, jobs_name = cfg["jobs"](city, boundary, sig, jobs_from(sig, 1.0, job_blend))
+        jobs_name += f", {proxy} inside each unit"
+    else:
+        jpr, _, wb_year = worldbank(cfg["iso2"])
+        J = float(sig["pop"].sum()) * jpr
+        jobs = jobs_from(sig, J, job_blend, capped=True)
+        jobs_name = f"tier 0 proxy: population x {jpr:.3f} jobs a resident (World Bank SL.EMP.TOTL.SP.ZS x 15+ share, {wb_year}), {proxy}"
+        s_nres, s_osm, _ = job_shares(sig, job_blend, capped=True, total=J)
+        moved = job_blend["nres"] + job_blend["osm"] - s_nres.sum() - s_osm.sum()
+        if moved >= 0.0005:
+            jobs_name += f"; {moved:.1%} of the jobs moved to population from places and cells over the caps"
+        import enrich_airports
+        jobs, staff_line = enrich_airports.airport_staff(city, cfg, boundary, sig, jobs)
+        jobs_name += staff_line
+    print(osm_signal_line(city, sig, jobs, job_blend), flush=True)
+    return sig["pop"], jobs, pop_name, jobs_name
+
+
 def main(city):
     t0 = time.time()
     cfg = b.CITIES[city]
@@ -1238,41 +1292,17 @@ def main(city):
     boundary = build_boundary(city, cfg)
     mask, mask_info = build_water(cfg, boundary)
     sig = signals(city, cfg, boundary, mask)
-    jpr, kids, wb_year = worldbank(cfg["iso2"])
-    at = cfg.get("admin_totals")
-    pop_name = ghsl_pop_name(sig, cfg.get("epoch", 2020)) + (f", scaled to {getattr(at, 'source', 'admin totals')}" if at else "")
-    if cfg.get("population"):
-        sig["pop"], pop_name = cfg["population"](city, boundary, sig)
-    P = float(sig["pop"].sum())
-    wfh = 0.0 if cfg.get("at_home") else work_from_home.share(cfg, lambda: (sig["h3"], sig["pop"]))
-    if callable(cfg.get("job_blend")):  # a planned city's rule (plan_config.job_blend, T-537)
-        cfg["job_blend"] = cfg["job_blend"]()
-    job_blend = cfg.get("job_blend", JOB_BLEND)
-    blend =", ".join(f"{k} {v:.0%}" for k, v in job_blend.items())
-    proxy = f"spread by {blend} (GHSL GHS-BUILT-V NRES x (height up to {HEIGHT_CAP_M:.0f} m / 10 m)^{HEIGHT_POW}, OSM job places, population)"
-    if cfg.get("jobs"):
-        jobs, jobs_name = cfg["jobs"](city, boundary, sig, jobs_from(sig, 1.0, job_blend))
-        jobs_name += f", {proxy} inside each unit"
-        J = float(jobs.sum())
-        jpr = J / P
-    else:
-        J = P * jpr
-        jobs = jobs_from(sig, J, job_blend, capped=True)
-        jobs_name = f"tier 0 proxy: population x {jpr:.3f} jobs a resident (World Bank SL.EMP.TOTL.SP.ZS x 15+ share, {wb_year}), {proxy}"
-        s_nres, s_osm, _ = job_shares(sig, job_blend, capped=True, total=J)
-        moved = job_blend["nres"] + job_blend["osm"] - s_nres.sum() - s_osm.sum()
-        if moved >= 0.0005:
-            jobs_name += f"; {moved:.1%} of the jobs moved to population from places and cells over the caps"
-        jobs, staff_line = airport_staff(city, cfg, boundary, sig, jobs)
-        jobs_name += staff_line
-    print(osm_signal_line(city, sig, jobs, job_blend), flush=True)
-    pop = sig["pop"]
+    pop, jobs, pop_name, jobs_name = people_and_jobs(city, cfg, boundary, sig)
+    _, kids, wb_year = worldbank(cfg["iso2"])
+    P, J = float(pop.sum()), float(jobs.sum())
+    jpr = J / P
     if cfg.get("at_home"):  # per cell (T-465): at home by municipality of work, then telework on the rest
         h = cfg["at_home"](sig["lat"], sig["lon"])
         wfh_cell = h + (1 - h) * cfg["telework"]
         work_c = jobs * (1 - wfh_cell)
         wfh = 1 - work_c.sum() / max(J, 1.0)
     else:
+        wfh = work_from_home.share(cfg, lambda: (sig["h3"], pop))
         work_c = jobs * (1 - wfh)
     home_c = pop * (work_c.sum() / P)
     errand = sig["osm_errand"] * (ERRAND_SHARE * J / max(sig["osm_errand"].sum(), 1.0))
@@ -1296,7 +1326,7 @@ def main(city):
          "url": "https://www.openstreetmap.org/copyright"},
         {"what": "boundary", "name": f"tier 0 boundary {os.path.basename(cfg['boundary_file'])}", "url": ""},
         {"what": "water", "name": mask_info.get("source", ""), "url": ""},
-    ]
+    ] + (cfg["guests"].header_sources() if cfg.get("guests") else [])
     commute = {"home": "population x commuters per resident (no source of where workers live)",
                "work": work_rule(cfg, wfh), "region_share": wfh}
     if cfg.get("regions"):  # each cell's admin-1 region, for the gravity's zones and border factor (T-1016)
@@ -1847,7 +1877,7 @@ def airports(city, boundary):
     aps = air.airports_in(boundary, city)
     found = air.terminals(city, boundary, aps) if aps else {}
     air.fill_wikidata_boardings([ap["iata"] for ap in aps])  # one query for the zone's airports
-    counts = airport_counts(cfg, aps)
+    counts = air.airport_counts(cfg, aps)
     # T-3502: each airport's decay and reach by its O&D passengers (2 x boardings x O&D share)
     reach = {ap["ident"]: air.reach_of(2.0 * (counts[ap["ident"]][0] or 0.0) * air.od_share_of(ap, cfg)[0]) for ap in aps}
     # pack share: GHSL population around the airport at exp(-d/decay); in the boundary or not. A
@@ -1917,17 +1947,6 @@ def airports(city, boundary):
         json.dump(audit, f, indent=1, default=str)
 
 
-def airport_counts(cfg, aps):
-    """{ident: (boardings a year, year, source)}: a city's own figure first (T-291), else a national authority's
-    count or Wikidata's, the newer (T-2896)."""
-    import enrich_airports as air
-    counts = {}
-    for ap in aps:
-        given = cfg.get("boardings", {}).get(ap["ident"])
-        counts[ap["ident"]] = (given[0], given[1], "config") if given else air.best_boardings(ap)
-    return counts
-
-
 def border(a, c):
     """The border factor between two countries, as cross.rs `border` reads pipeline/borders.json: 1 inside one."""
     import borders
@@ -1953,47 +1972,6 @@ def border_factors(lon, lat, ins, home):
         hit = rest[shapely.contains_xy(g, lon[rest], lat[rest])]
         out[hit] = border(home, cc.upper())
     return out
-
-
-def airport_staff(city, cfg, boundary, sig, jobs):
-    """T-4657: tier 0 jobs (the proxy) with each airport's staff (enrich_airports.staff_of) on its land: the signal
-    points within STAFF_RADIUS_M of its point topped up to the figure by their own jobs (evenly where they have
-    none), the rest of the pack's jobs scaled down by as many, so the total stays. Never takes jobs away from an
-    airport the proxy already gives more. Returns (jobs, a line for the jobs source or "")."""
-    import enrich_airports as air
-    aps = air.airports_in(boundary, city)
-    if not aps:
-        return jobs, ""
-    counts = airport_counts(cfg, aps)
-    jobs = np.asarray(jobs, np.float64).copy()
-    lat, lon = np.asarray(sig["lat"], float), np.asarray(sig["lon"], float)
-    land = np.zeros(len(jobs), bool)
-    add = np.zeros(len(jobs))
-    done = []
-    for ap in aps:
-        boardings = counts[ap["ident"]][0]
-        if not boardings:
-            continue
-        want, src = air.staff_of(ap, boardings)
-        near = air.metres(ap["lat"], ap["lon"], lat, lon) <= air.STAFF_RADIUS_M
-        near &= ~land  # two airports' land shared: the first takes it
-        if not near.any():
-            continue
-        land |= near
-        have = float(jobs[near].sum())
-        if want <= have:
-            continue
-        w = jobs[near] if have > 0 else np.ones(int(near.sum()))
-        add[near] += (want - have) * w / w.sum()
-        done.append(f"{ap['iata'] or ap['ident']} {have:,.0f} -> {want:,.0f} ({src})")
-    more = float(add.sum())
-    rest = float(jobs[~land].sum())
-    if more <= 0 or rest <= more:
-        return jobs, ""
-    jobs[~land] *= (rest - more) / rest
-    jobs += add
-    print(f"  airport staff: {more:,.0f} jobs moved onto {len(done)} airports: {'; '.join(done[:8])}", flush=True)
-    return jobs, f"; {more:,.0f} jobs moved onto airports for their staff (T-4657)"
 
 
 if __name__ == "__main__":

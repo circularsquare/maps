@@ -306,7 +306,7 @@ HUB_OD_SHARE = {
 # T-4657: people working on an airport (every employer there, not only the operator), where the airport or its
 # operator publishes a count; else STAFF_PER_MPAX for every million passengers both ways (the published counts at
 # JFK, Newark, Heathrow, Incheon and Hong Kong run 500-1,300; notes/T-4657.md). Two figures: the lower (Anita,
-# 2026-11-12). Tier 0 jobs only (tier0.airport_staff): real job counts (LODES, BRES, a census) have them already.
+# 2026-11-12). Tier 0 jobs only (airport_staff): real job counts (LODES, BRES, a census) have them already.
 AIRPORT_STAFF = {
     "RKSI": (94000, "Incheon Airport, about 900 organisations (Korea Times, 2026-07-07)"),
     "VHHH": (60000, "Hong Kong International Airport, start of 2024 (Wikipedia; 78,000 in HKIA's 2018/19 report)"),
@@ -321,6 +321,60 @@ def staff_of(ap, boardings):
     if ap["ident"] in AIRPORT_STAFF:
         return AIRPORT_STAFF[ap["ident"]]
     return STAFF_PER_MPAX * 2.0 * boardings / 1e6, f"{STAFF_PER_MPAX:.0f} a million passengers"
+
+
+def airport_counts(cfg, aps):
+    """{ident: (boardings a year, year, source)}: a city's own figure first (T-291), else a national authority's
+    count or Wikidata's, the newer (T-2896)."""
+    counts = {}
+    for ap in aps:
+        given = cfg.get("boardings", {}).get(ap["ident"])
+        counts[ap["ident"]] = (given[0], given[1], "config") if given else best_boardings(ap)
+    return counts
+
+
+def airport_staff(city, cfg, boundary, sig, jobs):
+    """T-4657: tier 0 jobs (the proxy) with each airport's staff (staff_of) on its land: the signal
+    points within STAFF_RADIUS_M of its point topped up to the figure by their own jobs (evenly where they have
+    none), the rest of the pack's jobs scaled down by as many, so the total stays. Never takes jobs away from an
+    airport the proxy already gives more. A guest's airport is left out: its staff are in the guest's published jobs
+    (Gibraltar's stands within the radius of Spanish cells). Returns (jobs, a line for the jobs source or "")."""
+    aps = airports_in(boundary, city)
+    if aps and cfg.get("guests"):
+        at = cfg["guests"].unit_at([a["lat"] for a in aps], [a["lon"] for a in aps])
+        aps = [a for a, i in zip(aps, at) if i < 0]
+    if not aps:
+        return jobs, ""
+    counts = airport_counts(cfg, aps)
+    jobs = np.asarray(jobs, np.float64).copy()
+    lat, lon = np.asarray(sig["lat"], float), np.asarray(sig["lon"], float)
+    land = np.zeros(len(jobs), bool)
+    add = np.zeros(len(jobs))
+    done = []
+    for ap in aps:
+        boardings = counts[ap["ident"]][0]
+        if not boardings:
+            continue
+        want, src = staff_of(ap, boardings)
+        near = metres(ap["lat"], ap["lon"], lat, lon) <= STAFF_RADIUS_M
+        near &= ~land  # two airports' land shared: the first takes it
+        if not near.any():
+            continue
+        land |= near
+        have = float(jobs[near].sum())
+        if want <= have:
+            continue
+        w = jobs[near] if have > 0 else np.ones(int(near.sum()))
+        add[near] += (want - have) * w / w.sum()
+        done.append(f"{ap['iata'] or ap['ident']} {have:,.0f} -> {want:,.0f} ({src})")
+    more = float(add.sum())
+    rest = float(jobs[~land].sum())
+    if more <= 0 or rest <= more:
+        return jobs, ""
+    jobs[~land] *= (rest - more) / rest
+    jobs += add
+    print(f"  airport staff: {more:,.0f} jobs moved onto {len(done)} airports: {'; '.join(done[:8])}", flush=True)
+    return jobs, f"; {more:,.0f} jobs moved onto airports for their staff (T-4657)"
 
 
 def od_share_of(ap, cfg):
@@ -435,7 +489,7 @@ def owners_of(lon, lat, country, zones):
     """The zone ids an airport belongs to. `zones` {id: (country, boundary)}. The zones whose boundary covers
     the point; else, when none does, the nearest zone of the airport's own country (OurAirports iso_country)
     within NEAR_M. So every airport has one owner unless zones overlap, and a few metres of coast drop none;
-    Gibraltar beside a Spanish zone belongs to no zone."""
+    another country's airport beside a zone's outline belongs to no zone."""
     p = Point(lon, lat)
     covering = {i for i, (_, g) in zones.items() if g.covers(p)}
     if covering:

@@ -990,7 +990,8 @@ notes/T-420.md has the tables.
   published figures, never over). Passengers / 2 are boardings. An airport in the national table is
   taken even where OurAirports has no scheduled service. An airport belongs to the zone whose outline covers
   it, else (T-6245) to the nearest zone of its own country within 1 km, so a few hundred metres of coast drop
-  none and Gibraltar stays out of Spain's zone. Its terminals snap to a cell within 3 km;
+  none and a foreign airport just outside stays out. Gibraltar's is Cádiz's, whose outline holds Gibraltar
+  ([zones.md](zones.md) 2, "Guests"). Its terminals snap to a cell within 3 km;
   one that places nothing is warned of in the build log. The O&D share (passengers not connecting)
   is the city's config, else `enrich_airports.HUB_OD_SHARE` (1 minus the published transfer share,
   rounded down: Istanbul and Frankfurt 0.5, Munich 0.55, Amsterdam 0.6, Doha 0.25, Dubai 0.5,
@@ -1003,7 +1004,8 @@ notes/T-420.md has the tables.
   a million passengers both ways (published counts run 500-1,300). The jobs come from the rest of the
   pack, so its total stays; an airport the proxy already gives more keeps them. Staff are ordinary
   commuters. Packs with workplace counts (LODES, BRES, INSEE, the Pendleratlas, DENUE, Japan's census
-  mesh, Shanghai's census) have them already and are left alone. It is in tier 0's jobs step, so a pack gets
+  mesh, Shanghai's census) have them already and are left alone, as are airports on a guest's land
+  (Gibraltar's), whose published jobs count them. It is in tier 0's jobs step, so a pack gets
   it when it is built again (a world run's row, a hand pack's `build_city.py`); the light pass does
   not reach it.
 - **Airport trips across zone lines** (T-2896 item 5, Anita 2026-11-11). The pack keeps its share
@@ -1457,7 +1459,8 @@ notes/T-420.md has the tables.
   published worker counts, especially around Basel, Geneva and Luxembourg.
   **Cross-border job-magnet hubs** (`pipeline/net_commuting.json`, `sim/src/demand/border_slice.rs`,
   `bin/joint_gravity.rs`): where a published cross-border worker count exists (e.g. Luxembourg, Swiss
-  cantons, Hong Kong, Macau; Monaco stays inside Nice with no separate pack), a fixed border-commuter
+  cantons, Hong Kong, Macau; Austria's row into St. Gallen also counts its commuters to Liechtenstein, a
+  guest there; Monaco, a guest in Nice, has no row), a fixed border-commuter
   slice places each row's one-way count from feeder zones in `from_country` within `cut_km` (150 km),
   weighted by `o_g x f_home(d) x jobs_j` with no border damping. Cumulative outflow per feeder zone
   across all hub rows is capped at `max_feeder_share` (0.5) of its workers by water-filling; any 6 km

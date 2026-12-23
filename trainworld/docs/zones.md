@@ -40,6 +40,14 @@ One unit per zone, so zone lines are lines that every national dataset already u
 under 100,000 people joins the neighbouring non-city zone it travels with most (below). A
 unit belongs to a city zone (and so is not a non-city zone) when that city's pack lists it.
 
+**Guests** (Anita, 2026-12-22, T-7495). A country of under 100,000 people is no zone of its own: it is a guest in
+the zone beside it, city or not. Monaco is in Nice, Liechtenstein in St. Gallen, Gibraltar in Cádiz, San Marino in
+Ravenna and Andorra in Lleida. The zone's outline takes in the guest's land, the guest's published people and jobs
+(`pipeline/guests.csv`) lie on exactly that land, and the host's own cells get what they would without it.
+Everything else (rates, commute reach, borders, money, the zone's name) treats the land as the host's. To add one:
+its lines in `guests.csv`, its `unit_sources` entry (kind `geoBoundaries as drawn`: Natural Earth's outlines of
+places this small are wrong) and its units and extract on the host's plan row.
+
 **Boundary file.** A zone's drawn boundary is its units dissolved. In the US the units are TIGER/Line
 2020 counties, which include the water inside each county out to the state and county lines at sea
 (T-352), so an outline and the outside shade run straight offshore instead of hugging the coast.

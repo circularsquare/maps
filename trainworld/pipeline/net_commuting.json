@@ -176,11 +176,11 @@
       "hubs": ["stg"],
       "from_country": "AT",
       "to_country": "CH",
-      "workers": 7985,
+      "workers": 16615,
       "year": 2026,
-      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): St. Gallen + Graubuenden + Appenzell AR + Glarus + Appenzell AI",
+      "source": "7,985: BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): St. Gallen + Graubuenden + Appenzell AR + Glarus + Appenzell AI. Plus 8,630 into Liechtenstein, which the zone holds (pipeline/guests.csv): Amt fuer Statistik, Beschaeftigungsstatistik 2024, 34.6% of 24,943 in-commuters on 31 Dec 2024 (both read from search excerpts of the report, https://www.statistikportal.li; the share was 35.7% in 2023)",
       "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
-      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in Austria, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+      "definition": "Switzerland: foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in Austria, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded. Liechtenstein: people employed there and living in Austria, stock on 31 Dec 2024; the Swiss register does not count them"
     },
     {
       "hubs": ["hon"],

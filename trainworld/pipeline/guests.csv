@@ -1,0 +1,30 @@
+iso3,country,unit,people,jobs,year,source,url
+MCO,Monaco,Monaco,38857,65117,2025,"IMSEE: census, 31 Dec 2025 (reported by Monaco Tribune); employees, 2025 (Observatoire de l'Emploi, https://www.imsee.mc/content/download/527529/6055878/file/Observatoire%20Emploi%202024.pdf)",https://www.monaco-tribune.com/2026/05/population-emploi-logement-ce-quil-faut-retenir-du-dernier-recensement-de-monaco/
+LIE,Liechtenstein,Balzers,4836,43441,2025,"Amt für Statistik: people by commune, 31 Dec 2025, preliminary (via citypopulation.de); people employed, 31 Dec 2024 (Beschäftigungsstatistik 2024, https://www.statistikportal.li)",https://www.citypopulation.de/en/liechtenstein/communes/
+LIE,Liechtenstein,Eschen,4781,,2025,,
+LIE,Liechtenstein,Gamprin,1772,,2025,,
+LIE,Liechtenstein,Mauren,4668,,2025,,
+LIE,Liechtenstein,Planken,499,,2025,,
+LIE,Liechtenstein,Ruggell,2566,,2025,,
+LIE,Liechtenstein,Schaan,6297,,2025,,
+LIE,Liechtenstein,Schellenberg,1180,,2025,,
+LIE,Liechtenstein,Triesen,5786,,2025,,
+LIE,Liechtenstein,Triesenberg,2743,,2025,,
+LIE,Liechtenstein,Vaduz,6109,,2025,,
+GIB,Gibraltar,Gibraltar,37936,31634,2022,"Statistics Office: census, Nov 2022 (via citypopulation.de); employee jobs, Oct 2024 (Employment Survey Report 2024, https://www.gibraltar.gov.gi/uploads/statistics/2024/Reports/Employment%20Survey%20Report%202024.pdf)",https://www.citypopulation.de/en/gibraltar/cities
+SMR,San Marino,Acquaviva,2147,24467,2025,"Ufficio di Statistica: people by castello (via citypopulation.de), and 22,944 employees and 1,523 self-employed, both 31 Dec 2025 (Comunicato IV Trim 2025, https://www.statistica.sm/pub2/dam/jcr:de178c4f-bcc1-433b-aae8-a66007e46cf7/Comunicato_IV_Trim_2025.pdf)",https://www.citypopulation.de/en/sanmarino/
+SMR,San Marino,Borgo Maggiore,7006,,2025,,
+SMR,San Marino,Chiesanuova,1192,,2025,,
+SMR,San Marino,Città di San Marino,4158,,2025,,
+SMR,San Marino,Domagnano,3613,,2025,,
+SMR,San Marino,Faetano,1216,,2025,,
+SMR,San Marino,Fiorentino,2588,,2025,,
+SMR,San Marino,Montegiardino,987,,2025,,
+SMR,San Marino,Serravalle,11265,,2025,,
+AND,Andorra,Andorra la Vella,24836,49409,2025,"Departament d'Estadística: people by parish, 31 Dec 2025; employees, Dec 2025, semi-definitive (A149, https://www.altaveu.com/uploads/s1/23/87/71/1/a149-20260312-a.pdf)",https://www.altaveu.com/uploads/s1/23/30/72/4/poblacio-desembre-25.pdf
+AND,Andorra,Canillo,6457,,2025,,
+AND,Andorra,Encamp,13520,,2025,,
+AND,Andorra,Escaldes-Engordany,16162,,2025,,
+AND,Andorra,La Massana,12148,,2025,,
+AND,Andorra,Ordino,5679,,2025,,
+AND,Andorra,Sant Julia de Loria,10256,,2025,,

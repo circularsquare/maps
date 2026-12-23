@@ -9,6 +9,8 @@ row (`kind` "zone", T-723) gives a zone's config: its kind and name, and the zon
 import json
 import os
 
+import guests
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAN = os.path.join(HERE, "world_plan.json")
 WB_SHARE = "https://api.worldbank.org/v2/country/{iso2}/indicator/{indicator}?format=json&date=2010:2025&per_page=100"
@@ -131,9 +133,12 @@ def with_country_keys(cfg):
     row = cfg.pop("plan_row", None)
     if row is not None:
         hooks = country_hooks(row)
+        cfg.update(hooks)
         if "boundary_file" in hooks:
             cfg.pop("latin_names")  # it reads osm_units' unit names, which a country's own outline does not write
-        cfg.update(hooks)
+            if held := cfg.get("guests"):
+                held.module_outline = hooks["boundary_file"]
+                cfg["boundary_file"] = lambda: __import__("osm_units").guest_outline(row["id"], held)
     return cfg
 
 
@@ -146,8 +151,10 @@ def global_config(row, sources):
     """The CITIES entry for a planned row from global sources only, carrying its row."""
     cid, ex = row["id"], list(row["extracts"])
     zone = {"kind": "zone", "name": row["name"]} if row.get("kind") == "zone" else {}
+    held = guests.of(row, sources)
     return {
         **zone,
+        **({"guests": held} if held else {}),
         "plan_row": row,
         "tier0": True,
         "origin": tuple(row["origin"]),

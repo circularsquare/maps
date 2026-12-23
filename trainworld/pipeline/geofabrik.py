@@ -18,6 +18,8 @@ INDEX_URL = BASE + "index-v1-nogeom.json"
 UA = {"User-Agent": "python-requests (osm extract download)"}
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "work", "geofabrik-index-urls.json")
 DATED_DAYS = 5
+# extracts Geofabrik has no file for: the URL before "-latest.osm.pbf"
+ELSEWHERE = {"europe/san-marino": "https://download.openstreetmap.fr/extracts/europe/san_marino"}
 
 _memo = {}
 
@@ -88,17 +90,18 @@ def _dated_fallback(final):
 
 
 def url(extract, suffix=".osm.pbf"):
-    """A working URL for the extract: the index's, then the old layout, then the folder layout.
+    """A working URL for the extract: ELSEWHERE's, else the index's, then the old layout, then the folder layout.
     Raises if none answers 200."""
     key = (extract, suffix)
     if key in _memo:
         return _memo[key]
     name = extract.rsplit("/", 1)[-1]
-    bases = []
-    listed = _index().get(extract)
-    if listed:
-        bases.append(re.sub(r"-latest\.osm\.pbf$", "", listed))
-    bases += [BASE + extract, f"{BASE}{extract}/{name}"]
+    if extract in ELSEWHERE:
+        bases = [ELSEWHERE[extract]]
+    else:
+        listed = _index().get(extract)
+        bases = [re.sub(r"-latest\.osm\.pbf$", "", listed)] if listed else []
+        bases += [BASE + extract, f"{BASE}{extract}/{name}"]
     tried = []
     for base in dict.fromkeys(bases):
         u = base + ("-latest" if suffix == ".osm.pbf" else "") + suffix

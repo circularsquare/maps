@@ -58,6 +58,8 @@ zone's land. Enrichments and routes run on the res-9 pack, kept in `data/built/r
   against office districts.
 - Australia: destination zones; Italy: 2011 census sections; EU: JRC ENACT 1 km (2011).
 - Everyone else, China included: tier 0.
+- A small country held by its neighbour's zone (a guest, [zones.md](zones.md) 2): its published national total,
+  spread over its own cells by tier 0's proxy; its people are published counts by unit, spread by GHSL.
 
 Full list with grain and access in `research/demand-data.md`. Population for the US: 2020
 decennial census by block. **The home end of commutes is where job holders live**, not everyone:
