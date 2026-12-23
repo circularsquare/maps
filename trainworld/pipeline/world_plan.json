@@ -7798,29 +7798,38 @@
     "fua": [
      4426
     ],
-    "t769": "parked 2026-10-19 on drive_factor_median 2.51; rebuilt with Monaco's extract (T-2302)"
+    "t769": "parked 2026-10-19 on drive_factor_median 2.51; rebuilt with Monaco's extract (T-2302)",
+    "rebuilt_for": "T-7495"
    },
    "run": {
-    "run_batch": "20261105-004822",
+    "run_batch": "20261222-220613",
+    "built": "2026-12-22T22:41:32",
+    "shipped": "2026-12-23T01:03:42",
+    "claim": "20261222-220613",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 64.5,
-     "stations": 1.5,
-     "places": 4.2,
-     "routes": 31.9,
-     "merge": 1.2,
-     "nocar": 3.0,
-     "everyday": 2.7
+     "build": 71.6,
+     "stations": 10.6,
+     "places": 5.1,
+     "routes": 39.1,
+     "merge": 1.7,
+     "everyday": 1.4
     },
-    "built": "2026-11-05T00:58:17",
+    "built_sha": {
+     "json_sha256": "ec4f92bd28f4b292662314d712f010d634904206e453129818488c6b77e60ec1",
+     "bin_sha256": "5e7960211f23f4afafaa45b90e5e360004a8a68631bc3369f861a0df86f3b65a"
+    },
+    "built_on": "4258569d3653c761",
+    "gated": "2026-12-22T22:44:57",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10106427028497365",
       "drive_factor_median 2.5139997230375233"
      ]
     },
-    "parked": "2026-11-05T08:04:11",
-    "gated": "2026-11-05T09:48:42",
-    "shipped": "2026-11-05T16:30:31"
+    "gate_sha": {
+     "json_sha256": "31a64933522ea3534e08b3746c42ee9cb9346a033d72db56e78dfc7c8a8edce7",
+     "bin_sha256": "23754a4147bf2fe3d9fc0d6b4dca1d412f3d0f66dc2d1cc355ab87dddc8338e7"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "T-769/T-2302: 2.51, the Alpes-Maritimes' mountain valleys (Var, Tinée, Vésubie, Roya) behind a narrow coast, so drives between near cells run down to the coast and up again; roads snap normally (median cell 124 m from a road), and adding Monaco's roads left the figure unchanged"
@@ -265926,7 +265935,7 @@
    "id": "cad",
    "name": "Cádiz",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "ESP"
@@ -265962,25 +265971,36 @@
     "zone": "T-723",
     "unit_names": [
      "Cádiz"
-    ]
+    ],
+    "rebuilt_for": "T-7495"
    },
    "run": {
-    "run_batch": "20261020-003650",
+    "run_batch": "20261222-220613",
+    "built": "2026-12-22T22:51:21",
+    "shipped": "2026-10-20T05:07:37",
+    "claim": "20261222-220613",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 53.2,
-     "places": 1.9,
-     "routes": 14.9,
-     "merge": 0.6,
-     "nocar": 1.0,
-     "everyday": 0.7
+     "build": 62.3,
+     "stations": 6.3,
+     "places": 4.4,
+     "routes": 38.1,
+     "merge": 1.7,
+     "everyday": 1.1
     },
-    "built": "2026-10-20T00:59:57",
-    "reason": "joint group pot (pot mad bar tou val sev mal alc cat mur cad grn cod alr jae hue zar biz gip ara aco poe our lug trr gir lle tod cid alb gul nav baj cax vaa len bug sla lar ceu): after the joint solve pot: ; mad: ; bar: ; tou: ; val: ; sev: ; mal: ; alc: ; cat: ; mur: ; cad: ; grn: ; cod: ; alr: ; jae: ; hue: ; zar: ; biz: ; gip: ; ara: ; aco: ; poe: ; our: ; lug: ; trr: ; gir: ; lle: ; tod: ; cid: ; alb: ; gul: ; nav: ; baj: ; cax: ; vaa: ; len: ; bug: ; sla: ; lar: ; ceu: ",
-    "parked": "2026-10-20T04:42:45",
+    "built_sha": {
+     "json_sha256": "9ecd100fbf07fe0242b3fa9fef0e9c81ae6cf555aac762b1ad38bce3509ec20b",
+     "bin_sha256": "d9332655e8aa7d19cdbb49785b3eaab527375209f5a2e57d04b4eacdf96519ce"
+    },
+    "built_on": "cc2cec386cc5b7ed",
+    "gated": "2026-12-22T22:54:15",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-20T05:07:37"
+    "gate_sha": {
+     "json_sha256": "9ecd100fbf07fe0242b3fa9fef0e9c81ae6cf555aac762b1ad38bce3509ec20b",
+     "bin_sha256": "d9332655e8aa7d19cdbb49785b3eaab527375209f5a2e57d04b4eacdf96519ce"
+    }
    }
   },
   {
@@ -267295,7 +267315,7 @@
    "id": "lle",
    "name": "Lleida",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "ESP"
@@ -267338,25 +267358,36 @@
     "zone": "T-723",
     "unit_names": [
      "Lleida"
-    ]
+    ],
+    "rebuilt_for": "T-7495"
    },
    "run": {
-    "run_batch": "20261020-003650",
+    "run_batch": "20261222-220613",
+    "built": "2026-12-22T23:02:39",
+    "shipped": "2026-10-20T05:07:38",
+    "claim": "20261222-220613",
+    "rebuilt_from": "shipped",
     "steps": {
      "build": 95.0,
-     "places": 2.1,
-     "routes": 28.6,
-     "merge": 0.6,
-     "nocar": 1.1,
-     "everyday": 0.7
+     "stations": 57.2,
+     "places": 5.2,
+     "routes": 56.0,
+     "merge": 1.8,
+     "everyday": 1.2
     },
-    "built": "2026-10-20T02:48:20",
-    "reason": "joint group pot (pot mad bar tou val sev mal alc cat mur cad grn cod alr jae hue zar biz gip ara aco poe our lug trr gir lle tod cid alb gul nav baj cax vaa len bug sla lar ceu): after the joint solve pot: ; mad: ; bar: ; tou: ; val: ; sev: ; mal: ; alc: ; cat: ; mur: ; cad: ; grn: ; cod: ; alr: ; jae: ; hue: ; zar: ; biz: ; gip: ; ara: ; aco: ; poe: ; our: ; lug: ; trr: ; gir: ; lle: ; tod: ; cid: ; alb: ; gul: ; nav: ; baj: ; cax: ; vaa: ; len: ; bug: ; sla: ; lar: ; ceu: ",
-    "parked": "2026-10-20T04:42:45",
+    "built_sha": {
+     "json_sha256": "11a622a499b72a4a4399428f354571964351077174d614a56dca169b7304422b",
+     "bin_sha256": "aef0f8e2f8136c5734b4bee0e8cd15c7c2416295432560225ffcf4ac0acadafc"
+    },
+    "built_on": "62b64d7c181e5218",
+    "gated": "2026-12-22T23:04:45",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-20T05:07:38"
+    "gate_sha": {
+     "json_sha256": "11a622a499b72a4a4399428f354571964351077174d614a56dca169b7304422b",
+     "bin_sha256": "aef0f8e2f8136c5734b4bee0e8cd15c7c2416295432560225ffcf4ac0acadafc"
+    }
    }
   },
   {
@@ -277270,25 +277301,36 @@
      "Ravenna",
      "Forlì-Cesena",
      "Rimini"
-    ]
+    ],
+    "rebuilt_for": "T-7495"
    },
    "run": {
-    "run_batch": "20261105-004822",
+    "run_batch": "20261222-220613",
+    "built": "2026-12-22T23:25:33",
+    "shipped": "2026-12-23T01:03:43",
+    "claim": "20261222-220613",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 45.0,
-     "stations": 1.0,
-     "places": 2.7,
-     "routes": 55.6,
-     "merge": 0.9,
-     "nocar": 1.3,
-     "everyday": 0.8
+     "build": 67.9,
+     "stations": 6.5,
+     "places": 5.5,
+     "routes": 71.1,
+     "merge": 1.6,
+     "everyday": 1.2
     },
-    "built": "2026-11-05T03:46:24",
+    "built_sha": {
+     "json_sha256": "47c0c489abb0f2597842e8d60d3d7630f7fb513db398ef88da95fdf225522ef6",
+     "bin_sha256": "7f29c62e9dad67a9b376b7f3052c721f30a41cf099891b9e5925c53ff6e7877c"
+    },
+    "built_on": "5526858de4831309",
+    "gated": "2026-12-22T23:28:03",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-05T09:33:25",
-    "shipped": "2026-11-05T16:32:00"
+    "gate_sha": {
+     "json_sha256": "412d1cc6cacf15da2c1939420d86762d105c0d88db553050472bb8fa6ad049fa",
+     "bin_sha256": "0803e8d980fd7e15bef07764265ef487042f5364704af0fb91b7242f899765a4"
+    }
    }
   },
   {
