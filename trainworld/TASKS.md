@@ -99,7 +99,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
   - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
   - Other: notes/T-7518-plan.md
-- T-7520 [P2] {L:loading} {goal:P2} A game downloads only its own area's market tables (taking, 2026-12-23, agent t7520)
+- T-7520 [P2] {L:loading} {goal:P2} A game downloads only its own area's market tables
   - Context: Planned: fetching zone detours by place saves about 8 MB of a game's download, and two smaller changes about 2 MB. First landing: the reader in the sim and app.
   - Goal: A first game downloads about 10 MB less, figures unchanged
   - Other: notes/T-7520-plan.md
@@ -527,8 +527,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-7437.md. Needs a design first
 - T-7509 [P2] {L:track-drawing} Zoomed out, a line's far track joins its bundle
   - Context: Seen in T-7478 behind ?places=1, Warsaw 20.9386, 52.2088, zooms 14 to 15: line 6 is drawn either side of line 5, and green either side of red just west. Their outer tracks lie too far off to join the bundle. Anita 12-22: zoomed out 'they should be next to each other'.
-  - Goal: Each line is drawn once there from zoom 13 to 15
-  - Other: artifacts/trainworld/scratch/t7478/shots/warsaw-line-6-over-5-z14.5.png, notes/T-7478.md
+  - Goal: From zoom 13 to 15 each line is drawn once there, and no line changes sides
+  - Other: artifacts/trainworld/scratch/t7478/shots/warsaw-line-6-over-5-z14.5.png, notes/T-7478.md; sides: Reduta 20.965, 52.216, reduta-z13-after.png and reduta-z14-after.png in scratch/t7513/shots
 - T-7513 [P2] {L:track-drawing} Lines keep their side of the bundle at every zoom (taking, 2026-12-23, agent t7513)
   - Context: Anita, 12-22, Warsaw with ?places=1: zooming from far out to medium, red and yellow go from south of the other lines to north of them, as if they overshoot by about 100% when fully zoomed out.
   - Goal: In Warsaw and New York no line changes sides as you zoom
