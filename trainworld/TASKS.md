@@ -210,10 +210,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: After an edit, a line's samples (where its trains are drawn) are copied where nothing changed, to save time. Older runs copied 5,000 to 17,000; now 0 on New York and Asia, and nobody knows why. Edits are fast enough without it, so the copy can go, unless a quick look shows a simple slip that switched it off.
   - Goal: makeSamples in networkLines.ts is simpler, and edits take as long as now
   - Other: notes/T-7536.md
-- T-7543 [P3] {L:edit-speed} The drawn network counts as current after a rename
-  - Context: When a station's street name arrives after its edit, or a train count changes, new state comes without a network, and the drawing's version number stays behind. Until the next edit, an end stop you remove isn't shown as gone at once. The nightly's t4214 fails at random from it. Likely fix: set the number on every full state.
-  - Goal: Removing an end stop shows at once after a rename, and t4214 passes every time
-  - Other: main.ts client.onState, lineToolAhead.ts; notes/T-7376.md. By reading, not seen in the game
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
@@ -510,11 +506,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7376 [P1] {L:track-drawing} {goal:L3} 8800 and the nightly checks use the new drawing
-  - Context: Players keep the old drawing until T-7302. The switch's default changes on 8800 and test pages only, so the nightly checks become the test of the new drawing; the old drawing's own tests go with T-7302. After T-7433 and T-7531.
-  - Goal: 8800 opens with the new drawing, and no drawing check fails that passed before
-  - Other: Plan: notes/T-7376-plan.md, checked. Whole design: notes/T-7302-build-plan.md
-- T-7399 [P1] {L:track-drawing} {after:T-7376} {goal:L3} After an edit, lines keep their places while laid out
+- T-7399 [P1] {L:track-drawing} {goal:L3} After an edit, lines keep their places while laid out (taking, 2026-12-23, agent t7399)
   - Context: New drawing. Any change to a line takes it out of its bundles along its whole length until the layout is done: 2.4 s on New York, up to 6.2 s on Asia. A station on a shared trunk does it to every line there. Planned: a changed line keeps its old place where its track is the same.
   - Goal: After an edit only new pieces of line leave their bundle, in Line view and Traffic, before players get the new drawing
   - Other: Plan: notes/T-7399-plan.md, checked; after T-7376 and T-7453. notes/T-7399-options.md: laying out only nearby lines, open until she answers
