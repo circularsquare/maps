@@ -10,3 +10,7 @@ Record: artifacts/trainworld/perfbench/compare-2026-12-23164208.json. Read by an
 - **An edit shows up 0.4 -> 1.0 s:** T-6596 (open).
 - **Downloads 52.7 -> 77.3 MB:** about 13 MB is the whole world's outlines, fetched because a converted 0.4 save has no start city (fixed on master, T-7252); about 7.5 MB is probably New York fetched again for the second calculation.
 - T-7259.md's "6% slower after an edit" is out of date: its 0.4.7.4 opened no markets.
+
+**12:52, current code (tree t7552 on master of 12-23, 3 workers, one run):** one calculation at the load (the beta makes 2), 194 s of processor time against the beta's 286 to 297 with 3 workers the same morning (orch15/compare-same.log).
+- Settled memory was 2,269 MB in this `run`, against 2,067 to 2,073 for the beta in `compare`. The two commands open different saves and settings, so this isn't a comparison, but the gap isn't explained: tonight's compare of 0.5.1 with 0.5.0.6 answers it. By `run` alone 0.5.0.5 read 2,313 to 2,385 and master 2,306 to 2,325.
+- The processor times come from the two commands too, but the single calculation is counted, not timed: T-7305's fix shows.
