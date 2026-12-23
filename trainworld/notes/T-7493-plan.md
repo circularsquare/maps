@@ -145,7 +145,7 @@ Commands: `agent_cargo.py test --full`, `agent_cargo.py wasm`, the TypeScript te
 ## 7. For the orchestrator
 - **T-7469:** build this first. Its plan then needs its `loadStopped.ts` parts updated.
 - **T-7491's survey tool** (only in its tree) calls `load_changes()` with no argument and imports `stoppedOnLoad`. Whichever lands second must adapt it.
-- **Ask Anita:** are "# lines lost over half their trains" and "# lines take a longer route" fine as headings?
+- Anita, 12-22: "yes those headings fine" (both headings as written in 2e).
 
 ## 8. Not checked
 - What sets the 332 s and 347 s limits, and why 689ec4726e4a's two lines slow down so much.
