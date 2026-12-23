@@ -25,6 +25,12 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
   keeps one car length (decided). She asked whether train's room should come down a little; shown real 160 km/h trains
   (about 145 riders per 20 m in London against the game's 160) and asked: 160 kept, or about 145.
 
+- Third round, 12-23: train drops to 150 rated and 225 crush; train is the commuter train with metro below and
+  intercity above (both hers). Shown: the fastest mode at each stop spacing (metro to 3.1 km, train to 14.4 km,
+  intercity beyond, on train track) and a proposal for one acceleration number per mode. Asked: is one number fine;
+  are 3 km and 14 km the break-evens she wants; may intercity run 200 km/h on train track; does high speed keep 160
+  riders a car.
+
 ## Next
 1. Her answers, then a second table with the three new rows firmed up and sourced (car prices, running and upkeep costs
    not looked up yet).
