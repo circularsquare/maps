@@ -3,6 +3,13 @@
 Read before planning, sizing, starting or briefing an agent, on its report, question or refusal, and on a quiet one. How many, and
 which model: `docs/orchestrator.md` "Current settings". Both orchestrators, except the last section.
 
+## Anita's laptop
+
+Timings on a quiet computer (T-7507) and anything else done there over ssh go to a `general-purpose` agent (her 12-22: the orchestrator
+"probably shouldnt be micromanaging ssh"). A `tw-builder` can't use ssh, and that stays: it writes the tool (`tools/ops/laptop_bench.mjs`),
+the laptop agent runs it. The brief names each job and what not to touch: it is her own computer, so no restart, no setting changed and none
+of her programs closed without her word.
+
 ## Plan before launch
 
 - **Every writing task** launches only with a committed simplest-model plan and a passing plan check, in every area (a task of 20
