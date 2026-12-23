@@ -94298,7 +94298,7 @@
       "place": 6798,
       "country": "AE",
       "realm": "gulf",
-      "localTrips": 16405860.0
+      "localTrips": 16363880.0
     },
     {
       "id": "jed",
@@ -94399,7 +94399,7 @@
       "place": 6806,
       "country": "AE",
       "realm": "gulf",
-      "localTrips": 2045927.0
+      "localTrips": 2003373.0
     },
     {
       "id": "dur",
@@ -96084,7 +96084,7 @@
       "place": 6953,
       "country": "AE",
       "realm": "gulf",
-      "localTrips": 9485033.0
+      "localTrips": 9470196.0
     },
     {
       "id": "hai",
@@ -96162,7 +96162,7 @@
       "place": 6958,
       "country": "OM",
       "realm": "gulf",
-      "localTrips": 4718371.0
+      "localTrips": 4700781.0
     },
     {
       "id": "wiu",
@@ -96188,7 +96188,7 @@
       "place": 6959,
       "country": "OM",
       "realm": "gulf",
-      "localTrips": 1883082.0
+      "localTrips": 1864980.0
     },
     {
       "id": "wix",
@@ -96240,7 +96240,7 @@
       "place": 6963,
       "country": "OM",
       "realm": "gulf",
-      "localTrips": 2441414.0
+      "localTrips": 2431187.0
     },
     {
       "id": "win",
@@ -96266,7 +96266,7 @@
       "place": 6964,
       "country": "OM",
       "realm": "gulf",
-      "localTrips": 1813069.0
+      "localTrips": 1805087.0
     },
     {
       "id": "ibg",
@@ -98264,7 +98264,7 @@
       ],
       "place": 7327,
       "country": "IL",
-      "localTrips": 2234761.0,
+      "localTrips": 2229478.0,
       "realm": "levant"
     },
     {
@@ -98290,7 +98290,7 @@
       ],
       "place": 7338,
       "country": "PS",
-      "localTrips": 2980984.0,
+      "localTrips": 2976543.0,
       "realm": "levant"
     },
     {
@@ -98316,7 +98316,7 @@
       ],
       "place": 7339,
       "country": "PS",
-      "localTrips": 2066796.0,
+      "localTrips": 2065262.0,
       "realm": "levant"
     },
     {
@@ -114652,7 +114652,7 @@
       ],
       "place": 8523,
       "country": "IL",
-      "localTrips": 12577363.0,
+      "localTrips": 12556456.0,
       "realm": "levant"
     },
     {
@@ -114678,7 +114678,7 @@
       ],
       "place": 8524,
       "country": "IL",
-      "localTrips": 7356753.0,
+      "localTrips": 7330331.0,
       "realm": "levant"
     },
     {
@@ -115759,7 +115759,7 @@
       ],
       "place": 8719,
       "country": "PS",
-      "localTrips": 2701841.0,
+      "localTrips": 2698861.0,
       "realm": "levant"
     },
     {
@@ -115784,7 +115784,7 @@
       ],
       "place": 8720,
       "country": "IL",
-      "localTrips": 1681292.0,
+      "localTrips": 1678801.0,
       "realm": "levant"
     },
     {
@@ -115809,7 +115809,7 @@
       ],
       "place": 8780,
       "country": "KW",
-      "localTrips": 13404622.0,
+      "localTrips": 13381201.0,
       "realm": "gulf"
     },
     {
@@ -115835,7 +115835,7 @@
       ],
       "place": 8781,
       "country": "KW",
-      "localTrips": 270462.0,
+      "localTrips": 267522.0,
       "realm": "gulf"
     },
     {
@@ -115860,7 +115860,7 @@
       ],
       "place": 8782,
       "country": "QA",
-      "localTrips": 8542542.0,
+      "localTrips": 8518474.0,
       "realm": "gulf"
     },
     {
@@ -115886,7 +115886,7 @@
       ],
       "place": 8783,
       "country": "QA",
-      "localTrips": 529288.0,
+      "localTrips": 520812.0,
       "realm": "gulf"
     },
     {
