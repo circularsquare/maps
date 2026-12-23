@@ -2,6 +2,8 @@
 
 **Settled (orchestrator, 12-23):** T-7433 is on master (69e03b40e), so build on it. Run the probe once before the edit (the two "before" columns) and once after: two short game runs are fine. The rest as written.
 
+**Mid-build call (orchestrator, 12-23):** accepted at 9.4 times fewer segments (aim 10) and 239 against 64 without the wider reach (aim at most twice). The aims stood in for speed: a search takes 0.11 ms in Line and 0.18 ms in Traffic, and every answer is the same.
+
 Plan only: I read code and ran nothing. Millisecond figures come from `notes/T-7425.md`; anything marked "estimate" is my arithmetic. It sits on top of T-7433 as it stands in `.tw-trees/t7433` and replaces the older `notes/T-7450-plan.md`.
 
 ## Context
