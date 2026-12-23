@@ -14,13 +14,5 @@
     "since": "2026-12-23",
     "by": "T-6730 plan: far trips abroad",
     "role": "world"
-  },
-  {
-    "id": "a-2026-12-23-35",
-    "title": "May I run the 0.4.7.4 speed comparison for the agent that fixed the tool?",
-    "text": "The agent fixed the speed tool so 0.4.7.4 gets its map, but its permissions refused it running the test: only the orchestrator may start speed tests. When an agent is refused something, I ask you before doing it myself. It would be one round of 0.4.7.4 against 0.5.0.6 on New York on this PC, from the agent's copy of the tool, after a quick check that the changed script has no typos. About 25 minutes on up to 4 cores; nothing is published or sent anywhere. Without it there are no fair numbers against 0.4.7.4 before 0.5.1. I'd say yes.",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
   }
 ]
