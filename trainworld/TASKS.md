@@ -87,11 +87,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7504 [P1] {L:loading} {goal:P2} Big 0.4 saves convert in under two minutes (taking, 2026-12-22, agent t7504)
-  - Context: T-7491's survey, 12-22: six of 124 saves took 2 to 20 minutes to read on master and 1 to 14 s in 0.4, timed on a busy computer. Korea day 1737 took about 10 minutes in an earlier rough test too. Everyone converts their saves on release day.
-  - Goal: The slowest saves in the survey convert in under two minutes on an idle computer, with the same lines running
-  - Other: T-7417 is one small part. notes/T-7491.md. T-7501 adds searches, so land this beside it
-- T-7511 [P1] {L:loading} {goal:P2} Convert big 0.4 saves 30-40% faster, same routes
+- T-7511 [P1] {L:loading} {goal:P2} Convert big 0.4 saves 30-40% faster, same routes (taking, 2026-12-22, agent t7511)
   - Context: T-7504 found four fixes and tried them: reread only near an edit; no line checks on undone plans; no repeat search when no blueprint was met; passing tracks don't search again for a line that failed. Every saved network came out identical.
   - Goal: C06 about 40 s, C13 25, S33 under two minutes; no route changed
   - Other: notes/T-7504.md
@@ -907,7 +903,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7424 [P3] {L:checks} Real New York network tests get a file that lasts
   - Context: Several demand tests that only run on request read data/work/realnet/nyc_real_track.json, which is gone, so they stop at once. The only known copy is artifacts/trainworld/t3233-realnet, not committed either; sim/src/bin/realsave.rs rebuilds it from the real save. Found by T-5991.
   - Goal: The trip explorer and ferries can be checked on real New York again, from a committed file or one the test rebuilds.
-- T-7476 [P3] {L:checks} Prune the nightly checks and make the run short
+- T-7476 [P3] {L:checks} Prune the nightly checks and make the run short (taking, 2026-12-22, agent t7476)
   - Context: The first full nightly run took over 17 hours: 72 passed, 82 failed twice, at least 29 of those because landings changed the files mid-run. Anita 12-22: '17 hours is clearly too many. we should also prune these checks and reconsider whether they're all really necessary / beneficial.' See notes/T-7476.md.
   - Goal: Only checks worth their time are left, the run uses a frozen copy and is short, and what still fails is a real bug with its own task.
 - T-7507 [P2] {L:checks} Timing tests run on the laptop (taking, 2026-12-22, agent t7507)
