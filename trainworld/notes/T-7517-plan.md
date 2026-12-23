@@ -1,5 +1,7 @@
 # T-7517: full track is first come, first served, and the headway box shows what runs
 
+**From T-7499 (12-23):** it set `whole_line_counts_include_congestion_and_odd_fleets` to allow a shortfall of `RESHARE_NEAR`; this plan deletes that constant, so put 0.001 back. `reshare_full` also moves lines that aren't on over-full track by up to 0.03% (World sandbox day 73, lines 20 and 22): that must be gone too. notes/T-7499.md.
+
 **Settled (orchestrator, 12-22):** Anita answered the plan's question: "yes new line on full track can get no trains. if u click up it says the track is full already, right?" So no exception for a second line. Fix the three gaps in notes/T-7517-check.md first. Starts after T-7499 lands.
 
 This replaces the first-round plan. It comes from reading the code; nothing was run.
