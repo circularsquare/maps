@@ -222,12 +222,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6907 [P2] {L:small-fixes} Refusal tags stay at their map spot
   - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
   - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
-- T-7115 [P3] {L:small-fixes} Flyover checks in the track bar check pass again
-  - Context: Three older parts of checks/t3169-flyover-speed.mjs fail in T-7113's tree (its new bar layout parts pass): two curve labels show 61 and 118 km/h against the 80 km/h flyover tag, and a built high-speed flyover makes no new edges. Unknown whether master fails the same; run it there first. About 30 min, Astra.
-  - Goal: The check passes on master, or its stale parts match today's flyover rules
-- T-7116 [P3] {L:small-fixes} On-track check passes on Tallinn's long ferry
-  - Context: checks/t4075-on-track.mjs fails only its precision part on Tallinn's line 9, a 4622 km ferry whose points sit about 9,000 km from the save's anchor, where float32 steps are about 0.5 m (short max 0.433 m, long residual 0.125 m). Found by T-6477's worker; not caused by it. A player sees nothing; the check is noise.
-  - Goal: The check passes on Tallinn with every line still checked, by fixing the precision or judging far ferries in local float64
 - T-7246 [P2] {L:small-fixes} Only stations a line can use show markers while editing
   - Context: Her 12-20 answer to a-2026-12-20-2: 'yes no marker. the markers should only show up for compatible modes.' While a rail line is edited, BRT stations and ports show no marker instead of a refused one; same for other modes. Needs a plan.
   - Goal: Editing a line marks only the stations it can stop at
@@ -723,7 +717,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The finished survey has 178 stopped lines in 157 saves; T-7494 explained 92 of the 102 it traced, so 10 aren't explained and 75 aren't traced. Rerun those saves with T-7500 to T-7502 in, trace what still stops, and survey everything again at the end. All listed in notes/old-saves-0.5.md. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
-- T-7508 [P2] {L:track-rework} {goal:S1} The last nine 0.4 lines with a known cause run
+- T-7508 [P2] {L:track-rework} {goal:S1} The last nine 0.4 lines with a known cause run (taking, 2026-12-23, agent t7508)
   - Context: Left out of T-7500 to T-7503 so nothing drops. C15 L78 to L81 list a platform 0.4 never stopped at; C15 L12 and L105 are given a platform the return can't reach; C14 L95 and S30 L148 are repaired onto platforms or track that isn't built; S21 L41's return never passes a listed stop. After T-7501 to T-7503.
   - Goal: Each of the nine runs with the player's stops, or Anita has said to leave it
   - Other: C15 L12 L105: one retry in mend_one without the added platforms, about 20 lines (notes/T-7502.md), after T-7503; Anita 12-22: pick one that works rather than stop the line. notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
@@ -786,9 +780,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
-- T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
-  - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
-  - Goal: Every demand-worker check under checks/ passes or is gone
+- T-6065 [P3] {L:checks} The everyday trips cross check passes again
+  - Context: checks/t1177-cross-everyday.mjs:77 fails on an expected value that drifted while the demand worker check couldn't run. T-7476 found that the other three checks pass. Update the value if the rule still holds, or delete the check if it guards nothing a player would see. About 15 min.
+  - Goal: The check passes on master or is gone
 - T-5994 [P3] {L:demand-simplification} Outings across a zone line drawn by the local code
   - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
   - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
@@ -864,9 +858,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6749 [P3] {L:checks} Landing two tasks checks each task's own report
   - Context: finish's not-done guard reads one report per task, so a tree landing two tasks has its last report covering only one (T-6603 with T-6722, 12-16). Tooling.
   - Goal: Landing a two-task tree checks each task's own latest report.
-- T-6755 [P3] {L:checks} Diagram hidden-lines check loads no NYC lines
-  - Context: Found at T-6751's landing 12-16: node trainworld/checks/t2405-diagram-hidden.mjs nyc prints PASS on master with 0 complexes and 0 lines (NaN% covered), so it checks nothing. Its input comes through checks/diagram-saves.mjs openSave. Not looked into.
-  - Goal: The check loads NYC's lines and fails when it loads none
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
@@ -904,9 +895,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7424 [P3] {L:checks} Real New York network tests get a file that lasts
   - Context: Several demand tests that only run on request read data/work/realnet/nyc_real_track.json, which is gone, so they stop at once. The only known copy is artifacts/trainworld/t3233-realnet, not committed either; sim/src/bin/realsave.rs rebuilds it from the real save. Found by T-5991.
   - Goal: The trip explorer and ferries can be checked on real New York again, from a committed file or one the test rebuilds.
-- T-7476 [P3] {L:checks} Prune the nightly checks and make the run short
-  - Context: The first full nightly run took over 17 hours: 72 passed, 82 failed twice, at least 29 of those because landings changed the files mid-run. Anita 12-22: '17 hours is clearly too many. we should also prune these checks and reconsider whether they're all really necessary / beneficial.' See notes/T-7476.md.
-  - Goal: Only checks worth their time are left, the run uses a frozen copy and is short, and what still fails is a real bug with its own task.
+- T-7476 [P3] {L:checks} First full night of the shorter nightly checks
+  - Context: Landed 12-23: 62 checks instead of 163, in their own tree, under one lock, 90 minutes at most. A real start, handing over the lock and removing the tree afterwards have never run.
+  - Goal: One night finishes within 90 minutes, removes its tree and files each real failure as its own task
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1017,6 +1008,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7217 [P3] {L:world-rebuild} No country far outside every other on a demand factor
   - Context: Her 12-19: everyday outings held to 0.4-1.2 a resident a weekday (landed cab458301). Brazil's 178 rows (rebuilt 12-20) and Korea's 24 packs (patched 12-20, freeze 20261220-192931; trips 1.86 to 1.98) now carry it; all BR, KR and ID rows checked. Left: a check listing any other country factor far outside the rest.
   - Goal: Each country's demand factors stay inside a band of the others', and a check lists any that fall outside.
+- T-7522 [P2] {L:world-rebuild} Spain's zones can be solved again (taking, 2026-12-23, agent t7522)
+  - Context: Since T-926 a pack loses its unread nocar layer when it is merged again, and the check after a joint solve counts that as a forbidden change. Spain's solve for Cadiz and Lleida (T-7495) was thrown away over it, 12-23; 34 packs, all Spanish, are in that state.
+  - Goal: Spain's joint solve passes its check, so Gibraltar and Andorra can go in.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)

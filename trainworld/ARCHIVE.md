@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7116 [P3] {L:small-fixes} On-track check passes on Tallinn's long ferry (2026-12-23): closed without code: Its check was deleted from the nightly run by T-7476 (5be56f154): it guarded nothing a player would see that another check doesn't.
+- T-7115 [P3] {L:small-fixes} Flyover checks in the track bar check pass again (2026-12-23): closed without code: Its check was deleted from the nightly run by T-7476 (5be56f154): it guarded nothing a player would see that another check doesn't.
+- T-6755 [P3] {L:checks} Diagram hidden-lines check loads no NYC lines (2026-12-23): closed without code: Its check was deleted from the nightly run by T-7476 (5be56f154): it guarded nothing a player would see that another check doesn't.
 - T-7502 [P1] {L:track-rework} {goal:S1} Converting never sends a line to one place twice (2026-12-23): 16 stopped 0.4 lines run again and none stops; 12 running lines drop a doubled stop; S13, S16, S17 L3 and S35 L59 L61 wait for T-7501, C15 L122 for T-7508. Close check (Neon): done. goal S1 still untrue: remaining stopped 0.4 lines and converting-card reporting for longer routes and train losses are not done yet; held by T-7493, T-7460, T-7498, T-7501, T-7503, T-7506, T-7508 (on the worker's report; tree unchanged).
 - T-7514 [P2] {L:track-drawing} A line stays equally wide inside a station box (2026-12-23): Helsinki's gap places at opening 34 to 4, settled gaps 2, left on purpose (line 15's 4 m pair); Warsaw and New York 0. Rest: T-7453. Close check (Neon): done.
 - T-7471 [P2] {L:code-health} Crossover cuts share one function (2026-12-23): One function cuts track for every crossover and one joins it, about 300 lines fewer; no expected test result changed, New York lines within 0.00006%. Close check (Neon): done.
