@@ -4,6 +4,7 @@
 - Refuse the click, as picked. Start after T-7436.
 - R29 goes: R27's list already leaves waypoints out, so nothing changes for a player. Anita is told, not asked.
 - **Saved waypoints:** the builder counts them first, over the 40 held saves (how many waypoints sit where no train goes, in which saves). None or nearly none: no second landing. Otherwise the second landing goes to Anita (goal Track 6) and ships in the same release.
+- **Mid-build calls (12-23):** (1) A crossover that is drawn but not built yet: judge the finished route as if cut there, so a waypoint past it is refused just as it will be once built; one try, with a test for a second drawn crossover further along the tail. If that needs another special case, leave the scene as a known edge and file it. (2) With automatic crossovers on, a far click on a dead end is taken when the game lays the crossover near the end and trains really go there: that is the goal, so the plan's refusal there is dropped. (3) No second landing: of 63 waypoints in 41 held saves, none sits out of reach for this reason.
 - Changelog area `track`. Drop the sentence about running held saves on master; a landing check isn't asked for here.
 
 Written against master 39af04b59. I read code only: no tests or builds were run, so "expected" means from reading. I can't write files, so this reply is the only copy. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
