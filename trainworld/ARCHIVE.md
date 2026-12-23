@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7488 [P3] {L:edit-speed} A stopped line's way back is in the early patch (2026-12-23): After an edit, the early patch gives each line, running or not, the way back the next full state gives it: one shared test in track/wasm decides it for both. The T-4214 message is gone in the game run. Close check (Neon): done.
 - T-7474 [P3] {L:code-health} Six game checks name stops by station number (2026-12-23): Nothing left to repair: all six checks were deleted when the nightly checks were cut from 163 to 62 (5be56f154).
 - T-7515 [P3] {L:code-health} Delete code that only the deleted checks used (2026-12-23): The unused track parity program and the one accessor only it called are deleted (423 lines net). The JavaScript schematic solver stays, because the diagram falls back to it when its WASM fails to load. Close check (Neon): done.
 - T-7541 [P2] {L:edit-speed} A click's quick reply builds station rows one way (2026-12-23): The quick reply to an edit makes every station row as the full state does, so upkeep is right in it after a link. The touched stations always go out, also after a water mask landed. t4153 passes on New York and Asia. Close check (Neon): done.
