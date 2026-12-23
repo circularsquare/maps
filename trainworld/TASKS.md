@@ -530,6 +530,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23: 'generate the standard like added zones red/blue map ... including like everything in 0.5. should only show area that has been added, not jst redrawn'. The tool paints a redrawn zone red when its id is new.
   - Goal: A picture of all area 0.5.1 adds over live 0.4.7.4, made by an agent itself; in an agent's run the tool saves to its scratch folder, Gemini workers included
   - Other: tools/release/new_zones_map.py; what T-7582 leaves
+- T-7583 [P1] {L:releases} Every unpublished changelog can be edited on twboard (taking, 2026-12-23, agent t7583)
+  - Context: Her 12-23: "this list isnt editable". The board opens Next update, whose All of 0.5 button lists 0.5.1 and every beta as text nobody can click into. The v0.5 list can be edited, but a reload leaves it, and on a phone its text is one letter wide.
+  - Goal: She opens the changelog on twboard and can edit v0.5 and v0.5.1 until the publish, also on a phone
+  - Other: notes/T-7579.md
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -660,7 +664,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The survey of 157 old saves had 178 stopped lines. On 12-23 every one is traced: 48 still stop, each with a cause in notes/old-saves-0.5.md. Left: survey all the saves again on tonight's build, and the few lines the card can't name. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
-- T-7508 [P2] {L:track-rework} {goal:S1} More stopped 0.4 lines run after converting (taking, 2026-12-23, agent t7508)
+- T-7508 [P2] {L:track-rework} {goal:S1} More stopped 0.4 lines run after converting
   - Context: Its first half is dropped: T-7526's rule runs the four Osaka lines and C14 L95. Left: 4eg8fxpm L3 L17 and iz9i9rnp L51 were built in 0.4, but their way back needs five short tracks that aren't built (3.6 km in all).
   - Goal: Loading builds the track a built line's way back lacks, for free, and those three run
   - Other: Landing 1 of notes/T-7554-plan.md, after 0.5.1
