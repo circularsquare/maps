@@ -112,6 +112,14 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-23: 'i've complained about this at least 10 times'. Found by reading: panning to a connected city that was off screen when the last calculation finished waits for the whole next one. T-4265 fixed it on 11-24, T-3493 undid it on 11-29 to save memory. The fix: the first drawing never waits for a solving worker, two landings. After 0.5.1.
   - Goal: The bubbles of the city on screen show within about 20 s, on one core and any save we hold, while trips are still calculating
   - Other: Plan: notes/T-7552-plan.md
+- T-7560 [P2] {L:loading} {goal:P2} Map drawing keeps less graphics memory
+  - Context: New York on 0.5.0.6 settles at 326 MB more than on 0.4.7.4, about 237 of it in the graphics process. It jumped between two builds of about 12-08 and is higher still on master. What the drawing keeps isn't known yet. After 0.5.1.
+  - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
+  - Other: notes/speed-0.4.7.4-vs-0.5.0.6.md, notes/T-6192.md
+- T-7561 [P2] {L:loading} {goal:P2} Two workers share an edit's trips evenly
+  - Context: With 2 workers, 0.5.0.6 splits the trips after an edit 57 to 27 seconds, where 0.4.7.4 had 43 to 42, so New York's wait went from 48 to 67 s. T-7265 changed the sharing on master: check there first with 2 workers.
+  - Goal: Trips after an edit on New York with 2 workers are within 20% of 0.4.7.4
+  - Other: notes/speed-0.4.7.4-vs-0.5.0.6.md, notes/T-7265.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -458,7 +466,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
-- T-7481 [P2] {L:fares} Points count the same running cost as profit (taking, 2026-12-23, agent t7481)
+- T-7481 [P2] {L:fares} Points count the same running cost as profit
   - Context: From T-7466's report: points still leave out trains finishing after service ends, which profit now counts. The app also no longer calls the sim's running_cost_period, set_line_run_factors or line_run_factor.
   - Goal: A line's points use its profit's running cost; the sim's old sums are deleted and their tests use line_run_rates
   - Other: notes/T-7466.md
