@@ -184,7 +184,6 @@ export const UPDATES: Update[] = [
       ["updates.v05Change156", "schematic", "fix"],
       ["updates.v05Change159", "schematic", "fix"],
       ["updates.v05Change174", "community"],
-      ["updates.v05Change177", "performance"],
       ["updates.v05Change176", "performance"],
       ["updates.v05Change178", "performance"],
       ["updates.v05Change179", "performance"],
@@ -208,7 +207,7 @@ export const UPDATES: Update[] = [
       ["updates.v0505Change62", "other"],
       ["updates.v05Change204", "other", "fix"],
     ],
-    highlights: ["updates.v05Change6", "updates.v05Change36", "updates.v05Change121", "updates.v05Change123", "updates.v05Change177", "updates.v0504Change37", "updates.v05Change191", "updates.v05Change192", "updates.v0505Change1"],
+    highlights: ["updates.v05Change6", "updates.v05Change36", "updates.v05Change121", "updates.v05Change123", "updates.v0504Change37", "updates.v05Change191", "updates.v05Change192", "updates.v0505Change1"],
     sub: {
       "updates.v05Change6": ["updates.v05Change8", "updates.v05Change10", "updates.v05Change9", "updates.v05Change11", "updates.v05Change13", "updates.v05Change14", "updates.v05Change15", "updates.v05Change16", "updates.v05Change20"],
       "updates.v05Change56": ["updates.v05Change60", "updates.v05Change64", "updates.v05Change66", "updates.v05Change69", "updates.v05Change52", "updates.v05Change54", "updates.v05Change55", "updates.v05Change70", "updates.v05Change80", "updates.v0502Change19", "updates.v0504Change33", "updates.v0505Change9"],
