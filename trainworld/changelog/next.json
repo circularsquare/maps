@@ -3,6 +3,43 @@
   "line": "",
   "items": [
     {
+      "id": "c1026",
+      "text": "full track is first come, first served: a new line gets the room that is left, and other lines keep their trains. headways and train counts always show what runs",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7517",
+      "by": "t7517",
+      "at": "2026-12-23T13:24:02Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": false,
+      "note": "supersedes c970, c1011"
+    },
+    {
+      "id": "c1025",
+      "text": "the Show settings always have a button for every kind of line, ferries included, and hiding level 0 also hides buses and ferries",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6091",
+      "by": "t6091",
+      "at": "2026-12-23T13:13:44Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
+      "id": "c1024",
+      "text": "renaming a copied line changes its symbol to match the new name, unless you typed the symbol yourself",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6290",
+      "by": "t6290",
+      "at": "2026-12-23T13:07:26Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
       "id": "c1023",
       "text": "ferry ports and bus stations have no marker while editing the stops of a train or tram line",
       "edited": null,
