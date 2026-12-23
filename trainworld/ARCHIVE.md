@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7525 [P3] {L:airports} Docs agree on airport trips across a zone line (2026-12-23): docs/demand-sources.md now says once that airport trips cross a zone line by their own rule, except in the US and Ontario packs, as cross.rs airport_draw does.
 - T-7499 [P2] {L:timetables} Newly built lines count full track before running trains (2026-12-23): Constructing a line gives the same trains as setting them afterwards; saves with too many are corrected on load (Seoul day 26: 46 to 34 and 23 to 17), the extra cars stay as spares. Close check (Neon): done.
 - T-7522 [P2] {L:world-rebuild} Spain's zones can be solved again (2026-12-23): packio.RETIRED_LAYER names the retired layer once and pack_gate.pack_hashes leaves it out; every other array and header key still counts. Shown on copies of val, mad and alb; Spain's own solve runs next under T-7495. Close check (Neon): done.
 - T-7116 [P3] {L:small-fixes} On-track check passes on Tallinn's long ferry (2026-12-23): closed without code: Its check was deleted from the nightly run by T-7476 (5be56f154): it guarded nothing a player would see that another check doesn't.

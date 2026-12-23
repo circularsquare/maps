@@ -917,9 +917,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6599 [P3] {L:airports} {goal:D5} Japanese players' low airport reports get their own fix
   - Context: Her 12-06: 'players complain about specific smaller airports, often just across a city boundary'. Two Japanese players' reports were folded into T-3270, a Europe-only source that cannot answer them.
   - Goal: The airports Japanese players say are too low are looked at and fixed, not only Europe's
-- T-7525 [P3] {L:airports} Docs agree on airport trips across a zone line
-  - Context: For world data to settle. docs/demand-sources.md says airport trips do not cross a zone line, and a hundred lines on says they do, except in the US and Ontario packs. The code sends them across (airport_draw in cross.rs), so the first line looks left over from before T-2896.
-  - Goal: The docs say one thing about airport trips across a zone line, checked against the US and Ontario packs
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
 ### Europe's next rebuild (T-1189's Europe replan ran without these, T-2302, 2026-11-05)
