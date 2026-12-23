@@ -25,25 +25,30 @@ Sources (put them in data/raw/):
     market_drives.py slope [--work DIR] [--jobs 4]
         the world's mean slope per cell, cached in the work folder (about an hour on 4 cores; once)
     market_drives.py build [--rows FILE] [--work DIR] [--out FILE] [--jobs 4] [--grip DIR]
-        the table. Each place's paths are cached in the work folder by its id and centre, so a rerun
-        after new places routes from the new ones alone (minutes); `slope` runs first if not cached.
+        the table's two files, both written whole every time. Each place's paths are cached in the work
+        folder by its id and centre, so a rerun after new places routes from the new ones alone
+        (minutes), and one with nothing new only writes; `slope` runs first if not cached.
 
 Defaults: rows app/src/game/market-rows.json, work data/built/market_drives, out
-data/packs/market-drives.bin, grip data/raw/grip4.
+data/packs/market-drives.bin (market-zones.bin goes beside it), grip data/raw/grip4.
 
 Out (little-endian): `TWD1`, u32 n, n x (u8 len, id bytes) the places' zone ids, u16 count[n] the
 pairs listed under each place (with a later place), then per pair u16 b (index of the later place),
 i8 round(64 ln rt), i8 round(64 ln rk); then u32 f and f x (u32 pair index, u16 ferry km, u8 ferries);
-then (T-2424, absent in older tables) u32 g and g groups of (u16 place, u16 other place, u16 k, k x
+then (T-7520) u32 0, n x (u32 offset, u32 length) each place's block in market-zones.bin (length 0: it has
+no detours), and that file's u32 length and SHA-256.
+market-zones.bin: a gzip block per place of u32 g and g groups of (u16 place, u16 other place, u16 k, k x
 (u16 zone, i8 round(64 ln zt), i8 round(64 ln zk))): the place's zone's minutes and road km towards
 the other place over the centres' ratios; with k's top bit set, a dense group: the low bits' zones in
-order, each (i8, i8).
+order, each (i8, i8). Places are positions in the table's list, so the two files only fit each other.
 """
 import os
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import argparse
+import gzip
+import hashlib
 import json
 import math
 import struct
@@ -675,7 +680,6 @@ def read_zones(args):
     """A market pack's zone centres as the market takes them (intercity.rs: sites weighted by people
     plus attraction, people x 2 + jobs x 2, in the pack's frame, then to lon/lat), rounded to 1e-5
     degree, and a hash of them."""
-    import hashlib
     k, path, key = args
     j = json.loads(Path(path).read_text(encoding="utf-8"))
     fr = j["frame"]
@@ -739,7 +743,6 @@ def build(a):
     rows = {k: r for k, r in rows.items() if all(math.isfinite(r.get(x, math.nan)) for x in ("lon", "lat"))}
     log(f"{len(rows)} places from {a.rows}")
     make_slope(work, a.jobs)
-    import hashlib
     recipe = RECIPE + " ferries " + hashlib.md5(ferry_cells(work).read_bytes()).hexdigest()[:10]
     zones = zone_centres(rows, work, Path(a.packs), a.jobs)
     if not (work / WATER_FILE).exists():
@@ -826,7 +829,8 @@ def build(a):
 
 
 def write_table(rows, tg, cache, zh, out: Path, zone_q=ZONE_Q_MIN):
-    """zh: each place's current zone hash (zone_centres'; absent for a place without usable zones)."""
+    """`out` and the market-zones.bin beside it. zh: each place's current zone hash (zone_centres'; absent for a place
+    without usable zones)."""
     ids = sorted(rows, key=lambda k: rows[k]["place"])
     pos = {k: i for i, k in enumerate(ids)}
     per = [[] for _ in ids]
@@ -868,7 +872,7 @@ def write_table(rows, tg, cache, zh, out: Path, zone_q=ZONE_Q_MIN):
                 ferries.append((stats["pairs"], int(round(F)), nf))
                 stats["ferry"] += 1
             stats["pairs"] += 1
-    buf = bytearray(b"TWD1")  # the zone section trails, so a reader from before T-2424 still reads the rest
+    buf = bytearray(b"TWD1")
     buf += struct.pack("<I", len(ids))
     for k in ids:
         e = k.encode("utf-8")
@@ -880,23 +884,32 @@ def write_table(rows, tg, cache, zh, out: Path, zone_q=ZONE_Q_MIN):
     buf += struct.pack("<I", len(ferries))
     for i, km, nf in ferries:
         buf += struct.pack("<IHB", i, min(km, 65535), min(nf, 255))
-    buf += struct.pack("<I", len(groups))
+    of_place = [[] for _ in ids]
     for a, o, zq in groups:
         nz = int(rows[ids[a]].get("zones", 0))
         if 2 * nz < 4 * len(zq) and nz < 0x8000:  # most of the place's zones: all of them, in order
             q = np.zeros((nz, 2), np.int8)
             for zk, qt, qk in zq:
                 q[zk] = (qt, qk)
-            buf += struct.pack("<HHH", a, o, 0x8000 | nz) + q.tobytes()
+            of_place[a].append(struct.pack("<HHH", a, o, 0x8000 | nz) + q.tobytes())
             stats["dense"] = stats.get("dense", 0) + 1
             continue
-        buf += struct.pack("<HHH", a, o, len(zq))
-        for zk, qt, qk in zq:
-            buf += struct.pack("<Hbb", zk, qt, qk)
+        of_place[a].append(struct.pack("<HHH", a, o, len(zq)) + b"".join(struct.pack("<Hbb", *z) for z in zq))
+    buf += struct.pack("<I", 0)
+    zones = bytearray()
+    for gs in of_place:
+        # mtime 0: the same detours give the same bytes, so the hash (and players' saved results) moves only with them
+        block = gzip.compress(struct.pack("<I", len(gs)) + b"".join(gs), 9, mtime=0) if gs else b""
+        buf += struct.pack("<II", len(zones) if gs else 0, len(block))
+        zones += block
+    buf += struct.pack("<I", len(zones)) + hashlib.sha256(zones).digest()
+    # two swaps are not one step: a stop between them leaves a table whose SHA-256 is another zones file's, which
+    # pack_integrity refuses and the next build, writing both, puts right
+    shared_lock.write_atomic(out.with_name("market-zones.bin"), zones)
     shared_lock.write_atomic(out, buf)
     log(f"wrote {out}: {stats['pairs']} pairs ({stats['ferry']} with a ferry, {stats['missing']} unrouted), "
         f"{stats['zones']} zone detours in {len(groups)} groups ({stats.get('dense', 0)} dense; {stats['old zones']} "
-        f"searches' detours skipped, of a place's older zones), {len(buf) / 1e6:.2f} MB")
+        f"searches' detours skipped, of a place's older zones), {len(buf) / 1e6:.2f} MB and {len(zones) / 1e6:.2f} MB of detours")
 
 
 def main():

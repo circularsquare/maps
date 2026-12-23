@@ -2,6 +2,7 @@
 lost zone. S2: only a publishable freeze ships. S3: a freeze carries a pending zone's last frozen files.
 On a scratch git root: python -I trainworld/pipeline/test_freeze_carry.py"""
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -269,6 +270,18 @@ class Publishable(Scratch):
         path = self.frozen(force=True, publishable=None, pack_mismatch=[])  # a pre-S2 manifest: no `carried`, the field ignored
         self.assertEqual(freeze.publishable_at(path), ["it has no intercity drive table (market-drives.bin)"])
         self.assertIn("no intercity drive table", self.refused_build(path))
+
+    def test_a_table_that_indexes_the_zones_file_freezes_only_with_it(self):
+        packs, zones = self.r.p / "data/packs", b"detours"
+        table = make_drives("abcd") + struct.pack("<I8II", 0, *[0] * 8, len(zones)) + hashlib.sha256(zones).digest()
+        (packs / "market-drives.bin").write_bytes(table)
+        with self.assertRaisesRegex(SystemExit, "market-zones.bin is missing"):
+            self.frozen()
+        self.assertIn("market-zones.bin is missing", " ".join(freeze.publishable_at(self.frozen(force=True))))
+        (packs / "market-zones.bin").write_bytes(zones)
+        path = self.frozen()
+        self.assertEqual((path / "packs/market-zones.bin").read_bytes(), zones)
+        self.assertEqual(freeze.publishable_at(path), [])
 
     def test_forced_freeze_records_dropped_zones_and_is_refused(self):
         self.r.registry(["a", "b", "c"])  # d's row says shipped: lost

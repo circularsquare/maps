@@ -10,10 +10,11 @@ and market-rows.json (app/src/game, or a freeze's game/). Exit 1 when anything b
 The rule: every zone the registry lists ships whole and agrees with its market row. So each zone has its five files in
 packs/ (freeze.ZONE_FILES), its .json header's arrays lie inside its .bin, it has a market row, and its .market.json
 names it, the registry's market place and as many zones as its row; market-rows.json holds no zone the registry lacks;
-and market-drives.bin lists every row with a position. A Barcelona whose .market.json was gone built with 0 intercity
+and market-drives.bin lists every row with a position, with the market-zones.bin it indexes beside it. A Barcelona whose .market.json was gone built with 0 intercity
 trips and "No route." and nothing said so (T-5435).
 """
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -115,13 +116,25 @@ def zones_index(b):
     return {k: at for k, at in zip(ids, struct.iter_unpack("<II", tail[4:4 + 8 * len(ids)])) if at[1]}
 
 
-def drive_ids(path):
-    """The zone ids market-drives.bin lists, or None when it is not there. Raises ValueError as `drives_table`."""
+def drives_pair(path):
+    """(the zone ids the market-drives.bin at `path` lists, why the market-zones.bin beside it is not the one it indexes:
+    None when it is, or when the table holds the detours itself). (None, None) when there is no table. Raises ValueError
+    as `drives_table`."""
+    path = Path(path)
     try:
-        b = Path(path).read_bytes()
+        b = path.read_bytes()
     except OSError:
-        return None
-    return set(drives_table(b)[0])
+        return None, None
+    ids, why = set(drives_table(b)[0]), None
+    if zones_index(b) is not None:
+        try:
+            z = path.with_name("market-zones.bin").read_bytes()
+        except OSError:
+            z = None
+        if z is None or struct.pack("<I", len(z)) + hashlib.sha256(z).digest() != b[-36:]:
+            why = (f"market-zones.bin is {'missing' if z is None else 'not the one market-drives.bin indexes'}: "
+                   "pipeline/market_drives.py build writes both")
+    return ids, why
 
 
 def check(reg, rows, packs, drives=None):
@@ -166,7 +179,7 @@ def check(reg, rows, packs, drives=None):
         r.mismatch.append(f"{len(extra)} market rows of zones the registry lacks: {' '.join(extra[:SHOWN])}")
     want = {k for k, v in rows.items() if all(isinstance(v.get(x), (int, float)) and math.isfinite(v[x]) for x in ("lon", "lat"))}
     try:
-        have = drive_ids(Path(drives) if drives else packs / "market-drives.bin")
+        have, why = drives_pair(drives or packs / "market-drives.bin")
     except ValueError as e:
         r.mismatch.append(f"market-drives.bin unreadable ({e})")
         return r
@@ -175,6 +188,8 @@ def check(reg, rows, packs, drives=None):
     elif want - have:
         lack = sorted(want - have)
         r.mismatch.append(f"market-drives.bin lacks {len(lack)} market rows: {' '.join(lack[:SHOWN])}")
+    if why:
+        r.mismatch.append(why)
     return r
 
 

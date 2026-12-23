@@ -1,31 +1,22 @@
 """The files a production build copies for the registry (app/vite.config.ts `writeBundle`), checked without a build:
 each registered pack's five files, the world's terrain blocks' index, the world water mask, the outlines, the real
-networks and their graphs, and the market's routed drives holding a place for every zone (a zone without one takes the
-drive rule; the build only warns when the file is missing; the join makes them, T-2054). One FLAG line per gap, exit 1
+networks and their graphs, and the market's routed drives, both files, holding a place for every zone (a zone without
+one takes the drive rule; the build only warns when the table is missing; the join makes them, T-2054). One FLAG line per gap, exit 1
 if any.
 
     venv\\Scripts\\python.exe -I trainworld\\checks\\build_inputs.py [--list]     (--list: every id, not the first 20)
 """
 import collections
 import json
-import struct
 import sys
 from pathlib import Path
 
 TW = Path(__file__).resolve().parents[1]
 PACKS, TERRAIN, TERRAIN_WORLD = TW / "data" / "packs", TW / "data" / "terrain", TW / "data" / "terrain-world-v2"
-EXTS = (".json", ".bin", ".boundary.geojson", ".places.json", ".market.json")
+sys.path.insert(0, str(TW / "tools" / "ops"))
+import pack_integrity  # noqa: E402
 
-
-def drive_places(path):
-    b = path.read_bytes()
-    if b[:4] != b"TWD1":
-        return None
-    n, o, ids = struct.unpack_from("<I", b, 4)[0], 8, set()
-    for _ in range(n):
-        ids.add(b[o + 1:o + 1 + b[o]].decode())
-        o += 1 + b[o]
-    return ids
+EXTS = pack_integrity.ZONE_FILES
 
 
 def main():
@@ -50,11 +41,15 @@ def main():
                    (PACKS / "real", "pipeline/realnet.py ship"), (PACKS / "realgraph", "pipeline/realgraph.py <regions>")):
         if not f.exists():
             flags.append(f"FLAG {f.relative_to(TW)} missing: {fix}")
-    md = PACKS / "market-drives.bin"
-    if not md.exists():
+    try:
+        have, why = pack_integrity.drives_pair(PACKS / "market-drives.bin")
+    except ValueError as e:
+        have, why = set(), f"market-drives.bin unreadable ({e})"
+    if why:
+        flags.append(f"FLAG {why}")
+    if have is None:
         flags.append("FLAG data/packs/market-drives.bin missing: pipeline/market_drives.py build")
     else:
-        have = drive_places(md) or set()
         flag("zones with no place in the routed drives", [c for c in cities if c["id"] not in have],
              "pipeline/market_drives.py build (routes the new places only)")
     for line in flags:

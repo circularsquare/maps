@@ -16,7 +16,7 @@
 
 A freeze is `data/frozen/<stamp>/`: `packs/` holds hard links to every file a production build
 copies from data/packs (vite.config.ts: each registered zone's five files,
-outlines.json, realms.geojson, market-drives.bin, real/*.save, realgraph/*.rgr and its index.json, place-index/), `game/` copies of the four data
+outlines.json, realms.geojson, market-drives.bin, market-zones.bin, real/*.save, realgraph/*.rgr and its index.json, place-index/), `game/` copies of the four data
 files the app bundles (registry.json, market-rows.json, zone-aliases.json, zone-names.json), and
 `manifest.json` each file's size and modified time. A hard link keeps a file as it was because every
 pipeline writer replaces a file (a .part renamed over it) and none rewrites one in place; `check`
@@ -98,8 +98,8 @@ def build_files(root):
     have = [f for f in want if (packs / f).is_file()]
     if (packs / "realms.geojson").is_file():  # T-975: optional, as the app shows every zone without it
         have.append("realms.geojson")
-    if (packs / "market-drives.bin").is_file():  # T-2054: optional, as the market takes the drive rule without it
-        have.append("market-drives.bin")
+    # T-2054: optional, as the market takes the drive rule without them; `pack_fit` refuses one without the other
+    have += [f for f in ("market-drives.bin", "market-zones.bin") if (packs / f).is_file()]
     missing = [f for f in want if f not in have]
     for sub, ok in (("real", lambda n: n.endswith(".save")), ("realgraph", lambda n: n.endswith(".rgr") or n == "index.json"), ("outlines", lambda n: n.endswith(".json"))):
         if (packs / sub).is_dir():
@@ -189,7 +189,7 @@ def game_entries(path, files=CARRIED_GAME):
 
 
 def pack_fit(path):
-    """T-5897 (S1): pack_integrity.check on a freeze directory's own game/ and packs/ (including its market-drives.bin)."""
+    """T-5897 (S1): pack_integrity.check on a freeze directory's own game/ and packs/ (including its drives table's two files)."""
     ops = str(ROOT / "tools/ops")
     if ops not in sys.path:
         sys.path.insert(0, ops)

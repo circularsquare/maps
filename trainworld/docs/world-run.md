@@ -53,7 +53,7 @@ failure. A different job cannot reuse the stage. Named runs settle fit only for 
   Freezes (`pipeline/freeze.py`), 8800's snapbuild, solve stages, backups and terrain-world in every build hold those files as hard links, so
   an in-place write changes the served game, the stage or the freeze too. Every writer today replaces (`packio.write`,
   `put_arrays`, `merge_cells.write_stamp`, `realnet.py ship`, `joint_gravity`, `cross_everyday`, `market_zones`, `zone_outlines`,
-  `realgraph`, `world_terrain`'s blocks and its `index.bin`, since T-3372; `market_drives`' table).
+  `realgraph`, `world_terrain`'s blocks and its `index.bin`, since T-3372; `market_drives`' two files).
 - A pack rebuild backs up to `data/work/pre-T###/` first; the backup goes, without asking, once a later
   state is checked clean. A rebuild-queue job deletes its own backup when it ends clean (the 2 newest backups
   in `data/work` stay, and a failed job keeps its backup); one made by hand or by a run goes by this rule.
