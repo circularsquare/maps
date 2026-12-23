@@ -5,15 +5,15 @@ Session: "domestic long trips planning (T-7600)", started 2026-12-23 by the worl
 docs/orchestrator/planning-session.md. Her calls: the table at the top of notes/T-7600.md. Findings: the same file,
 "Planning session, 12-23".
 
-## Where it stands (12-23, about 18:30)
+## Where it stands (12-23, about 17:15)
 
 - Point 1 done: the Tokyo pairs are measured right; Japan's real figure is 4.8 per 1,000 over 300 km (exact, MLIT's
   table), against the row's 7.2 and the game's 8.4.
-- Her leans (calls table, 12-23 ~18:00): unsurveyed countries drop consistently (China near 5, India near 2.5); a
+- Her leans (calls table, 12-23 ~17:10): unsurveyed countries drop consistently (China near 5, India near 2.5); a
   level should not depend on trips abroad; crowding must not scale a country's total.
 - Shown to her: the candidate "T x income x far share" with T = 12 (T-7600.md, "A candidate for what sets a
   country's total"), and that levels alone can't give China both its total and its big pairs.
-- 12-23 ~18:40: she agreed the concept with a flat 1.2x. Open: the world number, the far share's form, where trips go inside a country.
+- 12-23 ~17:20: she agreed the concept with a flat 1.2x. Open: the world number, the far share's form, where trips go inside a country.
 
 ## Next, in order
 
@@ -30,7 +30,7 @@ docs/orchestrator/planning-session.md. Her calls: the table at the top of notes/
 
 ## Asked of her, unanswered
 
-Nothing. 12-23 ~19:50: "yes lets go separate"; Jeju probably needs a resort boost.
+Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boost.
 
 ## Running and waiting
 
