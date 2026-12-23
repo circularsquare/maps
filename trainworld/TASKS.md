@@ -518,7 +518,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7566 [P1] {L:releases} The main menu no longer offers the 0.5 beta (taking, 2026-12-23, agent t7566)
+- T-7566 [P1] {L:releases} The main menu no longer offers the 0.5 beta
   - Context: The release review found it: after 0.5.1 is out, the start menu would still say '0.5 beta is out, saves stay separate from 0.4' with a button to the older 0.5.0.6, until the beta is retired. That version can't open games saved in 0.5.1.
   - Goal: The start menu of 0.5.1 has no beta row
 - T-7567 [P2] {L:releases} A publish stops when its uploaded data fails the check
@@ -693,6 +693,21 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: For 0.5.1 a few stopped lines on the premade networks (New York, Hong Kong, Toronto, Moscow, Berlin and maybe more) were mended in the network files. Building one of those networks again from its sources would lose that.
   - Goal: realnet.py applies the same repairs whenever it builds a network
   - Other: The table of moves: artifacts/trainworld/scratch/t7549/mended, notes/T-7549.md. Until then no 'realnet.py ship' for those cities
+- T-7571 [P1] {L:track-rework} Edits on Asahikawa take 5 to 20 seconds
+  - Context: Anita 12-23: 'basically every stop edit on this save takes like 5 seconds'; 'Saving stops' took about a minute, blueprint costs 10 s. Many lines share the same track there.
+  - Goal: A stop click or crossover on this save answers in about a second
+  - Other: Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi
+- T-7572 [P1] {L:track-rework} Traffic widths stay while trips are calculated (taking, 2026-12-23, agent t7572)
+  - Context: Anita 12-23: in Traffic, lines go back to equal width in some places during play until trips are calculated. 'can we juts show what we had calculated before?' Fine on first load only.
+  - Goal: After an edit every line keeps its last traffic width until new figures arrive
+- T-7570 [P1] {L:track-rework} Stopped lines on Asahikawa that no card names
+  - Context: Anita 12-23: 'theres a lot of lines here that are broken', no card, and 'i can fix the lines by just removing and adding the stop at which the issue occurs... this should be done in the save conversion'.
+  - Goal: Opening it mends what taking a stop off and on mends, and names every line that stays stopped
+  - Other: Save and diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi
+- T-7573 [P2] {L:track-rework} Stop circles show up at once while editing stops
+  - Context: Anita 12-23, Asahikawa: 'sometimes stations dont show a bubble for me to click to add it as a stop. it takes like ~5s... they can show up fast if i just zoom in'.
+  - Goal: Every station in view has its circle as soon as Edit stops opens or the map moves
+  - Other: Probably waits for the same slow answers as T-7571
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
