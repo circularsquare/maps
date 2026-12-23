@@ -1463,7 +1463,7 @@
       "reach": 9,
       "packs_reach": 9.0,
       "chosen": true,
-      "measured": "2026-12-23T09:22:01.469542+00:00",
+      "measured": "2026-12-23T12:12:16.303718+00:00",
       "packs": {
         "aez": [
           1870565,
@@ -1547,7 +1547,7 @@
         ],
         "lec": [
           638518,
-          1798010592375470100
+          1798026173704115100
         ],
         "ltn": [
           1353862,
@@ -1647,7 +1647,7 @@
         ],
         "tno": [
           903702,
-          1798010670000306000
+          1798026194154758400
         ],
         "tra": [
           465448,
@@ -1693,7 +1693,7 @@
       "live": {
         "trips": {
           "real": 1.933,
-          "model": 2.4419436750839734,
+          "model": 2.4419436750207955,
           "kind": "national",
           "cities": [],
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
@@ -1701,7 +1701,7 @@
         },
         "far": {
           "real": 0.2322814278323849,
-          "model": 0.2001317556616911,
+          "model": 0.20013175564099692,
           "kind": "national",
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019"
@@ -1725,7 +1725,7 @@
         "live": {
           "trips": {
             "real": 1.933,
-            "model": 2.441943675428412,
+            "model": 2.4419436750839734,
             "kind": "national",
             "cities": [],
             "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
@@ -1733,7 +1733,7 @@
           },
           "far": {
             "real": 0.2322814278323849,
-            "model": 0.20013175577451345,
+            "model": 0.2001317556616911,
             "kind": "national",
             "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
             "year": "2019"
@@ -1746,7 +1746,7 @@
             "kind": "national"
           }
         },
-        "measured": "2026-12-23T07:49:23.368417+00:00",
+        "measured": "2026-12-23T09:22:01.469542+00:00",
         "reach": 9,
         "chosen": true,
         "label": "",
@@ -1755,7 +1755,7 @@
       "accepted": {
         "trips": {
           "real": 1.933,
-          "model": 2.4419436750839734,
+          "model": 2.4419436750207955,
           "kind": "national",
           "cities": [],
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
@@ -1763,7 +1763,7 @@
         },
         "far": {
           "real": 0.2322814278323849,
-          "model": 0.2001317556616911,
+          "model": 0.20013175564099692,
           "kind": "national",
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019"
@@ -3526,19 +3526,19 @@
       "reach": 10,
       "packs_reach": 10.0,
       "chosen": true,
-      "measured": "2026-12-18T18:13:29.222837+00:00",
+      "measured": "2026-12-23T12:12:25.968727+00:00",
       "packs": {
         "ags": [
-          988028,
-          1797485979757969700
+          988061,
+          1798026214555484900
         ],
         "bcx": [
           1707581,
           1797616442407985300
         ],
         "bih": [
-          1071831,
-          1797616386265657500
+          1071837,
+          1798026178962105000
         ],
         "bov": [
           906811,
@@ -3565,8 +3565,8 @@
           1797616384434058400
         ],
         "doj": [
-          1570038,
-          1797485960788110100
+          1569898,
+          1798026209972611100
         ],
         "glt": [
           1186564,
@@ -3589,8 +3589,8 @@
           1797616433480691700
         ],
         "sbx": [
-          2076211,
-          1797485958497553200
+          2076225,
+          1798026207288522100
         ],
         "suv": [
           1920545,
@@ -3601,22 +3601,22 @@
           1797616427922618300
         ],
         "tem": [
-          1143902,
-          1797485187729978100
+          1143936,
+          1798026181172927700
         ],
         "tmi": [
-          2269884,
-          1797485950950422400
+          2266816,
+          1798026204104181700
         ],
         "vlc": [
-          2164006,
-          1797485970559866400
+          2160593,
+          1798026212856138800
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.4182962061084137,
+          "model": 2.424077044676143,
           "kind": null,
           "cities": [],
           "source": null,
@@ -3624,7 +3624,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.19469536499942144,
+          "model": 0.19382550116142358,
           "kind": null,
           "source": null,
           "year": null
@@ -3648,7 +3648,7 @@
         "live": {
           "trips": {
             "real": null,
-            "model": 2.409030637268789,
+            "model": 2.4182962061084137,
             "kind": null,
             "cities": [],
             "source": null,
@@ -3656,7 +3656,7 @@
           },
           "far": {
             "real": null,
-            "model": 0.19329512235676463,
+            "model": 0.19469536499942144,
             "kind": null,
             "source": null,
             "year": null
@@ -3669,7 +3669,7 @@
             "kind": null
           }
         },
-        "measured": "2026-12-17T12:23:35.652412+00:00",
+        "measured": "2026-12-18T18:13:29.222837+00:00",
         "reach": 10,
         "chosen": true,
         "label": "",
@@ -3678,7 +3678,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.4182962061084137,
+          "model": 2.424077044676143,
           "kind": null,
           "cities": [],
           "source": null,
@@ -3686,7 +3686,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.19469536499942144,
+          "model": 0.19382550116142358,
           "kind": null,
           "source": null,
           "year": null
@@ -3727,7 +3727,7 @@
       "reach": 10,
       "packs_reach": 10.0,
       "chosen": true,
-      "measured": "2026-12-23T07:50:23.527552+00:00",
+      "measured": "2026-12-23T12:12:33.738925+00:00",
       "packs": {
         "aci": [
           984979,
@@ -3739,27 +3739,27 @@
         ],
         "chl": [
           475650,
-          1797645675785571600
+          1798026174973824400
         ],
         "evo": [
-          2924667,
-          1797645701621169200
+          2924671,
+          1798026216270785600
         ],
         "evs": [
           1342904,
-          1797645696665253700
+          1798026204118621900
         ],
         "grv": [
-          1394311,
-          1797486253112117000
+          1393899,
+          1798026199130816500
         ],
         "irl": [
           1211189,
           1797487345615897300
         ],
         "ker": [
-          664274,
-          1798010590572448000
+          663801,
+          1798026179728374100
         ],
         "klm": [
           1122266,
@@ -3774,22 +3774,22 @@
           1797645691587802900
         ],
         "lri": [
-          2878154,
-          1798010641659416900
+          2877175,
+          1798026194588902400
         ],
         "sbm": [
-          1381371,
-          1797645694272574300
+          1381287,
+          1798026201999062500
         ],
         "the": [
-          714922,
-          1797485196336744000
+          714958,
+          1798026165655564900
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.510590921385127,
+          "model": 2.510590906621747,
           "kind": null,
           "cities": [],
           "source": null,
@@ -3797,7 +3797,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.16250720889050338,
+          "model": 0.16250884709942628,
           "kind": null,
           "source": null,
           "year": null
@@ -3842,7 +3842,7 @@
             "kind": null
           }
         },
-        "measured": "2026-12-23T06:10:56.824172+00:00",
+        "measured": "2026-12-23T07:50:23.527552+00:00",
         "reach": 10,
         "chosen": true,
         "label": "",
@@ -3851,7 +3851,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.510590921385127,
+          "model": 2.510590906621747,
           "kind": null,
           "cities": [],
           "source": null,
@@ -3859,7 +3859,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.16250720889050338,
+          "model": 0.16250884709942628,
           "kind": null,
           "source": null,
           "year": null
@@ -4383,37 +4383,37 @@
       "reach": 10,
       "packs_reach": 10.0,
       "chosen": true,
-      "measured": "2026-12-23T07:50:29.498632+00:00",
+      "measured": "2026-12-23T12:12:39.604774+00:00",
       "packs": {
         "gdz": [
           895568,
-          1798010643458621000
+          1798026205883135300
         ],
         "krz": [
-          498706,
-          1798010656632168500
+          498670,
+          1798026203789125000
         ],
         "ose": [
-          2519968,
-          1798010646570847500
+          2516703,
+          1798026209036134400
         ],
         "pri": [
           1120567,
-          1798010589102950800
+          1798026178341074800
         ],
         "spi": [
-          2356829,
-          1798010671395230400
+          2364606,
+          1798026219848680900
         ],
         "vaz": [
           1102588,
-          1798010648009960000
+          1798026210740577900
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.5043249123266524,
+          "model": 2.506660123082979,
           "kind": null,
           "cities": [],
           "source": null,
@@ -4421,7 +4421,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.17124105304842913,
+          "model": 0.1719345179369371,
           "kind": null,
           "source": null,
           "year": null
@@ -4445,7 +4445,7 @@
         "live": {
           "trips": {
             "real": null,
-            "model": 2.5043249095711113,
+            "model": 2.5043249123266524,
             "kind": null,
             "cities": [],
             "source": null,
@@ -4453,7 +4453,7 @@
           },
           "far": {
             "real": null,
-            "model": 0.17124168887950914,
+            "model": 0.17124105304842913,
             "kind": null,
             "source": null,
             "year": null
@@ -4466,7 +4466,7 @@
             "kind": null
           }
         },
-        "measured": "2026-12-23T06:11:02.487895+00:00",
+        "measured": "2026-12-23T07:50:29.498632+00:00",
         "reach": 10,
         "chosen": true,
         "label": "",
@@ -4475,7 +4475,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.5043249123266524,
+          "model": 2.506660123082979,
           "kind": null,
           "cities": [],
           "source": null,
@@ -4483,7 +4483,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.17124105304842913,
+          "model": 0.1719345179369371,
           "kind": null,
           "source": null,
           "year": null
@@ -5283,43 +5283,43 @@
       "reach": 10,
       "packs_reach": 10.0,
       "chosen": true,
-      "measured": "2026-12-18T18:13:35.830697+00:00",
+      "measured": "2026-12-23T12:12:45.943436+00:00",
       "packs": {
         "bck": [
-          2653909,
-          1797616399120566500
+          2654001,
+          1798026179419905100
         ],
         "bny": [
-          1962548,
-          1797485147776282200
+          1962531,
+          1798026168820760100
         ],
         "boo": [
           1067433,
           1797616394375494500
         ],
         "bud": [
-          1699542,
-          1797485201744424000
+          1699599,
+          1798026167734933300
         ],
         "fee": [
-          1785004,
-          1797485142629658300
+          1785074,
+          1798026181750602300
         ],
         "gyr": [
-          1776676,
-          1797485145099610900
+          1776796,
+          1798026184221151500
         ],
         "hee": [
-          922506,
-          1797616400504641400
+          922529,
+          1798026170602887600
         ],
         "hju": [
-          895998,
-          1797616417814848700
+          896011,
+          1798026212490901700
         ],
         "jay": [
-          838517,
-          1797616419236643600
+          838540,
+          1798026214124200300
         ],
         "sza": [
           1018425,
@@ -5329,7 +5329,7 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.5572614081261493,
+          "model": 2.584810725218836,
           "kind": null,
           "cities": [],
           "source": null,
@@ -5337,7 +5337,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.20012077045244414,
+          "model": 0.19975922883832803,
           "kind": null,
           "source": null,
           "year": null
@@ -5361,7 +5361,7 @@
         "live": {
           "trips": {
             "real": null,
-            "model": 2.5455939993188372,
+            "model": 2.5572614081261493,
             "kind": null,
             "cities": [],
             "source": null,
@@ -5369,7 +5369,7 @@
           },
           "far": {
             "real": null,
-            "model": 0.1982308770572125,
+            "model": 0.20012077045244414,
             "kind": null,
             "source": null,
             "year": null
@@ -5382,7 +5382,7 @@
             "kind": null
           }
         },
-        "measured": "2026-12-17T12:25:18.759591+00:00",
+        "measured": "2026-12-18T18:13:35.830697+00:00",
         "reach": 10,
         "chosen": true,
         "label": "",
@@ -5391,7 +5391,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.5572614081261493,
+          "model": 2.584810725218836,
           "kind": null,
           "cities": [],
           "source": null,
@@ -5399,7 +5399,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.20012077045244414,
+          "model": 0.19975922883832803,
           "kind": null,
           "source": null,
           "year": null
@@ -5585,21 +5585,21 @@
       "reach": 10,
       "packs_reach": 10.0,
       "chosen": true,
-      "measured": "2026-12-23T07:50:45.979597+00:00",
+      "measured": "2026-12-23T12:12:49.586282+00:00",
       "packs": {
         "osd": [
           1399807,
-          1798010585274797500
+          1798026176046335700
         ],
         "pok": [
           2545249,
-          1798010583235839000
+          1798026174018009000
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.551959269140738,
+          "model": 2.5519592691127517,
           "kind": null,
           "cities": [],
           "source": null,
@@ -5607,7 +5607,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.19347663798156362,
+          "model": 0.19347663797271886,
           "kind": null,
           "source": null,
           "year": null
@@ -5631,7 +5631,7 @@
         "live": {
           "trips": {
             "real": null,
-            "model": 2.5519592721722533,
+            "model": 2.551959269140738,
             "kind": null,
             "cities": [],
             "source": null,
@@ -5639,7 +5639,7 @@
           },
           "far": {
             "real": null,
-            "model": 0.19347695377047439,
+            "model": 0.19347663798156362,
             "kind": null,
             "source": null,
             "year": null
@@ -5652,7 +5652,7 @@
             "kind": null
           }
         },
-        "measured": "2026-12-23T06:11:18.830239+00:00",
+        "measured": "2026-12-23T07:50:45.979597+00:00",
         "reach": 10,
         "chosen": true,
         "label": "",
@@ -5661,7 +5661,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.551959269140738,
+          "model": 2.5519592691127517,
           "kind": null,
           "cities": [],
           "source": null,
@@ -5669,7 +5669,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.19347663798156362,
+          "model": 0.19347663797271886,
           "kind": null,
           "source": null,
           "year": null
@@ -5710,31 +5710,31 @@
       "reach": 10,
       "packs_reach": 10.0,
       "chosen": true,
-      "measured": "2026-12-19T02:25:13.293299+00:00",
+      "measured": "2026-12-23T12:12:55.643813+00:00",
       "packs": {
         "bla": [
-          939563,
-          1797486013327779500
+          939524,
+          1798026184084306300
         ],
         "bux": [
           1949324,
           1797645683466369500
         ],
         "pln": [
-          1699517,
-          1797485215813991000
+          1696802,
+          1798026174218610900
         ],
         "plv": [
-          2527043,
-          1797645679836657100
+          2527032,
+          1798026170468911300
         ],
         "sfi": [
-          806016,
-          1797486015130602600
+          805875,
+          1798026185829874200
         ],
         "sof": [
-          680879,
-          1797485234353311500
+          680875,
+          1798026170931692500
         ],
         "vek": [
           1569029,
@@ -5748,7 +5748,7 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.430604757692443,
+          "model": 2.435518987406406,
           "kind": null,
           "cities": [],
           "source": null,
@@ -5756,7 +5756,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.1859815233945108,
+          "model": 0.18370091833525928,
           "kind": null,
           "source": null,
           "year": null
@@ -5780,7 +5780,7 @@
         "live": {
           "trips": {
             "real": null,
-            "model": 2.4307121673557206,
+            "model": 2.430604757692443,
             "kind": null,
             "cities": [],
             "source": null,
@@ -5788,7 +5788,7 @@
           },
           "far": {
             "real": null,
-            "model": 0.18600948095089137,
+            "model": 0.1859815233945108,
             "kind": null,
             "source": null,
             "year": null
@@ -5801,7 +5801,7 @@
             "kind": null
           }
         },
-        "measured": "2026-12-18T18:13:47.946605+00:00",
+        "measured": "2026-12-19T02:25:13.293299+00:00",
         "reach": 10,
         "chosen": true,
         "label": "",
@@ -5810,7 +5810,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.430604757692443,
+          "model": 2.435518987406406,
           "kind": null,
           "cities": [],
           "source": null,
@@ -5818,7 +5818,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.1859815233945108,
+          "model": 0.18370091833525928,
           "kind": null,
           "source": null,
           "year": null
@@ -30541,45 +30541,45 @@
       "country": "RS",
       "name": "Serbia",
       "state": "live",
-      "label": "with cut 12-22b",
+      "label": "",
       "reach": 10,
-      "packs_reach": null,
-      "chosen": false,
-      "measured": "2026-12-23T10:17:26.725832+00:00",
+      "packs_reach": 10.0,
+      "chosen": true,
+      "measured": "2026-12-23T12:11:44.288456+00:00",
       "packs": {
         "beg": [
-          980930,
-          1797485225018365300
+          961040,
+          1798026169354852900
         ],
         "jus": [
-          1227262,
-          1797485987099001400
+          1224281,
+          1798026222678353700
         ],
         "juz": [
-          1423861,
-          1797485982095896200
+          1416555,
+          1798026217105646200
         ],
         "mca": [
-          2672912,
-          1797485196030182200
+          2666618,
+          1798026186784841600
         ],
         "nib": [
-          2372109,
-          1797485985134409600
+          2373891,
+          1798026220539093600
         ],
         "rao": [
-          1906572,
-          1797485192706130900
+          1912520,
+          1798026183757464200
         ],
         "seb": [
-          848915,
-          1797485989371768400
+          842812,
+          1798026196962397000
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.5341961821350525,
+          "model": 2.4219570123521863,
           "kind": null,
           "cities": [],
           "source": null,
@@ -30587,14 +30587,14 @@
         },
         "far": {
           "real": null,
-          "model": 0.16906526443523456,
+          "model": 0.1643444567250457,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 2.309633273569911,
+          "model": 2.5076277527823803,
           "source": null,
           "year": null,
           "kind": null
@@ -30607,10 +30607,41 @@
         "cars": 301.0,
         "cars_year": 2019
       },
+      "before": {
+        "live": {
+          "trips": {
+            "real": null,
+            "model": 2.5341961821350525,
+            "kind": null,
+            "cities": [],
+            "source": null,
+            "year": null
+          },
+          "far": {
+            "real": null,
+            "model": 0.16906526443523456,
+            "kind": null,
+            "source": null,
+            "year": null
+          },
+          "between": {
+            "real": null,
+            "model": 2.309633273569911,
+            "source": null,
+            "year": null,
+            "kind": null
+          }
+        },
+        "measured": "2026-12-23T10:17:26.725832+00:00",
+        "reach": 10,
+        "chosen": false,
+        "label": "with cut 12-22b",
+        "packs_reach": null
+      },
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.5341961821350525,
+          "model": 2.4219570123521863,
           "kind": null,
           "cities": [],
           "source": null,
@@ -30618,20 +30649,20 @@
         },
         "far": {
           "real": null,
-          "model": 0.16906526443523456,
+          "model": 0.1643444567250457,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 2.309633273569911,
+          "model": 2.5076277527823803,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
       "held": false,
       "drift": [],
@@ -30655,41 +30686,41 @@
       "country": "BA",
       "name": "Bosnia and Herzegovina",
       "state": "live",
-      "label": "with cut 12-22b",
+      "label": "",
       "reach": 10,
-      "packs_reach": null,
-      "chosen": false,
-      "measured": "2026-12-23T10:17:31.648375+00:00",
+      "packs_reach": 10.0,
+      "chosen": true,
+      "measured": "2026-12-23T12:11:34.054439+00:00",
       "packs": {
         "bja": [
-          2702199,
-          1797486652960154700
+          2713318,
+          1798026207339992300
         ],
         "brk": [
-          1238056,
-          1797486021102359000
+          1239356,
+          1798026189635822800
         ],
         "foc": [
-          992631,
-          1797486654995885700
+          994107,
+          1798026209392893700
         ],
         "gzd": [
-          99976,
-          1797485999824399800
+          100487,
+          1798026201981108700
         ],
         "trj": [
-          131667,
-          1797485216657672900
+          131280,
+          1798026175212878900
         ],
         "zen": [
-          2093626,
-          1797486018926548800
+          2084788,
+          1798026189011067900
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.3462240563704646,
+          "model": 2.267129718216186,
           "kind": null,
           "cities": [],
           "source": null,
@@ -30697,14 +30728,14 @@
         },
         "far": {
           "real": null,
-          "model": 0.17647491744587124,
+          "model": 0.1707687486882829,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 1.5835634387222541,
+          "model": 1.765550729612129,
           "source": null,
           "year": null,
           "kind": null
@@ -30717,10 +30748,41 @@
         "cars": 269.0,
         "cars_year": 2019
       },
+      "before": {
+        "live": {
+          "trips": {
+            "real": null,
+            "model": 2.3462240563704646,
+            "kind": null,
+            "cities": [],
+            "source": null,
+            "year": null
+          },
+          "far": {
+            "real": null,
+            "model": 0.17647491744587124,
+            "kind": null,
+            "source": null,
+            "year": null
+          },
+          "between": {
+            "real": null,
+            "model": 1.5835634387222541,
+            "source": null,
+            "year": null,
+            "kind": null
+          }
+        },
+        "measured": "2026-12-23T10:17:31.648375+00:00",
+        "reach": 10,
+        "chosen": false,
+        "label": "with cut 12-22b",
+        "packs_reach": null
+      },
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.3462240563704646,
+          "model": 2.267129718216186,
           "kind": null,
           "cities": [],
           "source": null,
@@ -30728,20 +30790,20 @@
         },
         "far": {
           "real": null,
-          "model": 0.17647491744587124,
+          "model": 0.1707687486882829,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 1.5835634387222541,
+          "model": 1.765550729612129,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
       "held": false,
       "drift": [],
@@ -30765,33 +30827,33 @@
       "country": "AL",
       "name": "Albania",
       "state": "live",
-      "label": "with cut 12-22b",
+      "label": "",
       "reach": 10,
-      "packs_reach": null,
-      "chosen": false,
-      "measured": "2026-12-23T10:17:35.666290+00:00",
+      "packs_reach": 10.0,
+      "chosen": true,
+      "measured": "2026-12-23T12:11:28.948319+00:00",
       "packs": {
         "drs": [
-          269319,
-          1798010599640440200
+          270023,
+          1798026182326955000
         ],
         "fie": [
-          2095521,
-          1798010662441804600
+          2087052,
+          1798026212275023800
         ],
         "ske": [
-          1296727,
-          1797485993812901400
+          1286898,
+          1798026181687842300
         ],
         "tir": [
-          459879,
-          1798010599298611200
+          450021,
+          1798026172543542400
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.6118698647638228,
+          "model": 2.435075982322147,
           "kind": null,
           "cities": [],
           "source": null,
@@ -30799,14 +30861,14 @@
         },
         "far": {
           "real": null,
-          "model": 0.14869946610368226,
+          "model": 0.140241150972221,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 2.5320887464600945,
+          "model": 2.4168514386856925,
           "source": null,
           "year": null,
           "kind": null
@@ -30819,10 +30881,41 @@
         "cars": 176.0,
         "cars_year": 2019
       },
+      "before": {
+        "live": {
+          "trips": {
+            "real": null,
+            "model": 2.6118698647638228,
+            "kind": null,
+            "cities": [],
+            "source": null,
+            "year": null
+          },
+          "far": {
+            "real": null,
+            "model": 0.14869946610368226,
+            "kind": null,
+            "source": null,
+            "year": null
+          },
+          "between": {
+            "real": null,
+            "model": 2.5320887464600945,
+            "source": null,
+            "year": null,
+            "kind": null
+          }
+        },
+        "measured": "2026-12-23T10:17:35.666290+00:00",
+        "reach": 10,
+        "chosen": false,
+        "label": "with cut 12-22b",
+        "packs_reach": null
+      },
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.6118698647638228,
+          "model": 2.435075982322147,
           "kind": null,
           "cities": [],
           "source": null,
@@ -30830,20 +30923,20 @@
         },
         "far": {
           "real": null,
-          "model": 0.14869946610368226,
+          "model": 0.140241150972221,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 2.5320887464600945,
+          "model": 2.4168514386856925,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
       "held": false,
       "drift": [],
@@ -30867,25 +30960,25 @@
       "country": "MK",
       "name": "North Macedonia",
       "state": "live",
-      "label": "with cut 12-22b",
+      "label": "",
       "reach": 10,
-      "packs_reach": null,
-      "chosen": false,
-      "measured": "2026-12-23T10:17:39.707923+00:00",
+      "packs_reach": 10.0,
+      "chosen": true,
+      "measured": "2026-12-23T12:11:38.196826+00:00",
       "packs": {
         "poi": [
-          977099,
-          1797485200599455000
+          974905,
+          1798026190863148300
         ],
         "skp": [
-          1478336,
-          1797485890189638200
+          1479125,
+          1798026199309069000
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.3362700271454786,
+          "model": 2.286024035678835,
           "kind": null,
           "cities": [],
           "source": null,
@@ -30893,14 +30986,14 @@
         },
         "far": {
           "real": null,
-          "model": 0.14445738354818202,
+          "model": 0.13972927009559966,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 1.1982238428095453,
+          "model": 1.1594313989371703,
           "source": null,
           "year": null,
           "kind": null
@@ -30913,10 +31006,41 @@
         "cars": 205.0,
         "cars_year": 2019
       },
+      "before": {
+        "live": {
+          "trips": {
+            "real": null,
+            "model": 2.3362700271454786,
+            "kind": null,
+            "cities": [],
+            "source": null,
+            "year": null
+          },
+          "far": {
+            "real": null,
+            "model": 0.14445738354818202,
+            "kind": null,
+            "source": null,
+            "year": null
+          },
+          "between": {
+            "real": null,
+            "model": 1.1982238428095453,
+            "source": null,
+            "year": null,
+            "kind": null
+          }
+        },
+        "measured": "2026-12-23T10:17:39.707923+00:00",
+        "reach": 10,
+        "chosen": false,
+        "label": "with cut 12-22b",
+        "packs_reach": null
+      },
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.3362700271454786,
+          "model": 2.286024035678835,
           "kind": null,
           "cities": [],
           "source": null,
@@ -30924,20 +31048,20 @@
         },
         "far": {
           "real": null,
-          "model": 0.14445738354818202,
+          "model": 0.13972927009559966,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 1.1982238428095453,
+          "model": 1.1594313989371703,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
       "held": false,
       "drift": [],
@@ -30961,25 +31085,25 @@
       "country": "XK",
       "name": "Kosovo",
       "state": "live",
-      "label": "with cut 12-22b",
+      "label": "",
       "reach": 10,
-      "packs_reach": null,
-      "chosen": false,
-      "measured": "2026-12-23T10:17:43.095311+00:00",
+      "packs_reach": 10.0,
+      "chosen": true,
+      "measured": "2026-12-23T12:11:47.747874+00:00",
       "packs": {
         "psh": [
-          911638,
-          1797485996173716900
+          913281,
+          1798026199624053100
         ],
         "pzr": [
-          596451,
-          1797485997240155900
+          598529,
+          1798026201014464700
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.2403108729042476,
+          "model": 2.236661397743178,
           "kind": null,
           "cities": [],
           "source": null,
@@ -30987,14 +31111,14 @@
         },
         "far": {
           "real": null,
-          "model": 0.16522553731667813,
+          "model": 0.1655972838584638,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 0.7627442880294888,
+          "model": 1.0358340442486733,
           "source": null,
           "year": null,
           "kind": null
@@ -31007,10 +31131,41 @@
         "cars": 163.0,
         "cars_year": 2019
       },
+      "before": {
+        "live": {
+          "trips": {
+            "real": null,
+            "model": 2.2403108729042476,
+            "kind": null,
+            "cities": [],
+            "source": null,
+            "year": null
+          },
+          "far": {
+            "real": null,
+            "model": 0.16522553731667813,
+            "kind": null,
+            "source": null,
+            "year": null
+          },
+          "between": {
+            "real": null,
+            "model": 0.7627442880294888,
+            "source": null,
+            "year": null,
+            "kind": null
+          }
+        },
+        "measured": "2026-12-23T10:17:43.095311+00:00",
+        "reach": 10,
+        "chosen": false,
+        "label": "with cut 12-22b",
+        "packs_reach": null
+      },
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.2403108729042476,
+          "model": 2.236661397743178,
           "kind": null,
           "cities": [],
           "source": null,
@@ -31018,20 +31173,20 @@
         },
         "far": {
           "real": null,
-          "model": 0.16522553731667813,
+          "model": 0.1655972838584638,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 0.7627442880294888,
+          "model": 1.0358340442486733,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
       "held": false,
       "drift": [],
