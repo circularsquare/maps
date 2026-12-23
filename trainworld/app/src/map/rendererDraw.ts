@@ -85,7 +85,7 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   const midX = mid ? (mid[0] - a.merc[0]) * EARTH_C : n.stations[0] ?? 0, midY = mid ? (mid[1] - a.merc[1]) * EARTH_C : n.stations[1] ?? 0;
   // The track through the boxes (T-236, Anita: "maybe the track on top of the station"): the
   // track and line strokes drawn again, no wider than TRACK_IN_BOX of the box's white and
-  // without casing (a line at its stored place as outside, `lineCapPx`), where the stencil marks a station's white (1 the unselected, 2 the selected).
+  // without casing (a Line view line at its stored place as outside, `lineCapPx`), where the stencil marks a station's white (1 the unselected, 2 the selected).
   const through = n.stationCount > 0 && boxes && rnd.hasStencil;
   // every box has one width on the ground (T-239): a plain box at the view's middle gives it on screen
   const kMid = kAtY(midY, a);
@@ -178,6 +178,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
     lineBands: !!rnd.lineBands,
     paint: !!opt.paint, // view: trackOverlay
     hasTrafficBands: !!rnd.trafficBands, // view: ridersRibbon
+    hasTrafficPlaces: rnd.placeLook === 1,
     lineScale: opt.lineScale,
   });
   const bandOn = setup.bandOn;
@@ -280,6 +281,8 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     // each track's width once apart: a line's share of the gap, bare track as much thinner
     gl.uniform3f(u.u_width, width, wSel, lanes.share * G * width / wLine);
     gl.uniform1f(u.u_cap, cap);
+    // a station's box is too narrow for Traffic's places
+    gl.uniform1i(u.u_place_look, cap > 0 ? 0 : rnd.placeLook);
     gl.bindVertexArray(s.vao);
     const drawAll = () => {
       if (!ranges) {
@@ -357,7 +360,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     for (const part of rnd.hasBlueprint ? (vis.blueprints ? [1] : [1, 2]) : [0]) {
       gl.uniform1i(u.u_bp_part, part);
       // through a station's box blueprint track is drawn whole (rails and middle) over a blueprint box
-      const c = part === 2 ? 0 : cap, lineCap = lineCapPx(c, setup.placed);
+      const c = part === 2 ? 0 : cap, lineCap = lineCapPx(c, setup.boxLimit);
       // T-5198: built track strokes draw above inter-track corridor fill (mode 1) and below line tracks (modes 2, 3)
       if (!byOverlay && linesApart && lineCap === 0 && part !== 2) { // view: trackOverlay
         drawTrack(c, "under");
@@ -1092,6 +1095,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.uniform1i(rnd.trainU.u_places, rnd.place ? 1 : 0);
     gl.uniform1f(rnd.trainU.u_place_scale, rnd.placeScale);
     gl.uniform1f(rnd.trainU.u_place_closed, rnd.placesClosed);
+    gl.uniform1i(rnd.trainU.u_place_look, rnd.placeLook);
     // every train but the selected; then the selected one's halo, round the whole consist as one
     // pill; then the selected train over it (T-242)
     gl.uniform2f(rnd.trainU.u_sel_trip, sel ? sel.profile : -1, sel ? sel.dep - rnd.tripEpoch : 0);

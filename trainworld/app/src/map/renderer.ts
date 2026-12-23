@@ -255,10 +255,14 @@ export class NetworkRenderer {
   /** the scale the lines' stored places were last read at (`placeScale`), and how closed bundles were (`ViewStrokeSetup.closed`) */
   placeScale = 0;
   placesClosed = -1;
+  /** Whose stored places the lines take (`placeAt`). Traffic's widths come only with the places laid out for them (trafficHold.ts). */
+  get placeLook(): 0 | 1 {
+    return placesOn && this.trafficWidths && this.net?.placeFigures !== undefined ? 1 : 0; // view: ridersRibbon
+  }
   /** The stored places the lines were last drawn at (linePlace.ts); null while they are drawn by their bands or on their track. */
   get place(): PlaceLook | null {
     const table = this.net?.lines.places;
-    return placesOn && this.bandOn > 0 && table ? { table, scale: this.placeScale, closed: this.placesClosed, width: this.bandShiftM * kAtY(0) } : null;
+    return placesOn && this.bandOn > 0 && table ? { table, scale: this.placeScale, closed: this.placesClosed, width: this.bandShiftM * kAtY(0), look: this.placeLook } : null;
   }
   /** The farthest a line's stored place moved it at the last draw, line widths (culling and picking allow for it). */
   get placeReach(): number {
@@ -441,7 +445,7 @@ export class NetworkRenderer {
     this.hasStencil = (gl.getParameter(gl.STENCIL_BITS) ?? 0) > 0;
     // (Firefox with fingerprinting resistance says 2048 for both, under many a window's canvas)
     this.cacheMax = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) ?? 0, gl.getParameter(gl.MAX_TEXTURE_SIZE) ?? 0);
-    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, ...TRACK_PAINT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_off", "u_lane_mode", "u_dim", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_pitch", "u_stroke_bends", "u_line_places", "u_place_scale", "u_place_closed", "u_places", "u_band_gap", "u_band_m", "u_mute", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
+    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, ...TRACK_PAINT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_off", "u_lane_mode", "u_dim", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_pitch", "u_stroke_bends", "u_line_places", "u_place_scale", "u_place_closed", "u_place_look", "u_places", "u_band_gap", "u_band_m", "u_mute", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
     this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_bp_mid", "u_bp_rail", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_no_bp", "u_fade"]);
     this.bridgeProg = compile(gl, BRIDGE_VS, STATION_FS);
     this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_bp_mid", "u_bp_rail", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp", "u_fade"]);
@@ -457,7 +461,7 @@ export class NetworkRenderer {
     this.selProg = compile(gl, SEL_VS, SEL_FS);
     this.selU = uniforms(gl, this.selProg, ["u_bbox", "u_css", "u_shapes", "u_count", "u_dpr", "u_height", "u_ink", "u_outline", "u_glow"]);
     this.selTex = texture(this, this.selData, "rgba32f", SEL_MAX * SEL_STRIDE, []);
-    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_curve", "u_curve_tail", "u_band_pitch", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_level_hide", "u_slevel", "u_tail", "u_tail_rows", "u_line_places", "u_places", "u_place_scale", "u_place_closed"]);
+    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_curve", "u_curve_tail", "u_band_pitch", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_level_hide", "u_slevel", "u_tail", "u_tail_rows", "u_line_places", "u_places", "u_place_scale", "u_place_closed", "u_place_look"]);
     this.timer = new GpuTimer(gl);
     this.tripBuf = gl.createBuffer();
     this.endBuf = gl.createBuffer();

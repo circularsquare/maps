@@ -1195,7 +1195,7 @@ export class BusLayer {
   }
 
   /** T-2274: the Traffic view's widths, per line its stretches' widths as shares of a rail line's
-   * (`demandLayers.ts` `busWidths`); null draws every line at its own width. */
+   * (`demandLayers.ts` `RidersWidths`); null draws every line at its own width. */
   setTraffic(widths: Map<number, Float32Array> | null) {
     if (widths === this.traffic) return;
     this.traffic = widths;

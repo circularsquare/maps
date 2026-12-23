@@ -213,8 +213,8 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     const start = bent && bandAt(bent, i, 0, band?.bends, ov.renderer.bandPitch), finish = bent && bandAt(bent, i, 1, band?.bends, ov.renderer.bandPitch);
     const flags = line ? net.lines.flags[i] : 0;
     const pe = ov.renderer.pickEase;
-    const tw = !ov.renderer.trafficBands && (flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1; // view: ridersWidth
-    const lineK = ov.renderer.trafficBands ? 1 : LINE_K * tw; // view: ridersWidth
+    const tw = !ov.renderer.trafficWidths && (flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1; // view: ridersWidth
+    const lineK = ov.renderer.trafficWidths ? 1 : LINE_K * tw; // view: ridersWidth
     const col = line ? net.lines.colour[i] : -1;
     const isSel = !!pe && (col === pe.selLine || !!pe.selLines?.includes(col));
     const baseW = lineW * (wide ? wide[i] : 1) * lineK;
@@ -228,7 +228,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     // how far each end is narrowed into a slot there, 0-1
     let share0 = 0, share1 = 0;
     if (place) {
-      const m0 = placeAt(place.table, placeRow(bands!, i, 0), place.scale), m1 = placeAt(place.table, placeRow(bands!, i, 1), place.scale);
+      const m0 = placeAt(place.table, placeRow(bands!, i, 0), place.scale, place.look), m1 = placeAt(place.table, placeRow(bands!, i, 1), place.scale, place.look);
       ax += m0[0] * place.width, ay += m0[1] * place.width, bx += m1[0] * place.width, by += m1[1] * place.width;
       share0 = m0[2] * place.closed, share1 = m1[2] * place.closed;
     }
@@ -264,7 +264,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     // the stroke drawn under the pointer, topmost first; else the nearest (the third value: under it). Bare track's
     // drawn width is not known here, so it goes by its centre line: raised track clicked on is not lost to a tunnel
     // drawn after it a few px off (T-5823)
-    const loss = place ? (share0 + share1) / 2 * (1 - BAND_SHARE)
+    const loss = place ? (ov.renderer.trafficWidths ? 0 : (share0 + share1) / 2 * (1 - BAND_SHARE)) // view: ridersRibbon
       : start && finish ? Math.min(1, slot / Math.max(widePx, 1e-9)) * (start.widthLoss + finish.widthLoss) / 2 : 0;
     const bw = 0.5 * widePx * (wide ? wide[i] : 1) * (1 - loss);
     if (near2 <= bw * bw) return [i, near2, true];

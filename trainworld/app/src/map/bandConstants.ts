@@ -173,8 +173,8 @@ export function placeRow(b: Int16Array, segment: number, side: number) {
 }
 
 /** A segment's place `t` (0-1) along it at `scale`, between its two ends' rows (`placeAt`'s numbers). */
-export function placeAlong(b: Int16Array, places: Int16Array, segment: number, t: number, scale: number): [number, number, number] {
-  const p = placeAt(places, placeRow(b, segment, 0), scale), q = placeAt(places, placeRow(b, segment, 1), scale);
+export function placeAlong(b: Int16Array, places: Int16Array, segment: number, t: number, scale: number, look = 0): [number, number, number] {
+  const p = placeAt(places, placeRow(b, segment, 0), scale, look), q = placeAt(places, placeRow(b, segment, 1), scale, look);
   return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
 }
 

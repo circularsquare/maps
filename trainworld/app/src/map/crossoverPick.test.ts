@@ -6,7 +6,7 @@ import "./testLocation";
 import { LANE_ONE, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
 import { joinStrokes } from "./lineAhead";
-import { placeAt, placeReach, placeScale } from "./linePlace";
+import { PLACE_STRIDE, placeAt, placeReach, placeScale } from "./linePlace";
 import { placeRows } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
 
@@ -133,6 +133,29 @@ for (const [LINE_PX, scale, flags] of [[8, placeScale(14.6, 1), 0], [16, placeSc
       assert(linesAt(ov, x, y + rail, null, 1)[0] === String(line), "the hover's list takes the same line");
       placedChecks++;
     }
+  }
+}
+const looksOf = (side: number) => placeRows(points, () => [0, side, 1]);
+// In Traffic each line is at Traffic's places, not Line view's, and is hit all across its riders' width
+{
+  const LINE_PX = 8, scale = placeScale(14.6, 1), widths = [2.4, 0.4], sides = [-2, 2];
+  const lines = joinStrokes(sides.map((side, line) => {
+    const looks = [-side, side].map(looksOf);
+    const places = new Int16Array(2 * points * PLACE_STRIDE);
+    for (let i = 0; i < points; i++) looks.forEach((rows, look) => places.set(rows.subarray(i * PLACE_STRIDE, (i + 1) * PLACE_STRIDE), (2 * i + look) * PLACE_STRIDE));
+    const b = new StrokeBuilder(true);
+    b.add(Array.from({ length: points }, (_, i) => [i * STEP, 0, 0]).flat(), line, HOST, 0, false, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, places);
+    return b.build();
+  }));
+  const ov = overlay([host], 0, 1), r = ov.renderer, wide = Float32Array.from(lines.colour, (line) => widths[line]);
+  r.net!.lines = lines as NetworkBuffers["lines"];
+  const place = { table: lines.places!, scale, closed: 1, width: LINE_PX, look: 1 as const };
+  Object.assign(r, { slotPx: LINE_PX, bandPx: LINE_PX, pickBandPx: LINE_PX, pickBand: lines, bandOn: 1, placesClosed: 1, bandPitch: 0, place, placeReach: placeReach(place.table, scale), stationStyle: { halfPitchPx: 0 }, lineWidths: wide, trafficWidths: true });
+  for (const line of [0, 1]) for (const across of [-0.95, 0, 0.95]) {
+    const y = LINE_PX * (placeAt(looksOf(sides[line]), 0, scale)[1] + across * widths[line] / 2);
+    const [at, , under] = topSeg(ov, lines.seg, lines.count, 60, y, SLOP_PX ** 2, lines, LINE_PX, undefined, wide, LINE_PX);
+    assert(at >= 0 && lines.colour[at] === line && under, `Traffic's line ${line}, ${across} of the way to its edge: got ${at < 0 ? "none" : lines.colour[at]}`);
+    placedChecks++;
   }
 }
 console.log(`crossoverPick: ${checks} crossover checks, 7 island checks and ${placedChecks} placed line checks passed`);

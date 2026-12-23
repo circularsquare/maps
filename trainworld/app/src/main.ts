@@ -424,7 +424,7 @@ if (urlChoice) {
 startSaveSafety();
 startDiagramView(client, document.getElementById("map")!); // T-2160
 // Demand views (T-084): network layers, the commuter dot map, a station's riders.
-const views = startDemandViews(overlay, map);
+const views = startDemandViews(overlay, map, (msg) => client.post(msg));
 demandClick = views.click;
 demandHover = views.hover;
 let trackSoon = false;

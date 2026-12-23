@@ -386,7 +386,8 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   stretches at one place takes the wider), so a trunk is the sum of its lines and a line's width changes only at
   its stations (`trafficBands` in `map/trafficBands.ts`, from `buildLayers`; the ribbons and each line's knots in
   `NetworkBuffers.corridor`, each segment's ends placed among its line's knots as the Line view places them,
-  `Strokes.knot`; segments between knots that differ are `F_EASE`). A station's box
+  `Strokes.knot`; segments between knots that differ are `F_EASE`). With `?places=1` Traffic's lines take their stored
+  places as Line view's do, from the second set, whose slots are as wide as the lines (`NetworkRenderer.placeLook`). A station's box
   or dot stays as wide as for one line (T-1821); through the box (T-236) the bands take the Line
   view's slots, narrowed to fit (with `?places=1`, Line view's lines aren't narrowed); a ribbon of many tracks runs past a box on one of them as it is (a
   box holds only the middle bands). A click or hover takes the band under the pointer, else the nearest within the slop; trains
@@ -593,7 +594,7 @@ constructed BRT line's lanes, which cost nothing, only that edge, dashed (agains
 line's Construct price).
 In the Traffic view a running bus or ferry line is drawn as wide as a rail line with as many riders,
 stretch by stretch between the stops demand counts (a ferry's ports), on the rail lines' scale
-(`demandLayers.ts` `busWidths`, T-2274).
+(`demandLayers.ts` `ridersWidths`, T-2274).
 Stops between the ends are small rings from zoom 13, ends small rounded squares from zoom 11 (T-2950). A stop at a train
 station is drawn like any other, ring or end square, on the route where it passes nearest the station, never on
 the station's centre (T-2982), in a pass after the stations so it reads over the station's mark where the two

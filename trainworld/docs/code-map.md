@@ -387,6 +387,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `realSnap.ts`, `streetSnap.ts`, `realNetwork.ts`, `realStations.ts`, `regionsJson.ts`: real-rail/tram snapping and reference layer
 - `trainGuard.ts`, `terminalBays.ts`, `trainFollow.ts`, `cameraFollow.ts`: train spacing, crossing holds, terminal bays, camera follow
 - `tripView.ts`: trip explorer route overlay
+- `trafficHold.ts`, `trafficHold.test.ts`: with `?places=1`, which of Traffic's widths are drawn: those the network on screen was laid out for
 - `demandViews.ts`, `demandLayers.ts`, `demandOverlay.ts`, `demandHover.ts`, `modeBar.ts`: demand overlay wiring, widths, canvas, hover bars
 - `commuterView.ts`, `bubbles.ts`, `intercityView.ts`, `purposeRows.ts`, `selectionTotal.ts`: commuter/regional bubbles and selections
 - `stationCircles.ts`, `airportMarks.ts`, `attractionMarks.ts`: ridership circles, airports, attractions

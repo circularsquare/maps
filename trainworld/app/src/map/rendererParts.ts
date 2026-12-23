@@ -124,6 +124,8 @@ export interface ViewStrokeSetup {
   bandOn: number;
   /** lines are drawn by their stored places, also once those move nothing */
   placed: boolean;
+  /** a line is no wider through a station's box than the box allows (`lineCapPx`) */
+  boxLimit: boolean;
   /** `placesClosed`, which doubles part by in both views; -1 with places off */
   closed: number;
   pitch: number;
@@ -136,18 +138,19 @@ export function viewStrokeSetup(
   zoom: number,
   lanes: { gap: number },
   k: number,
-  flags: { lineBands: boolean; paint: boolean; hasTrafficBands: boolean; lineScale?: number },
+  flags: { lineBands: boolean; paint: boolean; hasTrafficBands: boolean; hasTrafficPlaces?: boolean; lineScale?: number },
 ): ViewStrokeSetup {
   const traffic = view === "traffic";
   const wLineCss = lineRampPx(zoom, 1, k);
-  const banded = flags.lineBands && !flags.paint && !(traffic && (placesOn || !flags.hasTrafficBands)); // view: ridersRibbon
+  const banded = flags.lineBands && !flags.paint && !(traffic && !(placesOn ? flags.hasTrafficPlaces : flags.hasTrafficBands)); // view: ridersRibbon
   const placed = placesOn && banded;
+  const boxLimit = !placed || traffic; // view: ridersWidth
   const closed = placesOn ? placesClosed(wLineCss, lanes.gap) : -1;
   const bandOn = !banded ? 0 : placed ? closed : bandStrength(wLineCss, lanes.gap);
   const pitch = traffic ? FIXED_PITCH : pitchAt(zoom, flags.lineScale); // view: ribbonFittedOnce
   const trafficUniform: 0 | 1 = traffic ? 1 : 0; // view: ridersWidth
   const oneWayChevrons = !flags.paint && !traffic; // view: oneWayChevrons
-  return { bandOn, placed, closed, pitch, trafficUniform, oneWayChevrons };
+  return { bandOn, placed, boxLimit, closed, pitch, trafficUniform, oneWayChevrons };
 }
 /** Platform crowds (T-164, T-219): drawn from this zoom, where platforms are (T-204), as each side's
  * half of the box filling from its middle outwards in `CROWD_RGB`, red (BAD_RGB) once that side is
@@ -159,7 +162,7 @@ export const CROWD_ZOOM = STATION_BOX_ZOOM;
 export const CONFLICT_ZOOM = STATION_BOX_ZOOM;
 export const CROWD_RGB = rgbf("#a4a19d");
 /** The track drawn through a station box (T-236) is at most this share of the box's white, so the
- * crowd shows beside it; `lineCapPx` lifts it for lines at their stored places. */
+ * crowd shows beside it; `lineCapPx` lifts it for Line view's lines at their stored places. */
 export const TRACK_IN_BOX = 0.3;
 /** Stations as the complex rule's distances group them (game/complexView.ts `dotGroups`): zoomed out
  * each group's dots are joined by connectors, the shortest set that links them all (T-313). */

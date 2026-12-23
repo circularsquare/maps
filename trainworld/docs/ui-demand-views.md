@@ -110,6 +110,14 @@ width does not change as the periods pass. At zoom 15 the widest line is about 3
 track sit side by side, each band its own width, so a trunk is their sum (ui-map.md "Lines sharing
 track side by side"). Stations keep their own width [T-239, T-1821], also where a ribbon runs through one.
 
+With `?places=1` the widths drawn, of rail lines, buses and ferries alike, are always the ones the places on screen were
+laid out for (`map/trafficHold.ts`). Widths are worked out only from the last final trips, carried onto the stops lines have now.
+They are sent to be laid out when Traffic is opened, trips are final, a line's stops change, or the purpose or the day
+shown changes, and the map keeps the old widths and places until the new layout is in. Until the first layout after a load
+the map stays in Line view. A line whose stops changed has no places until then, and is drawn on its track at its old riders'
+width. A layout that fails changes nothing, and is tried again at the next change. Through a station's box the lines take
+Line view's places, narrowed to fit.
+
 ## Station ridership circles
 
 [T-144, T-146, T-209, T-213, T-482, T-1448; `game/stationUse.ts`, `map/stationCircles.ts`] The

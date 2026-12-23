@@ -70,7 +70,7 @@ function ridersOf({ keys }: Given, { widths, plain, faded }: TrafficWidths, line
 export function askPlaces(rails: ReadonlyMap<number, LineRails>, lines: readonly ClockLine[]) {
   if (!placesOn || madeOf(rails, running) || madeOf(rails, settled)) return;
   end();
-  if (!rails.size) return;
+  if (!rails.size && !traffic) return;
   const given: Given = { keys: new Map(Array.from(rails, ([id, lr]) => [id, lr.key])), traffic };
   const pass: typeof running = running = { ...given };
   const settle = (then: () => void) => {
@@ -84,6 +84,8 @@ export function askPlaces(rails: ReadonlyMap<number, LineRails>, lines: readonly
   });
   const begin = async () => {
     if (running !== pass) return;
+    // Nothing to lay out, but Traffic waits for its widths' number
+    if (!given.keys.size) return settle(() => arrived({ rows: joinLines([]), places: new Int16Array(), held: 0, ...given }));
     const module = await (compiled ??= compile());
     if (running !== pass) return;
     const rows = joinLines([...given.keys.values()]), riders = given.traffic && ridersOf(given, given.traffic, lines);

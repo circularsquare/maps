@@ -207,6 +207,13 @@ askPlaces(both);
 (await worker(13)).finish();
 console.warn = warn;
 assert(warned === 1, `places past their limit are told of once, not ${warned} times`);
+// Without rail lines the widths come back at once, so that buses take theirs.
+const passed = taken();
+setTrafficWidths(riders(5, []));
+await nothingOwed(new Map(), "without rail lines");
+assert(taken() === passed + 1 && !settlePass(new Map(), passes[passed], world).size && placeFigures === 5, "widths without rail lines are answered");
+await nothingOwed(new Map(), "once they are");
+assert(taken() === passed + 1, "and answered once");
 setTrafficWidths(undefined);
 askPlaces(both);
 assert(placeFigures === undefined && !(await worker(14)).ask.riders, "a load clears the riders");
