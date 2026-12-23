@@ -1,4 +1,4 @@
-use super::{Network, PathEntry, View};
+use super::{LineView, Network, PathEntry, View};
 use crate::track::shunt::FarTurn;
 
 type Part<T> = Option<Box<[T]>>;
@@ -26,7 +26,7 @@ pub(in crate::track) struct StepRules<'a> {
     pub shunt: Option<ShuntRule<'a>>,
     pub from_shunt: bool,
     pub far: FarTurn<'a>,
-    pub view: View,
+    pub view: LineView<'a>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -83,7 +83,7 @@ impl Network {
             if (rules.from_shunt && shunt_out_ok) || (rev && !rules.may_turn) {
                 continue;
             }
-            emit(Step { q, time_s, kind: StepKind::Stub { rev, slow_s }, past: (past && rules.view.planned_stations) || self.waits_on(rules.view, q) });
+            emit(Step { q, time_s, kind: StepKind::Stub { rev, slow_s }, past: (past && rules.view.view.planned_stations) || self.waits_on(rules.view, q) });
         }
         if let Some(sh) = rules.shunt {
             let shunts = cache.shunts[sh.slot].get_or_insert_with(|| self.shunts_from(st).filter_map(|h0| {
@@ -101,7 +101,7 @@ impl Network {
             }).collect());
             let metres = 2.0 * sh.shunt_m;
             for &((q, time_s), secs, past, waits) in shunts.iter() {
-                emit(Step { q, time_s, kind: StepKind::Shunt { secs, metres }, past: (past && rules.view.planned_stations) || waits });
+                emit(Step { q, time_s, kind: StepKind::Shunt { secs, metres }, past: (past && rules.view.view.planned_stations) || waits });
             }
         }
     }

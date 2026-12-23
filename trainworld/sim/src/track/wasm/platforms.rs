@@ -4,8 +4,8 @@
 use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
-use crate::track::net::{PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
-use crate::track::runs::{Pin, RunStop, Runs, autofill, departing, end_pin, end_twin, exact_closed, matches_plat, remove_at, serve_walk, stand_list};
+use crate::track::net::{EditFrom, LineView, PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
+use crate::track::runs::{PathHint, Pin, RunStop, Runs, autofill, departing, end_pin, end_twin, exact_closed, matches_plat, remove_at, serve_walk, stand_list};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 pub(super) const NO_PLACE: f64 = 255.0;
@@ -508,7 +508,9 @@ impl TrackApi {
             let gap = after_idx as usize;
             let at = if r == 0 { gap + 1 } else { d.stops.len() - gap - 1 };
             d.stops.insert(at, station);
-            d.runs = autofill(&self.w.net, &d.runs, &d.stops, d.one_way, None);
+            let from = self.w.net.edit_from(id);
+            let view = from.see_stops(&self.w.net, &Runs::default(), &d.stops, &d.vias);
+            d.runs = autofill(&self.w.net, &d.runs, &d.stops, d.one_way, PathHint::Search(view));
         }
         let allow_dup = d.exact;
         let res = self.commit_order(id, d.clone(), vec![], EditKind::Add, allow_dup, false);
@@ -635,11 +637,11 @@ pub(super) fn routes_simply(d: &LineData) -> bool {
 
 /// Split a simple line's one-way stations into the run along their leg (`edited_stops`, then
 /// `autofill`), its stops in the order given.
-pub(super) fn simple_split(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
+pub(super) fn simple_split(net: &Network, id: u32, d: &LineData, view: LineView) -> Option<LineData> {
     let mut ld = d.clone();
     ld.sync_stops(net);
-    let s = super::lines::edited_stops(net, &ld.stops, Some(id), Some(&ld.vias))?;
-    ld.runs = autofill(net, &ld.runs, &s, ld.one_way, None);
+    let s = super::lines::edited_stops(net, &ld.stops, Some(id), Some(&ld.vias), view)?;
+    ld.runs = autofill(net, &ld.runs, &s, ld.one_way, PathHint::Search(view));
     Some(ld)
 }
 
@@ -689,6 +691,7 @@ fn route_on_track(
     net: &Network,
     id: u32,
     d: &LineData,
+    view: LineView,
     limit: f64,
     known: Option<&RouteMemo>,
 ) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
@@ -701,7 +704,7 @@ fn route_on_track(
             if !check {
                 return (hit.result.clone(), false, hit.seed.clone());
             }
-            let fresh = route_on_track_fresh(net, id, d, crate::track::net::View::Planned, limit);
+            let fresh = route_on_track_fresh(net, id, d, view, limit);
             #[cfg(test)]
             {
                 fn line_of(r: &Result<(LineData, SlotPrice), LineData>) -> Result<&LineData, &LineData> {
@@ -715,10 +718,10 @@ fn route_on_track(
             return fresh;
         }
     }
-    route_on_track_fresh(net, id, d, crate::track::net::View::Planned, limit)
+    route_on_track_fresh(net, id, d, view, limit)
 }
 
-fn routing_base<'a>(net: &Network, id: u32, d: &'a LineData) -> std::borrow::Cow<'a, LineData> {
+fn routing_base<'a>(net: &Network, id: u32, d: &'a LineData, view: LineView) -> std::borrow::Cow<'a, LineData> {
     let old = net.line_data(id);
     if routes_simply(d)
         && crate::track::runs::exact_closed(&d.runs[0])
@@ -731,15 +734,15 @@ fn routing_base<'a>(net: &Network, id: u32, d: &'a LineData) -> std::borrow::Cow
             !has_new && kept_o == kept_a
         })
     {
-        if let Some(split) = simple_split(net, id, d) {
+        if let Some(split) = simple_split(net, id, d, view) {
             return std::borrow::Cow::Owned(split);
         }
     }
     std::borrow::Cow::Borrowed(d)
 }
 
-fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, view: crate::track::net::View, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
-    let base = routing_base(net, id, d);
+fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, view: LineView, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
+    let base = routing_base(net, id, d, view);
     let (cycle, cut, searched) = CycleInput::route_under(net, id, &base, view, limit);
     let result = match cycle {
         Some(cy) => {
@@ -759,8 +762,8 @@ fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, view: crate::track
 }
 
 /// Loop offers must pass the same checks as a stop click (R36).
-pub(super) fn route_existing(net: &Network, id: u32, d: &LineData, allow_dup: bool, view: crate::track::net::View) -> Option<LineData> {
-    route_on_track_fresh(net, id, d, view, f64::INFINITY).0.ok().map(|(ld, _)| ld).filter(|ld| on_track_ok(net, id, ld, allow_dup))
+pub(super) fn route_existing<'v>(net: &Network, id: u32, d: &LineData, allow_dup: bool, view: impl Into<LineView<'v>>) -> Option<LineData> {
+    route_on_track_fresh(net, id, d, view.into(),f64::INFINITY).0.ok().map(|(ld, _)| ld).filter(|ld| on_track_ok(net, id, ld, allow_dup))
 }
 
 /// T-5729 / T-5667 / T-6026: moving a balloon's first stop (its turning end) unsets its loop kind (`apply_runs`
@@ -911,6 +914,7 @@ fn price_slots(
         order.sort_by(|&a, &b| lengths[a].total_cmp(&lengths[b]));
     }
     let d0_ends = run_ends(&d0.runs);
+    let from = net.edit_from(id);
     let mut best: Option<(usize, RouteCost, RouteCost, Option<f64>, Option<LineData>, Option<RouteMemo>)> = None;
     crate::track::net::HopBounds::scoped(net, || {
         for i in order {
@@ -920,6 +924,7 @@ fn price_slots(
             if !settle_edit(net, id, &mut ld, false) {
                 continue;
             }
+            let view = from.see(net, &ld);
             let end_move = auto_xo && run_ends(cand) != d0_ends;
             let bound = match (best.as_ref().map(|b| b.1), initial) {
                 (Some(a), Some(b)) => a.min(b),
@@ -928,9 +933,9 @@ fn price_slots(
             }.search_limit();
             if bounded && end_move && bound.is_finite() {
                 let floor_of = |line: &LineData| {
-                    CycleInput::of(net, id, line, crate::track::net::View::Planned).and_then(|inp| net.cycle_floor(&inp.runs()))
+                    CycleInput::of(net, id, line, view).and_then(|inp| net.cycle_floor(&inp.runs()))
                 };
-                let base = routing_base(net, id, &ld);
+                let base = routing_base(net, id, &ld, view);
                 let skip = floor_of(&base).is_some_and(|f| f > bound + 0.001)
                     && (matches!(base, std::borrow::Cow::Borrowed(_))
                         || floor_of(&ld).is_some_and(|f| f > bound + 0.001));
@@ -942,14 +947,14 @@ fn price_slots(
             }
             // A new turnback can beat even a complete existing cycle when an end moves.
             let limit = if !bounded || end_move { f64::INFINITY } else { bound };
-            let (result, cut, seed) = route_on_track(net, id, &ld, limit, None);
+            let (result, cut, seed) = route_on_track(net, id, &ld, view, limit, None);
             let (cost, routed) = match &result {
                 Ok((routed, router)) if on_track_ok(net, id, routed, false) => {
                     let Some(cost_s) = super::route_search::line_cycle_cost(net, id, routed) else { continue };
                     let cost = RouteCost::new(router.past, cost_s);
                     #[cfg(test)]
                     if check_price {
-                        let input = CycleInput::filled(net, id, routed, crate::track::net::View::Planned).unwrap();
+                        let input = CycleInput::filled(net, id, routed, view).unwrap();
                         let back = super::route_search::line_back(net, routed);
                         input.runs().assert_visits(net, [&routed.path, &back], &router.entries, Some(i));
                         input.runs().assert_price(router.seconds, cost_s, Some(i));
@@ -957,7 +962,7 @@ fn price_slots(
                     if auto_xo && run_ends(&routed.runs) != d0_ends {
                         let post = unrouted(net, routed);
                         let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, true);
-                        if let Some(p) = CycleInput::of(net, id, &post, crate::track::net::View::Planned)
+                        if let Some(p) = CycleInput::of(net, id, &post, view)
                             .and_then(|inp| net.propose_cycle(&inp.runs(), &mut filter))
                             .filter(|p| !p.laid.is_empty() && p.cycle.rank().lt(cost))
                         {
@@ -983,7 +988,7 @@ fn price_slots(
                     if net.new_dup_refused(id, target, false) {
                         continue;
                     }
-                    let Some(inp) = CycleInput::of(net, id, target, crate::track::net::View::Planned) else { continue };
+                    let Some(inp) = CycleInput::of(net, id, target, view) else { continue };
                     let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, false);
                     let Some(p) = net.propose_cycle(&inp.runs(), &mut filter) else { continue };
                     if p.laid.is_empty() {
@@ -1143,8 +1148,8 @@ impl TrackApi {
 
     /// T-5416 §2.3: plan `Op::Line` for a removal against the current (possibly sketched) network: its cycle on
     /// existing track, else the line with no path, for `lay_line`. Never refuses and never commits.
-    pub(super) fn plan_removal_ops(&self, id: u32, d: LineData, view: crate::track::net::View) -> Vec<Op> {
-        let ld = route_on_track_fresh(&self.w.net, id, &d, view, f64::INFINITY).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
+    pub(super) fn plan_removal_ops<'v>(&self, id: u32, d: LineData, view: impl Into<LineView<'v>>) -> Vec<Op> {
+        let ld = route_on_track_fresh(&self.w.net, id, &d, view.into(),f64::INFINITY).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
         vec![Op::Line { id, data: Some(ld) }]
     }
 
@@ -1189,12 +1194,13 @@ impl TrackApi {
 
     pub(super) fn commit_order(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, keep_kind: bool) -> Result<u32, PlatReach> {
         let fresh = self.untried() && pre_ops.is_empty() && kind != EditKind::Removal;
+        let from = self.w.net.edit_from(id);
         // Sketch `pre_ops` before `settle_edit` so waypoints on a rejoined piece validate against the post-`pre_ops` network.
         let pre_inv = (!pre_ops.is_empty()).then(|| self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()).flatten();
         // `keep_kind` lets `turn_end`'s explicit kind reach the search.
         let vias_ok = settle_edit(&self.w.net, id, &mut d, keep_kind);
         if kind == EditKind::Removal {
-            let ops = if vias_ok { Some(self.plan_removal_ops(id, d.clone(), crate::track::net::View::Planned)) } else { None };
+            let ops = if vias_ok { Some(self.plan_removal_ops(id, d.clone(), from.see(&self.w.net, &d))) } else { None };
             if let Some(inv) = pre_inv {
                 self.w.unsketch(inv);
             }
@@ -1303,7 +1309,7 @@ impl TrackApi {
         // Only dry runs populate the memo: real runs can take money-steered branches that dry runs never see.
         let memo_data = (fresh && self.dry.is_some()).then(|| d.clone());
 
-        let res = self.commit_order_body(id, d, pre_ops, kind, allow_dup, known_route.as_ref());
+        let res = self.commit_order_body(id, d, pre_ops, kind, allow_dup, known_route.as_ref(), from);
         #[cfg(test)]
         if check {
             if let Some(hit) = cached {
@@ -1351,13 +1357,14 @@ impl TrackApi {
         res
     }
 
-    fn commit_order_body(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, known_route: Option<&RouteMemo>) -> Result<u32, PlatReach> {
+    #[allow(clippy::too_many_arguments)]
+    fn commit_order_body(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, known_route: Option<&RouteMemo>, from: EditFrom) -> Result<u32, PlatReach> {
         // EditKind::Add: cheapest cycle on existing track (`route_on_track`); when none closes and turnbacks are on,
         // send the unrouted line to `run_line_turnbacks_kind` so `lay_line` lays crossovers before routing; otherwise
         // (or on OneTrackStop / NoWayBack) ask the crossover planner.
         let sketch_pre = |this: &mut Self| if pre_ops.is_empty() { Ok(None) } else { this.w.sketch(Op::Batch(pre_ops.clone()), false).map(Some) };
         let Ok(pre_inv) = sketch_pre(self) else { return Err(PlatReach::NoRoute) };
-        let (routed, _, seed) = route_on_track(&self.w.net, id, &d, f64::INFINITY, known_route);
+        let (routed, _, seed) = route_on_track(&self.w.net, id, &d, from.see(&self.w.net, &d), f64::INFINITY, known_route);
         let routed_existing = match routed {
             Ok((ld, _)) if on_track_ok(&self.w.net, id, &ld, allow_dup) => Some(ld),
             Ok(_) => None,
@@ -1383,7 +1390,7 @@ impl TrackApi {
         // Needs crossovers: plan through `plan_crossovers_for_edit_inner` while `pre_ops` is sketched.
         let pre_inv = sketch_pre(self).ok().flatten();
         let edit = PendingLineEdit::Line { id, data: d, allow_dup };
-        let (outcome, offer_opt) = self.plan_crossovers_for_edit_inner(edit, seed);
+        let (outcome, offer_opt) = self.plan_crossovers_for_edit_inner(edit, seed, from);
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
         }
@@ -1522,10 +1529,13 @@ impl TrackApi {
         if !d.exact && !on_line {
             // the line's stations, run-1-only ones included (`sync_stops`)
             let order = &d.stops;
-            let bases: Vec<Runs> = super::route_search::slot_orders(order, station, d.balloon())
-                .into_iter()
-                .map(|next| crate::track::runs::autofill_in(&self.w.net, &d.runs, &next, d.one_way, None, &cx))
-                .collect();
+            let net = &self.w.net;
+            let from = net.edit_from(id);
+            let fill = |order: &[u32]| {
+                let view = from.see_stops(net, &Runs::default(), order, &d.vias);
+                crate::track::runs::autofill_in(net, &d.runs, order, d.one_way, PathHint::Search(view), &cx)
+            };
+            let bases: Vec<Runs> = super::route_search::slot_orders(order, station, d.balloon()).iter().map(|next| fill(next)).collect();
             let pinned = |base: &Runs| -> Vec<Runs> {
                 (0..2)
                     .filter_map(|r| {
@@ -1547,10 +1557,8 @@ impl TrackApi {
             // order (`routed.stops` after `simple_split`); other inserts only where the clicked platform can't be
             // reached there
             let auto_xo = self.turnbacks_enabled();
-            let at = choose_runs(&self.w.net, id, &d, &bases, auto_xo).map(|(i, ld)| {
-                ld.map(|routed| crate::track::runs::autofill_in(&self.w.net, &d.runs, &routed.stops, d.one_way, None, &cx))
-                    .unwrap_or_else(|| bases[i].clone())
-            });
+            let at = choose_runs(net, id, &d, &bases, auto_xo)
+                .map(|(i, ld)| ld.map_or_else(|| bases[i].clone(), |routed| fill(&routed.stops)));
             if let Some(best) = at.and_then(|b| self.pick_best_runs(id, &d, pinned(&b))) {
                 return Ok((best, EditKind::Add));
             }

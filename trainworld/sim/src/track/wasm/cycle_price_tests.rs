@@ -61,7 +61,7 @@ fn t6348_reversal_at_own_stop_out_of_order() {
         runs: [&[p, n, q, s], &[s, p]], exact: [&[], &[]], vias: [&[], &[]],
         line: Some(0), one_way: false, tram: false, no_partway: false, is_exact: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
-        view: crate::track::net::View::Planned,
+        view: crate::track::net::View::Planned, own: [&[], &[]],
     };
     // P-S-Q-N-P-S-Q-S reverses at Q, P and Q. Only the second Q replaces a dwell. At the first Q and at P the train
     // stands for no stop, which costs it the braking and starting of P-Q and N-P.
@@ -111,7 +111,7 @@ fn t7161_router_prices_a_blueprint_end_start_once() {
         runs: [&[b, c], &[c, b]], exact: [&[], &[]], vias: [&[], &[]],
         line: None, one_way: false, tram: false, no_partway: false, is_exact: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
-        view: crate::track::net::View::Planned,
+        view: crate::track::net::View::Planned, own: [&[], &[]],
     };
     assert!(api.w.net.turn_end(b) && api.w.net.port_count(b) == 2 && api.w.net.built_ports(b) == 1);
     let blueprint_cy = api.w.net.route_cycle(&cr).expect("cycle closes on existing track");
@@ -159,7 +159,7 @@ fn t7161_one_port_end_with_turnless_far_stop() {
         runs: [&[a, b], &[b, a]], exact: [&[], &[]], vias: [&[], &[]],
         line: None, one_way: false, tram: false, no_partway: false, is_exact: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
-        view: crate::track::net::View::Planned,
+        view: crate::track::net::View::Planned, own: [&[], &[]],
     };
     let cy = net.route_cycle(&cr).expect("cycle reverses at tail before B");
     assert!(!net.path_reversals(&cy.runs[0]).is_empty(), "run 0 reverses before B");
@@ -190,7 +190,7 @@ fn t7161_anchor_stop0_turning_behind_prices_once() {
         runs: [&[b, c], &[c, b]], exact: [&[], &[]], vias: [&[], &[]],
         line: None, one_way: false, tram: false, no_partway: false, is_exact: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
-        view: crate::track::net::View::Planned,
+        view: crate::track::net::View::Planned, own: [&[], &[]],
     };
     let cy = net.route_cycle(&cr).expect("cycle turns behind anchor B");
     assert!(!net.path_reversals(&cy.runs[0]).is_empty(), "run 0 reverses behind B before C");

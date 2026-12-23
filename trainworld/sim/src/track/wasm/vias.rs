@@ -2,7 +2,7 @@
 //! on one that takes it out, and where the map draws them.
 
 use super::*;
-use crate::track::net::{Candidates, Cycle, CycleInput};
+use crate::track::net::{Candidates, Cycle, CycleInput, EditFrom, LineView};
 use crate::track::vias::{Via, MAX_HOP_VIAS};
 
 #[wasm_bindgen]
@@ -44,6 +44,7 @@ impl TrackApi {
         if !at.is_finite() {
             return self.refuse(Issue::LinePath { line: id });
         }
+        let from = self.w.net.edit_from(id);
         let found = {
             let net = &self.w.net;
             let d = net.line_data(id);
@@ -66,7 +67,7 @@ impl TrackApi {
                     let len = net.edge_len[edge as usize];
                     let s = ((at.clamp(0.0, 1.0) * len * 10.0).round().min((len * 10.0).floor()) / 10.0) as f32;
                     let v = Via { piece: edge, key, s, hop: (0, 0), hop_idx: 0, run: 0 };
-                    match via_slot(net, id, &d, v, after, prefer, insert) {
+                    match via_slot(net, id, &d, v, after, prefer, insert, &from) {
                         Some(ViaSlot::OnTrack(vias, runs, placed)) => Ok((d, vias, runs, placed)),
                         Some(ViaSlot::Proposed(vias, placed)) => {
                             d.vias = vias;
@@ -88,7 +89,7 @@ impl TrackApi {
                     return 0;
                 }
                 if self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. })) {
-                    let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: d_backup, via: placed, xy: via_xy });
+                    let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: d_backup, via: placed, xy: via_xy }, from);
                     if let Some(code) = self.finish_placer(id, outcome) {
                         return code;
                     }
@@ -98,7 +99,7 @@ impl TrackApi {
             Err((issue, relaxed)) => {
                 if let Some((cand, via)) = relaxed {
                     let via_xy = self.w.net.via_xy(&via);
-                    let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: cand, via, xy: via_xy });
+                    let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: cand, via, xy: via_xy }, from);
                     if let Some(code) = self.finish_placer(id, outcome) {
                         return code;
                     }
@@ -116,7 +117,8 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         d.vias.remove(k as usize);
-        if let Some((_, cy)) = route_via_cand(&self.w.net, id, &d, false, f64::INFINITY)
+        let from = self.w.net.edit_from(id);
+        if let Some((_, cy)) = route_via_cand(&self.w.net, id, &d, false, f64::INFINITY, from.see(&self.w.net, &d))
             .filter(|(_, cy)| !cy.runs[0].is_empty() && (closed(&d.stops) || (!cy.runs[1].is_empty() && self.w.net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_none())))
         {
             d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, cy.runs);
@@ -204,8 +206,8 @@ fn run_hop_cands(
 /// Route a waypoint candidate or drop as its cheapest cycle on existing track under `ub` (`free_plats`: drop Auto
 /// platform picks, matching the crossover planner's Via input). When `no_partway` is set, its first try stays
 /// unbounded so a cut by `ub` never triggers the fallback retry without `no_partway`.
-pub(super) fn route_via_cand(net: &Network, id: u32, d: &LineData, free_plats: bool, ub: f64) -> Option<(CycleInput, Cycle)> {
-    let inp = CycleInput::filled(net, id, d, crate::track::net::View::Planned)?;
+pub(super) fn route_via_cand(net: &Network, id: u32, d: &LineData, free_plats: bool, ub: f64, view: LineView) -> Option<(CycleInput, Cycle)> {
+    let inp = CycleInput::filled(net, id, d, view)?;
     let inp = if free_plats { inp.without_plats() } else { inp };
     let mut cr = inp.runs();
     let cy = if cr.no_partway {
@@ -229,7 +231,8 @@ enum ViaSlot {
 /// verifying `v` is hit in its exact hop. Where Pass 1 finds nothing, Pass 3 prices every hop on both runs with
 /// `propose_cycle` (`without_plats`), checking the input's resolved `vias` (a lane-change proposal repeats a piece/part
 /// so `path_hits_vias_in_hop` would misread it) and ranking by `cost_s`. None where no cycle passes it.
-fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32, Option<(u32, u32)>)>, prefer: Option<(u8, u32)>, insert: Option<u32>) -> Option<ViaSlot> {
+#[allow(clippy::too_many_arguments)]
+fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32, Option<(u32, u32)>)>, prefer: Option<(u8, u32)>, insert: Option<u32>, from: &EditFrom) -> Option<ViaSlot> {
     let positions = |n: usize| (0..=n).filter(move |&j| insert.is_none_or(|slot| n > 0 && slot as usize == j));
     let target = net.via_target(v.hop_via());
     let is_loop = closed(&d.stops);
@@ -275,7 +278,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                     cand.vias.insert(pos, placed);
                     // Only bound once `best` keeps its return and is non-past: a `keeps_back` or non-past candidate beats it at any cost.
                     let ub = best.as_ref().filter(|b| b.0).map_or(f64::INFINITY, |b| b.1.search_limit() - 0.001);
-                    let Some((inp, cy)) = route_via_cand(net, id, &cand, false, ub) else { continue };
+                    let Some((inp, cy)) = route_via_cand(net, id, &cand, false, ub, from.see(net, &cand)) else { continue };
                     capped |= cy.capped;
                     if cy.runs[0].is_empty()
                         || (!is_loop && (cy.runs[1].is_empty() || net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_some()))
@@ -341,7 +344,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                 let placed = Via { hop, hop_idx, run, ..v };
                 let mut cand = d.clone();
                 cand.vias.insert(pos, placed);
-                let Some(inp) = CycleInput::of(net, id, &cand, crate::track::net::View::Planned) else { continue };
+                let Some(inp) = CycleInput::of(net, id, &cand, from.see(net, &cand)) else { continue };
                 let inp = inp.without_plats();
                 let r = run as usize;
                 let cr = inp.runs();

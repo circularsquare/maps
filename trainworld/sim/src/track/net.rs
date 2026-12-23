@@ -47,16 +47,13 @@ impl View {
     /// A running line once the stations and crossovers drawn near it are built: other track, built track first.
     #[allow(non_upper_case_globals)]
     pub const Waiting: Self = Self { built_only: true, planned_stations: true, planned_crossovers: true };
-    /// Any track is free, unbuilt stations ignored (drawn crossover/loop offers, detours).
+    /// Any track is free, unbuilt stations ignored: the way tests show a running line keeps off.
+    #[cfg(test)]
     #[allow(non_upper_case_globals)]
     pub const Quickest: Self = Self { built_only: false, planned_stations: false, planned_crossovers: true };
 
     pub fn of_built(built: bool) -> Self {
         if built { Self::AsBuilt } else { Self::Planned }
-    }
-
-    pub fn of_quickest(built: bool) -> Self {
-        if built { Self::Quickest } else { Self::Planned }
     }
 }
 
@@ -1771,7 +1768,7 @@ mod xo_room;
 mod steps;
 pub(in crate::track) use steps::{ShuntRule, StepCache, StepKind, StepRules};
 mod cycle;
-pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candidates, Cycle, CycleInput, CycleRuns, HopBounds, LapMode, PastStep, Place, Proposal, Reach, RouteCost, TurnCosts};
+pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candidates, Cycle, CycleInput, CycleRuns, EditFrom, HopBounds, LapMode, LineView, PastStep, Place, Proposal, Reach, RouteCost, TurnCosts};
 #[cfg(test)]
 pub use cycle::{bound_mode, with_bound, Bound};
 mod spread;

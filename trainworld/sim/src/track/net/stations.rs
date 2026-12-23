@@ -343,6 +343,14 @@ impl Network {
         self.node_platforms(n).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { face, .. }) if face_blueprint(face)))
     }
 
+    /// Whether the platform a line's pick names `place` at stop node `n` is constructed, its track included.
+    pub(super) fn place_built(&self, n: u32, place: u8) -> bool {
+        self.node_platforms(n).filter_map(|(_, p)| p.at()).filter(|a| a.place() == place).all(|a| {
+            let PlatformAt::On { face, .. } = a;
+            !face_blueprint(face) && !self.on_planned(a)
+        })
+    }
+
     /// Station `n`'s platforms name their tracks (`PlatformAt`), not the node's axis.
     pub fn by_track(&self, n: u32) -> bool {
         self.node_platforms(n).any(|x| x.1.at().is_some())

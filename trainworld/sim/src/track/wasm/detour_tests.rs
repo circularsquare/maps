@@ -196,6 +196,28 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     assert_eq!(Network::take_search_counts().2, 0);
 }
 
+/// A running line is offered no crossover onto a blueprint leg it would keep off; once that leg is built it is.
+pub(in crate::track::wasm) fn t7352_no_offer_for_a_crossover_onto_blueprint_track() {
+    for leg_built in [false, true] {
+        let (mut a, _, sb) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
+        let sw = add_west_feeder_station(&mut a);
+        let leg = single_edge_near(&a, 2900.0, -400.0);
+        let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && (leg_built || e != leg)).collect();
+        let stations = ["A", "B", "W"].map(|name| find_station(&a, name));
+        assert_eq!(a.construct(&edges, &stations), 0, "{}", a.issues());
+        assert_eq!(a.w.net.edge_built[leg as usize], leg_built);
+        a.set_auto_crossovers(true);
+        assert_eq!(a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into()), 0, "{}", a.issues());
+        assert!(a.w.net.line_constructed(1) && a.w.net.edit_from(1).running, "runs the long way round");
+        assert_eq!(!a.crossover_offer_info().is_empty(), leg_built);
+        if leg_built {
+            let long = path_len_m(&a, 1);
+            assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+            assert!(path_len_m(&a, 1) < long);
+        }
+    }
+}
+
 /// T-5420: an offer whose cycle crosses twice on one piece (over to M's platform on the other track and back to A's)
 /// holds both crossovers: `lay_input` lays each after the one before it split the piece, as the detour check now
 /// does too (it laid the cycle's candidates in one pass, the second naming the split piece's dead id).

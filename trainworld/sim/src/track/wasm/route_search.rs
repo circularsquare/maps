@@ -66,7 +66,8 @@ pub(super) fn close_offer(net: &Network, line: u32) -> bool {
     let mut s = stops.to_vec();
     s.push(stops[0]);
     let Some(d) = super::lines::set_stops_data(net, line, &s) else { return false };
-    let Some(ld) = super::platforms::route_existing(net, line, &d, false, crate::track::net::View::Planned) else { return false };
+    let from = net.edit_from(line);
+    let Some(ld) = super::platforms::route_existing(net, line, &d, false, from.see(net, &d)) else { return false };
     if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() {
         return false;
     }
@@ -103,7 +104,7 @@ pub(super) fn turn_data(net: &Network, line: u32, t: &Turn) -> Option<LineData> 
     let mut d = net.line_data(line)?;
     let closing = !closed(&d.stops);
     // Both of the open line's runs supply platform choices for the first lap.
-    d.runs = crate::track::runs::autofill(net, &d.runs, &t.stops, true, None);
+    d.runs = crate::track::runs::autofill(net, &d.runs, &t.stops, true, crate::track::runs::PathHint::Stops(&t.lap));
     if !d.one_way {
         d.runs[1] = crate::track::runs::return_lap(&d.runs[0]);
     }
@@ -124,8 +125,8 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
     if !net.line_ok(line) || cur.bus.is_some() || cur.ferry.is_some() || cur.stops.len() < 2 || cur.path.is_empty() {
         return vec![];
     }
-    let view = crate::track::net::View::of_quickest(net.line_constructed(line));
-    let old_past = crate::track::net::CycleInput::of(net, line, &cur, view)
+    let from = net.edit_from(line);
+    let old_past = crate::track::net::CycleInput::of(net, line, &cur, from.see(net, &cur))
         .is_some_and(|inp| net.cycle_past(&inp.runs(), &[cur.path.clone(), line_back(net, &cur)]));
     let Some(old_cost) = line_real_cycle_cost(net, line, &cur) else { return vec![] };
     let old_rev = line_partway_reversals(net, &cur);
@@ -137,11 +138,11 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         }
         let t = Turn { stops: every_pass(net, &stops, &lap), lap, branch };
         let d = turn_data(net, line, &t)?;
-        let ld = super::platforms::route_existing(net, line, &d, false, view)?;
+        let ld = super::platforms::route_existing(net, line, &d, false, from.see(net, &d))?;
         if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() {
             return None;
         }
-        let new_past = crate::track::net::CycleInput::of(net, line, &ld, view)
+        let new_past = crate::track::net::CycleInput::of(net, line, &ld, from.see(net, &ld))
             .is_some_and(|inp| net.cycle_past(&inp.runs(), &[ld.path.clone(), line_back(net, &ld)]));
         if new_past != old_past {
             return (!new_past).then_some(t);

@@ -1,8 +1,8 @@
 //! Estimates for ranking stop orders only. R21 still prices the complete runs on the router.
 
 use super::{LineData, Network, PathEntry, TrackApi, TrackWorld, XO_TIE_S};
-use crate::track::runs::{autofill_in, exact_closed, one_way_by_track, reversed_order, Runs};
-use crate::track::net::{path_edge, with_part, RouteCost, TurnCosts};
+use crate::track::runs::{autofill_in, exact_closed, one_way_by_track, reversed_order, PathHint, Runs};
+use crate::track::net::{path_edge, with_part, LineView, RouteCost, TurnCosts, View};
 use crate::track::runs::{stand_at, RunStop};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -17,7 +17,8 @@ type Hop = (Heading, Heading, bool);
 enum Reversal { NoneYet, Included, Paid }
 
 pub(in crate::track) struct HopTable {
-    key: (u32, bool, TurnCosts),
+    // (a line edit keeps the table, so the line's own crossovers may have changed under it)
+    key: (u32, bool, TurnCosts, View, Vec<u32>),
     stations: HashSet<u32>,
     times: HashMap<Hop, RouteCost>,
     turns: HashMap<Heading, bool>,
@@ -61,12 +62,13 @@ fn heading(net: &Network, p: PathEntry, incoming: bool) -> Option<Heading> {
 impl HopTable {
     #[cfg(test)]
     pub(super) fn prepare<'a>(w: &'a mut TrackWorld, line: u32, stops: &[u32], limit: f64) -> &'a mut Self {
-        Self::prepare_with(w, line, stops, limit, TurnCosts::line(&w.net, line))
+        Self::prepare_with(w, line, stops, limit, TurnCosts::line(&w.net, line), View::Planned.into())
     }
 
-    fn prepare_with<'a>(w: &'a mut TrackWorld, line: u32, stops: &[u32], limit: f64, turns: TurnCosts) -> &'a mut Self {
+    fn prepare_with<'a>(w: &'a mut TrackWorld, line: u32, stops: &[u32], limit: f64, turns: TurnCosts, view: LineView) -> &'a mut Self {
         let net = &w.net;
-        let key = (line, net.stops_tram(stops), turns);
+        let key = (line, net.stops_tram(stops), turns, view.view, view.own.concat());
+        let tram = key.1;
         if w.order_table.as_ref().is_none_or(|t| t.key != key) {
             w.order_table = Some(Box::new(Self {
                 key, stations: HashSet::new(), times: HashMap::new(), turns: HashMap::new(),
@@ -80,15 +82,16 @@ impl HopTable {
         let stations = stops.iter().copied().collect::<HashSet<_>>();
         for &n in stops {
             if table.stations.contains(&n) { continue; }
-            for p in entries(net, n, true, key.1) {
+            for p in entries(net, n, true, tram) {
                 let Some(h) = heading(net, p, true) else { continue };
-                let ok = |q| !net.edge_barred(path_edge(q), key.1) && net.entry_d(q).is_some();
-                let mut has_turn = net.turns_from(p).any(|(q, _)| ok(q));
-                let mut has_past = false;
-                for (q, _, _, past) in net.stub_steps(p, Some(0.0), crate::track::net::View::Planned) {
-                    if net.turns_back(p, q) && ok(q) {
-                        if past { has_past = true; } else { has_turn = true; }
-                    }
+                let ok = |q| !net.edge_barred(path_edge(q), tram) && net.entry_d(q).is_some();
+                let (mut has_turn, mut has_past) = (false, false);
+                let mut turn = |q, past| if ok(q) {
+                    if past || net.waits_on(view, q) { has_past = true; } else { has_turn = true; }
+                };
+                for (q, _) in net.turns_from(p) { turn(q, false); }
+                for (q, _, _, past) in net.stub_steps(p, Some(0.0), View::Planned) {
+                    if net.turns_back(p, q) { turn(q, past && view.view.planned_stations); }
                 }
                 if has_turn {
                     table.turns.insert(h, false);
@@ -139,6 +142,8 @@ impl HopTable {
         #[cfg(test)]
         { self.searches += 1; }
         let tram = self.key.1;
+        let view = LineView { view: self.key.3, own: [&self.key.4, &[]] };
+        let waits = |p| net.waits_on(view, p);
         let mut queue = BinaryHeap::new();
         let mut seen = HashSet::new();
         let mut reached = HashSet::new();
@@ -146,7 +151,7 @@ impl HopTable {
         // Positive seconds have the same order as their bits; non-past states always pop before past states.
         for p in entries(net, start.0, reverse, tram) {
             if heading(net, p, reverse) == Some(start) {
-                queue.push(Reverse((false, net.entry_time(p).to_bits(), p, NoneYet)));
+                queue.push(Reverse((waits(p), net.entry_time(p).to_bits(), p, NoneYet)));
             }
         }
         while let Some(Reverse((past, bits, p, turned))) = queue.pop() {
@@ -175,7 +180,7 @@ impl HopTable {
             let mut push = |q, extra: f64, rev, step_past: bool| {
                 if net.edge_barred(path_edge(q), tram) || net.entry_d(q).is_none() { return; }
                 let run = time + net.entry_time(q);
-                let next_past = past || step_past;
+                let next_past = past || step_past || waits(q);
                 let mut offer = |state, next: f64| {
                     if next <= limit && !seen.contains(&(q, state)) { queue.push(Reverse((next_past, next.to_bits(), q, state))); }
                 };
@@ -196,8 +201,8 @@ impl HopTable {
                 if let Some(cost) = turn {
                     for (q, _) in net.turns_from(prev) { step(q, cost, true, false); }
                 }
-                for (q, _, cost, step_past) in net.stub_steps(prev, turn, crate::track::net::View::Planned) {
-                    step(q, cost, net.turns_back(prev, q), step_past);
+                for (q, _, cost, step_past) in net.stub_steps(prev, turn, View::Planned) {
+                    step(q, cost, net.turns_back(prev, q), step_past && view.view.planned_stations);
                 }
             };
             if reverse {
@@ -508,9 +513,10 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
     };
     // The stored path gives a search radius without routing the edit.
     let mut best = None;
+    let from = net.edit_from(id);
     let limit = net.line_data(id).filter(|line| !line.path.is_empty() && !net.line_broken[id as usize])
         .and_then(|line| {
-            let inp = crate::track::net::CycleInput::filled(net, id, &line, crate::track::net::View::Planned)?;
+            let inp = crate::track::net::CycleInput::filled(net, id, &line, from.see(net, &line))?;
             let back = super::route_search::line_back(net, &line);
             net.cycle_rank(&inp.runs(), &[line.path.clone(), back])
         })
@@ -518,7 +524,8 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
         .or_else(|| current_best(net, &mut best))?
         .search_limit();
     let turns = TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 };
-    HopTable::prepare_with(&mut api.w, id, stops, limit, turns);
+    let sees = from.see(net, d);
+    HopTable::prepare_with(&mut api.w, id, stops, limit, turns, sees);
     let net = &api.w.net;
     let table = api.w.order_table.as_deref_mut().unwrap();
     let stations: Vec<_> = stops.iter().map(|&id| {
@@ -574,7 +581,7 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
         let mut order: Vec<_> = indices.iter().map(|&i| stops[i]).collect();
         if order.iter().position(|&s| s == anchor).unwrap() * 2 >= n { order.reverse(); }
         if seen.contains(&order) { continue; }
-        let runs = autofill_in(net, &d.runs, &order, d.one_way, None, &cx);
+        let runs = autofill_in(net, &d.runs, &order, d.one_way, PathHint::Search(sees), &cx);
         seen.push(order);
         if !d.runs.iter().flatten().filter(|s| s.one || s.is_pinned()).all(|s| runs.iter().flatten().any(|t|
             s.serves == t.serves && (!s.one || t.one) && (!s.is_pinned() || t.is_pinned() && s.same_plat(t))

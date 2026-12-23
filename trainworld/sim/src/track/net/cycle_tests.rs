@@ -121,7 +121,7 @@ fn t5415_circles_carry_on() {
     let net = &w.net;
     let (cw, ccw) = ([a, b, c, a], [a, c, b, a]);
     for one_way in [true, false] {
-        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false, is_exact: false, view: View::Planned };
+        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]] };
         let cy = net.route_cycle(&runs).unwrap_or_else(|| panic!("one_way {one_way}: a cycle"));
         assert_eq!(cy.runs[1].is_empty(), one_way, "{cy:?}");
         for r in cy.runs.iter().filter(|r| !r.is_empty()) {
@@ -154,12 +154,12 @@ fn t6021_exact_loops_keep_no_partway() {
             lap: LapMode::Balloon,
             no_partway: true,
             is_exact: true,
-            view: View::Planned,
+            view: View::Planned, own: [&[], &[]],
         })
         .expect("around-the-loop balloon lap");
     let around_lap = &around.runs[0];
     assert_eq!(net.partway(&[around_lap], 1), 0);
-    let mut runs_data = crate::track::runs::autofill(net, &[vec![], vec![]], &stops, true, Some(crate::track::runs::PathHint::Stops(around_lap)));
+    let mut runs_data = crate::track::runs::autofill(net, &[vec![], vec![]], &stops, true, crate::track::runs::PathHint::Stops(around_lap));
     crate::track::runs::settle_auto(net, &mut runs_data, &[around_lap.clone(), vec![]], true, false, &[]);
     for rs in &mut runs_data[0] {
         rs.pin = crate::track::runs::Pin::Pinned;
@@ -209,12 +209,12 @@ fn t6021_exact_loops_keep_no_partway() {
             lap: LapMode::Circle,
             no_partway: true,
             is_exact: true,
-            view: View::Planned,
+            view: View::Planned, own: [&[], &[]],
         })
         .expect("full circle lap around triangle");
     let ring_lap = &ring.runs[0];
     assert_eq!(net.partway(&[ring_lap], 0), 0);
-    let mut cruns = crate::track::runs::autofill(net, &[vec![], vec![]], &cstops, true, Some(crate::track::runs::PathHint::Stops(ring_lap)));
+    let mut cruns = crate::track::runs::autofill(net, &[vec![], vec![]], &cstops, true, crate::track::runs::PathHint::Stops(ring_lap));
     crate::track::runs::settle_auto(net, &mut cruns, &[ring_lap.clone(), vec![]], false, false, &[]);
     for rs in &mut cruns[0] {
         rs.pin = crate::track::runs::Pin::Pinned;
@@ -264,7 +264,7 @@ fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
         lap: LapMode::Circle,
         no_partway: false,
         is_exact: false,
-        view: View::Planned,
+        view: View::Planned, own: [&[], &[]],
     };
     HopBounds::with(net, |bounds| {
         let pass = Pass::new(net, &loop_cr, CYCLE_SETTLE_MAX, 0.0, true, false, true, &[], &[], bounds)
@@ -291,7 +291,7 @@ fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
         lap: LapMode::Either,
         no_partway: false,
         is_exact: false,
-        view: View::Planned,
+        view: View::Planned, own: [&[], &[]],
     };
     HopBounds::with(net, |bounds| {
         let pass = Pass::new(net, &open_cr, CYCLE_SETTLE_MAX, 0.0, true, false, false, &[], &[], bounds)

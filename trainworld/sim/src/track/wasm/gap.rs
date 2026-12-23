@@ -11,7 +11,7 @@ use crate::track::compile::TrackId;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::net::{path_dir, CycleInput, Reach};
 use crate::track::params::LEVEL_H;
-use crate::track::runs::{autofill_in, departing, exact_closed, Runs};
+use crate::track::runs::{autofill_in, departing, exact_closed, PathHint, Runs};
 
 const REASON_GAP: f64 = 1.0;
 const REASON_ONE_WAY: f64 = 2.0;
@@ -536,7 +536,9 @@ impl TrackApi {
         }
         let orders = slot_orders(net.line_stops(line), station, net.line_balloon(line));
         let first = orders.first()?;
-        let runs = autofill_in(net, net.line_runs(line), first, self.line_one_way(line), None, cx);
+        let from = net.edit_from(line);
+        let view = from.see_stops(net, &Runs::default(), first, net.line_vias(line));
+        let runs = autofill_in(net, net.line_runs(line), first, self.line_one_way(line), PathHint::Search(view), cx);
         Some((runs, net.stops_tram(first)))
     }
 

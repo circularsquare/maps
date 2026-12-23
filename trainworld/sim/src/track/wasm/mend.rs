@@ -244,7 +244,9 @@ impl TrackApi {
 #[cfg(any(test, not(target_arch = "wasm32")))]
 pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
     if !d.exact && !d.stops.is_empty() && (d.runs[0].is_empty() || d.runs[0].len() != d.stops.len() || d.runs[0].iter().zip(&d.stops).any(|(r, &s)| r.serves != s)) {
-        d.runs = crate::track::runs::autofill(&w.net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Run0(&d.path)));
+        use crate::track::runs::PathHint;
+        let hint = if d.path.is_empty() { PathHint::Search(crate::track::net::View::Planned.into()) } else { PathHint::Run0(&d.path) };
+        d.runs = crate::track::runs::autofill(&w.net, &d.runs, &d.stops, d.one_way, hint);
         d.back = None;
     }
     if !d.one_way && d.back.is_none() {

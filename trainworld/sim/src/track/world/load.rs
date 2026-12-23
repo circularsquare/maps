@@ -126,8 +126,8 @@ impl TrackWorld {
                 if keep_outward && crate::track::runs::exact_closed(&d.runs[0]) {
                     d.runs[1] = crate::track::runs::return_lap(&d.runs[0]);
                 } else {
-                    let hint = if forward { crate::track::runs::PathHint::Run0(path) } else { crate::track::runs::PathHint::Search(view) };
-                    let [outward, back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, Some(hint), &cx);
+                    let hint = if forward { crate::track::runs::PathHint::Run0(path) } else { crate::track::runs::PathHint::Search(view.into()) };
+                    let [outward, back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
                     d.runs[1] = back;
                     if !keep_outward {
                         d.runs[0] = outward;
@@ -192,7 +192,7 @@ impl TrackWorld {
             if (!d.exact && (d.runs[0].len() < 2 || (needs_r1 && d.runs[1].len() < 2)))
                 || (d.exact && d.runs[0].len() < 2)
             {
-                d.runs = crate::track::runs::autofill(&self.net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Search(view)));
+                d.runs = crate::track::runs::autofill(&self.net, &d.runs, &d.stops, d.one_way, crate::track::runs::PathHint::Search(view.into()));
             } else if d.exact && needs_r1 && d.runs[1].is_empty() {
                 crate::track::runs::seed_empty_lap1(
                     &self.net,

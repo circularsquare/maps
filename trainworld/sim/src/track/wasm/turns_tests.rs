@@ -199,7 +199,7 @@ fn turn_quote(a: &TrackApi, stops: &[u32], skip: &[Candidate]) -> (f64, Candidat
     let back: Vec<u32> = stops.iter().rev().copied().collect();
     let runs = CycleRuns {
         runs: [stops, &back], vias: [&[], &[]], one_way: false, tram: false, line: None,
-        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
     };
     let p = a.w.net.propose_cycle(&runs, &mut Candidates { disabled: skip.to_vec(), ..Candidates::default() }).expect("a cycle closes");
     assert_eq!(p.laid.len(), 1, "one crossover left to lay: {:?}", p.laid);
@@ -1255,7 +1255,7 @@ fn planned<'a>(runs: [&'a [u32]; 2], lap: crate::track::net::LapMode) -> CycleRu
     CycleRuns {
         runs, vias: [&[], &[]], one_way: false, tram: false, line: None,
         turn_s: crate::track::net::TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
-        exact: [&[], &[]], lap, no_partway: false, is_exact: false, view: View::Planned,
+        exact: [&[], &[]], lap, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
     }
 }
 

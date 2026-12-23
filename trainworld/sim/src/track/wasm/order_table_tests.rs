@@ -79,7 +79,7 @@ fn check_pairs(mut a: TrackApi, id: u32, stops: &[u32]) -> usize {
             let runs = CycleRuns {
                 runs: [&[x, y], &[y, x]], line: Some(id), tram: net.stops_tram(&[x, y]),
                 one_way: false, turn_s: TurnCosts::line(net, id), exact: [&[], &[]],
-                vias: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: crate::track::net::View::Planned,
+                vias: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: crate::track::net::View::Planned, own: [&[], &[]],
             };
             let cycle = net.route_cycle(&runs);
             if let Some(c) = &cycle {

@@ -477,17 +477,18 @@ impl Network {
         if let Some(d) = &mut data {
             if d.bus.is_none() && d.ferry.is_none() {
                 // Populate `runs` via `autofill` if a legacy test/builder sets `stops` without touching `runs`.
+                let hint = crate::track::runs::PathHint::Search(super::View::Planned.into());
                 if old.is_none() && !d.stops.is_empty() {
                     let empty = d.runs[0].is_empty() && d.runs[1].is_empty();
                     let stale_clone = !d.exact
                         && !crate::track::runs::any_pinned(&d.runs)
                         && d.runs[0].iter().map(|s| s.serves).ne(d.stops.iter().copied());
                     if empty || stale_clone {
-                        d.runs = crate::track::runs::autofill(self, &[vec![], vec![]], &d.stops, d.one_way, None);
+                        d.runs = crate::track::runs::autofill(self, &[vec![], vec![]], &d.stops, d.one_way, hint);
                     }
                 } else if let Some(o) = &old {
                     if d.runs == o.runs && d.stops != o.stops {
-                        d.runs = crate::track::runs::autofill(self, &d.runs, &d.stops, d.one_way, None);
+                        d.runs = crate::track::runs::autofill(self, &d.runs, &d.stops, d.one_way, hint);
                     }
                 }
                 d.sync_stops(self);

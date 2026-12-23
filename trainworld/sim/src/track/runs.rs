@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use super::complexes::ComplexesOnce;
 use super::vias::{HopVia, Via};
-use super::net::{CycleInput, LineData, Network, PathEntry, RunRules};
+use super::net::{CycleInput, LineData, LineView, Network, PathEntry, RunRules};
 
 /// Whether a station-id slice forms a closed loop.
 pub fn stops_closed(s: &[u32]) -> bool {
@@ -535,14 +535,13 @@ pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize
     changed
 }
 
-/// Which stop list a path hint in `autofill` / `autofill_in` was routed for:
-/// `Run0` goes through run 0's stand-ins; `Stops` is a path through `order`. With no path, `Search` finds one on the
-/// track its view sees, and no hint searches as `View::Planned`.
+/// The path `autofill` / `autofill_in` decides one-way stops on: `Run0` goes through run 0's stand-ins, `Stops`
+/// through `order`, and with no path yet `Search` finds one on the track its view sees.
 #[derive(Clone, Copy)]
 pub enum PathHint<'a> {
     Run0(&'a [PathEntry]),
     Stops(&'a [PathEntry]),
-    Search(crate::track::net::View),
+    Search(LineView<'a>),
 }
 
 pub(crate) fn return_lap(outward: &[RunStop]) -> Vec<RunStop> {
@@ -557,14 +556,14 @@ fn return_stops(outward: &[RunStop]) -> impl Iterator<Item = &RunStop> {
 
 /// Fill an empty run 1 on a two-way line before writing a non-empty return lap (simple: `autofill_in`,
 /// exact: reversed run 0 as Auto stops).
-pub(crate) fn seed_empty_lap1(net: &Network, d: &mut LineData, path_hint: &[PathEntry], cx: &ComplexesOnce) {
-    if !d.exact { d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(PathHint::Run0(path_hint)), cx); }
+pub(crate) fn seed_empty_lap1(net: &Network, d: &mut LineData, path: &[PathEntry], cx: &ComplexesOnce) {
+    if !d.exact { d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, PathHint::Run0(path), cx); }
     else { d.runs[1] = return_stops(&d.runs[0]).map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, ..*s }).collect(); }
 }
 
 /// Simple-mode stop-list builder: builds `[run 0, run 1]` for `order`, preserving existing stops from `old`
 /// and deciding which run stops at each station via `own_ways` and `serving_station`.
-pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<PathHint<'_>>) -> Runs {
+pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: PathHint<'_>) -> Runs {
     autofill_in(net, old, order, one_way, path_hint, &ComplexesOnce::new())
 }
 
@@ -581,7 +580,7 @@ pub(crate) fn reversed_order(positions: impl Iterator<Item = usize>) -> bool {
     balance > 0
 }
 
-pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<PathHint<'_>>, cx: &ComplexesOnce) -> Runs {
+pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: PathHint<'_>, cx: &ComplexesOnce) -> Runs {
     let old_closed = exact_closed(&old[0]);
     let new_closed = stops_closed(order);
     let had_r1 = !old[1].is_empty();
@@ -661,10 +660,9 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
         let passable: Vec<bool> = (0..order.len()).map(|j| !new_closed && j > 0 && j + 1 < order.len() && (legs[j] || (net.node_ok(order[j]) && net.way_limited(order[j])))).collect();
         // `own` is the stops `path0` was routed through, which its reversals are found with (`run_stop_nodes`).
         let (path0, use_run0, own) = match path_hint {
-            Some(PathHint::Run0(p)) if !p.is_empty() => (Some(p), true, if old0.is_empty() { order.to_vec() } else { old0.iter().map(|s| s.node).collect() }),
-            Some(PathHint::Stops(p)) if !p.is_empty() => (Some(p), false, order.to_vec()),
-            _ => {
-                let view = if let Some(PathHint::Search(view)) = path_hint { view } else { crate::track::net::View::Planned };
+            PathHint::Run0(p) => (Some(p), true, if old0.is_empty() { order.to_vec() } else { old0.iter().map(|s| s.node).collect() }),
+            PathHint::Stops(p) => (Some(p), false, order.to_vec()),
+            PathHint::Search(view) => {
                 let mut keep: [Vec<bool>; 2] = [
                     (0..order.len()).map(|j| !passable[j] || player_one(old0, old1, order[j])).collect(),
                     (0..order.len()).map(|j| !passable[j] || player_one(old1, old0, order[j])).collect(),
@@ -1063,8 +1061,8 @@ pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], on
     if same_serves && !stops[1..stops.len() - 1].iter().any(|&st| net.node_ok(st) && net.way_limited(st)) {
         return None;
     }
-    let hint = path.filter(|p| net.path_runs(p)).map_or(PathHint::Search(view), PathHint::Run0);
-    let next = autofill_in(net, runs, stops, one_way, Some(hint), cx);
+    let hint = path.filter(|p| net.path_runs(p)).map_or(PathHint::Search(view.into()), PathHint::Run0);
+    let next = autofill_in(net, runs, stops, one_way, hint, cx);
     let same = |a: &[RunStop], b: &[RunStop]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.serves == y.serves && x.node == y.node);
     (!(same(&next[0], &runs[0]) && same(&next[1], &runs[1]))).then_some(next)
 }

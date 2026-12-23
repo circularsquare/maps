@@ -1751,6 +1751,11 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   that run passes it; the other run goes by on its own track, neither turning back nor looping to reach it. The cycle router
   places stations on one-way track in the run that can serve them (`runs.rs` `autofill_in`, `net/cycle.rs` `route_cycle`). The other run keeps the stop in its per-stop arrays as a pass (`run.pass`,
   `Run::away`; placed at its path's node nearest the station; no dwell, no riders, no departures there).
+  An edit to the stops, waypoints or one-way stops of a line that was running when the edit began routes it as
+  `View::AsBuilt`, its previews and offers included, unless a stop, picked platform or waypoint is blueprint (then
+  `View::Planned`). A new line runs, and so keeps to built track even beside quicker blueprint track, once its first two
+  stops are on built track. Its own blueprint crossovers count as built: those it runs over, and those the
+  edit lays (`Network::edit_from`, `EditFrom::see`, `Laid::see`; T-7352).
   For stop edits eligible under R77, `commit_line_in` compares the edit with up to three
   orders from `quickest_runs`. The hop table ranks moves near the edit and then across the line.
   It can miss a shortcut that needs a new crossover. Only a routed improvement greater than 0.001 s wins.
@@ -1915,7 +1920,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   track end (a node with one edge end, such as a headshunt; or one with one constructed edge end and
   only blueprint beyond, so blueprint drawn on from an end never moves a running line's turn there,
   T-3541), by a stub move (at a stop or track end; walking past unbuilt stations and unbuilt crossovers on
-  built track with those moves marked in `StubTurns::past`, free when unbuilt stations are ignored (`View::AsBuilt`, `View::Quickest`) and last choice under
+  built track with those moves marked in `StubTurns::past`, free when unbuilt stations are ignored (`View::AsBuilt`) and last choice under
   `View::Planned` so running lines keep their turn until Construct, T-7319; under `View::AsBuilt` any unbuilt track or blueprint platform is last choice via `waits_on` / `waits_on_stop`, T-7334; `View::Waiting` counts unbuilt stations and crossovers as
   there and other unbuilt track as last choice, so Construct brings only the crossovers a running line has no way round without), at a lent turn point (built
   stations or unbuilt stations on unbuilt track, not unbuilt stations on built track), or in a shunt right

@@ -92,7 +92,9 @@ impl TrackApi {
         if !self.snapshot_line_hops(id).iter().any(|h| !before_hops.contains(h) && hop_on_multi_track(net, h)) {
             return;
         }
-        let Some(inp) = CycleInput::line(net, id, crate::track::net::View::Quickest) else { return };
+        // (the line's own view throughout, so it is offered only crossovers it would run over)
+        let from = net.edit_from(id);
+        let Some(inp) = CycleInput::of(net, id, &d, from.see(net, &d)) else { return };
         let Some(now) = net.route_cycle(&inp.runs()) else { return };
         let Some(best) = net.propose_cycle(&inp.runs(), &mut Candidates::default()).filter(|p| !p.laid.is_empty()) else { return };
         let len = |c: &Cycle| c.runs.iter().flatten().map(|&p| net.entry_len(p)).sum::<f64>();
@@ -103,16 +105,21 @@ impl TrackApi {
         }
         let via_xys = d.vias.iter().map(|v| net.edge_ok(v.piece).then(|| net.via_xy(v))).collect();
         // (one candidate per round, as an edit lays them: a split piece leaves a second candidate on it a dead id)
-        let mut laid = Laid::default();
+        let mut laid = Laid { from, ..Laid::default() };
         let mut known = super::turns::seed_known(&laid, Some((inp.clone(), Some(now.clone()))));
         let _ = self.lay_input(&inp, false, MidRun::Lay, false, &mut laid, &mut known);
         let fits = !laid.singles.is_empty();
         let edit = PendingLineEdit::Detour { id, data: d, via_xys };
-        let verified = fits.then(|| build_pending_line(&self.w.net, &edit)).flatten().and_then(|(lid, mut ld)| {
+        let verified = fits.then(|| build_pending_line(&self.w.net, &edit, &laid)).flatten().and_then(|(lid, mut ld)| {
             self.w.net.fit_kind(lid, &mut ld);
             self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()
         });
-        let after = verified.as_ref().and_then(|_| CycleInput::line(&self.w.net, id, crate::track::net::View::Quickest)).and_then(|inp| self.w.net.cycle_cost(&inp.runs(), &self.w.net.route_cycle(&inp.runs())?.runs));
+        let after = verified.as_ref().and_then(|_| {
+            let net = &self.w.net;
+            let d = net.line_data(id)?;
+            let inp = CycleInput::of(net, id, &d, laid.see(net, &d))?;
+            net.cycle_cost(&inp.runs(), &net.route_cycle(&inp.runs())?.runs)
+        });
         let saved_s = after.map_or(0.0, |after_s| now_s - after_s);
         let price: f64 = laid.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
         if let Some(inv) = verified {
@@ -128,4 +135,4 @@ impl TrackApi {
 
 #[cfg(test)]
 #[path = "detour_tests.rs"]
-mod detour_tests;
+pub(in crate::track::wasm) mod detour_tests;

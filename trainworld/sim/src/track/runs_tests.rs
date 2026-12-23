@@ -182,7 +182,7 @@ fn t5416_autofill_promotes_end_and_drop_station_dedups() {
         vec![RunStop::auto(a), RunStop::auto(b), RunStop::auto(c)],
         vec![RunStop::auto(c), RunStop::auto(a)],
     ];
-    let next = autofill(&t.w.net, &old, &[a, b], false, None);
+    let next = autofill(&t.w.net, &old, &[a, b], false, PathHint::Search(crate::track::net::View::Planned.into()));
     assert_eq!(next[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![a, b]);
     assert_eq!(next[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![b, a], "B promoted to run 1 terminus");
 
@@ -250,7 +250,7 @@ fn t6423_a_ring_lap_made_again_keeps_its_one_way_stop() {
     net.line_runs[i][1].clear();
     net.line_back[i] = None;
     let path = net.line_path(l);
-    let filled = autofill_in(net, net.line_runs(l), net.line_stops(l), false, Some(PathHint::Run0(path)), &ComplexesOnce::new());
+    let filled = autofill_in(net, net.line_runs(l), net.line_stops(l), false, PathHint::Run0(path),&ComplexesOnce::new());
     check(&filled, b);
     // Without a partner on one piece, keep_backs leaves the empty return for the load fill.
     let piece = crate::track::net::path_edge(path[0]);
@@ -553,7 +553,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
                 rs.pin = Pin::Pinned;
             }
         }
-        let refilled = autofill_in(net, &pinned_runs, &d.stops, d.one_way, Some(PathHint::Run0(&cy.runs[0])), &cx);
+        let refilled = autofill_in(net, &pinned_runs, &d.stops, d.one_way, PathHint::Run0(&cy.runs[0]),&cx);
         assert!(refilled[1].iter().any(|rs| rs.node == e_st && rs.serves == e_st), "rh={right_hand}: Pinned E kept by autofill_in: {refilled:?}");
         assert!(refilled[1].iter().all(|rs| rs.node != w_st), "rh={right_hand}: W does not come back: {refilled:?}");
     }

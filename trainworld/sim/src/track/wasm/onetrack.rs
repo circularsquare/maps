@@ -232,7 +232,7 @@ impl TrackApi {
                 let once = net.runs_once(l, &d.stops, &d.path);
                 let back = net.line_back[l as usize].as_ref();
                 let old_runs = d.runs.clone();
-                let next_runs = crate::track::runs::autofill_in(net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Run0(&d.path)), &cx);
+                let next_runs = crate::track::runs::autofill_in(net, &d.runs, &d.stops, d.one_way, crate::track::runs::PathHint::Run0(&d.path), &cx);
                 if net.check_route_with(l, &d.stops, &d.path, once, back, net.line_rules(l), &next_runs).is_ok() {
                     d.runs = next_runs;
                     d.sync_stops(net);

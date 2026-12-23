@@ -1193,7 +1193,7 @@ pub(super) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[
     let path = if stops.len() < 2 {
         vec![]
     } else {
-        let runs = super::runs::autofill(&w.net, &[vec![], vec![]], stops, false, None);
+        let runs = super::runs::autofill(&w.net, &[vec![], vec![]], stops, false, super::runs::PathHint::Search(crate::track::net::View::Planned.into()));
         let r0: Vec<u32> = runs[0].iter().map(|s| s.node).collect();
         let r1: Vec<u32> = if super::net::stops_closed(stops) { vec![] } else { runs[1].iter().map(|s| s.node).collect() };
         let [p, _] = w.net.plain_cycle([&r0, &r1], None, &[], crate::track::net::View::Planned).expect("no route").runs;
