@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-23 09:26
+Updated: 2026-12-23 09:51
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -29,8 +29,8 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    Newest publishable freeze: 20261223-092806 (kept, the 0.5.1 candidate, new drives layout, corridor file remade for it; all up to the Middle East, with Mongolia, New Zealand, the Palestinian territories accepted). Then the rest of the 30 small countries: t5548-by-md, -casia, -camerica, -rest are ready, their World Bank figures saved. note.py records each end.
    Builders' reports are recorded only for a registered session: a world successor runs `reports.py register <its session id>` at takeover, else close_check says "no builder report".
    **0.5.1 ships about 12-24, cut from master about 20:00 on 12-23** (trainworld orchestrator): give it the final freeze name by 19:00, with the corridor file remade for it. Fallback 20261223-051216 (kept).
-   Asked Anita 09:22: are drops of 17-37% in trips over 10 km in about 25 countries OK for 0.5.1 (against the beta; per country: scratch/t5548-next/impact.py)? 051216 has most of them already. No comparison
-   with 0.4.7.4's data yet. Once she answers, reword c940 (it names only Egypt, Vietnam, Venezuela). No pipeline change after 20:00; no long solve started after 18:00.
+   Anita 12-23 on the drops: "i think these drops are probably mostly fine, none are super extreme". By distance (scratch/t5548-next/bands.py, bands_show.py; Vietnam, Colombia, Ecuador, Peru): 10-20 km -16 to -24%,
+   20-100 km -33 to -47%, 100-300 km -7 to -12%, over 300 km unchanged. Vietnam now sits with its neighbours; no Vietnamese commuting data looked for. No comparison with 0.4.7.4's data yet. Far trips abroad: T-6730's notes, 12-23.
    After 0.5.1: real commuting data for Argentina first (she expects it higher), then Iraq, Afghanistan, Ecuador, Azerbaijan (no-cut-plan.md).
    **T-7520 landed 12-23 (de8eb34e7)**, the live table was converted 09:27 (scratch/microstates/convert7520.log), and 20261223-092806 carries it. Left: it ships with 0.5.1. T-6338 (trainworld orchestrator) rebases on it.
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
