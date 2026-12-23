@@ -835,6 +835,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
+- T-7551 [P2] {L:checks} Core reservations nobody uses are dropped
+  - Context: Anita 12-23: 'yes please auto drop'. That day 8 of 16 cores worked while 13 were reserved, and four checks waited; one hand-made claim held 2 cores 50 minutes with nothing running. In cores.py, shared by all projects. After 0.5.1.
+  - Goal: A reservation with nothing running on it for about 10 minutes goes to whoever is waiting
+  - Other: A claim with no pid can't be measured: require a pid, or keep it short. A job waiting for its own next step, or a timing run that needs quiet, must not lose its cores mid-run
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
