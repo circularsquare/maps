@@ -657,9 +657,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
 - T-7508 [P2] {L:track-rework} {goal:S1} More stopped 0.4 lines run after converting
-  - Context: Its first half is dropped: T-7526's rule runs the four Osaka lines and C14 L95. Left: 4eg8fxpm L3 L17 and iz9i9rnp L51 stop because the load repairs them onto track that isn't built yet. Check first that each is marked as built in the save.
-  - Goal: A built line is repaired on built track only while an old save loads, and those three run
-  - Other: After T-7526 (mend.rs). notes/T-7508.md, cause 10 in notes/T-7506.md
+  - Context: Its first half is dropped: T-7526's rule runs the four Osaka lines and C14 L95. Left: 4eg8fxpm L3 L17 and iz9i9rnp L51 were built in 0.4, but their way back needs five short tracks that aren't built (3.6 km in all).
+  - Goal: Loading builds the track a built line's way back lacks, for free, and those three run
+  - Other: Landing 1 of notes/T-7554-plan.md, after 0.5.1
 - T-7546 [P2] {L:track-rework} Track can join track that is planned to move
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
   - Goal: Drawing onto track with a planned move works, and joins it where it will be
@@ -671,9 +671,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: All 1,838 lines on the 41 real networks run when a new game opens
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log
 - T-7554 [P2] {L:track-rework} {goal:S1} Seven more old lines run after converting
-  - Context: Causes 11, 13, 14, 15 in notes/T-7506.md. Three need a small fix each (C06 L415, j8nvmwsa L7, dz7ycnuc L52). Four were partly built in 0.4, which ran the built part (k9sj7wvk L32 L39, qmdm82q3 L4, S30 L148): could they run on the built part with the rest still planned, as an edited running line does?
-  - Goal: All seven run after loading, with nothing the player planned lost
-  - Other: After 0.5.1. Until then the card names the ones it can
+  - Context: Three single lines need a small fix each: C06 L415, j8nvmwsa L7, dz7ycnuc L52. Four partly built ones (k9sj7wvk L32 L39, qmdm82q3 L4, S30 L148) wait until the rest is constructed, as a line extended onto unbuilt track does today.
+  - Goal: The three single lines run after loading, and the card names every partly built line that ran in 0.4
+  - Other: Landing 2 of notes/T-7554-plan.md, after 0.5.1 and T-7508. notes/T-7506.md causes 11, 13, 14, 15
 - T-7553 [P1] {L:track-rework} {goal:S1} Old loop lines set Both ways run after converting
   - Context: Seven loops in 0.4 saves (Osaka Loop, Pyongyang and Sapporo trams) stop on load: they are set to Both ways, but their track only goes around one way. All run when set One way. Anita 12-22 on such a choice: 'of course we should just pick one of them that works rather than stop the line'. For 0.5.1 if small.
   - Goal: Loading an old save sets such a loop to One way, the card says so, and all seven run
