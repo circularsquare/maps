@@ -210,6 +210,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: After an edit, a line's samples (where its trains are drawn) are copied where nothing changed, to save time. Older runs copied 5,000 to 17,000; now 0 on New York and Asia, and nobody knows why. Edits are fast enough without it, so the copy can go, unless a quick look shows a simple slip that switched it off.
   - Goal: makeSamples in networkLines.ts is simpler, and edits take as long as now
   - Other: notes/T-7536.md
+- T-7543 [P3] {L:edit-speed} The drawn network counts as current after a rename
+  - Context: When a station's street name arrives after its edit, or a train count changes, new state comes without a network, and the drawing's version number stays behind. Until the next edit, an end stop you remove isn't shown as gone at once. The nightly's t4214 fails at random from it. Likely fix: set the number on every full state.
+  - Goal: Removing an end stop shows at once after a rename, and t4214 passes every time
+  - Other: main.ts client.onState, lineToolAhead.ts; notes/T-7376.md. By reading, not seen in the game
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
@@ -518,7 +522,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
   - Other: notes/T-7375.md, add_run in places/bundle.rs
-- T-7453 [P2] {L:track-drawing} {goal:L3} No gaps in the new line drawing (taking, 2026-12-23, agent t7453b)
+- T-7453 [P2] {L:track-drawing} {goal:L3} No gaps in the new line drawing
   - Context: The red drawn gap banner with ?places=1. T-7514 fixed Warsaw's places and 44 of 46 in Anita's Helsinki day 305 save. Two are left, both on line 15: its double track shifts over by one track and the drawing jumps 4 m there. By reading, joins allow 3.6 m whatever the line's width.
   - Goal: Her Warsaw and Helsinki saves zoom from 12 to 18.5 with no drawn gap banner
   - Other: Plan: notes/T-7453-left.md

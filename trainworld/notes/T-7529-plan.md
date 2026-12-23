@@ -2,6 +2,7 @@
 
 **Settled (orchestrator, 12-23), after notes/T-7529-check.md (PASS):**
 - T-7523 is merged into this task: Warsaw's 39 places and Helsinki's 30 (notes/T-7453.md) are its cases too, so step 2A prints them beside 7th Avenue.
+- Step 2A also prints Helsinki's lines 55 and 56 at zoom 15 (24.72843, 59.43782): they overlap for 120 m on one shared track while bundles are still closed. Say what causes it; it may be another fault (notes/T-7453.md).
 - Landing 1 starts once T-7376 and T-7450 are in. Step 2A once T-7509 and T-7453 are in; it is a print and a count only, and reports before 2B.
 - The HIDDEN test mixes Traffic's width by `closed`, as landing 1 does (`Drawn::width` gives the riders' width alone).
 - The question for Anita waits for 2B's pictures.
