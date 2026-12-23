@@ -16,7 +16,7 @@ import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
 import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineRails, TrafficWidths } from "./protocol";
 import { askPlaces, placeFigures, setTrafficWidths, settlePass, type PlacePass } from "./linePlaces";
-import { lineRailsOf, linesById,railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
+import { keepPlaces, lineRailsOf, linesById, railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
 import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
@@ -478,8 +478,9 @@ function lineLists(a: TrackApi, lines: readonly ClockLine[]): ReadonlyMap<number
   const since = stateRows.changedSince(lineRailsRead, 2);
   const ids = since ?? new Set(lines.map((line) => line.id));
   const put = (id: number, buf: Float64Array | undefined) => {
-    if (sameBytes(lineRails.get(id)?.key, buf)) return;
-    if (buf) lineRails.set(id, lineRailsOf(buf, worldOf));
+    const was = lineRails.get(id);
+    if (sameBytes(was?.key, buf)) return;
+    if (buf) lineRails.set(id, keepPlaces(was, lineRailsOf(buf, worldOf)));
     else lineRails.delete(id);
   };
   if (!since) for (const id of lineRails.keys()) if (!ids.has(id)) put(id, undefined);

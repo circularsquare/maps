@@ -5,7 +5,8 @@ import { placeLooks, PLACE_STRIDE } from "../map/linePlace";
 import { LANE_ONE } from "../map/networkTypes";
 import type { Frame } from "../game/frame";
 import type { InvariantBreak } from "./protocolState";
-import { axisAngle } from "../map/bandConstants";
+import { axisAngle, mixAxis } from "../map/bandConstants";
+import { edgeBox, kAtY, WORLD_ANCHOR } from "../map/geo";
 import { sameBytes, sameNumbers } from "../same";
 import { backStretches, run0Stretch } from "../game/lineRuns";
 import type { ClockLine, DrawnLineRow, LineRails } from "./protocol";
@@ -267,6 +268,141 @@ export function lineRailsOf(buf: Float64Array, world: (p: Float64Array) => Float
     (flags & LINE_STROKE ? strokes : rows).push({ places, run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, across, mid, pts: world(ab) });
   }
   return { key: buf, rows, strokes };
+}
+
+/** How near its old track (m on the ground) a changed line takes its old place: less than the 4 m between tracks side by
+ * side, so never a neighbour's. */
+const SAME_SPOT_M = 3.6;
+/** Old points nearer this (m) to one a row has already are not added to it. */
+const SPOT_STEP_M = 1;
+/** Segments of an old row looked up under one box. */
+const PART_SEGS = 16;
+
+type Box = readonly [number, number, number, number];
+/** Segments `from` to `to` of `row`, all within `box`. */
+interface OldPart { row: DrawnLineRow; from: number; to: number; box: Box }
+/** `f` of the way along segment `k` of `row`. */
+interface Spot { row: DrawnLineRow; k: number; f: number }
+
+/** Around points `from` to `to` of `pts` and `reach` further out. */
+function boxOf(pts: Float64Array, from: number, to: number, reach = 0): Box {
+  const [x0, y0, x1, y1] = edgeBox(pts.subarray(from * PT_STRIDE, (to + 1) * PT_STRIDE));
+  return [x0 - reach, y0 - reach, x1 + reach, y1 + reach];
+}
+const overlap = (a: Box, b: Box) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+const mix = (a: number, b: number, f: number) => a + (b - a) * f;
+
+/** How far along segment `k` of `pts` its spot nearest (x, y) is (0 to 1), and how far off. */
+function nearestOnSegment(pts: Float64Array, k: number, x: number, y: number): [f: number, d: number] {
+  const a = k * PT_STRIDE, b = a + PT_STRIDE, dx = pts[b] - pts[a], dy = pts[b + 1] - pts[a + 1], ll = dx * dx + dy * dy;
+  const f = ll > 0 ? Math.max(0, Math.min(1, ((x - pts[a]) * dx + (y - pts[a + 1]) * dy) / ll)) : 0;
+  return [f, Math.hypot(pts[a] + f * dx - x, pts[a + 1] + f * dy - y)];
+}
+
+/** `now`, a changed line fresh from the sim, at the places of `was`, the same line as drawn before the change, until the next
+ * layout: a point has the place the line had at that spot of track. New track has none, so the line slides over it from one
+ * place to the next, or to its own track at the end of a row. */
+export function keepPlaces(was: LineRails | undefined, now: LineRails): LineRails {
+  const old = was ? [...was.rows, ...was.strokes] : [], sized = old.find((row) => row.places?.length);
+  if (!was || !sized?.places) return now;
+  const words = placeLooks(sized.places, sized.pts.length / PT_STRIDE) * PLACE_STRIDE;
+  // (the drawn rows are the sim's in order, its stroke rows apart)
+  const simRows = (key: Float64Array) => {
+    const all = lineEntryRows(key), stroke = (q: LineEntryRow) => (q.flags & LINE_STROKE) !== 0;
+    return [...all.filter((q) => !stroke(q)), ...all.filter(stroke)];
+  };
+  // A row that a stroke row draws has none of the points where its place bends, so one drawn by itself can't take over its places.
+  const nameOf = (q: LineEntryRow) => `${q.piece} ${q.key} ${q.dir} ${q.flags & LINE_STROKE} ${q.drawnBy < 0}`;
+  const byName = new Map<string, number[]>();
+  const wasSim = simRows(was.key), nowSim = simRows(now.key);
+  wasSim.forEach((q, i) => {
+    const same = byName.get(nameOf(q));
+    if (same) same.push(i);
+    else byName.set(nameOf(q), [i]);
+  });
+  let parts: OldPart[] | undefined;
+  const keep = (row: DrawnLineRow, i: number): DrawnLineRow => {
+    const same = byName.get(nameOf(nowSim[i]))?.find((j) => sameBytes(wasSim[j].pts, nowSim[i].pts));
+    if (same !== undefined) {
+      const { pts, places, across, lane, mid } = old[same];
+      return { ...row, pts, places, across, lane, mid };
+    }
+    return placeByTrack(row, (parts ??= drawnRows(was).flatMap(partsOf)), words);
+  };
+  return { key: now.key, rows: now.rows.map(keep), strokes: now.strokes.map((row, i) => keep(row, now.rows.length + i)) };
+}
+
+function partsOf(row: DrawnLineRow): OldPart[] {
+  const out: OldPart[] = [], last = row.pts.length / PT_STRIDE - 1;
+  for (let from = 0; from < last; from += PART_SEGS) {
+    const to = Math.min(last, from + PART_SEGS);
+    out.push({ row, from, to, box: boxOf(row.pts, from, to) });
+  }
+  return out;
+}
+
+/** `row` at the places the line had in `parts`, with their points added, as a place bends between the sim's. */
+function placeByTrack(row: DrawnLineRow, parts: readonly OldPart[], words: number): DrawnLineRow {
+  const { pts } = row, n = pts.length / PT_STRIDE;
+  if (!n) return { ...row, places: new Int16Array() };
+  const k = kAtY(pts[1], WORLD_ANCHOR), reach = SAME_SPOT_M * k, step = SPOT_STEP_M * k;
+  const rowBox = boxOf(pts, 0, n - 1, reach), near = parts.filter((p) => overlap(p.box, rowBox));
+
+  const at: Omit<Spot, "row">[] = [];
+  for (let s = 0; s < n; s++) {
+    at.push({ k: s, f: 0 });
+    if (s === n - 1) break;
+    const a = s * PT_STRIDE, len = Math.hypot(pts[a + 3] - pts[a], pts[a + 4] - pts[a + 1]), box = boxOf(pts, s, s + 1, reach);
+    const added: number[] = [];
+    for (const p of near) {
+      if (!overlap(p.box, box)) continue;
+      for (let i = p.from; i <= p.to; i++) {
+        const [f, d] = nearestOnSegment(pts, s, p.row.pts[i * PT_STRIDE], p.row.pts[i * PT_STRIDE + 1]);
+        if (d <= reach && f > 0 && f < 1) added.push(f);
+      }
+    }
+    let last = 0;
+    for (const f of added.sort((p, q) => p - q)) if ((f - last) * len >= step && (1 - f) * len >= step) at.push({ k: s, f: (last = f) });
+  }
+
+  const count = at.length, places = new Int16Array(count * words);
+  const out = { pts: new Float64Array(count * PT_STRIDE), across: new Float32Array(count), mid: row.mid && new Float32Array(count), lane: typeof row.lane === "number" ? row.lane : new Uint8Array(count) };
+  const along = new Float64Array(count);
+  let known = 0;
+  at.forEach(({ k: s, f }, i) => {
+    const next = Math.min(s + 1, n - 1), read = (v: ArrayLike<number>, c = 0, stride = 1) => mix(v[s * stride + c], v[next * stride + c], f);
+    for (let c = 0; c < PT_STRIDE; c++) out.pts[i * PT_STRIDE + c] = read(pts, c, PT_STRIDE);
+    out.across[i] = f ? mixAxis(row.across[s], row.across[next], f) : row.across[s];
+    if (out.mid && row.mid) out.mid[i] = read(row.mid);
+    if (typeof out.lane !== "number" && typeof row.lane !== "number") out.lane[i] = Math.round(read(row.lane));
+    const x = out.pts[i * PT_STRIDE], y = out.pts[i * PT_STRIDE + 1];
+    if (i) along[i] = along[i - 1] + Math.hypot(x - out.pts[(i - 1) * PT_STRIDE], y - out.pts[(i - 1) * PT_STRIDE + 1]);
+    const spot = spotNear(near, x, y, reach);
+    if (spot?.row.places) {
+      const from = spot.k * words;
+      for (let w = 0; w < words; w++) places[i * words + w] = Math.round(mix(spot.row.places[from + w], spot.row.places[from + words + w], spot.f));
+    } else if (i && i < count - 1) return; // (a row's end on new track is at rest there)
+    for (let j = known + 1; j < i; j++) {
+      const f = along[i] > along[known] ? (along[j] - along[known]) / (along[i] - along[known]) : 0;
+      for (let w = 0; w < words; w++) places[j * words + w] = Math.round(mix(places[known * words + w], places[i * words + w], f));
+    }
+    known = i;
+  });
+  return { ...row, ...out, places };
+}
+
+/** The spot of `parts` nearest (x, y), none further than `reach`. */
+function spotNear(parts: readonly OldPart[], x: number, y: number, reach: number): Spot | undefined {
+  let best: Spot | undefined, off = reach;
+  const box: Box = [x - reach, y - reach, x + reach, y + reach];
+  for (const { row, from, to, box: partBox } of parts) {
+    if (!overlap(partBox, box)) continue;
+    for (let k = from; k < to; k++) {
+      const [f, d] = nearestOnSegment(row.pts, k, x, y);
+      if (d < off || (!best && d === off)) (best = { row, k, f }), (off = d);
+    }
+  }
+  return best;
 }
 
 /** One `stop_stand_points` row: where a run's train stands at a stop, on entry `viaEntry` of run `viaRun`. */

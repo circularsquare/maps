@@ -515,7 +515,9 @@ Web first, so it can be shared as a link.
   `sim/.cargo/config.toml`, so both wasm-pack builds take it; Chrome 91, Firefox 89, Safari 16.4
   and later; T-036). Flat typed arrays, transferable between threads without copying. With `placesOn` (`map/linePlace.ts`) the clock
   worker starts one more worker on its module after each change of lines' rows, which lays out where every line is
-  drawn and is then ended, giving its memory back (`workers/linePlaces.ts`, T-7373). Once it is told how wide Traffic
+  drawn and is then ended, giving its memory back (`workers/linePlaces.ts`, T-7373). Until that layout is in, a changed
+  line keeps its old place wherever it runs on its old track, and slides from there over new track (`keepPlaces` in
+  `workers/railPolylines.ts`). Once it is told how wide Traffic
   draws each line (`trafficWidths`), one layout gives each point a second place, Traffic's: the same bundles and
   orders, with slots as wide as the lines. Only the bundled places are stored. The app fades them out on the whole map
   at once as 4 m grows from 4 to 7 px on screen (`placesClosed` in `map/rendererParts.ts`), and closer in every line is
