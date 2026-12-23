@@ -479,7 +479,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Players get the new drawing in 0.5.1 (T-7362). The old code stays for that release, so it can be turned back on. Anita 12-23: no more work on the drawing itself. Delete the old drawing, its tests and the ?places switch once 0.5.1 has been out a few days without a drawing problem.
   - Goal: One line drawing in the code, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
-- T-7362 [P1] {L:track-drawing} {goal:L3} Players get the new line drawing (taking, 2026-12-23, agent t7362)
+- T-7362 [P1] {L:track-drawing} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
@@ -669,9 +669,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On asianita day 633 (saved 12-17, 0.5.0.3) two tracks are joined where the rules say they shouldn't be, and loading keeps it. Nobody has looked at the spot.
   - Goal: Known whether a train uses the join and what a player sees there; fixed if it's wrong
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs in a new real network game
-  - Context: On 12-23, 10 of 282 lines stop when a new New York or Osaka real network opens (Northeast Corridor, North Jersey Coast, Raritan Valley, Keihan Main Line). All 1,838 lines on the 41 networks ran on 12-14 (T-6330). First suspect: v0.4 turning went away on 12-18 (a2b56adcd). Nice for 0.5.1, does not hold it up (her 12-23).
+  - Context: On 12-23, 30 of the 1,838 lines on the 41 real networks stop when a new game opens: Berlin 6, New York 6, Osaka 4, Moscow, Fukuoka and Hong Kong 3 each, Madrid and Toronto 2 each, Ho Chi Minh City 1. All but two have no way back. All ran on 12-14. Nice for 0.5.1, does not hold it up (her 12-23).
   - Goal: All 1,838 lines on the 41 real networks run when a new game opens
-  - Other: Found by T-6338; log in scratch/t6338/resave-run1.log
+  - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
