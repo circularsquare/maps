@@ -46,7 +46,9 @@ are laid over the tree's for the build only (`git checkout` puts the tree's back
 corridor file made for them and the freeze's drives (T-4199, the tree's own put back after), then Vite builds
 with TW_PACKS=<freeze>/packs into --out (default artifacts/trainworld/publish/<stamp>/dist), which
 gets `frozen.json` naming the freeze and the tree; `tools/deploy.py --dist <out>` publishes that.
-The tree's wasm is built full first unless it is already (tools/snap_wasm.py --if-light). A publish build refuses a freeze whose
+The tree's wasm is built full first unless it is already (tools/snap_wasm.py --if-light). A publish build carries the
+freeze's real network starts converted to the tree's save format, from `starts/` beside <out> (realnet.py resave, T-6338;
+the freeze keeps its own), and stops if converting changes a line, its stops or trains. It refuses a freeze whose
 registry lacks a zone the tree's HEAD ships and the tree's zone-successors.json does not name.
 `build --check` skips both publish gates, links packs under artifacts/trainworld/riders/<stamp>/dist by default
 and marks frozen.json so deploy refuses the result.
@@ -849,6 +851,15 @@ def build(path, tree, out, *, for_check=False):
     if subprocess.run([sys.executable, str(tree / "trainworld/tools/snap_wasm.py"), "--if-light", str(MAPS / ".tw-snap-target"),
                        str(MAPS / ".tw-snap-target-demand"), str(app)], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode:
         sys.exit("the full WASM build failed: no build")
+    if not for_check:
+        # A start is repaired on every new game unless it is in the build's own format, which a freeze can't know.
+        starts = out.parent / "starts"
+        if starts.exists():
+            shutil.rmtree(starts)  # Vite copies every start in it, an earlier run's too
+        if subprocess.run([sys.executable, str(tree / "trainworld/pipeline/realnet.py"), "resave", str(path / "packs/real"), str(starts)],
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode:
+            sys.exit("a real network start did not convert to the same lines, stops and trains (above): no build")
+        env["TW_PACKS_REAL"] = str(starts)
     commit = subprocess.run(["git", "-C", str(tree), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     t0 = time.time()
     corridors = app / "src/game/market-corridors.bin"

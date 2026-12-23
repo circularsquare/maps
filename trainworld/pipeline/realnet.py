@@ -12,7 +12,8 @@
                                                 # --left for lon, tyo, sdj (their metros keep left, T-3297)
     python pipeline/realnet.py gamesave <city>  # the `realsave` output as a game file, <city>_real.save
     python pipeline/realnet.py ship [city ...]   # the game files a sandbox starts from -> data/packs/real/<id>.save (T-731); the cities named, else all
-    python pipeline/realnet.py resave [city ...] # the shipped game files in this build's format -> $REALNET_OUT, for ship (T-3958)
+    python pipeline/realnet.py resave <from> <to> [city ...] # a folder of shipped game files in this tree's format -> another
+                                                # folder (T-3958); `freeze.py build` runs it for a release
 
 geom, route and gamesave write to $REALNET_OUT when set (else data/work/realnet) and read each
 other's files there first, so a rebuild can be staged while something else owns data/.
@@ -1476,33 +1477,50 @@ def cmd_ship():
 
 
 def cmd_resave():
-    """T-3958: each shipped city's game file with its network loaded as the game loads it and saved again in this
-    build's format (the `realsave` bin's `--resave`), updating only the header level -> $REALNET_OUT/<city>_real.save, for
-    `ship`. Keeps the start's settled rates, so it loads settled; for a format change, where a rebuild from the
-    sources would also take in whatever changed in them since."""
+    """T-3958, T-6338: each start's network loaded as a new game loads it and saved again in this tree's format (the
+    `realsave` bin's `--resave`, which fails on one that would still convert, or whose lines, stops or trains differ from
+    the original's as opened), only the header's level updated: <from>/<city>.save -> <to>/<city>.save. A rebuild from
+    the sources would also take in whatever changed in them since."""
     import gzip
     import struct
     import subprocess
     import tempfile
+    import time
     import shared_lock
     import simbin
-    exe = os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave", features="demand,track-api")
-    src = os.path.join(ROOT, "data", "packs", "real")
-    os.makedirs(OUT, exist_ok=True)
-    for city in sys.argv[2:] or SHIPPED:
+    src, out = (os.path.abspath(p) for p in sys.argv[2:4])
+    # an older build still in an open tab, and the freezes, hold the originals
+    assert not os.path.exists(out) or not os.path.samefile(src, out), "resave writes to another folder than it reads"
+    exe = os.path.abspath(os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave", features="demand,track-api"))
+    os.makedirs(out, exist_ok=True)
+    cities = sys.argv[4:] or SHIPPED
+    t0, lines, stopped = time.time(), 0, []
+    for k, city in enumerate(cities, 1):
         assert city in SHIPPED, f"{city} is not a shipped real network"
-        raw = gzip.decompress(open(os.path.join(src, f"{city}.save"), "rb").read())
+        start = os.path.join(src, f"{city}.save")
+        raw = gzip.decompress(open(start, "rb").read())
         n = struct.unpack("<I", raw[4:8])[0]
+        header = json.loads(raw[8:8 + n])
         with tempfile.TemporaryDirectory() as tmp:
             a, b = os.path.join(tmp, "old.twt"), os.path.join(tmp, "new.twt")
             open(a, "wb").write(raw[8 + n:])
-            level = subprocess.check_output([str(exe), "--resave", a, b], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            run = subprocess.run([exe, "--resave", a, b, str(header.get("level", 0))], stdout=subprocess.PIPE,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if run.returncode:
+                sys.exit(f"{start} did not convert (realsave's reason above)")
+            r = json.loads(run.stdout)
             track = open(b, "rb").read()
-        p = os.path.join(OUT, f"{city}_real.save")
+        p = os.path.join(out, f"{city}.save")
         with open(p + ".new", "wb") as f:
-            f.write(gzip.compress(_game_bytes(json.loads(raw[8:8 + n]), track, int(level)), mtime=0))
+            f.write(gzip.compress(_game_bytes(header, track, r["level"]), mtime=0))
         shared_lock.replace_atomic(p + ".new", p)
-        print(f"{city}: {raw[8 + n:8 + n + 4].decode()} -> {track[:4].decode()}, {os.path.getsize(p):,} bytes -> {p}")
+        lines += r["lines"]
+        stopped += [f"{city} {line}" for line in r["stopped"]]
+        print(f"{k} of {len(cities)} {city}: {r['lines'] - len(r['stopped'])} of {r['lines']} lines run, {r['stops']:,} stops, "
+              f"loads in {r['old_s']:.1f} -> {r['new_s']:.1f} s{', was converting' if r['converted'] else ''}; {time.time() - t0:.0f} s so far", flush=True)
+    print(f"{len(cities)} starts, {lines - len(stopped)} of {lines} lines run -> {out}", flush=True)
+    if stopped:
+        print("\n  ".join([f"{len(stopped)} lines stop, as they do when this tree opens the original:", *stopped]))
 
 
 OVERPASS = "https://overpass-api.de/api/interpreter"

@@ -4,6 +4,8 @@
 //! natively they go to a log a test reads. Off at any other time, so an edit's reload never posts.
 //! T-6244: a counted step (`step_of`) carries its unit to the page, which shows the converting card for it.
 
+#[cfg(not(target_arch = "wasm32"))]
+use std::cell::Cell;
 use std::cell::RefCell;
 
 /// The last step posted, and when (ms).
@@ -35,7 +37,10 @@ pub fn during_load() -> Guard {
     if !outer {
         ON.with(|s| *s.borrow_mut() = Some(Last { name: String::new(), at: f64::NEG_INFINITY }));
         #[cfg(not(target_arch = "wasm32"))]
-        LOG.with(|l| l.borrow_mut().clear());
+        {
+            LOG.with(|l| l.borrow_mut().clear());
+            CONVERTED.set(false);
+        }
     }
     Guard { outer }
 }
@@ -107,11 +112,21 @@ fn emit(text: &str, count: Option<(Unit, usize, usize)>, _at: f64) {
 #[cfg(not(target_arch = "wasm32"))]
 thread_local! {
     static LOG: RefCell<Vec<(String, f64)>> = const { RefCell::new(Vec::new()) };
+    static CONVERTED: Cell<bool> = const { Cell::new(false) };
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn emit(text: &str, _count: Option<(Unit, usize, usize)>, at: f64) {
+fn emit(text: &str, count: Option<(Unit, usize, usize)>, at: f64) {
     LOG.with(|l| l.borrow_mut().push((text.to_string(), at)));
+    if count.is_some() {
+        CONVERTED.set(true);
+    }
+}
+
+/// Whether the last load on this thread posted a counted step, for which the page shows its converting card.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn converted() -> bool {
+    CONVERTED.get()
 }
 
 /// The steps the last load on this thread posted, each with when (ms on `clock::now_ms`).

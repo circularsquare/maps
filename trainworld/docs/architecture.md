@@ -924,8 +924,9 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   When a save with a release replaces a TWT4–TWT6 save without a release or damage flag, `writeSlot` keeps the
   outgoing record under `old-model-<slot>` in the same transaction. If both do not fit, the slot stays as it was.
   A later 0.4 original replaces the kept copy unless marked damaged. Deleting the slot removes the copy. A file
-  converts as it loads and keeps nothing, and so does a real network's start still in an older format;
-  `realnet.py resave` (T-3958) writes the starts again in this build's format, settled and with their stations as anchors (T-3965), for `ship`.
+  converts as it loads and keeps nothing, and so does a real network's start still in an older format. A release
+  has none: `freeze.py build` puts the starts in the build already converted to its format (`realnet.py resave`, T-6338).
+  `data/packs/real/`, the freezes and 8800 hold them as they were shipped there, so a new game on 8800 can still convert one.
 
 ### When it saves, backups and versions
 

@@ -54,7 +54,8 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let get = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
     if let Some(from) = get("--resave") {
-        return resave(&from, &args[args.len() - 1]);
+        let i = args.iter().position(|a| a == "--resave").unwrap();
+        return resave(&from, &args[i + 2], args[i + 3].parse().expect("the save level of the file"));
     }
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let dir = get("--dir").unwrap_or(format!("{root}/data/work/realnet"));
@@ -762,30 +763,50 @@ fn main() {
     eprintln!("-> {out_dir}/{city}_real.twt2, {out_dir}/{city}_real_track.json");
 }
 
-/// T-3958: a start's network bytes loaded as the game loads them and saved again, in this build's format: a start
-/// from an older format keeps its settled rates and pacing (the load takes them as saved) and loads settled, with no
-/// conversion, no bundle finding and no returns routed on every new game. Refuses a network that does not write back
-/// to the same bytes after a reload.
-///
-/// T-3965: loaded as a save from before stations were anchors (`save::OLD_NODE_STATIONS`), so its station nodes are
-/// joined into anchors as an old player's save is (`TrackWorld::merge_old_stations`), the rates kept. A new game
-/// loads the start at its header's level just like a file, so unstamped starts still get level 0 repairs.
-fn resave(from: &str, to: &str) {
+/// T-3958: a start's network bytes loaded as a new game loads them, at the file's own save level, and saved again in this
+/// build's format, so the game loads the result with nothing left to repair. Panics, writing nothing, unless the result
+/// loads with no conversion, with the same lines, stops and trains, and writes back to the same bytes.
+fn resave(from: &str, to: &str, level: u32) {
+    use trainworld_sim::progress;
     use trainworld_sim::track::wasm::TrackApi;
+    let load = |bytes: &[u8], level: u32| {
+        let mut a = TrackApi::new(0.0, 0.0, true);
+        a.set_load_level(level);
+        let t = std::time::Instant::now();
+        assert!(a.load(bytes), "{from}: does not load at level {level}");
+        (a, t.elapsed().as_secs_f64())
+    };
+    // A save renumbers nodes, so a stop is known by its name and place.
+    let lines = |a: &TrackApi| -> Vec<_> {
+        let w = a.world();
+        let n = &w.net;
+        (0..n.line_count() as u32).filter(|&l| n.line_ok(l)).map(|l| {
+            let svc = &w.svc.lines[l as usize];
+            let stops: Vec<_> = n.line_stops(l).iter().map(|&s| (n.station_name(s).to_string(), n.node_x[s as usize].to_bits(), n.node_y[s as usize].to_bits())).collect();
+            (n.line_name[l as usize].clone(), svc.running, svc.trains, svc.cars, stops)
+        }).collect()
+    };
     let old = std::fs::read(from).expect("track bytes");
-    let pieces = |n: &Network| (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).count();
-    let before = pieces(&save::decode(&old).expect("track bytes"));
-    let mut a = TrackApi::new(0.0, 0.0, true);
-    a.set_load_level(save::OLD_NODE_STATIONS);
-    assert!(a.load(&old), "{from}: not a track save");
-    let after = pieces(&a.world().net);
+    let (a, old_s) = load(&old, level);
+    let converted = progress::converted();
     let bytes = a.save();
-    let mut b = TrackApi::new(0.0, 0.0, true);
-    assert!(b.load(&bytes), "{from}: the resaved bytes do not load");
-    assert!(b.save() == bytes, "{from}: the resaved bytes write back to other bytes");
-    std::fs::write(to, &bytes).unwrap();
+    let (b, new_s) = load(&bytes, save::LEVEL);
+    assert!(!progress::converted(), "{from}: the resaved bytes still convert on load");
     assert!(b.world().net.rates_from_save, "{from}: the resaved bytes carry no settled rates");
-    println!("{}", save::LEVEL);
-    // each station joined into an anchor takes one piece away
-    eprintln!("{from}: {} {} bytes -> {} {} bytes, {} stations made anchors ({before} -> {after} pieces), {to}", String::from_utf8_lossy(&old[..4]), old.len(), String::from_utf8_lossy(&bytes[..4]), bytes.len(), before - after);
+    assert!(b.save() == bytes, "{from}: the resaved bytes write back to other bytes");
+    let (was, now) = (lines(&a), lines(&b));
+    assert_eq!(was.len(), now.len(), "{from}: another number of lines");
+    for (x, y) in was.iter().zip(&now) {
+        assert!(x == y, "{from}: line {} loads with other stops or trains", x.0);
+    }
+    std::fs::write(to, &bytes).unwrap();
+    let net = &b.world().net;
+    let stopped: Vec<_> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !b.world().svc.lines[l as usize].running).map(|l| {
+        let why = net.check_line(l).map_or_else(|i| format!("{i:?}"), |_| "waits for construction".to_string());
+        format!("{l} {}: {why}", net.line_name[l as usize])
+    }).collect();
+    println!("{}", json!({
+        "level": save::LEVEL, "lines": now.len(), "stopped": stopped, "stops": now.iter().map(|l| l.4.len()).sum::<usize>(),
+        "converted": converted, "old_s": old_s, "new_s": new_s,
+    }));
 }

@@ -43,8 +43,8 @@ const MARKET_DRIVES = process.env.TW_MARKET_DRIVES ? resolve(process.env.TW_MARK
 /** T-7520: the zones' detours the drives table indexes, a gzip block per zone, always from the table's own folder;
  * none while the table holds them itself. */
 const MARKET_ZONES = join(dirname(MARKET_DRIVES), "market-zones.bin");
-/** T-3958: TW_PACKS_REAL, the dev server's real network starts (`packs/real/<id>.save`) from another folder: rebuilt
- * starts tried before they replace data/packs/real. */
+/** T-3958: TW_PACKS_REAL, the real network starts (`packs/real/<id>.save`) from another folder, served and built: a release's,
+ * converted to its own format (pipeline/freeze.py build), or rebuilt ones tried before they replace data/packs/real. */
 const PACKS_REAL = process.env.TW_PACKS_REAL ? resolve(process.env.TW_PACKS_REAL) : null;
 
 /** TW_LINK_PACKS=1 (snapbuild.cmd): a build holds the packs as hard links to the data files instead of copies, 6 GB in
@@ -221,7 +221,7 @@ function packs(): Plugin {
         for (const [name, body] of splitOutlinesByRealm(outlines)) writeFileSync(join(outRealms, name), body);
       }
       // T-731: the real networks a sandbox can start from (pipeline/realnet.py ship)
-      const real = join(PACKS, "real");
+      const real = PACKS_REAL ?? join(PACKS, "real");
       if (existsSync(real)) {
         mkdirSync(join(out, "real"), { recursive: true });
         for (const f of readdirSync(real)) if (f.endsWith(".save")) put(join(real, f), join(out, "real", f));
