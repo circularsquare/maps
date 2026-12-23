@@ -25,7 +25,6 @@ pub struct PolylineLayout {
 #[derive(Clone, Debug)]
 pub struct Stroke {
     pub line: u32,
-    pub real_line: u32,
     pub orig_row: u32,
     pub turned: bool,
     pub is_double: bool,
@@ -45,7 +44,6 @@ pub struct Stroke {
 #[derive(Clone, Debug)]
 pub struct Chain {
     pub line: u32,
-    pub real_line: u32,
     /// `(stroke_idx, dir)` in canonical traversal order (`1` forward, `-1` backward).
     pub parts: Vec<(usize, i8)>,
     pub x: Vec<f64>,
@@ -211,7 +209,7 @@ fn find_joints(strokes: &[Stroke]) -> Vec<Joint> {
         for end in [0u8, 1u8] {
             let k = if end == 0 { 0 } else { n - 1 };
             let (dx, dy, len) = end_tangent(&s.x, &s.y, end);
-            by_line.entry(s.real_line).or_default().push(EndPt {
+            by_line.entry(s.line).or_default().push(EndPt {
                 stroke: s_idx,
                 end,
                 x: s.x[k],
@@ -469,7 +467,6 @@ impl Tracks {
             }
             strokes.push(Stroke {
                 line,
-                real_line: line,
                 orig_row: i as u32,
                 turned,
                 is_double,
@@ -487,8 +484,8 @@ impl Tracks {
 
         // Canonicalize input order once: every later stroke index, joint, chain and tie follows from geometry alone.
         strokes.sort_by(|a, b| {
-            a.real_line
-                .cmp(&b.real_line)
+            a.line
+                .cmp(&b.line)
                 .then_with(|| a.is_double.cmp(&b.is_double))
                 .then_with(|| a.is_blueprint.cmp(&b.is_blueprint))
                 .then_with(|| cmp_pts(&a.x, &a.y, &b.x, &b.y))
@@ -557,14 +554,14 @@ impl Tracks {
             }
             let (x, y, cum_m, part_offs) = build_chain_geom(&strokes, &parts);
             let tot_m = *cum_m.last().unwrap_or(&0.0);
-            let real_line = strokes[parts[0].0].real_line;
+            let line = strokes[parts[0].0].line;
             let c_idx = chains.len() as u32;
             for (p_idx, &(si, d)) in parts.iter().enumerate() {
                 strokes[si].chain = c_idx;
                 strokes[si].chain_off_m = part_offs[p_idx];
                 strokes[si].chain_dir = d;
             }
-            chains.push(Chain { line: real_line, real_line, parts, x, y, cum_m, tot_m });
+            chains.push(Chain { line, parts, x, y, cum_m, tot_m });
         }
 
         Tracks { strokes, chains, meets, ties }
@@ -600,23 +597,15 @@ impl Chain {
     }
 
     /// Visit samples every `step_m` metres along the chain with `(s_m, x, y, nx, ny)`.
-    /// When `interior_only` is true, skips `s_m = 0` and `s_m = tot_m` (as `strands` does).
-    ///
-    /// Non-inlined so V8's WASM tier-up promotes the sampling loop per chain on the first call.
-    #[inline(never)]
-    pub fn for_each_sample(&self, step_m: f64, interior_only: bool, mut visit: impl FnMut(f64, f64, f64, f64, f64)) {
+    #[cfg(test)]
+    pub fn for_each_sample(&self, step_m: f64, mut visit: impl FnMut(f64, f64, f64, f64, f64)) {
         if self.tot_m <= 1e-6 || step_m <= 0.0 {
             return;
         }
         let mut kp = 0usize;
         let mut kc = 0usize;
         let mut kn = 0usize;
-        let start = if interior_only { step_m } else { 0.0 };
-        let limit = if interior_only { self.tot_m - step_m } else { self.tot_m };
-        if start > limit + 1e-9 {
-            return;
-        }
-        let mut s_m = start;
+        let mut s_m = 0.0_f64;
         loop {
             let cur = s_m.min(self.tot_m);
             let (x, y) = self.pos_at(cur, &mut kc);
@@ -628,17 +617,10 @@ impl Chain {
             if h >= 1e-6 {
                 visit(cur, x, y, -dy / h, dx / h);
             }
-            if interior_only {
-                s_m += step_m;
-                if s_m >= self.tot_m - step_m + 1e-9 {
-                    break;
-                }
-            } else {
-                if cur >= self.tot_m - 1e-9 {
-                    break;
-                }
-                s_m += step_m;
+            if cur >= self.tot_m - 1e-9 {
+                break;
             }
+            s_m += step_m;
         }
     }
 }
@@ -652,6 +634,13 @@ pub struct Hit {
     pub chain_m: f64,
     pub d: f64,
     pub c: f64,
+}
+
+/// Whether two hits of one stroke are one pass of it at the plane's `y`: between two passes the track goes further along
+/// than across, by more than a hit's tolerance `tol` at each end.
+#[inline]
+fn same_pass(p: &Hit, q: &Hit, y: f64, tol: f64) -> bool {
+    (p.chain_m - q.chain_m).abs() * merc_k(y) <= (p.d - q.d).abs() + 4.0 * tol
 }
 
 /// Spatial hash grid storing decimated track segments in every square they cross.
@@ -680,7 +669,7 @@ fn cell_hash(k: i64) -> usize {
 }
 
 /// Enumerate every grid cell `(cx, cy)` whose `pad`-expanded square intersects segment `(ax, ay)-(bx, by)`.
-pub(super) fn seg_cells(ax: f64, ay: f64, bx: f64, by: f64, cell: f64, pad: f64, mut emit: impl FnMut(i64, i64)) {
+fn seg_cells(ax: f64, ay: f64, bx: f64, by: f64, cell: f64, pad: f64, mut emit: impl FnMut(i64, i64)) {
     let inv = 1.0 / cell;
     let x_min = ax.min(bx);
     let x_max = ax.max(bx);
@@ -876,7 +865,7 @@ impl Grid {
         let chain = self.p_chain[p];
         let chain_m = self.pm[p] + (self.pm[p + 1] - self.pm[p]) * f;
         let hit = Hit { stroke, chain, chain_m, d, c };
-        match out.iter().position(|q| q.stroke == stroke) {
+        match out.iter().position(|q| q.stroke == stroke && same_pass(q, &hit, y, tol)) {
             Some(i) => {
                 let diff = out[i].d.abs() - d.abs();
                 if diff > 1e-12 || (diff.abs() <= 1e-12 && chain_m < out[i].chain_m) {
@@ -887,7 +876,7 @@ impl Grid {
         }
     }
 
-    /// Nearest crossing per stroke along the normal `(nx, ny)` out to `r` either way, with lateral
+    /// Every pass of a stroke along the normal `(nx, ny)` out to `r` either way, with lateral
     /// tolerance `tol` (must be `<= max_tol` passed to `Grid::new`). Returns squares walked.
     ///
     /// Kept as its own non-inlined function so V8's WASM tier-up promotes it per call rather than

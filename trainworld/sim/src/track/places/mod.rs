@@ -2,7 +2,7 @@
 //! bundle's order and slots, and the table of places they come to, in the sim's plane.
 //!
 //! Input is packed `line_polylines` rows (no `Network`) and the widths at each layout zoom.
-//! Ground-distance work (`chainsOf`, `wander`, `strands`) runs once per save; zoom-dependent
+//! Ground-distance work (`chainsOf`, `wander`) runs once per save; zoom-dependent
 //! neighbour queries run in the sim's Mercator plane with `merc_k(y)` converting ground metres.
 
 pub mod bundle;
@@ -13,7 +13,7 @@ pub mod table;
 
 use crate::track::frame::WORLD_W;
 
-use bundle::{chain_order, find_bundles, strands, BundleParams, BundleResult};
+use bundle::{chain_order, find_bundles, BundleParams, BundleResult};
 use near::{Grid, PolylineLayout, Tracks};
 use order::{carry_order, order_bundles, BundleOrder};
 use table::{Table, View};
@@ -25,7 +25,6 @@ pub const SPINE_PX: f64 = 45.0;
 pub const SPINE_M: f64 = 45.0;
 pub const FILL_PX: f64 = 90.0;
 pub const SHORT_PX: f64 = 70.0;
-pub const ONE_M: f64 = 40.0;
 
 pub const JOINT_M: f64 = 3.0;
 pub const JOINT_COS: f64 = -0.7;
@@ -41,7 +40,6 @@ pub const MIN_RUN_PX: f64 = 12.0;
 pub const TWICE_MAX_PX: f64 = 350.0;
 pub const TWICE_MAX_D_M: f64 = 40.0;
 pub const TWICE_MAX_D_PX: f64 = 40.0;
-pub const SAME_TRACK_D_PX: f64 = 1.5;
 pub const OWN_LINK_PX: f64 = 36.0;
 pub const STRAY_MAX_M: f64 = 80.0;
 pub const STRAY_SEARCH_PX: f64 = 135.0;
@@ -76,16 +74,6 @@ pub const TOGETHER_PX: f64 = 135.0;
 /// A bundle's middle is smoothed over the longer of these either way (`f.mjs` `P`).
 pub const CENTRE_PX: f64 = 70.0;
 pub const CENTRE_M: f64 = 120.0;
-
-/// `strands` ground-metre thresholds (`f.mjs`).
-pub const STRAND_STEP_M: f64 = 10.0;
-pub const STRAND_REACH_M: f64 = ONE_M + 5.0;
-pub const STRAND_MIN_M: f64 = 60.0;
-pub const STRAND_MORE_M: f64 = 100.0;
-pub const STRAND_GAP_M: f64 = 1.5;
-pub const STRAND_EPS_M: f64 = 0.3;
-pub const STRAND_TOL_M: f64 = 1.0;
-pub const STRAND_STRIDE: u32 = 4096;
 
 /// Two lines that leave a bundle this near each other go on together (px).
 #[inline]
@@ -152,9 +140,8 @@ pub struct Laid {
 impl Laid {
     /// Find the bundles of packed `line_polylines` rows, with nothing settled in them yet.
     fn find(polylines: &[f64], layout: PolylineLayout, widths: [Widths; 3]) -> Laid {
-        let mut tracks = Tracks::from_polylines(polylines, layout);
+        let tracks = Tracks::from_polylines(polylines, layout);
         let chains = chain_order(&tracks);
-        strands(&mut tracks);
         let zooms = LAYOUT_ZOOMS
             .iter()
             .zip(&widths)

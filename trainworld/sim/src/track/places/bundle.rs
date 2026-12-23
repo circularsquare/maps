@@ -1,17 +1,15 @@
-//! Once-per-save track metrics (`wander`), parallel-strand splitting (`strands`), and
-//! per-zoom bundle detection (`find_bundles`, `cluster`, `curve_of`, `smooth_weighted`, `strays`).
+//! Once-per-save track metrics (`wander`) and per-zoom bundle detection (`find_bundles`, `cluster`, `curve_of`, `smooth_weighted`, `strays`).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::track::frame::merc_k;
 
-use super::near::{seg_cells, Chain, Grid, Hit, Tracks};
+use super::near::{Chain, Grid, Hit, Tracks};
 use super::{
     CLUSTER_EPS_PX, COS_MIN, FILL_PX, JOIN_STEP_M, LEAVE_REACH_PX,
     MIN_CHAIN_PX, MIN_RUN_PX, OWN_COS_MIN, OWN_LINK_PX, OWN_MAX_D_PX, REACH_PX, REFINE_MARGIN_M,
-    SAME_TRACK_D_PX, SHORT_PX, SPINE_M, SPINE_PX, STRAND_EPS_M, STRAND_GAP_M, STRAND_MIN_M,
-    STRAND_MORE_M, STRAND_REACH_M, STRAND_STEP_M, STRAND_STRIDE, STRAND_TOL_M, STRAY_MARGIN_PX,
-    STRAY_MAX_M, STRAY_SEARCH_PX, TOL_PX, TWICE_MAX_D_M, TWICE_MAX_D_PX, TWICE_MAX_PX,
+    SHORT_PX, SPINE_M, SPINE_PX, STRAY_MARGIN_PX, STRAY_MAX_M, STRAY_SEARCH_PX, TOL_PX,
+    TWICE_MAX_D_M, TWICE_MAX_D_PX, TWICE_MAX_PX,
 };
 
 /// How much a chain turns to and fro (ground metres of length it is worth):
@@ -68,306 +66,6 @@ pub fn chain_order(tracks: &Tracks) -> Vec<usize> {
     let mut order: Vec<usize> = (0..tracks.chains.len()).collect();
     order.sort_by(|&a, &b| ranks[b].total_cmp(&ranks[a]).then_with(|| a.cmp(&b)));
     order
-}
-
-/// Counts from running `strands`.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct StrandsStats {
-    pub split_chains: usize,
-    pub questions: u64,
-    pub hits: u64,
-}
-
-/// Open-addressed coarse spatial table for one `real_line`, recording whether a cell within
-/// `reach_pad` of a segment is visited by 0, 1 (`chain + 1`), or >= 2 (`-1`) distinct chains.
-struct SameLineGrid {
-    keys: Vec<i64>,
-    vals: Vec<i32>,
-    cap: usize,
-    mask: usize,
-    used: usize,
-    has_multi: bool,
-}
-
-impl SameLineGrid {
-    fn new() -> Self {
-        Self { keys: vec![0; 256], vals: vec![0; 256], cap: 256, mask: 255, used: 0, has_multi: false }
-    }
-
-    #[inline]
-    fn key(cx: i64, cy: i64) -> i64 {
-        (cx << 32) ^ (cy & 0xffff_ffff)
-    }
-
-    #[inline]
-    fn hash(k: i64) -> usize {
-        ((k as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) as usize
-    }
-
-    fn reset(&mut self, min_cap: usize) {
-        let cap = (min_cap * 2).max(256).next_power_of_two();
-        if self.vals.len() < cap {
-            self.keys.resize(cap, 0);
-            self.vals.resize(cap, 0);
-        }
-        self.cap = cap;
-        self.mask = cap - 1;
-        self.vals[..cap].fill(0);
-        self.used = 0;
-        self.has_multi = false;
-    }
-
-    fn grow(&mut self) {
-        let new_cap = self.cap * 2;
-        let new_mask = new_cap - 1;
-        let mut nk = vec![0i64; new_cap];
-        let mut nv = vec![0i32; new_cap];
-        for i in 0..self.cap {
-            let v = self.vals[i];
-            if v == 0 {
-                continue;
-            }
-            let k = self.keys[i];
-            let mut h = Self::hash(k) & new_mask;
-            while nv[h] != 0 {
-                h = (h + 1) & new_mask;
-            }
-            nk[h] = k;
-            nv[h] = v;
-        }
-        self.keys = nk;
-        self.vals = nv;
-        self.cap = new_cap;
-        self.mask = new_mask;
-    }
-
-    #[inline]
-    fn insert(&mut self, cx: i64, cy: i64, tag: i32) {
-        if self.used * 2 >= self.cap {
-            self.grow();
-        }
-        let k = Self::key(cx, cy);
-        let mut h = Self::hash(k) & self.mask;
-        loop {
-            let v = self.vals[h];
-            if v == 0 {
-                self.keys[h] = k;
-                self.vals[h] = tag;
-                self.used += 1;
-                return;
-            }
-            if self.keys[h] == k {
-                if v != -1 && v != tag {
-                    self.vals[h] = -1;
-                    self.has_multi = true;
-                }
-                return;
-            }
-            h = (h + 1) & self.mask;
-        }
-    }
-
-    #[inline]
-    fn has_other(&self, cx: i64, cy: i64, tag: i32) -> bool {
-        let k = Self::key(cx, cy);
-        let mut h = Self::hash(k) & self.mask;
-        loop {
-            let v = self.vals[h];
-            if v == 0 {
-                return false;
-            }
-            if self.keys[h] == k {
-                return v == -1 || v != tag;
-            }
-            h = (h + 1) & self.mask;
-        }
-    }
-}
-
-/// A line shows once in a bundle, unless its two tracks belong to two groups of lines:
-/// where a line between them has a track outside them too (two pairs side by side), or where
-/// they go round others and then part for good. Then each track counts as a line of its own
-/// (`real_line + k * STRAND_STRIDE`, `f.mjs` `strands`).
-pub fn strands(tracks: &mut Tracks) -> StrandsStats {
-    for s in &mut tracks.strokes {
-        s.line = s.real_line;
-    }
-    for c in &mut tracks.chains {
-        c.line = c.real_line;
-    }
-    if tracks.chains.len() < 2 {
-        return StrandsStats::default();
-    }
-
-    let mut by_line: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
-    for (c, ch) in tracks.chains.iter().enumerate() {
-        by_line.entry(ch.real_line).or_default().push(c);
-    }
-    if by_line.values().all(|v| v.len() < 2) {
-        return StrandsStats::default();
-    }
-
-    // 20 plane units ~ 15 m at mid-latitudes (6-9 squares per 45 m query); pad by worst-case k_at(y).
-    let max_k = tracks.chains.iter().flat_map(|c| &c.y).fold(1.0_f64, |m, &y| m.max(merc_k(y)));
-    let reach_pad = (STRAND_REACH_M + STRAND_TOL_M + STRAND_STEP_M) * max_k + 1.0;
-    let inv_cell = 1.0 / reach_pad;
-
-    let mut grid: Option<Grid> = None;
-    let mut against: HashMap<usize, BTreeSet<usize>> = HashMap::new();
-    let mut hits: Vec<Hit> = Vec::new();
-    let mut stats = StrandsStats::default();
-    let mut same_grid = SameLineGrid::new();
-
-    for chs in by_line.values() {
-        if chs.len() < 2 {
-            continue;
-        }
-        let est_segs: usize = chs.iter().map(|&c| tracks.chains[c].x.len()).sum();
-        same_grid.reset(est_segs * 4);
-        for &c in chs {
-            let ch = &tracks.chains[c];
-            let tag = (c + 1) as i32;
-            for i in 0..ch.x.len().saturating_sub(1) {
-                seg_cells(ch.x[i], ch.y[i], ch.x[i + 1], ch.y[i + 1], reach_pad, reach_pad, |cx, cy| {
-                    same_grid.insert(cx, cy, tag);
-                });
-            }
-        }
-        if !same_grid.has_multi {
-            continue;
-        }
-        let grid_ref = grid.get_or_insert_with(|| Grid::new(tracks, 20.0, STRAND_STEP_M, STRAND_TOL_M * max_k));
-
-        for &c in chs {
-            let line = tracks.chains[c].real_line;
-            let tag = (c + 1) as i32;
-            let mut by: HashMap<usize, Vec<(f64, u8, f64)>> = HashMap::new();
-
-            tracks.chains[c].for_each_sample(STRAND_STEP_M, true, |s_m, x, y, nx, ny| {
-                let cx = (x * inv_cell).floor() as i64;
-                let cy = (y * inv_cell).floor() as i64;
-                if !same_grid.has_other(cx, cy, tag) {
-                    return;
-                }
-                let k = merc_k(y);
-                let reach = STRAND_REACH_M * k;
-                let tol = STRAND_TOL_M * k;
-                stats.questions += 1;
-                grid_ref.crossing(x, y, nx, ny, reach, tol, &mut hits);
-                stats.hits += hits.len() as u64;
-
-                let mut twin: Option<(Hit, usize)> = None;
-                for &q in &hits {
-                    if q.c <= COS_MIN {
-                        continue;
-                    }
-                    let q_ch = q.chain as usize;
-                    let q_line = tracks.chains[q_ch].real_line;
-                    if q_ch != c && q_line == line && q.d.abs() > STRAND_GAP_M * k {
-                        if twin.is_none_or(|(b, _)| q.d.abs() < b.d.abs()) {
-                            twin = Some((q, q_ch));
-                        }
-                    }
-                }
-                let Some((twin_hit, twin_ch)) = twin else { return };
-
-                let lo = 0.0_f64.min(twin_hit.d);
-                let hi = 0.0_f64.max(twin_hit.d);
-                let span = hi - lo;
-                let e = STRAND_EPS_M * k;
-
-                let mut any_inside = false;
-                let mut has_pair = false;
-                for &q in &hits {
-                    if q.c <= COS_MIN {
-                        continue;
-                    }
-                    let q_line = tracks.chains[q.chain as usize].real_line;
-                    if q_line == line || q.d <= lo + e || q.d >= hi - e {
-                        continue;
-                    }
-                    any_inside = true;
-                    for &r in &hits {
-                        if r.c <= COS_MIN {
-                            continue;
-                        }
-                        let r_line = tracks.chains[r.chain as usize].real_line;
-                        if r_line != q_line {
-                            continue;
-                        }
-                        if (r.d <= lo + e || r.d >= hi - e) && r.d > lo - span && r.d < hi + span {
-                            has_pair = true;
-                            break;
-                        }
-                    }
-                    if has_pair {
-                        break;
-                    }
-                }
-                let kind = if !any_inside { 0 } else if has_pair { 2 } else { 1 };
-                by.entry(twin_ch).or_default().push((s_m, kind, twin_hit.chain_m));
-            });
-
-            let near_n = (STRAND_MIN_M / STRAND_STEP_M).ceil() as usize;
-            for (o, v) in by {
-                let pair_m = v.iter().filter(|x| x.1 == 2).count() as f64 * STRAND_STEP_M;
-                let mut part = false;
-                let last = v.len() - 1;
-                for &(end, way) in &[(0usize, -1isize), (last, 1isize)] {
-                    let (s_m, _, j_m) = v[end];
-                    let near = if way < 0 {
-                        &v[..near_n.min(v.len())]
-                    } else {
-                        &v[v.len().saturating_sub(near_n)..]
-                    };
-                    let inside_cnt = near.iter().filter(|x| x.1 != 0).count();
-                    let more_c = if way > 0 { tracks.chains[c].tot_m - s_m } else { s_m };
-                    let ref_i = (end as isize - way * 3).clamp(0, last as isize) as usize;
-                    let w = if v[ref_i].2 < j_m { 1isize } else { -1isize };
-                    let more_o = if w > 0 { tracks.chains[o].tot_m - j_m } else { j_m };
-                    if inside_cnt * 2 > near.len() && more_c > STRAND_MORE_M && more_o > STRAND_MORE_M {
-                        part = true;
-                    }
-                }
-                if pair_m > STRAND_MIN_M || part {
-                    against.entry(c).or_default().insert(o);
-                    against.entry(o).or_default().insert(c);
-                }
-            }
-        }
-    }
-
-    let mut order: Vec<usize> = against.keys().copied().collect();
-    order.sort_by(|&a, &b| {
-        tracks.chains[b]
-            .tot_m
-            .total_cmp(&tracks.chains[a].tot_m)
-            .then_with(|| a.cmp(&b))
-    });
-
-    let mut assigned: HashMap<usize, u32> = HashMap::new();
-    for c in order {
-        let mut used = BTreeSet::new();
-        for &o in &against[&c] {
-            if let Some(&k) = assigned.get(&o) {
-                used.insert(k);
-            }
-        }
-        let mut k = 0u32;
-        while used.contains(&k) {
-            k += 1;
-        }
-        assigned.insert(c, k);
-        if k > 0 {
-            stats.split_chains += 1;
-            let new_line = tracks.chains[c].real_line + k * STRAND_STRIDE;
-            tracks.chains[c].line = new_line;
-            for &(si, _) in &tracks.chains[c].parts {
-                tracks.strokes[si].line = new_line;
-            }
-        }
-    }
-    stats
 }
 
 /// The first of the rising `v` at or past `s`. A chain read in order passes the last answer, `near`, and is seldom far.
@@ -879,7 +577,7 @@ impl ClusterScratch {
     /// Merge tracks whose lines would overlap, over and over until none do (`f.mjs` `cluster`). A line by itself is
     /// `lone_w_px` wide, and lines side by side `slot_w_px` each.
     /// Appends sorted, deduplicated member chain indices of the cluster containing `own_idx` into `out_pool`
-    /// and returns `(start, end)` in `out_pool`.
+    /// and returns `(start, end)` in `out_pool`, and the offsets of its outermost tracks (plane units).
     fn run(
         &mut self,
         hits: &[Hit],
@@ -887,7 +585,7 @@ impl ClusterScratch {
         tracks: &Tracks,
         params: &BundleParams,
         out_pool: &mut Vec<usize>,
-    ) -> (u32, u32) {
+    ) -> (u32, u32, (f64, f64)) {
         let px_u = params.px_u;
         self.groups.clear();
         self.group_of.clear();
@@ -947,9 +645,11 @@ impl ClusterScratch {
 
         let start = out_pool.len() as u32;
         let own_gid = self.group_of[own_idx];
+        let mut span = NO_SPAN;
         for (hi, &gid) in self.group_of.iter().enumerate() {
             if gid == own_gid {
                 out_pool.push(hits[hi].chain as usize);
+                span = widen(span, hits[hi].d);
             }
         }
         let slice = &mut out_pool[start as usize..];
@@ -962,8 +662,15 @@ impl ClusterScratch {
             }
         }
         out_pool.truncate(start as usize + write);
-        (start, out_pool.len() as u32)
+        (start, out_pool.len() as u32, span)
     }
+}
+
+/// The lowest and the highest offset of no track.
+const NO_SPAN: (f64, f64) = (f64::INFINITY, f64::NEG_INFINITY);
+
+fn widen((lo, hi): (f64, f64), d: f64) -> (f64, f64) {
+    (lo.min(d), hi.max(d))
 }
 
 /// Compact per-queried-place indices into chain-level flat arenas (reused across chains).
@@ -972,6 +679,8 @@ struct PlaceSlot {
     has_own: bool,
     mem_lo: u32,
     mem_hi: u32,
+    /// `ClusterScratch::run`.
+    span: (f64, f64),
     items_lo: u32,
     items_hi: u32,
     seen_lo: u32,
@@ -1122,19 +831,19 @@ fn eval_place_at(
                     arenas.cluster_hits.push(q);
                 }
             }
-            let (mem_lo, mem_hi) = scratch.run(
+            let (mem_lo, mem_hi, span) = scratch.run(
                 &arenas.cluster_hits,
                 own_in_cluster,
                 tracks,
                 params,
                 &mut arenas.mem_pool,
             );
-            PlaceSlot { has_own: true, mem_lo, mem_hi, items_lo, items_hi, seen_lo, seen_hi }
+            PlaceSlot { has_own: true, mem_lo, mem_hi, span, items_lo, items_hi, seen_lo, seen_hi }
         } else {
-            PlaceSlot { has_own: false, mem_lo: 0, mem_hi: 0, items_lo, items_hi, seen_lo, seen_hi }
+            PlaceSlot { has_own: false, mem_lo: 0, mem_hi: 0, span: NO_SPAN, items_lo, items_hi, seen_lo, seen_hi }
         }
     } else {
-        PlaceSlot { has_own: false, mem_lo: 0, mem_hi: 0, items_lo, items_hi, seen_lo, seen_hi }
+        PlaceSlot { has_own: false, mem_lo: 0, mem_hi: 0, span: NO_SPAN, items_lo, items_hi, seen_lo, seen_hi }
     };
 
     let idx = arenas.evals.len();
@@ -1224,6 +933,7 @@ pub fn find_bundles(
     let mut scratch = ClusterScratch::new();
     let mut arenas = ChainArenas::default();
     let mut mem: Vec<Vec<usize>> = Vec::new();
+    let mut spans: Vec<(f64, f64)> = Vec::new();
     let mut has_own: Vec<bool> = Vec::new();
     let mut all_chains: Vec<usize> = Vec::new();
     let mut touched_chains: BTreeSet<usize> = BTreeSet::new();
@@ -1541,16 +1251,19 @@ pub fn find_bundles(
         }
 
         // A free track going this way between a bundle's own outermost tracks is in it.
+        spans.clear();
         for (m, sp) in mem.iter_mut().zip(&arenas.sampled) {
+            let ev = arenas.evals[sp.eval_idx];
             if m.len() < 2 {
+                spans.push(ev.span);
                 continue;
             }
-            let ev = arenas.evals[sp.eval_idx];
             let items = &arenas.items_pool[ev.items_lo as usize..ev.items_hi as usize];
             let (lo, hi) = m
                 .iter()
                 .filter_map(|&x| nearest_hit_for_chain(items, x))
-                .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), h| (lo.min(h.d), hi.max(h.d)));
+                .fold(ev.span, |span, h| widen(span, h.d));
+            spans.push((lo, hi));
             let inside = |q: Hit| q.c > COS_MIN && lo < q.d && q.d < hi;
             for x in items.iter().filter(|&&q| inside(q)).map(|q| q.chain as usize) {
                 if let Err(pos) = m.binary_search(&x) {
@@ -1630,6 +1343,7 @@ pub fn find_bundles(
                     e,
                     &arenas,
                     &mem[j..=e],
+                    &spans[j..=e],
                     tracks,
                     params,
                     &mut owners,
@@ -1671,6 +1385,7 @@ fn add_run(
     j1: usize,
     arenas: &ChainArenas,
     mem_slice: &[Vec<usize>],
+    spans: &[(f64, f64)],
     tracks: &Tracks,
     params: &BundleParams,
     owners: &mut OwnerMap,
@@ -1722,9 +1437,10 @@ fn add_run(
             ch_hits.sort_unstable_by(|p, q| {
                 p.d.abs().total_cmp(&q.d.abs()).then_with(|| p.chain_m.total_cmp(&q.chain_m))
             });
-            let d0 = ch_hits[0].d;
+            // Every pass of it between the bundle's outermost tracks, so all of them are drawn in the line's one slot.
+            let (lo, hi) = spans[j];
             for (idx, &q) in ch_hits.iter().enumerate() {
-                if idx == 0 || ((q.d - d0) * params.px_u).abs() < SAME_TRACK_D_PX {
+                if idx == 0 || (q.c > COS_MIN && lo <= q.d && q.d <= hi) {
                     v.push(q);
                 }
             }
@@ -1753,55 +1469,53 @@ fn add_run(
         far_j0 = j0 - far_lo;
     }
 
-    // Mark ownership on each member chain (storing metres along the leading chain).
+    // Mark ownership on each member chain (storing metres along the leading chain). Metres are claimed in the order of
+    // the bundle's places: where the leading track comes back beside itself, places along both legs reach the same
+    // metres, and the earlier leg has to get all of them or the line changes legs from place to place.
     let base_link_m = OWN_LINK_PX / per_m;
     let run_id_i32 = id as i32;
 
     for (ch, mut ch_hits) in hits_by_chain {
-        ch_hits.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-        let mut prev_linked = false;
-        for i in 0..ch_hits.len() {
-            let (a_m, ja) = ch_hits[i];
-            if let Some(&(b_m, jb)) = ch_hits.get(i + 1) {
-                let ds_bundle_m = (s_m[jb] - s_m[ja]).abs();
-                let consecutive = jb.abs_diff(ja) == 1;
-                let max_track_m = if consecutive {
-                    base_link_m.max(ds_bundle_m * 1.5 + 15.0 / per_m)
-                } else {
-                    base_link_m
-                };
-                if (consecutive || ds_bundle_m <= base_link_m) && b_m - a_m <= max_track_m {
-                    if !prev_linked {
-                        let sl0 = owners.slot(ch, a_m);
-                        owners.claim_slot(ch, sl0, run_id_i32, s_m[ja]);
-                    }
-                    let max_sl = owners.len[ch].saturating_sub(1);
-                    let s0 = ((a_m / owners.step_m).ceil() as isize).clamp(0, max_sl as isize) as usize;
-                    let s1 = ((b_m / owners.step_m).floor() as isize).clamp(0, max_sl as isize) as usize;
-                    if s0 <= s1 && b_m > a_m + 1e-9 {
-                        let denom = b_m - a_m;
-                        for sl in s0..=s1 {
-                            let sm = sl as f64 * owners.step_m;
-                            let f = ((sm - a_m) / denom).clamp(0.0, 1.0);
-                            let s_interp = s_m[ja] + (s_m[jb] - s_m[ja]) * f;
-                            owners.claim_slot(
-                                ch,
-                                sl,
-                                run_id_i32,
-                                s_interp.clamp(s_m[0], s_m[n - 1]),
-                            );
-                        }
-                    } else {
-                        let sl = owners.slot(ch, a_m);
-                        owners.claim_slot(ch, sl, run_id_i32, s_m[ja]);
-                    }
-                    prev_linked = true;
-                    continue;
-                }
+        let max_sl = owners.len[ch].saturating_sub(1) as f64;
+        let claim_between = |owners: &mut OwnerMap, (a_m, ja): (f64, usize), (b_m, jb): (f64, usize)| {
+            let s0 = (a_m.min(b_m) / owners.step_m).ceil().clamp(0.0, max_sl) as usize;
+            let s1 = (a_m.max(b_m) / owners.step_m).floor().clamp(0.0, max_sl) as usize;
+            for sl in s0..=s1 {
+                let f = (sl as f64 * owners.step_m - a_m) / (b_m - a_m);
+                let at = if f.is_finite() { s_m[ja] + (s_m[jb] - s_m[ja]) * f } else { s_m[jb] };
+                owners.claim_slot(ch, sl, run_id_i32, at.clamp(s_m[0], s_m[n - 1]));
             }
-            let sl = owners.slot(ch, a_m);
-            owners.claim_slot(ch, sl, run_id_i32, s_m[ja]);
-            prev_linked = false;
+        };
+        for (i, &(b_m, jb)) in ch_hits.iter().enumerate() {
+            // The nearest along the track at the places just before is the same pass of it.
+            let same_pass = ch_hits[..i]
+                .iter()
+                .rev()
+                .skip_while(|&&(_, ja)| ja == jb)
+                .take_while(|&&(_, ja)| jb - ja == 1 || s_m[jb] - s_m[ja] <= base_link_m)
+                .filter(|&&(a_m, ja)| {
+                    let most_m = if jb - ja == 1 {
+                        base_link_m.max((s_m[jb] - s_m[ja]) * 1.5 + 15.0 / per_m)
+                    } else {
+                        base_link_m
+                    };
+                    (b_m - a_m).abs() <= most_m
+                })
+                .min_by(|p, q| (p.0 - b_m).abs().total_cmp(&(q.0 - b_m).abs()));
+            if let Some(&a) = same_pass {
+                claim_between(owners, a, (b_m, jb));
+            }
+        }
+        // Then the short way around a turn, from the last hit of one pass to the first of the next.
+        ch_hits.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        for w in ch_hits.windows(2) {
+            if w[1].0 - w[0].0 <= base_link_m && (s_m[w[1].1] - s_m[w[0].1]).abs() <= base_link_m {
+                claim_between(owners, w[0], w[1]);
+            }
+        }
+        for (m, j) in ch_hits {
+            let sl = owners.slot(ch, m);
+            owners.claim_slot(ch, sl, run_id_i32, s_m[j]);
         }
     }
 
