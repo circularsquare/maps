@@ -498,10 +498,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302 and T-7453} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7376 [P1] {L:track-drawing} {after:T-7433} {goal:L3} Redraw 5b, every test passes with it on
-  - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
-  - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
-  - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
+- T-7376 [P1] {L:track-drawing} {after:T-7433} {goal:L3} 8800 and the nightly checks use the new drawing
+  - Context: Players keep the old drawing until T-7302. The switch's default changes on 8800 and test pages only, so the nightly checks become the test of the new drawing; the old drawing's own tests go with T-7302. After T-7433 and T-7531.
+  - Goal: 8800 opens with the new drawing, and no drawing check fails that passed before
+  - Other: Plan: notes/T-7376-plan.md, checked. Whole design: notes/T-7302-build-plan.md
 - T-7399 [P1] {L:track-drawing} {after:T-7376} {goal:L3} Redraw 6, an edit lays out only nearby lines
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
