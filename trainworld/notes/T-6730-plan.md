@@ -334,14 +334,14 @@ trainworld orchestrator's to schedule. Minutes are builder time.
   rule 1 on every pair with an overnight count, touching or not; official
   counts; rule 2; a 0 filled from crossings is no figure; the home ratio and the 0.86 land share go. It reads no
   everyday files. Macau joins the land list. Details the builder needs: the day-trip multiple is worked out per cell,
-  with no distance bands ( returns, beside each pair's unit legs, the same legs weighted by the curve
+  with no distance bands (`Field._sum_parts` returns, beside each pair's unit legs, the same legs weighted by the curve
   at each cell's distance; the multiple is the first over the second). The shares aged 0-14 are the World Bank's
-  SP.POP.0014.TO.ZS for 2019, stored in   (a copy of the download is
+  SP.POP.0014.TO.ZS for 2019, stored in `border_targets.json` `under15` (a copy of the download is
   artifacts/trainworld/scratch/t6730-plan/r2_pop0014_2019.json). Flights: a pair that does not touch takes the larger
   of its rule's target and its flights figure (the prototype kept T-6845's flights target wherever flights were above
   GTMD, which differs only on some of the 72 Eurostat pairs with flights). As in A1, a worker runs
-   only: the orchestrator runs  to write , then
-   to rebuild  for the twtrips "Before and after" tab.
+  `border_fit.py --dry` only: the orchestrator runs `border_fit.py` to write `border_factors.json`, then
+  `gtmdview_plan.py` to rebuild `plan-countries.json` for the twtrips "Before and after" tab.
 - **B. The sim reads the world normalisers** (trainworld; sim build only; about 45 min). `ZoneRaw` takes `zone_wg`,
   `zone_wt`, `zone_ag`, `zone_at` with `#[serde(default)]`; `build.rs` fills `g_ab`, `t_ab` per zone and place where a
   pack has them and `Row` carries both. Nothing reads them; master's packs and tests pass unchanged.
