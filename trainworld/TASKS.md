@@ -96,7 +96,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
   - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
   - Other: notes/T-7518-plan.md
-- T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less
+- T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less (taking, 2026-12-23, agent t7520w)
   - Context: The app's reader landed, measured on New York: 8.0 MB less, same trips. World data writes the file next (A2 in notes/T-7520-plan.md), then a data release.
   - Goal: A New York game downloads about 8 MB less, with the same trips
   - Other: notes/T-7520-plan.md
@@ -903,6 +903,36 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
+- T-7531 [P3] {L:checks} Repair standing check t1053-load-check.mjs
+  - Context: t1053-load-check.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t1053-load-check.mjs.retry.log FAIL new game save naming removed zones: a line note's city chrome at close: 9 processes, affinity 0x380 t1053 load: FAILED
+  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7532 [P3] {L:checks} Repair standing check t3302-player-saves.mjs
+  - Context: t3302-player-saves.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t3302-player-saves.mjs.retry.log FAIL t3302-tokyo-day77.save lines loaded chrome at close: 8 processes, affinity 0x1C00 t3302 player saves: FAILED
+  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7533 [P3] {L:checks} Repair standing check t1174-panic-recover.mjs
+  - Context: t1174-panic-recover.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t1174-panic-recover.mjs.retry.log PASS no console errors chrome at close: 9 processes, affinity 0x380 T1174 FAILED: 3
+  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7534 [P3] {L:checks} Repair standing check t2704-worker-retry.mjs
+  - Context: t2704-worker-retry.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t2704-worker-retry.mjs.retry.log FAIL page.waitForFunction: Timeout 180000ms exceeded. chrome at close: 9 processes, affinity 0x1C00 t2704-worker-retry: FAILED
+  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7535 [P3] {L:checks} Repair standing check t3303-local-fares.mjs
+  - Context: t3303-local-fares.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t3303-local-fares.mjs.retry.log PASS figures settle to the full solve at the new fares priced 21/21, riders 0.00e+0, income 0.00e+0 PASS no console errors chrome at close: 9 processes, affinity 0x1C00
+  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7536 [P3] {L:checks} Repair standing check t4153-net.mjs
+  - Context: t4153-net.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t4153-net.mjs.retry.log FAIL owed stop scenes: T-6974 midPieceStop: line 221 run 0 end at 0.0 m on piece 8661 matched stroke -1 (line undefined, piece undefined) | T-6974 midPieceStop: line 221 run 0 end at 40.0 m on piece 8658 is 393.8 mm off its matched stroke 2873 (tol 60.2 mm) 16 checked
+  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7537 [P3] {L:checks} Repair standing check t4214-waiting-clicks.mjs
+  - Context: t4214-waiting-clicks.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t4214-waiting-clicks.mjs.retry.log PASS stations then a switch to delete: both stations went in, then the delete, before the network {"acted":true,"waiting":{"clicks":0,"out":0,"unanswered":0,"held":5},"before":{"lines":0,"stations":2,"edges":4,"nodes":10,"trackKm":3.9},"after":{"lines":0,"stations":4,"edges":3,"nodes":10,"trackKm":2.9},"stationsOnTrack":[1,1],"leftAtDeleted":[0,0]} PASS no `world` set while the states were held, in all four {"worldSets":0} chrome at close: 9 processes, affinity 0xE000
+  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7538 [P3] {L:checks} Repair standing check t4509-zoom-edits.mjs
+  - Context: t4509-zoom-edits.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t4509-zoom-edits.mjs.retry.log PASS after the removal no copy holds a segment past its set ({"lines":[],"track":[false]}) PASS no console errors chrome at close: 8 processes, affinity 0x380
+  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7539 [P3] {L:checks} Repair standing check t3556-play.mjs
+  - Context: t3556-play.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t3556-play.mjs.retry.log PASS no console errors (real save) chrome at close: 9 processes, affinity 0x1C T-3556 FAILED: 3
+  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7540 [P3] {L:checks} Repair standing check t2123-tutorial.mjs
+  - Context: t2123-tutorial.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t2123-tutorial.mjs.retry.log } Node.js v22.23.2
+  - Goal: The check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
