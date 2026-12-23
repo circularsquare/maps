@@ -107,6 +107,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
   - Goal: One layout to read, once the published data has market-zones.bin
   - Other: After T-7520 and a data release
+- T-7530 [P2] {L:loading} {goal:S1} Five old lines still stop after the last repair
+  - Context: In five lines from 0.4 saves (S13, S16 and S17 line 3, S35 lines 59 and 61) the second repair after loading doesn't help, though T-7502 and T-7501 were expected to fix them. Nobody knows why yet.
+  - Goal: The five lines run after loading, or the conversion panel says why they can't
+  - Other: After T-7503. notes/old-saves-0.5.md, notes/T-7503.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -748,11 +752,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P2] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
-- T-7499 [P2] {L:timetables} Newly built lines count full track before running trains (taking, 2026-12-22, agent t7499)
-  - Context: Found in T-7470's game run, 12-22: two lines given 4 min headways as blueprints, then constructed, got 45 trains each on track that takes one train every 4 min. Setting 4 min again changed nothing; going to 2 min and back gave 5 trains each. The player pays for 90 trains instead of 10.
-  - Goal: Constructing a line gives the same trains and headways as setting them afterwards
-  - Other: world/settle.rs trim_auto and settle_edited; cause not traced. notes in T-7470's report
-- T-7517 [P2] {L:timetables} A headway can't be set shorter than the line runs
+- T-7517 [P2] {L:timetables} A headway can't be set shorter than the line runs (taking, 2026-12-23, agent t7517)
   - Context: Anita 12-22, on 'Runs every 8 min' under the box: 'can we just have it say 8 min instead of 4 min? you shouldn't be able to set a headway lower than what is possible to run. it should just snap'. And the hover: 'just say whats limiting the line'. T-7470 added both.
   - Goal: The headway box shows what runs, no extra line; the hover names the limit only
   - Other: Being planned again: full track is first come, first served (Anita 12-22: 'can we make it first come first serve? i feel like thats less confusing'). After T-7499. Anita 12-22: a new line on full track can get no trains; pressing up must say the track is full, for headway lines too.
