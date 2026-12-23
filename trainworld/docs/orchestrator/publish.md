@@ -53,6 +53,8 @@ unfinished features players don't get (12-22: a false alarm on 0.5.0.6). The smo
    the branch's game json to the release freeze (master's may come from a newer one, and snap8800 refuses the mismatch):
    `venv\Scripts\python.exe -I trainworld/pipeline/run_commit.py sync "<tree> on its release freeze" --root <tree>/trainworld --freeze <stamp> --force`
    (it moves only the tree's own branch), then `git -C <tree> checkout -- trainworld/app/src/game/`.
+   When a beta merges into the main game, take `channel: "beta"` off that series' entries in app/src/ui/updates.ts on that branch, or main game
+   players never see its changelogs (T-7548).
 4. The start-menu line is hers, written on the board: publish what is there, and never ask her for it (her 12-20: "i update it on the board every time").
 5. Estimates to her for a publish come from `notes/release-timings.md`; add a row after each publish.
 

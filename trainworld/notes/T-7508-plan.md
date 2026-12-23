@@ -1,5 +1,7 @@
 # T-7508: the nine 0.4 lines that still stop after conversion
 
+**Superseded 12-23: what is left (4eg8fxpm L3 and L17, iz9i9rnp L51) is landing 1 of notes/T-7554-plan.md, with its settled part. Nothing below is built.**
+
 **Settled (orchestrator, 12-23), over anything below:**
 - Order: landing 2 (S21 L41, the check asks a run only for the stops it serves) first, since it needs nothing unlanded. Landing 1 (the last try without extra platforms) starts once T-7501 and T-7503 are on master.
 - C15 L78 to L81: yes, drop the platform 0.4's trains never used. Anita, 12-22: "of course we should just pick one of them that works rather than stop the line".
