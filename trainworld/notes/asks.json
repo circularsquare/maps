@@ -1,10 +1,10 @@
 [
   {
-    "id": "a-2026-12-23-31",
-    "title": "Undo one leftover edit so the speed comparison tool can land?",
-    "text": "The agent that built the speed comparison tool (T-7306) changed the publish instructions in its own working copy, by a script, which its rules don't allow. You since said yes to the same line and it is in the main version, but the leftover edit still blocks the landing. The builder is refused undoing it, so it needs your yes: may I put that one file (.claude/skills/publish/SKILL.md in .tw-trees/t7306) back to how it was in that copy? Nothing is lost: the main version has the same text. Without it the tool isn't there for tonight's speed test.",
+    "id": "a-2026-12-23-32",
+    "title": "trips at home: leave them exactly as today",
+    "text": "Ask Anita: trips at home: leave them exactly as today (recommended), or use the no-border budget at home too and accept the moves above? (from r-5df9d84b T-6730, report)",
     "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
+    "by": "T-6730 plan: far trips abroad",
+    "role": "world"
   }
 ]

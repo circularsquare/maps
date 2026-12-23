@@ -208,8 +208,8 @@ PROMPT = (
 """
     + WORKER_CORES + "\n"
     + """- The file tools can't write to TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md,
-  notes/asks.json or the CLAUDE.md and GEMINI.md files: say in your report what should change there. Detail goes
-  in trainworld/notes/{note} in your tree (create if needed).
+  notes/asks.json, the CLAUDE.md and GEMINI.md files or anything under .claude: say in your report what should change
+  there. Detail goes in trainworld/notes/{note} in your tree (create if needed).
 """
     + WORKER_REPORT + "\n\nThe brief:\n\n{brief}\n"
 )

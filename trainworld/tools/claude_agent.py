@@ -189,9 +189,9 @@ PROMPT = (
 """
     + gemini_agent.WORKER_STYLE + "\n{game}\n"
     + gemini_agent.WORKER_CORES + "\n"
-    + """- TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md, notes/asks.json, and CLAUDE.md/GEMINI.md
-  are edited in the main tree only (tree_guard.py blocks them in your tree): say in your report what should change
-  there. Detail goes in trainworld/notes/{note} in your tree (create if needed).
+    + """- TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md, notes/asks.json, CLAUDE.md/GEMINI.md and
+  everything under .claude (skills, hooks, settings) are edited in the main tree only: never change them in your tree,
+  not by a script either (it blocks your landing). Give the exact old and new text in your report. Detail goes in trainworld/notes/{note} in your tree (create if needed).
 """
     + gemini_agent.WORKER_REPORT + "\n\nThe brief:\n\n{brief}\n"
 )

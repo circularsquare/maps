@@ -71,7 +71,7 @@ PROMPT = (
 - Write your own browser check at {probe}. It runs outside the sandbox so it can claim cores and start headless
   Chrome against the hosted game. Save screenshots to scratch. Delete the check before reporting unless the brief keeps it.
 - Bookkeeping files (TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md, notes/asks.json,
-  CLAUDE.md, GEMINI.md) and shared folders (trainworld/data, trainworld/app/node_modules, artifacts/trainworld, venv)
+  CLAUDE.md, GEMINI.md, everything under .claude) and shared folders (trainworld/data, trainworld/app/node_modules, artifacts/trainworld, venv)
   are read-only: say in your report what should change there. Detail goes in trainworld/notes/{note} in your tree
   (create if needed).
 """ + worker_messages.QUESTION_LINE + """{game}
