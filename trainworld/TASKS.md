@@ -103,6 +103,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Planned: fetching zone detours by place saves about 8 MB of a game's download, and two smaller changes about 2 MB. First landing: the reader in the sim and app.
   - Goal: A first game downloads about 10 MB less, figures unchanged
   - Other: notes/T-7520-plan.md
+- T-7521 [P3] {L:loading} Delete the old market drives layout
+  - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
+  - Goal: One layout to read, once the published data has market-zones.bin
+  - Other: After T-7520 and a data release
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
