@@ -175,7 +175,9 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
 - **A major world change gets a changelog item** (her 12-19: "in general we should be adding changelog items for major
   things like this", after the no-cut switch shipped in 0.5.0.4 without one): when a rule change or a country's re-solve
   that players would notice first ships, add the raw item (`tools/changelog.py add`) then, never during release prep
-  ("dont want to hold up release juts for the future"); one missed before a cut goes in the next release.
+  ("dont want to hold up release juts for the future"). An item goes under the release its change first
+  shipped in, so check the published beta first; one missed before a cut is added to that release's own file, not the next one (her 12-22:
+  "if a major change was leftout of changelog we can reotroactively put it in where it should be"; the app's copy is the trainworld orchestrator's).
 
 ## Cycling
 When the hook's note says context passed 500k (never an estimate: the `handoff` skill), bring notes/handoff-world.md current and SendMessage a

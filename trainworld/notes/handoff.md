@@ -31,6 +31,9 @@ Updated: 2026-12-22 19:50
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
+- 12-22 20:15 world data orch 0: Anita (12-22) wants a big change missed in a changelog added to the release it shipped in. One such line for 0.5.0.4, area demand
+  (changelog/v0.5.0.4.json and the app's copy with its translations), with the next release prep: "changed how many long trips people take: 14 to 36% more over 300 km in the US,
+  Japan, Britain and France, and fewer of 25 to 300 km outside Europe" (T-6732). It is c991 in next.json, hidden there; keep it hidden. New player text: Neon, then her look.
 - 12-22 19:22 world data orch 0: T-7495 (Anita 12-22) needs five search names in app/src/game/zone-names.json `aliases`, data only: nic Monaco, stg Liechtenstein,
   cad Gibraltar, rvn San Marino, lle Andorra (her words: "yes searching for these countries should find the zone"). Not before I say the new zones are ready; I will write here then.
 - 12-15 18:30 world data orch 16: T-6694 (P3, after T-6656) is a sim/ task for you: joint_gravity.rs stops reading
