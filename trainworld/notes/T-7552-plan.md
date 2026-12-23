@@ -185,30 +185,32 @@ No running times, because entries are written only when something changes.
 
 ## Production files
 
-Landing 1:
-- `C:\Users\anita\projects\maps\trainworld\app\src\game\cityBubbles.ts` (new)
-- `C:\Users\anita\projects\maps\trainworld\app\src\game\cityBubbles.test.ts` (new)
-- `C:\Users\anita\projects\maps\trainworld\app\src\map\commuterView.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\map\bubbles.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\map\demandHover.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\game\palette.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\workers\demandQueries.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\workers\demandClientPacks.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\workers\demandTrace.ts`
-- the English strings file under `C:\Users\anita\projects\maps\trainworld\app\src\i18n\` (exact name not looked up)
+Landing 1 only; landing 2 has its own list below.
+- `trainworld/app/src/game/cityBubbles.ts` (new)
+- `trainworld/app/src/game/cityBubbles.test.ts` (new)
+- `trainworld/app/src/map/commuterView.ts`
+- `trainworld/app/src/map/bubbles.ts`
+- `trainworld/app/src/map/demandHover.ts`
+- `trainworld/app/src/game/palette.ts`
+- `trainworld/app/src/workers/demandQueries.ts`
+- `trainworld/app/src/workers/demandClientPacks.ts`
+- `trainworld/app/src/workers/demandTrace.ts`
+- `trainworld/app/src/workers/demandClientPublish.ts`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
 
-Landing 2:
-- `C:\Users\anita\projects\maps\trainworld\sim\src\demand\api\views.rs`
-- `C:\Users\anita\projects\maps\trainworld\sim\src\demand\everyday\selection.rs`
-- `C:\Users\anita\projects\maps\trainworld\sim\src\demand\intercity\selection.rs`
-- `C:\Users\anita\projects\maps\trainworld\app\src\workers\demandWorkerQuery.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\workers\demandWorkerPlan.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\workers\demandWorkerState.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\workers\demand.worker.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\workers\demandQueries.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\workers\demandClientPublish.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\workers\demandClientSolve.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\workers\demandClient.ts`
+## Files of landing 2, for its own launch
+- `trainworld/sim/src/demand/api/views.rs`
+- `trainworld/sim/src/demand/everyday/selection.rs`
+- `trainworld/sim/src/demand/intercity/selection.rs`
+- `trainworld/app/src/workers/demandWorkerQuery.ts`
+- `trainworld/app/src/workers/demandWorkerPlan.ts`
+- `trainworld/app/src/workers/demandWorkerState.ts`
+- `trainworld/app/src/workers/demand.worker.ts`
+- `trainworld/app/src/workers/demandQueries.ts`
+- `trainworld/app/src/workers/demandClientPublish.ts`
+- `trainworld/app/src/workers/demandClientSolve.ts`
+- `trainworld/app/src/workers/demandClient.ts`
 
 No new question for Anita: the yes/no this depends on is already filed. The one new string is in section 4.
 
