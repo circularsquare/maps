@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session b13149fe-c953-4c30-be9b-717375da2bef, name trainworld orchestrator 15, account 1 (app), since 2026-12-22 15:24
-Updated: 2026-12-23 12:44
+Updated: 2026-12-23 14:00
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14 while she is home).** **Goals: trainworld/GOALS.md.** Live: **beta 0.5.0.6 (published 12-22 15:20)**, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full, one always a simplification. Opus builds by default until 12-25, all at medium effort (docs/orchestrator.md "Current settings"). Never mention Claude usage to her. No new modes before 0.5.1. World data is its own orchestrator (world data orch 0).
