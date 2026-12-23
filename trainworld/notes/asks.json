@@ -6,5 +6,13 @@
     "since": "2026-12-23",
     "by": "T-6730 plan: far trips abroad",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-23-33",
+    "title": "Update card heading: \"3 loops now run one way\" ok?",
+    "text": "New heading on the card players see when a 0.4 save opens in 0.5, above the loop lines the game set to One way: \"1 loop now runs one way\" / \"3 loops now run one way\". It's for loops set to Both ways whose track only goes around one way, like the Osaka Loop. The card used the same words before 12-16. It sits beside the headings you approved (\"# lines lost over half their trains\", \"# lines take a longer route\"). Needed before the 0.5.1 publish. I'd keep it.",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
   }
 ]
