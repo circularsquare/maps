@@ -49,5 +49,5 @@ when it runs, or moves into the table with its cause.
 | Over half its trains and more than 2 | 7 lines: S22 L53 L66; S36 L25; C03 L361 L542; C13 L38 L73 | T-7493, named on the card | planned |
 | Round trip over 5% slower, route the same | about 700 lines | none | asked Anita whether the card lists them; I'd leave them out |
 | Passing tracks, split stations, profit, stop order | see T-7491 | none | Anita, 12-22: "dont care" |
-| Converting takes minutes on big saves | S31 349 s, C08 past 190 s, S33 132 s, C06 125 s (optimised build) | T-7504 | measuring |
+| Converting takes minutes on big saves | C13 54 s on the current build. The others (S31, C08, S33, C06, C15, C01) are being timed again: the first figures came from an older build | T-7504 | measuring |
 | Trips take longer to calculate after opening | C13 147 s against 75 s in 0.4, one run each | T-6260, on the laptop (T-7507) | open |
