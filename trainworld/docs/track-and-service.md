@@ -2327,7 +2327,9 @@ Greedy on
   a rail line may switch from Simple (period-based) mode to Exact mode in the schedule panel, storing explicit sorted local-day
   departure times (`0..86400` s, up to 1440 per direction per day) for each direction (`run 0`, `run 1`; run 0 alone on a one-way
   loop) and optionally a separate custom weekend list. Switching to Exact materializes the line's current departures (snapped to
-  15 s); leaving Exact asks before dropping them and restoring period mode. Setting an exact daily count (`set_line_daily_count`)
+  15 s); leaving Exact asks before dropping them and restoring period mode. Until then no edit to the line itself changes the
+  Simple schedule it goes back to (`Traits.simple`), a change of train kind included; settings for every line (periods, hours,
+  the weekend percent) still do. Setting an exact daily count (`set_line_daily_count`)
   spaces that many departures evenly across the day (1 at 08:00; 2 at 08:00 and 17:00; 3-16 across 06:00-22:00; 17-36 across
   05:00-23:00; >36 across 24 h), with run 1 offset by run 0's trip and turnaround. Individual trains may be added on the chart
   (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap), or

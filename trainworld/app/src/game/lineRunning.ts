@@ -24,7 +24,7 @@ export function trainsNowAt(id: string): number {
 
 /** A line's kind of day now in its own local time (0 weekdays, 1 weekends), by its country's
  * calendar; null without figures. */
-function rowNow(id: string): number | null {
+export function rowNow(id: string): number | null {
   const w = world.value, st = w?.lineStats[id], l = w ? linesById(w).get(id) : undefined;
   return st && l ? rowIn(lineCountry(l.stops), Math.floor(lineSeconds(st) / 86400)) : null;
 }

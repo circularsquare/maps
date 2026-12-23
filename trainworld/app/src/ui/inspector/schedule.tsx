@@ -24,7 +24,7 @@ import { ask, display, setDisplay } from "../../game/ui";
 import { useClockQuery } from "../useClockQuery";
 import { DEMANDS, loopHalves, type Demand, type LineInput, type LineStats } from "../../game/types";
 import { pendingLabel } from "../../game/lineFigures";
-import { rowRuns } from "../../game/lineRunning";
+import { rowNow, rowRuns } from "../../game/lineRunning";
 import { headwaysFor, lineKind, makeDefaultHeadway, newHeadway, applyDefaultHeadway } from "../../game/newHeadway";
 import { liveMoney, moneyState, type MoneyState } from "../../game/money";
 import { demandView, lineFiguresIn } from "../../game/demand";
@@ -348,7 +348,8 @@ function LevelName({ v, lineId, runs, n, r, stops, flip, ends, vehicle, hours, o
   );
 }
 
-/** The Schedule heading, its Trains (Buses, Boats) or Headway switch, and the table of rows. `period`:
+/** The Schedule heading, its Trains (Buses, Boats) or Headway switch, and the table of rows; on an Exact line only the
+ * heading and its trains a day, set in the schedule window. `period`:
  * the period now in the line's local time (its row is bold); `crowd`: the line's periods for the
  * crowding dots (a rail line's); `copy`: the copy and paste buttons; `label`: the heading's words in
  * place of "Schedule" (the schedule panel's "Set by", T-3346); `hours`: the Hours column (a rail line's
@@ -358,6 +359,14 @@ function LevelName({ v, lineId, runs, n, r, stops, flip, ends, vehicle, hours, o
 export function Schedule({ l, st, limits = NO_LIMITS, caps = [], restLimits = limits, restCaps = caps, crowd = null, canAuto = true, copy, label, weekends = false, hours = false, above, nudge = false }: {
   l: LineInput; st: LineStats; period: number; limits?: (Limit | null)[]; restLimits?: (Limit | null)[]; caps?: number[]; restCaps?: number[]; crowd?: Float64Array | null; canAuto?: boolean; copy?: ComponentChildren; label?: string; weekends?: boolean; hours?: boolean; above?: ComponentChildren; nudge?: boolean;
 }) {
+  if (st.daily) {
+    return (
+      <>
+        <div class="h">{t("schedule.title")}{canAuto && copy}</div>
+        <ul class="rows"><Row label={t("schedulePanel.dailyTrains")}>{count(st.daily[rowNow(l.id) ?? 0])}</Row></ul>
+      </>
+    );
+  }
   const v = vehicleOf(st);
   const auto = rowHeadwayShown(l.id);
   const stops = l.stops.length;

@@ -417,6 +417,8 @@ export interface ClockLine {
    * (`line_hours_own`) */
   hours: number[];
   hoursOwn: boolean;
+  /** on an Exact timetable: its trains each way a day, weekdays then weekends (`TrackApi::line_daily_deps`); absent on Simple */
+  daily?: [number, number];
   /** T-3542: per row in the day's order (3, 4 or 5 rows) its figures (`line_rows`, five each), its headways
    * (`line_row_headways`, absent on counts) and its weekends (`line_row_weekend`, empty for a line never given trains) */
   rows: { figs: number[]; auto?: number[]; weekend: number[] };
