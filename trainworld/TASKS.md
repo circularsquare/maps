@@ -1119,8 +1119,8 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: You want it, not urgent.
   - Goal: A city's real network can be added to a running game.
   - Other: notes/someday.md
-- T-678 [P4] {L:map-look} Day and night tint on the base map
-  - Context: T-676 is done.
+- T-678 [P2] {L:map-look} Day and night tint on the base map
+  - Context: Anita 12-22: a 'Day/Night shading' toggle under Theme. Only the base map (water, land, streets). Light mode: day as now, night slightly darker and bluer. Dark mode: night slightly darker and bluer than now, day slightly lighter. Sunrise and sunset fade between, 'a littl warmer' if easy.
   - Goal: The base map tints by time of day.
   - Other: notes/T-676.md
 - T-803 [P4] {L:map-look} More station faces by time of day
