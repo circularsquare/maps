@@ -537,7 +537,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7529 [P2] {L:track-drawing} {goal:L3} Lines don't cover each other while bundles open
   - Context: New drawing. 7th Avenue at zoom 16.3: teal is hidden under red and blue, because the bundle's order is the reverse of the tracks', so they pass over each other as they slide apart. Same in 39 places in Warsaw and 30 in Helsinki. In Traffic, lines also stay wide after reaching their tracks.
   - Goal: Teal shows on 7th Avenue at every zoom from 15 to 18.5, and fewer lines pass through each other in Warsaw and Helsinki
-  - Other: After T-7433. Pictures: artifacts/trainworld/scratch/t7433/box_times_16p3.png. Idea: width and place change over the same zooms
+  - Other: Plan: notes/T-7529-plan.md, checked. Landing 1 after T-7376 and T-7450; step 2A after T-7509 and T-7453
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
