@@ -20,7 +20,7 @@ import type { Overlay } from "./overlay";
 import { sizeAt } from "./stopMarkers";
 import { touchInput } from "./touch";
 import { halfFill, headingAtPlane } from "./halfDot";
-import { pickOnRoute, type Meeting, type RouteHit, type RoutePoint, type RoutePosition, type StopSpan } from "./busStopPick";
+import { pickOnRoute, type BlockedHit, type Meeting, type RouteHit, type RoutePoint, type RoutePosition, type StopSpan } from "./busStopPick";
 
 /** The route takes a click this near, CSS px. */
 const ROUTE_SLOP_PX = 8;
@@ -29,7 +29,8 @@ const ROUTE_SLOP_PX = 8;
 type Hit =
   | { kind: "end" }
   | { kind: "stop"; x: number; y: number; name: string | undefined; oneWay?: boolean }
-  | RouteHit;
+  | RouteHit
+  | BlockedHit;
 
 /** A mark on the map: where it is and what a click on it does. */
 interface Item {
@@ -106,6 +107,8 @@ export class BusStopMarkers {
     this.tag.style.display = "none";
     map.getContainer().append(this.box, this.tag);
     map.getContainer().addEventListener("mouseleave", () => this.leave());
+    // No pointer follows a finger's pan, so a tapped tag would stay behind.
+    map.on("movestart", () => { if (touchInput.peek()) this.hideTag(); });
     overlay.afterMapFrame.push(() => this.place());
     effect(() => {
       const id = stopEditing.value ? lineDraft.value.line : null;
@@ -257,14 +260,13 @@ export class BusStopMarkers {
     const hit = this.pick(px, py, exact);
     this.ghostAt = hit?.kind === "route" ? [hit.mx, hit.my] : null;
     this.ghost.style.display = this.ghostAt ? "" : "none";
-    this.map.getCanvas().style.cursor = hit && hit.kind !== "end" ? "pointer" : "crosshair";
+    this.map.getCanvas().style.cursor = hit?.kind === "stop" || hit?.kind === "route" ? "pointer" : "crosshair";
     if (!hit || hit.kind === "end") return this.hideTag();
-    const skipLine = hit.kind === "route" && hit.unbuilt
-      ? [t("stopMarkers.busUnbuilt")]
-      : [];
-    const lines = hit.kind === "stop" ? [...(hit.name ? [hit.name] : []), ...(hit.oneWay ? [t("stopMarkers.oneWay")] : []), t("stopMarkers.remove")]
-      : [...(hit.name ? [hit.name] : []), ...skipLine, t("stopMarkers.add"), ...(hit.snapped && !touchInput.peek() ? [t("stopMarkers.addExact")] : [])];
-    tagLines(this.tag, lines);
+    const name = "name" in hit && hit.name ? [hit.name] : [];
+    const rows = hit.kind === "blocked" ? [t(hit.why === "station" ? "stopMarkers.alreadyStop" : "stopMarkers.tooClose")]
+      : hit.kind === "stop" ? [...(hit.oneWay ? [t("stopMarkers.oneWay")] : []), t("stopMarkers.remove")]
+      : [...(hit.unbuilt ? [t("stopMarkers.busUnbuilt")] : []), t("stopMarkers.add"), ...(hit.snapped && !touchInput.peek() ? [t("stopMarkers.addExact")] : [])];
+    tagLines(this.tag, [...name, ...rows]);
     this.tag.style.display = "";
     this.tag.style.transform = `translate(${Math.round(px + 14)}px, ${Math.round(py + 12)}px)`;
     this.place();
@@ -273,8 +275,9 @@ export class BusStopMarkers {
   /** A click on the map. */
   click(px: number, py: number, exact = false) {
     const hit = this.pick(px, py, exact);
-    if (this.line === null || !hit || hit.kind === "end") return;
+    if (hit?.kind === "blocked") return this.hover(px, py, exact);
     this.hideTag();
+    if (this.line === null || !hit || hit.kind === "end") return;
     void edit({ op: "busHandStop", line: this.line, x: hit.x, y: hit.y, on: hit.kind !== "stop", ...(hit.kind === "route" && hit.exact ? { exact: true } : {}) });
   }
 

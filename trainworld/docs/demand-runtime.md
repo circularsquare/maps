@@ -311,7 +311,7 @@ no train in them, from its bare copy, opened for this beside the zone's other op
 city in view's at once, then those of the cities beside it one at a time; one that can't be had holds up no other, and one
 no longer wanted when its download arrives is not opened. The full
 answer replaces that drawing. Where the newest network reaches the city, or its reach isn't known yet, the train share is
-unknown, not 0 (`CellModes.noShare`): those bubbles are gray under every color scheme, their hover says "Train share still
+unknown, not 0 (`CellModes.noShare`): those bubbles are gray under every color scheme, their hover says "Transit share still
 calculating" in the mode bar's place, and a selection's totals stay empty. A first drawing (`CellModes.first`) is never
 cached or kept for a return, and never replaces full bubbles. It waits only for the pack's download and the aux worker's
 own queue; under a game load's card there is none, until a kept result shows. `cityBubbles.test.ts` holds the rule: its

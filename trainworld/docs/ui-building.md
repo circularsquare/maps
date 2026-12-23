@@ -629,15 +629,15 @@ lighter; at most 16 of each.
   adds a plain stop where clicked (which becomes the station's stop once built).
   Away from stations, within 60 m of where the route passes nearest another bus line's stop that is within
   100 m of the route (`BUS_XFER_M`, demand's station merge; T-2992), the marker snaps there and the tag names
-  that line, so the stop is one place with the other line's. Outside both snaps the stop stays where clicked on
-  the route. The tag still names another line if its stop is within 100 m of the placed stop.
-  The marker skips a snap to another bus line if that would put the stop within 120 m of a station pass the line
-  can serve. On an open route the marker stays between the two end stops unless the first was removed, in which
-  case it can go back to the start of the route.
+  that line, so the stop is one place with the other line's. Unsnapped, the tag still names a line with a stop within
+  100 m. The marker skips a snap to another bus line if that would put the stop within 120 m of a station pass the
+  line can serve. On an open route it stays between the two end stops, or goes back to the start if the first was removed.
   Holding Ctrl (Cmd on a Mac) while placing (T-4069) turns both snaps off: the marker, and the stop, go where the
   route is nearest the pointer, within 8 px of it, and the stop is never a station's (`BusRoute::exact`, saved in
   `LBE1`; the Ctrl-placed point keeps that through a redraw). It still needs the route's road and stays 50 m
   from any other stop; demand still joins it to another line's stop within 100 m, and the tag names that line.
+  Where another stop is in the way there is no marker and the tag says why, on hover and on a click or tap: "Too close to
+  another stop" within 50 m of one, or the station's name and "Already a stop" where the line stops at that station.
   The marker always sits where the stop will land, with or without Ctrl; where it is snapped the tag has a
   last row, "Ctrl+click to place without snapping", and holding or letting go of Ctrl moves the marker at once.
   A click on the route adds a stop, a click on a stop takes it out, each one edit and one undo; the
