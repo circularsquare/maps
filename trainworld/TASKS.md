@@ -681,9 +681,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23: since a click now adds any station, even one the line can't reach, the hover should still say so, 'like in red text. like as the first line "Unreachable stop"'. The game already tries the click while you hover, so it knows. Today both cases read 'Click to add a stop'.
   - Goal: Hovering a station whose click would break the line shows 'Unreachable stop' in red on the first line, and never on one the line can reach
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7557 [P1] {L:track-rework} {goal:S1} Full track never leaves an old line almost without trains (taking, 2026-12-23, agent t7557)
-  - Context: Since T-7517 (12-23) C15 L124 falls from 4.5 to 0.25 trains per hour after converting, and L122 from 9.5 to 0.5, with trains held about 5 hours. In the survey from before it, L124 ran 20 trains. S22 L49 L54 and S36 L0 L1 L4 L7 L16 lose about half, which may be Anita's rule (first come, first served).
-  - Goal: The cause of C15 L124's loss is known and mended, and each other loss is the rule she chose or mended too
+- T-7557 [P2] {L:track-rework} {goal:S1} Passing one track twice counts as two passes, not all the time between
+  - Context: C15 L122 passes the same 412 m of single track at 73 km and at 220 km, and the game counts that as holding it for the two hours between. So the track looks 18 times full and L122 and L124 load with about 5% of their trains. T-7526 mends that detour for 0.5.1; this mends the count, after it.
+  - Goal: A line that passes a single track twice, far apart, holds it for the two passes only
   - Other: notes/T-7493.md, notes/T-7517.md. C15 L122 and L124 also take a detour (T-7526)
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
