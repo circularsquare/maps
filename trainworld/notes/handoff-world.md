@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-23 10:50
+Updated: 2026-12-23 13:13
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -26,7 +26,7 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    T-7495 (five small countries in their neighbours' zones) is done and archived 12-23: freeze 20261223-025134, search names 11407a026, changelog c1018.
    Queue on since 03:29 on 12-23; Tunisia, Azerbaijan, Cuba and the Dominican Republic accepted by 05:15; Laos passed. **Mongolia is held for Anita** (asked 12-23 06:20,
    board and chat): yes = `fit_board.py yes MN`; no = put it back. pre-T5548 holds only packs from 12-14 to 12-17, so no tool puts one country back: brief a worker if she says no.
-   Newest publishable freeze: 20261223-092806 (kept, the 0.5.1 candidate, new drives layout, corridor file remade for it; all up to the Middle East, with Mongolia, New Zealand, the Palestinian territories accepted). Then the rest of the 30 small countries: Belarus and Moldova passed 10:47. Next t5548-reach6 (six countries), then t5548-casia, -camerica, -rest once the release checks are done. note.py records each end.
+   Newest publishable freeze: 20261223-092806 (kept, the 0.5.1 candidate, new drives layout, corridor file remade for it; all up to the Middle East, with Mongolia, New Zealand, the Palestinian territories accepted). Then the rest of the 30 small countries: Belarus, Moldova and the six at a longer reach are in freeze 20261223-131157 (final for 0.5.1, corridor file remade). Left: casia, camerica, rest, held to 12-24 09:00; no world run before the main orchestrator's "landed" for T-7549.
    Builders' reports are recorded only for a registered session: a world successor runs `reports.py register <its session id>` at takeover, else close_check says "no builder report".
    **0.5.1 ships about 12-24, cut from master about 20:00 on 12-23** (trainworld orchestrator): give it the final freeze name by 19:00, with the corridor file remade for it. Fallback 20261223-051216 (kept).
    Anita 12-23 on the drops: "i think these drops are probably mostly fine, none are super extreme". By distance (scratch/t5548-next/bands.py, bands_show.py; Vietnam, Colombia, Ecuador, Peru): 10-20 km -16 to -24%,

@@ -2,69 +2,6 @@
   "world_cores": 4,
   "jobs": [
     {
-      "id": "t5548-by-md",
-      "task": "T-5548",
-      "what": "Belarus at 8 km and Moldova at 5: solved with no cut on today's zones, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "BY,MD",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 45,
-      "after": [
-        "t5548-fit-before4"
-      ],
-      "asked": {
-        "on": "2026-12-22",
-        "words": "yeah i dont really care about nigeria ... whtas next"
-      },
-      "note": "No zone built again. Reaches by analogy and predictions: notes/no-cut-plan.md, scratch/reach-next/predict.py. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
-    },
-    {
-      "id": "t5548-reach6",
-      "task": "T-5548",
-      "what": "Colombia, Ecuador, Azerbaijan, Vietnam and Laos at 7 km and Peru at 10: solved again so fewer 10-100 km trips are lost, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "CO,PE,EC,AZ,VN,LA",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 125,
-      "asked": {
-        "on": "2026-12-23",
-        "words": "ok we can do those shifts to 7km ... i dont like using hanoi / vietniane cuz theyre 20 years old ... i think we should just raise them to 7km. it's just a big drop."
-      },
-      "note": "Set borders.json commute_reach_km CO 7, PE 10, EC 7, AZ 7, VN 7, LA 7 first. Evidence and predictions: scratch/reach-six. Stop at 14:00 if not done (0.5.1). A miss goes back to the 20261223-092806 packs."
-    },
-    {
       "id": "t5548-casia",
       "task": "T-5548",
       "what": "Tajikistan, Kyrgyzstan and Turkmenistan at 5 km: solved with no cut on today's zones, then a freeze",
