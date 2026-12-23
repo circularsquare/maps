@@ -1299,9 +1299,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   size and greyer. In the dark theme the greys are dark discs with lighter rings that fade
   into the land, the unreachable ones dimmest (CSS tokens `--mk-*`, T-543). Away from the pointer,
   bulk tiers come from the clock worker reading the line's stored route and three track walks
-  (`TrackApi::marker_tiers`, overlaid with `TrackApi::loop_tiers`, E25); on entering stop editing
-  the line's stops show immediately and other stations appear when the worker answers, and after an edit
-  the last answer stands with only the stops changed (T-648), or whole while the stops are the ones it was for (T-4223). A click on a marker adds or removes a stop and
+  (`TrackApi::marker_tiers`, E25); on entering stop editing every station has its marker at once, the line's
+  stops as stops and the others as the 65% grey one until the worker answers (T-7573), and after an edit
+  the last answer stands with only the stops changed (T-648). A click on a marker adds or removes a stop and
   nothing else (T-3109, trains and trams alike): on a station that is no stop it is one edit (`toggleStop`): the
   worker fits the station in where `TrackApi::add_stop` puts it, among the stops it holds then, and never turns
   the line around a loop (`TrackApi::add_stop`, T-3140, track-and-service.md "Only the right click turns an end"); on a stop it
@@ -1364,9 +1364,11 @@ running line's trains stop at then wins over one they do; then the nearest.
   or turns a loop where the marker offers one (the loop items below); anywhere else it changes nothing and the tag
   says why for four seconds. At either end of an open line whose track does not lead round from its last stop to
   its first, it says "No track leads around from here to close a loop". At another station of an open line it says
-  "Right click the first or last stop to close a loop". Otherwise it says "Can't loop back here". It reads the
-  worker's tiers for the line's stops as they are: one made before those are in (just after a stop click or an
-  undo) waits for `loopTiers` (T-4223). The strip at the bottom says "Click a circle to add or remove a
+  "Right click the first or last stop to close a loop". Otherwise it says "Can't loop back here". Which stops
+  offer a loop takes seconds to work out on a big network (`loopTiers`), so it is asked only for a right click, which
+  waits for the stop clicks before it and then for the answer (T-4223), and once the pointer has been still 0.6 s on one
+  of the line's stops, for its tag (T-7575). One answer is kept until the next edit or another line. A stop click drops a
+  question not yet sent. The strip at the bottom says "Click a circle to add or remove a
   stop. Right click one to loop back there." ("Tap ... Hold one to loop back there." by touch). On touch it also has
   a Loop button (T-3118; "Loop back" in the bus tool above): pressed, the next tap on a marker is a right click.
 - Hover says "Click to add a stop" even when the route changes, "Click to add a

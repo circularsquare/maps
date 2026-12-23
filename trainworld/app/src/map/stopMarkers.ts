@@ -4,8 +4,9 @@
 // line colour at all (a plain grey ring, T-476). Stations a stop can be added at without changing
 // the line's path (on it, or past an end on track it can carry on over, T-237) are drawn on top, a
 // little smaller than the stops. The bulk tiers are the clock worker's, read from the line's stored
-// route and track walks (`TrackApi::marker_tiers`, followed by `TrackApi::loop_tiers` for loop offers);
-// the hovered station's tier and refusal come from its dry click (`clickPath`). The rest sit behind,
+// route and track walks (`TrackApi::marker_tiers`); the loop offers (`TrackApi::loop_tiers`), which take
+// seconds on a big network, are asked only for a right click or a resting pointer; the hovered station's
+// tier and refusal come from its dry click (`clickPath`). The rest sit behind,
 // smaller and greyer still: either joined to the route by track (a click adds the stop and the route
 // changes) or not joined at all (a click says why it cannot be added).
 //
@@ -91,8 +92,15 @@ const REASON_MS = 4000;
 /** T-3109: a finger held this long on a marker is a right click; it may move this far, CSS px */
 const LONG_PRESS_MS = 500;
 const PRESS_SLOP_PX = 8;
+/** T-7575: a pointer still this long on one of the line's stops has the loop offers asked for its tag */
+const LOOP_REST_MS = 600;
+/** what became of a question for the loop offers: answered, passed over (an edit waited behind it, or a newer question
+ * took its place), or no worker to ask */
+type LoopRead = "in" | "skipped" | "none";
 /** the tiers a plain click refuses */
 const NO_CLICK_TIERS: ReadonlySet<StopTier> = new Set(["tram", "noTrack", "oneWay"]);
+/** the marker tiers of a stop of the line (its loop offers are kept apart, `loopOffers`) */
+const isStop = (tier: StopTier | undefined) => tier === "on" || tier === "open";
 /** the tiers whose right click does something */
 const LOOP_TIERS: ReadonlySet<StopTier> = new Set(["close", "open", "turn", "unturn"]);
 
@@ -110,13 +118,12 @@ export function sizeAt(zoom: number): number {
 const TIER_NAMES: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "noTrack", "oneWay"];
 
 /**
- * Bulk tiers from the clock worker (`TrackApi::marker_tiers` + `TrackApi::loop_tiers`, T-237, T-5794): per station node
- * `[node, tier, -1]`, tier 0 on, 1 route, 2 reroute, 3 cut, 5 close, 6 open, 7 turn, 8 unturn, 10 noTrack (4 reverse, 9 tram,
- * 11 oneWay and 12 room come from `clickPath` on hover). Passing `into` overlays `loop_tiers` onto an existing map.
+ * Tiers from the clock worker (T-237, T-5794): per station node `[node, tier, -1]`. `TrackApi::marker_tiers` gives every
+ * station's: 0 on, 1 route, 2 reroute, 3 cut, 6 open, 10 noTrack; `TrackApi::loop_tiers` the stops with a loop offer: 5 close,
+ * 7 turn, 8 unturn (4 reverse, 9 tram, 11 oneWay and 12 room come from `clickPath` on hover).
  */
-function tiersFrom(d: Float64Array, w: WorldView, into?: Map<string, StopTier>): Map<string, StopTier> {
-  const byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
-  const out = into ?? new Map<string, StopTier>();
+function tiersFrom(d: Float64Array, byNum: ReadonlyMap<number, string>): Map<string, StopTier> {
+  const out = new Map<string, StopTier>();
   for (let i = 0; i + 2 < d.length; i += 3) {
     const id = byNum.get(d[i]);
     if (id === undefined) continue;
@@ -213,12 +220,12 @@ export class StopMarkers {
   private heldAt: [number, number] | null = null;
   /** the last tiers asked of the clock worker; an older answer is dropped */
   private asked = 0;
-  /** the clock worker's last tiers for the line being edited */
-  private fromWorker: Map<string, StopTier> | null = null;
-  /** T-4223: the line's stops those tiers are for, joined */
-  private workerStops: string | null = null;
-  /** T-4223: a right click made before the worker's tiers for the line's stops were in, made once they are */
-  private loopWait: { line: number; id: string; px: number; py: number } | null = null;
+  /** T-7575: the last loop offers asked (`TrackApi::loop_tiers`), for the network and line of `stamp`; `offers` once in */
+  private loops: { stamp: string; offers: Map<string, StopTier> | null; read: Promise<LoopRead> } | null = null;
+  /** T-4223: the newest right click, while it waits for those offers */
+  private loopWait: { line: number } | null = null;
+  /** T-7575: the pointer still on stop `id`, and the timer that asks the loop offers for its tag */
+  private rest: { id: string; timer: number } | null = null;
   private tram = false;
   private seenWorld: WorldView | null = null;
   private seenLine: number | null = null;
@@ -291,7 +298,7 @@ export class StopMarkers {
       // a held finger makes one too: its own long press has dealt with it
       if (touchInput.peek()) return;
       const id = this.pick(e.point.x, e.point.y);
-      if (id !== null) this.loopAt(id, e.point.x, e.point.y);
+      if (id !== null) void this.loopAt(id, e.point.x, e.point.y);
     });
     effect(() => {
       platformButtons.value;
@@ -318,9 +325,8 @@ export class StopMarkers {
         this.visits = [];
         this.vias = [];
         this.seenLine = null;
-        this.fromWorker = null;
-        this.workerStops = null;
         this.loopWait = null;
+        this.endRest();
         this.tiers = new Map();
         this.plats = new Map();
         this.platUsers = new Map();
@@ -346,6 +352,7 @@ export class StopMarkers {
         this.visits = [];
         this.vias = [];
         this.loopWait = null;
+        this.endRest();
         this.plats = new Map();
         this.platUsers = new Map();
         this.clearPlats();
@@ -355,6 +362,8 @@ export class StopMarkers {
       }
       if (!sameLine) {
         this.cancelViaDrag();
+        this.loopWait = null;
+        this.endRest();
         this.plats = new Map();
         this.platUsers = new Map();
         this.clearPlats();
@@ -375,70 +384,24 @@ export class StopMarkers {
       this.names = new Map(w.save.stations.map((s) => [s.id, s.name]));
       this.byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
       this.levels = new Map(w.save.stations.map((s) => [s.id, s.level]));
-      // Until the worker answers, the plan's stops show as stops and, on the same line, other
-      // stations keep their last answer (a removed stop flips to "route", as `guessClick` does);
-      // with the stops unchanged (ground landing, T-4223) the last answer stands whole, loops included.
-      const plan = this.line.stops;
-      const stopsKey = plan.join();
-      const same = sameLine && this.fromWorker !== null && this.workerStops === stopsKey;
-      const prev = same ? this.fromWorker : null;
-      const waiting = new Map<string, StopTier>();
-      if (sameLine && this.fromWorker) {
-        const stops = new Set(plan);
-        for (const [s, was] of this.fromWorker) {
-          if (same) waiting.set(s, was);
-          else if (stops.has(s)) waiting.set(s, "on");
-          else waiting.set(s, was === "on" || LOOP_TIERS.has(was) ? "route" : was);
-        }
-        for (const s of stops) if (!waiting.has(s)) waiting.set(s, "on");
-      } else {
-        this.fromWorker = null;
-        this.workerStops = null;
-        for (const s of plan) waiting.set(s, "on");
-      }
-      this.tiers = waiting;
+      // Until the worker answers, the line's stops show as stops, other stations keep their last answer on the same line
+      // (a removed stop flips to "route", as `guessClick` does), and one with none shows as a plain circle.
+      const stops = new Set(this.line.stops), last = sameLine ? this.tiers : null;
+      this.tiers = new Map(w.save.stations.map((s): [string, StopTier] => {
+        const was = last?.get(s.id);
+        return [s.id, s.port || s.brt ? "noTrack" : stops.has(s.id) ? "on" : !was ? "reroute" : isStop(was) ? "route" : was];
+      }));
       this.applyGuesses();
-      // ask markers and loop offers before platforms so non-stop markers don't queue behind `askPlats`
+      // ask markers before platforms so non-stop markers don't queue behind `askPlats`
       const asked = ++this.asked;
-      const live = () => asked === this.asked && world.peek() === w && this.line?.num === id;
-      const askLoops = async () => {
-        for (;;) {
-          if (stopsQueued.peek()) await afterStopEdits();
-          if (!live()) return null;
-          const loops = await queryClock({ what: "loopTiers", line: id }, false, live);
-          if (loops !== SKIPPED_QUERY) return loops;
-          // A refused edit can leave this world in place with a right-click still waiting.
-          await new Promise<void>((resolve) => setTimeout(resolve, 0));
-        }
-      };
-      const markersP = queryClock({ what: "markerTiers", line: id });
-      const loopsP = askLoops();
-      this.askPlats();
-      void markersP.then((d) => {
-        if (!d || !live()) return;
-        const base = tiersFrom(d, w);
-        const shown = new Map(base);
-        if (prev) {
-          for (const [s, t] of prev) {
-            if ((t === "close" || t === "turn" || t === "unturn") && shown.has(s)) shown.set(s, t);
-          }
-        }
-        this.tiers = this.fromWorker = shown;
-        // hold tiersFresh() false until loopTiers for this world lands too
-        this.workerStops = null;
+      void queryClock({ what: "markerTiers", line: id }).then((d) => {
+        if (!d || asked !== this.asked || world.peek() !== w || this.line?.num !== id) return;
+        this.tiers = tiersFrom(d, this.byNum);
         this.applyGuesses();
         this.place();
         this.overlay.invalidate();
-        void loopsP.then((ld) => {
-          if (!ld || !live()) return;
-          this.tiers = this.fromWorker = tiersFrom(ld, w, base);
-          this.workerStops = stopsKey;
-          this.applyGuesses();
-          this.place();
-          this.overlay.invalidate();
-          this.loopWaited();
-        });
       });
+      this.askPlats();
       this.place();
       // the network the renderer holds follows the world a moment later
       requestAnimationFrame(() => this.place());
@@ -507,9 +470,14 @@ export class StopMarkers {
     this.hoverPlat = null;
   }
 
+  /** What an answer about the line holds for: the game, the edits sent before it was asked (the worker answers in order) and the line. */
+  private stamp(): string {
+    return this.line ? `${gameStamp.peek()}:${editsSentCount()}:${this.line.num}` : "";
+  }
+
   /** T-5195: keep `platReach` scoped to the current game, edit count and line. */
   private syncPlatReach(): string {
-    const stamp = this.line ? `${gameStamp.peek()}:${editsSentCount()}:${this.line.num}` : "";
+    const stamp = this.stamp();
     if (stamp !== this.platReachStamp) {
       this.platReachStamp = stamp;
       this.platReach.clear();
@@ -767,7 +735,6 @@ export class StopMarkers {
     if (!g) return;
     if (--g.n > 0) return;
     this.guess.delete(gk);
-    this.loopWaited();
     if (this.line?.num !== line) return;
     const isStop = this.line.stops.includes(key), shownStop = this.tierOf(key) === "on";
     if (isStop === shownStop) return;
@@ -857,8 +824,7 @@ export class StopMarkers {
         this.marks.set(id, m);
         this.box.appendChild(el);
       }
-      // a stop that closes, opens or turns a loop is drawn as the stop it is
-      const stop = tier === "on" || tier === "close" || tier === "open" || tier === "turn" || tier === "unturn";
+      const stop = isStop(tier);
       const label = stop && this.exact ? stationLabels?.get(id) : undefined;
       const cls = "stop-mark " + (stop ? "on" : NO_CLICK_TIERS.has(tier) ? "cut" : tier)
         + (this.exact ? " tinted" : "") + (label ? " numbered" : "") + (lit.has(id) ? " hot" : "");
@@ -1163,8 +1129,8 @@ export class StopMarkers {
   }
 
   /** The right-click loop hint for a stop's hover tag, shared by station markers and platform circles. */
-  private loopHint(tier: StopTier): string[] {
-    switch (tier) {
+  private loopHint(id: string): string[] {
+    switch (this.loopTier(id)) {
       case "turn": return [t("stopMarkers.rightLoopBack")];
       case "unturn": return [t("stopMarkers.rightStopLooping")];
       case "close": return [t("stopMarkers.rightClose")];
@@ -1208,7 +1174,7 @@ export class StopMarkers {
         what: t("stopMarkers.platformTrack", { num, bound: compass(p.heading) }),
         level: t("widgets.level", { level: levelLabel(lv) }),
       });
-      const loop = this.loopHint(this.tierOf(id));
+      const loop = this.loopHint(id);
       const key = `${id}/${p.side}/${p.place}`;
       const sameUsers = this.exact ? (this.platUsers.get(key) ?? []) : [];
       const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
@@ -1236,7 +1202,7 @@ export class StopMarkers {
     const shiftAdd = touchInput.peek() || this.closedLine() ? [] : [t("stopMarkers.shiftAddOneWay")];
     const hv = this.line ? hoverTier(this.line.num, Number(id)) : null;
     const tier = hv ? (TIER_NAMES[hv.tier] ?? "cut") : this.tierOf(id);
-    const loop = this.loopHint(tier);
+    const loop = this.loopHint(id);
     switch (tier) {
       case "on":
       case "close":
@@ -1286,6 +1252,7 @@ export class StopMarkers {
   }
 
   leaveMap() {
+    this.endRest();
     this.clicked = null;
     this.pointer = null;
     pointerRead.drop("map");
@@ -1294,6 +1261,7 @@ export class StopMarkers {
   /** A claimed pointer suppresses crossover hover, even when there is no path to draw. */
   hover(px: number, py: number, shift = false): boolean | PathTarget {
     pointerRead.drop("map");
+    this.endRest();
     this.hoverPlat = null;
     this.pointer = { px, py };
     const h = this.hit(px, py), id = h?.id ?? null;
@@ -1355,11 +1323,7 @@ export class StopMarkers {
     if (this.line && h?.side === null && !NO_CLICK_TIERS.has(this.tierOf(id))) {
       const lineNum = this.line.num;
       const stop = hoverStop(lineNum, Number(id), () => {
-        if (this.line?.num !== lineNum || this.reasonFor !== null || this.tag.style.display === "none") return;
-        const p = this.pointer;
-        if (!p) return;
-        const cur = this.hit(p.px, p.py);
-        if (cur?.id === id && cur.side === null) this.showTag(this.words(id, null, 0), p.px, p.py);
+        if (this.line?.num === lineNum) this.reword(id);
       });
       if (!shift && !touchInput.peek() && this.clicked !== id) target = stop;
     }
@@ -1373,13 +1337,24 @@ export class StopMarkers {
       }
       this.askPlatReach(id);
     }
+    // A click just made here says nothing about loops, and the next click must not wait behind the question.
+    if (!shift && !refusedHere && this.clicked !== hitKey && isStop(this.tierOf(id))) this.startRest(id);
     if (this.reasonFor === null) this.showTag(this.words(id, h?.side ?? null, h?.place ?? 0), px, py);
     return target ?? true;
+  }
+
+  /** An answer for the tag up over station `id` is in: its words again. */
+  private reword(id: string) {
+    const p = this.pointer;
+    if (!p || this.reasonFor !== null || this.tag.style.display === "none") return;
+    const h = this.hit(p.px, p.py);
+    if (h?.id === id) this.showTag(this.words(id, h.side, h.place), p.px, p.py);
   }
 
   /** A click on the marker of station `id`: the stop added or taken out; with Shift held (T-3711) added as a stop
    * served one way, or a stop made one way or both ways again. */
   activate(id: string, px: number, py: number, shift = false) {
+    this.endRest();
     if (this.swallow) return void (this.swallow = false);
     this.pointer = { px, py };
     const h = this.hit(px, py);
@@ -1390,7 +1365,7 @@ export class StopMarkers {
     // T-3118: the touch Loop button was on
     if (loopTap.peek()) {
       loopTap.value = false;
-      return this.loopAt(id, px, py);
+      return void this.loopAt(id, px, py);
     }
     const hv = !platHit && this.line ? hoverTier(this.line.num, Number(id)) : null;
     const hvTier = hv?.tier;
@@ -1426,17 +1401,68 @@ export class StopMarkers {
     if (this.line) hoverStop(this.line.num, Number(id));
   }
 
+  /** T-7575: the loop offers for the network and line as they are, when they are in. */
+  private loopOffers(): Map<string, StopTier> | null {
+    return this.loops?.stamp === this.stamp() ? this.loops.offers : null;
+  }
+
+  private loopTier(id: string): StopTier {
+    return this.loopOffers()?.get(id) ?? this.tierOf(id);
+  }
+
+  /** Ask the loop offers, once per network and line. The worker skips the question when an edit waits behind it. */
+  private askLoops(): Promise<LoopRead> {
+    const stamp = this.stamp();
+    if (this.loops?.stamp === stamp) return this.loops.read;
+    if (!this.line) return Promise.resolve("none");
+    const read = queryClock({ what: "loopTiers", line: this.line.num }).then((d): LoopRead => {
+      if (this.loops !== mine) return "skipped";
+      if (!d || d === SKIPPED_QUERY) {
+        this.loops = null;
+        return d ? "skipped" : "none";
+      }
+      mine.offers = tiersFrom(d, this.byNum);
+      if (this.rest) this.reword(this.rest.id);
+      return "in";
+    });
+    const mine: NonNullable<typeof this.loops> = (this.loops = { stamp, offers: null, read });
+    return read;
+  }
+
+  private startRest(id: string) {
+    const rest = (this.rest = { id, timer: 0 });
+    if (this.loopOffers()) return;
+    const due = () => {
+      // The question goes only into an idle worker slot: it is the least urgent read, and the longest.
+      if (pointerRead.busy || stopsQueued.peek()) rest.timer = window.setTimeout(due, LOOP_REST_MS);
+      else pointerRead.ask(() => this.askLoops(), "map");
+    };
+    rest.timer = window.setTimeout(due, LOOP_REST_MS);
+  }
+
+  private endRest() {
+    window.clearTimeout(this.rest?.timer);
+    this.rest = null;
+  }
+
   /** T-3109: a right click (or a long press) on the marker of station `id`: the loop there closed, opened or
-   * turned round, or a word that there is none. */
-  private loopAt(id: string, px: number, py: number) {
+   * turned round, or a word that there is none. It waits for the stop clicks before it, then for the loop offers. */
+  private async loopAt(id: string, px: number, py: number) {
     if (!this.line) return;
-    // T-4223: loop offers arrive in `loopTiers` after `markerTiers`, so until the worker's tiers for the line's stops
-    // are in the right click waits for them
-    if (!this.tiersFresh()) {
-      this.loopWait = { line: this.line.num, id, px, py };
-      return;
+    const wait = (this.loopWait = { line: this.line.num });
+    const live = () => this.loopWait === wait && this.line?.num === wait.line;
+    for (;;) {
+      if (stopsQueued.peek()) await afterStopEdits();
+      if (!live()) return;
+      if (this.loopOffers()) break;
+      const got = await this.askLoops();
+      if (!live()) return;
+      if (got === "none") return void (this.loopWait = null);
+      // A turn for the edit that waits behind the question, before it is asked again.
+      if (got === "skipped") await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
-    const tier = this.tierOf(id);
+    this.loopWait = null;
+    const tier = this.loopTier(id);
     this.hideTag();
     if (LOOP_TIERS.has(tier)) return this.loop(Number(id), tier);
     // T-3118: any stop of a loop opens it there
@@ -1452,22 +1478,6 @@ export class StopMarkers {
     if (s.length < 2 || this.closedLine()) return t("stopMarkers.noLoop");
     if (id === s[0] || id === s[s.length - 1]) return t("stopMarkers.noLoopEnd");
     return t("stopMarkers.noLoopMiddle");
-  }
-
-  /** T-4223: the tiers on hand are the worker's for the line's stops as they are, with no stop click of it still out */
-  private tiersFresh(): boolean {
-    if (!this.line) return false;
-    const head = `${this.line.num}:`;
-    for (const k of this.guess.keys()) if (k.startsWith(head)) return false;
-    return this.workerStops === this.line.stops.join();
-  }
-
-  /** T-4223: the right click that waited for the worker's tiers, made once they are in */
-  private loopWaited() {
-    const q = this.loopWait;
-    if (!q || !this.tiersFresh()) return;
-    this.loopWait = null;
-    if (this.line?.num === q.line) this.loopAt(q.id, q.px, q.py);
   }
 
   /** the line being edited is a loop: its last stop is its first */
@@ -1499,7 +1509,7 @@ export class StopMarkers {
         this.press = null;
         this.swallow = true;
         navigator.vibrate?.(15);
-        this.loopAt(id, x, y);
+        void this.loopAt(id, x, y);
       }, LONG_PRESS_MS);
       this.press = { kind: "loop", id, x, y, timer };
       return;

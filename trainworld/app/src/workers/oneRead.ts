@@ -9,7 +9,8 @@ export class OneRead {
   private readonly onIdle?: () => void;
   constructor(onIdle?: () => void) { this.onIdle = onIdle; }
 
-  private busy = false;
+  private running = false;
+  get busy() { return this.running; }
   private gen = 0;
   private next: { start: () => Promise<unknown> | void; owner?: string } | null = null;
 
@@ -25,12 +26,12 @@ export class OneRead {
   private run(start: (() => Promise<unknown> | void) | null) {
     let cur = start;
     while (cur) {
-      this.busy = true;
+      this.running = true;
       let p: Promise<unknown> | void;
       try {
         p = cur();
       } catch (err) {
-        this.busy = false;
+        this.running = false;
         cur = this.next?.start ?? null;
         this.next = null;
         if (!cur) {
@@ -50,7 +51,7 @@ export class OneRead {
         void p.then(finish, finish);
         return;
       }
-      this.busy = false;
+      this.running = false;
       cur = this.next?.start ?? null;
       this.next = null;
     }
@@ -59,7 +60,7 @@ export class OneRead {
 
   private done(gen: number) {
     if (!this.busy || gen !== this.gen) return;
-    this.busy = false;
+    this.running = false;
     const next = this.next;
     this.next = null;
     this.run(next?.start ?? null);
