@@ -25,6 +25,8 @@ export interface DrawnEnd {
   x: number;
   y: number;
   axis: { x: number; y: number };
+  /** Which of the stroke's two rails the line runs on here, along `axis`; unset where it runs on neither (a crossover). */
+  railSide?: -1 | 1;
   at: (view: BandView) => { shift: number; dx?: number; dy?: number; spread: number; width: number };
 }
 
@@ -71,11 +73,11 @@ export function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, 
   const flags = s.flags[seg];
   const laneVal = (s.lane?.[2 * seg + side] ?? LANE_ONE) / LANE_ONE;
   // Crossovers folded into a pair are drawn on their own points (`F_PAIR_XO`), not on the host pair's outer rail.
-  let miss = 0;
+  let miss = 0, railSide: DrawnEnd["railSide"];
   if (!ownRail) {
     const k = kAtY(y, WORLD_ANCHOR);
-    const half = laneVal * LANE_M * k / 2;
-    const offset = (rx - x) * axis.x + (ry - y) * axis.y < 0 ? -half : half;
+    railSide = (rx - x) * axis.x + (ry - y) * axis.y < 0 ? -1 : 1;
+    const offset = railSide * laneVal * LANE_M * k / 2;
     miss = Math.hypot(x + axis.x * offset - rx, y + axis.y * offset - ry) / k;
   }
   const blueprint = (flags & F_BLUEPRINT) !== 0;
@@ -100,17 +102,21 @@ export function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, 
     const shift = lineShiftPx(on, line * band.slot, band.metres * perM, line, pairEdge, 1, railOff * perM, growth, loneW, band.n);
     return { shift, spread, width: loneW };
   };
-  return { x, y, axis, at, miss };
+  return { x, y, axis, railSide, at, miss };
 }
 
-/** Gap between two consecutive stroke ends at `view`, minus half the drawn spread difference, and the visible gap threshold. */
+/** Gap between the rails that meet at two consecutive stroke ends at `view`, and the visible gap threshold. Where an end's
+ * rail isn't known it is the gap between the strokes' middles, minus half the drawn spread difference. */
 export function joinGapPx(a: DrawnEnd, b: DrawnEnd, view: BandView) {
   const ea = a.at(view), eb = b.at(view);
-  const dist = Math.hypot(
-    (a.x - b.x) * view.px + (ea.dx ?? a.axis.x * ea.shift) - (eb.dx ?? b.axis.x * eb.shift),
-    (a.y - b.y) * view.px + (ea.dy ?? a.axis.y * ea.shift) - (eb.dy ?? b.axis.y * eb.shift),
-  );
-  const gap = Math.max(0, dist - 0.5 * Math.abs(ea.spread - eb.spread));
+  const onRails = a.railSide !== undefined && b.railSide !== undefined;
+  const drawn = (end: DrawnEnd, e: typeof ea) => {
+    const out = onRails ? 0.5 * end.railSide! * e.spread : 0;
+    return [(e.dx ?? end.axis.x * e.shift) + end.axis.x * out, (e.dy ?? end.axis.y * e.shift) + end.axis.y * out];
+  };
+  const [ax, ay] = drawn(a, ea), [bx, by] = drawn(b, eb);
+  const dist = Math.hypot((a.x - b.x) * view.px + ax - bx, (a.y - b.y) * view.px + ay - by);
+  const gap = onRails ? dist : Math.max(0, dist - 0.5 * Math.abs(ea.spread - eb.spread));
   const threshold = Math.max(1, 0.25 * Math.min(ea.width, eb.width));
   return { gap, threshold };
 }

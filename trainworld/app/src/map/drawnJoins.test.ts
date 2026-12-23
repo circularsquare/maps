@@ -187,6 +187,27 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     assert(built.length === 1 && built.join() === planned.join(), `a planned line spreads as a built one: ${built} vs ${planned}`);
   }
 
+  {
+    // Helsinki line 15: a double shifts over by one track, so two doubles 4 m apart share the rail between them. The line
+    // runs on to `rail` metres, the shared rail or the second double's far one.
+    const gapsOnto = (rail: number) => {
+      const rows = [makeRow(0, 0, 0, 0, 0, 0, [0, 2 * k, 0, k, 2 * k, 0]), makeRow(0, 1, 1, 0, 1, 0, [k, rail * k, 0, 2 * k, rail * k, 0])];
+      const pairs = [0, 4].map((mid, i) => makeRow(0, i, i, 0, -1, LINE_PAIR | LINE_STROKE, [i * k, mid * k, 0, (i + 1) * k, mid * k, 0]));
+      const line = { key, rows, strokes: pairs }, band = newBand(2), places = new Int16Array(2 * PLACE_STRIDE);
+      for (const i of [0, 1]) for (const side of [0, 1]) writePlace(band, i, side, i);
+      const entry = { rails: line, rowSegs: Int32Array.of(0, 1, 1, 2), strokes: {
+        band, places, seg: Float32Array.of(0, 0, k, 0, k, 4 * k, 2 * k, 4 * k), lane: new Uint8Array(4).fill(LANE_ONE), flags: new Float32Array(2),
+      } } as unknown as LineEntry;
+      const [a, b] = [drawnEnd(entry, rows[0], 0, true), drawnEnd(entry, rows[1], 1, false)];
+      assert(a && b, "both ends are drawn");
+      assert(a.miss < 0.01 && b.miss < 0.01, "each row is on a rail of its double");
+      const view = bandView(k, 17.2);
+      return joinGapPx(a, b, view).gap / (k * view.px);
+    };
+    assert(gapsOnto(2) < 0.01, "two doubles meet on the rail they share");
+    assert(Math.abs(gapsOnto(6) - 4) < 0.01, "a line that goes on 4 m over has a gap, though the doubles share a rail");
+  }
+
   // Pair 0 on host piece 11 (7 m gap, rails at +-3.5 m, middle y = 0); pair 1 on crossover piece 13 (6.24 m gap,
   // track 2 at -3.5 m and crossover at +2.74 m, middle y = -0.38 m).
   const pair0 = makeRow(0, 0, 11, 0, -1, LINE_PAIR | LINE_STROKE, [0, 0, 0, 100 * k, 0, 0]);

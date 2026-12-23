@@ -12,7 +12,6 @@ pub mod slots;
 pub mod table;
 
 use crate::track::frame::WORLD_W;
-use crate::track::params::PAIR_COVER_M;
 
 use bundle::{chain_order, find_bundles, BundleParams, BundleResult};
 use near::{Grid, PolylineLayout, Tracks};
@@ -27,9 +26,9 @@ pub const SPINE_M: f64 = 45.0;
 pub const FILL_PX: f64 = 90.0;
 pub const SHORT_PX: f64 = 70.0;
 
-/// Ends of a line this near each other meet. A double as wide as one gets parts into singles that start half its width
-/// from its middle, and they have to meet it; two tracks side by side are 4 m apart and don't.
-pub const JOINT_M: f64 = 0.5 * PAIR_COVER_M + 0.1;
+/// Two ends of a line meet where a rail of one can go on in a rail of the other: their middles lie no further apart than
+/// half of each one's own width (none for a single) plus this. Two single tracks side by side don't.
+pub const JOINT_SLACK_M: f64 = 0.1;
 pub const JOINT_COS: f64 = -0.7;
 pub const DD_SLOPE: f64 = 0.08;
 pub const TOL_PX: f64 = 0.6;

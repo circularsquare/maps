@@ -3,7 +3,7 @@
 import "../map/testLocation";
 import { placeLooks, PLACE_STRIDE, setPlaces } from "../map/linePlace";
 import { sameBytes } from "../same";
-import { askPlaces as askFor, placeFigures, setTrafficWidths, settlePass, whenPlaced, type PlaceAsk, type Placed, type PlacePass } from "./linePlaces";
+import { askPlaces as askFor, placeFigures, placesFinal, setTrafficWidths, settlePass, whenPlaced, type PlaceAsk, type Placed, type PlacePass } from "./linePlaces";
 import type { ClockLine, LineRails, TrafficWidths } from "./protocol";
 import { drawnRows, joinLines, LINE_PT_STRIDE, LINE_STRIDE, lineRailsOf, linesById } from "./railPolylines";
 
@@ -81,7 +81,9 @@ setPlaces(false);
 askPlaces(rails);
 await task();
 assert(!fetched && !FakeWorker.made.length, "with the switch off nothing starts");
+assert(placesFinal(rails), "with the switch off the drawing is checked at once");
 setPlaces(true);
+assert(placesFinal(new Map()) && !placesFinal(rails), "the drawing isn't checked before its layout");
 await nothingOwed(new Map(), "without lines");
 assert(!fetched, "without lines the module is not fetched");
 
@@ -105,7 +107,9 @@ assert(again.ended && taken() === 2, "a dropped pass is made again");
 // The next read asks while an answer still waits; taking the answer ends that second pass.
 askPlaces(rails);
 const spare = await worker(3);
+assert(!placesFinal(rails), "nor while the answer waits to be taken");
 const pass = passes[1], placed = settlePass(rails, pass, world);
+assert(placesFinal(rails), "it is checked once the layout is taken");
 assert(spare.ended, "a pass taken ends one of the same rows");
 await nothingOwed(rails, "once a pass is taken");
 assert(placed.size === 2, "both lines are placed");
@@ -155,8 +159,10 @@ console.error = () => { handled++; };
 rails.delete(3);
 askPlaces(rails);
 const failing = await worker(7);
+assert(!placesFinal(rails), "a changed drawing isn't checked before its own layout");
 failing.onerror({ message: "out of memory", preventDefault: () => { handled++; } });
 console.error = logged;
+assert(placesFinal(rails), "a layout that failed is final, so the drawing is checked");
 assert(failing.ended && handled === 2 && taken() === 4, "a failed pass is logged and ended");
 await nothingOwed(rails, "for rows a pass failed on");
 rails.set(3, railsOf(far).get(3)!);
@@ -176,6 +182,7 @@ plain.finish();
 for (const [id, lr] of settlePass(both, passes[4], world)) both.set(id, lr);
 assert(placeFigures === undefined, "Line view's places alone have no figures");
 setTrafficWidths(riders(1, [[1, [2, 4]], [2, [3]]]));
+assert(placesFinal(both), "Line view's places are in, whatever Traffic still waits for");
 askPlaces(both);
 const older = await worker(10);
 assert(older.ask.riders?.join() === "2,4,3", `each row has its stretch's width, not ${older.ask.riders?.join()}`);

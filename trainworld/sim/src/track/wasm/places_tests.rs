@@ -1611,21 +1611,34 @@ fn places_drawn_gap_none_where_a_double_meets_its_singles() {
 
 // docs/ui-map.md "High-speed track and lines sharing track"
 #[test]
+fn places_ends_meet_only_within_their_own_widths() {
+    // Two doubles 4 m apart share the rail between them; two singles as far apart are two tracks.
+    for (flags, lane, met) in [(LINE_PAIR, 1.0, 1), (0, 0.0, 0)] {
+        let along = |a: i32, y: f64| -> Vec<(f64, f64, f64)> { (a..=a + 20).map(|i| (f64::from(i) * 25.0, y, lane)).collect() };
+        let buf = pack_rows(&[(1, flags, &along(-20, 0.0)), (1, flags, &along(0, TRACK_PITCH_M))]);
+        assert_eq!(meetings(&lay_out(&buf), &Drawn::of(&buf)).len(), met, "width {lane}");
+    }
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
 fn places_table_eases_every_end_at_a_double_together() {
-    let along = |a: (f64, f64), b: (f64, f64)| -> Vec<(f64, f64, f64)> {
-        (0..=20).map(|i| f64::from(i) / 20.0).map(|f| (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f, 0.0)).collect()
+    let along = |a: (f64, f64), b: (f64, f64), lane: f64| -> Vec<(f64, f64, f64)> {
+        (0..=20).map(|i| f64::from(i) / 20.0).map(|f| (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f, lane)).collect()
     };
+    // Each double's rails are 1 m off its middle, where the singles run.
+    let double = 2.0 / TRACK_PITCH_M;
     // The third end meets the double only through the first: it leaves almost the way the double does.
     let branch = pack_rows(&[
-        (1, 0, &along((-500.0, 1.0), (0.0, 1.0))),
-        (1, LINE_PAIR, &along((0.0, 0.0), (500.0, 0.0))),
-        (1, 0, &along((0.0, 1.0), (400.0, -299.0))),
+        (1, 0, &along((-500.0, 1.0), (0.0, 1.0), 0.0)),
+        (1, LINE_PAIR, &along((0.0, 0.0), (500.0, 0.0), double)),
+        (1, 0, &along((0.0, 1.0), (400.0, -299.0), 0.0)),
     ]);
     // A single 2 m long between two doubles, all of it at one joint.
     let short = pack_rows(&[
-        (1, LINE_PAIR, &along((-500.0, 0.0), (0.0, 0.0))),
+        (1, LINE_PAIR, &along((-500.0, 0.0), (0.0, 0.0), double)),
         (1, 0, &[(0.0, 1.0, 0.0), (2.0, 1.0, 0.0)]),
-        (1, LINE_PAIR, &along((2.0, 0.5), (500.0, 0.5))),
+        (1, LINE_PAIR, &along((2.0, 0.5), (500.0, 0.5), double)),
     ]);
     for (buf, pairs) in [(branch, 3), (short, 6)] {
         let (laid, d) = (lay_out(&buf), Drawn::of(&buf));

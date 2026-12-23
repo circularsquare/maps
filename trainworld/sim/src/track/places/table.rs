@@ -15,7 +15,7 @@ use crate::track::frame::merc_k;
 use super::near::{Chain, PolylineLayout, Stroke, Tracks};
 use super::order::stretch_of;
 use super::slots::{bundled_middles, Slots};
-use super::{px_per_unit, Laid, LaidZoom, Widths, JOINT_M};
+use super::{px_per_unit, Laid, LaidZoom, Widths};
 
 /// Numbers a row: the slot's part of the first of `KEY`'s moves, a move for each of `KEY` (each east and south), then a
 /// share for each.
@@ -155,7 +155,8 @@ impl Stops {
                 let ends = if dir > 0 { [2 * s, 2 * s + 1] } else { [2 * s + 1, 2 * s] };
                 for e in ends {
                     let Some(here) = joint[e] else { continue };
-                    let on = last.filter(|&p| p / 2 != s && joint[p] == joint[e] && end_m[e] - end_m[p] <= 2.0 * JOINT_M);
+                    // A chain runs on from one stroke to the next only where their ends meet.
+                    let on = last.filter(|&p| p / 2 != s && joint[p] == joint[e]);
                     if let Some(p) = on {
                         let m = 0.5 * (end_m[p] + end_m[e]);
                         (end_m[p], end_m[e]) = (m, m);

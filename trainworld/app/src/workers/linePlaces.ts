@@ -51,8 +51,12 @@ function end() {
   running = undefined;
 }
 
-const madeOf = (rails: ReadonlyMap<number, LineRails>, given: Given | undefined) =>
-  given?.traffic === traffic && given?.keys.size === rails.size && Array.from(given.keys).every(([id, key]) => rails.get(id)?.key === key);
+const ofRows = (rails: ReadonlyMap<number, LineRails>, given: Given | undefined) =>
+  given?.keys.size === rails.size && Array.from(given.keys).every(([id, key]) => rails.get(id)?.key === key);
+const madeOf = (rails: ReadonlyMap<number, LineRails>, given: Given | undefined) => given?.traffic === traffic && ofRows(rails, given);
+
+/** Whether the lines of `rails` have their places in Line view: a layout of their rows was taken, or failed. */
+export const placesFinal = (rails: ReadonlyMap<number, LineRails>) => !placesOn || !rails.size || ofRows(rails, settled);
 
 /** Each packed row's width in Traffic, the rows line by line as `joinLines` puts them. */
 function ridersOf({ keys }: Given, { widths, plain, faded }: TrafficWidths, lines: readonly ClockLine[]): Float64Array {

@@ -8,6 +8,7 @@ import { drawnJoinBreaks } from "../map/drawnJoins";
 import { drawnLines, game, keptLineRails, stateRows } from "./clockMain";
 import { followUp } from "./clockFollowUp";
 import { isPanic, MODEL_RESTORED, panicState, quiet, recover } from "./clockPanic";
+import { placesFinal } from "./linePlaces";
 import { i5Breaks, linesById, linesDiffer } from "./railPolylines";
 
 const TICK_MS = 200;
@@ -22,6 +23,8 @@ let opening = false;
 let editedGame = -1;
 let queued = false;
 let drawnRead = -1;
+/** Whether the last sweep of kept rows had their places, so checked their joins */
+let joinsRead = false;
 
 export function startInvariants() {
   on = true;
@@ -41,7 +44,8 @@ function checkDrawn(model: NonNullable<typeof cs.api>, ids: Uint32Array, kept: R
   const breaks = i5Breaks(fresh, model.stop_stand_points_of(ids), cs.frame);
   if (kept) {
     const { rails, entries } = drawnLines();
-    for (const b of drawnJoinBreaks(rails, entries, ids)) breaks.push(b);
+    // Until their places are in, lines are drawn on their own tracks, with gaps the layout closes.
+    if (joinsRead) for (const b of drawnJoinBreaks(rails, entries, ids)) breaks.push(b);
     for (const line of linesDiffer(kept, linesById(fresh), ids)) {
       breaks.push({ inv: "I5", line, node: null, cause: "kept rows out of date", detail: "kept drawn rows differ from the sim's" }); // i18n-ignore: dev only
     }
@@ -86,7 +90,12 @@ async function sweepSome() {
       if (kept) for (const id of kept.keys()) queue.add(id);
       else drawnRead = -1;
     }
-    if (kept) drawnRead = stateRows.readNumber;
+    if (kept) {
+      drawnRead = stateRows.readNumber;
+      const placed = placesFinal(kept);
+      if (placed && !joinsRead) for (const id of kept.keys()) queue.add(id);
+      joinsRead = placed;
+    }
     if (changed) for (const id of changed) {
       queue.delete(id);
       priority.add(id);

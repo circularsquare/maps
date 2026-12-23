@@ -3,8 +3,9 @@
 use std::collections::HashMap;
 
 use crate::track::frame::merc_k;
+use crate::track::params::{PAIR_COVER_M, TRACK_PITCH_M};
 
-use super::{DD_SLOPE, JOINT_COS, JOINT_M};
+use super::{DD_SLOPE, JOINT_COS, JOINT_SLACK_M};
 
 /// Stride, column and flag layout of a packed `line_polylines` buffer (supplied by `wasm::bundles`).
 #[derive(Clone, Copy, Debug)]
@@ -28,6 +29,8 @@ pub struct Stroke {
     pub orig_row: u32,
     pub turned: bool,
     pub is_double: bool,
+    /// How far its rails lie off its middle at each end, ground m: 0 for a single.
+    pub half_m: [f64; 2],
     pub is_blueprint: bool,
     pub x: Vec<f64>,
     pub y: Vec<f64>,
@@ -108,6 +111,7 @@ struct EndPt {
     dx: f64,
     dy: f64,
     len: f64,
+    half_m: f64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -217,6 +221,7 @@ fn find_joints(strokes: &[Stroke]) -> Vec<Joint> {
                 dx,
                 dy,
                 len,
+                half_m: s.half_m[end as usize],
             });
         }
     }
@@ -226,7 +231,8 @@ fn find_joints(strokes: &[Stroke]) -> Vec<Joint> {
         ends.sort_by(|a, b| a.x.total_cmp(&b.x).then_with(|| a.y.total_cmp(&b.y)));
         for i in 0..ends.len() {
             let p = ends[i];
-            let max_d = JOINT_M * merc_k(p.y) * 1.05 + 1.0;
+            // As far as the two widest doubles reach.
+            let max_d = (PAIR_COVER_M + JOINT_SLACK_M) * merc_k(p.y) * 1.05 + 1.0;
             for q in &ends[i + 1..] {
                 if q.x - p.x > max_d {
                     break;
@@ -236,7 +242,7 @@ fn find_joints(strokes: &[Stroke]) -> Vec<Joint> {
                 }
                 let k = merc_k(0.5 * (p.y + q.y));
                 let gap_m = (p.x - q.x).hypot(p.y - q.y) / k;
-                if gap_m > JOINT_M {
+                if gap_m > p.half_m + q.half_m + JOINT_SLACK_M {
                     continue;
                 }
                 let cos = (p.dx * q.dx + p.dy * q.dy) / (p.len * q.len);
@@ -438,16 +444,14 @@ impl Tracks {
             let line = buf[r + layout.col_line] as u32;
             let mut x: Vec<f64> = Vec::with_capacity(count);
             let mut y: Vec<f64> = Vec::with_capacity(count);
-            let mut is_double = (flags & layout.flag_pair) != 0;
+            let mut half_m = [0, count - 1].map(|k| {
+                0.5 * TRACK_PITCH_M * buf[pts_start + (first + k) * layout.pt_stride + layout.pt_col_lane]
+            });
+            let is_double = (flags & layout.flag_pair) != 0 || half_m.iter().any(|&h| h > 0.0);
             for k in 0..count {
                 let p = pts_start + (first + k) * layout.pt_stride;
                 let px = buf[p];
                 let py = buf[p + 1];
-                if k == 0 || k + 1 == count {
-                    if buf[p + layout.pt_col_lane] > 0.0 {
-                        is_double = true;
-                    }
-                }
                 if let (Some(&lx), Some(&ly)) = (x.last(), y.last()) {
                     if (px - lx).hypot(py - ly) < 1e-9 {
                         continue;
@@ -460,6 +464,9 @@ impl Tracks {
                 continue;
             }
             let turned = canonicalize_dir(&mut x, &mut y);
+            if turned {
+                half_m.reverse();
+            }
             let cum_m = cum_ground_m(&x, &y);
             let tot_m = *cum_m.last().unwrap_or(&0.0);
             if tot_m < 1e-6 {
@@ -470,6 +477,7 @@ impl Tracks {
                 orig_row: i as u32,
                 turned,
                 is_double,
+                half_m,
                 is_blueprint: (flags & layout.flag_blueprint) != 0,
                 x,
                 y,

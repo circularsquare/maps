@@ -394,8 +394,8 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   run on the band of the stroke they are on, in either view and either way, at their distance along its piece (`sampleOnStroke`
   in `map/bandConstants.ts`, read into `sampleCurve` and `sampleBand` for both views; `tripAt`'s `look`). With `?places=1` trains, the
   camera following one, clicks and hovers on lines and trains, one-way arrows and what counts as on screen all take the
-  line's stored place there (`map/linePlace.ts`). Ends of a line within 3.6 m (`JOINT_M`) meet at one place, so a double and
-  the singles it parts into stay joined however wide it is there. All bundles open together as 4 m goes through that same fold
+  line's stored place there (`map/linePlace.ts`). Two ends of a line meet at one place where their middles are no further apart
+  than half of each one's own width plus 0.1 m (`JOINT_SLACK_M`), so a double stays joined to the singles it parts into, and to a double it shares a rail with. All bundles open together as 4 m goes through that same fold
   (`placesClosed`), and closer in every line is on its own track, lines sharing one on top of each other. A place is
   the way to the bundle's middle, which shrinks with the ground, plus the line's slot, which doesn't. So below zoom 13 every line is in its slot
   beside the bundle's middle, however far its own track is. Lines in a bundle keep one order at every zoom until it opens, and change
