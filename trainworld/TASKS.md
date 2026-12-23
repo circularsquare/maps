@@ -104,7 +104,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
   - Goal: One layout to read, once the published data has market-zones.bin
   - Other: After T-7520 and a data release
-- T-7526 [P2] {L:loading} {goal:S1} Repaired old lines don't take a long detour one way (taking, 2026-12-23, agent t7526)
+- T-7526 [P2] {L:loading} {goal:S1} Repaired old lines don't take a long detour one way
   - Context: In 0.4 some stops were made one way only, and the way back passed them. Loading puts them on both ways, so C15 L12 L79 L81 L105 L122 and probably L124 and S35 L62 go around to reach them. C19 L19 L42 probably miss a join; S29 L29 isn't traced.
   - Goal: A stop 0.4 made one way only stays one way after loading, and each line runs about its 0.4 distance.
   - Other: After T-7503, with T-7530. Lines: notes/T-7503.md, detour table
