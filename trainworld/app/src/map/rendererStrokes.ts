@@ -15,6 +15,8 @@ import { sameBytes } from "../same";
 type TextureFormat = keyof typeof GL_FORMAT;
 export type TexKind = Exclude<TextureFormat, "rgba16i">;
 const compsOf = (kind: TextureFormat) => (kind === "r32f" ? 1 : kind === "rg32f" ? 2 : 4);
+/** the rows a texture `width` wide needs for `length` values */
+const rowsFor = (length: number, kind: TextureFormat, width: number) => Math.max(1, Math.ceil(length / compsOf(kind) / width));
 
 export function texture(rnd: NetworkRenderer, data: ArrayBufferView, kind: TexKind, width: number, list = rnd.res): WebGLTexture {
   const gl = rnd.gl;
@@ -81,7 +83,7 @@ export function changedRows(a: ArrayBufferView, b: ArrayBufferView, rowWords: nu
  */
 export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: ArrayBufferView, kind: TextureFormat, width: number, rows?: readonly number[]): KeptTex {
   const gl = rnd.gl, comps = compsOf(kind), len = (data as Float32Array).length;
-  const need = Math.max(1, Math.ceil(Math.max(1, Math.ceil(len / comps)) / width));
+  const need = rowsFor(len, kind, width);
   const [ifmt, fmt, type, Ctor] = GL_FORMAT[kind];
   const rowBytes = width * comps * Ctor.BYTES_PER_ELEMENT;
   let spans: readonly number[];
@@ -89,7 +91,7 @@ export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: Array
     if (data === k.data && !rows) return k;
     spans = rows ?? changedRows(k.data, data, rowBytes / 4);
   } else {
-    const room = data === emptyPlace ? 1 : need + Math.max(4, need >> 3);
+    const room = data === emptyPlace ? 1 : Math.max(need, Math.min(rnd.textureMax, need + Math.max(4, need >> 3)));
     const tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -129,6 +131,9 @@ function appendedRows(old: KeptTex | undefined, data: Int16Array | Float32Array,
 }
 
 const emptyPlace = new Int16Array(4);
+/** Whether `v` is drawn at its stored places. A table past the graphics card's largest texture is drawn from `emptyPlace`:
+ * any row of it reads 0, a line at its full width on its own track. */
+export const drawsPlaces = (v: StrokeVao | null) => v?.placeTex?.data !== emptyPlace;
 /** Puts a line set's bend and place tables on the GPU. Its simplified and gathered draws read the same textures. */
 export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, { bends, places }: Strokes) {
   const drawn = v === rnd.lines ? undefined : rnd.net?.lines;
@@ -140,9 +145,10 @@ export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, { bends, places 
     if (!prev) v.res!.push({ del: () => rnd.gl.deleteTexture(v[tex]!.tex) });
     else if (prev !== now) rnd.gl.deleteTexture(prev.tex);
   };
-  if (places?.length) put("placeTex", places, drawn?.places, "rgba16i", PLACE_TEXTURE_WIDTH);
+  const fits = !places || rowsFor(places.length, "rgba16i", PLACE_TEXTURE_WIDTH) <= rnd.textureMax;
+  if (places?.length && fits) put("placeTex", places, drawn?.places, "rgba16i", PLACE_TEXTURE_WIDTH);
   // WebGL validates the integer sampler even when the shader skips the read, so the network's lines always have one.
-  else if (!drawn) put("placeTex", emptyPlace, undefined, "rgba16i", 1);
+  else if (!drawn || !fits) put("placeTex", emptyPlace, undefined, "rgba16i", 1);
   if (bends?.length) put("bendTex", bends, drawn?.bends, "rgba32f", BEND_ROW);
 }
 
