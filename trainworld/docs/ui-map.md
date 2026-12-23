@@ -473,8 +473,8 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
     `line_upkeep` has it), so its stretches sum to its fares and upkeep share too. On a busway, the route keeps
     its colour and money hover between stops. The busway's edges remain visible and a click opens its inspector. Colours
     (`PROFIT_STOPS`, blended in the stroke shader, the same in both themes): 0 #b2182b, 0.5 #e9853b, 0.95
-    #f1d54a (yellow), 1.05 #96d58f (pale green), 1.6 #8ecae6, 3 and over #2166ac; blue past green so red-green
-    colour blindness still reads it. Plain track is drawn where there are no figures: blueprint, and any stretch
+    #f1d54a (yellow), 1.1 #a6d96a (yellow-green), 1.6 #5cd186 (green), 2.5 #6ec5e6 (light blue), 5 #2166ac (blue), 10
+    and over #46389e (indigo); blue past green so red-green colour blindness still reads it. Plain track is drawn where there are no figures: blueprint, and any stretch
     a running line is on that demand has no figures for yet (`lineFiguresIn`: the game loading, a new line not
     yet solved). No key (as T-1499): the hover gives the numbers.
   - **Direction** [T-6069, T-6137; hover "Show track direction colors"]: the track itself is drawn at line width with no

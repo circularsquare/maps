@@ -73,9 +73,9 @@ function rampColour(stops: [number, string][], v: number): string {
 export const speedColour = (kmh: number) => rampColour(SPEED_STOPS, kmh);
 
 /** T-2420, T-2440: the Profit view's colour by a stretch's fares over its costs: deep red at none,
- * orange at half, yellow just under break-even, pale green just over it, then light blue to deep blue
- * at three times (blue past green for red-green colour blindness), the same in both themes. */
-export const PROFIT_STOPS: [number, string][] = [[0, "#b2182b"], [0.5, "#e9853b"], [0.95, "#f1d54a"], [1.05, "#96d58f"], [1.6, "#8ecae6"], [3, "#2166ac"]];
+ * orange at half, yellow just under break-even, yellow-green just over it, then green, light blue, blue and
+ * indigo at ten times (blue past green for red-green colour blindness), the same in both themes. */
+export const PROFIT_STOPS: [number, string][] = [[0, "#b2182b"], [0.5, "#e9853b"], [0.95, "#f1d54a"], [1.1, "#a6d96a"], [1.6, "#5cd186"], [2.5, "#6ec5e6"], [5, "#2166ac"], [10, "#46389e"]];
 export const profitColour = (ratio: number) => rampColour(PROFIT_STOPS, ratio);
 
 /** T-2236, T-2688: crowding's colour by trains' load as a share of the rated load (the busiest hour's),
