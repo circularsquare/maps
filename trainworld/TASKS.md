@@ -681,7 +681,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23: since a click now adds any station, even one the line can't reach, the hover should still say so, 'like in red text. like as the first line "Unreachable stop"'. The game already tries the click while you hover, so it knows. Today both cases read 'Click to add a stop'.
   - Goal: Hovering a station whose click would break the line shows 'Unreachable stop' in red on the first line, and never on one the line can reach
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7557 [P2] {L:track-rework} {goal:S1} Passing one track twice counts as two passes, not all the time between
+- T-7557 [P2] {L:track-rework} {goal:S1} One track passed twice counts as two short passes (taking, 2026-12-23, agent t7557)
   - Context: C15 L122 passes the same 412 m of single track at 73 km and at 220 km, and the game counts that as holding it for the two hours between. So the track looks 18 times full and L122 and L124 load with about 5% of their trains. T-7526 mends that detour for 0.5.1; this mends the count, after it.
   - Goal: A line that passes a single track twice, far apart, holds it for the two passes only
   - Other: notes/T-7493.md, notes/T-7517.md. C15 L122 and L124 also take a detour (T-7526)
