@@ -6,5 +6,13 @@
     "since": "2026-12-23",
     "by": "Release text for 0.5.1",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-23-26",
+    "title": "Drop core reservations nobody uses, automatically?",
+    "text": "On 12-23 about 8 of 16 cores were working while 13 were reserved, and four checks waited. One agent held 2 cores up to 50 minutes with nothing running. After 0.5.1: a reservation is dropped when nothing has run on it for about 10 minutes. It's a small change to cores.py, the core list all your projects share. OK? I'd do it.",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
   }
 ]
