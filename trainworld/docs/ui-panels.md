@@ -1700,10 +1700,11 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   schedule icon button back), from any schedule row's crowding dot (pre-filtered to that row's day and period), or from
   a crowding alert in the trouble list. A centred modal in the saved games panel's frame (up to 1320 px wide); Esc, the
   close button, or an outside click closes it, and Ctrl+Z / Ctrl+Y undo inside it.
-- **Day and time**: Day (`Current`, `Weekday`, `Weekend`, `Worst`; default `Current` — today's local day kind) and Time
-  (`Current`, the 5 demand intervals, `Worst`; default `Current` — the line's current local hour). Choosing `Worst` day
-  switches `Current` time to `Worst`. The right side shows what `Current` resolves to and the vehicle rated/maximum
-  capacity.
+- **Day and time**: Day (`Current`, today's local day kind; `Weekday`; `Weekend`) and Time (`Current`, the line's
+  current local hour; `All`, one row per demand interval; the 5 demand intervals). Both start on `Current`. The panel
+  opens on the view last picked with these buttons, on any line, until the page closes [T-6090]; a crowding dot's own
+  day and period win for that opening and aren't remembered. The right side shows what `Current` resolves to while
+  both are on it, and the vehicle rated/maximum capacity.
 - **Horizontally scrollable schematic** (sticky left column for row labels and bulk buttons):
   - **Segment crowding bars**: two stacked bars for two-way lines (`→` and `←`), one bar for one-way lines and one-way
     loops, coloured by `crowdColour` with the load `%`. Hover shows direction, riders / rated capacity (`%`), peak hour

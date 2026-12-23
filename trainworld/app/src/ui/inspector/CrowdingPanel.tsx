@@ -41,17 +41,22 @@ export type DayChoice = "current" | "weekday" | "weekend";
 export type SingleInterval = "current" | 0 | 1 | 2 | 3 | 4;
 export type IntervalChoice = SingleInterval | "all";
 
-export interface CrowdingShown {
+interface CrowdingView {
+  day: DayChoice;
+  interval: IntervalChoice;
+}
+
+/** Without a day or interval, the panel shows the player's last pick (`pickedView`). */
+export interface CrowdingShown extends Partial<CrowdingView> {
   line: string;
-  /** Optional initial day filter (e.g. from a schedule row's crowding dot). */
-  day?: DayChoice;
-  /** Optional initial time filter. */
-  interval?: IntervalChoice;
   /** Optional run-0 stretch index to scroll into view. */
   stretch?: number;
 }
 
 export const crowdingShown = signal<CrowdingShown | null>(null);
+
+/** The view last picked with the panel's own buttons, kept until the page closes. */
+let pickedView: CrowdingView = { day: "current", interval: "current" };
 
 interface CrowdingDetail {
   runs: number;
@@ -273,14 +278,11 @@ function useWaitingTicker(): number {
 }
 
 function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: LineStats; initial: CrowdingShown }) {
-  const [day, setDay] = useState<DayChoice>(initial.day ?? "current");
-  const [interval, setInterval] = useState<IntervalChoice>(initial.interval ?? "current");
-
-  // Sync filter state when reopened or switched with explicit initial filters.
-  useEffect(() => {
-    setDay(initial.day ?? "current");
-    setInterval(initial.interval ?? "current");
-  }, [initial.line, initial.day, initial.interval]);
+  const { day, interval } = { ...pickedView, ...initial };
+  const pickView = (v: Partial<CrowdingView>) => {
+    pickedView = { day, interval, ...v };
+    crowdingShown.value = { ...initial, ...pickedView };
+  };
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const [availColW, setAvailColW] = useState<number | null>(null);
@@ -716,9 +718,9 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   return (
     <div class="cp-body">
       <div class="cp-controls">
-        <Segmented<DayChoice> options={dayOptions} value={day} onChange={setDay} hint={dayHint} />
+        <Segmented<DayChoice> options={dayOptions} value={day} onChange={(d) => pickView({ day: d })} hint={dayHint} />
         <span class="cp-time-group">
-          <Segmented<IntervalChoice> options={timeOptions} value={interval} onChange={setInterval} tips={timeTip} labels={timeLabel} hint={timeHint} />
+          <Segmented<IntervalChoice> options={timeOptions} value={interval} onChange={(i) => pickView({ interval: i })} tips={timeTip} labels={timeLabel} hint={timeHint} />
         </span>
         <span class="cp-meta muted">
           {day === "current" && interval === "current" && <span>{DAY_KIND_NAME[currentDayKind]} · {formatHour(localHour)}</span>}
