@@ -1,5 +1,5 @@
 // Stop editing on the map (T-233, docs/ui-building.md): while a line's stops are being edited every
-// station carries a round toggle marker over everything else. A stop is a disc in the line's
+// station with track carries a round toggle marker over everything else. A stop is a disc in the line's
 // colour inside a white ring inside a dark one (no check, T-239); the others are hollow, with no
 // line colour at all (a plain grey ring, T-476). Stations a stop can be added at without changing
 // the line's path (on it, or past an end on track it can carry on over, T-237) are drawn on top, a
@@ -44,6 +44,7 @@ import type { Overlay } from "./overlay";
 import { hot, onHot, setToolHot } from "./hovered";
 import { setGrabbing } from "./nodeDrag";
 import { ANY_PLACE, buildVisitLabels, platsFit, resolveOverlaps, stationCircles, trackNumber, type CircleItem, type CirclePlat } from "./stopCircleLayout";
+import { toMerc01 } from "./geo";
 import { touchInput } from "./touch";
 
 type ViaHit = { edge: number; slot: number; at: number };
@@ -208,6 +209,8 @@ export class StopMarkers {
   private size = 0;
   private reasonTimer = 0;
   private reasonFor: string | null = null;
+  /** the map spot (Mercator 0..1) a timed tag stays on */
+  private heldAt: [number, number] | null = null;
   /** the last tiers asked of the clock worker; an older answer is dropped */
   private asked = 0;
   /** the clock worker's last tiers for the line being edited */
@@ -277,7 +280,10 @@ export class StopMarkers {
     this.tag.className = "tool-tag stop-tag";
     this.tag.style.display = "none";
     map.getContainer().append(this.box, this.tag);
-    overlay.afterMapFrame.push(() => this.place());
+    overlay.afterMapFrame.push(() => {
+      this.place();
+      this.placeHeld();
+    });
     onHot(() => this.place());
     map.on("contextmenu", (e) => {
       if (!this.line) return;
@@ -805,7 +811,8 @@ export class StopMarkers {
       const i = this.index.get(id);
       let m = this.marks.get(id);
       let on = false, x = 0, y = 0;
-      if (i !== undefined) {
+      // a station with no track gets no marker; its tier stays, for the click on the station as drawn (`isRefused`)
+      if (i !== undefined && tier !== "noTrack") {
         // the platform's middle, as the station is drawn
         const mx = n.stationShape?.[i * 4] ?? 0, my = n.stationShape?.[i * 4 + 1] ?? 0;
         [x, y] = this.overlay.toScreen(n.stations[i * 3] + mx, n.stations[i * 3 + 1] + my);
@@ -1039,19 +1046,32 @@ export class StopMarkers {
     this.hideTag();
   }
 
-  private flashTag(text: string, bad: boolean, id = "") {
-    const p = this.pointer;
-    if (!p) return;
+  /** A tag about the map spot under `at` (CSS px; the pointer when left out): it stays on that spot until the pointer
+   * reaches another marker or `REASON_MS` passes. */
+  private holdTag(id: string, lines: string[], bad: boolean, at = this.pointer) {
+    if (!at) return;
     this.hideTag();
     this.reasonFor = id;
-    this.showTag([text], p.px, p.py, bad);
+    const { lng, lat } = this.map.unproject([at.px, at.py]);
+    this.heldAt = toMerc01(lng, lat);
+    this.showTag(lines, at.px, at.py, bad);
     this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
   }
 
+  /** The held tag moved to the camera, hidden while its spot is off screen or behind the globe. */
+  private placeHeld() {
+    if (!this.heldAt) return;
+    const p: [number, number] = [NaN, NaN];
+    this.overlay.mercToScreen(this.heldAt[0], this.heldAt[1], p);
+    const on = p[0] >= 0 && p[1] >= 0 && p[0] <= this.overlay.cssW && p[1] <= this.overlay.cssH;
+    this.tag.style.display = on ? "" : "none";
+    if (on) this.moveTag(p[0], p[1]);
+  }
+
   /** T-5237: a refused waypoint click's reason at the pointer, as a refused stop click's is, in place of the tag that
-   * offered it ("Add waypoint"); it stays until the pointer reaches a marker or `REASON_MS` passes */
+   * offered it ("Add waypoint") */
   refuseAt(text: string) {
-    this.flashTag(text, true);
+    this.holdTag("", [text], true);
   }
 
   /** T-7163: plain 4 s tag at the click naming where trains newly reverse. */
@@ -1063,7 +1083,7 @@ export class StopMarkers {
       : name
         ? t("stopMarkers.reversedAt", { name, tram: this.tram })
         : t("stopMarkers.reverseSome", { tram: this.tram });
-    this.flashTag(text, false, String(station));
+    this.holdTag(String(station), [text], false);
   }
 
   /** T-4929: the waypoints as the world holds them again, after a click that took one out was refused */
@@ -1210,7 +1230,6 @@ export class StopMarkers {
         return [name, at === "" ? t("stopMarkers.reverseEnd", { tram: this.tram }) : this.names.get(at ?? "") ? t("stopMarkers.reverseAt", { name: this.names.get(at ?? ""), tram: this.tram }) : t("stopMarkers.reverseSome", { tram: this.tram }), ...shiftAdd];
       }
       case "tram": return [name, t("issues.tramTrack")];
-      case "noTrack": return [name, this.noTrackText(id)];
       case "oneWay": return [name, t("stopMarkers.wrongWay")];
       default: return [name, t("stopMarkers.add"), ...shiftAdd];
     }
@@ -1224,12 +1243,17 @@ export class StopMarkers {
     this.tag.className = "tool-tag stop-tag" + (bad ? " bad" : "");
     tagLines(this.tag, lines);
     this.tag.style.display = "";
+    this.moveTag(px, py);
+  }
+
+  private moveTag(px: number, py: number) {
     this.tag.style.transform = `translate(${Math.round(px + 14)}px, ${Math.round(py + 12)}px)`;
   }
 
   private hideTag() {
     this.tag.style.display = "none";
     this.reasonFor = null;
+    this.heldAt = null;
     this.hoverPlat = null;
     window.clearTimeout(this.reasonTimer);
   }
@@ -1237,10 +1261,7 @@ export class StopMarkers {
   /** Show a refusal tag and notice for a rejected stop/platform click, clearing its highlight ring. */
   private refuseMark(id: string, lines: string[], px: number, py: number, notice = lines.join(" ")) {
     this.clearHot();
-    this.hideTag();
-    this.reasonFor = id;
-    this.showTag(lines, px, py, true);
-    this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
+    this.holdTag(id, lines, true, { px, py });
     say(notice, true);
   }
 

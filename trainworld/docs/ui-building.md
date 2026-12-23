@@ -1287,13 +1287,14 @@ running line's trains stop at then wins over one they do; then the nearest.
   the network, with no hover tags [T-2271]; the trip route, capacity tags, traffic widths
   and station circles go; the other lines and their trains are drawn at 30%; the edited line's trains
   stay full.
-- A round toggle marker on every station, over everything: a stop is a disc in the line's colour
+- A round toggle marker on every station with track, over everything (T-7246: a ferry port or BRT station has none,
+  and a click on it as drawn says why the line can't stop there): a stop is a disc in the line's colour
   inside a white ring inside a dark one; other stations are hollow. Stations a stop can be added at
   without changing the line's path (on track the route passes over, or past either end on track
   the line can carry on over, T-237) are drawn on top at 80% of a stop's size, white inside a
   plain grey ring with none of the line's colour (T-476); stations reachable
   only by changing the route are 65% and grey;
-  unreachable ones (no track joins them to the line, or ferry ports) the same
+  unreachable ones (no track joins them to the line) the same
   size and greyer. In the dark theme the greys are dark discs with lighter rings that fade
   into the land, the unreachable ones dimmest (CSS tokens `--mk-*`, T-543). Away from the pointer,
   bulk tiers come from the clock worker reading the line's stored route and three track walks
@@ -1356,7 +1357,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   would be refused (refused on click with the same words, T-5237), the click's
   own reason: "One-way track runs the wrong way" (dimmed grey arrow, where the platform's track or the route to it runs against) or "Trains can't run on
   tram track" (not dimmed) under the station's name, then the
-  marker's right-click row. A station with no platform buttons (such as a ferry port) keeps the
+  marker's right-click row. A station with track but no platform buttons keeps the
   plain marker; the right click works on a button as on the marker.
   A **right click** (or a finger held 500 ms on the marker, moving up to 8 px; the lift adds nothing) closes, opens
   or turns a loop where the marker offers one (the loop items below); anywhere else it changes nothing and the tag
@@ -1375,6 +1376,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   the stop", "One-way track runs the wrong way" (tier 11 from hover, T-5193: a track's way is what blocks
   the route, so a click names one-way track and does not flash a missing-track gap), under the station's
   name; a click on a bulk-unreachable (`cut`) or hovered `oneWay`/`tram` station says why in its own tag for four seconds, while a hovered `LinePath` refusal goes to the worker and reports the refusal notice without flashing a stop.
+  Every four-second tag here stays on its map spot while the map moves, and hides while that spot is off screen (T-6907).
 - **Removing proposed crossovers** (T-6127 / T-5834; `droppableCrossovers`, `dropCrossover`, `TrackApi::droppable_crossovers`, `drop_auto_crossover`): hovering a blueprint auto-laid crossover used only by the line being edited draws it red with the "Remove crossover" tag (reusing `tools.removeWhat` and `trackInspector.kind` `crossover`); clicking it removes it (queued with stop edits, named by its spot) and records the spot on the line so the game never lays a crossover through that spot for that line again; if the line then has no way to turn back, it shows broken until fixed. Undo brings it back.
 - **The gap** (T-6515, `map/routeMarks.ts`, `TrackApi::route_faults`). A broken rail or tram line
   or a refused stop marks the first neighboring stops without joined track, outward then back.

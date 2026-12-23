@@ -61,9 +61,11 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
     }
     const stIdx = tk.overlay.renderer.stationAt(e.point.x, e.point.y, (x, y) => tk.screen(x, y), 7);
     if (stIdx >= 0) {
+      const id = n.stationIds[stIdx];
+      if (tk.stops.isRefused(id)) return tk.stops.activate(id, e.point.x, e.point.y);
       stopRowAdd.value = null;
       tk.stops.clearTag();
-      addExactStopAfter(tk, draftLine, rowAdd, Number(n.stationIds[stIdx]), 2, 255);
+      addExactStopAfter(tk, draftLine, rowAdd, Number(id), 2, 255);
       return;
     }
     say(tr("exactStops.addStopHint"), true);
@@ -104,6 +106,8 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
     else if (!tk.routeMarks?.dismissAt(e.point.x, e.point.y)) say(mobileDevice() ? tr("toolNotes.lineHint", { touch: true }) : tr("tools.lineHelp"));
     return;
   }
+  // a port or BRT station has no marker, so its refusal is here
+  if (tk.stops?.isRefused(String(hit))) return tk.stops.activate(String(hit), e.point.x, e.point.y);
   // T-5122: in exact mode, when platform circles are shown for a station, only clicking a circle toggles that platform
   if (tk.stops?.isExact() && tk.stops.hasPlats(String(hit))) {
     say(tr("tools.exactPlatHint", { touch: mobileDevice() }));
