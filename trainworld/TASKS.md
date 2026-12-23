@@ -674,7 +674,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a line that is already broken the hover can't tell a reachable station from an unreachable one, since every click there gives the same answer; platform circles don't say it either. Needs click_path to say whether the station can be reached from any stop of the line and back.
   - Goal: Hovering an unreachable station says so on a broken line and on platform circles too
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7557 [P2] {L:track-rework} {goal:S1} One track passed twice counts as two short passes (taking, 2026-12-23, agent t7557)
+- T-7557 [P2] {L:track-rework} {goal:S1} One track passed twice counts as two short passes
   - Context: C15 L122 passes the same 412 m of single track at 73 km and at 220 km, and the game counts that as holding it for the two hours between. So the track looks 18 times full and L122 and L124 load with about 5% of their trains. T-7526 mends that detour for 0.5.1; this mends the count, after it.
   - Goal: A line that passes a single track twice, far apart, holds it for the two passes only
   - Other: notes/T-7493.md, notes/T-7517.md. C15 L122 and L124 also take a detour (T-7526)
