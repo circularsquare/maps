@@ -1309,7 +1309,8 @@ running line's trains stop at then wins over one they do; then the nearest.
   track (T-3960) it adds the station served one way (no pick on the other leg), or drops a stop's pick, or makes it again
   (track-and-service.md "Per-direction stops and smart allocation"). The tag offers it under
   the click's row: "Shift click to add a one way stop" on a station that can be added (not on a loop), "Shift click
-  to stop one way only" on a stop between the ends of an open line served both ways, "Shift click to stop both
+  to stop one way only" on a stop served both ways of an open line with three stops or more, its ends too but for a half dot (an end
+  trains can't pass is refused on the click, T-7496), "Shift click to stop both
   ways" on one made one way.
   **Waypoints** (T-4929, T-4984; `lineVia`, `dropVia`, `moveVia`, `TrackApi::add_line_via`, `drop_line_via`, `move_line_via`, `line_vias`; the rules in
   track-and-service.md "Waypoints"): Shift held over a track (a station's marker and a waypoint's dot come first, and a

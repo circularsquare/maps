@@ -86,6 +86,7 @@ const TEXT: Record<string, () => string> = {
   PlatformTwice: () => t("issues.platformTwice"),
   OneWayReach: () => t("issues.oneWayReach"),
   OneTrackStop: () => t("issues.oneTrackStop"),
+  TurnsBackHere: () => t("issues.turnsBackHere"), // T-7496
   OneTrackHere: () => t("issues.oneTrackHere"),
   PassingHere: () => t("issues.passingHere"),
   // T-3964: Join to station (`TrackApi.join_station`; the change walk, perdir.rs WAY_WALK_M)

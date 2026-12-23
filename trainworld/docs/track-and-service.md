@@ -1777,12 +1777,18 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   way only, at any plain station through which track runs both ways (not a station on one-way track, which is one already,
   nor one with its platform on one track). It is served once a round trip as a station on one-way track is (routing, passes,
   half dots, departures), by the run arriving by the side it keeps (its port side); the other run passes through it
-  without stopping or keeps to other track. Its way is the one with the quicker round trip, ties broken as for any
-  clicked stop (after the last stop, then closest stops, then run 0; D4). No later edit changes its way. A shift-click on a station on
+  without stopping or keeps to other track. Its way is the one with the quicker round trip; where both are as quick, a
+  stop already on the line takes the way of the stop next to it that is one way already, else the way out (T-7496), and a
+  new one breaks the tie as any clicked stop (after the last stop, then closest stops, then run 0; D4). No later edit changes its way: a shift-click changes the clicked stop and no other (T-7496, her 12-22). A shift-click on a station on
   one-way track (`leg_stop`) goes through the click pricer (`best_runs`) with no stand-in pick (T-5684); a two-way
   station made one-way by the player (`can_one_stop`) expands each interior candidate from `slot_cands` into its two
-  one-way variants (run 0 or run 1, `one = true`) and prices all of them on `choose_runs` (T-5686). So a stop on each leg of a split single goes in side by
-  side, one run serving each, not at the line's start with the line running out and back over the same track. A stop at an end, or of a loop, is served as any stop; an end loses the setting. Shift-clicked
+  one-way variants (run 0 or run 1, `one = true`) and prices them (T-5686), the ones whose trains run straight through
+  the station first (`one_way_slot`: neither run reverses there or goes over it twice), keeping the other stops' order, and only with
+  none of those the rest and the ends together. A middle stop in both runs always takes the click, a half dot too. **A shift-click on an end** (T-7496, `one_way_end`) serves
+  it one way if trains can run straight through it, put in the same way, and the stop next to it becomes the end: one
+  direction down each of two branches that rejoin. If they turn back there, nothing changes and the click says so
+  (`TurnsBackHere`). An end they already run straight through (a half dot) is one way already. Plain clicks never split a line that can run without it. So a stop on each leg of a split single goes in side by
+  side, one run serving each, not at the line's start with the line running out and back over the same track. A stop of a loop is served as any stop; a one-way stop that becomes an end loses the setting. Shift-clicked
   again, it is served both ways. Taken out, it loses the setting. Saved in the runs (`LRS1`, flag 16; older saves take it from their pins); `LOS1` is read from pre-`LRS1` saves. The case: legs that split and
   join again with one leg two-way (a bypass joined to the far track, notes/T-3672.md), where a line listing both
   side platforms otherwise stops at the two-way one both ways and zigzags.

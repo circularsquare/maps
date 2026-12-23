@@ -543,3 +543,30 @@ pub(crate) fn chain_with_tracks(a: TrackApi, widths: [u8; 4], bypass_y: Option<f
     let (xm, my) = (piece_between(&a, x, m), piece_between(&a, m, y));
     Chain { a, nodes, stations, xm, my }
 }
+
+/// Scene 12: a double trunk that splits into two double branches and rejoins, built (T-7496). Trunk 0..2000, branches
+/// bowed 400 m north and south, trunk 4000..6000. Stations W1 (500) and W2 (1400), S1 (2350) and S2 (3650) on the south
+/// branch, N (3000) on the north one, E (4800) with 1200 m of track beyond it. No line pre-built.
+pub(crate) struct SplitDoubles {
+    pub a: TrackApi,
+    pub w: [u32; 2],
+    pub south: [u32; 2],
+    pub north: u32,
+    pub east: u32,
+}
+
+pub(crate) fn split_doubles(a: TrackApi) -> SplitDoubles {
+    let mut b = Build::on(a, "split_doubles");
+    b.route(free(0.0, 0.0), free(2000.0, 0.0), &[], 2);
+    b.route(free(4000.0, 0.0), free(6000.0, 0.0), &[], 2);
+    let (j0, j1) = (node_near(&b.a, 2000.0, 0.0), node_near(&b.a, 4000.0, 0.0));
+    for y in [400.0, -400.0] {
+        b.route(at_node(&b.a, j0), at_node(&b.a, j1), &[2700.0, y, 300.0, 0.0, 3300.0, y, 300.0, 0.0], 2);
+    }
+    let mut at = |name: &str, x: f64, y: f64| b.station(name, x, y, 120, TEMPLATE_SIDE, 2, 0.0);
+    let w = [at("W1", 500.0, 0.0), at("W2", 1400.0, 0.0)];
+    let south = [at("S1", 2350.0, -200.0), at("S2", 3650.0, -200.0)];
+    let (north, east) = (at("N", 3000.0, 400.0), at("E", 4800.0, 0.0));
+    b.construct_all();
+    SplitDoubles { a: b.finish(&[]), w, south, north, east }
+}

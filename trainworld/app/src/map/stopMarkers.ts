@@ -201,6 +201,8 @@ export class StopMarkers {
   private oneWay = new Map<string, number>();
   /** T-3711: the stops the player made one way with a shift-click (`LineStats.oneStops`) */
   private oneStops = new Set<string>();
+  /** T-7496: the stops only one direction's trains stop at (`LineStats.stopRuns`) */
+  private oneRun = new Set<string>();
   private index = new Map<string, number>();
   private netSeen: unknown = null;
   private size = 0;
@@ -358,6 +360,7 @@ export class StopMarkers {
       this.visits = st?.visits ?? [];
       this.oneWay = new Map(Object.entries(st?.oneWayAt ?? {}));
       this.oneStops = new Set(st?.oneStops ?? []);
+      this.oneRun = new Set(Object.keys(st?.stopRuns ?? {}));
       this.vias = st?.vias ?? [];
       this.linesByNum = new Map(w.save.lines.map((l) => [l.num, l]));
       this.box.style.setProperty("--c", this.colour);
@@ -1183,19 +1186,22 @@ export class StopMarkers {
             : [];
       return [name, track, ...oppNote, ...action, ...loop];
     }
-    // T-3711: the shift-click, a stop between the ends of an open line served one way or both ways again
-    const ends = this.line ? this.line.stops : [];
-    const middle = ends.length >= 3 && ends[0] !== ends[ends.length - 1] && id !== ends[0] && id !== ends[ends.length - 1];
-    const shift = touchInput.peek() ? [] : this.oneStops.has(id) ? [t("stopMarkers.shiftBothWays")] : middle && !this.oneWay.has(id) ? [t("stopMarkers.shiftOneWay")] : [];
+    // T-3711, T-7496: the shift-click, a stop of an open line served one way or both ways again. Whether trains can pass
+    // an end takes a whole route search, so that waits for the click; an end they pass already (a half dot) is one way.
+    // On an exact line a shift-click is a waypoint.
+    const ends = this.line?.stops ?? [];
+    const passedEnd = this.oneWay.has(id) && (id === ends[0] || id === ends[ends.length - 1]);
+    const canOne = !this.exact && !this.closedLine() && ends.length >= 3 && !passedEnd;
+    const shift = touchInput.peek() ? [] : this.oneStops.has(id) ? [t("stopMarkers.shiftBothWays")] : canOne && !this.oneRun.has(id) ? [t("stopMarkers.shiftOneWay")] : [];
     const shiftAdd = touchInput.peek() || this.closedLine() ? [] : [t("stopMarkers.shiftAddOneWay")];
     const hv = this.line ? hoverTier(this.line.num, Number(id)) : null;
     const tier = hv ? (TIER_NAMES[hv[0]] ?? "cut") : this.tierOf(id);
     const loop = this.loopHint(tier);
     switch (tier) {
-      case "on": return [name, t("stopMarkers.remove"), ...shift, ...loop];
+      case "on":
       case "close":
       case "open":
-      case "unturn": return [name, t("stopMarkers.remove"), ...loop];
+      case "unturn":
       case "turn": return [name, t("stopMarkers.remove"), ...shift, ...loop];
       case "route":
       case "reroute": return [name, t("stopMarkers.add"), ...shiftAdd];

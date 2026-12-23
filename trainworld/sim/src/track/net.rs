@@ -1014,6 +1014,8 @@ pub enum Issue {
     /// T-3332: a line stops at a one-track station only on runs that pass it on the other track, or
     /// ends there arriving on the other track.
     OneTrackStop { line: u32, node: u32 },
+    /// T-7496: a line's end asked to be served one way, but its trains can't run straight through it.
+    TurnsBackHere { line: u32 },
     /// T-3332: a one-track station placed or switched where it cannot go: anywhere but track running
     /// through with the same tracks both sides, or on one-way single track.
     OneTrackHere { node: u32 },

@@ -1275,6 +1275,7 @@
   "issues.outsideWorld": "Track cannot go within 5 degrees of a pole or across the 180th meridian.",
   "issues.singleOneWay": "A one-way track joins one of its two tracks.",
   "issues.oneTrackStop": "Trains stop here only going the other way.",
+  "issues.turnsBackHere": "Can't find a route that passes this station one way.",
   "issues.noPlatform": "{line} has no platform on its track here.",
   "issues.joinFar": "Stations join within {distance}.",
   "issues.passageTooLong": "A passage reaches at most {distance}.",

@@ -95,6 +95,15 @@ pub(super) fn nodes_of(net: &Network, path: &[PathEntry]) -> Vec<u32> {
     path.first().map_or(vec![], |&f| std::iter::once(net.path_nodes(f).0).chain(path.iter().map(|&p| net.path_nodes(p).1)).collect())
 }
 
+/// Whether a run on `path` goes over station `s` at most once and never reverses there.
+pub(super) fn runs_through(net: &Network, path: &[PathEntry], s: u32) -> bool {
+    let mut path = path.to_vec();
+    // A proposed lane change lists the part it crosses once per track.
+    path.dedup_by_key(|p| net.path_nodes(*p));
+    nodes_of(net, &path).into_iter().filter(|&n| n == s).count() <= 1
+        && !net.path_reversals(&path).into_iter().any(|k| net.path_nodes(path[k]).0 == s)
+}
+
 /// The `LineData` a tier-7 turn commits (`turn_end`), shared with `turn_offers` (R36).
 pub(super) fn turn_data(net: &Network, line: u32, t: &Turn) -> Option<LineData> {
     let kind = net.lap_kind(&t.stops, &t.lap);

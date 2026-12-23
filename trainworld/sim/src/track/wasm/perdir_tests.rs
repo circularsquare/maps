@@ -234,3 +234,166 @@ fn t3348_one_track_pair_on_double_stops_both_ways() {
         assert!(a.line_stop_ways(l).is_empty(), "served both ways");
     }
 }
+
+/// Which runs of line `l` stop at `st`.
+fn in_runs(a: &TrackApi, l: u32, st: u32) -> [bool; 2] {
+    a.w.net.line_runs(l).each_ref().map(|run| run.iter().any(|s| s.serves == st))
+}
+
+/// Trains of running line `l` never reverse between its ends.
+fn runs_straight(a: &TrackApi, l: u32) -> bool {
+    let net = &a.w.net;
+    !net.line_broken[l as usize]
+        && net.path_reversals(net.line_path(l)).is_empty()
+        && net.path_reversals(&net.back_run(l).unwrap().1).is_empty()
+}
+
+/// Shift-clicks `st`, which may change no other stop but the one that becomes the end in its place; whether it was taken.
+fn shift_only(a: &mut TrackApi, l: u32, st: u32) -> bool {
+    let before: Vec<(u32, [bool; 2])> = a.w.net.line_stops(l).iter().filter(|&&s| s != st).map(|&s| (s, in_runs(a, l, s))).collect();
+    let taken = a.one_way_stop(l, st) == 0;
+    a.settle_owed();
+    let stops = a.w.net.line_stops(l).to_vec();
+    for (s, was) in before {
+        if stops.first() != Some(&s) && stops.last() != Some(&s) {
+            assert_eq!(in_runs(a, l, s), was, "stop {s} kept as it was, {stops:?}");
+        }
+    }
+    taken
+}
+
+/// T-7496, Anita 2026-12-22: shift-clicks on two double branches that rejoin send one direction down each, the line's
+/// last stop included.
+#[test]
+fn t7496_shift_clicks_split_two_double_branches() {
+    use test_util::scenes::{split_doubles, teardrop_tail};
+    const ORDERS: [[usize; 3]; 6] = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    let new_line = |a: &mut TrackApi, stops: &[u32]| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        l
+    };
+    for right_hand in [true, false] {
+        let s = split_doubles(api(right_hand));
+        let (mut a, [w1, w2], [s1, s2], n, e) = (s.a, s.w, s.south, s.north, s.east);
+        let clean = |a: &TrackApi, l: u32| {
+            let (at1, at2, atn) = (in_runs(a, l, s1), in_runs(a, l, s2), in_runs(a, l, n));
+            at1 == at2 && at1[0] != at1[1] && atn == [at1[1], at1[0]] && runs_straight(a, l) && a.w.net.line_stops(l).last() == Some(&e)
+        };
+
+        let l = new_line(&mut a, &[w1, w2, s1, s2, e]);
+        for st in [s1, s2] { assert!(shift_only(&mut a, l, st), "{}", a.issues()); }
+        assert_eq!(a.set_stops(l, &[w1, w2, s1, s2, e, n]), 0, "{}", a.issues());
+        a.settle_owed();
+        assert_eq!(in_runs(&a, l, n), [true; 2], "the last stop");
+        let before = a.w.net.line_runs(l).clone();
+        assert!(shift_only(&mut a, l, n), "{}", a.issues());
+        assert!(clean(&a, l), "right hand {right_hand}: {:?}", a.w.net.line_runs(l));
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.w.net.line_runs(l), &before, "undo puts the last stop back");
+        assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+
+        // Every order ends in the clean split. The four that don't end with N need it clicked again: it is refused while
+        // S1 or S2 is both ways.
+        for order in ORDERS {
+            let l = new_line(&mut a, &[w1, w2]);
+            for st in [s1, s2, e, n] {
+                assert_eq!(a.add_stop(l, st), 0, "{}", a.issues());
+            }
+            a.settle_owed();
+            for k in order { shift_only(&mut a, l, [s1, s2, n][k]); }
+            assert_eq!(clean(&a, l), order[2] == 2, "right hand {right_hand}, {order:?}: {:?}", a.w.net.line_runs(l));
+            if order[2] != 2 { assert!(shift_only(&mut a, l, n), "{}", a.issues()); }
+            assert!(clean(&a, l), "right hand {right_hand}, {order:?}: {:?}", a.w.net.line_runs(l));
+            assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+        }
+
+        // Equally quick both ways, a stop goes the way its neighbor does, also where that is the way back.
+        for (first, then) in [(s1, s2), (s2, s1)] {
+            let l = new_line(&mut a, &[w1, w2, s1, s2, e]);
+            assert_eq!(a.platform_stop(l, first, 0, 255), 0, "{}", a.issues());
+            a.settle_owed();
+            assert_eq!(in_runs(&a, l, first), [false, true], "one way, back");
+            assert!(shift_only(&mut a, l, then), "{}", a.issues());
+            assert_eq!(in_runs(&a, l, then), [false, true], "right hand {right_hand}: as its neighbor");
+            assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+        }
+
+        // N new to the line goes in between, one way, even as the first stop on either branch.
+        for branch in [vec![], vec![s1, s2]] {
+            let l = new_line(&mut a, &[&[w1, w2], &branch[..], &[e]].concat());
+            for &st in &branch { assert!(shift_only(&mut a, l, st), "{}", a.issues()); }
+            assert!(shift_only(&mut a, l, n), "{}", a.issues());
+            let at = in_runs(&a, l, n);
+            assert!(at[0] != at[1] && runs_straight(&a, l) && (branch.is_empty() || clean(&a, l)), "right hand {right_hand}: {:?}", a.w.net.line_runs(l));
+            assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+        }
+
+        // The other stops keep their order, though another would be quicker: it may not pass N.
+        let l = crate::track::wasm::order_table::with_order(false, || new_line(&mut a, &[w2, w1, e]));
+        assert_eq!(a.w.net.line_stops(l), &[w2, w1, e]);
+        assert!(shift_only(&mut a, l, n), "{}", a.issues());
+        let rest: Vec<u32> = a.w.net.line_stops(l).iter().copied().filter(|&s| s != n).collect();
+        assert_eq!(rest, [w2, w1, e]);
+        assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+
+        // A click on the station an end stands in at is no click on the end's own.
+        let l = new_line(&mut a, &[w1, w2, e]);
+        let stand = |a: &mut TrackApi, node: u32| {
+            let [out, back] = &mut a.w.net.line_runs[l as usize];
+            (out.last_mut().unwrap().node, back[0].node) = (node, node);
+            [out.clone(), back.clone()]
+        };
+        let before = stand(&mut a, s2);
+        assert_eq!((a.one_way_stop(l, s2), a.w.net.line_runs(l)), (0, &before), "{}", a.issues());
+        stand(&mut a, e);
+        assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+    }
+
+    // A double loop at the far end: trains run around it, stopping once at each side.
+    let mut left = vec![];
+    for with_k in [false, true] {
+        for flip in [false, true] {
+            let mut s = teardrop_tail();
+            let (out, back) = (station_near(&mut s.a, 4700.0, 280.0), station_near(&mut s.a, 4700.0, -280.0));
+            let l = new_line(&mut s.a, &[s.first, s.mid]);
+            for st in [Some(out), with_k.then_some(s.k), Some(back)].into_iter().flatten() {
+                assert_eq!(s.a.add_stop(l, st), 0, "{}", s.a.issues());
+            }
+            s.a.settle_owed();
+            let taken = if flip { [back, out] } else { [out, back] }.map(|st| shift_only(&mut s.a, l, st));
+            let ways = s.a.line_stop_ways(l);
+            let one_way = [out, back].map(|st| ways.chunks_exact(2).any(|c| c[0] as u32 == st));
+            if one_way != [true; 2] || !runs_straight(&s.a, l) {
+                left.push((with_k, flip, taken, one_way, [out, s.k, back], s.a.w.net.line_runs(l).each_ref().map(|r| r.iter().map(|s| s.serves).collect::<Vec<_>>())));
+            }
+        }
+    }
+    assert!(left.is_empty(), "{left:?}");
+}
+
+/// T-7496: a shift-click on an end trains can't run straight through changes nothing and says why.
+#[test]
+fn t7496_shift_click_refuses_an_end_trains_cannot_pass() {
+    use test_util::scenes::{straight, y_junction};
+    let refused = |a: &mut TrackApi, l: u32, st: u32| {
+        let before = a.w.net.line_data(l);
+        assert_ne!(a.one_way_stop(l, st), 0);
+        assert_eq!(a.issue_kinds(), "TurnsBackHere");
+        assert_eq!(a.w.net.line_data(l), before, "nothing changes");
+    };
+    let mut s = straight(2, 4000.0, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
+    let end = end_station(&mut s.a, 4000.0, 0.0);
+    let [st_a, st_b, st_c] = [s.stations[0], s.stations[1], s.stations[2]];
+    for stops in [vec![st_a, st_b, st_c, end], vec![st_a, st_b, st_c], vec![st_a, st_b]] {
+        let l = s.a.new_line_id();
+        assert_eq!(s.a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+        s.a.settle_owed();
+        refused(&mut s.a, l, *stops.last().unwrap());
+    }
+    let mut y = y_junction();
+    assert_eq!(y.a.add_stop(y.main_line, y.branch), 0, "{}", y.a.issues());
+    y.a.settle_owed();
+    let last = *y.a.w.net.line_stops(y.main_line).last().unwrap();
+    refused(&mut y.a, y.main_line, last);
+}
