@@ -100,10 +100,18 @@ The game treats a stop as "trains stop here both ways" unless the track or you s
 - The T-4817 sentence saying a shift-click on an end does nothing.
 
 ## Production files
-- `wasm/lines.rs`: `one_way_stop_in`, its comment
-- `wasm/platforms.rs`: `price_slots`, `choose_runs_in`, `choose_runs_cost` (the filter)
-- `net.rs`, `wasm.rs`, `wasm/copy.rs`, `world/history.rs`: two new refusal reasons
-- `app/src/map/stopMarkers.ts`, `app/src/game/issues.ts`, `app/src/i18n/messages/en.json`, `app/src/i18n/context.json`
+- sim/src/track/wasm/lines.rs#one_way_stop_in
+- sim/src/track/wasm/platforms.rs#price_slots
+- sim/src/track/net.rs
+- sim/src/track/wasm.rs
+- sim/src/track/wasm/copy.rs
+- sim/src/track/world/history.rs
+- app/src/map/stopMarkers.ts
+- app/src/game/issues.ts
+- app/src/i18n/messages/en.json
+- app/src/i18n/context.json
+
+net.rs, wasm.rs, copy.rs and history.rs only take the two new refusal reasons. `choose_runs_in` keeps its signature.
 
 ## Strings
 
