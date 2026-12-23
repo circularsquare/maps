@@ -1,13 +1,5 @@
 [
   {
-    "id": "a-2026-12-23-1",
-    "title": "far out, two bundles on nearby streets can",
-    "text": "Ask Anita: far out, two bundles on nearby streets can cover each other (at zoom 10, 8.6 km of lines in Warsaw, 172 km in New York). Should they join into one wide bundle? I'd leave it. (from r-db5a3f02 T-7513, report)",
-    "since": "2026-12-23",
-    "by": "t7513",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-23-2",
     "title": "Mongolia without the commuter cut",
     "text": "OK to ship Mongolia without the commuter cut? Trips per person go from 2.38 to 2.26, the share of trips over 10 km from 0.077 to 0.063 (you agreed to 0.09 or more), and commuters to another zone from 0.50 to 0.27 per 100 people. It was under 0.09 with the cut too, and no commute distance I can set gets it there: over half the people live in Ulaanbaatar and the other towns are very far apart. I'd ship it. Until you answer, data made after 05:15 on 12-23 can't be published; the 05:12 version can.",
@@ -24,14 +16,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-23-4",
-    "title": "Reword goal L1, how wide a line is drawn?",
-    "text": "The line width goal (L1) can't come true as written, because some width changes are there on purpose: Traffic view goes by riders, trams are thinner, and close up a double line parts into two.\nOld: 'A line's width depends only on how many lines run beside it.'\nNew: 'In Line view, a built line keeps one width along its way, unless other lines run beside it or you're close enough to see its two tracks.'\nWith the new wording one known gap is left: a line can still get narrower inside a station box.\nOK to change it?",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-23-5",
     "title": "Reword goal D4, which islands count?",
     "text": "The islands goal (D4) has no end as written: there is always a smaller island.\nOld: 'Islands people live on are in the game, sparse ones too.'\nNew: 'Every island with over 10,000 people is in the game.'\nThe number is yours. From rough populations I haven't checked: 10,000 brings in Reunion, Mayotte, San Andres and the main Galapagos island, and leaves out Easter Island, Fernando de Noronha and Lord Howe. 2,000 would bring in Easter Island and Fernando de Noronha too. You asked for islands to get a little priority on 11-30, when Fernando de Noronha came up.\n10,000, 2,000 or another number?",
@@ -40,57 +24,9 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-23-6",
-    "title": "Add missing refusals to goals T4 and T9?",
-    "text": "Goals T4 and T9 list the only reasons the game may refuse track or a station. The game also refuses for a few sensible reasons your lists don't have, so neither can come true. I'd add these.\nOld T4 list: overlap within 1 level, identical track, a platform in the way, more than 16 tracks, branching off a ramp, curve, slope, ground track over water, money, over 30 km of open water.\nNew T4 list: the same, plus:\n- it starts and ends at the same place\n- it goes above or below the highest and lowest track level (30 up, 30 down)\n- it goes within 5 degrees of a pole or across the 180th meridian\n- it joins a busway to rail or tram track\n- it touches track with a move you haven't constructed or discarded yet\nOld T9 list: platform into a station, junction or track end; no room to push tracks apart; more than two tracks meeting, or tram meeting rail; island platform on single track, or every track already has a platform; slope, curve, platform length, water, money.\nNew T9 list: the same, plus:\n- there is already a station there\n- it is a train or tram station on a busway\n- it touches track with a move you haven't constructed or discarded yet\nTwo refusals stay off the list because they should be fixed: branching from a station whose platform splits over a fork (T-7418), and a crossover that would leave a very short piece of track.\nOK to add all of them, or leave some out?",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-23-7",
     "title": "Move goal P1, edits as quick as 0.5.0.6, to the release checks?",
     "text": "The edit speed goal (P1) can never be marked achieved, since the next update could always slow edits down. It fits better as a check before each release.\nOld, in the goals: 'Edits stay about as quick as they are in 0.5.0.6.'\nNew, in the steps before a publish and no longer in the goals: 'Edits take about as long as in 0.5.0.6, timed on the same saves.'\nSeven open tasks that make edits faster are tagged with this goal and would lose the tag. They stay open. T-7397, the lag after an hour of play, stays P1.\nOK to move it?",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-23-8",
-    "title": "New line drawing: is a line on both sides of another fine near zoom 14.5?",
-    "text": "In the new line drawing (?places=1), in Warsaw around zoom 14.5, blue has two tracks about a line's width apart with yellow between them, so blue is drawn on both sides of yellow. By zoom 13 it is one line. Is that fine, or should it be one line until you're closer in? I'd leave it, since both tracks are really there. If you want one line, that is one more small rule in how lines are grouped (T-7509 waits for this answer). Picture: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\t7478\\shots\\warsaw-line-6-over-5-z14.5.png",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-23-9",
-    "title": "Traffic in the new drawing: keep old widths for about 3 seconds, then change once?",
-    "text": "In the new line drawing, Traffic draws each line as wide as its riders, with lines side by side. If you switch Traffic to only work trips, or the day changes from weekday to weekend, every width changes and the lines have to be laid out again. On New York that takes roughly 3 seconds (a guess, not timed). Is it OK if the map keeps the old widths for those seconds, then changes everything at once? I recommend yes: changing widths straight away would make lines cover each other until the layout catches up.",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-23-10",
-    "title": "Mark goal T5 achieved: drawing starts on the track clicked?",
-    "text": "Goal T5: 'Drawing or extending track starts and ends on the track you actually clicked.'\nCan I mark it achieved? I'd say yes.\nOne piece of code now decides which track a click means, for the preview and for the track that gets laid. We know of no case where it picks another track. Close to a junction, the end can slide a few metres along the track you clicked, or onto the junction itself. This is from reading the code and the task records, not from a new playtest.",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-23-11",
-    "title": "Points: count the cost of trains that finish after service ends?",
-    "text": "A line gets fewer points when its fares don't pay its running cost. Points leave out the cost of trains that finish their last trip after service ends, but cash and profit include it. Should points count it too? Loss-making lines that stop at night would usually score 1 to 3% lower, and up to about 10% lower on very long ferries. Lines that pay for themselves stay the same. A few lines with changed service hours would move a little more, up or down. On the leaderboards, a game nobody reopens keeps its old score, so it could rank slightly higher than it should. I would say yes and leave the old scores alone: the difference is small, and points and profit would then agree.",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-23-12",
-    "title": "New line drawing: is it fine that a new line slides into place a few seconds later?",
-    "text": "In the new line drawing, a line you add shows up at once on its own track, on top of the others. It moves into its place in the bundle about 3 seconds later on New York and 6 on your Asia save, and the lines beside it make room then. Lines that were already there stay where they are meanwhile (being built). In the drawing players have now, a new line is in its place at once. Is that fine for players? I would say yes: making it instant is several more landings and may not work on big networks.",
     "since": "2026-12-23",
     "by": "trainworld orchestrator",
     "role": "main"
@@ -110,5 +46,21 @@
     "since": "2026-12-23",
     "by": "world data orch 0",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-23-16",
+    "title": "Goals T4 and T9 as what is allowed: OK?",
+    "text": "Goals T4 and T9, written as what is allowed (your 12-23). OK to put these in?\nT4: You can draw track anywhere and join it to other rail or tram track, as long as:\n- it starts and ends in different places\n- it has room: a full level from track it crosses without joining, no platform in the way, at most 16 tracks side by side\n- it doesn't branch off a ramp\n- its curves and slopes are within its kind's limits\n- it stays between 30 levels up and 30 down, and 5 degrees from the poles\n- ground track is on land, and viaducts and cut and cover cross at most 30 km of open water\n- you can pay for it\nT9: You can place a station anywhere on rail or tram track, as long as:\n- its platform fits, with no other station, junction or track end in the way\n- there is room to push the tracks apart, if it needs that\n- one or two tracks meet there, all rail or all tram\n- one of the tracks still has no platform, and an island platform has two tracks\n- the track is level and straight enough, and the platform length is within its kind's limits\n- a ground station is on land\n- you can pay for it\nLeft out on purpose, since they should work: crossing the 180th meridian (T-4248) and track that is planned to move (T-7546).",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-23-17",
+    "title": "Copy two test saves for the line drawing agent?",
+    "text": "The agent fixing lines that cover each other needs two saves in its own folder: warsaw.save and helsinki-day-305.save, both already on this PC. The permission check refused its copy command, so it can only test on New York. OK if they are copied to artifacts/trainworld/scratch/t7529? Copies only, the originals stay.",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
   }
 ]
