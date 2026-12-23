@@ -524,6 +524,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7564 [P1] {L:releases} Two missed lines in the beta's changelogs (taking, 2026-12-23, agent t7564)
   - Context: 0.5.0.4 changed long trips and 0.5.0.2 took out the Sort stops button; no changelog says so, and players from 0.4 will read those lists in 0.5.1. Anita 12-23: 'i think if a major change was left out of changelog we can retroactively put it in where it should be'; both texts OK.
   - Goal: Both lines show in their own version's changelog
+- T-7566 [P1] {L:releases} The main menu no longer offers the 0.5 beta
+  - Context: The release review found it: after 0.5.1 is out, the start menu would still say '0.5 beta is out, saves stay separate from 0.4' with a button to the older 0.5.0.6, until the beta is retired. That version can't open games saved in 0.5.1.
+  - Goal: The start menu of 0.5.1 has no beta row
+- T-7567 [P2] {L:releases} A publish stops when its uploaded data fails the check
+  - Context: tools/deploy.py checks the data after uploading, but ignores a failure and still prints the push commands. So a broken upload could go live. For 0.5.1 the orchestrator reads that check by eye.
+  - Goal: A failed data check stops the publish and says what failed
+  - Other: notes/release-review-0.5.1.md, item 2
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -680,10 +687,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: C15 L122 passes the same 412 m of single track at 73 km and at 220 km, and the game counts that as holding it for the two hours between. So the track looks 18 times full and L122 and L124 load with about 5% of their trains. T-7526 mends that detour for 0.5.1; this mends the count, after it.
   - Goal: A line that passes a single track twice, far apart, holds it for the two passes only
   - Other: notes/T-7493.md, notes/T-7517.md. C15 L122 and L124 also take a detour (T-7526)
-- T-7558 [P3] {L:track-rework} {goal:S1} Nine old lines still take a long detour one way
+- T-7558 [P3] {L:track-rework} {goal:S1} Nine old lines still take a long detour one way (taking, 2026-12-23, agent t7558)
   - Context: After T-7526, C19 L19 L42, S29 L29, S35 L62, S13 L2, S18 L3, C22 L55, azqns4mi L15 and 7f9muenw L20 run much longer one way than the other or than in 0.4. S35's readable stops are on two-way track, so T-7526's rule doesn't fit. S35 L59 to L64 and C22 L108 L111 L112 need the same look.
   - Goal: They run within 5% of their 0.4 distance, or the cause is written down
   - Other: After T-7526. notes/T-7526.md, notes/T-7493.md, notes/old-saves-0.5.md
+- T-7568 [P3] {L:track-rework} A copied line gets its headway back once trains fit
+  - Context: A line copied onto full track has its headway lowered while its trains are worked out. If another edit comes at that moment, the lowered headway stays. Found by reading in the release review, not seen in play.
+  - Goal: The copied line runs the headway it was copied with, wherever it fits
+  - Other: put_back_run in world/history.rs; notes/release-review-0.5.1.md, item 4
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

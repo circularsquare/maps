@@ -6,6 +6,7 @@
 - **Today:** code lands until about 20:00, then the cut. **Tonight:** full suite, held saves on all 40, the 157-save survey, release review, paired speed run against 0.4.7.4 (`--workers 2`, both) and 0.5.0.6, the 75-minute session. **Morning:** text OK, playtest list, her yes, publish by day. No publish overnight.
 - **Speed on the laptop (09:20, notes/laptop-timing-2026-12-23.md):** New York converting from 0.4: track shown 10.7 s against 7.6, lines 18.9 against 7.6, settled memory 1,893 MB against 1,442. The trip times aren't a fair comparison. A second round with an already converted save runs today; Anita is told both before her yes. **Superseded 09:40: not like with like. The numbers for her yes come from `perf_bench.mjs compare` (T-7306), or she is told there are none.**
 - **Text (her 12-23 13:45):** the lines for older changelogs and the boat/tram string are OK; T-7564 adds the two lines. She reads the 0.5.1 changelog on the board. Translations at the cut. The beta mark is already off the 0.5.0.x series (T-7548).
+- **At the upload:** read deploy.py's "verifying the data" output for FAIL before any push (T-7567: it doesn't stop by itself).
 - **Her yes is still needed** for the publish, the website push and the server deploy (T-7293, T-7296), each asked when it is ready.
 
 Her calls 12-21: the new line drawing goes in; not tomorrow but in a few days, so more complaints and data come in from the beta first, "since the merge is such a risky thing to do, with respect to annoying players."
