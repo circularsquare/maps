@@ -219,6 +219,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Seen in T-5906's picture: hovering a ferry route on the map reads '1 stop, 3h 1min on the bus after a 30min wait'. The same line is on master.
   - Goal: The route hover names the kind of vehicle: on the ferry, on the bus, on the train
   - Other: artifacts/trainworld/scratch/t5906/no-road-or-flight.png
+- T-7563 [P3] {L:small-fixes} A port's hover doesn't talk about platforms
+  - Context: Hovering a ferry port says 'Nobody waiting on the platforms': that message only tells trams from everything else. Seen while building T-7485, whose lineVehicle in game/world.ts gives the vehicle.
+  - Goal: A port's hover says port, a bus stop's says stop
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
