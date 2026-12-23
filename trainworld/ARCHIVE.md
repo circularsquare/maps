@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7564 [P1] {L:releases} Two missed lines in the beta's changelogs (2026-12-23): The published changelogs have one more line each: long trips in v0.5.0.4, stops in the quickest order in v0.5.0.2. Two new keys wait for the translation batch. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-7565 [P1] {L:small-fixes} Unreachable stop is the last line of the hover (2026-12-23): The red Unreachable stop line is last in the station hover while editing stops, and wraps inside the box, so the box keeps its place and width when it arrives. Close check (Neon): done.
 - T-7562 [P1] {L:track-rework} Track distance colors go to 3000 km, steady marker (2026-12-23): The distance colors run on past 300 km: green at 600, pale green at 1,500, pale yellow green from 3,000 km. The color bar's marker is an SVG shape 2 px wide everywhere, white in dark mode. The palest colors at both ends get a rim in the plain track color. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7485 [P2] {L:small-fixes} A ferry's route hover says "on the bus" (2026-12-23): A ride's hover says boat on a ferry and tram on a tram, from the one place that says what a line runs (lineVehicle). Hovers over bubbles, trips and capacity dots wrap at 340 px, as their limit said. Close check (Neon): done.
 - T-5905 [P2] {L:small-fixes} Trip tool snaps only to cells with trips (2026-12-23): Already done by T-5514 (12-06): a click goes to the nearest cell with trips within 1 km. The report was from the day before.
