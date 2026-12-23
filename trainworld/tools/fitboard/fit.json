@@ -31432,41 +31432,41 @@
       "country": "NZ",
       "name": "New Zealand",
       "state": "live",
-      "label": "with cut 12-22b",
+      "label": "",
       "reach": 15,
-      "packs_reach": null,
-      "chosen": false,
-      "measured": "2026-12-23T10:18:05.639603+00:00",
+      "packs_reach": 15.0,
+      "chosen": true,
+      "measured": "2026-12-23T13:15:24.216832+00:00",
       "packs": {
         "auc": [
-          1754685,
-          1797487001754578600
+          1734608,
+          1798030150374326800
         ],
         "cri": [
-          3599838,
-          1797487013514500300
+          3571285,
+          1798030161003814200
         ],
         "dun": [
-          2914690,
-          1797487018804593700
+          2904442,
+          1798030165115266300
         ],
         "hml": [
-          3187342,
-          1797487006896413100
+          3163409,
+          1798030155069769000
         ],
         "weg": [
-          2468194,
-          1797487024320855600
+          2445731,
+          1798030169858424600
         ],
         "whn": [
-          1485085,
-          1797487020771915400
+          1477307,
+          1798030166798899800
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.808810200799747,
+          "model": 2.653954537126491,
           "kind": null,
           "cities": [],
           "source": null,
@@ -31474,14 +31474,14 @@
         },
         "far": {
           "real": null,
-          "model": 0.1581038497248977,
+          "model": 0.1636355333878205,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 0.29838137868432035,
+          "model": 0.34443627464726106,
           "source": null,
           "year": null,
           "kind": null
@@ -31490,9 +31490,40 @@
       "traits": {
         "gdp": 48232.6651994696,
         "gdp_year": "2025",
-        "dense": 0.4684475436743811,
+        "dense": 0.46844754363931024,
         "cars": null,
         "cars_year": null
+      },
+      "before": {
+        "live": {
+          "trips": {
+            "real": null,
+            "model": 2.808810200799747,
+            "kind": null,
+            "cities": [],
+            "source": null,
+            "year": null
+          },
+          "far": {
+            "real": null,
+            "model": 0.1581038497248977,
+            "kind": null,
+            "source": null,
+            "year": null
+          },
+          "between": {
+            "real": null,
+            "model": 0.29838137868432035,
+            "source": null,
+            "year": null,
+            "kind": null
+          }
+        },
+        "measured": "2026-12-23T10:18:05.639603+00:00",
+        "reach": 15,
+        "chosen": false,
+        "label": "with cut 12-22b",
+        "packs_reach": null
       },
       "accepted": {
         "trips": {
@@ -31520,7 +31551,7 @@
       },
       "accepted_chosen": false,
       "default_reach": null,
-      "held": false,
+      "held": true,
       "drift": [],
       "ranges": {
         "trips": [
