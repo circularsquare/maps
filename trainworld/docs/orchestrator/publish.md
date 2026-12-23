@@ -55,6 +55,8 @@ unfinished features players don't get (12-22: a false alarm on 0.5.0.6). The smo
    (it moves only the tree's own branch), then `git -C <tree> checkout -- trainworld/app/src/game/`.
    When a beta merges into the main game, take `channel: "beta"` off that series' entries in app/src/ui/updates.ts on that branch, or main game
    players never see its changelogs (T-7548).
+   She reads the unpublished changelog on the board, its one place: never put it in a file or message for her as text to read (her 12-23). A file
+   of new text holds only what the board doesn't show: in-game strings, and lines for changelogs already published.
 4. The start-menu line is hers, written on the board: publish what is there, and never ask her for it (her 12-20: "i update it on the board every time").
 5. Estimates to her for a publish come from `notes/release-timings.md`; add a row after each publish.
 
