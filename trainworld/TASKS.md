@@ -694,9 +694,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: For 0.5.1 a few stopped lines on the premade networks (New York, Hong Kong, Toronto, Moscow, Berlin and maybe more) were mended in the network files. Building one of those networks again from its sources would lose that.
   - Goal: realnet.py applies the same repairs whenever it builds a network
   - Other: The table of moves: artifacts/trainworld/scratch/t7549/mended, notes/T-7549.md. Until then no 'realnet.py ship' for those cities
-- T-7572 [P1] {L:track-rework} Traffic widths stay while trips are calculated
-  - Context: Anita 12-23: in Traffic, lines go back to equal width in some places during play until trips are calculated. 'can we juts show what we had calculated before?' Fine on first load only.
-  - Goal: After an edit every line keeps its last traffic width until new figures arrive
 - T-7570 [P2] {L:track-rework} Stopped lines on Asahikawa that no card names
   - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.
   - Goal: Opening such a game mends those lines and shows the card; no running line gets much slower

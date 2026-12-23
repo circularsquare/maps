@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7572 [P1] {L:track-rework} Traffic widths stay while trips are calculated (2026-12-23): In Traffic a line keeps its last width through edits until newer finished trips arrive; loads, crash repairs and purpose or day switches drop the old ones. Left: old figures matched by stop count alone, T-7578. Close check (Neon): done.
 - T-7574 [P1] {L:track-rework} Community games from 0.4 show the update card too (2026-12-23): A 0.4 game viewed from the community shows the update card once, without the question about old stations. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7571 [P1] {L:track-rework} Edits on Asahikawa take 5 to 20 seconds (2026-12-23): Dropped on Anita's word: edits feel fine on a fresh copy of the save; the slow one was converted by an older build.
 - T-7566 [P1] {L:releases} The main menu no longer offers the 0.5 beta (2026-12-23): The beta row, its website read, its dismissed flag, its localhost preview and its two strings are gone from the start menu. Beta pages still link back and beta saves still move in. Close check (Neon): done. (on the worker's report; tree unchanged).
