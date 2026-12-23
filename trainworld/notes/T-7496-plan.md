@@ -169,6 +169,5 @@ Ask Anita: when a line splits over two double-track branches, should plain click
 Ask Anita: when you shift-click a stop on one branch and the other branch's stops are still both ways, should that one click make those one way too? I'd say no, for the same reason.
 - A yes adds: the shift-click also tries the neighbouring stops one way in the other direction, about 30 minutes more, with half dots on stops you didn't click.
 
-Ask Anita (ack, the work doesn't wait): a shift-click may also change the direction of stops you shift-clicked earlier, when that makes the round trip quicker. Platforms you picked stay put.
 
 VERDICT: PASS - no rule row added and every point of the check is covered; ready to build once t7352 lands.

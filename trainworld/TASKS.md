@@ -689,6 +689,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22, with a picture: a double track splits into two double tracks with stops on both, and the line goes down one branch, turns and comes back. Shift-clicking the left station, its last stop, does nothing. 'i can do a split fine if i split the 2 track line into two single tracks'; here 'there are strictly more tracks'.
   - Goal: Shift-clicking a stop on the other branch, last stop or not, sends one direction down each branch
   - Other: 0.4 did this better. wasm/lines.rs one_way_stop_in returns early for an end stop
+- T-7497 [P1] {L:track-rework} Lines run where the last station has no crossover room
+  - Context: Her 12-22: 'have a crossvover before the second to last station (or wherever it first fits) and then run the train two-way on just one of the tracks.' 0.4 turned trains with no crossover; since T-6668 such a line stops on loading (at least four in the surveyed 0.4 saves).
+  - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
+  - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
