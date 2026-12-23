@@ -1019,7 +1019,7 @@
       "id": "c592",
       "text": "Track directions can be changed from a station's platform picture: click a track.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6389",
       "by": "trainworld orchestrator 0",
       "at": "2026-12-13T07:14:01Z",
@@ -1028,7 +1028,8 @@
       "fix": false,
       "reworded": "in a station's platform diagram, click a track to select it or right-click to change its direction (tap on phones)",
       "changed": "2026-12-14T18:00:11Z",
-      "reviewedRev": 3
+      "reviewedRev": 3,
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c591",

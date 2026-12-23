@@ -310,7 +310,7 @@
       "id": "c295",
       "text": "added free legacy station layout updates and auto-spreading when placing beside them",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-5226",
       "by": "legacy-station-upgrade",
       "at": "2026-12-02T19:20:02Z",
@@ -320,7 +320,8 @@
       "reworded": "optional free station upgrade to convert older saves' stations to the new platform layouts",
       "changed": "2026-12-02T23:23:18Z",
       "reviewedRev": 4,
-      "parent": "c311"
+      "parent": "c311",
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c161",
@@ -390,7 +391,7 @@
       "id": "c210",
       "text": "manual crossovers now follow track curvature limits, render smoothly on wide bundles, and single branches off double track no longer add an automatic crossover",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-5121",
       "by": "manual-crossovers-s1",
       "at": "2026-12-01T08:19:43Z",
@@ -400,7 +401,8 @@
       "reworded": "draw manual crossovers (including multi-track and scissors) and single-track branches anywhere outside platforms",
       "changed": "2026-12-02T23:16:36Z",
       "reviewedRev": 6,
-      "parent": "c311"
+      "parent": "c311",
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c248",
@@ -470,7 +472,7 @@
       "id": "c175",
       "text": "added flying splits: with ramps on, double track parting or branching off 3+ tracks flies over tracks between",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-3969",
       "by": "flying-split",
       "at": "2026-11-30T21:49:22Z",
@@ -480,13 +482,14 @@
       "reworded": "flying junctions: branching track bridges over intermediate tracks when automatic ramps are enabled",
       "changed": "2026-12-02T23:23:18Z",
       "reviewedRev": 4,
-      "parent": "c311"
+      "parent": "c311",
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c198",
       "text": "the delete tool stops at stations and can remove one track at a time",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-5123",
       "by": "remove-segments",
       "at": "2026-12-01T04:33:44Z",
@@ -496,7 +499,8 @@
       "reworded": "add or remove individual tracks on any segment (Ctrl+click with the delete tool)",
       "changed": "2026-12-02T23:16:36Z",
       "reviewedRev": 3,
-      "parent": "c311"
+      "parent": "c311",
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c311",
@@ -876,7 +880,7 @@
       "id": "c445",
       "text": "Clicking the same spot on track again, once nothing is left to narrow, selects the next track drawn there, so track drawn on top of other track can be selected or deleted.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-5823",
       "by": "agent",
       "at": "2026-12-08T20:27:20Z",
@@ -886,7 +890,8 @@
       "parent": "c311",
       "changed": "2026-12-12T15:41:53Z",
       "reviewedRev": 3,
-      "reworded": "clicking overlapping track again cycles through each track stacked there"
+      "reworded": "clicking overlapping track again cycles through each track stacked there",
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c437",
@@ -926,7 +931,7 @@
       "id": "c391",
       "text": "pick one track at a time with the Select tool or Ctrl+click, and Shift+click to select the same track all the way to another segment",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-5542",
       "by": "t5542-select-single-track",
       "at": "2026-12-06T23:15:20Z",
@@ -936,7 +941,8 @@
       "parent": "c311",
       "changed": "2026-12-12T15:41:53Z",
       "reviewedRev": 3,
-      "reworded": "added One track selection with Ctrl+click and Shift+click to extend along one track"
+      "reworded": "added One track selection with Ctrl+click and Shift+click to extend along one track",
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c387",
@@ -976,7 +982,7 @@
       "id": "c344",
       "text": "allowed joining stations with different upgrades, sharing all upgrades and charging the difference",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-5273",
       "by": "join-station-union-upgrades",
       "at": "2026-12-03T15:08:12Z",
@@ -986,7 +992,8 @@
       "parent": "c311",
       "changed": "2026-12-12T15:41:53Z",
       "reviewedRev": 3,
-      "reworded": "stations with different upgrades can now be joined, charging the difference"
+      "reworded": "stations with different upgrades can now be joined, charging the difference",
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c330",
@@ -1623,7 +1630,7 @@
       "id": "c050",
       "text": "no long trips cross closed borders, like between the two koreas or india and pakistan",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-4634",
       "by": "borders3b",
       "at": "2026-11-28T17:34:45Z",
@@ -1632,7 +1639,8 @@
       "fix": false,
       "reworded": "no long trips cross closed borders, such as between the two Koreas or India and Pakistan",
       "changed": "2026-12-02T23:16:36Z",
-      "reviewedRev": 2
+      "reviewedRev": 2,
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c144",
@@ -1684,7 +1692,7 @@
       "id": "c062",
       "text": "more trips across the mexico-us border, fitted on us crossing counts",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-2578",
       "by": "maps-b3",
       "at": "2026-11-29T06:01:13Z",
@@ -1693,7 +1701,8 @@
       "fix": false,
       "reworded": "increased trips across the Mexico-US border to match real crossing counts",
       "changed": "2026-12-02T23:16:36Z",
-      "reviewedRev": 2
+      "reviewedRev": 2,
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c028",
@@ -2120,7 +2129,7 @@
       "id": "c463",
       "text": "Standard buses hold 70 riders when packed, down from 80, and 47 at 100% load, down from 53.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-5950",
       "by": "t5950",
       "at": "2026-12-09T15:53:25Z",
@@ -2129,7 +2138,8 @@
       "fix": false,
       "reworded": "standard buses now hold 70 riders packed (down from 80)",
       "changed": "2026-12-12T15:41:53Z",
-      "reviewedRev": 2
+      "reviewedRev": 2,
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c427",
@@ -3311,7 +3321,7 @@
       "id": "c340",
       "text": "removed the line panel's add parking and add passing tracks buttons; the crowding and upgrades panel has them",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-5326",
       "by": "drop-old-line-upgrade-btns",
       "at": "2026-12-03T14:06:55Z",
@@ -3320,7 +3330,8 @@
       "fix": false,
       "reworded": "moved add parking and add passing tracks buttons to the crowding and upgrades panel",
       "changed": "2026-12-12T15:41:53Z",
-      "reviewedRev": 2
+      "reviewedRev": 2,
+      "note": "hidden by Anita on the short v0.5 list (T-7576)"
     },
     {
       "id": "c332",
