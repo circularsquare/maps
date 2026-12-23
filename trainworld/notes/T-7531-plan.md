@@ -1,0 +1,4 @@
+# T-7531 plan
+
+**Call made mid-build, 12-23 04:05 (orchestrator, answering t7531's question 1):** Yes: use the second run with the reset stack and event logging, and check the auto-pan and spinner points in the same run. If the touch fault is real, stop there: leave that part of the check failing, say what a player drawing track by touch would see and which event causes it, with file and line. No game code in this task. Then go on with the other checks. Question: "T-7531 t3556 first probe: keep placing true, snap off, preview 1 good, built 1, next tap at D has start D instead of B and no preview. Suspect a duplicate map click after the touch handle hides on pointerup. I propose using the allowed second run with reset stack and event logging to pin down the touch fault while verifying auto-pan and waiting out the spinner before the save press. Alternative stop on first probe without confirming cause. OK?"
+
