@@ -277,6 +277,33 @@ impl Network {
         Some((i, Via { hop: (st[k], st[k + 1]), hop_idx: k as u32, s, ..*v }))
     }
 
+    /// Where the rows `st` of a run stopping at `own` stand on its path `p` (`match_run`).
+    fn rows_at(&self, st: &[u32], own: &[u32], p: &[PathEntry], rules: StopRules) -> Option<Vec<usize>> {
+        if st.len() < 2 || p.is_empty() {
+            return None;
+        }
+        let sn = self.stop_nodes_for(p, own);
+        self.match_run(&sn.nodes, st, &self.stop_turns(&sn, p), rules, &sn.arr).map(|m| m.0)
+    }
+
+    /// Put each waypoint of `d` on the hop its run's path passes it in, once `stops` and `back` list their stops in
+    /// another order. One whose track is gone, or whose path misses it, stays as it is.
+    pub(crate) fn rehop_vias(&self, d: &mut super::net::LineData, rules: StopRules) {
+        if d.vias.is_empty() {
+            return;
+        }
+        let own = super::net::run_stop_nodes(d);
+        let fwd = self.rows_at(&super::runs::run_nodes(&d.runs, &d.stops, 0), &own[0], &d.path, rules).map(|at| (&d.stops, &d.path, at));
+        let back = d.back.as_ref().and_then(|b| Some((&b.stops, &b.path, self.rows_at(&b.stops, &own[1], &b.path, rules.for_run(1))?)));
+        let runs = [fwd, back];
+        d.vias = d.vias.iter().map(|v| {
+            runs[usize::from(v.run == 1)].as_ref()
+                .filter(|_| self.via_live(v))
+                .and_then(|(st, p, at)| self.via_in_run(v, st, p, at))
+                .map_or(*v, |x| x.1)
+        }).collect();
+    }
+
     /// Key of `v` after a running-side switch: on one-way track, the key `rekeyed` gives an entry on `v`'s track run
     /// the way it ran before the switch (the opposite of its way now). Two-way and unpaired tracks keep their key.
     pub(crate) fn rekeyed_via(&self, v: &Via) -> u8 {
@@ -309,23 +336,15 @@ impl Network {
             let (stops, path) = (self.line_stops(l), self.line_path(l));
             let fwd_nodes = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
             let own = self.line_run_stops(l);
-            let fwd = (fwd_nodes.len() >= 2 && !path.is_empty())
-                .then(|| {
-                    let sn = self.stop_nodes_for(path, &own[0]);
-                    let (at0, _) = self.match_run(&sn.nodes, &fwd_nodes, &self.stop_turns(&sn, path), self.line_rules(l), &sn.arr)?;
-                    let st0 = if fwd_nodes.len() == stops.len() { stops.to_vec() } else { fwd_nodes };
-                    Some((st0, path.to_vec(), at0))
-                })
-                .flatten();
+            let fwd = self.rows_at(&fwd_nodes, &own[0], path, self.line_rules(l)).map(|at0| {
+                let st0 = if fwd_nodes.len() == stops.len() { stops.to_vec() } else { fwd_nodes };
+                (st0, path.to_vec(), at0)
+            });
             let back = (!runs_once)
                 .then(|| self.back_run(l))
                 .flatten()
                 .and_then(|(bs, bp)| {
-                    if bs.len() < 2 || bp.is_empty() {
-                        return None;
-                    }
-                    let sn1 = self.stop_nodes_for(&bp, &own[1]);
-                    let (at1, _) = self.match_run(&sn1.nodes, &bs, &self.stop_turns(&sn1, &bp), self.line_rules(l).for_run(1), &sn1.arr)?;
+                    let at1 = self.rows_at(&bs, &own[1], &bp, self.line_rules(l).for_run(1))?;
                     Some((bs, bp, at1))
                 });
             let runs = [fwd, back];
@@ -398,15 +417,11 @@ impl Network {
         let (stops, path) = (self.line_stops(l), self.line_path(l));
         let fwd = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
         let own = self.line_run_stops(l);
-        let sn = self.stop_nodes_for(path, &own[0]);
-        let matched = (fwd.len() >= 2).then(|| self.match_run(&sn.nodes, &fwd, &self.stop_turns(&sn, path), self.line_rules(l), &sn.arr)).flatten();
-        let Some((at0, _)) = matched else { return vias.iter().copied().filter(|v| self.via_live(v)).collect() };
+        let Some(at0) = self.rows_at(&fwd, &own[0], path, self.line_rules(l)) else {
+            return vias.iter().copied().filter(|v| self.via_live(v)).collect();
+        };
         let back = (!self.line_runs_once(l)).then(|| self.back_run(l)).flatten().and_then(|(bs, bp)| {
-            if bs.len() < 2 {
-                return None;
-            }
-            let sn1 = self.stop_nodes_for(&bp, &own[1]);
-            let (at1, _) = self.match_run(&sn1.nodes, &bs, &self.stop_turns(&sn1, &bp), self.line_rules(l).for_run(1), &sn1.arr)?;
+            let at1 = self.rows_at(&bs, &own[1], &bp, self.line_rules(l).for_run(1))?;
             Some((bs, bp, at1))
         });
         let mut out: Vec<(u8, usize, Via)> = vec![];

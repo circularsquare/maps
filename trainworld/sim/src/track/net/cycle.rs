@@ -249,6 +249,7 @@ impl CycleInput {
         let is_loop = exact_closed(&d.runs[0]);
         if is_loop && d.loop_kind == LoopKind::None && !runs[0].is_empty() && net.cycle_gap(&[&runs[0]]).is_none() {
             d.path = runs[0].clone();
+            d.back = Some(RoutedBack { stops: vec![], path: runs[1].clone() });
             d.sync_stops(net);
             if let Some((stops, path)) = net.branch_end(d) {
                 if d.runs[0].len() == stops.len() && d.runs[0].len() >= 3 {
@@ -281,10 +282,13 @@ impl CycleInput {
         }
         crate::track::runs::settle_auto(net, &mut d.runs, &runs, balloon, d.exact, &d.vias);
         let [r0, r1] = runs;
+        // Both runs' paths are on the line before its order is worked out, so the waypoints of both move with it.
         d.path = r0;
+        d.back = Some(RoutedBack { stops: vec![], path: r1 });
         d.sync_stops(net);
-        (!r1.is_empty() && net.runs_gap(is_loop, [&d.path, &r1]).is_none())
-            .then(|| RoutedBack { stops: d.routed_back_stops(net, l), path: r1 })
+        d.back.take()
+            .filter(|b| !b.path.is_empty() && net.runs_gap(is_loop, [&d.path, &b.path]).is_none())
+            .map(|b| RoutedBack { stops: d.routed_back_stops(net, l), ..b })
     }
 
     /// Line `l`'s runs as `d` names them, routed as its cheapest cycle on existing track (`route_cycle`); writes nothing.

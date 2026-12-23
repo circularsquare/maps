@@ -13,6 +13,96 @@ fn t6392_a_stop_in_neither_run_fails_the_line_check() {
     assert!(matches!(net.check_line(s.line), Err(crate::track::net::Issue::StopsOffPath { line }) if line == s.line));
 }
 
+/// R18: one-sided stops staggered along a street, alternately out and back, stay in street order on the list.
+#[test]
+fn t7500_staggered_one_sided_stops_keep_street_order() {
+    let mut s = scenes::double_line();
+    let mut street = vec![s.west];
+    for (x, y, name) in [(600.0, -10.0, "Out1"), (800.0, 10.0, "Back1"), (1000.0, -10.0, "Out2"), (1200.0, 10.0, "Back2")] {
+        let piece = scenes::piece_near(&s.a, x, 0.0);
+        s.a.set_station_one(&[x, y]);
+        assert_eq!(s.a.add_station(2, piece, x, 0.0, 60, name.into()), 0, "{}", s.a.issue_text());
+        street.push(scenes::station_named(&s.a, name));
+    }
+    s.a.set_station_one(&[]);
+    street.push(s.east);
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
+
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &street, 4, 2, 0, 30.0, 180.0, 0, 0, "Street".into()), 0, "{}", s.a.issue_text());
+    let net = &s.a.w.net;
+    let served = net.line_runs(l).each_ref().map(|run| run.iter().map(|x| x.serves).collect::<Vec<_>>());
+    assert_eq!(served, [
+        vec![street[0], street[1], street[3], street[5]],
+        vec![street[5], street[4], street[2], street[0]],
+    ]);
+    assert_eq!(net.line_stops(l), street);
+    assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
+
+    // Line L with Mid the return's alone and Next the outward's alone, and a waypoint each way, its lists in the order
+    // an earlier build stored: a rename puts them in street order with each waypoint still on its own stretch.
+    let (l, i) = (s.line, s.line as usize);
+    assert_eq!(s.a.add_station(2, scenes::piece_near(&s.a, 2000.0, 0.0), 2000.0, 0.0, 60, "Next".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
+    let next = scenes::station_named(&s.a, "Next");
+    let order = [s.west, s.mid, next, s.east];
+    assert_eq!(s.a.set_line_with_trains(l, &order, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issue_text());
+    for (r, x) in [(0, 2300.0), (1, 1750.0)] {
+        let net = &s.a.w.net;
+        let e = scenes::piece_near(&s.a, x, 0.0);
+        let path = if r == 0 { net.line_path(l).to_vec() } else { net.back_path(l).unwrap() };
+        let key = path.iter().copied().find(|&p| crate::track::net::path_edge(p) == e).map(crate::track::net::path_key).unwrap();
+        let (slot, at) = (net.edge_recs[e as usize].slot_of(key).unwrap() as u32, net.project(e, x, 0.0).0 / net.edge_len[e as usize]);
+        assert_eq!(s.a.add_line_via(l, e, slot, at), 0, "{}", s.a.issue_text());
+    }
+    let mut d = s.a.w.net.line_data(l).unwrap();
+    for (r, gone) in [(0, s.mid), (1, next)] {
+        d.runs[r].retain(|x| x.serves != gone);
+        d.runs[1 - r].iter_mut().find(|x| x.serves == gone).unwrap().one = true;
+    }
+    assert!(crate::track::net::CycleInput::on_track(&s.a.w.net, l, &mut d, crate::track::net::View::Planned));
+    s.a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
+    let net = &mut s.a.w.net;
+    net.line_stops[i] = net.stops.replace(net.line_stops[i], &[s.west, next, s.mid, s.east]);
+    net.line_back[i].as_mut().unwrap().stops = vec![s.east, s.mid, next, s.west];
+    net.line_vias[i] = net.vias_now(l);
+    let state = |a: &TrackApi| {
+        let net = &a.w.net;
+        assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
+        let served = net.line_runs(l).each_ref().map(|run| run.iter().map(|x| x.serves).collect::<Vec<_>>());
+        let vias: Vec<_> = net.line_vias(l).iter().map(|v| (v.run, v.hop, v.hop_idx, v.piece, v.s)).collect();
+        (net.line_stops(l).to_vec(), net.line_back[i].clone().unwrap(), served, net.line_path(l).to_vec(), vias)
+    };
+    let load = |bytes: Vec<u8>| {
+        let mut a = api();
+        assert!(a.load(&bytes));
+        a
+    };
+    let old = s.a.save();
+    let mut a = load(old.clone());
+    let before = state(&a);
+    assert_eq!(before.0, [s.west, next, s.mid, s.east], "loading leaves the stored order");
+    assert_eq!(a.set_line_look(l, "Renamed".into(), 1), 0, "{}", a.issue_text());
+    let after = state(&a);
+    assert_eq!(after.0, order);
+    assert_eq!(after.1.stops, order.iter().rev().copied().collect::<Vec<_>>());
+    assert_eq!((&after.1.path, &after.2, &after.3), (&before.1.path, &before.2, &before.3), "nothing it runs over moves");
+    let hops: Vec<_> = after.4.iter().map(|v| (v.0, v.1, v.2)).collect();
+    assert_eq!(hops, [(0, (next, s.east), 2), (1, (next, s.mid), 1)]);
+    assert_eq!(state(&load(a.save())), after, "and a save gives it all back");
+
+    // The same line with no route keeps the stored order, and takes the street's when it is routed again.
+    let mut a = load(old);
+    let mut d = a.w.net.line_data(l).unwrap();
+    (d.path, d.back) = (vec![], None);
+    a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
+    assert_eq!((a.w.net.line_stops(l), a.w.net.line_vias(l).len()), (&before.0[..], 2));
+    let mut d = a.w.net.line_data(l).unwrap();
+    assert!(crate::track::net::CycleInput::on_track(&a.w.net, l, &mut d, crate::track::net::View::Planned));
+    a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
+    assert_eq!(state(&a), after);
+}
+
 fn has_offer(t: &mut TrackApi) -> bool {
     !t.crossover_offer_info().is_empty()
 }

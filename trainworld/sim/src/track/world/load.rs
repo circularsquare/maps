@@ -1015,7 +1015,10 @@ impl TrackWorld {
             if path != d.path || vias != d.vias {
                 d.path = path;
                 d.vias = vias;
-                d.back = None;
+                // (dropped below, but on the line until then: its waypoints may take new places in the stop order here)
+                for p in d.back.iter_mut().flat_map(|b| &mut b.path) {
+                    *p = self.net.rekeyed(*p).unwrap_or(*p);
+                }
                 rekeyed |= self.net.set_line(l, Some(d)).is_ok();
             }
         }
