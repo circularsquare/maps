@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1018",
+      "text": "added people and jobs for Andorra, Gibraltar, Liechtenstein, Monaco and San Marino, as part of the zones beside them",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7495",
+      "by": "world-data",
+      "at": "2026-12-23T07:53:32Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": false,
+      "note": "T-7495; first in freeze 20261223-025134, not in beta 0.5.0.6 (12-20 data); ships only with that data"
+    },
+    {
       "id": "c1017",
       "text": "constructing lines on shared track no longer buys trains the track has no room for. saves with too many are corrected on load, and the extra cars stay as spares",
       "edited": null,

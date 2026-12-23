@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-23 01:28
+Updated: 2026-12-23 02:53
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -23,15 +23,10 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    Before the next release, reword c940 once to cover the countries solved by then. Before any item: is it missing from the published beta?
    **Players on Discord say demand is higher** (12-22): told her 0.5.0.4's long-trip refit (T-6732). She may send a save.
    Done of the 8: Ecuador, Guatemala, Honduras (12-22 18:45). Afghanistan accepted 20:22 (freeze 20261222-202240). Tunisia/Azerbaijan next, after St. Gallen.
-   **T-7495 (Anita 12-22)**: Monaco, Liechtenstein, Gibraltar, San Marino and Andorra into Nice, St. Gallen, Cadiz, Ravenna, Lleida, not own zones.
-   Plan: notes/T-7495-plan.md. Code landed (ac7871650), the five plan rows set in world_plan.json (uncommitted as always; before-copy scratch/microstates/
-   world_plan.before.json). St. Gallen rebuilt and checked good 21:50 (41,145 people, 43,370 jobs inside
-   Liechtenstein, 23,000 commute in, host unmoved, CH fit fine). Job t7495-four ended 01:13: nic and rvn shipped and good
-   (Monaco exact, 44,500 commute in; San Marino 34,094 people, 24,747 jobs after cells merge, 15,000 in), cad and lle built with exact figures but NOT solved (Gibraltar
-   19,100 in, Andorra 8,200; cad's own people +1.3% is today's build against October's, far from Gibraltar): Spain's re-check counted the retired nocar layer as a change.
-   Fixed and landed (T-7522, cea0fea22); t7495-four runs again since 01:28, only Spain's solve and the joins. Then check cad and lle (scratch/microstates/check.py) and ES on the
-   fit board. **Freeze 20261223-011149 holds cad and lle unsolved: don't publish world data until Spain is solved.** Then the search names (line in handoff.md) and one
-   changelog item once they ship.
+   **T-7495 (Anita 12-22): all five zones done**, 12-23 02:52, freeze 20261223-025134: Monaco, Liechtenstein, Gibraltar, San Marino, Andorra inside Nice, St. Gallen,
+   Cadiz, Ravenna, Lleida, people and jobs as published; FR, IT, ES, CH fits unmoved. Changelog item in. Left: the trainworld orchestrator adds the five search names
+   (line in handoff.md), then close it. Check tools: scratch/microstates/check.py, gone.py, where.py <zone>.
+   Queue paused until 03:45 on 12-23 for the first short nightly run; then start the runner (t5548-tn-az next).
    Builders' reports are recorded only for a registered session: a world successor runs `reports.py register <its session id>` at takeover, else close_check says "no builder report".
    **T-7520, our part later** (trainworld orchestrator, 12-23): step A2 of notes/T-7520-plan.md, about 8 MB less for players to download: zone detours move to
    market-zones.bin, no route searches (market_drives.py, freeze.py, pack_integrity.py, checks/build_inputs.py), then a join and the corridor file. A builder does it.
