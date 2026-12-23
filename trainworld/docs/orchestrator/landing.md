@@ -18,9 +18,8 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
 - Run `venv/Scripts/python.exe trainworld/tools/close_check.py T-123 --review` in the background (add `--tree <name>` for a tree other than t123).
   Sim workers report "Code written" before the closing full suite. The command runs both Helium reads together for that report
   and gives them to the reviewer to judge. Add the row to notes/T-7323.md. At landing the close check reads what came after.
-- FIX sends the findings to the worker to verify. After the review passes, resume a "Code written" builder once to fix the findings,
-  rebase and run every remaining check itself; it reports "ready to land" with the landing sentence and outcome, and you don't run or
-  read those checks. PASS leaves a final report unread for `agent-tree.mjs finish`. Send the printed message yourself for an Agent-tool builder. Settle PLAN CHANGE in the plan before
+- FIX sends the findings to the worker to verify; PASS leaves a final report unread for `agent-tree.mjs finish` (a "Code written"
+  builder: "The landing agent" below). Send the printed message yourself for an Agent-tool builder. Settle PLAN CHANGE in the plan before
   resuming by hand. A failed or incomplete review sends nothing. Choose `--reviewer opus|neon|astra` to retry a failed reviewer.
 - Use `--hold` for a fresh worker or a `--left` landing (review only), `--ask "<question>"` to force another look.
   Screenshot and text reviews stay separate.
@@ -36,8 +35,10 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
 One agent takes each finished change from its builder's report to master, one at a time (Anita 12-22: "land: yes"), so the
 orchestrator doesn't. The orchestrator forwards it one line per report and resumes it by id.
 
-- It sweeps the reports, runs the review when the code has had none since its last change (`--hold --ask`), sends the findings and
-  remaining checks to the builder once, compares New York's figures for a simulation change, then lands and marks the report read.
+- It sweeps the reports and runs the review when the code has had none since its last change (`--hold --ask`).
+- After the review passes it resumes a "Code written" builder once: the builder fixes the findings, rebases, runs every remaining
+  check itself and reports "ready to land" with the landing sentence and outcome. The landing agent doesn't run or read those checks.
+- It then compares New York's figures for a simulation change, lands and marks the report read.
 - Its only command that may commit is `agent-tree.mjs finish`: no other commit, no push, publish, 8800 rebuild or code edits.
 - Back to the orchestrator: lines that moved over 0.1% without a known reason, a finding that changes a rule, an expected test
   result or what a player sees beyond the plan, new player text, a refused command, and files left uncommitted.

@@ -100,8 +100,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
   - Other: notes/T-7518-plan.md
 - T-7520 [P2] {L:loading} {goal:P2} A game downloads only its own area's market tables
-  - Context: Planned: fetching zone detours by place saves about 8 MB of a first game (est.), and two smaller changes about 3 MB. Fold in the plan check's fixes first.
-  - Goal: A first game downloads about 11 MB less, figures unchanged
+  - Context: Planned: fetching zone detours by place saves about 8 MB of a game's download, and two smaller changes about 2 MB. First landing: the reader in the sim and app.
+  - Goal: A first game downloads about 10 MB less, figures unchanged
   - Other: notes/T-7520-plan.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"

@@ -1,118 +1,149 @@
-# T-7520: a game downloads only its own area's market tables (plan)
+# T-7520: a game downloads less (plan)
 
 ## Context
 
-Anita asked whether players could download less. **Yes: about 11 MB less in both a first New York game and a first small-city game, with figures the same as now.** That is about a quarter of New York's 45 MB and over a third of a small game's (est. 27-28 MB). Three changes give it, and one of them is most of it.
+Anita, 12-22: could players download less? Yes: about 10 MB less in any game with market data, figures the same, on
+about 38 MB for New York. Three changes, one of them most of it. Sizes are gzip level 6 of v0.5.0.5's files unless
+said otherwise; how the website host compresses its own files is not known.
 
-Numbers marked "est." are my estimates. The other compressed sizes are the brief's or an earlier note's. I measured no compressed sizes.
+## What a New York game fetches
 
-## The main question: does a game need other places' entries?
+`artifacts/trainworld/scratch/t7507/packs-v0.5.0.5.txt` started in Toronto and then loaded the New York test save
+(45 MB in all). Without the `tor`, `buf`, `kit`, `brr` packs, their terrain and the Canada outline: **37.8 MB**, with
+files read in parts counted whole.
 
-`market-drives.bin` holds two different things, and the answer differs for each.
+| Drives table | City packs | Scripts | Wasm | Market rows | Market packs | Terrain, corridors | The rest |
+|---|---|---|---|---|---|---|---|
+| 10.9 | 8.5 | 5.3 | 3.9 | 3.8 | 2.4 | 0.6 | 2.4 |
 
-- **Place-to-place drives (4.1 MB raw): yes, the whole world.** The sim looks up any pair (`sim/src/demand/intercity.rs:996`). The corridor file is checked against samples from all over the world, and the trip explorer and Country view read all of them (`app/src/game/marketRule.ts:102-137`).
-- **Zone detours (14 MB raw, the 65,687 groups): no.** Only `zone_ratios` reads them (`sim/src/demand/intercity/market.rs:249-257`), and only for two places whose market packs are both open. The page never reads them. The corridor file is made with no zones open (`corridor_file.rs:350`).
+This is that list with Toronto taken out, not a fresh recording. A new New York game with little built opens fewer
+zones, and a small city's total is not known; both need a run. The savings below apply to both, since the drives
+table, the rows and the scripts are the same everywhere.
 
-So the detours can be fetched by place. The drives and the rows have to stay whole.
+Data files are cached for a year under a versioned address (`tools/deploy.py`), so they are downloaded again after
+each data release, changed or not.
 
-## The findings, tested
+## The three changes
 
-| Finding | Result |
+| | Change | Saves | Who | Cost |
+|---|---|---|---|---|
+| A | Zone detours fetched by place | about 8 MB | builder, then world data | 2 landings, about 60 min, a data release |
+| B | Zone registry shipped once | about 1.4 MB (est.) | builder | 1 landing, about 30 min |
+| C | Each nearby pair shipped once | 0.83 MB | builder | 1 landing, about 20 min |
+
+### A. Zone detours by place
+
+`market-drives.bin` is two things. The place-to-place drives and ferries (2.8 MB) are needed for the whole world and
+stay. The zone detours (8.1 MB, 3,895 places, median 0.9 KB a place, largest 49 KB) are read only by
+`Market::zone_ratios` (`sim/src/demand/intercity/market.rs:249`) for two places whose market packs are both open. The
+page (`marketRule.ts#setMarketDrives`) stops reading before them.
+
+**Format.** New file `market-zones.bin`: one gzip block per place, holding that place's groups (the first place of
+each group; the other place stays as its position in the drives table's id list). `market-drives.bin` keeps pairs and
+ferries, writes a group count of 0, then the index (offset and length per place, the zones file's length and hash).
+The game fetches a place's block by range when it opens that market pack.
+
+Not inside each market pack: rows are redone when a pack's bytes change, and the drives are made from the rows.
+
+**Rules for the code.**
+- A block that fails to fetch fails that market pack and is retried. It is never read as "no detours", which would
+  change figures without saying. A place with none has length 0 in the index.
+- The block's hash goes into the saved-results key beside the pack's (`demandClientPacks.ts:1085`).
+- A place's detours are dropped when its pack is removed.
+- The sim and app read both layouts until the new data has shipped.
+
+### B. The registry once
+
+`app/src/game/cities.ts` and `app/src/workers/saveFile.ts:19` import `registry.json`, so it is bundled into the page
+script and each worker: 353 KB compressed each, in 5 scripts the New York list fetches. Build it (and
+`zone-aliases.json`) as one shared file that all of them import. Both imports go through it. The saved-results key in
+`vite.config.ts` must still cover the registry, and workers must start in the built game.
+
+### C. Nearby pairs once
+
+A pair's `near` figure is in both places' rows. All 70,437 two-sided pairs in today's file match, and the sim and the
+page each find it from either side. Compressed at level 9 the file goes from 3.67 to 2.84 MB.
+
+**Drop it in the app, not in `market-rows.json`.** One small module (`app/src/game/oneNear.ts`, keeps the copy in the
+later row, which is the one the sim uses) is called by `marketWorld` (`cities.ts`) and by a build step in
+`vite.config.ts` that rewrites the emitted file. The repo file stays two-sided, so `market_rows.py`, the row hashes in
+`market_zones.py#plan_rows`, `longtrip_fit.py`, `border_fit.py` and `trip_bands.rs` are untouched.
+
+`marketWorld` must call it too because the corridor file is keyed by a hash of the world text
+(`corridor_file.rs#world_key`), which holds the rows. `tools/corridor_file.mjs` uses `marketWorld`, so both sides
+stay the same. Remake the corridor file at this landing (`node trainworld/tools/corridor_file.mjs`), and check the
+built game does not refuse it: a refused file only slows loads, so nothing else would show it.
+
+## Who does what, in order
+
+1. **Builder, A1:** sim and app read `market-zones.bin` where the drives table has the index, and the old layout
+   otherwise. Build, dev server and publish tools carry the file when it is there.
+2. **World data orchestrator, A2**, after A1 is on master (the old code would read the new table as having no detours,
+   and every tree reads `data/packs`):
+   - `pipeline/market_drives.py#write_table` writes both files; no routes are searched again.
+   - `pipeline/freeze.py` copies and requires `market-zones.bin` when the table has the index.
+   - `tools/ops/pack_integrity.py` checks it against the index.
+   - `checks/build_inputs.py` flags it missing.
+   - Then the join, and the corridor file remade.
+3. **Data release**, with an app that has A1, on Anita's word.
+4. **Builder, A3:** delete the old-layout reading in `drives.rs`. File this task when A1 is launched.
+
+B and C are the builder's alone, need no data release and can go at any point, one tree at a time with A1 since all
+three touch `vite.config.ts`.
+
+## Production files
+
+For the first landing, A1.
+
+- `trainworld/sim/src/demand/intercity/drives.rs`
+- `trainworld/sim/src/demand/intercity/build.rs#MarketPacks`
+- `trainworld/app/src/workers/demandClientPacks.ts#fetchMarket`
+- `trainworld/app/src/workers/demandClientMemory.ts`
+- `trainworld/app/src/workers/demandWorkerPacks.ts`
+- `trainworld/app/src/workers/demandProtocol.ts`
+- `trainworld/app/src/workers/rangeFetch.ts`
+- `trainworld/app/vite.config.ts`
+- `trainworld/tools/packzip.py`
+- `trainworld/tools/deploy.py`
+- `trainworld/checks/lib.mjs`
+- `trainworld/checks/t1148-market-rule.mjs`
+- `trainworld/docs/regional.md`
+- `trainworld/docs/code-map.md`
+
+## Readers of the drives file (A)
+
+| Reader | What it needs |
 |---|---|
-| Drives table: 4.1 MB of pairs, 14 MB of groups | Fits the code and the 18.27 MB raw file. |
-| A first New York game is about 45 MB | **Too high.** `packs-v0.5.0.5.txt` is a page that started in Toronto and then loaded the New York save. The packs for `tor`, `buf`, `kit` and `brr` would not be in a true first New York game. |
-| When the tables download | A new game opens only the zone in view. Drives and rows come with the first market pack, once a station is built or a zone is selected (`demandClientPacks.ts:1074-1120`). |
-| Cached for a year | **True only for the data files** (`tools/deploy.py:107-108`). Scripts, wasm, `market-rows.json` and the corridor file are on the website, under names that change with their content. Their cache time is the website host's, and I could not check it. |
-| Paid again after each data release | True, even for files that did not change, because the version is in the address. An app-only release can keep the old data address (`--data-prefix`, `--skip-data`). |
-| Stronger compression needs its own unpacker | True. `notes/T-2486.md` found the same. |
+| `drives.rs#decode`, `#zone` | read blocks; keep the table's place order to decode them |
+| `demandWorkerPacks.ts`, `demandClientMemory.ts` (replacement workers) | send each block with its pack |
+| `vite.config.ts` | dev server serves it with range replies, found beside `TW_MARKET_DRIVES` (which `snapbuild-frozen.cmd` sets); build copies it |
+| `tools/packzip.py` | carry it into the packed folder as it is (blocks are already gzipped) and check it |
+| `tools/deploy.py` | the upload of packed `.bin` files takes it; add it to the live check |
+| `checks/lib.mjs#marketDrives`, `t1148-market-rule.mjs`, `tools/corridor_file.mjs` | the check must give the blocks or it silently runs without detours; the corridor file needs none |
+| `marketRule.ts`, `pack_integrity.py`, `build_inputs.py#drive_places` | stop before the zone section, so the new table reads fine |
 
-## What to do, in order
-
-| | Change | New York | Small game | Figures | Cost | Risk |
-|---|---|---|---|---|---|---|
-| 1 | Zone detours fetched by place | -8 MB est. | -8 MB est. | same | 2 landings, about 60 min, then a data release | medium |
-| 2 | Zone registry shipped once, not in every script | -1.5 to 2.5 MB est. | same | same | 1 landing, about 30 min | low to medium |
-| 3 | Each nearby pair stored once in the rows | -0.8 MB est. | same | same, if the right copy is kept | 1 landing, about 20 min | low |
-
-### Before starting: one count, about 5 minutes
-
-Compress these separately at level 9:
-- the drives table's two sections
-- the minified registry
-- the rows with each nearby pair stored once
-
-**Drop any change that saves under 0.5 MB.** Also list a true first New York game's downloads: new game, one line, no Toronto.
-
-### 1. Zone detours by place
-
-**Simplest model:** one new file, `market-zones.bin`, holding each place's detours as its own gzipped block. `market-drives.bin` keeps the pairs and ferries, plus a short index saying where each place's block is. When a market pack opens, the game fetches that place's block with a range request.
-
-**Why not inside each market pack?** That looks simpler, but it makes a loop:
-- The rows are marked for recalculation whenever a market pack's bytes change (`market_zones.py:709-731`).
-- The drives are made from the rows, so writing detours into packs would mark the rows as changed again.
-- Every pack rewrite would also drop the detours until the drives step ran.
-
-**Why not one small file per place?** It would work, but it adds about 4,900 files and an entry in each list of pack file types (vite, freeze, world run, build inputs, integrity check). This choice is on the edge: if range requests cause trouble, use it instead.
-
-**Pipeline's part (world data orchestrator)**
-- `write_table` in `pipeline/market_drives.py:828-899` writes both files. It writes a group count of 0 where the groups are now, then the index and the zones file's length and hash. Readers that stop at the ferries keep working.
-- `freeze.py` and `pack_integrity.py` require the new file and check it against the index.
-- No routes are searched again.
-
-**Sim's part**
-- `sim/src/demand/intercity/drives.rs` reads one place's block and forgets it when that place closes. `zone()` gives the same answers.
-- It keeps reading the old layout until the new data has shipped. Then that code is deleted.
-
-**App's part**
-- `fetchMarket` (`demandClientPacks.ts:1074`) gets the block along with the pack. So does the replacement-worker path (`demandClientMemory.ts:292`).
-- The block goes into the saved-results key beside the pack's hash (`demandClientPacks.ts:1085-1088`).
-- `vite.config.ts`, `deploy.py` and `packzip.py` carry the new file as it is, since its blocks are already gzipped.
-- Reuse the 200/206 handling in `rangeFetch.ts:64-78`. Its `fetchRange` can't be used directly, because it expects a zone header beside every `.bin`.
-
-**Order:** sim and app land first, then the pipeline, then the corridor file is remade, then a data release.
-
-**Main risk:** a missing block would quietly change figures. A failed fetch must count as a failed market pack and be retried, never read as "no detours". A place with no detours has length 0 in the index.
-
-**Also gained:** about 14 MB less memory in each solving worker.
-
-### 2. The registry once
-
-`app/src/game/cities.ts:8` puts the whole zone registry into every script that imports it. I found it in 8 built scripts, and a first game loads at least 5 of them. `shade` and `outlineTopo` are mostly registry.
-
-- **Change (app only):** build the registry and zone aliases as one shared file that the page and workers all import.
-- **Risk:** the saved-results key in `vite.config.ts` must still cover the registry. Workers must also start correctly in the built game, not only in the dev server.
-
-### 3. Nearby pairs once
-
-Each pair's `near` figure is in both places' rows. The sim stores it under one key (`build.rs:432-436`), and the page looks in either row (`marketRule.ts:481`, `:597`), so one copy is enough for both.
-
-- **Change (pipeline only):** the save step in `pipeline/market_rows.py` drops one copy. Partial runs and `longtrip_fit.py:293`, which reads one side only, need the pair put back when the rows are loaded.
-- **Check first:** I could not confirm that the two copies always match, since partial runs may leave them different. Keep the copy the sim reads last, which is the one it uses today. If any differ, the page's trip panel could change slightly to match the sim.
-
-## Not worth it
-
-- **Only the area's drives or rows:** the whole world is needed, so this would change figures or need a new market design. T-777 (rows per country) was closed for the same reason.
-- **Rounding rows to 6 digits:** saves 1.4 MB in both games, about 15 min, pipeline only. Figures would move by about a millionth, so it fails "the same as now". After change 3 it would save less.
-- **Airport lists stored once:** `air` is 9.4 MB of text, but the lists repeat and should already compress well. Neighbours' lists also differ slightly, because each leaves out its own place.
-- **Stronger compression for city packs:** 2.6-4.3 MB for the brief's New York and under 1 MB for a small game (est.). It needs an unpacker shipped with the game and slower publishing. Look again only if city packs become the main cost.
-- **Stronger compression for market packs:** about 0.4 MB for New York (est.), almost nothing for a small game.
-- **Smaller wasm:** it is built for speed by an earlier decision (`DECISIONS.md:642`).
-- **Holiday list in two scripts:** too small to matter.
-- **Keeping unchanged files across data releases:** no help on a first visit, and it needs a list of file versions. It could save returning players a lot, so it would be its own task if data releases become frequent.
+Existing freeze and integrity tests write tables with no index, so they need no change.
 
 ## How to check it
 
-- **Change 1, sim:** a Rust test that the old table and the new pair of files give the same `zone()` answers for every group between open places. Include a place closed and reopened.
-- **Change 1, game:** the real New York save gives identical total trips, rail trips and per-line riders on both layouts. Then one `perf_bench` New York run, judged on bytes and memory only.
-- **Change 1, publish:** `deploy.py --verify` reads one block by range from the live address.
-- **Change 2:** the built game starts, a new game calculates trips, and the registry's text is in one output file.
-- **Change 3:** the sim's table of nearby pairs is identical before and after.
-- **At the end:** list the downloads again for a first New York game and a first small-city game.
+- **A, sim:** a Rust test that the old table and the new two files give the same `zone()` for every group between open
+  places, including a place closed and reopened.
+- **A, game:** the New York save gives the same total trips, rail trips and per-line riders on both layouts (the new
+  layout made from the old file by a scratch script until A2 lands). One `perf_bench` New York run, judged on bytes
+  and memory. About 14 MB less memory in each solving worker is expected, not measured.
+- **A, publish:** `deploy.py --verify` reads one block by range from the live address.
+- **B:** the built game starts, a new game calculates trips, the registry's text is in one output file.
+- **C:** the emitted rows file is smaller, `marketWorld` gives the same text from both versions, the corridor file
+  made afterwards is accepted.
 
-## Notes for the orchestrator
+## Not worth it
 
-- No player text changes and no new controls. Nothing needs Anita's answer before work starts; the data release waits for her word as usual.
-- Earlier in this study I ran PowerShell twice to list file sizes, though the brief allowed only Read, Grep and Glob. Both only listed files and changed nothing.
-- I had no tool to write the plan file, so this printed text is the only copy.
+- Only the area's drives or rows: the whole world is needed (T-777, rows per country, closed for the same reason).
+- Rounding rows to 6 digits: 1.4 MB, but figures move by about a millionth.
+- Airport lists stored once: they repeat and already compress well.
+- A stronger compression than gzip: 1.5 to 3 MB on the city packs (est.), with an unpacker to ship and slower
+  publishing. Market packs about 0.4 MB.
+- Smaller wasm: built for speed on purpose (`DECISIONS.md`).
+- Keeping unchanged files across data releases: helps only returning players; its own task if releases get frequent.
 
-VERDICT: PASS - fetch zone detours by place (about 8 MB less for every first game, figures the same), then ship the registry once and store nearby pairs once; keep the drives and rows whole.
+VERDICT: PASS - fetch zone detours by place (about 8 MB), then ship the registry once and each nearby pair once; keep the drives and rows whole.
