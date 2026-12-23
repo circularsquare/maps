@@ -970,7 +970,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
 - T-6730 [P2] {L:world-rebuild} Too many far trips abroad from some countries
-  - Context: Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Everyone's far trips are a fixed number, so where most far places are abroad the border blocks little. Plan being redrafted (Fable, her ask), then its check. Not for 0.5.1. Causes: notes/T-6730.md
+  - Context: Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design settled with her 12-23, multiplier 1.2, plan checked (pass, fixes in). Built after 0.5.1 in order A1 (T-7577), A2, C, F, G; the main orchestrator's B, D, E before F.
   - Goal: Bangladesh to China near real travel, trips abroad still generous overall, trips at home unchanged
 - T-6742 [P3] {L:world-rebuild} Long trips by purpose, and fewer from isolated places
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md
@@ -989,6 +989,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7217 [P3] {L:world-rebuild} No country far outside every other on a demand factor
   - Context: Her 12-19: everyday outings held to 0.4-1.2 a resident a weekday (landed cab458301). Brazil's 178 rows (rebuilt 12-20) and Korea's 24 packs (patched 12-20, freeze 20261220-192931; trips 1.86 to 1.98) now carry it; all BR, KR and ID rows checked. Left: a check listing any other country factor far outside the rest.
   - Goal: Each country's demand factors stay inside a band of the others', and a check lists any that fall outside.
+- T-7577 [P2] {L:world-rebuild} {after:v0.5.1} {goal:D6} Trips abroad A1, border fit counts the game's trips
+  - Context: First landing in notes/T-6730-plan.md, in the pipeline, about 70 min, Opus. Then A2 (new targets, preview), C (numbers into the data, 2.5-3 h run), F (the switch), G. Trips change only at F. Check passed 12-23.
+  - Other: notes/T-6730-state.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
