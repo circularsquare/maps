@@ -87,7 +87,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7511 [P1] {L:loading} {goal:P2} Convert big 0.4 saves 30-40% faster, same routes (taking, 2026-12-22, agent t7511)
+- T-7511 [P1] {L:loading} Convert big 0.4 saves 30-40% faster, same routes (taking, 2026-12-22, agent t7511)
   - Context: T-7504 found four fixes and tried them: reread only near an edit; no line checks on undone plans; no repeat search when no blueprint was met; passing tracks don't search again for a line that failed. Every saved network came out identical.
   - Goal: C06 about 40 s, C13 25, S33 under two minutes; no route changed
   - Other: notes/T-7504.md
@@ -574,7 +574,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7493 [P1] {L:releases} Converting card lists much longer routes and big train losses
+- T-7493 [P1] {L:releases} {goal:S1} Converting card lists much longer routes and big train losses
   - Context: Her 12-22: 'line still runs but takes a longer route: yes we should build this, if the route is >5% longer', and trains lost only when 'its like >50% of trains and >2 trains'. In the first 25 saves measured, 4 lines get a longer route and 3 lose over half their trains. The card says nothing about either.
   - Goal: The converting card names each line whose route grows over 5%, and each that loses over half its trains and more than 2
   - Other: notes/T-7491.md, T-7469 changes the same card. Wording goes to her
@@ -687,7 +687,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A waypoint far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The other way around too: one placed past a stop only the other direction makes is refused as no route (via_slot counts the full stop list, T-7500's report).
   - Goal: A line's trains pass every waypoint it accepts, and it accepts every one they can pass
   - Other: Plan: notes/T-7447-plan.md
-- T-7460 [P2] {L:track-rework} A line turning at a track end gets a crossover
+- T-7460 [P2] {L:track-rework} {goal:S1} A line turning at a track end gets a crossover
   - Context: Probed in T-7455: a line whose route turns back mid-line at a bare track end finds no way back, because the search offers crossovers only at stops and line ends. The track rules already allow both. One line in a public 0.4 save stops for it.
   - Goal: Such a line gets its crossover and runs, new or loaded
   - Other: notes/T-7455.md, first cause: net/cycle.rs and net/propose.rs
@@ -703,27 +703,27 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). Look again if T-7494 counts more.
   - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
   - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
-- T-7498 [P3] {L:track-rework} Stopped 0.4 lines get a stop order that runs
+- T-7498 [P3] {L:track-rework} {goal:S1} Stopped 0.4 lines get a stop order that runs
   - Context: Anita 12-22, on reordering stops and listing the lines on the conversion card: 'ok we can do that for reordering.' T-7494 found no stopped line that needs it: loading itself moves the stops (T-7500, T-7502). C13 L60 is the one candidate left; look again after those land.
   - Goal: Such a line runs after converting with all its stops, and the card lists it as reordered
   - Other: Never exact lines. notes/T-7455.md, L60 and L101; order_table.rs quickest_runs. Card heading goes to her
-- T-7501 [P1] {L:track-rework} Loading looks again for lines that found no route
+- T-7501 [P1] {L:track-rework} {goal:S1} Loading looks again for lines that found no route
   - Context: Traced in T-7494: 10 stopped 0.4 lines run when searched again once the save's track joins are converted, nothing else changed. Anita 12-22: 'i'd be down if it helps'. Planned as Step 1 of notes/T-7497-plan.md, with five fixes in its check.
   - Goal: Those lines run after converting, with no crossover added
   - Other: wasm/saves.rs, wasm/mend.rs; one landing apart from T-7493
-- T-7502 [P1] {L:track-rework} Converting never sends a line to one place twice (taking, 2026-12-22, agent t7502)
+- T-7502 [P1] {L:track-rework} {goal:S1} Converting never sends a line to one place twice (taking, 2026-12-22, agent t7502)
   - Context: Traced in T-7494: 25 stopped 0.4 lines. Both halves of a station are listed, and loading adds a third platform the train can't reach (C15 L1, Ochanomizu). In 4, 0.4 skipped a second platform of one station. Without the extra platform all 8 tried run, order unchanged. C15 L101 may have a second cause, from 12-21 or 12-22 (notes/T-7504.md).
   - Goal: Those lines run after converting, stopping once at each place each way
   - Other: Plan: notes/T-7500-plan.md (landing 2). notes/T-7494.md
-- T-7503 [P1] {L:track-rework} Converting adds a crossover partway where a line needs one (taking, 2026-12-22, agent t7503)
+- T-7503 [P1] {L:track-rework} {goal:S1} Converting adds a crossover partway where a line needs one (taking, 2026-12-22, agent t7503)
   - Context: Traced in T-7494: 11 stopped 0.4 lines meet a junction with no link between their tracks, and a crossover fits. The load repair doesn't add crossovers partway; allowed to, it works.
   - Goal: Those lines run after converting, and the card lists their free crossovers
   - Other: MidRun in wasm/mend.rs. T-7460 is the same for turns at a bare track end
-- T-7506 [P1] {L:track-rework} No loss in converted 0.4 saves is dropped before 0.5.1
+- T-7506 [P1] {L:track-rework} {goal:S1} No loss in converted 0.4 saves is dropped before 0.5.1
   - Context: The finished survey has 178 stopped lines in 157 saves; T-7494 explained 92 of the 102 it traced, so 10 aren't explained and 75 aren't traced. Rerun those saves with T-7500 to T-7502 in, trace what still stops, and survey everything again at the end. All listed in notes/old-saves-0.5.md. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
-- T-7508 [P2] {L:track-rework} The last nine 0.4 lines with a known cause run
+- T-7508 [P2] {L:track-rework} {goal:S1} The last nine 0.4 lines with a known cause run
   - Context: Left out of T-7500 to T-7503 so nothing drops. C15 L78 to L81 list a platform 0.4 never stopped at; C15 L12 and L105 are given a platform the return can't reach; C14 L95 and S30 L148 are repaired onto platforms or track that isn't built; S21 L41's return never passes a listed stop. After T-7501 to T-7503.
   - Goal: Each of the nine runs with the player's stops, or Anita has said to leave it
   - Other: notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
@@ -757,7 +757,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7517 [P2] {L:timetables} A headway can't be set shorter than the line runs
   - Context: Anita 12-22, on 'Runs every 8 min' under the box: 'can we just have it say 8 min instead of 4 min? you shouldn't be able to set a headway lower than what is possible to run. it should just snap'. And the hover: 'just say whats limiting the line'. T-7470 added both.
   - Goal: The headway box shows what runs, no extra line; the hover names the limit only
-  - Other: Plan: notes/T-7517-plan.md. After T-7499; landing 1 (equal shares on full track) waits for Anita, asked 12-22
+  - Other: Plan being redone: no change to how full track is shared (Anita 12-22: 'i dont think we should change anything from what we have now'). After T-7499
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 

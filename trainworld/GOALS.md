@@ -34,8 +34,12 @@
 ## Performance
 
 1. The wait after an edit grows with what the edit touches, not with the size of the save.
-2. Loading and editing are within 20% of 0.4.7, on players' big saves as well as the test saves.
+2. Opening a save, editing it and recalculating trips are each within 20% of 0.4.7, on players' big saves as well as the test saves. Converting an old save doesn't count.
 3. The city you're looking at loads without waiting for the rest of the save.
+
+## Saves
+
+1. Every line that ran in a 0.4 save still runs after converting, or the game tells the player what to change.
 
 ## Demand and world data
 
