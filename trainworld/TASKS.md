@@ -690,10 +690,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: C15 L122 passes the same 412 m of single track at 73 km and at 220 km, and the game counts that as holding it for the two hours between. So the track looks 18 times full and L122 and L124 load with about 5% of their trains. T-7526 mends that detour for 0.5.1; this mends the count, after it.
   - Goal: A line that passes a single track twice, far apart, holds it for the two passes only
   - Other: notes/T-7493.md, notes/T-7517.md. C15 L122 and L124 also take a detour (T-7526)
-- T-7558 [P3] {L:track-rework} {goal:S1} Nine old lines still take a long detour one way
-  - Context: After T-7526, C19 L19 L42, S29 L29, S35 L62, S13 L2, S18 L3, C22 L55, azqns4mi L15 and 7f9muenw L20 run much longer one way than the other or than in 0.4. S35's readable stops are on two-way track, so T-7526's rule doesn't fit. S35 L59 to L64 and C22 L108 L111 L112 need the same look.
-  - Goal: They run within 5% of their 0.4 distance, or the cause is written down
-  - Other: After T-7526. notes/T-7526.md, notes/T-7493.md, notes/old-saves-0.5.md
+- T-7558 [P2] {L:track-rework} {goal:S1} Some old lines take a long detour after converting
+  - Context: 43 of 12,001 lines in 157 0.4 saves (27 saves) run over 5% longer than in 0.4, and the update card misses 21 of them. Worst: ejzetvbe L35 (9.4 times the round trip), C01 L365 (2.3), C19 L19 (1.9). A first rule for the card named 14 wrong lines, so it was dropped.
+  - Goal: They run within 5% of their 0.4 distance, or the card names them
+  - Other: notes/T-7558.md, notes/T-7558-check.md, notes/T-7526.md, notes/old-saves-0.5.md. Reading: scratch/t7506/longer2.mjs
 - T-7568 [P3] {L:track-rework} A copied line gets its headway back once trains fit
   - Context: A line copied onto full track has its headway lowered while its trains are worked out. If another edit comes at that moment, the lowered headway stays. Found by reading in the release review, not seen in play.
   - Goal: The copied line runs the headway it was copied with, wherever it fits
