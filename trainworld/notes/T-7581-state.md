@@ -36,6 +36,11 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
   running, or no intercity mode). High speed dropping to 150 with the train is her leaning. The metro guess (3.1 km
   break-even) was not objected to: "people are mostly gonna be building metros then. which is fine."
 
+- Fifth round, 12-23: high speed drops to 140 / 210 (hers). No comfort rule; no train but high speed over 160 (hers).
+  She asked whether dropping the train to 140 km/h is bad. Answered: city lines lose nothing, long gaps up to 13%, and
+  the high-speed train on train track (160 today) then is the intercity train with no new mode. Asked: train at 140,
+  and intercity as the high-speed train.
+
 ## Next
 1. Her answers, then a second table with the three new rows firmed up and sourced (car prices, running and upkeep costs
    not looked up yet).
