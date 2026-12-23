@@ -206,9 +206,10 @@ Web first, so it can be shared as a link.
   Through that number, the network clears each entry's map part, rows clear its panel part and money clears its cost.
   **The map the tools click on is patched right after each edit** [T-4214 stage C]: with an edit's word the worker
   sends the records the edits since its last state read touched (`peek_touched`), read as that state will read them:
-  edge and node rows, each live edge's points and the ids gone, and any other station whose shown name they moved (a complex
-  joined, split or named after another station; T-4271) (workers/clockPatch.ts; a few ms, at most `PATCH_MAX`
-  2,000 records). Each patch lives on its waiting entry in game/pending.ts. In map/clickMap.ts, `clickWorld`
+  edge and node rows, each live edge's points and the ids gone, and any other node whose flags, upgrade upkeep or complex
+  they moved (`peek_flag_nodes`) or whose shown name they moved (T-4271) (workers/clockPatch.ts; a few ms, at most
+  `PATCH_MAX` 2,000 records). When those flagged nodes don't fit, or a water mask landed since the last state (every
+  node's flags count as moved), only the touched records go: an untouched station may show its old upkeep or complex until the state. Each patch lives on its waiting entry in game/pending.ts. In map/clickMap.ts, `clickWorld`
   starts with the last state's rows and applies the patches newer than those rows in change order. It reuses
   that view until the state or waiting rows change. `clickNet` takes points and their snap grid from the same
   entries over the drawn network, whose strokes, stations and marks stay as drawn. Rows and points stop using

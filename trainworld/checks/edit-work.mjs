@@ -298,12 +298,18 @@ async function main() {
       fail(`Tree ${treeLabel}'s track WASM has no function names (shipped build). Rebuild the light build with:\n  venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`);
     }
     const mergeBase = git(treeDir, 'merge-base', 'HEAD', 'master');
-    const baseSim = git(treeDir, 'rev-parse', `${mergeBase}:trainworld/sim`);
-    if (baseSim !== masterSim) {
-      fail(`Tree ${treeLabel} branched from an older sim/ than master. Rebase and rebuild first:\n  node trainworld/checks/agent-tree.mjs rebase ${treeLabel}\n  venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`);
+    // (data syncs change the game's json on master all day)
+    const appCode = ['--', 'trainworld/app', ':(exclude)trainworld/app/src/game/*.json'];
+    for (const [part, paths] of [['sim', ['--', 'trainworld/sim']], ['app', appCode]]) {
+      if (git(treeDir, 'diff', '--name-only', mergeBase, 'master', ...paths)) {
+        fail(`Tree ${treeLabel} branched from an older ${part}/ than master. Rebase and rebuild first:\n  node trainworld/checks/agent-tree.mjs rebase ${treeLabel}\n  venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`);
+      }
     }
-    if (Buffer.compare(masterWasmBytes, treeWasmBytes) === 0) {
-      console.log('same build');
+    // (each child bundles its own tree's app/, so the same WASM alone can still do other work)
+    const appChanged = git(treeDir, 'diff', '--name-only', 'master', ...appCode)
+      || git(treeDir, 'ls-files', '--others', '--exclude-standard', ...appCode);
+    if (!appChanged && Buffer.compare(masterWasmBytes, treeWasmBytes) === 0) {
+      console.log('same build: nothing to compare');
       return;
     }
   }

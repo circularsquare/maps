@@ -1,7 +1,7 @@
 // T-4214 stage C1: right after an edit is applied, the records the edits since the last state read touched, read as the
 // next state will read them, go to the page with the edit's word (workers/clock.worker.ts), a few ms and before the full
-// state, so the page patches the map its tools click on at once (map/clickMap.ts), with any station whose shown name they
-// moved though none touched it (a complex joined or split, stateRows.ts `patchNames`). A line whose path the edits moved (a
+// state, so the page patches the map its tools click on at once (map/clickMap.ts), with any node whose flags or shown name
+// they moved though none touched it (a link's ends, a complex joined or split; stateRows.ts `touchedNodes`). A line whose path the edits moved (a
 // station on its track splits an edge, track it runs over goes) has its paths in it, which say what runs on the touched
 // track; its other figures wait for the state. A rail line new to the page has its whole row in it. None when
 // the page could not take them exactly (clockPatchLines.ts `movedPaths`), more records than PATCH_MAX, everything
@@ -43,7 +43,7 @@ export function namePatch(api: TrackApi): MapPatch | undefined {
   const ids = patchIds(api);
   if (!ids) return;
   const { edgeIds, nodeIds } = ids;
-  const nodes = stateRows.touchedNodes(api, rowEnv, nodeIds, stateRows.touchedEnds(api, edgeIds));
+  const nodes = stateRows.touchedNodes(api, rowEnv, nodeIds, stateRows.touchedEnds(api, edgeIds), PATCH_MAX);
   const goneNodes = gone(nodeIds, new Set(nodes.map((n) => n.id)));
   return { edges: [], nodes, goneEdges: [], goneNodes, pts: [], anchor: anchor().version };
 }
@@ -72,7 +72,7 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
     timing.patchSettle = settleMs;
   }
   if (typeof moved === "string") return void (patchMiss = moved);
-  const { edges, nodes } = stateRows.touchedRows(api, rowEnv, edgeIds, nodeIds);
+  const { edges, nodes } = stateRows.touchedRows(api, rowEnv, edgeIds, nodeIds, PATCH_MAX);
   const liveE = new Set(edges.map((e) => e.id)), liveN = new Set(nodes.map((n) => n.id));
   const goneEdges = gone(edgeIds, liveE);
   for (const e of edges) held.set(e.id, e.cost);

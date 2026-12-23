@@ -88,6 +88,9 @@ export {
   type RowEnv,
 } from "./stateRowsParts";
 
+/** the touched edges' ends now, null for one gone */
+type TouchedEnds = ReadonlyMap<number, readonly [number, number] | null>;
+
 export class StateRows {
   readonly stampedRows = new Map<number, Float64Array>();
   private owner: TrackApi | null = null;
@@ -727,12 +730,12 @@ export class StateRows {
 
   /** T-4214: fresh rows for the live edges and nodes among `edgeIds` and `nodeIds` (workers/clockPatch.ts), made as `edges` and
    * `nodes` make a record they read again, leaving the rows this keeps for the next read as they are. The stations show
-   * the names the next read folds for them, and the stations not among `nodeIds` whose shown names that read moves come
-   * after the nodes (`patchNames`). */
-  touchedRows(a: TrackApi, env: RowEnv, edgeIds: Uint32Array, nodeIds: Uint32Array): { edges: ClockEdge[]; nodes: ClockNode[] } {
+   * the names the next read folds for them, and the stations whose shown names alone that read moves come after the nodes
+   * (`patchNames`). */
+  touchedRows(a: TrackApi, env: RowEnv, edgeIds: Uint32Array, nodeIds: Uint32Array, max?: number): { edges: ClockEdge[]; nodes: ClockNode[] } {
     const edges: ClockEdge[] = [];
     const changed = this.touchedEnds(a, edgeIds, edges);
-    return { edges, nodes: this.touchedNodes(a, env, nodeIds, changed) };
+    return { edges, nodes: this.touchedNodes(a, env, nodeIds, changed, max) };
   }
 
   // Platform lines need current edge ends even when a name moves no edge.
@@ -752,39 +755,43 @@ export class StateRows {
     return changed;
   }
 
-  touchedNodes(a: TrackApi, env: RowEnv, nodeIds: Uint32Array, changed: ReadonlyMap<number, readonly [number, number] | null>): ClockNode[] {
+  /** The rows of `touched`, and of the nodes whose flags, upgrade upkeep or complex an edit elsewhere moved (a link pays half
+   * at each end). Those wait for the state when they take the records past `max`, or when every node's moved (a water
+   * mask landed: upgrade prices depend on water). */
+  touchedNodes(a: TrackApi, env: RowEnv, touched: Uint32Array, changed: TouchedEnds, max = Infinity): ClockNode[] {
     this.patchedSince = true;
-    const live: ClockNode[] = [];
-    if (nodeIds.length) {
-      const ni = a.nodes_info_of(nodeIds), s = nodeSetsOf(a, nodeIds);
-      for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
-        const id = ni[i], platform = ni[i + NODE_COL.platform];
-        const name = platform > 0 ? a.node_name(id) : "", own = platform > 0 && s.unbound.has(id) ? a.station_own(id) : "";
-        const one: 0 | 1 | 2 = s.ones.get(id) ?? 0;
-        const f = { ...groupFields(s, id), stationOff: s.offStations.has(id), upgrades: s.ups.get(id) ?? 0, name, named: platform > 0 && s.namedStations.has(id), own, one, onePlatform: s.onePlatforms.has(id), fare: s.fares.get(id) ?? 0, upgradeUpkeep: s.upUpkeep.get(id) ?? 0 };
-        live.push(nodeRow(a, env, id, ni, i, f, nodeOwnOf(a, env, id, ni, i, one, changed)));
-      }
+    const flags = a.peek_flag_nodes(), owed = this.flagsOwed;
+    let ids = touched;
+    if (!owed.nodesAll && flags[0] !== ALL) {
+      const all = new Set([...touched, ...flags, ...owed.nodes]);
+      if (changed.size + all.size <= max) ids = Uint32Array.from(all).sort();
     }
-    return this.patchNames(a, nodeIds, live);
+    return this.patchNames(a, env, ids, changed);
   }
 
-  /** T-4271: `live` (the touched nodes' rows) with each station showing the name the next read folds for it (`foldNames`),
-   * then every other station whose shown name or complex name that read moves: a station added, moved, resized or removed,
-   * or a link, building or separated pair changed, can join or split a complex, or change the station it is named after,
-   * for members no edit touched. Each patch is laid on the last read, so repeat earlier changes. */
-  private patchNames(a: TrackApi, nodeIds: Uint32Array, live: ClockNode[]): ClockNode[] {
-    const flags = a.peek_flag_nodes(), owed = this.flagsOwed;
-    const ids = new Set(nodeIds), now = new Map(live.map(r => [r.id, r]));
-    const others = new Set(owed.nodesAll || flags[0] === ALL ? this.nodeRows.keys() : [...flags, ...owed.nodes]);
-    for (const id of this.nameSent) others.add(id);
-    for (const id of others) if (ids.has(id) || !this.nodeRows.get(id)?.platform) others.delete(id);
-    const sets = others.size ? nodeSetsOf(a, Uint32Array.from(others)) : null;
-    for (const id of others) {
-      const { complex, dots, ...r } = this.nodeRows.get(id)!;
-      now.set(id, { ...r, ...groupFields(sets!, id) });
+  /** the rows of the live nodes among `ids` as the model has them now, before names are folded */
+  private nodesNow(a: TrackApi, env: RowEnv, ids: Uint32Array, changed: TouchedEnds): ClockNode[] {
+    const live: ClockNode[] = [];
+    if (!ids.length) return live;
+    const ni = a.nodes_info_of(ids), s = nodeSetsOf(a, ids);
+    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
+      const id = ni[i], platform = ni[i + NODE_COL.platform];
+      const name = platform > 0 ? a.node_name(id) : "", own = platform > 0 && s.unbound.has(id) ? a.station_own(id) : "";
+      const one: 0 | 1 | 2 = s.ones.get(id) ?? 0;
+      const f = { ...groupFields(s, id), stationOff: s.offStations.has(id), upgrades: s.ups.get(id) ?? 0, name, named: platform > 0 && s.namedStations.has(id), own, one, onePlatform: s.onePlatforms.has(id), fare: s.fares.get(id) ?? 0, upgradeUpkeep: s.upUpkeep.get(id) ?? 0 };
+      live.push(nodeRow(a, env, id, ni, i, f, nodeOwnOf(a, env, id, ni, i, one, changed)));
     }
+    return live;
+  }
+
+  /** T-4271: the rows of `nodeIds` with each station showing the name the next read folds for it (`foldNames`), then every
+   * other station whose shown name that read moves: a complex can be named after another of its stations, for members no
+   * edit touched. Each patch is laid on the last read, so repeat earlier changes. */
+  private patchNames(a: TrackApi, env: RowEnv, nodeIds: Uint32Array, changed: TouchedEnds): ClockNode[] {
+    const live = this.nodesNow(a, env, nodeIds, changed), ids = new Set(nodeIds), now = new Map(live.map(r => [r.id, r]));
+    const others = new Set([...this.nameSent].filter(id => !ids.has(id) && this.nodeRows.get(id)?.platform));
     const names = new Map<number, string>();
-    for (const group of this.nameGroups(a, now.keys())) {
+    for (const group of this.nameGroups(a, [...now.keys(), ...others])) {
       const rows = group.map(id => now.get(id) ?? this.nodeRows.get(id)!).filter(isStation);
       if (!rows.length) continue;
       const { name } = complexSource(rows);
@@ -798,15 +805,12 @@ export class StateRows {
       const { name, hub } = shows(r, names.get(r.id));
       return name === r.name && hub === undefined ? r : { ...r, name, ...(hub !== undefined ? { hub } : {}) };
     };
-    const out = live.map(fold);
     for (const id of others) {
-      const r = this.nodeRows.get(id)!, f = fold(now.get(id) ?? r), was = this.folded.get(id)?.row ?? r;
-      if (this.nameSent.has(id) || f.name !== was.name || f.hub !== was.hub || f.complex !== was.complex || f.dots !== was.dots) {
-        out.push(f);
-        this.nameSent.add(id);
-      }
+      const r = this.nodeRows.get(id)!, f = fold(r), was = this.folded.get(id)?.row ?? r;
+      if (f.name !== was.name || f.hub !== was.hub) this.nameSent.add(id);
+      else if (!this.nameSent.has(id)) others.delete(id);
     }
-    return out;
+    return [...live, ...this.nodesNow(a, env, Uint32Array.from(others), changed)].map(fold);
   }
 
   /** The name a station shows when that is not its stored one (`foldNames`), if it does. */
