@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7583 [P1] {L:releases} Every unpublished changelog can be edited on twboard (2026-12-23): The Changelog view has a v0.5.1 button beside v0.5, opens the list last picked, and its rows wrap on a phone. serve.py is outside trainworld/, so it isn't in the tree: its v0.5.1 entry is already applied in the main tree (C:/Users/anita/projects/maps/serve.py, CHANGELOGS), uncommitted, and the orchestrator commits it. Close check (Neon): done.
 - T-7582 [P1] {L:releases} Agents may run the added zones map tool (2026-12-23): Worker agents may run tools/release/new_zones_map.py; every other release script stays refused. The default save folder for agents and the picture itself are T-7580. Rest: T-7580. Close check (Neon): done.
 - T-7579 [P1] {L:releases} The short v0.5 changelog is on twboard too (2026-12-23): The board's Changelog view switches between the next update and the short v0.5 list, each saved to its own file. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7576 [P1] {L:releases} The v0.5 changelogs are short enough to read (2026-12-23): The seven beta changelogs are one v0.5 entry with 166 lines, and 269 unused texts are gone from every language. Close check (Neon): done.
