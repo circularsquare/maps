@@ -170,6 +170,7 @@ Results of these runs (trips a person, share over 10 km, commuters to another zo
 - Afghanistan: 2.03 -> 1.91, 0.116 -> 0.095, 1.09 -> 0.42. Accepted 12-22 20:22 on the 0.09 rule (freeze 20261222-202240); between is near the 0.36 floor, as predicted (0.45).
 - Tunisia: 2.33 -> 2.28, 0.160 -> 0.136, 1.95 -> 1.32. Passed the board by itself.
 - Azerbaijan: 2.60 -> 2.39, 0.149 -> 0.108, 1.70 -> 0.58. Accepted 12-23 04:30 on the 0.09 rule; between is as low as Peru's and Argentina's, above the 0.36 floor.
+- Cuba: 2.29 -> 2.21, 0.151 -> 0.117, 1.30 -> 0.74. Dominican Republic: 2.70 -> 2.56, 0.140 -> 0.110, 2.53 -> 1.61. Both accepted 12-23 05:12 on the 0.09 rule.
 - Nigeria: 2.97 -> 2.86, 0.132 -> 0.122, 0.73 -> 0.29. Accepted 12-22 by Anita ("only has 4 zones currently makes these numbers almost meaningless"): between is under the 0.36 floor because Lagos (two thirds of the people) has no
   neighbour zone; among Owerri, Aba and Aboh it is about 0.9. Lagos kept its old curve and no stay-home share.
 - **A zone with no neighbour in its group isn't touched by a solve** and keeps the old curve: Lagos 13.8M; Tenerife and Mallorca 1M each, and 22 small
