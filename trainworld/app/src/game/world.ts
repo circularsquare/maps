@@ -482,6 +482,10 @@ const pendingRowTrains = signal<ReadonlyMap<LineId, number[]>>(new Map());
 const pendingRowHeadway = signal<ReadonlyMap<LineId, number[] | null>>(new Map());
 const pendingRowWeekend = signal<ReadonlyMap<LineId, WeekendRows>>(new Map());
 
+/** Whether a schedule edit of line `id` is on its way: `world` then holds the rates of the settings before it. */
+export const scheduleEditPending = (id: LineId): boolean =>
+  pendingRowTrains.value.has(id) || pendingRowHeadway.value.has(id) || pendingRowWeekend.value.has(id);
+
 /** A line's trains per row as the player last set them. */
 export function rowTrainsShown(id: LineId): number[] | null {
   const st = world.value?.lineStats[id];

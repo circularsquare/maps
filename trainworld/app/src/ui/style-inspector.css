@@ -58,10 +58,11 @@ table.sched .sched-day-row .stepper { font-weight: 400; }
 table.sched .btn.text.mini, .sched-default .btn.text.mini { height: 26px; padding: 0 7px; }
 .sched-default-head { font-weight: 700; }
 .sched-default-btns { display: flex; gap: 8px; margin-top: 6px; }
-/* T-692: every cell one line; the demand column takes what the others leave and is cut with an ellipsis */
+/* T-692: every cell one line (a headway stepper may have the headway that runs under it); the demand column takes what the others leave and is cut with an ellipsis */
 table.sched th, table.sched td { white-space: nowrap; }
 table.sched td:first-child { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
 table.sched td.bad, table.sched td.bad .stepper .v { color: var(--bad); }
+.sched-runs { display: block; font-size: 12px; }
 /* T-3542: a row's hours, a typed box as a stepper's value */
 .sched-hours { display: inline-flex; vertical-align: middle; }
 .sched-hours .v { height: 24px; min-width: 52px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 0; margin: 0; padding: 0 5px;

@@ -1598,7 +1598,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   with room above it: **Weekdays**, the line panel's rows, and **Weekends** (hover "Weekends and public
   holidays"), a row for each weekday row with the same steppers on the line's weekend counts (under headways a headway
   stepper, the count beside it; the headway stepped to is kept with the counts and the weekends run it, T-3557),
-  its headway the rate settled for weekends. Beside the Weekends heading the
+  its headway the rate settled for weekends, under a headway stepper as on weekdays ("Runs every 8 min", where it is
+  longer than the one set, T-7470). Beside the Weekends heading the
   line's percent of its weekdays in a stepper (5% a click, typed 10-200), greyed with the hover "Weekend service
   set by hand" once a weekend count is stepped, and "Apply to all lines", which asks "Set weekends to 70% of weekdays on every line, and on new lines too?" first (new lines start on that percent, `SaveHeader.newWeekendShare`, T-3588). The level in force is bold in today's section only; each section's dots are its
   own kind of day's (today's, else a weekday's or a Saturday's). A stepper's hover counts the fleet over both

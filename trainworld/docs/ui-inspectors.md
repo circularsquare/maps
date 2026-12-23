@@ -359,7 +359,7 @@ purpose filter the purpose drawn is ringed in the bar.
 
 - **Sections**, in order: Schedule (trains for each demand level, with the resulting headway;
   [track-and-service.md](track-and-service.md) 6.3; columns Demand, Trains and Headway, every
-  cell one line, the Demand column cut with an ellipsis when short of room [T-692]; beside the
+  cell one line but a set headway the line doesn't keep (below), the Demand column cut with an ellipsis when short of room [T-692]; beside the
   heading two muted icon buttons (26 px) [T-3543, T-3456]: the **schedule panel** (hover "Detailed
   schedule", [ui-panels.md](ui-panels.md#schedule-panel), T-3346), which holds the timetable and its chart (below), and the **Line crowding and upgrades panel** (hover "Line crowding and upgrades", [ui-panels.md](ui-panels.md#line-crowding-and-upgrades-panel), T-3456; also opened by clicking any row's crowding dot); each level's count or headway is set on its own, a new line's included (T-2123 took
   back T-2092's fill of every level; the tutorial asks for trains at each level instead); a Trains / Headway switch in the heading
@@ -380,7 +380,10 @@ headway over the round trip), so stepping fast never
 shows an earlier edit's figures [T-1276]; each button's hover names the train
   count it leads to and, on a running line, the cars it buys at the car price, takes from the
   depot, or frees [T-631]; a headway shorter than the track's limit, or by hand more
-  trains than fit, is red, with a hover naming what limits it (from `TrackApi.line_held`); an edit refused for cash shakes its control for
+  trains than fit, is red, with a hover naming what limits it (from `TrackApi.line_held`); the Headway column always gives the headway that
+  runs (`st.rows`): on a line set by headway the set one stays in the stepper, and where the real one is longer by
+  over 0.5% "Runs every 8 min" shows under it with the same hover, red when the track is the limit, hidden while an
+  edit of the line's schedule is on its way (`HeadwayCell`) [T-7470]; an edit refused for cash shakes its control for
   300 ms and paints the level's train count red until the cash covers it or another edit to the
   line goes through (`refusedRaise` in `game/world.ts`) [T-625]; hovering High, Medium or Low gives that
   level's times of day in the line's local time, the same every kind of day (T-2335), from the period table in

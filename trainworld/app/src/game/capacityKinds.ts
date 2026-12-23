@@ -65,7 +65,13 @@ KINDS[14] = kind("terminusOne", "at", "");
 /** A kind's words for a train's or a tram's track; `terminal`: the station has a terminal; `cross`: CROSS_TURN_S applied. */
 export const capacityKind = (kind: number, vehicle: Vehicle = "train", terminal = false, cross = false): CapacityKindText => (KINDS[kind] ?? KINDS[0])(vehicle, terminal, cross);
 
-/** "Turning on the platform at Nerul Village is full" */
+/** A resource's name with its station, for a sentence about it: "Turning at Nerul Village", "Turning" with no station to name. */
+export function spotName(kind: number, place: string, vehicle: Vehicle = "train"): string {
+  const k = capacityKind(kind, vehicle);
+  return place ? t("troubleList.spot", { name: k.title, prep: k.prep, place }) : k.title;
+}
+
+/** "Turning at Nerul Village is full" */
 export const fullTitle = (kind: number, place: string, vehicle: Vehicle = "train") => { const p = fullParts(kind, place, vehicle); return p.head + place + p.tail; };
 
 /** `fullTitle` around the station's name, so a panel can make the name a link. */
