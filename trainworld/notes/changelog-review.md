@@ -212,3 +212,19 @@ artifacts/trainworld/gemini/rel0504-cl-*. Final preview: rel0504-cl-preview3.md.
 - Pass 2 (blind reader): PASS WITH FIXES: "v0.4 turning", "one-way blocks", "open lines", c791 wording, the 10% line, group "keep a single line"; wanted Syria/Lebanon/Jordan highlighted and five turnback/capacity items out of the fix group.
 - Pass 3 (written by the helper, rel0504b-ops3.json): 9 rewords; c791 moved into the track fixes group; c768, c731, c704 moved to top level in Track. Kept "v0.4 turning" (approved term). Not highlighted: Syria/Lebanon/Jordan (8 highlights already).
 - Result: 100 shown (incl. 2 collapsed groups), 62 hidden, 8 highlights: c781, c758, c715, c680, c675, c793, c699, c745. Final preview: rel0504b-preview3.md. The start-menu line is still "update v0.5.0.2: ...".
+
+## 2026-12-23, 0.5.1 first pass (items c926 to c1036, master at f64f3dfb1)
+
+All 102 items in next.json, none edited by Anita. Briefs, outputs and ops: artifacts/trainworld/scratch/release-0.5.1/
+(cl-pass1*, cl-ops1.json, cl-pass2*, cl-ops3.json; next-before.json is the file as it was). Preview: changelog-preview.md there.
+- Pass 1 (Neon, then adjusted by the helper): 9 added (c1028 to c1036: the "new line drawing" group with 4 lines, and groups for
+  v0.4 saves, track, scheduling and map fixes). Hidden as faults no player had: c956 (T-7360), c963 (T-7389, from T-7227), c964,
+  c973. Replaced by c1026: c970, c1011. Folded: c942, c946, c961, c977, c989 into c1012; c976, c945, c982 into c958; c1015, c1016,
+  c1019, c1027 into c1020; c981 into c996; c983 into c965; c948 into c950; c954 into c947; c932 into c1001; c978 into c969; c928,
+  c941, c990 into c934; c998, c1002 into c993; c1000 into c984. Too minor: c935, c955, c974, c992, c997, c1003, c1005, c1022, c1023, c1024.
+- Brought back after Neon hid them: c951, c957, c968, c975, c979, c984, c987, c944.
+- Pass 2 (blind reader) and pass 3 (helper): 15 rewords for length and unclear words; c979, c1017, c988, c957 out of the fix groups;
+  beta saves no longer a highlight. Not taken: folding the two halves of c1026.
+- No memory figure (c934 said up to 900 MB): perf_bench against 0.5.0.6 and 0.4.7.4 hasn't run.
+- c1018 (Monaco and others) needs a freeze from 20261223-025134 on; the kept one, 20261223-051216, is.
+- Start-menu line not set: it is Anita's. Items that land after this pass have no reviewedRev.

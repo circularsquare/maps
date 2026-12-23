@@ -14,5 +14,21 @@
     "since": "2026-12-23",
     "by": "world data orch 0",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-23-20",
+    "title": "0.5.1 text: OK these new in-game lines?",
+    "text": "New or changed in-game text in 0.5.1 you haven't approved yet. OK, or name the ones to change?\n1. Placing a train or tram station on a busway. Old: \"Stations can't go on busways. Place a BRT station beside one.\" New: \"Train and tram stations can't go on busways.\"\n2. Adding a bus station to a train or tram line. Old: \"BRT stations are for BRT lines.\" New: \"Trains and trams can't stop at bus stations.\"\n3. Trip, city and selection panels, for people who don't make the trip. Old: \"No route\". New: \"Not traveling\"\n4. Trip panel, under a route with no riders. New: \"Nobody takes this route at this time of day.\"\n5. Start menu, slow save list. New: \"Your saved games are still loading. If they don't show up, reload the page.\"\n6. Start menu, a beta save that couldn't move over. New: \"\\\"{name}\\\" is open in the beta. Close that tab, then reload.\"\n7. Same place. New: \"No room for \\\"{name}\\\" from the beta. Delete saved games you don't need, then reload.\"\n8. Same place. New: \"A beta game could not be read. It is still in this browser.\"\n9. Start menu errors: \"Browser storage is full. Delete saved games you don't need or free up space on this device, then try again.\" / \"Browser storage is unavailable. Reload the page to try again.\" / \"This game could not be read. Reload the page to try again.\" / \"This game could not be downloaded. Check your connection and try again.\" / \"This backup could not be downloaded. Check your connection and try again.\"",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-23-21",
+    "title": "0.5.1 changelog: open with a line about the beta?",
+    "text": "The 0.5.1 changelog only lists what changed since 0.5.0.6. Most players come from 0.4.7.4 and never saw the beta. Should the list open with \"this update brings the 0.5 beta to everyone. the track rework is under v0.5\"? I'd add it. The beta's own changelogs become visible in the main game too.",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
   }
 ]
