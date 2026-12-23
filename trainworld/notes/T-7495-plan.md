@@ -10,6 +10,9 @@ Revised the same day with `notes/T-7495-check.md` (pass with fixes) and Anita's 
 - **Downloads: yes** (Anita, 12-22: "yea of course fine to download"). This covers section 6's list. The Gibraltar fallback file
   (0.8 MB) was not on the list she saw, so it is **not cleared**. The code and its tests need no download.
 - **Search: yes** (Anita, 12-22: "searching for these countries should find the zone"). In the build: section 2, "Search names".
+- **Gaps between Nice and Monaco: fill enclosed holes, not a 30 m closing** (orchestrator, 12-22, on the builder's finding: 30 m leaves a
+  12,276 m2 slit and 100 m leaves two bits and adds 29,000 m2). Holes the join encloses that the host's outline did not have are filled, as
+  `osm_units.build` does for the other rows; another pack's land or water stays out. This replaces the 30 m rule in section 2.
 - **No Italy-to-Nice commuter row**, for the reasons in section 2.
 
 **Andorra stays merged into Lleida.** It has 89,058 people, under the 100,000 at which a unit may stand alone. The
