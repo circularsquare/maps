@@ -1,5 +1,10 @@
 # Plan for T-7509: lines keep their order from zoom 13 to 15
 
+**Mid-build calls (orchestrator, 12-23), over anything below:**
+- The rule built is: a line goes by the fullest zoom 15 bundle it is in, and stays with one it just left only where a track of its own runs on there in no zoom 15 bundle. "Fullest" alone gave Warsaw 48 side changes at zoom 13 (42 before), because yellow left its bundle for 170 m at Reduta and came back.
+- "Clear" counts only pairs that share a bundle at both zooms; a far track that slides over as it joins is counted beside it. Neither is 0 in Warsaw, so the save test prints them and doesn't assert 0.
+- Accepted: New York 1,166 side changes at zoom 13 (1,164 before), and yellow over green and back within 330 m near Reduta (T-7527).
+
 **Settled (orchestrator, 12-23), after notes/T-7509-check.md.** Starts once T-7513 is on master.
 - Warsaw save: `artifacts/trainworld/scratch/t7513/warsaw.save`. `shoot.mjs` is beside it and loads `warsaw.save` from its own folder: copy it to your scratch folder and point it at that path.
 - Pictures at 13.5 and 16 are after-only; the others have a before in `artifacts/trainworld/scratch/t7513/shots/`. One Warsaw game run, after `agent_cargo.py wasm`.
