@@ -726,7 +726,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7508 [P2] {L:track-rework} {goal:S1} The last nine 0.4 lines with a known cause run
   - Context: Left out of T-7500 to T-7503 so nothing drops. C15 L78 to L81 list a platform 0.4 never stopped at; C15 L12 and L105 are given a platform the return can't reach; C14 L95 and S30 L148 are repaired onto platforms or track that isn't built; S21 L41's return never passes a listed stop. After T-7501 to T-7503.
   - Goal: Each of the nine runs with the player's stops, or Anita has said to leave it
-  - Other: notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
+  - Other: C15 L12 L105: one retry in mend_one without the added platforms, about 20 lines (notes/T-7502.md), after T-7503; Anita 12-22: pick one that works rather than stop the line. notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -908,7 +908,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7424 [P3] {L:checks} Real New York network tests get a file that lasts
   - Context: Several demand tests that only run on request read data/work/realnet/nyc_real_track.json, which is gone, so they stop at once. The only known copy is artifacts/trainworld/t3233-realnet, not committed either; sim/src/bin/realsave.rs rebuilds it from the real save. Found by T-5991.
   - Goal: The trip explorer and ferries can be checked on real New York again, from a committed file or one the test rebuilds.
-- T-7476 [P3] {L:checks} Prune the nightly checks and make the run short (taking, 2026-12-22, agent t7476)
+- T-7476 [P3] {L:checks} Prune the nightly checks and make the run short
   - Context: The first full nightly run took over 17 hours: 72 passed, 82 failed twice, at least 29 of those because landings changed the files mid-run. Anita 12-22: '17 hours is clearly too many. we should also prune these checks and reconsider whether they're all really necessary / beneficial.' See notes/T-7476.md.
   - Goal: Only checks worth their time are left, the run uses a frozen copy and is short, and what still fails is a real bug with its own task.
 
