@@ -9,7 +9,7 @@ import { F_PAIR_XO, LANE_ONE } from "./networkTypes";
 import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, smoothstep, viewStrokeSetup } from "./rendererParts";
 import { STROKE_FS, STROKE_VS } from "./rendererShaders";
-import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
+import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRACK_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, ribbonFade, trafficWidth, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
 import { kAtLat, kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M, StrokeBuilder } from "./trackStrokes";
@@ -59,7 +59,7 @@ const marksClean = STROKE_VS.slice(markFrom, markTo)
   .replace(/v_stripe\.x = [^;]+;/g, "")
   .replace(/v_stripe\.z = /g, "v_stripe_z = ")
   .replace(/v_stripe\.w = /g, "v_stripe_w = ");
-type Drawn = { core: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; flags: number; midT: number; bandA: number; shift: number; e0: ReturnType<typeof StrokeEnd>; e1: ReturnType<typeof StrokeEnd> } | null;
+type Drawn = { core: number; lineK: number; loneW: number; cas: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; flags: number; midT: number; bandA: number; shift: number; e0: ReturnType<typeof StrokeEnd>; e1: ReturnType<typeof StrokeEnd> } | null;
 const drawnOf = new Function("env", `with (env) {
 let ${sliceSets.join(", ")};
 function strokeEnd(${endParams}) {
@@ -70,7 +70,7 @@ ${body}
 let u = typeof u_override === "number" ? u_override : along;
 let e = along < 0.5 ? e0 : e1;
 ${marksClean}
-return { core, w: e.w, cw: e.cw, lineWidth: e.lineWidth, lane_off, pairW: e.pairW, pairEdge: e.pairEdge, innerGap: e.innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, flags: v_stroke_flags, midT: v_stripe_w, bandA: v_stripe_z, shift: e.shift, e0, e1 };
+return { core, lineK, loneW, cas, w: e.w, cw: e.cw, lineWidth: e.lineWidth, lane_off, pairW: e.pairW, pairEdge: e.pairEdge, innerGap: e.innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, flags: v_stroke_flags, midT: v_stripe_w, bandA: v_stripe_z, shift: e.shift, e0, e1 };
 }`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 // where a stroke is drawn across, px left of its polyline, by the shader's one line that moves it (bands aside)
@@ -80,6 +80,7 @@ const acrossOf = (d: NonNullable<Drawn>, mode: number, lane: number) => (mode > 
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const widthEasedBody = /float lineWidthEased\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
 const growthBody = /float lineGrowth\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
 const spreadBody = /float lineSpreadPx\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
@@ -87,7 +88,13 @@ assert(widthEasedBody && growthBody && spreadBody, "STROKE_VS missing LINE_WIDTH
 const shaderWidthEased = new Function("baseW", "lt", "muteW", "extra", "t", "cap", "mix", "min", widthEasedBody.replace(/^\s*float\s+/gm, "let ")) as (baseW: number, lt: number, muteW: number, extra: number, t: number, cap: number, mx: typeof mix, mn: typeof Math.min) => number;
 const shaderGrowth = new Function("G", "partAt", "clamp", growthBody) as (G: number, partAt: number, cl: typeof clamp) => number;
 const shaderSpread = new Function("g", "growth", "W", "ribbon", "max", spreadBody) as (g: number, growth: number, W: number, ribbon: number, max: typeof Math.max) => number;
+const twin = (name: string) => {
+  const m = new RegExp(`float ${name}\\(([^)]+)\\) \\{ (return [^}]+;) \\}`).exec(STROKE_VS);
+  assert(m, `STROKE_VS missing ${name}`);
+  return new Function("mix", ...m[1].split(", ").map((p) => p.replace("float ", "")), m[2]).bind(null, mix) as (...a: number[]) => number;
+};
 const glsl = {
+  trafficWidth: twin("trafficWidth"), ribbonFade: twin("ribbonFade"),
   abs: Math.abs, pairExtra, mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidth, gl_VertexID: 0,
   StrokeEnd, lineShiftPx,
   lineWidthEased: (baseW: number, lt: number, muteW: number, extra: number, t: number, cap: number) => shaderWidthEased(baseW, lt, muteW, extra, t, cap, mix, Math.min),
@@ -170,6 +177,49 @@ for (const zoom of [15, 17.2, 18.5, 20]) for (const lane of [0, 1]) {
       a_wmul: { x: riders, y: 0, z: 0 }, u_place_closed: setup.closed })!;
     assert(Math.abs(traffic.w - placed(1)) < 1e-6, `solid line at ${zoom}, lane ${lane}, riders ${riders}: Traffic ${traffic.w}, Line ${placed(1)}`);
   }
+}
+// With places on, a Traffic line's solid width follows the share its place does. So two lines in the order of their tracks,
+// which are at least a line's width apart, never overlap while bundles open, and on its own track a line is Line view's.
+{
+  let cases = 0;
+  const drawnLine = (traffic: 0 | 1, zoom: number, riders: number, lane: number, kind: { tram: boolean; hsr?: number }) => {
+    const lanes = laneState(zoom), width = lineRampPx(zoom, 1, 1);
+    const { closed, bandOn } = viewStrokeSetup("traffic", zoom, lanes, 1, { lineBands: true, paint: false, hasTrafficBands: false, hasTrafficPlaces: true });
+    return drawnOf({ ...env({ kind: 1, traffic, z: lanes.grow, flags: 0, lane, mode: 0, width, G: lanes.gap, t: lanes.t, lt: lanes.share * lanes.gap, ...kind }),
+      a_wmul: { x: riders, y: 0, z: 0 }, u_places: true, u_place_closed: closed, u_band: bandOn, u_band_gap: bandGapPx(width * BAND_SHARE), placeAt: () => ({ z: 1 }) })!;
+  };
+  for (let zoom = 15; zoom <= 18.5; zoom += 0.05) for (const kind of [{ tram: false }, { tram: true }, { tram: false, hsr: 1 }]) for (const lane of [0, 1]) {
+    const lanes = laneState(zoom), width = lineRampPx(zoom, 1, 1), closed = viewStrokeSetup("traffic", zoom, lanes, 1, { lineBands: true, paint: false, hasTrafficBands: false }).closed;
+    const tracks = lineWidthPx(zoom, 1, 1, lanes) + lane * lanes.gap;
+    for (const a of [0.33, 1, 4.3]) {
+      const w = drawnLine(1, zoom, a, lane, kind).w;
+      if (closed === 0) assert(near(w, drawnLine(0, zoom, 1, lane, kind).w), `on its own track at ${zoom} a Traffic line with ${a} riders is ${w} px, not Line view's width`);
+      for (const b of [0.33, 1, 4.3]) {
+        const apart = closed * width * (a + b) / 2 + (1 - closed) * tracks, half = (w + drawnLine(1, zoom, b, lane, kind).w) / 2;
+        assert(half <= apart + 1e-6, `at ${zoom} (closed ${closed}), lane ${lane}, lines ${a} and ${b} wide are ${apart} px apart and need ${half}`);
+        cases++;
+      }
+    }
+  }
+  for (const closed of [-1, 0, 0.3, 1]) for (const t of [0, 0.4]) assert(near(trafficWidth(1.24, 3, closed), glsl.trafficWidth(1.24, 3, closed)) && near(ribbonFade(t, closed), glsl.ribbonFade(t, closed)), "CPU and shader disagree on Traffic's width or fade");
+  console.log(`strokeWidth: ${cases} pairs of Traffic lines side by side while bundles open; ok`);
+}
+// With places off a line's scale, its width alone and its red edge are the riders' multiple of its kind's, in both views.
+for (const traffic of [0, 1]) for (const blueprint of [false, true]) for (const [tram, hsr] of [[false, undefined], [true, undefined], [false, 1]] as const) for (const riders of [0.33, 1, 2.5]) for (const zoom of [13, 15, 16.3, 16.7, 17.2, 18.5]) {
+  const lanes = laneState(zoom), width = lineRampPx(zoom, 1, 1), lt = lanes.share * lanes.gap;
+  const d = drawnOf({ ...env({ kind: 1, traffic, z: lanes.grow, flags: 0, lane: 1, mode: 0, width, G: lanes.gap, t: lanes.t, lt, blueprint, tram, hsr }),
+    a_wmul: { x: riders, y: 0, z: 0 }, a_full: { x: -1, y: 0 }, u_full_pass: 1, u_full_px: 1.75 })!;
+  const kind = blueprint ? mix(TRACK_K, 1, lanes.grow) : traffic ? 1 : LINE_K * (tram ? TRAM_WIDTH : 1);
+  const parted = blueprint ? 0.6 * lanes.gap : lt * (tram && !traffic ? TRAM_WIDTH : 1);
+  const what = `places off, traffic ${traffic}, planned ${blueprint}, tram ${tram}, high speed ${!!hsr}, riders ${riders}, zoom ${zoom}`;
+  assert(near(d.lineK, kind * riders), `${what}: scale ${d.lineK}, not ${kind * riders}`);
+  assert(near(d.loneW, mix(width * riders * kind, parted, lanes.t)), `${what}: width alone ${d.loneW}`);
+  assert(near(d.cas, 1.75 + 0.15 * width * riders), `${what}: red edge ${d.cas}`);
+}
+// The pale band behind a high-speed double has no white centre of its own until its tracks part.
+{
+  const band = (t: number) => drawnOf({ ...env({ kind: 1, traffic: 1, z: 1, flags: 0, lane: 1, mode: 1, G: 6, t, hsr: 1 }), u_place_closed: t > 0 ? 0 : 0.5 })!;
+  assert(band(0).wire === 0 && band(0).bandA === 0.5 && band(0.5).wire > 0, "a high-speed double's pale band paints its centre before its tracks part");
 }
 // At its stored place a planned line of any kind is as wide as a built one, with the same pair and the same open middle.
 for (const zoom of [13.5, 15, 16.4, 17.2, 18.5, 20]) for (const size of [0.5, 1, 2]) for (const [tram, hsr] of [[false, undefined], [true, undefined], [false, 1]] as const) for (const lane of [0, 1]) for (const share of [0, 0.5, 1]) {
@@ -264,7 +314,6 @@ const views = viewsAt(Z, kinds[0]);
 // 4 m on screen as it grows (4 to 7 px) and as the tracks part (7 to 10 px), rendererParts' LANE_*_PX
 const gapAt = (z: number, t: number) => (t > 0 ? 7 + 3 * t : 4 + 3 * z);
 const solidAt = (t: number) => Math.min(1, t / HSR_SOLID_BY);
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 for (const lane of [0, 1, 2.5]) {
   const G = 2, cap = 1;
   const bare = env({ kind: 0, traffic: 0, z: 0, flags: 0, mode: 0, lane, G });
@@ -947,10 +996,11 @@ for (const kind of parityKinds) for (const ls of laneShapes) for (const ribbon o
         assert(near(setupL.bandOn, setupT.bandOn), `z=${zoom}: bandOn differs between Line (${setupL.bandOn}) and Traffic (${setupT.bandOn})`);
         const gap = bandGapPx(bandPitch(ramp));
         const neutralWmul = LINE_K * (kind.tram ? TRAM_WIDTH : 1);
-        for (const mode of laneModes(apart, "line")) {
+        const fade = ribbonFade(t, setupT.closed);
+        for (const mode of laneModes(apart || fade > 0, "line")) {
           if (cap > 0 && mode === 1) continue;
           // (a planned line at its stored place is drawn as a built one)
-          const pcase: ViewParityCase = { kind: kind.name, blueprint: false, ribbon, lane: Math.max(ls.l0, ls.l1), cap, mute, sel, zoom, t, mode };
+          const pcase: ViewParityCase = { kind: kind.name, blueprint: false, ribbon, lane: Math.max(ls.l0, ls.l1), cap, mute, sel, zoom, t, closed: setupT.closed, mode };
           const allowed = allowedDiffs(pcase);
           for (const vid of ls.verts) {
             const mk = (traffic: 0 | 1) => drawnOf({
@@ -965,9 +1015,9 @@ for (const kind of parityKinds) for (const ls of laneShapes) for (const ribbon o
             const dL = mk(0), dT = mk(1);
             const what = `parity ${kind.name} ${ls.name} v=${vid} rib=${ribbon} planned=${planned} mute=${mute} sel=${sel} cap=${cap} z=${zoom} m=${mode}`;
             if (dT) {
-              // T-6998-check fixes 1 & 2: mode 0 never carries pale-band fade; mode 1 carries bandA = t and never sets LINE_GAP.
+              // T-6998-check fixes 1 & 2: mode 0 never carries pale-band fade; mode 1 carries bandA = 1 - closed and never sets LINE_GAP.
               if (mode === 0) assert(dT.bandA === 0, `${what}: mode 0 must not carry pale-band fade`);
-              if (mode === 1) assert((dT.flags & 128) === 0 && near(dT.bandA, t), `${what}: mode 1 pale band must skip LINE_GAP and fade with bandA=t`);
+              if (mode === 1) assert((dT.flags & 128) === 0 && near(dT.bandA, fade), `${what}: mode 1 pale band must skip LINE_GAP and fade as bundles open`);
             }
             if ((dL === null) !== (dT === null)) {
               assert(allowed.has("drawn"), `${what}: culling differs (Line=${dL !== null}, Traffic=${dT !== null}) without VIEW_DIFFERENCES entry`);
@@ -998,7 +1048,7 @@ for (const scale of [0.5, 1, 2]) for (let i = 180; i <= 400; i += 2) {
   const zoom = i / 20, lanes = laneState(zoom);
   const sL = viewStrokeSetup("line", zoom, lanes, scale, { lineBands: true, paint: false, hasTrafficBands: false, hasTrafficPlaces: true, lineScale: scale });
   const sT = viewStrokeSetup("traffic", zoom, lanes, scale, { lineBands: true, paint: false, hasTrafficBands: false, hasTrafficPlaces: true, lineScale: scale });
-  const allowed = allowedDiffs({ kind: "rail", blueprint: false, ribbon: 0, lane: 1, cap: 0, mute: 1, sel: false, zoom, t: lanes.t });
+  const allowed = allowedDiffs({ kind: "rail", blueprint: false, ribbon: 0, lane: 1, cap: 0, mute: 1, sel: false, zoom, t: lanes.t, closed: sT.closed });
   assert(near(sL.bandOn, sT.bandOn), `setup scale=${scale} z=${zoom}: bandOn differs`);
   if (!near(sL.pitch, sT.pitch)) assert(allowed.has("pitch"), `setup scale=${scale} z=${zoom}: pitch differs without VIEW_DIFFERENCES`);
   if (sL.oneWayChevrons !== sT.oneWayChevrons) assert(allowed.has("oneWayChevrons"), `setup scale=${scale} z=${zoom}: oneWayChevrons differs without VIEW_DIFFERENCES`);

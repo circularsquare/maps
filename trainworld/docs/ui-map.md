@@ -227,7 +227,10 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   riders' width rather than the kind scale). Where the added spacing exceeds that width the difference is transparent,
   with a casing along each track. In Traffic view, once tracks part (`t > 0`), a pale riders band (`max(riders W,
   eased width) + spread`, 60% toward the casing, fading in over `t`) sits underneath the tracks, including under
-  single track (Anita, 2026-10-19; settled a-2026-12-17-72). Every intentional difference between Line and Traffic
+  single track (Anita, 2026-10-19; settled a-2026-12-17-72). With `placesOn` the solid line and the band follow how open the
+  bundles are instead (`placesClosed`; `trafficWidth` and `ribbonFade` in `map/strokeWidth.ts`): the solid line goes from its
+  riders' width in the bundle to Line view's width on its own track (a tram's 0.75 of a train line's included), in step with
+  its place, and the band fades in behind it. Every intentional difference between Line and Traffic
   views is listed in `VIEW_DIFFERENCES` (`map/strokeWidth.ts`) and enforced by `strokeWidth.test.ts`. Bare track is two grey tracks as
   much thinner than 2.4 m as it is thinner than a line; blueprint track is two blueprint tracks,
   each its own rails and middle. Single track stays one track on the centre line, 2.4 m wide;
@@ -380,14 +383,14 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   1.75 to 1.25 px (`BAND_FOLD_PX`, about zoom 10 to 9.5), and close in they close up onto the
   centre line as track spacing grows from 4/7 of the fold width (`min(7 px, LINE_K * TRAM_WIDTH * linePx)`) to it,
   the same in both Line and Traffic views (`bandFold` in `map/rendererParts.ts`, matching `drawnJoins.ts`).
-  Traffic keeps the pale riders band behind the tracks once they part.
+  Traffic keeps the pale riders band behind the tracks once they part (with `placesOn`, once bundles start to open).
   In the **Traffic view** (stage 2) the same ribbons and knots,
   each slot as wide as its line's riders on that stretch (between two of its stations, T-6060; a line drawn on two
   stretches at one place takes the wider), so a trunk is the sum of its lines and a line's width changes only at
   its stations (`trafficBands` in `map/trafficBands.ts`, from `buildLayers`; the ribbons and each line's knots in
   `NetworkBuffers.corridor`, each segment's ends placed among its line's knots as the Line view places them,
   `Strokes.knot`; segments between knots that differ are `F_EASE`). With `placesOn` Traffic's lines take their stored
-  places as Line view's do, from the second set, whose slots are as wide as the lines (`NetworkRenderer.placeLook`). A station's box
+  places as Line view's do, from the second set, whose slots are as wide as the lines (`NetworkRenderer.placeLook`), and a click takes the wider of the solid line and the band. A station's box
   or dot stays as wide as for one line (T-1821); through the box (T-236) the bands take the Line
   view's slots, narrowed to fit (with `placesOn`, Line view's lines aren't narrowed); a ribbon of many tracks runs past a box on one of them as it is (a
   box holds only the middle bands). A click or hover takes the band under the pointer, else the nearest within the slop; trains

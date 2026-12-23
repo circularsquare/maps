@@ -21,7 +21,7 @@ import { unitPerPxAt } from "./geo";
 import { LOT_STRIDE } from "./facilityPlace";
 import { acrossAt, BAND_SHARE, bandBounds, bandAt, bandCount, lineShiftPx, placeRow, RAIL_OFF_RANGE_M, readRailOff } from "./bandConstants";
 import { placeAt } from "./linePlace";
-import { LINE_K, lineGrowth, lineWidthEased, TRAM_WIDTH } from "./strokeWidth";
+import { LINE_K, lineGrowth, lineWidthEased, trafficWidth, TRAM_WIDTH } from "./strokeWidth";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";
@@ -151,7 +151,8 @@ function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reac
  * (`Strokes.band`, `slot` CSS px a shift of one line width; T-1799), the network's lines at their stored places where
  * they are drawn at those (`NetworkRenderer.place`). Also used by the track tooltip (trackHover.ts, T-157) to
  * find the segment `pick` hit. `wide` and `widePx`: per segment, the drawn width as a multiple of
- * `widePx` (line widths by riders, T-227); a segment drawn wider than the slop is hit anywhere across it. The network's
+ * `widePx` (line widths by riders, T-227); a segment drawn wider than the slop is hit anywhere across it, a Traffic line at its
+ * stored place across the wider of its solid line and the pale band behind it. The network's
  * track, once double track's two tracks are drawn apart (`laneOffPx`), is near by its nearer drawn track (T-5460). */
 export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number, py: number, best: number, band?: { band?: Int16Array; bends?: Float32Array } | null, slot = 0, accept?: (index: number) => boolean, wide?: Float32Array | null, widePx = 0, only?: Int32Array): [number, number, boolean?] {
   // T-180: a segment whose box, grown by the slop and its sideways shift (and a pixel to spare),
@@ -173,7 +174,9 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   const G = line ? 2 * (ov.renderer.stationStyle?.halfPitchPx ?? 0) : 0;
   const rawMPx = G > 0 ? G / (2 * LANE_HALF_M) : (bandOn > 0 ? ov.renderer.bandMPx / bandOn : 0);
   const slotUnit = bandOn > 0 ? slot / bandOn : 0;
-  const lineW = ov.renderer.slotPx;
+  const lineW = ov.renderer.slotPx, pe = ov.renderer.pickEase;
+  const traffic = ov.renderer.trafficWidths, ridersAlone = traffic && closed < 0; // view: ridersWidth
+  const thins = line && traffic && !ridersAlone;
   const place = line && bands ? ov.renderer.place : null;
   // the most any segment is moved, CSS px
   let maxShift = 0;
@@ -200,7 +203,8 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
       }
     }
     if (line && lane) maxShift += rails * 255 / LANE_ONE;
-    const reachMax = (Math.max(slop, 0.5 * maxWide * widePx) + maxShift + 1) * perPx;
+    const solidMost = thins ? Math.max(LINE_K * lineW + (pe?.extra ?? 0), pe?.lt ?? 0) : 0;
+    const reachMax = (Math.max(slop, 0.5 * maxWide * widePx, 0.5 * solidMost) + maxShift + 1) * perPx;
     nearCount = segsNear(seg, count, lx, ly, reachMax);
     if (nearCount >= 0) near = NEAR;
   }
@@ -208,21 +212,21 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     const i = near ? near[k] : k;
     if (accept && !accept(i)) continue;
     if (skip?.(i)) continue;
+    const flags = line ? net.lines.flags[i] : 0;
+    const tw = !ridersAlone && (flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1;
+    const kindK = ridersAlone ? 1 : LINE_K * tw, riders = wide ? wide[i] : 1;
+    const col = line ? net.lines.colour[i] : -1;
+    const isSel = !!pe && (col === pe.selLine || !!pe.selLines?.includes(col));
+    const baseW = lineW * (traffic ? trafficWidth(kindK, riders, closed) : riders * kindK); // view: ridersWidth
+    const loneW = pe ? lineWidthEased(baseW, pe.lt * tw, isSel ? 1 : pe.muteW, isSel ? pe.extra : 0, pe.t, 0) : baseW;
+    const hitW = thins ? Math.max(riders * widePx, loneW) : riders * widePx;
     // a line drawn wider than the slop is hit anywhere on it (T-227)
-    const half = wide && widePx ? Math.max(slop, 0.5 * wide[i] * widePx) : slop;
+    const half = wide && widePx ? Math.max(slop, 0.5 * hitW) : slop;
     const a = rails && lane ? rails * lane[2 * i] / LANE_ONE : rails;
     const b = rails && lane ? rails * lane[2 * i + 1] / LANE_ONE : rails;
     const reach = half + 1 + (line ? Math.max(a, b) : 0);
     const bent = place ? null : bands;
     const start = bent && bandAt(bent, i, 0, band?.bends, ov.renderer.bandPitch), finish = bent && bandAt(bent, i, 1, band?.bends, ov.renderer.bandPitch);
-    const flags = line ? net.lines.flags[i] : 0;
-    const pe = ov.renderer.pickEase;
-    const tw = !ov.renderer.trafficWidths && (flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1; // view: ridersWidth
-    const lineK = ov.renderer.trafficWidths ? 1 : LINE_K * tw; // view: ridersWidth
-    const col = line ? net.lines.colour[i] : -1;
-    const isSel = !!pe && (col === pe.selLine || !!pe.selLines?.includes(col));
-    const baseW = lineW * (wide ? wide[i] : 1) * lineK;
-    const loneW = pe ? lineWidthEased(baseW, pe.lt * tw, isSel ? 1 : pe.muteW, isSel ? pe.extra : 0, pe.t, 0) : baseW;
     const growth = !line || (!place && (flags & F_BLUEPRINT) !== 0) ? 1 : closed >= 0 ? 1 - closed : lineGrowth(G, loneW);
     const d0 = bands ? readRailOff(bands, i, 0) * rawMPx : 0, d1 = bands ? readRailOff(bands, i, 1) * rawMPx : 0;
     const o0 = start || d0 ? lineShiftPx(bandOn, (start?.slot ?? 0) * slotUnit, (start?.metres ?? 0) * rawMPx, lineW, 0, 1, d0, growth, loneW, start?.n) : 0;
@@ -270,7 +274,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     // drawn after it a few px off (T-5823)
     const loss = place ? (ov.renderer.trafficWidths ? 0 : (share0 + share1) / 2 * (1 - BAND_SHARE)) // view: ridersRibbon
       : start && finish ? Math.min(1, slot / Math.max(widePx, 1e-9)) * (start.widthLoss + finish.widthLoss) / 2 : 0;
-    const bw = 0.5 * widePx * (wide ? wide[i] : 1) * (1 - loss);
+    const bw = 0.5 * hitW * (1 - loss);
     if (near2 <= bw * bw) return [i, near2, true];
     if (near2 < bestD) (bestI = i), (bestD = near2);
   }

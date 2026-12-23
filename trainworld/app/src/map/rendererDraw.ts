@@ -19,7 +19,7 @@ import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTrackPaint, type TrackPaint } from "./rendererShaders";
 import { headingTable } from "./directionColour";
-import { bpRailsPx, bpTrackPx, casingPx, railHalfPx, LINE_PX, lineCapPx, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
+import { bpRailsPx, bpTrackPx, casingPx, railHalfPx, LINE_PX, lineCapPx, lineRampPx, lineWidthPx, pieceOuterPx, ribbonFade, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
 import { flatMode } from "./gradeMarks";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, MUTE, smoothstep, laneState, laneOffPx, laneModes, viewStrokeSetup, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
@@ -256,7 +256,8 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
 
 function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
   const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, project, redraw, u, setup, lanes, fullPass, G, bareApart } = c;
-  const linesApart = lanes.t > 0 || G >= c.narrowest;
+  const ribbon = rnd.trafficWidths && ribbonFade(lanes.t, setup.closed) > 0; // view: paleBand
+  const linesApart = lanes.t > 0 || ribbon || G >= c.narrowest;
   const picked = new Map<StrokeVao, { vao: StrokeVao; ranges: number[] | null }>();
   if (redraw) {
     rnd.strokeInstances = 0;
@@ -303,7 +304,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     if (kind === 1 && fullPass && cap === 0) passes.unshift([casing, 0, 2], [casing, 0, 1]);
     if (sel) passes.push(...(cap > 0 ? [[0, 1, 0]] as [number, number, number][] : [[casing, 1, 0], [0, 1, 0]] as [number, number, number][]));
     const look = kind === 0 ? "rails" : kind === 1 && (!blueprint || placed) ? "line" : "band";
-    const apart = look === "rails" ? bareApart : lanes.t > 0;
+    const apart = look === "rails" ? bareApart : lanes.t > 0 || (look === "line" && ribbon);
     const strokeModes = laneModes(apart, look);
     for (const [cas, only, full] of passes) {
       if (phase === "over" && cas > 0) continue;

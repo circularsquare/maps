@@ -49,6 +49,14 @@ export const LINE_WIDTH_GLSL = `float lineWidthEased(float baseW, float lt, floa
   float w = mix(baseW * muteW + extra, lt * muteW, t);
   return cap > 0.0 ? min(w, cap) : w;
 }`;
+/** A Traffic line's solid width: its riders' (`riders`) in a closed bundle, Line view's (`kind`) on its own track, by the
+ * share its place moves by (`placesClosed`), so neighbours only draw apart as bundles open. `closed` below 0: places off,
+ * its riders' at every zoom. */
+export const trafficWidth = (kind: number, riders: number, closed: number) => (closed < 0 ? riders : kind + (riders - kind) * closed);
+/** How far Traffic's pale riders band has faded in behind the solid line; with places off, as the tracks part (`t`) */
+export const ribbonFade = (t: number, closed: number) => (closed < 0 ? t : 1 - closed);
+export const TRAFFIC_WIDTH_GLSL = `float trafficWidth(float kind, float riders, float closed) { return closed < 0.0 ? riders : mix(kind, riders, closed); }
+float ribbonFade(float t, float closed) { return closed < 0.0 ? t : 1.0 - closed; }`;
 /** The most a line's stroke may be through a station's box, from the box's own limit `boxCap` (0: none), where the
  * view's lines keep to it (`ViewStrokeSetup.boxLimit`). */
 export const lineCapPx = (boxCap: number, boxLimit: boolean) => (boxLimit ? boxCap : 0);
@@ -68,6 +76,8 @@ export interface ViewParityCase {
   sel: boolean;
   zoom: number;
   t: number;
+  /** `ViewStrokeSetup.closed` */
+  closed: number;
   /** Lane mode for shader checks; omitted for `viewStrokeSetup` checks. */
   mode?: number;
 }
@@ -86,8 +96,8 @@ export interface ViewDifference {
 export const VIEW_DIFFERENCES: readonly ViewDifference[] = [
   {
     key: "ridersWidth",
-    reason: "Traffic view draws each line at its riders' width (T-3580, T-5464) rather than Line view's kind scale (LINE_K, TRAM_WIDTH 0.75 in Line view, T-7024).",
-    predicate: (c) => !c.blueprint && ((c.kind === "tram" && c.t > 0) || (c.ribbon > 0 && c.cap > 0)),
+    reason: "Traffic view draws each line at its riders' width (T-3580, T-5464), and at Line view's once it is on its own track (`trafficWidth`).",
+    predicate: (c) => !c.blueprint && c.ribbon > 0 && c.cap > 0,
     fields: ["w", "cw", "lineWidth", "pairW", "pairEdge", "innerGap", "wire", "offset"],
   },
   {
@@ -116,8 +126,8 @@ export const VIEW_DIFFERENCES: readonly ViewDifference[] = [
   },
   {
     key: "paleBand",
-    reason: "Traffic view keeps the pale riders band behind parted tracks in lane mode 1 (Anita 10-19, settled a-2026-12-17-72).",
-    predicate: (c) => !c.blueprint && c.mode === 1 && c.t > 0 && c.cap === 0,
+    reason: "Traffic view keeps the pale riders band behind a line in lane mode 1 as bundles open (Anita 10-19, settled a-2026-12-17-72).",
+    predicate: (c) => !c.blueprint && c.mode === 1 && c.closed < 1 && c.cap === 0,
     fields: ["drawn", "w", "cw", "innerGap", "wire", "flags"],
   },
   {

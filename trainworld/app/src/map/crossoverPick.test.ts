@@ -9,6 +9,7 @@ import { CELL_SIDES } from "./cellIndex";
 import { joinStrokes } from "./lineAhead";
 import { PLACE_STRIDE, placeAt, placeReach, placeScale } from "./linePlace";
 import { placeRows } from "./testPlaces";
+import { LINE_K, trafficWidth } from "./strokeWidth";
 import { StrokeBuilder } from "./trackStrokes";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -137,8 +138,9 @@ for (const [LINE_PX, scale, flags] of [[8, placeScale(14.6, 1), 0], [16, placeSc
   }
 }
 const looksOf = (side: number) => placeRows(points, () => [0, side, 1]);
-// In Traffic each line is at Traffic's places, not Line view's, and is hit all across its riders' width
-{
+// In Traffic each line is at Traffic's places, not Line view's, and is hit all across the wider of its solid line and its
+// riders' width, also while bundles open
+for (const closed of [1, 0.6]) {
   const LINE_PX = 8, scale = placeScale(14.6, 1), widths = [2.4, 0.4], sides = [-2, 2];
   const lines = joinStrokes(sides.map((side, line) => {
     const looks = [-side, side].map(looksOf);
@@ -150,12 +152,13 @@ const looksOf = (side: number) => placeRows(points, () => [0, side, 1]);
   }));
   const ov = overlay([host], 0, 1), r = ov.renderer, wide = Float32Array.from(lines.colour, (line) => widths[line]);
   r.net!.lines = lines as NetworkBuffers["lines"];
-  const place = { table: lines.places!, scale, closed: 1, width: LINE_PX, look: 1 as const };
-  Object.assign(r, { slotPx: LINE_PX, bandPx: LINE_PX, pickBandPx: LINE_PX, pickBand: lines, bandOn: 1, placesClosed: 1, bandPitch: 0, place, placeReach: placeReach(place.table, scale), stationStyle: { halfPitchPx: 0 }, lineWidths: wide, trafficWidths: true });
+  const moved = closed * LINE_PX, place = { table: lines.places!, scale, closed, width: moved, look: 1 as const };
+  Object.assign(r, { slotPx: LINE_PX, bandPx: moved, pickBandPx: moved, pickBand: lines, bandOn: closed, placesClosed: closed, bandPitch: 0, place, placeReach: placeReach(place.table, scale), stationStyle: { halfPitchPx: 0 }, lineWidths: wide, trafficWidths: true });
   for (const line of [0, 1]) for (const across of [-0.95, 0, 0.95]) {
-    const y = LINE_PX * (placeAt(looksOf(sides[line]), 0, scale)[1] + across * widths[line] / 2);
-    const [at, , under] = topSeg(ov, lines.seg, lines.count, 60, y, SLOP_PX ** 2, lines, LINE_PX, undefined, wide, LINE_PX);
-    assert(at >= 0 && lines.colour[at] === line && under, `Traffic's line ${line}, ${across} of the way to its edge: got ${at < 0 ? "none" : lines.colour[at]}`);
+    const drawn = Math.max(widths[line], trafficWidth(LINE_K, widths[line], closed));
+    const y = moved * placeAt(looksOf(sides[line]), 0, scale)[1] + LINE_PX * across * drawn / 2;
+    const [at, , under] = topSeg(ov, lines.seg, lines.count, 60, y, SLOP_PX ** 2, lines, moved, undefined, wide, LINE_PX);
+    assert(at >= 0 && lines.colour[at] === line && under, `Traffic's line ${line}, closed ${closed}, ${across} of the way to its edge: got ${at < 0 ? "none" : lines.colour[at]}`);
     placedChecks++;
   }
 }

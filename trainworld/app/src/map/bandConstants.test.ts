@@ -377,7 +377,7 @@ assert(kFrom > 0 && kTo > kFrom && STROKE_VS.includes("bandWidth(lineK, bandOut)
 const lineKOf = new Function("env", `with (env) {\nlet trafficLine, builtLine, tk, lineK;\n${STROKE_VS.slice(kFrom, kTo).replace(/^\s*(bool|float)\s+/gm, "let ")}\nreturn lineK;\n}`) as (env: object) => number;
 for (const [tram, hsr] of [[false, false], [true, false], [false, true]]) {
   // (no `lfd` here: a built line's scale never reads its piece's track count, T-6066)
-  const env = (traffic: number) => ({ mix: (a: number, b: number, t: number) => a + (b - a) * t, u_kind: 1, u_band_traffic: traffic, tram, hsr, turnback: false, bpShape: false, bpLine: false, u_lanes: { z: 0 }, u_hsr: { x: HSR_WIDTH[0][1] } });
+  const env = (traffic: number) => ({ mix: (a: number, b: number, t: number) => a + (b - a) * t, u_kind: 1, u_band_traffic: traffic, u_place_closed: -1, tram, hsr, turnback: false, bpShape: false, bpLine: false, u_lanes: { z: 0 }, u_hsr: { x: HSR_WIDTH[0][1] } });
   assert(lineKOf(env(1)) === 1, `a Traffic view line is its riders' width (tram ${tram}, high speed ${hsr})`);
   assert(lineKOf(env(0)) === (tram ? LINE_K * TRAM_WIDTH : LINE_K), `Line view lineK is LINE_K * TRAM_WIDTH for tram, LINE_K for rail/HSR (tram ${tram}, high speed ${hsr})`);
 }

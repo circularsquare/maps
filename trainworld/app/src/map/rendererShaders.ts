@@ -16,7 +16,7 @@ import { TRAIN_EVAL_GLSL } from "./trainEval";
 import { TRAIN_ROW_GLSL } from "./terminalBays";
 import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, DOT_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_RUN } from "./profiles";
-import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
+import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 import { REACH_PLACE_GLSL, REACH_RAMP } from "./reachColour";
 
@@ -290,6 +290,7 @@ float unpickedAt(int at, vec2 p) {
 ${LEVEL_SHOWN_GLSL}
 ${BAND_WIDTH_GLSL}
 ${LINE_WIDTH_GLSL}
+${TRAFFIC_WIDTH_GLSL}
 ${LINE_SPREAD_GLSL}
 ${LINE_SHIFT_GLSL}
 ${PAIR_LOOK_GLSL}
@@ -309,7 +310,7 @@ StrokeEnd strokeEnd(float lv, vec4 band, float count, float tShift, float railOf
   float slot = band.x;
   float loneSpread = lineSpreadPx(lv * G, growth, loneW, 0.0);
   float pairW = bpLine ? lv * G * (1.0 - bandShare) : loneSpread * (1.0 - bandShare);
-  float lineWidth = lineWidthEased(u_width.x * wmul * bandWidth(lineK, bandOut), lt, muteW, extra, builtLine ? t * (1.0 - bandShare) : 0.0, u_cap);
+  float lineWidth = lineWidthEased(u_width.x * bandWidth(lineK, bandOut), lt, muteW, extra, builtLine ? t * (1.0 - bandShare) : 0.0, u_cap);
   float n = count * ${COUNT_RANGE} + band.w;
   float w, pairEdge = 0.0, bareSpacing = 0.0;
   if (lm == 0) {
@@ -322,7 +323,7 @@ StrokeEnd strokeEnd(float lv, vec4 band, float count, float tShift, float railOf
     }
     // Grow only the outside edge, leaving the gap and every slot reader in place.
     if (shared && !trafficLine && !bpLine) { // view: ridersRibbon
-      float lone = u_width.x * wmul * lineK + loneSpread;
+      float lone = u_width.x * lineK + loneSpread;
       pairEdge = pairExtra(lone, u_width.x, u_band_gap, n) * clamp(slot / ${BAND_SHARE / 2}, -1.0, 1.0);
       w += abs(pairEdge) * bandOn;
     }
@@ -331,7 +332,7 @@ StrokeEnd strokeEnd(float lv, vec4 band, float count, float tShift, float railOf
     }
   } else if (lm == 1) {
     if (trafficBand) { // view: paleBand
-      float rawW = u_width.x * wmul * lineK * muteW + extra * (1.0 - t);
+      float rawW = u_width.x * wmul * muteW + extra * (1.0 - t);
       w = max(rawW, lineWidth) + pairW;
     } else if (hsrFill) {
       w = lineWidth + pairW + cas;
@@ -449,17 +450,17 @@ void main() {
   // rule, track by track once its tracks no longer touch (\`u_lane_off\`); a built busway (a road) and a turn-back (one
   // track crossing between two) keep the lines' shapes
   bareOpen = (u_kind == 0 || ghost) && !turnback && !road;
-  // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
   trafficLine = u_kind == 1 && u_band_traffic == 1; // view: ridersWidth
   builtLine = u_kind == 1 && !bpLine;
-  float tw = builtLine && !trafficLine && tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0; // view: ridersWidth
+  bool ridersAlone = trafficLine && u_place_closed < 0.0; // view: ridersWidth
+  float tw = builtLine && !ridersAlone && tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0; // view: ridersWidth
   // T-6066, T-6112 (track-rules R38): a stroke's scale is its kind's and look's (strokeWidth.ts), never its piece's track
   // count: blueprint's and the ghost's middle eases from built track's share to all of it as double's stroke grows
   // (\`u_lanes.z\`); a preview stroke (picked track's band, a delete or drag preview) takes a line's, so it covers the
   // lines under it
   tk = turnback ? 1.0
     : bpShape ? mix(${TRACK_K.toFixed(2)}, 1.0, u_lanes.z)
-    : trafficLine ? 1.0 // view: ridersWidth
+    : ridersAlone ? 1.0 // view: ridersWidth
     : u_kind == 0 ? ${TRACK_K.toFixed(2)} : ${LINE_K.toFixed(2)};
   lineK = tw * tk;
   lt = bpShape ? u_lanes.w : u_width.z * tw;
@@ -484,6 +485,8 @@ void main() {
   vec4 band1 = placed ? placeBand(p1) : bandEnd(base1, ref1.zw, start1, pitch);
   shared = bandOn > 0.0 && max(band0.z, band1.z) > 0.0;
   wmul = shared && u_cap > 0.0 ? 1.0 : a_wmul.x;
+  // from here the stroke's own width before its tracks part, in line widths
+  lineK = builtLine && trafficLine ? trafficWidth(lineK, wmul, u_place_closed) : lineK * wmul; // view: ridersWidth
   // (T-5735: with a track selected the other track fades too, which is all the Level/Speed/Profit views draw)
   bool muted = u_mute.x > 0.0 && !sel && (u_kind == 1 || (u_kind == 0 && u_sel_edge_n > 0));
   muteW = muted && u_kind == 1 ? u_mute.x : 1.0;
@@ -498,13 +501,13 @@ void main() {
   if (late) v_dash = u_full_dash;
   if (full && (!(u_kind == 1 && a_full.x != 0.0) || waitIn)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float fs = a_full.x < 0.0 ? 1.0 : a_full.x > 0.0 ? ${FULL_FLOOR.toFixed(3)} + ${(1 - FULL_FLOOR).toFixed(3)} * clamp((a_full.x - ${CROWD_LOAD_FROM.toFixed(3)}) / ${(CROWD_LOAD_STRONG - CROWD_LOAD_FROM).toFixed(3)}, 0.0, 1.0) : 0.0;
-  cas = full ? u_casing + u_full_px + ${FULL_WIDTH_SHARE} * u_width.x * wmul + (fullOut ? u_full_out : 0.0) : u_casing;
+  cas = full ? u_casing + u_full_px + ${FULL_WIDTH_SHARE} * u_width.x * trafficWidth(1.0, wmul, u_place_closed) + (fullOut ? u_full_out : 0.0) : u_casing;
   // what each look draws of its rails' width (\`core\`): built track adds its casing; blueprint's casing pass is its rails,
   // its colour pass the middle between them (T-322); the ghost's layers are drawn from it below
   look = bpTrack ? (u_casing > 0.0 ? 0.0 : -2.0 * u_bp.y) : cas;
   wl = mix(core, lt, t);
   // A station thins each stroke without moving its centre away from the approach.
-  loneW = lineWidthEased(u_width.x * wmul * lineK, lt, muteW, extra, t, 0.0);
+  loneW = lineWidthEased(u_width.x * lineK, lt, muteW, extra, t, 0.0);
   // with places a double parts as bundles open, at the rate a single's move onto the double's middle fades
   growth = u_kind == 1 && u_place_closed >= 0.0 ? 1.0 - u_place_closed : lineGrowth(G, loneW);
   const float STRIPE_SHARE = 0.18;
@@ -514,7 +517,8 @@ void main() {
   lm = closed ? 0 : u_lane_mode;
   casing = u_casing > 0.0;
   hsrFill = builtLine && hsr && lfm > 0.0 && u_cap <= 0.0 && !casing && !full && t > 0.0;
-  trafficBand = lm == 1 && trafficLine && !bpLine && !casing && !full && u_cap <= 0.0 && t > 0.0; // view: paleBand
+  float fade = ribbonFade(t, u_place_closed);
+  trafficBand = lm == 1 && trafficLine && !bpLine && !casing && !full && u_cap <= 0.0 && fade > 0.0; // view: paleBand
   lane_off = lm > 0 ? (bareOpen ? u_lane_off : 0.5 * G) : 0.0;
   if (lm == 1) {
     // Only bare rails own a stripe between parted tracks. Traffic keeps its riders' band underneath;
@@ -673,7 +677,7 @@ void main() {
   // no fade or floor; T-7028 keeps one width along widened islands). One track loses its white as tracks part (T-7003).
   if (u_kind == 1 && hsr && !placement && !casing && !full && (lm < 2 || lfm <= 0.0)) {
     bool hsrMid = builtLine && lfm > 0.0 && u_cap <= 0.0;
-    if (lm != 1 || hsrMid) {
+    if (lm != 1 || hsrFill) {
       float pMid0 = lane0 > 1.0 ? strokeEnd(1.0, band0, a_across.z, a_wmul.y, 0.0).midCw : e0.midCw;
       float pMid1 = lane1 > 1.0 ? strokeEnd(1.0, band1, a_across.w, a_wmul.z, 0.0).midCw : e1.midCw;
       float solid = min(1.0, t / ${HSR_SOLID_BY});
@@ -706,8 +710,8 @@ void main() {
       v_wire_dash = max(6.0, 12.0 * u_band_m);
     }
   }
-  // Traffic pale band behind parted tracks: one fade path in STROKE_FS via v_stripe.z (plain and HSR alike)
-  if (trafficBand) v_stripe.z = t; // view: paleBand
+  // Traffic pale band behind the line: one fade path in STROKE_FS via v_stripe.z (plain and HSR alike)
+  if (trafficBand) v_stripe.z = fade; // view: paleBand
   // T-1125: a line at capacity a little darker under its red edge, as strong as the edge (T-1152)
   if (u_kind == 1 && a_full.x != 0.0 && u_casing <= 0.0 && !full) v_color = mix(v_color, vec3(0.0), ${FULL_DARKEN} * fs);
 }`;
