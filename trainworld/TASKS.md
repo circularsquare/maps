@@ -458,7 +458,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
-- T-7481 [P2] {L:fares} Points count the same running cost as profit
+- T-7481 [P2] {L:fares} Points count the same running cost as profit (taking, 2026-12-23, agent t7481)
   - Context: From T-7466's report: points still leave out trains finishing after service ends, which profit now counts. The app also no longer calls the sim's running_cost_period, set_line_run_factors or line_run_factor.
   - Goal: A line's points use its profit's running cost; the sim's old sums are deleted and their tests use line_run_rates
   - Other: notes/T-7466.md
