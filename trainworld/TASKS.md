@@ -635,9 +635,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
   - Goal: A player who doubles a line knows trains need crossovers to reach the new track
   - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
-- T-7447 [P2] {L:track-rework} A line refuses waypoints its trains never reach
-  - Context: A waypoint far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The other way around too: one placed past a stop only the other direction makes is refused as no route (via_slot counts the full stop list, T-7500's report).
-  - Goal: A line's trains pass every waypoint it accepts, and it accepts every one they can pass
+- T-7447 [P2] {L:track-rework} Waypoints near the end of a short dead end
+  - Context: Two spots are still refused: near the end of a dead end 420 to 600 m past the stop, with one crossover beside the stop (cause not known; notes/T-7447.md, Known edges), and the exact 10 cm where a shunting train reverses, since a waypoint at a cut counts on the part before. Clicks don't snap to that spot.
+  - Goal: A waypoint near the end of a dead end 420 to 600 m past the stop is taken, or the message says why not.
   - Other: Plan: notes/T-7447-plan.md
 - T-7460 [P2] {L:track-rework} {goal:S1} Drawn lines can turn at a bare track end
   - Context: Done for loading (T-7503). Left: lines the player draws. Anita 12-23: the normal rule holds here too: lay a crossover if the line can't run without it or it saves much time, else don't. Cases: t7199, t5199 and the S1, N, S2 split in t7496's scene (notes/T-7503.md).
@@ -659,7 +659,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-22, on reordering stops and listing the lines on the conversion card: 'ok we can do that for reordering.' T-7494 found no stopped line that needs it: loading itself moves the stops (T-7500, T-7502). C13 L60 is the one candidate left; look again after those land.
   - Goal: Such a line runs after converting with all its stops, and the card lists it as reordered
   - Other: Never exact lines. notes/T-7455.md, L60 and L101; order_table.rs quickest_runs. Card heading goes to her
-- T-7506 [P1] {L:track-rework} {goal:S1} No loss in converted 0.4 saves is dropped before 0.5.1 (taking, 2026-12-23, agent t7506)
+- T-7506 [P1] {L:track-rework} {goal:S1} No loss in converted 0.4 saves is dropped before 0.5.1
   - Context: The finished survey has 178 stopped lines in 157 saves; T-7494 explained 92 of the 102 it traced, so 10 aren't explained and 75 aren't traced. Rerun those saves with T-7500 to T-7502 in, trace what still stops, and survey everything again at the end. All listed in notes/old-saves-0.5.md. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
@@ -677,6 +677,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On 12-23, 30 of the 1,838 lines on the 41 real networks stop when a new game opens: Berlin 6, New York 6, Osaka 4, Moscow, Fukuoka, Hong Kong 3 each, Madrid, Toronto 2 each, Saint Petersburg 1. All but two have no way back. All ran on 12-14. Nice for 0.5.1, does not hold it up (her 12-23).
   - Goal: All 1,838 lines on the 41 real networks run when a new game opens
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log
+- T-7554 [P2] {L:track-rework} {goal:S1} Seven more old lines run after converting
+  - Context: Causes 11, 13, 14, 15 in notes/T-7506.md. Three need a small fix each (C06 L415, j8nvmwsa L7, dz7ycnuc L52). Four were partly built in 0.4, which ran the built part (k9sj7wvk L32 L39, qmdm82q3 L4, S30 L148): could they run on the built part with the rest still planned, as an edited running line does?
+  - Goal: All seven run after loading, with nothing the player planned lost
+  - Other: After 0.5.1. Until then the card names the ones it can
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -805,7 +809,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7182 [P3] {L:checks} Held saves swept for drawing banners after each 8800 build
   - Context: Landing 2 of notes/T-7149-plan.md: the clock worker's drawn sweep as one function shared by workers and a Node runner, run hidden after each 8800 build on held saves and her saves; new places go to the inbox. 0 s at landing (the gate form costs 15-40% of an app landing). About 45-60 min, Astra.
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
-- T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range (taking, 2026-12-23, agent t7306)
+- T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range
   - Context: Measured 12-21, 0.5.0.5 against itself on a busy night (notes/T-7306.md): one pair differs up to 62% (track), 44% (first map), 29% (trips), but only 10% (CPU), 5% (peak memory), 2% (settled memory). New York's trips swing because the same build solves twice or three times. Left: the tool prints the verdict from this range; publish skill step 10.
   - Goal: A release's speed verdict comes from both builds run in turns, and says slower only outside a range measured on one build against itself
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
