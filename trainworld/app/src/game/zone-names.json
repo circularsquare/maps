@@ -1137,7 +1137,7 @@
 "bja": {"name": "Banja Luka"},
 "brk": {"name": "Brčko"},
 "vux": {"name": "Lausanne"},
-"stg": {"name": "St. Gallen"},
+"stg": {"name": "St. Gallen", "aliases": ["Liechtenstein"]},
 "jio": {"name": "Brno"},
 "kjv": {"name": "Jihlava"},
 "reb": {"name": "Kiel"},
@@ -1257,7 +1257,7 @@
 "pdo": {"name": "Padua"},
 "caw": {"name": "Catania"},
 "trv": {"name": "Treviso"},
-"rvn": {"name": "Ravenna"},
+"rvn": {"name": "Ravenna", "aliases": ["San Marino"]},
 "pma": {"name": "Parma"},
 "ltn": {"name": "Latina"},
 "rgg": {"name": "Reggio Calabria"},
@@ -2127,5 +2127,8 @@
 "beq": {"name": "Baalbek", "aliases": ["Zahle", "Bekaa", "Hermel"]},
 "ird": {"name": "Irbid", "aliases": ["Ar Ramtha"]},
 "mdv": {"name": "Jerash", "aliases": ["Madaba", "As-Salt", "Al-Mafraq", "Ajloun"]},
-"aqa": {"name": "Aqaba", "aliases": ["Al-Aqaba", "Karak", "Tafilah", "Ma'an", "Petra"]}
+"aqa": {"name": "Aqaba", "aliases": ["Al-Aqaba", "Karak", "Tafilah", "Ma'an", "Petra"]},
+"nic": {"aliases": ["Monaco"]},
+"cad": {"aliases": ["Gibraltar"]},
+"lle": {"aliases": ["Andorra"]}
 }
