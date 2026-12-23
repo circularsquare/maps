@@ -87,7 +87,7 @@ T-7302 turns the new drawing on for players and deletes the old one. T-7376 was 
 2. Lines stop changing sides between zoom 13 and 15 (T-7509).
 3. The last two gaps, both on Helsinki line 15, are closed (T-7453, T-7516).
 4. Hovering and clicking a line is fast again: about 3 ms now, 0.2 ms before (T-7450).
-5. Lines settle about 0.1 s after an edit, where now they take 2.4 to 6.2 s (T-7399).
+5. After an edit, lines stay in their bundles while the new layout is made (2.4 to 6.2 s in the background); only new pieces move (T-7399).
 6. She has used it on 8800, and has seen any goal it makes less true.
 
 These need not hold it: lines crossing as a bundle opens (T-7523), the Hoboken loop (T-7451), short crosses (T-7467).

@@ -502,11 +502,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Players keep the old drawing until T-7302. The switch's default changes on 8800 and test pages only, so the nightly checks become the test of the new drawing; the old drawing's own tests go with T-7302. After T-7433 and T-7531.
   - Goal: 8800 opens with the new drawing, and no drawing check fails that passed before
   - Other: Plan: notes/T-7376-plan.md, checked. Whole design: notes/T-7302-build-plan.md
-- T-7399 [P1] {L:track-drawing} {after:T-7376} {goal:L3} Redraw 6, an edit lays out only nearby lines
-  - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
-  - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
-  - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7450 [P1] {L:track-drawing} {goal:L3} Hovers and clicks find lines fast in the new drawing (taking, 2026-12-23, agent t7450)
+- T-7399 [P1] {L:track-drawing} {after:T-7376} {goal:L3} After an edit, lines keep their places while laid out
+  - Context: New drawing. Any change to a line takes it out of its bundles along its whole length until the layout is done: 2.4 s on New York, up to 6.2 s on Asia. A station on a shared trunk does it to every line there. Planned: a changed line keeps its old place where its track is the same.
+  - Goal: After an edit only new pieces of line leave their bundle, in Line view and Traffic, before players get the new drawing
+  - Other: Plan: notes/T-7399-plan.md, checked; after T-7376 and T-7453. notes/T-7399-options.md: laying out only nearby lines, open until she answers
+- T-7450 [P1] {L:track-drawing} {goal:L3} Hovers and clicks find lines fast in the new drawing
   - Context: With the new drawing on, finding the line under the pointer takes about 3 ms at zoom 15, against 0.2 ms without the wider search: every search reaches as far as the farthest moved line anywhere on the map. By reading: store the farthest move per map cell and skip cells out of reach. Before T-7302.
   - Goal: A hover at zoom 15 in New York takes well under 1 ms with the new drawing on
   - Other: notes/T-7375-plan.md 'The click', notes/T-7425.md
@@ -523,8 +523,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
   - Other: notes/T-7437.md. Needs a design first
 - T-7509 [P2] {L:track-drawing} Zoomed out, a line's far track joins its bundle
-  - Context: Seen in T-7478 behind ?places=1, Warsaw 20.9386, 52.2088, zooms 14 to 15: line 6 is drawn either side of line 5, and green either side of red just west. Their outer tracks lie too far off to join the bundle. Anita 12-22: zoomed out 'they should be next to each other'.
-  - Goal: From zoom 13 to 15 each line is drawn once there, and no line changes sides
+  - Context: Waits for Anita: near zoom 14.5, should a line whose outer track lies too far off to join its bundle be drawn once (line 6 around line 5 in Warsaw) or on both tracks? The sides half is in. One line would be a second, separate rule in cluster: notes/T-7509-plan.md, last part.
+  - Goal: From zoom 13 to 15 each line is drawn once there
   - Other: artifacts/trainworld/scratch/t7478/shots/warsaw-line-6-over-5-z14.5.png, notes/T-7478.md; sides: Reduta 20.965, 52.216, reduta-z13-after.png and reduta-z14-after.png in scratch/t7513/shots
 - T-7516 [P2] {L:track-drawing} A line switching between four parallel tracks draws unbroken
   - Context: Helsinki line 15 with ?places=1, twice, at pieces 467 and 480: two doubles meet among four tracks. The line uses the inner two tracks on one piece, an inner and an outer on the next, so the middles are 4.00 m apart and don't join. A wider joining distance would join separate tracks.
@@ -888,9 +888,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7536 [P3] {L:checks} A train jumps when its line's first stop goes
-  - Context: Nightly check t4153-net, 12-23: on the Asia save, after taking the first stop off a running single track line with a station mid-piece, one end of a train there matches no drawn line and the other is 39 cm off, until service settles. T-6974 fixed this on Leeds and New York only.
-  - Goal: The train stays on its line's drawing the whole time, and t4153 passes
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
