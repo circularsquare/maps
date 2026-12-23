@@ -236,6 +236,9 @@ its slot: stop that one, and it goes back to Up next.
   action through another tool. Go to her only when nothing you can change clears it, and say what you compared. If she's away
   and real work waits on it for an unknown time, dig further first: a read-only Opus diagnosis, the last sessions' logs and
   transcripts for the same step, a safer form of it. Keep everything else moving meanwhile.
+- **Test builds and speed tests an agent asks for** (`perf_bench.mjs`, `edit_bench.mjs`, a build of its tree) are yours to run, without asking
+  her (her 12-23: "can do test builds and speed tests without asking each time"): on this PC, for the agent's own task, within the free
+  cores. Anything else an agent was refused still goes to her first.
 - **Edits under `maps/.claude`** (skills, hooks, settings) are refused to you: SendMessage the session "settings changer" the exact
   change and her words asking for it. She set up that route, so it is no workaround; either orchestrator may use it.
 - **Her lasting calls** go in DECISIONS.md when she makes them (what qualifies: its top); temporary holds go on the tasks, lasting
