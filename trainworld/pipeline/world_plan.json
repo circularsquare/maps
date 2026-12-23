@@ -265998,8 +265998,7 @@
     "gate_sha": {
      "json_sha256": "3c2fd54ab703bcf4e95e92e80cbf4d5368c25128b522f67ea75e8fe561c70cf9",
      "bin_sha256": "16482514c46b6375991ae1b1b50889c22d1d193320dcb033fd070e4eaba88a96"
-    },
-    "claim": "20261223-012848"
+    }
    }
   },
   {
@@ -267385,8 +267384,7 @@
     "gate_sha": {
      "json_sha256": "d4ba041301ce1eabb30178b5973c81687a2fd7d09709fa38298b44f91675bce1",
      "bin_sha256": "3be94cc38bcb0317be7d92d68bd763fcdc0ec35f509a9b6b8da5bcbf2f39f458"
-    },
-    "claim": "20261223-012848"
+    }
    }
   },
   {
