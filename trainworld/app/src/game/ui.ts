@@ -130,6 +130,8 @@ export interface DisplaySettings {
   basemapContrast: number;
   /** T-1270: hills and mountains shaded on the basemap (map/basemap.ts `setHillshade`) */
   hillshade: boolean;
+  /** T-678: the base map tinted by the time of day at the place in view (map/dayTint.ts); on by default */
+  dayNightShading: boolean;
   /** T-7063: attraction and airport marks on the map (map/attractionMarks.ts, map/airportMarks.ts); on by default */
   attractionsAndAirports: boolean;
   /** T-2031: a right-button drag turns the map (map/mapView.ts `followRotation`) */
@@ -219,6 +221,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   lineWidth: 1,
   basemapContrast: 1,
   hillshade: true,
+  dayNightShading: true,
   attractionsAndAirports: true,
   rotateMap: false,
   zoomButtons: !mobileDevice(),

@@ -55,7 +55,8 @@ import { faresOf } from "./game/fareCurve";
 import { hoverPath } from "./map/lineToolAhead";
 import { live } from "./map/live";
 import { answer, offsets, watchReach } from "./map/trackReach";
-import { setBasemapLabels, setBasemapLanguage, setBasemapShade, setSatellite, setBusRoadHint, setHillshade, setRailRoadHint, setTramRoadHint, townChanged } from "./map/basemap";
+import { dayTint, sunStep } from "./map/dayTint";
+import { setBasemapLabels, setBasemapLanguage, setBasemapShade, setDayTint, setSatellite, setBusRoadHint, setHillshade, setRailRoadHint, setTramRoadHint, townChanged } from "./map/basemap";
 import { townVersion } from "./map/townArea";
 import { createMap } from "./map/mapView";
 import { startRealNetwork } from "./map/realNetwork";
@@ -641,6 +642,9 @@ map.on("load", () => {
   effect(() => setBasemapLanguage(map, language.value)); // T-2586
   const contrast = computed(() => display.value.basemapContrast);
   effect(() => { shade.value; setBasemapShade(map, mapShade.value, contrast.value); });
+  // T-678: the sun is read only with the setting on, so off does no clock work
+  const shading = computed(() => display.value.dayNightShading);
+  effect(() => setDayTint(map, shading.value ? dayTint(shade.value, sunStep.value) : null));
   effect(() => setSatellite(map, display.value.satellite)); // T-3249
   effect(() => setHillshade(map, display.value.hillshade)); // T-1270
   effect(() => setBusRoadHint(map, tool.value === "bus", display.value.busOneWay)); // T-2883

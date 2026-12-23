@@ -2,6 +2,7 @@
 // worker can read it (save thumbnails). Everything else imports `game/shades.ts`.
 
 import { NET_INK } from "./palette";
+import type { SUN_EDGES } from "./sun";
 import type { Shade } from "./ui";
 
 // The basemap's palette (T-676), the values to retune by hand: warm paper land, soft teal water,
@@ -113,6 +114,15 @@ export const SHADES: Record<Shade, ShadeColours> = {
     brtLane: "#ffffff",
     dirEast: "#ec6b6b", dirNorth: "#b583e8", dirWest: "#6aa2ea", dirSouth: "#edc54c", dirBoth: "#d6d6d6",
   },
+};
+
+export interface DayTint { color: string; opacity: number }
+
+/** T-678: the see-through fill over the base map with Day/Night shading on, at the sun's three heights
+ * in `SUN_EDGES`, mixed in a straight line between them (`map/dayTint.ts`). The values to retune by hand. */
+export const DAY_TINT: Record<Shade, Record<keyof typeof SUN_EDGES, DayTint>> = {
+  light: { night: { color: "#2a48a0", opacity: 0.1 }, glow: { color: "#ff9a4d", opacity: 0.05 }, day: { color: "#ff9a4d", opacity: 0 } },
+  dark: { night: { color: "#0a1440", opacity: 0.16 }, glow: { color: "#ff8a4a", opacity: 0.04 }, day: { color: "#fff4e0", opacity: 0.03 } },
 };
 
 /** The paint of the fill outside the focused city, in a theme. */

@@ -7,6 +7,10 @@ import { dayOfYear } from "./days";
 
 const RAD = Math.PI / 180;
 
+/** The sun's elevations (degrees) where night ends, the warmth of sunrise and sunset peaks and day
+ * begins: the top bar's sky and the base map's tint change at the same moments. */
+export const SUN_EDGES = { night: -6, glow: 1, day: 5 } as const;
+
 /** Solar declination (radians) and the equation of time (hours) on day of year `doy` (0 Jan 1). */
 function sunDay(doy: number): [number, number] {
   const dec = -23.44 * RAD * Math.cos((2 * Math.PI / 365) * (doy + 10));

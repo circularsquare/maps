@@ -2342,6 +2342,7 @@
   "settingsTab.showAll": "Show all",
   "settingsTab.blueprints": "Blueprints",
   "settingsTab.theme": "Theme",
+  "settingsTab.dayNightShading": "Day/Night shading",
   "settingsTab.trains": "Trains",
   "settingsTab.tutorial": "Tutorial",
   "settingsTab.redrawLegacy": "Redraw legacy stations",

@@ -2308,6 +2308,7 @@
   "settingsTab.showAll": "Settings, Show: button at the end of the mode buttons row that shows every hidden level and kind of transport again; only rendered while a level or mode is hidden.",
   "settingsTab.blueprints": "Settings, Show: checkbox under the Show mode buttons; unticked, every blueprint (planned track, stations, lines and BRT lanes) is not drawn on the map. Construct and the blueprints themselves are unchanged. A plural noun like the other items.",
   "settingsTab.theme": "Settings: section heading for light or dark, and the colour theme.",
+  "settingsTab.dayNightShading": "Settings, Theme: checkbox, on by default; the base map (land, water, streets) is shaded a little by the time of day where the player is looking.",
   "settingsTab.trains": "Settings, Show: checkbox for the trains drawn moving on the map.",
   "settingsTab.tutorial": "Settings, Game: label of the tutorial row (a Start again button beside it).",
   "settingsTab.redrawLegacy": "Settings, Game: button, shown when the game has legacy stations (platforms that do not take up space); redraws them all at once, free.",

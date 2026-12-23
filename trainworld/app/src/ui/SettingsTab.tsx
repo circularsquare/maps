@@ -217,6 +217,11 @@ export function SettingsTab() {
         <div class="stack">
           <Segmented options={SHADE_NAMES.map((s) => [s, t(SHADE_NAME[s])] as [Shade, string])} value={shade.value} onChange={(v) => (shade.value = v)} />
           <Segmented options={THEMES.map((th) => [th, t(THEME_NAME[th])] as [Theme, string])} value={theme.value} onChange={(v) => (theme.value = v)} />
+          <div class="checks">
+            <Check checked={d.dayNightShading} onChange={(v) => setDisplay("dayNightShading", v)}>
+              {t("settingsTab.dayNightShading")}
+            </Check>
+          </div>
         </div>
       </SettingsSection>
       <UiScale />

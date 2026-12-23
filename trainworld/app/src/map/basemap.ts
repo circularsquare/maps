@@ -19,6 +19,7 @@ import { signal } from "@preact/signals";
 import { M_PER_DEG } from "../game/frame";
 import { mixHex, rgb } from "../game/palette";
 import { SHADES, type ShadeColours } from "../game/shades";
+import type { DayTint } from "../game/shadeTable";
 import { display, SAT_INK_FLIP, shade, type Shade } from "../game/ui";
 import { language, type Lang } from "../i18n";
 import { styleUp } from "./styleReady";
@@ -357,6 +358,7 @@ export function loadBasemap(map: maplibregl.Map) {
     satInked = false;
     setSatellite(map, satelliteWanted);
     setBasemapShade(map, ...shadeAs);
+    setDayTint(map, tintAs);
     setBasemapLabels(map, ...labelsAs);
     setBasemapLanguage(map, basemapLang);
     setHillshade(map, hillshadeOn);
@@ -437,7 +439,33 @@ function restyle(style: maplibregl.StyleSpecification): maplibregl.StyleSpecific
     }
   }
   addSatellite(style);
+  addDayTint(style);
   return style;
+}
+
+const DAY_TINT_LAYER = "day_tint";
+let tintAs: DayTint | null = null;
+/** No tint is opacity 0, which MapLibre draws nothing for. */
+const tintPaint = (t: DayTint | null) => ({ "background-color": t?.color ?? "#000000", "background-opacity": t?.opacity ?? 0 });
+
+/** T-678: the Day/Night shading fill, just under the first name: over every fill, road and boundary of the
+ * base map (and the imagery), under what is added at `firstSymbolId` later. */
+function addDayTint(style: maplibregl.StyleSpecification) {
+  const names = style.layers.findIndex((l) => l.type === "symbol");
+  style.layers.splice(names < 0 ? style.layers.length : names, 0, {
+    id: DAY_TINT_LAYER, type: "background",
+    // MapLibre's 300 ms fade would redraw the map on every frame of each step
+    paint: { ...tintPaint(tintAs), "background-color-transition": { duration: 0 }, "background-opacity-transition": { duration: 0 } },
+  });
+}
+
+export function setDayTint(map: maplibregl.Map, tint: DayTint | null) {
+  tintAs = tint;
+  if (!styleUp(map)) return void (missed = true);
+  if (!map.getLayer(DAY_TINT_LAYER)) return;
+  const paint = tintPaint(tint);
+  map.setPaintProperty(DAY_TINT_LAYER, "background-color", paint["background-color"]);
+  map.setPaintProperty(DAY_TINT_LAYER, "background-opacity", paint["background-opacity"]);
 }
 
 /** T-3249: the imagery's sources and layers (hidden until Satellite is on), and which basemap layers stay above it. */

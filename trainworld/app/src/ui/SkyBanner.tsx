@@ -16,7 +16,7 @@ import { holidaysNear, rushNear, type HolidaySpan, type RushSpan } from "../game
 import { CLOCK_UTC_OFFSET, viewShift } from "../game/localTime";
 import { viewCentre } from "../game/listScope";
 import { PERIODS, periodAt } from "../game/periods";
-import { sunElevation } from "../game/sun";
+import { SUN_EDGES, sunElevation } from "../game/sun";
 import type { Demand } from "../game/types";
 
 const HOURS = 24, NOW_AT = 0.5;
@@ -42,10 +42,10 @@ const mix = (a: RGB, b: RGB, f: number): RGB => [a[0] + (b[0] - a[0]) * f, a[1] 
  * and warm sunrise or sunset, light blue day. One colour a column. */
 const STOPS: [number, RGB][] = ([
   [-90, "#2c3d78"],
-  [-6, "#2c3d78"],
+  [SUN_EDGES.night, "#2c3d78"],
   [-2.5, "#b986b6"],
-  [1, "#ffb37e"],
-  [5, "#9fd8f7"],
+  [SUN_EDGES.glow, "#ffb37e"],
+  [SUN_EDGES.day, "#9fd8f7"],
   [90, "#9fd8f7"],
 ] as const).map(([e, c]) => [e, hex(c)]);
 
