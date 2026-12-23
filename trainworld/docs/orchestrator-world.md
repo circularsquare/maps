@@ -196,3 +196,6 @@ A world session that stalls, dies or runs out of usage gets its successor from t
 (her 12-09: "everything in app"): a Stalled: line here, then the app's watchdog session runs `/takeover trainworld
 world` itself. The Windows task that used to start a terminal tab on the other account is off (her 12-20; handover.md
 "Watchdog").
+
+- **Before asking Anita about a design, read its task note's record of her answers** (her 12-23, after T-6730's 5% and border jumps, both answered 12-17, were asked again): a settled call is not
+  asked again. When its figures have moved since, say which call, what she saw then and what it is now, all in one review.
