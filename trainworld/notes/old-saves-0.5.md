@@ -53,6 +53,6 @@ when it runs, or moves into the table with its cause.
 | Stops lost | 14 in S10 | T-7506, not traced | open |
 | Stops gained | 87 in 16 saves (S21 L18) | T-7502 for the added return stops; T-7506 counts what is left | open |
 | Passing tracks, split stations, profit, stop order | see T-7491 | none | Anita, 12-22: "dont care" |
-| Converting takes minutes on big saves | Current build, seconds: C15 49, C13 54, C06 122, S33 233, S31 390, C08 484, C01 721. Once per save | T-7511 (30-40% off, same routes), then T-7512 (the slowest under two minutes) | diagnosed 12-22, being planned |
+| Converting takes minutes on big saves | T-7511 only (30-40% off, same routes) | Anita, 12-22: not a big issue, it happens once. Doesn't hold 0.5.1; T-7512 is P3 |
 | Trams sharing streets take longer around once the stopped ones run again | C22 L112: 5,753 s in 0.4, 4,081 on master, 8,225 with T-7500; 32 trams longer in 3 saves | T-7506, not traced | open |
 | Trips take longer to calculate after opening | C13 147 s against 75 s in 0.4, one run each | T-6260, on the laptop (T-7507) | open |

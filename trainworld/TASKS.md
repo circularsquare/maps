@@ -91,10 +91,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: T-7504 found four fixes and tried them: reread only near an edit; no line checks on undone plans; no repeat search when no blueprint was met; passing tracks don't search again for a line that failed. Every saved network came out identical.
   - Goal: C06 about 40 s, C13 25, S33 under two minutes; no route changed
   - Other: notes/T-7504.md
-- T-7512 [P1] {L:loading} {goal:P2} The slowest 0.4 saves convert in under two minutes
+- T-7512 [P3] {L:loading} {goal:P2} The slowest 0.4 saves convert in under two minutes
   - Context: After T-7511 the slowest are still over: C01 about 250-300 s, C08 245, S31 165 (estimates). Most of it is route searches that find nothing. Ideas not tried are in the note. S31 also spends 36 s on service (T-7417).
   - Goal: Every surveyed save converts in under two minutes
-  - Other: notes/T-7504.md; after T-7511
+  - Other: Anita 12-22: 'conversion is not that big of an issue cuz it only happens once', so nothing waits for it. notes/T-7504.md; after T-7511
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -570,10 +570,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7491 [P1] {L:releases} What 0.4 saves lose on 0.5, measured against 0.4
-  - Context: Her 12-22: 'compile something approximating a comprehensive list of cases', 'one of the most important things we can do now'. T-7363's sweep of 60 saves compared with 0.5.0.5, never with 0.4 itself. This opens each save in 0.4.7.4 and on master.
-  - Goal: One table of cases with how many saves and lines meet each, how bad it is and what the player is told, plus each save's before and after
-  - Other: notes/T-7363.md, notes/T-7455.md, artifacts/trainworld/scratch/t7363
 - T-7493 [P1] {L:releases} Converting card lists much longer routes and big train losses
   - Context: Her 12-22: 'line still runs but takes a longer route: yes we should build this, if the route is >5% longer', and trains lost only when 'its like >50% of trains and >2 trains'. In the first 25 saves measured, 4 lines get a longer route and 3 lose over half their trains. The card says nothing about either.
   - Goal: The converting card names each line whose route grows over 5%, and each that loses over half its trains and more than 2
@@ -711,7 +707,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Traced in T-7494: 10 stopped 0.4 lines run when searched again once the save's track joins are converted, nothing else changed. Anita 12-22: 'i'd be down if it helps'. Planned as Step 1 of notes/T-7497-plan.md, with five fixes in its check.
   - Goal: Those lines run after converting, with no crossover added
   - Other: wasm/saves.rs, wasm/mend.rs; one landing apart from T-7493
-- T-7502 [P1] {L:track-rework} Converting never sends a line to one place twice
+- T-7502 [P1] {L:track-rework} Converting never sends a line to one place twice (taking, 2026-12-22, agent t7502)
   - Context: Traced in T-7494: 25 stopped 0.4 lines. Both halves of a station are listed, and loading adds a third platform the train can't reach (C15 L1, Ochanomizu). In 4, 0.4 skipped a second platform of one station. Without the extra platform all 8 tried run, order unchanged. C15 L101 may have a second cause, from 12-21 or 12-22 (notes/T-7504.md).
   - Goal: Those lines run after converting, stopping once at each place each way
   - Other: Plan: notes/T-7500-plan.md (landing 2). notes/T-7494.md
