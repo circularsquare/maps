@@ -682,7 +682,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: 'this is the main issue. so i'd like a further breakdown of this. how many of these are understood cases and how many are not?' In the first 25 saves, 23 of 713 lines that ran in 0.4 don't run, in 10 saves. Only five lines were ever traced (T-7455), with three causes.
   - Goal: Every stopped line has a named cause, grouped, with how many each has and what would make it run again
   - Other: notes/T-7491.md, notes/T-7455.md, T-7460
-- T-7496 [P1] {L:track-rework} A line splits over two double track branches
+- T-7496 [P1] {L:track-rework} A line splits over two double track branches (taking, 2026-12-22, agent t7496)
   - Context: Her 12-22, with a picture: a double track splits into two double tracks with stops on both, and the line goes down one branch, turns and comes back. Shift-clicking the left station, its last stop, does nothing. 'i can do a split fine if i split the 2 track line into two single tracks'; here 'there are strictly more tracks'.
   - Goal: Shift-clicking a stop on the other branch, last stop or not, sends one direction down each branch
   - Other: 0.4 did this better. wasm/lines.rs one_way_stop_in returns early for an end stop
@@ -710,6 +710,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Traced in T-7494: 11 stopped 0.4 lines meet a junction with no link between their tracks, and a crossover fits. The load repair doesn't add crossovers partway; allowed to, it works.
   - Goal: Those lines run after converting, and the card lists their free crossovers
   - Other: MidRun in wasm/mend.rs. T-7460 is the same for turns at a bare track end
+- T-7506 [P2] {L:track-rework} Explain the last 0.4 lines that stop when converted
+  - Context: Left from T-7494, which traced 102 stopped lines and explained 92. Not explained: five loops, three where the search offers a crossover the builder refuses, one that hits the search's step limit, and C13 L60. Run the survey again first, once T-7500 to T-7503 have landed.
+  - Goal: Every line that stops in the surveyed saves has a cause, and a fix or a reason to leave it
+  - Other: notes/T-7494.md, notes/T-7491.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
