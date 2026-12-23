@@ -678,7 +678,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: C15 L122 passes the same 412 m of single track at 73 km and at 220 km, and the game counts that as holding it for the two hours between. So the track looks 18 times full and L122 and L124 load with about 5% of their trains. T-7526 mends that detour for 0.5.1; this mends the count, after it.
   - Goal: A line that passes a single track twice, far apart, holds it for the two passes only
   - Other: notes/T-7493.md, notes/T-7517.md. C15 L122 and L124 also take a detour (T-7526)
-- T-7558 [P3] {L:track-rework} {goal:S1} Nine old lines still take a long detour one way (taking, 2026-12-23, agent t7558)
+- T-7558 [P3] {L:track-rework} {goal:S1} Nine old lines still take a long detour one way
   - Context: After T-7526, C19 L19 L42, S29 L29, S35 L62, S13 L2, S18 L3, C22 L55, azqns4mi L15 and 7f9muenw L20 run much longer one way than the other or than in 0.4. S35's readable stops are on two-way track, so T-7526's rule doesn't fit. S35 L59 to L64 and C22 L108 L111 L112 need the same look.
   - Goal: They run within 5% of their 0.4 distance, or the cause is written down
   - Other: After T-7526. notes/T-7526.md, notes/T-7493.md, notes/old-saves-0.5.md
@@ -690,7 +690,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: For 0.5.1 a few stopped lines on the premade networks (New York, Hong Kong, Toronto, Moscow, Berlin and maybe more) were mended in the network files. Building one of those networks again from its sources would lose that.
   - Goal: realnet.py applies the same repairs whenever it builds a network
   - Other: The table of moves: artifacts/trainworld/scratch/t7549/mended, notes/T-7549.md. Until then no 'realnet.py ship' for those cities
-- T-7572 [P1] {L:track-rework} Traffic widths stay while trips are calculated (taking, 2026-12-23, agent t7572)
+- T-7572 [P1] {L:track-rework} Traffic widths stay while trips are calculated
   - Context: Anita 12-23: in Traffic, lines go back to equal width in some places during play until trips are calculated. 'can we juts show what we had calculated before?' Fine on first load only.
   - Goal: After an edit every line keeps its last traffic width until new figures arrive
 - T-7570 [P1] {L:track-rework} Stopped lines on Asahikawa that no card names

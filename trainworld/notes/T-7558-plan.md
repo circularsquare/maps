@@ -148,3 +148,4 @@ VERDICT: PASS - simplest: name the detours on the card with one changed comparis
 - Landing 1 goes into 0.5.1 if it is reviewed and landed by about 17:00; else right after.
 - Not asked again: Anita's words of 12-22 answered a list of what the card could mention, so naming the line is what she asked for. Routes are fixed only where a trace shows a small cause.
 - The check's fixes hold. The card is read by one Node script in the worker's own scratch folder on its built WASM, no browser run.
+- 12-23 15:05: landing 1's rule failed its count (notes/T-7558.md). Not in 0.5.1. Next: compare with the way out only where 0.4 ran back along it.
