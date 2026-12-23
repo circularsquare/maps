@@ -218,10 +218,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7563 [P3] {L:small-fixes} A port's hover doesn't talk about platforms
   - Context: Hovering a ferry port says 'Nobody waiting on the platforms': that message only tells trams from everything else. Seen while building T-7485, whose lineVehicle in game/world.ts gives the vehicle.
   - Goal: A port's hover says port, a bus stop's says stop
-- T-7588 [P1] {L:small-fixes} The Trip panel waits for calculations before giving up (taking, 2026-12-23, agent t7588)
-  - Context: Her 12-23: it "often says this trip could not be worked out", Guangzhou to Beijing. The panel asks again 3 times in 9 seconds, then says it failed, even while trips are still being calculated after an edit.
-  - Goal: The Trip panel says a trip can't be worked out only when nothing is calculating and the answer is really missing
-  - Other: Her diagnostics: scratch/orchestrator/orch15/diag47.json
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -1009,6 +1005,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7577 [P2] {L:world-rebuild} {after:v0.5.1} {goal:D6} Trips abroad A1, border fit counts the game's trips
   - Context: First landing in notes/T-6730-plan.md, in the pipeline, about 70 min, Opus. Then A2 (new targets, preview), C (numbers into the data, 2.5-3 h run), F (the switch), G. Trips change only at F. Check passed 12-23.
   - Other: notes/T-6730-state.md
+- T-7600 [P2] {L:world-rebuild} {goal:D6} Domestic long trips fit each country and its city pairs
+  - Context: Her 12-23: 'do we think chinese long distance domestic travel is too high'. Only the US, Japan and Europe are fitted; China, Turkey and Russia look 1.5-2x too high past 300 km, some pairs too low. Its own planning session, design open. notes/T-7600.md
+  - Goal: A design she agrees with, then long trips at home near real travel in the biggest countries
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
