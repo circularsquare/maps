@@ -520,10 +520,9 @@ fn t6544_end_loop_one_way_track() {
     assert_eq!(a.issue_kinds(), "NoLapBack");
     assert!(a.line_one_way(id) && a.w.svc.lines[id as usize].running);
     let b = load_loop(&bytes, crate::track::save::LEGACY_04_LEVEL);
-    assert!(!b.line_one_way(id) && b.line_broken(id));
-    assert_eq!(b.w.net.check_line(id), Err(crate::track::net::Issue::NoLapBack { line: id }));
+    assert!(b.line_one_way(id) && !b.line_broken(id));
     assert_eq!(b.w.net.line_path(id), saved);
-    assert!(b.load_changes(&[]).is_empty());
+    assert_eq!(b.load_changes(&[]), [3, id, 0]);
 }
 
 #[test]

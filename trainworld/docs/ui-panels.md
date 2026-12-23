@@ -407,7 +407,7 @@ the button is gone.
 ## Save update card
 
 When a v0.4 save opens, one confirmation lists previously running lines that stopped, lines that lost over half
-their trains, lines with a longer route, lines given free crossovers and stations that lost their passing tracks, in that
+their trains, lines with a longer route, loops set One way (`track-rules.md` E26), lines given free crossovers and stations that lost their passing tracks, in that
 order (`TrackApi::load_changes`). A line lost its trains if some row of its schedule has under half of them, more than 2
 fewer, and over 5% fewer trains an hour. Its route is longer if either direction is over 5% longer; a return the save
 didn't hold is not compared. Buses and ferries are in neither group. A line that only got slower on the same route is not listed. A line ran if the save's

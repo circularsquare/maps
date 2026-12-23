@@ -48,7 +48,7 @@ pub(super) fn close_way(net: &Network, id: u32, d: &mut LineData) {
     }
 }
 
-fn single_lap(net: &Network, d: &mut LineData) -> bool {
+pub(super) fn single_lap(net: &Network, d: &mut LineData) -> bool {
     d.one_way = true;
     d.runs[1].clear();
     d.back = None;

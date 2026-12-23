@@ -2670,6 +2670,7 @@
   "toolNotes.changesStopped": "Heading above lines that stopped running when the save opened.",
   "toolNotes.changesTrains": "Heading above lines that run less than half as many trains as before the save opened.",
   "toolNotes.changesRoute": "Heading above lines whose trains go a longer way between the same stops since the save opened.",
+  "toolNotes.changesOneWay": "Heading above loops converted to run in just one direction.",
   "toolNotes.changesCrossovers": "Heading above lines given new track for free when the save opened.",
   "toolNotes.changesPassing": "Heading above stations whose passing tracks from v0.4 couldn't be laid as real track when the save opened.",
   "toolNotes.passage": "What the map click does now while the player links two stations by a passage. name: the first station's name, or toolNotes.aStation.",

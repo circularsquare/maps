@@ -284,9 +284,9 @@ function compare(before, after) {
 // ---- the result ----
 
 // What the update card lists: load_changes' kinds.
-const CARD = { 1: 'lost over half its trains (card)', 2: 'longer route (card)', 4: 'given crossovers (card)', 5: 'passing tracks lost (card)' };
+const CARD = { 1: 'lost over half its trains (card)', 2: 'longer route (card)', 3: 'set One way (card)', 4: 'given crossovers (card)', 5: 'passing tracks lost (card)' };
 const BROKEN = /^(stopped|line gone|stops lost|station gone|track gone|does not open now|opens slowly in now)/;
-const UNSEEN = /^(already stopped|given crossovers|lost over half its trains \(card\)|longer route \(card\)|passing tracks lost \(card\)|asked to redraw|opens slowly in 0.4|starts running|on the card)/;
+const UNSEEN = /^(already stopped|given crossovers|lost over half its trains \(card\)|longer route \(card\)|set One way \(card\)|passing tracks lost \(card\)|asked to redraw|opens slowly in 0.4|starts running|on the card)/;
 
 function verdict(save) {
   const keys = Object.keys(save.found);
@@ -405,7 +405,7 @@ async function main() {
       const stopped = line.cases.find(c => c.startsWith('stopped'));
       if (stopped) (save.found[line.told ? 'stopped, on the card' : 'stopped, not on the card'] ??= []).push({ line: line.line, at: line.at });
     }
-    const listed = new Set([1, 2, 4].flatMap(k => save.found[CARD[k]] ?? []).map(x => x.line)), silent = save.much.filter(x => !listed.has(x.line));
+    const listed = new Set([1, 2, 3, 4].flatMap(k => save.found[CARD[k]] ?? []).map(x => x.line)), silent = save.much.filter(x => !listed.has(x.line));
     if (silent.length) save.found['runs over 20% slower, longer or rarer, not on the card'] = silent;
     delete save.much;
   }

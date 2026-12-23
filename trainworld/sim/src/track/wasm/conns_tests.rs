@@ -887,6 +887,70 @@ fn save_split_as_04(a: &mut TrackApi, joints: [u32; 2], south_leg: u32, north_le
     bytes
 }
 
+/// T-7526: 0.4 served a stop on one-way track once a round trip and stored no mark for it, so its save loads such a stop
+/// one way, on the run along its track, though a linked station serves the other way.
+#[test]
+fn t7526_a_04_stop_on_one_way_track_stays_one_way() {
+    use crate::track::net::path_edge;
+    // (the south leg carries the way out)
+    for own in [0, 1] {
+        let mut a = api_rich_side(true);
+        for x in [0.0, 4000.0] {
+            assert_eq!(a.add_route(&ends(free(x, 0.0), free(x + 2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        }
+        let joints = [2000.0, 4000.0].map(|x| node_near(&a, x, 0.0));
+        super::test_util::scenes::legs(&mut a, joints[0], joints[1], 3000.0, 100.0, [2, 1]);
+        let leg_of = |a: &TrackApi, south: bool| {
+            let net = &a.w.net;
+            (0..net.edge_count() as u32)
+                .find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && (super::test_util::mid_of(a, e).1 < 0.0) == south)
+                .expect("leg")
+        };
+        let legs = [leg_of(&a, true), leg_of(&a, false)];
+        let [bot, top] = legs.map(|e| super::test_util::mid_of(&a, e));
+        let doubles = joints.map(|n| dbl_at(&a, n).0);
+        let [w, e, bot, top] = [(doubles[0], (1200.0, 0.0), "W"), (doubles[1], (4800.0, 0.0), "E"), (legs[0], bot, "Bot"), (legs[1], top, "Top")].map(|(edge, (x, y), name)| {
+            assert_eq!(a.add_station(2, edge, x, y, 120, name.into()), 0, "{}", a.issues());
+            a.last_stations()[0]
+        });
+        assert_eq!(a.link_stations(bot, top), 0, "{}", a.issues());
+        let st = [bot, top][own];
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, st, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert!(!a.line_broken(l), "{}", a.line_issue(l));
+
+        // 0.4 stored the way out only.
+        a.allow_invariant_breaks();
+        a.w.net.line_runs[l as usize] = Default::default();
+        a.w.net.line_back[l as usize] = None;
+        let bytes = save_split_as_04(&mut a, joints, legs[0], legs[1], false);
+        let mut b = api_rich_side(true);
+        b.set_load_level(crate::track::save::LEGACY_04_LEVEL);
+        assert!(b.load(&bytes));
+        assert!(!b.line_broken(l), "{}", b.line_issue(l));
+        let middle = |b: &TrackApi| {
+            let runs = b.w.net.line_runs(l);
+            [0, 1].map(|r| runs[r][1..runs[r].len() - 1].iter().map(|s| (s.node, s.serves, s.one)).collect::<Vec<_>>())
+        };
+        let mut want = [vec![], vec![]];
+        want[own] = vec![(st, st, true)];
+        assert_eq!(middle(&b), want, "station on leg {own}");
+        let back = b.w.net.line_back[l as usize].as_ref().expect("a return").path.clone();
+        for (path, uses) in [(b.w.net.line_path(l).to_vec(), [true, false]), (back, [false, true])] {
+            let nodes: Vec<u32> = path.iter().map(|&p| b.w.net.path_nodes(p).1).collect();
+            let distinct: std::collections::BTreeSet<u32> = nodes.iter().copied().collect();
+            assert_eq!(distinct.len(), nodes.len(), "no node twice, so no reversal partway: {nodes:?}");
+            assert_eq!(legs.map(|e| path.iter().any(|&p| path_edge(p) == e)), uses, "each way on its own leg");
+        }
+
+        let mut again = api_rich_side(true);
+        assert!(again.load(&b.save()));
+        assert_eq!(middle(&again), want, "kept by the next save");
+        assert_eq!(b.one_way_stop(l, st), 0, "{}", b.issues());
+        assert_eq!(middle(&b), [vec![(bot, st, false)], vec![(top, st, false)]], "shift-click serves it both ways");
+    }
+}
+
 /// T-7360: a 0.4 save (level 41) where a double splits into two side-joined singles with no direction set stores
 /// each single's 0.4 one-way direction, keeps lines with stops on both singles running, and keeps the double 4 m wide
 /// at the split with each single meeting its own track. With directions already set, only the split drawing changes.

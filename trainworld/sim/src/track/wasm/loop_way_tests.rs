@@ -54,6 +54,45 @@ fn t6668_old_ring_on_one_way_track_loads_broken() {
     load(OLD_CYCLES);
 }
 
+/// T-7553: 0.4 ran such a loop one lap, so its save loads it One way, on the saved lap, with its trains, and the update
+/// card lists it. A loop with a return lap stays Both ways.
+#[test]
+fn t7553_a_04_loop_on_one_way_track_loads_one_way() {
+    let load = |a: &TrackApi| {
+        let mut b = api();
+        b.set_load_level(crate::track::save::LEGACY_04_LEVEL);
+        assert!(b.load(&a.save()));
+        b
+    };
+    let (mut a, n, e) = triangle();
+    let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
+    assert_eq!(a.set_train_counts(l, 4, 2, 2), 0, "{}", a.issues());
+    let two_way = load(&a);
+    assert!(!two_way.line_one_way(l) && !two_way.line_broken(l));
+    assert!(two_way.load_changes(&[l]).is_empty());
+
+    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    a.w.net.line_back[l as usize] = None;
+    let (lap, trains) = (a.w.net.line_path(l).to_vec(), a.w.net.line_trains[l as usize]);
+    let b = load(&a);
+    assert!(b.line_one_way(l) && !b.line_broken(l) && b.w.svc.lines[l as usize].running, "{}", b.line_issue(l));
+    assert_eq!(b.w.net.line_path(l), lap);
+    assert!(b.w.net.line_back[l as usize].is_none() && b.w.net.line_runs(l)[1].is_empty());
+    assert!(trains.is_some() && b.w.net.line_trains[l as usize] == trains);
+    assert_eq!(b.load_changes(&[l]), [3, l, 0]);
+
+    // A join stored late in the load gave the loop its second lap: it still has neither the lap nor stops on it.
+    let mut c = two_way;
+    let both = c.w.net.line_runs(l).clone();
+    c.w.net.line_runs[l as usize][1].clear();
+    c.w.net.line_back[l as usize] = None;
+    assert_eq!(c.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
+    c.one_way_old_loops();
+    assert!(!c.line_one_way(l) && c.w.net.check_line(l).is_ok() && c.load_changes(&[]).is_empty());
+    let serves = |runs: &crate::track::net::Runs| [0, 1].map(|r| runs[r].iter().map(|s| s.serves).collect::<Vec<_>>());
+    assert_eq!(serves(c.w.net.line_runs(l)), serves(&both));
+}
+
 #[test]
 fn t6122_both_ways_ring_on_one_way_track_is_broken() {
     let (mut a, n, e) = triangle();

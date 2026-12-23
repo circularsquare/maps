@@ -377,6 +377,9 @@ impl TrackApi {
                 if level < save::MET_PAIRS_LEVEL {
                     self.w.net.pair_met_ends();
                 }
+                if level <= save::LEGACY_04_LEVEL {
+                    self.one_way_old_loops();
+                }
                 if level < save::THROUGH_TRACK_LEVEL {
                     self.move_lines_once(reroute_off_passing_sides);
                 }
@@ -433,8 +436,8 @@ impl TrackApi {
         }
     }
 
-    /// [kind, id, 0] triples in display order: 0 stopped, 1 lost over half its trains, 2 a longer route, 4 crossovers
-    /// laid, 5 a station that lost its passing tracks. `ran`: the lines that ran in the save, which its track bytes
+    /// [kind, id, 0] triples in display order: 0 stopped, 1 lost over half its trains, 2 a longer route, 3 a loop
+    /// set One way, 4 crossovers laid, 5 a station that lost its passing tracks. `ran`: the lines that ran in the save, which its track bytes
     /// don't say. Read before any edit.
     pub fn load_changes(&self, ran: &[u32]) -> Vec<u32> {
         let m = &self.mend;
@@ -454,8 +457,10 @@ impl TrackApi {
             }
         }
         let mut out = [stopped, fewer, longer].concat();
-        for &line in &m.laid {
-            out.extend([4, line, 0]);
+        for (kind, lines) in [(3, &m.one_way), (4, &m.laid)] {
+            for &line in lines {
+                out.extend([kind, line, 0]);
+            }
         }
         for &n in &m.no_passing {
             if self.w.net.node_ok(n) && self.w.net.is_station(n) {

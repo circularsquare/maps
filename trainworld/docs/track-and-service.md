@@ -457,7 +457,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   It first tries real crossovers for free. Where a train reversed partway onto the other track, the game
   looks for a crossover on track the line already runs over. A line that finds none is tried once more after the
   save's track joins are converted, and may then get a crossover anywhere an edit would lay one, or at a bare track end where it reverses partway.
-  A working real turn stays even if it runs slowly. A line still without a cycle loads broken, as it would in a new game.
+  A working real turn stays even if it runs slowly. A line still without a cycle loads broken, as it would in a new game,
+  except a loop set both ways whose track goes around only one way, which is set One way (E26).
+  0.4 served a middle stop on one-way track once a round trip and stored no mark, so it loads as a one-way stop on the
+  run along its track.
   Lines from a save before full cycles that turn back more than 450 m past
   their last stop get the crossover an edit would lay (R80).
   The [save update card](ui-panels.md#save-update-card) shows the results of the load's repairs once.
@@ -2040,8 +2043,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Closing an open line into a loop on existing track that goes around only one way sets it One way (`close_way` in
   `wasm/lines.rs`), since an open line has no direction toggle. End loops saved or copied at levels 42 through 95
   load One way because those versions only ran the first lap. Through level 41 and from level 96,
-  the saved direction counts. If the old-save mend cannot restore a second lap, the line keeps its
-  saved first lap when it passes, otherwise tries a new one, and reports a switch to One way.
+  the saved direction counts. If the old-save mend cannot restore a second lap in a 0.4 save (level 41 or lower), the
+  line keeps its saved first lap when it passes, otherwise tries a new one, and is set One way (`one_way_old_loops`).
   A loop whose return run has track of its own (one leg of a split
   double each way) still runs both ways. **Which way a stop is served** (T-3122, `TrackApi::line_stop_ways`,
   `LineStats.oneWayAt`): a rail line run one way serves a station it stops at one way when its run passes

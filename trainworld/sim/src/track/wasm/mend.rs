@@ -14,6 +14,8 @@ pub(crate) struct MendOut {
     /// The lines mended, in id order.
     pub mended: Vec<u32>,
     pub laid: Vec<u32>,
+    /// The loops set One way, in id order (`one_way_old_loops`).
+    pub one_way: Vec<u32>,
     pub no_passing: Vec<u32>,
 }
 
@@ -107,6 +109,57 @@ impl TrackApi {
         self.settle_mended(&m, only);
         m.retain(|l| mended.binary_search(l).is_err());
         m
+    }
+
+    /// 0.4 ran a loop set Both ways one lap where its track goes around only one way, so an old save's loop still without
+    /// its return lap after the mends is set One way, on its saved lap where that runs. Call it once the load has stored
+    /// every join: one stored since the mends can give the loop its return lap, so it looks for both laps first.
+    pub(super) fn one_way_old_loops(&mut self) {
+        use crate::track::net::{CycleInput, View};
+        let mut set = vec![];
+        for l in self.rail_lines() {
+            let net = &self.w.net;
+            if !matches!(net.check_line(l), Err(Issue::NoLapBack { .. })) {
+                continue;
+            }
+            let Some(saved) = net.line_data(l) else { continue };
+            let view = View::of_built(self.w.was_built(l));
+            let mut d = saved.clone();
+            // The load leaves a loop it can't route without stops on its second lap.
+            if d.runs[1].is_empty() {
+                d.runs[1] = crate::track::runs::return_lap(&d.runs[0]);
+            }
+            if !CycleInput::on_track(net, l, &mut d, view) {
+                d = saved;
+                if !super::lines::single_lap(net, &mut d) {
+                    continue;
+                }
+                let saved_lap_runs = {
+                    let rr = d.run_rules(net);
+                    net.check_route_with(l, &d.stops, &d.path, true, None, d.rules(&rr, l), &d.runs).is_ok()
+                };
+                if !saved_lap_runs && !CycleInput::on_track(net, l, &mut d, view) {
+                    continue;
+                }
+            }
+            set.push((l, d));
+        }
+        if set.is_empty() {
+            return;
+        }
+        let fleet = SavedFleet::of(&self.w.net);
+        let mut lines = vec![];
+        for (l, d) in set {
+            let one_way = d.one_way;
+            if self.w.net.set_line(l, Some(d)).is_ok() {
+                lines.push(l);
+                if one_way {
+                    self.mend.one_way.push(l);
+                }
+            }
+        }
+        fleet.restore(&mut self.w.net);
+        self.settle_mended(&lines, Some(&lines));
     }
 
     fn settle_mended(&mut self, lines: &[u32], only: Option<&[u32]>) {

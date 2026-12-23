@@ -163,6 +163,9 @@ impl TrackWorld {
                 if keep_outward {
                     crate::track::runs::serve_unserved(&mut d.runs, &d.stops);
                 }
+                if load && self.net.legacy_04 && !super::net::stops_closed(&d.stops) {
+                    self.net.keep_leg_stops(&mut d);
+                }
             } else if d.runs[1].is_empty() {
                 crate::track::runs::seed_empty_lap1(&self.net, &mut d, path, &cx);
             }

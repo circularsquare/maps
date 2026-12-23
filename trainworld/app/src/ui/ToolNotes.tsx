@@ -280,6 +280,7 @@ function changeRows(changes: number[]): AskRow[] {
       case 0: rows.push({ icon: "alert", text: t("toolNotes.changesStopped", { count }), lines: ids }); break;
       case 1: rows.push({ icon: "train", text: t("toolNotes.changesTrains", { count }), lines: ids }); break;
       case 2: rows.push({ icon: "route", text: t("toolNotes.changesRoute", { count }), lines: ids }); break;
+      case 3: rows.push({ icon: "chevron", text: t("toolNotes.changesOneWay", { count }), lines: ids }); break;
       case 4: rows.push({ icon: "crossover", text: t("toolNotes.changesCrossovers", { count }), lines: ids }); break;
       case 5: rows.push({ icon: "station", text: t("toolNotes.changesPassing", { count }), stations: ids, lines: [] }); break;
     }
