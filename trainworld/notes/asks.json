@@ -102,5 +102,13 @@
     "since": "2026-12-23",
     "by": "trainworld orchestrator",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-23-15",
+    "title": "New Zealand without the commuter cut",
+    "text": "OK to ship New Zealand without the commuter cut? Every figure moves the right way or stays normal: trips per person 2.81 to 2.65, the share of trips over 10 km 0.158 to 0.164, commuters to another zone 0.30 to 0.34 per 100 people. That last one is still just under the usual minimum of 0.36, because the country is only 6 big zones. I'd ship it.",
+    "since": "2026-12-23",
+    "by": "world data orch 0",
+    "role": "world"
   }
 ]

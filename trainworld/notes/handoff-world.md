@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-23 07:14
+Updated: 2026-12-23 08:17
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -26,7 +26,7 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    T-7495 (five small countries in their neighbours' zones) is done and archived 12-23: freeze 20261223-025134, search names 11407a026, changelog c1018.
    Queue on since 03:29 on 12-23; Tunisia, Azerbaijan, Cuba and the Dominican Republic accepted by 05:15; Laos passed. **Mongolia is held for Anita** (asked 12-23 06:20,
    board and chat): yes = `fit_board.py yes MN`; no = put it back. pre-T5548 holds only packs from 12-14 to 12-17, so no tool puts one country back: brief a worker if she says no.
-   Newest publishable freeze: 20261223-051216 (all up to Cuba). Then the rest of the 30 small countries: the Balkans passed 07:13; t5548-by-md, -nz, -casia, -mideast, -camerica, -rest are left (scratch/t5548-next/note.py records each end).
+   Newest publishable freeze: 20261223-051216 (all up to Cuba). Then the rest of the 30 small countries: the Balkans passed 07:13. **New Zealand is held for Anita too** (asked 08:20): yes = `fit_board.py yes NZ`. t5548-mideast runs; t5548-by-md, -casia, -camerica, -rest wait to 09:00 for World Bank figures (scratch/t5548-next/wbcache.py saves them, log beside it), then start the runner. note.py there records each end.
    Builders' reports are recorded only for a registered session: a world successor runs `reports.py register <its session id>` at takeover, else close_check says "no builder report".
    **T-7520 A2 is ready to land, held for Anita's answer** (asked 12-23 03:37 in chat): may I run trainworld/tools/ops/test_pack_integrity.py, which its builder was refused?
    Tree t7520w; review PASS (Neon), gates, ruff and 461 pipeline tests ok. After a yes: run that test on the tree, pause the queue, `finish t7520w --left T-7520`, then
