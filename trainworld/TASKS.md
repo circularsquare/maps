@@ -518,7 +518,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7493 [P1] {L:releases} {goal:S1} Converting card lists much longer routes and big train losses (taking, 2026-12-23, agent t7493)
+- T-7493 [P1] {L:releases} {goal:S1} Converting card lists much longer routes and big train losses
   - Context: Her 12-22: 'line still runs but takes a longer route: yes we should build this, if the route is >5% longer', and trains lost only when 'its like >50% of trains and >2 trains'. In the first 25 saves measured, 4 lines get a longer route and 3 lose over half their trains. The card says nothing about either.
   - Goal: The converting card names each line whose route grows over 5%, and each that loses over half its trains and more than 2
   - Other: notes/T-7491.md, T-7469 changes the same card. Wording goes to her

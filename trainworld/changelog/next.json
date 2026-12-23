@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1038",
+      "text": "Opening a v0.4 save also lists lines whose route got over 5% longer and lines that lost over half their trains.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7493",
+      "by": "t7493",
+      "at": "2026-12-23T15:46:57Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "note": "folds with c995"
+    },
+    {
       "id": "c1037",
       "text": "fixed line waypoints accepted past where trains reverse, and refused past a stop only the other direction makes",
       "edited": null,
