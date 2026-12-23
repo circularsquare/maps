@@ -1,21 +1,5 @@
 [
   {
-    "id": "a-2026-12-21-45",
-    "title": "should commuter bubbles remember 3 recent zones, not",
-    "text": "Ask Anita: should commuter bubbles remember 3 recent zones, not 6, on small-memory devices? It saves up to about 40 MB, but going back to an older zone loads its bubbles again. (Optional; not built.) (from r-375178bf T-7397, report)",
-    "since": "2026-12-21",
-    "by": "t7397",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-22-13",
-    "title": "T-5906: call trips Not traveling when the panel shows a route?",
-    "text": "Between places no road joins (an island and the mainland), the trip panel can say 'Transit 0%, No route 100%' right above a transit route it is showing, because the route costs over 3-4 times a drive and nobody takes it. Call those trips 'Not traveling' in the trip panel when a route is shown, and keep 'No route' when there is none? Recommended: yes. The bubbles' hovers and the city panel keep 'No route'. notes/T-5906.md",
-    "since": "2026-12-22",
-    "by": "orch16",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-22-14",
     "title": "Changelog: never list what already shipped?",
     "text": "A line in the world-data rules says a major change that was left out of a release's changelog goes in the next one. That's why I listed the long-trip change, which has been out since beta 0.5.0.4. I'd drop that part.\nOld: \"add the raw item (tools/changelog.py add) then, never during release prep (\"dont want to hold up release juts for the future\"); one missed before a cut goes in the next release.\"\nNew: \"add the raw item (tools/changelog.py add) then, never during release prep (\"dont want to hold up release juts for the future\"). Only for a change the published beta doesn't have; check that first.\"",
