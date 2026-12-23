@@ -737,6 +737,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P2] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
+- T-7585 [P1] {L:timetables} The line panel shows an Exact line's real schedule
+  - Context: On a line set to Exact, the side panel still shows High, Medium and Low steppers. They change nothing you can see, but overwrite the Simple schedule kept for going back, and Headway there reads 8 min when trains run every 100.
+  - Goal: The side panel of an Exact line shows its daily trains and changes nothing hidden
+  - Other: Found playing it before 0.5.1; scratch/exactmode/16_side_headway.png
+- T-7586 [P2] {L:timetables} Switching a line to Exact doesn't add trains
+  - Context: With the same service, a 4-train line became 5 and a 1-train line became 3 on pressing Exact. Likely the 15 s rounding of departures (daily.rs:261) and gaps between periods, so a train just misses its next trip. Whether it charges for them is unchecked.
+  - Goal: A line switched to Exact keeps its train count unless its service changes
+  - Other: Found playing it before 0.5.1; scratch/exactmode
+- T-7587 [P3] {L:timetables} Exact timetables keep placed trains and don't jump
+  - Context: In Exact, + or - on Daily trains spaces the whole day again and drops every placed time without asking. The count leaves out trains added the other way. The chart zooms to about an hour after a drag, leaving the moved train off screen.
+  - Goal: Changing the count keeps placed trains or asks first, the count is right both ways, and the chart stays where it was after a drag
+  - Other: SchedulePanel.tsx:273, TrainTable.tsx:512, wasm/schedule.rs:577; scratch/exactmode
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
