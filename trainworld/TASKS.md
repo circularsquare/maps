@@ -690,10 +690,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A line copied onto full track has its headway lowered while its trains are worked out. If another edit comes at that moment, the lowered headway stays. Found by reading in the release review, not seen in play.
   - Goal: The copied line runs the headway it was copied with, wherever it fits
   - Other: put_back_run in world/history.rs; notes/release-review-0.5.1.md, item 4
-- T-7569 [P2] {L:track-rework} The real networks' repairs survive a rebuild
+- T-7569 [P2] {L:track-rework} The real networks' repairs survive a rebuild (taking, 2026-12-23, agent t7569)
   - Context: For 0.5.1 a few stopped lines on the premade networks (New York, Hong Kong, Toronto, Moscow, Berlin and maybe more) were mended in the network files. Building one of those networks again from its sources would lose that.
   - Goal: realnet.py applies the same repairs whenever it builds a network
-  - Other: The table of moves: artifacts/trainworld/scratch/t7549/mended, notes/T-7549.md. Until then no 'realnet.py ship' for those cities
+  - Other: The table of moves: artifacts/trainworld/scratch/t7506/mended/mends.txt, notes/T-7549.md. Until then no 'realnet.py ship' for those cities
 - T-7570 [P3] {L:track-rework} Stopped lines on Asahikawa that no card names
   - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.
   - Goal: Opening such a game mends those lines and shows the card; no running line gets much slower

@@ -58,7 +58,10 @@ After T-7526, ten traced lines from old saves still stop, and 30 lines on the re
 ## Production files
 
 - trainworld/sim/src/track/wasm/mend.rs
-- trainworld/sim/src/track/wasm/saves.rs
+- trainworld/sim/src/track/wasm/mend_tests.rs
+- trainworld/sim/src/track/service/build.rs
+
+(Landing 1 is in, as T-7508. These are landing 2's, parts A and B.)
 
 ## Landing 2: the three single lines (closes T-7554), 70-110 minutes
 
