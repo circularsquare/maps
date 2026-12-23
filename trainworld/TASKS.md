@@ -479,9 +479,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Players get the new drawing in 0.5.1 (T-7362). The old code stays for that release, so it can be turned back on. Anita 12-23: no more work on the drawing itself. Delete the old drawing, its tests and the ?places switch once 0.5.1 has been out a few days without a drawing problem.
   - Goal: One line drawing in the code, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
-- T-7362 [P1] {L:track-drawing} {goal:L3} Players get the new line drawing
-  - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
-  - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
+- T-7550 [P1] {L:track-drawing} Very big saves draw their lines on every graphics card (taking, 2026-12-23, agent t7362)
+  - Context: Found by T-7362's review: the texture holding the lines' places has no check against the card's largest texture. New York fills 516 rows; a card that takes 2,048 or 4,096 rows runs out at about 3.5 or 7 times New York's rail lines. Traffic and Line views.
+  - Goal: A save past the card's limit still draws every line, on its own track at least
+  - Other: Before the 0.5.1 cut if it stays small. Biggest rail save we have: measure its rows
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
