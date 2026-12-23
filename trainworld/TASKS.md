@@ -522,6 +522,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: tools/deploy.py checks the data after uploading, but ignores a failure and still prints the push commands. So a broken upload could go live. For 0.5.1 the orchestrator reads that check by eye.
   - Goal: A failed data check stops the publish and says what failed
   - Other: notes/release-review-0.5.1.md, item 2
+- T-7576 [P1] {L:releases} The v0.5 changelogs are short enough to read
+  - Context: Anita 12-23: players on 0.4 will see all of v0.5 at once, and '500 items is just way too many'. Remove what was replaced later or only fixes something new in v0.5, merge some, and describe the longer trips clearly in one highlight.
+  - Goal: A 0.4 player can read all of v0.5's changes, with nothing in it that no longer applies
+  - Other: Line drawing in 0.5.1 is one item, not a group (her words)
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
