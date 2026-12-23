@@ -518,7 +518,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7548 [P1] {L:releases} 0.5.1 shows the beta's changelogs in the main game (taking, 2026-12-23, agent t7548)
+- T-7548 [P1] {L:releases} 0.5.1 shows the beta's changelogs in the main game
   - Context: updates.ts still marks v0.5, v0.5.0.1 and v0.5.0.2 channel beta, which the main game hides, so 0.4 players would never see the track rework listed. Also her 12-23 text answers: the short busway refusal; no text while saves list slowly; two beta save messages (wording in Other).
   - Goal: A player coming from 0.4.7.4 sees every 0.5 changelog, and the start menu says nothing while saves are slow to list
   - Other: beta.waitFull: `No room to copy "{name}" from the beta. Delete saved games you don't need, then reload.`; beta.waitUnread: `Couldn't read "{name}" from the beta.` (one per game). After T-7493 (en.json); then translations. The publish skill gets the step for the next beta merge
