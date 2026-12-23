@@ -14,5 +14,13 @@
     "since": "2026-12-23",
     "by": "T-6730 plan: far trips abroad",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-23-39",
+    "title": "distance colors on blueprint track when zoomed out",
+    "text": "With 'Coloring track by distance' on and the map zoomed far out (zoom 4, a whole region on screen), blueprint track looks plain blue: its dark blue edges stay 1 px wide each and leave almost no room for the color between them. Constructed track shows its colors there. It was already like this before today's color bar changes. Should I file a task to show the colors on blueprints there too? I'd leave it: zooming in a bit shows them.",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
   }
 ]
