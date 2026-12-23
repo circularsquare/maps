@@ -531,6 +531,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-22, Warsaw Central with ?places=1: at some zooms a line drops from thick to very thin inside the station box. The ratio of outside to inside goes from 1 to 10 and back to 1 as you zoom in.
   - Goal: The same width on both sides of a station box's edge, at every zoom
   - Other: Plan: notes/T-7513-plan.md. artifacts/trainworld/scratch/her-pics-1222-places/ (3 and 5 medium, 4 zoomed in); plan with T-7513
+- T-7516 [P2] {L:track-drawing} A line switching between four parallel tracks draws unbroken
+  - Context: Helsinki line 15 with ?places=1, twice, at pieces 467 and 480: two doubles meet among four tracks. The line uses the inner two tracks on one piece, an inner and an outer on the next, so the middles are 4.00 m apart and don't join. A wider joining distance would join separate tracks.
+  - Goal: Line 15 is drawn unbroken there, and separate tracks 4 m apart stay unjoined
+  - Other: Left from T-7453; notes/T-7514.md. Save: artifacts/trainworld/scratch/her-pics-1222-places/helsinki-day-305.save
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -695,10 +699,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7339's game scene, 12-22: a crossover drawn beyond the station where trains turn, with a track joint between them, isn't built along with the station, so the running line would stop. The old filter had the same limit. Widening it must keep one end's Construct from building the other end's crossover (T-7338).
   - Goal: Constructing the station keeps the line running wherever the track joints lie, and still leaves the other end's crossover as a blueprint
   - Other: notes/T-7339.md; the old test stub_stop
-- T-7496 [P1] {L:track-rework} A line splits over two double track branches (taking, 2026-12-22, agent t7496)
-  - Context: Her 12-22, with a picture: a double track splits into two double tracks with stops on both, and the line goes down one branch, turns and comes back. Shift-clicking the left station, its last stop, does nothing. 'i can do a split fine if i split the 2 track line into two single tracks'; here 'there are strictly more tracks'.
-  - Goal: Shift-clicking a stop on the other branch, last stop or not, sends one direction down each branch
-  - Other: 0.4 did this better. wasm/lines.rs one_way_stop_in returns early for an end stop
 - T-7497 [P3] {L:track-rework} Lines run where the last station has no crossover room
   - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). Look again if T-7494 counts more.
   - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
@@ -707,10 +707,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-22, on reordering stops and listing the lines on the conversion card: 'ok we can do that for reordering.' T-7494 found no stopped line that needs it: loading itself moves the stops (T-7500, T-7502). C13 L60 is the one candidate left; look again after those land.
   - Goal: Such a line runs after converting with all its stops, and the card lists it as reordered
   - Other: Never exact lines. notes/T-7455.md, L60 and L101; order_table.rs quickest_runs. Card heading goes to her
-- T-7500 [P1] {L:track-rework} 0.4 street lines keep running when their route is good (taking, 2026-12-22, agent t7500)
-  - Context: Traced in T-7494: 34 of 102 stopped 0.4 lines, 33 of them trams. Loading re-sorts the stop list, then the check wants each direction to pass stops it doesn't serve, in that order. With 0.4's order today's check passes on all 18 lines tried.
-  - Goal: Those lines run after converting, with no crossover added and no stop order changed
-  - Other: StopsOffPath in the load repair; T-7494 is testing which of the two to change
 - T-7501 [P1] {L:track-rework} Loading looks again for lines that found no route
   - Context: Traced in T-7494: 10 stopped 0.4 lines run when searched again once the save's track joins are converted, nothing else changed. Anita 12-22: 'i'd be down if it helps'. Planned as Step 1 of notes/T-7497-plan.md, with five fixes in its check.
   - Goal: Those lines run after converting, with no crossover added
@@ -754,7 +750,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7266 [P2] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
-- T-7499 [P2] {L:timetables} Newly built lines count full track before running trains
+- T-7499 [P2] {L:timetables} Newly built lines count full track before running trains (taking, 2026-12-22, agent t7499)
   - Context: Found in T-7470's game run, 12-22: two lines given 4 min headways as blueprints, then constructed, got 45 trains each on track that takes one train every 4 min. Setting 4 min again changed nothing; going to 2 min and back gave 5 trains each. The player pays for 90 trains instead of 10.
   - Goal: Constructing a line gives the same trains and headways as setting them afterwards
   - Other: world/settle.rs trim_auto and settle_edited; cause not traced. notes in T-7470's report
@@ -1132,10 +1128,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: You want it, not urgent.
   - Goal: A city's real network can be added to a running game.
   - Other: notes/someday.md
-- T-678 [P2] {L:map-look} Day and night tint on the base map (taking, 2026-12-22, agent t678)
-  - Context: Anita 12-22: a 'Day/Night shading' toggle under Theme. Only the base map (water, land, streets). Light mode: day as now, night slightly darker and bluer. Dark mode: night slightly darker and bluer than now, day slightly lighter. Sunrise and sunset fade between, 'a littl warmer' if easy.
-  - Goal: The base map tints by time of day.
-  - Other: notes/T-676.md
 - T-803 [P4] {L:map-look} More station faces by time of day
   - Context: Your idea.
   - Goal: More faces by time of day.
