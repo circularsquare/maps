@@ -537,6 +537,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Helsinki line 15 with ?places=1, twice, at pieces 467 and 480: two doubles meet among four tracks. The line uses the inner two tracks on one piece, an inner and an outer on the next, so the middles are 4.00 m apart and don't join. A wider joining distance would join separate tracks.
   - Goal: Line 15 is drawn unbroken there, and separate tracks 4 m apart stay unjoined
   - Other: Left from T-7453; notes/T-7514.md. Save: artifacts/trainworld/scratch/her-pics-1222-places/helsinki-day-305.save
+- T-7523 [P3] {L:track-drawing} Lines don't pass through each other as a bundle opens
+  - Context: With ?places=1 in Warsaw around zoom 15.8, 39 places where two lines of a bundle cross over each other while sliding onto their tracks, because their order in the bundle is the reverse of their tracks' order (lines 3 to 6, up to 7.7 px).
+  - Goal: Lines slide apart without crossing, and none changes sides zoomed out
+  - Other: After T-7513. notes/T-7514.md 'Left for T-7513'. T-7437's first try added side changes in New York
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
