@@ -9,7 +9,11 @@
 
 **`world/load.rs` belongs to T-7503 until it lands.** Leave that file for last: when the landing agent says T-7503 is in, rebase and make the load part.
 
-**This build is landing 1 only.** Landing 2 follows in the same tree.
+**Settled while building (orchestrator, 12-23):**
+- **A train that would run less than about 0.01% of its time isn't kept.** `whole_trains` uses the headway box's tolerance, `ceil(fit * FULL_RHO / each - 1e-6)`, in place of `trim_auto`'s exact formula. So plus then minus returns to the same count.
+- **`a_fleet_beyond_capacity_waits_at_the_ends` changes:** 30 trains set where 6 fit gives 6 (was: the count stays as set). Rename the test to what it now shows.
+- **Other changed results, approved:** the two "new line on full track" tests get 0 at the peak; `t6430` (2) and `t7203` (4) are replaced by two tests where the edit is accepted and other lines don't change; load-lowering gives what runs together; two fleet tests hold no trains and the box shows 4:00.
+- **Both landings land together,** since the panel reads a full row's cap of 0 as "no cap" until landing 2. Landing 1 gets its own review first.
 
 ## Production files
 
