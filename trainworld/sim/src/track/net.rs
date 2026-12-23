@@ -1521,8 +1521,6 @@ pub struct Network {
     /// repair (`pair_window`/`off_track_in`) and split-direction migration (`store_old_side_ways`),
     /// then cleared right after. Never saved.
     pub old_side_joins: Vec<(u32, bool)>,
-    /// T-7360: `(node, end_id)` of single ends paired by `store_split_pairs`, marked `Join::Link` after load repairs. Never saved.
-    pub(crate) split_pair_ends: Vec<(u32, u32)>,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
     /// Older saves need the restored joins to identify crossovers once on load. Never saved.
@@ -1762,6 +1760,7 @@ mod costs;
 pub(crate) use costs::ConstructionBill;
 mod paths;
 pub mod conns;
+mod split_pairs;
 mod corridor;
 pub use corridor::{Run, Through, Win};
 mod xo_room;

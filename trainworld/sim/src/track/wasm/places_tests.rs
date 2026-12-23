@@ -929,11 +929,10 @@ fn places_order_is_the_same_whichever_line_has_the_lower_number() {
 
 /// A real save on the plane the map draws, as the app loads it.
 fn load_on_map_plane(path: &str) -> TrackApi {
-    let (level, raw) = crate::track::wasm::mend::mend_tests::save_net(path).unwrap_or_else(|| panic!("missing {path}"));
-    let moved = TrackApi::convert_save_frame(&raw, 2);
+    let (level, bytes) = crate::track::wasm::mend::mend_tests::save_net(path).unwrap_or_else(|| panic!("missing {path}"));
     let mut a = TrackApi::new(0.0, 0.0, true);
     a.set_load_level(level);
-    assert!(a.load(if moved.is_empty() { &raw } else { &moved }), "{path} loads");
+    assert!(a.load(&bytes), "{path} loads");
     a
 }
 

@@ -12,7 +12,7 @@
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
-use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, EditFrom, LineView, PastStep, Place, Proposal, TurnNeed, View};
+use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, EditFrom, LineView, PastStep, Place, Proposal, RouteCost, TurnNeed, View};
 use crate::track::throat::BRANCH_CLEAR;
 
 /// Whether path piece `e` counts as a crossover for a line's cleanup (R1).
@@ -67,6 +67,8 @@ impl Laid {
 /// The most times one line's cycle is searched again while laying its crossovers or after a refusal (T-5462: short
 /// auto-crossovers split a throat into more pieces, each a candidate the search may try and refuse, t5228 Way B).
 const LAY_ROUNDS: usize = 32;
+/// The share of the round trip's time each lane change must save for a load's last try to lay it once one closes.
+const LAST_TRY_SAVES: f64 = 0.05;
 
 /// Why `lay_input` / `lay_line` could not close a cycle: a candidate the placer refused, or a short crossover named
 /// by `name_short` when strict `propose_cycle` found no cycle.
@@ -107,7 +109,8 @@ pub(in crate::track::wasm) enum MidRun {
     Lay,
     /// Only until a cycle closes without them (the rest are a detour offer's).
     UntilClosed,
-    /// A load's last try at a line: as `UntilClosed`, and at bare track ends (T-7460; not for drawn lines yet).
+    /// A load's last try at a line: as `UntilClosed`, at bare track ends too (T-7460; not for drawn lines yet), and past
+    /// a closed cycle where they save `LAST_TRY_SAVES`.
     LastTry,
     /// A load's first repair of a line may change lanes only on the saved route, until a cycle closes.
     OwnTrack,
@@ -526,8 +529,8 @@ impl TrackApi {
         ok
     }
 
-    fn lay_far_end(&mut self, inp: &CycleInput, cycle: &Cycle, built: bool, out: &mut Laid) -> Option<Cycle> {
-        use crate::track::params::XO_TIE_S;
+    /// One crossover nearer an end where the train turns further off, where it saves `least` seconds.
+    fn lay_far_end(&mut self, inp: &CycleInput, cycle: &Cycle, built: bool, least: f64, out: &mut Laid) -> Option<Cycle> {
         let runs = inp.runs();
         let paths = cycle.runs.each_ref().map(Vec::as_slice);
         let before = self.w.net.laid_rank(&runs, cycle);
@@ -561,7 +564,7 @@ impl TrackApi {
                 if !self.lay_on_part(p, q, [a as usize, b as usize], shunt, built, out) { continue; }
                 if !self.on_dropped(inp.line_id(), &out.singles[mark[5]..]) {
                     let net = &self.w.net;
-                    if let Some(after) = net.route_cycle(&out.runs(inp)).filter(|c| net.laid_rank(&runs, c).better_than(before, XO_TIE_S)) {
+                    if let Some(after) = net.route_cycle(&out.runs(inp)).filter(|c| net.laid_rank(&runs, c).better_than(before, least)) {
                         return Some(after);
                     }
                 }
@@ -674,16 +677,19 @@ impl TrackApi {
     pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, refuse: bool, out: &mut Laid, known: &mut Known) -> Result<(), LayErr> {
         let mut cands = propose_cands(mid, false);
         let mut refused = None;
-        let mut best_closed: Option<crate::track::net::RouteCost> = None;
+        let mut best_closed: Option<RouteCost> = None;
         let mut mark_closed = out.mark();
         // (each candidate laid, with the index in `out.singles` and the id of the first single laid for it)
         let mut laid_for: Vec<(Candidate, usize, u32)> = vec![];
+        // The seconds `n` more crossovers must save on closed cycle `b` to stay.
+        let must_save = |b: RouteCost, n: usize| if mid == MidRun::LastTry { (LAST_TRY_SAVES * b.secs * n as f64).max(1e-3) } else { 1e-3 };
         for _ in 0..LAY_ROUNDS {
             let runs = inp.runs();
             let mut existing = self.existing_cycle(inp, out, known);
+            let since = out.singles.len() - mark_closed[5];
             if let Some(ex) = &existing {
                 let rank = self.w.net.laid_rank(&runs, ex);
-                if best_closed.is_none_or(|b| rank.better_than(b, 1e-3)) {
+                if best_closed.is_none_or(|b| rank.better_than(b, must_save(b, since))) {
                     best_closed = Some(rank);
                     mark_closed = out.mark();
                 }
@@ -693,7 +699,15 @@ impl TrackApi {
             }
             // Each sketch can split a piece and rewrite the saved entries on both runs.
             cands.mid.refresh(|| self.stored_paths(inp.line_id()).into_iter().flatten().copied().map(path_edge).collect());
-            let Some(p) = self.w.net.propose_cycle(&out.runs(inp), &mut cands) else {
+            // A last try has no detour offer after it, so it takes a lane change that saves enough itself.
+            let more = best_closed.filter(|b| mid == MidRun::LastTry && !b.past).and_then(|b| {
+                let turnbacks = std::mem::replace(&mut cands.mid, propose_cands(mid, false).mid);
+                let p = self.w.net.propose_cycle(&out.runs(inp), &mut cands);
+                cands.mid = turnbacks;
+                let since = out.singles.len() - mark_closed[5];
+                p.filter(|p| !p.laid.is_empty() && p.cycle.rank().better_than(b, must_save(b, since + p.laid.len())))
+            });
+            let Some(p) = more.or_else(|| self.w.net.propose_cycle(&out.runs(inp), &mut cands)) else {
                 if best_closed.is_some() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
                 }
@@ -710,7 +724,8 @@ impl TrackApi {
                     self.unlay_to(out, mark_closed);
                     existing = self.existing_cycle(inp, out, known);
                 }
-                if let Some(after) = existing.and_then(|ex| self.lay_far_end(inp, &ex, built, out)) {
+                let least = best_closed.map_or(0.0, |b| must_save(b, 1)).max(crate::track::params::XO_TIE_S);
+                if let Some(after) = existing.and_then(|ex| self.lay_far_end(inp, &ex, built, least, out)) {
                     best_closed = Some(self.w.net.laid_rank(&runs, &after));
                     mark_closed = out.mark();
                     *known = Some((mark_closed, inp.clone(), Some(after)));

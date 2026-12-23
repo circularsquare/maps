@@ -19,9 +19,7 @@ struct Loaded {
 }
 
 fn load_timed(path: &str) -> Loaded {
-    let (level, raw) = super::mend::mend_tests::save_net(path).unwrap_or_else(|| panic!("T6179: no save at {path}"));
-    let c = TrackApi::convert_save_frame(&raw, 2);
-    let bytes = if c.is_empty() { raw } else { c };
+    let (level, bytes) = super::mend::mend_tests::save_net(path).unwrap_or_else(|| panic!("T6179: no save at {path}"));
     let saved = crate::track::save::decode_at(super::saves::split_eras(&bytes).0, level).expect("decodes");
     let platforms = |net: &Network, n: u32| net.station_data(n).map_or(0, |d| d.at.all().count());
     let old: Vec<(u32, usize)> = (0..saved.node_count() as u32).filter(|&n| saved.node_ok(n) && saved.station_upgrades(n) & PASSING != 0).map(|n| (n, platforms(&saved, n))).collect();

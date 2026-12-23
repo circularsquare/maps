@@ -287,7 +287,7 @@ impl Network {
             node_wet: _, mask_epoch: _, wet_cache: _, brt_lanes: _, busways: _, busways_planned: _, spread_index: _,
             spreads_known: _, ends_state: _, axes_old: _, axes_turned: _, faces_old: _, balloons_old: _,
             single_balloons_old: _, legacy_old: _, legacy_04: _, station_ways_old: _, conns_old: _, links_old: _,
-            old_side_joins: _, split_pair_ends: _, move_plan: _, unmarked_crossovers: _, unmarked_branches: _,
+            old_side_joins: _, move_plan: _, unmarked_crossovers: _, unmarked_branches: _,
         } = self;
         LineTables {
             line_tph: line_tph.clone(),

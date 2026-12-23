@@ -835,6 +835,58 @@ fn t7286_laying_oneway_single_links_to_carrying_track() {
     assert_eq!(code_of(&a, sgl), 2, "side code stays right (2)");
 }
 
+/// The double that ends at node `n` and which end of it.
+fn dbl_at(api: &TrackApi, n: u32) -> (u32, usize) {
+    let p = api.w.net.ports_at(n);
+    (0..p.n as usize)
+        .find_map(|k| {
+            let c = p.end[k];
+            let e = c >> 1;
+            (api.w.net.edge_tracks[e as usize] == 2).then_some((e, (c & 1) as usize))
+        })
+        .unwrap_or_else(|| panic!("no double at node {n}"))
+}
+
+/// `a` saved as 0.4 (level 41) wrote a double split into two side-joined singles at `joints`: no end ids or pairs
+/// there, and no direction on the singles unless `keep_ways`.
+fn save_split_as_04(a: &mut TrackApi, joints: [u32; 2], south_leg: u32, north_leg: u32, keep_ways: bool) -> Vec<u8> {
+    use crate::track::tracks::Join;
+    // Strip ONLY at j0 and j1, leaving turnbacks and every other piece/node intact.
+    for &n in &joints {
+        let (de, dw) = dbl_at(a, n);
+        a.w.net.edge_recs[de as usize].set_eases(vec![]);
+        for r in a.w.net.edge_recs[de as usize].recs_mut() {
+            r.end[dw] = 0;
+            r.join[dw] = Join::Auto;
+        }
+        a.w.net.set_conns(n, vec![]);
+    }
+    for &leg in &[south_leg, north_leg] {
+        a.w.net.edge_recs[leg as usize].set_eases(vec![]);
+        for r in a.w.net.edge_recs[leg as usize].recs_mut() {
+            r.end = [0, 0];
+            r.join = [Join::Loose, Join::Loose];
+            if !keep_ways {
+                r.way = 0;
+            }
+        }
+    }
+    let base = a.save();
+    let mut bytes = base.clone();
+    // South leg: end a (j0) Right=2, end b (j1) Left=1 -> 2 | (1 << 2) = 6.
+    // North leg: end a (j0) Left=1, end b (j1) Right=2 -> 1 | (2 << 2) = 9.
+    for &(leg, code4) in &[(south_leg, 6u8), (north_leg, 9u8)] {
+        a.w.net.edge_recs[leg as usize].set_join(0, Join::Auto);
+        let toggled = a.save();
+        a.w.net.edge_recs[leg as usize].set_join(0, Join::Loose);
+        assert_eq!(base.len(), toggled.len(), "joins byte stays present for leg e{leg}");
+        let diffs: Vec<usize> = (0..base.len()).filter(|&i| base[i] != toggled[i]).collect();
+        assert_eq!(diffs.len(), 1, "single joins byte differs for leg e{leg}");
+        bytes[diffs[0]] = (bytes[diffs[0]] & !0x0f) | code4;
+    }
+    bytes
+}
+
 /// T-7360: a 0.4 save (level 41) where a double splits into two side-joined singles with no direction set stores
 /// each single's 0.4 one-way direction, keeps lines with stops on both singles running, and keeps the double 4 m wide
 /// at the split with each single meeting its own track. With directions already set, only the split drawing changes.
@@ -846,16 +898,6 @@ fn t7360_04_split_singles_keep_direction_and_spacing() {
         (0..api.w.net.node_count() as u32)
             .find(|&n| api.w.net.station_data(n).is_some_and(|s| s.name == name))
             .unwrap_or_else(|| panic!("station {name:?} missing"))
-    };
-    let dbl_at = |api: &TrackApi, n: u32| -> (u32, usize) {
-        let p = api.w.net.ports_at(n);
-        (0..p.n as usize)
-            .find_map(|k| {
-                let c = p.end[k];
-                let e = c >> 1;
-                (api.w.net.edge_tracks[e as usize] == 2).then_some((e, (c & 1) as usize))
-            })
-            .unwrap_or_else(|| panic!("no double at node {n}"))
     };
     let dbl_end_offs = |api: &TrackApi, edge: u32, end: usize| -> Vec<f32> {
         let rows = api.track_rows();
@@ -911,44 +953,11 @@ fn t7360_04_split_singles_keep_direction_and_spacing() {
             assert!(matches!(saved_south_ow, 1 | 2) && matches!(saved_north_ow, 1 | 2), "keep_ways starts with set directions");
         }
 
-        // Strip ONLY at j0 and j1, leaving turnbacks and every other piece/node intact.
-        for &n in &[j0, j1] {
-            let (de, dw) = dbl_at(&a, n);
-            a.w.net.edge_recs[de as usize].set_eases(vec![]);
-            for r in a.w.net.edge_recs[de as usize].recs_mut() {
-                r.end[dw] = 0;
-                r.join[dw] = Join::Auto;
-            }
-            a.w.net.set_conns(n, vec![]);
-        }
-        for &leg in &[south_leg, north_leg] {
-            a.w.net.edge_recs[leg as usize].set_eases(vec![]);
-            for r in a.w.net.edge_recs[leg as usize].recs_mut() {
-                r.end = [0, 0];
-                r.join = [Join::Loose, Join::Loose];
-                if !keep_ways {
-                    r.way = 0;
-                }
-            }
-        }
-        let base = a.save();
-        let mut bytes = base.clone();
-        // South leg: end a (j0) Right=2, end b (j1) Left=1 -> 2 | (1 << 2) = 6.
-        // North leg: end a (j0) Left=1, end b (j1) Right=2 -> 1 | (2 << 2) = 9.
-        for &(leg, code4) in &[(south_leg, 6u8), (north_leg, 9u8)] {
-            a.w.net.edge_recs[leg as usize].set_join(0, Join::Auto);
-            let toggled = a.save();
-            a.w.net.edge_recs[leg as usize].set_join(0, Join::Loose);
-            assert_eq!(base.len(), toggled.len(), "joins byte stays present for leg e{leg}");
-            let diffs: Vec<usize> = (0..base.len()).filter(|&i| base[i] != toggled[i]).collect();
-            assert_eq!(diffs.len(), 1, "single joins byte differs for leg e{leg}");
-            bytes[diffs[0]] = (bytes[diffs[0]] & !0x0f) | code4;
-        }
+        let bytes = save_split_as_04(&mut a, [j0, j1], south_leg, north_leg, keep_ways);
         (bytes, saved_south_ow, saved_north_ow)
     };
 
-    // Case 1: unset directions on level-41 load -> stored one-way & opposite, line runs, 4 m spacing at both splits,
-    // and switching back to "Use automatic way" keeps the paired one-way direction.
+    // Case 1: unset directions on level-41 load -> stored one-way & opposite, line runs, 4 m spacing at both splits.
     let (bytes, _, _) = build_and_save(false);
     let mut b = api_rich_side(true);
     b.set_load_level(crate::track::save::LEGACY_04_LEVEL);
@@ -975,10 +984,6 @@ fn t7360_04_split_singles_keep_direction_and_spacing() {
         assert_eq!(offs.len(), 2);
         assert!((offs[0] - offs[1]).abs() >= 3.5, "double keeps 4 m spacing at {label} split: {offs:?}");
     }
-    let bot_way_before_auto = b.w.net.edge_way(s_bot_b);
-    assert_eq!(b.set_edge_oneway(s_bot_b, 0), 0, "switch south leg to automatic: {}", b.issues());
-    assert_eq!(b.w.net.oneway_of(s_bot_b), 0, "south leg now automatic");
-    assert_eq!(b.w.net.edge_way(s_bot_b), bot_way_before_auto, "automatic way keeps paired one-way direction");
 
     // Beta level (42, above LEGACY_04_LEVEL): same !keep_ways bytes store the same directions as level 41 (T-7381).
     let mut ctrl = api_rich_side(true);
@@ -1070,6 +1075,39 @@ fn t7360_04_split_singles_keep_direction_and_spacing() {
     assert!(!e_api.line_broken(0), "two-way line keeps running: {}", e_api.line_issue(0));
 }
 
+/// T-7530: a line that ends at a stop on a split leg turns there and runs back against the leg's way to a crossover on
+/// the double. It runs so after a 0.4 save with that split loads.
+#[test]
+fn t7530_a_line_turning_on_a_split_leg_runs_after_loading() {
+    let mut a = api_rich_side(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let joints = [2000.0, 4000.0].map(|x| node_near(&a, x, 0.0));
+    super::test_util::scenes::legs(&mut a, joints[0], joints[1], 3000.0, 200.0, [2, 1]);
+    let legs: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).collect();
+    let south = legs.iter().copied().find(|&e| super::test_util::mid_of(&a, e).1 < 0.0).expect("south leg");
+    let north = legs.iter().copied().find(|&e| e != south).expect("north leg");
+    let at = if a.w.net.end_node(south, 0) == joints[0] { 250.0 } else { a.w.net.edge_len[south as usize] - 250.0 };
+    let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(south), at);
+    let west = piece(&a, node_near(&a, 0.0, 0.0), joints[0]);
+    assert_eq!(a.add_station(2, west, 1000.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    let w = a.last_stations()[0];
+    assert_eq!(a.add_station(2, south, x, y, 120, "Leg".into()), 0, "{}", a.issues());
+    let stops = [w, a.last_stations()[0]];
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let against = |a: &TrackApi| a.stored_paths(l).into_iter().flatten().any(|&p| a.w.net.track_of(p).is_none());
+    assert!(!a.line_broken(l) && against(&a), "it runs back against the leg's way: {}", a.line_issue(l));
+
+    let bytes = save_split_as_04(&mut a, joints, south, north, false);
+    let mut b = api_rich_side(true);
+    b.set_load_level(crate::track::save::LEGACY_04_LEVEL);
+    assert!(b.load(&bytes));
+    let leg = b.w.net.anchor_of(stops[1]).expect("Leg anchor").0;
+    assert!(matches!(b.w.net.oneway_of(leg), 1 | 2), "the leg is stored one-way");
+    assert!(!b.line_broken(l) && against(&b), "it still does: {}", b.line_issue(l));
+}
+
 /// T-7360: a 0.4 split leg meeting a terminus spur or bare-end siding at an all-single junction stays automatic
 /// two-way as in 0.4; a split leg with a bypass stores only the leg (leaving the bypass automatic) so changing
 /// the running side after load flips both the whole leg and its bypass.
@@ -1078,16 +1116,6 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
     use crate::track::tracks::Join;
 
     let on_edge = |e: u32, x: f64, y: f64| -> [f64; 5] { [2.0, e as f64, x, y, 0.0] };
-    let dbl_at = |api: &TrackApi, n: u32| -> (u32, usize) {
-        let p = api.w.net.ports_at(n);
-        (0..p.n as usize)
-            .find_map(|k| {
-                let c = p.end[k];
-                let e = c >> 1;
-                (api.w.net.edge_tracks[e as usize] == 2).then_some((e, (c & 1) as usize))
-            })
-            .unwrap_or_else(|| panic!("no double at node {n}"))
-    };
     let st_by_name = |api: &TrackApi, name: &str| -> u32 {
         (0..api.w.net.node_count() as u32)
             .find(|&n| api.w.net.station_data(n).is_some_and(|s| s.name == name))

@@ -198,9 +198,7 @@ fn t6299_old_save_end_without_room_runs() {
         .stack_size(256 << 20)
         .spawn(move || {
             TrackApi::disable_reuse_check_for_timing();
-            let (level, raw) = save_net(&path).unwrap();
-            let converted = TrackApi::convert_save_frame(&raw, 2);
-            let bytes = if converted.is_empty() { raw } else { converted };
+            let (level, bytes) = save_net(&path).unwrap();
             let saved = crate::track::save::decode_at(super::super::saves::split_eras(&bytes).0, level).unwrap();
             let l = 24;
             let trains = saved.line_trains[l as usize];
@@ -573,14 +571,17 @@ fn inflate(d: &[u8]) -> Vec<u8> {
     }
 }
 
-/// A game save's level and network bytes (`checks/save_net.py`).
+/// A game save's level and network bytes (`checks/save_net.py`), as the game loads them: converted only where they are
+/// not in the Mercator frame yet, since writing a save again finds its bundles again too.
 pub(crate) fn save_net(path: &str) -> Option<(u32, Vec<u8>)> {
     let b = gunzip(&std::fs::read(path).ok()?);
     assert_eq!(&b[..4], b"TWG1");
     let n = u32::from_le_bytes(b[4..8].try_into().unwrap()) as usize;
     let head = std::str::from_utf8(&b[8..8 + n]).unwrap();
     let level = head.split("\"level\":").nth(1).map_or(0, |t| t.trim_start().chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0));
-    Some((level, b[8 + n..].to_vec()))
+    let raw = b[8 + n..].to_vec();
+    let moved = if crate::track::save::is_merc(&raw) { vec![] } else { TrackApi::convert_save_frame(&raw, 2) };
+    Some((level, if moved.is_empty() { raw } else { moved }))
 }
 
 fn assert_pushes_kept(name: &str, saved: &Network, net: &Network, n: u32) {
@@ -710,13 +711,12 @@ fn t6518_held_saves_keep_station_pushes() {
     let mut checked = 0;
     for file in std::fs::read_dir(root).unwrap() {
         let path = file.unwrap().path();
-        let (level, raw) = save_net(path.to_str().unwrap()).unwrap();
+        let (level, bytes) = save_net(path.to_str().unwrap()).unwrap();
+        let bytes = &bytes;
         let name = &format!("{} level {level}", path.file_name().unwrap().to_str().unwrap());
         if level <= OLD_NODE_STATIONS || level >= STORED_JOINS_LEVEL {
             continue;
         }
-        let c = TrackApi::convert_save_frame(&raw, 2);
-        let bytes = if c.is_empty() { &raw } else { &c };
         let mut saved = decode_at(bytes, level).unwrap();
         saved.touch_all();
         let t = saved.take_touch();
@@ -1299,9 +1299,7 @@ fn t6551_her_berlin_save_node1() {
     let path = std::env::var("T6551_SAVE")
         .or_else(|_| std::env::var("T6179_SAVE"))
         .unwrap_or_else(|_| format!("{root}/artifacts/trainworld/scratch/t6551/fetched/trainsworld-berlin-day-2.save"));
-    let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("T6551: no save at {path}"));
-    let c = TrackApi::convert_save_frame(&raw, 2);
-    let bytes = if c.is_empty() { raw } else { c };
+    let (level, bytes) = save_net(&path).unwrap_or_else(|| panic!("T6551: no save at {path}"));
     let (raw_net_bytes, _) = super::saves::split_eras(&bytes);
     let mut before_net = crate::track::save::decode_at(raw_net_bytes, level).expect("decode before load");
     before_net.touch_all();
