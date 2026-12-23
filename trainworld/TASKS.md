@@ -368,6 +368,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Found planning T-6490. A bus route's first and last stop are worked out again on every edit, so a tram stop built nearer to the route's end can take the stop from the station it was drawn to. T-6490 stores the station for stops in between only.
   - Goal: A bus route drawn to a station keeps ending there when another station is built closer
   - Other: notes/T-6490-plan.md, Left out. After T-6490
+- T-7581 [P2] {L:other-modes} A plan for new modes and how you pick one
+  - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
+  - Goal: A design Anita agreed, checked and split into landings
+  - Other: notes/T-7581.md; T-4335 and T-4336 follow its order
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -522,10 +526,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: tools/deploy.py checks the data after uploading, but ignores a failure and still prints the push commands. So a broken upload could go live. For 0.5.1 the orchestrator reads that check by eye.
   - Goal: A failed data check stops the publish and says what failed
   - Other: notes/release-review-0.5.1.md, item 2
-- T-7576 [P1] {L:releases} The v0.5 changelogs are short enough to read
-  - Context: Anita 12-23: players on 0.4 will see all of v0.5 at once, and '500 items is just way too many'. Remove what was replaced later or only fixes something new in v0.5, merge some, and describe the longer trips clearly in one highlight.
-  - Goal: A 0.4 player can read all of v0.5's changes, with nothing in it that no longer applies
-  - Other: Line drawing in 0.5.1 is one item, not a group (her words)
 - T-7579 [P1] {L:releases} The short v0.5 changelog is on twboard too (taking, 2026-12-23, agent t7579)
   - Context: The beta's seven changelogs are now one list of 166 items, only readable in the game. Anita 12-23: 'iwanna see the 0.5 shorter list on twboard too when its ready'.
   - Goal: Anita reads and edits the v0.5 list on twboard like the next update's
