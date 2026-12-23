@@ -697,9 +697,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7572 [P1] {L:track-rework} Traffic widths stay while trips are calculated
   - Context: Anita 12-23: in Traffic, lines go back to equal width in some places during play until trips are calculated. 'can we juts show what we had calculated before?' Fine on first load only.
   - Goal: After an edit every line keeps its last traffic width until new figures arrive
-- T-7570 [P1] {L:track-rework} Stopped lines on Asahikawa that no card names
-  - Context: Anita 12-23: 'theres a lot of lines here that are broken', no card, and 'i can fix the lines by just removing and adding the stop at which the issue occurs... this should be done in the save conversion'.
-  - Goal: Opening it mends what taking a stop off and on mends, and names every line that stays stopped
+- T-7570 [P2] {L:track-rework} Stopped lines on Asahikawa that no card names
+  - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.
+  - Goal: Opening such a game mends those lines and shows the card; no running line gets much slower
   - Other: Save and diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi
 - T-7573 [P2] {L:track-rework} Stop circles show up at once while editing stops
   - Context: Anita 12-23, Asahikawa: 'sometimes stations dont show a bubble for me to click to add it as a stop. it takes like ~5s... they can show up fast if i just zoom in'.
