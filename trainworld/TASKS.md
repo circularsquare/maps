@@ -228,10 +228,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
-- T-6907 [P2] {L:small-fixes} Refusal tags stay at their map spot
+- T-6907 [P2] {L:small-fixes} Refusal tags stay at their map spot (taking, 2026-12-23, agent t7246)
   - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
   - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
-- T-7246 [P2] {L:small-fixes} Only stations a line can use show markers while editing
+- T-7246 [P2] {L:small-fixes} Only stations a line can use show markers while editing (taking, 2026-12-23, agent t7246)
   - Context: Her 12-20 answer to a-2026-12-20-2: 'yes no marker. the markers should only show up for compatible modes.' While a rail line is edited, BRT stations and ports show no marker instead of a refused one; same for other modes. Needs a plan.
   - Goal: Editing a line marks only the stations it can stop at
 - T-7485 [P2] {L:small-fixes} A ferry's route hover says "on the bus"
@@ -523,7 +523,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Neither pair crosses over and back there at zooms 13 to 15
   - Other: After T-7509. notes/T-7509.md
 - T-7529 [P2] {L:track-drawing} {goal:L3} Lines don't cover each other while bundles open
-  - Context: New drawing. 7th Avenue at zoom 16.3: teal is hidden under red and blue, because the bundle's order is the reverse of the tracks', so they pass over each other as they slide apart. Same in 39 places in Warsaw and 30 in Helsinki. In Traffic, lines also stay wide after reaching their tracks.
+  - Context: New drawing. 7th Avenue at zoom 16.3: teal is hidden under red and blue, because the bundle's order is the reverse of the tracks', so they pass over each other as they slide apart. Same in 39 places in Warsaw and 30 in Helsinki. Next: step 2A's print and the HIDDEN count, then 2B.
   - Goal: Teal shows on 7th Avenue at every zoom from 15 to 18.5, and fewer lines pass through each other in Warsaw and Helsinki
   - Other: Plan: notes/T-7529-plan.md, checked. Landing 1 after T-7376 and T-7450; step 2A after T-7509 and T-7453
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
