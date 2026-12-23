@@ -1604,6 +1604,10 @@ player shares out only where it leaves a line fewer trains than its rate runs: a
 what it runs plus one keeps the rate it had.
 A headway line and a train count line give way by this one rule: each keeps the headway or count the
 player set and runs less often, in proportion to the rate it wants (T-7203).
+Every settle, weekdays or weekends, starts by cutting the lines on over-full track to what it carries and
+sharing it out by the same rule (T-7499, `TrackWorld::cut_to_capacity`). Lines constructed together, a track edit
+that lowers a limit, exact daily trains added there and a save with too many trains are all cut this way, before a headway line's trains are
+counted: the queue of over-full track would lengthen its round trip and give it trains that can't run.
 
 **Settled in the clock worker before demand runs.** Whole-line train allocations derive their
 frequencies from capacity-adjusted round trips with a bounded, damped solve on edits (T-104).
@@ -2107,11 +2111,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   with what it touched, directly or through others, as it does their weekdays. With no line's weekends other than 100% there
   is no weekend settle and every day runs the weekday pattern. A weekend-only edit settles only the
   weekends (no weekday settle, no demand solve). The track limit a line's weekend count is capped by and the panel shows on
-  weekends (`TrackWorld::weekend_limits`, T-4728) is the shortest headway with every other line's weekend rate
-  (`line_tph_rest`), over the weekdays' service's occupancies (`Capacity::line_limits_at`); the weekdays' limit where no line
+  weekends (`TrackWorld::weekend_limits`, T-4728) is the shortest headway with every line's weekend rate
+  (`line_tph_rest`) and trains, over the weekdays' service's occupancies (`Capacity::line_limits_at`); the weekdays' limit where no line
   runs other trains on weekends. The fleet a line needs is its most trains on
   either kind of day (`cars_needed`); running cost is per kind of day (`running_cost` 3-5). Saved
   in a trailing `LWE1` block (save level 21). A load keeps the exact saved weekend rates unless a
+  line's weekend rate is past what its track carries on weekends by more than 0.01% (T-7499), or a
   count line needs more or fewer trains than its weekend fleet on the drawn round trip by more than the
   settle's swing bounds. A saved hold matching the line, slot and exact rate stays valid even
   outside those bounds, since rebuilding end waits can change the trip. A stale line and those
@@ -2183,8 +2188,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   nothing decides it), standing at the terminal platform (6.3 "Departures"), so the departures, the drawn trains, demand's rates and the running cost are
   the headway set's; the waits are not counted as terminal occupancy (6.2). Only a fleet short of
   the headway (the 0.5% above, or held by the track below) runs at its round trip over its trains.
-  A headway line takes the trains its headway needs, whatever the limit. Past the limit, trains
-  wait at the ends and the panel warns. A shorter headway never gives fewer trains (T-7137).
+  A headway line never runs, or buys, more trains than its track can carry (T-7499): the track is
+  shared out (6.2) before the trains are counted. Past the limit it keeps the headway set, runs less
+  often and the panel warns. A shorter headway never gives fewer trains (T-7137).
   A hand-set count is held by the panel to one train (a loop's two) more than the whole trains the
   limit allows: it refuses a rise at that and clamps a typed number to it (ui-inspectors.md; T-3165),
   so one train is held and shows as such. The game lowers a stored weekday count only in an edit that
@@ -2206,8 +2212,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Every edit that changes the line, its track or shared track settles the counts
   again (`TrackWorld::settle_train_counts`: count from the round trip, settle the rates, repeat up
   to 5 rounds), and whole trains that full track would keep waiting at the ends (6.2) are dropped,
-  so the fleet is what runs. On over-full track (other lines' fixed rates already past its
-  capacity) they are kept, held out of service, and a fleet short of its rate there counts as
+  so the fleet is what runs. On track exact daily trains alone fill past its
+  capacity they are kept, held out of service, and a fleet short of its rate there counts as
   settled (T-752). A count that grows buys cars as any fleet growth does (6.4), and the
   edit that grows it is refused with nothing changed if the cash is short. A hand-set count ends
   the headways; switching to headways starts from the headway the current trains give. Switching

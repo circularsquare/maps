@@ -526,8 +526,7 @@ impl TrackApi {
         let rows = net.row_slots(l);
         let mut out = vec![0.0; HELD_STRIDE * rows.len()];
         let most = self.w.weekend_limits(true)[l];
-        let lone = self.w.lone_level(l);
-        let paired = if lone { self.w.weekend_limits(false)[l] } else { most };
+        let paired = self.w.weekend_limits(false)[l];
         self.row_limits(l, &rows, &most, &paired, &mut out);
         out
     }

@@ -164,7 +164,7 @@ impl Capacity {
                 continue;
             }
             for lev in net.slots() {
-                let occ: f64 = us.iter().map(|u| if lone { occ_at(net, &us, kind == ResKind::SingleTrack, u, lev) } else { u.occ }).sum();
+                let occ: f64 = us.iter().map(|u| if lone { occ_at(net.schedule(), &us, kind == ResKind::SingleTrack, u, lev) } else { u.occ }).sum();
                 let most = 3600.0 / occ;
                 if occ > 0.0 && most < out[lev].0 {
                     out[lev] = (most, r);
@@ -212,7 +212,7 @@ impl Capacity {
             }
             let mut own = vec![];
             for &r in &rs {
-                self.each_limit_at(net, &net.line_tph, true, r as usize, &mut own, |l, lev, most, r| {
+                self.each_limit_at(net, net.schedule(), true, r as usize, &mut own, |l, lev, most, r| {
                     if ix.dirty[l as usize] {
                         let b = &mut ix.most[l as usize][lev];
                         if most < b.0 {
@@ -281,7 +281,7 @@ impl Capacity {
         rs.dedup();
         let mut own = vec![];
         for &r in &rs {
-            self.each_limit_at(net, &net.line_tph, lone, r as usize, &mut own, &mut at);
+            self.each_limit_at(net, net.schedule(), lone, r as usize, &mut own, &mut at);
         }
     }
 }

@@ -545,7 +545,7 @@ impl TrackWorld {
     pub(super) fn settle_unpaced(&mut self, full: bool) -> Vec<u32> {
         let first: Vec<_> = self.scope().lines.iter().map(|&l| (l, self.net.trains_of(l as usize))).collect();
         let auto = first.iter().any(|&(l, _)| self.net.line_auto[l as usize].is_some());
-        let mut affected = vec![];
+        let mut affected = self.cut_to_capacity();
         if auto {
             // Headways follow round trips, which follow the counts through shared track.
             for round in 0..AUTO_ROUNDS {
@@ -557,7 +557,7 @@ impl TrackWorld {
                 if !moved && (round > 0 || still) { break; }
             }
         } else {
-            affected = self.settle_counts(full);
+            affected.extend(self.settle_counts(full));
         }
         // Edited lines have taken their share of full track before any counts are trimmed.
         self.settle_edited.clear();
@@ -570,6 +570,26 @@ impl TrackWorld {
         self.cap_lines.clear();
         affected.extend(first.into_iter().filter_map(|(l, old)| (self.net.trains_of(l as usize) != old).then_some(l)));
         affected.sort_unstable(); affected.dedup(); affected
+    }
+
+    /// Whether a resource this full (`Capacity::rho`) is asked for more than it carries, past what a cut's rounding leaves.
+    fn over_full(rho: f64) -> bool {
+        rho > 2.0 - FULL_RHO
+    }
+
+    /// T-7499: no line starts a settle on over-full track, whose queue would lengthen the round trip its trains are
+    /// counted from: the rates there are cut to what it carries, in proportion (`Capacity::fill`). Returns the lines it moved.
+    fn cut_to_capacity(&mut self) -> Vec<u32> {
+        let ids: Vec<u32> = self.scope().lines.iter().copied().filter(|&l| self.settled_line(l as usize)).collect();
+        let worst = self.svc.cap.bottlenecks_of(self.net.line_count(), &ids);
+        let over: [bool; SLOTS] = std::array::from_fn(|lev| ids.iter().any(|&l| Self::over_full(worst[l as usize][lev].0)));
+        if !over.contains(&true) { return vec![]; }
+        let was = self.rates_of(&ids);
+        self.fill_rates(&ids, &over);
+        let mut moved = self.moved_from(&ids, &was);
+        let d = self.svc.update_scoped(&self.net, &[], &moved, true, Some((&[], &[], &[])));
+        moved.extend(d.recomputed);
+        moved
     }
 
     pub(crate) fn limit_s(tph: f64) -> f64 {
@@ -689,8 +709,8 @@ impl TrackWorld {
 
     /// T-625: drop from each headway line the whole trains that wait at the ends because the track
     /// they use is full, trimming to the whole trains that fit plus any part train (`ceil(fit / each) * each`)
-    /// so shorter headways below the limit never give fewer trains (T-7137). Over-full track (other
-    /// lines' rates past its capacity) keeps them, held out of service (T-752).
+    /// so shorter headways below the limit never give fewer trains (T-7137). Track exact daily trains
+    /// alone overfill keeps them, held out of service (T-752).
     fn trim_auto(&mut self) -> bool {
         let lines: Vec<u32> = self.scope().lines.iter().copied().filter(|&l| self.net.line_auto[l as usize].is_some() && self.settled_line(l as usize)).collect();
         let mut trimmed = false;
@@ -705,7 +725,7 @@ impl TrackWorld {
                 // its track is over full)
                 let n = counts[k];
                 let keep = slots.iter().map(|&lev| {
-                    if worst[l][lev].0 > 2.0 - FULL_RHO { return n; }
+                    if Self::over_full(worst[l][lev].0) { return n; }
                     let fit = self.svc.lines[l].busy_trains(&self.net, l, lev, trip[lev], self.net.line_tph[l][lev] as f64);
                     if self.net.running_trains(l, lev, trip[lev]) - fit <= 1e-4 { return n; }
                     n.min(each * (fit / each as f64 - 1e-6).ceil().max(0.0) as u32)
@@ -753,12 +773,19 @@ impl TrackWorld {
     }
 
     /// T-4728: the track limits per line on weekends (`Capacity::line_limits`): the most trains an hour each line can run with every
-    /// other line's weekend rate as it stands (`line_tph_rest`), over the weekdays' service's occupancies. The kept weekday limits
-    /// where no line runs other trains on weekends (its rates are the weekdays').
+    /// other line's weekend rate and trains as they stand (`line_tph_rest`, `weekend_places`), over the weekdays' service's
+    /// occupancies. The kept weekday limits where no line runs other trains on weekends (its rates are the weekdays').
     pub(crate) fn weekend_limits(&self, lone: bool) -> Vec<[(f64, u32); SLOTS]> {
         let cap = &self.svc.cap;
         match (self.net.rest_solved && self.net.line_tph_rest.len() == self.net.line_count(), lone) {
-            (true, _) => cap.line_limits_at(&self.net, &self.net.line_tph_rest, lone),
+            (true, _) => {
+                let (mut line_trains, mut line_x) = (self.net.line_trains.clone(), self.net.line_x.clone());
+                for (l, c) in self.weekend_own() {
+                    let (rows, x) = unplace(c);
+                    (line_trains[l], line_x[l].trains) = (Some(rows), x);
+                }
+                cap.line_limits_at(&self.net, LineSchedule { line_trains: &line_trains, line_x: &line_x, line_tph: &self.net.line_tph_rest, ..self.net.schedule() }, lone)
+            }
             (false, true) => cap.line_limits(&self.net),
             (false, false) => cap.line_limits_lone(&self.net, false),
         }
@@ -868,14 +895,16 @@ impl TrackWorld {
         self.put_back_weekdays(week);
     }
 
-    // Older saves sized weekend rates on a different round trip from the one drawn.
+    // Older saves sized weekend rates on a different round trip from the one drawn, or past what the track carries.
     pub(crate) fn stale_weekend_lines(&self) -> Vec<u32> {
         if !self.net.rest_solved { return vec![]; }
+        let most = self.weekend_limits(true);
         // A saved cycle can stop outside both swing bounds. End waits are rebuilt on load,
         // so the same held rate can have a different trip before the first edit.
         let kept: std::collections::HashSet<_> = self.net.settle_kept_rest.iter()
             .map(|&(id, lev, rate, _, _)| (id, lev, rate)).collect();
         (0..self.net.line_count()).filter(|&l| self.settled_line(l)).filter_map(|l| {
+            if self.net.slots().any(|lev| Self::over_full(self.net.line_tph_on(l, WEEKEND, lev) as f64 / most[l][lev].0)) { return Some(l as u32); }
             let counts = self.net.count_fleet(l, WEEKEND)?;
             let trip = self.drawn_trip(l);
             let paired = self.svc.lines[l].paired();
@@ -960,9 +989,10 @@ impl TrackWorld {
             self.set_daily_weekend(if before.1 { &scope.lines } else { &walk }.iter().copied());
             // the service (round trips, holds, how full each track is) on the weekends' rates before
             // the settle reads it: on the weekdays' a track full on weekdays held every line on it
+            let built_at = if fresh { &week_tph } else { &before.0 };
+            let moved: Vec<u32> = walk.iter().copied().filter(|&l| self.net.line_tph[l as usize] != built_at[l as usize] && self.svc.lines.get(l as usize).is_some_and(|s| s.ok)).collect();
+            if !moved.is_empty() { self.svc.update_scoped(&self.net, &[], &moved, true, Some((&[], &[], &[]))); }
             if fresh {
-                let moved: Vec<u32> = walk.iter().copied().filter(|&l| self.net.line_tph[l as usize] != week_tph[l as usize] && self.svc.lines.get(l as usize).is_some_and(|s| s.ok)).collect();
-                if !moved.is_empty() { self.svc.update_scoped(&self.net, &[], &moved, true, Some((&[], &[], &[]))); }
                 // it holds the weekdays' trains: every line takes its weekend's now, as the settle steps only its scope
                 self.even_loops(&walk);
                 self.trains_from_counts(&walk);
@@ -978,6 +1008,7 @@ impl TrackWorld {
             let (week_pace, week_pace_in) = (std::mem::replace(&mut self.net.line_pace, pace), std::mem::replace(&mut self.pace_in, pace_in));
             self.settle_edited = std::mem::take(&mut self.settle_edited_rest);
             self.settle_reshare = std::mem::take(&mut self.settle_reshare_rest);
+            self.cut_to_capacity();
             self.settle_counts(full);
             self.settle_edited.clear();
             for _ in 0..PACE_ROUNDS {

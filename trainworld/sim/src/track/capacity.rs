@@ -12,7 +12,7 @@
 use super::compile::TrackId;
 use super::geom;
 use super::derived::DEntry;
-use super::net::{app_entry, path_dir, path_edge, path_part, CrossKind, Crossing, LoopKind, Network, PathEntry};
+use super::net::{app_entry, path_dir, path_edge, path_part, CrossKind, Crossing, LineSchedule, LoopKind, Network, PathEntry};
 use super::params::*;
 use super::profile::{self, Hold};
 use super::overtake::{self, Plan};
@@ -207,15 +207,14 @@ impl Capacity {
     /// `line_limits`, with `lone` false counting single track's margin for a lone train too
     /// (T-3526): the limit a second train would meet, which a line's train count is capped by.
     pub fn line_limits_lone(&self, net: &Network, lone: bool) -> Vec<[(f64, u32); SLOTS]> {
-        self.line_limits_at(net, &net.line_tph, lone)
+        self.line_limits_at(net, net.schedule(), lone)
     }
 
-    /// T-4728: `line_limits_lone` with every line's trains an hour read from `tph` instead of `net.line_tph` (the weekends'
-    /// rates, `line_tph_rest`), over this service's occupancies. A whole pass: the kept limits (`line_limits`) are the
-    /// weekdays' only.
-    pub fn line_limits_at(&self, net: &Network, tph: &[[f32; SLOTS]], lone: bool) -> Vec<[(f64, u32); SLOTS]> {
+    /// T-4728: `line_limits_lone` with every line's rates and trains read from `day` (the weekends', `weekend_limits`),
+    /// over this service's occupancies. A whole pass: the kept limits (`line_limits`) are the weekdays' only.
+    pub(crate) fn line_limits_at(&self, net: &Network, day: LineSchedule, lone: bool) -> Vec<[(f64, u32); SLOTS]> {
         let mut out = vec![[(f64::INFINITY, u32::MAX); SLOTS]; net.line_count()];
-        self.each_limit(net, tph, lone, |l, lev, most, r| {
+        self.each_limit(net, day, lone, |l, lev, most, r| {
             let b = &mut out[l as usize][lev];
             if most < b.0 {
                 *b = (most, r as u32);
@@ -226,21 +225,22 @@ impl Capacity {
 
     /// Each limiting resource `r`, for each line it can hold back and each level: `at(line, level, the most
     /// trains an hour it lets the line run with every other rate as it stands, r)`.
-    fn each_limit(&self, net: &Network, tph: &[[f32; SLOTS]], lone: bool, mut at: impl FnMut(u32, usize, f64, usize)) {
+    fn each_limit(&self, net: &Network, day: LineSchedule, lone: bool, mut at: impl FnMut(u32, usize, f64, usize)) {
         let mut own: Vec<(u32, f64, bool)> = vec![];
         for r in (0..self.res.len()).filter(|&r| self.limits(r)) {
-            self.each_limit_at(net, tph, lone, r, &mut own, &mut at);
+            self.each_limit_at(net, day, lone, r, &mut own, &mut at);
         }
     }
 
     /// `each_limit` for the limiting resource `r`; `own` is scratch.
-    fn each_limit_at(&self, net: &Network, tph: &[[f32; SLOTS]], lone: bool, r: usize, own: &mut Vec<(u32, f64, bool)>, mut at: impl FnMut(u32, usize, f64, usize)) {
+    fn each_limit_at(&self, net: &Network, day: LineSchedule, lone: bool, r: usize, own: &mut Vec<(u32, f64, bool)>, mut at: impl FnMut(u32, usize, f64, usize)) {
+        let tph = day.line_tph;
         let single = self.res[r].kind == ResKind::SingleTrack;
         for lev in net.slots() {
             own.clear();
             let on = sides(self.users_of(r), self.res[r].kind, |u| tph[u.line as usize][lev] as f64);
             for u in self.users_of(r) {
-                let occ = if lone { occ_at(net, self.users_of(r), single, u, lev) } else { u.occ } / 3600.0;
+                let occ = if lone { occ_at(day,self.users_of(r), single, u, lev) } else { u.occ } / 3600.0;
                 // held back only by a train on the other side (T-3894)
                 let caps = self.caps(r, u) && on[u.owner as usize];
                 match own.iter_mut().find(|o| o.0 == u.line) {
@@ -1622,8 +1622,8 @@ fn sides(us: &[User], kind: ResKind, rate: impl Fn(&User) -> f64) -> [bool; 2] {
 /// A user's occupancy per train at a level, s. A lone train (T-3201) on single track no other line
 /// runs over has no train to keep the margin from, so it takes the track for its transit alone;
 /// with two or more trains, or another line on the track, the margin counts.
-fn occ_at(net: &Network, us: &[User], single: bool, u: &User, lev: usize) -> f64 {
-    let lone = single && net.line_trains[u.line as usize].is_some() && net.trains_most(u.line as usize, lev) <= 1 && us.iter().all(|x| x.line == u.line || net.line_tph[x.line as usize][lev] <= 0.0);
+fn occ_at(day: LineSchedule, us: &[User], single: bool, u: &User, lev: usize) -> f64 {
+    let lone = single && day.line_trains[u.line as usize].is_some() && day.trains_most(u.line as usize, lev) <= 1 && us.iter().all(|x| x.line == u.line || day.line_tph[x.line as usize][lev] <= 0.0);
     if lone { (u.occ - SINGLE_TRACK_MARGIN_S).max(0.0) } else { u.occ }
 }
 
@@ -1654,7 +1654,7 @@ fn solve_one(us: &[User], net: &Network, streams: &mut Vec<((u32, u8), f64)>, ta
             if tph <= 0.0 {
                 continue;
             }
-            load += tph * occ_at(net, us, single, u, lev);
+            load += tph * occ_at(net.schedule(), us, single, u, lev);
             trains += tph;
             // T-3526: on two-way single track a line's two directions are timetabled to meet (the
             // margin is the meeting), so they are one stream: one line alone waits for nothing until

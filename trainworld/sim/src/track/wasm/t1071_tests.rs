@@ -686,6 +686,59 @@ fn t7203_copy_and_construct_on_full_track_keep_counts_and_charge() {
     assert!(!a.take_counts_lowered());
 }
 
+/// Two planned lines on track that turns one train every 4 minutes, each set to run every 4 minutes.
+#[test]
+fn t7499_constructed_lines_buy_only_trains_that_fit() {
+    let (mut a, x, stops) = long_line();
+    let tph = |a: &TrackApi, l: u32| a.w.net.line_tph[l as usize][ROW_SLOT[0]] as f64;
+    run_every(&mut a, x, vec![240; 3]);
+    let alone = tph(&a, x);
+    assert_eq!(a.set_line_row_trains(x, vec![0; 3]), 0, "{}", a.issues());
+    let mid = station_midway(&mut a);
+    let planned = ["P", "Q"].map(|name| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[stops[0], mid, stops[2]], 1, 1, 1, 30.0, 180.0, 0, 0, name.into()), 0, "{}", a.issues());
+        run_every(&mut a, l, vec![240; 3]);
+        l
+    });
+    let trains = |a: &TrackApi| planned.map(|l| a.line_row_trains(l));
+    a.set_fleets(&[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (built, charge, needed) = (trains(&a), a.last_train_charge(), cars_needed(&a.w)[0]);
+    let rates = planned.map(|l| tph(&a, l));
+    eprintln!("constructed: {built:?} trains, {rates:?} an hour, {alone} alone, {needed} cars for {charge}");
+    for l in planned { run_every(&mut a, l, vec![120; 3]); }
+    for l in planned { run_every(&mut a, l, vec![240; 3]); }
+    eprintln!("set again: {:?} trains", trains(&a));
+    assert_eq!(built, trains(&a), "constructed, and set again");
+    assert_eq!(built, [vec![6; 3], vec![6; 3]]);
+    assert!((rates[0] - rates[1]).abs() <= 0.01 * rates[0] && (rates[0] + rates[1] - alone).abs() <= 0.01 * alone, "{rates:?} share {alone}");
+    let cars: u32 = planned.iter().map(|&l| 6 * a.w.svc.lines[l as usize].cars).sum();
+    assert_eq!(needed, cars);
+    assert!((charge - cars as f64 * FLEET_ROWS[0].price).abs() < 1e-9, "{charge} for {cars} cars");
+
+    // A save from before counts were held to the track, on weekdays and on weekends of their own.
+    for l in planned { assert_eq!(a.set_line_weekend_share(l, 80), 0, "{}", a.issues()); }
+    let rest = |a: &TrackApi| planned.map(|l| a.w.net.line_tph_rest[l as usize][ROW_SLOT[0]] as f64);
+    let weekend = rest(&a);
+    assert!((weekend[0] + weekend[1] - alone).abs() <= 0.01 * alone, "{weekend:?} share {alone} on weekends");
+    for l in planned.map(|l| l as usize) {
+        a.w.net.line_trains[l] = Some([45; 3]);
+        for lev in a.w.net.slots().collect::<Vec<_>>() {
+            a.w.net.line_tph[l][lev] = 15.0;
+            a.w.net.line_tph_rest[l][lev] = 12.0;
+        }
+    }
+    let bytes = a.save();
+    let owned = (a.cash(), a.fleets());
+    assert!(a.load(&bytes));
+    assert_eq!(trains(&a), built, "loaded");
+    assert_eq!((a.cash(), a.fleets()), owned);
+    for (got, want) in rest(&a).into_iter().zip(weekend) {
+        assert!((got - want).abs() <= 0.01 * want, "{got} an hour on weekends, loaded, not {want}");
+    }
+}
+
 #[test]
 fn t7203_over_cap_neighbour_only_refuses_when_its_cap_falls() {
     let (mut a, x, _) = long_line();

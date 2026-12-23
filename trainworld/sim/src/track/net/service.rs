@@ -109,16 +109,16 @@ impl LineTables {
 /// How each line's rows, trains and headways are set, read from the network or from what a run kept of it (`LineTables`).
 #[derive(Clone, Copy)]
 pub(crate) struct LineSchedule<'a> {
-    line_trains: &'a [Option<[u32; ROWS]>],
-    line_auto: &'a [Option<[u32; ROWS]>],
-    line_weekend: &'a [Weekend],
-    line_x: &'a [Extra],
-    line_rows: &'a [u8],
-    rows_default: u8,
-    line_mix: &'a [Option<Box<Mix>>],
-    line_tph: &'a [[f32; SLOTS]],
-    line_tph_rest: &'a [[f32; SLOTS]],
-    rest_solved: bool,
+    pub line_trains: &'a [Option<[u32; ROWS]>],
+    pub line_auto: &'a [Option<[u32; ROWS]>],
+    pub line_weekend: &'a [Weekend],
+    pub line_x: &'a [Extra],
+    pub line_rows: &'a [u8],
+    pub rows_default: u8,
+    pub line_mix: &'a [Option<Box<Mix>>],
+    pub line_tph: &'a [[f32; SLOTS]],
+    pub line_tph_rest: &'a [[f32; SLOTS]],
+    pub rest_solved: bool,
 }
 
 impl<'a> LineSchedule<'a> {
@@ -154,6 +154,17 @@ impl<'a> LineSchedule<'a> {
     pub fn trains_of(self, l: usize) -> Option<[u32; 5]> {
         let t = self.line_trains.get(l).copied().flatten()?;
         Some(places(t, self.line_x.get(l).map_or([0; 2], |x| x.trains)))
+    }
+    /// T-3542: the most whole trains any of line `l`'s places runs in slot `s` (the fleet there).
+    #[inline]
+    pub fn trains_most(self, l: usize, s: usize) -> u32 {
+        self.trains_of(l).map_or(0, |t| self.most_at(l, s, t))
+    }
+    fn most_at(self, l: usize, s: usize, t: [u32; 5]) -> u32 {
+        match self.mixed(l, s) {
+            Some(w) => (0..5).filter(|&k| w[k] > 0.0).map(|k| t[k]).max().unwrap_or(0),
+            None => t[self.place(l, s)],
+        }
     }
     /// Line `l`'s headways at its five places, None for a line set by count.
     #[inline]
@@ -424,6 +435,8 @@ impl Network {
     #[inline]
     pub fn trains_of(&self, l: usize) -> Option<[u32; 5]> { self.schedule().trains_of(l) }
     #[inline]
+    pub fn trains_most(&self, l: usize, s: usize) -> u32 { self.schedule().trains_most(l, s) }
+    #[inline]
     pub fn auto_of(&self, l: usize) -> Option<[u32; 5]> { self.schedule().auto_of(l) }
     #[inline]
     pub fn trains_key(&self, l: usize, s: usize) -> u32 { self.schedule().trains_key(l, s) }
@@ -501,24 +514,12 @@ impl Network {
             _ => self.trains_at(l, s) as f64,
         }
     }
-    /// T-3542: the most whole trains any of line `l`'s places runs in slot `s` (the fleet there).
-    pub fn trains_most(&self, l: usize, s: usize) -> u32 {
-        self.trains_of(l).map_or(0, |t| self.most_at(l, s, t))
-    }
-
-    fn most_at(&self, l: usize, s: usize, t: [u32; 5]) -> u32 {
-        match self.mixed(l, s) {
-            Some(w) => (0..5).filter(|&k| w[k] > 0.0).map(|k| t[k]).max().unwrap_or(0),
-            None => t[self.place(l, s)],
-        }
-    }
-
     pub(crate) fn count_fleet(&self, l: usize, row: usize) -> Option<[u32; SLOTS]> {
         if self.auto_of(l).is_some() || self.daily_of(l).is_some() {
             return None;
         }
         let counts = if row == WEEKEND { self.weekend_places_by(l, |_, _| None) } else { self.trains_of(l) }?;
-        Some(std::array::from_fn(|s| self.most_at(l, s, counts)))
+        Some(std::array::from_fn(|s| self.schedule().most_at(l, s, counts)))
     }
     /// T-4239: `trains_key` as `settle_kept` holds it: where line `l`'s hours mix places in slot
     /// `s`, with the rates of its other slots, which its borrowed hours are held to

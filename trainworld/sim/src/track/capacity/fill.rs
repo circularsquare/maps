@@ -37,7 +37,7 @@ impl Capacity {
                 continue;
             }
             for u in self.users_of(r) {
-                let occ = occ_at(net, self.users_of(r), single, u, lev);
+                let occ = occ_at(net.schedule(), self.users_of(r), single, u, lev);
                 match slot[u.line as usize] {
                     s if s == u32::MAX || !self.caps(r, u) => {
                         retry |= s != u32::MAX;

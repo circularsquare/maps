@@ -259,6 +259,31 @@ fn a_second_train_on_a_lone_shuttle_cuts_it_to_the_stretch() {
     }
 }
 
+/// T-7499: a lone train's missing margin goes by the trains of the day asked for: a shuttle's weekend limit is its weekend
+/// trains'.
+#[test]
+fn a_shuttles_weekend_limit_goes_by_its_weekend_trains() {
+    use super::super::net::Weekend;
+    use super::super::tests::{line, node, single, station, world};
+    for (week, rest) in [(2u32, 1u32), (1, 2)] {
+        let mut w = world();
+        let a = node(&mut w, 0.0, 0.0, 0);
+        let b = node(&mut w, 5000.0, 0.0, 0);
+        single(&mut w, a, b, &[], 0).unwrap();
+        station(&mut w, a, 200);
+        station(&mut w, b, 200);
+        let l = line(&mut w, &[a, b], [2.0, 0.0, 0.0]);
+        let tph = slots_to_rows(w.net.line_tph[l as usize]);
+        w.apply(Op::TrainCounts { id: l, trains: Some([week, 0, 0]), tph }).unwrap();
+        w.apply(Op::Weekend { id: l, weekend: Weekend { counts: Some([rest, 0, 0]), ..Weekend::default() } }).unwrap();
+        let r = w.svc.cap.res.iter().position(|r| r.kind == ResKind::SingleTrack).expect("a single-track stretch");
+        let limit = |margin: f64| 3600.0 / w.svc.cap.users_of(r).iter().map(|u| u.occ - margin).sum::<f64>();
+        let (lone, two) = (limit(SINGLE_TRACK_MARGIN_S), limit(0.0));
+        let got = w.weekend_limits(true)[l as usize][0].0;
+        assert!((got - if rest == 1 { lone } else { two }).abs() < 1e-6, "{rest} on weekends: {got} an hour, lone {lone}, two {two}");
+    }
+}
+
 /// A line ending at a dead end and at a through station pools turns alike (T-3107), with `CROSS_TURN_S` added at a
 /// through station where another line uses the turn's platform track (T-5800).
 #[test]
@@ -552,7 +577,7 @@ fn reversing_partway_turns_like_a_line_end() {
     let most = |n: u32| {
         let r = cap.res.iter().position(|x| x.node == n && x.kind == ResKind::Terminus).unwrap();
         let mut at = f64::INFINITY;
-        cap.each_limit(&w.net, &w.net.line_tph, true, |ll, lev, most, rr| if ll == l && rr == r && lev == HIGH { at = most });
+        cap.each_limit(&w.net, w.net.schedule(), true, |ll, lev, most, rr| if ll == l && rr == r && lev == HIGH { at = most });
         at
     };
     for n in [t, m, br] {
@@ -644,7 +669,7 @@ fn a_terminal_at_a_through_station_doubles_its_turns() {
     let rate = w.net.line_tph[short as usize][HIGH] as f64;
     assert!((cap.rho[r][HIGH] - rate * want / 3600.0).abs() < 1e-12);
     let mut most = f64::NAN;
-    cap.each_limit(&w.net, &w.net.line_tph, false, |l, lev, m, rr| if rr == r && lev == HIGH && l == short { most = m });
+    cap.each_limit(&w.net, w.net.schedule(), false, |l, lev, m, rr| if rr == r && lev == HIGH && l == short { most = m });
     assert!((most - 3600.0 / want).abs() < 1e-9, "Terminal beside through line: {most}");
     for run in 0..2 {
         assert_eq!(w.svc.lines[through as usize].runs[run].stop_holds[0][1], 0.0, "through direction {run} does not wait at the turn");

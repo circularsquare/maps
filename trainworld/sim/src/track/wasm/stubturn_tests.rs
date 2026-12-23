@@ -238,7 +238,7 @@ fn t5800_short_turn_beside_through_line() {
         if l_present {
             tph_t_only[s.line as usize] = [0.0; crate::track::params::SLOTS];
         }
-        let (t_lim, t_res) = cap.line_limits_at(&w.net, &tph_t_only, false)[t as usize][HIGH];
+        let (t_lim, t_res) = cap.line_limits_at(&w.net, crate::track::net::LineSchedule { line_tph: &tph_t_only, ..w.net.schedule() }, false)[t as usize][HIGH];
         assert!(t_res == r as u32 || cap.res[t_res as usize].kind == ResKind::Terminus, "{label}: a Terminus sets T's limit with L light ({t_lim} at {t_res} vs {r})");
         assert!((t_lim - 3600.0 / want_occ).abs() < 1e-9, "{label}: T limit {t_lim}");
         if l_present {
