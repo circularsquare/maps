@@ -1377,8 +1377,8 @@ running line's trains stop at then wins over one they do; then the nearest.
   the stop", "One-way track runs the wrong way" (tier 11 from hover, T-5193: a track's way is what blocks
   the route, so a click names one-way track and does not flash a missing-track gap), under the station's
   name; a click on a bulk-unreachable (`cut`) or hovered `oneWay`/`tram` station says why in its own tag for four seconds, while a hovered `LinePath` refusal goes to the worker and reports the refusal notice without flashing a stop.
-  When that dry click is refused for want of a route, or leaves a line that has a route without one, the tag's first
-  line is "Unreachable stop" in red, above the station's name (T-7556). On a line already broken only a refusal shows it.
+  When that dry click is refused for want of a route, or leaves a line that has a route without one, the tag's last
+  line is "Unreachable stop" in red (T-7556); it can arrive after the others, and moves none of them nor the tag's corner or width (T-7565). On a line already broken only a refusal shows it.
   Every four-second tag here stays on its map spot while the map moves, and hides while that spot is off screen (T-6907).
 - **Removing proposed crossovers** (T-6127 / T-5834; `droppableCrossovers`, `dropCrossover`, `TrackApi::droppable_crossovers`, `drop_auto_crossover`): hovering a blueprint auto-laid crossover used only by the line being edited draws it red with the "Remove crossover" tag (reusing `tools.removeWhat` and `trackInspector.kind` `crossover`); clicking it removes it (queued with stop edits, named by its spot) and records the spot on the line so the game never lays a crossover through that spot for that line again; if the line then has no way to turn back, it shows broken until fixed. Undo brings it back.
 - **The gap** (T-6515, `map/routeMarks.ts`, `TrackApi::route_faults`). A broken rail or tram line

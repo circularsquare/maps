@@ -1181,7 +1181,8 @@ export class StopMarkers {
     const bad = document.createElement("div");
     bad.className = "bad";
     bad.textContent = t("stopMarkers.unreachable");
-    return [bad, ...lines];
+    // Last, since the route answer can arrive after the tag is up.
+    return [...lines, bad];
   }
 
   /** Whether the hovered click finds the line no route to station `id`. */

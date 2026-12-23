@@ -721,6 +721,8 @@ html.no-blueprints .stn-label.plan { display: none; }
 .rev-tag { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; white-space: nowrap; }
 .stop-edit-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .stop-tag { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; white-space: nowrap !important; }
+/* a red row can arrive after the tag is up: it wraps to the other rows' width, so the tag never widens */
+.stop-tag > .bad { width: 0; min-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 
 /* inspector extras */
 .swatch.on { border-color: var(--accent); }

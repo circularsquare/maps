@@ -2548,7 +2548,7 @@
   "stopMarkers.reversedAt": "Tag shown for four seconds after a stop click that makes trains reverse somewhere new. name: \"Canal St\". tram: true for a tram line, otherwise a train line.",
   "stopMarkers.reverseSome": "Hover tag row, as stopMarkers.reverseAt when that station's name is not known. tram: true for a tram stop or tram track, otherwise a train's.",
   "stopMarkers.wrongWay": "Hover tag row over a station joined by track that one-way direction prevents this line from reaching, or on a red ring marking that track.",
-  "stopMarkers.unreachable": "First hover tag row, in red above the station's name, over a station the line being edited has no route to.",
+  "stopMarkers.unreachable": "Last hover tag row, in red under the click hints, over a station the line being edited has no route to.",
   "stopMarkers.thatStation": "Stands for a station with no name in stopMarkers.oneWayBlocked.",
   "stopMarkers.oneWayBlocked": "Notice tag after clicking a station joined by track that one-way direction prevents this line from reaching. name: \"Canal St\".",
   "stopMarkers.oneWayHint": "Second row of the notice tag after clicking a station blocked by one-way track.",
