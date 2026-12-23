@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7523 [P3] {L:track-drawing} Lines don't pass through each other as a bundle opens (2026-12-23): closed without code: Merged into T-7529: the same fault (a bundle's order is the reverse of the tracks'), with Warsaw's and Helsinki's places as cases. notes/T-7529-plan.md.
 - T-7528 [P1] {L:track-rework} Drawing track by touch goes on after the first stretch (2026-12-23): By touch, each new track segment starts where the last one ended. The curve corner squares in Select got the same fix, not tried in a game. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7531 [P3] {L:checks} Ten nightly checks pass again (2026-12-23): Nine of the ten nightly checks pass again. The tenth, t3556, found a real touch fault and passes with T-7528's fix. Rest: T-7528. Close check (Neon): done.
 - T-7433 [P1] {L:track-drawing} {goal:L3} Traffic view draws from its places (2026-12-23): With ?places=1, Traffic draws each line as wide as its riders in Line view's bundles, and lines show inside station boxes. With the switch off nothing changes: on New York every line width is the same as before. Rest: T-7529. Close check (Neon): done. goal L3 still untrue: the new drawing is still behind ?places=1 and not on for players, with remaining overlap, gap, crossing, loop, and zoom-transition issues; held by T-7302, T-7362, T-7376, T-7399, T-7450, T-7451, T-7453, T-7467, T-7527, T-7529.
