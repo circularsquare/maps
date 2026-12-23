@@ -95,6 +95,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7511 the slowest are still over: C01 about 250-300 s, C08 245, S31 165 (estimates). Most of it is route searches that find nothing. Ideas not tried are in the note. S31 also spends 36 s on service (T-7417).
   - Goal: Every surveyed save converts in under two minutes
   - Other: Anita 12-22: 'conversion is not that big of an issue cuz it only happens once', so nothing waits for it. notes/T-7504.md; after T-7511
+- T-7519 [P1] {L:loading} {goal:P2} Time what a middle player save really waits for
+  - Context: Anita 12-22 cares about normal first loads and recalculating. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York. Also count how long workers wait for each other on a New York load, and how many sampled saves are quiet.
+  - Goal: A middle save's load and edit split into steps, at a normal download speed, and the biggest step has a task
+  - Other: notes/T-7518-plan.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -254,10 +258,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: New York, same build each time: 1 of 8 runs on the laptop took 187 s for trips, not 122, and 1 of 8 on this PC 150 s, not 96-128. Both times one worker did most of the work: 111 s, the others 18 s; normally 56, 48 and 47. The split between workers is the lead.
   - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
   - Other: Plan: notes/T-7510-plan.md. Likely fixed by T-7336 (12-21), after the slow builds; confirm in the speed session before 0.5.1: every New York opening has one solve and evenly loaded workers
-- T-7518 [P1] {L:solve-speed} {goal:P2} Find what still speeds up normal loads and recalculating
-  - Context: Anita 12-22: 'i'd mostly just care about improvements for normal like first load time and for normal trip recal time ... whenever i ask about it you guys seem to drift into kinda unrelated tasks... do we have any leads still?' A study, no code.
-  - Goal: A ranked list with the share each idea takes off the whole wait; the best one becomes a task
-  - Other: notes/T-7442.md, notes/T-7355.md, notes/T-7392-plan.md
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
