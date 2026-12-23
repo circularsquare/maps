@@ -53,7 +53,8 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
     (`claude_audit.py --model opus`); Carbon (`gemini_audit.py --model gemini-4-carbon-high --effort high`) when Opus wrote it.
   - Code reviews: Neon on Astra and Opus builds, Opus on Neon builds (which changes get one: `landing.md`). The close check: Neon on
     Astra and Opus builds, Astra on Neon builds (her 12-21).
-  - No Fable for anything (her 12-21: "lets not use fable for anything we can just use opus 5.6 in its place").
+  - No Fable for anything (her 12-21: "lets not use fable for anything we can just use opus 5.6 in its place"). The one exception: a planning session
+    she talks to herself (her 12-23; how to start and brief one: `docs/orchestrator/planning-session.md`).
   - A run that spins: a diagnosis first; it moves to Opus only with that diagnosis, and she is told.
 - **Tooling freeze** (her 12-07, until 12-14): a tooling change only if it deletes more than it adds or closes a real data-loss
   risk. Filed tooling tasks that fail that wait (T-5757, T-5752, T-5760).
