@@ -709,6 +709,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23, on a fresh copy of Asahikawa: 'adding a stop does take like 3s still sometimes'. An older converted copy took 13 to 19 s for a stop. Reopens T-7571.
   - Goal: A stop click on this save answers in about a second
   - Other: Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
+- T-7578 [P3] {L:track-rework} A new line can borrow a deleted line's traffic width
+  - Context: Delete a line, draw one with as many stops, then switch purpose or day before trips are calculated. The new line gets the old line's width, because figures are matched by number and stop count only (found in T-7572's review).
+  - Goal: A new line is plain in Traffic until its own trips are calculated
+  - Other: stretchDay in demandLayers.ts
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
