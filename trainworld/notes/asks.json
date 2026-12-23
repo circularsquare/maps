@@ -94,5 +94,13 @@
     "since": "2026-12-23",
     "by": "trainworld orchestrator",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-23-13",
+    "title": "Should a line you draw get a crossover at a bare track end?",
+    "text": "When a line's only way to turn is at the end of track with no station there, loading an old save now adds the crossover it needs. Lines you draw don't get that: the game says trains can't turn, and you draw the crossover yourself. Should drawing add it too?\nFor it: more drawn lines would run straight away.\nAgainst it: while you split a line over two branches with shift-click, the middle click would lay two crossovers the finished split doesn't need, one of them at the track end about 1.2 km past the last station in our test. They go again at the next click.\nI'd leave drawing as it is, and close the task (T-7460).",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
   }
 ]
