@@ -197,7 +197,7 @@ async function open() {
   const [, spec, out] = words;
   if (!spec || !out) throw new Error('open <spec> <out.json>');
   const s = JSON.parse(Buffer.from(spec, 'base64url'));
-  const there = { ...s, dist: join(THERE.maps, DISTS, s.key), save: { ...s.save, file: ROOT + '/saves/' + basename(s.save.file) } };
+  const there = { ...s, dist: s.dist && join(THERE.maps, DISTS, s.key), save: { ...s.save, file: ROOT + '/saves/' + basename(s.save.file) } };
   await nodeThere(s.label, 'open-here', Buffer.from(JSON.stringify(there)).toString('base64url'));
   const dir = join(RESULTS, 'back-' + process.pid);   // scp's local names are relative: it reads "C:" as a computer's name
   if (!DRY) mkdirSync(dir, { recursive: true });

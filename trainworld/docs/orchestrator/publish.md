@@ -63,13 +63,13 @@ deploys i think, or after changing something that we think probably would affect
 
 - **When**: before an update deploy, and after a change likely to move loading, trip calculation or memory. Otherwise don't run it.
 - **How**: one command, about 35 minutes for New York (it says so when it starts): `node trainworld/tools/perf_bench.mjs compare <old> <new>`. Each side is a release (`v0.5.0.6`)
-  or a build's folder, on its own data; a new release is its `freeze.py build` folder. It makes each build's own save of the network, opens both
-  with Cores on Auto and the drawing players get, refuses the pair when they didn't load the same, then times 3 pairs in turns.
+  or a build's folder, on its own data, or the version players have now by its address (`https://anita.garden/trainsworld/`); a new release is its `freeze.py build` folder. It makes each build's own save of the network, opens both
+  with Cores on Auto and the drawing players get, refuses the pair when they didn't load the same or one drew no map or lines (it leaves a picture of each), then times 3 pairs in turns.
   `--saves nyc,tokyo` adds Tokyo; `--on laptop` times on her laptop, which is quieter. Start it without the core hold: it takes 2 cores to see what loads and holds 4 only during each timed opening.
   `--first-open` is a different question: opening an older save for the first time, converting included.
 - **How to read it**: the table's verdict says slower or faster only outside the normal range (one build against itself, notes/T-7306.md) and when no run
   of one build reaches the other's. "Can't tell": more pairs (`--pairs 6`). "NOT TIMED" says what differs and what to do; never time around it.
-  It compares code and data together, as a player gets them.
+  It compares code and data together, as a player gets them. Against the live address, track shown, lines shown and trips calculated get no verdict: its files are downloaded. The trips are also given from the last city file on, without a verdict.
 - **Never judge against a record from another day**: the same 0.5.0.4 build read 74% more CPU on 12-20 than on 12-19.
 - **Edits too** (was goal P1, moved here by Anita 12-23): edits take about as long as in 0.5.0.6, timed on the same saves with
   `edit_bench.mjs`, both builds in turns. Her 12-22: edit speed is fine as it is, so this only catches a slowdown.

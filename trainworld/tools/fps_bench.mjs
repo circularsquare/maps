@@ -14,7 +14,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { GAME_NAVIGATION, collectErrors, GL, launchChrome } from '../checks/lib.mjs';
-import { TREE, MAPS, serveBenchDist, createSourceMapper } from './bench_gate.mjs';
+import { TREE, MAPS, onlyHosts, serveBenchDist, createSourceMapper } from './bench_gate.mjs';
 
 const DATA_DIR = join(MAPS, 'trainworld', 'data');
 const PERFBENCH_SAVES = join(MAPS, 'artifacts', 'trainworld', 'perfbench', 'saves');
@@ -338,7 +338,7 @@ async function main() {
     chrome = await launchChrome({
       prefix: 'tw-fps-',
       size: [1400, 900],
-      args: [...GL, '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+      args: [...GL, onlyHosts()],
     });
     const page = await chrome.ctx.newPage();
     collectErrors(page, errors, /favicon|openfreemap|AJAXError|ERR_NAME_NOT_RESOLVED|Failed to load resource/);

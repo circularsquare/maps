@@ -17,8 +17,8 @@
 // (all three saves, replaces those saves' lines). A run with more than 4 other cores claimed at its start or end is
 // stamped NOISY (n) in the output and its ledger line: report its numbers as noisy and stop.
 //   node trainworld/tools/perf_bench.mjs compare <old> <new> [--saves nyc] [--pairs 3] [--on laptop] [--first-open] [--setup]
-//                                                     two builds in turns: the only fair wall-clock. Each side a release (v0.5.0.6) or a
-//                                                     build's folder. It makes the saves, checks that both sides are alike, times them
+//                                                     two builds in turns: the only fair wall-clock. Each side a release (v0.5.0.6), a build's
+//                                                     folder, or the live game (https://anita.garden/trainsworld/). It makes the saves, checks that both sides are alike, times them
 //                                                     and prints the verdict (perf_compare.mjs; docs/orchestrator/publish.md "The full speed test")
 //        It takes 2 cores to see what loads and holds 4 (ops/bench_hold.ps1) only during each timed opening: start it without a hold
 //        --workers n: Cores set to n in both builds, when Auto gives them different numbers
@@ -48,10 +48,10 @@ import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendF
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve, basename, delimiter } from 'node:path';
-import { HERE, TREE, MAPS, TREE_NAME, refuseReferenceInTree, noiseWatch, CORE_LEDGER, withinCap, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
+import { HERE, TREE, MAPS, TREE_NAME, FILE_HOSTS, onlyHosts, readOnly, readDrawn, verifyBenchPage, refuseReferenceInTree, noiseWatch, CORE_LEDGER, withinCap, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
 import { PANS, PLACES, matchDemand, points } from '../checks/lib/memory.mjs';
 import { STATE } from '../checks/lib/reads.mjs';
-import { badOptions, dataOf, drift, faults, findBuild, refusal, report, unlike, workDone } from './perf_compare.mjs';
+import { badOptions, dataOf, drift, faults, findBuild, liveGame, refusal, report, unlike, workDone } from './perf_compare.mjs';
 
 const HOME = join(MAPS, 'artifacts', 'trainworld', 'perfbench');
 const LEDGER = join(MAPS, 'trainworld', 'notes', 'perf-ledger.jsonl');
@@ -77,8 +77,8 @@ if (ONE_OFF && (opt('baseline', false) || opt('published', false))) throw new Er
 const NO_LEDGER = ONE_OFF || opt('no-ledger', false);
 /** how a run's page is opened; `editTrips`: also wait for the trips after the edit (about the load's whole solve again on NYC) */
 const PAGE = { workers: WORKERS, query: QUERY, editTrips: !!opt('edit-trips', false) };
-/** compare's, for both sides: Cores on Auto as Anita plays (or --workers n for both), and the drawing players get */
-const AS_PLAYERS = { workers: String(opt('workers', 'auto')), query: 'published=1', editTrips: true };
+/** compare's, for both sides: Cores on Auto as Anita plays (or --workers n for both), the drawing players get, and their map from the internet */
+const AS_PLAYERS = { workers: String(opt('workers', 'auto')), query: 'published=1', editTrips: true, internet: true };
 /** --pan na|asia|"lng,lat,zoom;...": after the edit, fly across those places and back, then read memory again (T-5452) */
 const PAN = typeof opt('pan', null) === 'string' ? (PANS[opt('pan')] ?? points(opt('pan'))) : null;
 /** --focus nyc|tyo|sel|"lng,lat,zoom": jump the map there once the lines are drawn, so a big save is read at one city */
@@ -573,12 +573,13 @@ async function leakRounds(page, raw, probe) {
 }
 
 /** `saveTo`: also writes the game to that file once its trips are calculated, as this build saves it */
-async function runOnce(save, base, srv, label, { workers, query, editTrips } = PAGE, saveTo = null) {
+async function runOnce(save, base, srv, label, { workers, query, editTrips, internet = false } = PAGE, saveTo = null) {
   const { GAME_NAVIGATION, launchChrome, collectErrors, GL } = await import('../checks/lib.mjs');
   const port = 9300 + Math.floor(Math.random() * 600);
-  const chrome = await launchChrome({ prefix: 'tw-perf-', size: [1400, 900], args: [...GL, '--remote-debugging-port=' + port, '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'], acceptDownloads: true });
+  const chrome = await launchChrome({ prefix: 'tw-perf-', size: [1400, 900], args: [...GL, '--remote-debugging-port=' + port, onlyHosts(internet ? FILE_HOSTS : [])], acceptDownloads: true, serviceWorkers: internet ? 'block' : 'allow' });
   const procs = procWatch(chrome.profile);
   const errors = [], unopened = new Set();
+  let outside = { blocked: new Set(), missing: new Set() };
   const raw = await rawCdp(port);
   const probe = contexts(raw, base);
   const ctxPeak = {};
@@ -591,6 +592,7 @@ async function runOnce(save, base, srv, label, { workers, query, editTrips } = P
   } });
   try {
     const page = await chrome.ctx.newPage();
+    if (internet) outside = await readOnly(page);
     // a build that can't read a data file carries on without it and only warns
     page.on('console', (m) => { if (/would not open|market drives:/.test(m.text())) unopened.add(m.text().slice(0, 300)); });
     collectErrors(page, errors, /favicon|openfreemap|AJAXError|ERR_NAME_NOT_RESOLVED|Failed to load resource/);
@@ -688,11 +690,16 @@ async function runOnce(save, base, srv, label, { workers, query, editTrips } = P
     }
     rec.ctxPeak = { ...ctxPeak };
     rec.procPeak = { ...procs.w.peak };
+    // after the last reading, so looking costs none of them anything
+    if (internet) {
+      rec.picture = join(HOME, 'pictures', label.replace(/[^\w.]+/g, '-') + '.png');
+      rec.facts.drawn = await readDrawn(page, rec.picture);
+    }
     if (LEAKS) await leakRounds(page, raw, probe);
   } catch (e) {
     rec.failed = String(e.message ?? e).slice(0, 300) + (rec.last ? ' | last ' + JSON.stringify(rec.last) : '');
   } finally {
-    if (rec.facts) Object.assign(rec.facts, { missing: [...srv.st.missing].sort(), errors: [...errors], unopened: [...unopened].sort() });
+    if (rec.facts) Object.assign(rec.facts, { missing: [...srv.st.missing, ...outside.missing].sort(), blocked: [...outside.blocked].sort(), errors: [...errors], unopened: [...unopened].sort() });
     status.done();
     sampling = false; await sampler; procs.stop(); raw.close(); await chrome.close().catch(() => {});
   }
@@ -861,12 +868,20 @@ async function measure(dist, names, runs, name) {
 
 // ---------------------------------------------------------------------------------------------- compare
 
-/** One opening of a build with a save, on its own server: all a compare or the laptop runs. Everything it depends on is in `spec`. */
-async function opening({ dist, save, label, workers, saveTo = null }) {
-  const srv = await serve(dist);
+/** the live game in the place of `serve`'s server: its files come from the website, so nothing is counted. An update of the site between
+ * two openings, of the game or only its data, fails the opening. */
+const liveServer = (live) => ({ url: live.url, st: { bytes: 0, packs: 0, requests: 0, asked: new Set(), missing: new Set() }, close() {}, async verifyPage(page) {
+  const build = await verifyBenchPage(page, live), data = await page.evaluate(() => document.querySelector('meta[name="tw-data"]')?.content);
+  if (!data?.endsWith('/' + live.data + '/')) throw new Error('the live game now reads ' + data + ', not data ' + live.data + ': it was updated');
+  return build;
+} });
+/** One opening of a build with a save, on its own server or as the live game: all a compare or the laptop runs. Everything it depends on is in `spec`. */
+async function opening({ dist, live, save, label, workers, saveTo = null }) {
+  const srv = live ? liveServer(live) : await serve(dist);
   try {
     const rec = await runOnce(save, srv.url, srv, label, { ...AS_PLAYERS, workers }, saveTo);
-    return { at: new Date().toISOString(), ...summarise(rec), facts: rec.facts ?? null, asked: [...srv.st.asked].filter((f) => f.startsWith('packs/')), riders: rec.riders };
+    const loads = (rec.timeline?.loads ?? []).map((l) => l.got).filter((ms) => ms != null);
+    return { at: new Date().toISOString(), ...summarise(rec), ...(live ? { bytes: null } : {}), filesIn: loads.length ? r1(Math.max(...loads) / 1000) : null, facts: rec.facts ?? null, asked: [...srv.st.asked].filter((f) => f.startsWith('packs/')), riders: rec.riders, picture: rec.picture };
   } finally { srv.close(); }
 }
 /** `opening` on cores claimed for just as long: 2 are enough to see what loads, and only a timed one takes a bench's share */
@@ -893,10 +908,11 @@ async function ownSave(side, name) {
   const from = SAVES[name], dir = join(HOME, 'saves', 'resaved');
   const { workers } = AS_PLAYERS;
   const file = join(dir, name + '-' + side.key + '-' + sha(readFileSync(from.file)) + (workers === 'auto' ? '' : '-w' + workers) + '.save'), about = file + '.json';
-  if (existsSync(file) && existsSync(about)) return { file, ...JSON.parse(readFileSync(about, 'utf8')) };
+  const had = existsSync(file) && existsSync(about) ? JSON.parse(readFileSync(about, 'utf8')) : null;
+  if (had?.facts.drawn) return { file, ...had };   // (one kept from before the map was looked at is made again)
   mkdirSync(dir, { recursive: true });
   const part = file + '.part';
-  const made = await claimedOpening({ dist: side.dist, workers, save: { ...from }, label: name + ', ' + side.name + ' makes its own save', saveTo: part });
+  const made = await claimedOpening({ dist: side.dist, live: side.live, workers, save: { ...from }, label: name + ', ' + side.name + ' makes its own save', saveTo: part });
   if (made.failed) throw new Error(side.name + ' could not open and save ' + name + ': ' + made.failed);
   const { level, release, demandCosts } = saveHeader(part);
   if (made.facts.measured && !demandCosts) throw new Error(side.name + ' saved ' + name + ' without the calculation times Auto deals its cities by');
@@ -948,10 +964,10 @@ async function compareSave(name, sides, { pairs, laptop, firstOpen, setupOnly, w
 
   const file = (s) => (firstOpen ? from.file : own[s.key].file);
   const send = () => { const list = join(HOME, 'laptop', 'send.json'); mkdirSync(join(HOME, 'laptop'), { recursive: true });
-    writeFileSync(list, JSON.stringify({ saves: sides.map(file), dists: sides.map((s) => ({ key: s.key, dist: s.dist, packs: own[s.key].asked })) })); toLaptop('setup', list); };
+    writeFileSync(list, JSON.stringify({ saves: sides.map(file), dists: sides.filter((s) => s.dist).map((s) => ({ key: s.key, dist: s.dist, packs: own[s.key].asked })) })); toLaptop('setup', list); };
   if (laptop) send();
   const open = (s, label, timed) => {
-    const spec = { key: s.key, dist: s.dist, workers: AS_PLAYERS.workers, save: { file: file(s), timeoutS: from.timeoutS }, label: `${name}, ${s.name}, ${label}` };
+    const spec = { key: s.key, dist: s.dist, live: s.live, workers: AS_PLAYERS.workers, save: { file: file(s), timeoutS: from.timeoutS }, label: `${name}, ${s.name}, ${label}` };
     return laptop || (timed && HOLDS) ? openingElsewhere(spec, laptop) : claimedOpening(spec, timed ? WANT_CORES : 2);
   };
   const untimed = record[name].untimed;
@@ -960,7 +976,7 @@ async function compareSave(name, sides, { pairs, laptop, firstOpen, setupOnly, w
     for (let tries = 0; ; tries++) {
       const o = await open(s, 'not timed');
       if (o.failed) return refuse([s.name + ' did not open the save: ' + o.failed]);
-      const unsent = laptop ? o.facts.missing.filter((f) => existsSync(join(s.dist, f))) : [];
+      const unsent = laptop && s.dist ? o.facts.missing.filter((f) => existsSync(join(s.dist, f))) : [];
       untimed[s.key] = o;
       if (!unsent.length || tries === 2) break;
       own[s.key].asked = [...new Set([...own[s.key].asked, ...unsent])];
@@ -997,8 +1013,9 @@ async function compareSave(name, sides, { pairs, laptop, firstOpen, setupOnly, w
   const spoiled = !laptop && !withinCap(Math.floor(since / 1000)) ? 'more cores were claimed than this PC may use while it ran' : null;
   record[name].notFair = spoiled;
   write();
-  console.log('\n' + report({ title: title + ', ' + base.length + (base.length === 1 ? ' pair' : ' pairs') + ' in turns on ' + (laptop ? 'the laptop' : 'this PC') + ', Cores on ' + (AS_PLAYERS.workers === 'auto' ? 'Auto' : AS_PLAYERS.workers), oldName: a.name, newName: b.name, base, head, machine, unfair: spoiled, notes: [
-    workDone(a.name, base), workDone(b.name, head), 'Data: ' + a.name + ' on ' + dataOf(a) + '. ' + b.name + ' on ' + dataOf(b) + '.',
+  console.log('\n' + report({ title: title + ', ' + base.length + (base.length === 1 ? ' pair' : ' pairs') + ' in turns on ' + (laptop ? 'the laptop' : 'this PC') + ', Cores on ' + (AS_PLAYERS.workers === 'auto' ? 'Auto' : AS_PLAYERS.workers), oldName: a.name, newName: b.name, base, head, machine, unfair: spoiled, live: sides.filter((s) => s.live).map((s) => s.name), notes: [
+    workDone(a.name, base), workDone(b.name, head), ...sides.map((s) => s.name + ': kept out, so a test never counts as a player: ' + (untimed[s.key].facts.blocked.join(', ') || 'nothing asked for') + '.'),
+    ...(laptop ? [] : ['Pictures: ' + [...new Set(sides.map((s) => untimed[s.key].picture))].join(' and ') + '.']), 'Data: ' + a.name + ' on ' + dataOf(a) + '. ' + b.name + ' on ' + dataOf(b) + '.',
     ...(dropped.length ? ['Dropped and run again: ' + dropped.length + ' (' + [...new Set(dropped.map((d) => d.why[0]))].join('; ') + ').'] : []),
     ...(base.length < pairs ? ['STOPPED after ' + base.length + ' of ' + pairs + ' pairs: too many runs did other work than before timing.'] : []),
     `The comparison took ${minutes()} minutes, waiting for free cores included.`,
@@ -1009,12 +1026,17 @@ async function compareSave(name, sides, { pairs, laptop, firstOpen, setupOnly, w
 async function compare() {
   const bad = badOptions(args);
   if (bad) throw new Error(bad);
-  if (pos.length !== 2) throw new Error('compare <old> <new>: each a release (v0.5.0.6) or a build\'s folder, before any option');
+  if (pos.length !== 2) throw new Error('compare <old> <new>: each a release (v0.5.0.6), a build\'s folder or https://anita.garden/trainsworld/, before any option');
   const on = opt('on', 'pc'), laptop = on === 'laptop', pairs = Number(opt('pairs', 3)), setupOnly = !!opt('setup', false);
   if (!['pc', 'laptop'].includes(on)) throw new Error('--on pc or laptop, not ' + on);
   if (!Number.isInteger(pairs) || pairs < 1) throw new Error('--pairs needs a whole number');
-  const sides = pos.map(findBuild).map((s) => ({ ...s, key: s.bundle.replace(/\.js$/, '') + '-' + sha(s.dist.toLowerCase() + statSync(join(s.dist, 'index.html')).mtimeMs).slice(0, 8) }));
-  for (const [k, s] of [['old', sides[0]], ['new', sides[1]]]) { console.log(k + ': ' + s.name + ', build ' + s.build + (s.commit ? ', commit ' + s.commit.slice(0, 9) : '') + ', ' + s.dist + ', ' + dataOf(s)); touchDist(s.dist); }
+  const sides = [];
+  for (const p of pos) {
+    const s = /^https?:/.test(p) ? await liveGame(p) : findBuild(p);
+    const which = s.live ? s.live.url + s.published : s.dist.toLowerCase() + statSync(join(s.dist, 'index.html')).mtimeMs;
+    sides.push({ ...s, key: s.bundle.replace(/\.js$/, '') + '-' + sha(which).slice(0, 8) });
+  }
+  for (const [k, s] of [['old', sides[0]], ['new', sides[1]]]) { console.log(k + ': ' + s.name + ', build ' + s.build + (s.commit ? ', commit ' + s.commit.slice(0, 9) : '') + ', ' + (s.dist ?? s.live.url) + ', ' + dataOf(s)); if (s.dist) touchDist(s.dist); }
   const names = fetchSaves(String(opt('saves', 'nyc')).split(','));
   if (laptop && !setupOnly && !opt('anyway', false)) toLaptop('check');
   const file = join(HOME, 'compare-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '') + '.json');

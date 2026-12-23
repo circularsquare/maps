@@ -15,6 +15,9 @@ const git = (...a) => {
 const PAGES = ['trainsworld/index.html', 'trainsworld/beta/index.html'];
 const escaped = (s) => s.replace(/[.]/g, '\\.');
 
+/** the build and the data version a published page names */
+const pageOf = (html) => ({ bundle: /assets\/(index-[^"'/]+\.js)/.exec(html)?.[1], data: /name="tw-data" content="[^"]*\/([^/"]+)\/"/.exec(html)?.[1] });
+
 /** the page `version` was published with, from the website's history: its entry script (named by its content, so it
  * identifies the build) and the version of the data it read */
 function publishedPage(version) {
@@ -22,8 +25,7 @@ function publishedPage(version) {
   const commit = git('log', '--format=%H %s', '--', ...PAGES).split('\n').find((l) => names.test(l.slice(41)))?.slice(0, 40);
   if (!commit) throw new Error(version + ' is not in the website\'s history: give the folder of its build');
   const page = git('show', '--name-only', '--format=', commit).split('\n').find((f) => PAGES.includes(f));
-  const html = git('show', commit + ':' + page);
-  return { bundle: /assets\/(index-[^"'/]+\.js)/.exec(html)?.[1], data: /name="tw-data" content="[^"]*\/([^/"]+)\/"/.exec(html)?.[1] };
+  return pageOf(git('show', commit + ':' + page));
 }
 
 const folders = (dir, rest = '') => (existsSync(dir) ? readdirSync(dir).map((d) => join(dir, d, rest)) : []).filter((d) => existsSync(join(d, 'index.html')));
@@ -45,9 +47,21 @@ export function findBuild(arg) {
   return { name: arg, ...readDistIdentity(dist), published: page.data };
 }
 
+/** the live game as a side: opened at its own address, so it gets its map, data and markets the way a player's does */
+export async function liveGame(url) {
+  if (!/^https:\/\/anita\.garden\/trainsworld\/(beta\/)?$/.test(url)) throw new Error(url + ' is not the live game: https://anita.garden/trainsworld/ or https://anita.garden/trainsworld/beta/');
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' answered ' + r.status);
+  const { bundle, data } = pageOf(await r.text());
+  if (!bundle || !data) throw new Error(url + ' names no build or no data');
+  const release = /v\d+(\.\d+)+/.exec(git('log', '-1', '--format=%s', '--', new URL(url).pathname.slice(1) + 'index.html'))?.[0];
+  const name = release && publishedPage(release).bundle === bundle ? release + ' live' : 'the live game';
+  return { name, dist: null, live: { url, bundle, data }, bundle, build: bundle, published: data };
+}
+
 /** where a side's data comes from, for the record */
-export const dataOf = (side) => (side.freeze ? 'data freeze ' + side.freeze : 'the data in its folder, with no record of which')
-  + (side.published ? '; published with data ' + side.published : '');
+export const dataOf = (side) => (side.live ? 'data ' + side.published + ', over the internet' : side.freeze ? 'data freeze ' + side.freeze : 'the data in its folder, with no record of which')
+  + (side.published && !side.live ? '; published with data ' + side.published : '');
 
 /** why compare can't run with these arguments, or null */
 export function badOptions(args) {
@@ -94,6 +108,8 @@ export function faults(f, { converts = false } = {}) {
     !f.running && 'no line has trains',
     !f.workers && 'no worker calculates trips',
     (!f.graphics || f.graphics === 'none') && 'it has no graphics to draw the map with',
+    !(f.drawn?.map > 0.5) && 'it drew no map',
+    !f.drawn?.lines && 'it drew no lines',
   ].filter(Boolean);
 }
 
@@ -108,11 +124,11 @@ export function drift(first, f) {
 /** Each figure: place in a summary, unit, and `normal`: how far apart (%) one build was from itself in New York, on this PC
  * (largest gap in a pair, notes/T-7306.md) and on the laptop (highest minus lowest, the wider of notes/T-7507.md without its run
  * that dealt the city differently, which `drift` drops, and master's in notes/laptop-timing-2026-12-23.md). This PC has no figure
- * for trips after an edit: it takes the load's, the same kind of work. */
+ * for trips after an edit: it takes the load's, the same kind of work. `waits`: files are waited for in it, so a live game's download is too. */
 export const FIGURES = [
-  { name: 'track shown', at: 'wall.trackShown', unit: 's', normal: { pc: 62, laptop: 15 } },
-  { name: 'lines shown', at: 'wall.firstMap', unit: 's', normal: { pc: 44, laptop: 6 } },
-  { name: 'trips calculated', at: 'wall.trips', unit: 's', normal: { pc: 29, laptop: 3 } },
+  { name: 'track shown', waits: true, at: 'wall.trackShown', unit: 's', normal: { pc: 62, laptop: 15 } },
+  { name: 'lines shown', waits: true, at: 'wall.firstMap', unit: 's', normal: { pc: 44, laptop: 6 } },
+  { name: 'trips calculated', waits: true, at: 'wall.trips', unit: 's', normal: { pc: 29, laptop: 3 } },
   { name: 'edit shows up', at: 'wall.editShows', unit: 's', normal: { pc: 27, laptop: 38 } },
   { name: 'trips calculated after the edit', at: 'wall.editTrips', unit: 's', normal: { pc: 29, laptop: 47 } },
   { name: 'processor time, load', at: 'cpu.load', unit: 's', normal: { pc: 10, laptop: 3 } },
@@ -141,17 +157,22 @@ const signed = (x) => (x > 0 ? '+' : '') + r1(x, Math.abs(x) < 10 ? 1 : 0) + '%'
 const table = (head, rows) => [head, head.map(() => '---'), ...rows].map((r) => '| ' + r.join(' | ') + ' |').join('\n');
 const AS_PLAYED = 'This compares code and data together, as a player gets them, not the code alone.';
 
-/** the result for Anita: a sentence, then every run of every figure. `unfair`: what spoiled the timing; then no figure gets a verdict */
-export function report({ title, oldName, newName, base, head, machine, notes = [], unfair = null }) {
-  const rows = FIGURES.map((f) => ({ ...f, ...judge(base, head, f, machine), ...(unfair ? { say: 'not fair' } : {}) }));
-  const list = (...says) => rows.filter((r) => says.includes(r.say)).map((r) => r.name + (r.say === 'same' || r.change === null ? '' : ' ' + signed(r.change))).join(', ');
+/** seconds from a load's last city file to its trips, a run each */
+const afterFiles = (runs) => runs.map((r) => (r.filesIn == null || r.wall.trips == null ? '?' : r1(r.wall.trips - r.filesIn))).join(', ') + ' s';
+/** the result for Anita: a sentence, then every run of every figure. `unfair`: what spoiled the timing; then no figure gets a verdict.
+ * `live`: the names of the sides that download over the internet; with any, the figures that wait for files get none */
+export function report({ title, oldName, newName, base, head, machine, notes = [], unfair = null, live = [] }) {
+  const rows = FIGURES.map((f) => ({ ...f, ...judge(base, head, f, machine), ...(unfair ? { say: 'not fair' } : live.length && f.waits ? { say: 'not fair: downloads' } : {}) }));
+  const list = (...says) => rows.filter((r) => says.includes(r.say)).map((r) => r.name + (r.say === 'same' || r.say.startsWith('not fair') || r.change === null ? '' : ' ' + signed(r.change))).join(', ');
   const unclear = list('can\'t tell');
+  if (live.length) notes = [(live.length > 1 ? 'Both sides download their files over the internet' : live[0] + ' downloads its files over the internet and the other side reads them from this computer')
+    + `, so ${FIGURES.filter((f) => f.waits).map((f) => '"' + f.name + '"').join(', ')} get no verdict. Processor time, memory and the edit's figures are fair.`, ...notes];
   return [title, AS_PLAYED, ...(unfair ? ['NOT FAIR, so no verdict: ' + unfair + '. Run it again.'] : []), '',
     ...[['Slower or more', list('slower', 'more')], ['Faster or less', list('faster', 'less')], ['The same, within the normal range', list('same')],
       ['Can\'t tell', unclear && unclear + '. More pairs may settle it (--pairs 6)'], ['Not comparable, no reading in one build', list('not comparable')]].filter(([, x]) => x).map(([k, x]) => k + ': ' + x + '.'), '',
     table(['', oldName + ' (old)', newName + ' (new)', 'new against old', 'normal range', 'verdict'],
       rows.map((r) => (r.change === null ? [r.name, '-', '-', '-', '-', r.say]
-        : [r.name, r.base.join(', ') + ' ' + r.unit, r.head.join(', ') + ' ' + r.unit, unfair ? '-' : signed(r.change), 'up to ' + r.range + '%', r.say]))), '',
+        : [r.name, r.base.join(', ') + ' ' + r.unit, r.head.join(', ') + ' ' + r.unit, r.say.startsWith('not fair') ? '-' : signed(r.change), 'up to ' + r.range + '%', r.say])).concat(live.length ? [['trips calculated, after the last city file', afterFiles(base), afterFiles(head), '-', '-', 'no verdict']] : [])), '',
     ...notes].join('\n');
 }
 
