@@ -836,6 +836,14 @@ select.small {
 #changelog h3.cl-section.cl-area-sec { display: flex; align-items: center; gap: 6px; }
 #changelog h3.cl-section .n { font-weight: 400; }
 .cl-conflict { margin: 4px 0 4px; }
+@media (max-width: 700px) {
+  .cl-row { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+  .cl-wrap { order: -1; flex: 0 0 100%; }
+  .cl-by { flex: 1 1 120px; }
+  .cl-by, .cl-state { white-space: normal; }
+  .cl-row .icon-btn.ghost { display: none; }
+  .cl-lists, #changelog .cl-head { flex-wrap: wrap; }
+}
 
 /* T-3467: the roadmap, one column per planned version, its items dragged by their grip */
 .rm { margin-bottom: 22px; }

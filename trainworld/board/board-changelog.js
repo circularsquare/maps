@@ -3,7 +3,13 @@
 
 const CL_IDLE_MS = 1200;
 const CL_ALL_KEY = 'twboard.changelogAll';
-try { CL.all = localStorage.getItem(CL_ALL_KEY) === '1'; } catch (e) { /* default view */ }
+const CL_LIST_KEY = 'twboard.changelogList';
+let clPicked = null;        // the list she last clicked; null: clOpen's choice stands
+try {
+  CLS.next.all = localStorage.getItem(CL_ALL_KEY) === '1';
+  clPicked = localStorage.getItem(CL_LIST_KEY);
+} catch (e) { /* default view */ }
+if (clPicked) CL = CLS[clPicked] = CLS[clPicked] || clState(clPicked);
 
 /** Ids repeat between lists, so a request keeps the list it started from (`cl`), whatever is on screen when it answers. */
 const clUrl = (cl) => (cl.list === 'next' ? '_changelog' : `_changelog?list=${encodeURIComponent(cl.list)}`);
@@ -14,21 +20,33 @@ async function loadChangelog() {
   const cl = CL;
   try {
     const r = await fetch(clUrl(cl), { cache: 'no-store' });
-    if (r.status === 404 && cl.list !== 'next') {      // its file was deleted after the publish
-      if (cl === CL) clSwitch('next');
+    if (r.status === 404 && cl.list !== 'next') {      // its release is online, so serve.py no longer has it
+      if (cl === CL) { clPick(null); clOpen('next'); }
       return;
     }
     if (!r.ok) throw new Error(r.status);
     cl.data = await r.json();
     clLists = cl.data.lists || ['next'];
     cl.ok = true;
+    if (cl === CL && cl.list === 'next' && !clPicked && !cl.data.items.length && clLists[1]) {     // newest first
+      clOpen(clLists[1]);
+      return;
+    }
   } catch (e) {
     cl.ok = false;
   }
   if (view === 'changelog') renderChangelog();
 }
 
-function clSwitch(list) {
+function clPick(list) {
+  clPicked = list;
+  try {
+    if (list) localStorage.setItem(CL_LIST_KEY, list);
+    else localStorage.removeItem(CL_LIST_KEY);
+  } catch (e) { /* not remembered */ }
+}
+
+function clOpen(list) {
   if (list === CL.list) return;
   CL.menu = null;
   CL = CLS[list] = CLS[list] || clState(list);
@@ -40,7 +58,7 @@ function clSwitchRow() {
   if (clLists.length < 2) return null;
   return el('div', { class: 'cl-lists' }, ...clLists.map((list) => el('button', {
     class: `btn plain${list === CL.list ? ' on' : ''}`, type: 'button', 'aria-pressed': String(list === CL.list),
-    onclick: () => clSwitch(list) }, clLabel(list))));
+    onclick: () => { clPick(list); clOpen(list); } }, clLabel(list))));
 }
 
 /** an edit in any list still waits to be saved */
@@ -450,10 +468,11 @@ function drawChangelog() {
   const q = query();
   const { since, items, lineVersion, released = [] } = CL.data;
   const hasAll = !!(since || released.length);
-  const recent = hasAll && !CL.all;
+  const canAll = hasAll && clLists.length < 2;      // the other lists on the switch are the same items, and can be edited
+  const recent = hasAll && !(canAll && CL.all);
   const listLabel = clLabel(CL.list);
   const sinceLabel = since ? `Since ${since}` : listLabel;
-  const allLabel = hasAll && `All of ${lineVersion || since.split('.').slice(0, 2).join('.')}`;
+  const allLabel = canAll && `All of ${lineVersion || since.split('.').slice(0, 2).join('.')}`;
   const scope = recent ? (since ? items.filter((i) => i.isNew) : items) : [...items, ...released];
   const rows = recent && since ? clWithHeadings(items, scope) : scope;
   const matches = (i) => (i.text + ' ' + (i.reworded || '') + ' ' + (i.edited || '') + ' ' + (i.task || '') + ' ' + (i.release || '')).toLowerCase().includes(q);
@@ -468,7 +487,7 @@ function drawChangelog() {
       el('h2', { class: 'section' }, recent ? sinceLabel : allLabel || listLabel,
         el('span', { class: 'n' }, ` ${scope.length - hid} shown, ${hid} hidden`)),
       el('div', { class: 'cl-head-actions' },
-        hasAll ? el('button', { class: 'btn plain', type: 'button', onclick: () => {
+        canAll ? el('button', { class: 'btn plain', type: 'button', onclick: () => {
           CL.all = !CL.all;
           try { localStorage.setItem(CL_ALL_KEY, CL.all ? '1' : '0'); } catch (e) { /* not remembered */ }
           renderChangelog(null);
