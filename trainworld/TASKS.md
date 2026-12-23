@@ -108,9 +108,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: One layout to read, once the published data has market-zones.bin
   - Other: After T-7520 and a data release
 - T-7530 [P2] {L:loading} {goal:S1} Five old lines still stop after the last repair
-  - Context: In five lines from 0.4 saves (S13, S16 and S17 line 3, S35 lines 59 and 61) the second repair after loading doesn't help, though T-7502 and T-7501 were expected to fix them. Nobody knows why yet.
+  - Context: In five lines from 0.4 saves (S13, S16 and S17 line 3, S35 lines 59 and 61) the second repair after loading doesn't help, though all five run when their stops are set again by hand. The first three are one line in three saves of the same game. At least two of the three lines are mended, then broken again by a later loading step.
   - Goal: The five lines run after loading, or the conversion panel says why they can't
-  - Other: After T-7503. notes/old-saves-0.5.md, notes/T-7503.md
+  - Other: After T-7503, before T-7508's landing 1. First one trace: notes/T-7530-diagnosis.md, last line. Simplest fix to try: one repair at the end of loading in place of two
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
