@@ -900,12 +900,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7531 [P3] {L:checks} Ten nightly checks pass again
+- T-7531 [P3] {L:checks} Ten nightly checks pass again (taking, 2026-12-23, agent t7531)
   - Context: Failed in the first run of the shorter nightly list, 12-23. Six are out of date: the game changed on purpose. Four need one run with more printing, since each could be a real fault: a page stuck on Loading when a worker's script drops, station riders after a crash, waiting clicks, a second track segment by touch. notes/nightly-2026-12-23.md
   - Goal: All ten pass or are deleted, and any real fault found is named with what a player sees
-- T-7536 [P3] {L:checks} Repair standing check t4153-net.mjs
-  - Context: t4153-net.mjs failed on ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d, last passed never. Log artifacts/trainworld/standing/2026-12-23T07-15-42-538Z/t4153-net.mjs.retry.log FAIL owed stop scenes: T-6974 midPieceStop: line 221 run 0 end at 0.0 m on piece 8661 matched stroke -1 (line undefined, piece undefined) | T-6974 midPieceStop: line 221 run 0 end at 40.0 m on piece 8658 is 393.8 mm off its matched stroke 2873 (tol 60.2 mm) 16 checked
-  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7536 [P3] {L:checks} A train jumps when its line's first stop goes
+  - Context: Nightly check t4153-net, 12-23: on the Asia save, after taking the first stop off a running single track line with a station mid-piece, one end of a train there matches no drawn line and the other is 39 cm off, until service settles. T-6974 fixed this on Leeds and New York only.
+  - Goal: The train stays on its line's drawing the whole time, and t4153 passes
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
