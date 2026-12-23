@@ -540,6 +540,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: 'line still runs but takes a longer route: yes we should build this, if the route is >5% longer', and trains lost only when 'its like >50% of trains and >2 trains'. In the first 25 saves measured, 4 lines get a longer route and 3 lose over half their trains. The card says nothing about either.
   - Goal: The converting card names each line whose route grows over 5%, and each that loses over half its trains and more than 2
   - Other: notes/T-7491.md, T-7469 changes the same card. Wording goes to her
+- T-7548 [P1] {L:releases} 0.5.1 shows the beta's changelogs in the main game
+  - Context: updates.ts still marks v0.5, v0.5.0.1 and v0.5.0.2 channel beta, which the main game hides, so 0.4 players would never see the track rework listed. Also the busway station refusal's new wording, once Anita OKs it (a-2026-12-23-20).
+  - Goal: A player coming from 0.4.7.4 sees every 0.5 changelog, and the busway refusal reads as she approved
+  - Other: After T-7493 (en.json); then translations. The publish skill gets the step for the next beta merge
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -564,7 +568,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
   - Other: notes/T-6609-plan.md
-- T-6338 [P2] {L:track-rework} Ship real network starts already repaired
+- T-6338 [P2] {L:track-rework} Ship real network starts already repaired (taking, 2026-12-23, agent t6338)
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
   - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
