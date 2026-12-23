@@ -528,8 +528,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/release-review-0.5.1.md, item 2
 - T-7580 [P1] {L:releases} One map of everywhere v0.5 added (taking, 2026-12-23, agent t7580)
   - Context: Anita 12-23: 'generate the standard like added zones red/blue map ... including like everything in 0.5. should only show area that has been added, not jst redrawn'. The tool paints a redrawn zone red when its id is new.
-  - Goal: A picture of all area 0.5.1 adds over live 0.4.7.4, for the release post
-  - Other: tools/release/new_zones_map.py. Also from T-7582: an agent makes the picture itself, and in a worker run the tool saves to the scratch folder by default, so a Gemini worker can save it too
+  - Goal: A picture of all area 0.5.1 adds over live 0.4.7.4, made by an agent itself; in an agent's run the tool saves to its scratch folder, Gemini workers included
+  - Other: tools/release/new_zones_map.py; what T-7582 leaves
 - T-7582 [P1] {L:releases} Agents may run the added zones map tool (taking, 2026-12-23, agent t7582)
   - Context: The agent that made the map of what v0.5 added couldn't run new_zones_map.py. Anita 12-23: 'can we set it up so agents are allowed to run it'.
   - Goal: An agent makes the added zones picture on its own, and the rest of tools/release stays refused
