@@ -39,8 +39,10 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   - **within a country** (T-6732, `domestic` in `pipeline/longhaul.json`, flattened into
     `registry.market.rule` as `domestic` and `domestic_by_country`): the origin country's `[kR, kT]`
     multiplies the ground and far parts after the normalisers (US `[0.910, 2.001]`, Japan
-    `[0.802, 1.833]`, Europe's 32 `open_area` countries `[1.149, 3.899]`,
-    and the US-Japan blend `[0.856, 1.917]` everywhere else). Each zone file stores the domestic share
+    `[0.802, 1.2]`, Europe's 32 `open_area` countries `[1.149, 3.899]`,
+    China, India, Indonesia, Pakistan, Bangladesh, Egypt and the Philippines `[0.856, 1.3]`,
+    and `[0.856, 1.917]` everywhere else, the mean of the US's and Japan's surveyed levels; the 1.2 and
+    1.3 are interim, near v0.4.7.4's trips past 300 km, until T-7600). Each zone file stores the domestic share
     of its ground and far normalisers (`zone_dg`, `zone_dt`) so its total departures (`dep`) and
     "elsewhere" residual scale by the same domestic levels;
   - **across a border**: `b_g = b_t = max(floor, 0.26 x min(y_i / y_US, 1)^1.5)`

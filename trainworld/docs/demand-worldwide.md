@@ -1328,8 +1328,8 @@ notes/T-420.md has the tables.
   and a long-haul tail (0.00473, rising over 300-700 km, d^-0.70, toward dense places), both scaled by
   GDP per head^0.7, a poorer destination damped by its income over the origin's, per-country domestic
   levels `[kR, kT]` multiplying domestic ground and far trips after the normalisers (US `[0.910, 2.001]`,
-  Japan `[0.802, 1.833]`, Europe's 32 open-area countries `[1.149, 3.899]`,
-  US-Japan blend `[0.856, 1.917]` everywhere else; `pipeline/longhaul.json`), a border factor
+  Japan `[0.802, 1.2]`, Europe's 32 open-area countries `[1.149, 3.899]`,
+  seven big countries `[0.856, 1.3]` (docs/regional.md names them; interim, T-7600), `[0.856, 1.917]` everywhere else; `pipeline/longhaul.json`), a border factor
   `max(floor, 0.26 x origin income^1.5)` where `floor` comes from `pipeline/longhaul.json`
   (`border_floors` per country pair if set, else `open_area_border` = 0.5 between two countries of
   `open_area`: the EU 27, Norway, Iceland, Switzerland, Liechtenstein and the UK; T-809), and 0 across
