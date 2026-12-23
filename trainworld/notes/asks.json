@@ -14,5 +14,13 @@
     "since": "2026-12-23",
     "by": "trainworld orchestrator",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-23-28",
+    "title": "Download two small files for a fair 0.4.7.4 speed test?",
+    "text": "The new comparison tool needs the market files 0.4.7.4 was published with: pvd.market.json and cec.market.json (Providence and Burlington), from your own site data.anita.garden, version 2026-11-25, about 0.6 MB each, up to ten such files for New York's area if two aren't enough. With them, tonight's test can compare 0.5.1 with 0.4.7.4, what most players use now, as well as with 0.5.0.6. It adds about 35 minutes tonight. I'd do it.",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
   }
 ]
