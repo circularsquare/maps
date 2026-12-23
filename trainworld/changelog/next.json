@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1021",
+      "text": "fixed drawing track by touch: the next segment starts where the last one ended",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7528",
+      "by": "t7528",
+      "at": "2026-12-23T10:21:49Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1020",
       "text": "Some lines from v0.4 saves that stopped after loading run again: loading adds the crossovers they need at junctions and track ends",
       "edited": null,
