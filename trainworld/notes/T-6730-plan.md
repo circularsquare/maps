@@ -106,8 +106,8 @@ holds from 140 km up, and abroad is lower under it (30% to 37%, on under 50 voya
 | | Pairs | Target |
 |---|---|---|
 | Hand table | the written guesses in `border_targets.json` | the guess, as today |
-| Rule 1 | any pair with an overnight count, touching or not, but for pairs that T-6845 fitted to flights: they keep that | count x the pair's day-trip multiple, never above all visits, never under the count |
-| Official count | the destination's own (or an official) count of visitors from that origin has been read | that count takes GTMD's place and the no-border limit does not apply. With an overnight figure it goes through rule 1 against the official all-visitors figure |
+| Rule 1 | any pair with an overnight count, touching or not | count x the pair's day-trip multiple, never above all visits, never under the count; where the pair does not touch and its flights figure is higher, the flights figure (flights are a floor, her 12-16) |
+| Official count | any pair, touching or not, where the destination's own (or an official) count of visitors from that origin has been read | that count takes GTMD's place and the no-border limit does not apply. With an overnight figure it goes through rule 1 against the official all-visitors figure |
 | Rule 2 | a touching pair with only a GTMD figure | the lower of all visits and the pair's no-border legs |
 | The rest | pairs that don't touch and have no count | as T-6845: GTMD, or flights where they are higher |
 | No figure | | the typical factor of the two countries, as T-6845 |
@@ -331,9 +331,17 @@ trainworld orchestrator's to schedule. Minutes are builder time.
   final run, hold 44% of rule 2's targets). What is found goes in `border_targets.json`: overnight counts in
   `overnight`, official ones in a new block `official` (all visitors, overnight where split, year, source, read at
   source or not), the shares aged 0-14 in `under15`. Then `border_fit.py`: the curve's two numbers with their sources;
-  rule 1 on every pair with an overnight count, touching or not (the fit keeps the legs by distance band); official
+  rule 1 on every pair with an overnight count, touching or not; official
   counts; rule 2; a 0 filled from crossings is no figure; the home ratio and the 0.86 land share go. It reads no
-  everyday files. Macau joins the land list. The twtrips "Before and after" tab is rebuilt from the file.
+  everyday files. Macau joins the land list. Details the builder needs: the day-trip multiple is worked out per cell,
+  with no distance bands ( returns, beside each pair's unit legs, the same legs weighted by the curve
+  at each cell's distance; the multiple is the first over the second). The shares aged 0-14 are the World Bank's
+  SP.POP.0014.TO.ZS for 2019, stored in   (a copy of the download is
+  artifacts/trainworld/scratch/t6730-plan/r2_pop0014_2019.json). Flights: a pair that does not touch takes the larger
+  of its rule's target and its flights figure (the prototype kept T-6845's flights target wherever flights were above
+  GTMD, which differs only on some of the 72 Eurostat pairs with flights). As in A1, a worker runs
+   only: the orchestrator runs  to write , then
+   to rebuild  for the twtrips "Before and after" tab.
 - **B. The sim reads the world normalisers** (trainworld; sim build only; about 45 min). `ZoneRaw` takes `zone_wg`,
   `zone_wt`, `zone_ag`, `zone_at` with `#[serde(default)]`; `build.rs` fills `g_ab`, `t_ab` per zone and place where a
   pack has them and `Row` carries both. Nothing reads them; master's packs and tests pass unchanged.
