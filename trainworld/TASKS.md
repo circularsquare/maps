@@ -518,10 +518,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7493 [P1] {L:releases} {goal:S1} Converting card lists much longer routes and big train losses
-  - Context: Her 12-22: 'line still runs but takes a longer route: yes we should build this, if the route is >5% longer', and trains lost only when 'its like >50% of trains and >2 trains'. In the first 25 saves measured, 4 lines get a longer route and 3 lose over half their trains. The card says nothing about either.
-  - Goal: The converting card names each line whose route grows over 5%, and each that loses over half its trains and more than 2
-  - Other: notes/T-7491.md, T-7469 changes the same card. Wording goes to her
 - T-7548 [P1] {L:releases} 0.5.1 shows the beta's changelogs in the main game (taking, 2026-12-23, agent t7548)
   - Context: updates.ts still marks v0.5, v0.5.0.1 and v0.5.0.2 channel beta, which the main game hides, so 0.4 players would never see the track rework listed. Also her 12-23 text answers: the short busway refusal; no text while saves list slowly; two beta save messages (wording in Other).
   - Goal: A player coming from 0.4.7.4 sees every 0.5 changelog, and the start menu says nothing while saves are slow to list
@@ -817,9 +813,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7182 [P3] {L:checks} Held saves swept for drawing banners after each 8800 build
   - Context: Landing 2 of notes/T-7149-plan.md: the clock worker's drawn sweep as one function shared by workers and a Node runner, run hidden after each 8800 build on held saves and her saves; new places go to the inbox. 0 s at landing (the gate form costs 15-40% of an app landing). About 45-60 min, Astra.
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
-- T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range
-  - Context: Measured 12-21, 0.5.0.5 against itself on a busy night (notes/T-7306.md): one pair differs up to 62% (track), 44% (first map), 29% (trips), but only 10% (CPU), 5% (peak memory), 2% (settled memory). New York's trips swing because the same build solves twice or three times. Left: the tool prints the verdict from this range; publish skill step 10.
-  - Goal: A release's speed verdict comes from both builds run in turns, and says slower only outside a range measured on one build against itself
+- T-7306 [P2] {L:checks} First speed comparison on the laptop, and a fair 0.4.7.4
+  - Context: The compare command (T-7306) has not run with --on laptop yet, nor its core hold around each timed opening. 0.4.7.4 needs the market files of its own data (2026-11-25), which are not on this PC.
+  - Goal: A release gets a laptop verdict, and a 0.4.7.4 number when its data is there
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
   - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.
   - Goal: The step is kept or deleted on its numbers after 20 plans
