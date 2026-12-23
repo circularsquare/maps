@@ -112,8 +112,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-23: 'i've complained about this at least 10 times'. Found by reading: panning to a connected city that was off screen when the last calculation finished waits for the whole next one. T-4265 fixed it on 11-24, T-3493 undid it on 11-29 to save memory. The fix: the first drawing never waits for a solving worker, two landings. After 0.5.1.
   - Goal: The bubbles of the city on screen show within about 20 s, on one core and any save we hold, while trips are still calculating
   - Other: Plan: notes/T-7552-plan.md
-- T-7560 [P2] {L:loading} {goal:P2} Map drawing keeps less graphics memory
-  - Context: New York on 0.5.0.6 settles at 326 MB more than on 0.4.7.4, about 237 of it in the graphics process. It jumped between two builds of about 12-08 and is higher still on master. What the drawing keeps isn't known yet. After 0.5.1.
+- T-7560 [P3] {L:loading} {goal:P2} Map drawing keeps less graphics memory
+  - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: the old drawing's 44 bytes per segment go with T-7302 (about 14 MB). First read 0.4.7.4 again with its map drawn (T-7306).
   - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
   - Other: notes/speed-0.4.7.4-vs-0.5.0.6.md, notes/T-6192.md
 - T-7561 [P2] {L:loading} {goal:P2} Two workers share an edit's trips evenly
