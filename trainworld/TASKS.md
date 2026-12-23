@@ -720,6 +720,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: yes. On full track a line can run less often than the headway typed in. The panel shows only the typed headway, in red. Lines set by train count already show the real one.
   - Goal: On full track, the panel shows both the headway you set and the one trains run at
   - Other: notes/T-7203-plan.md, Timetable panel. Wording goes to her
+- T-7499 [P2] {L:timetables} Newly built lines count full track before running trains
+  - Context: Found in T-7470's game run, 12-22: two lines given 4 min headways as blueprints, then constructed, got 45 trains each on track that takes one train every 4 min. Setting 4 min again changed nothing; going to 2 min and back gave 5 trains each. The player pays for 90 trains instead of 10.
+  - Goal: Constructing a line gives the same trains and headways as setting them afterwards
+  - Other: world/settle.rs trim_auto and settle_edited; cause not traced. notes in T-7470's report
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
