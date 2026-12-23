@@ -75,7 +75,7 @@ Aim for 2.5-5 hours of continuous work a session, strictly orchestrating and ans
 1. **Reply when it fits**: finish the step you are on; when she asks for a reply ("please respond"), reply at once, then go on.
 2. **Delegate investigation, stay in the lead**: disk use, a bug, feedback triage, long notes or diffs, a slow load, a failure
    go to a read-only helper or a worker, emergencies included. You run bookkeeping and landing commands, anything over a
-   minute in the background.
+   minute in the background (a hook notes it after 6 commands in a row with nothing handed off).
 3. **Never poll**: start the work, set one wakeup, end the turn. A routine wakeup reads `handoff.py status --wake` and opens
    more only for what it shows.
 4. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing.

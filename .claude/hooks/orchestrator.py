@@ -1,6 +1,7 @@
 """Hooks for orchestrator continuity: the live handoff file each project keeps in notes/handoff.md.
 
-    session-start  prints this session's id and where each project's handoff stands
+    session-start  prints this session's id and where each project's handoff stands, and pins this session's
+                   claude.exe off Anita's reserved cores (trainworld/tools/win_pin.py pin_session, T-6035)
     stop           never blocks (a board agent gone quiet is the board watch's quiet: line); once at 200k, a look at
                    what filled the context; then once per 100k tokens past 500k that it is time for a fresh session.
                    For a trainworld, isochrone or transituniversalis orchestrator, a note to push once its repo is
@@ -10,8 +11,9 @@
                    given at the next PostToolUse or UserPromptSubmit (T-4563)
     prompt         (UserPromptSubmit) gives a held note, if any
     agent-guard    stops a handed-over orchestrator of any project from starting new agents
-    post           (PostToolUse) the read-code reminder, and a
-                   subagent's one note when its context passes 400k (T-4600)
+    post           (PostToolUse) the read-code reminder, a
+                   subagent's one note when its context passes 400k (T-4600), and an orchestrator's note after 6
+                   commands in a row with nothing handed to an agent (stop and prompt start the count again)
     code-guard     (PreToolUse on edits and shell) refuses an orchestrator's edits to code under
                    app/, sim/, pipeline/, checks/ of trainworld and isochrone: brief an agent instead.
                    Anything else (notes, docs, tasks, tools) stays open. Its subagents (same session_id,
@@ -71,7 +73,18 @@ def account_note():
         return ""
 
 
+def pin_session():
+    """Pin this session's claude.exe off Anita's reserved cores once; its children inherit it (T-6035). Silent."""
+    try:
+        sys.path.append(str(MAPS / "trainworld" / "tools"))
+        import win_pin
+        win_pin.pin_session()
+    except Exception:
+        pass
+
+
 def session_start(data):
+    pin_session()
     sid = data.get("session_id", "")
     msg = [f"Session id: {sid}{account_note()}."]
     found = handoffs()
@@ -154,6 +167,7 @@ def take_held(data):
 
 def prompt(data):
     """UserPromptSubmit: the held Stop notes."""
+    chain_reset(data)
     text = take_held(data)
     if text:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}))
@@ -220,6 +234,7 @@ def push_note(data):
 
 
 def stop(data):
+    chain_reset(data)
     try:
         push_note(data)
     except Exception:
@@ -412,10 +427,45 @@ def agent_budget(data):
             "unfinished is filed as a new task for another agent.")
 
 
+CHAIN_AT = 6   # her 12-22: an orchestrator's commands in one turn before the note, and again every 6 more
+CHAIN_TOOLS = ("Bash", "PowerShell", "Read", "Grep", "Glob")
+
+
+def chain_reset(data):
+    """A turn starting or ending, or a hand-off: the count of commands in a row starts again. A subagent's never."""
+    if data.get("agent_id"):
+        return
+    try:
+        (STATE_DIR / f"{data.get('session_id', 'unknown')}.chain").unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def chain_nudge(data):
+    """The note when an orchestrator's own commands reach CHAIN_AT in a row. Never blocks. The count is the size
+    of a file (a byte a call); the handoffs are read only at a multiple of CHAIN_AT."""
+    sid = data.get("session_id", "")
+    if data.get("agent_id") or not sid:
+        return None
+    name = data.get("tool_name", "")
+    if name in ("Agent", "SendMessage"):
+        chain_reset(data)
+    if name not in CHAIN_TOOLS:
+        return None
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with open(STATE_DIR / f"{sid}.chain", "ab") as f:
+        f.write(b"x")
+        count = f.tell()
+    if count % CHAIN_AT or not _orchestrator_session(sid):
+        return None
+    return (f"{CHAIN_AT} commands in a row with nothing handed off. If more than one or two are left, give the "
+            "rest to an agent (docs/orchestrator.md, Your own context, item 2).")
+
+
 def post(data):
     """PostToolUse: every reminder that is due, as one additionalContext."""
     parts = []
-    for fn in (take_held, read_nudge, agent_budget):
+    for fn in (take_held, read_nudge, agent_budget, chain_nudge):
         try:
             text = fn(data)
         except Exception:
