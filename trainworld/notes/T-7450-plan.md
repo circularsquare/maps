@@ -1,105 +1,121 @@
 # T-7450 plan: hovers and clicks find lines fast in the new drawing
 
-Plan only: I read code and ran nothing. This session has no Write tool, so the plan exists only in this reply. It is written against master and goes on top of T-7437 (Rust only, no shared file) and T-7427 (which edits one line in `topSeg`).
+**Settled (orchestrator, 12-23):** T-7433 is on master (69e03b40e), so build on it. Run the probe once before the edit (the two "before" columns) and once after: two short game runs are fine. The rest as written.
+
+Plan only: I read code and ran nothing. Millisecond figures come from `notes/T-7425.md`; anything marked "estimate" is my arithmetic. It sits on top of T-7433 as it stands in `.tw-trees/t7433` and replaces the older `notes/T-7450-plan.md`.
 
 ## Context
-With `?places=1`, one pick takes 2.5 to 3.0 ms at zoom 15 at Woodside, and 0.16 ms with the places' reach taken out (notes/T-7425.md). A pick runs on every mouse move. This has to be fixed before T-7302 turns the drawing on.
 
-## Know first
-- **This is not the fix the task suggests (9c).** "Store the farthest move per map cell" would not help where the 3 ms was measured:
-  - The grid has cells 256, 2,048, 16,384 and 131,072 units wide, and a search uses the smallest that is at least twice its reach (`CellLevels.for`).
-  - At zoom 15 a pixel is about 2.4 units. By my sum the search reaches about 90 px, or 270 units with the spare. That is just too far for the 256 cells, so it takes the 2,048 ones.
-  - Without the places it reaches about 54 units and uses the 256 cells.
-  - `near` hands back everything in the cells it touches, and one 2,048 cell is about 860 px wide. **So the cost is the jump to big cells, not the 73 px itself.**
-  - The line that moves 73 px is at Woodside, so that cell's own farthest move is also 73 px and it would never be skipped.
-  - It would also be a new table to carry through every edit (`PatchedIndex`, its extras, and place rows that change while the track stays put).
-- **Each candidate is also costly.** `topSeg` works out eased widths, growth and shifts for every segment before asking whether it is near. At stored places those widths are used only where a rail offset is stored, and T-7425 found no such segment in the New York save.
-- **Goals:** none gets less true. No refusal or rollback is added.
+With `?places=1`, one search for the line under the pointer takes 2.5 to 3.0 ms at zoom 15 at Woodside, against 0.16 ms without the new drawing's wider reach. This has to be fixed before T-7302 gives players the new drawing.
 
-## 1. Simplest model
-**Invariant: a pick works out a segment's drawn place only if its track lies within the search's reach, and its width only if something shifts it sideways.**
+## Answer first
 
-1. The grid search drops a segment whose own box is out of reach, before sorting and before `topSeg` sees it. That is four comparisons on numbers already in the stroke array.
-2. `topSeg` works out the eased width and shift only for an end with a band or a rail offset. Any other end has no shift, which is today's answer too.
+- **Worth doing, and small:** about 10 lines in one function, one landing.
+- **The fix:** when the search reads the map's cells, it drops every segment whose own box is out of reach, before any other work.
+- **Not the task's idea.** Storing the farthest move per cell wouldn't help at Woodside, where the 3 ms was measured.
+- **Nothing gets harder to click.** Every hover and click finds the same line as now, so Anita's "not everything has to be clickable" isn't needed here.
 
-**Answers stay the same.** `topSeg` already drops a segment whose moved box is out of reach. The new test is the same one, widened by the farthest move, so it can't drop anything `topSeg` would keep. The reach already has to be a safe limit, because a cell's edge can fall anywhere.
+## 1. Where the 3 ms goes
 
-**Why nothing simpler works:** step 1 alone leaves the full sum on every segment within 90 px, which could still be near 1 ms (guess, from 0.5 to 0.6 ms at zoom 17 on the small cells). Step 2 alone still sorts and places whole big cells.
+The grid has cells 256, 2,048, 16,384 and 131,072 units wide. A search uses the smallest cell at least twice its reach (`cellIndex.ts#for`), and gets back everything in each cell it touches.
 
-**Track rules:** 0 rows added, 0 removed, 0 reworded.
+| Zoom 15, estimates | Without the wider reach | Now | After |
+|---|---|---|---|
+| Reach | about 18 px | about 91 px (73 of it the farthest move) | about 91 px |
+| Cell used | 256 units, 107 px | 2,048 units, 860 px | 2,048 units |
+| Cells touched, on average | 2 | 1.6 | 1.6 |
+| Map area whose segments get the full sum | 23,000 px² | 1,180,000 px² | 33,000 px² |
 
-## 2. What changes
-- **`pick.ts#segsNear`**: the callback given to `near` skips a segment whose box in `seg` misses the pointer by more than `reach`. Its comment no longer says "perhaps with others". The remembered last answer holds the shorter list.
-- **`pick.ts#topSeg`**:
-  - The width work (`tw`, `lineK`, `isSel`, `baseW`, `loneW`, `growth`) moves inside the case where an end has a band or a rail offset. Keep T-7427's condition on `growth` as it lands, and keep the `// view:` marks on their lines.
-  - The allowance for a line's rails in `maxShift` also applies when a stroke set has no `lane`. Built lines always have one. Today the big cells could hide a missing allowance.
-- **`crossoverPick.test.ts`**: one new block (section 9).
+- **The cost is the jump to big cells, about 50 times the area.** The 73 px alone would add little.
+- **Each segment is then expensive.** `topSeg` works out its eased width, growth, shifts and two stored places before asking whether it is near.
+- **One mouse move searches several times.** On an unselected line with the select tool, the line search runs up to 4 times:
+  - the check for demand bubbles (`main.ts:537`)
+  - the cursor (`main.ts:805`)
+  - the hover tag's pick (`trackHover.ts:184`)
+  - the tag's own segment (`trackHover.ts:240`)
+- The candidate list is shared between those searches, but the sums are not. A selected line adds more passes.
 
-`cellIndex.ts`, `linePlace.ts`, `renderer.ts` and the shaders don't change.
+**Where the sources disagree:** the task and `notes/T-7425.md` blame the reach itself. The code shows it is the cell size that the reach forces.
 
-## 3. Readers
-| Thing | Owner | Readers |
-|---|---|---|
-| `segsNear` | `pick.ts` | pick.ts:200 |
-| `NEAR`, `lastNear` | `segsNear` | pick.ts:77, 80, 108-139, 201 |
-| `topSeg` | `pick.ts` | pick.ts:298, 356, 412, 494, 566, 571, 573, 578; trackHover.ts:239, 240, 339; blueprintBox.ts:221; busLayer.ts:1157, 1167; crossoverPick.test.ts:131; checks/station-geometry.mjs:210-213 |
-| `CellLevels` / `near` (unchanged) | `cellIndex.ts` | pick.ts:75, 97, 98, 115, 119; snapIndex.ts:12, 23, 27, 45, 64, 173, 250; cellIndex.test.ts |
-| `placeReach` (unchanged) | `linePlace.ts` | renderer.ts:265, 274; pick.ts:176; rendererStrokes.ts:510; crossoverPick.test.ts:126; linePlace.test.ts:91-95 |
+## 2. The simplest model
 
-The filter goes in `segsNear`, not in `near`, because the build tools' snap also uses `near` and has its own tests.
+**Would a player feel it?** Yes, on a slow laptop.
+- Up to 4 searches at 3 ms is as much as 12 ms per mouse move on this PC. A frame has 16.7 ms.
+- A laptop 3 to 4 times slower would spend 35 to 50 ms, so the cursor and tags would lag in busy places. That is an estimate; a search that hits a line stops early and costs less.
 
-## Deletes
-- `trainworld/app/src/map/pick.ts`: the width work done for every candidate, and out-of-reach candidates being passed on.
-- No system is replaced, so nothing old is kept beside this. The old band branch of `topSeg` goes in T-7302, as notes/T-7425.md lists. Saves hold none of this.
+| Option | Verdict |
+|---|---|
+| **Drop out-of-reach segments as cells are read** | **Pick.** Four comparisons on numbers already in the array. Nothing stored |
+| Farthest move per cell | No. Woodside's cell holds the 73 px line itself, so it is never skipped. It is also a new table to keep right through every edit, for both views |
+| Index of where lines are drawn at this zoom | No. Places change continuously with zoom, so about 148,000 line pieces would be indexed again on zooming and after edits, once per view |
+| Search less often | No. Chrome already sends about one mouse move a frame. Sharing one answer between the 4 callers would still leave 3 ms |
 
-## 5. What the player will see
-Nothing looks different, and every hover and click picks what it picks today. With `?places=1`, moving the mouse over a dense place such as Woodside costs less per move. No text, no changelog item.
+**Rule:** a search does the full sum only for segments whose track lies within its reach.
 
-## Not asked for
-Nothing in the build, and no question for Anita.
+**Why the answers can't change:** the reach already covers the farthest move, the rail offset, the widest line and the click margin, with a quarter to spare. `topSeg` already rejects anything beyond that.
 
-## 6. Edit time
-No work is added to an edit or preview: no table, no scan, no skipped cache. `carryGrids` is untouched.
+**Left out from the older plan:** moving the width sums later in `topSeg`. With so few segments left it shouldn't matter, and T-7433 has just changed those lines.
 
-## 7. Derived state
-None. The filter reads the current stroke array on each search.
+## 3. Traffic
 
-## 8. Production files
-- `trainworld/app/src/map/pick.ts#segsNear#topSeg`
-- `trainworld/app/src/map/crossoverPick.test.ts#*`
-- `trainworld/notes/T-7450.md` (new)
+The same change covers it.
+- The busiest line is about 4.3 line widths, 37 px at zoom 15, so it adds about 18 px to the reach.
+- Traffic's own moves may be larger, since its bundles are wider. Up to about 340 px of total reach, the search stays on the same cells.
+- `placeReach` takes the larger of the two views' moves. Once Traffic has been opened, Line view searches a little wider too. That is safe, and I would leave it.
 
-## 9. Tests and done
-**Fixture:** the "Two lines on one track at their stored places" block in `crossoverPick.test.ts` (`placeRows`, `StrokeBuilder`, `joinStrokes`, `overlay`). Today it never reaches the grid, because levels are built on a timer. Wait for them the way `cellIndex.test.ts` does.
+**Trains:** the train search also widens with the farthest move. By reading, it goes through every trip either way and only places a few more. I leave it alone, and nobody has measured it.
 
-**The new block must show:**
-- With one line stored far from its track, and many segments in the same big cell but out of reach, `accept` is called only for segments within reach. **This should fail on master.** If it doesn't in 2 runs, stop and report the shape needed.
-- The far-moved line is still picked where it is drawn.
-- With the grid built, every point gives the same segment, distance and "under" as the full scan before it was built, on single and double track, both ways along.
-- A line with a stored rail offset is still picked on its drawn rail.
+## 4. The landing
 
-Existing expectations don't change.
+**One landing, about 40 minutes, Sonnet, after T-7433 lands.** T-7439 took 29 minutes and T-7425 took 53.
+
+1. **`pick.ts#segsNear`:** in the callback given to `grid.near`, return early when the segment's box misses the pointer by more than `reach`:
+   - both x ends above `lx + reach`, or both below `lx - reach`
+   - the same for y
+2. **Its comment:** drop "perhaps with others".
+3. **Keep the filter out of `CellIndex.near`.** The build tools' snap uses that too.
+
+**Test:** one new block in `crossoverPick.test.ts`, with many segments in one 2,048 cell and one line stored far from its track. Wait for the grid's timer as `cellIndex.test.ts` does.
+- `accept` is called only for segments within reach. This must fail before the change.
+- The far-moved line is still found where it is drawn.
+- Every point gives the same answer as a full scan. Pass `topSeg` all indices, highest first, as `only`, which skips the grid.
+
+Existing expected results don't change.
+
+## 5. The count that proves it
+
+One game run on `T-007-real-nyc.save`, `?places=1`, paused, at Woodside (-73.9012, 40.745), at zooms 13, 15 and 17, in Line and in Traffic once its widths are in. Start from `artifacts/trainworld/scratch/t7425/pick.js`.
+
+- **Segments looked at:** call `topSeg` with an `accept` that adds one and returns false. That counts every candidate and needs no counter in the game. Take the middle and the highest over 100 points.
+- **Three columns:** before the change, after it, and before it with `placeReach` set to 0.
+- **Same answers:** at the same 100 points, compare line, distance and "under" with the full scan in the same page. This takes about 80 seconds.
+
+**Done when:**
+- Every answer matches. **Stop if one differs.**
+- At zoom 15 the middle count falls at least 10 times in Line view and 5 times in Traffic.
+- Line view's count at zoom 15 is no more than twice the `placeReach` 0 column.
+
+If a count misses, report the numbers and add no second mechanism. The task's goal says "well under 1 ms", but the count is the proof. I expect 0.1 to 0.3 ms a search (estimate).
 
 **Commands**
 - `npm run test:ts --prefix trainworld/app src/map/crossoverPick.test.ts`
 - `npm run check --prefix trainworld/app`
-- Done: `node trainworld/checks/gates.mjs --change fix`
+- `node trainworld/checks/gates.mjs --change fix`
 
-I did not run these through `worker_allowlist.py`; its text allows the `test:ts` form.
+## What else it touches
 
-**One game run** (app logic row, no benchmark), `T-007-real-nyc.save`, paused, Woodside (-73.9012, 40.745). Start from `artifacts/trainworld/scratch/t7425/pick.js` and `reach.js`. Run the same script before the edit (master's code) and after it, in one session, once the grids are built:
-- **Answers:** `linesAt` (up to 8 lines) and `hoverPick` at the same few hundred points, at zooms 13, 14, 15 and 17, switch on and off, Line and Traffic. **Stop if any answer differs from before the edit.**
-- **Count:** segments that reach `accept` per pick, before and after. **Stop if it doesn't fall at zoom 15.**
-- **Time:** ms per pick at zooms 15 and 17, before, after, and with the places' reach taken out, all from the same run. If zoom 15 misses the task's goal, report where the time goes and add no second mechanism.
-- **Trains:** also time `hoverPick` with trains shown and hidden. The train search widens with the same reach (`bandReach`) and T-7425 never timed it. Report it; don't fix it here.
+- **Player:** looks the same. No text and no changelog item, since players don't have the new drawing yet.
+- **Today's drawing:** gets the same filter, with the same answers.
+- **Edits and memory:** no added work and nothing stored.
+- **Goals and track rules:** none changed.
+- **Not fixed here:** for a moment after a load, before the grid is built, each search scans everything (135 ms in T-7425). That is older than the new drawing.
 
-**Left alone:** T-7425 also saw 135 ms on each of the first picks after a load, while no grid was built. That is older than the new drawing. `CellLevels` now queues every level and falls back to a neighbouring one, so note whether it still happens.
+## Production files
 
-## Working beside other tasks
-- **T-7427** first: rebase its `growth` line into the moved block.
-- **T-7461** is Rust only. **T-7433** later edits `topSeg` for Traffic's widths and should keep the width work inside the shifted case where it can.
+- `trainworld/app/src/map/pick.ts#segsNear`
 
-## 10. Estimate
-**About 40 minutes, Opus, one landing.** Around 20 production lines plus the test block. Similar finished tasks: T-7439 took 29 min of agent time (+143/-160), and T-7425 took 53 min from launch to landing (+139/-82), with far more game checking.
+Tests and notes:
+- `trainworld/app/src/map/crossoverPick.test.ts`
+- `trainworld/notes/T-7450.md` (new)
 
-VERDICT: simplest
+VERDICT: PASS - simplest: skip out-of-reach segments while reading the grid's cells; nothing stored, one landing
