@@ -1556,6 +1556,7 @@ out body;"""
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # line names outside English; a redirected log is cp1252 on Windows
     cmd = sys.argv[1] if len(sys.argv) > 1 else "net"
     if cmd == "corridors":
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
