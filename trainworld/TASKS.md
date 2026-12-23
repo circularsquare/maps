@@ -541,7 +541,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7493 [P1] {L:releases} {goal:S1} Converting card lists much longer routes and big train losses
+- T-7493 [P1] {L:releases} {goal:S1} Converting card lists much longer routes and big train losses (taking, 2026-12-23, agent t7493)
   - Context: Her 12-22: 'line still runs but takes a longer route: yes we should build this, if the route is >5% longer', and trains lost only when 'its like >50% of trains and >2 trains'. In the first 25 saves measured, 4 lines get a longer route and 3 lose over half their trains. The card says nothing about either.
   - Goal: The converting card names each line whose route grows over 5%, and each that loses over half its trains and more than 2
   - Other: notes/T-7491.md, T-7469 changes the same card. Wording goes to her
@@ -662,7 +662,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
   - Goal: A line that stops while any save loads is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
-- T-7487 [P2] {L:track-rework} Construct brings a drawn crossover past a track joint
+- T-7487 [P2] {L:track-rework} Construct brings a drawn crossover past a track joint (taking, 2026-12-23, agent t7487)
   - Context: T-7339's game scene, 12-22: a crossover drawn beyond the station where trains turn, with a track joint between them, isn't built along with the station, so the running line would stop. The old filter had the same limit. Widening it must keep one end's Construct from building the other end's crossover (T-7338).
   - Goal: Constructing the station keeps the line running wherever the track joints lie, and still leaves the other end's crossover as a blueprint
   - Other: notes/T-7339.md; the old test stub_stop
