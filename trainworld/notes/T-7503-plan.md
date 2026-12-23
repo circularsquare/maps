@@ -35,13 +35,15 @@ The track rules already say this (R27 allows turning at a track end, R63 covers 
 
 This adds no pass, stored state, setting or text.
 
-**Production files**
+## Production files
 - `trainworld/sim/src/track/net/cycle.rs#search`
 - `trainworld/sim/src/track/wasm/mend.rs#mend_cycles`
 - `trainworld/sim/src/track/wasm/mend.rs#mend_old_cycles`
 - `trainworld/sim/src/track/wasm/saves.rs#load`
 
-**Docs:** `docs/track-and-service.md:456-459`, which says the repair looks only on track the line already runs over. No track rule needs rewording. If DECISIONS.md has an entry limiting load repairs to the line's own track, update it; my search didn't find one.
+## Docs
+
+`docs/track-and-service.md:456-459`, which says the repair looks only on track the line already runs over. No track rule needs rewording. If DECISIONS.md has an entry limiting load repairs to the line's own track, update it; my search didn't find one.
 
 ## Settled questions
 
