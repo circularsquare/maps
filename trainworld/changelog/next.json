@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1019",
+      "text": "0.4 saves: a line whose two directions take different tracks and stop at different stations no longer stops running",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7508",
+      "by": "t7508",
+      "at": "2026-12-23T08:33:47Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1018",
       "text": "added people and jobs for Andorra, Gibraltar, Liechtenstein, Monaco and San Marino, as part of the zones beside them",
       "edited": null,

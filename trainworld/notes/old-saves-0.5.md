@@ -14,7 +14,7 @@ Line ids are the survey's (save, line). Causes: notes/T-7494.md. Survey: notes/T
 | Cause | Lines | Which | Task | State |
 |---|---|---|---|---|
 | 1. The check refuses a good route | 33 | C22 L59 L61 L62 L63 L66 L67 L68 L69 L70 L93 L94 L113; C14 L53 L54 L59 L60 L86 L87 L122 L123 L124; S19 L19 L25 L26; C15 L97; S35 L73, and S35 L58 to L64 (need T-7502 too) | T-7500 | landed 9453b76c9 (12-22): 26 of its 27 run, no running line worse, 29 more crossovers in 5 saves. Still stopped: S21 L41 (T-7508). Of the seven that needed T-7502 too, S35 L58 runs since; L59 and L61 still stop (T-7530) |
-| 1. The same, but the return never passes a listed stop | 1 | S21 L41 | T-7508 | open |
+| 1. The same, but the return never passes a listed stop | 1 | S21 L41 | T-7508 | landed 8dde295d2 (12-23): it runs, with one crossover added; no other line of S21, S31, S35 or C22 changed |
 | 2. Sent to an extra platform | 19 | C15 L1 L3 L17 L18 L26 L28 L65 L76 L83 L96 L101 L122 L128; C22 L92 L123; S20 L170; S13, S16 and S17 L3 | T-7502 | landed 0a360cb70 (12-23): 15 of its 19 run, and S35 L58 (cause 1); no running line stops. T-7503's survey confirms all 16 on the later build. Still stopped: S13, S16 and S17 L3 (T-7530), C15 L122 (T-7508, cause not known) |
 | 2. The same, other half not listed | 2 | C15 L12 L105 | T-7508 | open |
 | 3. Needs a crossover partway | 11 | C06 L250; C09 L61; C14 L76; C15 L22 L70 L71; C19 L4 L12 L27; S19 L10; S31 L9 | T-7503 | open, after T-7501 |
