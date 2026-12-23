@@ -223,4 +223,5 @@ VERDICT: PASS - two landings: one owner whose first drawing can only ask the hel
 - **Color by purpose:** `attachPurp` in commuterView.ts asks `cellModes` for four purposes: it skips a first drawing.
 - **DECISIONS.md lines** are 578, 582 and 609, one lower after today's added line.
 - **Changelog:** area demand, `--fix`.
-- **Start:** after Anita's answer to a-2026-12-23-30 and once T-7493 and T-7548 free en.json. TypeScript only, so it can be built during the cut; it lands after the release.
+- **Start:** once T-7493 and T-7548 free en.json. TypeScript only, so it can be built during the cut; it lands after the release.
+- **Anita's answer, 12-23: yes.** "would rather see bubbles. most important thing is seeing bubbles fast so that i know where i want to build track and stations. so like itd be grey or osmething and say still calculating if u hover it?" The neutral color is gray. Both landings are wanted. The test of section 5 is what keeps this from being undone: its failure message names her 12-23 rule in DECISIONS.md.

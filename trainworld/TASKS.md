@@ -108,10 +108,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: In 0.4 some stops were made one way only, and the way back passed them. Loading puts them on both ways, so C15 L12 L79 L81 L105 L122 and probably L124 and S35 L62 go around to reach them. C19 L19 L42 probably miss a join; S29 L29 isn't traced.
   - Goal: A stop 0.4 made one way only stays one way after loading, and each line runs about its 0.4 distance.
   - Other: After T-7503, with T-7530. Lines: notes/T-7503.md, detour table
-- T-7552 [P1] {L:loading} A city's bubbles never wait minutes on a big save
+- T-7552 [P1] {L:loading} {goal:P3} A city's bubbles never wait minutes on a big save
   - Context: Anita 12-23: 'i've complained about this at least 10 times'. Found by reading: panning to a connected city that was off screen when the last calculation finished waits for the whole next one. T-4265 fixed it on 11-24, T-3493 undid it on 11-29 to save memory. Plan: the first drawing never waits for a solving worker, two landings. After 0.5.1.
   - Goal: The bubbles of the city on screen show within about 20 s, on one core and any save we hold, while trips are still calculating
-  - Other: Earlier fixes: notes/T-4501.md, notes/T-4265.md, notes/T-4263.md, notes/T-2756.md
+  - Other: Plan: notes/T-7552-plan.md. Earlier fixes: notes/T-4501.md, notes/T-4265.md, notes/T-4263.md, notes/T-2756.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -681,6 +681,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Seven loops in 0.4 saves (Osaka Loop, Pyongyang and Sapporo trams) stop on load: they are set to Both ways, but their track only goes around one way. All run when set One way. Anita 12-22 on such a choice: 'of course we should just pick one of them that works rather than stop the line'. For 0.5.1 if small.
   - Goal: Loading an old save sets such a loop to One way, the card says so, and all seven run
   - Other: Cause 12 in notes/T-7506.md. After T-7493 (load files). Undoes part of T-6668 (12-16: old saves keep their settings), for this case only
+- T-7556 [P1] {L:track-rework} The station hover says when a stop is unreachable
+  - Context: Anita 12-23: since a click now adds any station, even one the line can't reach, the hover should still say so, 'like in red text. like as the first line "Unreachable stop"'. The game already tries the click while you hover, so it knows. Today both cases read 'Click to add a stop'.
+  - Goal: Hovering a station whose click would break the line shows 'Unreachable stop' in red on the first line, and never on one the line can reach
+  - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
