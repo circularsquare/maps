@@ -30,6 +30,7 @@ Updated: 2026-12-23 02:15
 **Paused:** T-6838, T-6275 (NYC packs).
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
 **T-7530 (five old lines still stop):** diagnosed as far as reading goes (notes/T-7530-diagnosis.md). Once T-7503 is in, t7503's builder runs the one trace it names, then the fix (one repair at the end of loading if that works), before T-7508's landing 1.
+**T-6948 is built and on master**; of its two owed checks one was deleted with T-7476, the other (t4170-one-path) runs in tonight's nightly checks: close it once that passes. No fifth builder at 02:35: cores full (nightly 6, world data 4).
 **Task ids:** next free T-7526, T-7530 is taken too (grep first; world data shares the range).
 
 ## From the questions tab
