@@ -96,8 +96,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
   - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
   - Other: notes/T-7518-plan.md
-- T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less (taking, 2026-12-23, agent t7520w)
-  - Context: The app's reader landed, measured on New York: 8.0 MB less, same trips. World data writes the file next (A2 in notes/T-7520-plan.md), then a data release.
+- T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less
+  - Context: The app reads the smaller drives layout and the pipeline writes it. Left: market_drives.py build on the live data, the corridor file, then a data release (0.5.1 if it makes it). notes/T-7520.md
   - Goal: A New York game downloads about 8 MB less, with the same trips
   - Other: notes/T-7520-plan.md
 - T-7521 [P3] {L:loading} Delete the old market drives layout
@@ -541,8 +541,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The converting card names each line whose route grows over 5%, and each that loses over half its trains and more than 2
   - Other: notes/T-7491.md, T-7469 changes the same card. Wording goes to her
 - T-7548 [P1] {L:releases} 0.5.1 shows the beta's changelogs in the main game
-  - Context: updates.ts still marks v0.5, v0.5.0.1 and v0.5.0.2 channel beta, which the main game hides, so 0.4 players would never see the track rework listed. Also the busway station refusal's new wording, once Anita OKs it (a-2026-12-23-20).
-  - Goal: A player coming from 0.4.7.4 sees every 0.5 changelog, and the busway refusal reads as she approved
+  - Context: updates.ts still marks v0.5, v0.5.0.1 and v0.5.0.2 channel beta, which the main game hides, so 0.4 players would never see the track rework listed. Also her 12-23 text answers: the short busway refusal; the slow save list shows only its spinner, no text.
+  - Goal: A player coming from 0.4.7.4 sees every 0.5 changelog, and the start menu says nothing while saves are slow to list
   - Other: After T-7493 (en.json); then translations. The publish skill gets the step for the next beta merge
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
@@ -661,7 +661,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
   - Goal: A line that stops while any save loads is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
-- T-7487 [P2] {L:track-rework} Construct brings a drawn crossover past a track joint (taking, 2026-12-23, agent t7487)
+- T-7487 [P2] {L:track-rework} Construct brings a drawn crossover past a track joint
   - Context: T-7339's game scene, 12-22: a crossover drawn beyond the station where trains turn, with a track joint between them, isn't built along with the station, so the running line would stop. The old filter had the same limit. Widening it must keep one end's Construct from building the other end's crossover (T-7338).
   - Goal: Constructing the station keeps the line running wherever the track joints lie, and still leaves the other end's crossover as a blueprint
   - Other: notes/T-7339.md; the old test stub_stop
@@ -815,7 +815,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7182 [P3] {L:checks} Held saves swept for drawing banners after each 8800 build
   - Context: Landing 2 of notes/T-7149-plan.md: the clock worker's drawn sweep as one function shared by workers and a Node runner, run hidden after each 8800 build on held saves and her saves; new places go to the inbox. 0 s at landing (the gate form costs 15-40% of an app landing). About 45-60 min, Astra.
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
-- T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range
+- T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range (taking, 2026-12-23, agent t7306)
   - Context: Measured 12-21, 0.5.0.5 against itself on a busy night (notes/T-7306.md): one pair differs up to 62% (track), 44% (first map), 29% (trips), but only 10% (CPU), 5% (peak memory), 2% (settled memory). New York's trips swing because the same build solves twice or three times. Left: the tool prints the verdict from this range; publish skill step 10.
   - Goal: A release's speed verdict comes from both builds run in turns, and says slower only outside a range measured on one build against itself
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
