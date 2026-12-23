@@ -210,7 +210,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: After an edit, a line's samples (where its trains are drawn) are copied where nothing changed, to save time. Older runs copied 5,000 to 17,000; now 0 on New York and Asia, and nobody knows why. Edits are fast enough without it, so the copy can go, unless a quick look shows a simple slip that switched it off.
   - Goal: makeSamples in networkLines.ts is simpler, and edits take as long as now
   - Other: notes/T-7536.md
-- T-7543 [P3] {L:edit-speed} The drawn network counts as current after a rename (taking, 2026-12-23, agent t7543)
+- T-7543 [P3] {L:edit-speed} The drawn network counts as current after a rename
   - Context: When a station's street name arrives after its edit, or a train count changes, new state comes without a network, and the drawing's version number stays behind. Until the next edit, an end stop you remove isn't shown as gone at once. The nightly's t4214 fails at random from it. Likely fix: set the number on every full state.
   - Goal: Removing an end stop shows at once after a rename, and t4214 passes every time
   - Other: main.ts client.onState, lineToolAhead.ts; notes/T-7376.md. By reading, not seen in the game
@@ -507,7 +507,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
   - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
   - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').. Also tighten the drawn-gap check back to 1 px (T-7148, patch survey row 6) Before the switch: a line click takes 2.5-3 ms at zoom 15, bound its reach per grid cell (notes/T-7425.md).
-- T-7362 [P1] {L:track-drawing} {after:T-7302 and T-7453} {goal:L3} Players get the new line drawing
+- T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
 - T-7376 [P1] {L:track-drawing} {goal:L3} 8800 and the nightly checks use the new drawing
@@ -518,14 +518,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: New drawing. Any change to a line takes it out of its bundles along its whole length until the layout is done: 2.4 s on New York, up to 6.2 s on Asia. A station on a shared trunk does it to every line there. Planned: a changed line keeps its old place where its track is the same.
   - Goal: After an edit only new pieces of line leave their bundle, in Line view and Traffic, before players get the new drawing
   - Other: Plan: notes/T-7399-plan.md, checked; after T-7376 and T-7453. notes/T-7399-options.md: laying out only nearby lines, open until she answers
-- T-7451 [P2] {L:track-drawing} {after:T-7453} {goal:L3} A track looping back beside itself is bundled both ways
+- T-7451 [P2] {L:track-drawing} {goal:L3} A track looping back beside itself is bundled both ways
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
   - Other: notes/T-7375.md, add_run in places/bundle.rs
-- T-7453 [P2] {L:track-drawing} {goal:L3} No gaps in the new line drawing
-  - Context: The red drawn gap banner with ?places=1. T-7514 fixed Warsaw's places and 44 of 46 in Anita's Helsinki day 305 save. Two are left, both on line 15: its double track shifts over by one track and the drawing jumps 4 m there. By reading, joins allow 3.6 m whatever the line's width.
-  - Goal: Her Warsaw and Helsinki saves zoom from 12 to 18.5 with no drawn gap banner
-  - Other: Plan: notes/T-7453-left.md
 - T-7467 [P3] {L:track-drawing} {after:T-7302} {goal:L3} The short crosses still left in the new drawing
   - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
   - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
@@ -534,10 +530,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits for Anita: near zoom 14.5, should a line whose outer track lies too far off to join its bundle be drawn once (line 6 around line 5 in Warsaw) or on both tracks? The sides half is in. One line would be a second, separate rule in cluster: notes/T-7509-plan.md, last part.
   - Goal: From zoom 13 to 15 each line is drawn once there
   - Other: artifacts/trainworld/scratch/t7478/shots/warsaw-line-6-over-5-z14.5.png, notes/T-7478.md; sides: Reduta 20.965, 52.216, reduta-z13-after.png and reduta-z14-after.png in scratch/t7513/shots
-- T-7516 [P2] {L:track-drawing} A line switching between four parallel tracks draws unbroken
-  - Context: Helsinki line 15 with ?places=1, twice, at pieces 467 and 480: two doubles meet among four tracks. The line uses the inner two tracks on one piece, an inner and an outer on the next, so the middles are 4.00 m apart and don't join. A wider joining distance would join separate tracks.
-  - Goal: Line 15 is drawn unbroken there, and separate tracks 4 m apart stay unjoined
-  - Other: Left from T-7453; notes/T-7514.md. Save: artifacts/trainworld/scratch/her-pics-1222-places/helsinki-day-305.save
 - T-7527 [P3] {L:track-drawing} {goal:L3} Two lines keep their sides across a short gap
   - Context: New drawing, Warsaw at zoom 13: yellow goes over green and back within 330 m (about 33 px) near Reduta, at 20.943 to 20.948, 52.2147. Lines 5 and 6 do the same within 500 m near 20.940, 52.207. At zoom 15 a pair's side is decided separately for each stretch they share, so nothing keeps it across a gap.
   - Goal: Neither pair crosses over and back there at zooms 13 to 15
