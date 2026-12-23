@@ -475,29 +475,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
-- T-7302 [P1] {L:track-drawing} {goal:L3} Lines stay on their track and bundle only where they would overlap
-  - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
-  - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
-  - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').. Also tighten the drawn-gap check back to 1 px (T-7148, patch survey row 6) Before the switch: a line click takes 2.5-3 ms at zoom 15, bound its reach per grid cell (notes/T-7425.md).
+- T-7302 [P2] {L:track-drawing} {goal:L3} The old line drawing is gone from the code
+  - Context: Players get the new drawing in 0.5.1 (T-7362). The old code stays for that release, so it can be turned back on. Anita 12-23: no more work on the drawing itself. Delete the old drawing, its tests and the ?places switch once 0.5.1 has been out a few days without a drawing problem.
+  - Goal: One line drawing in the code, with nothing changed on the map
+  - Other: notes/T-7302-mockup.md, notes/T-7425.md
 - T-7362 [P1] {L:track-drawing} {goal:L3} Players get the new line drawing (taking, 2026-12-23, agent t7362)
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7451 [P2] {L:track-drawing} {goal:L3} Lines sharing a bundle only briefly reach their slots
-  - Context: New drawing, Hoboken (-74.0302, 40.7357), zoom 15. Light rail lines 31, 32 and 33 share a 13-line bundle for only about 300 m. They are still sliding in when they start sliding out, so they cover each other and line 95 for up to 400 m. Line 31's loop itself is fixed (T-7478).
-  - Goal: Lines 31, 32, 33 and 95 are drawn clear of each other at Hoboken at zoom 15
-  - Other: notes/T-7451.md. After T-7529; needs a new plan: maybe such short stretches should not join a bundle at all
-- T-7467 [P3] {L:track-drawing} {after:T-7302} {goal:L3} The short crosses still left in the new drawing
-  - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
-  - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
-  - Other: notes/T-7437.md. Needs a design first
-- T-7527 [P3] {L:track-drawing} {goal:L3} Two lines keep their sides across a short gap
-  - Context: New drawing, Warsaw at zoom 13: yellow goes over green and back within 330 m (about 33 px) near Reduta, at 20.943 to 20.948, 52.2147. Lines 5 and 6 do the same within 500 m near 20.940, 52.207. At zoom 15 a pair's side is decided separately for each stretch they share, so nothing keeps it across a gap.
-  - Goal: Neither pair crosses over and back there at zooms 13 to 15
-  - Other: After T-7509. notes/T-7509.md
-- T-7529 [P2] {L:track-drawing} {goal:L3} Lines don't cover each other while bundles open
-  - Context: One cost for changing sides does not fit all cities (12-23, notes/T-7529.md): at 2.5 New York hides 27% less, but Warsaw more (17.1 against 13.5). Not in 0.5.1. See T-7545 in the game first, then find a rule without a flat price. Helsinki 55 and 56 swap where two bundles meet: a pair going on together could keep its side.
-  - Goal: Teal shows on 7th Avenue at every zoom from 15 to 18.5, and fewer lines pass through each other in Warsaw and Helsinki
-  - Other: Plan: notes/T-7529-plan.md, checked. Landing 1 after T-7376 and T-7450; step 2A after T-7509 and T-7453
 - T-7545 [P2] {L:track-drawing} {goal:L3} Bundles open over half the zoom range
   - Context: Anita 12-23: lines slide between their tracks and their bundle over too long a zoom range, starting too far out. In New York it runs from about zoom 15.9 to 16.7; the end stays, the start moves closer in. bandFold in rendererParts.ts, new drawing only.
   - Goal: Zooming in, bundles stay closed until about zoom 16.3 and every line is on its track by 16.7
@@ -541,9 +525,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The converting card names each line whose route grows over 5%, and each that loses over half its trains and more than 2
   - Other: notes/T-7491.md, T-7469 changes the same card. Wording goes to her
 - T-7548 [P1] {L:releases} 0.5.1 shows the beta's changelogs in the main game
-  - Context: updates.ts still marks v0.5, v0.5.0.1 and v0.5.0.2 channel beta, which the main game hides, so 0.4 players would never see the track rework listed. Also her 12-23 text answers: the short busway refusal; the slow save list shows only its spinner, no text.
+  - Context: updates.ts still marks v0.5, v0.5.0.1 and v0.5.0.2 channel beta, which the main game hides, so 0.4 players would never see the track rework listed. Also her 12-23 text answers: the short busway refusal; no text while saves list slowly; two beta save messages (wording in Other).
   - Goal: A player coming from 0.4.7.4 sees every 0.5 changelog, and the start menu says nothing while saves are slow to list
-  - Other: After T-7493 (en.json); then translations. The publish skill gets the step for the next beta merge
+  - Other: beta.waitFull: `No room to copy "{name}" from the beta. Delete saved games you don't need, then reload.`; beta.waitUnread: `Couldn't read "{name}" from the beta.` (one per game). After T-7493 (en.json); then translations. The publish skill gets the step for the next beta merge
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line

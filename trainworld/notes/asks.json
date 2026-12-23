@@ -1,10 +1,1 @@
-[
-  {
-    "id": "a-2026-12-23-22",
-    "title": "0.5.1 text: OK the three beta save messages?",
-    "text": "These show on the start menu in 0.5.1, for a beta save that couldn't move into the main list. OK?\n1. The beta is still open in another tab with that game: \"\"{name}\" is open in the beta. Close that tab, then reload.\"\n2. The browser's storage is full, so the copy doesn't fit: \"No room for \"{name}\" from the beta. Delete saved games you don't need, then reload.\"\n3. The browser can't read the beta save or any backup of it (should be very rare). Now: \"A beta game could not be read. It is still in this browser.\" I'd change it to: \"Couldn't read \"{name}\" from the beta.\"",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  }
-]
+[]
