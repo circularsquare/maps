@@ -99,7 +99,6 @@
 "eiv": ["Eivissa", "Ibiza", "Sant Antoni de Portmany"],
 "alc": ["Alacant / Alicante", "Elx / Elche", "Benidorm", "Torrevieja", "Alcoi / Alcoy", "Sant Vicent del Raspeig / San Vicente del Raspeig", "Sant Vicent del Raspeig"],
 "cat": ["Castelló de la Plana / Castellón de la Plana", "Castelló de la Plana", "Vila-real", "la Vall d'Uixó", "Borriana / Burriana", "Borriana", "Benicarló", "Almassora"],
-"cad": ["Jerez de la Frontera", "Jerez", "Algeciras", "San Fernando", "La Línea de la Concepción", "Chiclana de la Frontera"],
 "grn": ["Motril", "Armilla", "Maracena", "La Zubia"],
 "cod": ["Lucena", "Puente Genil", "Montilla"],
 "alr": ["Roquetas de Mar", "El Ejido", "Adra"],
@@ -1260,7 +1259,6 @@
 "pgi": ["Terni", "Viterbo", "Foligno", "Città di Castello", "Tifernum Tiberinum"],
 "pdo": ["Padua", "Rovigo", "Albignasego", "Selvazzano Dentro", "Vigonza", "Cittadella"],
 "trv": ["Belluno", "Conegliano", "Castelfranco Veneto", "Montebelluna", "Vittorio Veneto"],
-"rvn": ["Rimini", "Forlì", "Cesena", "Faenza", "Riccione"],
 "pma": ["Piacenza", "Cremona", "Crema", "Fidenza"],
 "ltn": ["Aprilia", "Terracina", "Frosinone", "Fondi", "Formia"],
 "rgg": ["Reggio di Calabria", "Catanzaro", "Provincia di Catanzaro", "Lamezia Terme", "Crotone", "Krotone", "Cotrone", "Vibo Valentia", "Monteleone di Calabria"],
@@ -1341,7 +1339,6 @@
 "upp": ["Uppsala", "Östra Aros", "Enköping"],
 "psh": ["Pristina", "Qyteti i Prishtinës", "Gjilan", "Mitrovicë", "Mitrovica", "Ferizaj", "Podujevë", "Besianë", "Vushtrri"],
 "pzr": ["Pejë", "Peja", "Gjakovë", "Gjakova"],
-"nic": ["Antibes", "Cannes", "Cagnes-sur-Mer", "Grasse", "Le Cannet"],
 "bef": ["Kempston"],
 "krz": ["Karlovac"],
 "gud": ["Zapopan", "Tlaquepaque", "San Pedro Tlaquepaque", "Tonalá", "Hacienda Santa Fe", "Tesistán", "San Francisco Tesistán"],
@@ -4080,5 +4077,9 @@
 "hlf": ["Hfx", "Dartmouth", "Bedford"],
 "skj": ["Prince Albert"],
 "skq": ["Saint John's", "San Juan de Pasajes", "City of St. John's", "Conception Bay South"],
-"stg": ["Chur", "Rapperswil", "Wil SG"]
+"stg": ["Chur", "Rapperswil", "Wil SG"],
+"nic": ["Antibes", "Cannes", "Cagnes-sur-Mer", "Grasse", "Le Cannet"],
+"cad": ["Jerez de la Frontera", "Jerez", "Algeciras", "San Fernando", "La Línea de la Concepción", "Chiclana de la Frontera"],
+"lle": ["Andorra la Vella"],
+"rvn": ["Rimini", "Forlì", "Faenza", "Cesena", "Riccione"]
 }
