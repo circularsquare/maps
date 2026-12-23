@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": "a-2026-12-23-24",
+    "title": "should 0.5.1's list open with \"this update brings",
+    "text": "Ask Anita: should 0.5.1's list open with \"this update brings the 0.5 beta to everyone; the track rework is under v0.5\"? I'd add it. The list only covers changes since 0.5.0.6. (from r-6ff0968e Release text for 0.5.1, report)",
+    "since": "2026-12-23",
+    "by": "Release text for 0.5.1",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-23-25",
+    "title": "Run the conversion check on all 41 real networks?",
+    "text": "The check you said yes to on New York and Osaka showed 10 of 282 lines stop when a new real network game opens on today's version. OK if I run the same command on the other 39 networks too, to see how many lines stop in total? It reads the kept map data and writes only into the agent's scratch folder. It may be run again after the fix.",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
+  }
+]

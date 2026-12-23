@@ -668,6 +668,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7547 [P2] {L:track-rework} One odd join on the Asia save
   - Context: On asianita day 633 (saved 12-17, 0.5.0.3) two tracks are joined where the rules say they shouldn't be, and loading keeps it. Nobody has looked at the spot.
   - Goal: Known whether a train uses the join and what a player sees there; fixed if it's wrong
+- T-7549 [P1] {L:track-rework} {goal:S1} Every line runs in a new real network game
+  - Context: On 12-23, 10 of 282 lines stop when a new New York or Osaka real network opens (Northeast Corridor, North Jersey Coast, Raritan Valley, Keihan Main Line). All 1,838 lines on the 41 networks ran on 12-14 (T-6330). First suspect: v0.4 turning went away on 12-18 (a2b56adcd). For 0.5.1.
+  - Goal: All 1,838 lines on the 41 real networks run when a new game opens
+  - Other: Found by T-6338; log in scratch/t6338/resave-run1.log
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
