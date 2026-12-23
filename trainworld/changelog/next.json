@@ -1,0 +1,30 @@
+{
+  "release": "next",
+  "line": "",
+  "items": [
+    {
+      "id": "c1053",
+      "text": "lines in v0.4 saves get the blueprint track their way back needs built for free",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7508",
+      "by": "t7508",
+      "at": "2026-12-23T22:43:44Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c1052",
+      "text": "demand bubbles show up within seconds while trips are being calculated",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7552",
+      "by": "t7552",
+      "at": "2026-12-23T22:41:02Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    }
+  ]
+}

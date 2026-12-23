@@ -104,9 +104,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
   - Goal: One layout to read, once the published data has market-zones.bin
   - Other: After T-7520 and a data release
-- T-7552 [P1] {L:loading} {goal:P3} A city's bubbles never wait minutes on a big save
-  - Context: Anita 12-23: 'i've complained about this at least 10 times'. Found by reading: panning to a connected city that was off screen when the last calculation finished waits for the whole next one. T-4265 fixed it on 11-24, T-3493 undid it on 11-29 to save memory. The fix: the first drawing never waits for a solving worker, two landings. After 0.5.1.
-  - Goal: The bubbles of the city on screen show within about 20 s, on one core and any save we hold, while trips are still calculating
+- T-7552 [P1] {L:loading} {goal:P3} Gray city bubbles get their train share sooner
+  - Context: Landing 1 is in: the first drawing of a city's bubbles asks only the helper worker, so on the Asia save during a long calculation (1 core, production build) they show 6 to 11 s after a jump, Tokyo 23 s. Left is landing 2: the train share still waits for the solving worker's answer or the final. notes/T-7552-plan.md.
+  - Goal: While trips are calculating, a connected city's bubbles get their colors at the solving worker's next break, from its kept last final
   - Other: Plan: notes/T-7552-plan.md
 - T-7560 [P3] {L:loading} {goal:P2} Map drawing keeps less graphics memory
   - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: the old drawing's 44 bytes per segment go with T-7302 (about 14 MB). First read 0.4.7.4 again with its map drawn (T-7306).
@@ -660,14 +660,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The survey of 157 old saves had 178 stopped lines. On 12-23 every one is traced: 48 still stop, each with a cause in notes/old-saves-0.5.md. Left: survey all the saves again on tonight's build, and the few lines the card can't name. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
-- T-7508 [P2] {L:track-rework} {goal:S1} More stopped 0.4 lines run after converting
-  - Context: Its first half is dropped: T-7526's rule runs the four Osaka lines and C14 L95. Left: 4eg8fxpm L3 L17 and iz9i9rnp L51 were built in 0.4, but their way back needs five short tracks that aren't built (3.6 km in all).
-  - Goal: Loading builds the track a built line's way back lacks, for free, and those three run
-  - Other: Landing 1 of notes/T-7554-plan.md, after 0.5.1
 - T-7546 [P2] {L:track-rework} Track can join track that is planned to move
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
   - Goal: Drawing onto track with a planned move works, and joins it where it will be
-- T-7547 [P2] {L:track-rework} One odd join on the Asia save
+- T-7547 [P2] {L:track-rework} One odd join on the Asia save (taking, 2026-12-23, agent t7547)
   - Context: On asianita day 633 (saved 12-17, 0.5.0.3) two tracks are joined where the rules say they shouldn't be, and loading keeps it. Nobody has looked at the spot.
   - Goal: Known whether a train uses the join and what a player sees there; fixed if it's wrong
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs in a new real network game
