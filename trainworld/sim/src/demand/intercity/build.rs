@@ -749,7 +749,8 @@ impl MarketPacks {
         Ok(MarketPacks { world, zones: BTreeMap::new(), corridors: RefCell::new(None), drives: Rc::default(), held: FileHeld { world: key, ..FileHeld::default() }, borders })
     }
     /// T-279: the routed drives between places (`market-drives.bin`, pipeline/market_drives.py),
-    /// for the compositions after; the pairs placed. Without them every drive is the rule's.
+    /// for the compositions after; the pairs placed. Without them every drive is the rule's. Given before any pack:
+    /// each pack's zone detours are read against them.
     pub fn set_drives(&mut self, bytes: &[u8]) -> Result<u32, String> {
         let rows = self.world.rows.as_deref().unwrap_or(&[]);
         let place_of: HashMap<&str, usize> = rows.iter().map(|r| (r.zone.as_str(), r.place)).collect();
@@ -759,18 +760,25 @@ impl MarketPacks {
         self.held.drives = hash64(bytes);
         Ok(n)
     }
-    /// Add (or replace) a place's pack; its place.
-    pub fn add(&mut self, pack: &str) -> Result<u32, String> {
+    /// Add (or replace) a place's pack; its place. `detours`: the place's block of `market-zones.bin` (T-7520), empty
+    /// where the drives table lists none for it.
+    pub fn add(&mut self, pack: &str, detours: &[u8]) -> Result<u32, String> {
         let z: ZoneIn = serde_json::from_str(pack).map_err(|e| e.to_string())?;
         if z.place >= self.world.places {
             return Err("market pack's place out of range".into());
         }
         let p = z.place;
+        // (a market composed keeps the drives it was made with)
+        Rc::make_mut(&mut self.drives).open(p, detours)?;
         self.zones.insert(p, Rc::new(z));
         Ok(p as u32)
     }
     pub fn remove(&mut self, place: u32) -> bool {
-        self.zones.remove(&(place as usize)).is_some()
+        let had = self.zones.remove(&(place as usize)).is_some();
+        if had {
+            Rc::make_mut(&mut self.drives).close(place as usize);
+        }
+        had
     }
     pub fn places(&self) -> Vec<u32> {
         self.zones.keys().map(|&p| p as u32).collect()

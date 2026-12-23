@@ -80,15 +80,11 @@ def market_head(path):
     return (zone.group(1).decode("utf-8") if zone else None, int(place.group(1)) if place else None, n)
 
 
-def drive_ids(path):
-    """The zone ids market-drives.bin lists, or None when it is not there. Raises ValueError unless it is one whole
-    table as far as marketRule.ts setMarketDrives reads it (pipeline/market_drives.py write_table): TWD1, u32 n,
-    n x (u8 len, id), u16 counts[n], 4 bytes per drive, u32 nf, 7 bytes per ferry; the zone section after is not
-    checked. A cut table must not pass as one listing fewer or shorter ids."""
-    try:
-        b = Path(path).read_bytes()
-    except OSError:
-        return None
+def drives_table(b):
+    """(zone ids in the table's order, the bytes after its ferries) of a market-drives.bin. Raises ValueError unless it
+    is one whole table that far, as marketRule.ts setMarketDrives reads it (pipeline/market_drives.py write_table):
+    TWD1, u32 n, n x (u8 len, id), u16 counts[n], 4 bytes per drive, u32 nf, 7 bytes per ferry. A cut table must not
+    pass as one listing fewer or shorter ids."""
     if b[:4] != b"TWD1":
         raise ValueError("not a TWD1 table")
     at = 4
@@ -101,10 +97,31 @@ def drive_ids(path):
         return b[at - k:at]
 
     n = struct.unpack("<I", take(4))[0]
-    ids = {take(take(1)[0]).decode("utf-8") for _ in range(n)}
+    ids = [take(take(1)[0]).decode("utf-8") for _ in range(n)]
     take(4 * sum(struct.unpack(f"<{n}H", take(2 * n))))
     take(7 * struct.unpack("<I", take(4))[0])
-    return ids
+    return ids, b[at:]
+
+
+def zones_index(b):
+    """T-7520: {zone id: (offset, length)} of its block in market-zones.bin, zones with none left out, from a
+    market-drives.bin; None for a table that holds every zone's detours itself. The table's tail is then a u32 0, the
+    offset and length of each id (u32s), and the zones file's u32 length and SHA-256."""
+    ids, tail = drives_table(b)
+    if len(tail) <= 4 or struct.unpack("<I", tail[:4])[0]:
+        return None
+    if len(tail) != 4 + 8 * len(ids) + 36:
+        raise ValueError("its index of market-zones.bin is cut")
+    return {k: at for k, at in zip(ids, struct.iter_unpack("<II", tail[4:4 + 8 * len(ids)])) if at[1]}
+
+
+def drive_ids(path):
+    """The zone ids market-drives.bin lists, or None when it is not there. Raises ValueError as `drives_table`."""
+    try:
+        b = Path(path).read_bytes()
+    except OSError:
+        return None
+    return set(drives_table(b)[0])
 
 
 def check(reg, rows, packs, drives=None):

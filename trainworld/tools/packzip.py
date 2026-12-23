@@ -11,7 +11,8 @@ whole read back to it (demandClient's downloadPack) and maps a Range read onto t
 (workers/rangeFetch.ts). A header without `bin_gz` is read as today, so raw packs keep loading.
 
 `market-drives.bin` is only ever read whole: it is gzipped as one file, and the game inflates it on seeing the gzip
-magic. No Content-Encoding on either: a range into a stream the browser inflates is not a range into the file.
+magic. `market-zones.bin` (T-7520) goes as it is: it is a gzip block per zone already, read by the offsets in
+`market-drives.bin`. No Content-Encoding on any: a range into a stream the browser inflates is not a range into the file.
 
 The pipeline's writers and readers (enrich_*, merge_cells, pack_gravity) keep working on raw packs in
 data/packs; this runs on a copy at publish time (tools/deploy.py). A pack whose arrays leave non-zero bytes
@@ -33,6 +34,7 @@ TW = os.path.dirname(HERE)
 REGISTRY = os.path.join(TW, "app", "src", "game", "registry.json")
 DT = {"u8": 1, "i8": 1, "u16": 2, "i16": 2, "u32": 4, "i32": 4, "f32": 4, "u64": 8, "i64": 8, "f64": 8}
 DRIVES = "market-drives.bin"
+ZONES = "market-zones.bin"
 GZ_MAGIC = b"\x1f\x8b"
 LEVEL = 9
 
@@ -182,6 +184,14 @@ def main():
             bad.append(f"{DRIVES}: inflates to something else")
         if os.path.exists(dout):
             print(f"{DRIVES}: {len(raw) / 1e6:.1f} MB -> {os.path.getsize(dout) / 1e6:.1f} MB")
+    zsrc, zout = os.path.join(src, ZONES), os.path.join(out, ZONES)
+    if os.path.exists(zsrc):
+        body = open(zsrc, "rb").read()
+        if a.cmd == "pack":
+            write(zout, body)
+        elif not os.path.exists(zout) or open(zout, "rb").read() != body:
+            bad.append(f"{ZONES}: not the source's bytes")
+        print(f"{ZONES}: {len(body) / 1e6:.1f} MB as it is")
     for b in bad:
         print("   REFUSED " + b)
     sys.exit(1 if bad else 0)

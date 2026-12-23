@@ -97,26 +97,48 @@ export const RULE_DRIVE: Drive = { rt: 1, rk: 1, ferryKm: 0, ferries: 0 };
 let drives: Map<number, Drive> | null = null;
 const pairKey = (a: number, b: number) => Math.min(a, b) * 65536 + Math.max(a, b);
 
+/** A drives table's zone ids, each one's pairs with later ones, and the byte its pairs start at; null for another file. */
+function drivesHead(bytes: Uint8Array): { v: DataView; ids: string[]; counts: number[]; at: number } | null {
+  if (bytes.byteLength < 8 || String.fromCharCode(...bytes.subarray(0, 4)) !== "TWD1") return null;
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), dec = new TextDecoder();
+  const n = v.getUint32(4, true), ids: string[] = [], counts: number[] = [];
+  let at = 8;
+  for (let i = 0; i < n; i++) {
+    const len = bytes[at++];
+    ids.push(dec.decode(bytes.subarray(at, at + len)));
+    at += len;
+  }
+  for (let i = 0; i < n; i++, at += 2) counts.push(v.getUint16(at, true));
+  return { v, ids, counts, at };
+}
+/** T-7520: where each zone's detours are in market-zones.bin, [start, end), zones with none left out; null for a table
+ * that holds every zone's detours itself. The table's tail (sim intercity/drives.rs `Drives::decode`). */
+function detoursIn(bytes: Uint8Array): Map<string, [number, number]> | null {
+  const h = drivesHead(bytes);
+  if (!h) return null;
+  const ferries = h.at + 4 * h.counts.reduce((a, b) => a + b, 0);
+  let p = ferries + 4 + 7 * h.v.getUint32(ferries, true);
+  if (bytes.byteLength <= p + 4 || h.v.getUint32(p, true) !== 0) return null;
+  p += 4;
+  const out = new Map<string, [number, number]>();
+  for (const id of h.ids) {
+    const start = h.v.getUint32(p, true), len = h.v.getUint32(p + 4, true);
+    if (len) out.set(id, [start, start + len]);
+    p += 8;
+  }
+  return out;
+}
+
 /** Use this drives table (the bytes of market-drives.bin; null: every drive the rule's), as the sim's
  * `MarketPacks::set_drives` reads it. */
 export function setMarketDrives(bytes: Uint8Array | null) {
   drives = null;
-  if (!bytes || bytes.byteLength < 8) return;
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (String.fromCharCode(...bytes.subarray(0, 4)) !== "TWD1") return;
+  const head = bytes && drivesHead(bytes);
+  if (!bytes || !head) return;
+  const { v, counts } = head, n = counts.length;
   const placeOf = new Map(CITIES.map((c) => [c.id as string, c.place]));
-  const dec = new TextDecoder();
-  let p = 4;
-  const n = v.getUint32(p, true);
-  p += 4;
-  const ids: (number | undefined)[] = [];
-  for (let i = 0; i < n; i++) {
-    const len = bytes[p++];
-    ids.push(placeOf.get(dec.decode(bytes.subarray(p, p + len))));
-    p += len;
-  }
-  const counts: number[] = [];
-  for (let i = 0; i < n; i++, p += 2) counts.push(v.getUint16(p, true));
+  const ids = head.ids.map((id) => placeOf.get(id));
+  let p = head.at;
   const out = new Map<number, Drive>(), keys: (number | null)[] = [];
   const ratio = (q: number) => Math.fround(Math.exp(Math.fround(q / 64)));
   for (let a = 0; a < n; a++)
@@ -187,18 +209,27 @@ export function setMarketRows(byZone: Record<string, MarketRow>) {
  * (ERR_INSUFFICIENT_RESOURCES), and the rule's drives are another market (T-1605). */
 let drivesLoading: Promise<Uint8Array | null> | null = null;
 const DRIVES_RETRY_MS = [500, 1500, 4000, 10000];
-export function fetchMarketDrives(): Promise<Uint8Array | null> {
+/** `detoursIn` the table last downloaded (null with no table too); undefined before the first */
+let detours: Map<string, [number, number]> | null | undefined;
+/** T-7520: the bytes of market-zones.bin that hold zone `id`'s detours; null where it has none there */
+export async function detoursAt(id: string): Promise<[number, number] | null> {
+  if (detours === undefined) await loadDrives();
+  return detours?.get(id) ?? null;
+}
+function loadDrives(): Promise<Uint8Array | null> {
   const once = async (attempt: number): Promise<Uint8Array | null> => {
     try {
       const r = await patientFetch(dataUrl("market-drives.bin"));
       if (r.status === 404) {
         invariants.event({ rule: "pack.unreachable", id: "pack market-drives.bin", cause: "404, so every drive is the rule's" });
+        detours = null;
         return null;
       }
       if (!r.ok) throw new Error(`market drives: ${r.status}`);
       // T-2486: published gzipped (a raw table starts "TWD1")
-      const b = new Uint8Array(await r.arrayBuffer());
-      return isGzip(b) ? await gunzip(b) : b;
+      const b = new Uint8Array(await r.arrayBuffer()), table = isGzip(b) ? await gunzip(b) : b;
+      detours = detoursIn(table);
+      return table;
     } catch (err) {
       if (attempt >= DRIVES_RETRY_MS.length) throw err;
       await new Promise((res) => setTimeout(res, DRIVES_RETRY_MS[attempt]));
@@ -208,10 +239,11 @@ export function fetchMarketDrives(): Promise<Uint8Array | null> {
   const p = (drivesLoading ??= once(0).catch((err) => { drivesLoading = null; throw err; }));
   // T-2485: the bytes (12 MB) are not kept here once in: a caller after that downloads them again
   void p.then(() => { if (drivesLoading === p) drivesLoading = null; }, () => {});
-  // each caller its own copy: callers in flight together share `p`, and one transferring the bytes to
-  // a worker detached them for the rest (two replacement workers reopening at once, 2026-11-06)
-  return p.then((b) => b && b.slice());
+  return p;
 }
+/** Each caller its own copy: callers in flight together share `loadDrives`, and one transferring the bytes to
+ * a worker detached them for the rest (two replacement workers reopening at once, 2026-11-06) */
+export const fetchMarketDrives = (): Promise<Uint8Array | null> => loadDrives().then((b) => b && b.slice());
 /** Fetch the rows once (the same file the demand pool sends its workers), with the drives. */
 export function loadMarketRows(): Promise<boolean> {
   return (loading ??= Promise.all([

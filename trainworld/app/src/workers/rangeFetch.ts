@@ -61,7 +61,8 @@ export async function fetchRange(url: string, start: number, end: number): Promi
   return inflateSpan(z, new Uint8Array(buf), start, end);
 }
 
-async function fetchBytes(url: string, start: number, end: number): Promise<ArrayBuffer> {
+/** Bytes [start, end) of the file as it is served, for one whose parts the caller inflates itself (`fetchRange`: a pack's) */
+export async function fetchBytes(url: string, start: number, end: number): Promise<ArrayBuffer> {
   const res = await groundFetch(url, { headers: { Range: `bytes=${start}-${end - 1}` }, cache: "no-store" });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   const buf = await res.arrayBuffer();

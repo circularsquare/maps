@@ -1,6 +1,6 @@
 import { copyFileSync, createReadStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
-import type { ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { pipeline } from "node:stream";
 import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve } from "node:path";
@@ -40,6 +40,9 @@ const TERRAIN_WORLD = process.env.TW_TERRAIN_WORLD ? resolve(process.env.TW_TERR
 const WORLD_WATER = process.env.TW_WORLD_WATER ? resolve(process.env.TW_WORLD_WATER) : resolve(here, "../data/terrain/world.water");
 /** T-279: the market's routed drives (pipeline/market_drives.py), served at `packs/market-drives.bin`; TW_MARKET_DRIVES: another copy. */
 const MARKET_DRIVES = process.env.TW_MARKET_DRIVES ? resolve(process.env.TW_MARKET_DRIVES) : join(PACKS, "market-drives.bin");
+/** T-7520: the zones' detours the drives table indexes, a gzip block per zone, always from the table's own folder;
+ * none while the table holds them itself. */
+const MARKET_ZONES = join(dirname(MARKET_DRIVES), "market-zones.bin");
 /** T-3958: TW_PACKS_REAL, the dev server's real network starts (`packs/real/<id>.save`) from another folder: rebuilt
  * starts tried before they replace data/packs/real. */
 const PACKS_REAL = process.env.TW_PACKS_REAL ? resolve(process.env.TW_PACKS_REAL) : null;
@@ -65,6 +68,23 @@ function put(src: string, dst: string): void {
 function sendFile(res: ServerResponse, file: string, range?: { start: number; end: number }): void {
   pipeline(createReadStream(file, range), res, () => {});
 }
+/** `file`, or the part of it a Range request asks for */
+function sendRanged(req: IncomingMessage, res: ServerResponse, file: string): void {
+  const size = statSync(file).size;
+  const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? "");
+  res.setHeader("Accept-Ranges", "bytes");
+  res.setHeader("Content-Type", file.endsWith(".geojson") ? "application/geo+json" : file.endsWith(".json") ? "application/json" : "application/octet-stream");
+  if (range) {
+    const a = Number(range[1]), b = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    res.statusCode = 206;
+    res.setHeader("Content-Range", `bytes ${a}-${b}/${size}`);
+    res.setHeader("Content-Length", b - a + 1);
+    sendFile(res, file, { start: a, end: b });
+  } else {
+    res.setHeader("Content-Length", size);
+    sendFile(res, file);
+  }
+}
 
 /**
  * City packs at `packs/<city>.json`, `.bin`, `.boundary.geojson`, `.market.json` (T-377) and `.places.json` (the OSM place
@@ -87,6 +107,11 @@ function packs(): Plugin {
         res.setHeader("Content-Type", "application/octet-stream");
         res.setHeader("Content-Length", statSync(MARKET_DRIVES).size);
         sendFile(res, MARKET_DRIVES);
+      });
+      server.middlewares.use("/packs/market-zones.bin", (req, res) => {
+        if (existsSync(MARKET_ZONES)) return sendRanged(req, res, MARKET_ZONES);
+        res.statusCode = 404;
+        res.end();
       });
       if (PACKS_REAL) {
         server.middlewares.use("/packs/real", (req, res, next) => {
@@ -140,20 +165,7 @@ function packs(): Plugin {
       server.middlewares.use("/packs", (req, res, next) => {
         const file = join(PACKS, (req.url ?? "").split("?")[0].replace(/^\/+/, ""));
         if (!file.startsWith(PACKS) || !existsSync(file)) return next();
-        const size = statSync(file).size;
-        const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? "");
-        res.setHeader("Accept-Ranges", "bytes");
-        res.setHeader("Content-Type", file.endsWith(".geojson") ? "application/geo+json" : file.endsWith(".json") ? "application/json" : "application/octet-stream");
-        if (range) {
-          const a = Number(range[1]), b = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
-          res.statusCode = 206;
-          res.setHeader("Content-Range", `bytes ${a}-${b}/${size}`);
-          res.setHeader("Content-Length", b - a + 1);
-          sendFile(res, file, { start: a, end: b });
-        } else {
-          res.setHeader("Content-Length", size);
-          sendFile(res, file);
-        }
+        sendRanged(req, res, file);
       });
       server.middlewares.use("/packs/world.water", (_req, res) => {
         // missing, a 404: the clock worker then leaves the sea outside the zones as land
@@ -191,6 +203,7 @@ function packs(): Plugin {
       else this.warn("world water mask missing: run pipeline/world_water.py build");
       if (existsSync(MARKET_DRIVES)) put(MARKET_DRIVES, join(out, "market-drives.bin"));
       else this.warn("market drives missing: run pipeline/market_drives.py build");
+      if (existsSync(MARKET_ZONES)) put(MARKET_ZONES, join(out, "market-zones.bin"));
       // T-800, T-984: coarse zone outlines, whole (fallback / release tools) and per-realm (packs/outlines/<realm>.json)
       const outlines = join(PACKS, "outlines.json");
       if (existsSync(outlines)) put(outlines, join(out, "outlines.json"));

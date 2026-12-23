@@ -1662,7 +1662,7 @@ fn market_packs_compose_and_answer_all_modes_without_a_solve() {
     let world = format!(r#"{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{RULE},"places":5,"rows":{rows}}}"#);
     let mut h = MarketPacks::new(&world).unwrap();
     for p in packs.iter().rev() {
-        h.add(p).unwrap();
+        h.add(p, &[]).unwrap();
     }
     assert_eq!(h.places(), vec![0, 1, 2, 3]);
     let base = h.market().unwrap();
@@ -3346,7 +3346,7 @@ fn market_starts_sampled_and_beside_keeps_chunk() {
     let rows = rows_json(&packs);
     let mut held = MarketPacks::new(&format!(r#"{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{RULE},"places":5,"rows":{rows},"attractions":[]}}"#)).unwrap();
     for p in &packs[..2] {
-        held.add(p).unwrap();
+        held.add(p, &[]).unwrap();
     }
     let m = held.market().unwrap();
     assert_eq!(m.chunk, MARKET_CHUNK);

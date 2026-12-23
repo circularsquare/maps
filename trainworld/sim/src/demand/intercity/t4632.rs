@@ -35,7 +35,7 @@ fn world(rows: &str, closed: &str) -> String {
 fn held(world: &str, packs: &[String], table: Option<&str>) -> (MarketPacks, IntercityApi) {
     let mut h = MarketPacks::new(world).unwrap();
     for p in packs {
-        h.add(p).unwrap();
+        h.add(p, &[]).unwrap();
     }
     if let Some(t) = table {
         h.set_borders(t).unwrap();
@@ -209,7 +209,7 @@ fn a_table_is_composed_without_the_corridor_file() {
     let mut m = MarketPacks::new(&w).unwrap();
     m.set_corridors(&file);
     for x in &p[..2] {
-        m.add(x).unwrap();
+        m.add(x, &[]).unwrap();
     }
     assert_eq!(figures(&m.market().unwrap()), plain);
     assert_eq!(m.corridors_state(), FILE_USED);
@@ -231,7 +231,7 @@ fn a_table_is_composed_without_the_corridor_file() {
     let open = MarketPacks::new(&world(&rows, "[]")).unwrap().corridor_file().unwrap();
     let mut m = MarketPacks::new(&w).unwrap();
     m.set_corridors(&open);
-    m.add(&p[0]).unwrap();
+    m.add(&p[0], &[]).unwrap();
     m.market().unwrap();
     assert_eq!(m.corridors_state(), FILE_OTHER_WORLD);
 }

@@ -428,6 +428,9 @@ class Publishable(Scratch):
         d = self.dist()
         deploy = self.deploy()
         on_r2 = {z + x for z in "ab" for x in freeze.ZONE_FILES} | {"outlines.json", "market-drives.bin"}
+        served = mock.patch.object(deploy, "served_zones_index", lambda base: None)
+        served.start()
+        self.addCleanup(served.stop)
         with mock.patch.object(deploy, "r2_files", lambda v: on_r2):
             problems = deploy.preflight(str(d), allow_dirty=True, app=str(app), r2_version="v-test")[0]
         self.assertFalse(any("zones_shipped" in p or "once shipped" in p or "on R2" in p for p in problems), problems)
@@ -436,6 +439,23 @@ class Publishable(Scratch):
         self.assertTrue(any("b.bin" in p and "on R2 at v-test" in p for p in problems), problems)
         problems = deploy.preflight(str(d), allow_dirty=True, app=str(app))[0]
         self.assertTrue(any("zones_shipped.json" in p for p in problems), problems)
+
+    def test_deploy_skip_data_needs_the_zones_file_the_served_drives_table_indexes(self):
+        self.r.registry(["a", "b"])
+        app = self.r.p / "app"
+        self.inside(app)
+        d = self.dist()
+        deploy = self.deploy()
+        on_r2 = {z + x for z in "ab" for x in freeze.ZONE_FILES} | {"outlines.json", "market-drives.bin"}
+        # (the build's own file, the served table's index, the served files, refused): only the served ones count
+        for here, index, live, refused in ((True, None, on_r2, False), (False, {"a": (0, 9)}, on_r2, True),
+                                           (False, {"a": (0, 9)}, on_r2 | {"market-zones.bin"}, False)):
+            zones = d / "packs/market-zones.bin"
+            zones.write_bytes(b"") if here else zones.unlink(missing_ok=True)
+            with self.subTest(here=here, index=index), mock.patch.object(deploy, "r2_files", lambda v: live), \
+                    mock.patch.object(deploy, "served_zones_index", lambda base: index):
+                problems = deploy.preflight(str(d), allow_dirty=True, app=str(app), r2_version="v-test")[0]
+                self.assertEqual(any("market-zones.bin" in p for p in problems), refused, problems)
 
 
 class Carry(Scratch):

@@ -19,14 +19,15 @@ import { viewCentre } from "../game/listScope";
 import type { BareFigures, OpenRejected, ToDemand } from "./demandProtocol";
 import { MARKET_UNIT, type SavedCosts } from "./demandPlan";
 import { dataUrl } from "../game/dataBase";
-import { fetchMarketDrives } from "../game/marketRule";
+import { detoursAt, fetchMarketDrives } from "../game/marketRule";
 import { bordersJson } from "../game/borderTable";
 import { MARKET, sha256 } from "./demandCache";
 import { patientFetch } from "./patientFetch";
 import { OpenHold } from "./openHold";
 import { periodsOfWorker } from "./demandPack";
 import { isMarket, lastLoad, marketItem, marketZone } from "./demandLoadModel";
-import { type BinGz, binGzOf, isGzip, unpackBin } from "./packZip";
+import { type BinGz, binGzOf, gunzip, isGzip, unpackBin } from "./packZip";
+import { fetchBytes } from "./rangeFetch";
 import type { DemandClient } from "./demandClient";
 import {
   BROKEN_RETRY_MS,
@@ -117,7 +118,7 @@ export class DemandClientPacks {
   /** T-889: a market pack downloaded while others still download waits for them, so the solving
    * workers compose the market once for them all (1.5-3.5 s a time on a big game's markets). */
   private marketsDownloading = new Set<CityId>();
-  private marketsHeld: { id: CityId; bytes: Uint8Array }[] = [];
+  private marketsHeld: { id: CityId; bytes: Uint8Array; detours: Uint8Array }[] = [];
   private heldRows: Uint8Array | null = null;
   /** T-776: the world market's rows, downloaded once, beside the first market pack (a fraction of
    * its size, so in before it; preloading them with a zone's city pack cost a new game 0.2 s). */
@@ -726,10 +727,13 @@ export class DemandClientPacks {
 
   /** Download one pack file, tried again after a failure (T-484: a server restarting or a pack
    * being replaced fails a fetch for a moment). */
-  async download(file: string, high = false): Promise<Uint8Array> {
+  download(file: string, high = false): Promise<Uint8Array> {
+    return this.retried(() => this.fetchPackFile(file, high));
+  }
+  private async retried<T>(run: () => Promise<T>): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.downloadOnce(file, high);
+        return await this.timed(run);
       } catch (err) {
         if (attempt >= RETRY_MS.length) throw err;
         await new Promise((r) => setTimeout(r, RETRY_MS[attempt]));
@@ -782,11 +786,11 @@ export class DemandClientPacks {
     }
   }
 
-  private async downloadOnce(file: string, high = false): Promise<Uint8Array> {
+  private async timed<T>(run: () => Promise<T>): Promise<T> {
     const token = {};
     this.downloadsOpen.set(token, performance.now());
     try {
-      return await this.fetchPackFile(file, high);
+      return await run();
     } finally {
       this.downloadsOpen.delete(token);
     }
@@ -832,7 +836,7 @@ export class DemandClientPacks {
 
   /** Post an `open` to every worker (the last takes the original buffer, the others copies).
    * T-173: until the first worker is ready, the other solving workers' city packs wait (`held`). */
-  private post(open: { pack?: { id: CityId; header: string; bin: ArrayBuffer; level?: number }; intercity?: { id: CityId; bytes: Uint8Array }[]; rows?: Uint8Array }) {
+  private post(open: { pack?: { id: CityId; header: string; bin: ArrayBuffer; level?: number }; intercity?: { id: CityId; bytes: Uint8Array; detours: Uint8Array }[]; rows?: Uint8Array }) {
     // T-776: the market's rows go with the first market pack, the same way as its bytes
     const rows = open.intercity && !this.rowsSent ? open.rows : undefined;
     if (rows) this.rowsSent = true;
@@ -857,12 +861,12 @@ export class DemandClientPacks {
       // original), decoded there: decoding megabytes and cloning the text six times held the main
       // thread up while the player could already pan. The aux worker never opens one: empty bytes.
       const own = <T extends Uint8Array>(b: T) => (i === this.h.computeN ? new Uint8Array(0) : i === lastSolving ? b : b.slice());
-      const ms = open.intercity?.map((m) => ({ id: m.id, pack: own(m.bytes) })), r = rows && own(rows);
+      const ms = open.intercity?.map((m) => ({ id: m.id, pack: own(m.bytes), detours: own(m.detours) })), r = rows && own(rows);
       const dr = r?.byteLength && this.drives ? this.drives.slice() : undefined;
       const cf = r?.byteLength && this.corridorFile ? this.corridorFile.slice() : undefined;
       const msg: ToDemand = { kind: "open", packs: pack ? [pack] : [], ...(ms ? { intercity: ms } : {}), ...(r?.byteLength ? { rows: r, borders: bordersJson() } : {}), ...(dr ? { drives: dr } : {}), ...(cf ? { corridors: cf } : {}) };
       const transfer: Transferable[] = pack ? [pack.bin] : [];
-      for (const m of ms ?? []) if (m.pack.byteLength) transfer.push(m.pack.buffer as ArrayBuffer);
+      for (const m of ms ?? []) for (const b of [m.pack, m.detours]) if (b.byteLength) transfer.push(b.buffer as ArrayBuffer);
       if (r?.byteLength) transfer.push(r.buffer as ArrayBuffer);
       if (dr) transfer.push(dr.buffer as ArrayBuffer);
       if (cf) transfer.push(cf.buffer as ArrayBuffer);
@@ -1070,6 +1074,16 @@ export class DemandClientPacks {
     this.bareMiss.set(id, { tries, until: performance.now() + BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1] });
   }
 
+  /** A zone's market pack and its zones' detours (T-7520: its block of market-zones.bin, inflated; empty where the
+   * drives table lists none). Both or neither: a pack without its detours would be another market. */
+  marketPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
+    const detours = async () => {
+      const at = await detoursAt(id);
+      return at ? this.retried(async () => gunzip(new Uint8Array(await fetchBytes(dataUrl("market-zones.bin"), ...at)))) : new Uint8Array(0);
+    };
+    return Promise.all([this.download(`${id}.market.json`), detours()]);
+  }
+
   /** T-377: a zone's market pack, to every solving worker. */
   fetchMarket(id: CityId) {
     const item = marketItem(id);
@@ -1077,17 +1091,17 @@ export class DemandClientPacks {
     const log: LoadLog = { item, requestedAt: performance.now() };
     this.h.start.loads.push(log);
     this.marketsDownloading.add(id);
-    Promise.all([this.download(`${id}.market.json`), this.marketRows()]).then(([bytes, rows]) => {
+    Promise.all([this.marketPack(id), this.marketRows()]).then(([[bytes, detours], rows]) => {
       log.downloadedAt = performance.now();
       this.recovered(item);
       this.bytes.set(item, bytes.byteLength);
       // T-279: the routed drives change the market's figures as its packs do
       if (this.h.cache.cacheOn) {
         const h = this.h.cache.packHashOf(item);
-        Promise.all([sha256(bytes as Uint8Array<ArrayBuffer>), this.drivesSha ?? ""]).then((hs) => h.set(hs.join("")), () => h.set("unhashed"));
+        Promise.all([sha256(bytes as Uint8Array<ArrayBuffer>), this.drivesSha ?? "", detours.length ? sha256(detours as Uint8Array<ArrayBuffer>) : ""]).then((hs) => h.set(hs.join("")), () => h.set("unhashed"));
       }
       this.marketsDownloading.delete(id);
-      this.marketsHeld.push({ id, bytes });
+      this.marketsHeld.push({ id, bytes, detours });
       this.heldRows = rows;
       this.postMarkets();
     }).catch((err) => {

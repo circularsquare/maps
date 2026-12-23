@@ -14,7 +14,7 @@ fn packs_of(world: &str, file: Option<&[u8]>, held: &[String]) -> MarketPacks {
         m.set_corridors(f);
     }
     for p in held {
-        m.add(p).unwrap();
+        m.add(p, &[]).unwrap();
     }
     m
 }
@@ -124,7 +124,7 @@ fn a_file_of_other_drives_or_another_build_is_not_used() {
     let mut m = MarketPacks::new(&w).unwrap();
     m.set_drives(&empty(false)).unwrap();
     m.set_corridors(&file);
-    m.add(&packs[0]).unwrap();
+    m.add(&packs[0], &[]).unwrap();
     m.market().unwrap();
     assert_eq!(m.corridors_state(), FILE_OTHER_WORLD, "a file made with no drives, read with some");
     assert!(m.held.file.borrow().is_none());
@@ -138,14 +138,14 @@ fn a_file_of_other_drives_or_another_build_is_not_used() {
             m.set_drives(d).unwrap();
         }
         m.set_corridors(&file);
-        m.add(&packs[0]).unwrap();
+        m.add(&packs[0], &[]).unwrap();
         m.market().unwrap();
         assert_eq!(m.corridors_state(), FILE_OTHER_WORLD);
     }
     let mut same = MarketPacks::new(&w).unwrap();
     same.set_drives(&empty(false)).unwrap();
     same.set_corridors(&file);
-    same.add(&packs[0]).unwrap();
+    same.add(&packs[0], &[]).unwrap();
     same.market().unwrap();
     assert_eq!(same.corridors_state(), FILE_USED);
     // a file made by another build of the sim (its header's source key; the body is the same)

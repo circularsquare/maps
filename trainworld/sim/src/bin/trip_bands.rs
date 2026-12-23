@@ -326,7 +326,7 @@ fn build_market(game_dir: &str, packs_dir: &str, ids: &[String], attractions: &[
         let nid = place_to_id.get(&p).ok_or_else(|| format!("place {p} has no pack id in registry"))?;
         let mp = format!("{packs_dir}/{nid}.market.json");
         let text = std::fs::read_to_string(&mp).map_err(|e| format!("missing market file {mp}: {e}"))?;
-        packs.add(&text)?;
+        packs.add(&text, &[])?;
     }
     let api = packs.market()?;
     Ok(MarketCtx { api, id_to_place, id_to_country })

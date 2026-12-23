@@ -289,7 +289,7 @@ export class DemandClientMemory {
       const [packs, barePacks, intercity, rows, drives] = await Promise.all([
         Promise.all(items.filter((x) => !isMarket(x)).map((id) => city(id as CityId))),
         Promise.all(bare.map(city)),
-        Promise.all(markets.map((id) => this.reopenSlot(stale, async () => ({ id, pack: await this.h.packs.download(`${id}.market.json`) })))),
+        Promise.all(markets.map((id) => this.reopenSlot(stale, async () => { const [pack, detours] = await this.h.packs.marketPack(id); return { id, pack, detours }; }))),
         markets.length ? this.h.packs.download(MARKET_ROWS) : Promise.resolve(undefined),
         markets.length ? fetchMarketDrives().then((d) => d ?? undefined) : Promise.resolve(undefined),
       ]);
@@ -300,7 +300,7 @@ export class DemandClientMemory {
       r.left = new Set([...full.map((p) => p.id as string), ...mk.map((m) => marketItem(m.id)), ...bares.map((p) => p.id as string)]);
       const w = this.h.workers[i];
       const corridors = mk.length && this.h.packs.corridorFile ? this.h.packs.corridorFile.slice() : undefined;
-      if (full.length || mk.length) w.postMessage({ kind: "open", packs: full, ...(mk.length ? { intercity: mk, rows, borders: bordersJson(), ...(drives ? { drives } : {}), ...(corridors ? { corridors } : {}) } : {}) } satisfies ToDemand, [...full.map((p) => p.bin), ...mk.map((m) => m.pack.buffer as ArrayBuffer), ...(mk.length && rows ? [rows.buffer as ArrayBuffer] : []), ...(mk.length && drives ? [drives.buffer as ArrayBuffer] : []), ...(corridors ? [corridors.buffer as ArrayBuffer] : [])]);
+      if (full.length || mk.length) w.postMessage({ kind: "open", packs: full, ...(mk.length ? { intercity: mk, rows, borders: bordersJson(), ...(drives ? { drives } : {}), ...(corridors ? { corridors } : {}) } : {}) } satisfies ToDemand, [...full.map((p) => p.bin), ...mk.flatMap((m) => [m.pack, m.detours]).filter((b) => b.byteLength).map((b) => b.buffer as ArrayBuffer), ...(mk.length && rows ? [rows.buffer as ArrayBuffer] : []), ...(mk.length && drives ? [drives.buffer as ArrayBuffer] : []), ...(corridors ? [corridors.buffer as ArrayBuffer] : [])]);
       if (bares.length) w.postMessage({ kind: "open", packs: bares, bare: true } satisfies ToDemand, bares.map((p) => p.bin));
       if (!r.left.size) this.reopened(i);
     } catch (err) {

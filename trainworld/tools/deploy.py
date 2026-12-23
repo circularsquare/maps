@@ -232,6 +232,12 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
     if live is not None:
         missing += [c + ext for c in ids for ext in PACK_EXT if c + ext not in live]
         missing += [f for f in ("outlines.json", "market-drives.bin") if f not in live]
+        if "market-drives.bin" in live:
+            try:
+                if served_zones_index(f"{PUBLIC}/{r2_version}/") is not None and "market-zones.bin" not in live:
+                    missing.append("market-zones.bin")
+            except (OSError, ValueError, zlib.error) as e:
+                problems.append(f"could not read {r2_version}/market-drives.bin to see whether it needs market-zones.bin ({e})")
     for f in ([] if r2_version else ["outlines.json", "realgraph/index.json"]):
         if not os.path.isfile(os.path.join(packs, f)):
             missing.append(f)
@@ -320,7 +326,7 @@ def gzip_to(src, dst):
 
 
 def stage_bins(packs, version, jobs):
-    """T-2486: the packs' .bin as gzip members, their headers with the index, market-drives.bin gzipped
+    """T-2486: the packs' .bin as gzip members, their headers with the index, market-drives.bin gzipped, market-zones.bin as it is
     (tools/packzip.py), checked against the build's raw files before anything goes up."""
     out = os.path.join(STAGE, version, "bin")
     tool = os.path.join(HERE, "packzip.py")
@@ -624,6 +630,27 @@ def range_through_members(base, zid="nyc", name="water_row"):
     return got == raw[s:e] and len(got) == e - s, f"{name}, {e - s} bytes from {len(ks)} member(s), {z1 - z0} fetched"
 
 
+def served_zones_index(base):
+    """T-7520: `pack_integrity.zones_index` of the drives table served at `base`."""
+    _, _, body = fetch(base + "market-drives.bin", {"Origin": "https://anita.garden"})
+    return pack_integrity.zones_index(zlib.decompress(body, 31))
+
+
+def detours_by_range(base):
+    """T-7520: a zone's block of market-zones.bin, read by Range where the live drives table says it is, inflates to
+    whole groups. A table that holds the detours itself needs no such file."""
+    index = served_zones_index(base)
+    if index is None:
+        return True, "the drives table holds them itself"
+    zid = "nyc" if "nyc" in index else next(iter(index))
+    at, n = index[zid]
+    c, h, buf = fetch(base + "market-zones.bin", {"Range": f"bytes={at}-{at + n - 1}", "Origin": "https://anita.garden"})
+    if c != 206 or len(buf) != n or not h.get("Access-Control-Allow-Origin"):
+        return False, f"Range answered {c} with {len(buf)} of {n} bytes, CORS {h.get('Access-Control-Allow-Origin') or 'none'}"
+    groups = int.from_bytes(zlib.decompress(buf, 31)[:4], "little")
+    return groups > 0, f"{zid}, {n} bytes, {groups} groups"
+
+
 def verify(version, page, channel=CHANNEL_LIVE):
     ok = True
     base = f"{PUBLIC}/{version}/"
@@ -664,6 +691,13 @@ def verify(version, page, channel=CHANNEL_LIVE):
         ok &= good
     except Exception as e:  # noqa: BLE001
         print(f"   FAIL packed index or member Range read: {e}")
+        ok = False
+    try:
+        good, what = detours_by_range(base)
+        print(f"   {'PASS' if good else 'FAIL'} a zone's detours read by Range: {what}")
+        ok &= good
+    except Exception as e:  # noqa: BLE001
+        print(f"   FAIL a zone's detours read by Range: {e}")
         ok = False
     if page:
         # module workers and WASM need the right types from Pages

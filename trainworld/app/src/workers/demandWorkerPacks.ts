@@ -69,7 +69,7 @@ export function openPacks(packs: { id: CityId; header: string; bin: ArrayBuffer;
       if (have.has(MARKET_OF[m.id])) continue;
       try {
         // T-180: the page sends the pack's bytes; decoding here keeps it off the main thread
-        state.marketPacks.add(typeof m.pack === "string" ? m.pack : new TextDecoder().decode(m.pack));
+        state.marketPacks.add(typeof m.pack === "string" ? m.pack : new TextDecoder().decode(m.pack), m.detours ?? new Uint8Array(0));
         added.push(m.id);
         sendMessage({ kind: "packOpened", id: m.id, market: true }); // T-1195
       } catch (err) {

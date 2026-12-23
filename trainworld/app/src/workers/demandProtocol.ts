@@ -121,8 +121,9 @@ export interface DemandNetwork {
   streetStops?: Uint8Array;
 }
 
-/** T-377: a zone's part of the world market (`data/packs/<id>.market.json`). */
-export interface MarketPack { id: CityId; pack: string | Uint8Array }
+/** T-377: a zone's part of the world market (`data/packs/<id>.market.json`). `detours` (T-7520): its block of
+ * market-zones.bin, inflated; empty or absent for a zone the drives table lists none for. */
+export interface MarketPack { id: CityId; pack: string | Uint8Array; detours?: Uint8Array }
 
 /** T-776: the world market's rows (app/src/game/market-rows.json), as text or UTF-8 bytes; given
  * with or before a worker's first market pack, which cannot open without them. */

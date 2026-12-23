@@ -228,7 +228,12 @@ air by hours on the train: notes/T-5573-stage1.md.
   The table keeps each as a ratio to the rule's at the places' centres. T-2424: each place's search
   is read also at the other place's market zones, so each zone has its own ratios towards that place
   over the centres' (kept where 10% or more off; zones within 5 km of the other centre, or on a
-  different number of ferries, keep the centres'). Every longer trip's drive between two zones of the
+  different number of ferries, keep the centres'). A place's zones' ratios are needed only while its market pack is
+  open, so they can sit apart (T-7520), in `market-zones.bin`: a gzip block per place (a u32 group count, then the
+  groups as in the table), which the game fetches by range with the pack. `market-drives.bin` then ends, after its
+  ferries, with a u32 0, each place's u32 offset and length in its order (length 0: none), and the zones file's u32
+  length and SHA-256. A block that can't be read fails its pack, which is tried again. A table without the index holds
+  every place's groups itself. Every longer trip's drive between two zones of the
   two places (each zone pair, the trip explorer) is the rule's at its own distance times the places'
   ratios times zone i's own towards j's place and zone j's towards i's, so zones at a lake's end
   drive round less and zones across its widest part more; the corridor split keeps the centres'.

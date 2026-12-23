@@ -118,7 +118,7 @@ fn main() {
         drop(world);
         st.mark("market: world rows (MarketPacks)");
         for id in &markets {
-            h.add(&std::fs::read_to_string(format!("{root}/data/packs/{id}.market.json")).unwrap()).unwrap();
+            h.add(&std::fs::read_to_string(format!("{root}/data/packs/{id}.market.json")).unwrap(), &[]).unwrap();
         }
         st.mark(&format!("market: {} packs added", markets.len()));
         let a = h.market().unwrap();
