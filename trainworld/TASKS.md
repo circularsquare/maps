@@ -538,6 +538,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: With ?places=1 in Warsaw around zoom 15.8, 39 places where two lines of a bundle cross over each other while sliding onto their tracks, because their order in the bundle is the reverse of their tracks' order (lines 3 to 6, up to 7.7 px). New York has 2 such places by Woodside at zooms 15 and 15.4 (1.4 px).
   - Goal: Lines slide apart without crossing, and none changes sides zoomed out
   - Other: After T-7513. notes/T-7514.md 'Left for T-7513'. T-7437's first try added side changes in New York
+- T-7527 [P3] {L:track-drawing} {goal:L3} Two lines keep their sides across a short gap
+  - Context: New drawing, Warsaw at zoom 13: yellow goes over green and back within 330 m (about 33 px) near Reduta, at 20.943 to 20.948, 52.2147. Lines 5 and 6 do the same within 500 m near 20.940, 52.207. At zoom 15 a pair's side is decided separately for each stretch they share, so nothing keeps it across a gap.
+  - Goal: Neither pair crosses over and back there at zooms 13 to 15
+  - Other: After T-7509. notes/T-7509.md
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
