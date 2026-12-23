@@ -1175,7 +1175,26 @@ export class StopMarkers {
   }
 
   /** What hovering a marker says: a stop's click, then its right click where that does something (T-3109). */
-  private words(id: string, side: number | null = null, place = 0): string[] {
+  private words(id: string, side: number | null = null, place = 0): (string | HTMLElement)[] {
+    const lines = this.clickWords(id, side, place);
+    if (side !== null || !this.unreachable(id)) return lines;
+    const bad = document.createElement("div");
+    bad.className = "bad";
+    bad.textContent = t("stopMarkers.unreachable");
+    return [bad, ...lines];
+  }
+
+  /** Whether the hovered click finds the line no route to station `id`. */
+  private unreachable(id: string): boolean {
+    const hv = this.line && hoverTier(this.line.num, Number(id));
+    if (!this.line || !hv || hv.routed) return false;
+    const tier = TIER_NAMES[hv.tier] ?? "cut";
+    if (tier === "cut" || NO_CLICK_TIERS.has(tier)) return true;
+    // A line with no stops or no route has none after the click either, wherever the station is.
+    return this.line.stops.length > 0 && world.peek()?.lineStats[this.line.id]?.status !== "broken";
+  }
+
+  private clickWords(id: string, side: number | null, place: number): string[] {
     const name = this.names.get(id) || t("stopMarkers.station");
     // T-4749, T-3981, T-5122: a platform circle's track number + direction + level and click, in place of the station's
     const allPlats = side === null ? undefined : this.plats.get(id);
@@ -1215,7 +1234,7 @@ export class StopMarkers {
     const shift = touchInput.peek() ? [] : this.oneStops.has(id) ? [t("stopMarkers.shiftBothWays")] : canOne && !this.oneRun.has(id) ? [t("stopMarkers.shiftOneWay")] : [];
     const shiftAdd = touchInput.peek() || this.closedLine() ? [] : [t("stopMarkers.shiftAddOneWay")];
     const hv = this.line ? hoverTier(this.line.num, Number(id)) : null;
-    const tier = hv ? (TIER_NAMES[hv[0]] ?? "cut") : this.tierOf(id);
+    const tier = hv ? (TIER_NAMES[hv.tier] ?? "cut") : this.tierOf(id);
     const loop = this.loopHint(tier);
     switch (tier) {
       case "on":
@@ -1226,7 +1245,7 @@ export class StopMarkers {
       case "route":
       case "reroute": return [name, t("stopMarkers.add"), ...shiftAdd];
       case "reverse": {
-        const at = hv ? (this.byNum.get(hv[1]) ?? "") : undefined;
+        const at = hv ? (this.byNum.get(hv.reversal) ?? "") : undefined;
         return [name, at === "" ? t("stopMarkers.reverseEnd", { tram: this.tram }) : this.names.get(at ?? "") ? t("stopMarkers.reverseAt", { name: this.names.get(at ?? ""), tram: this.tram }) : t("stopMarkers.reverseSome", { tram: this.tram }), ...shiftAdd];
       }
       case "tram": return [name, t("issues.tramTrack")];
@@ -1239,7 +1258,7 @@ export class StopMarkers {
     return t(world.peek()?.nodes.get(Number(id))?.brtStation ? "issues.brtStop" : "issues.portStop");
   }
 
-  private showTag(lines: string[], px: number, py: number, bad = false) {
+  private showTag(lines: readonly (string | HTMLElement)[], px: number, py: number, bad = false) {
     this.tag.className = "tool-tag stop-tag" + (bad ? " bad" : "");
     tagLines(this.tag, lines);
     this.tag.style.display = "";
@@ -1373,7 +1392,7 @@ export class StopMarkers {
       return this.loopAt(id, px, py);
     }
     const hv = !platHit && this.line ? hoverTier(this.line.num, Number(id)) : null;
-    const hvTier = hv?.[0];
+    const hvTier = hv?.tier;
     const bulk = this.tierOf(id);
     const refused: StopTier = hvTier === 9 ? "tram" : hvTier === 11 ? "oneWay" : bulk;
     if (refused === "tram" || refused === "noTrack") {

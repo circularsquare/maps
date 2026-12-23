@@ -189,6 +189,8 @@ function BetaBar() {
   </div>;
 }
 
+const BETA_LEFT_TEXT = { open: "beta.waitOpen", full: "beta.waitFull", unread: "beta.waitUnread" } as const;
+
 type Listing = { slots: SaveSlot[]; unread: boolean };
 function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing: Promise<Listing>; pick: (c: GameChoice) => void; settling: Promise<void> }) {
   const settled = () => Promise.race([settling, new Promise((r) => setTimeout(r, SETTLE_WAIT_MS))]);
@@ -270,10 +272,9 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
       <SaveSays id="file" />
       <SaveSays id="top" />
       {!saveRun.value && deleteOwed.value && <p class="muted small start-refused" role="alert">{t("cloud.deleteOwed")}</p>}
-      {!listed && <p class="muted small start-slow" role="status"><Spinner /> {t("startMenu.savesSlow")}</p>}
+      {!listed && <p class="muted small start-slow" role="status"><Spinner /></p>}
       {unread && <p class="muted small start-unread" role="alert">{t("startMenu.savesUnreadable")}</p>}
-      {left.filter((b) => b.why !== "unread").map((b) => <p class="muted small start-beta-left" role="status">{t(b.why === "open" ? "beta.waitOpen" : "beta.waitFull", { name: b.name })}</p>)}
-      {left.some((b) => b.why === "unread") && <p class="muted small start-beta-left" role="status">{t("beta.waitUnread")}</p>}
+      {left.map((b) => <p class="muted small start-beta-left" role="status">{t(BETA_LEFT_TEXT[b.why], { name: b.name })}</p>)}
       {groups.length > 0 && <>
         <h2 class="start-head">{t("startMenu.savedGames")}</h2>
         <ul class="start-saves">

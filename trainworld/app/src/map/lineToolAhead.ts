@@ -69,14 +69,20 @@ export function hasHoverPlatform(line: number, station: number, side: number, pl
   return readFor({ what: "platformReach", line, station, side, place, path: true }) !== null;
 }
 
+/** The line's rows after a dry click, or null when that leaves it no route: the rows are then only their header. */
+function routeRows(data: Float64Array, target: PathTarget) {
+  const rows = pathTail(data, prefixOf(target))?.rows;
+  return rows && rows.length > 1 ? rows : null;
+}
+
 export function hoverPath(target: PathTarget | null = current) {
   current = target;
   const overlay = live.overlay, net = overlay?.renderer.net;
   const data = target && readFor(target)?.data;
-  const tail = target && data ? pathTail(data, prefixOf(target)) : null;
-  if (overlay && net && data && tail && tail.rows.length > 1) {
+  const rows = target && data ? routeRows(data, target) : null;
+  if (overlay && net && data && rows) {
     if (drawn?.data === data && drawn.net === net) return;
-    const parts = drawnRows(lineRailsOf(tail.rows, identity))
+    const parts = drawnRows(lineRailsOf(rows, identity))
       .filter((r) => r.pts.length >= 6)
       .map((r) => ({ pts: worldToLocal(r.pts), lane: r.lane }));
     if (parts.length) {
@@ -92,10 +98,11 @@ export function hoverPath(target: PathTarget | null = current) {
   overlay?.invalidate();
 }
 
-/** Dry-run `[tier, a, b]` for the hovered station (`a`: reversal node for tier 4), or null when unavailable or unused (-1). */
-export function hoverTier(line: number, station: number): [number, number, number] | null {
-  const data = readFor({ what: "clickPath", line, station })?.data;
-  return data && data.length >= 3 && data[0] >= 0 ? [data[0], data[1], data[2]] : null;
+/** The dry click on the hovered station: its tier, the reversal node for tier 4, and whether the line has a route after
+ * it (a refused click has none). Null when unavailable or unused (-1). */
+export function hoverTier(line: number, station: number): { tier: number; reversal: number; routed: boolean } | null {
+  const target: PathTarget = { what: "clickPath", line, station }, data = readFor(target)?.data;
+  return data && data.length >= 3 && data[0] >= 0 ? { tier: data[0], reversal: data[1], routed: routeRows(data, target) !== null } : null;
 }
 
 /** T-4114: a plain stop click's path at the click: the path the pointer read over the station since the last edit sent

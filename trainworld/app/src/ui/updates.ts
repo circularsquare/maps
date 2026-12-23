@@ -202,7 +202,6 @@ export const UPDATES: Update[] = [
   },
   {
     version: "v0.5.0.2",
-    channel: "beta",
     at: "2026-12-14T18:29:21Z",
     line: "updates.v0502Line",
     changes: [
@@ -248,7 +247,6 @@ export const UPDATES: Update[] = [
   },
   {
     version: "v0.5.0.1",
-    channel: "beta",
     at: "2026-12-13T04:05:52Z",
     line: "updates.v0501Line",
     changes: [
@@ -280,7 +278,6 @@ export const UPDATES: Update[] = [
   },
   {
     version: "v0.5",
-    channel: "beta",
     at: "2026-12-13T04:04:24Z",
     line: "updates.v05Line",
     changes: [
