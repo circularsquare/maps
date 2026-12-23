@@ -595,6 +595,20 @@
       "reviewedRev": 3
     },
     {
+      "id": "t7564-1",
+      "text": "more long trips over 300 km (14 to 36% more in the US, Japan, Britain and France), and fewer of 25 to 300 km outside Europe",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7564",
+      "by": "t7564",
+      "at": "2026-12-23T18:40:06Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": false,
+      "reviewedRev": 1,
+      "note": "added after publish, her 12-23 OK; the change is T-6732 (c991, hidden in next.json)"
+    },
+    {
       "id": "c838",
       "text": "Long trips start earlier in the day: 30% of weekday long trips now start between 6 and 10.",
       "edited": "long trips start earlier in the day on average",
