@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 23:01
+Updated: 2026-12-23 00:12
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -32,6 +32,9 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    (start_hidden.ps1 with rebuildq-run.cmd) after it writes "landed".
    Builders' reports are recorded only for a registered session and `handoff.py status` registers only the main one: a world successor runs
    `reports.py register <its session id>` at takeover (I did, 12-22 19:44), else close_check says "no builder report".
+   **T-7520, our part later** (trainworld orchestrator, 12-23): step A2 of notes/T-7520-plan.md, about 8 MB less for players to download: zone detours move to
+   market-zones.bin, no route searches (market_drives.py, freeze.py, pack_integrity.py, checks/build_inputs.py), then a join and the corridor file. A builder does it.
+   Start ONLY after that session says A1 (the app's reader) has landed; it ships with the next data release, with an app that has A1.
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
    Moose Jaw (msj) has a `gate_relax` on school_rate (0.0502: village school trips under 500 m are left out since T-5980, scratch/msj-school). The 0.06
    floor predates that rule: a second such zone means the check should count pupils, not trips (goes to her).
