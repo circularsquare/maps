@@ -189,9 +189,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6089 [P2] {L:small-fixes} Save panel drops two tooltips and says Save and Open
   - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
   - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
-- T-6090 [P2] {L:small-fixes} Crowding panel keeps the view the player picked last
-  - Context: Her 12-10, not urgent: the crowding panel resets to Current every time it opens. Whatever the player picked last should carry forward, at least within the same session.
-  - Goal: Reopening the crowding panel shows the view the player last picked, for the rest of the session
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries

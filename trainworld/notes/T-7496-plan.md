@@ -1,6 +1,6 @@
 # T-7496 plan, revised: a line splits over two double-track branches
 
-**Settled, over anything below:** Anita, 12-22, settled: (1) plain clicks never split a line that can run without splitting; "but sometimes they are forced to split, and that should still work ofc": where one-way or single track forces it, a plain click splits exactly as today, and one existing or new test shows it. (2) A shift-click changes only the stop clicked: stops on the other branch that go both ways stay so. (3) "just one fix. seems fine. and simple. lets not add too much complexity": build steps 1 to 4 first and run the click-order test. Add step 5 (an earlier shift-clicked stop may change direction) only if some order then fails to give the clean split; if it is needed, keep it to one small helper and say so in the report. If it grows past that, stop and report.
+**Settled, over anything below:** Anita, 12-22, settled: (1) plain clicks never split a line that can run without splitting; "but sometimes they are forced to split, and that should still work ofc": where one-way or single track forces it, a plain click splits exactly as today, and one existing or new test shows it. (2) A shift-click changes only the stop clicked: stops on the other branch that go both ways stay so. (3) "just one fix. seems fine. and simple. lets not add too much complexity", and on changing the direction of stops shift-clicked earlier: "i dont think we need to do later shift click switchign an earlier one-way stops direction? i think shift clicks should only need to affect the stop we are clicking". So there is no step 5: a shift-click changes the clicked stop and nothing else. Click-order test: assert that every order leaves the other stops as they were; assert the clean split for her case and for the orders that give it, and list in the report any order that does not (the player shift-clicks that stop twice to have its direction picked again). From the plan's second check (PASS WITH FIXES): keep choose_runs_in's signature (order_table.rs and lines.rs call it too) and give the filter to price_slots through one filtered helper. t3348_split_legs_stop_each_way_on_its_own_leg already shows the forced split on plain clicks: no new test for it. The plan's "Open (question 1)" and "still open" lines are settled by the answers above.
 
 Written from reading only: I ran nothing and wrote no file. Code references are to `.tw-trees/t7352` under `trainworld/sim/src/track/` unless they say 0.4. "Proved" means read in code; "expected" means reasoned from it. For the first version I also ran read-only git and file-listing commands in PowerShell, outside my Read, Grep and Glob limit. They changed nothing, and this revision used only those three.
 
@@ -51,11 +51,8 @@ Anita wants one direction of a line down each of two double-track branches. Shif
 2. **An end trains already go straight through** (it shows a half dot): move it only if the round trip gets quicker. Otherwise change nothing and show no message. Without this, clicks on a loop would only swap which stop is the end.
 3. **An end with no position that passes:** change nothing and say why. Commit through `commit_line_in`. Pass on a crossover offer or a money shortage as today, and refuse anything else that fails. This click must never break a running line.
 4. **New station:** use positions that pass first. If there are none, price all the rest together, including as an end. If nothing has a route, keep `refuse_no_insert`, so the stop is still added and the line shows as broken. `reach_tests.rs:483` expects that.
-5. **Other one-way stops:** after placing, try moving each other shift-clicked stop without a picked platform to the other direction. Keep a move only if the round trip is quicker, and repeat until none helps. `autofill` puts a moved stop back in list order.
 
 The pass test goes inside `price_slots` as a filter, because both the existing-track route and the new-crossover route are known there. Testing only the winner would wrongly refuse a long branch when turning back is quicker.
-
-**Step 5 is on the edge.** Without it, click order can matter: a stop can tie, take the wrong direction and keep it. If every click order in test 1 splits cleanly without it, drop step 5 and the words "changes its direction or" from R49.
 
 **Cases**
 
@@ -103,7 +100,7 @@ The game treats a stop as "trains stop here both ways" unless the track or you s
 - The T-4817 sentence saying a shift-click on an end does nothing.
 
 ## Production files
-- `wasm/lines.rs`: `one_way_stop_in`, its comment, and one small helper for step 5
+- `wasm/lines.rs`: `one_way_stop_in`, its comment
 - `wasm/platforms.rs`: `price_slots`, `choose_runs_in`, `choose_runs_cost` (the filter)
 - `net.rs`, `wasm.rs`, `wasm/copy.rs`, `world/history.rs`: two new refusal reasons
 - `app/src/map/stopMarkers.ts`, `app/src/game/issues.ts`, `app/src/i18n/messages/en.json`, `app/src/i18n/context.json`
@@ -128,7 +125,7 @@ Two tests in `wasm/perdir_tests.rs`, so R49 stays within its five:
 
 1. **`t7496_shift_clicks_split_two_double_branches`**, on both driving sides for the new scene:
    - **Her case:** the south stops are one way and the north one is the end. One shift-click gives one direction per branch, no reversal partway, and the 4800 station as the end. Undo restores it.
-   - **Click order:** all plain, then the three branch stops shift-clicked in each of the six orders. All end in the same split.
+   - **Click order:** all plain, then the three branch stops shift-clicked in each of the six orders. No click changes another stop; the split for each order as in "Settled" (3).
    - **New station:** shift-clicking the north station when it isn't on the line never makes it the end.
    - **Loop at the far end:** `teardrop_tail()`, which has a double loop, plus one station on `loop_out` and one on `loop_back`. The line is First, Mid and those two, all plain, then both shift-clicked in either order. Each side ends with one direction and trains never reverse on the loop. Repeat with K as a stop at the far side.
 2. **`t7496_shift_click_refuses_an_end_trains_cannot_pass`:** a true end of track, an end with spare track beyond, a Y that never rejoins (`y_junction()`), and a two-stop line. Nothing changes and the reason is given.
@@ -138,7 +135,7 @@ On the loop, one of the two stops may still be the line's end. That is right as 
 `t5686_*`, `t3348_*`, `t6029_*`, `t6128_*`, `t7181_*` and the no-crossover-room test in `reach_tests.rs` must pass unchanged. Stop and report if one doesn't.
 
 ## Docs and rules
-**R49, reworded (30 words, no row added):** "A stop set one way stays so until set both ways or made an end; only a shift-click changes its direction or makes an end trains can pass one way."
+**R49, reworded (30 words, no row added):** "A stop set one way stays so until set both ways or made an end; only a shift-click makes an end trains can pass one way."
 
 **Tests leaving R49 (both stay in the suite):**
 - `t7350b_singapore_split_lines_run`: checks route lengths and track spacing after loading a save, and is skipped by default.
@@ -174,4 +171,4 @@ Ask Anita: when you shift-click a stop on one branch and the other branch's stop
 
 Ask Anita (ack, the work doesn't wait): a shift-click may also change the direction of stops you shift-clicked earlier, when that makes the round trip quicker. Platforms you picked stay put.
 
-VERDICT: PASS - no rule row added and every point of the check is covered; ready to build once t7352 lands. Step 5 is on the edge.
+VERDICT: PASS - no rule row added and every point of the check is covered; ready to build once t7352 lands.
