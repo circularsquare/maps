@@ -511,8 +511,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
   - Other: notes/T-7375.md, add_run in places/bundle.rs
-- T-7453 [P2] {L:track-drawing} {goal:L3} Warsaw's new drawing has no gaps in a line
-  - Context: Anita's Warsaw save of day 382 opened with ?places=1 shows the red banner 'I5 drawn gap, found later: 22 places, worst line 3 S1 drawn 27.09 px apart (banded, z18.5)'. Never with today's drawing. Cause not looked into.
+- T-7453 [P2] {L:track-drawing} {goal:L3} No gaps or jumps in the new line drawing
+  - Context: Anita's Warsaw day 382 save with ?places=1 shows the red drawn gap banner: 22 places, worst 27 px. Her Helsinki day 305 save, 12-22: 34 places, worst 38 px, 30 inside one piece of track. At Astangu red and blue jump sides on one track; at Betooni poik brown and gray break off.
   - Goal: Both saves zoom from 12 to 18.5 with no drawn gap banner in the new drawing
 - T-7461 [P1] {L:track-drawing} {goal:L3} Redraw 4b1, Traffic's places hold each line's width
   - Context: First half of T-7433's plan of 12-22. A line's place eases past a station but its width jumps there, so wide lines cover each other by up to 30 px. Storing the width beside the place moves both together. First a count with real riders, against the ribbons players have now.
