@@ -518,10 +518,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7548 [P1] {L:releases} 0.5.1 shows the beta's changelogs in the main game
-  - Context: updates.ts still marks v0.5, v0.5.0.1 and v0.5.0.2 channel beta, which the main game hides, so 0.4 players would never see the track rework listed. Also her 12-23 text answers: the short busway refusal; no text while saves list slowly; two beta save messages (wording in Other).
-  - Goal: A player coming from 0.4.7.4 sees every 0.5 changelog, and the start menu says nothing while saves are slow to list
-  - Other: beta.waitFull: `No room to copy "{name}" from the beta. Delete saved games you don't need, then reload.`; beta.waitUnread: `Couldn't read "{name}" from the beta.` (one per game). After T-7493 (en.json); then translations. The publish skill gets the step for the next beta merge
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -546,9 +542,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
   - Other: notes/T-6609-plan.md
-- T-6338 [P2] {L:track-rework} Ship real network starts already repaired
-  - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
-  - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
@@ -677,9 +670,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Seven loops in 0.4 saves (Osaka Loop, Pyongyang and Sapporo trams) stop on load: they are set to Both ways, but their track only goes around one way. All run when set One way. Anita 12-22 on such a choice: 'of course we should just pick one of them that works rather than stop the line'. For 0.5.1 if small.
   - Goal: Loading an old save sets such a loop to One way, the card says so, and all seven run
   - Other: Cause 12 in notes/T-7506.md. After T-7493 (load files). Undoes part of T-6668 (12-16: old saves keep their settings), for this case only
-- T-7556 [P1] {L:track-rework} The station hover says when a stop is unreachable
-  - Context: Anita 12-23: since a click now adds any station, even one the line can't reach, the hover should still say so, 'like in red text. like as the first line "Unreachable stop"'. The game already tries the click while you hover, so it knows. Today both cases read 'Click to add a stop'.
-  - Goal: Hovering a station whose click would break the line shows 'Unreachable stop' in red on the first line, and never on one the line can reach
+- T-7556 [P3] {L:track-rework} Unreachable stop shows on already broken lines too
+  - Context: On a line that is already broken the hover can't tell a reachable station from an unreachable one, since every click there gives the same answer; platform circles don't say it either. Needs click_path to say whether the station can be reached from any stop of the line and back.
+  - Goal: Hovering an unreachable station says so on a broken line and on platform circles too
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
 - T-7557 [P2] {L:track-rework} {goal:S1} One track passed twice counts as two short passes (taking, 2026-12-23, agent t7557)
   - Context: C15 L122 passes the same 412 m of single track at 73 km and at 220 km, and the game counts that as holding it for the two hours between. So the track looks 18 times full and L122 and L124 load with about 5% of their trains. T-7526 mends that detour for 0.5.1; this mends the count, after it.
