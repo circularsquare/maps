@@ -103,7 +103,7 @@ export function carryGrids(was: NetworkBuffers | null, n: NetworkBuffers, check 
 }
 
 /** Every segment whose box comes within `reach` (local units) of (lx, ly), into NEAR highest index
- * first, perhaps with others; their number, or -1 when the caller is to scan them all. */
+ * first; their number, or -1 when the caller is to scan them all. */
 function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reach: number): number {
   const was = lastNear.get(seg);
   if (was && was.count === count && was.lx === lx && was.ly === ly && was.reach === reach) {
@@ -116,7 +116,11 @@ function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reac
   const grid = timed("pick.level", () => lv.for(reach));
   if (!grid) return -1;
   let n = 0;
+  const x0 = lx - reach, x1 = lx + reach, y0 = ly - reach, y1 = ly + reach;
   grid.near(lx, ly, reach, (i) => {
+    // one far-moved line makes the reach, and so the cells, many times wider than most searches need
+    const ax = seg[i * 4], ay = seg[i * 4 + 1], bx = seg[i * 4 + 2], by = seg[i * 4 + 3];
+    if ((ax > x1 && bx > x1) || (ax < x0 && bx < x0) || (ay > y1 && by > y1) || (ay < y0 && by < y0)) return;
     if (n === NEAR.length) {
       const more = new Int32Array(NEAR.length * 2);
       more.set(NEAR);

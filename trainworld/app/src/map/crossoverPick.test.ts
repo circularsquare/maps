@@ -5,6 +5,7 @@
 import "./testLocation";
 import { LANE_ONE, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
+import { CELL_SIDES } from "./cellIndex";
 import { joinStrokes } from "./lineAhead";
 import { PLACE_STRIDE, placeAt, placeReach, placeScale } from "./linePlace";
 import { placeRows } from "./testPlaces";
@@ -158,4 +159,42 @@ const looksOf = (side: number) => placeRows(points, () => [0, side, 1]);
     placedChecks++;
   }
 }
-console.log(`crossoverPick: ${checks} crossover checks, 7 island checks and ${placedChecks} placed line checks passed`);
+// One line drawn far from its track makes every search reach that far. Only segments within that reach are looked at,
+// however big the grid's cells, and the answers are a full scan's
+let searches = 0;
+{
+  const LINE_PX = 8, FAR = 16, scale = placeScale(14.6, 1), rowsApart = 60;
+  const lines = joinStrokes(Array.from({ length: 30 }, (_, line) => {
+    const b = new StrokeBuilder(true);
+    b.add(Array.from({ length: points }, (_, i) => [20 + i * STEP, 20 + line * rowsApart, 0]).flat(), line, HOST, 0, false, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, looksOf(line === 15 ? FAR : 0));
+    return b.build();
+  }));
+  const ov = overlay([host], 0, 1), r = ov.renderer, { seg, count } = lines;
+  r.net!.lines = lines as NetworkBuffers["lines"];
+  const place = { table: lines.places!, scale, closed: 1, width: LINE_PX };
+  Object.assign(r, { slotPx: LINE_PX, bandPx: LINE_PX, pickBandPx: LINE_PX, pickBand: lines, bandOn: 1, bandMPx: 0, placesClosed: 1, bandPitch: 0, place, placeReach: placeReach(place.table, scale), stationStyle: { halfPitchPx: 0 } });
+  const search = (x: number, y: number, accept?: (i: number) => boolean, only?: Int32Array) => topSeg(ov, seg, count, x, y, SLOP_PX ** 2, lines, LINE_PX, accept, null, LINE_PX, only);
+  const lookedAt = (x: number, y: number) => {
+    const seen: number[] = [];
+    search(x, y, (i) => (seen.push(i), false));
+    return seen;
+  };
+  // (the first search asks for the grid, which is built on a timer)
+  for (let i = 0; i < 200 && lookedAt(5000, 5000).length; i++) await new Promise((ok) => setTimeout(ok, 10));
+  assert(!lookedAt(5000, 5000).length, "the grid is built");
+  const reach = 1.25 * (SLOP_PX + r.placeReach * LINE_PX + 1), all = Int32Array.from({ length: count }, (_, k) => count - 1 - k);
+  assert(2 * reach > CELL_SIDES[0] && 2 * reach <= CELL_SIDES[1], `a reach of ${reach} searches the cells that hold every line`);
+  for (let x = 5; x < 480; x += 47) for (let y = 5; y < 1850; y += 23) {
+    const seen = lookedAt(x, y);
+    for (const i of seen) {
+      const [ax, ay, bx, by] = seg.subarray(4 * i, 4 * i + 4);
+      assert(Math.min(ax, bx) <= x + reach && Math.max(ax, bx) >= x - reach && Math.min(ay, by) <= y + reach && Math.max(ay, by) >= y - reach, `segment ${i} is out of reach of (${x}, ${y})`);
+    }
+    const got = search(x, y), want = search(x, y, undefined, all);
+    assert(got[0] === want[0] && got[1] === want[1] && !!got[2] === !!want[2], `(${x}, ${y}): got ${got}, a full scan ${want}`);
+    searches++;
+  }
+  const [far, , under] = search(200, 20 + 15 * rowsApart + placeAt(looksOf(FAR), 0, scale)[1] * LINE_PX);
+  assert(far >= 0 && lines.colour[far] === 15 && under, "the far line is found where it is drawn");
+}
+console.log(`crossoverPick: ${checks} crossover checks, 7 island checks, ${placedChecks} placed line checks and ${searches} searches passed`);
