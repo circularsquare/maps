@@ -37,7 +37,10 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
 - Helpers: unsurveyed/ (India, Pakistan, Indonesia, Mexico, Brazil) and small/ (small countries' home trips of 25-50,
   50-100, 100-300 km; Switzerland's trips abroad), each ending in report.md under artifacts/trainworld/scratch/t7600/.
   About 150 of the session's 200 web searches are used; small/ was given 30.
-- The trips abroad session owes two answers (T-7600.md "Point 5").
+- The trips abroad session answered 12-23 ~18:05 (T-7600.md "Point 5: the trips abroad session's answers"). Owed to it and to the
+  orchestrator: the sums T-7600 wants stored in T-6730's landing C pass, named before C is briefed; candidate levels per
+  country when they exist (its script reruns in a minute).
+- Asked of her 12-23 ~17:55: the interim dampening (eight countries at far level 1.2), and ship-and-follow or slip.
 
 ## The design so far (agreed in concept; numbers and forms open)
 
