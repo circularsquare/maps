@@ -535,7 +535,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Seen in T-7478 behind ?places=1, Warsaw 20.9386, 52.2088, zooms 14 to 15: line 6 is drawn either side of line 5, and green either side of red just west. Their outer tracks lie too far off to join the bundle. Anita 12-22: zoomed out 'they should be next to each other'.
   - Goal: Each line is drawn once there from zoom 13 to 15
   - Other: artifacts/trainworld/scratch/t7478/shots/warsaw-line-6-over-5-z14.5.png, notes/T-7478.md
-- T-7513 [P2] {L:track-drawing} Lines keep their side of the bundle at every zoom
+- T-7513 [P2] {L:track-drawing} Lines keep their side of the bundle at every zoom (taking, 2026-12-23, agent t7513)
   - Context: Anita, 12-22, Warsaw with ?places=1: zooming from far out to medium, red and yellow go from south of the other lines to north of them, as if they overshoot by about 100% when fully zoomed out.
   - Goal: In Warsaw and New York no line changes sides as you zoom
   - Other: Plan: notes/T-7513b-plan.md, after T-7514. Zooms 13 to 15 are T-7509. Pictures: artifacts/trainworld/scratch/her-pics-1222-places/ (1 far out, 2 medium)
@@ -715,10 +715,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Traced in T-7494: 10 stopped 0.4 lines run when searched again once the save's track joins are converted, nothing else changed. Anita 12-22: 'i'd be down if it helps'. Planned as Step 1 of notes/T-7497-plan.md, with five fixes in its check.
   - Goal: Those lines run after converting, with no crossover added
   - Other: wasm/saves.rs, wasm/mend.rs; one landing apart from T-7493
-- T-7502 [P1] {L:track-rework} {goal:S1} Converting never sends a line to one place twice (taking, 2026-12-22, agent t7502)
-  - Context: Traced in T-7494: 25 stopped 0.4 lines. Both halves of a station are listed, and loading adds a third platform the train can't reach (C15 L1, Ochanomizu). In 4, 0.4 skipped a second platform of one station. Without the extra platform all 8 tried run, order unchanged. C15 L101 may have a second cause, from 12-21 or 12-22 (notes/T-7504.md).
-  - Goal: Those lines run after converting, stopping once at each place each way
-  - Other: Plan: notes/T-7500-plan.md (landing 2). notes/T-7494.md
 - T-7503 [P1] {L:track-rework} {goal:S1} Converting adds a crossover partway where a line needs one (taking, 2026-12-22, agent t7503)
   - Context: Traced in T-7494: 11 stopped 0.4 lines meet a junction with no link between their tracks, and a crossover fits. The load repair doesn't add crossovers partway; allowed to, it works.
   - Goal: Those lines run after converting, and the card lists their free crossovers
