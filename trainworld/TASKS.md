@@ -510,6 +510,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7453 [P2] {L:track-drawing} {goal:L3} No gaps or jumps in the new line drawing
   - Context: Anita's Warsaw day 382 save with ?places=1 shows the red drawn gap banner: 22 places, worst 27 px. Her Helsinki day 305 save, 12-22: 34 places, worst 38 px, 30 inside one piece of track. At Astangu red and blue jump sides on one track; at Betooni poik brown and gray break off.
   - Goal: Both saves zoom from 12 to 18.5 with no drawn gap banner in the new drawing
+  - Other: Plan: notes/T-7513-plan.md
 - T-7461 [P1] {L:track-drawing} {goal:L3} Redraw 4b1, Traffic's places hold each line's width
   - Context: First half of T-7433's plan of 12-22. A line's place eases past a station but its width jumps there, so wide lines cover each other by up to 30 px. Storing the width beside the place moves both together. First a count with real riders, against the ribbons players have now.
   - Goal: Lines in Traffic no longer cover each other where their widths change
@@ -529,7 +530,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7514 [P2] {L:track-drawing} A line stays equally wide inside a station box
   - Context: Anita, 12-22, Warsaw Central with ?places=1: at some zooms a line drops from thick to very thin inside the station box. The ratio of outside to inside goes from 1 to 10 and back to 1 as you zoom in.
   - Goal: The same width on both sides of a station box's edge, at every zoom
-  - Other: artifacts/trainworld/scratch/her-pics-1222-places/ (3 and 5 medium, 4 zoomed in); plan with T-7513
+  - Other: Plan: notes/T-7513-plan.md. artifacts/trainworld/scratch/her-pics-1222-places/ (3 and 5 medium, 4 zoomed in); plan with T-7513
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
