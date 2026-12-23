@@ -534,6 +534,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-23: "this list isnt editable". The board opens Next update, whose All of 0.5 button lists 0.5.1 and every beta as text nobody can click into. The v0.5 list can be edited, but a reload leaves it, and on a phone its text is one letter wide.
   - Goal: She opens the changelog on twboard and can edit v0.5 and v0.5.1 until the publish, also on a phone
   - Other: notes/T-7579.md
+- T-7584 [P1] {L:releases} The 0.5.1 update reads right in every language
+  - Context: The release copy (tree r051, from the locked c220d8030) has Anita's changelog edits. Texts added or reworded since beta 0.5.0.6 are still English or out of date in the other languages.
+  - Goal: i18n.mjs --stale lists nothing in the release copy
+  - Other: docs/localization.md
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
