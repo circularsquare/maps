@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c1023",
+      "text": "ferry ports and bus stations have no marker while editing the stops of a train or tram line",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7246",
+      "by": "t7246",
+      "at": "2026-12-23T12:58:04Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c1022",
+      "text": "the reason a stop was refused stays at its place on the map when the map moves",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6907",
+      "by": "t7246",
+      "at": "2026-12-23T12:58:04Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1021",
       "text": "fixed drawing track by touch: the next segment starts where the last one ended",
       "edited": null,
