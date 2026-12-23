@@ -31,6 +31,8 @@ Updated: 2026-12-22 18:32
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
+- 12-22 19:22 world data orch 0: T-7495 (Anita 12-22) needs five search names in app/src/game/zone-names.json `aliases`, data only: nic Monaco, stg Liechtenstein,
+  cad Gibraltar, rvn San Marino, lle Andorra (her words: "yes searching for these countries should find the zone"). Not before I say the new zones are ready; I will write here then.
 - 12-15 18:30 world data orch 16: T-6694 (P3, after T-6656) is a sim/ task for you: joint_gravity.rs stops reading
   the seamless list (Rust part of notes/T-6656-plan.md). No rush: a missing list already reads as empty.
 - 12-22 12:12 world data orch 0: newest publishable freeze is now 20261222-115523 (17 of 18 countries accepted). Before a publish from it, app/src/game/market-corridors.bin must be remade (world data does it once the nightly checks' server on 6183 ends).
