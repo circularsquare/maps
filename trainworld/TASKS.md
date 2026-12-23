@@ -218,6 +218,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7563 [P3] {L:small-fixes} A port's hover doesn't talk about platforms
   - Context: Hovering a ferry port says 'Nobody waiting on the platforms': that message only tells trams from everything else. Seen while building T-7485, whose lineVehicle in game/world.ts gives the vehicle.
   - Goal: A port's hover says port, a bus stop's says stop
+- T-7565 [P1] {L:small-fixes} Unreachable stop is the last line of the hover
+  - Context: Anita 12-23: 'lets actually have Unreachable stop be the last line rather than the first since it takes a sec to load sometimes and dont like how it moves stuff around.'
+  - Goal: The red line shows up under the others, and nothing already in the hover moves
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -518,7 +521,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7564 [P1] {L:releases} Two missed lines in the beta's changelogs
+- T-7564 [P1] {L:releases} Two missed lines in the beta's changelogs (taking, 2026-12-23, agent t7564)
   - Context: 0.5.0.4 changed long trips and 0.5.0.2 took out the Sort stops button; no changelog says so, and players from 0.4 will read those lists in 0.5.1. Anita 12-23: 'i think if a major change was left out of changelog we can retroactively put it in where it should be'; both texts OK.
   - Goal: Both lines show in their own version's changelog
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
