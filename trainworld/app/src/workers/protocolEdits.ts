@@ -370,7 +370,7 @@ export type EditOp =
   | { op: "undo"; after?: number }
   | { op: "redo"; after?: number };
 
-/** How wide Traffic draws each line, for its places with `?places=1`: in line widths, by line number and stretch of run
+/** How wide Traffic draws each line, for its places with `placesOn`: in line widths, by line number and stretch of run
  * 0. The network posted with those places says `figures` (`NetworkBuffers.placeFigures`). */
 export interface TrafficWidths {
   kind: "trafficWidths";

@@ -26,7 +26,6 @@ function line(delta: number, count = 1, perKnot = 1): Strokes {
 }
 
 {
-  setPlaces(true);
   const pieces = [1, 2].map(id => {
     const strokes = line(0);
     strokes.band = newBand(1);
@@ -86,8 +85,10 @@ function line(delta: number, count = 1, perKnot = 1): Strokes {
       assert(strokes.places![(row + look) * PLACE_STRIDE] === 100 * look + 10 * (i + 1) + side, "every row is kept in each view");
   }
   assert(!sameBands(before.band!, 0, two.strokes.band!, 0, 1, before.places, two.strokes.places), "one view's places are not two's");
-  setPlaces(false);
 }
+
+// The rest is the old drawing's bend table.
+setPlaces(false);
 
 // At the reference pitch all these lines coincide. Crossing their contact exposes stale starts.
 function check(s: Strokes, i: number, delta: number) {

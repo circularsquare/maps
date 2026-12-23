@@ -1,4 +1,4 @@
-// docs/architecture.md "Workers": with `?places=1` the quiet sweep checks a line's joins only once its layout is in; its other checks don't wait.
+// docs/architecture.md "Workers": with `placesOn` the quiet sweep checks a line's joins only once its layout is in; its other checks don't wait.
 // Run with: npm run test:ts --prefix trainworld/app src/workers/clockInvariants.test.ts
 import "../map/testLocation";
 import { newBand } from "../map/bandConstants";

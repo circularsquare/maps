@@ -1,4 +1,4 @@
-// With `?places=1`, the clock worker's side of the lines' layout. A pass lays out every line at once in a worker of its
+// With `placesOn`, the clock worker's side of the lines' layout. A pass lays out every line at once in a worker of its
 // own, and shows only if each line still has the very rows the pass was given (`LineRails.key`, compared by reference),
 // and Traffic's widths are still those it was given. A pass is owed whenever neither the one under way nor the last one
 // settled was given the rows and widths of now.

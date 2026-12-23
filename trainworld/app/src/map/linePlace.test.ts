@@ -1,6 +1,6 @@
 // docs/code-map.md "Map, rendering and strokes" — CPU and shader must agree on each stored place.
 import "./testLocation";
-import { PLACE_KEYS, PLACE_SCALE, PLACE_STRIDE, placeAt, placeLodError, placeReach, placeRests, placeScale, setPlaces } from "./linePlace";
+import { PLACE_KEYS, PLACE_SCALE, PLACE_STRIDE, placeAt, placeLodError, placeReach, placeRests, placeScale } from "./linePlace";
 import { BAND_SHARE, looksAt, placeRow } from "./bandConstants";
 import { laneState, viewStrokeSetup } from "./rendererParts";
 import { lineRampPx } from "./strokeWidth";
@@ -23,7 +23,6 @@ for (let k = 0; k <= keys.length; k++) {
 for (let k = 0; k < keys.length; k++) table[base + 10 + k] = Math.round(k * PLACE_SCALE / 3);
 {
   // Once 4 m is 7 px on screen lines are drawn on their own tracks, whatever is stored for them.
-  setPlaces(true);
   for (const lineScale of [0.5, 1, 1.5]) for (let zoom = 12; zoom <= 20; zoom += 0.05) {
     const lanes = laneState(zoom), flags = { lineBands: true, paint: false, hasTrafficBands: true, lineScale };
     const line = viewStrokeSetup("line", zoom, lanes, lineScale, flags), traffic = viewStrokeSetup("traffic", zoom, lanes, lineScale, flags);
@@ -31,7 +30,6 @@ for (let k = 0; k < keys.length; k++) table[base + 10 + k] = Math.round(k * PLAC
     if (lineScale === 1 && lanes.gap <= 4) assert(line.bandOn === 1, `bundles open at ${zoom}`);
     assert(line.closed === traffic.closed && line.bandOn === line.closed && traffic.bandOn === 0, "both views part doubles together");
   }
-  setPlaces(false);
 }
 {
   const rows = new Int16Array(3 * PLACE_STRIDE);

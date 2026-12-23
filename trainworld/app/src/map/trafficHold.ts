@@ -1,4 +1,4 @@
-// With `?places=1`, Traffic's widths wait for the places laid out for them (workers/linePlaces.ts): what is drawn is always
+// With `placesOn`, Traffic's widths wait for the places laid out for them (workers/linePlaces.ts): what is drawn is always
 // a set of widths and its own layout together, so a change of riders is one step on the map.
 import { sameBytes } from "../same";
 import type { RidersWidths } from "./demandLayers";

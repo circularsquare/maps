@@ -1,4 +1,3 @@
-import { setPlaces } from "./linePlace";
 // T-6066, T-6112 (docs/track-rules.md R38): a stroke's width is decided by its kind (bare track or line, its look, the
 // view) and the zoom, never by how many tracks its piece has: each track of a single, double, bundle, crossover or
 // station split is drawn one width in every lane mode the renderer draws, built, blueprint or the ghost, a line one
@@ -150,7 +149,6 @@ for (const lat of [0, 41, 60]) for (let i = 0; i <= 220; i++) {
   const setup = viewStrokeSetup("line", zoom, lanes, 1, { lineBands: true, paint: false, hasTrafficBands: false });
   assert(!lanes.t || setup.bandOn === 0, "band share must vanish before lane easing");
 }
-setPlaces(true);
 for (const zoom of [9, 15, 18.5, 20]) {
   const setup = (lineBands: boolean, paint: boolean, view: "line" | "traffic" = "line") =>
     viewStrokeSetup(view, zoom, laneState(zoom), 1, { lineBands, paint, hasTrafficBands: false, hasTrafficPlaces: true }).bandOn;
@@ -201,7 +199,6 @@ for (let zoom = 14; zoom <= 18.5; zoom += 0.1) for (const lane of [0, 1]) for (c
 }
 const lineCaps = [...rendererDrawSrc.matchAll(/\bdrawLines\(\s*([^,)]+)/g)].map((m) => m[1].trim());
 assert(lineCaps.length > 0 && lineCaps.every((cap) => cap === "lineCap") && /\blineCap = lineCapPx\(/.test(rendererDrawSrc), `rendererDraw must draw every line by lineCapPx's limit, not ${lineCaps}`);
-setPlaces(false);
 
 // The double's extra width must fade with the band too, including before the pools touch.
 const rampBody = /float widthRamp\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
@@ -937,39 +934,37 @@ const laneShapes: { name: string; l0: number; l1: number; verts: number[] }[] = 
 ];
 let parityCases = 0;
 for (const kind of parityKinds) for (const ls of laneShapes) for (const ribbon of [0, 2, 3] as const) {
-  for (const blueprint of [false, true]) {
-    if (blueprint && (ribbon > 0 || ls.l0 !== ls.l1)) continue;
+  for (const planned of [false, true]) {
+    if (planned && (ribbon > 0 || ls.l0 !== ls.l1)) continue;
     for (const mute of [1, MUTE[0]]) for (const sel of [false, true]) for (const cap of [0, 4]) {
-      if (blueprint && cap > 0) continue;
+      if (planned && cap > 0) continue;
       for (let i = 180; i <= 400; i++) {
         const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
         const ramp = lineRampPx(zoom, 1, 1), apart = t > 0, bp = bpRailsPx(ramp, 1);
-        const setupL = viewStrokeSetup("line", zoom, lanes, 1, { lineBands: true, paint: false, hasTrafficBands: true });
-        const setupT = viewStrokeSetup("traffic", zoom, lanes, 1, { lineBands: true, paint: false, hasTrafficBands: true });
+        const setupL = viewStrokeSetup("line", zoom, lanes, 1, { lineBands: true, paint: false, hasTrafficBands: false, hasTrafficPlaces: true });
+        const setupT = viewStrokeSetup("traffic", zoom, lanes, 1, { lineBands: true, paint: false, hasTrafficBands: false, hasTrafficPlaces: true });
+        assert(setupL.placed && setupT.placed, `z=${zoom}: both views draw lines at their stored places`);
         assert(near(setupL.bandOn, setupT.bandOn), `z=${zoom}: bandOn differs between Line (${setupL.bandOn}) and Traffic (${setupT.bandOn})`);
-        const shared = ribbon > 0 && setupL.bandOn > 0;
-        const pitch = bandPitch(ramp), gap = bandGapPx(pitch);
-        const bx = shared ? (ribbon - 1) * BAND_SHARE / 2 : 0, az = shared ? ribbon / COUNT_RANGE : 0;
-        const look = blueprint ? "band" : "line";
-        const modes = laneModes(apart, look);
-        const neutralWmul = blueprint ? 1 : LINE_K * (kind.tram ? TRAM_WIDTH : 1);
-        for (const mode of modes) {
+        const gap = bandGapPx(bandPitch(ramp));
+        const neutralWmul = LINE_K * (kind.tram ? TRAM_WIDTH : 1);
+        for (const mode of laneModes(apart, "line")) {
           if (cap > 0 && mode === 1) continue;
-          const pcase: ViewParityCase = { kind: kind.name, blueprint, ribbon, lane: Math.max(ls.l0, ls.l1), cap, mute, sel, zoom, t, mode };
+          // (a planned line at its stored place is drawn as a built one)
+          const pcase: ViewParityCase = { kind: kind.name, blueprint: false, ribbon, lane: Math.max(ls.l0, ls.l1), cap, mute, sel, zoom, t, mode };
           const allowed = allowedDiffs(pcase);
           for (const vid of ls.verts) {
             const mk = (traffic: 0 | 1) => drawnOf({
-              ...env({ kind: 1, traffic, z, flags: 0, lane: ls.l1, mode, t, lt: share * G, G, width: ramp, bp, blueprint, tram: kind.tram, hsr: kind.hsr ? 1 : undefined }),
+              ...env({ kind: 1, traffic, z, flags: 0, lane: ls.l1, mode, t, lt: share * G, G, width: ramp, bp, blueprint: planned, tram: kind.tram, hsr: kind.hsr ? 1 : undefined }),
               gl_VertexID: vid,
               a_lane: { x: ls.l0 * LANE_ONE / 255, y: ls.l1 * LANE_ONE / 255 },
               a_wmul: { x: traffic ? neutralWmul : 1, y: 0, z: 0 },
               u_mute: { x: mute }, sel, u_cap: cap, u_width: { x: ramp, y: sel ? 2 : 0, z: share * G },
-              u_band: shared ? setupL.bandOn : 0, u_band_gap: shared ? gap : 0, a_across: { x: 0, y: 0, z: az, w: az },
-              bandEnd: () => (shared ? { x: bx, z: 1 - BAND_SHARE, w: 0 } : { x: 0, z: 0, w: 0 }),
+              u_places: true, u_place_closed: setupL.closed, u_band: setupL.bandOn, u_band_gap: gap,
+              placeAt: () => ({ z: ribbon > 0 ? 1 : 0 }),
             });
             const dL = mk(0), dT = mk(1);
-            const what = `parity ${kind.name} ${ls.name} v=${vid} rib=${ribbon} bp=${blueprint} mute=${mute} sel=${sel} cap=${cap} z=${zoom} m=${mode}`;
-            if (dT && !blueprint) {
+            const what = `parity ${kind.name} ${ls.name} v=${vid} rib=${ribbon} planned=${planned} mute=${mute} sel=${sel} cap=${cap} z=${zoom} m=${mode}`;
+            if (dT) {
               // T-6998-check fixes 1 & 2: mode 0 never carries pale-band fade; mode 1 carries bandA = t and never sets LINE_GAP.
               if (mode === 0) assert(dT.bandA === 0, `${what}: mode 0 must not carry pale-band fade`);
               if (mode === 1) assert((dT.flags & 128) === 0 && near(dT.bandA, t), `${what}: mode 1 pale band must skip LINE_GAP and fade with bandA=t`);
@@ -1001,8 +996,8 @@ for (const kind of parityKinds) for (const ls of laneShapes) for (const ribbon o
 let setupCases = 0;
 for (const scale of [0.5, 1, 2]) for (let i = 180; i <= 400; i += 2) {
   const zoom = i / 20, lanes = laneState(zoom);
-  const sL = viewStrokeSetup("line", zoom, lanes, scale, { lineBands: true, paint: false, hasTrafficBands: true, lineScale: scale });
-  const sT = viewStrokeSetup("traffic", zoom, lanes, scale, { lineBands: true, paint: false, hasTrafficBands: true, lineScale: scale });
+  const sL = viewStrokeSetup("line", zoom, lanes, scale, { lineBands: true, paint: false, hasTrafficBands: false, hasTrafficPlaces: true, lineScale: scale });
+  const sT = viewStrokeSetup("traffic", zoom, lanes, scale, { lineBands: true, paint: false, hasTrafficBands: false, hasTrafficPlaces: true, lineScale: scale });
   const allowed = allowedDiffs({ kind: "rail", blueprint: false, ribbon: 0, lane: 1, cap: 0, mute: 1, sel: false, zoom, t: lanes.t });
   assert(near(sL.bandOn, sT.bandOn), `setup scale=${scale} z=${zoom}: bandOn differs`);
   if (!near(sL.pitch, sT.pitch)) assert(allowed.has("pitch"), `setup scale=${scale} z=${zoom}: pitch differs without VIEW_DIFFERENCES`);

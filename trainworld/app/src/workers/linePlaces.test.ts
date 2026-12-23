@@ -1,4 +1,4 @@
-// docs/architecture.md "Workers": with `?places=1` a layout shows only on the very rows it was made from.
+// docs/architecture.md "Workers": a layout shows only on the very rows it was made from.
 // Run with: npm run test:ts --prefix trainworld/app src/workers/linePlaces.test.ts
 import "../map/testLocation";
 import { placeLooks, PLACE_STRIDE, setPlaces } from "../map/linePlace";
@@ -153,17 +153,21 @@ assert(parted.size === 2 && parted.has(1) && parted.has(2), `lines 1 and 2 are p
 assert(parted.get(1) !== rails.get(1) && parted.get(1)!.key === one, "a line placed anew is a new object of the same rows");
 
 // A failure is not passed on to the page, nor tried again before a row changes.
-let handled = 0;
-const logged = console.error;
-console.error = () => { handled++; };
+function fail(w: FakeWorker) {
+  let handled = 0;
+  const logged = console.error;
+  console.error = () => { handled++; };
+  w.onerror({ message: "out of memory", preventDefault: () => { handled++; } });
+  console.error = logged;
+  assert(w.ended && handled === 2, "a failed pass is logged and ended");
+}
 rails.delete(3);
 askPlaces(rails);
 const failing = await worker(7);
 assert(!placesFinal(rails), "a changed drawing isn't checked before its own layout");
-failing.onerror({ message: "out of memory", preventDefault: () => { handled++; } });
-console.error = logged;
+fail(failing);
 assert(placesFinal(rails), "a layout that failed is final, so the drawing is checked");
-assert(failing.ended && handled === 2 && taken() === 4, "a failed pass is logged and ended");
+assert(taken() === 4, "a failed pass gives no places");
 await nothingOwed(rails, "for rows a pass failed on");
 rails.set(3, railsOf(far).get(3)!);
 askPlaces(rails);
@@ -223,6 +227,23 @@ await nothingOwed(new Map(), "once they are");
 assert(taken() === passed + 1, "and answered once");
 setTrafficWidths(undefined);
 askPlaces(both);
-assert(placeFigures === undefined && !(await worker(14)).ask.riders, "a load clears the riders");
+const loaded = await worker(14);
+assert(placeFigures === undefined && !loaded.ask.riders, "a load clears the riders");
+
+// When Traffic's first layout fails, Line view's places stay, and the next change to a line lays out both views.
+const take = () => { for (const [id, lr] of settlePass(both, passes[taken() - 1], world)) both.set(id, lr); };
+const looks = () => Array.from(both.values()).flatMap(drawnRows).map((row) => placeLooks(row.places!, row.pts.length / 3));
+loaded.finish();
+take();
+setTrafficWidths(riders(6, [[1, [2, 4]], [2, [3]]]));
+askPlaces(both);
+fail(await worker(15));
+await nothingOwed(both, "for widths a pass failed on");
+assert(placeFigures === undefined && looks().every((n) => n === 1), "Line view's places stay when Traffic's fail");
+both.set(2, railsOf(packedLine(2, 9, [6000, 0])).get(2)!);
+askPlaces(both);
+(await worker(16)).finish();
+take();
+assert(placeFigures === 6 && looks().every((n) => n === 2), "a changed line brings Traffic's places");
 
 console.log("linePlaces: a layout's life, what drops it and what it changes; ok");
