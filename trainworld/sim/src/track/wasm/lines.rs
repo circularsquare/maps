@@ -598,7 +598,7 @@ impl TrackApi {
         let fwd = crate::track::runs::run_nodes(&d.runs, stops, 0);
         let sn = net.stop_nodes_for(path, &net.line_run_stops(line)[0]);
         let must = net.stop_turns(&sn, path);
-        let Some((at, _)) = net.match_run(&sn.nodes, &fwd, &must, net.line_rules(line), &sn.arr) else {
+        let Some((at, _)) = net.match_rows(&sn.nodes, &fwd, &sn.own, &must, net.line_rules(line), &sn.arr) else {
             return vec![];
         };
         let mut out = vec![];
@@ -1706,9 +1706,10 @@ pub(super) fn pass_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u3
     let sn = net.stop_nodes_for(path, own);
     let must = net.stop_turns(&sn, path);
     let rules = net.line_rules(id);
-    let Some((at, _)) = net.match_run(&sn.nodes, nodes, &must, rules, &sn.arr) else {
+    let Some((at, _)) = net.match_rows(&sn.nodes, nodes, own, &must, rules, &sn.arr) else {
         return vec![];
     };
+    let with_station = [own, &[station]].concat();
     let mut out = vec![];
     for (k, &n) in sn.nodes.iter().enumerate() {
         if n != station || at.contains(&k) {
@@ -1720,7 +1721,7 @@ pub(super) fn pass_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u3
         }
         let mut nodes2 = nodes.to_vec();
         nodes2.insert(pos, station);
-        if net.match_run(&sn.nodes, &nodes2, &must, rules, &sn.arr).is_some() {
+        if net.match_rows(&sn.nodes, &nodes2, &with_station, &must, rules, &sn.arr).is_some() {
             out.push((pos, sn.arr[k - 1]));
         }
     }

@@ -1728,7 +1728,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   stop's complex whose platform its trains pass on their own track running roughly its way (within 60 degrees), that
   is no other stop's stand-in. So a click on either leg of a split takes
   the other leg's station in the complex for the other way; where no station of the complex serves that way, or the line
-  already lists one that does, that run passes the station. A run stops at its own station wherever that station serves its way, where that makes its round
+  already lists one that does, that run passes the station. A run has to pass only the stops it makes itself: one only the
+  other run makes may lie on track it never takes (`match_rows`). A run stops at its own station wherever that station serves its way, where that makes its round
   trip no slower. Otherwise it keeps its stand-in while that station is still in the complex, still serves the way and is no
   other stop's stand-in, else it is filled as above. A re-split takes effect only where the line then routes
   on existing track, its new route splits it the same way, and its round trip is no slower than with the runs it has;

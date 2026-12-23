@@ -13,6 +13,54 @@ fn t6392_a_stop_in_neither_run_fails_the_line_check() {
     assert!(matches!(net.check_line(s.line), Err(crate::track::net::Issue::StopsOffPath { line }) if line == s.line));
 }
 
+/// R18: each way of a line runs down its own branch, past a stop only the other way makes.
+#[test]
+fn t7508_a_run_passes_by_a_stop_only_the_other_run_makes() {
+    let scenes::SplitDoubles { mut a, w: [_, west], east, .. } = scenes::split_doubles(api());
+    let [out, back] = [("Out", 2800.0, -400.0, -410.0), ("Back", 2800.0, 400.0, 410.0)].map(|(name, x, y, platform_y)| {
+        a.set_station_one(&[x, platform_y]);
+        assert_eq!(a.add_station(2, scenes::piece_near(&a, x, y), x, y, 60, name.into()), 0, "{}", a.issue_text());
+        scenes::station_named(&a, name)
+    });
+    a.set_station_one(&[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[west, out, back, east], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    let runs_both_ways = |a: &TrackApi| {
+        let net = &a.w.net;
+        let served = net.line_runs(l).each_ref().map(|run| run.iter().map(|x| x.serves).collect::<Vec<_>>());
+        assert_eq!(served, [vec![west, out, east], vec![east, back, west]]);
+        assert_eq!(net.line_stops(l), [west, out, back, east]);
+        let paths = [net.line_path(l).to_vec(), net.back_path(l).unwrap()];
+        for (path, other) in paths.iter().zip([back, out]) {
+            assert!(path.iter().all(|&p| net.path_nodes(p).1 != other), "premise: this way never passes the other's stop");
+        }
+        assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
+        let rows = [run_nodes(net.line_runs(l), net.line_stops(l), 0), net.back_run(l).unwrap().0];
+        for r in 0..2 {
+            assert!(net.stop_places(l, r as u8, &rows[r], &paths[r]).is_some(), "the map draws way {r}");
+        }
+        assert!(a.w.svc.lines[l as usize].runs.iter().all(|run| !run.stop_s.is_empty()), "trains run both ways");
+    };
+    runs_both_ways(&a);
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    runs_both_ways(&b);
+
+    // A platform on the outward branch's other track, listed for the outward run: that run passes it and the return
+    // never comes by, so no train stops there.
+    a.set_station_one(&[3200.0, -390.0]);
+    assert_eq!(a.add_station(2, scenes::piece_near(&a, 3200.0, -400.0), 3200.0, -400.0, 60, "Missed".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    let (missed, i, net) = (scenes::station_named(&a, "Missed"), l as usize, &mut a.w.net);
+    assert!(net.check_line(l).is_ok(), "premise: {:?}", net.check_line(l));
+    net.line_runs[i][0].insert(2, RunStop::auto(missed));
+    net.line_stops[i] = net.stops.replace(net.line_stops[i], &[west, out, missed, back, east]);
+    net.line_back[i].as_mut().unwrap().stops = vec![east, back, missed, out, west];
+    assert!(matches!(net.check_line(l), Err(crate::track::net::Issue::OneTrackStop { node, .. }) if node == missed), "{:?}", net.check_line(l));
+}
+
 /// R18: one-sided stops staggered along a street, alternately out and back, stay in street order on the list.
 #[test]
 fn t7500_staggered_one_sided_stops_keep_street_order() {

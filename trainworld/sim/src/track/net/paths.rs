@@ -237,50 +237,18 @@ impl Network {
             return true;
         }
         let rules = self.line_rules(l);
-        let circle = stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle;
         let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
         let fwd_stops = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
         let own = self.line_run_stops(l);
         let turns = self.stop_reversals(&own[0], path);
-        let Some((at, _)) = self.match_run(&nodes, &fwd_stops, &turns, rules, path) else { return true };
-        let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
-        let fwd = self.run_passes_as(path, &idx, circle, true);
-        let rev = if self.line_runs_once(l) {
-            None
-        } else if let Some((rs, b)) = self.back_run(l) {
-            if b.is_empty() {
-                None
-            } else {
-                let rnodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
-                self.match_run(&rnodes, &rs, &self.stop_reversals(&own[1], &b), rules, &b).map(|(ra, _)| {
-                    let mut r = self.run_passes_as(&b, &ra.into_iter().map(|k| k as u32).collect::<Vec<_>>(), circle, true);
-                    r.reverse();
-                    r
-                })
-            }
-        } else {
-            None
-        };
-        let n = stops.len();
-        let pturns = self.path_reversals(path);
-        let asym = rev.as_ref().is_some_and(|r| r.len() != n) || self.exact_asymmetric(l);
-        for j in 0..n {
-            if stops[j] != s {
-                continue;
-            }
-            let end = j == 0 || j + 1 == n || pturns.contains(&at[j]);
-            if asym {
-                if fwd[j] {
-                    return false;
-                }
-                continue;
-            }
-            let passed = fwd[j] && rev.as_ref().map_or(true, |r| r[j]);
-            if passed || (end && (fwd[j] || rev.as_ref().is_some_and(|r| r[j]))) {
-                return false;
-            }
-        }
-        true
+        let Some(at) = self.match_rows(&nodes, &fwd_stops, &own[0], &turns, rules, path) else { return true };
+        let back = self.back_run(l).filter(|(_, b)| !b.is_empty()).and_then(|(rs, b)| {
+            let rnodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
+            let at = self.match_rows(&rnodes, &rs, &own[1], &self.stop_reversals(&own[1], &b), rules, &b)?;
+            Some((rs, b, at))
+        });
+        let back = back.as_ref().map(|(rs, b, at)| (&rs[..], &b[..], at));
+        !self.missed_stops(l, stops, path, &at, back, true).contains(&s)
     }
 
     /// Whether rail line `l`'s two runs share no common stop order (`runs::asymmetric`).
@@ -302,11 +270,11 @@ impl Network {
     }
 
     /// Stop places `(pos, end_of)` along `path` as path indices for line `l` run `r` (`0` forward, `1` return),
-    /// using `match_run` with run `r`'s stop rules.
+    /// using `match_rows` with run `r`'s stop rules.
     pub(crate) fn stop_places(&self, l: u32, r: u8, stops: &[u32], path: &[PathEntry]) -> Option<(Vec<usize>, Vec<usize>)> {
         let rules = if r == 0 { self.line_rules(l) } else { self.line_rules(l).for_run(1) };
         let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[r as usize]);
-        let (at, _) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr)?;
+        let (at, _) = self.match_rows(&sn.nodes, stops, &sn.own, &self.stop_turns(&sn, path), rules, &sn.arr)?;
         let pos = at.iter().map(|&k| sn.path_from(k)).collect();
         let end_of = at.iter().map(|&k| sn.path_to(k)).collect();
         Some((pos, end_of))

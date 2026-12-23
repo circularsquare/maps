@@ -277,13 +277,13 @@ impl Network {
         Some((i, Via { hop: (st[k], st[k + 1]), hop_idx: k as u32, s, ..*v }))
     }
 
-    /// Where the rows `st` of a run stopping at `own` stand on its path `p` (`match_run`).
+    /// Where the rows `st` of a run stopping at `own` stand on its path `p` (`match_rows`).
     fn rows_at(&self, st: &[u32], own: &[u32], p: &[PathEntry], rules: StopRules) -> Option<Vec<usize>> {
         if st.len() < 2 || p.is_empty() {
             return None;
         }
         let sn = self.stop_nodes_for(p, own);
-        self.match_run(&sn.nodes, st, &self.stop_turns(&sn, p), rules, &sn.arr).map(|m| m.0)
+        self.match_rows(&sn.nodes, st, own, &self.stop_turns(&sn, p), rules, &sn.arr).map(|m| m.0)
     }
 
     /// Put each waypoint of `d` on the hop its run's path passes it in, once `stops` and `back` list their stops in

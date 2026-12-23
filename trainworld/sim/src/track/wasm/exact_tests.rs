@@ -127,6 +127,44 @@ pub(in crate::track::wasm) fn set_exact_runs(t: &mut TrackApi, id: u32, fwd_stop
     t.run(Op::Line { id, data: Some(d) })
 }
 
+/// R18: a line whose ways list other stops keeps running where one way's platform is in blueprint and the other way
+/// stops at a built one there; one whose only stop there is the blueprint waits for Construct.
+#[test]
+fn t7508_a_blueprint_platform_the_other_way_does_without_stops_no_line() {
+    use crate::track::net::PlatformAt;
+    use crate::track::wasm::test_util::scenes;
+    let mut s = scenes::straight(2, 4000.0, &[(400.0, "A"), (3000.0, "C"), (3600.0, "B")]);
+    let (t, [a, c, b]) = (&mut s.a, [s.stations[0], s.stations[1], s.stations[2]]);
+    t.set_station_one(&[1500.0, -10.0]);
+    assert_eq!(t.add_station(2, scenes::piece_near(t, 1500.0, 0.0), 1500.0, 0.0, 120, "M".into()), 0, "{}", t.issue_text());
+    t.set_station_one(&[]);
+    let m = scenes::station_named(t, "M");
+    let exact_line = |t: &mut TrackApi, out: &[u32], back: &[u32]| {
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, out, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+        assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+        assert_eq!(set_exact_runs(t, l, out, back), 0, "{}", t.issue_text());
+        assert!(t.w.net.exact_asymmetric(l) && t.w.net.line_run_stops(l)[0] == out, "premise: its ways list other stops");
+        l
+    };
+
+    let l = exact_line(t, &[a, m, c, b], &[b, a]);
+    assert_eq!(t.construct_all(), 0, "{}", t.issue_text());
+    let picture = t.station_picture(m);
+    let keys = [picture[8] as u8, picture[7 + PICTURE_ROW + picture[14] as usize + 1] as u8];
+    let built = t.w.net.node_platforms(m).find_map(|x| x.1.at()).map(|PlatformAt::On { key, .. }| key).unwrap();
+    let other = usize::from(keys[0] == built);
+    assert_eq!(t.add_station_platform(m, keys[other], picture[0], 1 - other as u8, other as u8), 0, "{}", t.issue_text());
+    assert!(t.w.net.has_blueprint_platforms(m) && t.w.net.line_constructed(l), "premise: the line only goes by the blueprint");
+    assert_eq!(set_exact_back_stops(t, l, &[b, m, a]), 0, "{}", t.issue_text());
+    assert!(t.w.net.line_constructed(l), "its other way stops at M's built platform");
+
+    let waits = exact_line(t, &[b, m, a], &[a, c, b]);
+    assert!(!t.w.net.line_constructed(waits), "its only stop at M is on the blueprint");
+    assert_eq!(t.construct_all(), 0, "{}", t.issue_text());
+    assert!([l, waits].iter().all(|&l| t.w.net.line_constructed(l)));
+}
+
 /// T-5249: removing or moving a station platform with stopping lines (simple, exact, one-way stop, terminus,
 /// and asymmetric exact return) succeeds without refusing, drops or re-assigns affected stops cleanly, leaves
 /// unroutable lines broken instead of refusing, and preserves undo/redo.

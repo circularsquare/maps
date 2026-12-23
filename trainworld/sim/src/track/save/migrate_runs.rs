@@ -1,7 +1,7 @@
 //! T-5416 / T-5677: load-time migration of pre-level-72 saves from `load_table` into `line_runs`, before `keep_backs`.
 
 use crate::track::net::{EXACT_ONLY, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules};
-use crate::track::runs::{has_unserved, serve_unserved, stops_closed};
+use crate::track::runs::{has_unserved, serve_unserved, stops_at, stops_closed};
 
 impl Network {
     /// Derive stored `RunStop` entries for one run from its routed `stops` and `path`
@@ -97,7 +97,7 @@ impl Network {
             .copied()
             .filter(|&(st, _)| stops.windows(3).any(|w| w[1] == st) && self.one_stop_side(&saved.ones, st).is_some())
             .collect();
-        let view = SavedStops { ones, plats: saved.plats.clone(), picks: saved.picks.clone() };
+        let mut view = SavedStops { ones, plats: saved.plats.clone(), picks: saved.picks.clone() };
         let (mut runs, offered) = self.derive_legacy_runs_raw(l, pin, &view);
         if pin == Pin::Auto {
             for &(st, sd) in &view.ones {
@@ -111,6 +111,8 @@ impl Network {
         if let Some(ref b) = offered {
             // Rejecting the partner here would discard the migrated return before reload can repair it.
             if pin == Pin::Auto && has_unserved(&runs, stops) {
+                // The return makes these now, so the old one-way marks that kept it from them go.
+                view.ones.retain(|x| stops_at(&runs, x.0));
                 serve_unserved(&mut runs, stops);
             }
             let rules = StopRules { ones: &view.ones, plats: &saved.plats, vias: self.line_vias(l), line: Some(l), run: 0 };

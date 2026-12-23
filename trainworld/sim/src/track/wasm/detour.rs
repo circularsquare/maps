@@ -24,7 +24,7 @@ fn split_run_hops(net: &Network, stops: &[u32], own: &[u32], path: &[PathEntry],
     }
     let sn = net.stop_nodes_for(path, own);
     let turns = net.stop_turns(&sn, path);
-    let Some((at, stopped)) = net.match_run(&sn.nodes, stops, &turns, rules, path) else {
+    let Some((at, stopped)) = net.match_rows(&sn.nodes, stops, own, &turns, rules, path) else {
         return vec![];
     };
     let active: Vec<(usize, u32)> = stops.iter().enumerate().filter(|&(k, _)| stopped[k]).map(|(k, &st)| (at[k], st)).collect();

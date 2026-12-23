@@ -240,6 +240,16 @@ impl Network {
         (0..n).map(|j| j > 0 && j + 1 < n && leg(stops[j])).collect()
     }
 
+    /// `match_run` for a line's `rows` as the run stopping at `own` (`run_stop_nodes`) makes them. The rows also list the
+    /// stops only the other run makes: between the ends, the run may pass those by, whatever track it takes there.
+    pub fn match_rows(&self, nodes: &[u32], rows: &[u32], own: &[u32], must: &[usize], rules: StopRules, path: &[PathEntry]) -> Option<(Vec<usize>, Vec<bool>)> {
+        let mut passable = self.legs(rows, rules.ones);
+        for j in 1..rows.len().saturating_sub(1) {
+            passable[j] |= !own.contains(&rows[j]);
+        }
+        self.match_run_passable(nodes, rows, must, rules, path, &passable)
+    }
+
     /// `match_stops` for one run of a line: where each of `stops` is among the run's path `nodes`
     /// (`must`: where it turns back), and whether the run stops there. A stop served once (`legs`)
     /// on the other run's way is passed: it keeps a place between its neighbours, at the node there
@@ -466,7 +476,7 @@ impl Network {
         let fwd: Vec<u32> = fwd_opt.iter().zip(stops).map(|(&m, &s)| m.unwrap_or(s)).collect();
         let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[0]);
         let turns = self.stop_turns(&sn, path);
-        let Some((at, stopped)) = self.match_run(&sn.nodes, &fwd, &turns, rules, &sn.arr) else { return vec![] };
+        let Some((at, stopped)) = self.match_rows(&sn.nodes, &fwd, &sn.own, &turns, rules, &sn.arr) else { return vec![] };
         let rev = self.path_turns(&sn, path);
         let legs = self.legs(stops, rules.ones);
         let last = sn.nodes.len() - 1;
@@ -509,7 +519,7 @@ impl Network {
         }
         let fwd = crate::track::runs::run_nodes(runs, stops, 0);
         let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[0]);
-        let (at, stopped) = self.match_run(&sn.nodes, &fwd, &self.stop_turns(&sn, path), rules, &sn.arr)?;
+        let (at, stopped) = self.match_rows(&sn.nodes, &fwd, &sn.own, &self.stop_turns(&sn, path), rules, &sn.arr)?;
         if !stopped[j] || at[j] == 0 || at[j] + 1 >= sn.nodes.len() || self.path_turns(&sn, path).contains(&at[j]) {
             return None;
         }
@@ -553,7 +563,7 @@ impl Network {
                 self.match_run(&sn.nodes, own, &self.stop_turns(&sn, &back), rules, &sn.arr).is_some()
             };
             // T-4772: and it stops at run 1's platform picks, else it is routed to them; T-4776: and on a platform wherever
-            // one serves its way, but where run 0 passes too (the line is refused then, `check_one_track`)
+            // one serves its way, but where run 0 passes too (the line is refused then, `missed_stops`)
             let on_platforms = || {
                 let missed = self.platform_misses(own, &back, rules);
                 missed.is_empty() || { let fwd = self.platform_misses(fwd_nodes, path, rules); missed.iter().all(|s| fwd.contains(s)) }

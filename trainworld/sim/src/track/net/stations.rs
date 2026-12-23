@@ -825,6 +825,14 @@ impl Network {
             self.no_platform_on(n, side, p, built_only)
         }).collect()
     }
+    /// Per row of a run over `path`, matched as `(at, stopped)` (`match_rows`): None where the run doesn't stop, else
+    /// whether its track has a platform there (`run_passes_as`). A row it passes by has a place on the path too, at
+    /// some node nearby, whose platforms say nothing about the stop.
+    pub(super) fn row_platforms(&self, path: &[PathEntry], (at, stopped): &super::validate::Placed, circle: bool, built_only: bool) -> Vec<Option<bool>> {
+        let at: Vec<u32> = at.iter().map(|&k| k as u32).collect();
+        let passes = self.run_passes_as(path, &at, circle, built_only);
+        passes.into_iter().zip(stopped).map(|(pass, &stop)| stop.then_some(!pass)).collect()
+    }
     /// Whether a train on `p`'s track coming to station `n` from `side` has no platform of its own there.
     pub(super) fn no_platform_on(&self, n: u32, side: Option<u8>, p: PathEntry, built_only: bool) -> bool {
         let t = self.entry_track(p).unwrap_or(TrackId(u32::MAX));
