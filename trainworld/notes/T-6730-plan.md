@@ -11,7 +11,7 @@ pair in r2_final_pairs7.csv), made by r2_neigh.py, which holds the rules in code
 check. The proto files predate the 12-23 find and overcount. Field level at the place centres, legs on the average day;
 no solve was run.
 
-**Decided 12-23 (open: the multiplier, which she decides last; the rules under "How a pair's target is set" are her
+**Decided 12-23 (nothing open; the multiplier is 1.2, her last call; the rules under "How a pair's target is set" are her
 standing best attempt, approved as a set on 12-23: "yeah i approve this proposal"; the similar pair and the lift by
 income have their own yes, below, and the neighbours' share for touching pairs came after the first)**
 - Trips at home stay exactly as today; the no-border budget is used for trips abroad only (world data orchestrator,
@@ -23,8 +23,10 @@ income have their own yes, below, and the neighbours' share for touching pairs c
 - The level (Anita): a share of the gap to no border, then every pair times one multiplier ("i do want 5% rule. i want
   like 5% and then times 1.2 or something"). The share now rises mildly with the origin's income ("okay, yeah. we could
   do a mild shift."): 5% on the world's average, more for rich countries and less for poor ones. All stored numbers, never
-  solved for again. The multiplier waits: "no need to think about multiplier until we have everything else pretty much
-  deicided. its just a final tune." Figures below are at 1.2 where they need one.
+  solved for again. The multiplier came last ("its just a final tune") and is 1.2: "ok idk i think we can do 1.2x
+  multiple." (12-23, with the table in front of her: 16.04M long trips abroad a day, 17% under today's 19.34M and 14%
+  under the live game's 18.7M; France at about 0.49 of today's trips abroad, Japan 0.46, the US 1.55, China 3.7, India
+  2.8.) One stored number, easy to change. Figures below are at 1.2.
 - Nothing is hard tied to real travel (Anita): "i'm not really a fan of the 10 times limit ... we deliberately dont
   hard tie anything to "real"". A result that is a high multiple of real is not a fault in itself. The yardstick is
   real plus the 5%: "i think the issue is if we produce numbers that are high multiples of real + 5% no border". So
@@ -549,8 +551,8 @@ and market_tourism.py (market_tourism.csv stays: the published counts).
 ## What the player will see
 
 When F ships, long trips abroad change country by country and trips at home do not change anywhere. The multiplier is
-still open: at 1.2 the world's long trips abroad fall 17% (19.34M to 16.04M legs a day), 1.35 gives 18.04M, 1.5 gives
-20.05M and 1.447 holds today's. Figures below are at 1.2. Open European borders fall the most, since today's game sends
+1.2 (her 12-23): the world's long trips abroad fall 17% (19.34M to 16.04M legs a day; 1.35 would give 18.04M, 1.5
+20.05M, and 1.447 holds today's). Figures below are at 1.2. Open European borders fall the most, since today's game sends
 several times what the overnight counts support (Germany to the Netherlands 252,000 to 137,000, France to Germany 243,000 to
 54,000); Singapore to Malaysia goes from 337,000 to 126,000 and Hong Kong to China from 733,000 to 405,000. Far pairs that
 were inflated drop a lot: Cairo to Tokyo from about 7,200 a day to about 900, Dhaka to China from 43,500 to about 3,000,
