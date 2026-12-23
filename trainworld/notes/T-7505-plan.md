@@ -1,168 +1,203 @@
-# T-7505: players can pause a city they built
+# T-7505: players can deactivate cities they built
 
-**Settled (orchestrator, 12-22), over anything below:** put to Anita 12-22, nothing is built before her yes, and not before 0.5.1 is out. The check's six gaps are part of the work: paused cities stay in the Cities tab, a viewed paused city opens no trip data, `needed` and the early load filter too, all status readers, train purchase on resume, tests' places. A community save opens with its cities still paused. Paused cities don't count toward new achievements. Paused track stays loaded. Landing 3 compares against the same save unpaused in the same run, no fixed 1 GB.
+Nothing is built yet, and none of it lands before 0.5.1 is out. This comes from reading code; nothing was run.
 
 ## What a player sees
 
-1. **Pause.** Each city with stations has a pause button on its row in the Cities tab, and "Pause city" in its city view.
-2. **The question.** The game asks first and lists every line that will stop: "Pause Osaka? 14 lines stop, 3 of them also serve other cities." Lines that also serve other cities come first, with those cities named. The buttons are "Pause city" and "Cancel".
-3. **At once.**
-   - Trains on those lines disappear. The lines stay on the map, faded as stopped lines are today.
-   - Track and stations stay where they are and can be clicked.
-   - The city's row turns grey and says "Paused". Its lines say "Paused with Osaka".
-   - Fares, running costs and upkeep stop from that moment. Nothing is refunded, and loans go on.
-4. **Trips are calculated once more** without the city. Edits after that are quicker.
-5. **Memory comes back after a reload.** A browser can't shrink a part of the game that is running, so a notice offers "Save and reload".
-6. **Loading.** The city is still paused, and the game opens faster and smaller because the city's people are never loaded.
-7. **Resume.** The same button says "Resume city". Trains return at once. Trips take as long as opening that city does now, and its lines earn nothing until they are calculated. If the player no longer owns enough trains, the missing ones are bought. Without the cash, the city stays paused and the game says how much is needed.
+1. **The button.** The top bar of the Cities panel gets one icon button. Its tooltip is "Deactivate cities for performance".
+2. **The map.** It zooms out to fit every city the player has built in. Each has one bubble with its name. Other bubbles are hidden, and build tools are off. On a phone the panel folds away.
+3. **Choosing.** Click or tap a bubble to switch it.
+   - Active: filled blue, white outline, normal name.
+   - Inactive: hollow, grey outline, grey name. In dark mode the inside is dark and the outline is light grey.
+4. **The bar.** It sits where the build tools have theirs, at the bottom on a phone, and updates with each click:
+   - "3 cities and 14 lines will be inactive"
+   - "Also serve active cities:" and up to five line bullets, then "+4 more"
+   - "No running lines left: Kyoto, Nara", if that happens to an active city
+   - "Memory: about 5 GB now, about 4 GB after", if the number proves good enough
+   - Buttons: "Deactivate all" (or "Activate all" when all are inactive), "Cancel", "Save and reload"
+5. **Keeping one city out of 150** is "Deactivate all", then one click on that city.
+6. **Leaving.** Escape, the cross, Cancel, or picking another tool closes it, and nothing has changed. "Save and reload" works only once something is different.
+7. **After the reload.**
+   - Lines with any stop in an inactive city have no trains and are faded. They say "Inactive because it stops in Osaka".
+   - Track and stations stay on the map.
+   - The city stays in the Cities panel, greyed, marked "Inactive".
+   - It costs and earns nothing, and its people aren't loaded.
+   - Trips are calculated again for what still runs.
+8. **Activating** is the same: click the hollow bubble, then "Save and reload". The trains are still there, so nothing has to be bought back.
 
-**Neighbouring cities change too.** If an Osaka-Kyoto line stops, Kyoto loses those riders. Kyoto stations near the border also stop drawing people who live on the Osaka side.
+Neighbours change too. If an Osaka to Kyoto line stops, Kyoto loses those riders.
 
 ## The rule
 
-**A line runs only if it is built and none of its stops is in a paused city; a paused city's stations and people take no part in trips, and its track, stations and bus roads cost nothing.**
+**A line runs only if it is built and none of its stops is in an inactive city. An inactive city's people and stations take no part in trips, and what is built there costs nothing to keep.**
 
 Exceptions:
-- Building in a paused city costs the normal price.
-- Loans continue, and trains stay owned.
-- Achievements already earned stay.
-- Track over a border belongs to the city its middle is in, as upkeep is already divided.
+- Building in an inactive city costs the normal price.
+- Loans go on.
+- Trains stay owned and reserved for their lines.
+- Earned achievements stay.
+- Track over a border belongs to the city its middle is in, as upkeep is divided today.
 
-## 1. The simplest model
+## What the reload makes simpler
 
-**Stored once:** a list of paused city ids in the save, beside the sandbox border settings, which work the same way (a setting, outside undo). Nothing is stored per line or per station.
+The list changes only while a game opens. These parts of the first plan go:
+- buttons on rows and in the city view, and a question for each city
+- switching cities in a running game, and the extra trip calculation there
+- asking every line again when the list changes
+- the separate reload notice and "still in memory" wording
+- undoing a deactivation
+- the price, the cash check and the refusal on activating
 
-**One owner:** a small new file, `app/src/game/pausedCities.ts`, with one question: "is this place in a paused city?" It uses the existing city lookup (`zonePlace.ts:121`).
+**Trains.** The first plan let an inactive line's trains go to other lines, so activating could cost money. Now the count of trains needed includes every built line, active or not (`sim/src/track/wasm/money.rs:574`). If activated lines share track again, a few may need an extra train. The game's existing rule buys it at the next edit.
 
-**The track model asks that question while it builds a line.** The design note would work out the paused lines outside and hand them in. I'd change that: such a list needs redoing after every edit, undo and load, and one missed redo leaves a train running. Asking at the moment a line is built removes that repair. Any edit that changes a line's stops already rebuilds the line. The model already calls out to the page's code this way for loading steps (`sim/src/progress.rs:90-105`).
+**Edits can still make a line inactive while playing:** adding a stop there, building a line there, or undo and redo of either. So lines must still ask the list whenever they are built.
+
+## The build
+
+**Stored once:** a list of inactive city ids in the save, beside the sandbox border settings. Nothing is stored per line or station.
+
+**One owner:** a new `app/src/game/inactiveCities.ts` answers "is this place in an inactive city?" using the existing city lookup (`zonePlace.ts:121`). The bar uses it too, with the list being picked, so its line count follows the same rule.
+
+**How the list changes:**
+- "Save and reload" sends the picked list with the existing leave-and-reload message (`clockSaves.ts:318`).
+- The clock worker writes it into that one save. The running game never uses it.
+- If the save fails, the picked list is dropped and the player stays, with the existing notice.
+- The save must be forced, because an unchanged game is not written today (`slots.ts:215`).
 
 **Who asks:**
 
-| Place | What it does |
+| Place | Change |
 |---|---|
-| The three line builders (`service/build.rs:576`, `:677`, `:726`) | `running` = built and not paused. Trains, cars needed, running costs, shared-track limits, fares and points already follow `running`. |
-| The list sent for trips (`clockDemand.ts:436`) | Leaves out paused stations. Bus stops come only from running lines, so they follow. |
-| Which cities open (`reachedSet`, `demandClientPacks.ts:373`) | Leaves out paused cities, even where a running station next door reaches in. |
-| Stations announced early in a load (`clockSaveOpen.ts:346-355`) | Same filter. Without it, paused cities load anyway and the memory never comes back. |
-| Memory check before opening a save (`memoryCheck.ts:104`) | Paused cities don't count toward "too big for this device". |
-| Upkeep (`clockMoney.ts:221-226`) | Subtracts the paused cities' part. |
-| Built-city counts (`worldTotals.ts:50`) | Paused cities don't count in totals or new achievements. |
+| Rail, bus and ferry line builders (`service/build.rs:576`, `:677`, `:726`) | Runs = built and not inactive |
+| Stations sent for trips (`clockDemand.ts:436`) | Leaves out inactive cities |
+| Opening a city's people (`demandClientPacks.ts`) | One refusal where cities are fetched. Covers viewed, nearby, crossed and early-loaded cities |
+| Upkeep (`clockMoney.ts:221`) | Total minus the inactive cities' shares. The remaining shares are scaled back to 100% |
+| Totals and new achievements (`worldTotals.ts:82`, `achievements.ts:531`) | Leaves them out. The shared built-city list keeps them, so they stay in the Cities panel |
+| Memory check before opening (`memoryCheck.ts:104`) | Leaves them out. The saves list must carry the inactive ids |
 
-The kept-trips key (`demandCache.ts:90`) and the "did stations change" check (`clockDemand.ts:807`) must also include the list, or old trips could be shown.
+**A new line status, "inactive",** sits beside running, planned and broken. Without it, these lines would look like blueprints with a Construct button (`clockSnapshot.ts:540`). Every reader of the status gets the new case: Lines tab, line and bus panels, bus map layer, track hover, schematic, trouble list, crowding panel, `bridge.ts`, `lineRunning.ts`.
 
-**Why none is forgotten:**
-- The save field can't be added without listing it in both save readers; the typecheck refuses.
-- A new line status, "paused", sits beside running, planned and broken. Without it a paused line would read as blueprint and show a Construct button (`clockSnapshot.ts:540`).
+**Traps for the builder:**
+1. **Wrong trips after the reload.** Each save files the trips on screen under that save's key (`demandClientCache.ts:428`). This save has the new list but the old trips. It must skip that step, and the key must include the list (`demandCache.ts:90`).
+2. **Built and running are one value today.** `running` also picks which track a route is read from (`build.rs:488`, `:506`, `:535`, `:572`). The line needs a separate `built` for that, and for platform drawing (`wasm/kept.rs:375`).
+3. **City outlines first.** With a non-empty list, wait for the outlines before the network loads. Otherwise the nearest city centre stands in and lines can flip.
+4. **Upkeep at opening.** City shares are empty until the first trips arrive (`clockWorked.ts:67`). With a non-empty list, work them out from the network at load, or the full upkeep is charged meanwhile.
+5. **Old saves.** `loadStopped.ts` must not report inactive lines as stopped by an update.
 
-**Three traps for the builder:**
-- In the rail builder, `running` also picks which track the route is read from (`build.rs:488`, `:506`, `:535`, `:572`). Split it: `built` for the route, `running` for trains. `capacity.rs:656` and `wasm/kept.rs:375` read it as "built" too.
-- City outlines must be in before the network loads when the list isn't empty. If one fails, the nearest city centre stands in, and lines are asked again when it arrives (`onZonesIn`).
-- `loadStopped.ts` would report paused lines as "stopped by the update" on an old save. It must skip them.
+**On the edge:** the track model asking the app about each stop. Handing it a finished list of lines would need redoing after every edit and undo. Answers are cached and an empty list skips the question. The edit work count confirms the cost.
 
-**Upkeep.** The game already works out each city's share. The total becomes the full total minus the paused shares, and the remaining shares are scaled back to 100%. One function does both, for the clock and the page. The money panel gets one "Paused cities" row with the amount saved. Station passages and buildings aren't placed by city today, so their cost is split in proportion.
+### The mode on the map
 
-**On the edge:** the track model calling out for each stop. Answers are cached and an empty list skips the call, so I expect the cost to be tiny. The work count in landing 1 confirms it.
+- It is a new map tool, so other tools, the cross and Escape already work with it (`ui.ts:395`, `tools.ts:707`). Its bar follows the fare zone bar.
+- The zoom is the existing "all cities" one (`locate.ts:144`). It works for one city.
+- Bubbles reuse the city overview's drawing, click test and names (`intercityView.ts`), as a third mode. This mode shows built cities only, at every zoom, even with trip bubbles switched off.
+- Bubbles are all one size, with a bigger tap area on touch. Where they overlap, zooming in separates them. Only some names fit at once with 150 cities; the rest show on hover or after zooming in.
+- With one city the button still works. All cities may be inactive.
+- The button is disabled with no built city, and in a shared network that hasn't been saved.
 
-## 2. What memory it gives back
+### Memory
 
-Measured on the two big saves, keeping one city:
+Measured with one city kept:
 
 | | North America | Asia |
 |---|---|---|
-| Today | about 5.1 GB | about 5.2 GB |
-| If only the trip workers shrink | about 3.75 GB | about 3.7 GB |
-| Outside lines and stations deleted, track kept | about 2.7 GB | about 2.8 GB |
-| Outside track deleted too | about 2.0 GB | about 2.1 GB |
+| Today | 5.1 GB | 5.2 GB |
+| Only the trip workers shrink (expected here) | about 3.75 GB | about 3.7 GB |
+| Other lines and stations deleted too | 2.7 GB | 2.8 GB |
 
-- **Promise 3.7 GB.** A real pause may land lower, since stopped lines hold no trains or riders. It won't reach 2.7 GB for certain, because that test deleted the lines and stations.
-- **Opening was 78-79% shorter in the deletion test** (North America 662 and 428 s to about 120 s; Asia 339 to 70 s, one reading each). Pausing should get much of that, but this is unmeasured.
-- **Not loading paused track is not cheap.** It saves up to about 0.7 GB more. It needs a second home for that track in memory and in every save, rules for track crossing the border, checks against building over track that isn't there, and a separate drawing of it. A mistake there loses a player's track. I'd guess several landings of 60-140 minutes each. **I recommend no.**
-- **A cheaper step to look at later:** stopped lines could skip their timetables. A lighter build exists (`stored_rail_stops`, `build.rs:475`), but its saving is unknown. Landing 3 decides.
+Opening was 78-79% shorter when the rest was deleted (North America 662 and 428 s to about 120 s, Asia 339 to 70 s). Deactivating should get much of that, but it is unmeasured.
 
-## 3. Ways to gain by pausing
+**The number in the bar.** "Now" is the reading Settings already shows. "After" moves it by a fixed amount per million trips a day in the switched cities, fitted on landing 1's runs. It is rounded to half a GB. It ships only if it lands within 20% on both big saves, about the error of the saves list's estimate. Otherwise it is left out. It is also left out when the browser gives no reading.
 
-| Trick | Does it matter? | Answer |
+**Not loading inactive track** could save about 0.7 GB more. I recommend no: it takes several landings of 60-140 minutes, and a mistake could lose a player's track.
+
+## Ways to gain
+
+| Trick | Matters? | Answer |
 |---|---|---|
-| Score | No. The leaderboard keeps a game's latest figures, so pausing lowers them. | Nothing to add |
-| Profit leaderboard | A little. Pausing a losing city raises profit, as deleting it does today. | Allow it; only running cities count |
-| Skipping costly nights | No. Each resume recalculates trips with no fares meanwhile. | Settle money to the second before each change |
-| Pausing while saving up | Little. The city earns nothing either. | Allow it |
-| Bigger loan | Little. The limit reads the last 7 days' profit, so a losing city paused for a week raises it. | Allow it |
-| Lending its trains to other lines | No. Missing trains are bought on resume. | Refuse the resume without cash |
-| Achievements | Small. A profit goal gets easier, as deleting makes it now. | Earned ones stay; paused cities don't count toward new ones |
+| Score | No, it goes down | Only running cities count |
+| Dropping a losing city for profit | A little, same as deleting it | Allow |
+| Deactivating before costly hours | No. Each change is a reload and a new calculation | Allow |
+| Bigger loan after a week without a losing city | Little | Allow |
+| Using its trains elsewhere | Not possible | They stay reserved |
+| Achievements | Small | Inactive cities don't count toward new ones |
 
-## 4. Edits while paused
+## Edits, saves and versions
 
-- **Building in a paused city:** allowed at normal cost. New stations and lines there are paused. Blueprints still say planned. Trains are bought on resume.
-- **Adding a stop there to a running line:** the whole line pauses, and a notice says so.
-- **Removing its last paused stop:** the line runs again and buys any missing trains, as part of that edit's price.
-- **Deleting:** works. When the last station goes, the city leaves the list. If undo brings the station back, the city is running.
-- **Undo:** never undoes a pause. Undoing an edit gives the right answer because the line is rebuilt and asks again.
-- **Share links and community saves:** the list travels with the save. An older version opening a community copy ignores it, so everything runs.
-- **Older version opening the player's own save:** refused as "from a newer version", with nothing lost. The field is written only while something is paused, so other saves are unaffected.
-- **City boundaries redrawn in an update:** the ids are mapped as the save's other city lists are (`currentZones`, `saveFile.ts:413`).
+- **Building there** is allowed. New lines there are inactive, and a notice says why.
+- **Removing a line's last inactive stop** makes it run again.
+- **Deleting everything in an inactive city:** the city leaves the list at the next load.
+- **Share links and community saves** carry the list and open with those cities inactive. An older version opening a community copy runs everything.
+- **An older version opening the player's own save** refuses it as newer, with nothing lost. The field is written only when the list isn't empty.
+- **Redrawn cities** are renamed in the list as in the save's other city lists (`saveFile.ts:413`).
 
-## 5. Landings, after 0.5.1
+## Landings
 
-**Landing 1: pausing works. About 80-130 minutes.** Buttons, the question with its line list, the rule, save and load, trips, money, and the "Paused" labels.
+**Landing 1: the rule, then measure. About 80-130 minutes, plus the runs.** Saves with inactive cities load and play correctly. There is no button yet; checks send the list directly. Memory is measured here, so a poor result stops the work before the map mode is built.
 - Production files:
-  - `sim/src/track/`: `service.rs`, `service/build.rs`, `capacity.rs`, `wasm/kept.rs`, `wasm/service.rs`, and a small new `paused.rs`
-  - `app/src/game/`: new `pausedCities.ts`, `types.ts`, `regionRules.ts`, `regionMoney.ts`, `worldTotals.ts`, `lineRunning.ts`, `memoryCheck.ts`, `sharedSave.ts`
-  - `app/src/workers/`: `clock.worker.ts`, `editTraits.ts`, `clockState.ts`, `clockSaveOpen.ts`, `saveFile.ts`, `clockMoney.ts`, `clockDemand.ts`, `clockSnapshot.ts`, `loadStopped.ts`, `demandCache.ts`, `demandClientPacks.ts`, `bridge.ts`
-  - `app/src/ui/`: `Cities.tsx`, `inspector/CityDetails.tsx`, and the English text file
-- Rust tests:
-  - A two-city line stops and returns with the same route and timetable.
-  - A bus and a ferry do the same.
-  - Adding then undoing a paused stop leaves the line running.
-  - A paused line takes no room on shared track.
-- App test: paused upkeep plus running upkeep equals the full upkeep.
-- Checks: typecheck, full Rust suite, one game run (pause, save, reload, resume), `held-saves.mjs`, and one `edit-work.mjs` count. The orchestrator runs one trip-figure comparison on the real New York save with nothing paused; it must not change.
+  - `sim/src/track/`: `service.rs`, `service/build.rs`, `wasm/kept.rs`, `wasm/money.rs`, `wasm/snapshot.rs`, `world/history.rs`, a small new `inactive.rs`
+  - `app/src/game/`: new `inactiveCities.ts`, `types.ts`, `regionRules.ts`, `regionMoney.ts`, `worldTotals.ts`, `achievements.ts`, `lineRunning.ts`, `memoryCheck.ts`, `sharedSave.ts`, `bridge.ts`
+  - `app/src/workers/`: `saveFile.ts`, `clockSaveOpen.ts`, `clockSaves.ts`, `clockClient.ts`, `slots.ts`, `protocolEdits.ts`, `clockState.ts`, `clockMoney.ts`, `clockWorked.ts`, `clockDemand.ts`, `clockSnapshot.ts`, `loadStopped.ts`, `demandCache.ts`, `demandClient.ts`, `demandClientPacks.ts`
+  - the status readers in `app/src/ui/` and `app/src/map/`
+- Rust tests, in `service/`, on the `double_line()` scene from `docs/test-scenes.md`:
+  - a two-city line stops, and comes back with the same route and timetable
+  - the same for a bus and a ferry
+  - adding then undoing an inactive stop leaves the line running
+  - an inactive line takes no room on shared track, and its trains stay reserved
+- App test: active plus inactive upkeep equals the full upkeep.
+- Checks:
+  - typecheck and the full Rust suite
+  - one game run: deactivate, reload, add a stop, undo, activate
+  - `held-saves.mjs`, with master's result beside it
+  - one `edit-work.mjs`
+- The orchestrator runs one trip comparison on the real New York save with an empty list, which must not change. It also runs one New York `perf_bench`, and both big saves with one city active against all active in the same run.
 
-**Landing 2: the rest of the care. About 25-45 minutes.** The "Save and reload" offer, the notice when an edit pauses a line, the price on resume, and the "Paused cities" money row.
-- Production files: `Cities.tsx`, `CityDetails.tsx`, the money panel, `editNote.ts`, the English text file.
-- Checks: typecheck and one screenshot.
+**Landing 2: the button, the map mode and the bar. About 45-80 minutes.** It ends with pictures for Anita: light, dark, phone, and a big save with many cities.
+- Production files: `Achievements.tsx`, `ToolBar.tsx`, `ToolNotes.tsx`, a new `CitiesBar.tsx`, `Cities.tsx`, `CityDetails.tsx`, `LineInspector.tsx`, `BusInspector.tsx`, `ui.ts`, `intercityView.ts`, `main.ts`, `memoryEstimate.ts`, the English text file.
+- Checks: typecheck and one screenshot pass that takes those pictures.
 
-**Landing 3: measure. About 15-30 minutes, plus the runs.** The two big saves with all but one city paused, read for memory by part, and the budget's one New York `perf_bench` run. No production files. It ends with a yes or no on skipping timetables.
-
-These are my estimates. The closest finished work, the sandbox border setting, took 26 minutes to build. Memory work has taken 14-77 minutes, and recent track work 47-136.
+The minutes are estimates. The sandbox border setting took 26 minutes, memory work 14-77, recent track work 47-136.
 
 **Stop and report if:**
-- Splitting `running` changes any route or trip figure with nothing paused.
-- A paused city still opens after a reload.
-- The work per edit grows with the size of the save.
-- Dropping paused stations breaks a station group that spans a border.
-- Landing 3 shows less than 1 GB back on the big saves.
+- any route or trip figure changes with an empty list
+- an inactive city's people still load
+- the work per edit grows with an empty list
+- leaving out stations breaks a station group across a border
+- the big saves don't get clearly smaller than the same save all active
 
-## Strings (all new)
+## Strings
 
-- "Pause city" / "Resume city" / "Cancel" (reused)
-- "Pause {city}?"
-- "{n} lines stop." / "{n} lines stop, {k} of them also serve other cities."
-- "Paused"
-- "Paused with {city}"
-- "Paused cities" (money row)
-- "{line} is paused because it now stops in {city}."
-- "Resuming {city} needs {amount} for trains. You have {cash}."
-- "Reload to free the memory {city} used." with "Save and reload" (reused)
+New:
+- "Deactivate cities for performance" (tooltip, Anita's words)
+- "Deactivate cities" (the mode's name)
+- "{n} cities and {k} lines will be inactive"
+- "Also serve active cities:"
+- "No running lines left: {cities}"
+- "Memory: about {a} GB now, about {b} GB after"
+- "Deactivate all" / "Activate all"
+- "Inactive" (city row, line status)
+- "Inactive because it stops in {city}" (line panel)
+- "{line} is inactive because it stops in {city}." (notice after an edit)
+- "Save this network before deactivating cities." (disabled button)
+
+Reused: "Save and reload", "Cancel", "+{n} more".
 
 ## Docs
 
-- SPEC section 11 (what a save holds)
-- `docs/track-and-service.md` (when a line runs, upkeep), `docs/demand-runtime.md` (which cities open), `docs/ui-panels.md`, `docs/memory-breakdown.md`
-- The wiki page on money
-- DECISIONS.md: why the city list is stored and lines ask
-- One changelog item
-- An ack, since this adds a control
+- SPEC section 11, `docs/track-and-service.md`, `docs/demand-runtime.md`, `docs/ui-panels.md`, `docs/memory-breakdown.md`
+- the wiki money page
+- DECISIONS.md: the list changes only at a reload, and trains stay reserved
+- one changelog item and one ack
 
 ## Not checked
 
-This plan comes from reading code. Nothing was built or run. The memory of a real pause, and the exact way a resume is refused for lack of cash, are still to be confirmed in landings 3 and 1.
+- What a real deactivation saves in memory and opening time.
+- That every built but inactive line keeps its train count. The code reads that way for set counts and exact timetables. Lines set by headway need a test.
 
 **For you**
 
 Questions
-- When someone opens a community save that has paused cities, should they stay paused? I'd keep them paused, since the opener can resume them and it loads lighter.
-- Should paused cities count toward new achievements, such as number of cities built? I'd say no, matching your rule for score.
-- Is it fine to leave paused track loaded? Removing it would save up to about 0.7 GB more, but it's a large and risky project. I'd leave it.
+- Should the bar have a "Deactivate all" button, so keeping one city of 150 takes two clicks? I'd add it.
+- Can inactive lines keep their trains reserved, so activating is free and other lines can't use them? I'd do that.
 
-VERDICT: PASS - simplest: one stored list of cities, and each line asks it when it is built
+VERDICT: PASS - one stored list that changes only at a reload, each line asks it when built, and trains stay reserved
