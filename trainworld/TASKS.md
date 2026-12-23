@@ -109,7 +109,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: A stop 0.4 made one way only stays one way after loading, and each line runs about its 0.4 distance.
   - Other: After T-7503, with T-7530. Lines: notes/T-7503.md, detour table
 - T-7552 [P1] {L:loading} A city's bubbles never wait minutes on a big save
-  - Context: Anita 12-23: 'i've complained about this at least 10 times'. Found by reading: panning to a connected city that was off screen when the last calculation finished waits for the whole next one. T-4265 fixed it on 11-24, T-3493 undid it on 11-29 to save memory. Plan: the first drawing never waits for a solving worker, three landings. After 0.5.1.
+  - Context: Anita 12-23: 'i've complained about this at least 10 times'. Found by reading: panning to a connected city that was off screen when the last calculation finished waits for the whole next one. T-4265 fixed it on 11-24, T-3493 undid it on 11-29 to save memory. Plan: the first drawing never waits for a solving worker, two landings. After 0.5.1.
   - Goal: The bubbles of the city on screen show within about 20 s, on one core and any save we hold, while trips are still calculating
   - Other: Earlier fixes: notes/T-4501.md, notes/T-4265.md, notes/T-4263.md, notes/T-2756.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
