@@ -104,7 +104,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
   - Goal: One layout to read, once the published data has market-zones.bin
   - Other: After T-7520 and a data release
-- T-7530 [P2] {L:loading} {goal:S1} Five old lines still stop after the last repair (taking, 2026-12-23, agent t7503)
+- T-7530 [P2] {L:loading} {goal:S1} Five old lines still stop after the last repair
   - Context: In five lines from 0.4 saves (S13, S16 and S17 line 3, S35 lines 59 and 61) the second repair after loading doesn't help, though all five run when their stops are set again by hand. The first three are one line in three saves of the same game. At least two of the three lines are mended, then broken again by a later loading step.
   - Goal: The five lines run after loading, or the conversion panel says why they can't
   - Other: After T-7503, before T-7508's landing 1. First one trace: notes/T-7530-diagnosis.md, last line. Simplest fix to try: one repair at the end of loading in place of two
@@ -198,11 +198,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7488 [P3] {L:edit-speed} A stopped line's way back is in the early patch (taking, 2026-12-23, agent t7488)
+- T-7488 [P3] {L:edit-speed} A stopped line's way back is in the early patch
   - Context: T-7339's game run, 12-22: the page logs 'T-4214 check: the patched rows differ' when a crossover is drawn on, or deleted from, a line that isn't running. By reading: movedPaths in clockPatchLines.ts sends such a line an empty way back until the full state arrives (c86a87cde, T-4451).
   - Goal: The early patch and the full state give the same paths for a line that isn't running, and the message is gone
   - Other: notes/T-7339.md; artifacts/trainworld/scratch/t7339/probe4.js shows it
-- T-7542 [P3] {L:edit-speed} Edits stop looking for train position samples to copy
+- T-7542 [P3] {L:edit-speed} Edits stop looking for train position samples to copy (taking, 2026-12-23, agent t7542)
   - Context: After an edit, a line's samples (where its trains are drawn) are copied where nothing changed, to save time. Older runs copied 5,000 to 17,000; now 0 on New York and Asia, and nobody knows why. Edits are fast enough without it, so the copy can go, unless a quick look shows a simple slip that switched it off.
   - Goal: makeSamples in networkLines.ts is simpler, and edits take as long as now
   - Other: notes/T-7536.md
@@ -522,7 +522,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: New drawing, Warsaw at zoom 13: yellow goes over green and back within 330 m (about 33 px) near Reduta, at 20.943 to 20.948, 52.2147. Lines 5 and 6 do the same within 500 m near 20.940, 52.207. At zoom 15 a pair's side is decided separately for each stretch they share, so nothing keeps it across a gap.
   - Goal: Neither pair crosses over and back there at zooms 13 to 15
   - Other: After T-7509. notes/T-7509.md
-- T-7529 [P2] {L:track-drawing} {goal:L3} Lines don't cover each other while bundles open (taking, 2026-12-23, agent t7529)
+- T-7529 [P2] {L:track-drawing} {goal:L3} Lines don't cover each other while bundles open
   - Context: New drawing. 7th Avenue at zoom 16.3: teal is hidden under red and blue, because the bundle's order is the reverse of the tracks', so they pass over each other as they slide apart. Same in 39 places in Warsaw and 30 in Helsinki. In Traffic, lines also stay wide after reaching their tracks.
   - Goal: Teal shows on 7th Avenue at every zoom from 15 to 18.5, and fewer lines pass through each other in Warsaw and Helsinki
   - Other: Plan: notes/T-7529-plan.md, checked. Landing 1 after T-7376 and T-7450; step 2A after T-7509 and T-7453
@@ -670,7 +670,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
   - Goal: A player who doubles a line knows trains need crossovers to reach the new track
   - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
-- T-7447 [P2] {L:track-rework} A line refuses waypoints its trains never reach (taking, 2026-12-23, agent t7447)
+- T-7447 [P2] {L:track-rework} A line refuses waypoints its trains never reach
   - Context: A waypoint far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The other way around too: one placed past a stop only the other direction makes is refused as no route (via_slot counts the full stop list, T-7500's report).
   - Goal: A line's trains pass every waypoint it accepts, and it accepts every one they can pass
   - Other: Plan: notes/T-7447-plan.md
@@ -770,14 +770,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7474 [P3] {L:code-health} Six game checks name stops by station number
-  - Context: T-7468 found checks t1965, t2018, t2682, t2794-mobile-memory, t2802 and t3264 build test lines from the nearest track point where the game expects a station number, so the line may never be made and the check tests nothing.
-  - Goal: Each of the six builds its line through the shared helper and passes, or is deleted
-  - Other: notes/T-7468.md. Pattern: buildLine in checks/lib.mjs. Helium
-- T-7515 [P3] {L:code-health} Delete code that only the deleted checks used
-  - Context: T-7476 deleted 97 nightly checks. Left over: lanes_parity.rs with its Cargo entry and two accessors, the JavaScript schematic solver in sheetLines.ts, and comments naming deleted checks in timing.rs, timing/tests.rs and lanes_parity.rs. About 40 min.
-  - Goal: They are gone, once it is confirmed the game never falls back to the JavaScript solver
-  - Other: notes/T-7476-plan.md; after T-7476
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
