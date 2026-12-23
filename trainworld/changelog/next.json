@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1027",
+      "text": "Some lines from v0.4 saves no longer take a long detour one way: loading adds one more crossover where it shortens the round trip by at least 5%",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7526",
+      "by": "t7503",
+      "at": "2026-12-23T14:01:31Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "follows c-item of T-7503, same release"
+    },
+    {
       "id": "c1026",
       "text": "full track is first come, first served: a new line gets the room that is left, and other lines keep their trains. headways and train counts always show what runs",
       "edited": null,
