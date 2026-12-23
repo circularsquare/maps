@@ -24,7 +24,7 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    **Players on Discord say demand is higher** (12-22): told her 0.5.0.4's long-trip refit (T-6732). She may send a save.
    Done of the 8: Ecuador, Guatemala, Honduras (12-22 18:45). Afghanistan runs.
    **T-7495 (Anita 12-22)**: Monaco, Liechtenstein, Gibraltar, San Marino and Andorra into Nice, St. Gallen, Cadiz, Ravenna, Lleida, not own zones.
-   Plan: notes/T-7495-plan.md (code 60-75 min, runs 5.5 h at 4 cores). Neon check running (notes/T-7495-check.md). Then the code (Opus), which needs no download; the runs wait for her yes on 2.45 GB.
+   Plan: notes/T-7495-plan.md (code 60-75 min, runs 5.5 h at 4 cores). Neon check running (notes/T-7495-check.md). Then the code (Opus), which needs no download; she cleared the downloads and the search aliases 12-22.
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
    Moose Jaw (msj) has a `gate_relax` on school_rate (0.0502: village school trips under 500 m are left out since T-5980, scratch/msj-school). The 0.06
    floor predates that rule: a second such zone means the check should count pupils, not trips (goes to her).
