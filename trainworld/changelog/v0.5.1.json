@@ -1,5 +1,5 @@
 {
-  "release": "next",
+  "release": "v0.5.1",
   "line": "update v0.5.1! track rework merge",
   "items": [
     {
@@ -112,18 +112,18 @@
     {
       "id": "c1048",
       "text": "commutes no longer drop at zone borders or US state lines in nearly every country. in many countries, people also work closer to home",
-      "edited": null,
+      "edited": "commutes no longer sharply drop at zone borders in most countries. average commute distances also reduced to compensate",
       "hidden": false,
       "task": "T-5548",
       "by": "t051text",
       "at": "2026-12-23T19:57:45Z",
-      "rev": 2,
+      "rev": 17,
       "area": "demand",
       "fix": false,
       "reviewedRev": 2,
       "note": "Anita 12-23, final words, no examples. Replaces c940 here and c853 in v0.5.0.5",
       "highlight": true,
-      "changed": "2026-12-23T19:57:45Z"
+      "changed": "2026-12-23T20:20:22Z"
     },
     {
       "id": "c1012",
@@ -1914,5 +1914,6 @@
       "reviewedRev": 2,
       "note": "hidden 12-23 (T-7576): fixes the conversion, new in v0.5"
     }
-  ]
+  ],
+  "published": "2026-12-23T20:28:11Z"
 }

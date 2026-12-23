@@ -64,6 +64,45 @@ const V0_3_2_AT = "2026-11-12T18:00:00Z";
 const V0_3_3_AT = "2026-11-13T14:30:00Z";
 
 export const UPDATES: Update[] = [
+  {
+    version: "v0.5.1",
+    at: "2026-12-23T20:28:11Z",
+    line: "updates.v051Line",
+    changes: [
+      ["updates.v051Change1", "track"],
+      ["updates.v051Change2", "track"],
+      ["updates.v051Change5", "track"],
+      ["updates.v051Change6", "track"],
+      ["updates.v051Change7", "track"],
+      ["updates.v051Change8", "track"],
+      ["updates.v051Change9", "track"],
+      ["updates.v051Change10", "track"],
+      ["updates.v051Change11", "track"],
+      ["updates.v051Change12", "demand"],
+      ["updates.v051Change13", "demand"],
+      ["updates.v051Change14", "demand"],
+      ["updates.v051Change15", "demand"],
+      ["updates.v051Change16", "scheduling"],
+      ["updates.v051Change17", "scheduling"],
+      ["updates.v051Change18", "fares"],
+      ["updates.v051Change19", "fares", "fix"],
+      ["updates.v051Change20", "schematic"],
+      ["updates.v051Change21", "schematic"],
+      ["updates.v051Change22", "schematic"],
+      ["updates.v051Change23", "schematic", "fix"],
+      ["updates.v051Change24", "schematic", "fix"],
+      ["updates.v051Change27", "performance"],
+      ["updates.v051Change28", "other"],
+      ["updates.v051Change29", "other", "fix"],
+    ],
+    highlights: ["updates.v051Change2", "updates.v051Change12", "updates.v051Change5", "updates.v051Change16", "updates.v051Change20", "updates.v051Change21"],
+    sub: {
+      "updates.v051Change2": ["updates.v051Change3", "updates.v051Change4"],
+      "updates.v051Change24": ["updates.v051Change25", "updates.v051Change26"],
+    },
+    collapsed: ["updates.v051Change24"],
+    sections: true,
+  },
   // One entry for the whole v0.5 beta (v0.5 to v0.5.0.6), T-7576. changelog/v0.5*.json keep the versions apart;
   // notes/T-7576.md says how to go back to one entry each.
   {
