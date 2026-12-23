@@ -655,14 +655,9 @@ impl RouteTrace {
 
 impl TrackApi {
     // ---- not exported to the app: Rust tests and the `realsave` bin
-    /// The network and service, read-only (`bin/lanes_parity.rs`).
+    /// The network and service, read-only.
     pub fn world(&self) -> &TrackWorld {
         &self.w
-    }
-    /// One edit of `op` as the tools make it (T-4035: `lanes_parity` times an anchor, which no tool places yet); its
-    /// issue count.
-    pub fn run_op(&mut self, op: Op) -> u32 {
-        self.run(op)
     }
     pub fn new_node_id(&mut self) -> u32 {
         self.w.net.alloc_node()

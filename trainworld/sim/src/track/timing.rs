@@ -845,7 +845,7 @@ fn stand_at_end(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) ->
 /// where that is shorter) runs that slot's timetable instead, as before. Its round trip and fleet
 /// are sized on the slot's (the averaged waits at the plan's best phase); where the trains really
 /// run at another phase, timing them train by train would leave them standing a whole headway at
-/// the end for their next departure, holding up the trains behind (t2233-passing-map's 30/10).
+/// the end for their next departure, holding up the trains behind.
 ///
 /// T-4546, T-7214: and a moved train, or one whose next departure is moved, whose own timetable leaves it short of that
 /// at its far end before the departure it really takes next (`LineSvc::stand_left`, the same test as `move_range`),

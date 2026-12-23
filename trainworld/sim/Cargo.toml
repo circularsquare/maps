@@ -32,12 +32,6 @@ name = "edit_fuzz"
 path = "src/bin/edit_fuzz.rs"
 required-features = ["track-api"]
 
-# T-3137: what the lanes and move tables decide, fingerprinted to compare two builds.
-[[bin]]
-name = "lanes_parity"
-path = "src/bin/lanes_parity.rs"
-required-features = ["track-api"]
-
 # T-019: the pipeline's gravity step (pipeline/build_city.py runs it).
 [[bin]]
 name = "pack_gravity"

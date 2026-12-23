@@ -181,7 +181,7 @@ fn cluster_keeps_every_departure_under_its_variant() {
     }
 }
 
-/// T-3271: t1965-follow's track (8 km of ordinary double track, a station every km, a local at all
+/// T-3271: 8 km of ordinary double track, a station every km, a local at all
 /// of them and an express at the ends, one train each): the express, timed at its own 907 s round
 /// trip against the local's 1,885 s, was drawn through the local where it has nowhere to pass. Now
 /// each express trip is timed behind the local ahead of it, losing no more than its stand at the
@@ -232,7 +232,7 @@ fn t1965_track_express_never_through_its_local() {
     }
 }
 
-/// T-3346 stage 2, open: both lines keeping headways (as players set them, t2233's 30/10) run at
+/// T-3346 stage 2, open: both lines keeping headways (30/10) run at
 /// the phase spacing places them, not the plan's best; the trains' own waits there against the
 /// averaged waits the round trip is sized on.
 #[test]
@@ -494,7 +494,7 @@ fn variants_come_back_after_a_reload_in_place() {
     assert_eq!(timed(&w), before);
 }
 
-/// T-3346 stage 2's 30/10 (t2233-passing-map): a local whose own timetable runs longer one way than
+/// T-3346 stage 2's 30/10: a local whose own timetable runs longer one way than
 /// its round trip leaves room for would miss its next departure at that end and stand a whole
 /// headway there, holding the expresses behind it. That run keeps the slot's timetable (`floor`).
 /// T-3931: at 10/30 one local in three waits about 6 min for its express, more than any split of

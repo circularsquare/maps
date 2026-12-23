@@ -188,7 +188,6 @@ Native tools in `data/work/target` (demand bins take `--features demand`).
 - `edit_fuzz.rs`: random edit/undo/preview fuzzer
 - `frontier.rs`: synthetic single-line mode frontier
 - `joint_gravity.rs`: multi-pack joint gravity solver
-- `lanes_parity.rs`: lane/move parity fingerprinter
 - `market_pack.rs`: builds market packs and `market-rows.json`
 - `pack_gravity.rs`: single-pack gravity solver
 - `pack_walk.rs`: routed walk/drive pack builder
