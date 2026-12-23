@@ -498,7 +498,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302 and T-7453} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7376 [P1] {L:track-drawing} {goal:L3} 8800 and the nightly checks use the new drawing
+- T-7376 [P1] {L:track-drawing} {goal:L3} 8800 and the nightly checks use the new drawing (taking, 2026-12-23, agent t7376)
   - Context: Players keep the old drawing until T-7302. The switch's default changes on 8800 and test pages only, so the nightly checks become the test of the new drawing; the old drawing's own tests go with T-7302. After T-7433 and T-7531.
   - Goal: 8800 opens with the new drawing, and no drawing check fails that passed before
   - Other: Plan: notes/T-7376-plan.md, checked. Whole design: notes/T-7302-build-plan.md
@@ -522,7 +522,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
   - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
   - Other: notes/T-7437.md. Needs a design first
-- T-7509 [P2] {L:track-drawing} Zoomed out, a line's far track joins its bundle (taking, 2026-12-23, agent t7509)
+- T-7509 [P2] {L:track-drawing} Zoomed out, a line's far track joins its bundle
   - Context: Seen in T-7478 behind ?places=1, Warsaw 20.9386, 52.2088, zooms 14 to 15: line 6 is drawn either side of line 5, and green either side of red just west. Their outer tracks lie too far off to join the bundle. Anita 12-22: zoomed out 'they should be next to each other'.
   - Goal: From zoom 13 to 15 each line is drawn once there, and no line changes sides
   - Other: artifacts/trainworld/scratch/t7478/shots/warsaw-line-6-over-5-z14.5.png, notes/T-7478.md; sides: Reduta 20.965, 52.216, reduta-z13-after.png and reduta-z14-after.png in scratch/t7513/shots
