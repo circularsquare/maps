@@ -202,9 +202,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7339's game run, 12-22: the page logs 'T-4214 check: the patched rows differ' when a crossover is drawn on, or deleted from, a line that isn't running. By reading: movedPaths in clockPatchLines.ts sends such a line an empty way back until the full state arrives (c86a87cde, T-4451).
   - Goal: The early patch and the full state give the same paths for a line that isn't running, and the message is gone
   - Other: notes/T-7339.md; artifacts/trainworld/scratch/t7339/probe4.js shows it
-- T-7541 [P2] {L:edit-speed} A station's upkeep shows right after a new link
-  - Context: On New York the quick reply to a click leaves out the extra upkeep of an upgraded station (Kings Hwy). By reading, its upkeep could show too low until the full state arrives; not seen in the game. The nightly's edit check (t4153, New York) stops there, so it tests nothing after step 2. It passed on 12-19.
-  - Goal: A station's upkeep is right straight after an edit, and t4153 passes on New York
+- T-7541 [P2] {L:edit-speed} A click's quick reply builds station rows one way (taking, 2026-12-23, agent t7541)
+  - Context: After a click the app first gets a quick reply with the changed stations, then the full state. For some stations the quick reply patches two fields onto old rows, so others (upgrade upkeep) are stale for a moment. Players see nothing: panels wait for the full state. But t4153 fails there on New York and stops testing.
+  - Goal: Every station row is made in one place, and t4153 passes on New York
   - Other: Found while landing T-7536; same on master before it
 - T-7542 [P3] {L:edit-speed} Edits stop looking for train position samples to copy
   - Context: After an edit, a line's samples (where its trains are drawn) are copied where nothing changed, to save time. Older runs copied 5,000 to 17,000; now 0 on New York and Asia, and nobody knows why. Edits are fast enough without it, so the copy can go, unless a quick look shows a simple slip that switched it off.
