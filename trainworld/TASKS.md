@@ -91,7 +91,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: T-7504 found four fixes and tried them: reread only near an edit; no line checks on undone plans; no repeat search when no blueprint was met; passing tracks don't search again for a line that failed. Every saved network came out identical.
   - Goal: C06 about 40 s, C13 25, S33 under two minutes; no route changed
   - Other: notes/T-7504.md
-- T-7512 [P3] {L:loading} {goal:P2} The slowest 0.4 saves convert in under two minutes
+- T-7512 [P3] {L:loading} The slowest 0.4 saves convert in under two minutes
   - Context: After T-7511 the slowest are still over: C01 about 250-300 s, C08 245, S31 165 (estimates). Most of it is route searches that find nothing. Ideas not tried are in the note. S31 also spends 36 s on service (T-7417).
   - Goal: Every surveyed save converts in under two minutes
   - Other: Anita 12-22: 'conversion is not that big of an issue cuz it only happens once', so nothing waits for it. notes/T-7504.md; after T-7511
@@ -254,7 +254,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: New York, same build each time: 1 of 8 runs on the laptop took 187 s for trips, not 122, and 1 of 8 on this PC 150 s, not 96-128. Both times one worker did most of the work: 111 s, the others 18 s; normally 56, 48 and 47. The split between workers is the lead.
   - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
   - Other: Plan: notes/T-7510-plan.md. Likely fixed by T-7336 (12-21), after the slow builds; confirm in the speed session before 0.5.1: every New York opening has one solve and evenly loaded workers
-- T-7518 [P1] {L:solve-speed} Find what still speeds up normal loads and recalculating
+- T-7518 [P1] {L:solve-speed} {goal:P2} Find what still speeds up normal loads and recalculating
   - Context: Anita 12-22: 'i'd mostly just care about improvements for normal like first load time and for normal trip recal time ... whenever i ask about it you guys seem to drift into kinda unrelated tasks... do we have any leads still?' A study, no code.
   - Goal: A ranked list with the share each idea takes off the whole wait; the best one becomes a task
   - Other: notes/T-7442.md, notes/T-7355.md, notes/T-7392-plan.md
@@ -757,7 +757,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7517 [P2] {L:timetables} A headway can't be set shorter than the line runs
   - Context: Anita 12-22, on 'Runs every 8 min' under the box: 'can we just have it say 8 min instead of 4 min? you shouldn't be able to set a headway lower than what is possible to run. it should just snap'. And the hover: 'just say whats limiting the line'. T-7470 added both.
   - Goal: The headway box shows what runs, no extra line; the hover names the limit only
-  - Other: notes/T-7470-plan.md; after T-7499
+  - Other: Plan: notes/T-7517-plan.md. After T-7499; landing 1 (equal shares on full track) waits for Anita, asked 12-22
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
