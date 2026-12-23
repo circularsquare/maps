@@ -121,7 +121,7 @@ export type Sums = { mask: number; sums: Float32Array; everyday: Float32Array | 
  * round (`kept`: by day, already worked out). The day shown's always, since a day other than a
  * weekday is otherwise read from the live state, which is a round ahead by the time it is asked
  * (T-1904: the average day's bubbles waited a whole round, the cached result's for the final), and
- * T-4265: the page keeps a final's while a whole solve after an edit leaves no worker holding them.
+ * T-4265: the page keeps a final's for those zones while a whole solve after an edit leaves no worker holding them.
  * The zones on screen the weekday's as well.
  */
 export function keepSums(version: number, rounds: number[], id: CityId, a: DemandApi, kept?: Map<number, Sums>, local?: true, quiet?: true) {

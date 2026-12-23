@@ -339,8 +339,7 @@ export class DemandClientPublish {
       }
       this.h.bars.progress();
       this.h.checkHold();
-      // T-4501: the bare copies this final made redundant close, and a zone drawn that it leaves out gets one
-      if (final) { this.h.packs.bareForBubbles(); this.h.packs.sweep(); }
+      if (final) this.h.packs.sweep(); // (T-4501: the bare copies this final made redundant close)
     });
   }
 

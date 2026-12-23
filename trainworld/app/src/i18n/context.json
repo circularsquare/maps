@@ -642,6 +642,7 @@
   "commuterView.bubble": "Hover tag over a commuter bubble, first row, above a mode bar. end: home (trips start here), work (trips end here) or both; count: \"12k\"; words: the kind of trips, \"trips\"; when: a day phrase, \"on a weekday\".",
   "commuterView.exploreTrip": "Hover tag row over a far-end bubble of a selected commuter bubble.",
   "commuterView.exploreWith": "Hover tag row over a bubble in another place while a city is selected. name: the city, \"Boston\".",
+  "commuterView.shareComing": "Hover tag over a gray commuter bubble, second row, in place of the mode bar: the share of its trips made by train is not worked out yet.",
   "complexMap.boardings": "Line of the hover on a platform in the complex map. count: \"1.2k\".",
   "complexMap.changes": "Line of the hover on a platform in the complex map: riders changing from this line. count: \"340\"; list: up to three destinations with their counts, \"Line 2 at Canal St (120), Line 5 (80)\".",
   "complexMap.label": "Screen-reader label of the small map of a station complex's platforms.",

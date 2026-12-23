@@ -3,6 +3,8 @@
 // stage ended, shown, its whole solve began, its final, a zone's pack asked, downloaded, open, closed, a level change,
 // a change of the "calculating trips" state, a demand cache read or write). Times are epoch ms, the clock every recorder entry uses. The pool's
 // code carries two one-line calls (startDemand, workerDied); nothing here changes what it does.
+import { cityBubbles } from "../game/cityBubbles";
+import { activeCity } from "../game/cities";
 import { demandHeld, demandScope, demandStep, demandUpdating, demandView, editHeld, editsSettling } from "../game/demand";
 import { setDemandSnapshot, snapshotWhy, trace } from "../game/freezeTrace";
 import { loadProgress, zoneLoads, zoneSteps } from "../game/loading";
@@ -47,12 +49,14 @@ function loadOf(client: DemandClient) {
     packsIn: !!p && p.step === STAGE_TEXT.demand, game: j.wait !== null, step: p?.step ?? null, pct: tenths(p ? p.fraction * 100 : null) };
 }
 
-/** T-4359: the status tag's words and bar, the loading card's, and the zones' bars (zone, bar, stage), as the player sees them */
+/** T-4359: the status tag's words and bar, the loading card's, and the zones' bars (zone, bar, stage), as the player sees them;
+ * T-7552: the zone in view, how far its bubbles are drawn, which question of theirs is out and which last came back empty */
 function shownOf() {
   const tag = document.querySelector(".status-tag"), card = document.querySelector(".loading-card");
   const pct = (el: Element | null | undefined) => tenths(el ? Number(el.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow")) : null);
   const steps = zoneSteps.peek();
-  return { tag: tag?.querySelector(".demand-busy")?.textContent ?? null, tagPct: pct(tag), card: card?.querySelector(".big")?.textContent ?? null, cardPct: pct(card),
+  const zone = activeCity.peek(), b = cityBubbles.get(zone);
+  return { zone, bubbles: b?.drawn() ?? "none", asking: b?.asking() ?? null, empty: b?.empty ?? null, hidden: document.hidden, tag: tag?.querySelector(".demand-busy")?.textContent ?? null, tagPct: pct(tag), card: card?.querySelector(".big")?.textContent ?? null, cardPct: pct(card),
     zones: [...zoneLoads.peek()].slice(0, 6).map(([id, f]) => `${id} ${tenths(f * 100)} ${steps.get(id)?.step ?? ""}`) };
 }
 

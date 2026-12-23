@@ -107,6 +107,11 @@ function centresOfPlaces(): Float64Array {
   return placeCentres;
 }
 
+/** What a `bare` question asks for one shown purpose (demandProtocol): every purpose at once (-1), the commutes (-2),
+ * or the model's everyday kinds it counts (school and university, T-192) */
+const bareKinds = (purpose: PurposeFilter): number[] =>
+  purpose === "all" ? [-1] : purpose === "work" ? [-2] : membersOf(purpose).map((m) => EVERYDAY_KEYS.indexOf(m)).filter((k) => k >= 0);
+
 /** Workers' replies in the order of the periods they own (each worker's set is fixed), so sums and
  * fingerprints do not depend on which worker answered first. */
 function byMask(parts: Reply[]): Reply[] {
@@ -268,13 +273,8 @@ export class DemandQueries {
   /** T-327: view answers asked of the running solve by round, `question|version|round` */
   readonly aheadP = new Map<string, { version: number; round: number; p: Promise<unknown>; late: Late }>();
 
-  /** T-2045: a question to the focus pool's aux worker */
-  private askFocusAux(make: (id: number) => Query, zone?: CityId): Promise<Reply[]> {
-    return this.ask(make, [this.h.computeN], [], zone, undefined, true);
-  }
-
   /** Send `make(id)` to the given workers (all solving workers by default) and collect their replies. */
-  private ask(make: (id: number) => Query, only?: number[], transfer: Transferable[] = [], zone?: CityId, t?: Target, toFocus = false): Promise<Reply[]> {
+  private ask(make: (id: number) => Query, only?: number[], transfer: Transferable[] = [], zone?: CityId, t?: Target): Promise<Reply[]> {
     let which = only ?? this.h.workers.slice(0, this.h.computeN).map((_, i) => i);
     this.syncFocus();
     const id = this.nextQuery++;
@@ -284,7 +284,7 @@ export class DemandQueries {
     // T-2045: a question about a focus solve goes to the focus pool, the same worker index (the aux's
     // to its aux, any other to its solving workers)
     const fp = this.h.asides.fpool, version = (q as { version?: number }).version;
-    const pool = fp?.alive && (toFocus || (version !== undefined && this.h.asides.fversions.has(version))) ? fp : null;
+    const pool = fp?.alive && version !== undefined && this.h.asides.fversions.has(version) ? fp : null;
     // (one solving worker asked by name stays one: `flows`, its sums transferred, went to both of two focus
     // workers, the second post threw on the detached buffer and the far end never came, T-2531)
     if (pool) which = which.includes(this.h.computeN) ? [0] : only?.length === 1 ? [Math.min(only[0], pool.n - 1)] : pool.workers.map((_, i) => i);
@@ -463,13 +463,12 @@ export class DemandQueries {
   cityCells(zone?: CityId): Promise<CityCells | null> {
     this.syncFocus();
     const other = zone !== undefined && zone !== activeCity.peek() ? zone : undefined;
-    // T-2045: a zone the focus pool holds and the main pool has not opened yet: its cells from there
-    const viaFocus = (id: CityId) => !this.h.packs.opened.has(id) && !!this.h.asides.fpool?.open.includes(id);
+    // from the aux worker alone: the first drawing of a zone's bubbles needs them (T-7552)
     // (T-4265, T-5382: when `!auxShared`, `whenAuxOpen` resolves immediately while releveling since aux keeps its copy,
     // and fetches the zone into aux on demand if it was not yet open there)
-    const load = (id: CityId) => (viaFocus(id) ? Promise.resolve(true) : this.h.packs.whenAuxOpen(id, true)).then(async (ok): Promise<CityCells | null> => {
+    const load = (id: CityId) => this.h.packs.whenAuxOpen(id, true).then(async (ok): Promise<CityCells | null> => {
       if (!ok) return null;
-      const [r] = viaFocus(id) ? await this.askFocusAux((q) => ({ kind: "cells", id: q }), other) : await this.ask((q) => ({ kind: "cells", id: q }), [this.h.auxAt], [], other);
+      const [r] = await this.ask((q) => ({ kind: "cells", id: q }), [this.h.auxAt], [], other);
       if (r?.kind !== "cells" || r.xy.length === 0) return null;
       return { n: r.xy.length / 2, xy: r.xy, h3: r.h3, zone: r.zone, zoneM: r.zoneXY[0], zoneXY: r.zoneXY.subarray(1) };
     });
@@ -531,27 +530,17 @@ export class DemandQueries {
       const at: Target = { ...shown, late };
       const cells = await this.cityCells(other);
       if (!cells) return null;
-      // a shown purpose may count more than one of the model's (school and university, T-192)
-      const kinds = membersOf(purpose).map((m) => EVERYDAY_KEYS.indexOf(m)).filter((k) => k >= 0);
+      const kinds = bareKinds(purpose);
       const air = kinds.includes(AIRPORT_KIND);
       // the workers' legs of these kinds, the airport's with its terminals alone at the destination end when `ends` (T-4658)
       const gather = async (ends: boolean): Promise<Float32Array | null> => {
+        if (bare) return this.bareLegs(city, kinds, cells.n, ends);
         const modes = new Float32Array(8 * cells.n);
         for (const kind of kinds) {
           const terminals = ends && kind === AIRPORT_KIND ? { terminals: true } : {};
-          if (bare) {
-            // T-325: the aux worker's no-rail pass, one part per solving worker's periods
-            const [r] = await this.ask((id) => ({ kind: "bare", id, version, purpose: kind, ...terminals }), [this.h.auxAt], [], other);
-            if (r?.kind !== "bare" || !r.commute) return null;
-            for (const p of bareParts(r)) if (p.length === modes.length) addInto(modes, p);
-            continue;
-          }
           let mask = 0;
           for (const r of byMask(await this.ask((id) => ({ kind: "purposeModes", id, version: at.version, purpose: kind, ...terminals }), undefined, [], other, other === undefined ? this.liveAt(at) : at))) {
-            if (r.kind !== "purposeModes" || !r.modes) {
-              this.h.packs.markUnreadable(city, at.version);
-              return null;
-            }
+            if (r.kind !== "purposeModes" || !r.modes) return null;
             mask |= r.mask;
             if (r.modes.length === modes.length) addInto(modes, r.modes);
           }
@@ -569,13 +558,13 @@ export class DemandQueries {
       if (air && this.lastLegs(city, at.version)) this.addLastAir(modes, city, flip);
       else if (local) await this.airportAcross(modes, local, cells, city, at.version, other, tg, undefined, flip);
       if (!stillShown(other, city, version, day)) return null;
-      return cellModesOf(version, day, modes);
+      return { ...cellModesOf(version, day, modes), ...(bare ? this.shareless(city) : {}) };
     });
     if (other !== undefined) return p;
-    // one solve's purposes at a time; a failed answer is not kept
+    // one solve's purposes at a time; a failed answer or a first drawing is not kept
     for (const k of this.purposeP.keys()) if (!k.startsWith(`${version}:${round}:`)) this.purposeP.delete(k);
     this.purposeP.set(key, p);
-    p.then((v) => { if (!v && this.purposeP.get(key) === p) this.purposeP.delete(key); });
+    p.then((v) => { if ((!v || v.first) && this.purposeP.get(key) === p) this.purposeP.delete(key); });
     return p;
   }
 
@@ -868,7 +857,8 @@ export class DemandQueries {
       const sent = full(`${at.version}:${at.round}:${city}:${day}`) ?? full(`${at.version}:${at.round}:${city}:${day}:local`);
       const parts: { mask: number; sums: Float32Array | null; everyday: Float32Array | null }[] = sent ? sent : (await this.ask((id) => ({ kind: "subSums", id, version: at.version }), undefined, [], other, other === undefined ? this.liveAt(at) : at)).map((r) => (r.kind === "subSums" ? r : { mask: 0, sums: null, everyday: null }));
       // (T-3493: a zone's final asked for is kept for the next whole solve, whose figures it shows until its own final: the
-      // workers send only the zones on screen's sums, not every zone's, so a zone first shown after the final has none)
+      // workers send only the zones on screen's sums, not every zone's, so a zone first shown after the final has none; during a
+      // whole solve that question comes back empty, and `firstModes` draws the zone meanwhile)
       if (!sent && !f && at.round >= ROUNDS && parts.every((r) => r.sums) && everyPeriodOnce(parts)) this.h.pub.pushed.set(`${at.version}:${at.round}:${city}:${day}`, [mergeSums(parts as SumsParts[])]);
       // in worker (period) order, not arrival order, so the same result gives the same bubbles to
       // the bit (T-328: the cached bubbles are compared with the fresh ones)
@@ -888,10 +878,7 @@ export class DemandQueries {
         if (!stillShown(other, city, version, day)) return null;
       }
       const [r] = await this.ask((id) => ({ kind: "cellModes", id, version: at.version, sums: sums! }), [this.h.auxAt], [sums.buffer], other, at);
-      if (r?.kind !== "cellModes" || !r.modes) {
-        if (r?.kind === "cellModes") this.h.packs.markUnreadable(city, at.version);
-        return null;
-      }
+      if (r?.kind !== "cellModes" || !r.modes) return null;
       // (T-1533: a later round of the same solve published meanwhile still takes these: its bubbles ask
       // again, and an older round's beat none while a slow answer chases the rounds)
       if (!stillShown(other, city, version, day)) return null;
@@ -906,7 +893,7 @@ export class DemandQueries {
     if (!everydayToo || other !== undefined) return p; // cached by purposeModes, or a nearby zone's
     this.modesP = { version, round, day, src, bare, p };
     p.then((v) => {
-      if (!v && this.modesP?.p === p) this.modesP = null; // not cached when it failed
+      if ((!v || v.first) && this.modesP?.p === p) this.modesP = null; // not cached when it failed, or is a first drawing
     });
     return p;
   }
@@ -915,19 +902,53 @@ export class DemandQueries {
    * mode (no rail) and each solving worker's periods' everyday legs, added up as `cellModes` adds
    * the workers' answers for a solved city. */
   private async bareModes(city: CityId, everydayToo: boolean, version: number, round: number, day: DemandDay, other: CityId | undefined, solve: number, t: Target): Promise<CellModes | null> {
-    const [r] = await this.ask((id) => ({ kind: "bare", id, version, purpose: everydayToo ? -1 : -2 }), [this.h.auxAt], [], other);
-    if (r?.kind !== "bare" || !r.commute || !r.commute.length) return null;
-    let extra: Float32Array | null = null;
-    for (const p of bareParts(r)) {
-      if (!extra) extra = p.slice();
-      else addInto(extra, p);
-    }
-    if (!stillShown(other, city, version, day) || demandView.peek()?.round !== round) return null;
-    const m = r.commute;
-    for (let k = 0; k < m.length; k++) m[k] = 2 * m[k] + (everydayToo ? extra?.[k] ?? 0 : 0);
+    const m = await this.bareLegs(city, bareKinds(everydayToo ? "all" : "work"));
+    if (!m || !stillShown(other, city, version, day) || demandView.peek()?.round !== round) return null;
     await this.withRegional(m, city, solve, other, t, everydayToo);
     if (!stillShown(other, city, version, day)) return null;
-    return cellModesOf(version, day, m);
+    return { ...cellModesOf(version, day, m), ...this.shareless(city) };
+  }
+
+  /** A zone's trip legs with no train in them (eight blocks a cell, `cellModesOf`), from its bare copy in the aux worker,
+   * the only worker asked. `n`: its cells, for kinds the zone may have none of. */
+  private async bareLegs(city: CityId, kinds: number[], n?: number, terminals = false): Promise<Float32Array | null> {
+    let commute: Float32Array | null = null;
+    let extra: Float32Array | null = n === undefined ? null : new Float32Array(8 * n);
+    for (const kind of kinds) {
+      // (version 0: no solve's, so never the focus pool's)
+      const [r] = await this.ask((id) => ({ kind: "bare", id, version: 0, purpose: kind, ...(terminals && kind === AIRPORT_KIND ? { terminals: true } : {}) }), [this.h.auxAt], [], city);
+      if (r?.kind !== "bare" || !r.commute || (kind < 0 && !r.commute.length)) return null;
+      if (kind < 0) commute = r.commute;
+      for (const p of bareParts(r)) {
+        if (!extra) extra = p.slice();
+        else if (p.length === extra.length) addInto(extra, p);
+      }
+    }
+    if (!commute) return extra;
+    // (the commute answer counts people, each two legs, as in `cellModes`)
+    for (let k = 0; k < commute.length; k++) commute[k] = 2 * commute[k] + (extra?.[k] ?? 0);
+    return commute;
+  }
+  /** How a bare answer is marked: where the newest network reaches the zone, or its reach is not known yet, the 0 train
+   * trips in it are not the zone's */
+  private shareless(city: CityId): Partial<CellModes> {
+    const reach = this.h.packs.knownReach();
+    return !reach || reach.has(city) ? { first: true, noShare: true } : {};
+  }
+  /**
+   * T-7552: the first drawing of a zone's bubbles (game/cityBubbles.ts): its trips with no train in them, without those
+   * with other places. It never waits for a solving worker, whatever they do: only the aux worker is asked. Null: ask
+   * again later.
+   */
+  async firstModes(purpose: PurposeFilter, city: CityId): Promise<CellModes | null> {
+    if (!(await this.h.packs.bubbleCopy(city))) return null;
+    const cells = await this.cityCells(city);
+    if (!cells) return null;
+    const day = shownDay.peek();
+    const m = await this.bareLegs(city, bareKinds(purpose), cells.n);
+    const version = demandView.peek()?.version;
+    if (!m || version === undefined || shownDay.peek() !== day) return null;
+    return { ...cellModesOf(version, day, m), first: true, ...this.shareless(city) };
   }
 
   /** A station's riders, or a station complex's (`members`, T-146): every member is asked, and

@@ -116,15 +116,13 @@ solved with no station in it.
   opens bare in the auxiliary worker first, from the same download and ahead of its open in every
   worker there (T-4051, `bareFirst`), so the solve covering it finds its figures and runs as any
   edit's solve, not round by round with a barrier (`newZones`: 3.5x the wait on a big game); never a
-  loading save's zones, which open ahead of its network and are solved with the barrier anyway (T-4433). A zone whose
-  bubbles are drawn (in view, or beside it) that a station reaches and whose figures shown are no solve's covering it
-  (the solve shown's, its cluster's final, the focus pool's: `solvedShown`) keeps a bare copy there for them until
-  they are: one closed since (`bareKept`, its figures still shown) opens bare again, from that same download, from a
-  download of its own when it comes into view later, or at a final that leaves it out (T-4501, `bubblesBare`). Without it those bubbles waited for that solve, which after an edit cut short by the
-  next (T-3925) is its final. Its trips with other places come from the last answer meanwhile (`lastLegs`, none for
-  a zone not asked about before): the solving workers' would wait behind their pass, for the network before the line.
-  A bare copy beside an open in every worker (T-4051's, T-4501's) closes once a solve's figures show (at the next
-  sweep or final), or as a spare zone's (60 s after its bubbles leave the map, at most 2 kept); one that fails to
+  loading save's zones, which open ahead of its network and are solved with the barrier anyway (T-4433).
+  While a zone a station reaches shows figures of no solve covering it (`solvedShown`: the solve shown's, its cluster's
+  final, the focus pool's), its bare copy answers for it (`isBare`). Its trips with other places come from the last
+  answer meanwhile (`lastLegs`, none for a zone not asked about before): the solving workers' would wait behind their
+  pass, for the network before the line.
+  A bare copy beside an open in every worker (T-4051's, or one opened for "The first drawing" below) closes once a
+  solve's figures show and the zone's bubbles have their full answer (at the next sweep or final), or as a spare zone's (60 s after its bubbles leave the map, at most 2 kept); one that fails to
   download or open is dropped alone, the zone staying open in every worker, and asked for again 10, 30, 60 s later.
   Memory and timings of a pan with bare zones: notes/demand-measurements.md.
 - **Zones track crosses** (T-1047, `openCrossed`): a zone built track crosses (game/trackZones.ts)
@@ -211,7 +209,7 @@ notes/T-174.md and notes/demand-measurements.md.
 5, at least 1 workers that solve, and one more that holds no period ([architecture.md](architecture.md) 7). On a phone or
 tablet (`phoneLoad`, T-4103), whose pool is one solving worker, there is no such aux worker: the solving worker opens
 the bare zones too (`bareToo`) and answers the aux worker's questions between its populations, as the focus pool's
-does (65-80 MB less; a bare zone's figures and the bubbles wait behind a population there; identical to the bit,
+does (65-80 MB less; a bare zone's figures and every drawing of the bubbles, the first too, wait behind a population there; identical to the bit,
 `t325-bare-check.mjs` with one shared worker, notes/T-4103.md). A solving worker that runs out of memory
 (a failed WASM grow; `memoryShort`) halves the pool, the focus pool ends, and the same solve is sent again to the rest with
 no figure changed; the smaller count is kept for the tab's session (`sessionStorage`, so the reload of "Play without
@@ -261,7 +259,7 @@ periods had that round and ahead of its last result for it; the client adds them
 round is published. Only the zones on screen's go (`view`; T-2596: all 82 of a big save's took each worker
 about 4 s a round; T-3493: every zone's at the last round was 1.3 GB of the page's 2 GB of buffers in 10 minutes on all-China). The
 others' are kept in the worker (`keepSums` `quiet`) for a question: the page asks for a zone's when it is first shown and keeps the answer
-(`cellModes`), so a zone first shown mid-solve has no bubbles until its final. They
+(`cellModes`), so a zone first shown mid-solve gets it at the zone's final ("The first drawing" below shows it meanwhile). The sums
 are the day shown's (`sub_sums_day`, the average day by default, T-1904, notes/T-1904.md), and for the
 zone in view and the nearby zones (`view`, sent by the page whenever they or the day shown change)
 the weekday's too. The page keeps each zone's sums of the final it shows until a newer final of
@@ -287,11 +285,11 @@ asked for at once, so each publish finds its answer waiting, and the final repla
 A worker already past the round asked about answers nothing and the question goes to the newer
 round. After an edit most questions about a zone being solved wait for its final (the workers hold a
 network the map does not show yet); others are answered at once ("Clusters" below). T-327, notes/T-327.md.
-Its bubbles do not wait (T-4265, notes/T-4265.md): they are drawn from the sums the page kept of the
+The bubbles of a zone on screen at that final don't change meanwhile (T-4265, notes/T-4265.md): they are drawn from the sums the page kept of the
 final it shows, and the aux worker maps those onto cells while the zone's network has the subzones of
 that final (every network it was set on since its layout last changed, `demandLayoutSpan.ts`, Rust
 `layout_kept`; a span stretches over skipped versions only from the network of its newest, so a zone the aux worker
-set up for an older version, T-5382, is set up again; else the bubbles wait as before). Their trips with other places, the airports' across the zone line
+set up for an older version, T-5382, is set up again). Their trips with other places, the airports' across the zone line
 included, are the last answered for the zone and day (`lastReg`, `lastAir`, T-4277), none for a zone not drawn
 since the game loaded. The map does not ask the solving workers for those layers during a calculation.
 For a bubble selection (T-6924, T-6925), each population keeps its last final's selection figures until its next final.
@@ -301,7 +299,23 @@ the same cluster. This covers the local far end and purposes (`flowRail`, `purpo
 use each market part's rail figures and pair tables for that final. Airport squares come from the matching everyday
 layer, on the zone's holder (`bareSquares`) for a split solve. A missing part or zone causes a retry. Split solves use
 the shown version's holders and require coverage of all periods as for a live answer.
-A station's riders, a zone's trips by length and one purpose's bubbles still wait.
+A station's riders and a zone's trips by length still wait, and so do the full answers of one purpose's bubbles.
+
+## The first drawing
+
+T-7552, `game/cityBubbles.ts`, Anita 2026-12-23. The first drawing of a city's bubbles never waits
+for a solving worker, whatever the workers do and whatever it costs in memory. The full answer (`cellModes`: train share,
+trips with other places) is asked for at once, and again (after 1 s, doubling to 8 s) while it comes back empty. When it is
+not in after 1 s and the map shows no bubbles of the city, `firstModes` asks the aux worker alone for the city's trips with
+no train in them, from its bare copy, opened for this beside the zone's other opens if it must be (`bubbleCopy`): the
+city in view's at once, then those of the cities beside it one at a time; one that can't be had holds up no other, and one
+no longer wanted when its download arrives is not opened. The full
+answer replaces that drawing. Where the newest network reaches the city, or its reach isn't known yet, the train share is
+unknown, not 0 (`CellModes.noShare`): those bubbles are gray under every color scheme, their hover says "Train share still
+calculating" in the mode bar's place, and a selection's totals stay empty. A first drawing (`CellModes.first`) is never
+cached or kept for a return, and never replaces full bubbles. It waits only for the pack's download and the aux worker's
+own queue; under a game load's card there is none, until a kept result shows. `cityBubbles.test.ts` holds the rule: its
+solving workers never answer. The recorder's `dm-tag` entries say how far the bubbles in view are drawn (`demandTrace.ts`).
 
 ## Clusters
 

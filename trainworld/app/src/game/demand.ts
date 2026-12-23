@@ -507,6 +507,10 @@ export interface CellModes {
    * each end; in none of the three above */
   homeNone: Float32Array;
   workNone: Float32Array;
+  /** T-7552: a first drawing: the zone's trips with no train in them, shown until the full answer is in */
+  first?: true;
+  /** and its lines reach the zone, or may: the train share is unknown, not 0 */
+  noShare?: true;
 }
 
 /** Cells and the commuters from each, most first. */
@@ -707,6 +711,8 @@ export interface DemandQueries {
   platformTransfers(): Promise<Float32Array | null>;
   cityCells(city?: CityId): Promise<CityCells | null>;
   cellModes(purpose?: PurposeFilter, city?: CityId, terminals?: boolean): Promise<CellModes | null>;
+  firstModes(purpose: PurposeFilter, city: CityId): Promise<CellModes | null>;
+  bubblesDone(city: CityId): void;
   stationRiders(stationId: string, top?: number, members?: string[]): Promise<StationRiders | null>;
   flows(end: "home" | "work", cells: Uint32Array): Promise<Flows | null>;
   intercitySelection(end: "home" | "work", cells: Uint32Array, still?: () => boolean): Promise<IntercitySelection | null>;
@@ -752,6 +758,10 @@ export const zoneTripLengths = (zone?: CityId): Promise<TripLengths | null> => q
  * `city`: a nearby zone's (T-276), not cached; null while that zone is not in the solve shown. `terminals` (T-4658): the
  * airport purpose with its terminals alone at the destination end, not its visitors' cells too. */
 export const cellModes = (purpose: PurposeFilter = "all", city?: CityId, terminals = false): Promise<CellModes | null> => queries?.cellModes(purpose, city, terminals) ?? Promise.resolve(null);
+/** T-7552: a zone's bubbles for their first drawing, which no solving worker is asked for; null: ask again later */
+export const firstModes = (purpose: PurposeFilter, city: CityId): Promise<CellModes | null> => queries?.firstModes(purpose, city) ?? Promise.resolve(null);
+/** T-7552: a zone's bubbles need no first drawing any more: what was opened for it may close */
+export const bubblesDone = (city: CityId) => queries?.bubblesDone(city);
 /** T-2508: which solve `cellModes` would read the zone's legs from now (bubbles built from another are stale) */
 export const legsKey = (city?: CityId): string => queries?.legsKey(city) ?? "";
 /** A station's catchment and where its riders go, for the solve `demandView` shows; `top` zones

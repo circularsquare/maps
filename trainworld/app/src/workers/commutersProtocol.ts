@@ -106,6 +106,8 @@ export interface Bubbles {
   /** the colour scheme the main thread last painted the discs in (game/palette.ts
    * `bubbleSchemeKey`); the worker builds them as the mode mix, "mode" */
   coloured?: string;
+  /** T-7552: their train share is not known yet (game/demand.ts `CellModes`): one gray under every scheme */
+  noShare?: true;
 }
 
 export type FromCommuters = Ready | Bubbles | Summed | Moved;

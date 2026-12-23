@@ -233,7 +233,9 @@ hover and clicks. They do not enlarge the station's click target.
   Drawn over the network and capacity tags, under station names.
 - **Hover** [T-323, T-494]: "422 trips per day from here" (Homes; "to here" for
   Destinations, "to and from here" for Total and a Total selection's far end [T-1903], a purpose's name before "trips" under a filter), then a thin **mode bar**
-  (`map/modeBar.ts`): train blue, walking green (yellow under Train share), driving red, Not traveling grey (T-2215), widths by share, no numbers; the count is the four together. These
+  (`map/modeBar.ts`): train blue, walking green (yellow under Train share), driving red, Not traveling grey (T-2215), widths by share, no numbers; the count is the four together.
+  Bubbles whose train share is not worked out yet are gray, with "Train share still calculating" in the bar's place
+  ([demand-runtime.md](demand-runtime.md) "The first drawing"). These
   bubbles' bars (a selection's ends too) are as wide as its count on a log scale, a quarter of the tag at 10 trips or
   fewer to the whole tag at 100,000 (`BAR_*` in `map/commuterView.ts`) [T-2271]. A far-end
   bubble adds "Click to explore this trip". Every demand hover with a mode split uses the bar (the
