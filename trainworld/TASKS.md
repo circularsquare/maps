@@ -109,10 +109,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: A stop 0.4 made one way only stays one way after loading, and each line runs about its 0.4 distance.
   - Other: After T-7503, with T-7530. Lines: notes/T-7503.md, detour table
 - T-7552 [P1] {L:loading} A city's bubbles never wait minutes on a big save
-  - Context: Anita 12-23, Ho Chi Minh City on a large save: 'Loading data', about 3 minutes left; 'i've complained about this at least 10 times'. The rule since T-4501 and T-4265 is seconds, so a case is still missed. Diagnosis first, on her diagnostics. Not a blocker for 0.5.1.
+  - Context: Anita 12-23: 'i've complained about this at least 10 times'. Found by reading: panning to a connected city that was off screen when the last calculation finished waits for the whole next one. T-4265 fixed it on 11-24, T-3493 undid it on 11-29 to save memory. Plan: the first drawing never waits for a solving worker, three landings. After 0.5.1.
   - Goal: The bubbles of the city on screen show within about 20 s, on one core and any save we hold, while trips are still calculating
   - Other: Earlier fixes: notes/T-4501.md, notes/T-4265.md, notes/T-4263.md, notes/T-2756.md
-- T-7555 [P1] {L:loading} The diagnostics panel can be moved and shrunk
+- T-7555 [P1] {L:loading} The diagnostics panel can be moved and shrunk (taking, 2026-12-23, agent t7555)
   - Context: Anita 12-23: she stopped the recording because its panel covered the map, so the minutes-long wait for a city's bubbles (T-7552) left no record. 'could we make this little panel thing movable'. Local and opt-in (diagnostics=1); players never see it.
   - Goal: Drag the panel anywhere, and it stays there after a reload; one click shrinks it to a small dot that keeps recording
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
@@ -557,7 +557,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
   - Other: notes/T-6609-plan.md
-- T-6338 [P2] {L:track-rework} Ship real network starts already repaired (taking, 2026-12-23, agent t6338)
+- T-6338 [P2] {L:track-rework} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
   - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
