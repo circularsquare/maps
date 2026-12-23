@@ -1284,6 +1284,8 @@ export class DemandClientPacks {
   whenOpen(item: string): Promise<boolean> {
     if (this.h.failed) return Promise.resolve(false);
     if ((this.opened.has(item) && this.h.memCtrl.allReady()) || this.bareOpen.has(item as CityId)) return Promise.resolve(true);
+    // (a pack that would not open twice is not tried again; its bare copy, open before, still answers)
+    if (this.broken.get(item)?.timer === 0) return Promise.resolve(false);
     return new Promise((f) => this.onOpen.push({ item, f }));
   }
 

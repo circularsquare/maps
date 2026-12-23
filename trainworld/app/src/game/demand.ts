@@ -714,6 +714,7 @@ export interface DemandQueries {
   tripLengths(zone?: CityId): Promise<TripLengths | null>;
   legsKey(zone?: CityId): string;
   askedStale(p: Promise<unknown>): boolean;
+  solving(): boolean;
 }
 
 let queries: DemandQueries | null = null;
@@ -721,6 +722,8 @@ let queries: DemandQueries | null = null;
 export function setDemandQueries(q: DemandQueries) {
   queries = q;
 }
+/** Trips are calculating anywhere: `demandUpdating`, or the quiet whole solve after edits (T-2188), which no signal shows. */
+export const solving = (): boolean => demandUpdating.peek() || !!queries?.solving();
 /** A view's question (`flows`, `intercitySelection`, `cellModes`): when its answer is empty only because the workers had moved
  * past the result asked about, `retry` moves at the first `demandAskTurn` since the ask (at once if it moved while the
  * answer was on its way), if the answer is still `wanted`. An answer with nothing to give is not asked again. */
