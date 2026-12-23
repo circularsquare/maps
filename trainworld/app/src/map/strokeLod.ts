@@ -16,8 +16,9 @@ export const FAN = 8;
 const SPEED_STEP = 10;
 /** longest run simplified as one, which bounds Douglas-Peucker's worst case */
 const MAX_RUN = 512;
-// The zoom-13 move holds down to zoom 10, where a line width spans the most local units.
-const LOD_KEY_SCALE = [10, 14, 15].map(z => lineRampPx(z, 1, 1) / pxPerUnitAt(z));
+// Local units a line width spans at the slot's part of a place and at its first three zooms. The slot's counts from zoom 13
+// out, further the wider that is, so it is taken at 7: copies further out may stray more.
+const LOD_KEY_SCALE = [7, 13, 14, 15].map(z => lineRampPx(z, 1, 1) / pxPerUnitAt(z));
 
 /** Boxes (min x, min y, max x, max y, local units) in levels: level 0 one per chunk of CHUNK instances,
  * each level above one per FAN boxes of the one below, up to a level of at most FAN boxes. */

@@ -2,7 +2,7 @@ import { F_BLUEPRINT, F_TRAM, LANE_ONE } from "./networkTypes";
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
 import { consecutiveRows, I5_JOIN_M, isPairCrossover, LINE_PAIR, type I5Break } from "../workers/railPolylines";
 import { acrossAt, BAND_SHARE, bandAt, bandGapPx, bandPitch, bandWidth, lineShiftPx, pairExtra, pitchAt, placeRow, readRailOff } from "./bandConstants";
-import { PLACE_KEYS, placeAt, placeZoom } from "./linePlace";
+import { PLACE_KEYS, placeAt, placeScale } from "./linePlace";
 import { kAtY, pxPerUnitAt, toLngLat, WORLD_ANCHOR } from "./geo";
 import { bandFold, bandStrength, LANE_M, placesClosed } from "./rendererParts";
 import { LINE_K, LINE_SCALE_MAX, LINE_SCALE_MIN, lineGrowth, lineRampPx, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
@@ -10,7 +10,7 @@ import type { LineEntry } from "./networkLines";
 
 export interface BandView {
   zoom: number;
-  placeZoom: number;
+  placeScale: number;
   px: number;
   pitch: number;
   line: number;
@@ -32,7 +32,7 @@ export function bandView(k: number, zoom: number, scale = 1): BandView {
   const px = pxPerUnitAt(zoom), line = lineRampPx(zoom, 1, scale);
   const G = LANE_M * k * px;
   const on = bandStrength(line, G);
-  return { zoom, placeZoom: placeZoom(zoom, scale), px, pitch: pitchAt(zoom, scale, k), line, on, closed: placesClosed(line, G), perM: px * k, G, gapPx: bandGapPx(bandPitch(line)) };
+  return { zoom, placeScale: placeScale(zoom, scale), px, pitch: pitchAt(zoom, scale, k), line, on, closed: placesClosed(line, G), perM: px * k, G, gapPx: bandGapPx(bandPitch(line)) };
 }
 
 function bandViews(k: number, extra?: Set<number>): BandView[] {
@@ -81,12 +81,12 @@ export function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, 
   const blueprint = (flags & F_BLUEPRINT) !== 0;
   const lineK = LINE_K * ((flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1);
   const place = s.places && s.band ? placeRow(s.band, seg, side) : -1;
-  const at = ({ placeZoom, pitch, line, on, closed, perM, G, gapPx }: BandView) => {
+  const at = ({ placeScale, pitch, line, on, closed, perM, G, gapPx }: BandView) => {
     const loneW = line * lineK;
     const growth = s.places ? 1 - closed : blueprint ? 1 : lineGrowth(G, loneW);
     const spread = lineSpreadPx(laneVal * G, growth, loneW, 0);
     if (s.places) {
-      const [mx, my, share] = placeAt(s.places, place, placeZoom).map((v) => v * closed);
+      const [mx, my, share] = placeAt(s.places, place, placeScale).map((v) => v * closed);
       return { shift: 0, dx: mx * line, dy: my * line, spread: spread * (1 - share), width: line * bandWidth(lineK, share * (1 - BAND_SHARE)) };
     }
     if (!s.band) return { shift: 0, spread, width: loneW };

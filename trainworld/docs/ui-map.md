@@ -395,8 +395,10 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   camera following one, clicks and hovers on lines and trains, one-way arrows and what counts as on screen all take the
   line's stored place there (`map/linePlace.ts`). Ends of a line within 3.6 m (`JOINT_M`) meet at one place, so a double and
   the singles it parts into stay joined however wide it is there. All bundles open together as 4 m goes through that same fold
-  (`placesClosed`), and closer in every line is on its own track, lines sharing one on top of each other. Every line size reads the same places, at the zoom where size 1 sees
-  the ground as many line widths wide (`placeZoom`); a planned line at its place is drawn as wide as a built one, in its lighter colour. `CORRIDORS` in `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
+  (`placesClosed`), and closer in every line is on its own track, lines sharing one on top of each other. A place is
+  the way to the bundle's middle, which shrinks with the ground, plus the line's slot, which doesn't. So below zoom 13 every line is in its slot
+  beside the bundle's middle, however far its own track is. Places are read by how many line widths the ground is (`placeScale`), so every
+  line size reads the same ones. A planned line at its place is drawn as wide as a built one, in its lighter colour. `CORRIDORS` in `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
   Elevation and Speed views are drawn as below.
 - **Lines sharing track drawn over each other** [T-190, T-533] where they are not side by side
   (the setting off, zoomed out, close in, the other views): one order for all lines: a line with no trains (fleet

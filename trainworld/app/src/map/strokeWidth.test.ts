@@ -101,7 +101,7 @@ const quiet = {
   LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64,
   vec4: (_colour: number, offset: number) => offset,
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
-  u_places: false, u_place_closed: -1, u_place_zoom: 0, vec3: () => ({ x: 0, y: 0, z: 0 }),
+  u_places: false, u_place_closed: -1, u_place_scale: 0, vec3: () => ({ x: 0, y: 0, z: 0 }),
   placeAt: () => ({ z: 0 }), placeBand: (p: { z: number }) => ({ x: 0, y: 0, z: p.z * (1 - BAND_SHARE), w: 0 }),
   u_band: 0, u_band_pitch: 0, a_across: { x: 0, y: 0, z: 0, w: 0 }, a_rail_off: { x: 0, y: 0 }, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ x: 0, w: 0, z: 0 }),
   bandWords: (v: unknown) => v, bandStart: () => 0,

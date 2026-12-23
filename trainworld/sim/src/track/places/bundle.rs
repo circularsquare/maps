@@ -899,22 +899,23 @@ pub fn find_bundles(
     let mut runs: Vec<Run> = Vec::new();
     let mut stats = BundleStats::default();
 
-    // Precompute per-chain tie ground positions and endpoint tie flags from `tracks.ties`.
+    // Per chain, where its ties lie, and what its two ends are tied to (chain and metres along it).
     let mut tie_ms: Vec<Vec<f64>> = vec![Vec::new(); tracks.chains.len()];
-    let mut has_tie_start = vec![false; tracks.chains.len()];
-    let mut has_tie_end = vec![false; tracks.chains.len()];
+    let mut end_ties: Vec<EndTies> = vec![Default::default(); tracks.chains.len()];
     for t in &tracks.ties {
-        for &(s_idx, end) in &[(t.a_stroke, t.a_end), (t.b_stroke, t.b_end)] {
+        let [a, b] = [(t.a_stroke, t.a_end), (t.b_stroke, t.b_end)].map(|(s_idx, end)| {
             let s = &tracks.strokes[s_idx];
-            let ch = s.chain as usize;
             let s_m = s.chain_off_m
                 + if (end == 0) == (s.chain_dir > 0) { 0.0 } else { s.tot_m };
+            (s.chain as usize, s_m)
+        });
+        for ((ch, s_m), other) in [(a, b), (b, a)] {
             tie_ms[ch].push(s_m);
             if s_m <= 1e-3 {
-                has_tie_start[ch] = true;
+                end_ties[ch][0].push(other);
             }
             if s_m >= tracks.chains[ch].tot_m - 1e-3 {
-                has_tie_end[ch] = true;
+                end_ties[ch][1].push(other);
             }
         }
     }
@@ -1361,8 +1362,7 @@ pub fn find_bundles(
                 &runs,
                 was_runs,
                 &touched_chains,
-                &has_tie_start,
-                &has_tie_end,
+                &end_ties,
                 params,
                 &mut owners,
             );
@@ -1588,15 +1588,17 @@ fn add_run(
     });
 }
 
-/// Absorb short unowned hooks/gaps along chains that touch bundles `from..runs.len()` (`f.mjs` `strays`).
-#[allow(clippy::too_many_arguments)]
+/// By end of a chain (start, end): the chains it is tied to there, and where along them (m).
+type EndTies = [Vec<(usize, f64)>; 2];
+
+/// Absorb short unowned hooks/gaps along chains that touch bundles `from..runs.len()` (`f.mjs` `strays`). An end tied to
+/// other track is taken in only where some of that track is in the bundle too: else it is on its way out.
 fn strays(
     tracks: &Tracks,
     runs: &[Run],
     from: usize,
     touched_chains: &BTreeSet<usize>,
-    has_tie_start: &[bool],
-    has_tie_end: &[bool],
+    end_ties: &[EndTies],
     params: &BundleParams,
     owners: &mut OwnerMap,
 ) {
@@ -1625,8 +1627,12 @@ fn strays(
             let oa = if i > 0 { owners.owner[base + i - 1] } else { -1 };
             let ob = if e + 1 < len { owners.owner[base + e + 1] } else { -1 };
             let o = oa.max(ob);
-            let open = (i == 0 && !has_tie_start[ch_idx]) || (e + 1 == len && !has_tie_end[ch_idx]);
-            if o >= from_i32 && (oa == ob || (open && (i == 0 || e + 1 == len))) {
+            let stays = |end: usize| {
+                let ties = &end_ties[ch_idx][end];
+                ties.is_empty() || ties.iter().any(|&(c, m)| owners.owner_at(c, m) == o)
+            };
+            let open = (i == 0 && stays(0)) || (e + 1 == len && stays(1));
+            if o >= from_i32 && (oa == ob || open) {
                 let s_start = (i as f64 * owners.step_m).min(ch.tot_m);
                 let s_end = (e as f64 * owners.step_m).min(ch.tot_m);
                 let (_, ym) = ch.pos_at(0.5 * (s_start + s_end), &mut cursor);

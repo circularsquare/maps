@@ -6,7 +6,7 @@ import "./testLocation";
 import { LANE_ONE, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
 import { joinStrokes } from "./lineAhead";
-import { placeAt, placeReach, placeZoom } from "./linePlace";
+import { placeAt, placeReach, placeScale } from "./linePlace";
 import { placeRows } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
 
@@ -113,7 +113,7 @@ for (const y of [15, -15, 60, -60]) assert(!linesAt(island, 0, y, null, 1).lengt
 // halves close as the line narrows into its slot: a click where a line is drawn takes that line, at no distance
 const HALF_PX = 10, STEP = 40, points = 12;
 let placedChecks = 0;
-for (const [LINE_PX, zoom, flags] of [[8, 14.6, 0], [16, placeZoom(14.6, 2), 0], [8, 14.6, F_BLUEPRINT]]) for (const lane of [0, LANE_ONE]) for (const reverse of [false, true]) for (const closed of [1, 0.6]) {
+for (const [LINE_PX, scale, flags] of [[8, placeScale(14.6, 1), 0], [16, placeScale(14.6, 2), 0], [8, placeScale(14.6, 1), F_BLUEPRINT]]) for (const lane of [0, LANE_ONE]) for (const reverse of [false, true]) for (const closed of [1, 0.6]) {
   const rows = [3, -3].map((side) => placeRows(points, (i) => [0.4 * Math.sin(i / 3), side - 0.05 * i, 0.3 + 0.05 * i]));
   const lines = joinStrokes(rows.map((places, line) => {
     const b = new StrokeBuilder(true);
@@ -122,10 +122,10 @@ for (const [LINE_PX, zoom, flags] of [[8, 14.6, 0], [16, placeZoom(14.6, 2), 0],
   }));
   const ov = overlay([host], 0, 1), r = ov.renderer;
   r.net!.lines = lines as NetworkBuffers["lines"];
-  const moved = closed * LINE_PX, place = { table: lines.places!, zoom, closed, width: moved };
-  Object.assign(r, { slotPx: LINE_PX, bandPx: moved, pickBandPx: moved, pickBand: lines, bandOn: closed, placesClosed: closed, bandPitch: 0, place, placeReach: placeReach(place.table, zoom), stationStyle: { halfPitchPx: HALF_PX } });
+  const moved = closed * LINE_PX, place = { table: lines.places!, scale, closed, width: moved };
+  Object.assign(r, { slotPx: LINE_PX, bandPx: moved, pickBandPx: moved, pickBand: lines, bandOn: closed, placesClosed: closed, bandPitch: 0, place, placeReach: placeReach(place.table, scale), stationStyle: { halfPitchPx: HALF_PX } });
   for (const line of [0, 1]) for (let i = 0; i < points - 1; i++) for (const t of [0.25, 0.5, 0.75]) {
-    const [p, q] = [i, i + 1].map((k) => placeAt(rows[line], k, zoom)), mix = (k: number) => p[k] + (q[k] - p[k]) * t;
+    const [p, q] = [i, i + 1].map((k) => placeAt(rows[line], k, scale)), mix = (k: number) => p[k] + (q[k] - p[k]) * t;
     const x = (i + t) * STEP + mix(0) * moved, y = mix(1) * moved, half = lane ? HALF_PX * (1 - closed * mix(2)) : 0;
     for (const rail of new Set([-half, half])) {
       const [at, d2, under] = topSeg(ov, lines.seg, lines.count, x, y + rail, SLOP_PX ** 2, lines, moved, undefined, null, LINE_PX);

@@ -172,9 +172,9 @@ export function placeRow(b: Int16Array, segment: number, side: number) {
   return b[o + 3] < 0 ? startOf(b, o) : -1;
 }
 
-/** A segment's place `t` (0-1) along it at `zoom`, between its two ends' rows (`placeAt`'s numbers). */
-export function placeAlong(b: Int16Array, places: Int16Array, segment: number, t: number, zoom: number): [number, number, number] {
-  const p = placeAt(places, placeRow(b, segment, 0), zoom), q = placeAt(places, placeRow(b, segment, 1), zoom);
+/** A segment's place `t` (0-1) along it at `scale`, between its two ends' rows (`placeAt`'s numbers). */
+export function placeAlong(b: Int16Array, places: Int16Array, segment: number, t: number, scale: number): [number, number, number] {
+  const p = placeAt(places, placeRow(b, segment, 0), scale), q = placeAt(places, placeRow(b, segment, 1), scale);
   return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
 }
 

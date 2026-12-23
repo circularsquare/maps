@@ -1,4 +1,4 @@
-import { PLACE_COPY_ZOOM, PLACE_TEXTURE_WIDTH } from "./linePlace";
+import { PLACE_COPY_SCALE, PLACE_TEXTURE_WIDTH } from "./linePlace";
 // The renderer's stroke buffers and their level of detail, moved out of renderer.ts (T-2374).
 
 import { type Project } from "./stationGeometry";
@@ -493,7 +493,7 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
   if (!lines && !st.trackFull && !st.trackFullWorking) workTrackFull(rnd, s, st, src);
   let vao = s, boxes = st.boxes, used: StrokeBand | null = null;
   const bz = Math.ceil(zoom + Math.log2(dpr) - 1e-6);
-  const copies = !lines || !rnd.place || rnd.placeZoom <= PLACE_COPY_ZOOM;
+  const copies = !lines || !rnd.place || rnd.placeScale <= PLACE_COPY_SCALE;
   if (grow === 0 && bz < LOD_TOP_ZOOM && copies && (st.sig && st.sigAt >= src.count || workLod(rnd, s, st, src))) {
     // the full set is drawn until the band is made (T-2403)
     const band = st.bands.get(bz) ?? workBand(rnd, s, st, src, bz, lines);

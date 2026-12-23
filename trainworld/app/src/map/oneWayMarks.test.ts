@@ -2,7 +2,7 @@
 import { HOME_ANCHOR, toLocal } from "./geo";
 import { assignPeerClearance, CHEVRON_LOOK, CHEVRON_PEER, CHEVRON_SEP, CHEVRON_STRIDE, chevronLook, OneWayChevrons, sampleOneWayTracks, stopGridFlat, trainChevrons, type OneWayTrack } from "./oneWayMarks";
 import { joinStrokes } from "./lineAhead";
-import { placeAt, placeZoom } from "./linePlace";
+import { placeAt, placeScale } from "./linePlace";
 import type { LocalCamera } from "./gl";
 import { lineRampPx } from "./strokeWidth";
 import type { LineStrokes } from "./networkTypes";
@@ -133,7 +133,7 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
 
   const points = 25, turn = (2 * Math.PI) / points;
   for (const size of [1, 2]) for (const reverse of [false, true]) {
-    const zoom = placeZoom(14.6, size), width = lineRampPx(14.6, 1, size);
+    const scale = placeScale(14.6, size), width = lineRampPx(14.6, 1, size);
     const track = Array.from({ length: points }, (_, i) => [900 * Math.cos(i * turn), 900 * Math.sin(i * turn)]);
     const rows = placeRows(points, (i) => [2 + 0.5 * Math.sin(i * turn), -1 + 0.3 * Math.cos(i * turn), 0.5 + 0.02 * i]);
     const strokes = (line: number, places: Int16Array) => {
@@ -149,19 +149,19 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
     chevrons.setNetwork(Float32Array.from(marks), lines);
     assert(chevrons.size > 3, `arrows on the loop: ${chevrons.size}`);
     assert(got.source.includes("off += placeOffset(place.xy, a_mark.zw, dir, nrm, u_band * u_line)"), "the arrow shader moves an arrow by its place");
-    chevrons.draw({} as LocalCamera, [800, 600], 14.6, 1, { wLine: width, band: 1, places: {}, placeZoom: zoom, closed: 1, mPx: 1, sel: -1 });
-    assert(uniforms.get("u_places") === 1 && uniforms.get("u_place_zoom") === zoom, "arrows read places at the lines' zoom, not the screen's");
+    chevrons.draw({} as LocalCamera, [800, 600], 14.6, 1, { wLine: width, band: 1, places: {}, placeScale: scale, closed: 1, mPx: 1, sel: -1 });
+    assert(uniforms.get("u_places") === 1 && uniforms.get("u_place_scale") === scale, "arrows read places at the lines' scale");
     const glsl = placeShader(lines.places!);
     for (let m = 0; m < chevrons.size; m++) {
       const [x, y, ux, uy] = read("a_mark", m), [r0, r1, t] = read("a_place", m);
-      const [mx, my, share] = glsl.placeBetween({ x: r0, y: r1, z: t }, zoom);
+      const [mx, my, share] = glsl.placeBetween({ x: r0, y: r1, z: t }, scale);
       // a camera looking straight down: x right, y up
       const dir = [ux, -uy], nrm = [uy, ux];
       const [ox, oy] = dir.map((d, c) => glsl.placeOffset({ x: mx, y: my }, { x: ux, y: uy }, d, nrm[c], width));
       // where its stroke is drawn: straight between its segment's two points as drawn
       const seg = marks[m * CHEVRON_STRIDE + CHEVRON_STRIDE - 1] - base;
       const ends = [seg, seg + 1].map((k) => {
-        const i = reverse ? points - 1 - k : k, [px, py, s] = placeAt(rows, i, zoom);
+        const i = reverse ? points - 1 - k : k, [px, py, s] = placeAt(rows, i, scale);
         return [track[i][0] + px * width, track[i][1] + py * width, s];
       });
       const [wx, wy, ws] = ends[0].map((v, k) => v + (ends[1][k] - v) * t), off = Math.hypot(x + ox - wx, y - oy - wy);

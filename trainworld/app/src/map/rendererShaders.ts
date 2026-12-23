@@ -478,8 +478,8 @@ void main() {
   vec4 base1 = bandWords(a_end), ref1 = bandWords(a_end_ref);
   int start0 = bandStart(ref0), start1 = bandStart(ref1);
   bool moved = placed && bandOn > 0.0;
-  vec3 p0 = moved ? placeAt(base0.w, start0, u_place_zoom) : vec3(0.0);
-  vec3 p1 = moved ? placeAt(base1.w, start1, u_place_zoom) : vec3(0.0);
+  vec3 p0 = moved ? placeAt(base0.w, start0, u_place_scale) : vec3(0.0);
+  vec3 p1 = moved ? placeAt(base1.w, start1, u_place_scale) : vec3(0.0);
   vec4 band0 = placed ? placeBand(p0) : bandEnd(base0, ref0.zw, start0, pitch);
   vec4 band1 = placed ? placeBand(p1) : bandEnd(base1, ref1.zw, start1, pitch);
   shared = bandOn > 0.0 && max(band0.z, band1.z) > 0.0;
@@ -1547,7 +1547,7 @@ vec4 laneSample(int i) {
   }
   return lane;
 }
-vec3 placeSample(int i) { return placeBetween(curveTexel(i).xyz, u_place_zoom); }
+vec3 placeSample(int i) { return placeBetween(curveTexel(i).xyz, u_place_scale); }
 vec4 laneAt(vec4 L, float d, out vec3 place) {
   float dd = clamp(d, 0.0, L.z);
   float i0 = clamp(floor(dd / L.w), 0.0, max(L.y - 2.0, 0.0));

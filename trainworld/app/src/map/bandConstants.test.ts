@@ -1,5 +1,5 @@
 import { placeRow, writePlace } from "./bandConstants";
-import { PLACE_COPY_ZOOM, PLACE_SCALE, PLACE_STRIDE, placeAt, placeZoom } from "./linePlace";
+import { PLACE_COPY_SCALE, PLACE_SCALE, PLACE_STRIDE, placeAt, placeScale } from "./linePlace";
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { bandGapPx, BAND_SHARE, bandWidth, copyBands, lineShiftPx, ribbonMember, newBand, readRailOff, sampleOnStroke, slotShift, strokeWalk, writeBandEnd, writeRailOff } from "./bandConstants";
 import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, curveRefs, joinBand, writeAcross, BAND_STRIDE, BEND_FLOATS, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
@@ -44,18 +44,19 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
   assert(runBreak(s, 1) && sig[1] === Infinity, "a split joint survives every tolerance");
   writePlace(band, 1, 0, 1);
   for (const bend of [0.01, 0.25]) {
-    places[PLACE_STRIDE + 1] = Math.round(bend * PLACE_SCALE);
+    // (the slot's part, and the same again at zoom 13)
+    places[PLACE_STRIDE + 1] = places[PLACE_STRIDE + 3] = Math.round(bend * PLACE_SCALE);
     significance(s, null, sig);
     assert(simplified(s, sig, 0, null).strokes.count === 2, "a bend survives fine tolerance");
-    for (let z = 10; z <= 14; z++) {
+    for (let z = 7; z <= 14; z++) {
       const copy = simplified(s, sig, LOD_TOL_PX / pxPerUnitAt(z), null).strokes;
       for (const size of [0.5, 1, 2]) {
-        const at = placeZoom(z, size);
-        if (at > PLACE_COPY_ZOOM) continue;
+        const at = placeScale(z, size);
+        if (at > PLACE_COPY_SCALE) continue;
         const move = (i: number, side: number) => placeAt(copy.places!, placeRow(copy.band!, i, side), at);
         const a = move(0, 0), b = move(0, 1), actual = placeAt(places, 1, at);
         const error = (j: number) => actual[j] - (copy.count === 1 ? (a[j] + b[j]) / 2 : b[j]);
-        assert(Math.hypot(error(0), error(1)) * lineRampPx(z, 1, size) <= 1, `copy strays at ${z}, size ${size}`);
+        assert(Math.hypot(error(0), error(1)) * lineRampPx(z, 1, size) <= 0.5, `copy strays at ${z}, size ${size}`);
       }
     }
   }

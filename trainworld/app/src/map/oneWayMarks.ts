@@ -439,7 +439,7 @@ void main() {
   bool both = lone && (look & 3) == 3;
   float w, h, t;
   bool placed = u_places && !lone;
-  vec3 place = placed && u_band > 0.0 ? placeBetween(a_place, u_place_zoom) : vec3(0.0);
+  vec3 place = placed && u_band > 0.0 ? placeBetween(a_place, u_place_scale) : vec3(0.0);
   vec3 shift = curveShift(a_curve0) + curveShift(a_curve1);
   if (lone) {
     if (both && u_paint != 4) { // view: trackOverlay
@@ -557,8 +557,8 @@ export interface ChevronStyle {
   bends?: WebGLTexture;
   /** the lines' place texture, bound for every mark: the shader's whole-number sampler refuses another kind even unread */
   places: WebGLTexture;
-  /** the zoom the lines' stored places are read at, absent while they are not drawn at them */
-  placeZoom?: number;
+  /** the scale the lines' stored places are read at (`placeScale`), absent while they are not drawn at them */
+  placeScale?: number;
   /** the stroke shader's `u_place_closed`, below 0 or absent with places off */
   closed?: number;
   /** device px per ground metre (`u_band_m`) */
@@ -592,7 +592,7 @@ export class OneWayChevrons {
     if (!this.prog) return;
     this.u = uniforms(gl, this.prog, [
       ...PROJECT_UNIFORMS, "u_viewport", "u_line", "u_band", "u_band_pitch", "u_stroke_bends", "u_band_m", "u_every", "u_clear", "u_min", "u_dpr", "u_sel", "u_sel_line", "u_ease", "u_rgb",
-      ...TRACK_PAINT_UNIFORMS, "u_bp_rgb", "u_darken", "u_apart", "u_line_places", "u_places", "u_place_zoom", "u_place_closed",
+      ...TRACK_PAINT_UNIFORMS, "u_bp_rgb", "u_darken", "u_apart", "u_line_places", "u_places", "u_place_scale", "u_place_closed",
     ]);
     gl.useProgram(this.prog);
     gl.uniform1i(this.u.u_line_places, STROKE_STATION_UNITS.places);
@@ -664,8 +664,8 @@ export class OneWayChevrons {
     gl.uniform1i(u.u_stroke_bends, 3);
     gl.activeTexture(gl.TEXTURE0 + STROKE_STATION_UNITS.places);
     gl.bindTexture(gl.TEXTURE_2D, s.places);
-    gl.uniform1i(u.u_places, s.placeZoom === undefined ? 0 : 1);
-    gl.uniform1f(u.u_place_zoom, s.placeZoom ?? 0);
+    gl.uniform1i(u.u_places, s.placeScale === undefined ? 0 : 1);
+    gl.uniform1f(u.u_place_scale, s.placeScale ?? 0);
     gl.uniform1f(u.u_place_closed, s.closed ?? -1);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.u_band_m, s.mPx);

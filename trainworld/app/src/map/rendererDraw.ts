@@ -1,4 +1,4 @@
-import { placeZoom } from "./linePlace";
+import { placeScale } from "./linePlace";
 // The renderer's per-frame draw, one function a pass, moved out of renderer.ts (T-2374).
 
 import { rgbf } from "../game/palette";
@@ -203,8 +203,8 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.bindTexture(gl.TEXTURE_2D, rnd.lines!.placeTex!.tex);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(u.u_line_places, units.places);
-  rnd.placeZoom = placeZoom(zoom, k);
-  gl.uniform1f(u.u_place_zoom, rnd.placeZoom);
+  rnd.placeScale = placeScale(zoom, k);
+  gl.uniform1f(u.u_place_scale, rnd.placeScale);
   gl.uniform1f(u.u_place_closed, rnd.placesClosed);
   gl.uniform1f(u.u_band_m, pxPerUnitAt(zoom) * kAtY(0) * dpr);
   gl.uniform1i(u.u_band_traffic, setup.trafficUniform); // view: ridersWidth
@@ -438,7 +438,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "built"); // view: trackOverlay
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)
   if (c.setup.oneWayChevrons)
-    rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, pitch: rnd.bandPitch, bends: rnd.lines?.bendTex?.tex, places: rnd.lines!.placeTex!.tex, placeZoom: c.setup.placed ? rnd.placeZoom : undefined, closed: c.setup.closed, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1, selLine: opt.selLine, ease: [lanes.share * G, c.wSel, lanes.t] });
+    rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, pitch: rnd.bandPitch, bends: rnd.lines?.bendTex?.tex, places: rnd.lines!.placeTex!.tex, placeScale: c.setup.placed ? rnd.placeScale : undefined, closed: c.setup.closed, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1, selLine: opt.selLine, ease: [lanes.share * G, c.wSel, lanes.t] });
   // T-5264, T-6069: track chevrons, shown in the Direction view and while placing track/stations, editing stops, or deleting
   if (opt.showOneWayTrack) {
     rnd.oneWayTrack.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, lanes.share * G * 1.25)), band: 0, places: rnd.lines!.placeTex!.tex, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(c, c.paintCode === 5 ? 0 : c.paintCode) }); // view: trackOverlay
@@ -1090,7 +1090,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.bindTexture(gl.TEXTURE_2D, rnd.lines!.placeTex!.tex);
     gl.uniform1i(rnd.trainU.u_line_places, 15);
     gl.uniform1i(rnd.trainU.u_places, rnd.place ? 1 : 0);
-    gl.uniform1f(rnd.trainU.u_place_zoom, rnd.placeZoom);
+    gl.uniform1f(rnd.trainU.u_place_scale, rnd.placeScale);
     gl.uniform1f(rnd.trainU.u_place_closed, rnd.placesClosed);
     // every train but the selected; then the selected one's halo, round the whole consist as one
     // pill; then the selected train over it (T-242)

@@ -228,7 +228,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     // how far each end is narrowed into a slot there, 0-1
     let share0 = 0, share1 = 0;
     if (place) {
-      const m0 = placeAt(place.table, placeRow(bands!, i, 0), place.zoom), m1 = placeAt(place.table, placeRow(bands!, i, 1), place.zoom);
+      const m0 = placeAt(place.table, placeRow(bands!, i, 0), place.scale), m1 = placeAt(place.table, placeRow(bands!, i, 1), place.scale);
       ax += m0[0] * place.width, ay += m0[1] * place.width, bx += m1[0] * place.width, by += m1[1] * place.width;
       share0 = m0[2] * place.closed, share1 = m1[2] * place.closed;
     }

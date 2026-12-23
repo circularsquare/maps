@@ -4,7 +4,7 @@
 // Run with: npm run test:ts --prefix trainworld/app src/map/drawnJoins.test.ts
 import "./testLocation";
 import { bendWriter, KNOT, lineShiftPx, newBand, writeBandEnd, writePlace, writeRailOff } from "./bandConstants";
-import { PLACE_KEYS, PLACE_SCALE, PLACE_STRIDE } from "./linePlace";
+import { PLACE_KEYS, PLACE_SCALE, placeScale, PLACE_STRIDE } from "./linePlace";
 import { bandView, drawnEnd, drawnJoinBreaks, joinGapPx, type BandView, type DrawnEnd } from "./drawnJoins";
 import { kAtY, pxPerUnitAt, WORLD_ANCHOR } from "./geo";
 import type { LineEntry } from "./networkLines";
@@ -17,7 +17,7 @@ function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-const closeView: BandView = { zoom: 15.7, placeZoom: 15.7, px: 1, pitch: 10, line: 8.58, on: 1, closed: 1, perM: 1, G: 4, gapPx: 1 };
+const closeView: BandView = { zoom: 15.7, placeScale: placeScale(15.7, 1), px: 1, pitch: 10, line: 8.58, on: 1, closed: 1, perM: 1, G: 4, gapPx: 1 };
 const end = (y: number, lane: number, metres: number, slot = 0, lineK = LINE_K): DrawnEnd => ({
   x: 0,
   y,
@@ -119,7 +119,7 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     const band = newBand(2), places = new Int16Array(2 * PLACE_STRIDE);
     for (const i of [0, 1]) {
       writePlace(band, i, 1 - i, i);
-      places[i * PLACE_STRIDE + 6] = PLACE_SCALE;
+      places[i * PLACE_STRIDE + 8] = PLACE_SCALE;
     }
     const line = { key, rows, strokes: [] };
     const entry = { rails: line, rowSegs: Int32Array.of(0, 1, 1, 2), strokes: {
@@ -128,7 +128,7 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     const gaps = () => drawnJoinBreaks(new Map([[1, line]]), new Map([[1, entry]]), Uint32Array.of(1))
       .filter(b => b.cause === "drawn gap");
     assert(!gaps().length, "same vector at every key");
-    places[3] = PLACE_SCALE;
+    places[5] = PLACE_SCALE;
     assert(gaps().length === 1, "north/south mismatch at 14");
   }
 
@@ -138,8 +138,8 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
       const rows = [makeRow(0, 0, 0, 0, -1, 0, [0, 0, 0, k, 0, 0]), makeRow(0, 1, 1, 0, -1, 0, [k, m * k, 0, 2 * k, m * k, 0])];
       const line = { key, rows, strokes: [] }, band = newBand(2), places = new Int16Array(2 * PLACE_STRIDE);
       for (const i of [0, 1]) for (const side of [0, 1]) writePlace(band, i, side, i);
-      places.fill(share * PLACE_SCALE, 8, 12).fill(share * PLACE_SCALE, PLACE_STRIDE + 8, PLACE_STRIDE + 12);
-      for (const [i, zoom] of PLACE_KEYS.entries()) places[2 * i + 1] = Math.round(moved * m * k * pxPerUnitAt(zoom) / lineRampPx(zoom, 1, 1) * PLACE_SCALE);
+      places.fill(share * PLACE_SCALE, 10, 14).fill(share * PLACE_SCALE, PLACE_STRIDE + 10, PLACE_STRIDE + 14);
+      for (const [i, zoom] of PLACE_KEYS.entries()) places[2 * i + 3] = Math.round(moved * m * k * pxPerUnitAt(zoom) / lineRampPx(zoom, 1, 1) * PLACE_SCALE);
       const entry = { rails: line, rowSegs: Int32Array.of(0, 1, 1, 2), strokes: {
         band, places, seg: Float32Array.of(0, 0, k, 0, k, m * k, 2 * k, m * k), lane: Uint8Array.of(lane, lane, 0, 0), flags: new Float32Array(2).fill(flags),
       } } as unknown as LineEntry;
