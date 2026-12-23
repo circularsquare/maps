@@ -455,7 +455,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station's name in every building, so they load with none (T-3750).
 - **Old saves and turnbacks**. The game tries to repair every 0.4 rail line that fails today's checks.
   It first tries real crossovers for free. Where a train reversed partway onto the other track, the game
-  looks for a crossover on track the line already runs over.
+  looks for a crossover on track the line already runs over. A line that finds none is tried once more after the
+  save's track joins are converted, and may then get a crossover anywhere an edit would lay one, or at a bare track end where it reverses partway.
   A working real turn stays even if it runs slowly. A line still without a cycle loads broken, as it would in a new game.
   Lines from a save before full cycles that turn back more than 450 m past
   their last stop get the crossover an edit would lay (R80).

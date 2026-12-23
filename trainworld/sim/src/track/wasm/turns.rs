@@ -107,7 +107,9 @@ pub(in crate::track::wasm) enum MidRun {
     Lay,
     /// Only until a cycle closes without them (the rest are a detour offer's).
     UntilClosed,
-    /// Load repairs may change lanes only on the saved route, until a cycle closes.
+    /// A load's last try at a line: as `UntilClosed`, and at bare track ends (T-7460; not for drawn lines yet).
+    LastTry,
+    /// A load's first repair of a line may change lanes only on the saved route, until a cycle closes.
     OwnTrack,
     /// Turnbacks only.
     Never,
@@ -117,7 +119,8 @@ pub(in crate::track::wasm) enum MidRun {
 pub(in crate::track::wasm) fn propose_cands(mid: MidRun, closed_on_track: bool) -> Candidates {
     match mid {
         MidRun::Never => Candidates::turnbacks(),
-        MidRun::UntilClosed | MidRun::OwnTrack if closed_on_track => Candidates::turnbacks(),
+        MidRun::UntilClosed | MidRun::LastTry | MidRun::OwnTrack if closed_on_track => Candidates::turnbacks(),
+        MidRun::LastTry => Candidates::and_bare_ends(),
         MidRun::OwnTrack => Candidates::own_track(),
         _ => Candidates::default(),
     }

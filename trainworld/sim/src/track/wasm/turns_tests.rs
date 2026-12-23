@@ -451,6 +451,57 @@ fn junction_turn_scene(branch_tracks: u8) -> (TrackApi, u32, u32, u32) {
     (a, start, b, fork)
 }
 
+/// T-7460 (R27, D1): two double arms meet a double stub, so a train between them reverses at the stub's bare end. A line
+/// with no other way through gets the crossover it needs there when an old save loads, and one that has it gets nothing.
+/// A drawn line stays stopped (T-7460 is open for those).
+#[test]
+fn t7460_a_bare_track_end_partway_gets_its_crossover() {
+    use crate::track::wasm::test_util::{at_node, ends};
+    let stub = |a: &TrackApi| singles_in(a, 0.0, 600.0).len();
+    // Line `l` runs between the two stops on one arm; the third is on the other.
+    let scene = || {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(600.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let fork = a.route_end();
+        let mut stops = vec![];
+        for (y, along) in [(900.0, &[2000.0, 1200.0][..]), (-900.0, &[1600.0])] {
+            assert_eq!(a.add_route(&ends(at_node(&a, fork), free(3400.0, y)), &[], 2, false), 0, "{}", a.issues());
+            let arm = a.route_pieces[0];
+            for &s in along {
+                let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(arm), s);
+                assert_eq!(a.add_station(3, arm, x, y, 120, format!("S{s}")), 0, "{}", a.issues());
+                stops.push(a.last_stations()[0]);
+            }
+        }
+        let l = a.new_line_id();
+        add_line(&mut a, l, stops[0], stops[1]);
+        assert!(!a.line_broken(l) && stub(&a) == 0, "one arm alone needs nothing at the stub");
+        (a, l, stops)
+    };
+
+    let (mut a, l, stops) = scene();
+    let broken = a.new_line_id();
+    add_line(&mut a, broken, stops[0], stops[1]);
+    let d = crate::track::wasm::lines::set_stops_data(&a.w.net, broken, &stops).unwrap();
+    assert_eq!(a.commit_unrouted(broken, &d, vec![], crate::track::wasm::crossovers::EditKind::Add), 0);
+    assert!(a.line_broken(broken) && !a.line_broken(l));
+    let mut old = api();
+    old.set_auto_crossovers(true);
+    old.set_load_level(crate::track::save::OLD_CYCLES);
+    assert!(old.load(&a.save()));
+    let loaded = (old.line_broken(broken), stub(&old), old.load_changes());
+
+    let (mut a, l, stops) = scene();
+    assert_eq!(a.set_stops(l, &stops), 0, "{}", a.issues());
+    let drawn = (a.line_broken(l), stub(&a));
+    assert_eq!((drawn, loaded), ((true, 0), (false, 1, vec![4, broken, 0])), "drawn: {}; loaded: {}", a.issues(), old.issues());
+
+    let second = old.new_line_id();
+    add_line(&mut old, second, stops[1], stops[2]);
+    assert!(!old.line_broken(second) && stub(&old) == 1, "a line that can turn there gets nothing");
+}
+
 /// Without a nearby crossover B runs 2.2 km wrong-way to A's crossover, adding 118 seconds.
 #[test]
 fn t6313_a_line_turns_back_past_a_junction() {

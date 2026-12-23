@@ -55,6 +55,8 @@ impl Candidate {
 pub enum MidPieces {
     #[default]
     Anywhere,
+    /// Anywhere, and at a bare track end the train then reverses at.
+    AndBareEnds,
     Only(Vec<u32>),
     Nowhere,
 }
@@ -70,7 +72,7 @@ impl MidPieces {
 
     pub fn allows(&self, piece: u32) -> bool {
         match self {
-            Self::Anywhere => true,
+            Self::Anywhere | Self::AndBareEnds => true,
             Self::Only(pieces) => pieces.binary_search(&piece).is_ok(),
             Self::Nowhere => false,
         }
@@ -88,6 +90,10 @@ pub struct Candidates {
 impl Candidates {
     pub fn turnbacks() -> Self {
         Self { mid: MidPieces::Nowhere, ..Self::default() }
+    }
+
+    pub fn and_bare_ends() -> Self {
+        Self { mid: MidPieces::AndBareEnds, ..Self::default() }
     }
 
     pub fn own_track() -> Self {

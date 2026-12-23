@@ -1149,8 +1149,21 @@ fn t7401_join_crossover_is_offered_and_only_where_needed() {
     assert_eq!(f.a.set_stops(l, &stops), 0, "{}", f.a.issues());
     assert!(f.a.line_broken(l) && f.crossovers().is_empty());
 
-    // Loading neither mends a broken line nor changes a running one.
-    let (mut f, l, stops) = fork(true, &[2500.0, 3500.0]);
+    // Loading a current save neither mends a broken line nor changes a running one. An old one gives the broken line
+    // the crossover, and the running one nothing. (Its last stop is near the track's end: a load moves farther turns, R80.)
+    let near_end = [3600.0, 3850.0];
+    let (mut f, l, stops) = fork(true, &near_end);
+    assert_eq!(f.a.set_stops(l, &stops), 0, "{}", f.a.issues());
+    let drawn = singles(&f.a).len();
+    let load_old = |save: &[u8]| {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        a.set_load_level(crate::track::save::OLD_CYCLES);
+        assert!(a.load(save));
+        a
+    };
+    let (mut f, l, stops) = fork(true, &near_end);
+    let alone = load_old(&f.a.save());
     let broken = f.a.new_line_id();
     assert_eq!(run_line(&mut f.a, broken, &stops[..2]), 0, "{}", f.a.issues());
     let d = crate::track::wasm::lines::set_stops_data(&f.a.w.net, broken, &stops).unwrap();
@@ -1161,6 +1174,13 @@ fn t7401_join_crossover_is_offered_and_only_where_needed() {
     assert!(loaded.load(&f.a.save()));
     assert_eq!(singles(&loaded), before);
     assert!(loaded.line_broken(broken) && !loaded.line_broken(l));
+    let old = load_old(&f.a.save());
+    assert!(!old.line_broken(broken) && !old.line_broken(l), "{}", old.issues());
+    assert_eq!(old.load_changes(), [4, broken, 0]);
+    // (a crossover splits pieces the running line uses, so its route is compared by length)
+    let length = |a: &TrackApi| -> f64 { a.stored_paths(l).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
+    assert_eq!([&alone, &old].map(|a| singles(a).len()), [before.len(), drawn], "only what drawing the broken line lays");
+    assert!((length(&old) - length(&alone)).abs() < 1.0, "{} with the broken line, {} alone", length(&old), length(&alone));
 
     // A double drawn on from a single's end joins it by both tracks.
     let mut a = api();

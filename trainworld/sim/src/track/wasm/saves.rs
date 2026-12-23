@@ -324,8 +324,9 @@ impl TrackApi {
                     link_broken.dedup();
                 }
                 // (before `reroute_against_ways`, so mid-run reversals at headshunts and switchbacks keep their crossovers)
+                let mut unmended = vec![];
                 if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL || !link_broken.is_empty() {
-                    self.mend_old_cycles(level < save::LOOPS_LEVEL, &link_broken);
+                    unmended = self.mend_old_cycles(level < save::LOOPS_LEVEL, &link_broken, &[]);
                 }
                 crate::progress::step("line repairs");
                 let was = self.lines_before_repairs();
@@ -365,9 +366,9 @@ impl TrackApi {
                 // Both old cycles and relayed lines need their original joins to place turnbacks.
                 if self.w.net.conns_old {
                     let broken = self.broken_by_joins(Network::settle_old_joins);
-                    if !broken.is_empty() {
-                        self.mend_old_cycles(false, &broken);
-                    }
+                    // A line can find its way back only now that the joins it needs are stored.
+                    unmended.retain(|&l| broken.binary_search(&l).is_err() && self.w.net.check_line(l).is_err());
+                    self.mend_old_cycles(false, &broken, &unmended);
                 }
                 self.w.net.old_side_joins.clear();
                 if level < save::MEETING_JOINS_LEVEL {

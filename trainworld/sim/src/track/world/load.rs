@@ -252,10 +252,15 @@ impl TrackWorld {
 
     /// Load repairs already searched for returns on the lines they changed.
     pub(crate) fn settle_net(&mut self) {
+        self.settle_net_of(None);
+    }
+
+    /// `settle_net` with only lines `only` (sorted) settled, or every line.
+    pub(crate) fn settle_net_of(&mut self, only: Option<&[u32]>) {
         use crate::progress::step;
         step("settling lines");
         self.derive_pending();
-        self.settle_lines();
+        self.settle_lines(only);
         self.derive_pending();
         // T-5170: older saves without `LSS1` compute and store every faced station's spread once on load
         if !self.net.spreads_known {
@@ -361,9 +366,12 @@ impl TrackWorld {
     /// One load pass per rail line: re-split open simple lines through the routed accept rule,
     /// settle Auto stops onto where the stored path and return stand, and route once through the
     /// writer if the line is still off its path (skipping lenient saves that `mend_old_cycles` handles).
-    pub(crate) fn settle_lines(&mut self) -> bool {
+    fn settle_lines(&mut self, only: Option<&[u32]>) -> bool {
         let (mut any, cx) = (false, crate::track::complexes::ComplexesOnce::new());
         for l in 0..self.net.line_count() as u32 {
+            if only.is_some_and(|v| v.binary_search(&l).is_err()) {
+                continue;
+            }
             let i = l as usize;
             if self.net.line_ok(l)
                 && !self.net.is_bus(l)
