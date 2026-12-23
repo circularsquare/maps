@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-22 20:35
+Updated: 2026-12-22 21:52
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -25,8 +25,9 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    Done of the 8: Ecuador, Guatemala, Honduras (12-22 18:45). Afghanistan accepted 20:22 (freeze 20261222-202240). Tunisia/Azerbaijan next, after St. Gallen.
    **T-7495 (Anita 12-22)**: Monaco, Liechtenstein, Gibraltar, San Marino and Andorra into Nice, St. Gallen, Cadiz, Ravenna, Lleida, not own zones.
    Plan: notes/T-7495-plan.md. Code landed (ac7871650), the five plan rows set in world_plan.json (uncommitted as always; before-copy scratch/microstates/
-   world_plan.before.json). Queue job t7495-stg runs first (about 85 min). Check it by plan section 8 (never Natural Earth's outlines), then queue nic, cad, lle, rvn
-   as one job before the other countries; then the search names (the line in handoff.md) and one changelog item once they ship.
+   world_plan.before.json). St. Gallen rebuilt and checked good 21:50 (41,145 people, 43,370 jobs inside
+   Liechtenstein, 23,000 commute in, host unmoved, CH fit fine). Queue job t7495-four (nic, cad, lle, rvn, about 3 h) runs next; check each with scratch/microstates/check.py <id>
+   (gone.py says where cells went), then the search names (the line in handoff.md) and one changelog item once they ship.
    Builders' reports are recorded only for a registered session and `handoff.py status` registers only the main one: a world successor runs
    `reports.py register <its session id>` at takeover (I did, 12-22 19:44), else close_check says "no builder report".
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.

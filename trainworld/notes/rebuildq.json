@@ -2,9 +2,9 @@
   "world_cores": 4,
   "jobs": [
     {
-      "id": "t7495-stg",
+      "id": "t7495-four",
       "task": "T-7495",
-      "what": "St. Gallen rebuilt with Liechtenstein inside it, then Switzerland solved: the small test before the other four",
+      "what": "Nice, Cadiz, Lleida and Ravenna rebuilt with Monaco, Gibraltar, Andorra and San Marino inside them, then France, Spain and Italy solved",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -12,7 +12,7 @@
         "trainworld/pipeline/world_run.py",
         "rebuild",
         "T-7495",
-        "stg",
+        "nic,cad,lle,rvn",
         "--jobs",
         "{cores}"
       ],
@@ -23,13 +23,13 @@
       ],
       "locks": "own",
       "backup": true,
-      "need_gb": 5,
-      "est_min": 85,
+      "need_gb": 8,
+      "est_min": 180,
       "asked": {
         "on": "2026-12-22",
-        "words": "oh btw could we add data for liechtenstein and monaco?"
+        "words": "would also be nice to hae gibraltar and san marino (also not their own zones) and andorra"
       },
-      "note": "Plan notes/T-7495-plan.md sections 7 and 8. After: people 41,237 and jobs 43,441 inside Liechtenstein, stg's own people within 0.1% and jobs within 0.5%, in-commuters 20,000-30,000, CH fit unmoved under 2%; then queue nic, cad, lle, rvn."
+      "note": "Check each with scratch/microstates/check.py <id>; in-commuters expected MC 35,000-58,000, GI 12,000-20,000, SM under 15,000, AD under 10,000; FR, ES, IT fit unmoved under 2%."
     },
     {
       "id": "t5548-tn-az",
