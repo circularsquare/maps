@@ -1779,10 +1779,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   account when the slot is tied to it; `Delete "Tokyo" from your account?` for an account-only card;
   `Delete "Tokyo" and its 3 other versions from ...` with more than one version, T-2037), with
   Delete (red) and Keep, and the card goes at once with every version, the account's copies with
-  it (now, or at the next chance, as in the saves panel). A slot open in another tab says so and stays. Load from file (beside New game) is shown
-  to a returning visitor only: one with a saved game here or on the account, or whose browser has played
-  a game before (the remembered last slot, even once every save is deleted); a first visit sees only New
-  game, and a returning visitor with no saves opens on the menu, not the sheet. A .save file goes to a
+  it (now, or at the next chance, as in the saves panel). A slot open in another tab says so and stays. Load from file (beside New game) is always
+  shown, saved games or not [T-6289]; on a first visit it is behind the new game sheet's Back. A visitor whose browser has
+  played a game before (the remembered last slot, even once every save is deleted) opens on the menu, not the sheet. A .save file goes to a
   new slot named after the file and opens with its stations in view, as Open a file does in the saves
   panel; one that is not a save, or too big for the device (T-1197), says why over the cards and nothing
   opens.

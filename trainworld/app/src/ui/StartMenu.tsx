@@ -195,8 +195,8 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   const first = useRef<HTMLButtonElement>(null);
   // T-2810: out in the menu's own element, away from the card's zoom
   const [changelog, setChangelog] = useState(false);
-  // T-1612: Load from file is for someone who has played here: a saved game, or a game played before
-  // (the slot opened last is remembered even once its save is deleted)
+  // T-1612: someone who has played here: a saved game, or a game played before (the slot opened last is
+  // remembered even once its save is deleted)
   const [hadAny] = useState(() => !initial || initial.slots.length + accountOnly(initial.slots).length > 0 || playedBefore() || initial.unread);
   // T-1441: a first visit, with no saved game to pick, opens on the new game sheet
   const [sheet, setSheet] = useState(!hadAny);
@@ -224,7 +224,6 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   // games found after the first render take the sheet a first visit opened on away, unless the player opened it
   const found = slots.length + account.length + otherSlots.length + otherAccount.length + left.length > 0;
   useEffect(() => { if (found && !manualSheet.current) setSheet(false); }, [found]);
-  const returning = hadAny || found;
   const [died] = useState(diedSlot);
   const open = (id: string, source: Source, stations?: number) => runSave(id, async () => {
     await settled();
@@ -265,7 +264,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
       {!LOGO && <h1 id="start-title" class="big">{t("startMenu.welcome")}</h1>}
       <div class="save-files">
         <button ref={first} class="btn start-new" onClick={() => { endSaveRun(); manualSheet.current = true; setSheet(true); }}>{t("startMenu.newGame")}</button>
-        {returning && <button class="btn start-file" disabled={loadingSave("file")} onClick={load}>{t("startMenu.loadFile")}</button>}
+        <button class="btn start-file" disabled={loadingSave("file")} onClick={load}>{t("startMenu.loadFile")}</button>
         <div class="start-top"><AccountButton kind="start" /><CommunityButton start /></div>
       </div>
       <SaveSays id="file" />
