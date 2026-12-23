@@ -87,6 +87,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
+- T-7504 [P1] {L:loading} {goal:P2} Big 0.4 saves convert in under two minutes
+  - Context: T-7491's survey, 12-22: six of 124 saves took 2 to 20 minutes to read on master and 1 to 14 s in 0.4, timed on a busy computer. Korea day 1737 took about 10 minutes in an earlier rough test too. Everyone converts their saves on release day.
+  - Goal: The slowest saves in the survey convert in under two minutes on an idle computer, with the same lines running
+  - Other: T-7417 is one small part. notes/T-7491.md. T-7501 adds searches, so land this beside it
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -545,7 +549,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7491 [P1] {L:releases} What 0.4 saves lose on 0.5, measured against 0.4 (taking, 2026-12-22, agent t7491)
+- T-7491 [P1] {L:releases} What 0.4 saves lose on 0.5, measured against 0.4
   - Context: Her 12-22: 'compile something approximating a comprehensive list of cases', 'one of the most important things we can do now'. T-7363's sweep of 60 saves compared with 0.5.0.5, never with 0.4 itself. This opens each save in 0.4.7.4 and on master.
   - Goal: One table of cases with how many saves and lines meet each, how bad it is and what the player is told, plus each save's before and after
   - Other: notes/T-7363.md, notes/T-7455.md, artifacts/trainworld/scratch/t7363
