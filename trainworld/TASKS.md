@@ -358,8 +358,8 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km
   - Other: notes/T-4334.md
 - T-6490 [P2] {L:other-modes} {goal:T6} A bus stop stays at the station clicked
-  - Context: Survey 12-14 (row 5). A street stop joining a station built near it later is wanted (her 12-14: 'the existing stop can just use the brt station'), and stays. Left: a stop clicked onto one station moves to another built closer, and a click within 50 m of another stop does nothing without saying why.
-  - Goal: A bus stop clicked onto a station stays at that station, and a click that can't work says why
+  - Context: Landing 1 is in: a click or hover on a bus route that can't take a stop says why. Left: landing 2 of notes/T-6490-plan.md, the sim stores the station a stop was clicked onto, so another station built closer doesn't take it.
+  - Goal: A bus stop clicked onto a station stays at that station when another is built closer
   - Other: notes/picks-as-hints-2026-12-14.md
 - T-6597 [P3] {L:other-modes} Bring back the Choose modes gear
   - Context: Her 12-02: 'Hide Choose modes for v0.5 ... polish post-0.5'. 0.5 is out as a beta and the gear is still hidden (SHOW_MODES_GEAR is false). Only a Left line in notes/T-5257.md names it.
