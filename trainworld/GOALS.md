@@ -38,7 +38,6 @@
 
 ## Performance
 
-1. Edits stay about as quick as they are in 0.5.0.6.
 2. Opening a save and calculating trips are each within 20% of 0.4.7, on players' big saves as well as the test saves. Converting an old save doesn't count.
 3. The city you're looking at loads without waiting for the rest of the save.
 
@@ -51,5 +50,4 @@
 1. Every country has a low-fidelity build.
 2. A city's hover on the world map shows its inter-city trips.
 3. Beaches and other attractions count as places people travel to.
-4. Islands people live on are in the game, sparse ones too.
 5. An airport gets the trips of the city it serves, even across a city boundary.

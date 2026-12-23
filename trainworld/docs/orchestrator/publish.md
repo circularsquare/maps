@@ -66,6 +66,8 @@ deploys i think, or after changing something that we think probably would affect
   <new dist> --saves nyc,tokyo --runs 2` (about 25 minutes), then Belgrade with `--runs 1` (about 30, big changes only), with the core hold.
 - **Never judge against a record from another day**: the same 0.5.0.4 build read 74% more CPU on 12-20 than on 12-19.
 - **Read the steady numbers first** (solves, zones, bytes). Time or CPU up while those are flat is probably noise.
+- **Edits too** (was goal P1, moved here by Anita 12-23): edits take about as long as in 0.5.0.6, timed on the same saves with
+  `edit_bench.mjs`, both builds in turns. Her 12-22: edit speed is fine as it is, so this only catches a slowdown.
 - **She gets the verdict only**, once the pair is in: "same as <version>, within the normal range", or what is slower, by how much, and the range.
 
 ## Publishing and servers

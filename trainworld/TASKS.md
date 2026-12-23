@@ -159,29 +159,29 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From the pan-lag profile: with a build tool and Terrain on, terrainTint.ts redraw stalls 150-300 ms each time the camera stops, growing with window size. Only if still felt after T-6936.
   - Goal: The camera stopping with Terrain on causes no stall a player can feel.
   - Other: notes/pan-lag-world-size-2026-12-17.md
-- T-6946 [P2] {L:edit-speed} {goal:P1} The last stutters when panning a big save
+- T-6946 [P2] {L:edit-speed} The last stutters when panning a big save
   - Context: Traced 12-21 on a built game, her Asia save: 95% of 5,568 frames within 18 ms, six over 50, worst 87. Causes: panels updating as a pan ends, the first pick under the pointer, figures redrawn on a clock tick, sound starting. The planned renderer work showed in none, so it isn't built. Next: she tries it, then a plan.
   - Goal: No frame over 50 ms while panning her Asia save, apart from sound starting once
   - Other: Plan: notes/T-6946-plan2.md (its L1); notes/pan-lag-world-size-2026-12-17.md; folded in: notes/T-6891-plan.md, notes/T-6963-plan2.md, notes/pan-timings-2026-12-18.md, notes/T-7009-bench.md
-- T-6948 [P2] {L:edit-speed} {goal:P1} No anchor move while panning over empty ground
+- T-6948 [P2] {L:edit-speed} No anchor move while panning over empty ground
   - Context: Asia z10 pan timed 12-18 (notes/pan-timings-2026-12-18.md): 4 re-anchors to 0, worst frame 618 to 52 ms. The code is on master and t4170 passed on New York 12-23. Left: one look that undo on the Asia save still draws right after a pan.
   - Goal: Panning across empty ground at city zoom no longer freezes for half a second.
   - Other: notes/T-6946.md
-- T-7103 [P3] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search
+- T-7103 [P3] {L:edit-speed} Prove a stop order unroutable without a capped search
   - Context: 6 of 9 capped searches on Seoul clicks without a hover are unroutable slots searched before any best exists (notes/T-7103.md). Bounding or reordering them changes picks (notes/T-7103-plan-L2.md: L14 Geumjeong gets a 28 min longer trip), so picks stay master's. The 12-19 build (report r-03caae37) disproved notes/T-7103-design.md: all three capped Seoul slots do route on existing track past the 200k cap, so a reachability pass skips none. Plan 2 (notes/T-7103-plan2.md) found no exact way to skip the follow-on searches; only the 200k cap decides those clicks. Waits on her cap answer (ask a-2026-12-19-55); close if she keeps the cap.
   - Goal: A Seoul stop click without a hover first runs at most one capped search
   - Other: notes/T-6972.md
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7229 [P3] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes
+- T-7229 [P3] {L:edit-speed} Automatic turnback crossovers wait as blueprint nodes
   - Context: Set aside 12-22 after three tries: at least seven places misread track that has a planned crossover on it, one of them storing stops in the wrong order. Some can already matter on master for crossovers the player draws. Needs the other design (splitting track while trains keep their places, 4-5 landings), after 0.5.1. The cleanup is T-7471.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
   - Other: notes/T-7229-diagnosis3.md lists the places. Designs: notes/T-7229-design2.md, option 2. Tree t7229 kept until T-7471 lands
-- T-7231 [P3] {L:edit-speed} {after:T-7311} {goal:P1} An unbuilt station on built track leaves it uncut
+- T-7231 [P3] {L:edit-speed} {after:T-7311} An unbuilt station on built track leaves it uncut
   - Context: Three landings of notes/T-7231-plan.md, in order: 11b2a (was T-7312), trains' parts exist beside path parts; 11b2b (was T-7320), running lines run on them, starting with its 10 minute probe; 11b3, an unbuilt station stops cutting built track, after T-7219, T-4484 and T-4485. Neon, about 75, 85 and 80 min.
   - Goal: A station placed on a busy trunk is as fast as one on empty track, and changes no running line's delay before Construct, long wrong-way legs included (throat.rs, left by T-7319)
-- T-7236 [P3] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
+- T-7236 [P3] {L:edit-speed} {after:a-2026-12-20-23} Construct and New line show up at the click
   - Context: Landing 12b of notes/T-6567-plan.md: Construct and New line take the answered path, one pricing helper shared with the whole path; trains bought after the answer. Neon, about 90 min.
   - Goal: Construct and New line show up at the click on big saves
 - T-7244 [P3] {L:edit-speed} {after:T-7229} Passing loops and planned track wait for Construct
@@ -190,11 +190,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7249 [P3] {L:edit-speed} Held station changes draw their new curve over real track
   - Context: Her 12-20 yes to a-2026-12-20-14 and -15: a built station's change that waits for Construct (platform side, added platform) draws its new curve in blueprint blue, the built track still drawn as is; an unbuilt station on built track marks held platforms 'held until Construct'. Needs a plan after T-6566.
   - Goal: Every change waiting for Construct shows on the map and in the station picture
-- T-7311 [P3] {L:edit-speed} {goal:P1} Placing a station renumbers line paths in one step
+- T-7311 [P3] {L:edit-speed} Placing a station renumbers line paths in one step
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7397 [P1] {L:edit-speed} {goal:P1} Show the lag after an hour is gone
+- T-7397 [P1] {L:edit-speed} Show the lag after an hour is gone
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
@@ -900,7 +900,7 @@ Also T-1344's Paris and London items if those metros are rebuilt.
 T-1345's LODES lumps (T-043).
 
 ### China's next rebuild
-- T-4918 [P3] {L:region-redraws} {goal:D4} People in no zone, added at their country's next rebuild
+- T-4918 [P3] {L:region-redraws} People in no zone, added at their country's next rebuild
   - Context: Inhabited land in no zone: Lakshadweep, Car Nicobar, San Andres, the Galapagos, Con Dao, Fernando de Noronha (her 11-30: islands get a little priority), Solola (0.56M), Bhamo (0.44M), Carora (0.20M), Isfahan's strip (about 100,000), Altamira, Itaituba, Sharurah, Dawid Kruiper and central Malaysia (a player's ask). By country: notes/zone-fixes-by-country.md
   - Goal: Each is in a zone after its country's next rebuild.
 - T-5059 [P2] {L:region-redraws} Zone border fixes, made at their country's next rebuild

@@ -8,35 +8,11 @@
     "role": "world"
   },
   {
-    "id": "a-2026-12-23-5",
-    "title": "Reword goal D4, which islands count?",
-    "text": "The islands goal (D4) has no end as written: there is always a smaller island.\nOld: 'Islands people live on are in the game, sparse ones too.'\nNew: 'Every island with over 10,000 people is in the game.'\nThe number is yours. From rough populations I haven't checked: 10,000 brings in Reunion, Mayotte, San Andres and the main Galapagos island, and leaves out Easter Island, Fernando de Noronha and Lord Howe. 2,000 would bring in Easter Island and Fernando de Noronha too. You asked for islands to get a little priority on 11-30, when Fernando de Noronha came up.\n10,000, 2,000 or another number?",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-23-7",
-    "title": "Move goal P1, edits as quick as 0.5.0.6, to the release checks?",
-    "text": "The edit speed goal (P1) can never be marked achieved, since the next update could always slow edits down. It fits better as a check before each release.\nOld, in the goals: 'Edits stay about as quick as they are in 0.5.0.6.'\nNew, in the steps before a publish and no longer in the goals: 'Edits take about as long as in 0.5.0.6, timed on the same saves.'\nSeven open tasks that make edits faster are tagged with this goal and would lose the tag. They stay open. T-7397, the lag after an hour of play, stays P1.\nOK to move it?",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-23-15",
     "title": "New Zealand without the commuter cut",
     "text": "OK to ship New Zealand without the commuter cut? Every figure moves the right way or stays normal: trips per person 2.81 to 2.65, the share of trips over 10 km 0.158 to 0.164, commuters to another zone 0.30 to 0.34 per 100 people. That last one is still just under the usual minimum of 0.36, because the country is only 6 big zones. I'd ship it.",
     "since": "2026-12-23",
     "by": "world data orch 0",
     "role": "world"
-  },
-  {
-    "id": "a-2026-12-23-17",
-    "title": "Copy two test saves for the line drawing agent?",
-    "text": "The agent fixing lines that cover each other needs two saves in its own folder: warsaw.save and helsinki-day-305.save, both already on this PC. The permission check refused its copy command, so it can only test on New York. OK if they are copied to artifacts/trainworld/scratch/t7529? Copies only, the originals stay.",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
   }
 ]
