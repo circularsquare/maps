@@ -166,8 +166,8 @@ continuous demand, not sampled individual travellers. It is stable across networ
 **The draw runs over the home's own pack**; the part of it that would land in a neighbouring pack
 (the same rule over both packs' zones, worked out offline) travels in the regional layer instead,
 and each zone's budget is multiplied by the share it keeps (`everyday_kept_<purpose>` per zone,
-T-1175, [zones.md](zones.md) 4a). Errands, social, school, university and medical cross; airports
-and attractions do not.
+T-1175, [zones.md](zones.md) 4a). Errands, social, school, university and medical cross;
+attractions do not. Airport trips cross by a rule of their own, outside the US and Ontario packs ("Airport ground trips" below).
 **Trips below 500 m straight line vanish entirely** (T-5980, her 12-09: "it basically just drops the
 adjacent bubbles trips"; `lengths::MIN_TRIP_KM`), with no replacement or denominator contribution, including
 walking. An everyday outing goes by its cell-centre distance; a commute by its zone pair's even
