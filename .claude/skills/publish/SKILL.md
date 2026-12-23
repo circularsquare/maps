@@ -11,6 +11,7 @@ says yes to that action. Commands run from the maps root.
 ## Before asking for the yes
 
 - **Build the newest publishable freeze** (`freeze.py list` says which): `freeze.py build` and deploy refuse any freeze that, when it was made, lacked a zone once shipped or its intercity drives (T-5705; her 12-07: never publish with a city mid-rebuild). Mark it kept with `freeze.py keep <stamp> "<version>"` before `freeze.py build`, so newer freezes can't rotate it out and rebuilds can go on meanwhile, and clear it with `freeze.py keep <stamp> --off` once `--verify` passes (T-6255).
+- **Real network starts** (T-6338): `freeze.py build` converts them. To check right after the cut: `venv\Scripts\python.exe <release tree>\trainworld\pipeline\realnet.py resave trainworld\data\frozen\<stamp>\packs\real artifacts\trainworld\publish\<stamp>\starts` (about 4 min on 1 core, plus a compile on 3). Add `nyc osa` for those two (under 1 min). Good: exit 0 and "41 starts, N of 1838 lines run" (1,808 on 12-23; stopped lines are listed). Failed: exit 1 and "<file> did not convert", with the reason above it; the build stops too. Never `ship` them.
 
 0. **Release review.** Run one Gemini adversarial pass over everything since the last publish, plus every line in
    `trainworld/notes/release-findings.md` (trainworld/docs/orchestrator/publish.md "Release prep"); one fix round; clear
