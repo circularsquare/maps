@@ -215,10 +215,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
-- T-7485 [P2] {L:small-fixes} A ferry's route hover says "on the bus"
-  - Context: Seen in T-5906's picture: hovering a ferry route on the map reads '1 stop, 3h 1min on the bus after a 30min wait'. The same line is on master.
-  - Goal: The route hover names the kind of vehicle: on the ferry, on the bus, on the train
-  - Other: artifacts/trainworld/scratch/t5906/no-road-or-flight.png
 - T-7563 [P3] {L:small-fixes} A port's hover doesn't talk about platforms
   - Context: Hovering a ferry port says 'Nobody waiting on the platforms': that message only tells trams from everything else. Seen while building T-7485, whose lineVehicle in game/world.ts gives the vehicle.
   - Goal: A port's hover says port, a bus stop's says stop
@@ -652,7 +648,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The survey of 157 old saves had 178 stopped lines. On 12-23 every one is traced: 48 still stop, each with a cause in notes/old-saves-0.5.md. Left: survey all the saves again on tonight's build, and the few lines the card can't name. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
-- T-7508 [P2] {L:track-rework} {goal:S1} More stopped 0.4 lines run after converting
+- T-7508 [P2] {L:track-rework} {goal:S1} More stopped 0.4 lines run after converting (taking, 2026-12-23, agent t7508)
   - Context: Its first half is dropped: T-7526's rule runs the four Osaka lines and C14 L95. Left: 4eg8fxpm L3 L17 and iz9i9rnp L51 were built in 0.4, but their way back needs five short tracks that aren't built (3.6 km in all).
   - Goal: Loading builds the track a built line's way back lacks, for free, and those three run
   - Other: Landing 1 of notes/T-7554-plan.md, after 0.5.1

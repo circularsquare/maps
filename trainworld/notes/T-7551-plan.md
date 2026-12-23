@@ -121,9 +121,9 @@ To undo it, revert that commit. The old code ignores the extra row keys.
 
 ## Production files
 
-- C:/Users/anita/projects/maps/cores.py
-- C:/Users/anita/projects/maps/CLAUDE.md
-- C:/Users/anita/projects/maps/trainworld/DECISIONS.md
-- C:/Users/anita/projects/maps/trainworld/tools/test_cores.py
+- `trainworld/DECISIONS.md`
+- `trainworld/tools/test_cores.py`
+
+And two at the maps root, which the board can't list: `cores.py` and `CLAUDE.md`.
 
 VERDICT: PASS - ready to build after 0.5.1, provided the builder's CPU readings support the 5% line
