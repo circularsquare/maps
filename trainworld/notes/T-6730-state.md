@@ -38,6 +38,10 @@ its third check is T-6730-check.md (pass with fixes, fixes made). This file is o
 4. T-7600 (trips at home set separately, her 12-23 call there) ties in through the origin's domestic level, which sets "no
    border": the plan's "Simplest model", last bullet. Its session asked on 12-23; answered the same day. Open: which
    size-free level the fit reads after T-7600, and whether landing C's pass also stores T-7600's home-only sums.
+   Her words relayed by that session the same day (T-6730.md, row "Landing with T-7600"): domestic fit, then abroad fit,
+   landed together in a later update. So F waits for T-7600 and the fit is rerun on its levels first, with the table and
+   the 1.2 shown to her again. The landings that change no trips (A1, A2, B, C, D, E) can go ahead, if she and the
+   orchestrators agree; A1 then holds today's four levels as the fit's own numbers so the 0.5.1 dampening moves nothing.
 
 ## Limits this session worked under
 Edits and commits only to trainworld/notes/T-6730*.md and T-7559.md, by explicit path; no push. Scripts on one core in the

@@ -102,6 +102,10 @@ it never moves to another country. Trips at home and every other border's trips 
   level about halving) should carry over, and would shrink China's 3.69x rise. A refit on changed levels moves the
   figures she approved, so it goes to her with the table. Not agreed with her; told to the T-7600 session 12-23
   (notes/T-7600.md point 5). Until then the fit keeps today's four blends.
+  Her words since, relayed by the T-7600 session (T-6730.md, row "Landing with T-7600"): the domestic fit first, then
+  the abroad fit, "and land it all at once in some future update"; the 0.5.1 dampening of eight countries' far level
+  should not move trips abroad. Read here as: F goes out with T-7600's home change, after a fit rerun on its levels;
+  A1 holds today's four blends as the fit's own stored numbers (not read from longhaul.json) until then.
 
 ## How a pair's target is set
 
