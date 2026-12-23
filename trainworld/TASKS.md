@@ -526,6 +526,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23: players on 0.4 will see all of v0.5 at once, and '500 items is just way too many'. Remove what was replaced later or only fixes something new in v0.5, merge some, and describe the longer trips clearly in one highlight.
   - Goal: A 0.4 player can read all of v0.5's changes, with nothing in it that no longer applies
   - Other: Line drawing in 0.5.1 is one item, not a group (her words)
+- T-7579 [P1] {L:releases} The short v0.5 changelog is on twboard too (taking, 2026-12-23, agent t7579)
+  - Context: The beta's seven changelogs are now one list of 166 items, only readable in the game. Anita 12-23: 'iwanna see the 0.5 shorter list on twboard too when its ready'.
+  - Goal: Anita reads and edits the v0.5 list on twboard like the next update's
+  - Other: Before the 0.5.1 publish
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
