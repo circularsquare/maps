@@ -718,7 +718,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 is in: S21 L41 runs. Left: landing 1's eight lines and S30 L148, after T-7503. Its plan is in notes/T-7508.md.
   - Goal: Landing 1's eight lines and S30 L148 run after converting
   - Other: C15 L12 L105: one retry in mend_one without the added platforms, about 20 lines (notes/T-7502.md), after T-7503; Anita 12-22: pick one that works rather than stop the line. notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10
-- T-7528 [P1] {L:track-rework} Drawing track by touch goes on after the first stretch
+- T-7528 [P1] {L:track-rework} Drawing track by touch goes on after the first stretch (taking, 2026-12-23, agent t7528)
   - Context: On a touchscreen, lifting your finger off the confirm handle also counts as a tap on the map, which resets where the next stretch starts (map/toolTouch.ts:107, main.ts:684, map/tools.ts:634). So a second stretch can't follow the first. Found by the nightly check t3556-play, 12-23.
   - Goal: By touch, each stretch starts where the last one ended, with its preview, and t3556 passes
   - Other: notes/T-7531.md
@@ -896,7 +896,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7531 [P3] {L:checks} Ten nightly checks pass again (taking, 2026-12-23, agent t7531)
+- T-7531 [P3] {L:checks} Ten nightly checks pass again
   - Context: Failed in the first run of the shorter nightly list, 12-23. Six are out of date: the game changed on purpose. Four need one run with more printing, since each could be a real fault: a page stuck on Loading when a worker's script drops, station riders after a crash, waiting clicks, a second track segment by touch. notes/nightly-2026-12-23.md
   - Goal: All ten pass or are deleted, and any real fault found is named with what a player sees
 - T-7536 [P3] {L:checks} A train jumps when its line's first stop goes
