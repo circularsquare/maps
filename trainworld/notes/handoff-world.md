@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-23 02:53
+Updated: 2026-12-23 03:30
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -23,14 +23,12 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    Before the next release, reword c940 once to cover the countries solved by then. Before any item: is it missing from the published beta?
    **Players on Discord say demand is higher** (12-22): told her 0.5.0.4's long-trip refit (T-6732). She may send a save.
    Done of the 8: Ecuador, Guatemala, Honduras (12-22 18:45). Afghanistan accepted 20:22 (freeze 20261222-202240). Tunisia/Azerbaijan next, after St. Gallen.
-   **T-7495 (Anita 12-22): all five zones done**, 12-23 02:52, freeze 20261223-025134: Monaco, Liechtenstein, Gibraltar, San Marino, Andorra inside Nice, St. Gallen,
-   Cadiz, Ravenna, Lleida, people and jobs as published; FR, IT, ES, CH fits unmoved. Changelog item in. Left: the trainworld orchestrator adds the five search names
-   (line in handoff.md), then close it. Check tools: scratch/microstates/check.py, gone.py, where.py <zone>.
-   Queue paused until 03:45 on 12-23 for the first short nightly run; then start the runner (t5548-tn-az next).
+   T-7495 (five small countries in their neighbours' zones) is done and archived 12-23: freeze 20261223-025134, search names 11407a026, changelog c1018.
+   Queue on again since 03:29 on 12-23, waiting for cores behind the nightly run (to about 03:45); t5548-tn-az is next.
    Builders' reports are recorded only for a registered session: a world successor runs `reports.py register <its session id>` at takeover, else close_check says "no builder report".
-   **T-7520, our part later** (trainworld orchestrator, 12-23): step A2 of notes/T-7520-plan.md, about 8 MB less for players to download: zone detours move to
-   market-zones.bin, no route searches (market_drives.py, freeze.py, pack_integrity.py, checks/build_inputs.py), then a join and the corridor file. A builder does it.
-   Start ONLY after that session says A1 (the app's reader) has landed; it ships with the next data release, with an app that has A1.
+   **T-7520 A2, building** (Opus builder, tree t7520w, run t7520w-20261223-033037, started 03:31): market_drives.py writes zone detours to market-zones.bin, about 8 MB less
+   for players to download. A1 (the readers) landed in 741d78242. After it: review, land with the queue paused, then the market drives step on the live table and the corridor file. Trees
+   branched before 741d78242 read the new table as having no detours: check which are open first. Ships with the next data release and an app that has A1.
 2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
    Moose Jaw (msj) has a `gate_relax` on school_rate (0.0502: village school trips under 500 m are left out since T-5980, scratch/msj-school). The 0.06
    floor predates that rule: a second such zone means the check should count pupils, not trips (goes to her).
