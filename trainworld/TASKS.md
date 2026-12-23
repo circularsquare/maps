@@ -104,10 +104,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
   - Goal: One layout to read, once the published data has market-zones.bin
   - Other: After T-7520 and a data release
-- T-7526 [P2] {L:loading} {goal:S1} Repaired old lines don't take a long detour one way
-  - Context: In 0.4 some stops were made one way only, and the way back passed them. Loading puts them on both ways, so C15 L12 L79 L81 L105 L122 and probably L124 and S35 L62 go around to reach them. C19 L19 L42 probably miss a join; S29 L29 isn't traced.
-  - Goal: A stop 0.4 made one way only stays one way after loading, and each line runs about its 0.4 distance.
-  - Other: After T-7503, with T-7530. Lines: notes/T-7503.md, detour table
 - T-7552 [P1] {L:loading} {goal:P3} A city's bubbles never wait minutes on a big save
   - Context: Anita 12-23: 'i've complained about this at least 10 times'. Found by reading: panning to a connected city that was off screen when the last calculation finished waits for the whole next one. T-4265 fixed it on 11-24, T-3493 undid it on 11-29 to save memory. The fix: the first drawing never waits for a solving worker, two landings. After 0.5.1.
   - Goal: The bubbles of the city on screen show within about 20 s, on one core and any save we hold, while trips are still calculating
@@ -466,9 +462,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
-- T-7481 [P2] {L:fares} Points count the same running cost as profit
-  - Context: From T-7466's report: points still leave out trains finishing after service ends, which profit now counts. The app also no longer calls the sim's running_cost_period, set_line_run_factors or line_run_factor.
-  - Goal: A line's points use its profit's running cost; the sim's old sums are deleted and their tests use line_run_rates
+- T-7481 [P2] {L:fares} The sim's old running cost sums are deleted
+  - Context: Points use profit's running cost since landing A. running_cost_period, set_line_run_factors and line_run_factor in sim/ have no caller in the app any more; only tests and two tools use them.
+  - Goal: Those sums are gone and their tests use line_run_rates; edits do slightly less work
   - Other: notes/T-7466.md
 - T-4248 [P4] {L:track-drawing} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
@@ -666,7 +662,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7547 [P2] {L:track-rework} One odd join on the Asia save
   - Context: On asianita day 633 (saved 12-17, 0.5.0.3) two tracks are joined where the rules say they shouldn't be, and loading keeps it. Nobody has looked at the spot.
   - Goal: Known whether a train uses the join and what a player sees there; fixed if it's wrong
-- T-7549 [P2] {L:track-rework} {goal:S1} Every line runs in a new real network game (taking, 2026-12-23, agent t7549)
+- T-7549 [P2] {L:track-rework} {goal:S1} Every line runs in a new real network game
   - Context: On 12-23, 30 of the 1,838 lines on the 41 real networks stop when a new game opens: Berlin 6, New York 6, Osaka 4, Moscow, Fukuoka, Hong Kong 3 each, Madrid, Toronto 2 each, Saint Petersburg 1. All but two have no way back. All ran on 12-14. Nice for 0.5.1, does not hold it up (her 12-23).
   - Goal: All 1,838 lines on the 41 real networks run when a new game opens
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log
@@ -674,10 +670,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Three single lines need a small fix each: C06 L415, j8nvmwsa L7, dz7ycnuc L52. Four partly built ones (k9sj7wvk L32 L39, qmdm82q3 L4, S30 L148) wait until the rest is constructed, as a line extended onto unbuilt track does today.
   - Goal: The three single lines run after loading, and the card names every partly built line that ran in 0.4
   - Other: Landing 2 of notes/T-7554-plan.md, after 0.5.1 and T-7508. notes/T-7506.md causes 11, 13, 14, 15
-- T-7553 [P1] {L:track-rework} {goal:S1} Old loop lines set Both ways run after converting
-  - Context: Seven loops in 0.4 saves (Osaka Loop, Pyongyang and Sapporo trams) stop on load: they are set to Both ways, but their track only goes around one way. All run when set One way. Anita 12-22 on such a choice: 'of course we should just pick one of them that works rather than stop the line'. For 0.5.1 if small.
-  - Goal: Loading an old save sets such a loop to One way, the card says so, and all seven run
-  - Other: Cause 12 in notes/T-7506.md. After T-7493 (load files). Undoes part of T-6668 (12-16: old saves keep their settings), for this case only
 - T-7556 [P3] {L:track-rework} Unreachable stop shows on already broken lines too
   - Context: On a line that is already broken the hover can't tell a reachable station from an unreachable one, since every click there gives the same answer; platform circles don't say it either. Needs click_path to say whether the station can be reached from any stop of the line and back.
   - Goal: Hovering an unreachable station says so on a broken line and on platform circles too

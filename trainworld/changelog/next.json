@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1042",
+      "text": "Points now count the running cost of trains finishing their trips after service ends.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7481",
+      "by": "t7481",
+      "at": "2026-12-23T17:41:12Z",
+      "rev": 1,
+      "area": "fares",
+      "fix": true,
+      "note": "same cost as c1002"
+    },
+    {
       "id": "c1041",
       "text": "Lines from 0.4 saves no longer take a long detour to serve a stop they only served one way.",
       "edited": null,
