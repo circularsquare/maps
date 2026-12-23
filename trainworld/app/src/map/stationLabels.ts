@@ -31,7 +31,7 @@ import { insideOutline } from "../game/buildings";
 import { groundScale, packToLngLat } from "../game/coords";
 import { namedKeeps, stationsById, world } from "../game/world";
 import { FLOOR_ZOOM } from "./buildingFloors";
-import { hidden, MODE_BIT, stationOff } from "./visibility";
+import { hidden, lineModesOff, MODE_BIT, stationOff } from "./visibility";
 import { complexTitle } from "../game/complexLead";
 
 /** a station building's name goes in its cross-hall from here in (the floor's full zoom) */
@@ -478,7 +478,7 @@ export class StationLabels {
       l.oy = ry - sy;
     }
     // T-4080: a bus stop's name comes after every station's, so a station's name wins a collision
-    const busOff = (hidden.modes & MODE_BIT.bus) !== 0;
+    const busOff = (lineModesOff() & MODE_BIT.bus) !== 0;
     for (const l of this.busLabels) {
       if (zoom < BUS_NAME_ZOOM || busOff) { hideLabel(l); continue; }
       if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }

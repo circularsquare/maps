@@ -79,7 +79,11 @@ export function levelShown(z: number, mask = hidden.levels): number {
 /** Whether a whole level is hidden. */
 export const levelHidden = (l: number, mask = hidden.levels) => (mask & (1 << (Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(l))) + LEVEL_MAX))) !== 0;
 
-/** T-4400: whether every kind in `bits` (`MODE_BIT`) is hidden; false for none known. */
+/** T-6091: the kinds whose lines are not drawn (`MODE_BIT`): the hidden kinds, and buses and ferries with level 0, where
+ * they run. Their track is not in it: a raised busway goes by its own level. */
+export const lineModesOff = (modes = hidden.modes, levels = hidden.levels) => modes | (levelHidden(0, levels) ? MODE_BIT.bus | MODE_BIT.ferry : 0);
+
+/** T-4400: whether every kind in `bits`(`MODE_BIT`) is hidden; false for none known. */
 export const modesHidden = (bits: number) => bits !== 0 && (bits & ~hidden.modes) === 0;
 /** A track stroke's kind (its network.ts flags) as its `MODE_BIT`: a busway is the buses' */
 export const strokeMode = (flags: number) => ((flags & F_BUSWAY) !== 0 ? MODE_BIT.bus : (flags & F_TRAM) !== 0 ? MODE_BIT.tram : (flags & F_HSR) !== 0 ? MODE_BIT.hsr : MODE_BIT.train);

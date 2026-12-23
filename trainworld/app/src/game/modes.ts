@@ -1,18 +1,15 @@
 // T-4479 (T-4334 stage G1): the single list of transit modes, in Type order (train, high speed, tram, bus, ferry).
 // Plain mode lists across the UI (Show modes, Lines tab Type column and gear, Diagram mode buttons, Settings' Line
 // shapes, route-mode shortcut keys) derive from here. Also holds `modeChecked`, `setModeChecked` and `modeShown` for the
-// Build tab's mode gear, and `modesHad` for Settings' Show modes.
+// Build tab's mode gear.
 
 import { effect } from "@preact/signals";
 import type { DiagramMode } from "../diagram/view";
 import type { MessageKey } from "../i18n";
-import { MODE_BIT } from "../map/visibility";
-import { stationModes, trackModes } from "./lineVisibility";
 import { MODE_ICON_COLOURS } from "./palette";
 import type { TransitMode } from "./transitModes";
-import type { WorldView } from "./types";
 import { autoKind, buildModes, setTrackType, stationChoice, trackType, type StationKind, type TrackType } from "./ui";
-import { modeOf, type Vehicle } from "./vehicle";
+import type { Vehicle } from "./vehicle";
 
 /** Icon key in `map/icons.tsx` `Icon` for a transit mode. */
 export type ModeIconKey = "train" | "highSpeed" | "tram" | "bus" | "ferry";
@@ -26,8 +23,6 @@ export interface ModeSpec {
   icon: ModeIconKey;
   /** Station/track-tool mode colour (game/palette.ts `MODE_ICON_COLOURS`). */
   colour: string;
-  /** Bit in `map/visibility.ts` `MODE_BIT`. */
-  bit: number;
   /** Default checkbox state in the Build tab's mode gear; omitted for always-shown modes. */
   gear?: boolean;
   /** Route-mode shortcut key (lowercase), e.g. "u" for bus, "o" for ferry. */
@@ -41,11 +36,11 @@ export interface ModeSpec {
 }
 
 export const MODES: readonly ModeSpec[] = [
-  { id: "train", name: "transitModes.train", icon: "train", colour: MODE_ICON_COLOURS.rail, bit: MODE_BIT.train, diagram: { mode: "train", tip: "diagramButton.showTrains" }, vehicle: "train" },
-  { id: "hsr", name: "transitModes.hsr", icon: "highSpeed", colour: MODE_ICON_COLOURS.hsr, bit: MODE_BIT.hsr },
-  { id: "tram", name: "transitModes.tram", icon: "tram", colour: MODE_ICON_COLOURS.tram, bit: MODE_BIT.tram, gear: true, diagram: { mode: "tram", tip: "diagramButton.showTrams" }, vehicle: "tram" },
-  { id: "bus", name: "transitModes.bus", icon: "bus", colour: MODE_ICON_COLOURS.bus, bit: MODE_BIT.bus, gear: true, key: "u", keyHelp: "help.newBusLine", diagram: { mode: "bus", tip: "diagramButton.showBuses" }, vehicle: "bus" },
-  { id: "ferry", name: "transitModes.ferry", icon: "ferry", colour: MODE_ICON_COLOURS.ferry, bit: MODE_BIT.ferry, gear: true, key: "o", keyHelp: "help.newFerryLine", diagram: { mode: "ferry", tip: "diagramButton.showFerries" }, vehicle: "boat" },
+  { id: "train", name: "transitModes.train", icon: "train", colour: MODE_ICON_COLOURS.rail, diagram: { mode: "train", tip: "diagramButton.showTrains" }, vehicle: "train" },
+  { id: "hsr", name: "transitModes.hsr", icon: "highSpeed", colour: MODE_ICON_COLOURS.hsr },
+  { id: "tram", name: "transitModes.tram", icon: "tram", colour: MODE_ICON_COLOURS.tram, gear: true, diagram: { mode: "tram", tip: "diagramButton.showTrams" }, vehicle: "tram" },
+  { id: "bus", name: "transitModes.bus", icon: "bus", colour: MODE_ICON_COLOURS.bus, gear: true, key: "u", keyHelp: "help.newBusLine", diagram: { mode: "bus", tip: "diagramButton.showBuses" }, vehicle: "bus" },
+  { id: "ferry", name: "transitModes.ferry", icon: "ferry", colour: MODE_ICON_COLOURS.ferry, gear: true, key: "o", keyHelp: "help.newFerryLine", diagram: { mode: "ferry", tip: "diagramButton.showFerries" }, vehicle: "boat" },
 ];
 
 export const MODE_BY_ID: Readonly<Record<TransitMode, ModeSpec>> =
@@ -79,27 +74,6 @@ export const ROUTE_MODE_KEYS: readonly string[] =
 export const SHAPE_MODES: readonly { mode: TransitMode; vehicle: Vehicle; name: MessageKey }[] =
   MODES.filter((m): m is ModeSpec & { vehicle: Vehicle } => m.vehicle !== undefined)
     .map((m) => ({ mode: m.id, vehicle: m.vehicle, name: m.name }));
-
-const EMPTY_MODES: ReadonlySet<TransitMode> = new Set();
-const modesHadMemo = new WeakMap<WorldView, ReadonlySet<TransitMode>>();
-
-/** T-4479: the modes a world holds any piece of (built or blueprint, switched off included): track, stations or lines.
- * Kept bus stop points (T-4080) live outside `save.stations` and do not count. */
-export function modesHad(w: WorldView | null | undefined): ReadonlySet<TransitMode> {
-  if (!w) return EMPTY_MODES;
-  let had = modesHadMemo.get(w);
-  if (had) return had;
-  let bits = trackModes(w).all;
-  for (const b of stationModes(w).values()) bits |= b;
-  for (const l of w.save.lines) {
-    const st = w.lineStats[l.id];
-    if (st) bits |= MODE_BIT[modeOf(st)];
-  }
-  const out = new Set<TransitMode>();
-  for (const m of MODES) if ((bits & m.bit) !== 0) out.add(m.id);
-  modesHadMemo.set(w, out);
-  return out;
-}
 
 /** Whether gear mode `m` is ticked in this browser's Build tab gear. */
 export function modeChecked(m: GearMode): boolean {

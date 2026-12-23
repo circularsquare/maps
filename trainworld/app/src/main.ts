@@ -44,7 +44,7 @@ import type { NetworkBuffers } from "./map/networkTypes";
 import { buildMovePlanDraw } from "./map/movePlan";
 import { hiddenLevels, hiddenLines, hiddenModes, hideBlueprints, hideBlueprintsView, levelBits, modeBits, stationModes, trackModes } from "./game/lineVisibility";
 import { modeOf } from "./game/vehicle";
-import { setBlueprintsHidden, setHidden } from "./map/visibility";
+import { lineModesOff, MODE_BIT, setBlueprintsHidden, setHidden } from "./map/visibility";
 import { removeThing, setTrackHider } from "./game/remove";
 import { redo, undo } from "./game/fareUndo";
 import { followTrack } from "./game/trackZones";
@@ -550,9 +550,9 @@ const demandOnTop = (x: number, y: number, add: boolean) => (onMark(x, y) || net
 /** Settings' Show blueprints, as it stands in the game in hand: a viewed community network has its own (T-4002) */
 const blueprintsOff = computed(() => (saveSlotsState.value.viewing ? hideBlueprintsView : hideBlueprints).value);
 const hiddenNums = computed(() => {
-  const ids = hiddenLines.value, w = world.value, modes = hiddenModes.value, out = new Set<number>();
+  const ids = hiddenLines.value, w = world.value, modes = lineModesOff(modeBits(hiddenModes.value), levelBits(hiddenLevels.value)), out = new Set<number>();
   for (const id of ids) out.add(Number(id));
-  if (modes.size && w) for (const l of w.save.lines) { const st = w.lineStats[l.id]; if (st && modes.has(modeOf(st))) out.add(l.num); }
+  if (modes && w) for (const l of w.save.lines) { const st = w.lineStats[l.id]; if (st && (modes & MODE_BIT[modeOf(st)]) !== 0) out.add(l.num); }
   // a planned bus line is a blueprint too; hidden as a bus line is, so the picks pass over it
   if (blueprintsOff.value && w) for (const l of w.save.lines) { const st = w.lineStats[l.id]; if (st?.bus && st.status === "planned") out.add(l.num); }
   return out;

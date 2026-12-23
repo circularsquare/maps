@@ -60,7 +60,7 @@ import { sortLines } from "../game/placeLineOrder";
 import { TAG_OFFSET_PX, tagLines } from "../map/labelLayout";
 import { MODE_BY_KEY, modeShown, ROUTE_MODE_KEYS } from "../game/modes";
 import { ACTION_KEYS, TOOL_KEYS, MAP_KEYS } from "../ui/toolKeys";
-import { hiddenLines, hiddenModes } from "../game/lineVisibility";
+import { hiddenLevels, hiddenLines, hiddenModes } from "../game/lineVisibility";
 import { hidden } from "../map/visibility";
 import type { ThinIn } from "./thin";
 import { mergeBuses, THIN_BOX_PAD, type BusLineIn } from "./busGraph";
@@ -1184,7 +1184,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   // brought up to date from the same signals by main.ts before the frame)
   effect(() => {
     const m = diagramModes.value;
-    void hiddenLines.value, hiddenModes.value;
+    void hiddenLines.value, hiddenLevels.value, hiddenModes.value;
     try { localStorage.setItem(MODES_STORE, JSON.stringify(m)); } catch { /* this visit only */ }
     if (diagramShown.peek()) draw();
   });

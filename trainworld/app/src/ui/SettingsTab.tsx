@@ -21,7 +21,7 @@ import { coresAuto, coresCapped, coresChanged, coresEstimate, coresMax, coresPic
 import { mobileDevice } from "../workers/deviceMemory";
 import { Check, Icon, LevelToggles, ModeToggles, Segmented, ShapePicker, Stepper } from "./widgets";
 import { hiddenLevels, hiddenModes, hideBlueprints, hideBlueprintsView, showAllShown, toggleLevel, toggleMode } from "../game/lineVisibility";
-import { modesHad, modeShown, SHAPE_MODES } from "../game/modes";
+import { modeShown,SHAPE_MODES } from "../game/modes";
 import { Credits } from "./Credits";
 import { helpOpen } from "./HelpPanel";
 import { HELP_KEY } from "./toolKeys";
@@ -173,7 +173,7 @@ export function SettingsTab() {
         <div class="level-show" data-search-alias="settingsSearch.aliasLevels">
           <LevelToggles hidden={hiddenLevels.value} onToggle={toggleLevel} />
           <div class="level-modes">
-            <ModeToggles modes={modesHad(world.value)} hidden={hiddenModes.value} onToggle={toggleMode} />
+            <ModeToggles hidden={hiddenModes.value} onToggle={toggleMode} />
             {anyHidden && <button class="btn text mini" onClick={showAllShown}>{t("settingsTab.showAll")}</button>}
           </div>
         </div>
