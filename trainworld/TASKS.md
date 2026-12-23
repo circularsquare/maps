@@ -502,10 +502,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
   - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7433 [P1] {L:track-drawing} {after:T-7461} {goal:L3} Redraw 4b, Traffic view draws from its places
-  - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
+- T-7433 [P1] {L:track-drawing} {goal:L3} Traffic view draws from its places
+  - Context: The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'), and widths and places always change together. When the purpose filter or the day changes, lines keep their old widths until the new layout is in, about 3 s on New York: Anita is asked, and it is built meanwhile.
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
-  - Other: Plan: notes/T-7433-plan.md, landing 2
+  - Other: Plan: notes/T-7461-plan.md
 - T-7450 [P1] {L:track-drawing} {goal:L3} Hovers and clicks find lines fast in the new drawing
   - Context: With the new drawing on, finding the line under the pointer takes about 3 ms at zoom 15, against 0.2 ms without the wider search: every search reaches as far as the farthest moved line anywhere on the map. By reading: store the farthest move per map cell and skip cells out of reach. Before T-7302.
   - Goal: A hover at zoom 15 in New York takes well under 1 ms with the new drawing on
@@ -518,22 +518,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita's Warsaw day 382 save with ?places=1 shows the red drawn gap banner: 22 places, worst 27 px. Her Helsinki day 305 save, 12-22: 34 places, worst 38 px, 30 inside one piece of track. At Astangu red and blue jump sides on one track; at Betooni poik brown and gray break off.
   - Goal: Both saves zoom from 12 to 18.5 with no drawn gap banner in the new drawing
   - Other: Plan: notes/T-7513-plan.md
-- T-7461 [P1] {L:track-drawing} {goal:L3} Redraw 4b1, Traffic's places hold each line's width
-  - Context: First half of T-7433's plan of 12-22. A line's place eases past a station but its width jumps there, so wide lines cover each other by up to 30 px. Storing the width beside the place moves both together. First a count with real riders, against the ribbons players have now.
-  - Goal: Lines in Traffic no longer cover each other where their widths change
-  - Other: Plan: notes/T-7433-plan.md, checked; this is its landing 1. About 85 min, Opus
 - T-7467 [P3] {L:track-drawing} {after:T-7302} {goal:L3} The short crosses still left in the new drawing
   - Context: Left from T-7437, New York at zoom 16.5: 42 where three lines swap sides at once (yellow and brown at Mott Haven), 60 where tracks really cross by 5.5 to 11 m. At 13.4 to 15, 11 to 14, mostly where bundles meet. Only worth it if Anita still minds them once the new drawing is on.
   - Goal: Anita sees no short cross in New York that bothers her, at zooms 13.4 to 18.5
   - Other: notes/T-7437.md. Needs a design first
-- T-7509 [P2] {L:track-drawing} Zoomed out, a line's far track joins its bundle
+- T-7509 [P2] {L:track-drawing} Zoomed out, a line's far track joins its bundle (taking, 2026-12-23, agent t7509)
   - Context: Seen in T-7478 behind ?places=1, Warsaw 20.9386, 52.2088, zooms 14 to 15: line 6 is drawn either side of line 5, and green either side of red just west. Their outer tracks lie too far off to join the bundle. Anita 12-22: zoomed out 'they should be next to each other'.
   - Goal: From zoom 13 to 15 each line is drawn once there, and no line changes sides
   - Other: artifacts/trainworld/scratch/t7478/shots/warsaw-line-6-over-5-z14.5.png, notes/T-7478.md; sides: Reduta 20.965, 52.216, reduta-z13-after.png and reduta-z14-after.png in scratch/t7513/shots
-- T-7513 [P2] {L:track-drawing} Lines keep their side of the bundle at every zoom (taking, 2026-12-23, agent t7513)
-  - Context: Anita, 12-22, Warsaw with ?places=1: zooming from far out to medium, red and yellow go from south of the other lines to north of them, as if they overshoot by about 100% when fully zoomed out.
-  - Goal: In Warsaw and New York no line changes sides as you zoom
-  - Other: Plan: notes/T-7513b-plan.md, after T-7514. Zooms 13 to 15 are T-7509. Pictures: artifacts/trainworld/scratch/her-pics-1222-places/ (1 far out, 2 medium)
 - T-7516 [P2] {L:track-drawing} A line switching between four parallel tracks draws unbroken
   - Context: Helsinki line 15 with ?places=1, twice, at pieces 467 and 480: two doubles meet among four tracks. The line uses the inner two tracks on one piece, an inner and an outer on the next, so the middles are 4.00 m apart and don't join. A wider joining distance would join separate tracks.
   - Goal: Line 15 is drawn unbroken there, and separate tracks 4 m apart stay unjoined
@@ -722,7 +714,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The finished survey has 178 stopped lines in 157 saves; T-7494 explained 92 of the 102 it traced, so 10 aren't explained and 75 aren't traced. Rerun those saves with T-7500 to T-7502 in, trace what still stops, and survey everything again at the end. All listed in notes/old-saves-0.5.md. Anita 12-22: 'make sure not to let any just drop unintentionally.'
   - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
   - Other: notes/T-7494.md, notes/T-7491.md
-- T-7508 [P2] {L:track-rework} {goal:S1} Eight more stopped 0.4 lines run after converting (taking, 2026-12-23, agent t7508)
+- T-7508 [P2] {L:track-rework} {goal:S1} Eight more stopped 0.4 lines run after converting
   - Context: Landing 2 is in: S21 L41 runs. Left: landing 1's eight lines and S30 L148, after T-7503. Its plan is in notes/T-7508.md.
   - Goal: Landing 1's eight lines and S30 L148 run after converting
   - Other: C15 L12 L105: one retry in mend_one without the added platforms, about 20 lines (notes/T-7502.md), after T-7503; Anita 12-22: pick one that works rather than stop the line. notes/old-saves-0.5.md, notes/T-7494.md causes 2, 5 and 10

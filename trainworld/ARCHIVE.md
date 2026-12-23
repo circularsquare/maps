@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7461 [P1] {L:track-drawing} {goal:L3} Redraw 4b1, Traffic's places hold each line's width (2026-12-23): closed without code: Not needed: with real riders, storing each line's width in Traffic's table changes almost nothing (83.3 against 83.3 km covered at zoom 14 in New York, 338.5 for players now). T-7433 draws from the places master already makes. notes/T-7461-plan.md.
+- T-7513 [P2] {L:track-drawing} Lines keep their side of the bundle at every zoom (2026-12-23): With ?places=1, lines in a bundle no longer swap sides or jump when zoomed out. No settled overlaps at zooms 13 to 14.4 on Warsaw and New York. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-6065 [P3] {L:checks} The everyday trips cross check passes again (2026-12-23): closed without code: Merged into T-7531 (t1177 is one of its ten checks) notes/nightly-2026-12-23.md.
 - T-7540 [P3] {L:checks} Repair standing check t2123-tutorial.mjs (2026-12-23): closed without code: Merged into T-7531: one repair of the nightly checks (notes/nightly-2026-12-23.md) notes/nightly-2026-12-23.md.
 - T-7539 [P3] {L:checks} Repair standing check t3556-play.mjs (2026-12-23): closed without code: Merged into T-7531: one repair of the nightly checks (notes/nightly-2026-12-23.md) notes/nightly-2026-12-23.md.
