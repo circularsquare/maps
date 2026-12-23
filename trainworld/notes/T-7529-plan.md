@@ -6,6 +6,7 @@
 - Landing 1 starts once T-7376 and T-7450 are in. Step 2A once T-7509 and T-7453 are in; it is a print and a count only, and reports before 2B.
 - The HIDDEN test mixes Traffic's width by `closed`, as landing 1 does (`Drawn::width` gives the riders' width alone).
 - The question for Anita waits for 2B's pictures.
+- **Also to ask her then:** in Traffic, crowded lines lose their red edge once zoomed in, because the pale band covers it (from about zoom 16 now, from 16.7 before). Keep the edge at every zoom, or leave it?
 - **Order of work:** the app part of landing 1 first, with its unit tests and pictures. The HIDDEN count and step 2A's print need `places_tests.rs`, which T-7503 holds: they are written once it has landed, so landing 1 can go in without them.
 
 From reading and arithmetic only; nothing was run. px figures and zooms marked "about" are my own sums for New York at normal line size.
