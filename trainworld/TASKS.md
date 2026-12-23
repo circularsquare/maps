@@ -693,6 +693,22 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Some 0.4 lines list both one-way halves of a station as separate stops, so the train would have to double back. 0.4 skipped stops to run them; now they stop. Anita 12-22, on reordering them automatically and listing them on the conversion card: 'ok we can do that for reordering.' T-7494 is testing whether another order runs.
   - Goal: Such a line runs after converting with all its stops, and the card lists it as reordered
   - Other: Never exact lines. notes/T-7455.md, L60 and L101; order_table.rs quickest_runs. Card heading goes to her
+- T-7500 [P1] {L:track-rework} 0.4 street lines keep running when their route is good
+  - Context: Found by T-7494: 34 of about 100 stopped 0.4 lines, 33 of them trams. Loading finds a round trip, re-sorts the stop list while writing the way back, then the check refuses the route because a direction doesn't pass stops only the other direction serves. All 34 run with only that changed.
+  - Goal: Those lines run after converting, with no crossover added and no stop order changed
+  - Other: StopsOffPath in the load repair; T-7494 is testing which of the two to change
+- T-7501 [P1] {L:track-rework} Loading looks again for lines that found no route
+  - Context: Found by T-7494: 15 stopped 0.4 lines run when searched again once the save's track joins are converted, nothing else changed. Anita 12-22: 'i'd be down if it helps'. Planned as Step 1 of notes/T-7497-plan.md, with five fixes in its check.
+  - Goal: Those lines run after converting, with no crossover added
+  - Other: wasm/saves.rs, wasm/mend.rs; one landing apart from T-7493
+- T-7502 [P1] {L:track-rework} Converting never sends a line to one place twice
+  - Context: Found by T-7494: loading gives the way back a second platform at a place it already stops at, in place of a one-way stop on the way out (C15 L1, Ochanomizu, 15 m apart). Proved on 6 stopped 0.4 lines; about 17 more trains in one save look the same.
+  - Goal: Those lines run after converting, stopping once at each place each way
+  - Other: Stand-ins in the load repair; notes/T-7494.md once its report is in
+- T-7503 [P1] {L:track-rework} Converting adds a crossover partway where a line needs one
+  - Context: Found by T-7494: 8 stopped 0.4 lines meet a junction with no link between their tracks. The load repair doesn't add crossovers partway; allowed to, all 8 run.
+  - Goal: Those lines run after converting, and the card lists their free crossovers
+  - Other: MidRun in wasm/mend.rs. T-7460 is the same for turns at a bare track end
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
