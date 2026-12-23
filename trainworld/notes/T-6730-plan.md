@@ -12,7 +12,7 @@ check. The proto files predate the 12-23 find and overcount. Field level at the 
 no solve was run.
 
 **Decided 12-23 (open: the multiplier, which she decides last; the rules under "How a pair's target is set" are her
-standing best attempt, each piece agreed in talk on 12-23, not yet read by her as one plan)**
+standing best attempt, approved as a set on 12-23: "yeah i approve this proposal")**
 - Trips at home stay exactly as today; the no-border budget is used for trips abroad only (world data orchestrator,
   told to Anita). Using it at home too would move home trips in 100 of 126 countries by over 10% (median -26%, Laos
   -83%, Canada -22%) and need far levels of 3.8 (US), 9.0 (Japan), 12.6 (France).
