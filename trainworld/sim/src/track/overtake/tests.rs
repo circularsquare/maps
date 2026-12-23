@@ -521,7 +521,7 @@ fn uneven_joint_with_old_passing() -> (TrackWorld, u32) {
 #[test]
 fn joint_station_with_uneven_layouts_refused_passing_tracks() {
     let (mut w, joint) = uneven_joint_with_old_passing();
-    assert_eq!(w.lay_old_passing(), [joint]);
+    assert_eq!(w.lay_old_passing(&[]), [joint]);
     assert_eq!(w.net.station_upgrades(joint) & PASSING, 0, "PASSING bit cleared");
 }
 
@@ -542,7 +542,7 @@ fn old_passing_counts_joined_stops_once_and_skips_isolated_stations() {
         w.apply(Op::Station { node: m, data: Some(data) }).unwrap();
     }
     assert_eq!(w.net.station_of(n[1]), w.net.station_of(n[2]));
-    assert_eq!(w.lay_old_passing(), [n[1]]);
+    assert_eq!(w.lay_old_passing(&[]), [n[1]]);
 }
 
 #[test]

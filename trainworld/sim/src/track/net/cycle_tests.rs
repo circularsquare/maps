@@ -307,4 +307,46 @@ fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
         assert_eq!(pass.last_stop(pass.k0 + 1), (1, 0, 0, true));
         assert_eq!(pass.last_stop(pass.layers.len()), (1, open_r1.len() - 1, open_r1.len() - 1, true));
     });
+    capped_search_repeats_only_over_blueprint();
+}
+
+/// A built-first search stopped at the limit is made once where all is built, and again where it came to blueprint: the
+/// line then waits for the way it finds there.
+fn capped_search_repeats_only_over_blueprint() {
+    use crate::track::tests::{edge_with, node, single, station, world};
+    // Built the long way around from A to B, with a short way in blueprint where `drawn`.
+    let ring = |drawn: bool| {
+        let mut w = world();
+        let around = [0.0, -500.0, -1000.0, -1500.0, 3500.0, 3000.0, 2500.0, 2000.0].map(|x| node(&mut w, x, 0.0, 0));
+        for (i, p) in around.windows(2).enumerate() {
+            let bends: &[(f64, f64)] = if i == 3 { &[(-4000.0, 0.0), (-4000.0, 4000.0), (6000.0, 4000.0), (6000.0, 0.0)] } else { &[] };
+            single(&mut w, p[0], p[1], bends, 0).unwrap();
+        }
+        let (a, b) = (around[0], around[7]);
+        station(&mut w, a, 200);
+        station(&mut w, b, 200);
+        if drawn {
+            edge_with(&mut w, a, b, &[], 0, Tracks::new(1), false).unwrap();
+        }
+        (w, a, b)
+    };
+    let route = |(w, a, b): &(crate::track::world::TrackWorld, u32, u32), view: View, cap: usize| {
+        let (net, out, back) = (&w.net, [*a, *b], [*b, *a]);
+        Network::take_search_counts();
+        let c = CycleRuns {
+            runs: [&out, &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+            exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view, own: [&[], &[]],
+        };
+        let found = net.route_cycle_in(&c, None, cap, f64::INFINITY).map(|p| p.cycle.past);
+        let (settled, capped, _) = Network::take_search_counts();
+        (found, settled, capped)
+    };
+    let (all_built, drawn) = (ring(false), ring(true));
+    let quickest = View { built_only: false, ..View::AsBuilt };
+    let (found, settled, _) = route(&drawn, quickest, CYCLE_SETTLE_MAX);
+    assert_eq!(found, Some(false), "the drawn way is a cycle");
+    let cap = settled + 1;
+    assert_eq!(route(&all_built, View::AsBuilt, CYCLE_SETTLE_MAX).0, Some(false), "so is the way around");
+    assert_eq!(route(&all_built, View::AsBuilt, cap), (None, cap, 1), "all built: one search");
+    assert_eq!(route(&drawn, View::AsBuilt, cap),(Some(true), cap + settled, 1), "blueprint met: a second search, and the line waits");
 }

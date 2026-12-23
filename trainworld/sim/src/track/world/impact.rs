@@ -112,6 +112,7 @@ fn reroutes_off_path(net: &Network, l: u32, runs: &Runs, paths: [&[PathEntry]; 2
 /// `laid`: the pieces there before that it grows, by a track or by joining a track end that had none (a passing loop
 /// doubled and joined up), not those it only re-sends. `built_up`: the pieces there before that it gives more constructed
 /// tracks. `hosts`: the pieces it splits. `unkept`: carried lines whose kept return the op drops, routed again as `Why::Kept` so the return follows the run's new places.
+/// `no_route`: the lines not searched for again in this edit (`apply_rerouted_except`).
 #[derive(Clone, Default)]
 pub(super) struct OpInfo {
     station_lines: Vec<u32>,
@@ -124,6 +125,7 @@ pub(super) struct OpInfo {
     pub(super) hosts: Vec<u32>,
     pub(super) unkept: Vec<u32>,
     pub(super) pairs: Vec<u32>,
+    pub(super) no_route: Vec<u32>,
 }
 
 impl OpInfo {
@@ -346,7 +348,7 @@ impl TrackWorld {
     }
 
     /// T-5417 §2.1: re-derive only affected lines over existing edges and emit `Rerouted` / `Bridged` rows.
-    pub(super) fn rederive_ops(&self, affected: &[(u32, Why)], was: &Frozen, cx: &ComplexesOnce, fresh: &[u32]) -> (Vec<Op>, Vec<LineImpact>) {
+    pub(super) fn rederive_ops(&self, affected: &[(u32, Why)], was: &Frozen, cx: &ComplexesOnce, fresh: &[u32], no_route: &[u32]) -> (Vec<Op>, Vec<LineImpact>) {
         let (net, mut ops, mut rows) = (&self.net, vec![], vec![]);
         for &(l, why) in affected {
             if !is_rail_parent(net, l) { continue; }
@@ -361,6 +363,7 @@ impl TrackWorld {
             let was_built = was.built.get(l as usize).copied().unwrap_or(false);
             let view = View::of_built(was_built);
             let route_once = |ld: &LineData| {
+                if no_route.contains(&l) { return None; }
                 CycleInput::filled(net, l, ld, view).and_then(|oc| {
                     let cr = oc.runs();
                     let cy = net.route_cycle(&cr)?;

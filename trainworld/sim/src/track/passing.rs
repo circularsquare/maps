@@ -214,7 +214,8 @@ impl TrackWorld {
     /// T-6179: the whole save's passing tracks are one edit (`passing_batch`), so its follow-ups and the check of every
     /// line that ran are paid once, not per station (687 stations took 4 minutes one by one). Where that edit breaks a
     /// line, the stations on the broken lines are left out of a second one and laid one by one after it.
-    pub fn lay_old_passing(&mut self) -> Vec<u32> {
+    /// `no_route`: the lines this load has already found no route for, not searched for again in the one edit.
+    pub fn lay_old_passing(&mut self, no_route: &[u32]) -> Vec<u32> {
         let stations: Vec<u32> = (0..self.net.node_count() as u32).filter(|&n| self.net.node_ok(n) && self.net.station_upgrades(n) & upgrades::PASSING != 0).collect();
         if stations.is_empty() {
             return stations;
@@ -254,7 +255,7 @@ impl TrackWorld {
             }
             crate::progress::step(&format!("passing tracks: one edit for {} stations", took.len()));
             let all: Vec<u32> = took.iter().map(|x| x.0).collect();
-            let Ok((inv, _, _)) = w.apply_rerouted(Op::Batch(ops), true) else { return Err((all.clone(), all)) };
+            let Ok(inv) = w.apply_rerouted_except(Op::Batch(ops), no_route) else { return Err((all.clone(), all)) };
             let broken: Vec<u32> = ran.iter().copied().filter(|&l| w.net.check_line(l).is_err()).collect();
             if broken.is_empty() {
                 return Ok(all);
@@ -302,8 +303,8 @@ impl TrackWorld {
             crate::progress::step_of("passing tracks", crate::progress::Unit::Stations, k, stations.len());
             let lines = rail_lines_at(&self.net, n);
             let Ok((o, fresh)) = self.passing_ops(n, true) else { continue };
-            match self.apply_and_derive(Op::Batch(o.clone())) {
-                Ok((inv, _, _)) => {
+            match self.apply_plan(Op::Batch(o.clone()), true) {
+                Ok(inv) => {
                     invs.push(inv);
                     ops.push(Op::Batch(o));
                     took.push((n, lines));
@@ -314,9 +315,7 @@ impl TrackWorld {
                 }
             }
         }
-        for inv in invs.into_iter().rev() {
-            let _ = self.apply_and_derive(inv);
-        }
+        self.take_back_plans(invs.into_iter().rev());
         (ops, took)
     }
 

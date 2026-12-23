@@ -1,27 +1,39 @@
 use super::*;
 use crate::track::ends::{LaidEnds, LEAD_M, MEET_M};
+use crate::track::net::LineChecks;
 
 impl TrackWorld {
     pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        self.apply_and_derive_inner(op, true, true, true)
+        self.apply_and_derive_inner(op, LineChecks::Watch, true, true)
+    }
+
+    /// For a plan read and then taken back with `take_back_plans`: no line is checked or noted, so nothing may read
+    /// `line_broken` in between. `split_hosts` as the edit itself splits them.
+    pub(crate) fn apply_plan(&mut self, op: Op, split_hosts: bool) -> Result<Op, Vec<Issue>> {
+        let (inv, _, _) = self.apply_and_derive_inner(op, LineChecks::Kept, false, split_hosts)?;
+        #[cfg(test)]
+        {
+            self.plans_on += 1;
+        }
+        Ok(inv)
     }
 
     /// Hosts stay whole at their blueprint nodes: a planner writes the records it reads here back onto the whole host,
     /// and one cut short would drop the track past the node.
     pub(crate) fn apply_and_derive_trial(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        self.apply_and_derive_inner(op, false, false, false)
+        self.apply_and_derive_inner(op, LineChecks::Over, false, false)
     }
 
     pub(super) fn apply_and_derive_raw(&mut self, op: Op, note: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        self.apply_and_derive_inner(op, true, note, false)
+        self.apply_and_derive_inner(op, LineChecks::Watch, note, false)
     }
 
     /// Applies and derives with hosts split as the edit itself splits them.
     pub(super) fn apply_and_derive_with(&mut self, op: Op, check_back_watch: bool, note: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        self.apply_and_derive_inner(op, check_back_watch, note, true)
+        self.apply_and_derive_inner(op, LineChecks::watching(check_back_watch), note, true)
     }
 
-    fn apply_and_derive_inner(&mut self, op: Op, check_back_watch: bool, note: bool, split_hosts: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+    fn apply_and_derive_inner(&mut self, op: Op, checks: LineChecks, note: bool, split_hosts: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         let res = if split_hosts { self.apply_host_edit(op) } else { self.apply_raw(op) };
         let inv = match res {
             Ok(i) => i,
@@ -32,8 +44,8 @@ impl TrackWorld {
             }
         };
         let t = self.net.take_touch();
-        let mut der = if check_back_watch { self.net.derive(&t) } else { self.net.derive_trial(&t) };
-        if note { self.note_lines(&t, &mut der, check_back_watch); }
+        let mut der = self.net.derive_with(&t, checks);
+        if note { self.note_lines(&t, &mut der, checks == LineChecks::Watch); }
         Ok((inv, t, der))
     }
 
@@ -42,6 +54,14 @@ impl TrackWorld {
     pub(crate) fn apply_rerouted(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         let (inv, t, der, _, _) = self.apply_rerouted_inner(op, rerouted, false, &[], false, None)?;
         Ok((inv, t, der))
+    }
+
+    /// `apply_rerouted` without a new route search for the lines in `no_route`, left as the edit leaves them. Only where
+    /// something later searches for each of them again.
+    pub(crate) fn apply_rerouted_except(&mut self, op: Op, no_route: &[u32]) -> Result<Op, Vec<Issue>> {
+        let mut info = impact::op_info(&self.net, &op);
+        info.no_route = no_route.to_vec();
+        self.apply_rerouted_inner(op, true, false, &[], false, Some(info)).map(|x| x.0)
     }
 
     /// T-6551 (R13): ops storing track-end ids and pairs for any un-id'd track ends at `nodes`.
@@ -184,7 +204,7 @@ impl TrackWorld {
             (impact::Frozen::capture(&self.net, &info, drawn_xos, |l| self.was_built(l)), info)
         });
         let outer = if rerouted { outer_stations(&op) } else { vec![] };
-        let (mut inv, mut t, mut der) = self.apply_and_derive_inner(op, watch, !trial, rerouted)?;
+        let (mut inv, mut t, mut der) = self.apply_and_derive_inner(op, LineChecks::watching(watch), !trial, rerouted)?;
         if let Some((frozen, _)) = pre.as_mut() { frozen.follow_cuts(&self.net, &std::mem::take(&mut t.op_cuts)); }
         let laid = std::mem::take(&mut t.laid);
         let laid = rerouted.then_some(laid);
@@ -256,7 +276,7 @@ impl TrackWorld {
             let cx = crate::track::complexes::ComplexesOnce::new();
             let (affected, pool) = self.affected_lines(&info, &t, &der, &frozen, drawn_xos, allow_mend, &cx);
             frozen.hold(&self.net, &pool);
-            let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen, &cx, &der.checked);
+            let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen, &cx, &der.checked, &info.no_route);
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);

@@ -620,6 +620,9 @@ pub struct TrackWorld {
     /// Tests: whether edits and drop assert the rule checks (`invariants_tests.rs`; off for a test that breaks them on purpose).
     #[cfg(test)]
     pub(crate) invariants: bool,
+    /// Tests: the plans applied and not yet taken back (`apply_plan`); `line_broken` describes the network without them.
+    #[cfg(test)]
+    plans_on: usize,
 }
 
 impl TrackWorld {

@@ -593,6 +593,17 @@ impl TrackWorld {
             Err(_) => inv,
         })
     }
+    /// Takes back plans of `apply_plan`, the last applied first. No line's flag moved while they were on.
+    pub(crate) fn take_back_plans(&mut self, inverses: impl IntoIterator<Item = Op>) {
+        #[cfg(test)]
+        let inverses: Vec<Op> = inverses.into_iter().collect();
+        #[cfg(test)]
+        {
+            self.plans_on -= inverses.len();
+        }
+        self.roll_back(inverses, &[]);
+    }
+
     /// The saved flags describe only the final state, even if take_back already emptied the stack.
     pub(crate) fn roll_back(&mut self, inverses: impl IntoIterator<Item = Op>, flags: &[bool]) {
         #[cfg(test)]
@@ -600,7 +611,7 @@ impl TrackWorld {
         for inv in inverses {
             let _ = self.apply_raw(inv);
             let t = self.net.take_touch();
-            let _der = self.net.derive_kept(&t);
+            let _der = self.net.derive_with(&t, super::net::LineChecks::Kept);
             #[cfg(test)]
             {
                 lines.extend(t.lines);
@@ -611,8 +622,9 @@ impl TrackWorld {
             }
         }
         for (slot, &was) in self.net.line_broken.iter_mut().zip(flags) { *slot = was; }
+        // (under a plan still applied, the flags describe the network without it)
         #[cfg(test)]
-        {
+        if self.plans_on == 0 {
             lines.sort_unstable();
             lines.dedup();
             for l in lines {

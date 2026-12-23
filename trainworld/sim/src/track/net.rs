@@ -1758,7 +1758,7 @@ mod stations;
 pub use stations::HomePick;
 mod edit;
 mod derive;
-pub(crate) use derive::{end_side, RANK_D};
+pub(crate) use derive::{end_side, LineChecks, RANK_D};
 mod validate;
 mod costs;
 pub(crate) use costs::ConstructionBill;

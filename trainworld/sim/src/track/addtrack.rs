@@ -665,8 +665,8 @@ impl TrackWorld {
         };
         let inv = match splits.is_empty() {
             true => None,
-            false => match self.apply_and_derive_trial(Op::Batch(splits.clone())) {
-                Ok((inv, _, _)) => Some(inv),
+            false => match self.apply_plan(Op::Batch(splits.clone()), false) {
+                Ok(inv) => Some(inv),
                 Err(v) => {
                     give_back(self, &fresh);
                     return Err(v.into_iter().next().unwrap_or(Issue::PassingHere { node: n }));
@@ -682,9 +682,7 @@ impl TrackWorld {
             finish(net, &laid, built_planned, &mut ops)?;
             Ok(ops)
         });
-        if let Some(inv) = inv {
-            self.unsketch(inv);
-        }
+        self.take_back_plans(inv);
         match more {
             Ok(more) => {
                 splits.extend(more);

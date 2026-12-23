@@ -478,8 +478,9 @@ impl Network {
 
     /// Two Ys can offer opposite halves of a stub turn on the same track. Between reversals a
     /// wrong-way leg must actually reach the single, even if part of the walk runs both ways.
-    pub(crate) fn stubs_use_single(&self, reversed: impl Iterator<Item = PathEntry>) -> bool {
-        if self.stubs.legs.is_empty() {
+    pub(crate) fn stubs_use_single(&self, reversed: impl Iterator<Item = PathEntry> + Clone) -> bool {
+        // Only a leg against its track's way can need the single.
+        if self.stubs.legs.is_empty() || reversed.clone().all(|p| self.track_of(p).is_some()) {
             return true;
         }
         enum Walk { Normal, NeedsSingle, HasSingle }

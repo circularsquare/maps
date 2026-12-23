@@ -6,8 +6,23 @@ use crate::track::compile::NodeTracks;
 /// Distance out from a node at which `derive_node` samples each port's lateral offset to rank ends on a side, m.
 pub(crate) const RANK_D: f64 = 200.0;
 
+/// Which lines a derive checks again (`line_broken`).
 #[derive(Clone, Copy, PartialEq)]
-enum LineChecks { Watch, Over, Kept }
+pub(crate) enum LineChecks {
+    /// Those on the touched pieces and those whose return `back_watch` may move.
+    Watch,
+    /// Those on the touched pieces, their stored returns included (`derive_trial`).
+    Over,
+    /// None: every flag stays as it is. Only where the network goes back to the state the flags describe (a plan read
+    /// and taken back, a rollback).
+    Kept,
+}
+
+impl LineChecks {
+    pub(crate) fn watching(watch: bool) -> LineChecks {
+        if watch { LineChecks::Watch } else { LineChecks::Over }
+    }
+}
 
 impl Touch {
     pub(crate) fn is_empty(&self) -> bool {
@@ -77,12 +92,7 @@ impl Network {
         self.derive_with(t, LineChecks::Over)
     }
 
-    /// Only for rollback, which restores the flags after the last inverse.
-    pub(crate) fn derive_kept(&mut self, t: &Touch) -> Derived {
-        self.derive_with(t, LineChecks::Kept)
-    }
-
-    fn derive_with(&mut self, t: &Touch, checks: LineChecks) -> Derived {
+    pub(crate) fn derive_with(&mut self, t: &Touch, checks: LineChecks) -> Derived {
         let mut d = Derived::default();
         let mut edges = t.edges.clone();
         for &n in &t.nodes {

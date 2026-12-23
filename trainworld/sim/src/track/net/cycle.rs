@@ -356,11 +356,13 @@ impl CycleInput {
     }
 
     pub(crate) fn on_track_with(net: &Network, l: u32, d: &mut LineData, view: LineView, first: Option<Option<Cycle>>) -> bool {
+        Self::route_with(net, l, d, view, first, f64::INFINITY, &mut false).0.is_some_and(|cy| Self::put_on(net, l, d, cy.runs))
+    }
+
+    /// `on_track` with its cycle found (`route`).
+    pub(crate) fn put_on(net: &Network, l: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> bool {
         let is_loop = exact_closed(&d.runs[0]);
-        let Some(runs) = Self::route_with(net, l, d, view, first, f64::INFINITY, &mut false).0.map(|cy| cy.runs).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
-            return false;
-        };
-        if !is_loop && net.runs_gap(false, [&runs[0], &runs[1]]).is_some() {
+        if runs[0].is_empty() || !is_loop && (runs[1].is_empty() || net.runs_gap(false, [&runs[0], &runs[1]]).is_some()) {
             return false;
         }
         d.back = Self::apply_runs(net, l, d, runs);
@@ -928,6 +930,9 @@ struct Pass<'a> {
     reached: usize,
     capped: bool,
     cut: bool,
+    /// Whether a search of this pass could go otherwise without `View::built_only`: it came to blueprint, or a stop's
+    /// own platforms are priced by it.
+    met_blueprint: bool,
     /// Mirrors `Candidates::any_room` so `cands` caching (`build_cands` with defaults) sees it.
     any_room: bool,
 }
@@ -975,9 +980,14 @@ impl<'a> Pass<'a> {
                 }
             }
         }
+        // (the last layer is the first stop)
+        let met_blueprint = layers.iter().any(|l| {
+            matches!(l, Layer::Stop { stand, .. } if [stand.node, stand.serves].into_iter().any(|n| !net.station_built(n) || net.has_blueprint_platforms(n)))
+        });
         Some(Pass {
             net,
             c,
+            met_blueprint,
             layers,
             hop_start,
             k0,
@@ -1134,6 +1144,7 @@ impl<'a> Pass<'a> {
         let mut best_at: HashMap<State, usize> = HashMap::new();
         let mut heap = BinaryHeap::new();
         let cut = std::cell::Cell::new(false);
+        let mut met_blueprint = false;
         let push = |labels: &mut Vec<Label>, heap: &mut BinaryHeap<Heap>, best_at: &mut HashMap<State, usize>, l: Label, f: f64| {
             if f >= ub {
                 cut.set(true);
@@ -1153,6 +1164,7 @@ impl<'a> Pass<'a> {
             let st = State { start, p, k: past_vias(net, &self.layers, p, 0) as u16, lend };
             let cost = net.entry_time(p);
             let past = net.waits_on(self.c.line_view(), p);
+            met_blueprint |= past;
             let leg = Leg { m: net.entry_len(p), s: cost, turned: false };
             let home = if stands_again { net.home_side(p) } else { None };
             push(&mut labels, &mut heap, &mut best_at, Label { cost, past, st, prev: None, cand: None, lays: false, shunt: false, leg, home }, cost + self.rest(&st));
@@ -1175,6 +1187,7 @@ impl<'a> Pass<'a> {
             let stop_tie = self.stops(st.p, self.layers[ku]);
             let at_stop = stop_tie.is_some();
             let stop_past = at_stop && net.waits_on_stop(self.c.view, st.p);
+            met_blueprint |= stop_past;
             self.reached = self.reached.max(ku + usize::from(at_stop));
             // (a run's end: the train stands its turnaround there whether it reverses there or further on)
             let end = at_stop && !self.circle && (ku == self.k0 || ku == self.layers.len() - 1);
@@ -1230,6 +1243,7 @@ impl<'a> Pass<'a> {
             drop(successors);
             let hop0 = self.hop_start[ku];
             for (k2, Onward { q, leaves, run_s, extra_s, cand, past: step_past }) in steps {
+                met_blueprint |= step_past;
                 let rev = matches!(leaves, Leaves::Back | Leaves::Beyond(..));
                 let shunt = matches!(leaves, Leaves::Beyond(..)) && cand.is_none();
                 // Within a hop that has passed a waypoint, never repeat a directed `(piece, part, dir)` segment
@@ -1314,6 +1328,7 @@ impl<'a> Pass<'a> {
             }
         }
         self.cut |= cut.get();
+        self.met_blueprint |= met_blueprint;
         #[cfg(test)]
         SEARCH_COUNTS.with(|counts| {
             let (settled, capped, proposals) = counts.get();
@@ -1672,9 +1687,10 @@ impl Network {
             None => pass.search(&starts, None, &[], ub),
         };
         *cut |= pass.cut;
-        if f.is_none() && pass.capped && c.view.built_only && cands.is_none() {
+        if f.is_none() && pass.capped && pass.met_blueprint && c.view.built_only && cands.is_none() {
             // Built-first search explores all built states before any blueprint one; if that hits the state cap
             // with nothing found, search once more as Quickest so a line whose only way left is blueprint waits.
+            // Without blueprint met, that would be the same search again.
             let q = CycleRuns { view: View { built_only: false, ..c.view }, ..*c };
             if let Some((mut prop, dis)) = self.search_one(&q, circle, mirror, fixed, None, cap, e, ub, cut, bounds) {
                 prop.cycle.past = self.cycle_past(c, &prop.cycle.runs);

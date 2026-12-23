@@ -603,12 +603,12 @@ impl TrackWorld {
         if parts.is_empty() {
             return (splits, vec![], fresh);
         }
-        let Ok((inv, _, _)) = self.apply_and_derive_trial(Op::Batch(splits.clone())) else { return (splits, vec![], fresh) };
+        let Ok(inv) = self.apply_plan(Op::Batch(splits.clone()), false) else { return (splits, vec![], fresh) };
         let mut edges = self.loop_edges(&parts, free);
-        if let Ok((inv2, _, _)) = self.apply_and_derive_trial(Op::Batch(edges.clone())) {
+        let doubled = self.apply_plan(Op::Batch(edges.clone()), false).ok();
+        if doubled.is_some() {
             let nodes: Vec<u32> = parts.iter().flat_map(|&p| [self.net.edge_a[p as usize], self.net.edge_b[p as usize]]).collect();
             let links = loop_link_ops(&self.net, &nodes, &parts);
-            self.unsketch(inv2);
             for op in links {
                 let slot = match &op {
                     Op::Edge { id, .. } => edges.iter_mut().find(|o| matches!(o, Op::Edge { id: i, .. } if i == id)),
@@ -620,7 +620,7 @@ impl TrackWorld {
                 }
             }
         }
-        self.unsketch(inv);
+        self.take_back_plans(doubled.into_iter().chain([inv]));
         (splits, edges, fresh)
     }
 
