@@ -79,3 +79,26 @@ track copied before 0.5.0.4. T-7316 (four small ones) and T-7360 (a test) are no
 - **The update card can show twice for a 0.4 account game.** Same in 0.5.0.6; no data lost.
 - **The update card leaves out some lines that got free crossovers** (`relay_load_lines`, `wasm/mend.rs`). True, same in
   0.5.0.6, only the card's count.
+
+## After 13:46
+Six code commits, 7dbb43112 to d5894afcc, read together. Nothing was run. **Nothing to mend.**
+
+- **Finding 1 is gone** (e5c63cb30). The row, its fetch of `beta.json` and its texts are out. The links left to the other
+  channel show only in the beta and go to the main game.
+- **Opening a save** (7f94bf25b, c8a82cfe5) goes as before. `restart` differs only for a side switch (Traffic's widths stay)
+  and for a 0.4 game viewed from Community (its changes are listed). Neither changes what is read or written. A side switch
+  still reports "rebuilt", so everything that tests for that behaves as it did.
+- **The 0.4 to 0.5 card**: the same for a player's own games. A Community view gets the list without the station question.
+  Save and Calculate trips write the current level, so it doesn't come back.
+- **Traffic widths**: a load or a repair drops the old ones before the new game's stamp is set; widths posted under an old
+  stamp are dropped by the worker and sent again. No stop list I followed gives a bad array length. Worst case: plain lines
+  until trips are calculated.
+- **Station circles** (d5894afcc): a click before the exact kind is in goes to the worker as any click; if refused, the circle
+  goes back. Ports and BRT stations are refused at once, by the simulation's own rule.
+- **The wait for a right click** can't spin: every round waits for a worker answer or a timer, and it ends when the line
+  changes, editing stops or there is no worker. If stop clicks go unanswered for 10 s it asks anyway.
+- 7dbb43112 and ca05d6c56 are text and layout only.
+
+Can wait: a pointer resting 0.6 s on one of the line's stops starts the loop question, and a click made while it is worked out
+waits for it (3-4 s measured on Asahikawa, notes/T-7575.md). Before, the question was asked after every change.
+Not judged by reading: how the circles and widths look, real waits on big saves, and touch.
