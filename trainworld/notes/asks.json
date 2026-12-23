@@ -14,5 +14,13 @@
     "since": "2026-12-23",
     "by": "T-6730 plan: far trips abroad",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-23-37",
+    "title": "May I run builds and speed tests for agents without asking each time?",
+    "text": "Agents aren't allowed to make a test build of the game or start a speed test: their rules keep both for the orchestrator. When an agent is refused something I ask you before doing it, so each of these has become a question to you (three today). A yes covers only those two: test builds and speed tests on this PC, asked for by an agent for its own task, within the free cores. Nothing published, pushed or deployed, and any other refusal still comes to you. First one: the city bubble fix needs a test build and a New York memory run. I'd say yes.",
+    "since": "2026-12-23",
+    "by": "trainworld orchestrator",
+    "role": "main"
   }
 ]
