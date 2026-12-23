@@ -51,6 +51,64 @@ export function attachClockTrace(worker: Worker) {
   } catch { /* diagnostics must not affect startup */ }
 }
 
+const PLACE_KEY = "tw-freeze-trace-panel";
+/** Lets the panel be dragged by anything but its buttons, and shrunk to `dot` and back. Its place is the gap to the
+ *  window's right and bottom edges, so the panel and its dot share a corner. */
+function movable(panel: HTMLElement, dot: HTMLButtonElement, parts: HTMLElement[]) {
+  let place = { right: 8, bottom: 8, small: false };
+  try { place = { ...place, ...JSON.parse(localStorage.getItem(PLACE_KEY) ?? "{}") }; } catch { /* unavailable storage */ }
+  const keep = () => { try { localStorage.setItem(PLACE_KEY, JSON.stringify(place)); } catch { /* unavailable storage */ } };
+  // the kept place stays as it was left when a small window or the opened panel needs another one for now
+  const inside = () => ({
+    right: Math.max(0, Math.min(place.right, innerWidth - panel.offsetWidth)),
+    bottom: Math.max(0, Math.min(place.bottom, innerHeight - panel.offsetHeight)),
+  });
+  const show = () => {
+    const at = inside();
+    panel.style.right = at.right + "px";
+    panel.style.bottom = at.bottom + "px";
+  };
+  const shrink = (small: boolean) => {
+    place.small = small;
+    panel.style.cssText = "position:fixed;z-index:10000;cursor:move;touch-action:none;user-select:none;" + (small ? "line-height:0"
+      : "background:var(--bg,#fff);color:var(--text,#222);padding:8px;border:1px solid #888;border-radius:5px;font:12px sans-serif;max-width:300px");
+    dot.hidden = !small;
+    for (const part of parts) part.hidden = small;
+    show();
+  };
+  let moved = false;
+  panel.addEventListener("pointerdown", (e) => {
+    const target = e.target as HTMLElement;
+    if (e.button !== 0 || (target !== dot && target.closest("button"))) return;
+    moved = false;
+    const from = inside();
+    const move = (m: PointerEvent) => {
+      const dx = m.clientX - e.clientX, dy = m.clientY - e.clientY;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      moved = true;
+      Object.assign(place, { right: from.right - dx, bottom: from.bottom - dy });
+      Object.assign(place, inside());
+      show();
+    };
+    const end = () => {
+      target.removeEventListener("pointermove", move);
+      if (moved) keep();
+    };
+    target.setPointerCapture(e.pointerId);
+    target.addEventListener("pointermove", move);
+    target.addEventListener("lostpointercapture", end, { once: true });
+  });
+  // only what starts a gesture: a map drag that ends over the panel still needs its move and release
+  for (const type of ["pointerdown", "mousedown", "touchstart", "click", "dblclick", "contextmenu", "wheel"])
+    panel.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
+  // the click that ends a drag has a count; one from the keyboard has none
+  dot.addEventListener("click", (e) => { if (!moved || !e.detail) { shrink(false); keep(); } });
+  shrink(place.small);
+  window.addEventListener("resize", show);
+  new ResizeObserver(show).observe(panel);
+  return () => { shrink(true); keep(); };
+}
+
 function start() {
   let enabled = false;
   try {
@@ -78,7 +136,6 @@ function start() {
   window.addEventListener("error", (e) => trace("page-error", { message: e.message.slice(0, 1000), stack: String(e.error?.stack ?? "").slice(0, 2000) }));
   window.addEventListener("unhandledrejection", (e) => trace("page-rejection", String(e.reason?.stack ?? e.reason).slice(0, 2000)));
   const panel = document.createElement("div");
-  panel.style.cssText = "position:fixed;bottom:8px;right:8px;z-index:10000;background:#fff;color:#222;padding:8px;border:1px solid #888;border-radius:5px;font:12px sans-serif;max-width:300px";
   const status = document.createElement("div");
   status.textContent = "Diagnostics starting…"; // i18n-ignore: opt-in developer diagnostic
   const download = document.createElement("button");
@@ -133,13 +190,22 @@ function start() {
     const url = new URL(location.href); url.searchParams.delete("diagnostics"); history.replaceState(null, "", url);
     status.textContent = "Recording stopped. Download before closing."; // i18n-ignore
     stop.disabled = true;
+    dot.style.background = "#888";
+    dot.ariaLabel = "Diagnostics stopped"; // i18n-ignore
   };
+  const dot = document.createElement("button");
+  dot.style.cssText = "width:14px;height:14px;padding:0;border:2px solid #fff;border-radius:50%;background:#d33;box-shadow:0 0 0 1px #888;cursor:pointer";
+  dot.ariaLabel = "Diagnostics recording"; // i18n-ignore: opt-in developer diagnostic
+  const minimise = document.createElement("button");
+  minimise.textContent = "–";
+  minimise.style.cssText = "float:right;margin-left:8px";
   recorder.onmessage = (e) => {
     if (e.data.ready) { if (recording) status.textContent = "Diagnostics recording locally"; download.disabled = false; } // i18n-ignore
     if (e.data.error) { status.textContent = "Diagnostics storage unavailable; download before closing."; download.disabled = false; } // i18n-ignore
     if (e.data.report) deliver(e.data.report);
   };
-  panel.append(status, download, stop);
+  panel.append(minimise, status, download, stop, dot);
+  minimise.onclick = movable(panel, dot, [minimise, status, download, stop]);
   if (document.body) document.body.append(panel);
   else document.addEventListener("DOMContentLoaded", () => document.body.append(panel), { once: true });
 }
