@@ -1,13 +1,5 @@
 [
   {
-    "id": "a-2026-12-23-2",
-    "title": "Mongolia without the commuter cut",
-    "text": "OK to ship Mongolia without the commuter cut? Trips per person go from 2.38 to 2.26, the share of trips over 10 km from 0.077 to 0.063 (you agreed to 0.09 or more), and commuters to another zone from 0.50 to 0.27 per 100 people. It was under 0.09 with the cut too, and no commute distance I can set gets it there: over half the people live in Ulaanbaatar and the other towns are very far apart. I'd ship it. Until you answer, data made after 05:15 on 12-23 can't be published; the 05:12 version can.",
-    "since": "2026-12-23",
-    "by": "world data orch 0",
-    "role": "world"
-  },
-  {
     "id": "a-2026-12-23-15",
     "title": "New Zealand without the commuter cut",
     "text": "OK to ship New Zealand without the commuter cut? Every figure moves the right way or stays normal: trips per person 2.81 to 2.65, the share of trips over 10 km 0.158 to 0.164, commuters to another zone 0.30 to 0.34 per 100 people. That last one is still just under the usual minimum of 0.36, because the country is only 6 big zones. I'd ship it.",
@@ -16,11 +8,11 @@
     "role": "world"
   },
   {
-    "id": "a-2026-12-23-18",
-    "title": "One more beta before 0.5.1?",
-    "text": "Put out one more beta (0.5.0.7) before 0.5.1, around tomorrow (12-24), then 0.5.1 around Monday 12-28?\nFor it: master has about 100 changelog items since 0.5.0.6 that no player has tried, among them full track as first come, first served and most of the 0.4 save repairs. In 0.5.1 everyone's 0.4 saves convert, so it is better if beta players try those first.\nAgainst it: one more publish, and 0.5.1 comes a few days later than it could.\nI'd do it. The new line drawing stays off for players in both unless you say you like it.",
+    "id": "a-2026-12-23-19",
+    "title": "Mongolia at 7 km, no commuter cut",
+    "text": "OK to ship Mongolia without the commuter cut, at a 7 km commute distance? 7 is copied from Kazakhstan, not measured. Trips per person 2.38 to 2.26, share of trips over 10 km 0.077 to 0.063 (you agreed to 0.09 or more), commuters to another zone 0.50 to 0.27 per 100 people. My rough estimates: 10 km would give about 0.07 and 0.32, 15 km about 0.08 and 0.41, so neither reaches 0.09. I'd ship 7. Data made after 05:15 on 12-23 can't be published until this is settled.",
     "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
+    "by": "world data orch 0",
+    "role": "world"
   }
 ]
