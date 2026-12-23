@@ -1718,15 +1718,15 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   repeats count once (`distinct_stops` in
   `sim/src/track/wasm/lines.rs`), so taking out a loop's only middle stop leaves a one-stop line.
 - **Per-direction stops and smart allocation** (T-3348 stage 1, T-3960, T-5674; `runs::autofill`,
-  `perdir.rs` `serving_station`): a line stops at a station, and each run stops at the platform on its own track.
+  `perdir.rs` `serving_members`): a line stops at a station, and each run stops at the platform on its own track.
   One click makes a two-way stop: where a stop between the ends serves one way only (a one-track station on double
   track, or a station on one-way track, below) `autofill` lists, for the run going the other way, the nearest station of the
   stop's complex whose platform its trains pass on their own track running roughly its way (within 60 degrees), that
-  is no stop of the line and no other stop's stand-in (`serving_station`). So a click on either leg of a split takes
-  the other leg's station in the complex for the other way; where no station of the complex serves that way, that run
-  passes the station. A run stops at its own station wherever that station serves its way, where that makes its round
+  is no other stop's stand-in. So a click on either leg of a split takes
+  the other leg's station in the complex for the other way; where no station of the complex serves that way, or the line
+  already lists one that does, that run passes the station. A run stops at its own station wherever that station serves its way, where that makes its round
   trip no slower. Otherwise it keeps its stand-in while that station is still in the complex, still serves the way and is no
-  other stop's stand-in, else it takes the nearest one that is. A re-split takes effect only where the line then routes
+  other stop's stand-in, else it is filled as above. A re-split takes effect only where the line then routes
   on existing track, its new route splits it the same way, and its round trip is no slower than with the runs it has;
   otherwise the line keeps its runs and route. Which run takes such a station is read from the line's quickest round
   trip through its other stops (`autofill`), never from a route stop to stop, ties to the way out, as for any clicked stop (D4). Lines re-split on an edit touching their

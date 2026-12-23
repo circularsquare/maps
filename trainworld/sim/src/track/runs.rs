@@ -562,7 +562,7 @@ pub(crate) fn seed_empty_lap1(net: &Network, d: &mut LineData, path: &[PathEntry
 }
 
 /// Simple-mode stop-list builder: builds `[run 0, run 1]` for `order`, preserving existing stops from `old`
-/// and deciding which run stops at each station via `own_ways` and `serving_station`.
+/// and deciding which run stops at each station via `own_ways` and `serving_members`.
 pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: PathHint<'_>) -> Runs {
     autofill_in(net, old, order, one_way, path_hint, &ComplexesOnce::new())
 }
@@ -720,9 +720,8 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
     let stored_stand_in = |r: usize, st: u32| -> Option<u32> {
         old_runs[r].iter().find(|s| s.serves == st && s.node != st).map(|s| s.node)
     };
-    // `taken` starts as the line's stops plus every stand-in stored on either run; a stop's own stored stand-in
-    // (`prefer`) is checked against `taken` without itself (unless another stop already claimed it).
-    let mut taken: Vec<u32> = order.to_vec();
+    // `taken` starts as every stand-in stored on either run, so a stop never takes one another stop stored.
+    let mut taken: Vec<u32> = vec![];
     for s in old.iter().flatten() {
         if s.node != s.serves && !taken.contains(&s.node) {
             taken.push(s.node);
@@ -730,9 +729,14 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
     }
     let mut claimed: Vec<(u32, u32)> = vec![];
     let pick_alt = |st: u32, th: f64, prefer: Option<u32>, taken: &mut Vec<u32>, claimed: &mut Vec<(u32, u32)>| -> Option<u32> {
-        let own_ok = prefer.filter(|&p| !order.contains(&p) && !claimed.iter().any(|&(sv, n)| n == p && sv != st));
-        let skip: Vec<u32> = taken.iter().copied().filter(|&m| Some(m) != own_ok).collect();
-        let m = net.serving_station(st, th, &skip, cx, own_ok).filter(|&m| m != st)?;
+        if net.serves_heading(st, th) {
+            return None;
+        }
+        let members = net.serving_members(st, th, &[], cx);
+        let stored = prefer.filter(|p| members.contains(p) && !order.contains(p) && !claimed.iter().any(|&(sv, n)| n == *p && sv != st));
+        // A run stops once at a place: where the line lists another platform there serving this way, that is its stop.
+        let listed = members.iter().any(|m| order.contains(m));
+        let m = stored.or_else(|| members.into_iter().find(|m| !listed && !taken.contains(m)))?;
         if !taken.contains(&m) {
             taken.push(m);
         }

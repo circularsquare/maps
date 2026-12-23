@@ -1600,7 +1600,7 @@ fn served_both_ways(net: &Network, d: &LineData, station: u32, kept: crate::trac
     let node = match net.unserved_heading(kept) {
         Some(th) => {
             let taken: Vec<u32> = d.stops.iter().copied().chain(d.runs.iter().flatten().map(|s| s.node)).collect();
-            net.serving_station(station, th, &taken, &crate::track::complexes::ComplexesOnce::new(), None)?
+            net.serving_station(station, th, &taken, &crate::track::complexes::ComplexesOnce::new())?
         }
         None => station,
     };

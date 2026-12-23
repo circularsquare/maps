@@ -115,7 +115,7 @@ impl Network {
     }
 
     /// Other stations of `s`'s complex of the same track family that serve heading `th` (radians, world frame) and
-    /// are not in `skip`, nearest first. Shared by `serving_station` (writer) and `stop_ways` (chip).
+    /// are not in `skip`, nearest first. Shared by `autofill_in` (writer), `serving_station` (a shift-click) and `stop_ways` (chip).
     pub(crate) fn serving_members(&self, s: u32, th: f64, skip: &[u32], cx: &ComplexesOnce) -> Vec<u32> {
         if !self.node_ok(s) || !self.is_station(s) {
             return vec![];
@@ -124,20 +124,15 @@ impl Network {
     }
 
     /// Station of `s`'s complex serving heading `th` (radians, world frame): `s` itself when it serves that way,
-    /// else `prefer` if it is still in `s`'s complex of the same track family, serves `th`, and is not in `skip`,
-    /// else the nearest such member of `s`'s complex.
-    pub(crate) fn serving_station(&self, s: u32, th: f64, skip: &[u32], cx: &ComplexesOnce, prefer: Option<u32>) -> Option<u32> {
+    /// else the nearest of `serving_members`.
+    pub(crate) fn serving_station(&self, s: u32, th: f64, skip: &[u32], cx: &ComplexesOnce) -> Option<u32> {
         if !self.node_ok(s) || !self.is_station(s) {
             return None;
         }
         if self.serves_heading(s, th) {
             return Some(s);
         }
-        let members = self.serving_members(s, th, skip, cx);
-        if let Some(p) = prefer.filter(|p| members.contains(p)) {
-            return Some(p);
-        }
-        members.into_iter().next()
+        self.serving_members(s, th, skip, cx).into_iter().next()
     }
 
     /// Whether station `s`'s own platform serves the forward (`[0]`) and return (`[1]`) runs on path entries `pin` and `pout`.

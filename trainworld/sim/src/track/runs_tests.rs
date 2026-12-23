@@ -584,7 +584,7 @@ fn t5674_resplit_invariant_across_leg_flips() {
 }
 
 /// T-5674 / T-5807 (R23): an Auto stop whose own platform does not serve its run's way stands at the station of its
-/// complex that does, written by `autofill` via `serving_station`, routed on existing track with clean cost and I2;
+/// complex that does, written by `autofill` via `serving_members`, routed on existing track with clean cost and I2;
 /// a Pinned stop on `E` is never moved to `W` by `autofill_in`.
 #[test]
 fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
@@ -646,6 +646,30 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         let refilled = autofill_in(net, &pinned_runs, &d.stops, d.one_way, PathHint::Run0(&cy.runs[0]),&cx);
         assert!(refilled[1].iter().any(|rs| rs.node == e_st && rs.serves == e_st), "rh={right_hand}: Pinned E kept by autofill_in: {refilled:?}");
         assert!(refilled[1].iter().all(|rs| rs.node != w_st), "rh={right_hand}: W does not come back: {refilled:?}");
+
+        // With both halves listed, a third platform serving the return adds no second stop there.
+        let t_edge = scenes::piece_near(&s.a, 1200.0, 0.0);
+        s.a.set_station_one(&[1200.0, west_y]);
+        assert_eq!(s.a.add_station(2, t_edge, 1200.0, 0.0, 60, "T".into()), 0, "{}", s.a.issue_text());
+        s.a.set_station_one(&[]);
+        let t_st = scenes::station_named(&s.a, "T");
+        assert_eq!(s.a.link_stations(w_st, t_st), 0, "{}", s.a.issue_text());
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
+        let net = &s.a.w.net;
+        assert!(net.serving_members(e_st, PI, &[], &ComplexesOnce::new()).contains(&t_st), "rh={right_hand}: T could serve E's return");
+        let both = s.a.new_line_id();
+        assert_eq!(s.a.set_line_with_trains(both, &[s.west, e_st, w_st, s.east], 4, 2, 0, 30.0, 180.0, 0, 0, "Both".into()), 0, "rh={right_hand}: {}", s.a.issue_text());
+        let net = &s.a.w.net;
+        let runs = net.line_runs(both);
+        let nodes = |r: usize| runs[r].iter().map(|rs| rs.node).collect::<Vec<_>>();
+        assert_eq!([nodes(0), nodes(1)], [vec![s.west, e_st, s.east], vec![s.east, w_st, s.west]], "rh={right_hand}: one stop there each way");
+        assert!(net.check_line(both).is_ok(), "rh={right_hand}: {:?}", net.check_line(both));
+
+        // A third platform already stored for the stop stays.
+        let mut stored = runs.clone();
+        stored[1].insert(2, RunStop { serves: e_st, ..RunStop::auto(t_st) });
+        let refilled = autofill_in(net, &stored, net.line_stops(both), false, PathHint::Run0(net.line_path(both)), &ComplexesOnce::new());
+        assert!(refilled[1].iter().any(|rs| rs.node == t_st && rs.serves == e_st), "rh={right_hand}: stored T kept: {refilled:?}");
     }
 }
 
