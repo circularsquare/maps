@@ -216,7 +216,7 @@ export function* networkSteps(s: ClockState, cache: NetCache = newNetCache(), de
 
 function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean, ahead?: TrackAhead): Generator<void, NetworkBuffers<Float64Array>, void> {
   for (const k in netLaps) delete netLaps[k];
-  netWork.edges = netWork.lines = netWork.entries = netWork.samples = netWork.kept = netWork.stations = netWork.speeds = netWork.passMade = netWork.passKept = netWork.tables = 0;
+  netWork.edges = netWork.lines = netWork.entries = netWork.samples = netWork.stations = netWork.speeds = netWork.passMade = netWork.passKept = netWork.tables = 0;
   lapT = performance.now();
   const r = s.render;
   const parts = r.edgeParts!, speedParts = r.edgeSpeedParts;
