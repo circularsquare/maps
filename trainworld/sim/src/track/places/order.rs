@@ -4,6 +4,7 @@
 //! copy it (`carry_order`). It changes only at a stored place. A line's sideways side is the sign of its offset along
 //! the bundle's normal.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use super::bundle::{BundleResult, OwnerMap, Run};
@@ -487,7 +488,7 @@ fn order_one(tracks: &Tracks, owners: &OwnerMap, run: &Run, px_u: f64) -> Bundle
     out
 }
 
-/// A line at one place of a bundle, with its bundle at zoom 15 there.
+/// A line at one place of a bundle, with the zoom 15 bundle it follows.
 struct Carried<'a> {
     line: u32,
     /// Its tracks' offset (px).
@@ -496,11 +497,11 @@ struct Carried<'a> {
     read: bool,
     /// Index in the place's groups.
     group: Option<usize>,
-    /// The order of its zoom 15 bundle where its own track is.
+    /// The order of its zoom 15 bundle where its own track is, or last was in it.
     order: &'a [u32],
 }
 
-/// The lines at one place of a bundle that are one bundle at zoom 15.
+/// The lines at one place of a bundle that follow one zoom 15 bundle.
 struct Group<'a> {
     run: usize,
     /// That bundle's order. Its lines can come to a change of order at two places here, and take it together.
@@ -613,8 +614,8 @@ fn carried_lines(here: &[Carried], groups: &[Group], was: &[u32], same_px: f64, 
     v.into_iter().map(|x| x.3).collect()
 }
 
-/// The orders of the bundles `list` of the layout `z`, one each, as zoom 15 (`near`) draws the lines: those in one
-/// bundle there in its order, and others by where that bundle, or their own track, lies.
+/// The orders of the bundles `list` of the layout `z`, one each, as zoom 15 (`near`) draws the lines: those that
+/// follow one bundle there in its order, and others by where that bundle, or their own track, lies.
 pub fn carry_order(tracks: &Tracks, near: &LaidZoom, z: &LaidZoom, list: &[usize], px_u: f64) -> Vec<BundleOrder> {
     list.iter().map(|&r| carry_one(tracks, near, &z.res.runs[r], px_u)).collect()
 }
@@ -626,40 +627,57 @@ fn carry_one(tracks: &Tracks, near: &LaidZoom, run: &Run, px_u: f64) -> BundleOr
     let mut out = BundleOrder::default();
     let mut here: Vec<Carried> = Vec::new();
     let mut groups: Vec<Group> = Vec::new();
+    // Each zoom 15 bundle at a place with each line it holds of those here, and its place there, in the order of `hits`.
+    let mut held: Vec<(usize, u32, usize)> = Vec::new();
+    // The zoom 15 bundle each of `run.lines` follows, with that bundle's order where it last held the line.
+    let mut follows: Vec<Option<(usize, &[u32])>> = vec![None; run.lines.len()];
     for (j, hits) in run.hits.iter().enumerate() {
+        held.clear();
+        for q in hits {
+            let ch = q.chain as usize;
+            let Ok(r) = usize::try_from(owners.owner_at(ch, q.chain_m)) else { continue };
+            let line = tracks.chains[ch].line;
+            if !held.iter().any(|h| h.0 == r && h.1 == line) {
+                held.push((r, line, near.res.runs[r].place_near(owners.own_s_at(ch, q.chain_m))));
+            }
+        }
+        let lines_in = |r: usize| held.iter().filter(|h| h.0 == r).count();
         here.clear();
-        here.extend(run.lines.iter().filter(|l| !l.d_px[j].is_nan()).map(|l| Carried {
-            line: l.line,
-            d: l.d_px[j],
-            read: false,
-            group: None,
-            order: &[],
-        }));
         groups.clear();
+        for (l, follow) in run.lines.iter().zip(&mut follows) {
+            let fullest = held.iter().filter(|h| h.1 == l.line).map(|h| h.0).max_by_key(|&r| (lines_in(r), Reverse(r)));
+            // It keeps its bundle where a track of it runs on in none for a while, or it would go over the others and back.
+            // With no track in any, its own says where it lies.
+            let runs_on = hits.iter().any(|q| {
+                tracks.chains[q.chain as usize].line == l.line && owners.owner_at(q.chain as usize, q.chain_m) < 0
+            });
+            *follow = fullest.map(|r| follow.filter(|f| runs_on && lines_in(f.0) >= lines_in(r)).unwrap_or((r, &[])));
+            if l.d_px[j].is_nan() {
+                continue;
+            }
+            let group = follow.as_mut().map(|(r, order)| {
+                if let Some(h) = held.iter().find(|h| h.0 == *r && h.1 == l.line) {
+                    *order = near.orders[*r].lines_at(h.2);
+                }
+                groups.iter().position(|g| g.run == *r).unwrap_or_else(|| {
+                    let at = held.iter().find(|h| h.0 == *r).expect("a followed bundle holds a line here").2;
+                    let other = &near.res.runs[*r];
+                    let way = if other.nx[at] * run.nx[j] + other.ny[at] * run.ny[j] > 0.0 { 1 } else { -1 };
+                    groups.push(Group { run: *r, order: near.orders[*r].lines_at(at), way, sum: 0.0, count: 0.0 });
+                    groups.len() - 1
+                })
+            });
+            here.push(Carried { line: l.line, d: l.d_px[j], read: false, group, order: follow.map_or(&[], |f| f.1) });
+        }
         for q in hits {
             let ch = q.chain as usize;
             let i = here.binary_search_by_key(&tracks.chains[ch].line, |l| l.line).expect("a member's line is here");
-            let l = &mut here[i];
-            l.read = true;
-            let Ok(r) = usize::try_from(owners.owner_at(ch, q.chain_m)) else { continue };
-            // A line with two tracks goes by the first that is in a bundle.
-            if l.group.is_some_and(|g| groups[g].run != r) {
-                continue;
+            here[i].read = true;
+            let owner = usize::try_from(owners.owner_at(ch, q.chain_m)).ok();
+            if let Some(g) = groups.iter_mut().find(|g| Some(g.run) == owner) {
+                g.sum += q.d * px_u;
+                g.count += 1.0;
             }
-            let g = groups.iter().position(|g| g.run == r);
-            if g.is_none() || l.group.is_none() {
-                let other = &near.res.runs[r];
-                let at = other.place_near(owners.own_s_at(ch, q.chain_m));
-                l.order = near.orders[r].lines_at(at);
-                if g.is_none() {
-                    let way = if other.nx[at] * run.nx[j] + other.ny[at] * run.ny[j] > 0.0 { 1 } else { -1 };
-                    groups.push(Group { run: r, order: l.order, way, sum: 0.0, count: 0.0 });
-                }
-            }
-            let g = g.unwrap_or(groups.len() - 1);
-            l.group = Some(g);
-            groups[g].sum += q.d * px_u;
-            groups[g].count += 1.0;
         }
         // Zoom 15 fills in the same gaps, so its bundle still lists a line whose track isn't read here.
         for l in here.iter_mut().filter(|l| !l.read) {

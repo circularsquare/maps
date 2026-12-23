@@ -398,7 +398,11 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   the singles it parts into stay joined however wide it is there. All bundles open together as 4 m goes through that same fold
   (`placesClosed`), and closer in every line is on its own track, lines sharing one on top of each other. A place is
   the way to the bundle's middle, which shrinks with the ground, plus the line's slot, which doesn't. So below zoom 13 every line is in its slot
-  beside the bundle's middle, however far its own track is. Places are read by how many line widths the ground is (`placeScale`), so every
+  beside the bundle's middle, however far its own track is. Lines in a bundle keep one order at every zoom until it opens, and change
+  sides only along the line: zoom 15 decides the order and further out copies it. A line takes its side
+  from the zoom 15 bundle it is in, the one with the most of the lines there if it is in several. It stays with one it just left where
+  a track of its own runs on in none, unless another it is in has more of the lines. In none at all, it goes by its own track. When the bundle opens each line goes to its own tracks, so a line
+  with a track on each side of another splits around it. Places are read by how many line widths the ground is (`placeScale`), so every
   line size reads the same ones. A planned line at its place is drawn as wide as a built one, in its lighter colour. `CORRIDORS` in `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
   Elevation and Speed views are drawn as below.
 - **Lines sharing track drawn over each other** [T-190, T-533] where they are not side by side

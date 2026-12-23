@@ -878,8 +878,26 @@ fn places_order_is_the_same_at_every_layout_zoom() {
         }
         for (near, far) in [(0, 1), (1, 2)] {
             let v = swapped(&laid, near, far);
-            assert!(v.iter().all(|s| s.clear_m == 0.0), "another order at z{} than at z{}: {v:?}", LAYOUT_ZOOMS[far], LAYOUT_ZOOMS[near]);
+            assert!(v.iter().all(|s| s.clear_m + s.joins_m == 0.0), "another order at z{} than at z{}: {v:?}", LAYOUT_ZOOMS[far], LAYOUT_ZOOMS[near]);
         }
+    }
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_order_line_with_two_tracks_goes_by_the_fuller_bundle() {
+    // Lines 1 and 2 have a track each among four and share another 110 m north, which joins that bundle only at zoom 13.
+    // A line's tracks are numbered from the west, so line 1's first is among the four and line 2's is the one north. The
+    // track north has to slide over lines 3 and 4 as it joins (`joins_m`), whichever order holds.
+    let row = |from: f64, y: f64| [(from, y, 0.0), (4000.0, y, 0.0)];
+    let four = [(1, row(-60.0, 0.0)), (3, row(0.0, 4.0)), (2, row(0.0, 8.0)), (4, row(0.0, 12.0))];
+    let north = [(1, row(0.0, 122.0)), (2, row(-60.0, 122.0))];
+    let rows: Vec<(u32, u32, &[(f64, f64, f64)])> = four.iter().chain(&north).map(|(line, r)| (*line, 0, &r[..])).collect();
+    let laid = lay_out(&pack_rows(&rows));
+    assert_eq!([0, 1, 2].map(|z: usize| laid.zooms[z].res.runs.len()), [2, 2, 1], "the track north joins at z13");
+    for (near, far) in [(0, 1), (1, 2)] {
+        let v = swapped(&laid, near, far);
+        assert!(v.iter().all(|s| s.clear_m == 0.0), "another order at z{} than at z{}: {v:?}", LAYOUT_ZOOMS[far], LAYOUT_ZOOMS[near]);
     }
 }
 
@@ -979,8 +997,12 @@ struct Swapped {
     /// Where it starts, on the first line's track.
     at: (f64, f64),
     len_m: f64,
-    /// The part of it further than one place of the bundle from where the two change sides.
+    /// The part of it further than one place of the bundle from where the two change sides, where they are in one bundle
+    /// at the nearer zoom too.
     clear_m: f64,
+    /// The same where they are in no bundle together at the nearer zoom, so that a far track slides over its neighbours as
+    /// it joins them.
+    joins_m: f64,
     /// One of them has two tracks in the bundle somewhere along it.
     two_tracks: bool,
 }
@@ -1020,7 +1042,8 @@ fn swapped(laid: &Laid, near: usize, far: usize) -> Vec<Swapped> {
                 };
                 for &l in order.lines_at(j).iter().filter(|&&l| l > ch.line) {
                     let Some(there) = side(order.lines_at(j), ch.line, l) else { continue };
-                    let here = inner.and_then(|(v, way)| side(v, ch.line, l).map(|s| s * way)).unwrap_or_else(|| {
+                    let in_bundle = inner.and_then(|(v, way)| side(v, ch.line, l).map(|s| s * way));
+                    let here = in_bundle.unwrap_or_else(|| {
                         let d = d_px(l) - d_px(ch.line);
                         if d.abs() > SAME_TRACK_M * merc_k(run.y[j]) * px_per_unit(zf.zoom) { d.signum() } else { 0.0 }
                     });
@@ -1030,9 +1053,12 @@ fn swapped(laid: &Laid, near: usize, far: usize) -> Vec<Swapped> {
                     let by_turn = [j.saturating_sub(1), (j + 1).min(run.s_m.len() - 1)]
                         .iter()
                         .any(|&q| side(order.lines_at(q), ch.line, l) == Some(here));
-                    let mut s = open.remove(&l).unwrap_or(Swapped { lines: [ch.line, l], at, len_m: 0.0, clear_m: 0.0, two_tracks: false });
+                    let new = Swapped { lines: [ch.line, l], at, len_m: 0.0, clear_m: 0.0, joins_m: 0.0, two_tracks: false };
+                    let mut s = open.remove(&l).unwrap_or(new);
                     s.len_m += JOIN_STEP_M;
-                    s.clear_m += if by_turn { 0.0 } else { JOIN_STEP_M };
+                    if !by_turn {
+                        *(if in_bundle.is_some() { &mut s.clear_m } else { &mut s.joins_m }) += JOIN_STEP_M;
+                    }
                     s.two_tracks |= tracks(ch.line) > 1 || tracks(l) > 1;
                     still.insert(l, s);
                 }
@@ -1983,14 +2009,17 @@ fn places_real_save_settled_lines_dont_overlap() {
             let v: Vec<&Swapped> = all.iter().filter(|s| s.two_tracks == two).collect();
             let km = |f: &dyn Fn(&Swapped) -> f64| v.iter().map(|s| f(s)).sum::<f64>() / 1000.0;
             println!(
-                "  {}: {} stretches of {:.2} km, {:.2} km of it clear of a change of side",
-                if two { "a line has two tracks" } else { "one track each" }, v.len(), km(&|s| s.len_m), km(&|s| s.clear_m)
+                "  {}: {} stretches of {:.2} km, {:.2} km of it clear of a change of side, and {:.2} km where a far track joins",
+                if two { "a line has two tracks" } else { "one track each" }, v.len(), km(&|s| s.len_m), km(&|s| s.clear_m), km(&|s| s.joins_m)
             );
         }
-        all.sort_by(|a, b| b.clear_m.total_cmp(&a.clear_m));
+        all.sort_by(|a, b| (b.clear_m, b.joins_m).partial_cmp(&(a.clear_m, a.joins_m)).unwrap());
         for s in all.iter().take(10) {
             let at = api.to_lonlat(s.at.0, s.at.1);
-            println!("  {:?} at {:.5}, {:.5}: {:.0} m, {:.0} m clear, two tracks {}", s.lines, at[0], at[1], s.len_m, s.clear_m, s.two_tracks);
+            println!(
+                "  {:?} at {:.5}, {:.5}: {:.0} m, {:.0} m clear, {:.0} m joining, two tracks {}",
+                s.lines, at[0], at[1], s.len_m, s.clear_m, s.joins_m, s.two_tracks
+            );
         }
     }
     for zoom in LAYOUT_ZOOMS {
@@ -2035,8 +2064,9 @@ fn places_real_save_settled_lines_dont_overlap() {
     let known = |o: &Overlap| {
         [[36, 59], [42, 55]].contains(&o.lines) && (o.at.0 - jog[0]).hypot(o.at.1 - jog[1]) < 50.0 * merc_k(jog[1])
     };
-    // Known fault, T-7523: two lines whose order in a bundle is the reverse of their tracks' pass through each other while
-    // it opens, so past zoom 15.4 overlaps are printed, not held to anything.
+    // Past zoom 15.4 a line with a track on each side of another splits around it as the bundle opens, so overlaps there are
+    // printed, not held to anything. Known fault among them, T-7523: two lines whose order in the bundle is the reverse of
+    // their tracks' pass through each other.
     let settled: Vec<_> = worst.iter().filter(|o| o.0 <= 15.4 && o.1.look == Look::Settled && !known(&o.1)).collect();
     assert!(settled.is_empty(), "lines overlap in a bundle where nothing changes: {settled:?}");
 }
