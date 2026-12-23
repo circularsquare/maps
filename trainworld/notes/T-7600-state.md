@@ -61,3 +61,12 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
 - Scripts (each under 2 minutes, one core, run from trainworld/ with ../venv/Scripts/python.exe): jp.py (Japan's pairs
   against MLIT), jp2.py (small pairs' room; the parts of each country's far trips, reads cnlong/rates.json and u.json),
   us.py (US pairs by distance), tilt.py (countries with the tourist tilt), jpnat.py (Japan from MLIT's table; run with -I and the csv path), geo.py (far shares). Outputs beside them as .txt and .json.
+
+## The interim dampening, who does what (12-23 ~18:15, from the world data orchestrator)
+
+- If she says yes: pass her exact words and the final list of pairs to the world data orchestrator at once
+  (local_f52f6ae6-68d2-4be7-983e-b2f839e341d1). It builds, not this session. List as recommended: CN, IN, ID, PK, BD,
+  EG, PH [0.856, 1.2]; JP [0.802, 1.2].
+- Its read of the code: longhaul.json, `market_zones.py --rows` (every row), the corridor file, a new freeze. No zone files. Not run.
+- The release is the trainworld orchestrator's; whether a new freeze fits tonight is not known. Promise her nothing on timing.
+- It pins today's levels for the trips abroad fit, so the dampening moves only trips at home.
