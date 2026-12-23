@@ -36,10 +36,11 @@ The track rules already say this (R27 allows turning at a track end, R63 covers 
 This adds no pass, stored state, setting or text.
 
 ## Production files
-- `trainworld/sim/src/track/net/cycle.rs#search`
 - `trainworld/sim/src/track/wasm/mend.rs#mend_cycles`
 - `trainworld/sim/src/track/wasm/mend.rs#mend_old_cycles`
 - `trainworld/sim/src/track/wasm/saves.rs#load`
+
+Later, once T-7511 has landed (step 3, T-7460): `search` in net/cycle.rs.
 
 ## Docs
 
