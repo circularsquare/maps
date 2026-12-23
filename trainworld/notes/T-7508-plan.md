@@ -67,12 +67,18 @@ Build on T-7503, after T-7502 and T-7511/T-7460 land. About 40-60 lines of code 
 - Add one load test under R56: a built line never ends up on an unbuilt added platform.
 - No existing expected result should change. If one does, stop and report.
 
-## Production files
+## Files of landing 1
 
 - `trainworld/sim/src/track/wasm/mend.rs#keeps_mend`
 - `trainworld/sim/src/track/wasm/mend.rs#mend_cycles`
 - `trainworld/sim/src/track/wasm/mend.rs#mend_old_cycles`
 - `trainworld/sim/src/track/runs.rs#drop_extra_platforms` (new)
+
+## Production files
+
+Landing 2, built first:
+- `trainworld/sim/src/track/net/validate.rs#check_run`
+- `trainworld/sim/src/track/perdir.rs#legs`
 
 ## Landing 2: S21 L41
 
