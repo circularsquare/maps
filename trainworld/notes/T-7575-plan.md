@@ -108,19 +108,19 @@ Regions already follow this rule: a focused read does its own regions and leaves
 
 ## Production files
 Landing 1
-- C:\Users\anita\projects\maps\trainworld\sim\src\track\service.rs
-- C:\Users\anita\projects\maps\trainworld\sim\src\track\world\history.rs
-- C:\Users\anita\projects\maps\trainworld\sim\src\track\wasm\snapshot.rs
-- C:\Users\anita\projects\maps\trainworld\sim\src\track\wasm\touched.rs
-- C:\Users\anita\projects\maps\trainworld\app\src\workers\stateRows.ts
-- C:\Users\anita\projects\maps\trainworld\app\src\workers\clockMain.ts
-- C:\Users\anita\projects\maps\trainworld\app\src\workers\clockPatchLines.ts
-- C:\Users\anita\projects\maps\trainworld\app\src\workers\clockPost.ts
+- trainworld/sim/src/track/service.rs
+- trainworld/sim/src/track/world/history.rs
+- trainworld/sim/src/track/wasm/snapshot.rs
+- trainworld/sim/src/track/wasm/touched.rs
+- trainworld/app/src/workers/stateRows.ts
+- trainworld/app/src/workers/clockMain.ts
+- trainworld/app/src/workers/clockPatchLines.ts
+- trainworld/app/src/workers/clockPost.ts
 
 Landing 2
-- C:\Users\anita\projects\maps\trainworld\app\src\workers\clockFollowUpOrder.ts
-- C:\Users\anita\projects\maps\trainworld\app\src\workers\clockFollowUp.ts
-- C:\Users\anita\projects\maps\trainworld\app\src\workers\clock.worker.ts
+- trainworld/app/src/workers/clockFollowUpOrder.ts
+- trainworld/app/src/workers/clockFollowUp.ts
+- trainworld/app/src/workers/clock.worker.ts
 
 ## For Anita (to relay)
 Questions
