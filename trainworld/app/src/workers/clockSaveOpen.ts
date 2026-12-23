@@ -15,7 +15,7 @@ import { LEGACY_SAVE_CITY as city, FLEET_FIELDS, cleanLineage, currentZones, dec
 import type { ToClock } from "./protocol";
 import { isMemoryFailure } from "../game/loadText";
 import { intoNewSlot, newClipBox, NO_MEMORY_TO_SAVE, saves } from "./slots";
-import { savedLineRecords } from "./clockEdits";
+import { countedSymbols, savedLineRecords } from "./clockEdits";
 import { goneLineFares, loadFares, startFares, tidyStationFares } from "./clockFares";
 import { settleOwedNow } from "./clockFollowUp";
 import { openNetwork } from "./clockGround";
@@ -34,7 +34,7 @@ function header(m: typeof kept = null): SaveHeader {
   const counts = m?.fleets ?? a.fleets();
   const fleets: Partial<SaveHeader> = {};
   FLEET_FIELDS.forEach((key, i) => { if (counts[i]) fleets[key] = counts[i]; });
-  return { game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), ...fleets, ledger: ledgerDays().map(rounded), hours: ledgerHours().map(rounded), regions: savedRegions(rounded), stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals), ...savedLineRecords(m ? m.lineIds : loadedLineIds(a), cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.achievements ? { achievements: Object.fromEntries(cs.achievements) } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}) };
+  return { game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), ...fleets, ledger: ledgerDays().map(rounded), hours: ledgerHours().map(rounded), regions: savedRegions(rounded), stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals), ...savedLineRecords(m ? m.lineIds : loadedLineIds(a), cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes, m ? null : a), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.achievements ? { achievements: Object.fromEntries(cs.achievements) } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}) };
 }
 
 /** The game as file bytes. The network and header are taken at once, before anything awaits. */
@@ -379,6 +379,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   cs.achievements = h.achievements ? new Map(Object.entries(h.achievements)) : null;
   cs.lineNotes = new Map(Object.entries(h.notes ?? {}));
   cs.lineShapes = shapesFrom(h.shapes);
+  cs.madeSymbols = countedSymbols(a, Object.entries(h.madeSymbols ?? {}));
   cs.hiddenLines = new Set(Array.isArray(h.hidden) ? h.hidden.filter((x) => typeof x === "string") : []);
   cs.diagramCities = Array.isArray(h.schematic) ? h.schematic.filter((x) => typeof x === "string" && (x === NO_CITIES || isCity(x))) : [];
   cs.diagramInside = { stations: new Set(), stops: new Set() };
@@ -454,6 +455,7 @@ export async function newGame(spec?: NewGameSpec) {
   cs.achievements = new Map();
   cs.lineNotes = new Map();
   cs.lineShapes = new Map();
+  cs.madeSymbols = new Map();
   cs.hiddenLines = new Set();
   cs.diagramCities = [];
   cs.diagramInside = { stations: new Set(), stops: new Set() };

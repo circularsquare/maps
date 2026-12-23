@@ -6,7 +6,7 @@ import { isCity } from "../game/cities";
 import { headwaysFor, NEW_LINE } from "../game/newLine";
 import { zonesOf } from "../game/fareZones";
 import { letterOf } from "../game/lineLetter";
-import { cloneName, cloneSymbol } from "../game/cloneNames";
+import { cloneName, cloneSymbol, editedSymbol } from "../game/cloneNames";
 import { capTransfer, faresOf, FERRY_FARE_KEYS, kindFares, MEDIUM, tidyHsr, tidyTransfer } from "../game/fareCurve";
 import { FARE_BASELINE, FARE_E, keepOwn } from "../game/income";
 import { hexInt } from "../game/palette";
@@ -135,19 +135,26 @@ function byLoadedId<T>(rec: Readonly<Record<string, T>>, ids: Map<string, string
   return out;
 }
 
+/** The made-up symbols (`cs.madeSymbols`) that still count: those their line in `a` still has. */
+export const countedSymbols = (a: TrackApi, made: Iterable<[string, string]>) =>
+  new Map([...made].filter(([id, s]) => s && a.line_symbol(Number(id)) === s));
+
 /** T-4713: the header's per-line records (fares, days, notes, shapes, hidden), numbered as the saved track will be.
- * `ids`: the load's numbering of the lines in the track bytes being saved (a stopped model's kept copy has its own). */
-export function savedLineRecords(ids: Map<string, string> | null, fares: SaveHeader["fares"], lineDays: SaveHeader["lineDays"] | undefined, notes: ReadonlyMap<string, [number, string]>): Pick<SaveHeader, "fares" | "lineDays" | "notes" | "shapes" | "hidden"> {
+ * `ids`: the load's numbering of the lines in the track bytes being saved (a stopped model's kept copy has its own).
+ * `a`: the model, null for a stopped one, whose made-up symbols are all written and the load drops the rest. */
+export function savedLineRecords(ids: Map<string, string> | null, fares: SaveHeader["fares"], lineDays: SaveHeader["lineDays"] | undefined, notes: ReadonlyMap<string, [number, string]>, a: TrackApi | null): Pick<SaveHeader, "fares" | "lineDays" | "notes" | "shapes" | "madeSymbols" | "hidden"> {
   const { lines, ...rest } = fares;
   const ownFares = lines ? byLoadedId(lines, ids) : {};
   const days = lineDays ? byLoadedId(lineDays, ids) : {};
   const shapes = byLoadedId(Object.fromEntries(cs.lineShapes), ids);
+  const madeSymbols = byLoadedId(Object.fromEntries(a ? countedSymbols(a, cs.madeSymbols) : cs.madeSymbols), ids);
   const hidden = ids ? [...cs.hiddenLines].flatMap((id) => ids.get(id) ?? []) : [...cs.hiddenLines];
   return {
     fares: Object.keys(ownFares).length ? { ...rest, lines: ownFares } : rest,
     ...(Object.keys(days).length ? { lineDays: days } : {}),
     notes: byLoadedId(Object.fromEntries(notes), ids),
     ...(Object.keys(shapes).length ? { shapes } : {}),
+    ...(Object.keys(madeSymbols).length ? { madeSymbols } : {}),
     ...(hidden.length ? { hidden } : {}),
   };
 }
@@ -167,6 +174,7 @@ export function renumberLineRecords(ids: Map<string, string>) {
   renumberLineDays(ids);
   cs.lineNotes = new Map(Object.entries(byLoadedId(Object.fromEntries(cs.lineNotes), ids)));
   cs.lineShapes = new Map(Object.entries(byLoadedId(Object.fromEntries(cs.lineShapes), ids)));
+  cs.madeSymbols = new Map(Object.entries(byLoadedId(Object.fromEntries(cs.madeSymbols), ids)));
   cs.hiddenLines = new Set([...cs.hiddenLines].flatMap((id) => ids.get(id) ?? []));
 }
 
@@ -453,6 +461,7 @@ function applyInner(op: EditOp): Applied {
       const wanted = headwaysFor(kind, cs.newLineHeadway, a.line_period_count(op.line));
       const share = cs.newLineWeekendShare;
       const r = a.copy_line(op.line, id, name, symbol, wanted ? Uint32Array.from(wanted) : undefined, share === null || share === 100 ? undefined : share);
+      if (r === 0) cs.madeSymbols.set(String(id), symbol);
       return { r, line: id };
     }
     case "setStops": {
@@ -564,7 +573,9 @@ function applyInner(op: EditOp): Applied {
     }
     case "lineLook": {
       const name = op.name ?? a.line_name(op.line), col = op.colour === undefined ? a.line_colour(op.line) : hexInt(op.colour);
-      return { r: op.letter === undefined ? a.set_line_look(op.line, name, col) : a.set_line_badge(op.line, name, col, op.letter.trim()) };
+      // the record stays through a rename or a typed symbol: an undo gives the made-up symbol back, and the next rename drops it
+      const symbol = editedSymbol(op, { name: a.line_name(op.line), symbol: a.line_symbol(op.line) }, cs.madeSymbols.get(String(op.line)));
+      return { r: symbol === undefined ? a.set_line_look(op.line, name, col) : a.set_line_badge(op.line, name, col, symbol) };
     }
     case "removeLine":
       return { r: a.remove_line(op.line) };
@@ -724,7 +735,9 @@ function stepPastedNames(a: TrackApi, pasted: number[]) {
   for (const id of mine) {
     const nm = a.line_name(id), sym = a.line_symbol(id) || letterOf(nm);
     const name = names.has(nm) ? cloneName(nm, names) : nm;
-    const symbol = symbols.has(sym.toLowerCase()) ? cloneSymbol(sym, symbols) : a.line_symbol(id);
+    const taken = symbols.has(sym.toLowerCase()), symbol = taken ? cloneSymbol(sym, symbols) : a.line_symbol(id);
+    if (taken) cs.madeSymbols.set(String(id), symbol);
+    else cs.madeSymbols.delete(String(id)); // a deleted line's, whose id this one took
     names.add(name);
     symbols.add((symbol || letterOf(name)).toLowerCase());
     if (name === nm && symbol === a.line_symbol(id)) continue;

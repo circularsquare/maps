@@ -335,6 +335,8 @@ export const cs = {
   achievements: new Map<string, Achieved>() as Map<string, Achieved> | null,
   lineNotes: new Map<string, [number, string]>(),
   lineShapes: new Map<string, LineShape>(),
+  /** `SaveHeader.madeSymbols`; one counts only while its line's symbol still equals it */
+  madeSymbols: new Map<string, string>(),
   hiddenLines: new Set<string>(),
   diagramCities: [] as string[],
   diagramInside: { stations: new Set<number>(), stops: new Set<number>() },

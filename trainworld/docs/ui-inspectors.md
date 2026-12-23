@@ -305,7 +305,7 @@ purpose filter the purpose drawn is ringed in the bar.
   favour those six (their distance counted 1.3 times) [T-1894]; once its stops are picked, a colour
   within 19 (CIEDE2000) of a line beside it is replaced by the default farthest from those beside it
   [T-2291, ui-map.md "Line colours"]
-  (`nextLineName`, `nextFreeColour` in `game/lineActions.ts`). A copy is named "<name> copy". The N key does it from any tab
+  (`nextLineName`, `nextFreeColour` in `game/lineActions.ts`). The N key does it from any tab
   [T-670]; the same on a selected track no line runs on (its inspector's "Lines here" heading
   carries a plus button, hover "New line, starting at the stations on this track (N)") starts the
   line with the stations at the track's two ends, else empty.
@@ -323,7 +323,9 @@ purpose filter the purpose drawn is ringed in the bar.
   counts as set. A rename, a colour and a symbol each send only their own field (`lineLook` with the
   rest left out, filled from the worker's current line), so one edit never carries a stale value over
   another still on its way. A line with a symbol set (the save's `symbol`, "" for none) keeps it
-  through renames; one without follows its name. Dragging in the picker changes the badge and the stop dots in the
+  through renames; one without follows its name, and so does a copied or pasted line whose symbol is still the one the
+  game made up for it (the header's `madeSymbols`, by line id; copies in older saves have none and keep theirs)
+  [T-6290]. Dragging in the picker changes the badge and the stop dots in the
   panel at once; the map's line follows by one colour edit every 0.2 s at most (longer on a slow
   machine: 6 times the last edit's round trip), and the final colour goes as one edit on release, a
   swatch click, an arrow key step or a typed hex. Opening the editor scrolls the panel to its top,

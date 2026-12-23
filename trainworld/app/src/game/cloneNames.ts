@@ -28,6 +28,13 @@ export function cloneName(name: string, names: ReadonlySet<string>): string {
   return `${t} clone ${n}`; // i18n-ignore: a line's saved name
 }
 
+/** The symbol a line edit sets, undefined to leave it: one typed (`letter`), or "" (the badge follows the name) when a
+ * rename finds the symbol still the one the game made up for the line (`made`). */
+export function editedSymbol(edit: { name?: string; letter?: string }, was: { name: string; symbol: string }, made: string | undefined): string | undefined {
+  if (edit.letter !== undefined) return edit.letter.trim();
+  return made && was.symbol === made && edit.name !== undefined && edit.name !== was.name ? "" : undefined;
+}
+
 /** The copy's symbol: the next letter after a trailing number, else the old symbol's first letter and the
  * lowest number no other line's symbol uses ("t" or "tm" -> "t1", then "t2"). Taken symbols compare in lower case. */
 export function cloneSymbol(symbol: string, symbols: ReadonlySet<string>): string {

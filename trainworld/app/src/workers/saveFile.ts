@@ -143,6 +143,9 @@ export interface SaveHeader extends Partial<Record<FleetField, number>> {
   /** T-3319: the bullet shape of each line the player gave one, by line id; absent for none (older saves
    * too), every line then taking its mode's from Settings */
   shapes?: Record<string, LineShape>;
+  /** T-6290: the symbol the game made up for a copied or pasted line, by line id, which a rename drops; absent for none
+   * (older saves too), a line's symbol then being the player's */
+  madeSymbols?: Record<string, string>;
   /** T-3420: the ids of the lines the player hid on the map; absent for none (older saves too) */
   hidden?: string[];
   /** T-3409: the zones the schematic is of; absent for the whole network (older saves too); `[NO_CITIES]` for none (T-3886) */
@@ -361,7 +364,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 
 /** T-1826: every header field this build reads, so a field added to `SaveHeader` must be listed. */
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
-  game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, hidden: true, schematic: true, mode: true, start: true,
+  game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, mode: true, start: true,
   dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true, legacyAsked: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
