@@ -1,9 +1,9 @@
 // T-1007: forced panics in the clock worker (dev server only), recovery and state: a panicking edit
 // is undone, an idle or read panic keeps the state, the fourth non-preview panic in a minute leaves the model down.
-//   BASE=http://localhost:6132/ node trainworld/checks/t1007-panic.mjs   (about 2 minutes)
+//   node trainworld/checks/t1007-panic.mjs [url]   (about 2 minutes)
 import { readFile } from 'node:fs/promises';
 import { GAME_NAVIGATION, launchChrome, importSave, demandFinal, REAL_SAVE } from './lib.mjs';
-const BASE = process.env.BASE ?? 'http://localhost:6132/';
+const BASE = process.argv[2] ?? 'http://localhost:6132/';
 const { ctx, close } = await launchChrome({ prefix: 'tw-t1007-' });
 const page = await ctx.newPage();
 const consoleErrors = [], pageErrors = [];

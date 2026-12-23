@@ -679,8 +679,8 @@ being at grade). Asked again (`lineProfile`, the clock worker) when the line or 
 
 ## The group view
 
-[T-1791 stages 2 and 3, T-1809; `ui/inspector/GroupInspector.tsx`, layout `game/groupLayout.ts`,
-check `checks/t1791-layout.mjs`; notes/T-1809.md] A line group's panel, opened from its Lines-tab
+[T-1791 stages 2 and 3, T-1809; `ui/inspector/GroupInspector.tsx`, layout `game/groupLayout.ts`;
+notes/T-1809.md] A line group's panel, opened from its Lines-tab
 row and the group name in a line panel. Stops are edited in its diagram (below); the
 line panel's own remove button works as before.
 
@@ -930,7 +930,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   headway of 0, or a planned, broken, or fewer-than-two-stop line; counts typed but not yet applied
   count) has its bullet faded lightly, everywhere it is drawn: 0.7 opacity and a little greyed (its
   column in a group diagram at 0.7 too), and its hover adds "Not running" (`idleWhy` and `idleLines`
-  in `game/lineRunning.ts`, one test read by `Chip` and `lineBullet`; `checks/t1792-idle-bullets.mjs`) [T-1792, T-1907, T-7153, T-7159]. The GPU map layers draw no symbol bullets.
+  in `game/lineRunning.ts`, one test read by `Chip` and `lineBullet`) [T-1792, T-1907, T-7153, T-7159]. The GPU map layers draw no symbol bullets.
 - **Line shapes** [T-3319, `game/lineShapeState.ts`, `bulletDraw` in `game/bullet.ts`]: a bullet is a circle, a
   square (rounded, corner 18% of its side), a diamond or an outline (T-3436: a circle drawn as a ring in the line colour with its letter in it, stroke as thick as the bold letter's stem, 1.6 px at 12 and 16 px and 2.4 px at 30 px, T-3594; a line group pill's border is 2 px), and the ferry's default a pill (at least 1.5 times as wide
   as tall; not pickable, T-3357: a saved "pill" reads as no choice, so the line takes its mode's); a longer

@@ -26,7 +26,7 @@ for (const city of cities) {
     page = await chrome.ctx.newPage();
     collectErrors(page, errors);
     await page.goto(`${url}?debug=1&v=${Date.now()}`, GAME_NAVIGATION);
-    // a fresh profile opens on the new game sheet (t2850-main-menu.mjs)
+    // a fresh profile opens on the new game sheet
     await page.waitForSelector('.start-menu .new-game-mode', { timeout: 120000 });
     await page.click('.start-menu .new-game-mode [data-mode="sandbox"]');
     await page.selectOption('.start-menu .new-game-real select', city);

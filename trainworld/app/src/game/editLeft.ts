@@ -1,5 +1,4 @@
-// T-3599: an edit's solve's time left, for the calculating trips hover. Pure, so a Node check can replay a
-// recorded solve against it (checks/t3599-replay.mjs).
+// T-3599: an edit's solve's time left, for the calculating trips hover.
 //
 // Each solving worker plans its units (a period of a local solve, a round of a period of a cluster solved
 // whole) with an expected time from its populations' last passes (demand.worker.ts `passPrior`), and says

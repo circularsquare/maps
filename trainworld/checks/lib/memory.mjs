@@ -1,4 +1,4 @@
-// Memory readings for the memory checks (t2802-memory.mjs, t3160-phone-start.mjs, memory-breakdown.mjs): Chrome's private
+// Memory readings for memory-breakdown.mjs and the benches: Chrome's private
 // bytes by process type, each JS context's heap, ArrayBuffer backing stores and WASM memories over a raw CDP connection,
 // Chrome's memory-infra accounting, and the page's canvases and MapLibre tile caches.
 import { execFile } from 'node:child_process';
@@ -102,12 +102,6 @@ export async function heaps(cdp, base, withWasm = false) {
     } catch { /* a worker that just ended */ }
   }
   return out;
-}
-
-/** each context's heap: [name, used MB, ArrayBuffer backing MB(, WASM MB with `withWasm`)], pages only under `base` */
-export async function contexts(cdp, base, withWasm = false) {
-  const rows = (await heaps(cdp, base, withWasm)).map((h) => [h.name, mb(h.used), mb(h.backing), ...(withWasm ? [h.wasm < 0 ? -1 : mb(h.wasm)] : [])]);
-  return rows.sort((a, b) => b[1] + b[2] - a[1] - a[2]);
 }
 
 /** Chrome's own accounting (memory-infra) for the processes whose name matches `procs` (the renderer by default): the

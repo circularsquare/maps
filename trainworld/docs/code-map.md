@@ -521,7 +521,9 @@ Run from maps root (`node trainworld/checks/<file>`). Retired one-offs are delet
 - `lint.cmd`: `tsc`, `cargo clippy` (default and `demand`), `ruff`, `pipeline/test_*.py`
 - `doc_lint.py`: doc-state lint (tasks, archive, long sections, dead names, keys, notes links)
 - `smoke.mjs`, `smoke8800.cmd`: browser smoke checks
-- `standing.mjs` runs the nightly master checks. It shares `lib/hidden.mjs` with `walk.mjs` and `load-invariants.mjs` for detached Windows launches.
+- `standing.mjs` runs the nightly master checks, in an agent tree of its own named `standing`, at one commit. It shares `lib/hidden.mjs` with `walk.mjs` and `load-invariants.mjs` for detached Windows launches.
+  - A check joins the nightly run by a line in its `NIGHTLY` table, with its arguments. Add one only for a fault that really happened, could quietly come back and would cost a player something; the whole run stops at 90 minutes.
+  - Kept but run by whoever needs them: `held-saves.mjs` (a landing that changes save loading), `chain.test.mjs` and `landing-commit.test.mjs` (a change to the landing tool), `t3225-real-load.mjs` (smoke runs New York; all cities before a release), `t5495-clock-msg-table.mjs` (smoke), `t2213_packs_load.py` (a world data run), `t066-worker-check.mjs` and `t149-worker-check.mjs` (adding a city), `t988-cloud.mjs`, `t2614-cloud-fail.mjs` and `t3395-saves.mjs` (account changes; they need shonei-server).
 - `lib.mjs`, `lib/play.mjs`, `lib/reads.mjs`, `lib/actions.mjs`, `lib/memory.mjs`, `lib/heapsnap.mjs`, `lib/profiles.mjs`: Playwright plumbing, pointer play, panel reads, memory readings and heap snapshot summaries
 - `memory-breakdown.mjs`: memory by process, context and worker role on a save, a focus city alone against a big save (`compare`); what it measures and what it found: `docs/memory-breakdown.md`
 - `play.mjs`, `wait.mjs`, `cores.mjs`: persistent probe, log waiter, core claiming
@@ -534,7 +536,6 @@ Run from maps root (`node trainworld/checks/<file>`). Retired one-offs are delet
 - `lib/chain.mjs` reserves the detached simulation worktree, stacks commits and locates a failing change by testing prefixes.
 - `overlap.mjs`: which open tree or the main tree holds each changed file (or named function/item/`use` of `.rs`/`.ts`/`.tsx`/`.mjs`/`.js` via `path#fn`, T-6061); the launch refusal, the watch's `clash:` lines and a landing's main-tree blockers (T-5761); `work` names the trees a landing would take something from, for the watch's `land together:` line (T-5841)
 - `snapbuild.cmd`, `snapbuild-frozen.cmd`: rebuilds 8800 keeping recent asset hashes (`tools/keep_assets.py`)
-- `t3297-mirror.mjs`: left/right running-side parity check
 - `keep_hunks.py`: stage hunks; `token_usage.py`: session token counts
 
 ## tools/: orchestrator, benches, deploy and ops

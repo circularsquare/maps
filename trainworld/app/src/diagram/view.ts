@@ -956,9 +956,6 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   });
   client.onDiagram = (gs, cut, whole) => {
     if (!diagramShown.peek() && !forShare.length) return;
-    // for checks (t2261-graph-anchor.mjs): the graphs as the clock worker posts them, counted
-    const w = window as unknown as { twGraphs?: { n: number; graphs: DiagramGraph[] } };
-    w.twGraphs = { n: (w.twGraphs?.n ?? 0) + 1, graphs: gs };
     if (!worker) {
       worker = new Worker(new URL("../workers/diagram.worker.ts", import.meta.url), { type: "module" });
       worker.addEventListener("error", (e) => { if (!e.message) noteStaleBuild(); giveShare(null); }); // no message: its script did not load

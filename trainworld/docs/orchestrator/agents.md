@@ -27,7 +27,7 @@ of her programs closed without her word.
 - A plan has a plain paragraph "What the player will see". It names what each intermediate landing still leaves guessed or
   patched, and goes straight to the end state when that isn't much bigger. One whose test reproduces a bug starts with a run of
   about 10 minutes that only shows the test fails on master; the rest is built after.
-- For existing game checks the worker will run, run `standing.mjs run --only <names> --state <folder> --no-file` once on master. Record each result at the top of the plan, including any failures.
+- For existing game checks the worker will run, run `standing.mjs run --only <names> --state <folder> --no-file` once on master. `--only` takes checks in the nightly list (`standing.mjs plan`); run any other with `node`. Record each result at the top of the plan, including any failures.
 - **The plan check** is a read-only review by Neon (`gemini_audit.py`) on a Claude plan or Opus (`claude_audit.py`) on a Gemini plan. Return findings to the planner before launch.
   Give either script `--brief trainworld/docs/orchestrator/plan-check.md --out notes/T-x-check.md "<task and plan>"`.
 - **Three Helium reads of each simulation plan** (a trial on 20 plans, T-7323; her yes 12-20): beside the plan check, run

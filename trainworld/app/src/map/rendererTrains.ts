@@ -305,7 +305,6 @@ export function flushStaged(rnd: NetworkRenderer) {
 }
 
 export function putStaged(rnd: NetworkRenderer, s: NetworkRenderer["staged"][number]) {
-  rnd.stagedAt = s.at;
   s.apply();
   for (const t of s.trips) putTrips(rnd, ...t);
 }

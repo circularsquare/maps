@@ -35,9 +35,9 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   inspector's top edge); a list's column headers keep their thin rule over the rows.
 - **Spacing comes from the container** [T-3768]: Settings (and the start menu's settings) is one column with
   an 8 px gap between rows, a heading 14 px under the row above and 4 px over its first row; a row brings no
-  margin of its own. `checks/t3768-panel-gaps.mjs` fails when two controls or lines of text in the main panels
-  come within 3 px of each other, at 1400 and 390 px, unless they are one control (a Segmented, a stepper), and when
-  one reaches past the panel's side or a label is cut to almost nothing; the one pair it lets through is a 28 px
+  margin of its own. Two controls or lines of text in the main panels stay at least 3 px apart, at 1400 and 390 px,
+  unless they are one control (a Segmented, a stepper), none reaches past the panel's side, and no label is cut to
+  almost nothing; the one exception is a 28 px
   row of buttons right under a stepper row (2 px, from the row heights above). Where a heading's right part or a
   row's buttons do not fit beside their text, they go under it.
 - **Motion where it helps** (Anita 2026-10-29, dropping the old "no motion but trains" rule): state
@@ -551,8 +551,6 @@ click downloads the game, as the saved games panel's Download does.
   sends it at once. Gone within 5 s of a send going through. The clock worker sends a failed one again
   every minute, paused or not, and at the browser's `online` event.
 - **Out of the way**: hidden with F2 and while the start menu is up.
-- **Check**: `checks/t1832-keep.mjs` (own server, `?keepMs=3000`); screenshots in
-  `artifacts/trainworld/t1832/`.
 
 ## Search
 

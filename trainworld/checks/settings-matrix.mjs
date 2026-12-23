@@ -4,47 +4,17 @@
 // is the size those settings give, the final comes without a failure, a "Demand stopped" note or a page error,
 // and trips are counted. About 1 minute a scenario, 3 cores.
 //
-//   node trainworld/checks/settings-matrix.mjs [port] [--only name,name] [--force] [--no-ledger]
-//   node trainworld/checks/settings-matrix.mjs --last          when it last ran, and whether one is due
+//   node trainworld/checks/settings-matrix.mjs [port] [--only name,name]
 //
-// Run it after a cpu, memory, loading or worker change: about weekly, at most daily (Anita, 11-27). The date of each
-// full run is appended to the main tree's trainworld/notes/settings-check-ledger.jsonl. Within 24 hours of the last
-// run it stops (--force overrides); within 7 days it warns and runs. A partial run (--only) is not logged.
 // Find more settings in game/ui.ts (DisplaySettings) and workers/deviceMemory.ts; add a scenario below.
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { GAME_NAVIGATION, launchChrome, collectErrors, demandFinal, acrossLine, startVite, NOISE } from './lib.mjs';
 
-const TREE = fileURLToPath(new URL('../../', import.meta.url));
-const MAPS = TREE.replace(/[\\/]\.tw-trees[\\/][^\\/]+[\\/]?$/, '/');
-const LEDGER = join(MAPS, 'trainworld', 'notes', 'settings-check-ledger.jsonl');
 const GLYPH_404 = /\/fonts\/[^/]+\/\d+-\d+\.pbf$/;
 const NYC = [-73.98, 40.75];
-const DAY = 86400000;
 
 const args = process.argv.slice(2);
-const flag = (f) => args.includes(f);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null;
 const port = Number(args.find((a, i) => /^\d+$/.test(a) && args[i - 1] !== '--only') ?? 6196);
-
-function lastRun() {
-  if (!existsSync(LEDGER)) return null;
-  const rows = readFileSync(LEDGER, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
-  return rows.at(-1) ?? null;
-}
-const ago = (r) => (Date.now() - Date.parse(r.at)) / DAY;
-const last = lastRun();
-if (flag('--last')) {
-  if (!last) console.log('settings-matrix: never run; due');
-  else console.log(`settings-matrix: last run ${last.at} (${ago(last).toFixed(1)} days ago, ${last.passed ? 'passed' : 'FAILED'}); ${ago(last) >= 7 ? 'due' : 'not due until 7 days'}`);
-  process.exit(0);
-}
-if (last && !only) {
-  const d = ago(last);
-  if (d < 1 && !flag('--force')) { console.log(`settings-matrix: ran ${(d * 24).toFixed(1)} hours ago; at most daily (--force to run anyway)`); process.exit(3); }
-  if (d < 7) console.log(`WARNING settings-matrix: last ran ${d.toFixed(1)} days ago; about weekly is enough`);
-}
 
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 /** settings: stored display settings; pool: the solving workers they give (a number, or 'cores:N' for the slider's N
@@ -130,9 +100,5 @@ try {
   vite.child.kill();
 }
 const passed = results.every((r) => r.ok);
-if (!only && !flag('--no-ledger')) {
-  appendFileSync(LEDGER, JSON.stringify({ at: new Date().toISOString(), passed, scenarios: Object.fromEntries(results.map((r) => [r.name, r.ok ? 'pass' : r.problems[0]])) }) + '\n');
-  console.log('ledger: ' + LEDGER);
-}
 console.log(`settings-matrix: ${passed ? 'PASSED' : 'FAILED'} (${results.filter((r) => r.ok).length}/${results.length})`);
 process.exit(passed ? 0 : 1);

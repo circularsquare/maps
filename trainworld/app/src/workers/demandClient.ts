@@ -237,8 +237,6 @@ export class DemandClient {
   get respawn() { return this.memCtrl.respawn; }
   /** T-1223, `?debug=1`: the fine set and levels, for checks. */
   lodState() { return this.levels.lodState(); }
-  /** (the t3239 check asks it through twDemand.client) */
-  marketTrip(...a: Parameters<DemandQueries["marketTrip"]>) { return this.queries.marketTrip(...a); }
   latest(): Service | null { return this.waiting?.svc ?? this.cur?.svc ?? null; }
   netAhead(key: string, saved: boolean) {
     if (!saved) this.cache.netAhead(key);

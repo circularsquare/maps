@@ -567,7 +567,7 @@ notes/T-420.md has the tables.
   cannot reach still join (a private bridge, a service track over a dam); the gravity sends trips
   across water as if it were land, so a busy strait's island draws too many (Vashon about 3 times
   its ferry's riders, notes/T-2207.md 3). Check: per country, the people on parts other than the
-  first (`checks/t2213_islands.py`) against its known car-free islands, and an island's trips
+  first against its known car-free islands, and an island's trips
   across against its ferry's riders.
 - **Cost damping** (T-495, docs/demand-mode.md 4.3). The logit's 0.10 a perceived minute falls as
   sqrt(60 / T) past T = 60, T the car's perceived minutes (even where no car can go), for walking's

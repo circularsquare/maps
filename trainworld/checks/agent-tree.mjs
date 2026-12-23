@@ -837,7 +837,7 @@ const WASM_STAMP = '.sim-tree';
 const treeWasmDir = (dir) => path.join(dir, 'trainworld', 'app', 'src', 'wasm');
 const simAt = (cwd, ref) => { try { return git(cwd, 'rev-parse', `${ref}:trainworld/sim`); } catch { return null; } };
 // Whether the main tree's bindings are built from ref's sim/: no rebuild owed or under way, and the last good one started from it.
-function mainWasmFresh(ref = 'master') {
+export function mainWasmFresh(ref = 'master') {
   if (owing || wasmMarkers().length) return false;
   const built = readStamp();
   if (built) return built.sim === simAt(maps, ref);
@@ -1151,7 +1151,7 @@ function readLock() {
   return { raw, j, mtime: st.mtimeMs };
 }
 // The lock's live holder, or null when it is free, a dead or 45-minute-old landing's, or a window past its time.
-function liveHolder(l = readLock()) {
+export function liveHolder(l = readLock()) {
   if (!l) return null;
   if (!l.j) return Date.now() - l.mtime < 10e3 ? { pid: '?', since: 'now' } : null;
   if (l.j.until) return Date.parse(l.j.until) > Date.now() ? l.j : null;

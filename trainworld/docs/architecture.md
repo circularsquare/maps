@@ -665,7 +665,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   **Download diagnostics**. Each session records the build, commit count and channel it ran (`game/buildInfo.ts`)
   [T-6178]. Nothing is uploaded. Background throttling and sleep can also produce
   heartbeat gaps. `game/freezeTrace.ts`, `workers/freezeTrace.worker.ts`; use and limits in
-  [notes/T-3385.md](../notes/T-3385.md), check `checks/t3385-diagnostics.mjs`.
+  [notes/T-3385.md](../notes/T-3385.md).
 - **A Rust panic in the track model** [T-1007] leaves its wasm-bindgen borrow held, so the clock
   worker makes a new `TrackApi` and opens the network of the last load or edit in it as a load
   does (an edit's panic always goes back to before the edit; any other uses the live network when it
@@ -744,7 +744,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   and closing near the line cannot start and stop workers in turn). A new worker opens what the pool holds as a
   replacement does and the network is solved once more.
   `?demandWorkers=N` sets the pool and keeps it (`auto`: the page's own rule, for a check whose core plan would
-  add one); check `t1205-memory.mjs`.
+  add one).
 
 ### Threads, pipeline and determinism
 

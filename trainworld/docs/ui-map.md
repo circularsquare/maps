@@ -468,7 +468,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
     first and last stop; its share of each edge's upkeep (by trains a day, as the line's upkeep share is split)
     over the whole edge, and of each station's, half to the stretch on each side. A stretch takes each amount by
     its share of the amount's span. Summed over the lines on each edge, a line's edges come to its fares that day and its
-    upkeep share exactly (`checks/t2411-profit-map.mjs`). Track no running line uses has its own upkeep, so it
+    upkeep share exactly. Track no running line uses has its own upkeep, so it
     reads 0. Construction and trains bought are left out, as in the Cities tab. A running bus or ferry line
     [T-2452] has its own stretches. Each stretch between its stops is coloured by its own money by the same rule (fares
     by paid passenger-km, its bus-km or boat-km cost by length, a bus route's road upkeep and busway share by length, a ferry's

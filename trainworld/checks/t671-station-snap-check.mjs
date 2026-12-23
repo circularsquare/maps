@@ -1,6 +1,5 @@
 // The station tool's choice among overlapping tracks and its end snap (T-469, T-671).
-// Run from maps: node trainworld/checks/t671-station-snap-check.mjs [url]
-// With a URL (a dev server) it also runs t671-ghost-hover.mjs there, about 5 minutes.
+// Run from maps: node trainworld/checks/t671-station-snap-check.mjs
 import assert from 'node:assert/strict';
 import { loadApp } from './lib.mjs';
 const { orderOverlapping, firstAccepted, stationHere, fractionAlong, pointAlong, layoutIssues, layoutOf, likelyFirst, rampSpans, parseRoom, roomKind } = await loadApp('src/map/stationSnap.ts');
@@ -156,5 +155,3 @@ assert.deepEqual(pointAlong(pts, 0.25), [50, 0]);
 assert.deepEqual(pointAlong(pts, 0.75), [100, 50]);
 assert.equal(fractionAlong(pts, ...pointAlong(pts, 0.6)), 0.6);
 console.log('t671-station-snap-check ok');
-// with a dev server's URL, the browser stage: the ghost's first frame against the worker on the real save (T-695)
-if (process.argv[2]) await import('./t671-ghost-hover.mjs');

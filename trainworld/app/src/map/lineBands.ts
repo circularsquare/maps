@@ -37,7 +37,7 @@ export type { BandLine };
 export interface LineBands {
   /** per edge with two or more lines: their ids left to right in its a to b direction */
   order: Map<number, number[]>;
-  /** the pairwise rule on an edge between two of its lines (checks/t1799-bands.mjs): < 0 the first on the left in a to b */
+  /** the pairwise rule on an edge between two of its lines: < 0 the first on the left in a to b */
   rule: (edge: number, x: number, y: number) => number;
   /** T-6077: the ribbon at each place, which the lines' slots read */
   ribbon: RibbonRead;

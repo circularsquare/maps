@@ -1,18 +1,23 @@
-// Nightly master checks. "plan" only lists invocations. "due" launches a hidden "run --record".
-// run --only a,b --state DIR --no-file skips the smoke canary and keeps results in DIR.
+// Nightly master checks: the ones in NIGHTLY, in an agent tree named `standing` that nobody edits, so every process of a
+// run reads one commit. "plan" lists them. "due" (hourly, from the board) makes the tree and launches a hidden "run --record".
+// run --only a,b --state DIR --no-file runs some of them on this tree and keeps results in DIR.
+// Any other check is run directly with node.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { once } from 'node:events';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { HERE, MAPS, REAL_SAVE, startVite, pickFreePort } from './lib.mjs';
-import { MACHINE_EXIT, pythonExe } from './cores.mjs';
-import { maps, openTask } from './twpaths.mjs';
+import { liveHolder, mainWasmFresh } from './agent-tree.mjs';
+import { MACHINE_EXIT, ownerAlive, pythonExe } from './cores.mjs';
+import { maps } from './twpaths.mjs';
 import { startHidden } from './lib/hidden.mjs';
 import { progress, runChild } from './lib/progress.mjs';
 
 const home = join(maps(), 'artifacts/trainworld/standing');
+const tree = join(maps(), '.tw-trees/standing');
 const self = fileURLToPath(import.meta.url);
 const tools = join(MAPS, 'trainworld/tools');
 const read = path => readFileSync(path, 'utf8');
@@ -20,47 +25,85 @@ const json = path => existsSync(path) ? JSON.parse(read(path)) : {};
 const commandOutput = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8', cwd: MAPS, windowsHide: true }).trim();
 const python = (...args) => commandOutput(pythonExe(), ...args);
 const git = (...args) => commandOutput('git', ...args);
-const exclude = ':!trainworld/checks/INDEX.md';
 const smoke = 'smoke.mjs';
-const settings = 'settings-matrix.mjs';
-const rollup = 'standing:first-pass';
+const HOUR = 3600e3, LANES = 2, LANE_CORES = 3, CHECK_MINUTES = 15, RUN_MINUTES = 90;
 
-const EXCEPTIONS = {
-  't988-cloud.mjs': 'needs shonei-server',
-  't1832-keep.mjs': 'needs shonei-server',
-  't2213_packs_load.py': 'needs an output file and pack baseline',
-  't328-cache-check.mjs': 'needs a prepared browser profile',
-  't6713-crossover-undo.mjs': 'needs play.mjs with a fresh game',
-  't2614-cloud-fail.mjs': 'needs shonei-server',
-  't3395-saves.mjs': 'needs shonei-server',
-  't3599-replay.mjs': 'needs a recorded replay',
-  't4075-on-track.mjs': 'needs saves from Downloads and scratch',
-  't2192-ferry-routes.mjs': 'url',
-  't2773-pending-dip.mjs': 'save url',
-  't2793-figure-dips.mjs': 'save url',
-  't3196-download-stall.mjs': 'port',
+// file -> its arguments. URL and PORT are the run's shared Vite, SAVE the real New York save. A check without them starts
+// its own server or needs none.
+export const NIGHTLY = {
+  'smoke.mjs': '',
+  'settings-matrix.mjs': '',
+  // saves
+  't1826-saves.mjs': 'URL',
+  't1053-load-check.mjs': '',
+  't3302-player-saves.mjs': 'URL',
+  't3734-two-tabs.mjs': 'URL',
+  't3734-load-gap.mjs': 'URL',
+  't3734-stops-out.mjs': 'URL',
+  't7482-beta-merge.mjs': 'URL',
+  // crash and download recovery
+  't1007-panic.mjs': 'URL',
+  't1174-panic-recover.mjs': 'URL',
+  't2704-worker-retry.mjs': 'URL',
+  't3196-download-stall.mjs': 'PORT',
+  // money and figures in the browser
+  't3303-fare-spike.mjs': 'URL',
+  't3303-local-fares.mjs': 'URL',
+  't4055-stale-final.mjs': 'URL',
+  't2793-figure-dips.mjs': 'SAVE URL headwayFast,dropStop,openZone',
+  't1270-terrain.mjs': 'URL',
+  // figures without a browser
+  't1148-market-rule.mjs': '',
+  't3239-hsr-market-route.mjs': '',
+  't1177-cross-everyday.mjs': '',
+  't301-worker-check.mjs': '',
+  't325-bare-check.mjs': '',
+  't409-worker-check.mjs': '',
+  't1862-noise-keep.mjs': '',
+  't3925-restart-solve.mjs': '',
+  't4220-aside-equal.mjs': '',
+  't3903-view-fields.mjs': '',
+  't2935-held-count.mjs': '',
+  't4117-coarse-goals.mjs': '',
+  't3373-plan.mjs': '',
+  't3373-sums.mjs': '',
+  't5382-aux-invariants.mjs': '',
+  't5453-split-balance.mjs': '',
+  't5453-standin.mjs': '',
+  't5906-ridden.test.mjs': '',
+  // map, edits and the tutorial
+  't4153-net.mjs': '',
+  't4170-one-path.mjs': 'URL',
+  't4214-waiting-clicks.mjs': 'URL',
+  't4509-zoom-edits.mjs': 'URL',
+  't3556-play.mjs': 'URL',
+  't671-station-snap-check.mjs': '',
+  't2192-ferry-routes.mjs': 'URL',
+  't2123-tutorial.mjs': 'URL',
+  // the tools that land work
+  'gates.test.mjs': '',
+  'landings.test.mjs': '',
+  'remove.test.mjs': '',
+  't5149-locks-settle.mjs': '',
+  't5411-line-limit.mjs': '',
+  'l10n-write.test.mjs': '',
+  'progress.test.mjs': '',
+  'ledger-changes.test.mjs': '',
+  'held-saves.test.mjs': '',
+  'landing-checks.test.mjs': '',
+  'track-rules.test.mjs': '',
+  'tree-links.test.mjs': '',
+  'standing.test.mjs': '',
+  'deletes.test.mjs': '',
+  'park.test.mjs': '',
+  'play-invariants.test.mjs': '',
+  'linecounts-board.test.mjs': '',
+  'wasm-count.test.mjs': '',
 };
-
-export function invocation(file, src = read(join(HERE, file))) {
-  if (EXCEPTIONS[file]) return EXCEPTIONS[file];
-  if (file.endsWith('.py')) return 'python';
-  if (file.endsWith('.test.mjs')) return 'test';
-  if (/\b(startVite|launchGames)\s*\(|\bcreateServer\s*\([^)]*\broot\b/.test(src)) return 'own Vite';
-  if (/\bprocess\.env\.BASE\b/.test(src)) return 'BASE';
-  if (/localhost:\$\{process\.argv\[2\]|\bport\s*=\s*Number\(process\.argv\[2\]/i.test(src)) return 'port';
-  if (/http:\/\/(?:localhost|127\.0\.0\.1):/.test(src) && /process\.argv/.test(src)) return 'url';
-  if (!/localhost:|launchChrome|127\.0\.0\.1:/.test(src)) return 'bare';
-  return "can't tell how to run it";
-}
-
-function plan() {
-  const index = JSON.parse(python(join(tools, 'checks_index.py'), '--json'));
-  return Object.keys(index).filter(f => index[f].kind === 'check' || f.endsWith('.test.mjs') ||
-    [smoke, settings, 'held-saves.mjs'].includes(f)).map(file => ({ file, mode: invocation(file) }));
-}
+const shared = file => /\b(URL|PORT)\b/.test(NIGHTLY[file]);
 
 export function outcome(code) {
-  return ({ 0: 'ok', [MACHINE_EXIT]: 'could not run', 3: 'not due' })[code] ?? 'failed';
+  return ({ 0: 'ok', [MACHINE_EXIT]: 'could not run' })[code] ?? 'failed';
 }
 
 export function confirm(first, retry) {
@@ -68,155 +111,164 @@ export function confirm(first, retry) {
   return first === 'failed' && retry === 'ok' ? 'flaky' : retry;
 }
 
+/** Takes the run's lock file for this process unless its owner is alive. The file's time tells the owner from a later
+ * process with the same id. Same order as agent-tree.mjs takeLock, which waits and holds landings' own fields. */
+export function takeRun(lock) {
+  const take = () => {
+    try { writeFileSync(lock, String(process.pid), { flag: 'wx' }); return true; }
+    catch (e) { if (e.code === 'EEXIST') return false; throw e; }
+  };
+  const look = () => {
+    try { return { pid: read(lock), mtime: statSync(lock).mtimeMs }; }
+    catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  };
+  if (take()) return true;
+  const old = look();
+  if (!old || ownerAlive(old.pid, old.mtime / 1000) !== false) return false;
+  // Another process may have taken it while Python looked the owner up.
+  const now = look();
+  if (now?.pid !== old.pid || now.mtime !== old.mtime) return false;
+  rmSync(lock, { force: true });
+  return take();
+}
+
 function due() {
   if (resolve(MAPS) !== maps() || git('branch', '--show-current') !== 'master') return console.log('outside master');
   const state = json(join(home, 'state.json'));
-  if (state.pid) {
-    try { process.kill(state.pid, 0); return console.log('already running', state.pid); }
-    catch (e) { if (e.code !== 'ESRCH') throw e; }
-  }
-  if (new Date().getHours() < 1 || Date.now() - Date.parse(state.started) < 86400e3) return console.log('not due');
-  if (state.checked && !git('diff', '--name-only', state.checked, 'HEAD', '--',
-    'trainworld/app', 'trainworld/sim', 'trainworld/checks', exclude)) return console.log('unchanged');
+  const hour = new Date().getHours();
+  if (hour < 1 || hour > 4 || Date.now() - Date.parse(state.started) < 20 * HOUR) return console.log('not due');
+  const commit = git('rev-parse', 'HEAD');
+  if (state.checked && !git('diff', '--name-only', state.checked, commit, '--',
+    'trainworld/app', 'trainworld/sim', 'trainworld/checks')) return console.log('unchanged');
+  // The new tree copies the main tree's WASM and game json. A merge window has no pid: master stands still in it.
+  if (liveHolder()?.pid || !mainWasmFresh()) return console.log("waiting for a landing or the main tree's WASM");
   mkdirSync(home, { recursive: true });
+  const lock = join(home, 'run.lock');
+  if (!takeRun(lock)) return console.log('already running');
+  const log = '"' + join(home, 'last.log') + '" 2>&1';
+  const node = (...args) => [process.execPath, ...args].map(a => '"' + a + '"').join(' ');
+  const agentTree = (...args) => node(join(HERE, 'agent-tree.mjs'), ...args);
+  const remove = agentTree('remove', 'standing', '--force');
   const cmd = join(home, 'run.cmd');
-  writeFileSync(cmd, '@echo off\r\ncd /d "' + maps() + '"\r\n"' + process.execPath + '" "' + self +
-    '" run --record > "' + join(home, 'last.log') + '" 2>&1\r\n');
-  console.log('standing started', startHidden(cmd));
-}
-
-async function attempt({ file, mode }, url, retry) {
-  const args = [join(HERE, file)];
-  if (mode === 'test') args.unshift('--test');
-  if (mode === 'save url') args.push(REAL_SAVE);
-  if (mode.endsWith('url')) args.push(url);
-  if (mode === 'port') args.push(new URL(url).port);
-  // The first failure wrote its own ledger entry. Only confirmation can bypass the daily guard.
-  if (file === settings && retry) args.push('--force');
-  const env = mode === 'BASE' ? { ...process.env, BASE: url } : process.env;
-  return runChild(file, mode === 'python' ? pythonExe() : process.execPath, args,
-    { cwd: MAPS, timeout: 45 * 60e3, env });
+  writeFileSync(cmd, ['@echo off', 'cd /d "' + maps() + '"',
+    remove + ' > ' + log,
+    agentTree('new', 'standing', commit) + ' >> ' + log + ' && ' +
+      node(join(tree, 'trainworld/checks/standing.mjs'), 'run', '--record') + ' >> ' + log,
+    remove + ' >> ' + log,
+    'del "' + lock + '"', ''].join('\r\n'));
+  const started = startHidden(cmd);
+  const pid = /^pid (\d+) rc 0$/m.exec(started)?.[1];
+  if (!pid) throw Error('run.cmd did not start: ' + started);
+  // run.cmd owns the lock until the tree is removed.
+  writeFileSync(lock, pid);
+  console.log('standing started', started);
 }
 
 function fileTask(key, title, context) {
   return python(join(tools, 'recurring.py'), 'file', '--key', key, '--line', 'checks', '--title', title,
-    '--context', context, '--goal', 'Each listed check passes on master or is deleted if nothing needs it.').split(/\r?\n/).at(-1);
+    '--context', context, '--goal', 'The check passes on master or is deleted if nothing needs it.').split(/\r?\n/).at(-1);
 }
 
 export function fileFailures(results, dir, file = fileTask) {
-  const failures = results.filter(r => r.status === 'FAIL');
-  if (!failures.length) return [];
-  const details = r => r.file + ' failed on ' + r.commit + ', last passed ' + (r.lastPass ?? 'never') +
-    '. Log artifacts/trainworld/standing/' + r.log + ' ' + read(join(dir, r.log)).trim().split(/\r?\n/).slice(-3).join(' ');
-  if (failures[0].key === rollup) {
-    writeFileSync(join(dir, 'first-pass.md'), failures.map(r => '- ' + details(r).slice(0, 1500)).join('\n') + '\n');
-    return [file(rollup, 'Repair standing checks from the first nightly pass',
-      failures.length + ' confirmed failures on ' + failures[0].commit + '. See artifacts/trainworld/standing/first-pass.md.')];
-  }
-  return failures.map(r => file(r.key, 'Repair standing check ' + r.file,
-    details(r).split(/\s+/).slice(0, 60).join(' ').slice(0, 1500)));
+  return results.filter(r => r.status === 'FAIL').map(r => file('standing:' + r.file, 'Repair standing check ' + r.file,
+    (r.file + ' failed on ' + r.commit + ', last passed ' + (r.lastPass ?? 'never') + '. Log artifacts/trainworld/standing/' + r.log +
+      ' ' + read(join(dir, r.log)).trim().split(/\r?\n/).slice(-3).join(' ')).split(/\s+/).slice(0, 60).join(' ').slice(0, 1500)));
 }
 
-export function failureKey(file, first) {
-  return first && file !== smoke ? rollup : 'standing:' + file;
-}
-
-async function run(opts, jobs) {
+async function run(opts) {
+  const files = opts.only?.split(',') ?? Object.keys(NIGHTLY);
+  for (const file of files) if (!(file in NIGHTLY)) throw Error(file + ' is not in the nightly list: run it with node');
   const dir = resolve(opts.state ?? home);
-  const record = opts.record && !opts['no-file'];
-  if (dir === home && (!opts.record || opts.only || resolve(MAPS) !== maps())) throw Error('Use --state DIR for a local run');
-  if (record && (dir !== home || opts.only || git('branch', '--show-current') !== 'master')) throw Error('Only record full runs on master');
+  if (opts.record && (dir !== home || opts.only || relative(tree, MAPS))) throw Error('Only record full runs, from the standing tree');
+  if (!opts.record && dir === home) throw Error('Use --state DIR for a local run');
   mkdirSync(dir, { recursive: true });
   const path = join(dir, 'state.json');
-  const state = json(path);
-  const previous = state.results ?? {};
-  const first = !Object.keys(previous).some(file => file !== smoke);
-  const openRollup = record && openTask(json(join(MAPS, 'trainworld/notes/recurring.json'))[rollup]?.id);
+  const { started: before, checked, results: old = {} } = json(path);
+  const previous = Object.fromEntries(Object.entries(old).filter(([file]) => file in NIGHTLY));
   const commit = git('rev-parse', 'HEAD');
-  const dirty = git('status', '--short', '--', 'trainworld/app/src', 'trainworld/sim/src', 'trainworld/checks', exclude);
-  const started = new Date().toISOString();
-  const logs = started.replace(/[:.]/g, '-');
-  mkdirSync(join(dir, logs));
-  Object.assign(state, { pid: process.pid, started, commit, dirty, results: { ...previous } });
+  const results = { ...previous };
+  const state = { started: before, checked, commit, results };
   const save = () => {
     writeFileSync(path + '.tmp', JSON.stringify(state, null, 2) + '\n');
     renameSync(path + '.tmp', path);
   };
-  save();
-  const results = state.results;
-  const status = progress('standing', { total: jobs.length });
-  const store = (file, result) => {
-    results[file] = { file, commit, at: new Date().toISOString(), lastPass: previous[file]?.lastPass, ...result };
-    appendFileSync(join(dir, 'runs.jsonl'), JSON.stringify(results[file]) + '\n');
-    save();
-    console.log(file, result.status);
-  };
-  let vite;
-  async function check(job, retry = false) {
-    const { file } = job;
-    if (!retry) status.step(file);
-    while (true) {
-      const free = python('cores.py', 'list').match(/\bfree (\d+)/);
-      if (!free) throw Error('cannot read free cores');
-      if (+free[1] >= 6) break;
-      status.note('waiting for six free cores for ' + file);
-      await delay(30000);
-    }
-    const start = Date.now();
-    const { code, out } = await attempt(job, vite?.url, retry);
-    const log = logs + '/' + file + (retry ? '.retry' : '') + '.log';
-    writeFileSync(join(dir, log), out || 'exit ' + code);
-    const result = retry ? confirm(results[file].status, outcome(code)) : outcome(code);
-    store(file, { status: result, code, log, seconds: (Date.now() - start) / 1000,
-      lastPass: result === 'ok' || result === 'flaky' ? commit : previous[file]?.lastPass,
-      key: result === 'FAIL' ? failureKey(file, first || (openRollup && previous[file]?.key === rollup)) : undefined });
-    return result;
-  }
-  async function retry(job) {
-    if (results[job.file].status === 'could not run') await check(job, true);
-    if (results[job.file].status === 'failed') await check(job, true);
-  }
+  let vite, status;
   try {
-    const canary = !opts.only && jobs.find(j => j.file === smoke);
-    if (canary) {
-      await check(canary);
-      await retry(canary);
+    if (opts.record) {
+      // One claim for the whole run, dropped with this process. A cap under six grants fewer, which the lanes can't use.
+      const { out } = await runChild('cores', pythonExe(), ['cores.py', 'claim', String(LANES * LANE_CORES), 'standing',
+        '--pid', String(process.pid), '--timeout', '1800', 'nightly checks'], { cwd: MAPS });
+      console.log(out.trim());
+      if (!out.split('\n').includes(String(LANES * LANE_CORES))) { process.exitCode = MACHINE_EXIT; return; }
     }
-    const proceed = !canary || ['ok', 'flaky'].includes(results[smoke].status);
-    const rest = proceed ? jobs.filter(j => j !== canary) : [];
-    const queue = [];
-    for (const job of rest) {
-      if (['url', 'save url', 'port', 'BASE', 'own Vite', 'bare', 'python', 'test'].includes(job.mode)) queue.push(job);
-      else { status.step(job.file); store(job.file, { status: 'skip', reason: job.mode }); }
+    const env = opts.record ? { ...process.env, TW_CORES: String(LANE_CORES) } : process.env;
+    state.started = new Date().toISOString();
+    save();
+    const deadline = Date.now() + RUN_MINUTES * 60e3;
+    const logs = state.started.replace(/[:.]/g, '-');
+    mkdirSync(join(dir, logs));
+    status = progress('standing', { total: files.length });
+
+    async function attempt(file, first) {
+      const start = Date.now();
+      const result = { file, commit, at: new Date().toISOString(), lastPass: previous[file]?.lastPass, status: 'not run' };
+      if (start < deadline) {
+        const values = { SAVE: REAL_SAVE, URL: vite?.url, PORT: vite && new URL(vite.url).port };
+        const args = [join(HERE, file), ...NIGHTLY[file].split(' ').filter(Boolean).map(a => values[a] ?? a)];
+        if (file.endsWith('.test.mjs')) args.unshift('--test');
+        const { code, out } = await runChild(file, process.execPath, args,
+          { cwd: MAPS, env, timeout: Math.min(CHECK_MINUTES * 60e3, deadline - start) });
+        result.log = logs + '/' + file + (first ? '.retry' : '') + '.log';
+        writeFileSync(join(dir, result.log), out || 'exit ' + code);
+        result.code = code;
+        result.seconds = (Date.now() - start) / 1000;
+        // A check the run's own limit cut short says nothing about the game.
+        if (code !== null || Date.now() < deadline) result.status = first ? confirm(first, outcome(code)) : outcome(code);
+        if (['ok', 'flaky'].includes(result.status)) result.lastPass = commit;
+      }
+      results[file] = result;
+      appendFileSync(join(dir, 'runs.jsonl'), JSON.stringify(result) + '\n');
+      save();
+      console.log(file, result.status);
+      return result.status;
     }
-    if (queue.some(j => ['url', 'save url', 'port', 'BASE'].includes(j.mode))) {
+    async function check(file) {
+      status.step(file);
+      let result = await attempt(file);
+      for (const again of ['could not run', 'failed']) if (result === again) result = await attempt(file, result);
+      return result;
+    }
+
+    const proceed = opts.only || ['ok', 'flaky'].includes(await check(smoke));
+    const queue = proceed ? files.filter(file => opts.only || file !== smoke) : [];
+    if (queue.some(shared)) {
       // Private servers with strictPort start later, so their defaults can still look free.
-      const privateSources = queue.filter(j => j.mode === 'own Vite').map(j => read(join(HERE, j.file)));
+      const privateSources = queue.filter(file => !shared(file)).map(file => read(join(HERE, file)));
       const port = Number(opts.port) || await pickFreePort(p => !privateSources.some(src => src.includes(String(p))));
       vite = await startVite(port);
     }
-    queue.sort((a, b) => (previous[b.file]?.seconds ?? 0) - (previous[a.file]?.seconds ?? 0));
+    queue.sort((a, b) => (previous[b]?.seconds ?? 0) - (previous[a]?.seconds ?? 0));
     async function lane() { while (queue.length) await check(queue.shift()); }
-    await Promise.all([lane(), lane()]);
-    for (const job of rest) await retry(job);
-    const current = jobs.filter(j => proceed || j === canary).map(j => results[j.file]);
-    const failures = current.filter(r => r.status === 'FAIL');
-    if (record) {
-      const filed = fileFailures(failures.filter(r => first || r.key !== rollup), dir).filter(s => s.startsWith('filed '));
-      if (filed.length) python(join(tools, 'inbox.py'), 'send', '--role', 'main', '[standing, automatic] ' + filed.join(', '));
+    await Promise.all(Array.from({ length: LANES }, lane));
+
+    const current = (proceed ? files : [smoke]).map(file => results[file]);
+    const count = status => current.filter(r => r.status === status).length;
+    if (opts.record && !opts['no-file']) {
+      const news = fileFailures(current, dir).filter(s => s.startsWith('filed '));
+      if (count('not run')) news.push(count('not run') + ' checks not run: the run reached ' + RUN_MINUTES + ' minutes');
+      if (news.length) python(join(tools, 'inbox.py'), 'send', '--role', 'main', '[standing, automatic] ' + news.join(', '));
     }
-    if (proceed && !opts.only && !current.some(r => r.status === 'could not run')) state.checked = commit;
-    if (failures.length) process.exitCode = 1;
+    if (proceed && !opts.only && !count('could not run') && !count('not run')) state.checked = commit;
+    if (count('FAIL')) process.exitCode = 1;
   } finally {
-    vite?.child.kill();
-    delete state.pid;
     save();
-    status.done();
-  }
-  if (opts.record) {
-    const { code, out } = await runChild('checks index', pythonExe(), [join(tools, 'checks_index.py'), '--state', dir]);
-    console.log(out);
-    if (code) throw Error('index failed');
+    status?.done();
+    if (vite && vite.child.exitCode === null) {
+      // The tree can't be removed while Vite still runs in it.
+      const gone = once(vite.child, 'exit');
+      vite.child.kill();
+      await Promise.race([gone, delay(10000, null, { ref: false })]);
+    }
   }
 }
 
@@ -226,11 +278,7 @@ if (resolve(process.argv[1]) === self) {
     record: { type: 'boolean' }, 'no-file': { type: 'boolean' },
   } });
   if (command === 'due') due();
-  else if (command === 'plan') for (const { file, mode } of plan()) console.log(file, mode);
-  else if (command === 'run') {
-    const jobs = plan();
-    const only = values.only?.split(',');
-    for (const file of only ?? []) if (!jobs.some(j => j.file === file)) throw Error('Unknown check ' + file);
-    await run(values, only ? jobs.filter(j => only.includes(j.file)) : jobs);
-  } else throw Error('expected due, plan or run');
+  else if (command === 'plan') for (const [file, args] of Object.entries(NIGHTLY)) console.log(file, args);
+  else if (command === 'run') await run(values);
+  else throw Error('expected due, plan or run');
 }

@@ -1,6 +1,6 @@
 // The related-lines diagram's layout (T-1168, notes/T-1168.md "Layout"; T-1391): rows, columns,
 // their ends, stop pills and their hovers, the rows where a side line's bullet shows, from
-// `decodeRelated`'s groups. Pure, so a Node check can run it (checks/t1168-layout.mjs); drawn by
+// `decodeRelated`'s groups. Drawn by
 // ui/inspector/RelatedStops.tsx.
 
 import { t, tList } from "../i18n";

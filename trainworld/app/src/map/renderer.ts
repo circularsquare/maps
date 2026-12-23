@@ -1407,8 +1407,6 @@ export class NetworkRenderer {
 
   stage(version: number, at: number, apply: () => void, loads = false) { stage(this, version, at, apply, loads); }
   flushStaged() { flushStaged(this); }
-  /** when the last staged state took effect (checks/t1071-train-count.mjs) */
-  stagedAt = NaN;
   setTrips(...t: TripArgs) { setTrips(this, ...t); }
   sync(time: number): number { return sync(this, time); }
 

@@ -30,7 +30,9 @@ export function progress(what, { total, every = 60, sample } = {}) {
 }
 
 // Ordinary output can contain whole bundles. Only markers belong in the parent's live log.
-export function runChild(name, cmd, args, { every, ...opts } = {}) {
+// Past `timeout` ms the child and everything it started are stopped, and its code is null: spawn's own timeout would leave
+// a check's Vite running, holding its folder.
+export function runChild(name, cmd, args, { every, timeout, ...opts } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { ...opts, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let out = '', last = '';
@@ -43,7 +45,20 @@ export function runChild(name, cmd, args, { every, ...opts } = {}) {
         } else out += line + '\n';
       });
     }
-    child.on('error', reject);
-    child.on('close', (code) => { status.done(); resolve({ code, out }); });
+    let late = false;
+    const timer = timeout && setTimeout(() => {
+      // Windows reuses the id of a child that has exited.
+      if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+      late = true;
+      if (process.platform === 'win32') spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      else child.kill();
+    }, timeout);
+    child.on('error', (e) => { clearTimeout(timer); status.done(); reject(e); });
+    child.on('exit', () => {
+      clearTimeout(timer);
+      // Something the child left running can hold its output open, and 'close' would never come.
+      if (timeout) setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); }, 5000).unref();
+    });
+    child.on('close', (code) => { status.done(); resolve({ code: late ? null : code, out }); });
   });
 }

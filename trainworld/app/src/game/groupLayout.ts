@@ -1,4 +1,4 @@
-// T-1791, T-1809: the group view's combined diagram, laid out (pure, for checks/t1791-layout.mjs).
+// T-1791, T-1809: the group view's combined diagram, laid out.
 // Rows: one place each (a station complex, `key`), top to bottom. They start from the group's line
 // with most stops in its path order, north end on top (`reversed`); each other line is matched to them by place, turned round if it
 // runs the other way, and its own places go in as one block: between the rows it leaves and rejoins,

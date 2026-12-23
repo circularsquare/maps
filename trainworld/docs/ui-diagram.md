@@ -77,7 +77,7 @@ the piece with the most strokes where it is, each other beside it along its whol
 stations lie in reality, nearest first (`besideShifts`, T-2405). Any two pieces' legs still drawn along each
 other over more than a pitch, nearer than their bundles' half widths together, have the piece with fewer
 strokes moved aside until the bundles sit side by side, the way it already lies, else the way its stations
-lie (`apart`; up to 4 passes). So no line is drawn under another (`checks/t2405-diagram-hidden.mjs`). A line with high-speed trains (T-817) has a
+lie (`apart`; up to 4 passes). So no line is drawn under another. A line with high-speed trains (T-817) has a
 stripe of the background colour along its middle, 0.34 of its stroke, so it reads as two thin strokes of its
 colour (T-2272; notes/T-2272.md for the maps this follows). A stroke that would be under a device px wide
 is drawn a px wide at its width's share of its opacity, at least a quarter of it, so no line vanishes far
@@ -698,8 +698,7 @@ the sheet (a tenth), the lines and the carry (seven tenths) and the map.
   - The map's own water along a routed course (out to 2.5 of its half width at the drawing's scale and a pitch and a
     half) and within a band's reach becomes land where narrower than 8 pitches, so the band's edges are the only ones
     there. **Every routed river is one piece** and leaves every station near it on its own bank but where the second
-    layout cannot (checks/t3358-river-banks.mjs: London's Thames from Battersea Park to Greenwich, the Harlem River,
-    Newtown Creek and the Tuen Mun River, 0 pairs wrong).
+    layout cannot.
 - **Thin water and thin land as bands** (`sheetThin.ts`): water or land that a disc 8 pitches across (four cells on a
   coarse grid) does not fit is a thin piece (a strait, a creek, a spit, a pier, Bayonne's two peninsulas). Each piece is
   thinned to its middle lines (Zhang and Suen), spurs shorter than twice its width dropped, and each line drawn again as
@@ -733,7 +732,7 @@ the sheet (a tenth), the lines and the carry (seven tenths) and the map.
   6 square pitches with no station near goes. Then each corner is a circular arc of up to 3 pitches (drawn as curves of
   at most 45 degrees each, so a 135-degree tip is round too), a run too short for both its corners split between them
   by what each asks, so both get the same radius. **Every edge of the water runs at 0, 45 or 90 degrees, with no stair
-  steps** (checks/t2580-sheet-water.mjs). The sea and rivers are drawn only with the water button on; the borders
+  steps**. The sea and rivers are drawn only with the water button on; the borders
   always.
 - **City names** take the towns' places through the sheet.
 

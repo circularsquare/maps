@@ -32,6 +32,19 @@ test('a quiet child gets a heartbeat', async (t) => {
   assert.ok(log.mock.calls.some(({ arguments: [s] }) => s.startsWith(MARK + 'quiet still running')));
 });
 
+test('a timeout stops what the child started too', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const result = await runChild('late', process.execPath, ['-e', `
+    const c = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'ignore', windowsHide: true });
+    console.log(c.pid);
+    setTimeout(() => {}, 20000);
+  `], { timeout: 1500 });
+  assert.equal(result.code, null);
+  const alive = () => { try { process.kill(Number(result.out), 0); return true; } catch { return false; } };
+  for (let k = 0; k < 20 && alive(); k++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(alive(), false);
+});
+
 test('wait ignores both success and failure patterns in progress lines', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'tw-wait-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
