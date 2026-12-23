@@ -896,7 +896,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7531 [P3] {L:checks} Ten nightly checks pass again
+- T-7531 [P3] {L:checks} Ten nightly checks pass again (taking, 2026-12-23, agent t7531)
   - Context: Failed in the first run of the shorter nightly list, 12-23. Six are out of date: the game changed on purpose. Four need one run with more printing, since each could be a real fault: a page stuck on Loading when a worker's script drops, station riders after a crash, waiting clicks, a second track segment by touch. notes/nightly-2026-12-23.md
   - Goal: All ten pass or are deleted, and any real fault found is named with what a player sees
 - T-7536 [P3] {L:checks} A train jumps when its line's first stop goes
