@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1065",
+      "text": "tall cards and panels fit the window at every UI size, buttons included",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7629",
+      "by": "t7629",
+      "at": "2026-12-24T07:06:24Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
       "id": "c1064",
       "text": "Lines that reverse at a track end partway get the crossover they need.",
       "edited": null,
