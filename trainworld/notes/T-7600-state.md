@@ -459,5 +459,14 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   places count, tested on counted pairs (Japan's MLIT pairs, survey_targets.json `pairs`) with the per-pair rule;
   (b) what the shorter kind does once it stops at about 300 km, and a rule for it that has her small-country property
   (Netherlands and Switzerland are a third under at 100-300 km, Ireland 75% over); (c) the trips abroad session.
+- **17:25: per pair is not a better fit, it is a cleaner one** (T-7600.md "Is per pair a better fit"). The form to
+  carry forward, put to her 17:25 and not yet answered: the shorter kind stays (fading out 300-700 km), the far kind
+  is stated per pair with the whole country as its base, one far world number (8-9), no number per country. My 16:25
+  form (far rule owning everything past 300 km) is withdrawn: it kills Los Angeles - Las Vegas and Tokyo - Sendai.
+  Her leaning on density (a bit strong, maybe cap a little) is recorded; the check is split on it.
+- If she says yes, next: (a) the shorter kind's own rule, so it needs no number per country either (Netherlands,
+  Switzerland a third under at 100-300 km, Ireland over; the US and Japan levels were fitted to a mismeasured band);
+  (b) density strength or cap; (c) the far kind's base inside the game (today it is shared over the world: this is
+  game code and a data rebuild, find the cost in landings); (d) the trips abroad session; then the plan.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
