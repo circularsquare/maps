@@ -46,5 +46,20 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-9",
+    "title": "Drop New York's save from the agent notes",
+    "text": "Auto mode blocked me from editing the agents' notes, trainworld/CLAUDE.md. You asked on 12-22 for no tests that only look at New York's network, and the tools now use two players' saves, a typical one and a big one. The notes still tell agents to use New York's save in five places. Six small edits: name the two players' saves as the ones to judge speed, memory, edits and trip figures on; say the edit count takes 2-3 minutes instead of 30 seconds on New York; drop 'NYC' in three places; and delete 'Speed is measured on real saves only (hand-built saves are for correctness).' OK to make these six edits in trainworld/CLAUDE.md?",
+    "since": "2026-12-24",
+    "by": "orchestrator 15"
+  },
+  {
+    "id": "a-2026-12-24-10",
+    "title": "Text: the card that offers to redraw old stations",
+    "text": "When a game from an older version opens, a card offers to redraw its old stations. Four players asked on the first night of 0.5.1 what it means and which button to pick. OK as worded, or what would you change?\n(1) The card, old: \"This save has 12 legacy stations whose platforms do not take up space. Redraw them for free?\"\nNew: \"12 stations in this save are from an older version. Redraw them for free? Their tracks move apart to make room for the platforms, which can slow trains down a little nearby. Stations without room stay as is. You can undo this, or do it later in Settings.\"\n(2) Button \"Redraw all\" stays. (3) Button \"Keep legacy\" -> \"Keep as is\".\n(4) \"legacy\" becomes \"old\" in the same feature's other texts: Settings \"Redraw legacy stations\" -> \"Redraw old stations\"; the station panel's \"Redraw legacy station layout\" -> \"Redraw old station layout\"; the notices \"Redrew 12 legacy stations.\" -> \"Redrew 12 old stations.\", \"Redrew 10 legacy stations; 2 did not have room.\" -> \"Redrew 10 old stations. 2 did not have room.\", \"Couldn't redraw any legacy stations. There isn't room to widen their tracks.\" -> \"Couldn't redraw any old stations. There isn't room to widen their tracks.\"\nChecked in the code: no line stops and no crossover goes when stations are redrawn, and kept stations go on working. It is text only, so it could go in a hotfix.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]

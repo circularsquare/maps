@@ -245,6 +245,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player's Paris game got a level crossing at Chatelet when opened in 0.5.1, with a delay of 5:28. Probably from converting old stations.
   - Goal: Tracks that didn't cross before the update don't cross after it
   - Other: notes/T-7641.md
+- T-7642 [P2] {L:small-fixes} {waits:Anita} The old stations card says what its buttons do
+  - Need from Anita: the wording
+  - Context: Four players on the first night of 0.5.1 didn't know what 'platforms do not take up space' means or whether to pick 'Redraw all'. New wording is drafted and checked against the code.
+  - Goal: A player can choose without asking on Discord
+  - Other: ask a-2026-12-24-10
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
