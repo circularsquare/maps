@@ -44,6 +44,10 @@ its third check is T-6730-check.md (pass with fixes, fixes made). This file is o
    orchestrators agree; A1 then holds today's four levels as the fit's own numbers so the 0.5.1 dampening moves nothing.
    First try at T-7600's rough levels (0.899 near, 1.1 far for every origin): 14.55M at x1.2, 8.4% under 15.89M;
    scratch r11_compare.txt, rerun with `r11_levels.py <tag> <near> <far>` then `r11_compare.py` (about 10 s each).
+   Those levels were withdrawn. T-7600's settled home design gives no far level per unit of reach, so the fit keeps its
+   own yardstick for "no border". Open, hers: one world pair (near about 0.90, far 2.4, which holds 15.89M; Europe's open
+   area 6-14% lower, Japan and India about 10% higher) or today's four blends kept as the fit's own numbers. The plan's
+   "Simplest model", last bullet, has both. The T-7600 session asks her.
 
 ## Limits this session worked under
 Edits and commits only to trainworld/notes/T-6730*.md and T-7559.md, by explicit path; no push. Scripts on one core in the

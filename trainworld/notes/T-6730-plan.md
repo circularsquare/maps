@@ -115,6 +115,14 @@ it never moves to another country. Trips at home and every other border's trips 
   Withdrawn by the T-7600 session the same evening: its 1.1 for every country came from a slip in its script (rich
   Europe would be about 0.35-0.4, the others 1.0-1.3) and it is reworking how the far level is defined. So this try
   shows only the size of the effect (a lower "no border" shrinks the lift, targets hardly move); firm levels to come.
+  **Open, hers (12-23 late): which yardstick "no border" uses once T-7600 lands.** T-7600's home design (her "ok"
+  there) sets a country's trips over 300 km from its own income and far share, with no level per unit of reach, so it
+  cannot supply a far level; the four blends go on the home side. Agreed with that session: the fit keeps its own
+  yardstick. Two options. A (recommended here): one world pair for every origin, near = the home near level (about
+  0.90), far 2.4 as the fit's own number; 2.4 gives 15.89M at x1.2, the approved total, with France 0.90 of the
+  approved plan, Italy 0.88, Spain 0.89, Greece 0.86, Germany 0.94, Britain 0.95, Japan 1.12, India 1.10, China 1.06,
+  US 1.03 (middle of 119 origins 1.02; scratch r11_compare.txt, run f24). B: today's four blends kept as the fit's own
+  numbers, nothing approved moves. Not decided; the T-7600 session puts it to her with both views.
 
 ## How a pair's target is set
 
