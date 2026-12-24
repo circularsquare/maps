@@ -1,0 +1,25 @@
+1. Replacing the single-point `F.wf.locate(lon0, lat0)` lookup in [market_zones.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/market_zones.py#L635-L653) with a people-weighted majority vote over the main land part's 6 km zones keeps one owner (`zone_centres`), stores `road` once in `<id>.market.json` and `market-rows.json`, adds no exception list or fallback path, and deletes the old centre-point landmass lookup. The task's earlier idea of reading `parts.landmass` from the pack header is also a single-point lookup at each part's busiest cell ([routes.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/routes.py#L460-L461)), so voting over the main part's zones is simpler and avoids breaking the 4 packs it mislabels.
+
+VERDICT: simplest
+
+rule: A place belongs to the landmass where most of its main land's people live (cars drive between places on the same landmass; places across water without a fixed link need a line or ferry); exceptions: none (a pack with no `parts` table simply counts all its zones, which is the same rule for a one-part pack).
+
+2. edit time ok — offline pipeline change only ([market_zones.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/market_zones.py) and two docs); no `sim/` or `app/` code changes.
+
+3. derived state: none — `road` is already written by [market_zones.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/market_zones.py#L1045-L1071) into the zone file and `market-rows.json` together, and [build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/build.rs#L409) enforces that they match.
+
+4. visible: as asked — no new UI, controls, or text. The other 11 zones fix the same lookup fault under T-2216's approved rule; Reggio - Messina losing its car follows directly from Reggio moving from Sicily to mainland Italy under "car ferries ignored" (as noted in the plan for the orchestrator to tell Anita).
+
+5. limits: ok — no fixed speed/memory stop rules, no removed penalties/rules/limits, and no track rule rows.
+
+6. gaps: two minor doc/code citation slips in [T-3838-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-3838-plan.md) (no code or reader gaps):
+   - [T-3838-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-3838-plan.md#L69) names `docs/demand-worldwide.md` `"Local trips between land parts"`, which does not exist; the matching sentence is under `"Islands no road reaches"` in [demand-worldwide.md](file:///C:/Users/anita/projects/maps/trainworld/docs/demand-worldwide.md#L549-L561). (The [regional.md](file:///C:/Users/anita/projects/maps/trainworld/docs/regional.md#L143-L146) citation matches.)
+   - [T-3838-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-3838-plan.md#L60) cites `gtmdview_plan.py:170`, which does not exist in `trainworld/pipeline/`, and groups `routes.py:461` with `(country only)` when [routes.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/routes.py#L461) reads `[1]` (landmass) for `parts.landmass`.
+   - Verified everything else: all `road` readers match ([market_zones.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/market_zones.py#L641), [build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/build.rs#L363), [intercity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity.rs#L586), [market.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/market.rs#L59), [market_drives.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/market_drives.py#L665), [marketRule.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/marketRule.ts#L392)); [country_parts.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/country_parts.py#L29-L36) calls `zone_centres` without reading `road`; [part_lands](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity.rs#L412-L416) picks the main part by `people` (first on tie); `rebuildq.py --before` ([rebuildq.py](file:///C:/Users/anita/projects/maps/trainworld/tools/rebuildq.py#L1440)) and `world_run.py` steps `market_drives build` / `@corridors` ([world_run.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/world_run.py#L1438-L1446)) exist; existing tests ([test_country_parts.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_country_parts.py) = 2, [test_market_tourism.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_market_tourism.py) = 5) total 7; both done commands (`venv/Scripts/python.exe -m unittest ...` and `node trainworld/checks/gates.mjs --change fix`) are allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L69) and [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L296).
+
+## Goals
+
+- T-3838 ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L423-L426)) carries no `GOALS.md` goal tag.
+- goals: none further away — checked all goals in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md); no refusal or regression is introduced.
+
+CHECK: PASS WITH FIXES
