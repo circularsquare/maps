@@ -1,6 +1,6 @@
 # T-7639 plan: the far-end crossover is tried at the nearest spot, then stops
 
-Written 12-24, revised the same day. Read and tried in a scratch copy of the crate with T-7618's trial patch on it, measured natively on a busy machine: counts are exact, seconds are rough.
+Written 12-24, revised twice the same day, the second time after the joint check (notes/T-7618-check3.md). Read and tried in a scratch copy of the crate with T-7618's trial patch on it, measured natively on a busy machine: counts are exact, seconds are rough.
 Master and the trial were both measured on 80fbad913 (T-7617 in). Nothing in the shared trees was changed. Lands with T-7618.
 
 **Goal (orchestrator, 12-24):** no trip longer than master's, no hover over 10 s, no click more than about twice master's. Exceptions are named under "What is left".
@@ -88,10 +88,45 @@ T-7645 (d5a32f27e, cycle.rs), which only acts while a 0.4 save converts and shar
 
 - **Expected results that change: none.** The whole `track::` suite passes with this change. The five tests that change with T-7618 are listed there.
 - **T-6705's own tests are gone** (cut in T-6794), so nothing in the suite keeps a far-end crossover any more. Bring one scene back from 023e16043 as `t7639_the_nearest_spot_on_each_side_decides` in `turns_tests.rs`:
-  `split_beyond_end(false, true)`, with the room past the stop. It still works: the game lays one at x 3854 and the trip falls by 145 s, the same under both rules. Then count the crossovers tried at an end where none
+  `split_beyond_end()`, with the room past the stop. It still works: the game lays one at x 3854 and the trip falls by 145 s, the same under both rules. Then count the crossovers tried at an end where none
   saves enough: at most one a side. T-6705's scene with the room before the stop no longer comes here, since the ordinary search now lays that crossover; don't bring it back.
-  My working copy is `x7639_scenes.rs.txt` in the scratch folder.
-- **Rule row:** R80, wording unchanged. It is full (5 tests), so take `t7112_her_day56_gets_an_auto_crossover` off it; that test stays on R12.
+  The scene is below. The rest of the test: `set_auto_crossovers(true)`, then
+  `set_line_with_trains(0, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into())`.
+- **Rule row:** R80, wording unchanged. It is full (5 tests), so take `t7112_her_day56_gets_an_auto_crossover` off it. No row names that test then
+  (R12 names another one, `t7112_her_day56_crossover_changes_no_way`), but it stays in the suite and runs as before. It shows that a crossover is laid, and the row's other tests show that already.
+
+The scene, for `turns_tests.rs` (`free`, `node_near`, `draw_xo`, `singles` and `mid_x` are there already):
+
+```rust
+/// Two doubles joined by two bowed singles, with a single tail west of A: no crossover fits at the end E, and the
+/// nearest room past it is 850 m on. For line A, E the ordinary search finds none there.
+fn split_beyond_end() -> (TrackApi, [u32; 2]) {
+    use crate::track::wasm::stubturn_tests::station;
+    use crate::track::wasm::test_util::{api_no_auto, at_node, ends};
+    let mut a = api_no_auto();
+    let draw = |a: &mut TrackApi, way: Vec<f64>, bends: &[f64], tracks: u8| assert_eq!(a.add_route(&way, bends, tracks, false), 0, "{}", a.issues());
+    draw(&mut a, ends(free(2782.0, 0.0), free(3080.0, 0.0)), &[], 2);
+    let west = a.route_end();
+    draw(&mut a, ends(free(3680.0, 0.0), free(6680.0, 0.0)), &[], 2);
+    let east = node_near(&a, 3680.0);
+    // Separate bends keep the two singles from merging into one double.
+    for (sign, way) in [(-1.0, 1), (1.0, 2)] {
+        a.set_route_join(&[3080.0, sign * 2.0, 3680.0, sign * 2.0]);
+        a.set_route_ways(&[way]);
+        let way = ends(at_node(&a, west), at_node(&a, east));
+        draw(&mut a, way, &[3380.0, sign * 50.0, 400.0, 0.0], 1);
+    }
+    a.set_route_ways(&[]);
+    a.set_route_join(&[]);
+    let way = ends(at_node(&a, node_near(&a, 2782.0)), free(2600.0, 0.0));
+    draw(&mut a, way, &[], 1);
+    let stops = [station(&mut a, 2862.0, "A"), station(&mut a, 3000.0, "E")];
+    station(&mut a, 3760.0, "D");
+    draw_xo(&mut a, 6425.0, -2.0, 6575.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    (a, stops)
+}
+```
 
 ## The check that shows the goal is met
 
