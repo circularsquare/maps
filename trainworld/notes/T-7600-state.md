@@ -504,5 +504,7 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
 - 12-24, evening: **the one big picture**, s2/all-trips.png (her ask; shows the new model, France as the example, trips
   abroad included). Remake: bigdata.py (from trainworld/, 1 min), then big.py and shot.sh in s2/. Redraw it after the
   exact run (its last section says "quick version").
+- 12-24, evening: **notes/T-7600-model.md is the one place for the model and its terms**; keep it current first, this
+  file and T-7600.md are the working record. Terms are proposed to her, not yet agreed.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.

@@ -1,0 +1,58 @@
+# Long trips: the new model, on one page
+
+The one place for T-7600: what the model is, what each thing is called, what is decided and what is open. Kept current;
+anything here that disagrees with another T-7600 file wins. How each figure was reached: `T-7600.md`. Not in the game
+yet, not settled for building.
+
+Picture: `artifacts/trainworld/scratch/t7600/s2/all-trips.png` (from the maps folder).
+
+## The model
+
+Every long trip, by any way of travelling, is one of four kinds.
+
+| | Inside the country | Abroad |
+|---|---|---|
+| **Nearby** (25 km up, fades out 300-700 km) | More people within reach, more trips. Closer and bigger places get more. | As in the game today |
+| **Faraway** (fades in 300-700 km) | The more of the country is far away, the more trips. A place gets trips by its share of the country. | As in the game today |
+
+- Inside and abroad have separate pots. A place abroad never takes trips from a place inside the country.
+- Richer countries make more long trips, dampened: half the income is about 60% of the trips. The US level is the top.
+- No number is set per country, and no country total is worked out and then spread over places.
+- Trips are worked out first. Then each one picks train, car or plane.
+
+## Terms (proposed 12-24, waiting for her OK)
+
+| Say | It means | Not |
+|---|---|---|
+| nearby trips, faraway trips | the two distance kinds | shorter kind, far kind, ground, tail |
+| inside the country, abroad | where the trip goes | at home, stay home |
+| pot | how many trips a person has to give out | budget, normaliser |
+| density boost | people in dense places make more faraway trips, and dense places draw more. Dense = many people in the same hexagon of about 250 square km | crowding (that is full trains), big-city pull |
+| resort boost | holiday places draw more | |
+| income factor | trips by income, dampened | |
+| country level | the number per country in the game today, gone in the new model | knob, multiplier, patch |
+| trips per person per year | the unit, one-way | per 1,000 people a day |
+
+## Decided (her words are in the table at the top of `T-7600.md`)
+
+- This model (12-24). Fit to country totals, never to single pairs. Over and under real weigh the same.
+- Density boost at half today's strength, inside the country only. Income stays dampened as today.
+- Nothing per country, no caps, no guards. No rule meant for a whole country may land on a few pairs.
+- Trips abroad stay exactly as they are; they are their own project (T-6730).
+- Holiday places (Las Vegas, Jeju, Florida) come later.
+
+## Known misses
+
+- Norway, Sweden, Finland make less than half the real faraway trips. Russia and Brazil make about twice as many.
+- Nearby trips: Ireland and Austria too high, the Netherlands too low, Turkey, India and Brazil about double.
+- Beijing to Shanghai falls well under real.
+
+## Open
+
+1. The exact run of the whole model (running 12-24). The figures so far are a quick version.
+2. The build plan and its check. 3. Her go.
+
+## When it is built
+
+This page ends. What is true then goes to the wiki page `wiki/between-cities.md` (plain words) and `docs/regional.md`
+(the rule and its numbers), and the picture can go with the wiki page.
