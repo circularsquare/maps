@@ -31,6 +31,7 @@ _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 sys.path.append(str(Path(_TOOLS_DIR).parent / "pipeline"))
+from agent_cargo import touch_crate_roots  # noqa: E402
 from progress import Progress  # noqa: E402
 import shared_lock  # noqa: E402
 import twpaths  # noqa: E402
@@ -232,9 +233,7 @@ def compile_modules(app, track_dir, demand_dir, granted):
     seed_target(track_dir, demand_dir)
     sequential, track_jobs, demand_jobs = split_jobs(granted)
     specs = (("track", TRACK, track_dir, track_jobs), ("demand", DEMAND, demand_dir, demand_jobs))
-    # Cargo trusts mtimes in a shared target even across trees.
-    for root in ("build.rs", "src/lib.rs"):
-        os.utime(app.parent / "sim" / root)
+    touch_crate_roots(app.parent / "sim")
     with Progress("full WASM", len(specs)) as progress, ExitStack() as stack:
         runs = []
         for name, cmd, tgt, jobs in specs:

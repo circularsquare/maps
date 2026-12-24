@@ -380,6 +380,13 @@ def seed_parts(wasm):
     return parts
 
 
+def touch_crate_roots(sim):
+    """Makes cargo run build.rs and compile the sim crate again: it compares timestamps only, so output copied from another
+    tree passes for this one's when this tree's sources are older."""
+    for root in ("build.rs", "src/lib.rs"):
+        os.utime(os.path.join(sim, root))
+
+
 def seed_target(wasm=False):
     """Copies the warm Rust target's parts (seed_parts) into a tree that has not built them yet (a main-tree run, or a tree
     with its own, is left alone), hard-linking the files seed_file_action allows."""
@@ -411,6 +418,7 @@ def seed_target(wasm=False):
             return
         t0 = time.time()
         os.makedirs(tgt, exist_ok=True)
+        touch_crate_roots(SIM)   # before the copy: one cut short is still never trusted
         rc = 0
         linked = 0
         no_robocopy = ["*" + s for s in SEED_LINK_SUFFIXES] + list(SEED_LINK_SESSION_FILES)

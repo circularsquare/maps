@@ -6,9 +6,11 @@ Run from the maps root:
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -791,6 +793,29 @@ class SeedCopyTests(unittest.TestCase):
                   "agent/deps/serde-1.d", "agent/deps/sim-1.exe", "agent/deps/sim-1.pdb", "agent/.cargo-lock"):
             self.assertEqual(f(p), "copy", p)
         self.assertEqual(f("agent/deps/trainworld_sim-1.0abc.1pytlo9.rcgu.o"), "skip")
+
+    @unittest.skipUnless(shutil.which("robocopy"), "the warm copy needs robocopy")
+    def test_seeded_output_is_older_than_the_trees_crate_roots(self):
+        maps = testroot.make(self).parent
+        tree = maps / ".tw-trees" / "t1"
+        sim = tree / "trainworld" / "sim"
+        out = Path("agent", "build", "sim-1", "output")
+        seeded = maps / ".tw-trees" / "_seed" / "target" / out
+        roots = [sim / "build.rs", sim / "src" / "lib.rs"]
+        now = time.time()
+        for path, age_s in ((seeded, 1000), *((r, 2000) for r in roots)):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("x")
+            os.utime(path, (now - age_s, now - age_s))
+        with mock.patch.object(agent_cargo, "TREE", str(tree)), mock.patch.object(agent_cargo, "SIM", str(sim)), \
+             mock.patch.object(agent_cargo, "free_disk_gb", return_value=100.0), \
+             mock.patch.dict(os.environ), mock.patch("sys.stdout", new_callable=io.StringIO):
+            os.environ.pop("TW_NO_SEED", None)
+            agent_cargo.seed_target()
+        copied = (sim / "target" / out).stat().st_mtime
+        self.assertAlmostEqual(copied, now - 1000, delta=5)
+        for root in roots:
+            self.assertGreater(root.stat().st_mtime, copied, root)
 
     def test_passthrough_adds_agent_profile(self):
         f = agent_cargo.cargo_passthrough_args
