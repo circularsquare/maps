@@ -247,6 +247,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: World Sandbox day 73's Line 2 is 33.8 km again instead of 32.1 (T-7404's better route), and a second line is longer too, since a landing between 12-23 15:31 and 12-24 04:30. Being diagnosed.
   - Goal: Both lines take the pinned routes again, or the change is pinned with its reason, before any hotfix takes that landing
   - Other: notes/T-7645.md
+- T-7646 [P3] {L:small-fixes} The trip explorer's distance line hides under its heading
+  - Context: With the panel at its usual height in a 1500 x 1000 window, 'km apart' is half covered by the heading Trip, though everything would fit. Screenshot: artifacts/trainworld/review/t3838_cos_rgg.png.
+  - Goal: The whole distance line shows as soon as a trip is explored
+- T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked
+  - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
+  - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -433,10 +439,6 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: In-game report 1798091740, 0.5.1 on an iPad: a passing track is joined at one end only, and joining the other makes the station count as four tracks. T-7434 and T-6195 are near it. Cause unknown.
   - Goal: A passing track built at a station is joined at both ends and counts as a passing track
   - Other: notes/player-bugs-2026-12-24.md
-- T-3838 [P3] {L:islands} Reggio, Isle of Wight and 11 more get their landmass
-  - Context: The rule is on master: a zone's landmass is the one most of its people live on. 13 zones change (Reggio Calabria, Isle of Wight and 11 more). Left: their market step, the drives and the corridor file, one small queue job just before t5548-rest. Plan: notes/T-3838-plan.md
-  - Goal: Cosenza to Reggio offers a car, Isle of Wight to London has none
-  - Other: notes/T-2216.md
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
@@ -1016,7 +1018,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7600 [P2] {L:world-rebuild} {goal:D6} Domestic long trips fit each country and its city pairs
   - Context: Her 12-23: 'do we think chinese long distance domestic travel is too high'. Only the US, Japan and Europe are fitted; China, Turkey and Russia look 1.5-2x too high past 300 km, some pairs too low. Its own planning session, design open. notes/T-7600.md
   - Goal: A design she agrees with, then long trips at home near real travel in the biggest countries
-- T-7627 [P3] {L:world-rebuild} {after:T-3838 and T-5548} 1,342 zones list direct flights to places since redrawn
+- T-7627 [P3] {L:world-rebuild} {after:T-5548} 1,342 zones list direct flights to places since redrawn
   - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
   - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
 Also T-1114's pipeline G (the nocar layer), in Code health.
