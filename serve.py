@@ -119,8 +119,7 @@ PAD_LOCK = threading.Lock()
 # (null: last): the file's order is her order.
 # Both take ?list=<name> from this table (default next); a list whose file is gone is a 404. GET adds "lists", those there are.
 # A release's own list goes above next: the board opens on the first and shows the name. It leaves once its release is online: notes/T-7579.md.
-CHANGELOGS = {"twboard": {"Hotfix 0.5.1.1": ".tw-trees/r051/trainworld/changelog/next.json",
-                          "next": "trainworld/changelog/next.json"}}
+CHANGELOGS = {"twboard": {"next": "trainworld/changelog/next.json"}}
 PAD_MAX = 256 * 1024
 
 # Read-only pictures for a page (the board's thumbnails of screenshots named in tasks and notes):
