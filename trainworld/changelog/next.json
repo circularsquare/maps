@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1096",
+      "text": "fixed the first click on a button in the line panel doing nothing while the line's name was being edited",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7680",
+      "by": "t7680",
+      "at": "2026-12-24T18:49:20Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
       "id": "c1095",
       "text": "when longer trains need longer platforms, the line panel names and links to the stations with no room to expand, before you pay for the others",
       "edited": null,
