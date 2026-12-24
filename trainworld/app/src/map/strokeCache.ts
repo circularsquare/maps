@@ -3,8 +3,13 @@
 // Each layer is drawn into an offscreen target with the overlay canvas's own multisampling and
 // stencil, resolved into a texture, and copied onto the canvas each frame with the same
 // premultiplied blend the strokes use, so the picture is the one drawn directly.
+//
+// T-7650: the picture is used only if the graphics card made its buffers whole (`fits`), first with
+// the canvas's antialiasing, then without. A card short of memory can refuse them without any
+// exception, and what is drawn into them is then lost: with no picture the caller draws straight
+// onto the canvas.
 
-import { compile } from "./gl";
+import { compile, takeErrors } from "./gl";
 
 const VS = `#version 300 es
 void main() {
@@ -24,7 +29,10 @@ const UNIT = 12;
 export class StrokeCache {
   private prog: WebGLProgram;
   private uTex: WebGLUniformLocation | null;
-  private samples: number;
+  /** the canvas's antialiasing, which the buffers are tried with first */
+  private canvasSamples: number;
+  /** what the buffers were made with */
+  private samples = 0;
   /** where layers are drawn: multisampled renderbuffers, or (without MSAA) each layer's texture */
   private drawFb: WebGLFramebuffer[] = [];
   private resolveFb: WebGLFramebuffer[] = [];
@@ -32,6 +40,9 @@ export class StrokeCache {
   private rbs: WebGLRenderbuffer[] = [];
   private w = 0;
   private h = 0;
+  /** the size `fits` last tried and its answer, kept apart from the size made so that a size the card refused is not
+   * tried again every frame */
+  private asked: { w: number; h: number; ok: boolean } | null = null;
   /** what the textures were drawn with; NaN-free numbers compared one by one */
   private key: number[] = [];
   private keyObj: unknown = null;
@@ -41,17 +52,26 @@ export class StrokeCache {
   constructor(private gl: WebGL2RenderingContext, private layers: number) {
     this.prog = compile(gl, VS, FS);
     this.uTex = gl.getUniformLocation(this.prog, "u_tex");
-    this.samples = Math.min(gl.getParameter(gl.SAMPLES) ?? 0, gl.getParameter(gl.MAX_SAMPLES) ?? 0);
+    this.canvasSamples = Math.min(gl.getParameter(gl.SAMPLES) ?? 0, gl.getParameter(gl.MAX_SAMPLES) ?? 0);
   }
 
-  /** The layers need drawing again: drawn with another `key` (numbers) or `obj` (by identity), at
-   * another size, or never. Takes the new key. */
-  stale(w: number, h: number, key: number[], obj: unknown): boolean {
+  /** There is a picture to use at this size, its buffers made here when the size is new. */
+  fits(w: number, h: number): boolean {
+    if (w <= 0 || h <= 0) return false;
+    if (this.asked?.w !== w || this.asked.h !== h) {
+      const n = this.canvasSamples;
+      this.asked = { w, h, ok: this.allocate(w, h, n) || (n > 1 && this.allocate(w, h, 0)) };
+    }
+    return this.asked.ok;
+  }
+
+  /** The layers need drawing again: drawn with another `key` (numbers) or `obj` (by identity), or
+   * not since their buffers were made. Takes the new key. */
+  stale(key: number[], obj: unknown): boolean {
     const k = this.key;
-    let same = w === this.w && h === this.h && obj === this.keyObj && k.length === key.length;
+    let same = obj === this.keyObj && k.length === key.length;
     for (let i = 0; same && i < key.length; i++) same = k[i] === key[i];
     if (same) return false;
-    if (w !== this.w || h !== this.h) this.allocate(w, h);
     this.key = key;
     this.keyObj = obj;
     return true;
@@ -62,15 +82,18 @@ export class StrokeCache {
     this.key = [];
   }
 
-  private allocate(w: number, h: number) {
+  /** Make the buffers: false, and none kept, unless every framebuffer is complete and WebGL has no error. */
+  private allocate(w: number, h: number, samples: number): boolean {
     const gl = this.gl;
-    this.free();
+    this.drop();
+    takeErrors(gl);
     this.w = w;
     this.h = h;
+    this.samples = samples;
     const rb = (format: number) => {
       const r = gl.createRenderbuffer()!;
       gl.bindRenderbuffer(gl.RENDERBUFFER, r);
-      if (this.samples > 1) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, format, w, h);
+      if (samples > 1) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, w, h);
       else gl.renderbufferStorage(gl.RENDERBUFFER, format, w, h);
       this.rbs.push(r);
       return r;
@@ -78,7 +101,7 @@ export class StrokeCache {
     const depth = rb(gl.DEPTH24_STENCIL8);
     gl.bindRenderbuffer(gl.RENDERBUFFER, null);
     for (let i = 0; i < this.layers; i++) {
-      if (this.samples > 1) {
+      if (samples > 1) {
         const fb = gl.createFramebuffer()!;
         gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb(gl.RGBA8));
@@ -94,19 +117,37 @@ export class StrokeCache {
       const fb = gl.createFramebuffer()!;
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-      if (this.samples <= 1) {
+      if (samples <= 1) {
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, depth);
         this.drawFb.push(fb);
       }
       this.resolveFb.push(fb);
     }
     gl.bindTexture(gl.TEXTURE_2D, null);
+    const whole = [...this.targets()].every((f) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const ok = !takeErrors(gl) && whole;
+    if (!ok) this.drop();
+    return ok;
   }
 
-  private free() {
+  private targets() {
+    return new Set([...this.drawFb, ...this.resolveFb]);
+  }
+
+  /** Give the buffers back: the next `fits` makes them again. */
+  free() {
+    this.drop();
+    this.asked = null;
+  }
+
+  private drop() {
     const gl = this.gl;
-    for (const f of new Set([...this.drawFb, ...this.resolveFb])) gl.deleteFramebuffer(f);
+    this.clear();
+    for (const f of this.targets()) gl.deleteFramebuffer(f);
     for (const t of this.tex) gl.deleteTexture(t);
     for (const r of this.rbs) gl.deleteRenderbuffer(r);
     this.drawFb = [];

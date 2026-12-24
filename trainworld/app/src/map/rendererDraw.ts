@@ -94,14 +94,16 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   // T-1638: everything up to the stations changes only with the camera, the network and how it is
   // styled, so it is kept in a texture (layer 0, the track through the boxes layer 1) and drawn
   // again only when one of those changes; GL uploads outside the per-frame passes count as a change
-  const cache = !rnd.gl.isContextLost() && Math.max(vp[0], vp[1]) <= rnd.cacheMax ? (view ? (rnd.snapCache ??= new StrokeCache(gl, 2)) : (rnd.mainCache ??= new StrokeCache(gl, 2))) : null;
+  const kept = !rnd.gl.isContextLost() && Math.max(vp[0], vp[1]) <= rnd.cacheMax ? (view ? (rnd.snapCache ??= new StrokeCache(gl, 2)) : (rnd.mainCache ??= new StrokeCache(gl, 2))) : null;
+  // (asked before the key below is put together: remaking the buffers counts in `rnd.uploads`)
+  const cache = kept?.fits(vp[0], vp[1]) ? kept : null;
   const buses = !view && rnd.buses.any;
   if (!view) rnd.busesShown = buses;
   const stationsOff = opt.showStations === false;
   rnd.stationsOff = stationsOff;
   const flat = flatMode(opt.flatMarks, opt.allFlatMarks);
   const paintCode: TrackPaint["mode"] = opt.paint === "level" ? 1 : opt.paint === "speed" ? 2 : opt.paint === "profit" ? 3 : opt.paint === "direction" ? 4 : opt.paint === "reach" ? 5 : 0; // view: trackOverlay
-  const redraw = !cache || cache.stale(vp[0], vp[1], [zoom, dpr, ...lc.m, ...lc.globe, ...lc.plane, ...lc.at, k, paintCode, rnd.reachVersion, ...rnd.reachOffsets, opt.selLine, (opt.selLines ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.selEdges.reduce((h, v) => (h * 31 + v + 1) | 0, 7), rnd.pickShapesV, opt.hotLine ?? -1, opt.hotEdge ?? -1, (opt.hotBuses ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), (opt.hotStops ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.dimOthers ?? 1, flat, opt.showOneWayTrack ? 1 : 0, opt.rampMarks !== false ? 1 : 0, buses ? rnd.buses.version : -1, through ? 1 : 0, rnd.uploads, rnd.lineBands ? 1 : 0, stationsOff ? 1 : 0, vis.v], shadeColours()); // view: trackOverlay
+  const redraw = !cache || cache.stale([zoom, dpr, ...lc.m, ...lc.globe, ...lc.plane, ...lc.at, k, paintCode, rnd.reachVersion, ...rnd.reachOffsets, opt.selLine, (opt.selLines ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.selEdges.reduce((h, v) => (h * 31 + v + 1) | 0, 7), rnd.pickShapesV, opt.hotLine ?? -1, opt.hotEdge ?? -1, (opt.hotBuses ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), (opt.hotStops ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.dimOthers ?? 1, flat, opt.showOneWayTrack ? 1 : 0, opt.rampMarks !== false ? 1 : 0, buses ? rnd.buses.version : -1, through ? 1 : 0, rnd.uploads, rnd.lineBands ? 1 : 0, stationsOff ? 1 : 0, vis.v], shadeColours()); // view: trackOverlay
   return { cam, time, lanes, zoom, dpr, opt, flat, paintCode, view, gl, n, uTime, a, lc, vp, pxPerUnit, k, wLine, wTrack, wSel, casing, boxes, hidden, ring, boxLinePx, boxRingPx, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, redraw }; // view: trackOverlay
 }
 
@@ -1126,17 +1128,25 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
 export function drawFrame(rnd: NetworkRenderer, cam: Camera, time: number, zoom: number, dpr: number, opt: DrawOptions, view?: readonly [number, number]) {
   const c1 = frameSetup(rnd, cam, time, zoom, dpr, opt, view);
   if (!c1) return;
-  beginStrokes(rnd, c1);
-  const c2 = { ...c1, ...strokeUniforms(rnd, c1) };
-  const c3 = { ...c2, ...strokeDraws(rnd, c2) };
-  strokesPass(rnd, c3);
-  stationsPass(rnd, c3);
-  trainsPass(rnd, c3);
   const gl = c1.gl;
-  gl.bindVertexArray(null);
-  gl.activeTexture(gl.TEXTURE0);
-  rnd.timer.end();
-  rnd.quiet = false;
+  try {
+    beginStrokes(rnd, c1);
+    const c2 = { ...c1, ...strokeUniforms(rnd, c1) };
+    const c3 = { ...c2, ...strokeDraws(rnd, c2) };
+    strokesPass(rnd, c3);
+    stationsPass(rnd, c3);
+    trainsPass(rnd, c3);
+    gl.bindVertexArray(null);
+    gl.activeTexture(gl.TEXTURE0);
+  } catch (e) {
+    // a half-drawn picture isn't kept, and the next frame clears the canvas, not the picture's buffer
+    c1.cache?.clear();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    throw e;
+  } finally {
+    rnd.timer.end();
+    rnd.quiet = false;
+  }
 }
 
 /** T-1965: hold trains in view back behind those ahead on their track (`TrainGuard`), and upload

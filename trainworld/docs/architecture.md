@@ -452,7 +452,10 @@ Web first, so it can be shared as a link.
   selected line and edge, the hovered line and edge, the colour view (height, speed), line width,
   dimming, crossing marks, the shade, the bus lines, and any GL upload or deletion made outside the
   per-frame passes (counted on the context: a network, highlight, demand view or traffic view change;
-  not the ghost's). The complex map's snapshot has a cache of its own.
+  not the ghost's). The complex map's snapshot has a cache of its own, whose buffers are freed when it closes.
+  **The picture is used only if the graphics card made it whole** [T-7650]: its buffers are checked when made (a new
+  canvas size, a new context). If they fail, it is made without antialiasing; if that fails too, track and lines are
+  drawn straight onto the canvas until the size changes. An error while drawing drops the picture, so the next frame draws it again.
 - **Fewer stroke instances** [T-1639; `map/strokeLod.ts`, notes/T-1618.md]: below zoom 15 (plus log2
   of the pixel ratio) the network's track and line strokes are drawn from a simplified copy per
   whole zoom band: each run of joined segments of one line or track, edge, level, flags, stretch

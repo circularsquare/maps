@@ -196,6 +196,7 @@ export class Overlay {
   setSnapshot(s: Snapshot | null) {
     this.snap = s;
     if (s) this.invalidate();
+    else this.renderer.snapCache?.free();
   }
 
   /** Draw now with the camera MapLibre last drew. */
@@ -239,8 +240,12 @@ export class Overlay {
     gl.scissor(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    this.renderer.draw({ merc, globe: null, plane: [0, 0, 0, 1], t: 0 }, clock.now(), s.zoom, dpr, opt, [w, h]);
-    gl.disable(gl.SCISSOR_TEST);
+    try {
+      this.renderer.draw({ merc, globe: null, plane: [0, 0, 0, 1], t: 0 }, clock.now(), s.zoom, dpr, opt, [w, h]);
+    } finally {
+      // left on, it would clip the whole map to this corner
+      gl.disable(gl.SCISSOR_TEST);
+    }
     const t = s.canvas;
     if (t.width !== w || t.height !== h) {
       t.width = w;

@@ -23,6 +23,17 @@ export function compile(gl: WebGL2RenderingContext, vs: string, fs: string, feed
   return prog;
 }
 
+/** Take every error WebGL holds (`getError` gives one at a time): whether there was any. A lost context can go on
+ * answering with one, so the loop is bounded. */
+export function takeErrors(gl: WebGL2RenderingContext): boolean {
+  let any = false;
+  for (let i = 0; i < 8 && gl.getError() !== gl.NO_ERROR; i++) {
+    any = true;
+    if (gl.isContextLost()) break;
+  }
+  return any;
+}
+
 /** A decorative layer's program, or null where the browser will not compile or link it (T-3192): the
  * game carries on without that layer, logged, rather than stopping at startup. */
 export function compileOptional(gl: WebGL2RenderingContext, vs: string, fs: string, layer: string): WebGLProgram | null {
