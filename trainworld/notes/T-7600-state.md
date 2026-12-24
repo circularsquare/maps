@@ -337,3 +337,16 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   research pass on the weak totals over 300 km and on 100-300 km totals for more countries; (2) the two-knob fit with
   a rule for each band; (3) then the plan. Tell no orchestrator to build until she says the design is settled.
   fit.py is queued here for 22:00; its output matters little now.
+
+## 12-23, paused for the night (her words)
+
+- "ok. yeah ill pause this for tonight and come back and then u can hand off to a new planning session."
+- So: nothing more tonight. When she comes back, hand off to a new planning session (ask the world data orchestrator,
+  local_f52f6ae6-68d2-4be7-983e-b2f839e341d1, to start it per docs/orchestrator/planning-session.md, or as she says).
+  Its brief should point at: the calls table at the top of notes/T-7600.md (her words, the later rows override the
+  earlier ones); this file's entries from "12-23 21:10 (clock): THE PLAN IS NOT AGREED" to here; notes/T-7600-plan.md
+  as a draft that is not agreed (its code facts and checks in notes/T-7600-check.md still hold for a levels-only
+  build); scratch t7600/ for scripts (farlevel.py, cap3.py, zones.py, lev.py, far.py) and the reviewers' reports
+  (check2/, plancheck/, build/).
+- The queued fit.py was stopped before it ran (it fitted pairs, which she ruled out); nothing is running.
+- The world data orchestrator holds T-7601 as not to be built; T-7577 (the trips abroad fix) is its own thing.
