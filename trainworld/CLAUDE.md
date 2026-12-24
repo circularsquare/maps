@@ -50,7 +50,6 @@ Everything else you decide. Say in your report what you chose and why when someo
 | `checks/` | Standing checks, `smoke.mjs` first | agents |
 | `research/` | Background reports with sources | agents |
 | `TODO.md` | Anita's own list | Anita only; agents never edit it |
-| `docs/demand-plain.md` | Demand in plain words, for Anita | whoever changes a demand rule it mentions |
 
 ## Doc rules
 
