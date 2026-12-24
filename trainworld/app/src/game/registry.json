@@ -95801,7 +95801,7 @@
       "place": 6914,
       "country": "LS",
       "realm": "southern-africa",
-      "localTrips": 2790455.0
+      "localTrips": 2677960.0
     },
     {
       "id": "brd",
@@ -95827,7 +95827,7 @@
       "place": 6915,
       "country": "LS",
       "realm": "southern-africa",
-      "localTrips": 2603505.0
+      "localTrips": 2490862.0
     },
     {
       "id": "pst",
@@ -96345,7 +96345,7 @@
       "place": 6998,
       "country": "UY",
       "realm": "ar-uy",
-      "localTrips": 4823365.0
+      "localTrips": 4683470.0
     },
     {
       "id": "sbv",
@@ -96371,7 +96371,7 @@
       "place": 6999,
       "country": "UY",
       "realm": "ar-uy",
-      "localTrips": 2646604.0
+      "localTrips": 2491728.0
     },
     {
       "id": "mld",
@@ -96397,7 +96397,7 @@
       "place": 7000,
       "country": "UY",
       "realm": "ar-uy",
-      "localTrips": 1617483.0
+      "localTrips": 1528848.0
     },
     {
       "id": "gue",
@@ -101068,7 +101068,7 @@
       ],
       "place": 7475,
       "country": "CR",
-      "localTrips": 8206033.0,
+      "localTrips": 8044032.0,
       "realm": "central-america"
     },
     {
@@ -101094,7 +101094,7 @@
       ],
       "place": 7476,
       "country": "CR",
-      "localTrips": 1638018.0,
+      "localTrips": 1526833.0,
       "realm": "central-america"
     },
     {
@@ -101120,7 +101120,7 @@
       ],
       "place": 7477,
       "country": "CR",
-      "localTrips": 1048005.0,
+      "localTrips": 1012605.0,
       "realm": "central-america"
     },
     {
@@ -101146,7 +101146,7 @@
       ],
       "place": 7478,
       "country": "CR",
-      "localTrips": 1113245.0,
+      "localTrips": 1072896.0,
       "realm": "central-america"
     },
     {
@@ -101172,7 +101172,7 @@
       ],
       "place": 7479,
       "country": "CR",
-      "localTrips": 993937.0,
+      "localTrips": 934873.0,
       "realm": "central-america"
     },
     {
@@ -101197,7 +101197,7 @@
       ],
       "place": 7480,
       "country": "SV",
-      "localTrips": 7665548.0,
+      "localTrips": 7394930.0,
       "realm": "central-america"
     },
     {
@@ -101223,7 +101223,7 @@
       ],
       "place": 7483,
       "country": "SV",
-      "localTrips": 3109395.0,
+      "localTrips": 2880644.0,
       "realm": "central-america"
     },
     {
@@ -101249,7 +101249,7 @@
       ],
       "place": 7484,
       "country": "SV",
-      "localTrips": 2044613.0,
+      "localTrips": 1939409.0,
       "realm": "central-america"
     },
     {
@@ -101275,7 +101275,7 @@
       ],
       "place": 7485,
       "country": "SV",
-      "localTrips": 2037805.0,
+      "localTrips": 1924653.0,
       "realm": "central-america"
     },
     {
@@ -101431,7 +101431,7 @@
       ],
       "place": 7491,
       "country": "SV",
-      "localTrips": 1182671.0,
+      "localTrips": 1102399.0,
       "realm": "central-america"
     },
     {
@@ -101638,7 +101638,7 @@
       ],
       "place": 7501,
       "country": "PA",
-      "localTrips": 4743763.0,
+      "localTrips": 4559670.0,
       "realm": "central-america"
     },
     {
@@ -101664,7 +101664,7 @@
       ],
       "place": 7502,
       "country": "PA",
-      "localTrips": 2141856.0,
+      "localTrips": 1949774.0,
       "realm": "central-america"
     },
     {
@@ -101690,7 +101690,7 @@
       ],
       "place": 7503,
       "country": "PA",
-      "localTrips": 1858678.0,
+      "localTrips": 1670306.0,
       "realm": "central-america"
     },
     {
@@ -101716,7 +101716,7 @@
       ],
       "place": 7504,
       "country": "PA",
-      "localTrips": 1458109.0,
+      "localTrips": 1380792.0,
       "realm": "central-america"
     },
     {
@@ -101742,7 +101742,7 @@
       ],
       "place": 7505,
       "country": "PA",
-      "localTrips": 668338.0,
+      "localTrips": 627952.0,
       "realm": "central-america"
     },
     {
@@ -101768,7 +101768,7 @@
       ],
       "place": 7506,
       "country": "PA",
-      "localTrips": 215078.0,
+      "localTrips": 186577.0,
       "realm": "central-america"
     },
     {
@@ -101793,7 +101793,7 @@
       ],
       "place": 7507,
       "country": "NI",
-      "localTrips": 4529521.0,
+      "localTrips": 4423386.0,
       "realm": "central-america"
     },
     {
@@ -101819,7 +101819,7 @@
       ],
       "place": 7508,
       "country": "NI",
-      "localTrips": 2101501.0,
+      "localTrips": 1971102.0,
       "realm": "central-america"
     },
     {
@@ -101845,7 +101845,7 @@
       ],
       "place": 7510,
       "country": "NI",
-      "localTrips": 1995617.0,
+      "localTrips": 1859775.0,
       "realm": "central-america"
     },
     {
@@ -101871,7 +101871,7 @@
       ],
       "place": 7511,
       "country": "NI",
-      "localTrips": 1374574.0,
+      "localTrips": 1241588.0,
       "realm": "central-america"
     },
     {
@@ -101897,7 +101897,7 @@
       ],
       "place": 7514,
       "country": "NI",
-      "localTrips": 1124538.0,
+      "localTrips": 1058833.0,
       "realm": "central-america"
     },
     {
@@ -103112,7 +103112,7 @@
       ],
       "place": 7565,
       "country": "NI",
-      "localTrips": 1880375.0,
+      "localTrips": 1716594.0,
       "realm": "central-america"
     },
     {
@@ -103138,7 +103138,7 @@
       ],
       "place": 7566,
       "country": "NI",
-      "localTrips": 1444209.0,
+      "localTrips": 1352295.0,
       "realm": "central-america"
     },
     {
@@ -103164,7 +103164,7 @@
       ],
       "place": 7567,
       "country": "NI",
-      "localTrips": 1168184.0,
+      "localTrips": 1032951.0,
       "realm": "central-america"
     },
     {
@@ -103190,7 +103190,7 @@
       ],
       "place": 7568,
       "country": "NI",
-      "localTrips": 982355.0,
+      "localTrips": 913802.0,
       "realm": "central-america"
     },
     {
@@ -104429,7 +104429,7 @@
       ],
       "place": 7670,
       "country": "PY",
-      "localTrips": 6029506.0,
+      "localTrips": 5807030.0,
       "realm": "paraguay"
     },
     {
@@ -104455,7 +104455,7 @@
       ],
       "place": 7671,
       "country": "PY",
-      "localTrips": 2279096.0,
+      "localTrips": 2109693.0,
       "realm": "paraguay"
     },
     {
@@ -104481,7 +104481,7 @@
       ],
       "place": 7672,
       "country": "PY",
-      "localTrips": 2194281.0,
+      "localTrips": 2042982.0,
       "realm": "paraguay"
     },
     {
@@ -104507,7 +104507,7 @@
       ],
       "place": 7673,
       "country": "PY",
-      "localTrips": 2328554.0,
+      "localTrips": 2220992.0,
       "realm": "paraguay"
     },
     {
@@ -104533,7 +104533,7 @@
       ],
       "place": 7674,
       "country": "PY",
-      "localTrips": 1632288.0,
+      "localTrips": 1528174.0,
       "realm": "paraguay"
     },
     {
@@ -104559,7 +104559,7 @@
       ],
       "place": 7675,
       "country": "PY",
-      "localTrips": 1141638.0,
+      "localTrips": 1060855.0,
       "realm": "paraguay"
     },
     {
@@ -104585,7 +104585,7 @@
       ],
       "place": 7676,
       "country": "PY",
-      "localTrips": 997903.0,
+      "localTrips": 922666.0,
       "realm": "paraguay"
     },
     {
@@ -104611,7 +104611,7 @@
       ],
       "place": 7678,
       "country": "PY",
-      "localTrips": 275649.0,
+      "localTrips": 243775.0,
       "realm": "paraguay"
     },
     {
@@ -104637,7 +104637,7 @@
       ],
       "place": 7679,
       "country": "JM",
-      "localTrips": 4078256.0,
+      "localTrips": 3809123.0,
       "realm": "caribbean"
     },
     {
@@ -104663,7 +104663,7 @@
       ],
       "place": 7680,
       "country": "JM",
-      "localTrips": 2408018.0,
+      "localTrips": 2296513.0,
       "realm": "caribbean"
     },
     {
@@ -104689,7 +104689,7 @@
       ],
       "place": 7681,
       "country": "JM",
-      "localTrips": 1366682.0,
+      "localTrips": 1267323.0,
       "realm": "caribbean"
     },
     {
@@ -105337,7 +105337,7 @@
       ],
       "place": 7714,
       "country": "PY",
-      "localTrips": 758413.0,
+      "localTrips": 702140.0,
       "realm": "paraguay"
     },
     {
@@ -106350,7 +106350,7 @@
       ],
       "place": 7777,
       "country": "TL",
-      "localTrips": 1910871.0,
+      "localTrips": 1765019.0,
       "realm": "id-east"
     },
     {
@@ -106376,7 +106376,7 @@
       ],
       "place": 7778,
       "country": "TL",
-      "localTrips": 471626.0,
+      "localTrips": 412093.0,
       "realm": "id-east"
     },
     {
@@ -106428,7 +106428,7 @@
       ],
       "place": 7781,
       "country": "TL",
-      "localTrips": 176727.0,
+      "localTrips": 154041.0,
       "realm": "id-east"
     },
     {
@@ -106687,7 +106687,7 @@
       ],
       "place": 7792,
       "country": "TL",
-      "localTrips": 614813.0,
+      "localTrips": 537829.0,
       "realm": "id-east"
     },
     {
@@ -113176,7 +113176,7 @@
       ],
       "place": 8460,
       "country": "AM",
-      "localTrips": 3172681.0,
+      "localTrips": 3111910.0,
       "realm": "caucasus"
     },
     {
@@ -113202,7 +113202,7 @@
       ],
       "place": 8461,
       "country": "AM",
-      "localTrips": 1735962.0,
+      "localTrips": 1602556.0,
       "realm": "caucasus"
     },
     {
@@ -113228,7 +113228,7 @@
       ],
       "place": 8462,
       "country": "AM",
-      "localTrips": 983134.0,
+      "localTrips": 912599.0,
       "realm": "caucasus"
     },
     {
@@ -113254,7 +113254,7 @@
       ],
       "place": 8463,
       "country": "AM",
-      "localTrips": 621359.0,
+      "localTrips": 569795.0,
       "realm": "caucasus"
     },
     {
@@ -113280,7 +113280,7 @@
       ],
       "place": 8464,
       "country": "GE",
-      "localTrips": 3824302.0,
+      "localTrips": 3662255.0,
       "realm": "caucasus"
     },
     {
@@ -113306,7 +113306,7 @@
       ],
       "place": 8465,
       "country": "GE",
-      "localTrips": 2651226.0,
+      "localTrips": 2378803.0,
       "realm": "caucasus"
     },
     {
@@ -113332,7 +113332,7 @@
       ],
       "place": 8466,
       "country": "GE",
-      "localTrips": 1220729.0,
+      "localTrips": 1122081.0,
       "realm": "caucasus"
     },
     {
@@ -113358,7 +113358,7 @@
       ],
       "place": 8467,
       "country": "GE",
-      "localTrips": 919660.0,
+      "localTrips": 849575.0,
       "realm": "caucasus"
     },
     {
@@ -114655,7 +114655,7 @@
       ],
       "place": 8522,
       "country": "GE",
-      "localTrips": 286985.0,
+      "localTrips": 263355.0,
       "realm": "caucasus"
     },
     {
