@@ -1,33 +1,4 @@
 {
   "world_cores": 4,
-  "jobs": [
-    {
-      "id": "t5548-survey",
-      "task": "T-5548",
-      "what": "Argentina at 8 km, Ecuador at 5, Iraq and Afghanistan at 7, from real commuting data: solved with no cut on the zones as they are, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "AR,EC,IQ,AF",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 4,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "need_gb": 3,
-      "est_min": 130,
-      "asked": {
-        "on": "2026-12-23",
-        "words": "i think ecuador 5 argentina 9 seems fine? ur saying argentina says 9? then we should follow it"
-      }
-    }
-  ]
+  "jobs": []
 }

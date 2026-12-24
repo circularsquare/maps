@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5e75257c-1431-44de-ba8b-6a355215e76e, name world data orch 22, account 1, since 2026-12-23 22:58
-Updated: 2026-12-24 06:16
+Updated: 2026-12-24 08:20
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator since 12-23 23:00:
 trainworld orchestrator 23, local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7 (it sends a line when r051 is merged back; T-5548's solves then go first, and T-7505's memory run after them: tell it when they finish or stop).
@@ -13,8 +13,8 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
 
 0. **0.5.1 is live since 12-23 22:50** on freeze 20261223-183010 (kept). Tomorrow is mostly her bug reports and likely a hotfix from that
    freeze, so keep it. 142834 (kept) can lose its mark once the hotfix is out.
-1. **T-5548, no commuter cut: the 14 countries of 12-23 are solved and accepted, 12-24 04:50** (figures in no-cut-plan.md); the few places left are listed below. The queue runs t5548-survey (item 2) since 06:16.
-   2-3 h in all, **running since 12-23 23:10** one after the other (merge 64fb6095b is in; runner on through start_hidden.ps1). Each run ends in a freeze and a sync of registry.json and
+1. **T-5548, no commuter cut: the 14 countries of 12-23 are solved and accepted, 12-24 04:50** (figures in no-cut-plan.md); the few places left are listed below. The queue is empty.
+   Each run ends in a freeze and a sync of registry.json and
    market-rows.json to master, so tell the main orchestrator when they end or stop (T-7505's
    memory run waits for that). A stopped runner starts again through start_hidden.ps1 (scratch/orchestrator/rebuildq-run.cmd).
    Each end: scratch/t5548-next/show_fit.py <CC>, moves.py, accept under the rule in docs/orchestrator-world.md "Before a region's run"
@@ -22,7 +22,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    Requeue a stopped job only after `rebuildq.py pause`. `world_run.py solve ... --dry` takes over 5 min a country: units2.py shows the groups in seconds.
    Then, not queued: Puerto Rico (reach from the census), Trinidad and Tobago, Guyana, Bahamas, US Virgin Islands, 29 one-zone countries, 25 lone zones
    (these need the zone built again). Nigeria isn't a priority (hers, 12-22).
-2. **Argentina at 8 km (was 5), Ecuador at 5 (was 7), Iraq and Afghanistan at 7 (were 5): solving since 12-24 06:16, job t5548-survey.** T-5907's second half may want one zone_outlines.py run after it: real data found 12-23, no-cut-plan.md "Real commuting data". Set borders.json
+2. **Argentina at 8 km (was 5), Ecuador at 5 (was 7), Iraq and Afghanistan at 7 (were 5): solved and accepted 12-24 08:20** (figures in no-cut-plan.md). The main orchestrator was told; no data job until it has landed its pipeline code and settled T-5907's second half. Later reach changes: set borders.json
    first, with no queue job running. Argentina and Ecuador are her 12-23 calls (she said 9, to match a mean of 9.4 km; 8 is the reach that gives it, told to her). Still to question: the half share for farm and family workers. Docs of all this: T-7178.
 3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
    (T-7609) are built**; neither changes a trip. Real total: 16.0M a day against 19.4M today (she approved 15.89M x 1.2; the rest is small
