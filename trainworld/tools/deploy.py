@@ -112,6 +112,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 DTYPE = pack_integrity.DTYPE
 PACK_EXT = pack_integrity.ZONE_FILES
 MB = 1e6
+VERIFY_RETRY_S = 10
 
 
 def files_under(root):
@@ -652,7 +653,14 @@ def detours_by_range(base):
 
 
 def verify(version, page, channel=CHANNEL_LIVE):
-    ok = True
+    """The URLs that failed, [] when all is well."""
+    failed = []
+
+    def result(good, url, text):
+        print(f"   {'PASS' if good else 'FAIL'} {text}")
+        if not good:
+            failed.append(url)
+
     base = f"{PUBLIC}/{version}/"
     page_url = page_url_for(channel)
     site_path = os.path.join(freeze.WEBSITE, *site_dir_for(channel).split("/"))
@@ -675,30 +683,23 @@ def verify(version, page, channel=CHANNEL_LIVE):
         try:
             c, h, body = fetch(url, hd)
             good = (f"/{version}/" in body.decode("utf-8", "ignore")) if test is None else body[:2] == b"\x1f\x8b" if test == "gzip" else bool(test(c, h))
-            print(f"   {'PASS' if good else 'FAIL'} {name}: {c}, encoding {h.get('Content-Encoding') or 'none'}, CORS {h.get('Access-Control-Allow-Origin') or 'none'}")
-            ok &= good
+            result(good, url, f"{name}: {c}, encoding {h.get('Content-Encoding') or 'none'}, CORS {h.get('Access-Control-Allow-Origin') or 'none'}")
         except Exception as e:  # noqa: BLE001
-            print(f"   FAIL {name}: {url} {e}")
-            ok = False
+            result(False, url, f"{name}: {url} {e}")
     # T-2486: the header carries the member index, and a Range read through the members gives the file's bytes
     try:
         h = served_header(base, "nyc")
-        good = bool(h and h.get("bin_gz"))
-        print(f"   {'PASS' if good else 'FAIL'} nyc.json has the packed index (bin_gz)")
-        ok &= good
+        result(bool(h and h.get("bin_gz")), base + "nyc.json", "nyc.json has the packed index (bin_gz)")
         good, what = range_through_members(base)
-        print(f"   {'PASS' if good else 'FAIL'} a Range read through the gzip members inflates to the file's bytes: {what}")
-        ok &= good
+        result(good, base + "nyc.bin", f"a Range read through the gzip members inflates to the file's bytes: {what}")
     except Exception as e:  # noqa: BLE001
-        print(f"   FAIL packed index or member Range read: {e}")
-        ok = False
+        result(False, f"{base}nyc.json or nyc.bin", f"packed index or member Range read: {e}")
+    detours = f"{base}market-drives.bin or market-zones.bin"
     try:
         good, what = detours_by_range(base)
-        print(f"   {'PASS' if good else 'FAIL'} a zone's detours read by Range: {what}")
-        ok &= good
+        result(good, detours, f"a zone's detours read by Range: {what}")
     except Exception as e:  # noqa: BLE001
-        print(f"   FAIL a zone's detours read by Range: {e}")
-        ok = False
+        result(False, detours, f"a zone's detours read by Range: {e}")
     if page:
         # module workers and WASM need the right types from Pages
         try:
@@ -706,16 +707,12 @@ def verify(version, page, channel=CHANNEL_LIVE):
             html = body.decode("utf-8", "ignore")
             if channel == CHANNEL_BETA:
                 has_meta = 'name="tw-channel" content="beta"' in html
-                print(f"   {'PASS' if has_meta else 'FAIL'} beta page has tw-channel=beta meta")
-                ok &= has_meta
+                result(has_meta, page_url, "beta page has tw-channel=beta meta")
             js = html.split('src="./assets/')[1].split('"')[0]
             c, h, _ = fetch(page_url + "assets/" + js, {})
-            good = "javascript" in (h.get("Content-Type") or "")
-            print(f"   {'PASS' if good else 'FAIL'} entry script type {h.get('Content-Type')}")
-            ok &= good
+            result("javascript" in (h.get("Content-Type") or ""), page_url + "assets/" + js, f"entry script type {h.get('Content-Type')}")
         except Exception as e:  # noqa: BLE001
-            print(f"   FAIL entry script: {e}")
-            ok = False
+            result(False, page_url, f"entry script: {e}")
         # T-3707: the account server keeps scores only from a build on the live list
         try:
             key = "unranked" if channel == CHANNEL_BETA else "builds"
@@ -723,31 +720,41 @@ def verify(version, page, channel=CHANNEL_LIVE):
             _, _, body = fetch(page_url + f"{BUILDS_FILE}?t={int(datetime.datetime.now().timestamp())}", {})
             data = json.loads(body.decode("utf-8"))
             good = data.get(key, [None])[0] == want and (channel != CHANNEL_BETA or data.get("builds") == [])
-            print(f"   {'PASS' if good else 'FAIL'} {BUILDS_FILE} lists this build ({want}) under {key}")
-            ok &= good
+            result(good, page_url + BUILDS_FILE, f"{BUILDS_FILE} lists this build ({want}) under {key}")
         except Exception as e:  # noqa: BLE001
-            print(f"   FAIL {BUILDS_FILE}: {e}")
-            ok = False
+            result(False, page_url + BUILDS_FILE, f"{BUILDS_FILE}: {e}")
         if channel == CHANNEL_BETA:
             try:
                 _, _, body = fetch(page_url + f"{BETA_FILE}?t={int(datetime.datetime.now().timestamp())}", {})
                 good = json.loads(body.decode("utf-8")).get("active") is True
-                print(f"   {'PASS' if good else 'FAIL'} {BETA_FILE} marks beta active")
-                ok &= good
+                result(good, page_url + BETA_FILE, f"{BETA_FILE} marks beta active")
             except Exception as e:  # noqa: BLE001
-                print(f"   FAIL {BETA_FILE}: {e}")
-                ok = False
+                result(False, page_url + BETA_FILE, f"{BETA_FILE}: {e}")
         # T-1707: the old address is a redirect page into the new one (live channel only)
         if channel == CHANNEL_LIVE:
             try:
                 _, _, body = fetch(OLD_PAGE, {})
                 good = f"../{freeze.SITE_DIR}/" in body.decode("utf-8", "ignore")
-                print(f"   {'PASS' if good else 'FAIL'} {OLD_PAGE} redirects to {PAGE}")
-                ok &= good
+                result(good, OLD_PAGE, f"{OLD_PAGE} redirects to {PAGE}")
             except Exception as e:  # noqa: BLE001
-                print(f"   FAIL old address: {e}")
-                ok = False
-    return ok
+                result(False, OLD_PAGE, f"old address: {e}")
+    return failed
+
+
+def require_data(version, channel):
+    """Exit unless the data on R2 reads back as it should: the website never points at data that doesn't."""
+    print("\nverifying the data")
+    if not verify(version, False, channel):
+        return
+    print(f"   checking once more in {VERIFY_RETRY_S} s, in case a file is slow to show")
+    time.sleep(VERIFY_RETRY_S)
+    failed = verify(version, False, channel)
+    if failed:
+        print("DATA CHECK FAILED, the website was not changed, do not push. What failed:")
+        for url in dict.fromkeys(failed):
+            print("  - " + url)
+        print("Upload it again with --resume (and no --skip-data); if it still fails, upload to a new --version/--data-prefix")
+        sys.exit(1)
 
 
 def upload_terrain_world(dist, dry, root=None):
@@ -808,7 +815,7 @@ def main():
         return
 
     if a.verify:
-        sys.exit(0 if verify(data_v, a.page, a.channel) else 1)
+        sys.exit(1 if verify(data_v, a.page, a.channel) else 0)
 
     problems, warnings, info = preflight(a.dist, a.allow_dirty or bool(a.stage), a.app, data_v if a.skip_data else None)
     if info:
@@ -894,15 +901,14 @@ def main():
         if not a.dry_run:
             record_upload(info["frozen"], data_v)
 
+    if not a.dry_run:
+        require_data(data_v, a.channel)
     print("\nwebsite")
     copy_site(a.dist, os.path.join(freeze.WEBSITE, *site_rel.split("/")), f"{PUBLIC}/{data_v}/", a.dry_run, a.channel)
     if a.channel == CHANNEL_LIVE:
         write_redirects(os.path.join(freeze.WEBSITE, OLD_DIR), a.dry_run)
     record_release(a.dist, info["app"], a.dry_run, a.channel)
 
-    if not a.dry_run and not a.skip_data:
-        print("\nverifying the data")
-        verify(data_v, False, a.channel)
     print("\nNOT COMMITTED. In the website repo:")
     add_dirs = f"{freeze.SITE_DIR}/ {OLD_DIR}/" if a.channel == CHANNEL_LIVE else f"{site_rel}/"
     print(f"   git -C ../website add {add_dirs}")
