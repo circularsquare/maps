@@ -1,89 +1,85 @@
-# T-7671 plan: a turn on a tail track counts as the line's end, whether trains make it before or after the stop
+# T-7671 plan: a turn beyond a line's last stop is that end's turn, whether trains stop there before or after it
 
-Cause: notes/T-7671.md. By reading master on 12-24. Nothing was built or run, and Dale X's save was not looked at, so that his line is in this state is inferred.
+Cause: notes/T-7671.md. Revised 12-24 after notes/T-7671-check.md; each of its claims used here was read in the code. Nothing was built or run, and Dale X's save was not looked at, so that his line is in this state is inferred.
 
 ## Rule
 
-**The last reversal before a line's last stop is that end's own turn, as the first one after it already is.** Neither counts if trains pass another of the run's stops between the turn and the end.
+**A reversal on track beyond a line's last stop is that end's own turn, whether trains stop there before or after turning. An end has one own turn.**
 
-What follows from it: riders disembark there, trains stand one turnaround (at the platform), and the track end gets no 15 an hour limit of its own.
+At an own turn's end riders disembark, trains stand one turnaround at the platform, and the place where they reverse gets no limit or stand of its own. Every other reversal keeps its limit and its turnaround.
 
-## Why this rule
+**"Beyond", read in one place.** One function, `turn_beyond` in `net/validate.rs`, looks at the path between two passes of the last stop's station: trains leave the station by one side, reverse, and come back in by that same side, passing no other listed stop. `own_platform_again` already compares sides this way (`home_side`, `back_home`).
 
-- **What riding on was for.** T-6537 found Anita's loops: 8 lines (62 among them) whose trains go around at an end and never reverse, and 5 with one such end. She said on 12-14, about riders there: "yep they should definitely be able to stay on past the station". T-6632 did that for trips and T-6855 for loads.
-- Those trains don't reverse near the end at all, so this rule never touches them. `t6855_an_open_line_carries_riders_through_a_carry_on_end_only` and `t6537_open_oval_runs_one_lap` keep their results.
-- `carries_on` (`service/build.rs` 555) asks whether trains leave the platform forward and whether a turn **after** the stop was counted as the end's. It never asks about one **before** the stop. That is the hole.
-- `Network::partway` already counts such a reversal as one of the line's two ends. The rule makes the stands, riders and limits agree with it.
+- Stop first, then turn: the stretch is the start of the next run, from leaving the stop to first coming back through it.
+- Turn first, then stop: the stretch is the end of the arriving run, from its last pass through the station to its stop there.
 
-| Way | Lines of code | Result |
-|---|---|---|
-| Let riders off, change nothing else | about 4 | Trains stand a turnaround at the tail and another at the platform. The round trip grows by a turnaround minus a stop (150 s at the defaults). The track end's alert comes back once the station has a Terminal |
-| **This plan** | about 25 | One turnaround. Riders, stands, limits and alert all follow from the one rule |
-| Also charge route choice one turnaround | about 40 | Rejected: passing the arrival platform would become the cheaper route by one stop, so lines would start doing it by themselves |
+| Line | Way out | Way home | Riders at C |
+|---|---|---|---|
+| A, B, switchback X, C (loop) | X comes before trains ever reach C, so it is not beyond: keeps its limit and turnaround | as today (see "Left as it is") | as today |
+| A, B, X, C, tail Y, stop then turn | X keeps its limit | Y is C's own turn, as today. X keeps its limit | disembark, as today |
+| A, B, X, C, tail Y, turn then stop | X keeps its limit. **Y is C's own turn (new)** | **X keeps its limit (new)**: today it is taken as C's turn, being the first reversal after C | **disembark (new)** |
 
-## 1. Riders: changes
+If trains turn beyond the stop both before and after it, the turn after is the end's own, as today, and the one before keeps its limit.
 
-1. `net/validate.rs`: a fourth kind of end turn, `Turn::BeforeEnd`. `covered()` says yes to it (+3 lines).
-2. `run_turns`, same file: takes the next run's first path entry (`goes_out`). It remembers the last `Bare` reversal after the last stop but one, and forgets it when trains pass another listed stop. At the end, if trains leave the last stop forward, that reversal becomes `BeforeEnd`. Open lines only, and not where the last stop lends its turn (`turnless`), which has its own rule (+10).
-3. `net/cycle.rs` `TurnCosts::of`: `BeforeEnd` costs what `Bare` costs, so no route's price moves (+1). The router's own search is untouched.
-4. Callers pass `goes_out`: `open_end_turns`, `end_turns_on`, `build_run` (works it out already at 219, needed a few lines earlier); loops pass none (+5).
-5. `build_run` also returns whether it has a `BeforeEnd`; `carries_on[r]` needs it to be false for run `r` (+4). It must not be mixed into the flag for turns after a stop, which speaks for the other end.
+**Left as it is:** the first reversal after a stop counts as that end's turn today even when it isn't beyond it (row 1, X on the way home). Changing that would add a turnaround to lines whose trains come home by track that bypasses the station. It is a separate question; this plan changes it only where the end has a real own turn (row 3).
 
-Demand, loads, the train panel and the map read `carries_on` or `line_runs_on`, so they need no change. Nothing is saved, and the save level stays.
+## Why this way
 
-**What it doesn't cure:** if trains stop only at a platform set to boarding only, demand still has no way off there. Nobody rides past the end any more, but nobody travels to that station by that line either, until the player changes the platform.
+- Riding on was built for loops where trains never reverse (T-6537, T-6632, T-6855; Anita 12-14: "yep they should definitely be able to stay on past the station"). Those lines have no reversal beyond the stop, so nothing changes for them.
+- `carries_on` (`service/build.rs` 555) only looks for a turn **after** the stop. That is the hole.
+- Rejected: only letting riders off (about 4 lines). Trains would stand two turnarounds, 150 s more at the defaults. Also rejected: charging route choice one turnaround. Skipping the arrival platform would become the cheaper route, so lines would start doing it by themselves.
 
-Test: one, in `wasm/balloon_tests.rs` on `teardrop_tail`: a line whose run passes its last station, turns at the tail end and stops on the way back. It checks `carries_on` false, one turnaround (300 s in place of 180 adds 120 s), no limit at the tail end, and nobody aboard after the last stop. Case 4 of `t5695` (a turn after passing another stop) must stay as it is. No expected result changes.
+## 1. Riders: changes (about 40 lines of Rust)
+
+1. `net/validate.rs`: `turn_beyond`, and `own_turns` for an open line's two runs together. It starts from what `open_end_turns` answers now, then at each end without a real turn after the stop looks for the last `Bare` reversal beyond it on the arriving run. If there is one, that becomes free and a first reversal after the stop that isn't beyond stops being free. It answers, per run, the reversals that stand nothing, and per end, whether it has an own turn. A last stop that lends its turn (`turnless`) is skipped: it has its own rule.
+2. `service/build.rs` `rail_line`: calls it once before both `build_run` calls and passes the answer in, for open lines with both runs. `carries_on[r]` then reads the end's answer in place of `left_start` / `left_end`. Loops keep `end_turns_on`.
+3. `price_visits` (tests only, `net/cycle.rs`) reads the same function, so `check_visits` still compares like with like.
+4. **No new `Turn` kind, and `TurnCosts`, `run_turns` and the router stay as they are**, so no route's price moves. This also answers the check's point about a kind that is free in one place and charged in another.
+
+Demand, loads, the train panel and the map read `carries_on`, so they need no change. Nothing is saved.
+
+Not cured: if the only stop is on a platform set to boarding only, demand still has no way off there. Nobody rides past the end any more, but nobody travels to that station by that line either.
+
+Tests, two in `wasm/balloon_tests.rs`: (a) `teardrop_tail`, turn then stop: `carries_on` false, 120 s more turnaround adds 120 s to the round trip, no limit at the tail end; (b) row 3 of the table: X limited both ways, Y not. `t5695` (all 4 cases), `t6537` and `t6855` keep their expected results.
 
 ## 2. The alert
 
-After part 1 "Track end" alerts are left only for trains that really reverse partway, where no station stands. An upgrade can't be built there.
+`capacity.rs` knows the node of every turn, so it says which kind it is: `Tag::Terminus` also records that the node is no station (`push_turn`), and `wire_kind` answers a new number, 15, for it (3 stays "turn at a station"). The app gets one new entry, `KINDS[15]` in `game/capacityKinds.ts`: "near" a place, name and title reused from turning, and three new strings. No distance is measured anywhere.
 
-| | Now | New |
+- `TroubleList.tsx`: the capacity rows need no change, since 15 isn't in `AT_STATION`. Line 109 asks for kind 15 when the key starts with `end:`, which is the node from `turn_limits`.
+- `LineInspector.tsx` 136 uses `fullTip`, which takes the kind's **help** sentence. It needs no change once the kind has one.
+
+| String | Now at a track end | New |
 |---|---|---|
-| Line 1 | Reversing here limits 1 to 15 trains per hour | the same |
-| Line 2, trains | Try: build a terminal | Try: change the route so trains don't reverse here |
-| Line 2, trams | Try: turn some trams at another stop | Try: change the route so trams don't reverse here |
+| Issues list, last line (`trackEndFix`) | Try: build a terminal / tram: Try: turn some trams at another stop | Try: change the route so trains don't reverse here / ...so trams don't reverse here |
+| Line panel hover, last sentence (`trackEndHelp`) | A terminal lets trains turn here twice as often. / tram: Turn some trams at another stop, or run fewer trams here. | Change the route so trains don't reverse here. / ...so trams don't reverse here. |
+| Line panel hover, first sentence (`trackEndCause`) | Each train turning back here holds a platform for its turnaround. / tram: Each tram turning back here holds a stop for its turnaround. | Each train reversing here holds the track for its turnaround. / Each tram reversing here holds the track for its turnaround. |
 
-- New string `capacityKinds.trackEndFix`, used in `TroubleList.tsx` 109 when `r.station` starts with `end:` (about 3 lines). The English goes in the landing's list for Anita.
-- **The same fault next to it:** `TroubleList.tsx` 122 takes the nearest station for a full turn, however far it is, and `LineInspector.tsx` 136 says "A terminal lets trains turn here twice as often" at a track end. The inspector has the node: use the new string when it is no station. The list row has only a place, so count it as a track end when the nearest station is farther than its platform reaches (about 6 lines).
-
-**The word.** In English "Terminal" is an upgrade. All 15 translations use their word for a turnback track, so "build a terminal" reads as "lay a track like the one you laid". The glossary's meaning ("sidings past the platforms") is also out of date: the upgrade lets trains turn on both platforms. Drafts that say "turnback platforms", for the translation pass to check:
-
-| Language | Now | Use |
-|---|---|---|
-| Chinese, simplified / traditional | 折返线 / 折返線 | 折返站台 / 折返月台 |
-| Japanese / Korean | 折り返し線 / 회차선 | 折り返しホーム / 회차 승강장 |
-| Spanish / Portuguese / Catalan | Vía de retorno / Via de retorno / Via de retorn | Andenes de retorno / Plataformas de retorno / Andanes de retorn |
-| French / Italian | Voie de retournement / Binario di ritorno | Quais de retournement / Banchine di ritorno |
-| German / Polish | Wendegleis / Tory odstawcze | Wendebahnsteige / Perony zwrotne |
-| Russian / Turkish | Оборотный путь / Dönüş rayı | Оборотные платформы / Dönüş peronları |
-| Indonesian / Arabic | Jalur balik / سكة التفاف | Peron balik / أرصفة الالتفاف |
-
-About 16 to 23 lines per language hold the word (7 languages counted), old changelogs included, which stay. It is a landing of its own, with the glossary's meaning, forms and note.
+"Reversing here limits 1 to 15 trains per hour" stays.
 
 ## 3. The doc sentence
 
-`docs/track-and-service.md` 2176. Old: "Riders still disembark at each open end." New: "Riders stay on there (T-6632, T-6855). A reversal just before an end's stop, or just after it, is that end's turn, so everyone disembarks."
+`docs/track-and-service.md` 2176. Old: "Riders still disembark at each open end." New: "Riders stay on there (T-6632, T-6855). A reversal on track beyond an end's stop is that end's turn, whether trains stop before or after it, so everyone disembarks."
 
 ## 4. Do figures change
 
-- **Yes, on one kind of line:** an open line that goes through its last station, reverses on track beyond it, and stops only on the way back, at either end. Riders no longer stay on, and the round trip gets shorter by one stop's time (30 s at the default). The limit moves from the track end to the station: 15 an hour as before, 30 with a Terminal if trains may use both platforms there.
-- **No other line's rule changes.** Lines that share track with one of these may move a little. I expect few or none on the player saves, since the router avoids this route unless a platform is picked.
-- **The count (a helper, later):** after `carries_on` is set in `rail_line`, print each open line and run `r` where `carries_on[r]` is true and `runs[r].ends` holds an entry with `.3` false and `.0` above `stop_idx` of the last stop but one. Take the print out again. Run it on both saves in `checks/player-saves.json` and the held saves. A line passing another stop after the turn is counted too, so look at each hit.
-- `line_end_turns` can't do the count: it lists only the way out (`runs[0]`), so the line's first end is missed. For the same reason the map shows no alert for that end today.
+- **Yes, on lines that turn beyond the last stop and only then stop.** Riders no longer stay on, and the round trip gets one stop's time shorter (30 s at the default). In row 3 it gets a turnaround longer at X as well.
+- **The station then takes 15 trains an hour, with or without a Terminal.** Trains leave it forward, so `end_turn` gives no second platform (`turn_end.rs` 412) and `capacity.rs` 509 counts the one they arrive on. My earlier "30 with a Terminal" was wrong. A busy line gets a "Turning at" the station alert there, as lines that stop first and then turn already do. Without the upgrade it says "Try: build a terminal", which would not help them (existing fault, follow-up in the report).
+- Two tail tracks don't give 30 in the game's model either: a place that is no station counts one turning place (`turn_places`), however many tracks. No task from that.
+- **The count.** From `C:\Users\anita\projects\maps`, about 2 cores, reads only, on the WASM in `app/`:
 
-## 5. Track rules
+  `node artifacts/trainworld/scratch/t7671/count7671.mjs C:/Users/anita/projects/maps/trainworld/app artifacts/trainworld/perfbench/saves/player-typical.save artifacts/trainworld/perfbench/saves/player-big.save`
 
-R28 (`TurnState`, `carries_on`), R95 and R100. **No wording changes.** R95 already says "where trains carry on without reversing", and the code comes to match it. The new test's name goes in R28's test column. One line in DECISIONS.md: route choice still charges this turn twice, on purpose.
+  It prints each line and end where riders stay aboard after a turn beyond the last stop, and a total per save. Look at each hit (its top comment says what can be a false one). I checked its syntax only. I expect few or none: the router avoids this route unless a platform is picked.
 
-## Order, budget, not checked
+## 5. Track rules, order, budget
 
-- Two landings: parts 1, 3 and 5, then part 2. Budget row "Trip figures, sim": the full Rust suite once, one figure diff at landing. Then part 2: typecheck and a screenshot.
-- Not checked: how `turn_end.rs` picks the second platform at a Terminal when trains arrive from the tail; and a line that reverses both just before and just after one end, where both turns would be free (no sensible route does it).
+- R28 (`carries_on`), R95 and R100, with E7 and E30 for the 15 an hour. **No wording changes.** The new tests' names go in R28's test column. One DECISIONS.md line: route choice still charges a turn made before the stop on top of the end's own, on purpose.
+- Two landings: parts 1 and 3, then part 2. Part 1: the full Rust suite once, and one figure diff at landing. Part 2: Rust tests, typecheck, one screenshot.
+- One expected result changes with part 2, for your OK: `sim/src/track/tests.rs` 1546 and 1549 expect kind 3 at a bare track end; they become 15.
+- Not checked: whether another test expects kind 3 at a track end, and lines whose tail track bypasses the station (not seen as beyond, so they stay as today).
 
 ## What the player will see
 
-- Trains empty at the last stop also when they turn on a tail track first. The alert at the end of that tail track goes away.
+- Trains empty at the last stop also when they turn on a tail track first, and the alert at the end of that tail track goes away. The station itself still turns 15 trains an hour.
 - Where trains reverse partway at a track end, the alert says to change the route, and no longer asks for an upgrade that can't be built there.
-- In the other languages, the Terminal upgrade no longer has the same name as a turnback track.
