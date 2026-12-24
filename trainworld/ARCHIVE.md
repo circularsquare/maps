@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7551 [P2] {L:checks} Core reservations nobody uses are dropped (2026-12-23): A core claim whose processes do nothing for 10 minutes stops counting against the cap, and counts again once they work. serve.py lists only the next update's changelog.
 - T-7584 [P1] {L:releases} The 0.5.1 update reads right in every language (2026-12-23): 0.5.1 is published with its text in all 15 languages, and the release branch's changes are on master. Close check (Neon): done.
 - T-7578 [P2] {L:track-rework} A new line can start with a deleted line's figures (2026-12-23): A new line no longer starts with a deleted line's riders, money or width. Close check (Neon): done.
 - T-7609 [P2] {L:world-rebuild} {goal:D6} Trips abroad A2, new targets and the preview (2026-12-23): A2 of T-6730: the target ladder with 35 official counts, similar pairs and a day-trip multiple per cell; real world total 16,000,506 trips abroad a day after against 19,355,107 today. border_factors.json and plan-countries.json written; no trips change until F. Close check (Neon): done. goal D6 still untrue: in-game trips abroad are unchanged until landing F, and cross-border commutes/everyday multipliers and domestic long trips remain unfinished; held by T-5549, T-7559, T-7600.

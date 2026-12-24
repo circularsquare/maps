@@ -330,5 +330,132 @@ class ReusedPid(unittest.TestCase):
                 self.assertEqual(calls["n"], 60)
 
 
+# A job's process: quiet until it reads a line, then its child works for 3 CPU seconds.
+SPIN = """
+import sys, time
+while time.process_time() < 3: pass
+print("spun", flush=True)
+sys.stdin.read()
+"""
+JOB = """
+import subprocess, sys
+if sys.stdin.readline():
+    c = subprocess.Popen([sys.executable, "-c", sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    print(c.stdout.readline(), end="", flush=True)
+    sys.stdin.read()
+"""
+
+
+class Idle(unittest.TestCase):
+    """T-7551: a claim whose processes do nothing for 10 minutes stops counting, and counts again once they work."""
+
+    def setUp(self):
+        testroot.make(self)
+        if str(CORES.parent) not in sys.path:
+            sys.path.insert(0, str(CORES.parent))
+        import cores as cores_mod
+        self.m = cores_mod
+
+    def quiet(self, claims, procs, samples, now=1000.0, gap=30):
+        for _ in range(samples):
+            now += gap
+            self.m.measure(claims, procs, now)
+        return now
+
+    def test_quiet_claim_stops_counting_until_it_works(self):
+        c = [{"name": "a", "cores": 4, "pid": 10, "pool": "world"}]
+        procs = {10: (1, 100, 5.0, "python.exe")}
+        now = self.quiet(c, procs, 20)          # the first sample only sets the figure to compare with
+        self.assertEqual((c[0]["idle"], self.m.claimed(c)), (570, 4))
+        now = self.quiet(c, procs, 1, now)
+        self.assertEqual((self.m.claimed(c), self.m.claimed(c, "world")), (0, 0))
+        self.quiet(c, {10: (1, 100, 8.0, "python.exe")}, 1, now)
+        self.assertEqual((self.m.claimed(c), self.m.claimed(c, "world")), (4, 4))
+
+    def test_a_long_gap_adds_90_seconds(self):
+        c = [{"name": "a", "cores": 4, "pid": 10}]
+        procs = {10: (1, 100, 5.0, "python.exe")}
+        self.quiet(c, procs, 1, self.quiet(c, procs, 1), gap=7200)
+        self.assertEqual(c[0]["idle"], 90)
+
+    def test_descendants_count_and_a_reused_pid_does_not(self):
+        def procs(grandchild, stranger):
+            return {10: (1, 100, 0.0, "cmd.exe"), 11: (10, 110, 0.0, "node.exe"), 12: (11, 120, grandchild, "a.exe"),
+                    13: (10, 90, stranger, "old.exe")}
+        for after, idle in ((procs(9.0, 0.0), 0), (procs(0.0, 9.0), 30)):
+            c = [{"name": "a", "cores": 4, "pid": 10}]
+            self.quiet(c, after, 1, self.quiet(c, procs(0.0, 0.0), 1))
+            self.assertEqual(c[0]["idle"], idle)
+
+    def test_a_session_counts_only_unclaimed_work_below_it(self):
+        def procs(agent, claimed, hand):
+            return {10: (1, 100, agent, "claude.exe"), 11: (10, 110, claimed, "cargo.exe"), 12: (10, 120, hand, "python.exe")}
+        for after, idle in ((procs(9.0, 9.0, 0.0), 30), (procs(0.0, 0.0, 9.0), 0)):
+            c = [{"name": "hand", "cores": 2, "pid": None, "owner": 10}, {"name": "own", "cores": 3, "pid": 11}]
+            self.quiet(c, after, 1, self.quiet(c, procs(0.0, 0.0, 0.0), 1))
+            self.assertEqual(c[0]["idle"], idle)
+
+    def test_a_failed_snapshot_changes_nothing(self):
+        from unittest import mock
+        row = {"name": "a", "cores": 4, "pid": os.getpid(), "born": self.m.born(os.getpid()), "t": 0,
+               "cpu": 1.0, "seen": 1.0, "idle": 590}
+        self.m.save(4, [dict(row)])
+        with mock.patch.object(self.m, "snapshot", return_value=None):
+            self.assertEqual(self.m.update(lambda cap, claims: list(claims)), [row])
+
+    def test_a_hand_claim_belongs_to_the_agent_not_to_one_command(self):
+        from unittest import mock
+        procs = {10: (20, 2, 0.0, "python.exe"), 20: (1, 1, 0.0, "claude.exe")}
+        with mock.patch.dict(os.environ, {"TW_CLAIM_PID": str(os.getpid())}):
+            self.assertEqual(self.m.owner_of([10, 20], procs), 20)
+            self.assertEqual(self.m.owner_of([10], procs), os.getpid())
+
+    def job(self):
+        p = subprocess.Popen([sys.executable, "-c", JOB, SPIN], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                             creationflags=NO_WINDOW)
+        self.addCleanup(lambda: p.poll() is None and p.communicate())
+        return p
+
+    def edit(self, name, back, **keys):
+        """Move the claim's last measurement `back` seconds into the past."""
+        ledger = twpaths.ledgers()["cores"]
+        data = json.loads(ledger.read_text())
+        row = next(c for c in data["claims"] if c["name"] == name)
+        row.update(keys, seen=row["seen"] - back)
+        ledger.write_text(json.dumps(data))
+
+    @unittest.skipUnless(os.name == "nt", "process list")
+    def test_real_processes_lend_their_cores_and_take_them_back(self):
+        cores("cap", 4)
+        job, beside = self.job(), self.job()
+        self.assertEqual(cores("claim", 4, "job", "--pid", job.pid).returncode, 0)
+        cores("list")
+        self.edit("job", 60, idle=590)
+        r = cores("claim", 3, "beside", "--pid", beside.pid, "--timeout", 0)
+        self.assertEqual((r.returncode, r.stdout.strip().splitlines()[-1:]), (0, ["3"]), r.stderr)
+        self.assertIn("idle 10m, not counted: ", cores("list").stdout)
+        job.stdin.write("go\n")
+        job.stdin.flush()
+        self.assertEqual(job.stdout.readline().strip(), "spun")
+        self.edit("job", 31)
+        self.assertIn("claimed 7 of cap 4", cores("list").stdout)
+        self.assertEqual(cores("claim", 1, "more", "--pid", os.getpid(), "--timeout", 0).returncode, 2)
+
+    def test_a_claim_inside_an_idle_one_gets_its_count(self):
+        cores("claim", 4, "outer", "--pid", os.getpid())
+        cores("list")
+        self.edit("outer", 0, idle=700)
+        self.assertEqual(cores("claim", 2, "inner", "--timeout", 0).stdout.strip().splitlines()[-1], "4")
+
+    def test_a_hand_claim_ends_with_its_session(self):
+        job = self.job()
+        self.m.save(4, [{"name": "hand", "cores": 2, "pid": None, "t": int(time.time()), "owner": job.pid,
+                         "owner_born": self.m.born(job.pid)}])
+        self.assertIn("claimed 2 of", cores("list").stdout)
+        job.communicate()
+        self.assertIn(f"dropped hand (2 cores): its session (pid {job.pid}) ended", cores("list").stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
