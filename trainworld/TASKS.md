@@ -269,15 +269,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24: 'if we add future mode like cable cars its a quick switch rather than having to find and ask about every single case'. What a line or station runs is decided in one file, but about 116 texts hold their own wording per vehicle, and one that forgets a vehicle says train without a warning.
   - Goal: Adding a kind of vehicle gives one list of all the texts to word, and none can say train by accident
   - Other: notes/T-7563.md; app/src/game/vehicle.ts, checks/i18n.mjs
-- T-7729 [P1] {L:small-fixes} "Money stands still." is out of the no-trips notice again
-  - Context: Anita dropped the sentence on 12-24 and the live 0.5.1.1 has it out, but master's text still has it (topBar.noTrips): merging the hotfix back kept master's version. Before the next release.
-  - Goal: The notice says only: Trips aren't calculated for this game.
 - T-7732 [P3] {L:small-fixes} Account panel says Sign in, not Logged in
   - Context: The word list in docs/text-style.md says 'Sign in' everywhere; the account panel shows 'Logged in'. Found by T-7696.
   - Goal: One wording for signing in across the game
-- T-7733 [P2] {L:small-fixes} Phones get the lasting intercity trips note
-  - Context: Phones still show the old note once for 45 seconds when intercity trips are off; computers have one that stays until it is closed. Anita's yes 12-24. Same text and same rule as on computers.
-  - Goal: On a phone the note stays until the player closes it or turns intercity trips on
 - T-7734 [P3] {L:small-fixes} Drop the plainer drawing fallback for lines
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
@@ -443,7 +437,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route keeps ending at the station it was drawn to, also when that station was blueprint
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section
-- T-7691 [P2] {L:other-modes} {goal:T6} Every kind of train is one row in one table
+- T-7691 [P2] {L:other-modes} {goal:T6} Every kind of train is one row in one table (taking, 2026-12-24, agent t7691)
   - Context: Landing 1 of the new modes plan (T-7581, checked 12-24): speeds, car room, prices and limits of each train type stand in several places today. One type table holds them; no figure changes. Later landings add types and kinds as rows.
   - Goal: Speed, room, price and limits of every train type are read from one table, with no change in any game
   - Other: Plan: notes/T-7581-plan.md landing 1; notes/T-7581-check3.md
