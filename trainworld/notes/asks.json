@@ -54,5 +54,21 @@
     "since": "2026-12-24",
     "by": "Explain T-7651, slow edit on a big save",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-37",
+    "title": "none. Benchmark runs 0, game checks 0 minutes.",
+    "text": "Ask Anita: none. Benchmark runs 0, game checks 0 minutes. (from r-062ea6bf T-7662, report)",
+    "since": "2026-12-24",
+    "by": "Plan T-7662, T-7663 and T-7544",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-38",
+    "title": "Leave the station change fix (T-7619) for now?",
+    "text": "You agreed to refuse a station change when the joining track has no room for a smooth curve. Planning it in full showed two things you didn't know then. (1) It is bigger than it looked: about 120 more lines of code in 16 files, and the old sideways slide still has to stay for loading older saves. It would help 30 of the 4,284 stations counted, where the track bends sideways over 30 to 60 m next to the station. (2) In the rare case without room, narrowing or deleting a station would be refused too, not only widening. I'd leave it: keep today's bend, no refusals, and come back when the old slide can go completely. Newly drawn track is already smooth.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]

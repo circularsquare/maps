@@ -541,7 +541,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Players get the new drawing in 0.5.1 (T-7362). The old code stays for that release, so it can be turned back on. Anita 12-23: no more work on the drawing itself. Delete the old drawing, its tests and the ?places switch once 0.5.1 has been out a few days without a drawing problem.
   - Goal: One line drawing in the code, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
-- T-7619 [P2] {L:track-drawing} Changing a station re-lays its joining track smoothly
+- T-7619 [P2] {L:track-drawing} {waits:Anita} Changing a station re-lays its joining track smoothly
+  - Need from Anita: Build this now, or leave it until the old slide can go completely?
   - Context: T-7617 draws new track as one curve. Widening a station still slides the track that joins it sideways, which can bend it. This lays that track again as one curve. About 90 minutes for one agent (a guess).
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
