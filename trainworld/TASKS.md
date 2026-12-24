@@ -217,7 +217,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On a big network, hovering a stop for a line whose stops are served one way only takes long: 43 s against 31 s before for one line of the big player save (50:4991), since the route search now runs to an end instead of giving up. Left by T-7618.
   - Goal: The hover answers within a few seconds on the big player save
   - Other: notes/T-7618.md
-- T-7735 [P2] {L:edit-speed} Adding a waypoint on a long line is quick
+- T-7735 [P2] {L:edit-speed} Adding a waypoint on a long line is quick (taking, 2026-12-24, agent t7735)
   - Context: Pointing at track to add a waypoint takes 15 to 74 s on the longest lines of the big player save: the route search's estimate ignores waypoints, so it tries every hop in full. Landing A of notes/T-7727-plan.md, section 2; T-7727's other landings build on it.
   - Goal: The search takes far fewer steps for the same routes on the big save
   - Other: notes/T-7727-plan.md
@@ -245,9 +245,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked
   - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
   - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for
-- T-7649 [P2] {L:small-fixes} The privacy page names what reports carry about the map (taking, 2026-12-24, agent t7649)
-  - Context: Reports now say what the map was showing and whether its graphics were lost. The privacy page doesn't name that yet: the two phrases have Anita's OK of 12-24 (answered ask a-2026-12-24-45 has them word for word). They go in before the release that carries the new reports.
-  - Goal: The privacy page says everything a feedback report sends
+- T-7649 [P2] {L:small-fixes} The privacy page names the last things reports send
+  - Context: Anita's two phrases are on the page. Reports also send things it doesn't name: cities and counts after a crash while playing (the page says while loading), zones downloading or failed, the number of lines, the map's size, and whether the browser keeps the storage. The wording waits for her.
+  - Goal: Every fact in a report is named on the page, or no longer sent
   - Other: notes/T-7628.md
 - T-7661 [P2] {L:small-fixes} Making a line loop keeps all its stops
   - Context: Found from one player's racket-shaped tram (in-game report 1798113797). Right-clicking a stop to make a line with exact stops turn into a loop drops every stop made only on the way back, with no message: 7 of 16 in the scene. In 0.5.1 and on master.
