@@ -14,5 +14,13 @@
     "since": "2026-12-24",
     "by": "trainworld orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-3",
+    "title": "\"Only you and Anita can see it\" (feedback):",
+    "text": "Ask Anita: \"Only you and Anita can see it\" (feedback): your AI agents read reports too. Change to \"Only you, Anita and the AI tools she uses to fix bugs see it\"? (from r-c12a9986 T-7632, report)",
+    "since": "2026-12-24",
+    "by": "Check T-7632 privacy page",
+    "role": "main"
   }
 ]
