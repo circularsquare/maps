@@ -1,6 +1,6 @@
 /* T-972, T-973: the account and leaderboard panels (AccountPanel.tsx, Leaderboard.tsx); the modal
    itself is the saves panel's (.saves-panel). */
-.acct-panel { width: min(400px, calc(100vw - 40px)); }
+.acct-panel { width: min(400px, calc(var(--win-w) - 40px)); }
 .acct-panel p { margin: 0 0 8px; }
 .acct-panel input:not([type="checkbox"]) { width: 100%; min-width: 0; padding: 4px 6px; border: 1px solid var(--rule);
   background: var(--bg); color: var(--text); }

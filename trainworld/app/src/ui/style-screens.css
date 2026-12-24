@@ -83,12 +83,12 @@
 /* T-241: the game being played is marked with the accent, the others have an Open button */
 .save-slots > li.on { border-color: var(--accent); background: var(--tint); }
 /* T-251: the saved games in a centred panel, like the confirmation dialog */
-.saves-panel { width: min(540px, calc(100vw - 40px)); max-height: calc(100vh - 60px); padding: 0; border: 1px solid var(--rule);
+.saves-panel { width: min(540px, calc(var(--win-w) - 40px)); max-height: calc(var(--win-h) - 60px); padding: 0; border: 1px solid var(--rule);
   background: var(--bg); color: var(--text); overflow: hidden; }
 .saves-panel[open] { display: flex; flex-direction: column; }
 .saves-panel::backdrop { background: rgb(0 0 0 / 28%); }
-/* T-3132: the panels mounted outside the dock (account, leaderboards, Community, Share) take the UI scale as the dock's do */
-#account-root .saves-panel { zoom: var(--ui, 1); }
+/* T-3132: the panels mounted outside the dock (account, leaderboards, Community, Share, feedback, the start menu's changelog) take the UI scale as the dock's do */
+:is(#account-root, #feedback-root, .start-menu) > .saves-panel { zoom: var(--ui, 1); }
 .saves-inner { padding: 16px 20px 20px; overflow-y: auto; min-height: 0; }
 .saves-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .saves-head h2 { font-size: 18px; margin: 0; flex: 1; }
@@ -290,7 +290,7 @@
 .trouble-btn { grid-auto-flow: column; gap: 5px; color: var(--warn); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .trouble-btn svg { width: 20px; height: 20px; stroke-width: 1.8; }
 .trouble-fig.bad { color: var(--bad); }
-.rows.pick.trouble-list { width: 300px; max-width: 100%; max-height: min(260px, 50vh); overflow-y: auto; margin: 0 0 4px;
+.rows.pick.trouble-list { width: 300px; max-width: 100%; max-height: min(260px, .5 * var(--win-h)); overflow-y: auto; margin: 0 0 4px;
   padding: 2px 6px; border: 1px solid var(--rule); background: var(--bg); font-size: 12px; }
 .rows.pick.trouble-list > li { margin: 0 -6px; }
 .trouble-list .val { display: inline-flex; align-items: center; }
@@ -380,7 +380,7 @@
   .blueprint-levels .btn.lv { min-width: calc(40px / var(--ui, 1)); }
   .blueprint-levels { display: block; position: absolute; left: 50%; transform: translateX(-50%); z-index: 8; }
   /* T-3691: eleven levels are wider than a phone held upright: two rows there */
-  :is(.tool-bar-pop, .blueprint-levels) .group.levels { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw / var(--ui, 1) - 32px); }
+  :is(.tool-bar-pop, .blueprint-levels) .group.levels { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(var(--win-w) - 32px); }
 }
 
 /* T-195: the trip explorer's inspector and its canvas over the demand views' */

@@ -46,6 +46,8 @@
   /* T-1695: one device pixel inside the zoomed panels (game/ui.ts sets --ui and --dpr): a hairline
      measured in these is the same whole pixels at every UI scale */
   --px: calc(1px / (var(--ui, 1) * var(--dpr, 1)));
+  /* the window's size in a zoomed panel's own px: a panel's limits are in these, since a bare vw or vh is zoomed too */
+  --win-w: calc(100vw / var(--ui, 1)); --win-h: calc(100dvh / var(--ui, 1));
 }
 /* T-2636, T-5212: each language's CJK/Arabic face after Nunito (so Latin and digits stay Nunito's), scoped by
    document or element [lang]: Zen Maru is Japanese and lacks a third of common Simplified hanzi, so Chinese never
@@ -262,9 +264,9 @@ svg .stroke2 { stroke-width: 2; }
 .marey-past { fill: var(--bg); fill-opacity: 0.5; stroke: none; pointer-events: none; }
 .marey-now { stroke: var(--accent); stroke-width: 1.5; }
 /* T-3346: the schedule panel (SchedulePanel.tsx), centred like Community */
-.saves-panel.sched-panel { width: min(1320px, calc(100vw - 40px)); }
+.saves-panel.sched-panel { width: min(1320px, calc(var(--win-w) - 40px)); }
 /* T-3780: station or complex timetable modal */
-.saves-panel.sched-panel.station-tt { width: min(680px, calc(100vw - 40px)); }
+.saves-panel.sched-panel.station-tt { width: min(680px, calc(var(--win-w) - 40px)); }
 .stt-body { display: flex; flex-direction: column; gap: 8px; }
 .stt-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .stt-modes { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -283,14 +285,14 @@ svg .stroke2 { stroke-width: 2; }
 .stt-line-tools .btn.icon.mini { width: 24px; min-width: 24px; height: 24px; padding: 0; color: var(--muted); }
 .stt-line-tools .btn.icon.mini.on { background: var(--tint); color: var(--text); }
 .stt-line-tools .btn.icon.mini svg { width: 15px; height: 15px; }
-.stt-board { max-height: min(62vh, 520px); }
+.stt-board { max-height: min(.62 * var(--win-h), 520px); }
 .stt-board .sp-heads { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--rule); }
 .stt-board .sp-heads > .sp-row:last-child { border-bottom: 0; }
 .stt-min { font-weight: 700; cursor: pointer; }
 .stt-min:hover { text-decoration: underline; }
 /* T-5224, T-5239: in boards (by line, or a complex's stations), the window widens to fit them up to the schedule panel's
    width, then they scroll sideways past the hour column. Minutes wrap rather than widen it (contain), the heads still fit their text. */
-.saves-panel.sched-panel.station-tt:has(.stt-boards) { width: fit-content; min-width: min(680px, calc(100vw - 40px)); max-width: min(1320px, calc(100vw - 40px)); }
+.saves-panel.sched-panel.station-tt:has(.stt-boards) { width: fit-content; min-width: min(680px, calc(var(--win-w) - 40px)); max-width: min(1320px, calc(var(--win-w) - 40px)); }
 .stt-boards { --stt-col: 116px; }
 .stt-boards .sp-grid { min-width: calc(26px + var(--runs) * var(--stt-col)); }
 .stt-boards .sp-row { grid-template-columns: 26px repeat(var(--runs), minmax(var(--stt-col), 1fr)); column-gap: 0; }
@@ -317,7 +319,7 @@ svg .stroke2 { stroke-width: 2; }
 .sp-title .cp-switch + .sp-close { margin-left: 8px; }
 
 /* T-3456, T-5144, T-5281: Line crowding and upgrades panel (CrowdingPanel.tsx) */
-.saves-panel.crowd-panel { width: fit-content; max-width: min(1320px, calc(100vw - 40px)); }
+.saves-panel.crowd-panel { width: fit-content; max-width: min(1320px, calc(var(--win-w) - 40px)); }
 .cp-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .cp-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .cp-time-group .btn { padding: 0 7px; }
@@ -872,11 +874,11 @@ body.resizing, body.resizing * { user-select: none; }
 .line-identity input { width: 100px; min-width: 0; padding: 3px 5px; }
 .line-identity .line-shape { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .btn.danger { color: var(--bad); }
-.confirmation { width: min(380px, calc(100vw - 40px)); box-sizing: border-box; padding: 20px;
+.confirmation { width: min(380px, calc(var(--win-w) - 40px)); box-sizing: border-box; padding: 20px;
   border: 1px solid var(--rule); background: var(--bg); color: var(--text); font: inherit; }
-.confirmation[open]:has(.confirmation-rows) { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); }
+.confirmation[open]:has(.confirmation-rows) { display: flex; flex-direction: column; max-height: calc(var(--win-h) - 40px); }
 /* T-3814: room for three buttons on one row */
-.confirmation.three { width: min(460px, calc(100vw - 40px)); }
+.confirmation.three { width: min(460px, calc(var(--win-w) - 40px)); }
 .confirmation::backdrop { background: rgb(0 0 0 / 28%); }
 .confirmation h2 { font-size: 18px; margin: 0 0 12px; }
 .confirmation p { margin: 0 0 18px; }
