@@ -735,9 +735,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.
   - Goal: Opening such a game mends those lines and shows the card; no running line gets much slower
   - Other: Save and diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi. Planned (notes/T-7570-plan.md): only a card, for very few games; build it if players report it after 0.5.1
-- T-7575 [P1] {L:track-rework} Quick stop clicks on Asahikawa take 2 to 6 seconds (taking, 2026-12-24, agent t7575)
-  - Context: The loop question is off the clicks (12-23). Left: each click first reads back the 116 to 137 lines the click before changed, and overdue follow-ups run whole before it. Anita 12-23: 'adding a stop does take like 3s still sometimes'.
-  - Goal: Several stop clicks in a row on this save each answer in about a second
+- T-7575 [P1] {L:track-rework} A stop click during quick clicking can take 6 seconds
+  - Context: Train work held for 5 seconds is run whole before the next click: in six quick stop clicks on Asahikawa one took 6.1 s, the others 0.1 to 1.0 s. Anita 12-24: 'yes slow work can wait until you stop clicking'. Landing 2 removes the 5 second limit.
+  - Goal: Every stop click in a quick row on Asahikawa answers in about a second
   - Other: Plan: notes/T-7575-plan.md (checked, pass with fixes), after T-7505. Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
 - T-7591 [P3] {L:track-rework} Lines stop when a real network is built again
   - Context: Built again from today's sources, 51 lines on eight premade networks stop: Saint Petersburg 15, Osaka 9, Berlin 7, Toronto 6, Moscow 6, Hong Kong 5, Madrid 2, Fukuoka 1. The files players get run 49 of them. Mostly the builder adds a turnback, then refuses it for a curve too tight.
