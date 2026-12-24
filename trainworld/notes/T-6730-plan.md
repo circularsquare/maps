@@ -94,14 +94,14 @@ it never moves to another country. Trips at home and every other border's trips 
   border" meaningless (Bangladesh to China 22M a day, more than its whole budget), so a flat 5% of it was 388,705.
 - **The tie to T-7600** (domestic long trips; its design was still moving on the evening of 12-23, so this states only
   what holds either way; the day's back and forth is in T-6730-state.md).
-  - The tie is "A's domestic level": longhaul.json's [kR, kT] for the origin, mixed for the pair's ground and far legs.
+  - The tie is "A's domestic level": the registry rule's [kR, kT] for the origin (`domestic`, `domestic_by_country`), mixed for the pair's ground and far legs.
     It sets "no border", so the lift (2.70M of the 13.24M legs before the multiplier) and the limits in rule 2 and the
     similar pair. Targets from counts do not use it.
   - Her words, relayed by the T-7600 session (T-6730.md, row "Landing with T-7600"): the domestic fit first, then the
     abroad fit, "and land it all at once in some future update"; the 0.5.1 dampening should not move trips abroad. So F
     goes out in the same update as T-7600's change, each its own landing.
   - **A1 holds today's four far numbers (1.917 default, 2.001 US, 1.833 Japan, 3.899 open Europe) as the fit's own
-    stored numbers, never read from longhaul.json.** T-7600 sets a country's domestic trips over 300 km from its income
+    stored numbers, never read from the registry's rule** (landing A1 has the lines). T-7600 sets a country's domestic trips over 300 km from its income
     and size, so any far level it computes has the country's size in it (0.4 to 630 in level units, by its own figures)
     and cannot stand for "no border". Read unpinned, tonight's dampened levels alone would give 15.67M. The near
     levels stay read from the home rule while T-7600 leaves the near kind as today (its recommendation, not decided).
@@ -451,6 +451,15 @@ trainworld orchestrator's to schedule. Minutes are builder time.
   world total it aimed at go). It also checks how the fit and the game treat small places whose coarse cell belongs to a
   neighbour (Hong Kong, Macau, Luxembourg, Bahrain): where the game makes trips to them, the fit must have unit legs. A worker may run `border_fit.py --dry` only; writing
   `border_factors.json` is the orchestrator's run.
+  - *The far level is the fit's own* (added 12-23; T-7600's landing L1 is ordered after this and stops without it).
+    `Inputs` reads `[kR, kT]` from the registry's rule (`domestic`, `domestic_by_country`; border_fit.py lines 223-226),
+    and master's registry already carries the 0.5.1 dampening (506280699: far 1.2 or 1.3 for eight countries), so a
+    fit run before this would already move figures (15.67M against 15.89M in the prototype). `self.kT` becomes four
+    stored numbers beside the lift's: 3.899 for the rule's open-area countries, 2.001 US, 1.833 Japan, 1.917 for the
+    rest. That covers every use: `lift_room` and the report's "no border" (lines 379, 494), and the domestic legs at
+    line 239 that feed the home ratio until A2 drops it. `kR` stays read from the rule. Check: the pinned `kT` equals,
+    country by country, the one read from the registry as it was before 506280699, and the `--dry` table is the same
+    with tonight's registry and with that one.
 - **A2. The new targets, and the preview** (world data; pipeline, tools; about 150 min, a guess).
   - *The look-ups are done* (r9_lookups.md, r10_counts_verdict.md). Still worth a re-read if a source turns up, holding nothing
     up: Iran to Iraq and Argentina to Paraguay. Not looked up yet: Croatia to Bosnia, Russia to China. The 30 largest rule 2
