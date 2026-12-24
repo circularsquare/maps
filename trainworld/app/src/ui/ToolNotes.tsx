@@ -1,4 +1,5 @@
-// Tool hints/messages at the map's bottom left; confirmations in a centered modal.
+// The one stack at the map's bottom left, above any bar docked there: toasts, the startup notes, then the tool
+// hints/messages; confirmations in a centered modal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ask, type AskRow, display, stopRowAdd, legacyPromptPending, lineDraft, loadChanges, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap, VIDEO } from "../game/ui";
@@ -21,6 +22,10 @@ import { touchInput } from "../map/touch";
 import { useModalDialog, useOutsideClose } from "./Modal";
 import { Chip, Icon } from "./widgets";
 import { AchievementToasts } from "./Achievements";
+import { BasemapNote } from "./BasemapNote";
+import { DeviceNote, deviceNoteApplies } from "./DeviceNote";
+import { InstallBanner, installBannerApplies } from "./InstallBanner";
+import { RetryNote } from "./RetryNote";
 import { markLegacyAsked } from "../workers/clockClient";
 import { displayedStopCount } from "../game/exactRows";
 import { t } from "../i18n";
@@ -313,6 +318,10 @@ export function ToolNotes() {
   return (
     <div id="tools">
       <AchievementToasts />
+      {deviceNoteApplies() && <DeviceNote />}
+      <BasemapNote />
+      {installBannerApplies() && <InstallBanner />}
+      <RetryNote />
       {INVARIANTS_ON && <InvariantPill />}
       {ask.value ? <Ask /> : <Notice />}
     </div>

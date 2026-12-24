@@ -151,14 +151,14 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
 /* T-2657: demand stopped for good, stacked under any top-centre bar; the error is the small line under it */
 .demand-stopped-note { position: relative; z-index: 8; zoom: var(--ui, 1); width: max-content; max-width: calc(100% - 20px);
   padding: 8px 10px; background: var(--bg); border: 1px solid var(--bad); color: var(--text); font-size: 13px; }
-/* T-2802: low on the map and clear of the tutorial's card; taps go through the words, only the close button takes them */
-.no-market-note { position: absolute; left: 8px; right: 8px; bottom: 26px; z-index: 8; zoom: var(--ui, 1); display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 4px 4px 4px 10px; background: var(--bg); border: 1px solid var(--accent); color: var(--text); font-size: 13px; pointer-events: none; }
+/* T-2802, T-7713: the startup notes, stacked over the tool notes in #tools; taps go through the words, only the buttons
+   take them. Lowest in the stack, a note clears the trouble and attribution buttons in the corner. */
+.no-market-note { margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 4px 4px 4px 10px; background: var(--bg); border: 1px solid var(--accent); color: var(--text); font-size: 13px; }
+.no-market-note:last-child { margin-bottom: 30px; }
 .no-market-note .btn { flex: none; pointer-events: auto; }
-/* T-4106: the install note, clear of the map's attribution button under it, its Install and close buttons side by
-   side. Never over the tutorial card: hidden while the whole card is out, which is always except on a phone held
-   upright with the card folded (the card's rules below). */
-.install-banner { bottom: 40px; }
+/* T-4106: the install note, its Install and close buttons side by side. Never over the tutorial card: hidden while the
+   whole card is out, which is always except on a phone held upright with the card folded (the card's rules below). */
 .install-acts { flex: none; display: flex; align-items: center; gap: 4px; }
 body:has(.guide.open) .install-banner { display: none; }
 @media not ((max-width: 600px) and (min-height: 560px)) { body:has(.guide) .install-banner { display: none; } }
@@ -408,8 +408,9 @@ button.save-add:hover { color: var(--text); }
 .stn-label.bld.inside { font-size: calc(14px * var(--ui, 1)); font-weight: 700; color: #2b2926; text-shadow: 0 0 2px #f9f7f3, 0 0 2px #f9f7f3, 0 0 3px #f9f7f3; }
 
 #tools {
-  position: absolute; left: 10px; bottom: 10px; z-index: 3; max-width: calc(100% - 20px);
+  position: absolute; left: 10px; bottom: 10px; z-index: 3; max-width: calc(100% - 20px); pointer-events: none;
 }
+#tools > :not(.no-market-note) { pointer-events: auto; }
 .pane.build-pane { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 /* T-2282: with the track options on the map, the blueprint follows the tools and takes the rest of the pane */
 .build-options { flex: none; padding: 10px 14px 12px; }

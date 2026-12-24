@@ -98,7 +98,8 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
 - The **tool notes** at the map's bottom left, 10 px in (`ui/ToolNotes.tsx`): first the click mode's
   descriptor ([ui-building.md](ui-building.md#click-modes-the-aura-and-the-descriptor)), then the stop
   editor's and trip tool's one-line hints (the build tools have none, T-1159), then a refused edit's
-  reason or what an edit did.
+  reason or what an edit did. The startup notes (basemap, slow device, retry, install) stack above them in the same
+  corner, so they cover neither the tool notes nor a phone's bottom bar; taps go through their words [T-7713].
 - **Narrow screens** [T-951, T-1259, `style.css`]: at most 600 px wide and at least 560 px tall (a
   phone held upright) the dock goes under the map, full width and 40% of the height, so the map and
   top bar keep the whole width and the map column's container queries see the real width. A strip

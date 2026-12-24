@@ -124,10 +124,6 @@ import { FiguresStopped } from "./ui/FiguresStopped";
 import { figuresPeaks, figuresStopped, figuresWhy, watchFigures } from "./game/figuresStopped";
 import { ModelStopped } from "./ui/ModelStopped";
 import { invariantRows } from "./game/runtimeInvariants";
-import { DeviceNote, deviceNoteApplies } from "./ui/DeviceNote";
-import { RetryNote } from "./ui/RetryNote";
-import { BasemapNote } from "./ui/BasemapNote";
-import { InstallBanner, installBannerApplies } from "./ui/InstallBanner";
 import { lightEnough, retryDiedLoad, retryLoadsInPage } from "./game/oomRetry";
 import { MapSky, TopBar } from "./ui/TopBar";
 import { cycleDemandEnd, MapTopLeft } from "./ui/DemandSelector";
@@ -279,25 +275,6 @@ render(h(Fragment, null,
     h(ModelStopped, null),
   ),
 ), topCenterRoot);
-// T-2802, T-2839: a phone has no trips between cities, and a device reporting 4 GB or less may not run well; said once per game load
-if (deviceNoteApplies()) {
-  const noMarketRoot = document.createElement("div");
-  map.getContainer().appendChild(noMarketRoot);
-  render(h(DeviceNote, null), noMarketRoot);
-}
-// T-4275: the base map's style or tiles refused (an ad blocker): said once the game is ready, until closed
-const basemapNoteRoot = document.createElement("div");
-map.getContainer().appendChild(basemapNoteRoot);
-render(h(BasemapNote, null), basemapNoteRoot);
-// T-4106: on a phone or tablet after 2 hours of play, how to install the game as an app
-if (installBannerApplies()) {
-  const installRoot = document.createElement("div");
-  map.getContainer().appendChild(installRoot);
-  render(h(InstallBanner, null), installRoot);
-}
-const retryRoot = document.createElement("div");
-map.getContainer().appendChild(retryRoot);
-render(h(RetryNote, null), retryRoot); // T-3933, T-7630: what the game runs without
 const modeAuraRoot = document.createElement("div");
 map.getContainer().appendChild(modeAuraRoot);
 render(h(ModeAura, null), modeAuraRoot); // T-2284: the mode's aura round the whole map
