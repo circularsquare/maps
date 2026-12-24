@@ -24,6 +24,9 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    Realms (what players see as regions), drawn by her 12-24 ("for regions maybe we coudl do this?"), as I read it: Mauritania; Senegal, Gambia and Cape Verde;
    Guinea-Bissau, Guinea, Sierra Leone and Liberia; Ivory Coast; Mali and Burkina Faso; Ghana, Togo and Benin; Niger; Nigeria as it is. Libya alone (mine).
    Nepal and Bhutan have every tile, so they go first: helper himalaya-plan, notes/T-3764-himalaya.md. Sri Lanka lacks tiles too, waits. No build may fetch a GHSL tile before T-7711 lands.
+2. **From the main orchestrator, T-7693** (0.4 networks earn less in 0.5.1; no bug): is T-4721's local car for outings across a zone line too strong
+   (-52% boardings, Lausanne), and does Switzerland's 10 km reach hold? Helper swiss-rail-check, notes/T-7693-swiss-check.md. A rule change goes to Anita.
+   T-7711 is reviewed and lands once docs/world-run.md is committed by its editor (`agent-tree.mjs finish t7711`). T-7712: builder t7712.
 3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
    (T-7609) are built**; neither changes a trip. Real total: 16.0M a day against 19.4M today (she approved 15.89M x 1.2; the rest is small
    places' trips from afar). The "Before and after" tab: http://localhost:8800/twtrips/. India to China and Bangladesh come out at 10 x real,
