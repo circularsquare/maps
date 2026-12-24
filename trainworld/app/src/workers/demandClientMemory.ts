@@ -220,7 +220,6 @@ export class DemandClientMemory {
     const aux = this.h.computeN, n = Math.max(1, Math.floor(aux / 2));
     console.warn(`demand: worker ${i} ran out of memory, ${aux} solving workers to ${n}: ${why}`); // i18n-ignore
     this.h.asides.endFocus();
-    this.h.asides.endAside();
     this.poolN = Math.min(this.poolN, n);
     rememberPoolCap(n);
     const again = new Set([...this.respawn.keys(), i]);
@@ -345,7 +344,6 @@ export class DemandClientMemory {
     this.lastTrouble = `stuck, workers restarted: ${quiet}`.slice(0, 600); // i18n-ignore
     console.warn("demand: nothing moved while loading, restarting the workers:", quiet); // i18n-ignore
     this.h.asides.endFocus();
-    this.h.asides.endAside();
     this.h.queries.endQueries();
     this.pendingCloses.length = 0;
     for (let i = 0; i < this.h.workers.length; i++) {
@@ -367,7 +365,6 @@ export class DemandClientMemory {
     if (this.h.failed || !this.h.workers.length) return;
     console.warn("demand: a save found no memory; the workers are replaced"); // i18n-ignore
     this.h.asides.endFocus();
-    this.h.asides.endAside();
     this.h.queries.endQueries();
     if (this.h.computeN > 1 && !this.respawn.size) {
       const n = Math.floor(this.h.computeN / 2);
@@ -441,7 +438,7 @@ export class DemandClientMemory {
     return this.memHeld() > GROW_ROOM * memBudget();
   }
   /** what `memShort` counts the page as holding: the rest of the page, and each worker's WASM and JS */
-  memHeld(): number {
+  private memHeld(): number {
     const js = this.pageOther === null ? MEM_WORKER : 0;
     // (the rest of the page grows with the network, which a worker's need stands for: its WASM over that is the
     // allocator's high water, which `otherGuess` would count again outside)

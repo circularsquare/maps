@@ -302,12 +302,8 @@ export interface DayDemand {
   intercity: IntercityDemand | null;
 }
 const noDay = (): DayDemand => ({ view: null, cities: new Map(), intercity: null });
-const firstDays = DEMAND_DAYS.map(noDay);
-/** The newest finished solve for each day, `DemandDay` order: weekday, Saturday, Sunday, average: the figures shown,
- * with an edit's quick figures from a side job over the main pool's while it lasts (T-4220). */
-export const demandByDay = signal<DayDemand[]>(firstDays);
-/** T-4307: money, the boarding account's riders and points use the main pool's figures without side jobs. */
-export const mainDemandByDay = signal<DayDemand[]>(firstDays);
+/** The newest finished solve for each day, `DemandDay` order: weekday, Saturday, Sunday, average. */
+export const demandByDay = signal<DayDemand[]>(DEMAND_DAYS.map(noDay));
 /** T-6641: for achievements, stars and goals, DemandClientPublish.showSettled exposes only the latest
  * whole final's average day for the network demand holds in this game, or null. */
 export const settledDemand = signal<DayDemand | null>(null);

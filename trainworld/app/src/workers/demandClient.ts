@@ -49,7 +49,6 @@ import {
   demandHeld,
 } from "../game/demand";
 import { DemandAside } from "./demandAside";
-import { ShownStore } from "./demandShown";
 import { tracing } from "../game/freezeTrace";
 import { startDemandTrace } from "./demandTrace";
 import { addressLimited, phoneLoad } from "./deviceMemory";
@@ -192,8 +191,6 @@ export class DemandClient {
    * network: that solve keeps the hold's barrier, and the levels of detail wait for it */
   cacheSolve: Service | null = null;
   private statusBefore = "";
-  /** T-4220: the figures on screen as the solving workers hold them (`shown`), until a final replaces them */
-  readonly shownSnap = new ShownStore();
 
   // --- Sub-controllers ---
   readonly levels = new DemandLod({
@@ -336,7 +333,6 @@ export class DemandClient {
       const v = this.viewMsg();
       for (const w of this.workers) w.postMessage(v);
       this.asides.fpool?.postAll(v);
-      this.asides.apool?.postAll(v);
     });
     // T-1533: a game load's first figures for the zone in view show the map behind the card
     effect(() => {
@@ -577,9 +573,6 @@ export class DemandClient {
     this.hold = null;
     this.cacheSolve = null;
     this.asides.endFocus();
-    this.asides.endAside();
-    this.asides.dropSide();
-    this.shownSnap.clear(this.version); // (T-4220)
     this.pub.pushed.clear();
     zoneLoads.value = new Map();
     console.error("demand:", why);
@@ -671,7 +664,6 @@ export class DemandClient {
     }
     this.lastKey = key;
     this.pub.netWorld.set(svc, wv);
-    this.asides.netSeq.set(svc, ++this.asides.netCount); // (T-4220)
     // T-2560: an edit after the cache's card went is an edit like any other
     this.cacheSolve = null;
     this.memCtrl.lastStir = performance.now();
@@ -681,10 +673,7 @@ export class DemandClient {
     if (this.pub.uncovered.length > 50) this.pub.uncovered.splice(1, 1); // (the oldest's minute is what counts)
     demandBehindFrom.value = this.pub.uncovered[0]?.minute ?? null;
     if (gameLoad) {
-      this.asides.endAside();
-      this.asides.dropSide();
       this.versionBeforeGame = this.version;
-      this.shownSnap.clear(this.version);
       this.pub.pushed.clear();
     } else this.asides.endFocus();
     demandUpdating.value = true;

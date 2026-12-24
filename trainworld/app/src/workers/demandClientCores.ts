@@ -319,8 +319,6 @@ export interface Solve {
   localShownAt?: number;
   /** solved with the round barrier (estimates by round); else after an edit, counted by stage */
   barrier?: boolean;
-  /** T-4220: its solving workers were asked for the figures on screen (`snap`), which a side job is planned against */
-  snap?: boolean;
   /** T-1734: networks held back while it ran, and when the first came */
   heldFrom?: number;
   /** T-3616: when the first of the edits' solves this one follows on from without a whole solve started between
@@ -498,8 +496,8 @@ export const REFRESH_IDLE_MS = 120_000;
  * solve's final (T-1734), so a local solve slower than this (all of Japan's, about 2 minutes) never restarts */
 export const LOCAL_CHAIN_MS = 60000;
 /** T-3616: for this long after an edit's solve is sent, a network held behind its local solve is taken to go at
- * the local result: no zone is solved aside (T-2605) and the time left counts no second solve (T-3599); a slow
- * local solve gets both after it, so all of Japan's aside starts at most this much later */
+ * the local result: the zone in view is not refined aside (T-2605) and the time left counts no second solve (T-3599);
+ * a slow local solve (all of Japan's) gets both after it */
 export const HOLD_QUIET_MS = 10000;
 /** T-3925: a newer network stops an edit's whole solve and starts again while under this share of it has run (by
  * the time left, `unitsLeft`), and the edits solved one after another without a final began less than one such solve

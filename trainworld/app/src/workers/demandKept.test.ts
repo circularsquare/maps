@@ -1,5 +1,6 @@
 // docs/demand-runtime.md "Solving clusters" (T-7598, T-7606): which figures an edit keeps, that figures with a hole
-// in them never reach the page, and that a city left alone solves nothing by itself (T-7621).
+// in them never reach the page, that a city left alone solves nothing by itself (T-7621), and when an edit held behind
+// a whole solve has its zone refined aside (T-7656).
 // Run with: npm run test:ts --prefix trainworld/app src/workers/demandKept.test.ts
 
 import type { PopView } from "./demandClusters";
@@ -126,8 +127,8 @@ function page(finalShown: boolean) {
     hold: null, failed: "", holding: null, cacheSolve: null, idle: no, checkHold: none, latest: () => h.waiting?.svc ?? h.cur?.svc,
     fail(why: string) { h.failed = why; },
     packs: lax({ opened: new Set<string>(), solveNeed: () => new Set(), allOpen: () => true, firstZones: () => [], marketWanted: [], fetching: new Set(), fetchingUndecided: new Set(), fetchingBare: new Set(), bareOpen: new Set(), auxFetching: new Set(), auxOpen: new Set(), bareKept: new Map() }),
-    levels: lax({ coarseOf: () => [], levelPosted: new Map(), leaving: () => [] }), bars: lax({ job: null }), shownSnap: lax({}),
-    asides: lax({ withFocus: <T,>(d: T) => d, sideOver: <T,>(d: T) => d }),
+    levels: lax({ coarseOf: () => [], levelPosted: new Map(), leaving: () => [] }), bars: lax({ job: null }),
+    asides: lax({ withFocus: <T,>(d: T) => d }),
     queries: lax({ pendingQueries: new Map(), aheadP: new Map(), modesP: null, inSums: <T,>(_m: unknown, _t: unknown, inline: () => T) => Promise.resolve(inline()), staleDone: () => { did.staleDone++; } }),
     solver: null as unknown as InstanceType<typeof DemandClientSolve>,
     pub: null as unknown as InstanceType<typeof DemandClientPublish>,
@@ -402,6 +403,58 @@ const clockAt = await import("../game/clock");
     pub.refreshNow();
     assert(asked() === 3 && !!solves[2].refresh, "and its refresh goes with no city waiting");
   }
+}
+
+// an edit held behind a whole solve: its zone in view is refined aside once edits have been quiet for a second
+{
+  const { DemandAside } = await import("./demandAside");
+  const { activeCity } = await import("../game/cities");
+  activeCity.value = zone;
+  /** a page with an edit of the zone in view held behind an edit's solve that `plan` clusters go locally in */
+  const held = (plan: number) => {
+    const { h } = page(true), asides = new DemandAside(h as unknown as DemandClient);
+    const starts: number[] = [];
+    (asides as unknown as { startFocus(): void }).startFocus = () => void starts.push(performance.now());
+    asides.focusSoon = none;
+    (h as { asides: unknown }).asides = asides;
+    Object.assign(h.levels, { lod: "auto", edited: new Map([[zone, Date.now() + 1000]]), levelFor: () => LOD_FINE });
+    h.packs.opened.add(zone);
+    h.solver.dispatch(network(), 0);
+    Object.assign(h.packs, { solveNeed: () => new Set([zone]) });
+    Object.assign(h.cur!, { barrier: false, localPlans: [plan] });
+    /** an edit made `ago` ms ago */
+    const edit = (ago: number) => {
+      h.pub.editAt = performance.now() - ago;
+      h.waiting = { svc: network(2), arrivedAt: performance.now() };
+      h.solver.flush();
+    };
+    return { h, asides, starts, edit };
+  };
+  const after = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const { h, asides, starts, edit } = held(0);
+  edit(800);
+  assert(h.waiting && h.solver.firm() && !starts.length, "the edit waits, and nothing starts at once");
+  asides.refineAside();
+  assert(!starts.length, "nor when the zone's level is looked at meanwhile");
+  await after(100);
+  edit(700);
+  await after(200);
+  assert(!starts.length, "a second edit starts the second again");
+  await after(300);
+  assert(starts.length === 1 && starts[0] >= h.pub.editAt + 1000, "then the zone is asked for once, a second after the last edit");
+  const quick = held(1);
+  quick.edit(900);
+  await after(250);
+  assert(quick.h.waiting && quick.h.solver.firm() && !quick.starts.length, "an edit that will go at the solve's local result asks for none");
+  const loaded = held(0);
+  loaded.edit(800);
+  loaded.asides.endFocus(); // (as a new game does)
+  delete (loaded.asides as { focusSoon?: unknown }).focusSoon;
+  Object.assign(loaded.asides, { focusTarget: () => zone });
+  loaded.asides.focusSoon();
+  assert(loaded.starts.length === 1, "a new game's zone in view does not wait for the last game's edit to be quiet");
+  await after(300);
+  assert(loaded.starts.length === 1, "and that edit asks for nothing any more");
 }
 
 console.log("demandKept.test.ts: ok");

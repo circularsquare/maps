@@ -62,7 +62,6 @@ export const NIGHTLY = {
   't409-worker-check.mjs': '',
   't1862-noise-keep.mjs': '',
   't3925-restart-solve.mjs': '',
-  't4220-aside-equal.mjs': '',
   't3903-view-fields.mjs': '',
   't4117-coarse-goals.mjs': '',
   't3373-plan.mjs': '',

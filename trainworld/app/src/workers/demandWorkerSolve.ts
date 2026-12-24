@@ -5,15 +5,13 @@ import type { CityId } from "../game/cities";
 import { PERIODS } from "../game/periods";
 import { comeMax, EARLY_ROUND, MARKET_POP } from "./demandProtocol";
 import { addInto, toF32 } from "./exactSum";
-import type { Snapshot } from "./demandShown";
 import { disturbed, lastNet, localOrder, netBefore, NONE, WINDOW_FLOOR, WINDOW_SHARE } from "./demandWorkerNet";
 import { closeDeferred, dropSpareParts, roughReady, setRough } from "./demandWorkerPacks";
 import { answerWaiting } from "./demandWorkerQuery";
-import { sideJob, snapPops } from "./demandWorkerAside";
 import { planJob, prepareJob, setupWork, type RunState } from "./demandWorkerPlan";
 import { layoutKeep } from "./demandLayoutSpan";
 import { capOr, crowdOr, isBadLoad, type RefusalInfo } from "./crowdRefusal";
-import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, holdFinal, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, newSum, noteRecovered, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, state, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, windowShown, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { addPass, asF32, boardsOf, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, holdFinal, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, newSum, noteRecovered, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, state, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Side } from "./demandWorkerState";
 
 function setUp(r: RunState, c: JobCluster) {
   const { job, sp, ctx, allP, marketQs, solvesQ, sideOf, tools: { setUpOrder, setUpPops } } = r;
@@ -75,10 +73,8 @@ async function agreeKeep(r: RunState, cs: JobCluster[]): Promise<boolean> {
 }
 
 function solved(r: RunState, c: JobCluster) {
-  const { sharing, solvesQ, holdNet, inOf } = r;
-  const shown = inOf(c);
+  const { sharing, solvesQ, holdNet } = r;
   for (const p of c.pops) {
-    shownIntact.set(p, shown);
     holdFinal(p, c.sig);
     const h = heldQ.get(p)!;
     for (const q of state.units) if (solvesQ(p, q)) h[q] = c.psig[q];
@@ -128,7 +124,7 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
   // the waits for full trains (T-188) the round is solved with
   const N = state.jobNodes;
   // T-1607: the populations this worker solves of a shared period, and the other side's loads
-  const side = sideOf(c, q) ?? "all", here = (a: Reader) => onSide(side, a) && solvesQ(a, q);
+  const side = sideOf(c, q) ?? "all", here = (a: Population) => onSide(side, a) && solvesQ(a, q);
   const ownLoads = (): PartSum => {
     const t = newSum(3 * N);
     sumAll([c], a => a.seg(q), t, 0, here); sumAll([c], a => a.board(q), t, N, here); sumAll([c], a => a.alight(q), t, 2 * N, here);
@@ -332,7 +328,7 @@ function sendFrozen(r: RunState, c: JobCluster, hl: HeldLocal, ratioSig: string 
     if (!hl.holdersQ(q).includes(sp!.me) || hl.localsQ(q).includes(sp!.me)) continue;
     const to = hl.localsQ(q).filter((w) => w !== sp!.me);
     if (!to.length) continue;
-    const hereQ = (a: Reader) => solvesQ(a, q);
+    const hereQ = (a: Population) => solvesQ(a, q);
     const frozen = frozenLoads(c, c.pops.filter(hereQ), q, ratioSig);
     if (import.meta.env.DEV) console.assert(frozen.onTrail, "split local solve off the trail");
     for (let round = 0; round <= job.rounds; round++) {
@@ -369,20 +365,6 @@ function heldPart(r: RunState, c: JobCluster, q: number) {
   return hs.length > 1 ? { at: [hs.indexOf(sp.me), hs.length] as [number, number], noMarket: !(regional && mSolver?.[q] === sp.me), side: "held" as Side } : undefined;
 }
 
-// T-4220: what this worker holds of the figures on screen (an edit's local results included), before the whole
-// solve's first set-up puts any of it on this network, for an edit made meanwhile to be solved aside against
-// (false past the cap: the page then holds none, so no cluster is sent again)
-function sendShown(r: RunState, cs: JobCluster[], again: boolean): boolean {
-  const { job, jobLocal, zones } = r;
-  const t0 = performance.now(), s = snapPops(cs), mz = !again && !s.over && zones ? zones.slice() : null;
-  const snap: Snapshot = { pops: s.pops, periods: state.mine.slice(), bytes: s.bytes, ms: 0, ...(s.over ? { over: true } : {}), ...(again ? { again } : {
-    zones: jobLocal.map(([id, a]) => ({ id, box: boxes.get(id) ?? null, level: a.level(), day: everyday.has(id) })), marketZones: mz, flags: { oneMarket: !!job.oneMarket },
-  }) };
-  snap.ms = performance.now() - t0;
-  sendMessage({ kind: "shown", version: job.version, snap }, mz ? [...s.transfer, mz.buffer as ArrayBuffer] : s.transfer);
-  return !s.over;
-}
-
 // T-4640: map a whole-network station mask onto a cluster's local station numbering (`stLocal`)
 function localStationMask(mask: Uint8Array, stLocal: Int32Array, count: number): Uint8Array {
   const out = new Uint8Array(count);
@@ -393,9 +375,7 @@ function localStationMask(mask: Uint8Array, stLocal: Int32Array, count: number):
 }
 
 async function runEditLocal(r: RunState) {
-  const { job, sp, dealWhole, solvesQ, holdNet, aliasPopMask, unaliasPopMask, agreed, keptOf, citiesOf, localOf, editOf, ends, editN, early, localKeep, inOf, books, planWhole, keptSums, tools: { figures, sharedOf, localSolve } } = r;
-  // (T-4220 stage 8: each local stage's touched populations as they held the figures on screen, below)
-  const befores: { fresh: Population[]; part: JobCluster["part"]; win: ReturnType<typeof windowShown.get>; snap: ReturnType<typeof snapPops>; ms: number; shown?: boolean }[] = [];
+  const { job, sp, dealWhole, solvesQ, holdNet, aliasPopMask, unaliasPopMask, agreed, keptOf, citiesOf, editOf, ends, editN, early, localKeep, books, planWhole, keptSums, tools: { figures, sharedOf, localSolve } } = r;
   // T-1733: every edited cluster's touched cities first, the zone in view's cluster first
   // (`early`'s order), each sent as a local cluster result; the market part read through its
   // route nodes on this network (`marketOn`) meanwhile
@@ -408,11 +388,6 @@ async function runEditLocal(r: RunState) {
     const t0 = performance.now();
     const newPart = c.part, prevPart = e.prev ?? null, mPart = prevPart ?? newPart;
     const shared = mPart ? sharedMkt.get(mPart) : undefined;
-    // T-4220 stage 8: with several solving workers this local result may never be shown (`whole` sent as the plans came
-    // in, `wholeEarly`), and the set-up below puts the touched populations on this network: what they hold of the
-    // figures on screen is copied first. With one solving worker it is always shown
-    let before: (typeof befores)[number] | undefined;
-    if (job.snap && state.mine.length < PERIODS.length) befores.push(before = { fresh: e.fresh, part: prevPart ? null : newPart, win: newPart && !prevPart ? windowShown.get(newPart) : undefined, snap: snapPops([{ ...c, pops: e.fresh }]), ms: performance.now() - t0 });
     // T-4640: after a recompose, temporarily swap `c.part`/`c.pops` to the solved old-composition part so frozen
     // trails, loads and figures read it while the T-1735 window (`sub`) runs on the new composition (`newPart`).
     const swapPop = (from: IntercityApi, to: IntercityApi) => {
@@ -427,7 +402,7 @@ async function runEditLocal(r: RunState) {
     // T-1735: the market's pairs with an end in a zone a station changed since the market's last
     // whole solve serves, solved with the touched cities on the window's stations alone; the
     // frozen market less those pairs' old loads (`less`)
-    const part = mPart, w = ends ? null : e.window, sub = w && newPart ? newPart.beside() : null;
+    const w = ends ? null : e.window, sub = w && newPart ? newPart.beside() : null;
     const lessOf = new Map<number, Float32Array[]>();
     const cross = !!(w && sub && !sub.same_market(w.part));
     let newBoxes: Float64Array | null = null, oldIdxOfGid: Map<number, number> | null = null;
@@ -473,13 +448,12 @@ async function runEditLocal(r: RunState) {
         return blocks[0];
       },
     } : undefined;
-    const own = citiesOf(c, e.fresh), touched = hl ? agreed!.get(c)!.edit!.zones : own, sent = new Set<number>(), deltas: (Float32Array[] | undefined)[] = [];
+    const own = citiesOf(c, e.fresh), touched = hl ? agreed!.get(c)!.edit!.zones : own, sent = new Set<number>();
     const send = (q: number, round = job.rounds) => {
       const isFinal = round >= job.rounds;
       if (isFinal) sent.add(q);
       const less = isFinal ? lessOf.get(q) : undefined;
       const delta = sub && less ? marketBlocks(r, c, sub, q).map((v, i) => { const t = v.slice(), l = less[i]; if (l) for (let k = 0; k < t.length; k++) t[k] -= l[k]; return t; }) : undefined;
-      if (isFinal) deltas[q] = delta;
       if (import.meta.env.DEV && delta) { let a = 0, b = 0; for (let k = state.jobNodes; k < 2 * state.jobNodes; k++) { a += less![0][k]; b += delta[0][k] + less![0][k]; } console.info(`T1735 v${job.version} period ${q}: the window's pairs board ${Math.round(b)} on the new network, ${Math.round(a)} on the old`); }
       const { msg, transfer } = figures(q, round, 0, [c], heldPart(r, c, q), sharedOf(c, q, shared), delta);
       sendMessage({ kind: "result", ...msg, cluster: { cities: touched, market: false, lines: c.lines.slice(), local: true } }, transfer);
@@ -512,13 +486,6 @@ async function runEditLocal(r: RunState) {
       // its last result; the whole solve's of the same round replace them
       for (const id of own) keepSums(job.version, [job.rounds], id, cities.get(id)!, undefined, true);
       for (const q of state.mine) if ((!hl || hl.localsQ(q).includes(sp!.me)) && !sent.has(q)) send(q);
-      // T-4220: the touched populations' figures are the ones on screen now, the market's with this window or none
-      // (unless `whole` came first: another worker went straight to the whole solve, so this result is never shown)
-      if (state.wholeGo < job.version) {
-        for (const p of e.fresh) shownIntact.set(p, inOf(c));
-        if (before) before.shown = true;
-        if (part && !prevPart) { if (deltas.some(Boolean)) windowShown.set(part, { ids: lastNet!, delta: deltas }); else windowShown.delete(part); }
-      }
       // i18n-ignore
       if (import.meta.env.DEV) console.info(`T1733 v${job.version} local solve of ${touched.length} zones (${touched.slice(0, 8).join(",")}) of ${c.cities.length} after an edit${sub ? `, the market's pairs of ${sub.window_zones().length} of its zones${cross ? " (recomposed)" : ""}` : ""}: ${Math.round(performance.now() - t0)} ms`);
     } finally {
@@ -538,23 +505,6 @@ async function runEditLocal(r: RunState) {
     while (!state.pending && state.wholeGo < job.version && !(ends && state.endLocalGo >= job.version) && performance.now() < until) await waitWake(until - performance.now());
     if (state.pending) r.stale = true;
   }
-  // T-4220 stage 8: `whole` came as the plans came in (a worker solves nothing locally, T-1733), so no local result of
-  // this solve is shown, though one here may have ended before it came: the touched populations are not the figures on
-  // screen, and what they held of those before the local stage goes to the page in their place. The same for a
-  // cluster whose local result was never shown (stopped for a `whole` that came after the first cluster's result, or
-  // ended after it). A newer edit already waiting (`stale`): nothing is sent, but what was marked as shown is not
-  for (const b of befores) {
-    const never = state.wholeEarly >= job.version || (!b.shown && state.wholeGo >= job.version);
-    if (!never) continue;
-    for (const p of b.fresh) shownIntact.delete(p);
-    if (r.stale) continue;
-    if (b.part) { if (b.win) windowShown.set(b.part, b.win); else windowShown.delete(b.part); }
-    const s = b.snap, snap: Snapshot = { pops: s.pops, periods: state.mine.slice(), bytes: s.bytes, ms: b.ms, again: true, ...(s.over ? { over: true } : {}) };
-    if (s.pops.length || s.over) sendMessage({ kind: "shown", version: job.version, snap }, s.transfer);
-  }
-  // (the copies, sent or not, are not held through the whole solve)
-  if (import.meta.env.DEV && befores.length) console.info(`T4220 v${job.version} copies of the touched populations: ${befores.reduce((t, b) => t + b.ms, 0).toFixed(0)} ms, ${(befores.reduce((t, b) => t + b.snap.bytes, 0) / 1e6).toFixed(1)} MB`); // i18n-ignore
-  befores.length = 0;
   // T-2188: a city edit's solve ends here: each edited cluster holds its local result as solved on this network
   // (`held`, so a question about it is answered), each population its periods solved locally as `LOCAL` (a
   // later local solve takes them as they are, the idle refresh's whole solve solves them again), and the market
@@ -581,13 +531,10 @@ async function runEditLocal(r: RunState) {
   }
   // T-4640: free any solved old-composition market parts before the whole solve allocates its own periods/skims
   if (!r.stale) dropSpareParts();
-  // (with nothing dirty here too: the refresh solves again only the clusters holding a local period, which are by worker,
-  // so another worker may set up whole what this one holds as shown, and a side job needs every period)
-  r.snapping = !!job.snap && !r.stale && state.mine.length > 0 && (!early.length || early.some((c) => !localOf.has(c) && !(r.endHere && editOf.has(c)))) && sendShown(r, state.jobClusters, false);
 }
 
 async function runEarly(r: RunState) {
-  const { job, sp, ctx, jobLocal, solvesQ, solversOf, activeQ, spPart, holdNet, sideOf, localOf, cq, mq, editOf, early, freshCities, inOf, previews, roundExp, splitExp, roundSize, splitSize, inView, books, keptSums, tools: { figures, sharedOf, localSolve } } = r;
+  const { job, sp, ctx, jobLocal, solvesQ, solversOf, activeQ, spPart, holdNet, sideOf, localOf, cq, mq, editOf, early, freshCities, previews, roundExp, splitExp, roundSize, splitSize, inView, books, keptSums, tools: { figures, sharedOf, localSolve } } = r;
   for (const c of early) {
     if (r.stale) break;
     // (T-2188: its local results went as they landed; the last one's figures go with the solve's, below)
@@ -599,12 +546,10 @@ async function runEarly(r: RunState) {
       const t0 = performance.now(), shared = c.part ? sharedMkt.get(c.part) : undefined, hl = heldLocal(r, c, "refine");
       if (hl) sendFrozen(r, c, hl, c.sig);
       if ((!hl || state.mine.some((q) => hl.localsQ(q).includes(sp!.me))) && fresh.length && !(await localSolve(c, fresh, { ratioSig: c.sig, shared, books, hl }))) { r.stale = true; break; }
-      if (c.part) windowShown.delete(c.part); // (T-4220: its result shown with no window)
       for (const p of c.pops) {
         holdFinal(p, c.sig);
         if (!fresh.includes(p)) continue;
         cityOn.set(p, viewOf(c, p));
-        shownIntact.set(p, inOf(c));
         holdNet(p);
         const h = heldQ.get(p)!;
         for (const q of state.mine) if (solvesQ(p, q)) h[q] = c.psig[q] + LOCAL;
@@ -619,7 +564,6 @@ async function runEarly(r: RunState) {
         const { msg, transfer } = figures(q, job.rounds, 0, [c], heldPart(r, c, q), extra);
         sendMessage({ kind: "result", ...msg, cluster: { cities: c.cities, market: c.market && !(c.part && sharedParts.has(c.part)), lines: c.lines.slice() } }, transfer);
       }
-      if (r.snapping) sendShown(r, [c], true);
       continue;
     }
     setUp(r, c);
@@ -753,7 +697,6 @@ async function runEarly(r: RunState) {
       const { msg, transfer } = figures(q, job.rounds, 0, [c], heldPart(r, c, q));
       sendMessage({ kind: "result", ...msg, cluster: { cities: c.cities, market: c.market, lines: c.lines.slice() } }, transfer);
     }
-    if (r.snapping) sendShown(r, [c], true);
   }
   if (!r.stale && !job.barrier) {
     // Every cluster is solved to its last round, so the solve's result for every round is its
@@ -882,7 +825,6 @@ function finishJob(r: RunState) {
   if (state.aux) {
     for (const c of state.jobClusters) if (!dirty.includes(c)) for (const p of c.pops) if (p instanceof DemandApi) layoutKeep(p, job.version);
   }
-  for (const c of state.jobClusters) if (c.part) windowShown.delete(c.part); // (T-4220: the final shows no window)
   // T-1733: a shared period's market loads from the other side, for a local solve after an edit
   if (sharing) state.jobClusters.forEach((c, i) => {
     if (!c.part || !dirty.includes(c)) return;
@@ -939,12 +881,6 @@ export async function run() {
       wasm_heap_peak(true);
       const job = state.pending;
       state.pending = null;
-      // T-4220 stage 4: a side job solves none of this worker's own clusters (`sideJob`); none of what follows is its
-      const side = job.aside;
-      if (side) {
-        await sideJob({ ...job, aside: side });
-        continue;
-      }
       const prepared = await prepareJob(job);
       if (!prepared) continue;
       const planned = await planJob(prepared);

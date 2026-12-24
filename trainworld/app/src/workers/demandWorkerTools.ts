@@ -12,18 +12,17 @@ import { fareFactors, fareScale, fareWeight, marketFareWeight } from "../game/in
 import { comeMax, type DemandNetwork, type ExactParts } from "./demandProtocol";
 import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf } from "./exactSum";
 import { clusterView } from "./demandClusters";
-import { ShownPop } from "./demandShown";
 import { applyWindow } from "./marketWindow";
 import { disturbed, NONE } from "./demandWorkerNet";
 import { addSummary, purposeRows } from "./demandWorkerPacks";
 import { marketFigures, purposeParts, zonePops } from "./demandWorkerMarket";
 import { layoutAt } from "./demandLayoutSpan";
 import { capOr, crowdOr, isBadLoad, solveCrowdedOr, type RefusalInfo } from "./crowdRefusal";
-import { addPass, asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, holeIn, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, noteRecovered, onSide, ready, sendMessage, setOn, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { addPass, asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, holeIn, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, noteRecovered, onSide, ready, sendMessage, setOn, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Side } from "./demandWorkerState";
 
 let dayTable: ReturnType<typeof day_factors> | null = null;
 
-/** T-4220: what a job's set-up, readers and local solve (`jobTools`) take of it */
+/** What a job's set-up, readers and local solve (`jobTools`) take of it */
 export interface JobCtx {
   version: number;
   rounds: number;
@@ -35,21 +34,19 @@ export interface JobCtx {
   /** periods solved, for `done` */
   periodsSolved: number;
   /** T-3373 B stage 8: whether this worker solves period `q` of population `a` under a split plan with copies */
-  solvesQ?: (a: Reader, q: number) => boolean;
+  solvesQ?: (a: Population, q: number) => boolean;
   /** T-5382: true for out-of-order aux `setupAuxCity` so `layoutAt` does not widen `[from, to]` across unchecked versions */
   exactLayout?: boolean;
 }
-/** T-4220: what a solve's local stage books: the periods it keeps (`keptOf` as the populations stand once set up), and
+/** What a solve's local stage books: the periods it keeps (`keptOf` as the populations stand once set up), and
  * its T-2729 units' expected ms and whether they come before the zone in view's figures */
 export interface LocalBooks {
-  keptOf: (c: JobCluster<Reader>) => number;
-  localExp: (c: JobCluster<Reader>, fresh: readonly Reader[], q: number) => number | null;
-  inView: (c: JobCluster<Reader>, stage: 0 | 1) => boolean;
+  keptOf: (c: JobCluster) => number;
+  localExp: (c: JobCluster, fresh: readonly Population[], q: number) => number | null;
+  inView: (c: JobCluster, stage: 0 | 1) => boolean;
 }
-/** `localSolve`'s options (its comment). With `books`, a solve's local stage, which counts its units (`work`) and marks
- * the cluster set up (`ready`); with `keep` instead, a side job's (T-4220): the periods (bits) every population keeps
- * as shown, nothing booked */
-export type LocalOpts = {
+/** `localSolve`'s options (its comment) */
+export interface LocalOpts {
   ratioSig?: string;
   shared?: (PartSum | undefined)[];
   win?: { sub: IntercityApi; less: (q: number) => Float32Array | null };
@@ -58,14 +55,15 @@ export type LocalOpts = {
   /** T-2879: when `round < ctx.rounds`, run rounds `0..round` for all active periods first, call `done`, then finish `round + 1..ctx.rounds`. */
   early?: { round: number; done: (q: number, last: boolean) => void };
   periods?: readonly number[];
+  books: LocalBooks;
   hl?: HeldLocal;
-} & ({ books: LocalBooks; keep?: undefined } | { books?: undefined; keep: number });
+}
 
 // the cities' commutes, then their everyday layers, then the market, each in `solveOrder`'s order: the
 // set-up order moves each worker's first solve in WASM by seconds (T-405, T-414), and this one was measured
 const setUpOrder = (pops: Population[]) => [...pops.filter((p) => p instanceof DemandApi), ...pops.filter((p) => p instanceof EverydayApi), ...pops.filter((p) => !(p instanceof DemandApi) && !(p instanceof EverydayApi))];
 
-function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) {
+function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) {
   for (const p of pops) {
     if (p instanceof IntercityApi) c.views.set(p, clusterView(c));
     else setOn.set(p, viewOf(c, p));
@@ -180,7 +178,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
 
 // the clusters' loads, all their populations', per route node of the whole network
 // (`pick`: only those populations, T-1607)
-function sumAll(ctx: JobCtx, cs: JobCluster<Reader>[], read: (a: Reader) => Float32Array, out: PartSum = newSum(ctx.nodes), at = 0, pick?: (a: Reader) => boolean, step = LOAD_SCALE): PartSum {
+function sumAll(ctx: JobCtx, cs: JobCluster[], read: (a: Population) => Float32Array, out: PartSum = newSum(ctx.nodes), at = 0, pick?: (a: Population) => boolean, step = LOAD_SCALE): PartSum {
   for (const c of inOrder(cs)) {
     for (const a of inOrder(c.pops)) {
       if (pick && !pick(a)) continue;
@@ -193,7 +191,7 @@ function sumAll(ctx: JobCtx, cs: JobCluster<Reader>[], read: (a: Reader) => Floa
 
 // the cluster's loads on a population's own route nodes; at a pad, the riders aboard as
 // its boardings (`PopView.pads`)
-function ownOfIn(ctx: JobCtx, c: JobCluster<Reader>, a: Reader, total: PartSum) {
+function ownOfIn(ctx: JobCtx, c: JobCluster, a: Population, total: PartSum) {
   const N = ctx.nodes, { nodeGlobal: map, pads } = viewOf(c, a), nr = map.length, own = new Float32Array(3 * nr);
   for (let k = 0; k < nr; k++) { const g = map[k]; own[k] = total[g]; own[nr + k] = total[N + g]; own[2 * nr + k] = total[2 * N + g]; }
   for (const k of pads) { own[nr + k] = own[k]; own[2 * nr + k] = 0; }
@@ -202,22 +200,22 @@ function ownOfIn(ctx: JobCtx, c: JobCluster<Reader>, a: Reader, total: PartSum) 
 
 // per route node of the whole network, clusters `cs`' boardings in period q before the hold
 // to the trains' room: the last round's
-const beforeHold = (ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean) => sumAll(ctx, cs, (a) => boardsOf(a).rounds[q] ?? a.board(q), undefined, 0, pick);
+const beforeHold = (ctx: JobCtx, cs: JobCluster[], q: number, pick?: (a: Population) => boolean) => sumAll(ctx, cs, (a) => boardsOf(a).rounds[q] ?? a.board(q), undefined, 0, pick);
 
 // T-1255: per route node of the whole network, the riders coming to the platforms of clusters
 // `cs` in period q: the free-flow pass's boardings, at least the rounds' (before the cap)
-function comeRaw(ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean): [PartSum, PartSum] {
+function comeRaw(ctx: JobCtx, cs: JobCluster[], q: number, pick?: (a: Population) => boolean): [PartSum, PartSum] {
   return [sumAll(ctx, cs, (a) => boardsOf(a).free[q] ?? a.board(q), undefined, 0, pick), beforeHold(ctx, cs, q, pick)];
 }
 
-function comeOf(ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean): Float32Array {
+function comeOf(ctx: JobCtx, cs: JobCluster[], q: number, pick?: (a: Population) => boolean): Float32Array {
   const [f, r] = comeRaw(ctx, cs, q, pick);
   return comeMax(asF32(f), asF32(r));
 }
 
 // T-1530: the transfers in at each route node of the whole network, every kind of day: a
 // population's weekday figures times the factor its `transfers_day` scales its pairs by
-function xferDays(ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean): PartSum {
+function xferDays(ctx: JobCtx, cs: JobCluster[], q: number, pick?: (a: Population) => boolean): PartSum {
   const N = ctx.nodes, D = DEMAND_DAYS.length, out = newSum(D * N);
   const table = dayTable ??= day_factors(), K = PURPOSE_KEYS.length, P = PERIODS.length;
   const f = (day: number, p: number) => (day === 0 ? 1 : table[(day * K + p) * P + q] ?? 1);
@@ -252,18 +250,16 @@ function xferDays(ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: R
 // which the other worker holds, all counted as longer trips)
 // (T-1735 `delta`: loads to add by purpose, `marketBlocks`' blocks: a window's pairs' new loads
 // less their old)
-function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobCluster<Reader>[], part?: { at: [number, number]; noMarket: boolean; side?: Side }, extra?: PartSum, delta?: Float32Array[]) {
+function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobCluster[], part?: { at: [number, number]; noMarket: boolean; side?: Side }, extra?: PartSum, delta?: Float32Array[]) {
   const { n } = ctx, jobNodes = ctx.nodes;
-  const side = part?.side, basePick = side ? (a: Reader) => onSide(side, a) : undefined;
-  const pick = ctx.solvesQ ? (a: Reader) => (!basePick || basePick(a)) && ctx.solvesQ!(a, q) : basePick;
-  // (T-4220: each zone's populations as the clusters hold them, its stand-ins' where it is frozen aside)
+  const side = part?.side, basePick = side ? (a: Population) => onSide(side, a) : undefined;
+  const pick = ctx.solvesQ ? (a: Population) => (!basePick || basePick(a)) && ctx.solvesQ!(a, q) : basePick;
   const zp = zonePops(cs);
   // in the job's order (the registry's): the summary adds the cities up in it
   const ids = side === "market" ? [] : [...zp].filter(([, z]) => z.a && (!pick || pick(z.a))).map(([id]) => id).sort((x, y) => CITY_ORDER.get(x)! - CITY_ORDER.get(y)!);
   // the market's figures are all its parts' as they stand, whichever clusters are asked for
-  // (T-4220: none where its part is a stand-in, which holds no corridors; its loads still go in by purpose)
   const hasMarket = cs.some((c) => !!c.part && (!pick || pick(c.part)));
-  const market = hasMarket && !part?.noMarket && !cs.some((c) => c.part instanceof ShownPop) ? marketFigures(state.jobClusters.flatMap((c) => c.part ? [c.part] : []), q) : null;
+  const market = hasMarket && !part?.noMarket ? marketFigures(state.jobClusters.flatMap((c) => c.part ? [c.part] : []), q) : null;
   const seg = sumAll(ctx, cs, a => a.seg(q), undefined, 0, pick), board = sumAll(ctx, cs, a => a.board(q), undefined, 0, pick), alight = sumAll(ctx, cs, a => a.alight(q), undefined, 0, pick), loadOfCrush = sumAll(ctx, cs, a => a.load_of_crush(q), undefined, 0, pick, CRUSH_SCALE), fareX = sumAll(ctx, cs, a => a.fare_extra(q), undefined, 0, pick, FARE_SCALE), baseX = sumAll(ctx, cs, a => a.base_extra(q), undefined, 0, pick, FARE_SCALE), xferIn = xferDays(ctx, cs, q, pick);
   // T-5901: the riders the hold turned away from each stop, its trains full: its boardings before the hold less after.
   // A plain sum, so parts add; the loads added below (`extra`, `delta`) carry no such riders
@@ -276,7 +272,7 @@ function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobClust
       for (let k = 0; k < jobNodes; k++) { const x = extra[b * jobNodes + k]; all[k] += x; if (at >= 0) of[at + k] += x; }
   }
   if (delta?.[0]) {
-    const own = (read: (a: Reader) => Float32Array, step?: number) => sumAll(ctx, cs, read, undefined, 0, (a) => kindOf(a) === "market" && (!pick || pick(a)), step);
+    const own = (read: (a: Population) => Float32Array, step?: number) => sumAll(ctx, cs, read, undefined, 0, (a) => kindOf(a) === "market" && (!pick || pick(a)), step);
     const market = { seg: own((a) => a.seg(q)), loadOfCrush: own((a) => a.load_of_crush(q), CRUSH_SCALE), fareX: own((a) => a.fare_extra(q), FARE_SCALE), baseX: own((a) => a.base_extra(q), FARE_SCALE) };
     applyWindow({ seg, board, alight, loadOfCrush, fareX, baseX, parts }, market, delta);
   }
@@ -316,10 +312,10 @@ function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobClust
   return { msg, transfer: [seg32.buffer, board32.buffer, alight32.buffer, arrive.buffer, crush32.buffer, fareX32.buffer, baseX32.buffer, xferIn32.buffer, parts32.seg.buffer, parts32.board.buffer, parts32.alight.buffer, ...(parts32.lean ? [parts32.lean.buffer] : []), ...big] };
 }
 
-const sharedOf = (c: JobCluster<Reader>, q: number, shared?: (PartSum | undefined)[]) => (c.part && !(c.part.solved_mask() & (1 << q)) ? shared?.[q] : undefined);
+const sharedOf = (c: JobCluster, q: number, shared?: (PartSum | undefined)[]) => (c.part && !(c.part.solved_mask() & (1 << q)) ? shared?.[q] : undefined);
 
 // T-1735: population a's period-q loads added to `out` (three blocks per route node of the whole network)
-function addOwn(ctx: JobCtx, c: JobCluster<Reader>, a: Reader, q: number, out: PartSum) {
+function addOwn(ctx: JobCtx, c: JobCluster, a: Population, q: number, out: PartSum) {
   const N = ctx.nodes, map = viewOf(c, a).nodeGlobal, s = a.seg(q), b = a.board(q), l = a.alight(q);
   const t = out instanceof Float64Array ? termOf : (x: number) => x;
   for (let k = 0; k < map.length; k++) { const g = map[k]; out[g] += t(s[k]); out[N + g] += t(b[k]); out[2 * N + g] += t(l[k]); }
@@ -336,14 +332,14 @@ function addOwn(ctx: JobCtx, c: JobCluster<Reader>, a: Reader, q: number, out: P
  * T-7173: single owner for a frozen population set's round loads. Reads every trail through
  * `fullTrail`, falling back to ended loads with `capRatio` when any population lacks a full trail.
  */
-function frozenLoads(ctx: JobCtx, c: JobCluster<Reader>, pops: readonly Reader[], q: number, ratioSig: string | undefined) {
+function frozenLoads(ctx: JobCtx, c: JobCluster, pops: readonly Population[], q: number, ratioSig: string | undefined) {
   const N = ctx.nodes;
   const trails = pops.map((a) => fullTrail(c, a, q, ctx.rounds));
   const onTrail = trails.every(Boolean);
   let ended: PartSum | null = null;
   if (!onTrail) {
     const popSet = new Set(pops);
-    const pick = (a: Reader) => popSet.has(a);
+    const pick = (a: Population) => popSet.has(a);
     const frozen = newSum(3 * N);
     sumAll(ctx, [c], (a) => a.seg(q), frozen, 0, pick);
     sumAll(ctx, [c], (a) => a.board(q), frozen, N, pick);
@@ -373,12 +369,12 @@ function frozenLoads(ctx: JobCtx, c: JobCluster<Reader>, pops: readonly Reader[]
 // (T-3373 B `hl`: under the split, the cluster's other holders' loads added in: those solving locally too
 // (`locals`) send theirs each round as they solve, the frozen ones theirs at once (`sendFrozen`); and the
 // market's holder sends the window's final, whose loads it alone holds)
-async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[], o: LocalOpts): Promise<boolean | null> {
-  const { ratioSig = c.sig, shared, win, stage = 1, done, periods = state.mine, hl } = o;
-  const N = ctx.nodes, isFresh = (a: Reader): a is Population => (fresh as readonly Reader[]).includes(a), order = c.solveOrder.filter(isFresh);
+async function localSolve(ctx: JobCtx, c: JobCluster, fresh: Population[], o: LocalOpts): Promise<boolean | null> {
+  const { ratioSig = c.sig, shared, win, stage = 1, done, periods = state.mine, books, hl } = o;
+  const N = ctx.nodes, isFresh = (a: Population) => fresh.includes(a), order = c.solveOrder.filter(isFresh);
   const trails = new Map(order.map((p) => [p, trail.get(p)]));
-  setUpPops(ctx, c, setUpOrder(win ? [...order, win.sub] : order), win && c.part instanceof IntercityApi && win.sub.same_market(c.part) ? { sub: win.sub, part: c.part } : undefined);
-  const keep = o.books ? o.books.keptOf(c) : o.keep;
+  setUpPops(ctx, c, setUpOrder(win ? [...order, win.sub] : order), win && c.part && win.sub.same_market(c.part) ? { sub: win.sub, part: c.part } : undefined);
+  const keep = books.keptOf(c);
   keepTrails(trails, keep);
   for (const p of win ? [...fresh, win.sub] : fresh) {
     const m = p.solved_mask(), h = p === win?.sub ? undefined : heldQ.get(p);
@@ -388,7 +384,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
     heldQ.set(p, PERIODS.map((_, q) => (keeps(q) && h?.[q]) || ""));
   }
   c.reuse = 0;
-  if (o.books) ready.add(c);
+  ready.add(c);
   const activePeriods = periods.filter((q) => !(keep & (1 << q)) && (!hl || hl.localsQ(q).includes(hl.me)));
   const lastQ = activePeriods[activePeriods.length - 1];
   const tell = (q: number, round: number, t: PartSum, tag: "local" | "refine" | "come" | "window") => {
@@ -410,7 +406,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
   };
   const halt = () => {
     if (state.pending) return false;
-    if (o.books) state.work?.dropLocal();
+    state.work?.dropLocal();
     return null;
   };
   const runRounds = async (
@@ -419,7 +415,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
     freshQ: Population[],
     ownAt: (round: number) => PartSum,
     total: (round: number) => Promise<PartSum | null>,
-    sourceOf: (round: number, a: Reader, k: number) => string,
+    sourceOf: (round: number, a: Population, k: number) => string,
     fromRound: number,
     toRound: number,
   ): Promise<boolean | null> => {
@@ -445,7 +441,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
         // T-3512: `whole` came while this worker still solves locally (another worker went
         // straight to the whole solve), so its local result can never be shown: stop here
         if (stage === 0 && state.wholeGo >= ctx.version) {
-          if (o.books) state.work?.dropLocal();
+          state.work?.dropLocal();
           return null;
         }
       }
@@ -455,11 +451,11 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
     return true;
   };
   const prepQ = (q: number) => {
-    const hereQ = (a: Reader) => !hl || hl.solvesQ(a, q);
-    const isFreshQ = (a: Reader): a is Population => isFresh(a) && hereQ(a);
+    const hereQ = (a: Population) => !hl || hl.solvesQ(a, q);
+    const isFreshQ = (a: Population) => isFresh(a) && hereQ(a);
     const orderQ = order.filter(hereQ);
     const freshQ = fresh.filter(hereQ);
-    const sh = sharedOf(c, q, shared), shTrail = sh && c.part instanceof IntercityApi ? sharedTrail.get(c.part)?.[q] : undefined;
+    const sh = sharedOf(c, q, shared), shTrail = sh && c.part ? sharedTrail.get(c.part)?.[q] : undefined;
     // the others' loads as each round was priced on (`trail`), when every one holds them;
     // else as they ended, before the cap (`capRatio`)
     const others = c.pops.filter((a) => hereQ(a) && !isFresh(a) && !(sh && a === c.part));
@@ -489,7 +485,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
       return t;
     };
     // Refusal-only diagnostic: locate which input carried a bad entry at local index `k` of `a`.
-    const sourceOf = (round: number, a: Reader, k: number): string => {
+    const sourceOf = (round: number, a: Population, k: number): string => {
       const suffix = hl ? ", split" : "";
       const { nodeGlobal: map, pads } = viewOf(c, a), nr = map.length;
       if (nr === 0) return `unknown source${suffix}`;
@@ -516,7 +512,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
     return { q, hereQ, orderQ, freshQ, ownAt, total, sourceOf };
   };
   if (stage === 0 && state.wholeGo >= ctx.version) {
-    if (o.books) state.work?.dropLocal();
+    state.work?.dropLocal();
     return null;
   }
   const perQ = activePeriods.map(prepQ);
@@ -525,30 +521,26 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
   if (splitRound >= 0) {
     for (const p of perQ) {
       if (stage === 0 && state.wholeGo >= ctx.version) {
-        if (o.books) state.work?.dropLocal();
+        state.work?.dropLocal();
         return null;
       }
-      if (o.books) {
-        const exp = o.books.localExp(c, p.freshQ, p.q);
-        state.work?.begin(stage, exp === null ? null : exp * earlyFrac, o.books.inView(c, stage), p.q, (p.freshQ.length || 1) * earlyFrac);
-      }
+      const exp = books.localExp(c, p.freshQ, p.q);
+      state.work?.begin(stage, exp === null ? null : exp * earlyFrac, books.inView(c, stage), p.q, (p.freshQ.length || 1) * earlyFrac);
       const ok = await runRounds(p.q, p.orderQ, p.freshQ, p.ownAt, p.total, p.sourceOf, 0, splitRound);
       if (ok !== true) return ok;
       release_skims();
-      if (o.books) state.work?.end();
+      state.work?.end();
       o.early!.done(p.q, p.q === lastQ);
     }
   }
   for (const p of perQ) {
     const { q, hereQ, orderQ, freshQ, ownAt, total, sourceOf } = p;
     if (stage === 0 && state.wholeGo >= ctx.version) {
-      if (o.books) state.work?.dropLocal();
+      state.work?.dropLocal();
       return null;
     }
-    if (o.books) {
-      const exp = o.books.localExp(c, freshQ, q), f = splitRound >= 0 ? 1 - earlyFrac : 1;
-      state.work?.begin(stage, exp === null ? null : exp * f, o.books.inView(c, stage), q, (freshQ.length || 1) * f);
-    }
+    const exp = books.localExp(c, freshQ, q), f = splitRound >= 0 ? 1 - earlyFrac : 1;
+    state.work?.begin(stage, exp === null ? null : exp * f, books.inView(c, stage), q, (freshQ.length || 1) * f);
     const ok = await runRounds(q, orderQ, freshQ, ownAt, total, sourceOf, splitRound >= 0 ? splitRound + 1 : 0, ctx.rounds);
     if (ok !== true) return ok;
     let final = ctx.rounds > 0 ? await total(ctx.rounds) : null;
@@ -660,30 +652,29 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
     }
     release_skims();
     ctx.periodsSolved++;
-    if (o.books) state.work?.end();
+    state.work?.end();
     done?.(q, q === lastQ);
   }
   return true;
 }
 
 /**
- * T-4220 stage 4: a job's set-up of populations on its network, the readers of a cluster's figures and the local solve,
- * made for each solve by `run` and for each side job by `sideJob`. They read the job only through `ctx`; the worker
- * state they write is that of the populations they set up and solve.
+ * A job's set-up of populations on its network, the readers of a cluster's figures and the local solve, made for each
+ * solve. They read the job only through `ctx`; the worker state they write is that of the populations they set up and solve.
  */
 export function jobTools(ctx: JobCtx) {
   return {
     setUpOrder,
-    setUpPops: (c: JobCluster<Reader>, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) => setUpPops(ctx, c, pops, beside),
-    sumAll: (cs: JobCluster<Reader>[], read: (a: Reader) => Float32Array, out?: PartSum, at?: number, pick?: (a: Reader) => boolean, step?: number) => sumAll(ctx, cs, read, out, at, pick, step),
-    ownOfIn: (c: JobCluster<Reader>, a: Reader, total: PartSum) => ownOfIn(ctx, c, a, total),
-    comeRaw: (cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean) => comeRaw(ctx, cs, q, pick),
-    comeOf: (cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean) => comeOf(ctx, cs, q, pick),
-    xferDays: (cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean) => xferDays(ctx, cs, q, pick),
-    figures: (q: number, round: number, ms: number, cs: JobCluster<Reader>[], part?: { at: [number, number]; noMarket: boolean; side?: Side }, extra?: PartSum, delta?: Float32Array[]) => figures(ctx, q, round, ms, cs, part, extra, delta),
+    setUpPops: (c: JobCluster, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) => setUpPops(ctx, c, pops, beside),
+    sumAll: (cs: JobCluster[], read: (a: Population) => Float32Array, out?: PartSum, at?: number, pick?: (a: Population) => boolean, step?: number) => sumAll(ctx, cs, read, out, at, pick, step),
+    ownOfIn: (c: JobCluster, a: Population, total: PartSum) => ownOfIn(ctx, c, a, total),
+    comeRaw: (cs: JobCluster[], q: number, pick?: (a: Population) => boolean) => comeRaw(ctx, cs, q, pick),
+    comeOf: (cs: JobCluster[], q: number, pick?: (a: Population) => boolean) => comeOf(ctx, cs, q, pick),
+    xferDays: (cs: JobCluster[], q: number, pick?: (a: Population) => boolean) => xferDays(ctx, cs, q, pick),
+    figures: (q: number, round: number, ms: number, cs: JobCluster[], part?: { at: [number, number]; noMarket: boolean; side?: Side }, extra?: PartSum, delta?: Float32Array[]) => figures(ctx, q, round, ms, cs, part, extra, delta),
     sharedOf,
-    addOwn: (c: JobCluster<Reader>, a: Reader, q: number, out: PartSum) => addOwn(ctx, c, a, q, out),
-    frozenLoads: (c: JobCluster<Reader>, pops: readonly Reader[], q: number, ratioSig: string | undefined) => frozenLoads(ctx, c, pops, q, ratioSig),
-    localSolve: (c: JobCluster<Reader>, fresh: Population[], o: LocalOpts) => localSolve(ctx, c, fresh, o),
+    addOwn: (c: JobCluster, a: Population, q: number, out: PartSum) => addOwn(ctx, c, a, q, out),
+    frozenLoads: (c: JobCluster, pops: readonly Population[], q: number, ratioSig: string | undefined) => frozenLoads(ctx, c, pops, q, ratioSig),
+    localSolve: (c: JobCluster, fresh: Population[], o: LocalOpts) => localSolve(ctx, c, fresh, o),
   };
 }

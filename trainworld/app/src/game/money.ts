@@ -12,7 +12,7 @@
 
 import { computed, signal } from "@preact/signals";
 import { awayNear, DAY_KINDS, kindMade, PLAIN_KIND, rushRun } from "./days";
-import { mainDemandByDay, type DemandView } from "./demand";
+import { demandByDay, type DemandView } from "./demand";
 import { fleetKind, fleetStock } from "./fleets";
 import { ownsVehicles } from "./vehicle";
 import { fleetOf, setCarBuyCheck, setTrainBuyCheck, world } from "./world";
@@ -119,7 +119,7 @@ export const incomeByDay = computed<Income[]>(() => {
   // T-264, T-1373: a superholiday's days have their own figures only while one is near, else the
   // ordinary day's they stand in for
   const near = awayNear.value, rush = rushRun.value;
-  const views = mainDemandByDay.value.slice(0, DAY_KINDS.length).map((d, k) => (kindMade(k, near, rush) ? d.view : null));
+  const views = demandByDay.value.slice(0, DAY_KINDS.length).map((d, k) => (kindMade(k, near, rush) ? d.view : null));
   const was = incomeMemo, same = !!was && was.w === w && was.t === t && was.zl === zl;
   if (same && sameList(views, was.views)) return was.out;
   const own = views.map((v, k) => (!kindMade(k, near, rush) ? null : same && v === was.views[k] ? was.out[k] : timed("money.income", () => incomeFor(w, t, v, was?.out[k], k))));

@@ -18,12 +18,9 @@ import { demandRecovered, figuresHole } from "../game/crashCount";
 import { markAlive, markStep, memoryResolve } from "../game/loading";
 import { loadPace } from "../game/loadBar";
 import { PERIODS, periodsMatch } from "../game/periods";
-import { perfOff } from "../perfFlags";
-import { addressLimited, smallDevice } from "./deviceMemory";
 import { LOD_COARSE } from "./demandLod";
 import { DEBUG_LOD } from "./demandLodState";
 import { everyPeriodOnce, mergeSums } from "./demandQueries";
-import { SNAP_MAX_BYTES, type Snapshot } from "./demandShown";
 import { isQuery, type FromDemand, type SplitPlan, type ToDemand } from "./demandProtocol";
 import { addParts, holeAsZero } from "./demandSums";
 import { MARKET_UNIT } from "./demandPlan";
@@ -95,7 +92,7 @@ export class DemandClientSolve {
       const s = this.h.cur;
       if (this.h.waiting && s) {
         s.heldFrom ??= performance.now();
-        // T-3616: held only until the local result, likely: no wait for the whole solve to count, no zone solved aside
+        // T-3616: held only until the local result, likely: no wait for the whole solve to count, no zone refined aside
         if (this.quickHold(s)) {
           if (!s.chainTimer) {
             s.chainTimer = true;
@@ -106,9 +103,8 @@ export class DemandClientSolve {
         }
         if (s.refresh) this.h.pub.showRefresh(s);
         else if (editHeld.peek()?.sentAt !== s.sentAt) editHeld.value = { sentAt: s.sentAt };
-        this.h.asides.asideSoon(); // T-4220: held behind a whole solve
       }
-      this.h.asides.refineAside();
+      this.h.asides.refineSoon();
       return;
     }
     this.h.packs.closeStrays();
@@ -307,7 +303,6 @@ export class DemandClientSolve {
     const focused = barrier && next.length > 0 && this.h.asides.focusSolves(svc, activeCity.peek());
     if (focused) this.h.cur.focused = true;
     const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}), ...(refused ? { fresh: true } : {}) };
-    if (!barrier && this.snapOn()) msg.snap = this.h.cur.snap = true;
     this.postSolve(msg);
     if (barrier) this.h.pub.askTurn();
     this.h.bars.progress(); // T-243: a held game's solve shows its progress even with nothing to load
@@ -382,12 +377,6 @@ export class DemandClientSolve {
     return { cities, market, ...(marketSolver ? { marketSolver } : {}), active: active.length ? active : [0] };
   }
 
-  /** T-4220: a whole solve sends what is on screen where an edit could be solved aside: a focus pool could run here
-   * and memory is not short */
-  private snapOn(): boolean {
-    return !this.h.holding && !perfOff("focus") && !smallDevice() && !addressLimited() && !this.h.memCtrl.memShort();
-  }
-
   /** A question's answer (from either pool): true if `msg` is one. */
   reply(i: number, msg: FromDemand): msg is Reply {
     if (!isQuery(msg)) return false;
@@ -403,27 +392,6 @@ export class DemandClientSolve {
       if (w.focus) { clearTimeout(this.h.asides.retireTimer); this.h.asides.retireTimer = window.setTimeout(() => this.h.asides.retireFocus(), 1500); }
     }
     return true;
-  }
-
-  /** T-4220: a solving worker's snapshot of the figures on screen */
-  private shownIn(i: number, version: number, snap: Snapshot) {
-    if (i >= this.h.computeN) return;
-    const got = this.h.shownSnap.merge(version, i, snap);
-    if (got === "held" && !snap.again) this.h.asides.asideBroken = false;
-    // (a side job waited for the running solve's snapshot from every solving worker)
-    if (this.h.shownSnap.sent(version).size >= this.h.computeN) this.h.asides.asideSoon();
-    if (!import.meta.env.DEV) return;
-    const mb = (b: number) => Math.round(b / 2 ** 20);
-    // i18n-ignore
-    if (got === "over") return console.info(`T4220 snapshot v${version}: past ${mb(SNAP_MAX_BYTES)} MB with worker ${i}'s, none held until a final`);
-    // i18n-ignore
-    if (got === "ignored") return console.info(`T4220 snapshot v${version}, worker ${i}: not taken (older than the final on screen, or the figures on screen are not all known)`);
-    // i18n-ignore
-    if (snap.again) return console.info(`T4220 snapshot v${version} again, worker ${i}: ${snap.pops.length} populations, ${mb(snap.bytes)} MB, ${Math.round(snap.ms)} ms`);
-    const sent = [...this.h.shownSnap.sent(version).values()];
-    if (sent.length < this.h.computeN) return;
-    // i18n-ignore
-    console.info(`T4220 snapshot v${version}: ${this.h.shownSnap.pops.size} populations, ${this.h.shownSnap.periods()} periods, ${mb(this.h.shownSnap.bytes())} MB, ${Math.round(Math.max(...sent.map((w) => w.ms)))} ms (by worker ${sent.map((w) => Math.round(w.ms)).join(" and ")} ms, ${sent.map((w) => mb(w.bytes)).join(" and ")} MB sent${sent.some((w) => w.shared) ? `, ${(sent.reduce((a, w) => a + w.shared, 0) / 2 ** 20).toFixed(1)} MB of views and network ids already held` : ""})`);
   }
 
   receive(i: number, msg: FromDemand) {
@@ -443,8 +411,6 @@ export class DemandClientSolve {
     markAlive(); // T-950: (not a query's answer, which an idle worker gives while another is stuck)
     markStep();
     if (msg.kind === "unit") { this.inUnit[i] = { version: msg.version, round: msg.round, period: msg.period, at: performance.now() }; return; }
-    if (msg.kind === "shown") return this.shownIn(i, msg.version, msg.snap);
-    if (msg.kind === "asidePlan" || msg.kind === "asideDone") return; // (a focus pool's alone)
     if (msg.kind === "result") {
       const u = this.inUnit[i];
       if (u) { this.unitMsMax = Math.max(this.unitMsMax, performance.now() - u.at); this.unitTimedIn = u.version; }
@@ -618,8 +584,6 @@ export class DemandClientSolve {
       if (DEBUG_LOD) (s.workLog ??= []).push({ i, ...w[i] });
       for (let k = 0; k < this.h.computeN; k++) if (!w[k]) return;
       if (s === this.h.cur && (!s.refresh || s.refresh.shown)) demandWork.value = w.slice(0, this.h.computeN);
-      // (T-4220: a side job waited for this solve's time left)
-      if (this.h.asides.asideWaitsLeft) { this.h.asides.asideWaitsLeft = false; this.h.asides.asideSoon(); }
       return;
     }
     if (msg.kind === "plan") {
@@ -639,8 +603,6 @@ export class DemandClientSolve {
       const n = this.h.computeN, all = plans.slice(0, n);
       // T-3616: a network held while the plans came in: now it is known whether it goes at the local result
       if (all.filter((v) => v !== undefined).length === n && this.h.waiting && s === this.h.cur) setTimeout(() => { if (this.h.cur === s) this.flush(); }, 0);
-      // (T-4220: a solve with no local stage, its own network solved aside)
-      if (all.filter((v) => v !== undefined).length === n) this.h.asides.asideSoon();
       if (all.filter((v) => v !== undefined).length === n && all.some((v) => v > 0)) {
         if (all.some((v) => !v)) this.h.pub.wholeGo(s, true);
         else {

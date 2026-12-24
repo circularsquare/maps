@@ -4,7 +4,7 @@
 import { effect, signal } from "@preact/signals";
 import { clock } from "./clock";
 import { AWAY_DAY, awaySoon, BACK_DAY, DAY_KINDS, OUT_DAY, rushSoon } from "./days";
-import { mainDemandByDay, demandView, platformTransfers } from "./demand";
+import { demandByDay, demandView, platformTransfers } from "./demand";
 import { packArrivals, packRiders } from "./boarding";
 import { setDemandCostsSink } from "./openedZones";
 import type { ToClock } from "../workers/protocol";
@@ -33,7 +33,7 @@ export function attachClockFeeds(
     // so the account reads the ordinary day's (track/boarding.rs `kind`)
     void resend.value;
     const soon = awaySoon.value, rush = rushSoon.value;
-    const days = mainDemandByDay.value.slice(0, DAY_KINDS.length);
+    const days = demandByDay.value.slice(0, DAY_KINDS.length);
     const game = getGameStamp();
     laterTask("clockRiders", () => {
       if (getGameStamp() !== game) return;

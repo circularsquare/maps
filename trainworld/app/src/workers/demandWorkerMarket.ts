@@ -1,15 +1,14 @@
 // Regional market corridor books, market figures, purpose load splits and market part assignment for the demand worker (T-2374).
 
-import { EverydayApi, IntercityApi } from "../wasm/demand/sim";
+import { DemandApi, EverydayApi, IntercityApi } from "../wasm/demand/sim";
 import { shareCode } from "../game/corridorShares";
 import { REGISTRY, type CityId } from "../game/cities";
 import { EVERYDAY_KEYS } from "../game/purposes";
 import { PURPOSE_KEYS } from "../game/purposeTable";
 import type { CorridorBook, CorridorRows } from "../game/demand";
 import type { Cluster } from "./demandClusters";
-import { ShownPop } from "./demandShown";
 import { dropSpareParts, forget } from "./demandWorkerPacks";
-import { cities, composedOf, everyday, inOrder, isEveryday, kindOf, marketOn, marketParts, newSum, spareParts, state, termOf, viewOf, type JobCluster, type PartSum, type Reader } from "./demandWorkerState";
+import { cities, composedOf, everyday, inOrder, isEveryday, kindOf, marketOn, marketParts, newSum, spareParts, state, termOf, viewOf, type JobCluster, type PartSum, type Population } from "./demandWorkerState";
 
 /**
  * T-1008, T-2136: the market's corridor table (the pairs with longer trips or commutes, which depend on
@@ -184,21 +183,14 @@ export function everydayPartners(held: IntercityApi[], periods: number[], place:
   return Float64Array.from([...by].flatMap(([p, v]) => [p, ...v]));
 }
 
-/** T-4220: per zone of clusters `cs`, its commutes (`a`) and everyday layer (`e`) among their populations: its own, or
- * its stand-ins where it is frozen aside */
-export function zonePops(cs: readonly JobCluster<Reader>[]): Map<CityId, { a?: Reader; e?: EverydayApi | ShownPop }> {
-  const out = new Map<CityId, { a?: Reader; e?: EverydayApi | ShownPop }>();
+/** per zone of clusters `cs`, its commutes (`a`) and everyday layer (`e`) among their populations */
+export function zonePops(cs: readonly JobCluster[]): Map<CityId, { a?: DemandApi; e?: EverydayApi }> {
+  const out = new Map<CityId, { a?: DemandApi; e?: EverydayApi }>();
   for (const c of cs) {
-    const has = new Set<Reader>(c.pops);
+    const has = new Set<Population>(c.pops);
     for (const id of c.cities) {
       const a = cities.get(id), e = everyday.get(id);
       out.set(id, { ...(a && has.has(a) ? { a } : {}), ...(e && has.has(e) ? { e } : {}) });
-    }
-    for (const p of c.pops) {
-      if (!(p instanceof ShownPop) || p.kind === "market") continue;
-      const id = p.key as CityId, z = out.get(id) ?? {};
-      if (p.kind === "commute") z.a = p; else z.e = p;
-      out.set(id, z);
     }
   }
   return out;
@@ -210,7 +202,7 @@ export function zonePops(cs: readonly JobCluster<Reader>[]): Map<CityId, { a?: R
  * longer trips. They add up to the result's totals; crowding is never split. Each cluster's route
  * nodes go to their place in the whole network's (T-326).
  */
-export function purposeParts(q: number, nr: number, clusters: readonly JobCluster<Reader>[], regional: boolean, pick: (a: Reader) => boolean = () => true) {
+export function purposeParts(q: number, nr: number, clusters: readonly JobCluster[], regional: boolean, pick: (a: Population) => boolean = () => true) {
   const days = clusters.flatMap((c) => c.pops.filter(isEveryday));
   // (T-3373 B: under the split, the purposes of the clusters' zones other workers hold too, so every part has the
   // blocks one worker holding them all would, and the market's outings go to them the same way)
@@ -225,7 +217,7 @@ export function purposeParts(q: number, nr: number, clusters: readonly JobCluste
   for (const c of inOrder(clusters)) {
     // T-756: each population's route nodes go through its own view
     let map = c.nodeGlobal, m = map.length;
-    const to = (p: Reader) => { map = viewOf(c, p).nodeGlobal; m = map.length; };
+    const to = (p: Population) => { map = viewOf(c, p).nodeGlobal; m = map.length; };
     const add = (out: PartSum, at: number, v: ArrayLike<number>, from = 0) => {
       if (v.length < from + m) return; // nothing solved for this population (no network)
       for (let r = 0; r < m; r++) out[at * nr + map[r]] += termOf(v[from + r]);

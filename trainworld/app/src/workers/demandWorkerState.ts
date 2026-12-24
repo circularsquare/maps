@@ -7,11 +7,10 @@ import { PERIODS } from "../game/periods";
 import { type BareFigures, type ClusterFacts, type DemandNetwork, type FromDemand, type Heap, type MarketRows, type ToDemand } from "./demandProtocol";
 import { LOAD_SCALE, addInto, stepOf, toF32 } from "./exactSum";
 import { cellBox, periodSigs, type Box, type Cluster, type PopView } from "./demandClusters";
-import { ShownPop, type SnapFares } from "./demandShown";
 import { allocFailed } from "./deviceMemory";
 
 export type SolveJob = Extract<ToDemand, { kind: "solve" }>;
-export type Query = Exclude<ToDemand, { kind: "init" | "open" | "solve" | "go" | "whole" | "endLocal" | "close" | "corridorsAgain" | "rows" | "debugPanic" | "attractions" | "periods" | "first" | "view" | "loads" | "zones" | "facts" | "aside" }>;
+export type Query = Exclude<ToDemand, { kind: "init" | "open" | "solve" | "go" | "whole" | "endLocal" | "close" | "corridorsAgain" | "rows" | "debugPanic" | "attractions" | "periods" | "first" | "view" | "loads" | "zones" | "facts" }>;
 
 /** Mutable worker-wide state shared across demandWorker*.ts modules. */
 export const state = {
@@ -61,14 +60,12 @@ export const state = {
   jobNodes: 0,
   /** T-1733: the page's `whole` for this version: the edit's local results are shown, so the whole solve may start */
   wholeGo: -1,
-  /** T-4220 stage 8: the last solve whose `whole` came as its plans came in (`early`): none of its local results is shown */
+  /** the last solve whose `whole` came as its plans came in (`early`): none of its local results is shown */
   wholeEarly: -1,
   /** T-2188: the page's `endLocal` for this version: every worker's local stage is a city edit's */
   endLocalGo: -1,
   /** T-325, the aux worker: each solving worker's periods as a bit mask, in worker order */
   groupMasks: [] as number[],
-  /** T-4220 stage 4: the zones a side job solves here (`sideJob`) */
-  asideCities: new Set<CityId>(),
   /** T-1205: the periods the pool dealt this worker when it shrank, taken up between solves */
   dealt: null as Extract<ToDemand, { kind: "periods" }> | null,
   /** `debugPanic` (dev server only): the next step of a solve panics / stalls / OOMs */
@@ -155,20 +152,17 @@ export const goAllows = (version: number, group: number, round: number) =>
  * view's cluster alone through its rounds first, then the rest together. `stageGroup` is the group
  * being solved; `ready` the clusters set up on the network in hand */
 export const groupOf = new Map<JobCluster, number>();
-export const ready = new Set<JobCluster<Reader>>();
+export const ready = new Set<JobCluster>();
 /** the group the city's cluster is solved in (undefined: kept, or in no cluster) */
 export const cityGroup = (city: CityId) => { const c = state.jobClusters.find((c) => c.cities.includes(city)); return c ? groupOf.get(c) : undefined; };
 export type Population = DemandApi | EverydayApi | IntercityApi;
-/** T-4220: a population, or a stand-in for one frozen as on screen (`ShownPop`): what the calls reading figures take */
-export type Reader = Population | ShownPop;
-/** T-4220: a population's kind, a stand-in's too */
-export const kindOf = (p: Reader): ShownPop["kind"] => (p instanceof ShownPop ? p.kind : p instanceof IntercityApi ? "market" : p instanceof EverydayApi ? "everyday" : "commute");
-export const isEveryday = (p: Reader): p is EverydayApi | ShownPop => kindOf(p) === "everyday";
+export const isEveryday = (p: Population): p is EverydayApi => p instanceof EverydayApi;
+export const kindOf = (p: Population): "commute" | "everyday" | "market" => (p instanceof IntercityApi ? "market" : isEveryday(p) ? "everyday" : "commute");
 /** T-1607: which of a cluster's populations a worker solves a period of: all, the cities' alone
  * (the market's in another worker) or the market's alone */
 /** (T-3373 B "held": under `solve.split`, every population this worker holds, with the cluster's others elsewhere) */
 export type Side = "all" | "cities" | "market" | "held";
-export const onSide = (side: Side, a: Reader) => side === "all" || side === "held" || (side === "market") === (kindOf(a) === "market");
+export const onSide = (side: Side, a: Population) => side === "all" || side === "held" || (side === "market") === (kindOf(a) === "market");
 /** T-326: the network in hand's clusters, each with its populations (cities, their everyday
  * layers, the market: the order their loads are added in), and the whole network's route nodes */
 /** `pops` in the order their figures are added up; `solveOrder` the same populations in the order
@@ -177,8 +171,7 @@ export const onSide = (side: Side, a: Reader) => side === "all" || side === "hel
 /** `part`: the market's part for the cluster's network (T-409), among `pops` */
 /** `views`: the network each population is set on (T-756: a city's stations within its reach, the
  * market's the cluster's) and its maps to the whole network's stations and route nodes */
-/** (T-4220 `P` Reader: a cluster some of whose populations are stand-ins, for the readers alone: `figures`, `localSolve`) */
-export type JobCluster<P extends Reader = Population> = Cluster & { pops: P[]; solveOrder: P[]; reuse: number; part: IntercityApi | Extract<P, ShownPop> | null; views: Map<P, PopView> };
+export type JobCluster = Cluster & { pops: Population[]; solveOrder: Population[]; reuse: number; part: IntercityApi | null; views: Map<Population, PopView> };
 /** T-3373 B stage 6/8: a local solve's or refine's part in the exchange: the cluster's index, this worker's index,
  * per-period market holder (`marketAt`), workers solving locally (`locals`/`localsQ`), holders (`holders`/`holdersQ`),
  * per-population period ownership (`solvesQ`), whether the market's window opens, and the loads' tag */
@@ -191,7 +184,7 @@ export interface HeldLocal {
   localsQ: (q: number) => number[];
   holders: number[];
   holdersQ: (q: number) => number[];
-  solvesQ: (a: Reader, q: number) => boolean;
+  solvesQ: (a: Population, q: number) => boolean;
   window: boolean;
   tag: "local" | "refine";
 }
@@ -207,11 +200,11 @@ export const heldSum = (own: PartSum, others: PartSum[]): Float32Array => {
   for (const o of others) addInto(t, o);
   return toF32(t);
 };
-export const viewOf = (c: JobCluster<Reader>, p: Reader) => c.views.get(p)!;
+export const viewOf = (c: JobCluster, p: Population) => c.views.get(p)!;
 /** T-1255: a population's boardings per period, on its own route nodes, from its last solve: the
  * free-flow pass's, and the last crowding round's before the cap. */
-export const boards = new WeakMap<Reader, { free: (Float32Array | undefined)[]; rounds: (Float32Array | undefined)[] }>();
-export const boardsOf = (p: Reader) => {
+export const boards = new WeakMap<Population, { free: (Float32Array | undefined)[]; rounds: (Float32Array | undefined)[] }>();
+export const boardsOf = (p: Population) => {
   let b = boards.get(p);
   if (!b) boards.set(p, (b = { free: [], rounds: [] }));
   return b;
@@ -222,8 +215,8 @@ export const boardsOf = (p: Reader) => {
  * round by round as the whole solve did, so with nothing changed it repeats the whole solve: priced
  * on the others' final loads instead, a 3-round solve with the market frozen took another path and
  * moved lines by 6-16% on all of Japan. */
-export const trail = new WeakMap<Reader, (Float32Array | undefined)[][]>();
-export function fullTrail(c: JobCluster<Reader>, p: Reader, q: number, rounds: number) {
+export const trail = new WeakMap<Population, (Float32Array | undefined)[][]>();
+export function fullTrail(c: JobCluster, p: Population, q: number, rounds: number) {
   const t = trail.get(p)?.[q], nr = viewOf(c, p).nodeGlobal.length;
   for (let r = 0; r <= rounds; r++) if (t?.[r]?.length !== 3 * nr) return undefined;
   return t;
@@ -251,7 +244,7 @@ export function keepTrails(saved: Map<Population, (Float32Array | undefined)[][]
 export const passMs = new WeakMap<Population, number[]>();
 /** T-3599: a population's ms of each period's pass in each round, as last solved here (a round
  * overwritten only by the same round, so a solve cut short leaves the others as they were) */
-export const passByRound = new WeakMap<Reader, number[][]>();
+export const passByRound = new WeakMap<Population, number[][]>();
 export function addPass(p: Population, q: number, round: number, ms: number) {
   let v = passMs.get(p);
   if (!v) passMs.set(p, (v = []));
@@ -265,7 +258,7 @@ export const ROUND_DECAY = 0.75;
 /** T-3599: the expected ms of round `round` of period q over `pops`, from their last passes; null when under
  * half have one. A population with none counts as nothing (after a load on the Asia save 2 of 213 had none,
  * or 212: then only the market, a small share, had one) */
-export function passPrior(pops: readonly Reader[], q: number, round: number | "all", rounds: number): number | null {
+export function passPrior(pops: readonly Population[], q: number, round: number | "all", rounds: number): number | null {
   let sum = 0, known = 0;
   for (const p of pops) {
     const b = passByRound.get(p)?.[q];
@@ -315,19 +308,19 @@ export const LOCAL = "~local"; // i18n-ignore
  * for it on, or that are within noise; the sim compares the next set-up with this one */
 export const setOn = new WeakMap<Population, PopView>();
 /** T-3512: the periods of `periods` (bits) every population of c holds solved for c's `psig`, in a whole solve or a
- * local one (`LOCAL`); a stand-in from the snapshot (`ShownPop.psig`). T-7598: one in `setUp` is about to be set up on
+ * local one (`LOCAL`). T-7598: one in `setUp` is about to be set up on
  * c's network, which drops every period whose inputs in its own view moved since its last set-up (`setOn`), so it keeps
  * only those with the same signature in both views (T-7607; a market part has no `setOn`, so none).
  * `solves`: the periods of a population solved here, under a split (T-3373 B); the others are their holders' to judge */
-export function keptIn(c: JobCluster<Reader>, periods: readonly number[], setUp: readonly Population[] = [], solves?: (p: Reader, q: number) => boolean): number {
+export function keptIn(c: JobCluster, periods: readonly number[], setUp: readonly Population[] = [], solves?: (p: Population, q: number) => boolean): number {
   // (a city's commutes and outings share a view, asked about for every period)
   const sigs = new Map<PopView, string[]>();
   const sigOf = (v: PopView, q: number) => { let s = sigs.get(v); if (!s) sigs.set(v, (s = periodSigs(v.net))); return s[q]; };
-  const keeps = (p: Reader, q: number) => {
+  const keeps = (p: Population, q: number) => {
     if (solves && !solves(p, q)) return true;
-    const h = p instanceof ShownPop ? p.psig(q) : heldQ.get(p)?.[q];
+    const h = heldQ.get(p)?.[q];
     if (!(p.solved_mask() & (1 << q)) || (h !== c.psig[q] && h !== c.psig[q] + LOCAL)) return false;
-    if (p instanceof ShownPop || !setUp.includes(p)) return true;
+    if (!setUp.includes(p)) return true;
     const on = setOn.get(p);
     return !!on && sigOf(on, q) === sigOf(viewOf(c, p), q);
   };
@@ -336,7 +329,7 @@ export function keptIn(c: JobCluster<Reader>, periods: readonly number[], setUp:
 /** T-7606: what is missing from period q's figures over `cs`, in words for twstats: a population they count (`pick`) that
  * holds no solve of the period, whose riders would read as 0, or a total that is not a number (`totals`). None where the
  * market's period is the other worker's (`marketElsewhere`: its loads added, or left to that worker's part) */
-export function holeIn(cs: readonly JobCluster<Reader>[], q: number, pick: ((p: Reader) => boolean) | undefined, marketElsewhere: boolean, totals: readonly ArrayLike<number>[]): string | undefined {
+export function holeIn(cs: readonly JobCluster[], q: number, pick: ((p: Population) => boolean) | undefined, marketElsewhere: boolean, totals: readonly ArrayLike<number>[]): string | undefined {
   for (const c of cs) for (const p of c.pops) {
     if ((pick && !pick(p)) || p.solved_mask() & (1 << q)) continue;
     const kind = kindOf(p);
@@ -374,7 +367,7 @@ export type NetIds = { lines: string[]; stations: string[]; lineN: Uint32Array; 
 export const marketNet = new Map<Population, NetIds>();
 /** T-2188: a network's fare settings the market prices by: the fares, and each line's own multiples and distance fare
  * and each station's fare zone, by id */
-export type FareOf = SnapFares;
+export interface FareOf { fare: string; lines: Map<string, string>; stations: Map<string, string> }
 /** T-2188: per population, the fare settings of the network it holds solved (`marketNet`'s) */
 export const marketFare = new Map<Population, FareOf>();
 /** T-1733: the view each city population holds every one of its periods solved on, untouched since
@@ -392,14 +385,6 @@ export const spareParts = new Map<string, IntercityApi>();
 export const sharedMkt = new Map<IntercityApi, (PartSum | undefined)[]>();
 /** T-1733: the same per round as each was priced on (`trail`), round 0 to the last */
 export const sharedTrail = new Map<IntercityApi, (PartSum[] | undefined)[]>();
-/** T-4220: per population whose figures are the ones on screen (its result sent, nothing set up since), the cluster it
- * was solved in */
-export type ShownIn = { zones: CityId[]; marketKey: string };
-export const shownIntact = new WeakMap<Population, ShownIn>();
-/** T-4220: a market part's T-1735 window shown with its cluster's last local result (per period, the window's pairs'
- * new loads less their old as `marketBlocks` gives them), on network `ids`; a result of the cluster shown without one
- * drops it */
-export const windowShown = new WeakMap<IntercityApi, { ids: NetIds; delta: (Float32Array[] | undefined)[] }>();
 
 export const boxes = new Map<CityId, Box>();
 /** T-3373 B: the boxes of the city packs in `cityInfo`, for the page to send to workers not holding them */
@@ -457,7 +442,7 @@ export const inOrder = <T>(xs: readonly T[]): readonly T[] => (state.reverseSums
 export const asF32 = (a: PartSum): Float32Array => (a instanceof Float32Array ? a : toF32(a));
 
 /** a zone the job in hand solves: a close of it, or an open at another level, waits for the job to end */
-export const inHand = (id: CityId) => state.busy && (state.jobCities.has(id) || state.asideCities.has(id));
+export const inHand = (id: CityId) => state.busy && state.jobCities.has(id);
 
 export function sendMessage(msg: FromDemand, transfer: Transferable[] = []) {
   postMessage(msg, { transfer });

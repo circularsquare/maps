@@ -75,6 +75,7 @@ Hours are uncalibrated; I could not run `agent_tokens.py`. They are anchored on 
 ## Relation to other tasks
 
 - **T-3373 B** is the base, not superseded: the holding plan, exact sums and saved costs are what ghosts stand on. Close it first.
+- **2026-12-24, T-7656:** `ShownStore` and the rest of T-4220 are deleted; git keeps them at b35c2121f. Stage 3 needs a store of its own.
 - **T-4220 drift:** `snapOn()` returns false under the split pool (`demandClientSolve.ts:401`), and the split is now on by default. The store of figures on screen may never fill on multi-worker pools. Read from code, not run; check it before stage 3 reuses the store.
 - **Folded in or closed:** T-3071 option D and T-1206 stage 6 are this task. T-4744's "third, much coarser level" is stage 3. T-1240 and T-361 lose most of their value.
 - **Open neighbours:** T-2136 and T-2496 feed stages 5 and 6.

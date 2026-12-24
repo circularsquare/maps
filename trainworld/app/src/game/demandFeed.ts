@@ -5,7 +5,7 @@
 
 import { batch, computed, effect, signal, type ReadonlySignal } from "@preact/signals";
 import { awayNear, DAY_KINDS, kindMade, rushRun } from "./days";
-import { figuresKept, mainDemandByDay, marketWaiting, settledDemand, zoneViews, type DayDemand, type DemandView, type LineDemand } from "./demand";
+import { demandByDay, figuresKept,marketWaiting, settledDemand, zoneViews, type DayDemand, type DemandView, type LineDemand } from "./demand";
 import { loadFailure, tripsOff } from "./loading";
 import { linesPending, pendingFirst } from "./lineFigures";
 import { moneyState, moneyWorld } from "./money";
@@ -53,7 +53,7 @@ export function attachDemandFeed(post: (msg: ToClock) => void, gameStamp: Readon
   const rerun = signal(0);
   effect(() => {
     void rerun.value;
-    const days = mainDemandByDay.value, pend = linesPending.value, near = awayNear.value, rush = rushRun.value;
+    const days = demandByDay.value, pend = linesPending.value, near = awayNear.value, rush = rushRun.value;
     // A feed after a load is the new game's: its world, and figures published since, or those in hand once demand keeps
     // them for its network, or once none will come (trips off, demand stopped)
     if (stale && (world.value === stale.world || (days === stale.days && figuresKept.value === stale.kept && !tripsOff.value && !loadFailure.value))) return;
@@ -103,7 +103,7 @@ export function attachDemandFeed(post: (msg: ToClock) => void, gameStamp: Readon
   return {
     onWorked,
     // (run again at once: only a run while stale listens for what ends it)
-    forget: () => { laterTask("demandFeed", null); sentViews = []; sentRail = []; sentStars = null; stale = { days: mainDemandByDay.peek(), world: world.peek(), kept: figuresKept.peek() }; rerun.value++; },
+    forget: () => { laterTask("demandFeed", null); sentViews = []; sentRail = []; sentStars = null; stale = { days: demandByDay.peek(), world: world.peek(), kept: figuresKept.peek() }; rerun.value++; },
     resend: () => { stale = null; rerun.value++; },
   };
 }

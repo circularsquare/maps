@@ -12,7 +12,7 @@ import { dropSpareParts, forget, recompose } from "./demandWorkerPacks";
 import { assignParts } from "./demandWorkerMarket";
 import { answerWaiting } from "./demandWorkerQuery";
 import { jobTools, type JobCtx, type LocalBooks } from "./demandWorkerTools";
-import { auxJobs, boxes, capRatio, cities, CITY_ORDER, cityOn, everyday, factsIn, fullTrail, groupOf, held, heldOn, heldQ, holdFinal, inbox, inHand, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketOn, marketParts, maskOf, passByRound, passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedMkt, sharedParts, state, sumsByRound, versions, viewOf, waitWake, Work, zonesIn, pruneVersions, type Agreed, type FareOf, type JobCluster, type Population, type Reader, type ShownIn, type Side, type SolveJob, type Sums } from "./demandWorkerState";
+import { auxJobs, boxes, capRatio, cities, CITY_ORDER, cityOn, everyday, factsIn, fullTrail, groupOf, held, heldOn, heldQ, holdFinal, inbox, inHand, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketOn, marketParts, maskOf, passByRound, passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedMkt, sharedParts, state, sumsByRound, versions, viewOf, waitWake, Work, zonesIn, pruneVersions, type Agreed, type FareOf, type JobCluster, type Population, type Side, type SolveJob, type Sums } from "./demandWorkerState";
 
 export type EditInfo = {
   fresh: Population[];
@@ -59,7 +59,6 @@ export async function prepareJob(rawJob: SolveJob) {
   state.planKinds = new Map((sp?.cities ?? []).map((c) => [c.id, c.kinds]));
   const n = job.net;
   remapKept(job.ids ? { lines: job.ids.lines, stations: job.ids.stations, lineN: n.lineN, stops: n.stops, tph: n.tph, times: n.times } : null);
-  // (T-4220: what this job's set-up, readers and local solve take of it, `jobTools`)
   const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, setupMs: 0, periodsSolved: 0 };
   // the cities open now: a pack opened during this job waits for the next one (T-149)
   // in the registry's order, not the order the packs happened to open in: the figures are added
@@ -155,7 +154,7 @@ export async function prepareJob(rawJob: SolveJob) {
   }
   // T-3373 B stage 3/8: under the split, per-population period ownership and per-period cluster solvers
   const solverByCity = sp ? new Map<CityId, readonly number[]>() : null;
-  const popMask = new Map<Reader, number>();
+  const popMask = new Map<Population, number>();
   const dealCity = (id: CityId, sv: readonly number[]) => {
     solverByCity!.set(id, sv);
     const m = sv.reduce((b, w, q) => (w === sp!.me ? b | (1 << q) : b), 0);
@@ -170,7 +169,7 @@ export async function prepareJob(rawJob: SolveJob) {
       for (const c of jClusters) if (c.part) popMask.set(c.part, mM);
     }
   }
-  const solvesQ = (a: Reader, q: number) => !sp || ((popMask.get(a) ?? 0) & (1 << q)) !== 0;
+  const solvesQ = (a: Population, q: number) => !sp || ((popMask.get(a) ?? 0) & (1 << q)) !== 0;
   if (sp) ctx.solvesQ = solvesQ;
   const maskOfPop = (p: Population) => (sp ? (popMask.get(p) ?? 0) : maskOf(state.mine));
   /** a population holds every period this worker solves of it and, under the split, no other: one over is another
@@ -353,7 +352,7 @@ export async function planJob(r: Prep) {
   // one held from a local solve, `LOCAL`, it solves; T-3373 B: under the split, those every holder keeps, settled before
   // any set-up; without one, asked before a set-up it takes the populations about to be, `setUp`)
   let agreed: Map<JobCluster, Agreed> | null = null;
-  const keptOf = (c: JobCluster<Reader>, setUp?: readonly Population[]) => (job.fresh ? 0 : agreed?.get(c as JobCluster)?.kept ?? keptIn(c, state.mine, setUp));
+  const keptOf = (c: JobCluster, setUp?: readonly Population[]) => (job.fresh ? 0 : agreed?.get(c)?.kept ?? keptIn(c, state.mine, setUp));
   const citiesOf = (c: JobCluster, f: Population[]) => c.cities.filter((id) => f.includes(cities.get(id)!) || (everyday.has(id) && f.includes(everyday.get(id)!)));
   // T-1733: a city population holding every period solved on the view it has now
   const intact = (c: JobCluster, p: Population) => cityOn.has(p) && holdsMine(p) && sameView(cityOn.get(p)!, viewOf(c, p));
@@ -538,9 +537,6 @@ export async function planJob(r: Prep) {
 
 export function setupWork(r: Plan) {
   const { job, sp, n, allP, mSolver, solverByCity, solvesQ, jobLocal, regional, marketQs, agreed, keptOf, citiesOf, dirty, localOf, editOf, ends, editN, early, ahead, groups, freshCities, refined, edited } = r;
-  // T-4220: the cluster a population's figures on screen were solved in, one object per cluster
-  const shownOf = new Map<JobCluster, ShownIn>();
-  const inOf = (c: JobCluster) => { let s = shownOf.get(c); if (!s) shownOf.set(c, (s = { zones: c.cities, marketKey: c.marketKey })); return s; };
   const nodes = 2 * n.stops.length;
   state.jobNodes = nodes;
   versions.set(job.version, { clusters: state.jobClusters, stations: n.stXY.length / 2, railed: n.stXY.length > 0 && n.lineN.length > 0, nodes, rounds: job.rounds, markets: sp && mSolver ? allP.filter((q) => mSolver[q] === sp.me) : marketQs, ...(sp ? { split: { market: !!regional } } : {}) });
@@ -556,14 +552,14 @@ export function setupWork(r: Plan) {
   const work = (state.work = new Work(job.version));
   // T-3599: each unit's expected ms, worked out as planned (the whole solve's passes replace the
   // priors as it goes): a local solve's period, or a round of a period of a cluster solved whole
-  const exps = new Map<JobCluster<Reader>, Map<string, number | null>>();
-  const expOf = (c: JobCluster<Reader>, key: string, f: () => number | null) => {
+  const exps = new Map<JobCluster, Map<string, number | null>>();
+  const expOf = (c: JobCluster, key: string, f: () => number | null) => {
     let m = exps.get(c);
     if (!m) exps.set(c, (m = new Map()));
     if (!m.has(key)) m.set(key, f());
     return m.get(key)!;
   };
-  const localExp = (c: JobCluster<Reader>, fresh: readonly Reader[], q: number) => expOf(c, `l${q}`, () => passPrior(fresh, q, "all", job.rounds));
+  const localExp = (c: JobCluster, fresh: readonly Population[], q: number) => expOf(c, `l${q}`, () => passPrior(fresh, q, "all", job.rounds));
   // (the zone in view's cluster solved whole shows its free flow first, its round 0 split between the
   // workers by origins, `splitRound`, the market alone solved in this worker's own periods: those
   // periods' round 0 then leave the market out)
@@ -587,8 +583,7 @@ export function setupWork(r: Plan) {
   const firstAt = job.first ? early.findIndex((c) => c.cities.includes(job.first!)) : -1;
   const firstEdit = firstAt >= 0 ? editOf.get(early[firstAt]) : undefined;
   const viewLocal = firstAt >= 0 && (agreed ? !!agreed.get(early[firstAt])?.edit?.zones.includes(job.first!) : !!firstEdit && citiesOf(early[firstAt], firstEdit.fresh).includes(job.first!));
-  const inView = (c: JobCluster<Reader>, stage: 0 | 1) => firstAt >= 0 && (stage === 0 ? !viewLocal || early.findIndex((x) => x === c) <= firstAt : !viewLocal && early.findIndex((x) => x === c) <= firstAt);
-  // (T-4220: what the local solve books of this solve, which a side job's keeps none of)
+  const inView = (c: JobCluster, stage: 0 | 1) => firstAt >= 0 && (stage === 0 ? !viewLocal || early.findIndex((x) => x === c) <= firstAt : !viewLocal && early.findIndex((x) => x === c) <= firstAt);
   const books: LocalBooks = { keptOf, localExp, inView };
   const groupView = (g: number) => !ahead || g === 0;
   const planWhole = (c: JobCluster) => { for (const q of state.mine) for (let round = 0; round <= job.rounds; round++) work.plan(1, 1, roundExp(c, q, round), inView(c, 1), q, roundSize(c, round)); };
@@ -647,5 +642,5 @@ export function setupWork(r: Plan) {
   state.stageRound = -1;
   answerWaiting(); // an older version's get nulls; this one's wait on
   const share = job.part && job.part[1] > 1 && state.mine.length ? job.part : null;
-  return { ...r, periodsKept: 0, stale: false, estimated: false, endHere: false, snapping: false, shownOf, inOf, localExp, previews, roundExp, splitExp, roundSize, splitSize, inView, books, groupView, planWhole, sizeB, keptSums, share };
+  return { ...r, periodsKept: 0, stale: false, estimated: false, endHere: false, localExp, previews, roundExp, splitExp, roundSize, splitSize, inView, books, groupView, planWhole, sizeB, keptSums, share };
 }

@@ -14,7 +14,7 @@
 
 import { computed, effect, signal } from "@preact/signals";
 import { AVERAGE_DAY, DAY_KINDS, DEMAND_DAYS } from "./days";
-import { mainDemandByDay, demandHeld, demandUpdating, finalWorld, networkWorld } from "./demand";
+import { demandByDay, demandHeld, demandUpdating, finalWorld, networkWorld } from "./demand";
 import { checkPatches, sameBuilt } from "./worldDiff";
 import { loadProgress } from "./loading";
 import { t } from "../i18n";
@@ -112,7 +112,7 @@ export const scoreSettled = computed<"solved" | "idle" | null>(() => {
   if (!w || demandUpdating.value || demandHeld.value || loadProgress.value || net < 0 || finalWorld.value < net) return null;
   const running = w.save.lines.filter((l) => w.lineStats[l.id]?.status === "running");
   if (!running.length) return "idle";
-  const dv = mainDemandByDay.value[0]?.view;
+  const dv = demandByDay.value[0]?.view;
   if (!dv?.final) return null;
   // every running line solved on its stops as they are (editNote's `solvedForNow`, and none missing)
   for (const l of running) {

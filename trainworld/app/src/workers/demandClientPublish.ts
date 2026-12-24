@@ -20,7 +20,6 @@ import {
   focusZones,
   INTERCITY_PLACES,
   lineLoadsFor,
-  mainDemandByDay,
   settledDemand,
   NO_CORRIDORS,
   type CorridorBook,
@@ -88,10 +87,6 @@ export class DemandClientPublish {
   editAt = 0;
   /** The end of a solve that leaves a refresh to come, or a cached local result: a new quiet period starts, no player edit. */
   private localAt = 0;
-  /** T-4220 (notes/T-4220.md, "Stage 7"): the figures every publish merges into and writes, the main pool's (with T-2045's
-   * and T-2605's put in). What is shown is these with a side job's over them (`sideOver`), so a side job's figures never
-   * become the main pool's and go the moment they stop being wanted. */
-  mainDays: DayDemand[] = demandByDay.peek();
   /** the last final: its network, its workers' results (`refreshDays` reads them while a newer solve runs, which emptied the
    * final's own), and its average day (none once the pool failed) */
   settled: { version: number; svc: Service; layout: Solve["layout"]; res: Result[]; day: DayDemand | null } | null = null;
@@ -107,16 +102,9 @@ export class DemandClientPublish {
 
   constructor(private readonly h: DemandClient) {}
 
-  get days(): DayDemand[] {
-    return this.mainDays;
-  }
-  set days(days: DayDemand[]) {
-    this.mainDays = days;
-    batch(() => {
-      mainDemandByDay.value = days;
-      demandByDay.value = this.h.asides.sideOver(days);
-    });
-  }
+  /** the shown figures, which every publish merges into and writes */
+  get days(): DayDemand[] { return demandByDay.peek(); }
+  set days(days: DayDemand[]) { demandByDay.value = days; }
 
   clearRefreshTimer() {
     clearTimeout(this.refreshTimer);
@@ -230,8 +218,6 @@ export class DemandClientPublish {
   refreshDays() {
     const key = madeDays().join();
     if (!this.madeKey || key === this.madeKey) return;
-    // (T-4307: a side job's figures were made for the kinds of day before; the main pool's show until its next result)
-    this.h.asides.dropOverlay();
     const shown = this.days[0].view, s = this.settled;
     if (!shown?.final || s?.version !== shown.version) return;
     this.madeKey = key;
@@ -285,7 +271,6 @@ export class DemandClientPublish {
       const days = await this.daysOf(s, s.layout, round, final, res);
       // a cache of the same network shown meanwhile (T-328) holds its estimates back
       if (!final && !s.showEstimates) return;
-      if (final) this.h.asides.sideCovered(s, null); // (T-4220)
       // T-2045: the zones the focus pool has as far on keep its figures until this solve's final
       batch(() => {
         this.days = this.h.asides.withFocus(days, s, round, final);
@@ -295,7 +280,6 @@ export class DemandClientPublish {
       this.h.levels.lodShown(s.cities, this.h.asides.shownCoarse(s));
       if (final && s === this.h.cur && !this.h.asides.refineKept(s)) this.h.asides.endFocus();
       else this.h.asides.retireFocus();
-      if (final) this.h.asides.asideIdle(); // (T-4220)
       if (final) {
         s.refinedAt = performance.now();
         // T-3599: the next edit's time left starts from this one's pace and tail
@@ -307,7 +291,6 @@ export class DemandClientPublish {
         this.cityVersion.clear();
         this.marketVersion = undefined;
         this.h.memCtrl.flushPendingCloses(s.version);
-        this.h.shownSnap.dropTo(s.version); // (T-4220: what was on screen before this final)
         this.dropSums(s, ROUNDS);
         if (s === this.h.cur) {
           // T-4055: a pack that began opening during the solve (a zone at another level, a market) makes it stale:
@@ -683,7 +666,6 @@ export class DemandClientPublish {
       const alone = !shown || shown.version === s.version;
       if (!final && !early && s.showEstimates && !alone) return this.selectedRound(s, res, c.cities, round);
       if (!final && !early && (!s.showEstimates || !alone)) return;
-      if (final) this.h.asides.sideCovered(s, c.cities); // (T-4220)
       // (a final's zones are its version's before the figures go out: the bubbles' effect asks at once where they
       // come from, T-2508)
       const settle = () => { if (!final) return; for (const id of c.cities) this.cityVersion.set(id, s.version); if (c.market) this.marketVersion = s.version; };

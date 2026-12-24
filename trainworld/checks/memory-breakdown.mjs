@@ -7,7 +7,7 @@
 // Its own Vite (dev server: about 30 MB a context above production, T-2485) and a headless Chrome with a throwaway
 // profile, 1400 x 900, pinned to TW_CORES_WANT cores (default 4) claimed by launchChrome; `?demandWorkers=auto`, so the
 // page's own pool rule runs (`--qs` overrides). --snap adds a heap snapshot summary of the page and the clock worker
-// (lib/heapsnap.mjs); --edit adds a train count edit to see whether the figures on screen (`ShownStore`) fill.
+// (lib/heapsnap.mjs); --edit adds a stage 20 s into a train count edit.
 // Writes artifacts/trainworld/t5382/<label>.json.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -97,7 +97,7 @@ async function run(args) {
     const c = window.twDemand?.client;
     if (!c) return null;
     // (`computeN`, `holding`, `cur` are the client's private fields, read for measuring only)
-    return { computeN: c.computeN, mem: c.memory?.() ?? [], holding: !!c.holding, curSnap: !!c.cur?.snap, shownBytes: c.shownSnap?.bytes?.() ?? null };
+    return { computeN: c.computeN, mem: c.memory?.() ?? [], holding: !!c.holding };
   }).catch(() => null);
   const sampler = (async () => {
     while (sampling) {
@@ -117,7 +117,7 @@ async function run(args) {
     assignRoles(ctx, demand?.mem);
     const extra = await page.evaluate(() => {
       const w = window.tw?.world?.value, log = window.twDemand?.log ?? [];
-      return { lines: w?.save?.lines?.length ?? 0, stations: w?.save?.stations?.length ?? 0, zonesOpen: window.twDemand?.client?.packs?.opened?.size ?? null, lastSolve: log.length ? { version: log.at(-1).version, snap: !!log.at(-1).snap, cities: log.at(-1).cities?.length } : null };
+      return { lines: w?.save?.lines?.length ?? 0, stations: w?.save?.stations?.length ?? 0, zonesOpen: window.twDemand?.client?.packs?.opened?.size ?? null, lastSolve: log.length ? { version: log.at(-1).version, cities: log.at(-1).cities?.length } : null };
     }).catch(() => null);
     const s = { where, s: at(), ...(await chromeMemory(chrome.profile)), demand, ...extra, gfx: await graphics(page), naturalPage: natural.filter((h) => h.name === 'page').map((h) => [mb(h.used), mb(h.backing)])[0] };
     s.ctx = ctx.map(({ session, targetId, url, ...c }) => c);
@@ -174,7 +174,7 @@ async function run(args) {
       });
       await page.waitForTimeout(20000);
       const s = await measure('20 s into an edit', false);
-      console.log(`edit on line ${e.line} (ok ${e.ok}): split pool ${s.demand?.holding}, last solve v${s.lastSolve?.version} snap ${s.lastSolve?.snap}, ShownStore ${s.demand?.shownBytes} bytes`);
+      console.log(`edit on line ${e.line} (ok ${e.ok}): split pool ${s.demand?.holding}, last solve v${s.lastSolve?.version}`);
     }
     console.log('times (s from the import)', JSON.stringify(times), '| errors', errors.length, errors.slice(0, 3).join(' | '));
   } catch (e) {

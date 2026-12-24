@@ -4,7 +4,7 @@ import { IntercityApi } from "../wasm/demand/sim";
 import { PERIODS, TIMES_PER_STOP } from "../game/periods";
 import type { DemandNetwork } from "./demandProtocol";
 import { VIEW_TOLERANCE } from "./demandView";
-import { capRatio, cityOn, heldOn, marketFare, marketNet, marketOn, marketSt, sharedMkt, sharedTrail, shownIntact, state, trail, windowShown, type FareOf, type NetIds, type PartSum, type Population } from "./demandWorkerState";
+import { capRatio, cityOn, heldOn, marketFare, marketNet, marketOn, marketSt, sharedMkt, sharedTrail, state, trail, type FareOf, type NetIds, type PartSum, type Population } from "./demandWorkerState";
 
 /** T-1862: the settle moves lines no edit touched by float noise (0.12 s and 0.08% seen, T-1850);
  * one train on a line of under 500 an hour is past 0.2%. Span is compared exactly */
@@ -228,6 +228,5 @@ export function disturbed(p: Population) {
   trail.delete(p);
   marketNet.delete(p);
   marketFare.delete(p);
-  shownIntact.delete(p);
-  if (p instanceof IntercityApi) { marketOn.delete(p); marketSt.delete(p); sharedMkt.delete(p); sharedTrail.delete(p); windowShown.delete(p); }
+  if (p instanceof IntercityApi) { marketOn.delete(p); marketSt.delete(p); sharedMkt.delete(p); sharedTrail.delete(p); }
 }

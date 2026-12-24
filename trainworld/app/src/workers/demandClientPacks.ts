@@ -238,8 +238,6 @@ export class DemandClientPacks {
     this.h.holding?.seed(costs);
     queueMicrotask(() => this.releaseView()); // after the camera's move to the save's view, which follows this call
     if (this.h.failed || xy.length < 2) { this.ahead = null; return; }
-    this.h.asides.endAside();
-    this.h.asides.dropSide();
     const stations: Service["stations"] = [];
     for (let k = 0; k + 1 < xy.length; k += 2) stations.push({ id: "", x: xy[k], y: xy[k + 1] });
     const svc: Service = { fare: { base: 0, perKm: 0 }, stations, lines: [] };
@@ -748,7 +746,7 @@ export class DemandClientPacks {
     this.kept.clear();
   }
 
-  /** Callers asking for a pack at once (the load, the focus and side pools) share its download, each with
+  /** Callers asking for a pack at once (the load, the focus pool) share its download, each with
    * its own .bin, since each hands it to a worker. The first caller's bytes too come a step after the download, so
    * every copy is made before any caller runs (and transfers its own). */
   async downloadPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {

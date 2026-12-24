@@ -19,7 +19,7 @@ waits for the load's final, and reads:
   and in its cache (`graphics`), and with `--snap` the page's and clock worker's heap snapshot summaries: biggest
   constructors and who holds the ArrayBuffer bytes (`lib/heapsnap.mjs`);
 - **after pan**: the same after flying across 6 cities (`--pan na|asia`) and back;
-- with `--edit`, whether a train count edit's solve asks for the figures on screen (`ShownStore`, below).
+- with `--edit`, the same 20 s into a train count edit, without the forced collection.
 
 The two players' saves are `typical` and `big`. The T-5382 scorecard is a focus city alone against the same city inside a big save:
 
@@ -114,16 +114,9 @@ the memory-infra table below shows `malloc` and the partitions moving most.
 
 ## Code facts the T-5382 stages stand on
 
-- **`snapOn()` is false by default** (`demandClientSolve.ts` `snapOn`): it needs `!this.h.holding`, and the client
-  makes a `Holding` whenever `SPLIT === "plan"` (`exactSum.ts`: the default unless `?split=0`),
-  except a phone's one-worker pool, where `smallDevice()` turns it off instead. So no solve carries `snap`, no worker
-  sends `shown`, and `ShownStore` stays empty on every default pool; the T-4220 edit aside finds no snapshot and does
-  nothing (`demandAside.ts`, `asideNothing`). The worker side is shaped for the period split too: a local result's
-  copy of touched populations is taken only when the worker holds some periods, not all
-  (`demandWorkerSolve.ts`, `mine.length < PERIODS.length`), and the store keeps one worker's `zones` and
-  `marketZones` (the newest), not the union a split pool's holders would send. Stage 3 reusing the store needs these
-  three changed for holders that each send their own zones for every period. `--edit` shows it live (`lastSolve.snap`,
-  `demand.shownBytes`).
+- **No store of the figures on screen**: `ShownStore`, which Stage 3 would have reused, is deleted (T-7656). It stayed
+  empty on every default pool; git keeps it at b35c2121f (`demandShown.ts`). It was made for workers that each hold every
+  zone, so a new one needs each holder to send its own zones.
 - **MapLibre's tile cache** is the default above; Stage 2 sets `maxTileCacheSize` (and if wanted
   `maxTileCacheZoomLevels`) in `createMap`'s options, both public 6.13 map options.
   *Stage 2 done:* `map/tileCache.ts`; Settings' Map tile cache (8-60 tiles per source, Auto 12 on a
@@ -153,8 +146,7 @@ decisions above:
    Approved, audit first.
 3. **Stage 3-5, ghosting, an opt-in setting** (solving WASM +623 / +357, plus the aux and focus pool): with it on, a
    save opens showing the previous session's distant figures, then refreshes a city at a time (everything after a
-   game update). Off, the game behaves as today. Needs the `ShownStore` changes above first (measured: store empty on
-   both big saves). This is what moves the target: the solving WASM and the load peak (+2.1 / +1.5 GB) are the largest
+   game update). Off, the game behaves as today. Needs a store of the figures on screen first (above). This is what moves the target: the solving WASM and the load peak (+2.1 / +1.5 GB) are the largest
    pieces, and nothing else in the table is as large and as removable.
 4. **Stage 6 targets**, now with holders, in order: (a) the clock's continent-wide tables: +378 / +322 settled, +535 /
    +362 after a flight, of which the 0.23-0.27 GB track WASM is the world itself; the removable part is the cached
@@ -267,12 +259,6 @@ Who holds the buffers (holder path = ArrayBuffer <- typed array <- property <- o
 - The page's `backing` in the context table (431 NA, 649 Asia after the flight) is far above what its snapshot reaches
   (253, 362): 178 and 287 MB of ArrayBuffer memory the snapshot cannot attribute, an open question for Stage 6.
 
-### Live check of the `snapOn()` finding
-
-`--edit` on both big saves: `holding` true (split pool), `curSnap` false, `lastSolve.snap` false, `ShownStore`
-`shownBytes` 0, at settled, after pan and 20 s into a train count edit (NA 363 zones open, Asia 388). So the code finding
-above holds on a real big game: no solve carries `snap` and the store never fills.
-
 ### Anita's product decisions (2026-12-04, `notes/T-5382-plan.md`)
 
 Run the full measurement and keep this doc (done); Stages 1 and 2 approved if audited to make sense; ghosting
@@ -316,7 +302,7 @@ Once an edit replaces a network, a demand result or an edge map, only what is st
 | Bus and rail road routing | `map/busRoads.ts` `BusRoads`: `tiles`, `legs`, `snaps` | `legs` cleared past 300, `snaps` past 400, all cleared on a graph reset; `MAX_TILES` 100 caps a leg's length, not the cache | Main | `RoadFeed`, `ferryWater` |
 | Ferry water | `workers/ferryWater.worker.ts` `tiles`, `rasters`, `legs`, `assembled` | `KEEP_TILES` 160, `KEEP_RASTERS` 12, `KEEP_LEGS` 200 | Other worker | `clockGround` `waterFetches`, `ferry/ferryWater.ts` (page side) |
 | Band memo | `map/lineBands.ts` `BandMemo` (`memo`): each sample's ribbon in typed columns (`RibbonPool`, `ShapePool`, `DepPool`, T-4310) | replaced when the network's bands are rebuilt (past 400 changed edges, the pools start again); interned ids never renumber while it lasts | Clock | `map/ribbonSlots.ts` `SlotState` (the lines' slots and Traffic ribbons) |
-| Demand worker zone and market state | `workers/demandWorkerState.ts` `cities`, `everyday`, `marketParts`, `sumsByRound`, `cityOn`, `auxJobs`; `capRatio` | by open zones, never an inactive city (T-7505) (solving holders hold their assigned zones; dedicated aux holds only near-screen + bare zones, swept after `CLOSE_MS` 60 s, `KEEP_SPARE` 2); `auxJobs` capped at the newest 6 and those on screen (`pruneVersions`); `capRatio` drops its oldest past 32 | Solving / Aux | `demandWorkerPacks.ts` `reopenLater`, `spareParts`; `snapOn()` and `ShownStore` (empty by default) |
+| Demand worker zone and market state | `workers/demandWorkerState.ts` `cities`, `everyday`, `marketParts`, `sumsByRound`, `cityOn`, `auxJobs`; `capRatio` | by open zones, never an inactive city (T-7505) (solving holders hold their assigned zones; dedicated aux holds only near-screen + bare zones, swept after `CLOSE_MS` 60 s, `KEEP_SPARE` 2); `auxJobs` capped at the newest 6 and those on screen (`pruneVersions`); `capRatio` drops its oldest past 32 | Solving / Aux | `demandWorkerPacks.ts` `reopenLater`, `spareParts` |
 
 ### Past memory fixes and regressions
 

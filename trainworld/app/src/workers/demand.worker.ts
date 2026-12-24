@@ -26,11 +26,9 @@ import { loadAttractions, setAttractions } from "../game/attractions";
 import { initWasm, initWasmWithMax } from "./wasmInit";
 import type { CorridorRows } from "../game/demand";
 import type { FromDemand, ToDemand } from "./demandProtocol";
-import type { AsideAnswer } from "./demandShown";
 import { attractionsArrive, attractionsSent, bumpCloseEpoch, closeEpoch, closePacks, openPacks, openQueue, openQueued, roughReady, warmUp } from "./demandWorkerPacks";
 import { askCorridorsAgain, rowsFor } from "./demandWorkerMarket";
 import { query } from "./demandWorkerQuery";
-import { holdSnap, planAside } from "./demandWorkerAside";
 import { run } from "./demandWorkerSolve";
 import { auxJobs, dead, deal, factsIn, failed, goAllows, heap, inbox, oomNow, panicNow, pruneVersions, sendMessage, state, zonesIn } from "./demandWorkerState";
 
@@ -98,16 +96,11 @@ onmessage = (e: MessageEvent<ToDemand>) => {
       try { closePacks(msg); } catch (err) { failed(err); }
     });
   } else if (msg.kind === "solve") {
-    // (T-4220: a side job's snapshot is held as it comes, though a newer job may supersede the side job)
-    if (msg.aside?.shown) holdSnap(msg.aside.gen, msg.aside.shown);
-    const job = msg.aside?.shown ? { ...msg, aside: { gen: msg.aside.gen, cities: msg.aside.cities } } : msg;
-    // (T-4297: a side job this supersedes before it began still answers, so the page is not left waiting for it)
-    if (state.pending?.aside) sendMessage({ kind: "asideDone", version: state.pending.version, gen: state.pending.aside.gen, plan: { fresh: [], clusters: [], periods: [], ms: null, planMs: 0 }, ms: 0, stale: true });
-    state.pending = job;
-    if (!msg.aside) state.bordersWanted = msg.net.borders ?? "";
-    if (state.aux && !msg.aside) {
-      auxJobs.set(job.version, job);
-      pruneVersions(auxJobs, job);
+    state.pending = msg;
+    state.bordersWanted = msg.net.borders ?? "";
+    if (state.aux) {
+      auxJobs.set(msg.version, msg);
+      pruneVersions(auxJobs, msg);
     }
     state.wake?.();
     if (msg.only) startRough();
@@ -153,14 +146,6 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     factsIn.set(`${msg.version}:${msg.key}:${msg.from}`, msg.data);
     for (const k of [...factsIn.keys()]) if (Number(k.slice(0, k.indexOf(":"))) < msg.version) factsIn.delete(k);
     state.wake?.();
-  } else if (msg.kind === "aside") {
-    // T-4220 stage 3: planned at once, between a solve's populations if one runs here (it reads none of its state)
-    let plan: AsideAnswer;
-    try {
-      if (msg.shown) holdSnap(msg.gen, msg.shown);
-      plan = planAside(msg).answer;
-    } catch (err) { failed(err); return; }
-    sendMessage({ kind: "asidePlan", version: msg.version, gen: msg.gen, plan });
   } else if (msg.kind === "zones") {
     zonesIn.set(msg.version, msg.zones);
     for (const v of zonesIn.keys()) if (v < msg.version) zonesIn.delete(v);
