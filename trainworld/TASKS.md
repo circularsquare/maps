@@ -898,6 +898,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-23: a WASM build for master (snap_wasm.py prebuild, from 20:36) ran on after its claim had left the core list, so the 0.5.1 timing got the same four cores and one side loaded about 2.5 minutes slower.
   - Goal: A timing never shares its cores with a build the core list doesn't show
   - Other: tools/snap_wasm.py, cores.py: why the claim ended at about 20:38 while wasm-pack ran on
+- T-7625 [P3] {L:checks} Release builds stop filling the disk
+  - Context: Each release candidate keeps a full 7.2 GB copy of the map data, and the daily cleanup skips artifacts/trainworld/publish. Nine since 12-20 take 72 GB.
+  - Goal: A release build shares its map data with the others on disk, or the daily cleanup keeps only the live build and the one before it.
+  - Other: notes/T-4088.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
