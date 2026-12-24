@@ -269,6 +269,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24: 'if we add future mode like cable cars its a quick switch rather than having to find and ask about every single case'. What a line or station runs is decided in one file, but about 116 texts hold their own wording per vehicle, and one that forgets a vehicle says train without a warning.
   - Goal: Adding a kind of vehicle gives one list of all the texts to word, and none can say train by accident
   - Other: notes/T-7563.md; app/src/game/vehicle.ts, checks/i18n.mjs
+- T-7725 [P2] {L:small-fixes} Shorter hover where trains reverse on bare track
+  - Context: Anita, 12-24, on T-7671's words: the hover just says 'Trains reverse here', 'the rest seems obvious'; no advice line and no short hint ('not helpful').
+  - Goal: Only that sentence shows, with no 'Try:' anywhere for this alert
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
