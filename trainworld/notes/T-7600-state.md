@@ -113,3 +113,15 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   name the sums wanted: home-only sum per zone and kind, and the near kind's home trips by band 25-100, 100-300, 300+).
   Then the plan.
 - Clock: this session's guesses of the time run late; run `date` before writing a time.
+
+## 12-23 ~20:05
+
+- Back: the trips abroad fit at [0.899, 1.1] is 14.55M a day, 8.4% under her approved 15.89M (T-7600.md); the income
+  helper (Kummu v4, Zenodo 18429133, CC BY 4.0) and a rough China test: origin's income by region takes
+  Beijing-Shanghai from 21 to 43 thousand a day (real 50) at the same national total.
+- Asked of her 12-23 ~20:05: is income by region wanted in this design; OK to download the admin-0, admin-1 and admin-2
+  csv tables (about 12 MB together) into artifacts/trainworld/scratch/t7600/fetched_kummu/.
+- Running: a second look at lev.py, dist.py and dist_inc.py by a fresh reviewer (check2/).
+- Dropped: the zone-level test of the near kind before the plan (stay.py's place-level figures are enough for the
+  design; the build's after-check holds the real test).
+- Next: draft notes/T-7600-plan.md once the reviewer is back, with income by region as its own landing if she wants it.
