@@ -230,7 +230,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Each of these takes under 1 s on the big player save
   - Other: notes/player-bugs-2026-12-24.md, Third look
 - T-7744 [P2] {L:edit-speed} Hovering a waypoint on a loop is quick
-  - Context: On the big player save, hovering a waypoint on a loop of 63 stops costs 117 billion instructions, about 30 s, and T-7735's better estimate didn't lower it. T-7727's landing B would make loops about 1.65 times dearer, so this comes before it. Being diagnosed.
+  - Context: On the big player save a waypoint hover on loops costs 117 to 285 billion instructions (30 s and more). Loops have no floor, so every place is fully priced, and mirror_of compares every stretch of a lap with every other. Planned (notes/T-7744-plan.md); after T-7724, before T-7727 landing B.
   - Goal: The hover answers within a few seconds
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
@@ -480,7 +480,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: At 7 stations on one big save the outer tracks stop loose at an end. By rule R82 the station already has passing tracks, so the button refuses, though no train can pass there. The rule's wording would change, so it needs Anita's OK first.
   - Goal: The button makes a station with loose outer tracks usable for passing
   - Other: notes/T-7631.md, docs/track-rules.md R82
-- T-7667 [P2] {L:passing-tracks} Passing tracks button refuses when a branch is too close
+- T-7667 [P2] {L:passing-tracks} Passing tracks button refuses when a branch is too close (taking, 2026-12-24, agent t7667)
   - Context: Anita 12-24: 'yes. kinda bad that trains cant use them'. Where a branch leaves the line under about 25 to 39 m from the platform, new passing tracks can't be joined at that end; the button still lays them.
   - Goal: The button says 'Passing tracks can't be laid at this station.' there, and lays nothing
   - Other: notes/T-7631.md. Track goal 4's list gets this case. After T-7618
