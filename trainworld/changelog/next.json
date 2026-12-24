@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1093",
+      "text": "on a big network, stops show up faster when you click several quickly",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7575",
+      "by": "t7575",
+      "at": "2026-12-24T18:01:20Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1092",
       "text": "fixed some loop lines earning nothing when their second lap skips stops",
       "edited": null,

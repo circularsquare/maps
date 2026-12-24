@@ -271,6 +271,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24: 'it should say like what station it failed at and let me click something to pop over to that station'. Today it lengthens stations one by one, stops at the first without room, says only 'No room to spread out tracks here.', and keeps what it already charged. The price check skips failing stations silently.
   - Goal: Every station without room is named and one click away, and nothing is bought until all of them fit
   - Other: app/src/ui/inspector/LineInspector.tsx LongerPlatforms; wasm/stations.rs platform_cost
+- T-7677 [P3] {L:small-fixes} No false notice that figures stopped while clicking
+  - Context: Found reviewing T-7575, by reading: three minutes of unbroken quick clicks keep the first click's questions unanswered, so the notice that figures stopped shows although every click is answered. No player report. Counting from the worker's last answer of any kind fixes it in a few lines.
+  - Goal: The notice shows only when the game's worker really stopped answering
+  - Other: clockClient.ts unansweredSince, figuresStopped.ts; notes/T-7575.md
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -739,10 +743,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.
   - Goal: Opening such a game mends those lines and shows the card; no running line gets much slower
   - Other: Save and diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi. Planned (notes/T-7570-plan.md): only a card, for very few games; build it if players report it after 0.5.1
-- T-7575 [P1] {L:track-rework} A stop click during quick clicking can take 6 seconds (taking, 2026-12-24, agent t7575)
-  - Context: Train work held for 5 seconds is run whole before the next click: in six quick stop clicks on Asahikawa one took 6.1 s, the others 0.1 to 1.0 s. Anita 12-24: 'yes slow work can wait until you stop clicking'. Landing 2 removes the 5 second limit.
-  - Goal: Every stop click in a quick row on Asahikawa answers in about a second
-  - Other: Plan: notes/T-7575-plan.md (checked, pass with fixes), after T-7505. Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
 - T-7591 [P3] {L:track-rework} Lines stop when a real network is built again
   - Context: Built again from today's sources, 51 lines on eight premade networks stop: Saint Petersburg 15, Osaka 9, Berlin 7, Toronto 6, Moscow 6, Hong Kong 5, Madrid 2, Fukuoka 1. The files players get run 49 of them. Mostly the builder adds a turnback, then refuses it for a curve too tight.
   - Goal: Every line a premade network runs today also runs when that network is built again, so those cities can be updated
