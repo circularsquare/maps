@@ -703,10 +703,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The loop question is off the clicks (12-23). Left: each click first reads back the 116 to 137 lines the click before changed, and overdue follow-ups run whole before it. Anita 12-23: 'adding a stop does take like 3s still sometimes'.
   - Goal: Several stop clicks in a row on this save each answer in about a second
   - Other: Plan: notes/T-7575-plan.md (checked, pass with fixes), after T-7505. Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
-- T-7578 [P3] {L:track-rework} A new line can borrow a deleted line's traffic width (taking, 2026-12-23, agent t7578)
-  - Context: Delete a line, draw one with as many stops, then switch purpose or day before trips are calculated. The new line gets the old line's width, because figures are matched by number and stop count only (found in T-7572's review).
-  - Goal: A new line is plain in Traffic until its own trips are calculated
-  - Other: stretchDay in demandLayers.ts
+- T-7578 [P2] {L:track-rework} A new line can start with a deleted line's figures
+  - Context: A deleted line's number goes to the next line drawn, so until trips are calculated the new line can show the old one's width, riders and money, and its 30-day money chart can keep the old days for good.
+  - Goal: A new line starts plain, with nothing from a deleted line
+  - Other: notes/T-7578-plan.md; the first fix (tree t7578, width only) is dropped
 - T-7591 [P3] {L:track-rework} Lines stop when a real network is built again
   - Context: Built again from today's sources, 51 lines on eight premade networks stop: Saint Petersburg 15, Osaka 9, Berlin 7, Toronto 6, Moscow 6, Hong Kong 5, Madrid 2, Fukuoka 1. The files players get run 49 of them. Mostly the builder adds a turnback, then refuses it for a curve too tight.
   - Goal: Every line a premade network runs today also runs when that network is built again, so those cities can be updated
