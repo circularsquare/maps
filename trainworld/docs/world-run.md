@@ -37,6 +37,7 @@ Retry the same job to reuse passed units after a failure, including a market
 failure. A different job cannot reuse the stage. Named runs settle fit only for their countries. Freeze still checks publication worldwide.
 
 **Rules for any data run** (moved here from trainworld/CLAUDE.md, 2026-11-11):
+- A task that uses, finds or rules out a source updates that country's cell in `docs/data-register.md`.
 - A build, join or solve is a rebuild queue job (`tools/rebuildq.py`). Start any other long run detached (a `.cmd` or
   `start` that outlives the session, log to a file) and write its batch id,
   log path, liveness check and restart command into the task's notes before waiting. Before it, check the
