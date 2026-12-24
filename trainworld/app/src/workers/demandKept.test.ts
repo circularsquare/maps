@@ -151,6 +151,24 @@ function page(finalShown: boolean) {
 }
 const HOLE = { hole: "commute period missing" };
 const settled = () => new Promise((r) => setTimeout(r, 50));
+const { gameLoadSeq, graphicsLossPlace, watchGraphics } = await import("../game/loading");
+gameLoadSeq.value = 1;
+const canvas: Record<string, () => void> = {};
+watchGraphics({ addEventListener: (k: string, f: () => void) => { canvas[k] = f; } } as unknown as HTMLCanvasElement);
+/** where the map's graphics would be lost now (T-7628) */
+const lossPlace = () => { canvas.webglcontextlost(); canvas.webglcontextrestored(); return graphicsLossPlace(); };
+
+// an edit already waiting at the second refusal
+{
+  const { h, asked, result } = page(true), later = network();
+  h.solver.dispatch(network(), 0);
+  result(0, HOLE);
+  h.waiting = { svc: later, arrivedAt: 0 };
+  result(0, HOLE);
+  await settled();
+  assert(asked() === 3 && h.cur!.svc === later && !h.waiting, "a waiting edit goes at once");
+  assert(lossPlace() === "calculating", "the game's first whole solve is still to come");
+}
 
 {
   const { h, solves, asked, result } = page(true), first = network(), later = network(), shown = h.pub.days;
@@ -172,6 +190,7 @@ const settled = () => new Promise((r) => setTimeout(r, 50));
   assert(!h.solver.firm(), "and holds no edit back");
   await settled();
   assert(!demandUpdating.peek() && finalWorld.peek() === 7, "nothing waits for its figures");
+  assert(lossPlace() === "game", "the game's first calculation is over");
   assert(h.pub.days === shown, "the last finished ones stay");
   for (const q of DAY) result(q);
   assert(h.pub.days === shown && asked() === 2, "none of it is taken any more");
@@ -203,16 +222,6 @@ const settled = () => new Promise((r) => setTimeout(r, 50));
   h.waiting = { svc: later, arrivedAt: 0 };
   h.solver.flush();
   assert(asked() === 3 && h.cur!.svc === later, "the next solve goes");
-}
-// an edit already waiting at the second refusal
-{
-  const { h, asked, result } = page(true), later = network();
-  h.solver.dispatch(network(), 0);
-  result(0, HOLE);
-  h.waiting = { svc: later, arrivedAt: 0 };
-  result(0, HOLE);
-  await settled();
-  assert(asked() === 3 && h.cur!.svc === later && !h.waiting, "a waiting edit goes at once");
 }
 // a first load, with nothing finished to keep: its figures show as they are
 {

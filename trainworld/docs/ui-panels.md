@@ -414,8 +414,8 @@ didn't hold is compared with the way out if v0.4 ran back along it, and otherwis
 money record (`lineDays`) has fares or running cost for it in the record's last 7 days, so one the player broke in
 that week is listed too. A save whose record is missing or under other line ids counts every running or broken line as
 having run (`workers/ranInV04.ts`). Lines appear with
-their chips and names and can appear in more than one group. Stations appear by name. Only the lists scroll. The redraw
-question and its Keep legacy and Redraw all buttons stay visible below them. Without a redraw offer,
+their chips and names and can appear in more than one group, but the crossover group is only its count: nothing is wrong with those lines. Stations appear by name. Only the lists scroll. The redraw
+question and its Keep as is and Redraw all buttons stay visible below them. Without a redraw offer,
 the button is Close. Only the buttons dismiss the card. Opening a v0.5 save skips the card, even
 when the game lays crossovers while restoring routes. A v0.4 network viewed from Community shows the card without the
 redraw question. A copy saved from it is a v0.5 save.
@@ -799,7 +799,7 @@ track turned around, lines rerouted), each row a click that shows the place and 
 and closes the list; under the row "3 places to fix after the switch" (or "Nothing left to fix after the switch")
 with Show list, until another game opens. In a normal game a
 row "Tutorial" with a Start again button (restarts the [tutorial card](#tutorial-card))
-sits under the mode [T-1822, T-1835]. In a game with legacy stations, a "Redraw legacy stations" button comes next
+sits under the mode [T-1822, T-1835]. In a game with legacy stations, a "Redraw v0.4 stations" button comes next
 [T-6239]: the same free, one-undo redraw offered once on loading a v0.4 save (never in a Community
 view), with the same notice after; it goes once no legacy station is left. Then "Name new stations after their complex" [T-3759], off for a new player
 (on for one who had settings stored before T-3814) and remembered in the browser, shown before a game is loaded too ([ui-inspectors.md](ui-inspectors.md) "Renaming"). Then "Buses obey one-way streets" [T-3480; moved here from Show, T-3579; follows the Build tab's mode gear, T-4482], off by default and remembered
@@ -1566,7 +1566,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   empty, with no loading rings or "Calculating" (a train's riders say "Not available"), and the map's demand
   bubble and station rows are hidden. The top bar says "Asia - kanocifer isn't saved.
   Trips aren't calculated." with Calculate trips and Save; saved from there, "Trips aren't calculated for
-  this game. Money stands still." with Calculate trips. Calculate trips opens the same game again with its trips, the memory check
+  this game." with Calculate trips. Calculate trips opens the same game again with its trips, the memory check
   first: a viewed network goes along with any edits (still viewed, its heart kept), a saved game is saved and
   reopened.
 - **The viewed game's card** (saves panel, above the others): its picture and facts as any card, "Not saved" where
@@ -2036,7 +2036,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   before anything else starts: one sentence saying to turn on hardware acceleration or update the browser,
   and no button, since a retry or a way on cannot help [T-3307]. A browser that has WebGL2 but refuses the
   page a context gets the same screen with another sentence: the map's graphics stopped working, reload from
-  the browser's menu, failing that close every browser window and open the browser again, and failing that check hardware
+  the browser's menu, failing that close every browser window and open the browser again, and also try enabling hardware
   acceleration. Chrome blocks a site's graphics after two losses within 2 minutes; a reload the player starts lifts that and
   one the page starts doesn't, so the screen has no Reload button. The browser's
   creation-error message goes to the console and the failure's reason. The same screen covers a game mid-play

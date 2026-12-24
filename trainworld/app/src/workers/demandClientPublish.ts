@@ -365,6 +365,8 @@ export class DemandClientPublish {
       this.h.asides.retireFocus();
       this.h.bars.progress();
       this.h.checkHold();
+      // (not while an edit's own solve has gone or waits for a pack: its final says so)
+      if (s === this.h.cur && !this.h.waiting) finalFiguresIn();
     });
   }
 

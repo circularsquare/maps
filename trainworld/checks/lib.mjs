@@ -124,11 +124,11 @@ export function collectErrors(page, errors, ignore = NOISE, ignoreUrl = null) {
 /** post the bytes of a save to the page as an import; the page's performance.now() as it posts */
 export const importSave = (page, bytes) => page.evaluate((data) => { const b = Uint8Array.from(data).buffer; const t = performance.now(); window.tw.client.post({ kind: 'import', bytes: b }, [b]); return t; }, Array.from(bytes));
 
-export const keepLegacyButton = (page) => page.locator('dialog.confirmation[open] button', { hasText: 'Keep legacy' });
+export const keepLegacyButton = (page) => page.locator('dialog.confirmation[open] button', { hasText: 'Keep as is' });
 
 /**
  * Wait for load-time confirmation modals (such as the legacy stations question on a loaded save) to
- * settle and answer them with "Keep legacy" when offered (otherwise the dialog's cancel/close
+ * settle and answer them with "Keep as is" when offered (otherwise the dialog's cancel/close
  * button), so checks that drive the map with real mouse events start with no modal open.
  */
 export async function dismissLoadDialogs(page, { timeout = 30000 } = {}) {

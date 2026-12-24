@@ -243,7 +243,8 @@ export const graphicsLost = signal(false);
 const GRAPHICS_BACK_MS = 6000;
 const lostCanvases = new Set<HTMLCanvasElement>();
 let graphicsTimer = 0;
-/** T-7628: a whole solve of the page's game has ended (workers/demandClientPublish.ts). Not `gameReady`, which is also set
+/** T-7628: a whole solve of the page's game has ended, its figures shown or (T-7606) refused with none left to come
+ * (workers/demandClientPublish.ts). Not `gameReady`, which is also set
  * by a kept result, a load given up on and a game opened without trips. */
 let figuresIn = false;
 /** Figures that came in behind a lost map don't clear its loss: the player never got to them. */
