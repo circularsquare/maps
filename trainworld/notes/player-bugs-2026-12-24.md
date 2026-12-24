@@ -21,6 +21,8 @@ Continues `player-bugs-2026-12-23.md`. Times are local. Verdicts mean the same a
 | mnemosynova, Amberley | What redrawing legacy stations does | 1585554112454332518, 1585568685270114337 | Not a bug: four players now unsure about the card's wording. natteru explained it |
 | kabayanagi/S. | Riders and profit don't change any more, after deleting and rebuilding track and stations and changing routes (video, phone, Tokyo, 4 lines). In the video the game is paused, a train is added, trips calculate in about 2 seconds, then riders are 146 as before and profit is back to the same figure | 1585593208639856690 | Not settled: version not said. Riders today can't move while paused, so the video doesn't show the fault by itself. T-7606 is the nearest |
 | Rai, Dale X | One line using two platforms at a station: expected in this update, not found | 1585585479615783064, 1585587572443451560 | A question. With 1798104458, two players want to pick several platforms |
+| Baltin | After the update profit fell to a third and riders by 25%, in a world of 200+ hours | 1585645323576016957, 1585645417360527371, 1585645474465980467, 1585646223279525924 | Not settled. No task fits for sure; T-7630 only if their inter-city trips got turned off. Fourth player whose income fell, with J, Demi and thejmfc |
+| NewModelArmy | "Another broken region border", in Turkmenistan: part of the north is drawn light with ragged straight edges (picture). A wide gray diagonal band crosses the same picture | 1585644921417629808 | No task fits the border; T-5059 collects border fixes. The band looks like T-5907 |
 
 ## In the game
 
@@ -47,6 +49,15 @@ Continues `player-bugs-2026-12-23.md`. Times are local. Verdicts mean the same a
 | 1798104458 (twdiscordjp) | Pick several platforms manually at a terminal with a turnback track | Design wish, as Rai's |
 | 1798103248 (Pau) | Place new homes or a hospital to see how many riders a station would get | Design wish |
 | 1798108824 (natsuii) | How to make a branch line (0.4.7.4) | A question |
+| 1798119781 | Track and lines keep vanishing suddenly (0.5.1, Brave, 16 GB, 4 lines, open 8 min; graphics not lost) | T-7650, second player. Track goes too, which a clicked line fading the others doesn't explain |
+| 1798117644 | The map's graphics message; "mainly happens when I set the platforms a line stops at" (picture: editing stops) | T-7628 |
+| 1798119411 | "aaa" | T-7628 |
+| 1798118861 | The top speed shown while laying track differs from the one after it is built | Probably T-7617: its notes say the labels are read off another curve than the track |
+| 1798113797 (mizuho_kokuzou) | On a line shaped like a racket (a stem with a loop, 16 stops), the stops chosen only work partway and it doesn't run well (3 pictures, Fukuoka tram). The timetable lists the stops to the seventh | Not settled, no task fits. May be only how the timetable splits the two ways |
+| 1798119653 (mondevel) | Departure boards at stations. "Absolutely love this game" | Design wish, praise |
+| 1798116488 | Sell trains no longer used | Design wish |
+| 1798115800 (bzhc) | Groups of lines, shown separately on the map and schematic | Design wish. Line groups exist; showing one group alone may be the new part |
+| 1798115594 | Stops and departure times set for each train (beta 0.5.0.6) | Design wish |
 
 ## The graphics loss
 
@@ -71,18 +82,28 @@ Four more by 03:47, all 0.5.1 (T-7628). All are refused graphics after a loss.
 
 One more by 06:23: 1798103564, on a phone by its text. In all, 8 of the 18 in-game reports from 0.5.1.
 
+Two more by 08:46, both 0.5.1. In all, 10 of the 26 in-game reports from 0.5.1, plus BlackSyX on Discord.
+
+| Id | Device | Lost / restored | Doing what |
+|---|---|---|---|
+| 1798117644 | Windows, Chrome 159 as an app, 8 GB, 1421x939 | 3 / 0 | Editing a line's stops while trips calculated, 239 lines, 6 workers, open 7 min |
+| 1798119411 | Chrome 159, 16 GB, 1603x926 | 6 / 3 | 260 lines, open 7 min. A shader failed to compile with an empty message 40 s before the report, by its page error |
+
+- Setting stops or platforms comes up three times: 1798117644 says so, 1798090655 changed a station's track direction, and BlackSyX's
+  white map shows Pick platforms on. T-7599 (huge saves crash when stops are set) may be the same moment.
+
 ## Wishes
 
 Dale X: crossover past the terminal, and a named depot between or after stations (1585527249875112029). riley: merge two saves (1585512912213254237). Rai: another way to set which platform is which at big stations (1585575505938227362, picture of Manggarai).
 
 ## Where the last look stopped
 
-Looked at 06:23 on 12-24.
+Looked at 08:46 on 12-24.
 
 | Source | Last id | Time |
 |---|---|---|
-| bug-reports | 1585593208639856690 | 12-24 04:41 |
-| general | 1585610046631444644 | 12-24 05:48 |
-| screenshots | 1585611606669140040 | 12-24 05:54 |
-| suggestions | 1585527249875112029 | 12-24 00:19 |
-| In the game | 1798108824 | 12-24 05:40 |
+| bug-reports | 1585644921417629808 | 12-24 08:06 |
+| general | 1585646223279525924 | 12-24 08:11 |
+| screenshots | 1585652847058616523 | 12-24 08:38 |
+| suggestions | 1585628525224787971 | 12-24 07:01 |
+| In the game | 1798119781 | 12-24 08:43 |
