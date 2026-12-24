@@ -22,7 +22,7 @@
 <body>
 <main>
 <h1>trainsworld privacy</h1>
-<p class="muted">Last updated 11 November 2026</p>
+<p class="muted">Last updated 24 December 2026</p>
 
 <p>trainsworld is a railway building game that runs in your browser. It is a hobby project
 run by one person, Anita. This page describes what it stores about you.</p>
@@ -36,10 +36,10 @@ are signed in (below), and says nothing about your computer.</p>
 <h2>Play counts</h2>
 <p>While a game is open and its tab is showing, the page sends a short note to the server once a
 minute. It holds a random id made when the page loads (kept in memory only, so a reload makes a
-new one), the city the game started in (or that you started on the map), whether it is a sandbox
+new one), the city the game started in (or that you started on the map), the city you are looking at, whether it is a sandbox
 game, the version of the game and the language your browser is set to. The server adds this up
 into totals per day: how many games were played, for how many minutes, from which starting city,
-in which browser language and on which version. It does not keep your IP address. The id
+in which cities, in which browser language and on which version. It does not keep your IP address. The id
 is kept as a hash until the end of that day (UTC) and then dropped, so only the totals stay.</p>
 <p>The note also holds a second random id, kept in this browser's storage so it stays the same
 between visits. Anita uses it to count how many different people play and how long each one
@@ -51,10 +51,16 @@ browser id, once per achievement. The server keeps a count for each achievement,
 (made differently from the one above) so that a browser counts once. Nothing else is sent, and it is
 never linked to your account. The game shows the counts as the share of players who have each
 achievement. If the id is not seen for 13 months, the server forgets it; the counts stay.</p>
-<p>To send no play counts or achievement counts at all from this browser, open the game once with <code>?notrack</code>
+<p>To send no play counts, achievement counts or failure counts from this browser, open the game once with <code>?notrack</code>
 at the end of its address.</p>
 <p>If you are signed in, your minutes are also added up per day under your account. Deleting
 your account removes them.</p>
+
+<h2>Failure counts</h2>
+<p>When the game fails, for example when it can't load or loses its graphics, the page tells the
+server. It sends the game version, whether you're on a phone or a computer, and one line about the
+error, with numbers, file paths and anything in quotes taken out. No id, account or save goes with
+it. The server keeps a count for each day, for 400 days.</p>
 
 <h2>With an account</h2>
 <p>Accounts are for people 13 and over. If you are under 13, play without one. If Anita learns
@@ -71,16 +77,18 @@ you in on the other. If you sign in, the server keeps:</p>
     in your browser is copied to the server whenever it is saved: the game itself (your
     network, money, game clock and the name you gave it), the figures shown on its card
     (day, cities, lines, stations, cash), a small picture of its network, when it was saved,
-    and the random id of the browser that saved it. The server also keeps up to four older
-    copies of each game: the last two, one from about a day ago and one from about a week ago. Games you choose to keep only in your browser when you sign in are
+    and the random id of the browser that saved it. The server also keeps up to three older
+    copies of each game: a recent one, one from about a day ago and one from about a week ago.
+    If a game arrives damaged, the server keeps that file too, so Anita can find the bug. Games you choose to keep only in your browser when you sign in are
     not sent. Your IP address, browser and device name are not stored with them.</li>
-  <li>For each game you play while signed in: its points in total and per city, and its game
-    day. Sandbox games send nothing but the fact that they are sandboxes.</li>
-  <li>If you join the leaderboards, the display name you choose.</li>
+  <li>For each game you play while signed in: its points and profit per day, in total and per
+    city, its game day and the game version. Sandbox games, copies and modded games only send that
+    they are one.</li>
+  <li>The display name and flag you choose.</li>
   <li>If you share a network to Community: a drawing of that network (its lines, colors, stops and
-    station names), its points, cities, game day, line and station counts, and the time you shared
-    it. Unless you untick Let others open a copy, the game itself goes up too, with its name. Who
-    liked or reported it is stored too.</li>
+    station names), its title, points, cities, game day, line and station counts, game version, and
+    the time you shared it. Unless you untick Let others open a copy, the game itself goes up too,
+    with its name. Who liked or reported it is stored too. So are the networks you bookmark.</li>
 </ul>
 <p>Everything travels to the server over an encrypted connection (HTTPS). On the server it is
 stored without encryption, on a computer Anita rents from Hetzner in Ashburn, Virginia, in the
@@ -89,22 +97,24 @@ United States.</p>
 Those emails are sent through <a href="https://resend.com/legal/privacy-policy">Resend</a>.</p>
 
 <h2>What other people can see</h2>
-<p>If you join the leaderboards, your display name and your best points are public, on the
-world leaderboard and on the leaderboard of each city where you have points. Your username
-and email are never shown to anyone. Nothing is public if you do not join or share.</p>
+<p>If you join the leaderboards, your display name, flag, best points and best profit per
+day are public, on the world leaderboards and those of each city, country, region and continent
+where you have them. Your username and email are never shown to anyone. Nothing is public if you do not join or share.</p>
 <p>Your games are private unless you share one. Sharing makes a drawing of the network public,
 with your display name, station names, points and cities. Unless you untick Let others open a
 copy, anyone can also open a copy of the game and play it, with its name, line names, money and
 history. Anita runs the server, so she can read the files on it.</p>
-<p>Your feedback is private. Only you and Anita can see it.</p>
+<p>Your feedback is private. Only you, Anita and the AI tools she uses to fix bugs see it.</p>
 
 <h2>Feedback</h2>
-<p>The feedback form in Settings sends the message you type, the tag if you pick one, and the name if you fill
-it in. If you are signed in, your account id and name go with it. The server also keeps the
-IP address the report came from, to spot spam; it is left out of the email. Each report also
-carries the game version, your browser's name and version, the language the game is set to, whether your device reports its
-memory and how much, and the text of the last error from loading the game's data, if there was one. The report is
-stored on the server and emailed to Anita through <a href="https://resend.com/legal/privacy-policy">Resend</a>.</p>
+<p>The feedback form in Settings sends the message you type, the tag if you pick one, the name if you fill
+it in, and any pictures you attach. If you are signed in, your account id and name go with it. The
+server also keeps the IP address the report came from, to spot spam; it is left out of the email.
+Each report also carries things that help find bugs. These are the game version, your browser and
+its version, the game's language and currency, your device's memory if it says, your graphics
+card's name, how long the page has been open, what the game was doing, recent errors, and how many
+games you have saved and whether they are damaged or synced. If a game crashed while loading, it
+also says which cities it had and how many stations and lines. The report is stored on the server and emailed to Anita through <a href="https://resend.com/legal/privacy-policy">Resend</a>.</p>
 <p>So you can see your earlier feedback and Anita's replies, the game makes a random key the
 first time you send feedback without an account and keeps it in this browser's storage. The
 server keeps only a hash of it. The key is not connected to your play counts or your games.
@@ -116,9 +126,10 @@ feedback sent with the key moves to your account and the key is removed.</p>
 <p>There are no ads, and trainsworld does not use tracking cookies or sell or share your data.
 The server sees your IP address with each request, uses it to limit abuse, and it can show up
 in the server's logs; it is not kept with your account or your play counts. The game loads its
-data from Cloudflare and its map from OpenFreeMap, and the sign-in button from Google when you
-open the account panel; those services see requests as they would from any website. The
-fonts come from the game's own site.</p>
+data from Cloudflare, its map from OpenFreeMap, its terrain shading from Amazon, and the sign-in
+button from Google when you open the account panel. With satellite view on, pictures come from EOX,
+and from GSI in Japan and USGS in the United States. Those services see requests as they would from
+any website. The fonts come from the game's own site.</p>
 <p>Your browser's Do Not Track setting changes nothing here, because trainsworld does not follow
 you across other sites.</p>
 
@@ -127,8 +138,9 @@ you across other sites.</p>
 ids behind them go at the end of each day. A browser's play totals go 13 months after it was
 last seen. Feedback stays until you delete it in the feedback form or Anita deletes it. If you can't
 reach it any more, write to her. The email Anita got about it stays in her mailbox unless you
-ask her to delete that too. The server's whole disk is backed up once per day and each
-backup is kept for 7 days, so a deleted account can stay in the backups for up to 7 days
+ask her to delete that too. The server is backed up once per day by Hetzner, and an
+encrypted copy also goes to Cloudflare. Each backup is kept for 7 days, so a deleted account or
+deleted feedback can stay in the backups for up to 7 days
 after you delete it, and a deleted game for up to 14 days.</p>
 
 <h2>Deleting your data</h2>
