@@ -436,7 +436,7 @@ Network diagram (docs/ui-diagram.md).
 - `AccountPanel.tsx`, `Leaderboard.tsx`, `Community.tsx`, `Flag.tsx`, `FeedbackPanel.tsx`: account, boards, community, flags, feedback (`account.css`, `community.css`, `flag.css`)
 - `Achievements.tsx`, `Guide.tsx`, `ripple.ts`: achievement toasts (`achievements.css`), tutorial card and ripple (`guide.css`)
 - `DemandSelector.tsx`, `DiagramButton.tsx`, `Search.tsx`, `FindInput.tsx`, `HelpPanel.tsx`, `ZoomButtons.tsx`: map controls, search, help, zoom
-- `LoadingScreen.tsx`, `DemandStopped.tsx`, `FiguresStopped.tsx`, `ModelStopped.tsx`, `MemoryWarn.tsx`, `BasemapNote.tsx`, `DeviceNote.tsx`, `NewVersion.tsx`, `InstallBanner.tsx`: loading, error, memory and install prompts
+- `LoadingScreen.tsx`, `DemandStopped.tsx`, `FiguresStopped.tsx`, `ModelStopped.tsx`, `MemoryWarn.tsx`, `BasemapNote.tsx`, `NewVersion.tsx`, `InstallBanner.tsx`: loading, error, memory and install prompts
 - `Debug.tsx`, `Spinner.tsx`, `Modal.tsx`, `ColourPicker.tsx`, `widgets.tsx`, `bullet.ts`: debug readout, modal, colour picker, controls, SVG bullets
 - `locate.ts`, `keys.ts`, `hideUi.ts`, `tip.ts`, `blurHold.ts`, `scroller.ts`: camera locate, keys, F2 hide, `data-tip`, scroll
 - `useClockQuery.ts`, `updates.ts`, `style.css`, `zenmaru.css`: clock query hook, release notes, theme tokens, font slices

@@ -757,10 +757,10 @@ game/ui.ts): while the box differs from that, "Applies after a reload" with Save
 The start menu's settings show the same box. Running out of memory, "Play without intercity trips" (a memory failure)
 and "Load without intercity trips" (the start menu's memory warning) leave the box alone and mark the game's slot in this
 tab (sessionStorage): that slot loads without intercity trips here until Save and reload under the box or until another
-game loads in the tab; other tabs and games follow the box. **Said on the map** [T-7630]: at the bottom, until the player
-closes it, a game that ran out of memory says it loaded without intercity trips, at each load that does; on a computer, a
-game loaded with the box off says "There are no intercity riders" and how to turn them on, once closed never again in that
-browser (not for a network opened without trips; a phone has its own note; `ui/RetryNote.tsx`). "Calculate trips in less detail" [T-4117], on every device, remembered in the browser, on by
+game loads in the tab; other tabs and games follow the box. **Said on the map** [T-7630, T-7733]: at the bottom, until the player
+closes it, a game that ran out of memory says it loaded without intercity trips, at each load that does; a
+game loaded with the box off says there are none and how to turn them on (a phone or tablet in its own words), until the
+box is ticked, once closed never again in that browser (not for a network opened without trips; `ui/RetryNote.tsx`). "Calculate trips in less detail" [T-4117], on every device, remembered in the browser, on by
 default on a phone or tablet and off on a computer: every zone held coarse ([demand-runtime.md](demand-runtime.md)
 "Levels of detail"); hover "Trips are calculated faster. Riders on each line can change by a few
 percent, at small stations by more." It applies at once, mid-game too (the figures stay until the new ones land). "Run in background"

@@ -2,7 +2,7 @@
 // counts across visits), a note at the bottom of the map on how to install the game as an app. Installing gives no
 // more memory (notes/T-4086.md); on iOS it keeps saves past Safari's 7-day clearing. The close button hides it for good; left
 // alone it goes after a minute and comes back on a later visit. Never in the installed app, never while a notice or a
-// question is up, never beside the device or retry note that share its place.
+// question is up, never beside RetryNote or BasemapNote, which share its place.
 
 import { computed, effect, signal } from "@preact/signals";
 import { t } from "../i18n";
@@ -12,7 +12,6 @@ import { figuresStopped } from "../game/figuresStopped";
 import { modelStopped } from "../game/modelStopped";
 import { staleBuild } from "../game/staleBuild";
 import { ask } from "../game/ui";
-import { deviceNoteShown } from "./DeviceNote";
 import { retryNoteShown } from "./RetryNote";
 import { basemapNoteShown } from "./BasemapNote";
 import { Icon } from "./widgets";
@@ -70,7 +69,7 @@ export const installBannerApplies = () => !!where && !installed();
 export function InstallBanner() {
   if (!due.value || timedOut.value) return null;
   if (ask.value || demandStopped.value || graphicsLost.value || loadFailure.value || staleBuild.value || figuresStopped.value || modelStopped.value) return null;
-  if (deviceNoteShown.value || retryNoteShown.value || basemapNoteShown.value) return null;
+  if (retryNoteShown.value || basemapNoteShown.value) return null;
   const android = where === "android", p = android && prompt.value;
   const how = android ? (p ? t("installBanner.android") : t("installBanner.androidMenu"))
     : where === "iosSafari" ? t("installBanner.iosSafari") : t("installBanner.ios");

@@ -23,7 +23,6 @@ import { useModalDialog, useOutsideClose } from "./Modal";
 import { Chip, Icon } from "./widgets";
 import { AchievementToasts } from "./Achievements";
 import { BasemapNote } from "./BasemapNote";
-import { DeviceNote, deviceNoteApplies } from "./DeviceNote";
 import { InstallBanner, installBannerApplies } from "./InstallBanner";
 import { RetryNote } from "./RetryNote";
 import { markLegacyAsked } from "../workers/clockClient";
@@ -318,7 +317,6 @@ export function ToolNotes() {
   return (
     <div id="tools">
       <AchievementToasts />
-      {deviceNoteApplies() && <DeviceNote />}
       <BasemapNote />
       {installBannerApplies() && <InstallBanner />}
       <RetryNote />

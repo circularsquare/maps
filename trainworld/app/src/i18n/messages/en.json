@@ -2788,7 +2788,7 @@
   "topBar.viewing": "{name} isn't saved.",
   "topBar.viewSave": "Save",
   "topBar.viewingNoTrips": "{name} isn't saved. Trips aren't calculated.",
-  "topBar.noTrips": "Trips aren't calculated for this game. Money stands still.",
+  "topBar.noTrips": "Trips aren't calculated for this game.",
   "topBar.calculateTrips": "Calculate trips",
   "topBar.showAgain": "Click to show demand on {day} again",
   "topBar.showOn": "Click to show demand on {what}",
