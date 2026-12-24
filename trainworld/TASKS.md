@@ -229,6 +229,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: One player with about 573 lines timed small edits on 0.5.1.1: platform sides 2.3 to 3.6 s, line color 1.9 s, blueprint level 3.4 to 5 s. Master may already be faster in part (3737fc986, cc993f3ce), not measured. Few saves are this big.
   - Goal: Each of these takes under 1 s on the big player save
   - Other: notes/player-bugs-2026-12-24.md, Third look
+- T-7744 [P2] {L:edit-speed} Hovering a waypoint on a loop is quick
+  - Context: On the big player save, hovering a waypoint on a loop of 63 stops costs 117 billion instructions, about 30 s, and T-7735's better estimate didn't lower it. T-7727's landing B would make loops about 1.65 times dearer, so this comes before it. Being diagnosed.
+  - Goal: The hover answers within a few seconds
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
