@@ -111,7 +111,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: the old drawing's 44 bytes per segment go with T-7302 (about 14 MB). First read 0.4.7.4 again with its map drawn (T-7306).
   - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
   - Other: notes/speed-0.4.7.4-vs-0.5.0.6.md, notes/T-6192.md
-- T-7621 [P3] {L:loading} An untouched game doesn't show calculating trips
+- T-7621 [P3] {L:loading} An untouched game doesn't show calculating trips (taking, 2026-12-24, agent t7621)
   - Context: A city left alone for 10 minutes goes to low detail and trips are calculated again: 15 times in the diagnostics we hold, with the notice up to 7 seconds. Figures move too: in Tokyo a typical line by 0.9%, the worst by 6.6%.
   - Goal: A city going coarse changes no figure a player sees, and its calculation stays quiet
   - Other: notes/T-7621-plan.md. After T-7607, same files
