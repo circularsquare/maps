@@ -763,7 +763,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 11-20: pack rather than drop, once closer to the limit. The games store has since moved to its own 50 GB volume (T-4159): cap 40 GiB, alert at 32 GiB. A backup stored as a difference is 6-16% of its size. Not urgent until the alert fires.
   - Goal: Packing deployed before the games store reaches its 32 GiB alert
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
-- T-5868 [P3] {L:accounts-server} Shared saves use the same outer-shape check
+- T-5868 [P3] {L:accounts-server} Shared saves use the same outer-shape check (taking, 2026-12-24, agent srv5868)
   - Context: T-5840 (12-08) made the server check only a save's outer shape; twCheckSharedSave (shonei-server trainworld_community.go:478) still keeps its own copy of the rule.
   - Goal: One function checks uploaded and shared saves
 - T-6523 [P3] {L:accounts-server} An impossible score tops the profit leaderboard
