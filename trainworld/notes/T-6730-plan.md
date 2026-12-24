@@ -336,6 +336,11 @@ today's x2.27 (r3_landscale.txt).
 - **Myanmar to China, Vietnam to China and Uzbekistan to Kyrgyzstan** stay on GTMD's figure, which is the border-crossing
   count itself, local people included: 50,575, 41,046 and 25,339 legs a day, probably too high. No usable count was found. By
   Myanmar's own count China and Thailand together were at most 3.46M visits; GTMD has 7.56M (r9_lookups.md).
+- **Malaysia to Singapore** stays on GTMD's 5,894 legs a day (rule 2; plan 15,175 at x1.2, today 33,943), surely too low.
+  Looked up 12-23 on her yes (r12_counts_my_sg.md): Singapore's 1,220,730 arrivals from Malaysia in 2019 leave out
+  Malaysian citizens coming by land, the main group, and GTMD's figure is about that series. No source counts them as
+  visitors (the checkpoints' totals are all crossings, commuters included), so there is nothing to fit to. The other
+  direction has its count (Singapore to Malaysia, 126,039 at x1.2).
 - **GTMD alone on pairs that don't touch** is about 1.8 times too high in the middle, and nothing holds it down. 19.1%
   of those target legs have no flights figure to check against (r2_rule2_test9.txt).
 - **The day-trip multiple may add too few day trips at busy borders.** On Ukraine's border 47% of the foreigners crossing
