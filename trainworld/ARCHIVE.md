@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7645 [P1] {L:small-fixes} Two held lines take longer routes again (2026-12-24): T-7460 (unreleased) priced stops with crossovers a 0.4 save's conversion doesn't lay: two lines took longer routes. Fixed; the save that showed it is in the landing's held saves. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-6814 [P2] {L:borders} Close the US no-cut solve's task (2026-12-24): closed without code: The US is solved with no cut at 25 km (12-19, trips flat) and the last code for its old commute curve is deleted (073349517); no figure moves. notes/T-6814.md.
 - T-7648 [P2] {L:track-drawing} Count the station edits T-7619 would refuse (2026-12-24): closed without code: Counted on 11 saves: of 4,284 stations, 1 has a joining track without room for its curve (Suur-Ameerika in her Helsinki day 99 save); edits that move the track further weren't tried. notes/T-7619.md.
 - T-7617 [P1] {L:track-drawing} Count the station edits T-7619 would refuse (2026-12-24): closed without code: Landed (860f542ce, 80fbad913): new track runs in one smooth curve from the rail it was picked from to the rail it reaches, and the corrections that bent it at a node are gone; her Helsinki stroke is right in the game. Landing 2 is T-7619, the count it waits for T-7648. notes/T-7617.md.
