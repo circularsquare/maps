@@ -2,7 +2,7 @@
 // page. The head's icon says where the games are kept; New game and Open a file are above the list
 // (each gets a new slot, T-743). One card per browser slot: a picture of its network, name, when it
 // was saved, day, cities, lines, stations and cash. The game being played is marked and has Save, a
-// copy, a download and its earlier versions (T-744, T-988); every other card has Open.
+// copy, a download and its earlier versions (T-744, T-988); every other card has Open ("Save and Open" while a game is played).
 
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
@@ -82,7 +82,7 @@ export function SlotThumb({ slot }: { slot: SaveSlot }) {
   const panels = (slot.panels ?? []).filter((p) => p.city === WHOLE_PANEL || isCity(p.city));
   const sh = SHADES[now];
   return <div class="save-thumb" style={{ "--thumb-ink": sh.mapInk, "--thumb-land": sh.land }}>
-    {src && <img src={src} alt="" data-tip={t("savesPanel.thumbTip", { name: slot.name })} />}
+    {src && <img src={src} alt="" />}
     {panels.map((p) => {
       const name = p.city === WHOLE_PANEL ? t("savesPanel.wholeNetwork") : tPlace(p.city, cityById(p.city).name), stations = stationsText(p.stations);
       return <div class="thumb-label" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%` }} data-tip={t("savesPanel.panelTip", { name, stations })}>
@@ -201,7 +201,9 @@ function panelOpen(id: string, source: Source, stations?: number) {
   return runSave(id, () => prepareOpen(source, { close: () => { savesOpen.value = false; } }), { stations });
 }
 
-const openTip = () => t("savesPanel.openTip");
+/** A button that opens another saved game says it saves too, where the click does: a game is being played (not the
+ * start menu) and this page can write its slot. */
+const openLabel = () => t(!choosing.value && saveSlotsState.value.writable ? "savesPanel.saveAndOpen" : "savesPanel.open");
 
 /** A saved game's buttons, the foot of its card at the right (in line with its other versions). */
 function SlotActions({ slot, playing, writable, copying, onCopy, onDelete }: { slot: SaveSlot; playing: boolean; writable: boolean; copying: boolean; onCopy: () => void; onDelete: () => void }) {
@@ -218,7 +220,7 @@ function SlotActions({ slot, playing, writable, copying, onCopy, onDelete }: { s
         <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")}
           disabled={loadingSave(slot.key)} onClick={() => void download(slot.key, slot)}><Icon.download /></button>
         <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.delete")} onClick={onDelete}><Icon.bin /></button>
-        <button class="btn text save-open" data-tip={openTip()} disabled={loadingSave(slot.key)} onClick={() => void panelOpen(slot.key, { slot }, slot.stations)}>{t("savesPanel.open")}</button>
+        <button class="btn text save-open" disabled={loadingSave(slot.key)} onClick={() => void panelOpen(slot.key, { slot }, slot.stations)}>{openLabel()}</button>
       </>}
     </div>
   );
@@ -345,7 +347,7 @@ export function VersionsLine({ group, now, act, children }: { group: GameGroup; 
               {f.cloud && <span class="save-cloud" data-tip={f.cloud}><Icon.cloud /></span>}
             </span>
             {copy && <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.deleteVersionLabel")} onClick={() => setAsking(id)}><Icon.bin /></button>}
-            <button class="btn text save-version-open" disabled={loadingSave(id)} onClick={() => act.open(id, v)}>{lastGood ? t("savesPanel.openCopy") : t("savesPanel.open")}</button>
+            <button class="btn text save-version-open" disabled={loadingSave(id)} onClick={() => act.open(id, v)}>{lastGood ? t("savesPanel.openCopy") : openLabel()}</button>
           </div>
           <SaveSays id={id} />
           {copy && asking === id && <VersionDeleteAsk copy={copy} onYes={() => { setAsking(null); void run(act.remove(copy)); }} onKeep={() => setAsking(null)} />}
@@ -587,7 +589,7 @@ function AccountActions({ slot, game, onDelete }: { slot: SaveSlot; game: Accoun
       <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")}
         disabled={loadingSave(slot.key)} onClick={() => void download(slot.key, slot, game)}><Icon.download /></button>
       <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.delete")} onClick={onDelete}><Icon.bin /></button>
-      <button class="btn text save-open" data-tip={openTip()} disabled={loadingSave(slot.key)} onClick={() => void panelOpen(slot.key, { game }, slot.stations)}>{t("savesPanel.open")}</button>
+      <button class="btn text save-open" disabled={loadingSave(slot.key)} onClick={() => void panelOpen(slot.key, { game }, slot.stations)}>{openLabel()}</button>
     </div>
   );
 }
@@ -640,7 +642,7 @@ function CopyActions({ group, slot }: { group: GameGroup; slot: SaveSlot }) {
     <div class="save-actions">
       {msg && <span class={"small" + (state === "done" ? " muted" : " bad")}>{msg}</span>}
       {state === "done"
-        ? <button class="btn text save-open" data-tip={openTip()} disabled={loadingSave(slot.key)} onClick={open}>{t("savesPanel.open")}</button>
+        ? <button class="btn text save-open" disabled={loadingSave(slot.key)} onClick={open}>{openLabel()}</button>
         : <button class="btn text save-open" disabled={state === "busy"} onClick={() => void copy()}>{t("copyPanel.copyHere")}</button>}
     </div>
   );
