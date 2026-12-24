@@ -70,7 +70,7 @@ A row right under "Waiting for faster trains", with each end that has a wait und
 
 **If T-7653 lands first** (notes/T-7653-plan.md): `line_end_k` still holds whole gaps per end and period, so nothing in this
 plan's code changes. Some numbers get smaller: the A in the rush shows 12 min at Marble Hill and 6 at Battery Pl (60 and 12
-today; 42 and 12 with only its part 1). Cranford keeps its row as it is, so the proof below stays. Only the 1 in 4 rule, not
+today). Cranford keeps its row as it is, so the proof below stays. Only the 1 in 4 rule, not
 planned now, would take Cranford's row away.
 
 ## Strings, for Anita to read later
