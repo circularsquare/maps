@@ -945,6 +945,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that.
   - Goal: A job that says it touches no code starts at once
   - Other: checks/overlap.mjs, the hotspots rule
+- T-7728 [P2] {L:checks} New track rules can't land without Anita's OK
+  - Context: T-7618 added two rows to docs/track-rules.md that she hadn't seen; the landing tool only said 'tell Anita' afterwards. The tool already finds rows a landing adds or rewords. She asked on 12-24 whether she should have been consulted.
+  - Goal: A landing that adds or rewords a row stops until it is given her words of OK
+  - Other: agent-tree.mjs finish; after T-7324 (same file)
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
