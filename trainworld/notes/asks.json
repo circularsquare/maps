@@ -1,13 +1,5 @@
 [
   {
-    "id": "a-2026-12-24-45",
-    "title": "is this privacy page wording for feedback reports",
-    "text": "Ask Anita: is this privacy page wording for feedback reports OK? Add \"what the map was showing\" to the list of what a report carries, and at the end \"If the map's graphics stopped working, it also says when and what the game was doing then.\" (from r-62d9e579 T-7665, report)",
-    "since": "2026-12-24",
-    "by": "t7665",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-24-47",
     "title": "should the grey row also have a \"Find",
     "text": "Ask Anita: should the grey row also have a \"Find a shorter way\" button that sets the line's stops again? It would have fixed 6 of the 26. I'd leave it out. (from r-d2f3a209 T-7681, report)",
@@ -21,46 +13,6 @@
     "text": "Ask Anita: with Auto-build crossovers off, adding a stop can ask for a crossover even when another place on the line works without one; a waypoint takes the place that works. Should stops do the same? (from r-cda01a92 T-7727, report)",
     "since": "2026-12-24",
     "by": "Plan T-7727: waypoints act like stops",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-60",
-    "title": "Loading keeps its 5% crossover limit",
-    "text": "When a stopped line in an old save loads, a time-saving crossover is added only if the trip gets 5% shorter; edits use 20 seconds. Live. Keep it? I'd say yes: without it loading added crossovers that saved almost nothing.",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-61",
-    "title": "The lasting intercity note on phones",
-    "text": "Phones still have the old note, shown once for 45 seconds. Should they get the one that stays until it's closed? I'd say yes.",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-62",
-    "title": "The boat's route after a port is removed",
-    "text": "When you remove a port, the boat keeps its route past the old spot and doesn't look for a shorter one. OK? I'd say yes.",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-63",
-    "title": "Waypoints on track the trains can't reach",
-    "text": "Refused today ('No route passes this track.', live), while a stop there is added and the line shows as broken. Add the waypoint and show the line as broken, same as stops? I'd say yes.",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-64",
-    "title": "Every line keeps to built track",
-    "text": "In the next update every line keeps to built track when it can, adding crossovers there, even if a route over track that is only drawn is quicker. You said yes on 12-21 for a line you're still making; new are stopped lines and lines whose first stops aren't on built track. Keep it for every line? I'd say yes.",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
     "role": "main"
   },
   {
@@ -78,13 +30,5 @@
     "since": "2026-12-24",
     "by": "world data orch 22",
     "role": "world"
-  },
-  {
-    "id": "a-2026-12-24-68",
-    "title": "Edits from a panel may build a time-saving crossover at once",
-    "text": "Every line edit would follow one rule: it may add a crossover that saves over 20 seconds. In Edit stops you see it planned first and pay when you leave. An edit from the line or group panel with Edit stops closed builds and charges for it right away and tells you after. OK? I'd say yes, so the same click always does the same thing. The other choice: panel edits add only crossovers the line can't run without.",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
   }
 ]

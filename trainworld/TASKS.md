@@ -238,7 +238,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
   - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for
 - T-7649 [P2] {L:small-fixes} The privacy page names what reports carry about the map
-  - Context: Reports now say what the map was showing and whether its graphics were lost. The privacy page doesn't name that yet: two phrases are drafted and wait for your OK (a-2026-12-24-45). They go in before the release that carries the new reports.
+  - Context: Reports now say what the map was showing and whether its graphics were lost. The privacy page doesn't name that yet: the two phrases have Anita's OK of 12-24 (answered ask a-2026-12-24-45 has them word for word). They go in before the release that carries the new reports.
   - Goal: The privacy page says everything a feedback report sends
   - Other: notes/T-7628.md
 - T-7661 [P2] {L:small-fixes} Making a line loop keeps all its stops
@@ -249,7 +249,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading.
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
   - Other: notes/T-7661-check.md, parts b and d
-- T-7672 [P3] {L:small-fixes} Gaps between drawn track pieces on a big network
+- T-7672 [P3] {L:small-fixes} Gaps between drawn track pieces on a big network (taking, 2026-12-24, agent t7672)
   - Context: The game's own check names 15 places on the big player save where a line's drawn pieces end apart, at worst 19 pixels on line 24 (T3B Mashtul El-Suq); lines 42 and 89 too. Nobody has looked at the spots yet.
   - Goal: No visible breaks in lines at those places, or the check corrected if they aren't real
   - Other: notes/T-7670.md
@@ -266,6 +266,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7732 [P3] {L:small-fixes} Account panel says Sign in, not Logged in
   - Context: The word list in docs/text-style.md says 'Sign in' everywhere; the account panel shows 'Logged in'. Found by T-7696.
   - Goal: One wording for signing in across the game
+- T-7733 [P2] {L:small-fixes} Phones get the lasting intercity trips note
+  - Context: Phones still show the old note once for 45 seconds when intercity trips are off; computers have one that stays until it is closed. Anita's yes 12-24. Same text and same rule as on computers.
+  - Goal: On a phone the note stays until the player closes it or turns intercity trips on
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -954,7 +957,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that.
   - Goal: A job that says it touches no code starts at once
   - Other: checks/overlap.mjs, the hotspots rule
-- T-7728 [P2] {L:checks} New track rules can't land without Anita's OK
+- T-7728 [P2] {L:checks} New track rules can't land without Anita's OK (taking, 2026-12-24, agent t7728)
   - Context: T-7618 added two rows to docs/track-rules.md that she hadn't seen; the landing tool only said 'tell Anita' afterwards. The tool already finds rows a landing adds or rewords. She asked on 12-24 whether she should have been consulted.
   - Goal: A landing that adds, rewords or drops a row stops until it is given her words of OK
   - Other: agent-tree.mjs finish; after T-7324 (same file)
