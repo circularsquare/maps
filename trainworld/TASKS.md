@@ -792,9 +792,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
-  - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
-  - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
 - T-5994 [P3] {L:demand-simplification} Outings across a zone line drawn by the local code
   - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
   - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
@@ -822,7 +819,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A one-function edit's test build takes at most half of master's time in the same run, with the same tests passing.
   - Other: T-5738, T-5463; sim/Cargo.toml profile.agent
 - T-6581 [P2] {L:checks} Occasional long fare run catches fares going stale
-  - Context: Her 12-14: past fare bugs showed only after long play (fares reset on edit, a deleted line's fares copied, per-line fare records lost on reload). She asked for a smaller version of a long run, run occasionally: one real save, about 50 game days, one save and reload, a few line edits. About 60 min.
+  - Context: Her 12-14: past fare bugs showed only after long play (fares reset on edit, a deleted line's fares copied, per-line fare records lost on reload). She asked for a smaller version of a long run, run occasionally: one real save, about 50 game days, one save and reload, a few line edits. It also compares each line's riders in its panel with demand's at day 1, after the reload and at day 50 (from T-5909). About 60 min.
   - Goal: Each release prep runs it once; a fare charged that differs from the fare riders chose by, or one that drifts over days, fails it.
 - T-6606 [P2] {L:checks} {goal:T1} Passing tracks and four new layouts join the edit table
   - Context: Landing 2 of notes/T-6573-plan.md, about 70 min, Astra. Adds the hotfix check's 96 passing rows laid with the tools, plus lengthening after a middle delete, two close stations, a double off a held island quad's end, and deleting one of two side-by-side stations, each followed by follow-on edits. Rows still faulty name the rework task that fixes them.
