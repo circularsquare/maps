@@ -16,14 +16,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-10",
-    "title": "Text: the card that offers to redraw old stations",
-    "text": "When a game from an older version opens, a card offers to redraw its old stations. Four players asked on the first night of 0.5.1 what it means and which button to pick. OK as worded, or what would you change?\n(1) The card, old: \"This save has 12 legacy stations whose platforms do not take up space. Redraw them for free?\"\nNew: \"12 stations in this save are from an older version. Redraw them for free? Their tracks move apart to make room for the platforms, which can slow trains down a little nearby. Stations without room stay as is. You can undo this, or do it later in Settings.\"\n(2) Button \"Redraw all\" stays. (3) Button \"Keep legacy\" -> \"Keep as is\".\n(4) \"legacy\" becomes \"old\" in the same feature's other texts: Settings \"Redraw legacy stations\" -> \"Redraw old stations\"; the station panel's \"Redraw legacy station layout\" -> \"Redraw old station layout\"; the notices \"Redrew 12 legacy stations.\" -> \"Redrew 12 old stations.\", \"Redrew 10 legacy stations; 2 did not have room.\" -> \"Redrew 10 old stations. 2 did not have room.\", \"Couldn't redraw any legacy stations. There isn't room to widen their tracks.\" -> \"Couldn't redraw any old stations. There isn't room to widen their tracks.\"\nChecked in the code: no line stops and no crossover goes when stations are redrawn, and kept stations go on working. It is text only, so it could go in a hotfix.",
-    "since": "2026-12-24",
-    "by": "orchestrator 23",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-24-17",
     "title": "Text: hovers at ports and stops",
     "text": "Text acknowledged for the hovers that name a port or a stop (T-7563), or which lines would you change?\n(1) Ferry port: \"Nobody waiting on the platforms\" -> \"Nobody waiting at the port\". Zoomed out: \"Fullest platform full\" -> \"Port full\", \"Fullest platform 45% full\" -> \"Port 45% full\".\n(2) Bus station: \"Nobody waiting on the platforms\" -> \"Nobody waiting at the stop\", \"Fullest platform 45% full\" -> \"Fullest stop 45% full\" (the words tram stops already use).\n(3) A bus station's waiting room: \"Waiting here for a train feels 20% shorter.\" -> \"Waiting here for a bus feels 20% shorter.\"\n(4) A port or stop with no line, in a complex: \"No train stops here this hour.\" -> \"No boat stops here this hour.\" (bus and tram likewise).\n(5) \"Calculating trips in 1 cities…\" -> \"Calculating trips in 1 city…\"",
@@ -32,41 +24,9 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-19",
-    "title": "Text: when the map's graphics stop working",
-    "text": "Text acknowledged for a browser that loses the map's graphics (T-7628), or which lines would you change?\n(1) Screen when the map can't come back. Old: \"The map's graphics stopped working in this browser, and reloading won't fix it. Close every browser window, then open the browser again. If that still doesn't help, check that hardware acceleration is on in the browser's settings.\" New: \"The map's graphics stopped working in this browser. Reload the page from the browser's menu. If that doesn't help, close every browser window, then open the browser again. If that still doesn't help, check that hardware acceleration is on in the browser's settings.\" (Chrome lets the map work again after the player's own reload.)\n(2) Notice over a game opened without trips, beside its button Calculate trips. Old: \"Trips aren't calculated for this game.\" New: \"Trips aren't calculated for this game. Money stands still.\"",
-    "since": "2026-12-24",
-    "by": "orchestrator 23",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-24-31",
     "title": "Calculate everything at once after a long new line on huge networks?",
     "text": "After you add or delete a long line (20 minutes or more), the game first calculates the cities and long trips near it, shows those numbers, and then calculates everything. The plan is to drop that first step and calculate everything at once, which deletes about 1,250 lines of code. On the typical player save and on New York nothing changes, because the game already does that there. It matters on networks of about 260 cities or more. On the Asia save the first new numbers would come after about 45 seconds instead of 5, every city's after about 4 minutes instead of about 1, and the final ones 11 to 22 percent sooner. On the very biggest save the final ones come up to about 40 percent sooner. A line that reaches a new city gets its final numbers sooner on every network. Edits that only touch some cities, like changing train counts, stay as quick as now. The times are worked out from counts, not timed. I'd say yes.",
-    "since": "2026-12-24",
-    "by": "orchestrator 23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-36",
-    "title": "OK to drop your 11-10 rule that two",
-    "text": "Ask Anita: OK to drop your 11-10 rule that two lines set by number of trains hold one headway at a junction when they are within 3%? It works for about 1 pair in 80, and on big networks adding one train can move other lines by minutes. Without it, branches like Line 1 and Line 1b on a player's North America save (9.1 and 9.0 min) drift out of even turns unless the player gives both the same headway. I'd drop it. (from r-82be9c56 T-7651, report)",
-    "since": "2026-12-24",
-    "by": "Explain T-7651, slow edit on a big save",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-37",
-    "title": "none. Benchmark runs 0, game checks 0 minutes.",
-    "text": "Ask Anita: none. Benchmark runs 0, game checks 0 minutes. (from r-062ea6bf T-7662, report)",
-    "since": "2026-12-24",
-    "by": "Plan T-7662, T-7663 and T-7544",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-38",
-    "title": "Leave the station change fix (T-7619) for now?",
-    "text": "You agreed to refuse a station change when the joining track has no room for a smooth curve. Planning it in full showed two things you didn't know then. (1) It is bigger than it looked: about 120 more lines of code in 16 files, and the old sideways slide still has to stay for loading older saves. It would help 30 of the 4,284 stations counted, where the track bends sideways over 30 to 60 m next to the station. (2) In the rare case without room, narrowing or deleting a station would be refused too, not only widening. I'd leave it: keep today's bend, no refusals, and come back when the old slide can go completely. Newly drawn track is already smooth.",
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
