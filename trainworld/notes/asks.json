@@ -14,21 +14,5 @@
     "since": "2026-12-24",
     "by": "Plan T-7727: waypoints act like stops",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-66",
-    "title": "Finland and Russia commute distance",
-    "text": "Can people in Finland commute up to 18 km instead of 10, and in Russia 10 km instead of 8? Finland's average commute is 8.4 km in the game and 13.2 km in real life. Russia only has numbers for drivers, and the game is shorter than those too. Both countries need a recalculation, and some lines would gain or lose riders. Recommended: yes to both. (T-7634)",
-    "since": "2026-12-24",
-    "by": "world data orch 22",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-24-67",
-    "title": "Shorter rules for world data",
-    "text": "Can the world data rules file (docs/orchestrator-world.md) be replaced with the shorter version in trainworld/notes/rules-review-world.md? 12,000 characters instead of 19,900, no rule lost, plus one reworded rule: 'One job per country', small fixes and the full recalculation go in together. Recommended: yes.",
-    "since": "2026-12-24",
-    "by": "world data orch 22",
-    "role": "world"
   }
 ]

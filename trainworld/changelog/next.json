@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1104",
+      "text": "the round trip in a line view lists how long trains wait at the ends of the line for faster trains",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7200",
+      "by": "t7200",
+      "at": "2026-12-24T21:29:46Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": false
+    },
+    {
       "id": "c1103",
       "text": "saving a big schematic as a picture uses much less memory",
       "edited": null,

@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7725 [P2] {L:small-fixes} Shorter hover where trains reverse on bare track (2026-12-24): The line panel says how long trains wait at the ends for faster trains; the reversing hover is two short lines, with the hint and the fix text gone. Lines set by train count that share a junction show no row until T-7655. Close check (Neon): done.
+- T-7200 [P2] {L:passing-tracks} The line panel shows each end's wait (2026-12-24): The line panel says how long trains wait at the ends for faster trains; the reversing hover is two short lines, with the hint and the fix text gone. Lines set by train count that share a junction show no row until T-7655. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7716 [P1] {L:schematic-layout} Saving the schematic as a picture doesn't crash the game (2026-12-24): The picture keeps its size and sharpness, the longest freeze is 0.2 s where it was 3.7, and a failure shows a message. The crash a player reported was not reproduced: the memory use is the likely cause from reading the code. Close check (Neon): done.
 - T-7673 [P3] {L:small-fixes} Own name for the Terminal upgrade in every translation (2026-12-24): Each language now has four different names for the Terminal upgrade, a line's last stop, terminal sidings and a turnback track; the table is in notes/T-7673.md. Close check (Neon): done.
 - T-7103 [P3] {L:edit-speed} Prove a stop order unroutable without a capped search (2026-12-24): closed without code: T-7618 proves a 'no way' without a limit, so no search is capped any more.

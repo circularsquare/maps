@@ -257,9 +257,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24: 'if we add future mode like cable cars its a quick switch rather than having to find and ask about every single case'. What a line or station runs is decided in one file, but about 116 texts hold their own wording per vehicle, and one that forgets a vehicle says train without a warning.
   - Goal: Adding a kind of vehicle gives one list of all the texts to word, and none can say train by accident
   - Other: notes/T-7563.md; app/src/game/vehicle.ts, checks/i18n.mjs
-- T-7725 [P2] {L:small-fixes} Shorter hover where trains reverse on bare track
-  - Context: Anita, 12-24, on T-7671's words: the hover just says 'Trains reverse here', 'the rest seems obvious'; no advice line and no short hint ('not helpful').
-  - Goal: Only that sentence shows, with no 'Try:' anywhere for this alert
 - T-7729 [P1] {L:small-fixes} "Money stands still." is out of the no-trips notice again
   - Context: Anita dropped the sentence on 12-24 and the live 0.5.1.1 has it out, but master's text still has it (topBar.noTrips): merging the hotfix back kept master's version. Before the next release.
   - Goal: The notice says only: Trips aren't calculated for this game.
@@ -452,9 +449,6 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
   - Context: On hold (her 12-19 ~21:00: "okay we can hodl the assing track thing i guess", after her doubt "it seems hard"): no plan; look again after T-7185 lands, if players still report expresses stuck where both stop. Her 12-19 yes (a-2026-12-19-63): at a passing station where the express and the local both stop, the slower line takes the passing track and the express keeps the through platform, so it can pass. From notes/passing-tracks-sweep-2026-12-19.md and T-7119's plan 'Not asked for'.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
-- T-7200 [P2] {L:passing-tracks} The line panel shows each end's wait (taking, 2026-12-24, agent t7200)
-  - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
-  - Goal: A line's panel shows the wait at each end of the line.
 - T-7416 [P3] {L:passing-tracks} New York's A uses the passing track at Fulton St
   - Context: On loading two of her New York saves, the A stays off the passing track at Fulton St. The search finds a cheaper route on other track, which the rule refuses, and never tries the A's own track with the other platform. The other six lines looked at are right to stay: they would need a detour.
   - Goal: A local moves to the passing track whenever its own track allows, without going another way
