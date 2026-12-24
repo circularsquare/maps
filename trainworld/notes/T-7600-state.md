@@ -479,5 +479,9 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   Then likely: the same picture for an untangled version (each kind stated on its own, own country only, added up),
   and a kept copy of the picture (a file under s2/ until an orchestrator gives it a home; a player version is an
   orchestrator's task with her text review).
+- 18:10: the picture is now a file, at her ask: artifacts/trainworld/scratch/t7600/s2/trips-today.png, made from
+  trips-today.html beside it with a headless browser (window 1220x1010, scale 2, its own profile folder). To update
+  it: edit the HTML, render again. This session is past 516k of context; asked her whether to hand over to a third
+  planning session (the state here and the calls table are current; notes/T-7600-handover.md would need rewriting).
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
