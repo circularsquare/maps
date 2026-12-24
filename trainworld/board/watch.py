@@ -15,7 +15,7 @@ look is next due, told sets, busy/disk memory, last idle and Up next ids, and wh
 each new line as `[watch, automatic] <line>` through `tools/inbox.py` to its owner:
 - task lines (quiet, clash, land together): that task's role first, the other as fallback (`actions.task_roles`), with backlog;
 - machine lines (disk, missing, busy): trainworld first, world-data as fallback (disk and missing with backlog; busy without);
-- trainworld's own (idle, upnext, park, prune): trainworld only, without backlog.
+- trainworld's own (idle, upnext, park, prune, trees): trainworld only, without backlog.
 
 Looks and cadences:
 - disk: free space under 30 GB / 10 GB / back to fine (every 5 minutes; tools/ops/disk.py), chiming for Anita as it falls;
@@ -28,6 +28,7 @@ Looks and cadences:
 - idle: work to start, add or plan below tasks.TARGET_AGENTS (every 5 minutes for changed ids, repeat hourly);
 - upnext: work to add or plan below tasks.UPNEXT_MIN at any agent count (every 5 minutes for changed ids, repeat hourly);
 - park: `checks/agent-tree.mjs park` hourly, messaging when a target was parked or a closed tree removed.
+- trees: unowned `.tw-trees/` folders untouched over 12 hours (tools/ops/worktrees.py, skipping `Keep trees:` / `Trees kept:` in notes/handoff.md), checked hourly, alerting at most every 12 hours; never removes a tree.
 - standing: hourly look for the nightly master checks, which send their own filing summary.
 - prune: old CLI transcripts, session scratch, Rust incremental builds and Git objects daily, messaging only after removals.
 """
@@ -57,6 +58,7 @@ import run_history  # noqa: E402
 import shared_lock  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
+import worktrees  # noqa: E402
 
 
 def tw():
@@ -80,6 +82,9 @@ UPNEXT_EVERY = 3600
 QUIET_EVERY = 300
 DISK_EVERY = 300
 PARK_EVERY = 3600   # idle trees lose their Rust build folder, checked this often
+TREES_EVERY = 3600
+TREES_HOURS = 12
+TREES_REPEAT = TREES_HOURS * 3600
 STANDING_EVERY = 3600
 PRUNE_EVERY = 86400
 BUSY_AT, BUSY_FOR, BUSY_EVERY, BUSY_POLL = 12, 1200, 3600, 60
@@ -373,6 +378,20 @@ def park_check():
         return os.linesep.join(lines)
 
 
+def trees_check(state, now=None):
+    """The trees line for unowned .tw-trees folders untouched over TREES_HOURS, at most once per TREES_REPEAT."""
+    now = time.time() if now is None else float(now)
+    if now - state.get("told", -TREES_REPEAT) < TREES_REPEAT:
+        return None
+    stale = worktrees.scan(str(tw().parent), now=now, stale_hours=TREES_HOURS)["stale"]
+    if not stale:
+        return None
+    names = [s["name"] for s in stale]
+    state["told"] = now
+    return (f"trees: {len(names)} old work trees nobody works in: {', '.join(names)}; "
+            "start an agent to sweep them (docs/orchestrator/handover.md, Worker trees are cleaned up)")
+
+
 SHARED_EVERY = 900
 SHARED_MIN = 200 * 10**6
 # Deleted on purpose: rebuildq's rollback backups in data/work (prune_backup), place_index's .part and .old folders,
@@ -516,6 +535,7 @@ def tick(now=None):
     due = state.setdefault("due", {})
     told = state.setdefault("told", {})
     busy = state.setdefault("busy", {})
+    trees = state.setdefault("trees", {})
 
     def send(line, roles, backlog=True):
         return inbox.send(f"[watch, automatic] {line}", tw=root, roles=roles, backlog=backlog)
@@ -546,6 +566,14 @@ def tick(now=None):
             l = check()
             if l:
                 send(l, ("main",), backlog=False)
+
+    if now >= due.setdefault("trees", now + TREES_EVERY):
+        due["trees"] = now + TREES_EVERY
+        prev = dict(trees)
+        l = trees_check(trees, now)
+        if l and not send(l, ("main",), backlog=False):
+            trees.clear()
+            trees.update(prev)
 
     if now >= due.get("quiet", 0.0):
         due["quiet"] = now + QUIET_EVERY
