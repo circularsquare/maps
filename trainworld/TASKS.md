@@ -437,7 +437,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md, the gap under Cases
-- T-7653 [P2] {L:passing-tracks} Trains wait at a line's end only while it's useful
+- T-7653 [P2] {L:passing-tracks} Trains wait at a line's end only while it's useful (taking, 2026-12-24, agent t7653)
   - Context: Found planning T-7200: in one New York save the A stands 60 minutes at Marble Hill in the rush, and an LIRR line 40, so faster trains can pass on the way. Maybe right, maybe far too long; it takes extra trains. No line set by train count gets such a wait. Being looked at.
   - Goal: No line stands longer at its end than the time it saves is worth
   - Other: notes/T-7653.md, notes/T-7200-plan.md
@@ -500,9 +500,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The fixes are in and wait for a release. Left: count the losses again after it, per version, with scratch/orchestrator/crash7628/rate.py on the server's crashes.json (0.5.1 had 8.4 per 1,000 plays on computers, 0.5.0.6 3.0). A 4-line game that lost its graphics stays unexplained.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
-- T-7650 [P1] {L:map-look} Lines vanish from the map while clicking around (taking, 2026-12-24, agent t7650)
-  - Context: One player on 0.5.1. Not proven: most likely they clicked a line, which makes all others thin and half faded, on purpose; zoomed out they nearly disappear. An Intel driver fault isn't ruled out. Asked Anita: a minimum width for faded lines. Also left: a map line in the feedback report, after T-7632.
-  - Goal: Lines stay visible while a player clicks around, and a report says what the map was showing
+- T-7650 [P1] {L:map-look} Lines vanish from the map while clicking around
+  - Context: Two players on 0.5.1; cause not proven. The map now falls back to plainer drawing when the graphics card refuses its buffers. Clicking a line still fades the others, on purpose; a minimum width for faded lines is asked. T-7665 adds what the map was showing to reports.
+  - Goal: Players stop reporting lines that vanish, or a report shows why
   - Other: notes/player-bugs-2026-12-24.md
 
 ## Track and trains
