@@ -74,7 +74,7 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
   needs a 10-car cap and no new spacing rule, and that monorail's car holds more than the new train's; three sketches
   of picking a mode (artifacts/trainworld/scratch/t7581/mockup-modes.png; leaning B with C's table behind it); one
   pool of cars for metro, train and intercity so switching is free. Six questions are with her (Open item 1).
-  WebSearch: 15 of 200 used.
+  WebSearch: 18 of 200 used (3 on maglev, 12-24).
 - 12-23: a read-only helper read what the new modes touch in the code (per-train numbers, saves, real networks, demand,
   drawing, pickers, translations): artifacts/trainworld/scratch/t7581/survey/findings.md. Six claims checked; summary,
   faults found and a suggested order of landings are in T-7581.md "What the new modes touch in the code". Seven
