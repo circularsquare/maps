@@ -1,5 +1,11 @@
 # T-6137 plan: the Direction view colours the track itself
 
+**Call from her (12-11):** "you'e literally asked me whether it's okay to color just segments or whether it needs to be
+smooth and i said we should make it smooth. we already have smooth gradients for track elevation, i dont see why a
+method like we used there wouldn't work." The colour blends smoothly along a curve, built the way the Level (elevation)
+mode blends its colour along a stroke, not stepped segment by segment. Landing waits for T-6143 (tracks keep their
+world position at every zoom), which decides when a double shows its two tracks' colours.
+
 **Calls from the plan check (12-11, orchestrator 6, notes/T-6137-check.md):** oneWayMarks.test.ts case 2 is not
 unchanged: its two-way filter becomes the new look bits' two-way test (way 3), asserts kept. trackHover.ts reads
 trackIsSet too (unchanged). The rightHand guard is not part of this task.

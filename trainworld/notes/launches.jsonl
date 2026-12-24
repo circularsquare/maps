@@ -2225,3 +2225,62 @@
 {"t": "2026-12-23T20:34:30Z", "name": "t7505", "tasks": ["T-7505"], "tree": "t7505"}
 {"t": "2026-12-23T20:54:47Z", "name": "t7583", "tasks": ["T-7583"], "tree": "t7583", "trivial": "a third list in an existing switch, one remembered setting and a narrow layout"}
 {"t": "2026-12-23T21:07:33Z", "name": "r051", "tasks": ["T-7584"], "tree": "r051", "trivial": "translation sweep by the standing steps in docs/localization.md"}
+{"t": "2026-12-23T21:19:11Z", "name": "t7585", "tasks": ["T-7585"], "tree": "t7585", "trivial": "one panel reads a mode it ignores today"}
+{"t": "2026-12-23T21:23:02Z", "name": "t7588", "tasks": ["T-7588"], "tree": "t7588", "trivial": "one wait condition in one file, cause read in the code"}
+{"t": "2026-12-23T21:59:33Z", "name": "t7561", "tasks": ["T-7561"], "tree": "t7561"}
+{"t": "2026-12-23T22:43:23Z", "name": "t7547", "tasks": ["T-7547"], "tree": "t7547", "trivial": "a look at one spot, no code change"}
+{"t": "2026-12-23T23:09:15Z", "name": "t7569", "tasks": ["T-7569"], "tree": "t7569", "trivial": "the table and the script that applies it exist; they move into the builder"}
+{"t": "2026-12-24T00:13:49Z", "name": "t7589", "tasks": ["T-7589"], "tree": "t7589", "trivial": "the fault is measured and described in notes/T-7589.md; the first step pins the commit, and the release waits on it"}
+{"t": "2026-12-24T00:18:33Z", "name": "t7567", "tasks": ["T-7567"], "tree": "t7567", "trivial": "one ignored return code in one tool"}
+{"t": "2026-12-24T00:18:53Z", "name": "t7578", "tasks": ["T-7578"], "tree": "t7578", "trivial": "one matching rule in one function"}
+{"t": "2026-12-24T00:19:15Z", "name": "t7481", "tasks": ["T-7481"], "tree": "t7481"}
+{"t": "2026-12-24T00:29:35Z", "name": "t7590", "tasks": ["T-7590"], "tree": "t7590", "trivial": "her direct ask 12-23; the steps are in the decisions, no design left open"}
+{"t": "2026-12-24T01:02:50Z", "name": "t7593", "tasks": ["T-7593"], "tree": "t7593"}
+{"t": "2026-12-24T01:51:00Z", "name": "t7578b", "tasks": ["T-7578"], "tree": "t7578b"}
+{"t": "2026-12-24T02:03:53Z", "name": "t7577", "tasks": ["T-7577"], "tree": "t7577"}
+{"t": "2026-12-24T02:20:26Z", "name": "t7598", "tasks": ["T-7598"], "tree": "t7598", "diagnosis": "# T-7598: one train change wipes out a network's trips and base fares\n\nDiagnosed 2026-12-23 by reading only, by two readers (a Neon and an Opus) who agree on the chain. In 0.5.0.x and 0.5.1's r4; live 0.4.7.4 does not have this code.\n\n1. A train edit in one period ends as a local result. A zone the edit did not count for is never set up on the new network but is marked up to date for every period (workers/demandWorkerSolve.ts 564-575; the same for a cluster kept \"within noise\", demandWorkerPlan.ts 365-379).\n2. A later edit in another period does count for that zone, before the full recalculation that starts after about 2 idle minutes. The workers agree \"the first period is kept\" before set-up (demandWorkerPlan.ts 341-352, agreeSplit).\n3. Set-up compares inputs exactly and drops the zone's first period (sim service.rs 509, setup.rs 267-273). localSolve still uses the old agreement, skips it and sends it empty (demandWorkerTools.ts 378-388).\n4. The empty summary makes the zone's and the network's rail total NaN (demandWorkerPacks.ts 177).\n5. baseTrips then gives every line no base fare (game/moneyRules.ts 212-246). Cash is really lost until the next edit or the full recalculation.\n\nA second fault makes step 1 more common: demandView.ts 57 skips lines with 3 or fewer stops in a zone but still divides by 3 and 6, while the data is now 5 per line and 10 per stop. One period of a line can be ignored for a zone while another counts.\n\n**Fix chosen**: remember, per population, the period signatures it was really set up on, written in setUpPops. In keptSp, a population the local stage will set up keeps a period only if that signature matches. It happens before workers exchange facts, so all decide alike and nothing new can wait. Plus the 3 and 6.\n\n**Not here**: a final check on the page that refuses a result with an empty or NaN period (T-7606). Turning NaN into 0 would hide missing riders.\n\n**Proof**: player-typical.save, Cores on Auto. A Morning train off a line with 3 or fewer stops in a neighbouring zone, wait for the final, within 2 minutes an Afternoon train off that zone's own metro. Before: demandView's railTripsPerDay is NaN and far lines' money collapses. If that save has no such line, player-big.save.", "trivial": "about 15 lines; two readers diagnosed it separately and agree, the fix is chosen in notes/T-7598.md, and it holds the 0.5.1 release; the landing review checks it"}
+{"t": "2026-12-24T02:41:54Z", "name": "t7596", "tasks": ["T-7596"], "tree": "t7596"}
+{"t": "2026-12-24T02:47:34Z", "name": "t7460", "tasks": ["T-7460"], "tree": "t7460"}
+{"t": "2026-12-24T02:56:30Z", "name": "t7606", "tasks": ["T-7606"], "tree": "t7606"}
+{"t": "2026-12-24T03:03:25Z", "name": "t7608", "tasks": ["T-7608"], "tree": "t7608", "trivial": "smoke.mjs takes a folder as well as a url; one existing helper moves into it"}
+{"t": "2026-12-24T03:06:15Z", "name": "t7609", "tasks": ["T-7609"], "tree": "t7609"}
+{"t": "2026-12-24T03:15:54Z", "name": "t7616", "tasks": ["T-7616"], "tree": "t7616", "diagnosis": "ConstructTotal shows nothing while pending, and pending is true whenever the world's version has moved on from the last quote. While a game loads the version keeps changing without the player doing anything, so the total blinks; it rises because the estimate is priced on the ground loaded so far (ff41283c9). T-6792 (4e3586513) blanked it so a Construct button never shows a price from before an edit.", "trivial": "one rule about when the total may show, in one component and its hook"}
+{"t": "2026-12-24T03:33:40Z", "name": "t7602", "tasks": ["T-7602"], "tree": "t7602", "trivial": "about 5 lines in one file, cause confirmed"}
+{"t": "2026-12-24T03:34:35Z", "name": "t7604", "tasks": ["T-7604"], "tree": "t7604", "trivial": "about 10 lines in one file, cause confirmed"}
+{"t": "2026-12-24T03:42:01Z", "name": "t7603", "tasks": ["T-7603"], "tree": "t7603", "trivial": "cause confirmed, one file, plan written"}
+{"t": "2026-12-24T03:42:22Z", "name": "t7605", "tasks": ["T-7605"], "tree": "t7605", "trivial": "cause confirmed, one file, plan written"}
+{"t": "2026-12-24T04:05:45Z", "name": "t7558", "tasks": ["T-7558"], "tree": "t7558", "diagnosis": "trainworld/notes/T-7558.md"}
+{"t": "2026-12-24T04:06:06Z", "name": "t7551b", "tasks": ["T-7551"], "tree": "t7551", "trivial": "one line in serve.py on an already built tree"}
+{"t": "2026-12-24T04:12:21Z", "name": "t7620", "tasks": ["T-7620"], "tree": "t7620", "trivial": "one more look in the board watch, on a finder that already exists, with a test"}
+{"t": "2026-12-24T04:18:07Z", "name": "t3838", "tasks": ["T-3838"], "tree": "t3838"}
+{"t": "2026-12-24T04:34:10Z", "name": "t7552", "tasks": ["T-7552"], "tree": "t7552"}
+{"t": "2026-12-24T04:50:43Z", "name": "t7617", "tasks": ["T-7617"], "tree": "t7617"}
+{"t": "2026-12-24T05:07:02Z", "name": "t7623", "tasks": ["T-7623"], "tree": "t7623", "trivial": "one missing row in one file, cause known, about 20 minutes"}
+{"t": "2026-12-24T05:35:07Z", "name": "t7624", "tasks": ["T-7624"], "tree": "t7624", "trivial": "one race in one tool, with a catch-up command that already works"}
+{"t": "2026-12-24T06:24:32Z", "name": "t7617", "tasks": ["T-7617"], "tree": "t7617"}
+{"t": "2026-12-24T06:35:11Z", "name": "t6637", "tasks": ["T-6637"], "tree": "t6637", "trivial": "one file, cause known: --tree is not resolved to a full path, and the corridor step's errors aren't captured"}
+{"t": "2026-12-24T06:40:15Z", "name": "t7629", "tasks": ["T-7629"], "tree": "t7629", "trivial": "cause known from the code: .confirmation's max-height is the window's height and the UI size scales it up after"}
+{"t": "2026-12-24T06:55:42Z", "name": "t7622", "tasks": ["T-7622"], "tree": "t7622"}
+{"t": "2026-12-24T07:06:40Z", "name": "t7628", "tasks": ["T-7628"], "tree": "t7628"}
+{"t": "2026-12-24T07:28:18Z", "name": "t7630", "tasks": ["T-7630"], "tree": "t7630"}
+{"t": "2026-12-24T08:04:26Z", "name": "t7597", "tasks": ["T-7597"], "tree": "t7597"}
+{"t": "2026-12-24T08:20:16Z", "name": "t7586", "tasks": ["T-7586"], "tree": "t7586"}
+{"t": "2026-12-24T08:24:16Z", "name": "t5907", "tasks": ["T-5907"], "tree": "t5907"}
+{"t": "2026-12-24T08:35:38Z", "name": "t7638", "tasks": ["T-7638"], "tree": "t7638", "trivial": "rebuildWasm already limits itself to 3 cores by three environment values; it only has to hold a claim of that size while it runs, the way agent_cargo.py's builds do"}
+{"t": "2026-12-24T09:10:44Z", "name": "t7563", "tasks": ["T-7563"], "tree": "t7563", "trivial": "one hover picks its word by the stop's kind, which game/world.ts's lineVehicle already gives, and a few texts get their singular"}
+{"t": "2026-12-24T09:20:47Z", "name": "t7641", "tasks": ["T-7641"], "tree": "t7641"}
+{"t": "2026-12-24T09:43:35Z", "name": "t6814", "tasks": ["T-6814"], "tree": "t6814", "diagnosis": "No run failed: the earlier runs landed the US solve's parts (12-19 to 12-23) and left this last clean-up because a demand code change had to wait for the T-5548 solves. Those ended today, 12-24 04:40; the rest is planned and checked (notes/T-6814-left-plan.md), and the task closes with it."}
+{"t": "2026-12-24T10:09:06Z", "name": "t7628", "tasks": ["T-7628"], "tree": "t7628"}
+{"t": "2026-12-24T10:30:52Z", "name": "t7645", "tasks": ["T-7645"], "tree": "t7645", "trivial": "one line in one function plus a save added to the landing list; cause measured in nine builds (notes/T-7645.md)"}
+{"t": "2026-12-24T10:37:40Z", "name": "t6490", "tasks": ["T-6490"], "tree": "t6490"}
+{"t": "2026-12-24T10:39:10Z", "name": "t7648", "tasks": ["T-7648"], "tree": "t7648", "trivial": "a count with an existing script; nothing to land"}
+{"t": "2026-12-24T10:49:39Z", "name": "t5907", "tasks": ["T-5907"], "tree": "t5907", "diagnosis": "No run failed: landing 1 (the stored shapes) is in, 5a4debfe5, and its file was made 12-24 04:59; this is landing 2, planned from the start."}
+{"t": "2026-12-24T11:13:28Z", "name": "t7607", "tasks": ["T-7607"], "tree": "t7607"}
+{"t": "2026-12-24T11:14:10Z", "name": "t7631", "tasks": ["T-7631"], "tree": "t7631"}
+{"t": "2026-12-24T11:44:57Z", "name": "t7646", "tasks": ["T-7646"], "tree": "t7646", "trivial": "a layout fault in one panel: the distance line is cut by the heading below it although there is room"}
+{"t": "2026-12-24T12:17:02Z", "name": "t6089", "tasks": ["T-6089"], "tree": "t6089", "trivial": "two tooltips go and one button changes its words, as she wrote them"}
+{"t": "2026-12-24T12:22:30Z", "name": "t7621", "tasks": ["T-7621"], "tree": "t7621"}
+{"t": "2026-12-24T12:27:00Z", "name": "t7505", "tasks": ["T-7505"], "tree": "t7505"}
+{"t": "2026-12-24T12:47:51Z", "name": "t7599", "tasks": ["T-7599"], "tree": "t7599"}
+{"t": "2026-12-24T13:25:05Z", "name": "t7657", "tasks": ["T-7657"], "tree": "t7657", "trivial": "one name clash, two lines"}
+{"t": "2026-12-24T13:40:16Z", "name": "t7660", "tasks": ["T-7660"], "tree": "t7660", "trivial": "one call changed from a printed warning to self.problem, as the drives and corridors steps already do"}

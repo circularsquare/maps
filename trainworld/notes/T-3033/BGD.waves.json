@@ -1,15 +1,13 @@
 {
  "waves": [
   [
-   "fed"
-  ],
-  [
    "com"
   ]
  ],
- "retire": [],
- "rows": [
-  "com",
+ "retire": [
   "fed"
+ ],
+ "rows": [
+  "com"
  ]
 }

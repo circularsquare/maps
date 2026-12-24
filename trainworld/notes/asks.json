@@ -117,5 +117,29 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-23",
+    "title": "Keep the other lines easier to see when one is selected?",
+    "text": "A player on 0.5.1 wrote that their lines soon stop showing on the map after just clicking around (T-7650). The likeliest reason is that they clicked a line: selecting one makes every other line 45% as wide and half faded, which is what you asked for, but zoomed out they nearly disappear and look gone. It isn't proven, since the report doesn't say what was selected. Should the faded lines keep a minimum width of about 1.5 pixels, so they stay visible when zoomed out? I'd say yes. The 1.5 is judged by eye. Picture of how it looks now, with one line selected: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\t7650\\selected-far.png",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-30",
+    "title": "ack: the game lays a crossover itself when a middle stop needs one",
+    "text": "Part of the fix for Connor's Vermonter, the line the game wrongly said no track could join. Today, when you add a stop to the middle of a line and a new crossover would make the way there much shorter, the game asks: 'A crossover would save Line 1 2 min here'. The plan is that the game lays the crossover itself, by the rule it already uses at the ends of a line: with Auto-build crossovers on, when the line can't run without it or it saves more than 20 seconds on the round trip. Each costs money when you leave Edit stops, and one you delete isn't laid again. With Auto-build crossovers off, the game still asks. Tried on 80 real clicks on players' networks: it laid 23 crossovers in 16 of them. 16 of the 23 save over 15 minutes each, the smallest saves 90 seconds and the next 2 min 45. So the 20 second limit hardly matters, and it is one number we can change. On 12-23 you said an automatic crossover is fine when the line needs it to run, but not when it doesn't save much time. If 20 seconds is too little for a stop in the middle, say from how much. If you'd rather keep the question, two of the 80 clicks give a longer trip than today, one of them 5,328 seconds instead of 4,084. Nothing is built yet.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-31",
+    "title": "Calculate everything at once after a long new line on huge networks?",
+    "text": "After you add or delete a long line (20 minutes or more), the game first calculates the cities and long trips near it, shows those numbers, and then calculates everything. The plan is to drop that first step and calculate everything at once, which deletes about 1,250 lines of code. On the typical player save and on New York nothing changes, because the game already does that there. It matters on networks of about 260 cities or more. On the Asia save the first new numbers would come after about 45 seconds instead of 5, every city's after about 4 minutes instead of about 1, and the final ones 11 to 22 percent sooner. On the very biggest save the final ones come up to about 40 percent sooner. A line that reaches a new city gets its final numbers sooner on every network. Edits that only touch some cities, like changing train counts, stay as quick as now. The times are worked out from counts, not timed. I'd say yes.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
