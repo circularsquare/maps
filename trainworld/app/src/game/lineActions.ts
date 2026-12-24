@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { edit, lineById, linesById, queueStopEdit, refusalText, say, stationsById, world } from "./world";
-import { gameStamp } from "../workers/clockClient";
+import { gameStamp, type EditAnswer } from "../workers/clockClient";
 import type { EditOp } from "../workers/protocol";
 import { closeNetworkView, inClickOrder, lineDraft, newLine, renameLinePrompt, selection, tool } from "./ui";
 import { live } from "../map/live";
@@ -41,17 +41,15 @@ function linesStoppingIn(city: CityId | null): LineInput[] {
 }
 
 /** T-813, T-2526: "Line m" with m the lowest number no line stopping in the city has as its name. */
-export function nextLineName(city: CityId | null): string {
-  const taken = new Set([...linesStoppingIn(city).map((l) => l.name), ...recentNames.filter((r) => r.city === city && Date.now() - r.at < 5000).map((r) => r.name)]);
+function nextLineName(city: CityId | null): string {
+  const taken = new Set([...linesStoppingIn(city), ...[...namesInHand].filter((h) => h.city === city)].map((x) => x.name));
   let k = 1;
   while (taken.has(t("lineActions.defaultName", { n: k }))) k++;
-  const name = t("lineActions.defaultName", { n: k });
-  // T-2764: a name handed out before the world holds its line still counts as taken
-  recentNames.push({ city, name, at: Date.now() });
-  if (recentNames.length > 8) recentNames.shift();
-  return name;
+  return t("lineActions.defaultName", { n: k });
 }
-const recentNames: { city: CityId | null; name: string; at: number }[] = [];
+/** T-2764, T-7604: the names of new lines whose edit is not answered yet, so `world` may not hold them; once it is
+ * answered, `world` alone says which names are taken. */
+const namesInHand = new Set<{ city: CityId | null; name: string }>();
 
 /** T-1278: lines with a stop this near where a new line starts set its colour, m ... */
 const NEAR_M = 15_000;
@@ -101,8 +99,13 @@ export async function createLine(on?: Pick<TrackEdge, "a" | "b">) {
   const first = ends.length ? world.value?.save.stations.find((s) => s.num === ends[0]) : undefined;
   const city = first ? stationZone(first) : viewedZone.peek();
   const name = nextLineName(city), colour = nextFreeColour(startOf(first), lineMates(city).length);
-  let a = ends.length ? await edit({ op: "addLine", stops: ends, name, colour, autoFast: true }, true) : null;
-  if (!a?.ok) { ends.length = 0; a = await edit({ op: "addLine", stops: [], name, colour }); }
+  const held = { city, name };
+  namesInHand.add(held);
+  let a: EditAnswer | null = null;
+  try {
+    if (ends.length) a = await edit({ op: "addLine", stops: ends, name, colour, autoFast: true }, true);
+    if (!a?.ok) { ends.length = 0; a = await edit({ op: "addLine", stops: [], name, colour }); }
+  } finally { namesInHand.delete(held); }
   if (!a.ok || a.line === undefined) return;
   const line = a.line;
   // T-4214: the line tool comes in its turn after map clicks still waiting
