@@ -476,6 +476,13 @@ Web first, so it can be shared as a link.
   drawing them range by range rebinds ten attribute buffers per range per pass, hundreds of ranges
   at zoom 15, which cost more than the strokes. More are drawn by ranges, gaps under 512 instances
   drawn through.
+  **Track and lines in view are always painted** [T-7650; `map/strokeCheck.ts`]: on some computers the copies and the
+  gathered buffer come out empty, with no error. A network of at most 3,000 track and line segments (`WHOLE_MAX`) is
+  drawn from its own buffers at every zoom and makes neither. For a bigger one each redraw of the map asks the graphics
+  card (an occlusion query each) whether the track and the lines it drew from the second buffers painted anything. One that
+  painted nothing is drawn again, once, from the network's own buffers, if the view is still the same; if that paints, it
+  keeps to those in that view (zoom and centre). Once a second view fails, both use only those until the page closes, and the second
+  buffers are freed. A paused map stays awake for an answer for a second at most.
 - **Culled stations, bridges and trains** [T-1763; `map/stationCull.ts`, `map/trainCull.ts`, notes/T-1763.md]:
   stations keep their canonical buffers and are indexed in 16-bit Hilbert order into 16-station `ChunkBoxes`
   (reusing `strokeLod.ts`'s `visibleRanges`, stopping at 128-station boxes below zoom 11). Up to 4,096 visible

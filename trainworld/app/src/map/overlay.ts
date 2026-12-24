@@ -212,10 +212,7 @@ export class Overlay {
     const opt = this.lastOpt = this.options();
     // the snapshot first, so the main draw leaves the renderer's picking state as the map's
     if (this.snap && !gl.isContextLost()) this.drawSnapshot(this.snap, opt);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    if (!gl.isContextLost()) this.renderer.draw(this.cam, clock.now(), this.map.getZoom(), this.map.getPixelRatio(), opt);
+    this.drawMain(this.cam, opt);
     this.lastDrawnMatrix = this.camMatrix;
     const now = performance.now();
     this.drawMs.push(now - a);
@@ -223,6 +220,14 @@ export class Overlay {
     this.lastFrame = now;
     this.frames++;
     this.afterDraw?.();
+  }
+
+  private drawMain(cam: Camera, opt: DrawOptions) {
+    const gl = this.gl;
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (!gl.isContextLost()) this.renderer.draw(cam, clock.now(), this.map.getZoom(), this.map.getPixelRatio(), opt);
   }
 
   /** The snapshot drawn by the network renderer with a flat camera of its own into the bottom left of
@@ -259,7 +264,7 @@ export class Overlay {
   }
 
   /** T-7665: one line for a feedback report on what the map was showing at its last draw, so a report of vanished lines
-   * tells whether they were faded, hidden, never drawn or lost by the graphics card (notes/T-7650-plan.md has how to
+   * tells whether they were faded, hidden, never drawn or lost by the graphics card (notes/T-7665.md has how to
    * read it). "" while no game is drawn. No place, name or id goes in it (app/public/privacy.html). */
   report(): string {
     const r = this.renderer, o = this.lastOpt, gl = this.gl, a = r.ahead;
@@ -272,13 +277,31 @@ export class Overlay {
         `view ${o.paint ?? (r.trafficWidths ? "traffic" : "line")}, zoom ${this.map.getZoom().toFixed(1)}, ${picked} selected${(o.dimOthers ?? 1) < 1 ? ", the rest faded" : ""}`, // i18n-ignore // view: ridersWidth
         `hidden: ${hidden.lines.size} lines, ${bits(hidden.levels)} levels, ${bits(hidden.modes)} kinds${hidden.blueprints ? ", blueprints" : ""}`, // i18n-ignore
         `ahead hides ${a.lines.size + a.hideLines.size} lines, ${a.edges.size + a.hideEdges.size} track`, // i18n-ignore
-        `strokes ${r.mapStrokes}`, // i18n-ignore
+        `strokes ${r.mapStrokes} from ${r.mapStrokesFrom.track ?? "none"} (track), ${r.mapStrokesFrom.lines ?? "none"} (lines)${r.strokeCheck.wholeOnly ? ", second set failed" : ""}`, // i18n-ignore
         // (a lost context reads back as an empty picture)
-        gl.isContextLost() ? "graphics lost" : r.mainCache?.report(gl.drawingBufferWidth, gl.drawingBufferHeight) ?? "no picture", // i18n-ignore
+        gl.isContextLost() ? "graphics lost" : this.pictureReport(o), // i18n-ignore
         `WebGL errors ${errorsTaken()}`, // i18n-ignore
       ].join("; ");
     } catch (e) {
       return `not read: ${String(e).slice(0, 80)}`; // i18n-ignore
+    }
+  }
+
+  /** T-7650: the kept picture's painted pixels as shown and, when track or lines came from the second buffers, as drawn from
+   * the network's own; then drawn as usual again before the browser shows anything. */
+  private pictureReport(o: DrawOptions): string {
+    const { gl, cam } = this, { mainCache: cache, mapStrokesFrom: from } = this.renderer;
+    const samples = cache?.madeWith(gl.drawingBufferWidth, gl.drawingBufferHeight) ?? null;
+    if (!cache || !cam || samples === null) return "no picture"; // i18n-ignore
+    const shown = `picture ${samples}x, coloured pixels ${cache.coloured()}`; // i18n-ignore
+    if ([from.track, from.lines].every((f) => !f || f === "whole")) return shown;
+    try {
+      cache.clear();
+      this.drawMain(cam, { ...o, recount: true });
+      return `${shown}, whole ${cache.coloured()}`; // i18n-ignore
+    } finally {
+      cache.clear();
+      this.drawMain(cam, o);
     }
   }
 

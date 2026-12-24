@@ -6,7 +6,7 @@ Not proven on a bad computer: we have none. The likeliest cause (about 75%) is t
 
 ## The model
 
-**Small networks are always drawn from the whole buffers. Bigger ones use the second set until it once paints nothing where the whole buffers paint something. From then on, until the page closes, they use the whole buffers too.**
+**Small networks are always drawn from the whole buffers. Bigger ones use the second set until it paints nothing where the whole buffers paint something. Such a view is repaired at once; after two failing views (another zoom or centre) they use the whole buffers too, until the page closes.** (Two views since the review of 12-24; the text below still says one, T-7650.md has what was built.)
 
 - **Small** is track plus line segments of at most 10,000 together (`WHOLE_MAX`), whatever the zoom. No copies, boxes or gathered buffer are made for them.
 - The whole buffers are what the reporting player sees right after loading, when the lines still show.
@@ -109,7 +109,7 @@ Nothing: no system is replaced. The old reading rule in notes/T-7665.md goes.
 
 ## Alone to players
 
-**Alone to players, on top of 0.5.1.1 (96d89145c):** yes. The same files; five of the six existing ones differ on master, only by T-7665's report code (6ade4dc7b), and `rendererParts.ts` doesn't. Leave out `Overlay.report` and `StrokeCache.report`, which 0.5.1.1 doesn't have, unless T-7665 and its privacy wording go too.
+**Alone to players, on top of 0.5.1.1 (d85d89fc7, the release branch; 96d89145c is its merge back into master and holds master's own work too):** yes. The same files plus `rendererShaders.ts`. `rendererParts.ts` is the same on both. `rendererDraw.ts`, `rendererStrokes.ts`, `strokeCache.ts` and `overlay.ts` differ on master only by T-7665's and T-7649's report code; `renderer.ts` and `rendererShaders.ts` also by other work that this fix doesn't use. Leave out `Overlay.report` and `StrokeCache.report`, which 0.5.1.1 doesn't have, unless T-7665 and its privacy wording go too.
 
 ## Proof without the bad computer
 

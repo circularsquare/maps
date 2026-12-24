@@ -96,6 +96,7 @@ export function sampleLevels(n: NetworkBuffers): Float32Array {
 export function applyHidden(rnd: NetworkRenderer, n: NetworkBuffers) {
   rnd.hiddenFor = n;
   rnd.hiddenV = vis.v;
+  rnd.linesShown = n.lineIds.some((id) => !vis.lines.has(Number(id)));
   if (rnd.tex.colours) rnd.putTexture("colours", rnd.shownColours(n), "rgba8", LINES_W);
   hideStations(rnd, n);
   putLevels(rnd, vis.levels ? sampleLevels(n) : null);

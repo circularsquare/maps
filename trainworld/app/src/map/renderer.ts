@@ -26,6 +26,7 @@ import { compile, GpuTimer, interp, PROJECT_UNIFORMS, uniforms, type Camera } fr
 import { GradeMarks } from "./gradeMarks";
 import { OneWayChevrons } from "./oneWayMarks";
 import { StrokeCache } from "./strokeCache";
+import { StrokeCheck, type StrokeSet } from "./strokeCheck";
 import { StrokeGather } from "./strokeGather";
 import { TrainGather, TrainIndex } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather, StationIndex } from "./stationCull";
@@ -44,7 +45,7 @@ import { BAND_ATTRS, bandBounds, BAND_M_RANGE } from "./bandConstants";
 import { TRAFFIC_PICK_DIV, type TrafficBands } from "./trafficBands";
 import type { Reach } from "./trackReach";
 import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, STROKE_STATION_UNITS, TEX_W, TRACK_PAINT_UNIFORMS, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
-import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, type GameTimeLayer, type PickShape, type StrokeBand } from "./rendererParts";
+import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, type GameTimeLayer, type PickedStrokes, type PickShape, type StrokeBand, WHOLE_MAX } from "./rendererParts";
 export { EPOCH_S, laneState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
 export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts";
 import { texture, buffer, attrib, strokes, strokeBends, drawsPlaces, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
@@ -405,12 +406,19 @@ export class NetworkRenderer {
   strokeInstances = 0;
   /** T-7665: those of the map's own last stroke redraw, without the ghost's or the complex map's (`Overlay.report`) */
   mapStrokes = 0;
+  /** T-7650: what that redraw drew each set from; null for one it didn't draw */
+  mapStrokesFrom: Record<StrokeSet, PickedStrokes["from"] | null> = { track: null, lines: null };
+  /** T-7650: whether the second buffers paint on this computer */
+  strokeCheck!: StrokeCheck;
+  /** `WHOLE_MAX`; a check sets 0 to have a small game drawn from the second buffers */
+  wholeMax = WHOLE_MAX;
   lodMs = 0;
   strokeLoc: Record<string, number> = {};
 
   init(gl: WebGL2RenderingContext) {
     this.gl = gl;
     this.mainCache = this.snapCache = null;
+    this.strokeCheck = new StrokeCheck(gl, this.strokeCheck?.wholeOnly);
     this.trainGather = null;
     this.lagBufStale = false;
     this.stationGather = this.selStationGather = null;
@@ -1264,6 +1272,8 @@ export class NetworkRenderer {
   /** T-3420: the network and the `vis.v` the line colours' alphas, the station flags and the picks' skips were set for */
   hiddenFor: NetworkBuffers | null = null;
   hiddenV = -1;
+  /** T-7650: some line of the network isn't hidden: with none, that the lines paint nothing says nothing */
+  linesShown = true;
   /** per station: hidden (`hideStations`) */
   stationHid = new Uint8Array(0);
   shownColours(n: NetworkBuffers): Uint8Array { return shownColours(this, n); }

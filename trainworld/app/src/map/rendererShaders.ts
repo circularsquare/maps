@@ -383,8 +383,9 @@ void main() {
   v_stroke_flags = 0;
   v_profit_at = 0.0;
   int flags = int(a_flags);
-  // T-4262: a slot of a network's set no segment holds (strokeSlots.ts F_HOLE)
-  if ((flags & ${F_HOLE}) != 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // T-4262: a slot of a network's set no segment holds (strokeSlots.ts F_HOLE); T-7650: nor one whose write the card lost,
+  // which would paint a dot at the network's origin and pass for drawn (strokeCheck.ts)
+  if ((flags & ${F_HOLE}) != 0 || a_seg == vec4(0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   hsr = (flags & 256) != 0;
   bool tram = (flags & 4096) != 0;
   // T-3378: a busway, drawn as tram track (its flag is set too) in a road's grey with a dashed white centre line

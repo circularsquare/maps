@@ -8,7 +8,7 @@ import { chunkBoxes, chunkBoxesLater, mergeRanges, patchSignificance, patchSimpl
 import { StrokeGather, bindBands } from "./strokeGather";
 import { LANE_ONE, type Strokes } from "./networkTypes";
 import { BAND_STRIDE, BEND_ROW } from "./bandConstants";
-import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, GATHER_PAD_PX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP } from "./rendererParts";
+import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, GATHER_PAD_PX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP, type PickedStrokes } from "./rendererParts";
 import type { NetworkRenderer } from "./renderer";
 import { sameBytes } from "../same";
 
@@ -491,17 +491,30 @@ export function checkTextures(rnd: NetworkRenderer): number {
 }
 
 /** T-1639: what to draw of network stroke set `s` (made from `src`) this frame: its simplified copy
- * for the zoom band when that has fewer segments, and the instance ranges near the view (null: all). */
-export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Strokes, lines: boolean, zoom: number, dpr: number, grow: number, project: Project, w: number, h: number): { vao: StrokeVao; ranges: number[] | null } | null {
+ * for the zoom band when that has fewer segments, and the instance ranges near the view (null: all).
+ * T-7650: a small network, or any with `whole`, only from its own buffers. */
+export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Strokes, lines: boolean, whole: boolean, zoom: number, dpr: number, grow: number, project: Project, w: number, h: number): PickedStrokes | null {
   if (!s || !s.count) return null;
+  if ((rnd.track?.count ?? 0) + (rnd.lines?.count ?? 0) <= rnd.wholeMax) {
+    // (left from when it was bigger)
+    dropLodOf(rnd, s);
+    s.boxesFrom = undefined;
+    return { vao: s, ranges: null, from: "whole" };
+  }
   let st = rnd.lodOf.get(s);
+  // (never drawn from again: only the culling boxes stay, and with no significance an edit carries nothing, `carryLod`)
+  if (st && rnd.strokeCheck.wholeOnly && (st.working || st.sig || st.trackFullWorking || st.trackFull || rnd.gathers.has(s))) {
+    const { boxes } = st;
+    dropLodOf(rnd, s);
+    rnd.lodOf.set(s, (st = { boxes, speed: undefined, sig: null, sigAt: 0, working: false, bands: new Map(), making: null }));
+  }
   if (!st) rnd.lodOf.set(s, (st = { boxes: null, speed: undefined, sig: null, sigAt: 0, working: false, bands: new Map(), making: null }));
   if (!st.boxes && !st.boxesWorking) workBoxes(rnd, s, st, src);
-  if (!lines && !st.trackFull && !st.trackFullWorking) workTrackFull(rnd, s, st, src);
+  if (!whole && !lines && !st.trackFull && !st.trackFullWorking) workTrackFull(rnd, s, st, src);
   let vao = s, boxes = st.boxes, used: StrokeBand | null = null;
   const bz = Math.ceil(zoom + Math.log2(dpr) - 1e-6);
   const copies = !lines || !rnd.place || rnd.placeScale <= PLACE_COPY_SCALE;
-  if (grow === 0 && bz < LOD_TOP_ZOOM && copies && (st.sig && st.sigAt >= src.count || workLod(rnd, s, st, src))) {
+  if (!whole && grow === 0 && bz < LOD_TOP_ZOOM && copies && (st.sig && st.sigAt >= src.count || workLod(rnd, s, st, src))) {
     // the full set is drawn until the band is made (T-2403)
     const band = st.bands.get(bz) ?? workBand(rnd, s, st, src, bz, lines);
     if (band && band.vao.count < s.count) {
@@ -513,16 +526,17 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
       used = band;
     }
   }
-  if (zoom < CULL_ZOOM || !boxes) return { vao, ranges: null };
+  const from = used ? "copy" : "whole";
+  if (zoom < CULL_ZOOM || !boxes) return { vao, ranges: null, from };
   const cull = (margin: number) => visibleRanges(boxes, vao.count, project, w, h, margin, cullLevel(zoom));
   const near = CULL_MARGIN_PX + (lines ? rnd.placeReach * rnd.bandPx : 0);
   const ranges = cull(near);
-  if (!ranges) return { vao, ranges: null };
+  if (!ranges) return { vao, ranges: null, from };
   const total = rangeTotal(ranges);
-  if (!total) return { vao, ranges };
+  if (!total) return { vao, ranges, from };
   const full = lines ? (used ? used.fu : rnd.linesFull) : (used ? used.fu : st.trackFull ?? null);
   // (the full set's segments as the slots they are in, T-4262; the gathered instances are read from the arrays)
-  if (total > GATHER_MAX || (!lines && !full)) return { vao, ranges: mergeRanges(vao.layout ? slotRanges(vao.layout, ranges) : ranges, RANGE_GAP) };
+  if (whole || total > GATHER_MAX || (!lines && !full)) return { vao, ranges: mergeRanges(vao.layout ? slotRanges(vao.layout, ranges) : ranges, RANGE_GAP), from };
   let g = rnd.gathers.get(s);
   if (!g) rnd.gathers.set(s, (g = new StrokeGather(rnd.gl, (name) => rnd.strokeLoc[name])));
   const b = used?.strokes ?? src;
@@ -537,7 +551,7 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
     if (n <= GATHER_MAX) g.fill(cpu, padded, n, uploads, perSegV);
     else g.fill(cpu, ranges, total, uploads, perSegV);
   }
-  return { vao: g, ranges: null };
+  return { vao: g, ranges: null, from: "gathered" };
 }
 
 function rangeTotal(ranges: number[]) {

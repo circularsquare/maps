@@ -10,6 +10,7 @@ import { MOVING_PLACE_MS } from "./moving";
 import { anchor, anchorPsi, EARTH_C, kAtY, localToMercMatrix, mul4, pxPerUnitAt, unitPerPxAt, type Anchor } from "./geo";
 import { clipToCss, interp, localCamera, mercToCss, setCamera, viewCentreMerc, type Camera, type LocalCamera } from "./gl";
 import { StrokeCache } from "./strokeCache";
+import type { Around, StrokeSet } from "./strokeCheck";
 import { STENCIL_BIT } from "./buildingFloors";
 import { backBaseOf } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
@@ -22,7 +23,7 @@ import { headingTable } from "./directionColour";
 import { bpRailsPx, bpTrackPx, casingPx, railHalfPx, LINE_PX, lineCapPx, lineRampPx, lineWidthPx, pieceOuterPx, ribbonFade, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
 import { flatMode } from "./gradeMarks";
 import { hidden as vis } from "./visibility";
-import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, MUTE, smoothstep, laneState, laneOffPx, laneModes, viewStrokeSetup, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
+import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, MUTE, smoothstep, laneState, laneOffPx, laneModes, viewStrokeSetup, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX, type PickedStrokes } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt } from "./rendererStrokes";
 import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, selectedDrawn, syncExtraSel } from "./rendererSelect";
@@ -103,8 +104,13 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   rnd.stationsOff = stationsOff;
   const flat = flatMode(opt.flatMarks, opt.allFlatMarks);
   const paintCode: TrackPaint["mode"] = opt.paint === "level" ? 1 : opt.paint === "speed" ? 2 : opt.paint === "profit" ? 3 : opt.paint === "direction" ? 4 : opt.paint === "reach" ? 5 : 0; // view: trackOverlay
-  const redraw = !cache || cache.stale([zoom, dpr, ...lc.m, ...lc.globe, ...lc.plane, ...lc.at, k, paintCode, rnd.reachVersion, ...rnd.reachOffsets, opt.selLine, (opt.selLines ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.selEdges.reduce((h, v) => (h * 31 + v + 1) | 0, 7), rnd.pickShapesV, opt.hotLine ?? -1, opt.hotEdge ?? -1, (opt.hotBuses ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), (opt.hotStops ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.dimOthers ?? 1, flat, opt.showOneWayTrack ? 1 : 0, opt.rampMarks !== false ? 1 : 0, buses ? rnd.buses.version : -1, through ? 1 : 0, rnd.uploads, rnd.lineBands ? 1 : 0, stationsOff ? 1 : 0, vis.v], shadeColours()); // view: trackOverlay
-  return { cam, time, lanes, zoom, dpr, opt, flat, paintCode, view, gl, n, uTime, a, lc, vp, pxPerUnit, k, wLine, wTrack, wSel, casing, boxes, hidden, ring, boxLinePx, boxRingPx, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, redraw }; // view: trackOverlay
+  const moved = !cache || cache.stale([zoom, dpr, ...lc.m, ...lc.globe, ...lc.plane, ...lc.at, k, paintCode, rnd.reachVersion, ...rnd.reachOffsets, opt.selLine, (opt.selLines ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.selEdges.reduce((h, v) => (h * 31 + v + 1) | 0, 7), rnd.pickShapesV, opt.hotLine ?? -1, opt.hotEdge ?? -1, (opt.hotBuses ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), (opt.hotStops ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.dimOthers ?? 1, flat, opt.showOneWayTrack ? 1 : 0, opt.rampMarks !== false ? 1 : 0, buses ? rnd.buses.version : -1, through ? 1 : 0, rnd.uploads, rnd.lineBands ? 1 : 0, stationsOff ? 1 : 0, vis.v], shadeColours()); // view: trackOverlay
+  // T-7650: the map's own picture, not the complex map's or one drawn only to be counted
+  const main = !view && !opt.recount;
+  const at = `${zoom}/${mid}`;
+  const again = main ? rnd.strokeCheck.answer(moved, performance.now()) : null;
+  const redraw = moved || !!again;
+  return { cam, time, lanes, zoom, dpr, opt, flat, paintCode, view, gl, n, uTime, a, lc, vp, pxPerUnit, k, wLine, wTrack, wSel, casing, boxes, hidden, ring, boxLinePx, boxRingPx, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, main, at, again, redraw }; // view: trackOverlay
 }
 
 function beginStrokes(rnd: NetworkRenderer, c: Ctx1) {
@@ -257,17 +263,23 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
 }
 
 function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
-  const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, project, redraw, u, setup, lanes, fullPass, G, bareApart } = c;
+  const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, project, redraw, u, setup, lanes, fullPass, G, bareApart, main, at, again, cache } = c;
   const ribbon = rnd.trafficWidths && ribbonFade(lanes.t, setup.closed) > 0; // view: paleBand
   const linesApart = lanes.t > 0 || ribbon || G >= c.narrowest;
-  const picked = new Map<StrokeVao, { vao: StrokeVao; ranges: number[] | null }>();
+  const picked = new Map<StrokeVao, PickedStrokes>();
+  let around: Around = (_, draw) => draw();
   if (redraw) {
+    const second: StrokeSet[] = [];
     rnd.strokeInstances = 0;
     rnd.strokeRedraws++;
     for (const [s, src, isLines] of [[rnd.track, n.track, false], [rnd.lines, n.lines, true]] as const) {
-      const p = pickStrokes(rnd, s, src, isLines, zoom, dpr, lanes.grow, project, vp[0] / dpr, vp[1] / dpr);
+      const set = isLines ? "lines" : "track", whole = !!opt.recount || !!again?.includes(set) || rnd.strokeCheck.fails(set, at);
+      const p = pickStrokes(rnd, s, src, isLines, whole, zoom, dpr, lanes.grow, project, vp[0] / dpr, vp[1] / dpr);
       if (s && p) picked.set(s, p);
+      if (p && p.from !== "whole" && p.ranges?.length !== 0 && (!isLines || rnd.linesShown)) second.push(set);
+      if (main) rnd.mapStrokesFrom[set] = isLines && opt.paint ? null : p?.from ?? null; // view: trackOverlay
     }
+    if (main && cache) around = rnd.strokeCheck.ask(again ?? second, !!again, at, performance.now());
   }
   // `cap` > 0: the track drawn through station boxes (T-236), no wider than that and no casing
   const stroke = (s0: StrokeVao | null, kind: number, width: number, sel: boolean, cap = 0, phase: "all" | "under" | "over" = "all", blueprint = false) => {
@@ -342,8 +354,10 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     const selTrack = opt.selEdges.length > 0;
     // (T-5735: a selected track's lines are drawn selected too)
     const selLine = opt.selLine >= 0 || !!opt.selLines?.length || selTrack;
+    // (what goes under is not asked about: the strokes themselves come over it)
+    const asked = (set: StrokeSet, phase: "all" | "under" | "over", draw: () => void) => (cap > 0 || phase === "under" ? draw() : around(set, draw));
     const drawTrack = (c: number, phase: "all" | "under" | "over") => {
-      stroke(rnd.track, 0, trackW, selTrack, c, phase);
+      asked("track", phase, () => stroke(rnd.track, 0, trackW, selTrack, c, phase));
       // T-4145: track drawn ahead of the network
       if (rnd.aheadTrackVao) {
         gl.uniform1i(u.u_ahead, 1);
@@ -352,7 +366,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       }
     };
     const drawLines = (c: number, phase: "all" | "under" | "over", blueprint = false) => {
-      stroke(rnd.lines, 1, wLine, selLine, c, phase, blueprint);
+      asked("lines", phase, () => stroke(rnd.lines, 1, wLine, selLine, c, phase, blueprint));
       // T-4114: lines drawn ahead of the network, over the others
       if (rnd.aheadVao) {
         gl.uniform1i(u.u_ahead, 1);
@@ -463,7 +477,8 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
     }
     cache.draw(0);
   }
-  if (redraw && !c.view) rnd.mapStrokes = rnd.strokeInstances;
+  if (redraw && c.main) rnd.mapStrokes = rnd.strokeInstances;
+  if (c.main && rnd.strokeCheck.waiting) rnd.onDirty?.();
   ghostPass(rnd, c);
 }
 

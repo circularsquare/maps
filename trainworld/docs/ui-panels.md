@@ -811,8 +811,8 @@ The browser, memory, language, the last load failure, the currency, and:
   stopped says where they stuck.
 - `map` [T-7665, `Overlay.report`; none while no game is drawn]: what the map was showing at its last draw, so a report of
   vanished lines tells faded, hidden, never drawn and lost by the graphics card apart (how to read it: notes/T-7665.md). It has the view,
-  the zoom, the kind of thing selected, what is hidden, the strokes drawn, how many pixels of the kept picture hold
-  anything (read back once, for the report only) and every WebGL error taken since the page opened.
+  the zoom, the kind of thing selected, what is hidden, the strokes drawn and from which buffers, how many pixels of the kept
+  picture hold anything, as shown and as drawn from the network's own buffers (for the report only), and every WebGL error taken since the page opened.
 - `graphicsLoss` [T-7649]: the last loss of the graphics ([Loading](#loading)).
 
 `app/public/privacy.html` has to name every fact in a report. No place, name or id goes in these three.

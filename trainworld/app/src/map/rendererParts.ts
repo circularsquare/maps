@@ -180,6 +180,8 @@ export type TrackPaint = "level" | "speed" | "profit" | "direction" | "reach";
 
 export interface DrawOptions {
   showTrains: boolean;
+  /** T-7650: drawn from the network's own buffers only to count what it paints (`Overlay.report`): nothing is noted of it */
+  recount?: boolean;
   /** T-3625: false draws no station, bridge, car park or bus stop at a station, and none can be picked; absent: shown */
   showStations?: boolean;
   /** Track display overlay (`"level"`, `"speed"`, `"profit"`, `"direction"`); absent for Line / Traffic. */
@@ -228,6 +230,10 @@ export interface DrawOptions {
   /** T-1700: every box this many px narrower on each side (the start menu's logo) */
   boxShrinkPx?: number;
 }
+
+/** what of a stroke set a redraw draws, and from which buffers: the network's own (`whole`), or the second ones, a
+ * simplified `copy` or the strokes near the view `gathered`; `ranges` null: all of `vao` */
+export interface PickedStrokes { vao: StrokeVao; ranges: number[] | null; from: "whole" | "copy" | "gathered" }
 
 export interface StrokeVao {
   placeTex?: import("./rendererStrokes").KeptTex;
@@ -290,6 +296,9 @@ export const LOD_TOP_ZOOM = 15, LOD_TOL_PX = 0.25, CULL_ZOOM = 7, CULL_MARGIN_PX
 /** T-1644: a set's visible instances are gathered into one buffer (strokeGather.ts) when there are at most
  * this many; more are drawn by ranges, a gap of RANGE_GAP instances or fewer drawn through */
 export const GATHER_MAX = 40000, RANGE_GAP = 512;
+/** T-7650: a network of at most this many track and line segments together is drawn from its own buffers at every zoom:
+ * at zoom 16 each segment is drawn about 6.6 times, which weak built-in graphics still do within a frame */
+export const WHOLE_MAX = 3000;
 // Leave room for about ten frames of panning at 12 CSS px per frame between uploads.
 export const GATHER_PAD_PX = 128;
 /** the finest chunk boxes tested at `zoom` (strokeLod.ts level 0 is a chunk): below zoom 12 the globe's
