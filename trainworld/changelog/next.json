@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1103",
+      "text": "saving a big schematic as a picture uses much less memory",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7716",
+      "by": "t7716",
+      "at": "2026-12-24T21:11:11Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": false,
+      "note": "report 1798137745 on 0.5.1.1; crash not reproduced"
+    },
+    {
       "id": "c1102",
       "text": "fixed adding a stop to a running line sometimes stopping the line on big networks",
       "edited": null,
