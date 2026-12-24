@@ -563,10 +563,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7590 [P1] {L:releases} Speed and figure checks run on players' own saves
-  - Context: Anita 12-23: New York's real network is 'a small save and not at all representative of what players build. please get rid of any tests that only look at real network nyc.' Its 4 cities hid a 7 times longer wait in 0.5.1 (T-7589).
-  - Goal: No speed, memory, edit or trip figure check uses New York's real network alone; each runs on a typical and a big save by players
-  - Other: notes/T-7590.md
 - T-7592 [P2] {L:releases} The last New York-only checks move or go
   - Context: Left by T-7590: checks/edit-size.mjs, the AWS timing runs, and four checks (t1174, t2935, t3395, t988) still open New York's real network. So do the Rust tests that only run on request: delete those nobody needs. Anita 12-23: get rid of any tests that only look at it.
   - Goal: Nothing judges the game on New York's real network alone, so slowdowns on big saves are seen
@@ -905,9 +901,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Each release candidate keeps a full 7.2 GB copy of the map data, and the daily cleanup skips artifacts/trainworld/publish. Nine since 12-20 take 72 GB.
   - Goal: A release build shares its map data with the others on disk, or the daily cleanup keeps only the live build and the one before it.
   - Other: notes/T-4088.md
-- T-7637 [P3] {L:checks} Repair standing check t7482-beta-merge.mjs
-  - Context: t7482-beta-merge.mjs failed on 93fede4098aed198ac2ef58da0cdcbd6b64898c9, last passed ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d. Log artifacts/trainworld/standing/2026-12-24T06-34-25-624Z/t7482-beta-merge.mjs.retry.log PASS once {"cards":["No picture yet Beta one Saved Dec 23 at 02:38 AM Day 4 1 other version","No picture yet Main one Saved Dec 23 at 02:38 AM Day 3","No picture yet Beta two Saved Dec 23 at 02:38 AM Day 4"],"left":[],"main":["autosave","backup:slot-a5b619a8-851e-4a65-97e4-892ae9d0f0de:t0","backup:slot-b:t0","cloud-deletes","from-beta:autosave","from-beta:slot-b","slot-a5b619a8-851e-4a65-97e4-892ae9d0f0de","slot-b","sync:slot-a5b619a8-851e-4a65-97e4-892ae9d0f0de"],"beta":["backup:slot-b:t0","slot-b"]} PASS no page errors chrome at close: 9 processes,
-  - Goal: The check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
