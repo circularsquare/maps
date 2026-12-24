@@ -563,7 +563,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7662 [P3] {L:memory} Lines passing through an inactive city show too much upkeep
+- T-7662 [P3] {L:memory} Lines passing through an inactive city show too much upkeep (taking, 2026-12-24, agent t7662)
   - Context: Found building T-7505: a running line that only passes through a switched-off city still counts the track there in its own upkeep and profit, though the player isn't charged for it. The city's own figures are right.
   - Goal: A line's upkeep and profit match what the player pays
   - Other: notes/T-7505.md. Needs edge_shares and bus_upkeep_with to skip that track. After T-7505
@@ -593,7 +593,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left by T-7590: checks/edit-size.mjs, the AWS timing runs, and four checks (t1174, t2935, t3395, t988) still open New York's real network. So do the Rust tests that only run on request: delete those nobody needs. Anita 12-23: get rid of any tests that only look at it.
   - Goal: Nothing judges the game on New York's real network alone, so slowdowns on big saves are seen
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York
-- T-7666 [P1] {L:releases} Hotfix 0.5.1.1 (taking, 2026-12-24, agent r0511-translate)
+- T-7666 [P1] {L:releases} Hotfix 0.5.1.1
   - Context: Anita agreed to the cut on 12-24. Twelve small fixes from master go onto 0.5.1's own code, mainly for lost map graphics and for intercity trips that switch off by themselves. Publishing waits for her yes.
   - Goal: 0.5.1.1 is built and tested, ready for her yes
   - Other: notes/plan-0.5.1.1.md
@@ -779,7 +779,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A line set by headway splits its spare time between its two ends by the lines it shares track with. When such a neighbor is deleted, rerouted or put back in blueprint, the old split stays, so trains can queue outside the last stop for a minute or more until the next edit nearby. No player has reported it.
   - Goal: A line's spare time is always split by the lines it shares track with now
   - Other: notes/T-7266-plan.md. Found by T-7106. After T-7505 (both change history.rs)
-- T-7663 [P3] {L:timetables} A loop's timetable shows all its stops
+- T-7663 [P3] {L:timetables} A loop's timetable shows all its stops (taking, 2026-12-24, agent t7663)
   - Context: From the same player's tram: trams go out along a stem, around a loop and back without turning, but the timetable lists stops 1-7 and hides 8-16 under the other direction's button, so it looks as if the line stops halfway.
   - Goal: Where trams carry on without turning, the timetable shows the stops that follow
   - Other: notes/T-7661.md, fix B. About 60-100 lines, or one line of text under the table
