@@ -49,6 +49,10 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
   and a proposal (metro 30 s, train 40 s, intercity 90 s, high speed 120 s with acceleration 0.7), with the milder set
   beside it. Asked: which set, and high speed's acceleration.
 
+- Eighth round, 12-23: her pick is metro 25 s, train 30 s, intercity 60 s, high speed 90 s, and high speed's
+  acceleration 0.8. Shown what that gives (section "Her pick" in T-7581.md): a high-speed stop costs 254 s against 162
+  today; high speed is ahead of the train from 11.65 km between stops. Next from me: upkeep by use.
+
 ## Next
 1. Her answers, then a second table with the three new rows firmed up and sourced (car prices, running and upkeep costs
    not looked up yet).
