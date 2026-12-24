@@ -203,7 +203,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
 - T-7607 [P3] {L:edit-speed} Edits recalculate the right cities for lines with few stops
-  - Context: demandView.ts 57 skips a line with few stops in a city's area, but divides by the old 3 and 6 numbers a line while there are now 5 and 10, so it can look at the wrong line. Found with T-7598.
+  - Context: demandView.ts 57 divides by old 3 and 6 numbers a line, now 5 and 10, so it can skip the wrong line. After an edit in one city, the next in another city of its cluster can recalculate 5 periods, not 1: setOn holds the cluster's signature (T-7598). Narrower: compare the city's own view per period. More: T-7598.md.
   - Goal: An edit recalculates the cities it touches, and no others
   - Other: Check what it does to edit waits; notes/T-7606-plan.md, last part
 - T-5644 [P3] {L:small-fixes} Tags on lines
@@ -288,10 +288,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5692 [P3] {L:money} Rebuild after a crash skips that stretch's money
   - Context: Found in T-5630's reviews (artifacts/trainworld/gemini/t5630/, notes/T-5630.md Left): a panic rebuild resets the money position to the rebuilt clock, skipping fares and costs for that stretch (predates T-5630); since T-5630 a driving-side flip also skips up to 250 ms (about 25 game minutes at 100x). A fix keeps fares and costs together.
   - Goal: Money for a rebuild's stretch is paid once, fares and costs alike.
-- T-7598 [P1] {L:money} One train change no longer wipes out network trips (taking, 2026-12-23, agent t7598)
-  - Context: pugl, beta 12-23 (video): taking one afternoon train off a small line cut 293k trips and 697M of profit a day, on lines far away too. Putting it back was reversing it. They say it comes at random. Cause found by reading: a period is kept that was just dropped, so it is sent empty.
-  - Goal: A one-train change moves only the trips it affects
-  - Other: notes/T-7598.md; holds 0.5.1
 - T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
   - Goal: Every start loads settled; rides within 2%.
@@ -672,7 +668,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Two spots are still refused: near the end of a dead end 420 to 600 m past the stop, with one crossover beside the stop (cause not known; notes/T-7447.md, Known edges), and the exact 10 cm where a shunting train reverses, since a waypoint at a cut counts on the part before. Clicks don't snap to that spot.
   - Goal: A waypoint near the end of a dead end 420 to 600 m past the stop is taken, or the message says why not.
   - Other: Plan: notes/T-7447-plan.md
-- T-7460 [P2] {L:track-rework} {goal:S1} Drawn lines can turn at a bare track end
+- T-7460 [P2] {L:track-rework} {goal:S1} Drawn lines can turn at a bare track end (taking, 2026-12-23, agent t7460)
   - Context: Done for loading (T-7503). Left: lines the player draws. Anita 12-23: the normal rule holds here too: lay a crossover if the line can't run without it or it saves much time, else don't. Cases: t7199, t5199 and the S1, N, S2 split in t7496's scene (notes/T-7503.md).
   - Goal: A drawn line whose route turns at a bare track end gets its crossover and runs, and those three cases keep their results
   - Other: notes/T-7455.md, first cause: net/cycle.rs and net/propose.rs
@@ -787,7 +783,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by the 0.5.0.2 saves review (gemini/b0502-saves-review.md, 6): on a very big save, a reload prompt waits at most 1.5 s for the save, but a stop click's train work can take 3 s first, so the click is lost. Very few players. About 30 min, Astra.
   - Goal: Reloading or closing right after a stop click keeps the click, on the biggest saves too
   - Other: artifacts/trainworld/gemini/b0502-saves-review.md
-- T-7596 [P2] {L:accounts-server} Backups sit under their copy in the versions list
+- T-7596 [P2] {L:accounts-server} Backups sit under their copy in the versions list (taking, 2026-12-23, agent t7596)
   - Context: Her 12-23: "this is probably how people accidentally delete their saves", they see lots of backups and think some stay. A delete takes the backups too, but the question for one version doesn't say so, and nothing tells backups from copies.
   - Goal: A player can see what is a copy and what is its backup, and a delete says how many backups go with it
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md; the account's backups are a server landing of their own. After T-7593

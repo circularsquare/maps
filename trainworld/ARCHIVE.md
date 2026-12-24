@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7598 [P1] {L:money} One train change no longer wipes out network trips (2026-12-23): After an edit a city keeps a period's trips only if it was last set up on the same inputs, so no city's trips are dropped. Ships in 0.5.1; the slower case is in T-7607. Close check (Neon): done.
 - T-7593 [P2] {L:loading} A game's versions list shows its 0.4 original (2026-12-23): A game converted from 0.4 lists its 0.4 original under other versions; Open converts it again as a new version. Only in the browser that converted it. Close check (Neon): done.
 - T-7589 [P1] {L:edit-speed} Measure the first edit on Arab Homeland in the game (2026-12-23): In the game on Arab Homeland, the first edit after opening re-times 0 lines and starts no trip calculation (was 102 lines and 989 s; 0.5.0.6 140 s), also after save and reopen.
 - T-7569 [P2] {L:track-rework} The real networks' repairs survive a rebuild (2026-12-23): realnet.py net applies the nine rows of realnet_ends.json, and ship refuses a save built with other rows. Each row gets one more line running; premade networks players have don't change. Lines that still stop: T-7591. Close check (Neon): done.
