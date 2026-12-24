@@ -104,7 +104,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
   - Goal: One layout to read, once the published data has market-zones.bin
   - Other: After T-7520 and a data release
-- T-7552 [P1] {L:loading} {goal:P3} Gray city bubbles get their train share sooner
+- T-7552 [P1] {L:loading} {goal:P3} Gray city bubbles get their train share sooner (taking, 2026-12-23, agent t7552)
   - Context: Landing 1 is in: the first drawing of a city's bubbles asks only the helper worker, so on the Asia save during a long calculation (1 core, production build) they show 6 to 11 s after a jump, Tokyo 23 s. Left is landing 2: the train share still waits for the solving worker's answer or the final. notes/T-7552-plan.md.
   - Goal: While trips are calculating, a connected city's bubbles get their colors at the solving worker's next break, from its kept last final
   - Other: Plan: notes/T-7552-plan.md
@@ -117,9 +117,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Trips after a city edit with 2 workers are split within 10% of each other
   - Other: notes/T-7561-plan.md (checked; about 80 lines). Build it only if tonight's comparison still shows the gap: `cpu.editThreads` in its JSON; if even, close
 - T-7621 [P3] {L:loading} An untouched game doesn't show calculating trips
-  - Context: Seen in play: about every 2 minutes with nothing edited. Likely a city left alone for 10 minutes going to coarse detail (lodCheck in demandLodState.ts), which sends a normal calculation. Read in the code, not recorded.
+  - Context: A city left alone for 10 minutes goes to low detail and trips are calculated again: 15 times in the diagnostics we hold, with the notice up to 7 seconds. Figures move too: in Tokyo a typical line by 0.9%, the worst by 6.6%.
   - Goal: A city going coarse changes no figure a player sees, and its calculation stays quiet
-  - Other: Check against a report with Solve.coarse in twDemand.log first
+  - Other: notes/T-7621-plan.md. After T-7607, same files
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -209,7 +209,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7607 [P3] {L:edit-speed} Edits recalculate the right cities for lines with few stops
   - Context: demandView.ts 57 divides by old 3 and 6 numbers a line, now 5 and 10, so it can skip the wrong line. After an edit in one city, the next in another city of its cluster can recalculate 5 periods, not 1: setOn holds the cluster's signature (T-7598). Narrower: compare the city's own view per period. More: T-7598.md.
   - Goal: An edit recalculates the cities it touches, and no others
-  - Other: Check what it does to edit waits; notes/T-7606-plan.md, last part
+  - Other: notes/T-7607-plan.md. After T-7552 and T-7561, same files
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
@@ -780,7 +780,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by the 0.5.0.2 saves review (gemini/b0502-saves-review.md, 6): on a very big save, a reload prompt waits at most 1.5 s for the save, but a stop click's train work can take 3 s first, so the click is lost. Very few players. About 30 min, Astra.
   - Goal: Reloading or closing right after a stop click keeps the click, on the biggest saves too
   - Other: artifacts/trainworld/gemini/b0502-saves-review.md
-- T-7596 [P2] {L:accounts-server} Backups sit under their copy in the versions list (taking, 2026-12-23, agent t7596)
+- T-7596 [P2] {L:accounts-server} Backups sit under their copy in the versions list
   - Context: Her 12-23: "this is probably how people accidentally delete their saves", they see lots of backups and think some stay. A delete takes the backups too, but the question for one version doesn't say so, and nothing tells backups from copies.
   - Goal: A player can see what is a copy and what is its backup, and a delete says how many backups go with it
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md; the account's backups are a server landing of their own. After T-7593
