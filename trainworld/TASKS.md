@@ -723,7 +723,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.
   - Goal: Opening such a game mends those lines and shows the card; no running line gets much slower
   - Other: Save and diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi. Planned (notes/T-7570-plan.md): only a card, for very few games; build it if players report it after 0.5.1
-- T-7575 [P1] {L:track-rework} Quick stop clicks on Asahikawa take 2 to 6 seconds
+- T-7575 [P1] {L:track-rework} Quick stop clicks on Asahikawa take 2 to 6 seconds (taking, 2026-12-24, agent t7575)
   - Context: The loop question is off the clicks (12-23). Left: each click first reads back the 116 to 137 lines the click before changed, and overdue follow-ups run whole before it. Anita 12-23: 'adding a stop does take like 3s still sometimes'.
   - Goal: Several stop clicks in a row on this save each answer in about a second
   - Other: Plan: notes/T-7575-plan.md (checked, pass with fixes), after T-7505. Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
@@ -763,7 +763,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A line set by headway splits its spare time between its two ends by the lines it shares track with. When such a neighbor is deleted, rerouted or put back in blueprint, the old split stays, so trains can queue outside the last stop for a minute or more until the next edit nearby. No player has reported it.
   - Goal: A line's spare time is always split by the lines it shares track with now
   - Other: notes/T-7266-plan.md. Found by T-7106. After T-7505 (both change history.rs)
-- T-7587 [P3] {L:timetables} Exact timetables keep placed trains and don't jump
+- T-7587 [P3] {L:timetables} Exact timetables keep placed trains and don't jump (taking, 2026-12-24, agent t7587)
   - Context: In Exact, + or - on Daily trains spaces the whole day again and drops every placed time without asking. The count leaves out trains added the other way. The chart zooms to about an hour after a drag, leaving the moved train off screen.
   - Goal: Changing the count keeps placed trains or asks first, the count is right both ways, and the chart stays where it was after a drag
   - Other: SchedulePanel.tsx:273, TrainTable.tsx:512, wasm/schedule.rs:577; scratch/exactmode
@@ -912,10 +912,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Each release candidate keeps a full 7.2 GB copy of the map data, and the daily cleanup skips artifacts/trainworld/publish. Nine since 12-20 take 72 GB.
   - Goal: A release build shares its map data with the others on disk, or the daily cleanup keeps only the live build and the one before it.
   - Other: notes/T-4088.md
-- T-7668 [P2] {L:checks} Tree builds count their own save level (taking, 2026-12-24, agent t7668)
-  - Context: A tree's test build starts from a shared copy of older compiled files and can keep that copy's save version number: the hotfix tree tested as 112 with code that says 110. Release builds count it afresh, so players aren't affected.
-  - Goal: Every tree's tests and builds use that tree's own save level and code
-  - Other: notes/T-7668.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
