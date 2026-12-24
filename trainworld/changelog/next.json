@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1063",
+      "text": "Copying a bus line works again.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7623",
+      "by": "t7623",
+      "at": "2026-12-24T06:01:54Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1062",
       "text": "ferry routes over 400 km go around land instead of saying no water path was found",
       "edited": null,
