@@ -1,12 +1,10 @@
 """The full (shipped profile) build of the two WASM modules, at the same time: 8800, perf_bench, edit_bench and publish.
 
     python trainworld/tools/snap_wasm.py [--if-light] <track target dir> <demand target dir> [<app dir>]
-    python trainworld/tools/snap_wasm.py prebuild
 
 T-5762: landings build the main tree's WASM light (`npm run wasm:agent`). A full build here writes app/src/wasm/full.json,
 the hashes of the sim inputs and both modules. The folder counts as full only while they match.
 --if-light accepts a matching local build or a copy from the shared full build store.
-prebuild fills that store from master on spare cores, without touching the main checkout's bindings.
 
 The build is of the sim/ beside <app dir> (trainworld/app of the tree to build); with no <app dir> that is the current folder, so run
 it from trainworld/app. Given one, it works from any folder.
@@ -28,7 +26,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import zipfile
 
 _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
@@ -89,24 +86,21 @@ def built_full(app_dir, source):
 
 
 @contextmanager
-def build_lock(key, wait=True):
+def build_lock(key):
     root = twpaths.wasm_store()
     lock = root / (key + ".lock")
-    # Serialize stale-owner takeover with pruning. A runner can live across many landings.
+    # Serialize stale-owner takeover with pruning.
     with Progress(f"waiting for WASM {key}") as progress:
         while True:
             with shared_lock.held("index", root=root):
                 if not shared_lock.lock_file_live(lock, limit_s=float("inf")):
                     lock.write_text(json.dumps({"pid": os.getpid()}), encoding="utf-8")
                     break
-            if not wait:
-                yield False
-                return
             if not progress.label:
                 progress.note("another build owns this key")
             time.sleep(1)
     try:
-        yield True
+        yield
     finally:
         with shared_lock.held("index", root=root):
             lock.unlink(missing_ok=True)
@@ -178,23 +172,21 @@ def split_jobs(granted):
     return False, (g + 1) // 2, g // 2
 
 
-def claim_cores(want=CLAIM_WANT, low=CLAIM_MIN, spare=False):
+def claim_cores(want=CLAIM_WANT, low=CLAIM_MIN):
     """Claim cores via cores.py unless TW_CORES is already set by a caller (snap8800, snaptrack, perf_bench)."""
-    if not spare and os.environ.get("TW_CORES"):
+    if os.environ.get("TW_CORES"):
         try:
             return max(1, int(os.environ["TW_CORES"])), None
         except ValueError:
             pass
-    name = "snap-wasm-prebuild" if spare else f"snap-wasm-{os.getpid()}"
+    name = f"snap-wasm-{os.getpid()}"
     r = subprocess.run(
         [sys.executable, CORES_PY, "claim", str(want), name, "--pid", str(os.getpid()),
-         "--min", str(low), *(["--timeout", "0"] if spare else []), "snap WASM build"],
+         "--min", str(low), "snap WASM build"],
         stdout=subprocess.PIPE,
         text=True,
         creationflags=CREATE_NO_WINDOW,
     )
-    if spare and r.returncode == 2:
-        return 0, None
     if r.returncode:
         sys.exit("no cores from the ledger (see above); not building WASM")
     last = (r.stdout.strip().splitlines() or ["2"])[-1]
@@ -226,7 +218,7 @@ def seed_target(src, dest):
     if dest.exists() or not src or not os.path.isdir(src):
         return
     try:
-        shutil.copytree(src, dest, ignore=shutil.ignore_patterns("prebuild", twpaths.wasm_store().name))
+        shutil.copytree(src, dest, ignore=shutil.ignore_patterns(twpaths.wasm_store().name))
     except FileExistsError:
         return
     except OSError as e:
@@ -262,10 +254,9 @@ def compile_modules(app, track_dir, demand_dir, granted):
             sys.exit(1)
 
 
-def build(app, track_dir, demand_dir, key, spare=False):
-    granted, claim_name = claim_cores(spare=spare)
-    if not granted:
-        return False
+def build(app, track_dir, demand_dir, key):
+    win_pin.tie()  # pin_claimed ties too, but is skipped when the caller holds the claim (TW_CORES)
+    granted, claim_name = claim_cores()
     try:
         if claim_name:
             win_pin.pin_claimed(granted)
@@ -273,7 +264,6 @@ def build(app, track_dir, demand_dir, key, spare=False):
         verify(app, key)
         shared_lock.write_atomic(app / MARK, json.dumps(dict(source=key, **module_hashes(app))))
         put(app, key)
-        return True
     finally:
         if claim_name:
             win_pin.release_claimed()
@@ -287,41 +277,10 @@ def verify(app, key):
         sys.exit(f"{sim} inputs changed during the WASM build")
 
 
-def prebuild():
-    work = twpaths.wasm_store().parent / "prebuild"
-    src = work / "src"
-    with build_lock("runner", wait=False) as owner:
-        if not owner:
-            return
-        previous = None
-        while True:
-            commit = subprocess.check_output(["git", "rev-parse", "master"], cwd=twpaths.maps(),
-                                             text=True, creationflags=CREATE_NO_WINDOW).strip()
-            if commit == previous:
-                return
-            previous = commit
-            if src.exists():
-                shutil.rmtree(src)
-            src.mkdir(parents=True)
-            with tempfile.TemporaryFile() as archive:
-                subprocess.run(["git", "archive", "--format=zip", f"{commit}:trainworld", *INPUTS],
-                               cwd=twpaths.maps(), stdout=archive, check=True, creationflags=CREATE_NO_WINDOW)
-                with zipfile.ZipFile(archive) as files:
-                    files.extractall(src)
-            key = build_key(src / "sim")
-            with build_lock(key):
-                if built_full(twpaths.wasm_store() / key, key):
-                    continue
-                if not build(src / "app", work / "track", work / "demand", key, spare=True):
-                    return
-
-
 def main():
     win_pin.pin_self()
     # wasm-pack prints emoji; a stdout redirected to a log on Windows is cp1252 and would raise on them.
     sys.stdout.reconfigure(errors="replace")
-    if sys.argv[1:] == ["prebuild"]:
-        return prebuild()
     if_light = "--if-light" in sys.argv
     argv = [a for a in sys.argv[1:] if a != "--if-light"]
     if len(argv) not in (2, 3):

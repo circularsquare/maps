@@ -4,7 +4,7 @@ Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server
 
 ## 8800 and WASM
 
-- A sim landing starts a full WASM prebuild on spare cores alongside the light build. The 8800 log says when it reuses a matching full build from the store or the snapshot itself.
+- The 8800 log says when it reuses a matching full WASM build from the store or the snapshot itself.
 
 - **When to rebuild 8800** (her 12-14: "i dont mind if you guys break 8800 in general. lets just do this in general"): about once every 6 hours when
   something a player could notice has landed (her 12-23: "normal practice is to rebuild 8800 once every 6 hours"), sooner only if she asks;

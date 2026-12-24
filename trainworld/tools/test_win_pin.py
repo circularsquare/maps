@@ -1,4 +1,4 @@
-"""Tests for win_pin.py (T-6035): nearest_ancestor, Normal->AboveNormal session pin, and start_hidden.ps1.
+"""Tests for win_pin.py (T-6035): nearest_ancestor, Normal->AboveNormal session pin, start_hidden.ps1, and tie/untie.
 
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_win_pin.py
 """
@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -228,6 +229,43 @@ class PinProcessWindowsTest(unittest.TestCase):
                 creationflags=NO_WINDOW,
             )
             self.assertEqual(r.returncode, 0, f"{script.name} parse failed: {r.stderr}")
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows jobs")
+class TieTest(unittest.TestCase):
+    def _sleeper_of(self, calls, end):
+        """The pid of a 15 s sleeper started after `calls` by a hidden Python that has then ended."""
+        script = (
+            "import subprocess, sys; sys.path.insert(0, sys.argv[1]); import win_pin; "
+            f"{calls}; "
+            "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(15)'], creationflags=0x08000000); "
+            "print(p.pid, flush=True); sys.stdin.readline(); sys.exit(7)"
+        )
+        proc = subprocess.Popen([sys.executable, "-c", script, str(WIN_PIN.parent)], stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, text=True, creationflags=NO_WINDOW)
+        pid = int(proc.stdout.readline())
+        with self.assertRaises(TimeoutError):
+            _wait_pid(pid, timeout_ms=0)
+        if end == "kill":
+            proc.kill()
+            proc.communicate(timeout=10)
+        else:
+            proc.communicate("go\n", timeout=10)
+            self.assertEqual(proc.returncode, 7)
+        return pid
+
+    def test_tied_child_ends_with_its_parent(self):
+        for calls in ("win_pin.tie()", "win_pin.tie(); win_pin.untie(); win_pin.tie()"):
+            for end in ("kill", "exit"):
+                with self.subTest(calls=calls, end=end):
+                    _wait_pid(self._sleeper_of(calls, end), timeout_ms=2000)
+
+    def test_child_started_after_untie_outlives_its_parent(self):
+        pid = self._sleeper_of("win_pin.tie(); win_pin.untie()", "exit")
+        with self.assertRaises(TimeoutError):
+            _wait_pid(pid, timeout_ms=2000)
+        os.kill(pid, signal.SIGTERM)  # known alive here, so the pid is still the sleeper's
+        _wait_pid(pid, timeout_ms=2000)
 
 
 if __name__ == "__main__":

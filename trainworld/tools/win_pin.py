@@ -10,7 +10,8 @@ to every child process without a polling loop:
     at BelowNormal/Idle CPU and VeryLow IO priority.
 
 Also shares artifacts/trainworld/check-cores.json with checks/cores.mjs so builds (agent_cargo.py,
-snap8800.py, snap_wasm.py) and browser checks pick mutually disjoint subsets of cores.
+snap8800.py, snap_wasm.py) and browser checks pick mutually disjoint subsets of cores. From pin_claimed to
+release_claimed a build is tied to its process (`tie`), so no compiler runs on after its claim is dropped.
 
 CLI:
   python trainworld/tools/win_pin.py [--pid PID] [--mask 0xFFFC] [--priority above_normal|below_normal|idle]
@@ -67,6 +68,11 @@ _IO_PRIORITY_MAP = {
 }
 
 _ATEXIT_REGISTERED = set()
+
+JOB_KILL_ON_CLOSE = 0x2000
+JOB_BREAKAWAY_OK = 0x0800
+JOB_SILENT_BREAKAWAY_OK = 0x1000
+_JOB = None  # this process's job handle; Windows closes it when the process ends, however it ends
 
 
 def ledger_path():
@@ -496,8 +502,57 @@ def release_cores(pid=None):
         pass
 
 
+def _set_job(flags):
+    """Put this process in its own Windows job with these limit flags, or change them. Says so and goes on if refused."""
+    global _JOB
+    if sys.platform != "win32":
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    class Limits(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [("times", ctypes.c_longlong * 2), ("flags", wintypes.DWORD), ("working_set", ctypes.c_size_t * 2),
+                    ("active", wintypes.DWORD), ("affinity", ctypes.c_size_t), ("classes", wintypes.DWORD * 2),
+                    ("io", ctypes.c_ulonglong * 6), ("memory", ctypes.c_size_t * 4)]
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    job = _JOB or k32.CreateJobObjectW(None, None)  # no security attributes: children don't inherit the handle
+    limits = Limits(flags=flags)
+    ok = job and k32.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
+    if ok and not _JOB:
+        ok = k32.AssignProcessToJobObject(job, k32.GetCurrentProcess())
+    if ok:
+        _JOB = job
+        return
+    print(f"win_pin: Windows refused the job for this build ({ctypes.get_last_error()})", file=sys.stderr)
+    if job and not _JOB:
+        k32.CloseHandle(job)
+
+
+def tie():
+    """From here on, Windows ends every process this one starts when this one ends, also when it is killed."""
+    _set_job(JOB_KILL_ON_CLOSE | JOB_BREAKAWAY_OK)
+
+
+def untie():
+    """What this process starts from now on outlives it again.
+
+    Silent breakaway, not just no kill flag: a child in this job would also be in the venv python.exe launcher's job,
+    which ends its processes when the launcher does.
+    """
+    if _JOB:
+        _set_job(JOB_SILENT_BREAKAWAY_OK | JOB_BREAKAWAY_OK)
+
+
 def pin_claimed(n, priority="below_normal", io_priority="very_low"):
-    """Allocate n disjoint non-reserved cores and pin the current process to that subset."""
+    """Allocate n disjoint non-reserved cores and pin the current process to that subset, tied until release_claimed."""
+    tie()
     if os.environ.get("TW_NOPIN") or os.environ.get("TW_CORE_HOLD"):
         return {"pinned": False, "skipped": "env"}
     if os.environ.get("TW_CORE_MASK"):
@@ -517,7 +572,8 @@ def pin_claimed(n, priority="below_normal", io_priority="very_low"):
 
 
 def release_claimed():
-    """Release this process's disjoint core subset from check-cores.json."""
+    """Release this process's disjoint core subset from check-cores.json, and untie it."""
+    untie()
     release_cores(os.getpid())
 
 

@@ -211,6 +211,10 @@ def main(argv):
                            cwd=str(MAPS), creationflags=CREATE_NO_WINDOW, timeout=120)
         except (OSError, subprocess.SubprocessError) as e:
             print(f"walk: not asked ({e})")
+    # the old build, renamed by snapbuild.cmd: deleted here, since a delete started before release_claimed is cut short when
+    # this process ends, and deploy.py refuses a .tw-snap with a leftover folder in it
+    for trash in (MAPS / ".tw-snap" / "trainworld" / "app").glob("dist-trash-*"):
+        subprocess.run(["cmd", "/c", "rmdir", "/s", "/q", str(trash)], cwd=str(MAPS), creationflags=CREATE_NO_WINDOW)
     print(f"exit {rc}")
     return rc
 
