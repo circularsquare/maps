@@ -893,6 +893,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23: 'yes please auto drop'. That day 8 of 16 cores worked while 13 were reserved, and four checks waited; one hand-made claim held 2 cores 50 minutes with nothing running. In cores.py, shared by all projects. After 0.5.1.
   - Goal: A reservation with nothing running on it for about 10 minutes goes to whoever is waiting
   - Other: A claim with no pid can't be measured: require a pid, or keep it short. A job waiting for its own next step, or a timing run that needs quiet, must not lose its cores mid-run
+- T-7597 [P2] {L:checks} A background build keeps its cores claimed until it ends
+  - Context: 12-23: a WASM build for master (snap_wasm.py prebuild, from 20:36) ran on after its claim had left the core list, so the 0.5.1 timing got the same four cores and one side loaded about 2.5 minutes slower.
+  - Goal: A timing never shares its cores with a build the core list doesn't show
+  - Other: tools/snap_wasm.py, cores.py: why the claim ended at about 20:38 while wasm-pack ran on
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
