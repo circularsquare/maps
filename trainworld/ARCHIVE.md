@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7657 [P1] {L:map-look} Run the zone outlines script and freeze the data (2026-12-24): closed without code: done. zone_outlines.py ran on the real data (4925 zones, 2243 clear shapes); freeze 20261224-083458..
 - T-5907 [P3] {L:map-look} The map's shade has no dark bands (2026-12-24): The map outside the city in view has one even shade: the dark bands are gone and the code that cut them out is deleted. Needs a run of pipeline/zone_outlines.py and a new freeze. Close check (Neon): done.
 - T-7621 [P3] {L:loading} An untouched game doesn't show calculating trips (2026-12-24): A city left alone goes to low detail with the next quiet recalculation, or at once over the memory budget, never by itself. A 2 minute quiet refresh now counts from the end of a calculation. Close check (Neon): done.
 - T-6490 [P2] {L:other-modes} {goal:T6} A bus stop stays at the station clicked (2026-12-24): A manually placed bus stop keeps its station when another is built closer, through edits, copies and undo; deleting the station makes it a street stop. Older saves are converted once on load and no stop moves. Close check (Neon): done. goal T6 still untrue: a bus route's end stops can still move to a station built closer; held by T-7544.

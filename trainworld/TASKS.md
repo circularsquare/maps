@@ -492,10 +492,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: One player on 0.5.1. Not proven: most likely they clicked a line, which makes all others thin and half faded, on purpose; zoomed out they nearly disappear. An Intel driver fault isn't ruled out. Asked Anita: a minimum width for faded lines. Also left: a map line in the feedback report, after T-7632.
   - Goal: Lines stay visible while a player clicks around, and a report says what the map was showing
   - Other: notes/player-bugs-2026-12-24.md
-- T-7657 [P1] {L:map-look} Run the zone outlines script and freeze the data
-  - Context: The fix is on master, not proven yet: the script has to run once on the real data, then a new data freeze is made for 8800.
-  - Goal: The dark bands fix can reach 8800
-  - Other: pipeline/zone_outlines.py
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
