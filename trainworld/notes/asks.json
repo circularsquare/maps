@@ -22,5 +22,29 @@
     "since": "2026-12-24",
     "by": "Design T-7739: trains come back with roo",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-77",
+    "title": "Lines going back up may take room you made for another line",
+    "text": "A terminal breaks, so lines A and B both drop from every 4 min to every 8. Later you run A less often to make room for a new line C. B takes that room first, because it is still going back to 4 min. To give the room to C you would set B to 8 min yourself, and then it stays there. OK, or should lines only go back up when you click a button on them? I'd say OK.",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-78",
+    "title": "Privacy page: four more facts",
+    "text": "Reports still send four things the page doesn't name. Add to the list: 'how many CPU cores the game uses, how many times a game failed to open'. Crash: 'If a game crashed, it also says how you started it, which cities it had and how many stations and lines.' Graphics: 'If the map's graphics stopped working, it also says when, what the game was doing then, how much memory it used, and which tool and settings you had on.' OK?",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-79",
+    "title": "Texts for switching cities off, and Transit share still calculating",
+    "text": "OK? 'Deactivating cities', 'No cities will be inactive', 'Inactive lines also serving active cities:', '+3 more', 'Active cities with no running lines left: Leeds, York', 'Inactive because it stops in Leeds', 'Line 4 is inactive because it stops in Leeds.' And for gray bubbles: 'Transit share still calculating'.",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
   }
 ]
