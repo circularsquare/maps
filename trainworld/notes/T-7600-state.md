@@ -486,5 +486,7 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
 - 12-24 16:35: pictures redrawn with few words (her ask): s2/pics.py makes trips-one-person (five trips, same columns,
   France counted) and trips-inside-abroad (share of long trips inside the country, before the number per country).
   They replace trips-today.png. Under 1% of a Swede's far trips go to Sweden: the clearest single view of the tangle.
+- 12-24 16:45: the reach test is in (T-7600.md "The shorter kind with no number per country"): fits as well as today
+  with one rule for all countries. Shown to her as s2/shorter-kind-simpler.png (pic3.py). Nothing is running.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
