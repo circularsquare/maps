@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1062",
+      "text": "ferry routes over 400 km go around land instead of saying no water path was found",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7603",
+      "by": "t7603",
+      "at": "2026-12-24T04:28:58Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1061",
       "text": "The satellite map shows imagery in Korea and in Canada near the US border, where it had white and navy blocks or a blur.",
       "edited": null,
