@@ -470,9 +470,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
   - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
   - Goal: Riders at stations occasionally speak a short phrase in the local language
-- T-5907 [P3] {L:map-look} The map's shade has no dark bands
-  - Context: The stored shapes are made (landing 1, notes/T-5907.md). Left is landing 2 of notes/T-5907-plan.md: the map draws both shades from them and the old cut-out code goes, about 450 lines. A reported band across Palawan never showed on our builds.
-  - Goal: No band or square of darker shade shows at any zoom, and the shade no longer cuts zones out of a world-sized shape
 - T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
   - Context: Her 12-11: the color-by-speed map mode should look at which trains run on each individual track. With a local and an express on one track bundle, the express's track should look fast and the local's slow. For later.
   - Goal: In speed mode, each track of a bundle shows the speed of the trains that run on it
