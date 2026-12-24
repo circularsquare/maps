@@ -449,6 +449,10 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: At 7 stations on one big save the outer tracks stop loose at an end. By rule R82 the station already has passing tracks, so the button refuses, though no train can pass there. The rule's wording would change, so it needs Anita's OK first.
   - Goal: The button makes a station with loose outer tracks usable for passing
   - Other: notes/T-7631.md, docs/track-rules.md R82
+- T-7667 [P2] {L:passing-tracks} Passing tracks button refuses when a branch is too close
+  - Context: Anita 12-24: 'yes. kinda bad that trains cant use them'. Where a branch leaves the line under about 25 to 39 m from the platform, new passing tracks can't be joined at that end; the button still lays them.
+  - Goal: The button says 'Passing tracks can't be laid at this station.' there, and lays nothing
+  - Other: notes/T-7631.md. Track goal 4's list gets this case. After T-7618
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
@@ -578,6 +582,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left by T-7590: checks/edit-size.mjs, the AWS timing runs, and four checks (t1174, t2935, t3395, t988) still open New York's real network. So do the Rust tests that only run on request: delete those nobody needs. Anita 12-23: get rid of any tests that only look at it.
   - Goal: Nothing judges the game on New York's real network alone, so slowdowns on big saves are seen
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York
+- T-7666 [P1] {L:releases} Hotfix 0.5.1.1
+  - Context: Anita agreed to the cut on 12-24. Twelve small fixes from master go onto 0.5.1's own code, mainly for lost map graphics and for intercity trips that switch off by themselves. Publishing waits for her yes.
+  - Goal: 0.5.1.1 is built and tested, ready for her yes
+  - Other: notes/plan-0.5.1.1.md
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line

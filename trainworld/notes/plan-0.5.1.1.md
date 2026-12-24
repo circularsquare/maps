@@ -1,0 +1,38 @@
+# Plan: 0.5.1.1, a hotfix
+
+Kept by the trainworld orchestrator; rewritten in place. Anita, 12-24: "hotfix cut seems fine. also in general i wanna make sure people
+arent unintentionally running with intercity trips disabled". Her yes covers the cut, the build and the tests; publishing is asked again.
+Live: 0.5.1 (branch tw/r051 at f6be01da7, tree .tw-trees/r051, freeze 20261223-183010).
+
+## The aim
+
+10 of 26 in-game reports from 0.5.1 are lost map graphics, and one phone can't start its game. Small safe fixes only: no save level, no
+track rule beyond T-7641's, no new data, no curve fix.
+
+## What goes in
+
+| Task | For players | Source on master |
+|---|---|---|
+| T-7628 | Lighter settings after the map's graphics die; a phone that lost them goes back to one core; after two losses while calculating, the game opens without trips (her yes, 12-24) | 967ac4f30, de08065ba |
+| T-7630 | Running out of memory no longer turns intercity trips off for every game; a note says when they are off | f40aed7a7 |
+| T-7664 | Save and reload doesn't leave two copies of a game on the account | scratch/t7505/account-r051.patch |
+| T-7623 | Copying a bus line works again | scratch/t7623/r051.patch (master 960ba09e9) |
+| T-7641 | No false level crossings on real networks (her OK on R10, 12-24) | cf3b9679d |
+| T-7650 | The map draws track plainer when the graphics card refuses its buffers | 6594681ac |
+| T-7629 | Cards, panels and menus fit the window | d1add8da3 |
+| T-7616 | Prices stay on Construct buttons | 8853a4fdd, 4a7b7638a |
+| T-7606 | Trips don't go missing when figures are kept through edits | c27e5e623 |
+| T-7605 | Satellite pictures in Korea and southern Canada | 733c9f4a0 |
+| T-7602 | Line groups don't nest | db64c7ab9 |
+| T-7604 | New lines don't skip a number | 9105a7162 |
+
+Not in: T-7617 (curves), T-7631, T-7552, T-5907, T-7460, T-7646. T-7642's text only if she acknowledges it in time.
+
+## Before publishing
+
+1. The fixes on tw/r051, one commit each; typecheck, gates, the full Rust suite, held saves.
+2. A build on freeze 20261223-183010, smoke, `perf_bench ... --leaks`, one game on a phone-sized page with the graphics lost twice.
+3. A release review of the difference to 0.5.1.
+4. Changelog on the board, translations of new strings, her OK on new player text (sections A and B of
+   artifacts/trainworld/review/text-for-anita-2026-12-24.txt).
+5. Her yes.
