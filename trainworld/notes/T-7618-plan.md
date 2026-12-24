@@ -193,3 +193,11 @@ Joint check (notes/T-7618-check3.md): its fault in step 5 holds and is fixed the
   of its own. In the others it is the searches themselves, then laying the crossovers.
 - **Clicks over twice today's:** 224 to 20713 0.3 -> 2.3 s, 83 to 14857 0.2 -> 6.5, 245 to 4961 0.5 -> 5.2, 106 to 4887 0.9 -> 2.2 (all four stop the line today, now it runs), Seoul's 15 to 56 1.2 -> 4.1 (shorter trip), and a few of 2 s or less.
 - T-7103 can close when this lands: a "no way" is then proved without a limit. That also answers its open question to Anita about a lower limit (ask a-2026-12-19-55).
+
+## Settled after the first review (orchestrator 23, 12-24)
+
+- **Only stop edits lay crossovers partway to save time** (`MidRun::Lay`), since only their pricing counts them. Waypoint edits, turn offers and load repair keep
+  `MidRun::UntilClosed`: `lay_edit` is told which by its caller. What a hover offers is what the click builds, for every kind of edit.
+- A search that lays crossovers takes built track first, for every line; unbuilt track only where nothing else serves the stops (row D1). This replaces a changed result in t7352.
+- Step 5's question is asked whenever there is a best place to beat. After its "yes", the searches keep the bound of the best place so far.
+- When every place tried can't be built, a running line keeps running and the click is refused with the first place's reason.
