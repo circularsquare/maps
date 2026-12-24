@@ -223,7 +223,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
-- T-7599 [P2] {L:small-fixes} A full memory says so and reloads clean
+- T-7599 [P2] {L:small-fixes} A full memory says so and reloads clean (taking, 2026-12-24, agent t7599)
   - Context: The crash this came from (0.4.7.4, about 7,000 stations) is explained: one read for the station markers filled the memory, and it is gone since 0.5.0.2 (notes/T-7599.md). Left are steps 2 and 3 of the plan: name the memory and the read that failed, and skip the repair when the memory is nearly full.
   - Goal: The game doesn't freeze again and again when its memory is full
   - Other: orch15/reports/findings.md 1.2
