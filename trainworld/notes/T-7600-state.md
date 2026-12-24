@@ -125,3 +125,17 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
 - Dropped: the zone-level test of the near kind before the plan (stay.py's place-level figures are enough for the
   design; the build's after-check holds the real test).
 - Next: draft notes/T-7600-plan.md once the reviewer is back, with income by region as its own landing if she wants it.
+
+## 12-23 20:15
+
+- Her 20:05 pushback on income by region: withdrawn, out of the plan (calls table; T-7600.md "Income by region
+  withdrawn"). Her question on Beijing-Shanghai's 50 thousand, "under the rule", and China overall: answered 20:10.
+- The reviewer is back (check2/report.md; T-7600.md "The second look"): levels CAN reproduce the total (I had told her
+  they cannot: correct that with her); lev.py's tilt was wrong for Europe; the far level 1.1 sent to the trips abroad
+  session is wrong for rich Europe (correction sent 20:12); "no crowding at the origin" does not hold; far share needs
+  a soft edge at 300 km (Korea, Britain, Germany, Poland move 15-30% with the edge).
+- Open design question now: how the rule's total is split between the two kinds. A: far kind takes what the near kind
+  leaves (erratic; China's whole cut lands past 700 km). B: one number per country on every trip over 300 km, both
+  kinds. kinds.py compares them for 21 countries (running 20:13; kinds.txt).
+- Asked of her, open: Beijing-Shanghai at about 21 thousand acceptable? I then told her the question was premature
+  (20:10) because B would give about 28.
