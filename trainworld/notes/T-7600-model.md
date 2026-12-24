@@ -48,7 +48,8 @@ Every long trip, by any way of travelling, is one of four kinds.
 - Nearby trips: Ireland and Austria too high, the Netherlands too low, Turkey, India and Brazil about double.
 - Beijing to Shanghai falls well under real.
 
-## Inconsistencies (listed to her 12-24; none decided)
+## Inconsistencies (12-24: she agreed 1 to 3 are to be fixed: 1 and 3 with trips abroad, 2 with the holiday work;
+4 is open: one nearby pot shared by domestic and abroad was put to her)
 
 1. Density boost is half strength for domestic, full for abroad.
 2. Holiday places count for faraway trips, not nearby ones.
