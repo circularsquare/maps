@@ -119,7 +119,7 @@ fn t6439_an_outer_rail_past_30_m_keeps_its_place() {
     let e = scenes::piece_near(&a, 2000.0, 0.0);
     let net = &a.w.net;
     let (s, _) = net.project(e, 1000.0, 0.0);
-    assert!(net.rail(e, 0).off_at(s).abs() > 30.0);
+    assert!(net.rail(e, 0).off_at(s).own_line_m().abs() > 30.0);
     let end = net.edge_len[e as usize];
     let y = |slot: usize| net.track_pos_at(e, net.edge_recs[e as usize].recs()[slot].key, end).1;
     let join = [2000.0, (y(6) + y(7)) / 2.0, 2600.0, 0.0];

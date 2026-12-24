@@ -21,7 +21,7 @@ import type { PaidFor } from "../workers/protocol";
 import { newDay, newHour, type DayLedger, type HourLedger } from "../workers/saveFile";
 
 export type { Shares };
-export { nodeUpkeepOf, stationUpkeep, stationUpkeepOf } from "./regionRules";
+export { edgeUpkeepHere, nodeUpkeepHere, stationUpkeep, stationUpkeepOf } from "./regionRules";
 
 let sharesMemo: { w: WorldView; m: MoneyTerms; zl: number; dv: WeakRef<DemandView> | null; out: LineShares } | null = null;
 /** Each running line's split of its fares, its train rides (by where they board, T-565) and its

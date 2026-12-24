@@ -301,5 +301,141 @@ class AnitaAsks(unittest.TestCase):
         self.assertTrue(read_recs["a-helper"].get("read_at"))
 
 
+class StopHookDeliveries(unittest.TestCase):
+    SID = "22222222-2222-2222-2222-222222222222"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "notes").mkdir()
+        (self.root / "notes" / "handoff.md").write_text(
+            f"# Handoff\nOrchestrator: session {self.SID}, name orch\n",
+            encoding="utf-8",
+        )
+        self.box = reports.Box(str(self.root))
+        self.box.register(self.SID)
+        (self.root / "projects" / "proj" / self.SID / "subagents").mkdir(parents=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _transcript(self, agent_id, entries, agent_type="tw-builder", desc="b1: T-10 build"):
+        tr = self.root / "projects" / "proj" / self.SID / "subagents" / f"agent-{agent_id}.jsonl"
+        tr.write_text("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in entries), encoding="utf-8")
+        tr.with_suffix(".meta.json").write_text(
+            json.dumps({"description": desc, "agentType": agent_type, "spawnDepth": 1}),
+            encoding="utf-8",
+        )
+        return tr
+
+    def _tool_use(self, call_id, name, inp, ts="2026-12-24T05:00:00Z"):
+        return {"type": "assistant", "timestamp": ts, "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": call_id, "name": name, "input": inp},
+        ]}}
+
+    def _tool_result(self, call_id, content, is_error=False, ts="2026-12-24T05:00:02Z"):
+        block = {"type": "tool_result", "tool_use_id": call_id, "content": content}
+        if is_error:
+            block["is_error"] = True
+        return {"type": "user", "timestamp": ts, "message": {"role": "user", "content": [block]}}
+
+    def _run_hook(self, agent_id, tr):
+        payload = json.dumps({
+            "session_id": self.SID,
+            "agent_id": agent_id,
+            "agent_transcript_path": str(tr),
+            "last_assistant_message": "stray working text",
+        })
+        stdin = mock.Mock()
+        stdin.buffer.read.return_value = payload.encode("utf-8")
+        buf = Out()
+        with mock.patch.object(sys, "stdin", stdin), \
+                redirect_stdout(buf), \
+                mock.patch.object(sys, "argv", ["reports.py", "--root", str(self.root), "hook"]), \
+                mock.patch("agent_tokens.add_from_stop"), \
+                mock.patch("tasks.refresh_board"):
+            code = reports.main()
+        self.assertEqual(code, 0)
+
+    def test_handback_without_result_recorded_on_stop(self):
+        es = [
+            {"type": "user", "message": {"role": "user", "content": "T-10 build (delivered through SubagentHandback)"}},
+            self._tool_use("tu-1", "SubagentHandback", {"message": "Built T-10."}),
+        ]
+        self._run_hook("a-pending", self._transcript("a-pending", es))
+        unread = self.box.unread()
+        self.assertEqual([(r["kind"], r["text"]) for r in unread], [("handback", "Built T-10.")])
+
+    def test_handback_recorded_once_when_result_arrives_later(self):
+        es = [
+            {"type": "user", "message": {"role": "user", "content": "T-10 build"}},
+            self._tool_use("tu-1", "SubagentHandback", {"message": "Built T-10."}),
+        ]
+        tr = self._transcript("a-once", es)
+        self._run_hook("a-once", tr)
+        es.append(self._tool_result("tu-1", [{"type": "text", "text": json.dumps({"success": True})}]))
+        self._transcript("a-once", es)
+        self._run_hook("a-once", tr)
+        with mock.patch.object(reports, "projects_dirs", return_value=[str(self.root / "projects")]):
+            made = reports.sweep(self.box, [self.SID], None)
+        self.assertEqual(made, [])
+        self.assertEqual(len(self.box.all()), 1)
+
+    def test_refused_repeat_handback_is_not_recorded(self):
+        es = [
+            {"type": "user", "message": {"role": "user", "content": "T-10 build"}},
+            self._tool_use("tu-1", "SubagentHandback", {"message": "Duplicate report."}),
+            self._tool_result(
+                "tu-1",
+                [{"type": "text", "text": json.dumps({"success": False, "message": "Nothing was sent"})}],
+            ),
+        ]
+        self._run_hook("a-repeat", self._transcript("a-repeat", es))
+        self.assertEqual(self.box.all(), [])
+
+    def test_hook_refused_handback_is_not_recorded(self):
+        es = [
+            {"type": "user", "message": {"role": "user", "content": "T-10 build"}},
+            self._tool_use("tu-1", "SubagentHandback", {"message": "Draft held."}),
+            self._tool_result(
+                "tu-1",
+                'PreToolUse:SubagentHandback hook error: Your report was not taken yet ({"success":true}).',
+                is_error=True,
+            ),
+        ]
+        self._run_hook("a-denied", self._transcript("a-denied", es))
+        self.assertEqual(self.box.all(), [])
+
+    def test_send_message_to_main_without_result_recorded_on_stop(self):
+        es = [
+            {"type": "user", "message": {"role": "user", "content": "T-10 build"}},
+            self._tool_use("tu-1", "SendMessage", {"to": "main", "message": "Follow-up."}),
+        ]
+        self._run_hook("a-msg", self._transcript("a-msg", es))
+        self.assertEqual([(r["kind"], r["text"]) for r in self.box.unread()], [("message", "Follow-up.")])
+
+    def test_refused_send_message_is_not_recorded(self):
+        es = [
+            {"type": "user", "message": {"role": "user", "content": "T-10 build (delivered through SubagentHandback)"}},
+            self._tool_use("tu-1", "SendMessage", {"to": "main", "message": "Blocked follow-up."}),
+            self._tool_result("tu-1", "PreToolUse:SendMessage hook error: refused", is_error=True),
+        ]
+        self._run_hook("a-msg-err", self._transcript("a-msg-err", es))
+        self.assertEqual(self.box.all(), [])
+
+    def test_sweep_skips_handback_without_result_until_written(self):
+        es = [
+            {"type": "user", "message": {"role": "user", "content": "T-10 build"}},
+            self._tool_use("tu-1", "SubagentHandback", {"message": "In flight."}),
+        ]
+        self._transcript("a-inflight", es)
+        with mock.patch.object(reports, "projects_dirs", return_value=[str(self.root / "projects")]):
+            self.assertEqual(reports.sweep(self.box, [self.SID], None), [])
+            es.append(self._tool_result("tu-1", [{"type": "text", "text": json.dumps({"success": True})}]))
+            self._transcript("a-inflight", es)
+            made = reports.sweep(self.box, [self.SID], None)
+        self.assertEqual([(r["kind"], r["text"]) for r in made], [("handback", "In flight.")])
+
+
 if __name__ == "__main__":
     unittest.main()

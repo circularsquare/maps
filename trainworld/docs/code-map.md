@@ -29,7 +29,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `building.rs`: station building outlines, members, refusals
 - `bundle_ways.rs`: one-time load step (`store_old_votes`) storing old body-level 11-13 voted ways on 3+ tracks
 - `bus.rs`, `bus/busway.rs`, `bus/keep.rs`, `bus/lanes.rs`: bus routes, stops, pace, busways, kept stops, BRT lanes
-- `capacity.rs`, `capacity/limits.rs`, `capacity/places.rs`: track resources, Kingman delay, per-line limits, place index
+- `capacity.rs`, `capacity/limits.rs`, `capacity/places.rs`, `capacity/sections.rs`: track resources, Kingman delay, per-line limits, place index, track sections
 - `compile.rs`: derived track graph, track ends, node moves, turns
 - `complexes.rs`: station complex partition shared with demand
 - `cost.rs`: prices, water masks, terrain class grids
@@ -275,6 +275,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `fareCurve.ts`, `fareDefault.ts`, `fareInEffect.ts`: distance fare curve, defaults, solved fares
 - `fareEstimate.ts`, `fareUndo.ts`: live fare estimate and fare/border undo
 - `fareZones.ts`, `fareZonePaint.ts`: fare areas, zone pricing, paint tool state
+- `inactiveCities.ts`, `pickCities.ts`: the inactive cities in force, and the pick being made with what it will do
 - `income.ts`, `countryIncome.json`, `fareBits.json`: national income fare scales and car costs
 - `borderMults.ts`, `borderTable.ts`: sandbox country-pair border multipliers
 - `points.ts`, `goalRules.ts`: region points, stars, score, goals
@@ -383,6 +384,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `edgeEdit.ts`, `nodeDrag.ts`, `dragHandles.ts`, `endMarkers.ts`, `movePlan.ts`: PI/node/platform drags and built-track move plans
 - `blueprintBox.ts`: Select drag box, move, rebuild highlights
 - `fareZoneTool.ts`, `fareZoneCells.ts`: fare-zone paint tool and cell overlay
+- `cityPicks.ts`: the city bubbles that pick inactive cities
 - `joinButtons.ts`, `stopMarkers.ts`, `routeMarks.ts`, `curveCircle.ts`, `screenPlace.ts`: tool marks, route gaps and screen projection
 - `realSnap.ts`, `streetSnap.ts`, `realNetwork.ts`, `realStations.ts`, `regionsJson.ts`: real-rail/tram snapping and reference layer
 - `trainGuard.ts`, `terminalBays.ts`, `trainFollow.ts`, `cameraFollow.ts`: train spacing, crossing holds, terminal bays, camera follow
@@ -393,7 +395,8 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `stationCircles.ts`, `airportMarks.ts`, `attractionMarks.ts`: ridership circles, airports, attractions
 - `trackHover.ts`, `networkTips.ts`, `trackTagRows.ts`, `stretchLoad.ts`, `hoverRest.ts`, `hovered.ts`, `hoverHtml.ts`: hover tags, resting list, highlight state
 - `cityBoundaries.ts`, `boundaryGeometry.ts`, `coarseOutlines.ts`, `coarseEdges.ts`: exact and coarse metro outlines
-- `realmOverlay.ts`, `shadeLayer.ts`, `zoneLoading.ts`, `zoneFocus.ts`: realm shade, loading grey, viewed-zone tracking
+- `shadeLayer.ts`, `shadeMesh.ts`: the shades outside the focused zone and the realms shown
+- `realmOverlay.ts`, `zoneLoading.ts`, `zoneFocus.ts`: realm circles, loading grey, viewed-zone tracking
 - `demFlat.ts`, `terrainTint.ts`: flattened hillshade and build-time terrain wash
 
 ### src/ferry/
@@ -422,7 +425,7 @@ Network diagram (docs/ui-diagram.md).
 - `Dock.tsx`, `TopBar.tsx`, `SkyBanner.tsx`, `GoalTicks.tsx`: side dock, top bar, sky/demand banner, goals
 - `StatusTag.tsx`, `BusyTag.tsx`, `EditNote.tsx`, `PassingNote.tsx`, `RetryNote.tsx`, `TroubleList.tsx`: status tags, transient notes, trouble list
 - `BuildTab.tsx`, `Blueprint.tsx`, `ToolBar.tsx`, `ToolNotes.tsx`, `TouchBar.tsx`, `TrackPicture.tsx`, `trackPrice.ts`, `toolKeys.ts`: build tools, quotes, bars, hints, hotkeys
-- `LinesTab.tsx`, `LinesGear.tsx`, `GroupPill.tsx`, `StationsTab.tsx`, `stationLines.ts`, `listParts.tsx`, `Cities.tsx`: Lines, Stations and Cities tabs
+- `LinesTab.tsx`, `LinesGear.tsx`, `GroupPill.tsx`, `StationsTab.tsx`, `stationLines.ts`, `listParts.tsx`, `Cities.tsx`, `CitiesBar.tsx`: Lines, Stations and Cities tabs, the inactive cities bar
 - `MoneyTab.tsx`, `MoneyHistory.tsx`, `MoneyText.tsx`, `FareGraph.tsx`, `AdvancedFares.tsx`, `FareZoneParts.tsx`, `TripSplitGraph.tsx`: finances, history, fares, fare zones
 - `SettingsTab.tsx`, `SettingsSearch.tsx`, `LanguageSelect.tsx`, `SideSwitch.tsx`: settings, search, language, running side
 - `SavesPanel.tsx`, `thumbShade.ts`, `KeepDot.tsx`: saves modal, thumbnails, browser-only dot
@@ -465,6 +468,7 @@ Network diagram (docs/ui-diagram.md).
 - `clockPatch.ts`, `clockRunEnds.ts`: touched-record patches and chained run ends
 - `clockDemand.ts`, `clockBays.ts`, `clockFares.ts`, `clockMoney.ts`, `clockNames.ts`, `clockQueries.ts`: boarding, bays, fares, money, names, queries
 - `clockGround.ts`, `roadFeed.ts`: on-demand water, terrain, streets, zoom-14 roads
+- `clockInactive.ts`: the inactive cities a game opens with (`game/inactiveCities.ts` holds the list, `sim/src/track/inactive.rs` asks it)
 - `clockSaves.ts`, `clockSaveOpen.ts`, `slots.ts`, `saveFile.ts`, `cloud.ts`, `versions.ts`: save format, IndexedDB slots, leases, cloud sync, versions
 - `stateRows.ts`, `stateRowsParts.ts`, `stateRowsPhases.ts`, `rowLog.ts`, `infoRows.ts`, `valuePatch.ts`: incremental row caching and patches
 - `linePlaces.ts`, `linePlaces.worker.ts`: with `placesOn`, the whole network's line layout in a worker of its own, and which result may show
@@ -490,7 +494,7 @@ Network diagram (docs/ui-diagram.md).
 - `commuters.worker.ts`, `commutersProtocol.ts`: commuter bubble sums
 - `realRoute.worker.ts`: real-network A* router and fitter
 - `diagram.worker.ts`, `ferryWater.worker.ts`, `placeSearch.worker.ts`: diagram layout, ferry water, sharded place search
-- `outlineTopo.worker.ts`, `shade.worker.ts`, `focusShade.worker.ts`, `countryNear.worker.ts`: outline topology, shade triangulation, nearby countries
+- `outlineTopo.worker.ts`, `shadeMesh.worker.ts`, `countryNear.worker.ts`: outline topology, shade triangulation, nearby countries
 - `demFlat.worker.ts`, `freezeTrace.worker.ts`: flat-ground hillshade mask and blur, and freeze trace
 - `gzip.ts`, `gzip.worker.ts`, `gzipCore.ts`, `packZip.ts`, `rangeFetch.ts`, `patientFetch.ts`: gzip inflate, multi-member Range fetches, retries
 - `wasmInit.ts`, `workerWarm.ts`: shared WASM loader and worker warm-up
@@ -530,8 +534,8 @@ Run from maps root (`node trainworld/checks/<file>`). Retired one-offs are delet
 - `play.mjs`, `wait.mjs`, `cores.mjs`: persistent probe, log waiter, core claiming
 - `lib/progress.mjs`: progress lines (elapsed, item counts) for long runs, and `runChild`, which forwards a child's progress to the parent's log; `tools/progress.py` is the Python twin (`Progress`, `run_child`)
 - Run `node trainworld/checks/edit-size.mjs` by hand when Anita explicitly says planning for the next release has begun. It never runs at landing. It runs `agent_cargo.py save-size` (sim block counters and allocated bytes in `wasm/tests/save_size_tests.rs`) and V8 precise coverage plus returned/posted byte lengths on the worker's rows and patch code against the cached x1/x2/x4 NYC copies, comparing growth with `checks/reach-known.json` (sim allocated bytes appear only in the ranked report). After the first list, `--write` only removes resolved entries.
-- `edit-work.mjs` (`lib/wasm-count.mjs`, `lib/edit-steps.mjs`): compares WASM instructions and `memory.copy`/`memory.fill` bytes per simulation function across 67 NYC edit steps between master and a tree (or `master` vs itself); instruments the built light `.wasm` in memory and writes full results under `artifacts/trainworld/edit-work/`.
-- `agent-tree.mjs`, `dev-nowatch.mjs`, `static-serve.mjs`: worktrees and per-agent Vite/static servers (`static-serve.mjs` also exports `serveStatic`, `safePath`, and `assertPortFree`, with optional `fallbackDir` and `127.0.0.1` URL output)
+- `edit-work.mjs` (`lib/wasm-count.mjs`, `lib/edit-steps.mjs`): compares WASM instructions and `memory.copy`/`memory.fill` bytes per simulation function across 69 edit steps on each of two players' saves between master and a tree (or `master` vs itself); instruments the built light `.wasm` in memory and writes full results under `artifacts/trainworld/edit-work/`.
+- `agent-tree.mjs`, `dev-nowatch.mjs`, `static-serve.mjs`: worktrees and per-agent Vite/static servers (`static-serve.mjs` also exports `serveStatic`, `safePath`, and `assertPortFree`, with optional `mounts` and `127.0.0.1` URL output, and `serveRelease`, a build with noritetsu's files beside it, for `smoke.mjs`)
 - `landing-checks.mjs` selects the checks for a tree and supplies the commands for landing, briefs and resumes.
 - `lib/landing.mjs` tests a finished commit, decides when its checks still apply and verifies the simulation hash before publication.
 - `lib/chain.mjs` reserves the detached simulation worktree, stacks commits and locates a failing change by testing prefixes.
@@ -549,7 +553,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `recurring.py` files the watchdog's rule-file prune and code health review when due and deduplicates nightly failure tasks by key.
 - `close_check.py`: the done / not done check of a task's goal, report, notes and diff (Neon, or Astra on Neon's reviewed builds; Opus when that one fails) that `agent-tree.mjs finish` runs before archiving. Worker runners also ask the other model once per task on the run's first `Fate: done` draft.
 - `changelog.py`, `checks_index.py`, `agent_tokens.py`, `code_health.py`, `verdict.py`: changelog, checks index, tokens, health metrics, verdicts
-- `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, full WASM builder and prebuild runner sharing shipped builds in `.tw-snap-target/wasm-store` and marking `app/src/wasm/full.json`, Windows spawn-time core/IO pinning (sessions, detached runs, and tools)
+- `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, full WASM builder sharing shipped builds in `.tw-snap-target/wasm-store` and marking `app/src/wasm/full.json`, Windows spawn-time core/IO pinning (sessions, detached runs, and tools) and the tie that ends a build with its process
 - `gemini_agent.py`, `worker_messages.py`, `question.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `codex_agent.py`, `codex_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini/Claude/Astra agents, messages and questions between workers and the orchestrator, cross-model audits, and MCP playtest runner
 - `rebuildq.py`, `inbox.py`, `filelock.py`, `scratch_sweep.py`, `test_quiet.py`: rebuild queue, orchestrator pipe inbox, locks, scratch sweep, quiet tests
 - `stalled.py`: queue jobs Anita asked for that failed or waited over a day, in her words (the world-data orchestrator runs it)
@@ -562,7 +566,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `diag_report.mjs`: reads player diagnostics downloads
 - `frontier.py`, `frontier_chart.py`, `frontier_fares.ts`, `frontier_shim.js`: mode frontier runner and chart
 - `deploy.py`, `packzip.py`, `keep_assets.py`, `r2_purge.py`: R2/website publish, pack gzip, asset retention, R2 cleanup
-- `release/builds.py`, `release/new_zones_map.py`: release builds and new-zones map
+- `release/builds.py`, `release/new_zones_map.py`: release builds and new-zones map (the one release script a worker may run, with `--out` in its scratch folder)
 - `corridor_file.mjs`, `fare_bits.mjs`, `country_table.mjs`, `flags.mjs`, `place_names.mjs`, `place_names_rules.mjs`, `place_names_check.py`: generated tables, flags, localized place names
 - `wiki_build.py`, `wiki_site.py`: wiki figure fill and website build
 - `analytics/index.html`, `analytics/make_countries.py`, `feedback-inbox/index.html`, `sharepreview/worker.js`, `opensource/export.py`: analytics, inbox, share preview worker, OSS export
@@ -631,12 +635,12 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `market_pull.py`, `market_resorts.py`, `market_tourism.py`: market resort-factor and Japanese tourism tables (with `.json`/`.csv`)
 - `longtrip_fit.py`: per-country domestic levels (`[kR, kT]`), US-Japan blend and Europe fit on survey_targets (`--check` the stop rule, `--fit --levels --out` the read-only table); a scenario is master's rows times each place's normaliser ratio (`market_zones.Field.with_rule`)
 - `tools/demandview/index.html` maps longer trips and real counts at `/twdemand/`. Root `serve.py` forwards `_ask` requests to `tools/demandview/helper.py`, which shares `Scenario.legs` with national rates and matches FR24 airports at startup.
-- `tools/gtmdview/build.py` builds `data.json` with 2019 trips abroad per million residents per day and ISO2 codes for the visitor map and demand explorer. `tools/gtmdview_plan.py` builds its `plan-countries.json` and `plan-places.json` (the T-6730 plan's before and after, airport catchments and visitors tabs) from that design round's scratch outputs.
+- `tools/gtmdview/build.py` builds `data.json` with 2019 trips abroad per million residents per day and ISO2 codes for the visitor map and demand explorer. `tools/gtmdview_plan.py` builds its `plan-countries.json` (before and after, from `pipeline/border_factors.json`) and `plan-places.json` (airport catchments and visitors, from the T-6730 design round's scratch outputs).
 - `start_difficulty.py`, `freeze.py`, `run_commit.py`: start tiers, pack freezes (`freeze.py moved` compares zones with the latest publish), committing tracked game JSONs
 
 ### Real networks, calibration and adapters
 
-- `realnet.py`, `realnet_n02.py`, `n02_trim.json`: GTFS/OSM/N02 -> demand networks and game saves
+- `realnet.py`, `realnet_n02.py`, `n02_trim.json`: GTFS/OSM/N02 -> demand networks and game saves; `realnet_ends.json`: lines that end at another station than in the sources, since their trains can't turn back there
 - `realroute.py`, `realcorridors.py`, `realshared.py`, `reallevels.py`, `realcolour.py`, `realtracks.py`, `realside.py`: corridor routing, shared tracks, levels, colours, side conversion
 - `realauto.py`, `realauto.json`, `realauto_keep/`: automated real-network builds and ship list
 - `realgraph.py`, `real_extra.py`: real-network snap graphs and freight/abandoned archives

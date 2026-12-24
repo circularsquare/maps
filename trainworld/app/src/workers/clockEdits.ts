@@ -162,8 +162,8 @@ export function savedLineRecords(ids: Map<string, string> | null, fares: SaveHea
 
 /** T-4764: a panic recovery reopens a copy that numbers lines densely, so a game with a deleted line has new ids after it.
  * The records kept by line id are taken to the lines the copy has, under its numbering (`ids`: old id to new), as a load of
- * a save would give them: a record of a line the copy lacks goes, so a new line that takes its id starts clean. Always run,
- * also when no id moves, for that. */
+ * a save would give them: a record of a line the copy lacks goes, since the reopened model numbers new lines from the copy's
+ * last. Always run, also when no id moves, for that. */
 export function renumberLineRecords(ids: Map<string, string>) {
   const { lines, ...rest } = cs.fares;
   // a line deleted since the copy was taken has its multiple in `goneLineFares` (for an undo); the copy has the line again
@@ -179,15 +179,11 @@ export function renumberLineRecords(ids: Map<string, string>) {
   cs.hiddenLines = new Set([...cs.hiddenLines].flatMap((id) => ids.get(id) ?? []));
 }
 
-/** T-3319: a new line takes no shape left by a deleted line whose id it reuses; a copy takes its source's. */
-export function newLineShape(op: EditOp, line: number) {
-  if (op.op !== "addLine" && op.op !== "addBusLine" && op.op !== "addFerryLine" && op.op !== "copyLine") return;
-  const id = String(line), from = op.op === "copyLine" ? cs.lineShapes.get(String(op.line)) : undefined;
-  // T-3420: a new line or a copy is shown, whatever a deleted line of its id was
-  if (cs.hiddenLines.delete(id)) send({ kind: "hiddenLines", lines: [...cs.hiddenLines] });
-  if (from === cs.lineShapes.get(id)) return;
-  if (from) cs.lineShapes.set(id, from);
-  else cs.lineShapes.delete(id);
+/** T-3319: line `copy` takes the shape of the line it was copied from. */
+export function copyLineShape(from: number, copy: number) {
+  const shape = cs.lineShapes.get(String(from));
+  if (!shape) return;
+  cs.lineShapes.set(String(copy), shape);
   send({ kind: "lineShapes", shapes: Object.fromEntries(cs.lineShapes) });
 }
 
@@ -390,7 +386,9 @@ function applyInner(op: EditOp): Applied {
     case "busHand":
       return { r: a.set_bus_hand(op.line) };
     case "busHandStop":
-      return { r: op.exact && op.on ? a.set_bus_stop_exact(op.line, op.x, op.y) : a.set_bus_stop(op.line, op.x, op.y, op.on) };
+      if (op.on && op.exact) return { r: a.set_bus_stop_exact(op.line, op.x, op.y) };
+      if (op.on && op.station !== undefined) return { r: a.set_bus_stop_at(op.line, op.x, op.y, op.station) };
+      return { r: a.set_bus_stop(op.line, op.x, op.y, op.on) };
     case "addFerryLine": {
       const ports = addPorts(a, op.ports);
       if (!ports) return { r: 1 };
@@ -564,6 +562,8 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_line_daily_mode(op.line, op.on) };
     case "setDailyCount":
       return { r: a.set_line_daily_count(op.line, op.count, !!op.weekend) };
+    case "stepDailyCount":
+      return { r: a.step_line_daily_count(op.line, op.by, !!op.weekend) };
     case "addDailyTrain":
       return { r: a.add_daily_train(op.line, op.run, op.sec, !!op.weekend) };
     case "removeDailyTrain":
@@ -743,7 +743,6 @@ function stepPastedNames(a: TrackApi, pasted: number[]) {
     const name = names.has(nm) ? cloneName(nm, names) : nm;
     const taken = symbols.has(sym.toLowerCase()), symbol = taken ? cloneSymbol(sym, symbols) : a.line_symbol(id);
     if (taken) cs.madeSymbols.set(String(id), symbol);
-    else cs.madeSymbols.delete(String(id)); // a deleted line's, whose id this one took
     names.add(name);
     symbols.add((symbol || letterOf(name)).toLowerCase());
     if (name === nm && symbol === a.line_symbol(id)) continue;

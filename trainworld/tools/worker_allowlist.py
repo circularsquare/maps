@@ -61,8 +61,11 @@ PIPELINE_READS = {
     "longtrip_fit.py": ("--check", "--fit"),   # her 12-12 yes; --write stays the orchestrator's (T-5960)
 }
 # A worker runs any script directly in tools/ and under board/ and checks/ (but the refused names); not tools/ subfolders,
-# whose country scripts download into data/raw with curl, outside the write guard.
+# whose country scripts download into data/raw with curl, outside the write guard, except NEW_ZONES_MAP.
 PY_DIRS = ("board", "checks")
+# Reads zone outlines and writes one PNG (Anita 12-23). The write guard refuses its default --out, the shared review
+# folder, so a worker passes --out in its scratch folder; a Gemini worker can't, as git_option_denies refuses --out.
+NEW_ZONES_MAP = "trainworld/tools/release/new_zones_map.py"
 PY_MODULES = ("unittest", "pytest")   # python -m with any args; ruff check and py_compile use tree-path forms below
 # Both runners must keep test execution on the path that counts diagnosis runs.
 DIAGNOSIS_OTHER_TESTS = (
@@ -270,11 +273,12 @@ def _path_lit(s, sep):
 
 def py_runs(tree, sep, lower=False):
     """What may follow the venv's python and its options, as a regex: -m PY_MODULES, a script in tools/ or under PY_DIRS,
-    a pipeline test or read form, a script in the worker's own scratch folder, or cores.py claim|release under its tree's
+    NEW_ZONES_MAP, a pipeline test or read form, a script in the worker's own scratch folder, or cores.py claim|release under its tree's
     name. Any arguments may follow. sep is the regex for a path separator."""
     under = "(%s%s)*" % (sep, _SEG)
     runs = [r"-m (%s)" % "|".join(PY_MODULES),
             r"trainworld%stools%s[a-z0-9_-]+\.py" % (sep, sep),
+            _path_lit(NEW_ZONES_MAP, sep),
             r"trainworld%s(%s)%s\.py" % (sep, "|".join(PY_DIRS), under),
             r"trainworld%spipeline%stest_[a-z0-9_]+\.py" % (sep, sep),
             r"%s list" % _lit(CORES)]
@@ -656,7 +660,7 @@ def _python_refusal(part, tree):
     if re.fullmatch(r"\S+( -[a-z]+)* %s( .*)?" % py_runs(tree, "/", lower=True), part):
         return None
     return (f"a worker's python runs -m {'|'.join(PY_MODULES)}, -m py_compile, -m ruff check, a script in trainworld/tools/ "
-            f"or under trainworld/{'|'.join(PY_DIRS)}/, trainworld/pipeline/test_*.py, a read-only pipeline form, "
+            f"or under trainworld/{'|'.join(PY_DIRS)}/, {NEW_ZONES_MAP}, trainworld/pipeline/test_*.py, a read-only pipeline form, "
             f"{CORES} list | claim <1-8> {tree or '<your tree>'} | release {tree or '<your tree>'}, or a .py in "
             f"{scratch_dir(tree) if tree else 'your scratch folder'} (by its full path)")
 

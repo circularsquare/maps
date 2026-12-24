@@ -1,5 +1,6 @@
 //! Trailing blocks `LUI1` through `LFD1`, each writer paired with its reader.
 
+use super::super::super::bus::{HandAt, HandStop};
 use super::super::super::net::{EdgeData, GroupLook, Network, StationData, Weekend, DAY_UNKNOWN};
 use super::super::super::params::*;
 use super::super::{one_way_default, saved_stops, OLD_BUS_ROWS, R, W};
@@ -727,7 +728,7 @@ pub(crate) fn read_lmn1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LBH1 ---
 
 pub(crate) fn write_lbh1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let by_hand: Vec<(usize, &[[f64; 2]])> = c
+    let by_hand: Vec<(usize, &[HandStop])> = c
         .lines
         .iter()
         .enumerate()
@@ -742,7 +743,7 @@ pub(crate) fn write_lbh1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
         w.u(i as u64);
         w.u(stops.len() as u64);
         let (mut px, mut py) = (0.0, 0.0);
-        for p in stops {
+        for HandStop { p, .. } in stops {
             w.mm(p[0] - px);
             w.mm(p[1] - py);
             (px, py) = (p[0], p[1]);
@@ -761,7 +762,7 @@ pub(crate) fn read_lbh1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
         for _ in 0..r.u()? {
             let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
             (px, py) = (x, y);
-            stops.push([x, y]);
+            stops.push(HandStop { p: [x, y], at: HandAt::Near });
         }
         if let Some(Some(b)) = c.net.line_bus.get_mut(i) {
             b.hand = Some(stops);

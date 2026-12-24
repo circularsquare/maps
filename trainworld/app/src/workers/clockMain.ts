@@ -18,14 +18,14 @@ import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineR
 import { askPlaces, placeFigures, setTrafficWidths, settlePass, type PlacePass } from "./linePlaces";
 import { keepPlaces, lineRailsOf, linesById, railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
-import { META_PER_LINE, profileOf } from "../map/profiles";
+import { asProfileMeta, metaAt, metaLines, pathLength, profileOf, type ProfileMeta } from "../map/profiles";
 import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
-import { forgetWorked } from "./clockWorked";
+import { forgetWorked, inactiveAtLoad } from "./clockWorked";
 import { lineDays, moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
-import { checkRows, DiagramIn, localLoads, netForPost, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
+import { checkRows, DiagramIn, localLoads, netForPost, NO_META, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
 import { sameBytes } from "../same";
 import { anchorSpec, cs, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncHolidays, wallNow, worldXY } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
@@ -554,8 +554,8 @@ function layRuns(runs: Float64Array[], runBends: RunBends[], lineTable: Float32A
 }
 let runTables: { runs: Float64Array[]; runBends: RunBends[]; tables: ReturnType<typeof layRuns> } | undefined;
 
-function tablesForRuns(a: TrackApi, lines: ClockState["lines"], meta: Float32Array) {
-  const nLines = meta.length / META_PER_LINE;
+function tablesForRuns(a: TrackApi, lines: ClockState["lines"], meta: ProfileMeta) {
+  const nLines = metaLines(meta);
   const backs = lines.filter((l) => l.ok && l.runRows?.back.length && l.id < nLines);
   const lineTable = new Float32Array(Math.max(1, nLines) * (backs.length ? 8 : 4));
   const runs: Float64Array[] = [], runBends: RunBends[] = [];
@@ -573,7 +573,7 @@ function tablesForRuns(a: TrackApi, lines: ClockState["lines"], meta: Float32Arr
     if (d.length < 6) continue;
     runs.push(d);
     runBends.push([nSamples, backDrawn.get(l.id)!.bends]);
-    lineTable.set([nSamples, d.length / 3, meta[profileOf(l.id, 1, 0) * 4 + 3] || l.lengthM, SAMPLE_STEP], (nLines + l.id) * 4);
+    lineTable.set([nSamples, d.length / 3, pathLength(meta, metaAt(meta, profileOf(l.id, 1, 0))) || l.lengthM, SAMPLE_STEP], (nLines + l.id) * 4);
     nSamples += d.length / 3;
   }
   if (postCfg.patchMode === "check") checkSamples(a, lines);
@@ -697,7 +697,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   // The change lists taken by begin must reach the row log and its readers before an edit can interrupt.
   const tablesAt = yield* resume(ROWS_PIECES.tables, tq3c);
   // Only a build in pieces can be interrupted by edits. Otherwise stateSteps can wait until after the preview.
-  const meta = a.profile_meta();
+  const meta = asProfileMeta(a.profile_meta());
   const tables = !rowsOnly && pieces ? tablesForRuns(a, lines, meta) : { samples: NO_SAMPLES, lineTable: NO_PHASES };
   const tq3d = performance.now(); cs.timing.sSamples = tq3d - tablesAt;
   const marksAt = yield* resume(ROWS_PIECES.marks, tq3d);
@@ -846,6 +846,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }
   mainState.convertedOnLoad = false;
   sendState();
+  inactiveAtLoad();
   clearTimeout(snapTimer);
   takeSnapWhy();
   send({ kind: "snapshot", snapshot: buildSnapshot(), why: "load" });
@@ -876,7 +877,7 @@ function postRows(s: ClockState, t0: number) {
   s.ghostFirst = undefined;
   s.rows = true;
   s.noTrips = true;
-  s.render = { phases: NO_PHASES, meta: NO_PHASES, samples: NO_SAMPLES, lineTable: NO_PHASES };
+  s.render = { phases: NO_PHASES, meta: NO_META, samples: NO_SAMPLES, lineTable: NO_PHASES };
   s.ms = [performance.now() - t0, 0];
   cs.timing.rows = s.ms[0];
   const t1 = performance.now();
@@ -960,7 +961,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   const r = s.render;
   // the per-edge arrays stay here (T-1029): the network carries what the main thread needs of them.
   // `r.phases` is the rows' own array (T-1540), never transferred: a copy goes where it is wanted.
-  s.render = { phases: NO_PHASES, meta: NO_PHASES, samples: NO_SAMPLES, lineTable: NO_PHASES };
+  s.render = { phases: NO_PHASES, meta: NO_META, samples: NO_SAMPLES, lineTable: NO_PHASES };
   if (service && running === runningLines && posted.net) {
     s.service = true;
     s.ms = [t1 - t0, 0];

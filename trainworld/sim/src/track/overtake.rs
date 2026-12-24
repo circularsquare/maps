@@ -43,7 +43,7 @@ pub struct Point {
     /// run does not stop), the slower run's and the faster run's.
     pub slow: [f64; 2],
     pub fast: [f64; 2],
-    /// A passing station the slower run stops at (never the stretch's end).
+    /// A passing station the slower run stops at and the faster line doesn't end at (never the stretch's end).
     pub passing: bool,
     /// The slower run's stop index here, or -1.
     pub stop: i32,
@@ -167,7 +167,7 @@ pub(super) fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr
                     points.push(Point {
                         slow: times(sr, sr.node_s[jj], s0, ss.is_some()),
                         fast: times(fr, fr.node_s[kk], f0, fs.is_some()),
-                        passing: ss.is_some(),
+                        passing: ss.is_some() && !net.ends_at(fast.0, node),
                         stop: ss.map_or(-1, |x| x as i32),
                         node,
                         at: sr.node_s[jj],
@@ -204,7 +204,8 @@ pub(super) fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr
                         inner.push((frac, Point {
                             slow: times(sr, sr.node_s[jj], s0, true),
                             fast: fast_t,
-                            passing: true,
+                            // the faster run has its own stop nodes here, so its end is looked for among them
+                            passing: !(d.f0 + 1..d.f1).map(|kk| fr.nodes[kk]).any(|x| net.station_of(x) == net.station_of(sn) && net.ends_at(fast.0, x)),
                             stop: ss as i32,
                             node: sn,
                             at: sr.node_s[jj],
@@ -237,7 +238,7 @@ pub(super) fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr
                 points.push(Point {
                     slow: times(sr, sr.node_s[d.s1], s0, ss.is_some()),
                     fast: times(fr, fr.node_s[d.f1], f0, fs.is_some()),
-                    passing: ss.is_some(),
+                    passing: ss.is_some() && !net.ends_at(fast.0, node),
                     stop: ss.map_or(-1, |x| x as i32),
                     node,
                     at: sr.node_s[d.s1],

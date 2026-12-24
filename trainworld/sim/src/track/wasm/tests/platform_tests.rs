@@ -363,6 +363,7 @@ fn t6945_an_old_crossing_under_a_platform_blocks_nothing() {
             day: 0,
             limit: 0,
             ramp: 0,
+            shift: Default::default(),
             bundle: Bundle::default(),
         }),
     ]);

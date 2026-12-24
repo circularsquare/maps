@@ -130,6 +130,8 @@ pub(super) struct XoSingle {
     pub built: bool,
     pub kind: TrackKind,
     pub ramp: u16,
+    /// Its host's at the host's own node, as its line is a copy of the host's.
+    pub shift: [EndShift; 2],
 }
 
 /// Wire one endpoint of a crossover: at a planned junction, read the host track's end id from
@@ -322,18 +324,20 @@ impl TrackApi {
                     let seg = if k == 0 { req.segs[0] } else { *req.segs.last().unwrap() };
                     let key = net.edge_recs[*edge as usize].recs()[*slot].key;
                     let o = net.track_off_at(*edge, key, end_at[k]);
-                    if seg.fwd { o } else { -o }
+                    o.on_copy(seg.fwd).own_line_m()
                 }
                 XoEnd::Node { node, outer_edge, outer_w, outer_slot, .. } => {
                     let key = net.edge_recs[*outer_edge as usize].recs()[*outer_slot].key;
                     let s_end = net.port_s(*node, *outer_edge << 1 | *outer_w);
                     let o = net.track_off_at(*outer_edge, key, s_end);
-                    let same_dir = if k == 0 { *outer_w == 1 } else { *outer_w == 0 };
-                    if same_dir { o } else { -o }
+                    // From the line of the stretch the single is laid along, looking along the single.
+                    let seg = if k == 0 { req.segs[0] } else { *req.segs.last().unwrap() };
+                    let w = u32::from((k == 0) != seg.fwd);
+                    net.off_across(*node, *outer_edge << 1 | *outer_w, o, seg.edge << 1 | w).on_copy(seg.fwd).own_line_m()
                 }
             }
         };
-        let (off_a, off_b) = (end_off_in_s(0), end_off_in_s(1));
+        let (off_a, off_b) = (end_off_in_s(0), end_off_in_s(1) + net.line_asides(req.segs.iter().map(|s| (s.edge, s.fwd)))[m - 1]);
         let d = (off_b - off_a).abs();
         if d <= 0.5 {
             return Err(Issue::NoRoomForCrossover { edge: e_first });
@@ -363,14 +367,15 @@ impl TrackApi {
         let net = &self.w.net;
         let e_first = req.segs[0].edge;
         let mut parts: Vec<(Vec<Pi>, Vec<f64>)> = Vec::with_capacity(spans.len());
-        for (seg, &(lo, hi)) in req.segs.iter().zip(spans) {
+        let asides = net.line_asides(req.segs.iter().map(|s| (s.edge, s.fwd)));
+        for ((seg, &(lo, hi)), &aside) in req.segs.iter().zip(spans).zip(&asides) {
             let mut v = net.stretch_plan(seg.edge, lo, hi)?;
             let mut r = net.fit(&v).radius;
             if !seg.fwd {
                 v.reverse();
                 r.reverse();
             }
-            parts.push((v, r));
+            parts.push(line_beside(net, v, r, -aside));
         }
         let line = concat_part_pis(net, parts);
         let fit = net.fit(&line);
@@ -389,6 +394,14 @@ impl TrackApi {
                 .min_by(|x, y| x.spec().v_cap_kmh.total_cmp(&y.spec().v_cap_kmh))
                 .unwrap_or(net.edge_kind[e_first as usize]),
             ramp: net.edge_ramp[e_first as usize],
+            shift: [0, 1].map(|k| {
+                let seg = if k == 0 { req.segs[0] } else { *req.segs.last().unwrap() };
+                let own = match &req.ends[k] {
+                    XoEnd::Node { node, .. } => net.shift_along(*node, seg.edge << 1 | u32::from((k == 0) != seg.fwd), seg.fwd),
+                    XoEnd::Split { .. } => EndShift::NONE,
+                };
+                own.moved(if k == 0 { 0.0 } else { -asides[asides.len() - 1] })
+            }),
         };
         let mut cuts = XoCuts::new(net, how);
         let meets = self.cut_ends(&mut cuts, req, snapped).and_then(|m| {
@@ -507,7 +520,7 @@ impl TrackApi {
             wire_crossover_end(net, &cuts.hosts, &mut pieces, conns, &mut cuts.next_id, m, end);
         }
         let nodes = meets.each_ref().map(|m| m.node);
-        let data = crossover_single_data(nodes[0], nodes[1], s.pis, end0, s.offs[0], s.offs[1], s.way, s.built, s.kind, s.ramp);
+        let data = crossover_single_data(nodes[0], nodes[1], s.pis, end0, s.offs[0], s.offs[1], s.way, s.built, s.kind, s.ramp, s.shift);
         let mut ops = super::draw::order_cut_ops(net, cuts.ops, &cuts.plans);
         ops.extend(pieces.into_iter().filter(|(_, (_, dirty))| *dirty).map(|(id, (d, _))| Op::Edge { id, data: Some(d) }));
         ops.extend(Op::lay(single, data));

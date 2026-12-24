@@ -4,7 +4,7 @@ use crate::track::wasm::test_util::api_bare as api;
 
 #[test]
 fn t7198_list_edits_keep_the_line_broken() {
-    use crate::track::wasm::test_util::{ends, free, scenes};
+    use crate::track::wasm::test_util::{ends, free, meta_phases, scenes};
 
     let mut s = scenes::double_line();
     assert_eq!(s.a.add_route(&ends(free(0.0, 1000.0), free(1500.0, 1000.0)), &[], 2, false), 0);
@@ -14,8 +14,7 @@ fn t7198_list_edits_keep_the_line_broken() {
     }
     s.a.construct_all();
     let check_phases = |a: &mut TrackApi| {
-        let count: usize = a.profile_meta().chunks_exact(4).map(|row| row[1] as usize).sum();
-        assert_eq!(count * 4, a.phases().len());
+        assert_eq!(meta_phases(&a.profile_meta()) * 4, a.phases().len());
     };
     s.a.set_answer_first(true);
     check_phases(&mut s.a);

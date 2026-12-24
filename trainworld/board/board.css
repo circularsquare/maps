@@ -727,6 +727,7 @@ select.small {
 #changelog h2.section { font-size: 14px; font-weight: 700; margin: 4px 0 2px; }
 #changelog h2.section .n { color: var(--muted); font-weight: 400; font-size: 13px; }
 #changelog > .meta { margin-bottom: 6px; }
+.cl-lists { display: flex; gap: 6px; margin-bottom: 10px; }
 .cl-line-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
 .cl-line-row .cl-line { flex: 1; min-width: 0; }
 .cl-line-count.over { color: var(--s-you); font-weight: 700; }
@@ -735,7 +736,7 @@ select.small {
 /* T-3466: the area icon (the game's colours), its menu, groups and their items, bug fixes lighter */
 #changelog .cl-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #changelog .cl-head-actions { display: flex; align-items: center; gap: 6px; }
-#changelog .cl-head-actions .btn.on { background: var(--soft); border-color: var(--accent); color: var(--text); }
+#changelog .cl-head-actions .btn.on, .cl-lists .btn.on { background: var(--soft); border-color: var(--accent); color: var(--text); }
 .cl-area-cell { position: relative; }
 .cl-area { display: inline-grid; place-items: center; width: 16px; height: 16px; }
 .cl-area .ic { width: 14px; height: 14px; }
@@ -835,6 +836,14 @@ select.small {
 #changelog h3.cl-section.cl-area-sec { display: flex; align-items: center; gap: 6px; }
 #changelog h3.cl-section .n { font-weight: 400; }
 .cl-conflict { margin: 4px 0 4px; }
+@media (max-width: 700px) {
+  .cl-row { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+  .cl-wrap { order: -1; flex: 0 0 100%; }
+  .cl-by { flex: 1 1 120px; }
+  .cl-by, .cl-state { white-space: normal; }
+  .cl-row .icon-btn.ghost { display: none; }
+  .cl-lists, #changelog .cl-head { flex-wrap: wrap; }
+}
 
 /* T-3467: the roadmap, one column per planned version, its items dragged by their grip */
 .rm { margin-bottom: 22px; }

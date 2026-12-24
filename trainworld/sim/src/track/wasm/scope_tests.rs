@@ -531,7 +531,7 @@ fn t7462_weekend_pacing_holds_after_a_load() {
 
     let (mut w, ls, other) = merge_and_apart(6600.0, 4400.0);
     let every = |s: usize| [(); 2].map(|_| (0..86400).step_by(s).collect::<Vec<u32>>());
-    let daily = crate::track::daily::DailySchedule { deps: every(1200), weekend: Some(every(1800)) };
+    let daily = crate::track::daily::DailySchedule { deps: every(1200), weekend: Some(every(1800)), ..Default::default() };
     w.apply(Op::DailySchedule { id: other, daily: Some(std::rc::Rc::new(daily)) }).unwrap();
     let timetabled = |w: &TrackWorld| w.net.line_tph_rest[other as usize];
     let gap = |w: &TrackWorld| {
@@ -760,4 +760,30 @@ fn t7316_delete_five_row_line_exchanges_slot_tables() {
     assert_eq!(a.w.svc.shifts.get(y as usize), twin.w.svc.shifts.get(y_t as usize), "surviving line shifts must match twin");
     assert_eq!(a.w.svc.line_trips(&a.w.net, y as usize, now, now + 1e-3).len(), trips_before.len());
     assert_eq!(a.save(), twin.save(), "save must match whole-path twin");
+}
+
+/// T-7578: the app holds riders, money and settings by line id, so a new line's is never a deleted line's.
+#[test]
+fn a_line_id_is_used_once_until_the_game_is_reopened() {
+    let mut a = api(false);
+    let at = |a: &mut TrackApi, y: f64| bus(a, &[0.0, y, 1.0, 3000.0, y, 1.0]);
+    let ys = |a: &TrackApi| a.bus_lines().iter().map(|&l| a.bus_route(l)[2].round()).collect::<Vec<_>>();
+    let (first, gone, last) = (at(&mut a, 0.0), at(&mut a, 5000.0), at(&mut a, 10_000.0));
+    assert_eq!(a.remove_line(gone), 0, "{}", a.issues());
+    let new = at(&mut a, 15_000.0);
+    assert!(![first, gone, last].contains(&new), "{new}");
+
+    // the new line and the delete undone: the deleted line is back under its own id
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.undo(), 0);
+    assert_eq!((a.bus_lines(), ys(&a)), (vec![first, gone, last], vec![0.0, 5000.0, 10_000.0]));
+    let again = at(&mut a, 20_000.0);
+    assert!(![first, gone, last, new].contains(&again), "{again}");
+
+    // reopened: numbered from 0, in the same order
+    assert_eq!(a.remove_line(gone), 0, "{}", a.issues());
+    assert!(a.save_keeps_ids(), "a gap in the line ids alone leaves the crash copy's journal on");
+    let mut b = api(false);
+    assert!(b.load(&a.save()));
+    assert_eq!((b.bus_lines(), ys(&b)), (vec![0, 1, 2], vec![0.0, 10_000.0, 20_000.0]));
 }

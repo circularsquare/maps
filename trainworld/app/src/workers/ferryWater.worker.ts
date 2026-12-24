@@ -2,7 +2,7 @@
 // `map/busRoads.ts` fetches roads, keeps them decoded, and answers port snaps and line routes with
 // `ferry/route.ts`. A line request names its legs' ends; each leg's search is kept, so moving one point
 // searches only the legs it touches. Requests are taken in order; a line request with the `key` of a newer
-// one still waiting is dropped unanswered but for `dropped`.
+// one still waiting is dropped unanswered but for `dropped`, also partway once the newer one lacks the leg being searched.
 
 import { EMPTY_TILE, decodeWater, type WaterTile } from "../ferry/waterTiles";
 import {
@@ -87,16 +87,17 @@ const load: TileLoad = async (want) => {
 type Leg = Exclude<LegRoute, { ok: true }> | { ok: true; pieces: { ll: number[]; box: Box | null }[] };
 type AssembledLeg = { ll: number[]; kinds: number[]; speeds: number[]; m: number; reason?: Refusal };
 const legs = new Map<string, Leg>();
-const rasters = new Map<string, Raster>();
+/** by the box itself: the coarse parts of one leg share theirs */
+const rasters = new Map<Box, Raster>();
 /** T-4808: each assembled leg keyed by its own ends and any waypoint-adjacent neighbour leg, so adding a
  * waypoint never rebuilds rasters or re-assembles earlier legs */
 const assembled = new Map<string, AssembledLeg>();
 const legKey = (a: LonLat, b: LonLat) => `${a[0]},${a[1]}|${b[0]},${b[1]}`;
 const ptKey = (p: LinePoint) => `${p.kind}:${p.at[0]},${p.at[1]}`;
 
-function keepRaster(key: string, r: Raster) {
-  rasters.delete(key);
-  rasters.set(key, r);
+function keepRaster(box: Box, r: Raster) {
+  rasters.delete(box);
+  rasters.set(box, r);
   while (rasters.size > KEEP_RASTERS) rasters.delete(rasters.keys().next().value!);
 }
 
@@ -107,31 +108,44 @@ function keepAssembled(key: string, a: AssembledLeg) {
 }
 
 /** Load or rebuild rasters for leg `k` (only called for legs in an uncached assembly window). */
-async function legPart(key: string, leg: Leg): Promise<LegPart> {
+async function legPart(leg: Leg): Promise<LegPart> {
   if (!leg.ok) return { ok: false, reason: leg.reason };
   const pieces: { ll: number[]; raster: Raster | null }[] = [];
-  for (const [j, p] of leg.pieces.entries()) {
+  for (const p of leg.pieces) {
     if (!p.box) {
       pieces.push({ ll: p.ll, raster: null });
       continue;
     }
-    let raster = rasters.get(`${key}#${j}`);
+    let raster = rasters.get(p.box);
     if (!raster) {
       const get = await load(tilesOf(p.box));
       if (!get) break;
       raster = buildRaster(get, p.box);
     }
-    keepRaster(`${key}#${j}`, raster);
+    keepRaster(p.box, raster);
     pieces.push({ ll: p.ll, raster });
   }
   return pieces.length === leg.pieces.length ? { ok: true, pieces } : { ok: false, reason: "tiles" };
 }
 
-async function line(points: LinePoint[]): Promise<{ route: LineRoute; stats: (LegStats | null)[] }> {
+class Superseded extends Error {}
+
+/** The tiles for a leg's search, which stops once a newer request with the line's `key` waits that has no such leg. */
+const loadFor = (leg: string, key?: string): TileLoad => async (want) => {
+  // lets messages sent meanwhile arrive; tiles in hand alone would not
+  await new Promise((res) => setTimeout(res, 0));
+  const newer = key && queue.filter((q) => q.kind === "line" && q.key === key).pop();
+  if (newer && newer.kind === "line" && !newer.points.some((p, i) => i > 0 && legKey(newer.points[i - 1].at, p.at) === leg)) throw new Superseded();
+  return load(want);
+};
+
+async function line(points: LinePoint[], lineKey?: string): Promise<{ route: LineRoute; stats: (LegStats | null)[] }> {
   const M = points.length - 1;
   const legKeys: string[] = [];
   const legData: Leg[] = [];
   const stats: (LegStats | null)[] = [];
+  /** legs searched for this request, with every raster: a long leg has more than `rasters` keeps */
+  const fresh = new Map<string, LegPart>();
   // 1. Ensure each leg has its searched route (without touching rasters of cached legs)
   for (let k = 0; k < M; k++) {
     const a = points[k].at, b = points[k + 1].at, key = legKey(a, b);
@@ -139,11 +153,12 @@ async function line(points: LinePoint[]): Promise<{ route: LineRoute; stats: (Le
     let leg = legs.get(key);
     let st: LegStats | null = null;
     if (!leg) {
-      const r = await routeLeg(load, a, b);
+      const r = await routeLeg(loadFor(key, lineKey), a, b);
       st = r.stats ?? null;
       if (r.ok) {
+        fresh.set(key, r);
         leg = { ok: true, pieces: r.pieces.map((p) => ({ ll: p.ll, box: p.box })) };
-        r.pieces.forEach((p, j) => { if (p.raster) keepRaster(`${key}#${j}`, p.raster); });
+        for (const p of r.pieces) if (p.box && p.raster) keepRaster(p.box, p.raster);
       } else leg = r;
       // a leg whose tiles failed is searched again next time
       if (leg.ok || leg.reason !== "tiles") {
@@ -180,7 +195,7 @@ async function line(points: LinePoint[]): Promise<{ route: LineRoute; stats: (Le
     const parts: LegPart[] = [];
     let anyTileFail = false;
     for (let j = lo; j <= hi; j++) {
-      const part = await legPart(legKeys[j], legData[j]);
+      const part = fresh.get(legKeys[j]) ?? (await legPart(legData[j]));
       if (!part.ok && part.reason === "tiles") anyTileFail = true;
       parts.push(part);
     }
@@ -241,12 +256,12 @@ async function run() {
           continue;
         }
         const t0 = performance.now();
-        const { route, stats } = await line(m.points);
+        const { route, stats } = await line(m.points, m.key);
         post({ kind: "line", id: m.id, route, stats, ms: performance.now() - t0 });
       } else if (m.kind === "port") post({ kind: "port", id: m.id, snap: await snapPort(load, m.at, m.reach) });
       else if (m.kind === "probe") post({ kind: "probe", id: m.id, probe: await probe(load, m.at) });
     } catch (e) {
-      console.error("ferry water", e);
+      if (!(e instanceof Superseded)) console.error("ferry water", e);
       post({ kind: "dropped", id: m.id });
     }
   }

@@ -41,7 +41,8 @@ overlaps most. Trains per hour per demand level: high = the mean of 7-9 and 17-1
 10-16, low = 0-6, counted at each trip's stop nearest the city's count point (New York: Midtown,
 the pack origin), both directions halved. Run times:
 per consecutive station pair, the median of every trip of the route that runs it in the level's
-hours (departure to departure, so a stop's dwell is in the hop that leaves it).
+hours (departure to departure, so a stop's dwell is in the hop that leaves it). A line whose trains have
+no room to turn back at its real last stop ends at the station realnet_ends.json names (`end_lines`).
 
 Raw GTFS: the subway feed is maps/riders/nycriders/data/gtfs_subway (MTA, Feb 2026); the others in
 data/raw/gtfs/ (downloaded once, see CITIES).
@@ -74,6 +75,7 @@ PACKS = os.path.join(ROOT, "data", "packs")
 # the graphs `route` and `corridors` read: realgraph.py's lines graphs, not the snapping graphs in packs/realgraph
 # (T-3790); REALGRAPH_DIR stages a rebuilt set (T-1773)
 REALGRAPH = os.environ.get("REALGRAPH_DIR", os.path.join(ROOT, "data", "work", "realgraph-lines"))
+LINE_ENDS = os.path.join(ROOT, "pipeline", "realnet_ends.json")
 R_EARTH = 6371008.8
 
 NYCRIDERS = os.path.join(MAPS, "riders", "nycriders")
@@ -740,6 +742,54 @@ def build_lines(src, trips, xy, cxy=(0.0, 0.0)):
     return lines
 
 
+def line_ends(city):
+    """The city's rows of realnet_ends.json: [line, its end, the stop next to that end, the station it ends at]."""
+    return json.load(open(LINE_ENDS, encoding="utf-8")).get(city, [])
+
+
+def end_lines(city, lines, stations):
+    """End each line realnet_ends.json lists at the station its row names. A row is every line of its name with that end and
+    next stop, whichever way round the line is, and both ends of one that runs out and back. Exits when a row's line or
+    station is not in the network, or the row would leave a line fewer than two stops."""
+    def name(k):
+        return stations[k]["name"]
+    used = {k for l in lines for k in l["stops"]}
+    missing = []
+    for row in line_ends(city):
+        line, end, nxt, to = row
+        found = 0
+        for l in lines:
+            cuts = any(name(k) == to for k in l["stops"])
+            for at, beside in ((0, 1), (-1, -2)):
+                s = l["stops"]
+                if (l["name"], name(s[at]), name(s[beside])) != (line, end, nxt):
+                    continue
+                if to == end:
+                    l.setdefault("at_station", []).append(s[at])  # `geom` puts this end at the station's place, off the line's own shape
+                elif cuts:
+                    on = [i for i, k in enumerate(s) if name(k) == to]
+                    a, b = (min(on), len(s)) if at == 0 else (0, max(on) + 1)
+                    if b - a < 2:
+                        sys.exit(f"{city}: this row of {LINE_ENDS} leaves its line fewer than two stops: {' | '.join(row)}")
+                    l["stops"] = s[a:b]
+                    for lv in range(3):
+                        l["t0"][lv], l["t1"][lv] = l["t0"][lv][a:b], l["t1"][lv][a:b]
+                        l["t0"][lv][-1] = l["t1"][lv][0] = 0.0
+                else:
+                    there = [k for k in used if name(k) == to]
+                    if not there:
+                        continue
+                    e = stations[s[at]]
+                    s[at] = min(there, key=lambda k: (math.hypot(stations[k]["x"] - e["x"], stations[k]["y"] - e["y"]), k))
+                found += 1
+        print(f"  {line}: {found} line ends at {end} (next {nxt}) moved to {to}")
+        if not found:
+            missing.append(row)
+    if missing:
+        sys.exit(f"{city}: no such line or station for these rows of {LINE_ENDS}; put each right, or take it out if its line now runs:\n  "
+                 + "\n  ".join(" | ".join(r) for r in missing))
+
+
 def cmd_net(city=None):
     city = city or (sys.argv[2] if len(sys.argv) > 2 else "nyc")
     cfg = CITIES[city]
@@ -806,10 +856,11 @@ def cmd_net(city=None):
                             alias[k] = ra
     for l in lines:
         l["stops"] = [alias.get(k, k) for k in l["stops"]]
-    used = sorted({k for l in lines for k in l["stops"]})
     for b, a in alias.items():
         if b in stations and a in stations:
             stations[a]["name"] = stations[a]["name"] + " / " + stations[b]["name"]
+    end_lines(city, lines, stations)
+    used = sorted({k for l in lines for k in l["stops"]})
     idx = {k: i for i, k in enumerate(used)}
     st_list = [stations[k] for k in used]
     for l in lines:
@@ -842,7 +893,7 @@ def cmd_net(city=None):
         cars.append(l["cars"])
     out = {"what": cfg.get("what", f"{city}'s rail network (T-509)"), "city": city, "pack": cfg["pack"],
            "feeds": {s["name"]: s.get("url") or s.get("file") for s in cfg["sources"]},
-           "stations": st_list, "lines": lines,
+           "stations": st_list, "lines": lines, "line_ends": line_ends(city),
            "demand": {"st_xy": st_xy, "line_n": line_n, "stops": stops, "times": times, "tph": tph, "cars": cars}}
     if left_out:
         out["too_thin"] = left_out
@@ -1110,8 +1161,8 @@ def cmd_geom():
                 best, best_d = s, d
         nodes, hops = [], []
         idx = []
-        for p in xy:
-            if best is not None:
+        for k, p in zip(l["stops"], xy):
+            if best is not None and st[k]["key"] not in l.get("at_station", ()):
                 dd = np.hypot(*(best - p).T)
                 i = int(np.argmin(dd))
                 idx.append(i if dd[i] < 400 else None)
@@ -1408,6 +1459,8 @@ def cmd_gamesave():
         header["fleet"], header["fleetFast"] = need["rail"], need["fast"]
         if need["tram"]:
             header["fleetTram"] = need["tram"]
+    if net.get("line_ends"):
+        header["lineEnds"] = net["line_ends"]  # for `ship`, which takes it out
     raw = _game_bytes(header, track, tj["level"])
     # T-1303: New York's too goes beside the others; T-007-real-nyc.save is the smoke test's own copy
     p = os.path.join(OUT, f"{city}_real.save")
@@ -1466,6 +1519,7 @@ def cmd_ship():
         raw = gzip.decompress(open(out_or_work(f"{city}_real.save"), "rb").read())
         n = struct.unpack("<I", raw[4:8])[0]
         header = json.loads(raw[8:8 + n])
+        assert header.pop("lineEnds", []) == line_ends(city), f"{city}'s save was built with other rows of {LINE_ENDS} than it has now: build it again"
         header["city"] = reg["cities"][0]["id"]
         hj = json.dumps(header).encode()
         p = os.path.join(out, f"{city}.save")

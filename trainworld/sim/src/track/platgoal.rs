@@ -7,7 +7,7 @@
 //! `running_rank` and `place_slot` alone.
 
 use super::compile::{WAY_AB, WAY_BA};
-use super::net::{path_dir, Network, PathEntry, PlatformId, StopRules};
+use super::net::{path_dir, LoopKind, Network, PathEntry, PlatformId, StopRules};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The lines at a station's platforms (`Network::plat_uses`). They are kept by id, so the line being routed can be left out.
@@ -209,6 +209,14 @@ impl Network {
             }
         }
         out
+    }
+
+    /// Whether `line` ends at stop node `n`. Its trains may turn back beyond the platforms and run through again, but they
+    /// pass no other train there. A circle ends nowhere. Both runs count: where an exact line's ways end at different
+    /// stops, trains still turn from one way's last to the other's first.
+    pub(crate) fn ends_at(&self, line: u32, n: u32) -> bool {
+        self.line_loop(line) != LoopKind::Circle
+            && self.line_runs(line).iter().flat_map(|run| run.first().into_iter().chain(run.last())).any(|s| s.node == n)
     }
 
     /// How lines use the platforms of each of `stations`, for `aimed_platform`; empty where no way in has a choice.

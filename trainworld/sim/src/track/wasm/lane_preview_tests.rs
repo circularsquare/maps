@@ -93,7 +93,7 @@ fn t6028_corner_squares_sit_on_the_drawn_middle() {
     // the middle of the outermost tracks as drawn at chainage s
     let mid_at = |a: &TrackApi, e: u32, s: f64| -> [f64; 2] {
         let net = &a.w.net;
-        let mut by: Vec<(f64, u8)> = net.edge_recs[e as usize].recs().iter().map(|r| (net.track_off_at(e, r.key, s), r.key)).collect();
+        let mut by: Vec<(f64, u8)> = net.edge_recs[e as usize].recs().iter().map(|r| (net.track_off_at(e, r.key, s).own_line_m(), r.key)).collect();
         by.sort_by(|x, y| x.0.total_cmp(&y.0));
         let (p, q) = (net.track_pos_at(e, by[0].1, s), net.track_pos_at(e, by[by.len() - 1].1, s));
         [(p.0 + q.0) / 2.0, (p.1 + q.1) / 2.0]
@@ -106,7 +106,7 @@ fn t6028_corner_squares_sit_on_the_drawn_middle() {
     assert_eq!(a.add_track(&[alive(&a)[0]], 1), 0, "{}", a.issue_kinds());
     let [e] = alive(&a)[..] else { panic!("one piece: {:?}", alive(&a)) };
     let len = a.w.net.edge_len[e as usize];
-    let offs = a.w.net.slot_offs_at(e, len / 2.0);
+    let offs = a.w.net.slot_offs_m(e, len / 2.0);
     let centre = (offs.iter().copied().fold(f64::INFINITY, f64::min) + offs.iter().copied().fold(f64::NEG_INFINITY, f64::max)) / 2.0;
     assert!(offs.len() == 2 && centre.abs() > 1.0, "a shifted double: {offs:?}");
     let pcs = a.w.net.edge_pieces(e);

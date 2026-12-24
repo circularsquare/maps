@@ -18,6 +18,48 @@ fn t7493_a_load_reports_longer_routes_and_big_train_losses() {
     assert!(!lost((10, 12.0), (4, 12.0)), "the same service with fewer trains");
 }
 
+// docs/ui-panels.md "Save update card": 0.4 ran back along its way out (C19 L19) unless a one-way piece or stop, or a way out
+// against its track, sent it another way, whose length the save doesn't hold (S23 L15).
+#[test]
+fn t7558_a_missing_return_counts_as_the_way_out_run_back() {
+    use crate::track::{net::{entry, path_key, with_part}, wasm::test_util::{api_rich, scenes}};
+    // (tracks, the side a one-way stop at Mid is served from, whether the way out runs against its track)
+    for (what, tracks, one, against, ran_back) in [
+        ("two-way track", 2, None, false, true),
+        ("a one-way stop on the way out", 2, Some(0), false, true),
+        ("a one-way stop off the way out", 2, Some(1), false, false),
+        ("against its track", 2, None, true, false),
+        ("one-way track", 1, None, false, false),
+    ] {
+        let mut a = api_rich();
+        a.set_route_ways(if tracks == 1 { &[1] } else { &[] });
+        let scenes::Straight { mut a, stations } = scenes::straight_on(a, tracks, 4000.0, &[(500.0, "West"), (2000.0, "Mid"), (3500.0, "East")]);
+        let mid = stations[1];
+        let (piece, cut) = a.w.net.cut_at(mid).unwrap();
+        assert_eq!(a.w.net.one_way_piece(piece), tracks == 1);
+        // A line as a 0.4 save holds it: its stops, a straight way out and its one-way stops.
+        let l = a.w.net.alloc_line();
+        let i = l as usize;
+        let mut line = crate::track::tests::line_data(&a.w, &[], l, None);
+        let mut net = std::mem::replace(&mut a.w.net, Network::new(0.0, 0.0, true));
+        let outward = entry(piece, path_key(net.entry_for(piece, against as u32)), 0);
+        line.path = vec![with_part(outward, cut), with_part(outward, cut + 1)];
+        line.stops = stations;
+        net.set_line(l, Some(line)).unwrap();
+        net.load_table.lines.resize_with(i + 1, Default::default);
+        net.load_table.lines[i].ones.extend(one.map(|side| (mid, side)));
+        (net.line_runs[i], net.line_back[i]) = ([vec![], vec![]], None);
+        net.cycle_lenient = true;
+        // With no partner track, the load can't fill the return from the way out.
+        for track in net.edge_recs[piece as usize].recs_mut() {
+            track.partner = None;
+        }
+        let was = &TrackWorld::opened(net, false).load_lines.take().unwrap()[i];
+        assert!(was.len[0].is_some(), "{what}");
+        assert_eq!(was.len[1], was.len[0].filter(|_| ran_back), "{what}");
+    }
+}
+
 #[test]
 fn restoring_a_stop_edit_skips_construction_pricing() {
     use crate::track::{overtake::tests::shinkansen, scans};

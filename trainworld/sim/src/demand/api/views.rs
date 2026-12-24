@@ -103,15 +103,23 @@ impl DemandApi {
     /// `sub_sums` on a kind of day (T-260, `days.rs`): each period's rail weighed by the commute's
     /// load factor that day (exactly 1 on a weekday).
     pub fn sub_sums_day(&self, day: u32) -> Vec<f32> {
-        let ns = self.n_subzones() as usize;
+        self.sub_sums_in(self.selection_view(None), day)
+    }
+
+    pub fn shown_sub_sums_day(&self, day: u32) -> Vec<f32> {
+        self.shown.as_ref().map_or_else(Vec::new, |h| self.sub_sums_in(self.selection_view(Some(h)), day))
+    }
+
+    fn sub_sums_in(&self, view: SelectionView<'_>, day: u32) -> Vec<f32> {
+        let ns = view.sz.map_or(0, |s| s.n);
         let mut out = vec![0f32; 6 * ns];
         for q in 0..PERIODS {
-            let Some(st) = self.period(q) else { continue };
-            if st.sub.rail_home.len() != ns {
+            let Some(sub) = view.sub[q] else { continue };
+            if sub.rail_home.len() != ns {
                 continue;
             }
             let f = load_factor(day as usize, WORK, q);
-            for (b, v) in [&st.sub.rail_home, &st.sub.rail_work, &st.sub.walk_lost_home, &st.sub.walk_lost_work, &st.sub.unr_lost_home, &st.sub.unr_lost_work].into_iter().enumerate() {
+            for (b, v) in [&sub.rail_home, &sub.rail_work, &sub.walk_lost_home, &sub.walk_lost_work, &sub.unr_lost_home, &sub.unr_lost_work].into_iter().enumerate() {
                 for (o, &x) in out[b * ns..(b + 1) * ns].iter_mut().zip(v) {
                     *o += x * f;
                 }
@@ -134,6 +142,11 @@ impl DemandApi {
         let mut out = self.modes_cells(self.sz.as_ref(), sums, day);
         out.truncate(6 * self.city.len());
         out
+    }
+
+    /// `cell_modes_day`'s six blocks and `cell_unreach_day`'s two, on the kept final's subzones.
+    pub fn shown_cell_modes_day(&self, sums: &[f32], day: u32) -> Vec<f32> {
+        self.shown.as_ref().map_or_else(Vec::new, |h| self.modes_cells(self.selection_view(Some(h)).sz, sums, day))
     }
 
     /// T-2365: the commutes a day on `day` by straight-line length, over this worker's solved

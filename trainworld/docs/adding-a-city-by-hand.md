@@ -32,10 +32,9 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
   metro area (OMB, BLS's list, StatCan's CMA) trimmed or widened by judgement to whole units; no
   study. Whole units are also docs/zones.md's unit for non-city zones. **No unit may belong to
   another pack**: compare with every `CITIES[*]["counties"]` in `build_city.py`.
-- **A national border** inside the extent needs a factor (SPEC 4, "Borders outside the US") and,
-  in the US, a water mask that knows the other side is land (Canada's adapter adds the US states;
-  the US one treats everything outside the TIGER states as sea, so Buffalo or Detroit would need
-  Canadian land added).
+- **A national border** inside the extent needs a factor (SPEC 4, "Borders outside the US") and
+  a water mask that knows the other side is land (OSM's does; Canada's adapter adds the US states
+  to StatCan's).
 - **Id.** Three lowercase letters, unused.
 - **Draw the outline before any build** (T-288: Medway's hole cost a second build): a quick
   picture of the chosen units, checked for holes, islands and gaps against the neighbours.

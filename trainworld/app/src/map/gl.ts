@@ -10,7 +10,10 @@ export const GL_LOST = "the graphics context was lost"; // i18n-ignore: error co
 export function compile(gl: WebGL2RenderingContext, vs: string, fs: string, feedback?: string[]): WebGLProgram {
   if (gl.isContextLost()) throw new Error(GL_LOST);
   const prog = gl.createProgram()!;
-  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+  // a phone may compute a fragment shader's whole numbers in 16 bits unless told otherwise (T-7670); put before the
+  // second line's own text, so an error's line numbers are the source's
+  const whole = fs.replace("\n", "\nprecision highp int; ");
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, whole]] as const) {
     const sh = gl.createShader(type)!;
     gl.shaderSource(sh, src);
     gl.compileShader(sh);

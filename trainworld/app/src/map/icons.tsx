@@ -170,6 +170,7 @@ export const Icon = {
   alert: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" /><path d="M8 4.6v3.2" /><circle class="solid" stroke="none" cx="8" cy="11.1" r="1.4" /></svg>,
   // the Cities tab, a skyline
   cities: () => <svg viewBox="0 0 16 16"><path d="M1.5 14h13M3 14V7h3.5v7M6.5 14V2.5h3.5V14M10 14V8h3v6" /></svg>,
+  citiesOff: () => <svg viewBox="0 0 16 16"><path d="M1.5 14h13M3 14V7h3.5v7M6.5 14V2.5h3.5V14M10 14V8h3v6M1.5 1.5l13 13" /></svg>,
   // T-2395: the game's home, filled where it is this place
   home: () => <svg viewBox="0 0 16 16"><path d="M2 7.5L8 2l6 5.5M3.8 6v7.8h3V9.8h2.4v4h3V6" /></svg>,
   homeOn: () => <svg viewBox="0 0 16 16"><path class="solid" d="M8 2L2 7.5h1.8v6.3h3V9.8h2.4v4h3V7.5H14z" /></svg>,

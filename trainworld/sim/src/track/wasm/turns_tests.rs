@@ -451,9 +451,9 @@ fn junction_turn_scene(branch_tracks: u8) -> (TrackApi, u32, u32, u32) {
     (a, start, b, fork)
 }
 
-/// T-7460 (R27, D1): two double arms meet a double stub, so a train between them reverses at the stub's bare end. A line
-/// with no other way through gets the crossover it needs there when an old save loads, and one that has it gets nothing.
-/// A drawn line stays stopped (T-7460 is open for those).
+/// T-7460 (R27, D1, R63): two double arms meet a double stub, so a train between them reverses at the stub's bare end. A
+/// line with no other way through gets the crossover it needs there, drawn or loaded from an old save, and one that has it
+/// gets nothing.
 #[test]
 fn t7460_a_bare_track_end_partway_gets_its_crossover() {
     use crate::track::wasm::test_util::{at_node, ends};
@@ -491,11 +491,30 @@ fn t7460_a_bare_track_end_partway_gets_its_crossover() {
     old.set_load_level(crate::track::save::OLD_CYCLES);
     assert!(old.load(&a.save()));
     let loaded = (old.line_broken(broken), stub(&old), old.load_changes(&[]));
+    // T-7645: stops are priced over that crossover only where it may be laid, so not while an old save converts.
+    let back: Vec<u32> = stops.iter().rev().copied().collect();
+    let priced = [false, true].map(|converting| {
+        a.w.net.conns_old = converting;
+        a.w.net.plain_cycle([&stops, &back], None, &[], View::Planned).is_some()
+    });
+    assert_eq!(priced, [true, false]);
 
     let (mut a, l, stops) = scene();
     assert_eq!(a.set_stops(l, &stops), 0, "{}", a.issues());
     let drawn = (a.line_broken(l), stub(&a));
-    assert_eq!((drawn, loaded), ((true, 0), (false, 1, vec![4, broken, 0])), "drawn: {}; loaded: {}", a.issues(), old.issues());
+    assert_eq!((drawn, loaded), ((false, 1), (false, 1, vec![4, broken, 0])), "drawn: {}; loaded: {}", a.issues(), old.issues());
+
+    let spot = a.drop_spot(singles_in(&a, 0.0, 600.0)[0]);
+    let laid = |a: &TrackApi| singles(a).iter().any(|&s| a.passes_through(s, spot));
+    assert_eq!(a.drop_auto_crossover(l, spot[0], spot[1]), 0, "{}", a.issues());
+    assert!(!laid(&a), "removed");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(laid(&a) && !a.line_broken(l), "undo restores it");
+    assert_eq!(a.drop_auto_crossover(l, spot[0], spot[1]), 0, "{}", a.issues());
+    for picked in [&stops[..2], &stops[..]] {
+        assert_eq!(a.set_stops(l, picked), 0, "{}", a.issues());
+        assert!(!laid(&a), "never laid there again");
+    }
 
     let second = old.new_line_id();
     add_line(&mut old, second, stops[1], stops[2]);
@@ -1397,15 +1416,15 @@ fn t7359_shunt_before_an_unbuilt_station() {
     let &[(k, m)] = net.shunt_spans(e, &[es, w], back).as_slice() else { panic!("run 1 turns past E in one shunt") };
     assert_eq!(net.path_nodes(back[k - 1]).1, u, "the shunt's leg ends at U");
     assert!(net.stub_move_past(back[k - m - 1], back[k - m]), "a walk past U offers the way in too");
-    assert!(!cy.past && !a.rests_on_unbuilt(0) && a.waited_ends(0, None).is_empty());
+    assert!(!cy.past && !a.rests_on_unbuilt(0) && a.waited_ends(0, None).unwrap_or_default().is_empty());
     // Case D: U is a stop of run 0 alone. No track lays such a line's shunt, so U is put on its stored run by hand.
     let (r0, r1) = ([w, u, es], [es, w]);
     let paths = [&cy.runs[0][..], &back[..]];
-    assert!(net.paths_past([&r0, &r0], paths, false), "a stop of run 1's own at U is no shunt");
+    assert!(net.paths_past([&r0, &r0], paths, crate::track::net::View::Planned), "a stop of run 1's own at U is no shunt");
     assert!(!net.cycle_past(&planned([&r0, &r1], LapMode::Either), &cy.runs), "run 0's stop does not end run 1's shunt");
     a.w.net.line_runs[0][0].insert(1, crate::track::net::RunStop::auto(u));
     assert_eq!(a.w.net.line_run_stops(0), [r0.to_vec(), r1.to_vec()]);
-    assert!(!a.rests_on_unbuilt(0) && a.waited_ends(0, None).is_empty());
+    assert!(!a.rests_on_unbuilt(0) && a.waited_ends(0, None).unwrap_or_default().is_empty());
     // An edit's snapshot reads planned lines alone.
     a.w.net.station_mut(w).unwrap().built = false;
     assert!(!a.w.net.line_constructed(0));
@@ -1753,9 +1772,9 @@ fn t7359_unbuilt_station_on_a_two_way_leg() {
         assert!(path.windows(2).all(|w| net.path_nodes(w[0]).1 != u || !net.stub_move_past(w[0], w[1])), "the move past U is ordinary");
     }
     assert!(a.rests_on_unbuilt(0));
-    assert_eq!(a.waited_ends(0, None), [first]);
-    assert_eq!(a.waited_ends(0, Some(&[u])), [first]);
-    assert!(a.waited_ends(0, Some(&[second])).is_empty());
+    assert_eq!(a.waited_ends(0, None).unwrap_or_default(), [first]);
+    assert_eq!(a.waited_ends(0, Some(&[u])).unwrap_or_default(), [first]);
+    assert!(a.waited_ends(0, Some(&[second])).unwrap_or_default().is_empty());
 }
 
 /// Case F: U stands on the two-way track between the crossover and the joint where First's wrong-way leg starts, so no
@@ -1774,6 +1793,6 @@ fn t7359_unbuilt_station_before_the_first_one_way_leg() {
         assert!(path.windows(2).all(|w| net.path_nodes(w[0]).1 != u || !net.stub_move_ok(w[0], w[1])), "no stub move at U");
     }
     assert!(a.rests_on_unbuilt(0));
-    assert_eq!(a.waited_ends(0, None), [first]);
-    assert_eq!(a.waited_ends(0, Some(&[u])), [first]);
+    assert_eq!(a.waited_ends(0, None).unwrap_or_default(), [first]);
+    assert_eq!(a.waited_ends(0, Some(&[u])).unwrap_or_default(), [first]);
 }

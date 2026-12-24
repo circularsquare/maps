@@ -14,8 +14,8 @@ tier0's hooks (notes/T-1004.md section 2), from the sources and readers the 13 b
   from 2023 (the built packs' year) back to 2016 (Michigan 2021, Alaska 2016), spread the same way by
   tier 0's jobs proxy; errands CNS07 + CNS19, leisure CNS17 + CNS18, as build_city.
 - **Work from home**: ACS 2019-23 B08301, worked from home over workers, over the row's counties.
-- **Curve and regions**: the US curve d^-0.8 exp(-d / 30 km) (T-198) and the state line factor 0.23
-  (T-162); each cell's region is the state of its nearest block.
+- **Regions**: each cell's region is the state of its nearest block. The curve is the country's
+  commute reach (borders.json), with no cut at state lines.
 - **Puerto Rico** (rows of unit set PRI): outline, people and work from home; jobs, curve and one
   region are tier 0's (no LODES there).
 

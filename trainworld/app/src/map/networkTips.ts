@@ -19,7 +19,7 @@ import { membersOf } from "../game/complexes";
 import { demandView } from "../game/demand";
 import { exact, forecast } from "../game/format";
 import type { LineInput, WorldView } from "../game/types";
-import { nameBeforeNoun, vehicleCars, vehicleOf } from "../game/vehicle";
+import { nameBeforeNoun, stationVehicle, vehicleCars, vehicleOf } from "../game/vehicle";
 import { hasUpgrade, UPGRADE, UPGRADE_TEXT } from "../game/upgrades";
 import { display, purposeFilter, shownDayPhrase } from "../game/ui";
 import { tripAt } from "./networkEval";
@@ -115,12 +115,12 @@ function waitRow(bullet: HTMLElement | null, label: string, count: string, full:
 function crowdLines(ov: Overlay, w: WorldView, id: string, i: number): TipLine[] {
   const r = ov.renderer, b = r.board;
   if (!b || !r.crowds.shown) return [];
+  const vehicle = stationVehicle(w.save.stations.find((x) => x.id === id));
   // zoomed out, the dot's pie (T-228, T-553): everyone waiting at it and its fullest platform
   const dot = r.dotCrowd(i);
   if (dot) {
-    const tram = !!w.save.stations.find((x) => x.id === id)?.tram;
-    if (dot.waiting < 1) return [t("networkTips.nobody", { tram })];
-    const fullest = dot.share >= 1 ? t("networkTips.fullestFull", { tram }) : t("networkTips.fullestPct", { share: tNumber(Math.round(dot.share * 100)), tram });
+    if (dot.waiting < 1) return [t("networkTips.nobody", { vehicle })];
+    const fullest = dot.share >= 1 ? t("networkTips.fullestFull", { vehicle }) : t("networkTips.fullestPct", { share: tNumber(Math.round(dot.share * 100)), vehicle });
     return [waitRow(null, "", t("networkTips.waiting", { n: exact(dot.waiting) }), dot.share >= 1), fullest];
   }
   const node = Number(id), now = clock.now() - r.tripsEpoch;
@@ -137,7 +137,7 @@ function crowdLines(ov: Overlay, w: WorldView, id: string, i: number): TipLine[]
     const to = names.get(stops[stops.length - 1]) ?? "";
     out.push(waitRow(lineBullet(l, true), to ? t("networkTips.toStation", { name: to }) : t("networkTips.toEnd"), t("networkTips.waiting", { n: exact(waiting) }),(r.queueShare(q) ?? 0) >= 1));
   }
-  return out.length ? out : [t("networkTips.nobody", { tram: !!w.save.stations.find((x) => x.id === id)?.tram })];
+  return out.length ? out : [t("networkTips.nobody", { vehicle })];
 }
 
 /** T-3111: the screen angle (degrees clockwise from right) the trains of line `l` head in at station `id`,

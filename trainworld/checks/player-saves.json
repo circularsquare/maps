@@ -1,0 +1,14 @@
+{
+  "typical": {
+    "file": "player-typical.save",
+    "from": "scratch/t7491/community/p8wmu5fz-r1.save",
+    "url": "https://market.anita.garden/trainworld/community/p8wmu5fz/1/save",
+    "what": "a player's Community save near the middle of those we hold: 6 cities open, 50 lines, 690 stations"
+  },
+  "big": {
+    "file": "player-big.save",
+    "from": "feedback/discord/bug-reports/1584529780903256125-1-trainsworld-the-arab-homeland-day-2305.save",
+    "timeoutS": 4800,
+    "what": "a player's save near the 90th percentile: 103 cities open, 336 lines"
+  }
+}

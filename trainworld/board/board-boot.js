@@ -61,7 +61,7 @@ setInterval(() => DATA && renderStrip(), 60000);
 // the orchestrator marks actions handled as it applies them; then the files have changed too
 setInterval(async () => {
   if (!DATA || document.hidden) return;
-  if (view === 'changelog' && !CL.menu && !clDrag.id && !RM.drag && !Object.values(CL.timers).some(Boolean)) loadChangelog();
+  if (view === 'changelog' && !CL.menu && !clDrag.id && !RM.drag && !clTyping()) loadChangelog();
   if (view === 'changelog' && !RM.drag && !RM.timer && !Object.keys(drafts).some((k) => k.startsWith('rm:'))) loadRoadmap();
   const msgChanged = await fetchMessages();
   const was = new Set(INBOX.pending.map((a) => a.id));

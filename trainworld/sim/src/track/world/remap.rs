@@ -2,6 +2,7 @@
 //! a join or an anchor cut (T-5532, R3/R22/R25/R32).
 
 use super::*;
+use crate::track::lateral::beside_s;
 use crate::track::net::{entry_part, path_dir, path_edge, path_key, path_part, path_span, with_part, with_piece, with_span, LineData, Network, PathEntry, PlatformAt, PlatformsAt, Where};
 use crate::track::runs::RunStop;
 use crate::track::tracks::{Tracks, MAX_TRACKS};
@@ -18,9 +19,16 @@ pub struct JoinPart {
     pub(crate) keys: [u8; MAX_TRACKS],
     pub(crate) cuts: u32,
     pub(crate) stations: Vec<u32>,
+    /// How its line runs along the joined one, where its own ended beside that (`lateral::beside_s`).
+    pub(crate) along: Vec<[f64; 2]>,
 }
 
 impl JoinPart {
+    /// Where chainage `s` of the piece lies on the joined one.
+    pub(crate) fn at(&self, s: f64) -> f64 {
+        self.off + beside_s(&self.along, if self.flip { self.len - s } else { s })
+    }
+
     pub(crate) fn new(net: &Network, onto: &Tracks, piece: u32, flip: bool, off: f64, base: u32) -> Self {
         let len = net.edge_len[piece as usize];
         let mut stations: Vec<u32> = net.stops_cut_on(piece).collect();
@@ -37,7 +45,7 @@ impl JoinPart {
                 *slot = onto.joined_key(recs, r.key, flip);
             }
         }
-        Self { piece, flip, len, off, base, keys, cuts, stations }
+        Self { piece, flip, len, off, base, keys, cuts, stations, along: vec![] }
     }
 
     pub(crate) fn key(&self, k: u8) -> u8 {
@@ -254,7 +262,7 @@ impl TrackRemap {
             }
             Self::Join { onto, parts } => {
                 let p = parts.iter().find(|p| p.piece == piece)?;
-                Some((*onto, p.key(key), p.off + if p.flip { p.len - s } else { s }, p.flip))
+                Some((*onto, p.key(key), p.at(s), p.flip))
             }
             _ => None,
         }
@@ -272,7 +280,7 @@ impl TrackRemap {
                 let along = if (idx == 0 && j == 0) || (idx + 1 == parts.len() && j == 1) {
                     Where::End(j)
                 } else {
-                    Where::Mid(p.off + f64::from(j) * p.len)
+                    Where::Mid(p.at(f64::from(i) * p.len))
                 };
                 Some((*onto, p.key(key), along, p.flip))
             }

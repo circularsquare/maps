@@ -405,7 +405,7 @@ impl TrackApi {
         net.piece_tracks(e)
             .map(|t| {
                 let tr = net.track(t);
-                let off = tr.off as f64 * k;
+                let off = tr.off.own_line_m() * k;
                 let (x, y) = (px - th.sin() * off, py + th.cos() * off);
                 let way = match tr.way {
                     w if w == WAY_AB | WAY_BA => 3,

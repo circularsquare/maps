@@ -1,0 +1,225 @@
+diff --git a/trainworld/app/src/map/graphicsInfo.ts b/trainworld/app/src/map/graphicsInfo.ts
+--- a/trainworld/app/src/map/graphicsInfo.ts
++++ b/trainworld/app/src/map/graphicsInfo.ts
+@@ -47,6 +47,8 @@
+   slot?: string;
+   /** how many pages have lost them there since its trips were last calculated */
+   calc?: number;
++  /** how things stood at the last loss, for the next feedback report ("" once sent) */
++  line?: string;
+ }
+ const RECORD_KEY = "tw-graphics-refused";
+ function graphicsRecord(): GraphicsRecord {
+@@ -70,6 +72,12 @@
+ export function noteLostCalculating(slot: string) {
+   const r = graphicsRecord();
+   keepGraphicsRecord({ slot, calc: r.slot === slot ? (r.calc ?? 0) + 1 : 1 });
++}
++export const keepLossLine = (line: string) => keepGraphicsRecord({ line });
++export const lossLine = () => graphicsRecord().line ?? "";
++export function calcLosses(slot: string): number {
++  const r = graphicsRecord();
++  return r.slot === slot ? r.calc ?? 0 : 0;
+ }
+ export function clearCalcLosses() {
+   if (graphicsRecord().calc) keepGraphicsRecord({ calc: 0 });
+diff --git a/trainworld/app/src/game/loading.ts b/trainworld/app/src/game/loading.ts
+--- a/trainworld/app/src/game/loading.ts
++++ b/trainworld/app/src/game/loading.ts
+@@ -17,7 +17,7 @@
+ import { clock } from "./clock";
+ import { cityById, type CityId } from "./cities";
+ import { webgl2State } from "../map/webgl2";
+-import { clearCalcLosses, noteGraphicsRefused, noteLostCalculating } from "../map/graphicsInfo";
++import { calcLosses, clearCalcLosses, keepLossLine, noteGraphicsRefused, noteLostCalculating } from "../map/graphicsInfo";
+ 
+ export interface LoadProgress {
+   /** the cities being loaded, the viewed one first */
+@@ -260,12 +260,30 @@
+ export type GraphicsPlace = "start" | "menu" | "calculating" | "game";
+ let lossPlace: GraphicsPlace = "start";
+ export const graphicsLossPlace = () => lossPlace;
++/** T-7628: what the page was running when its graphics went (main.ts): no slot, name, place or id in it */
++let lossState: () => string = () => "";
++export function onGraphicsLoss(f: () => string) { lossState = f; }
++let loss: { at: number; when: string; state: string } | null = null;
++/** Kept at once, since the page that lost them may never send a report. A hidden page loses its canvases as a matter of
++ * course, which says nothing. */
++function noteLoss() {
++  if (lostCanvases.size === 1) {
++    const at = performance.now(), slot = mark?.slot ?? "";
++    loss = document.visibilityState === "hidden" ? null : {
++      at,
++      when: `${Math.round((at - (gameLoadSeq.peek() ? wait.since : 0)) / 1000)} s after ${gameLoadSeq.peek() ? "opening" : "the page started"}, ${lossPlace}`, // i18n-ignore
++      state: lossState() + (lossPlace === "calculating" ? `; loss ${calcLosses(slot) + (calcLossNoted ? 0 : 1)} here` : ""), // i18n-ignore
++    };
++  }
++  if (loss) keepLossLine(`${loss.when}; ${lostCanvases.size} canvases in ${Math.round(performance.now() - loss.at)} ms; ${loss.state}`); // i18n-ignore
++}
+ /** T-2794: tell the player, and pause, when `canvas`'s context is lost and does not come back. */
+ export function watchGraphics(canvas: HTMLCanvasElement) {
+   canvas.addEventListener("webglcontextlost", () => {
+     if (!lostCanvases.size) lossPlace = choosing.peek() ? "menu" : !gameLoadSeq.peek() ? "start" : calculatingFirst() ? "calculating" : "game";
+     lostCanvases.add(canvas);
+     armGraphicsTimer();
++    noteLoss();
+   });
+   canvas.addEventListener("webglcontextrestored", () => {
+     lostCanvases.delete(canvas);
+diff --git a/trainworld/app/src/game/diagnostics.ts b/trainworld/app/src/game/diagnostics.ts
+--- a/trainworld/app/src/game/diagnostics.ts
++++ b/trainworld/app/src/game/diagnostics.ts
+@@ -3,8 +3,10 @@
+ // unanswered edit or read and the last hour of trips (main.ts registers its client), the demand pool's
+ // newest solve and downloads, and how long the page has been open. Plain English, for Anita and agents.
+ 
+-import { demandDiagnosis } from "../workers/demandClient";
++import { coresRunning, demandDiagnosis } from "../workers/demandClient";
+ import { loadStepNow } from "./loading";
++import { budgetGB, gbText, liveGB } from "./memoryEstimate";
++import { display, marketOff, tool } from "./ui";
+ 
+ let clockLine: () => string = () => "";
+ export function setClockDiagnosis(f: () => string) { clockLine = f; }
+@@ -24,6 +26,19 @@
+ }
+ const pageErrorLine = () => (pageError ? `${pageError.slice(0, 300)}, ${Math.round((performance.now() - pageErrorAt) / 1000)} s ago` : ""); // i18n-ignore
+ 
++/** T-7628: what the page is running, for the line kept when its graphics are lost (loading.ts `onGraphicsLoss`); `drawn`:
++ * the map's pixel ratio */
++export function runningLine(drawn: number, antialias: boolean): string {
++  const gb = liveGB(), n = (v: number) => String(Math.round(v * 100) / 100);
++  return [
++    `workers ${coresRunning() ?? "none"}, picked ${display.peek().cores ?? "auto"}`, // i18n-ignore
++    `about ${gb === null ? "?" : gbText(gb)} of ${gbText(budgetGB())} GB`, // i18n-ignore
++    `intercity ${marketOff() ? "off" : "on"}`, // i18n-ignore
++    `ratio ${n(devicePixelRatio || 1)} drawn at ${n(drawn)}, antialiasing ${antialias ? "on" : "off"}`, // i18n-ignore
++    `tool ${tool.peek() === "select" ? "none" : tool.peek()}`, // i18n-ignore
++  ].join("; ");
++}
++
+ /** One block of text, at most `max` characters; never throws */
+ export function stateReport(max = 1500): string {
+   const part = (name: string, f: () => string) => {
+diff --git a/trainworld/app/src/main.ts b/trainworld/app/src/main.ts
+--- a/trainworld/app/src/main.ts
++++ b/trainworld/app/src/main.ts
+@@ -69,7 +69,7 @@
+ import { StationLabels } from "./map/stationLabels";
+ import { phaseAt, profileV, stationIndexOf, tripAt } from "./map/networkEval";
+ import { cityOverview } from "./map/intercityView";
+-import { Overlay } from "./map/overlay";
++import { msaaHere, Overlay } from "./map/overlay";
+ import { slotLines } from "./map/trackStrokes";
+ import { pointAlong } from "./map/stationSnap";
+ import { badgeAt, carryGrids, pick, SLOP_PX, trackAt } from "./map/pick";
+@@ -142,7 +142,7 @@
+ import { startModded } from "./game/modded";
+ import { setupDone, startLoadingGate } from "./ui/LoadingScreen";
+ import { afterPaint } from "./game/busy";
+-import { choosing, lastLoadDied, loadCannotFinish, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, startGameWait, startup, startWithoutTrips, waitKey } from "./game/loading";
++import { choosing, lastLoadDied, loadCannotFinish, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, onGraphicsLoss, startGameWait, startup, startWithoutTrips, waitKey } from "./game/loading";
+ import { webgl2State } from "./map/webgl2";
+ import { hasWasmSimd } from "./map/wasmSimd";
+ import { outOfMemoryText } from "./game/loadText";
+@@ -159,7 +159,7 @@
+ import { startDemandViews, viewStats } from "./map/demandViews";
+ import { startTripView } from "./map/tripView";
+ import { modeColours } from "./game/palette";
+-import { setClockDiagnosis } from "./game/diagnostics";
++import { runningLine, setClockDiagnosis } from "./game/diagnostics";
+ import { PROFILES } from "./map/profiles";
+ 
+ // The mode colours are the network's, not the theme's (T-084): the top bar's split uses them. They
+@@ -263,6 +263,7 @@
+ retryLoadsInPage(() => new Promise<void>((done, fail) => (earlyClient ? saveThen(done, fail) : done())), stayInSlot); // T-3933: a load the page sees run out of memory opens again with fewer workers
+ // T-3582: the browser refused the page graphics mid-game: the game is saved before the player reloads
+ onGraphicsGone(() => { void saveGame(); });
++onGraphicsLoss(() => runningLine(map.getPixelRatio(), msaaHere(map.getPixelRatio())));
+ // T-5512: single top-centre stack so tool bars, selection bar, and error notices (T-2657, T-2962, T-3314, T-4109) never overlap
+ const topCenterRoot = document.createElement("div");
+ topCenterRoot.className = "map-top-center";
+diff --git a/trainworld/app/src/ui/FeedbackPanel.tsx b/trainworld/app/src/ui/FeedbackPanel.tsx
+--- a/trainworld/app/src/ui/FeedbackPanel.tsx
++++ b/trainworld/app/src/ui/FeedbackPanel.tsx
+@@ -23,7 +23,7 @@
+ import { BUILD } from "../game/buildInfo";
+ import { saveSlotsState } from "../workers/clockClient";
+ import { display } from "../game/ui";
+-import { graphicsReport } from "../map/graphicsInfo";
++import { graphicsReport, keepLossLine, lossLine } from "../map/graphicsInfo";
+ import { language, t, tDate } from "../i18n";
+ import { Modal } from "./Modal";
+ import { PassingNote, showPassingNote } from "./PassingNote";
+@@ -79,6 +79,9 @@
+   // start on another one)
+   ctx.state = stateReport();
+   ctx.graphics = graphicsReport();
++  // T-7628: the last loss, which an earlier page may have had
++  const loss = lossLine();
++  if (loss) ctx.graphicsLoss = loss;
+   ctx.currency = display.peek().currency;
+   // T-3774
+   ctx.saves = await saveStateReport(saveSlotsState.peek().active);
+@@ -186,6 +189,7 @@
+     try {
+       const pics = room ? await Promise.all(images.map(imageField)) : [];
+       await sendFeedback({ name: name.trim(),message: message.trim(), context: await reportContext(), kind: kind || undefined, images: pics });
++      if (lossLine()) keepLossLine("");
+       images.forEach(dropImage); setImages([]);
+       setMessage(""); setKind(""); setState("");
+       close();
+diff --git a/trainworld/app/src/game/crashCount.ts b/trainworld/app/src/game/crashCount.ts
+--- a/trainworld/app/src/game/crashCount.ts
++++ b/trainworld/app/src/game/crashCount.ts
+@@ -40,7 +40,7 @@
+ /** T-7628: where the graphics went, and whether an earlier page of this build was refused them in this browser: many
+  * "again" lines are a few devices losing them over and over. */
+ export const graphicsLine = (what: "lost" | "refused", place: GraphicsPlace, before: boolean) =>
+-  `graphics context ${what} (${place === "calculating" ? "game" : place}, ${before ? "again" : "first"})`;
++  `graphics context ${what} (${place}, ${before ? "again" : "first"})`;
+ 
+ let started = false;
+ /** Begin counting through `send`. Idempotent; does nothing on a page that sends nothing. A failure that already
+diff --git a/trainworld/app/src/game/crashCount.test.ts b/trainworld/app/src/game/crashCount.test.ts
+--- a/trainworld/app/src/game/crashCount.test.ts
++++ b/trainworld/app/src/game/crashCount.test.ts
+@@ -127,6 +127,7 @@
+ // 3. T-7628: the graphics line says where and whether it happened before; a page lost and then refused sends one line.
+ eq(crash.graphicsLine("refused", "menu", false), "graphics context refused (menu, first)", "refused, first");
+ eq(crash.graphicsLine("refused", "game", true), "graphics context refused (game, again)", "refused, again");
++eq(crash.graphicsLine("refused", "calculating", true), "graphics context refused (calculating, again)", "refused, calculating");
+ eq(crash.graphicsLine("lost", "menu", true), "graphics context lost (menu, again)", "lost, again");
+ eq(crash.graphicsLine("lost", "game", false), "graphics context lost (game, first)", "lost, first");
+ const listeners: Record<string, () => void> = {};
+@@ -138,11 +139,13 @@
+ loading.graphicsLost.value = true;
+ eq(sent.length, 3, "graphics report sent");
+ eq(sent[2].line, "graphics context lost (menu, first)", "the place is the loss's, not the later pick's");
+-eq(localStorage.getItem("tw-graphics-refused"), null, "a loss alone is not remembered");
++const kept = JSON.parse(localStorage.getItem("tw-graphics-refused")!);
++assert(!kept.refused && kept.slot === undefined, "a loss alone leaves its line, not a refusal");
++assert(/^\d+ s after the page started, menu; 1 canvases in 0 ms; /.test(kept.line), `the line kept: ${kept.line}`);
+ loading.graphicsLost.value = false;
+ loading.graphicsGone.value = true;
+ eq(sent.length, 3, "lost and then refused is one line");
+-eq(localStorage.getItem("tw-graphics-refused"), JSON.stringify({ build: sent[2].v, refused: true }), "a refusal is remembered under this build");
++eq(localStorage.getItem("tw-graphics-refused"), JSON.stringify({ build: sent[2].v, line: kept.line, refused: true }), "a refusal is remembered under this build");
+ 
+ globalThis.setInterval = origSetInterval;
+ globalThis.performance = origPerf;
+diff --git a/trainworld/docs/ui-panels.md b/trainworld/docs/ui-panels.md
+--- a/trainworld/docs/ui-panels.md
++++ b/trainworld/docs/ui-panels.md
+@@ -2029,8 +2029,9 @@
+   next version, whatever is picked (`coresPicked`). A game in a slot that lost them so on two pages running, on a device
+   that calculates on one worker, opens without its trips, as a light view saved to a slot does ("A light view";
+   `lightEnough`, `game/oomRetry.ts`), until its Calculate trips, which gives it one more try. Final figures on a map that still
+-  draws, another slot opened and a new version each start the count again. The failure counts say where the graphics went (start, menu or game) and whether this browser had
+-  refused them before on this version (first or again), one line a page [T-7628]. A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`,
++  draws, another slot opened and a new version each start the count again. The failure counts say where the graphics went (start, menu, calculating: before a game's first final figures, or game) and whether this browser had
++  refused them before on this version (first or again), one line a page. The next feedback report, from any later page too,
++  carries one line on the last loss: when, workers, memory, pixel ratio, tool; no game name, place or id [T-7628]. A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`,
+   `map/wasmSimd.ts`, asked right after WebGL2) gets the same screen with its own sentence: no WebAssembly
+   SIMD, worded "missing a feature the game needs", update the browser (Safari 16.4 or later), Edge, Chrome or
+   Firefox may work better [T-3315].

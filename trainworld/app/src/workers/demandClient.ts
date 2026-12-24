@@ -201,7 +201,6 @@ export class DemandClient {
     withoutBroken: (ids) => this.packs.withoutBroken(ids),
     viewedSet: () => this.packs.viewedSet(),
     waiting: () => this.failed || this.packs.inGameLoad() || !!this.cacheSolve,
-    clearSums: () => { this.queries.lastReg.clear(); this.queries.lastAir.clear(); },
     isOpen: (id) => this.packs.opened.has(id),
     relevelable: (id) => this.packs.opened.has(id) && this.packs.fetching.has(id),
     reopen: (id) => {
@@ -570,6 +569,7 @@ export class DemandClient {
 
     this.packs.onOpen.splice(0).forEach(w => w.f(false));
     this.packs.onAuxOpen.splice(0).forEach(w => w.f(false));
+    this.packs.onBareOpen.splice(0).forEach(w => w.f(false));
     for (const q of this.queries.pendingQueries.values()) q.done([]);
     this.queries.pendingQueries.clear();
     this.memCtrl.releaseRespawnWaits();
@@ -794,7 +794,7 @@ export function startDemand(city = HOME_CITY, newGame = false) {
   setRowsSource((key, place) => c.queries.corridorRows(key, place)); // T-2136
   setEverydaySource((place) => c.queries.everydayPartners(place)); // T-4610
   setZoneSource((place, x, y, max) => c.queries.zoneNear(place, x, y, max)); // T-4753
-  setDemandQueries({ transfers: (members) => c.queries.transfers(members), platformTransfers: () => c.queries.platformTransfers(), cityCells: (city) => c.queries.cityCells(city), cellModes: (purpose, city, terminals) => c.queries.purposeModes(purpose ?? "all", city, terminals), stationRiders: (id, top, members) => c.queries.stationRiders(id, top, members), flows: (end, cells) => c.queries.flows(end, cells), intercitySelection: (end, cells, still) => c.queries.intercitySelection(end, cells, still), intercityStation: (id, members) => c.queries.intercityStation(id, members), tripLengths: (zone) => c.queries.tripLengths(zone), legsKey: (zone) => c.pub.legsKey(zone), askedStale: (p) => c.queries.askedStale(p), solving: () => !c.failed && c.memCtrl.solving() });
+  setDemandQueries({ transfers: (members) => c.queries.transfers(members), platformTransfers: () => c.queries.platformTransfers(), cityCells: (city) => c.queries.cityCells(city), cellModes: (purpose, city, terminals) => c.queries.purposeModes(purpose ?? "all", city, terminals), firstModes: (purpose, city) => c.queries.firstModes(purpose, city), bubblesDone: (city) => c.packs.bubbleCopyDone(city), stationRiders: (id, top, members) => c.queries.stationRiders(id, top, members), flows: (end, cells) => c.queries.flows(end, cells), intercitySelection: (end, cells, still) => c.queries.intercitySelection(end, cells, still), intercityStation: (id, members) => c.queries.intercityStation(id, members), tripLengths: (zone) => c.queries.tripLengths(zone), legsKey: (zone) => c.pub.legsKey(zone), askedStale: (p) => c.queries.askedStale(p), solving: () => !c.failed && c.memCtrl.solving() });
   if (tracing()) startDemandTrace(c); // T-4206
   if (new URLSearchParams(location.search).get("debug") === "1") (window as any).twDemand = { addressLimited, poolSize, marketOff, cores: { max: coresMax, auto: coresAuto, running: coresRunning, changed: coresChanged, estimate: coresEstimate }, client: c, log: c.log, days: () => demandByDay.peek(), start: c.start, resubmit: () => c.resubmit(), view: () => demandView.peek(), cities: () => cityDemandViews.peek(), nearby: () => nearbyZones.peek(), intercity: () => intercityDemand.peek(), activeCity, cellModes: () => c.queries.cellModes(), stationRiders: (id: string) => c.queries.stationRiders(id), cityCells: () => c.queries.cityCells(), flows: (end: "home" | "work", cells: Uint32Array) => c.queries.flows(end, cells), intercitySelection: (end: "home" | "work", cells: Uint32Array) => c.queries.intercitySelection(end, cells), intercityStation: (id: string) => c.queries.intercityStation(id), transfers: (members: string[]) => c.queries.transfers(members), trip: (from: [number, number], to: [number, number], purpose?: number) => c.queries.trip(from, to, purpose), tripLengths: (zone?: CityId) => c.queries.tripLengths(zone) };
   return c;

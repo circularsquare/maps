@@ -6,6 +6,7 @@ import { signal } from "@preact/signals";
 import { cityDemandViews } from "./demand";
 import { hashView, zoneCountry, type CityId } from "./cities";
 import { sumModes } from "./bareSplits";
+import { isActive } from "./inactiveCities";
 import { stationZone } from "./listScope";
 import { busStopsById, world } from "./world";
 import type { ModeSplit, WorldView } from "./types";
@@ -65,6 +66,9 @@ export function builtCitiesOf(w: WorldView | null | undefined): Map<CityId, numb
 
 export const builtCities = () => builtCitiesOf(world.value);
 
+/** T-7505: the built cities people travel in: the world's figures and the achievements count these. */
+export const activeBuiltOf = (w: WorldView | null | undefined): Map<CityId, number> => new Map([...builtCitiesOf(w)].filter(([id]) => isActive(id)));
+
 /** T-4631: the built cities by country (ISO code), in a place with no country left out. */
 export function builtCountries(): Map<string, CityId[]> {
   const out = new Map<string, CityId[]>();
@@ -77,10 +81,10 @@ export function builtCountries(): Map<string, CityId[]> {
   return out;
 }
 
-/** The world's figures for the top bar: the sums over `builtCities()` with the day's demand views
+/** The world's figures for the top bar: the sums over `activeBuiltOf` with the day's demand views
  * (`citySplit` their own split), the world's split from them, and the counts the name's hover gives. */
 export function worldTotals() {
-  const built = builtCities(), views = cityDemandViews.value;
+  const built = activeBuiltOf(world.value), views = cityDemandViews.value;
   let stations = 0;
   for (const n of built.values()) stations += n;
   const sum = sumModes([...built.keys()].map((id) => views.get(id)));

@@ -5,6 +5,7 @@
 import { rowWays, throatAt, WAY_HDR, wayAt, wayHeader, waysGlsl } from "./lineTails";
 import { lineAt } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
+import { packMeta } from "./profiles";
 import draw from "./rendererDraw.ts?raw";
 import { TEX_W, TRAIN_VS } from "./rendererShaders";
 import { BAY_OTHER, BAY_OWN, assignBays, endClear, terminalEnds, trainRowAt } from "./terminalBays";
@@ -197,7 +198,7 @@ checked++;
   );
   const sn = {
     samples: sSamples, sampleSide: sSide, lineTable: sTable, lineTail: sTail,
-    meta: new Float32Array([0, 2, 100, 100]),
+    meta: packMeta(1, [[0, 0, 2, 100, 100]]),
     phases: new Float32Array([0, 0, 1, 0, 100, 100, 0, 0]),
   } as unknown as NetworkBuffers;
   const at = tripAt(sn, 0, 0, 99, 200, undefined, [0, -21, 0, -21], 0);

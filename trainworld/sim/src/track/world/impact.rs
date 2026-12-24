@@ -52,7 +52,7 @@ impl Frozen {
             let back = (ok && !brk).then(|| net.back_path(l).unwrap_or_default());
             past.push(ok && !brk && !is_built && back.as_deref().is_some_and(|bp| {
                 let [r0, r1] = net.line_run_stops(l);
-                net.paths_past([&r0, &r1], [net.line_path(l), bp], false)
+                net.paths_past([&r0, &r1], [net.line_path(l), bp], View::Planned)
             }));
             backs.push(back);
         }

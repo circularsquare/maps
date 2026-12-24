@@ -1,9 +1,10 @@
+import { PERIODS, TIMES_PER_STOP } from "../game/periods";
 import type { PopView } from "./demandClusters";
 
 export const VIEW_TOLERANCE = 0.01;
 /** T-1764: a line clipped to `FEW_STOPS` or fewer stops in a view (a pad at an end) is one the view's
- * riders only cross: its trains an hour, run times and span do not touch the view, and the whole
- * solve that follows every edit brings them in */
+ * riders only cross: its trains an hour, run times, span and gaps do not touch the view, and the idle
+ * refresh (T-2188) or an intercity edit's whole solve brings them in */
 const FEW_STOPS = 3;
 /** T-1764: per line of the view, 1 where it is such a line, with each stop's line */
 function fewStopsOf(v: PopView): { few: Uint8Array; lineOfStop: Uint32Array } | null {
@@ -47,14 +48,17 @@ export function viewDiff(x: PopView, y: PopView): string | null {
     // a station of no complex is numbered past every complex (`packService`): the same grouping
     // under other numbers is the same input
     if (k === "complex" && u instanceof Uint32Array && v instanceof Uint32Array) [u, v] = [canonical(u), canonical(v)];
+    // left out where every value is 1 (`perPeriodNode`), so one line's step to or from 1 can add or drop the array
+    const perNode = k === "span" || k === "gaps", len = (z: unknown) => (z as Float32Array | undefined)?.length ?? 0;
+    if (perNode && len(u) !== len(v)) [u, v] = [u, v].map((z) => (len(z) ? z : new Float32Array(PERIODS.length * nr).fill(1)));
     if (ArrayBuffer.isView(u) && ArrayBuffer.isView(v)) {
       const p = u as unknown as ArrayLike<number>, w = v as unknown as ArrayLike<number>;
       if (p.length !== w.length) return `${k} length ${p.length} ${w.length}`; // i18n-ignore: debug diff
       // run times, trains an hour and the like move by float noise and by small knock-on changes
       // when a line is added beside them (0.1% seen): within VIEW_TOLERANCE they count as the same
       const tol = !(u instanceof Float32Array) || k === "stXY" || k === "catchXY" ? 0 : k === "tph" ? TRAINS_TOLERANCE : k === "span" ? SPAN_TOLERANCE : VIEW_TOLERANCE;
-      // lines of few stops in the view: their trains, run times and span are not this view's inputs
-      const lineOf = few && (k === "tph" ? (i: number) => Math.floor(i / 3) : k === "times" ? (i: number) => few.lineOfStop[Math.floor(i / 6)] : k === "span" ? (i: number) => few.lineOfStop[Math.floor((i % nr) / 2)] : null);
+      // lines of few stops in the view: their trains, run times, span and gaps are not this view's inputs
+      const lineOf = few && (k === "tph" ? (i: number) => Math.floor(i / PERIODS.length) : k === "times" ? (i: number) => few.lineOfStop[Math.floor(i / TIMES_PER_STOP)] : perNode ? (i: number) => few.lineOfStop[Math.floor((i % nr) / 2)] : null);
       for (let i = 0; i < p.length; i++) if (p[i] !== w[i] && !(lineOf && few!.few[lineOf(i)]) && Math.abs(p[i] - w[i]) > tol * Math.max(1, Math.abs(p[i]))) return `${k}[${i}] ${p[i]} ${w[i]}`;
     } else if (JSON.stringify(u) !== JSON.stringify(v)) return `${k} ${JSON.stringify(u)?.slice(0, 80)} ${JSON.stringify(v)?.slice(0, 80)}`;
   }

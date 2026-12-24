@@ -104,7 +104,7 @@ no invented maps). Add each new one with what it shows. Under `artifacts/trainwo
 | `scratch/bastioni/fetched/bastioni-helsinki-day-97.save` (+ `bastioni-diagnostics.json`) | Red line split onto Bastioni's side tracks; an I5 banner after dropping and restoring three lines' last stops (`mend_tests.rs` `t6098_bastioni_last_stop_round_trips`) | T-6004, T-6077, T-6098 |
 | `tallinn-repro-day77.save` | Kaubamaja loop in Traffic view, Pallasti to Ulemiste widths | T-6077 |
 | `trainworld/T-6111-helsinki-day105.save` (repo) | X marks: doubles on lines 2, 4, 17 cross-paired at crossover and branch nodes after a track was made two-way; lines 2 and 17 change track there | T-6111 |
-| `trainworld/T-007-real-nyc.save` (repo) | Her real NYC network: figure diffs and benches | |
+| `trainworld/T-007-real-nyc.save` (repo) | New York's real network, for the smoke check. Speed, memory and figures: `checks/player-saves.json` | |
 
 ## Not here yet
 

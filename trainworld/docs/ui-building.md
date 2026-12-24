@@ -624,22 +624,22 @@ lighter; at most 16 of each.
   keys (S or the panel's Edit stops button, shown while the line is manual; Enter or Stop editing ends it).
   The first time it starts from the route's two ends. A stop is the train editor's disc, and a hollow marker
   follows the pointer along the route. Stops go only on the route (T-2982): stations have no marker and take no
-  click. Within 120 m of the point on the route nearest a station the line can serve, the
-  marker snaps to that point and the tag names the station; a click there adds the station's stop, on the route (on a
-  Manual line, a station passed twice at least 1 km apart along the road snaps and takes a stop on each pass). Near a
+  click. Within 120 m of the point on the route nearest a station the line can serve (the nearest of several), the
+  marker snaps to that point and the tag names the station; a click there adds the station's stop, on the route, which
+  stays at it (T-6490; a station passed twice at least 1 km apart along the road takes a stop on each pass). Near a
   skipped bus station the marker does not snap, the tag names it and says it is unbuilt, and a click
-  adds a plain stop where clicked (which becomes the station's stop once built).
+  adds a plain stop where clicked, which becomes that station's once built.
   Away from stations, within 60 m of where the route passes nearest another bus line's stop that is within
   100 m of the route (`BUS_XFER_M`, demand's station merge; T-2992), the marker snaps there and the tag names
-  that line, so the stop is one place with the other line's. Outside both snaps the stop stays where clicked on
-  the route. The tag still names another line if its stop is within 100 m of the placed stop.
-  The marker skips a snap to another bus line if that would put the stop within 120 m of a station pass the line
-  can serve. On an open route the marker stays between the two end stops unless the first was removed, in which
-  case it can go back to the start of the route.
+  that line, so the stop is one place with the other line's. Unsnapped, the tag still names a line with a stop within
+  100 m. The marker skips a snap to another bus line if that would put the stop within 120 m of a station pass the
+  line can serve. On an open route it stays between the two end stops, or goes back to the start if the first was removed.
   Holding Ctrl (Cmd on a Mac) while placing (T-4069) turns both snaps off: the marker, and the stop, go where the
-  route is nearest the pointer, within 8 px of it, and the stop is never a station's (`BusRoute::exact`, saved in
+  route is nearest the pointer, within 8 px of it, and the stop is never a station's (`HandAt::Exact`, saved in
   `LBE1`; the Ctrl-placed point keeps that through a redraw). It still needs the route's road and stays 50 m
   from any other stop; demand still joins it to another line's stop within 100 m, and the tag names that line.
+  Where another stop is in the way there is no marker and the tag says why, on hover and on a click or tap: "Too close to
+  another stop" within 50 m of one, or the station's name and "Already a stop" where the line stops at that station.
   The marker always sits where the stop will land, with or without Ctrl; where it is snapped the tag has a
   last row, "Ctrl+click to place without snapping", and holding or letting go of Ctrl moves the marker at once.
   A click on the route adds a stop, a click on a stop takes it out, each one edit and one undo; the
@@ -647,7 +647,7 @@ lighter; at most 16 of each.
   (the line still runs from it, its first stop is then the next one, `BusRoute::first_off`, saved in `LAF1`); a click on
   the route's start puts it back. A bus station within reach of another station is a stop of its own (T-4382): a stop
   at one station holds off no other station's, and two bus stations, or a bus station and a train station, are two stops
-  however close (train stations within 100 m of each other along the road are still one). On a loop (T-3123) the closing stop is the end, and the last stop between offers no removal
+  however close (train stations within 100 m of each other along the road are one stop on Auto, and on Manual each can have its own). On a loop (T-3123) the closing stop is the end, and the last stop between offers no removal
   (it has no tag and takes no click); on a route that loops back a stop on the way out is drawn on both passes,
   and a click on it takes out both. Choosing Auto (or any spacing) leaves Manual but the sim keeps the placed stops for the
   session (`BusRoute::hand_kept`, not saved): choosing Manual again gives them back, and a redraw in between
@@ -707,8 +707,8 @@ them the route is found over the basemap's water (track-and-service.md 6.8), nev
   whichever end is active. The other end's tag adds "Shift click to extend the route from here". Waypoints waiting
   after the last port are dropped by the switch. Mouse only; a finger has no Shift.
 - **Waypoints** (T-3809, T-3845, T-3837): a shift click on water puts a point the route passes through without stopping, so a
-  player steers it through an archipelago, around a peninsula the search's box misses, or splits a leg over the 400
-  km limit. On touch (no Shift key), once a port is placed, tapping open water (outside shore reach) or holding a
+  player steers it through an archipelago, or around a peninsula the search's box
+  misses. On touch (no Shift key), once a port is placed, tapping open water (outside shore reach) or holding a
   finger 500 ms on water near shore places a waypoint, tapping a waypoint removes it, and dragging a waypoint moves it
   (dropped on land it goes back; a second finger cancels the drag). While a new route is drawn it goes after the last point placed, and that leg alone is searched at once
   (port A, shift click, shift click, click port B: a long A to B is never searched whole; several in a row work); a

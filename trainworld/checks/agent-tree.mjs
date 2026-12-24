@@ -1207,19 +1207,6 @@ function releaseLanding() {
 function endLanding(needsWasm = false) {
   if (needsWasm) oweWasm();
   releaseLanding();
-  if (!needsWasm || process.env.TW_TEST_ROOT || process.env.TW_NO_BOARD) return;
-  const script = path.join(maps, 'trainworld', 'tools', 'snap_wasm.py');
-  if (!fs.existsSync(script)) return;
-  const env = { ...process.env };
-  delete env.TW_CORES;
-  delete env.TW_CLAIM_PID;
-  const failed = (error) => warn(`WASM prebuild failed: ${error}`);
-  try {
-    const child = spawn(pythonExe(), [script, 'prebuild'], { cwd: maps, env, stdio: 'ignore', windowsHide: true });
-    child.on('error', failed);
-    child.on('exit', (code) => { if (code !== 0) failed(`exit ${code}`); });
-    child.unref();
-  } catch (error) { failed(error); }
 }
 // Runs one or more trees' landing phase under the strict lock-order invariant (T-5375):
 //   1. Never wait on wasm-rebuild while holding landing.lock.
@@ -1265,15 +1252,9 @@ function rebuildWasm() {
   // the corridor file is keyed by the main tree's market rows, so it is made here, as wasm:agent:demand does after its build
   if (take.includes('demand')) run(process.execPath, [path.join(maps, 'trainworld', 'tools', 'corridor_file.mjs')], { cwd: maps, windowsHide: true });
   if (build.length) {
-    const script = build.length === WASM_MODULES.length ? 'wasm:agent' : `wasm:agent:${build[0]}`;
-    say(`Rust changed: rebuilding the WASM in the main tree, light (npm run ${script})`);
-    const cargoBin = path.join(process.env.USERPROFILE ?? '', '.cargo', 'bin');
-    run('npm', ['run', script, '--prefix', path.join(maps, 'trainworld', 'app')], {
-      live: true,
-      shell: true,
-      windowsHide: true,
-      env: { ...process.env, CARGO_BUILD_JOBS: '3', BINARYEN_CORES: '3', RAYON_NUM_THREADS: '3', PATH: `${cargoBin}${path.delimiter}${process.env.PATH}` },
-    });
+    say(`Rust changed: rebuilding the WASM in the main tree, light (${build.join(' and ')})`);
+    const args = ['trainworld/tools/agent_cargo.py', 'landing-wasm', ...build];
+    run(pythonExe(), args, { cwd: maps, live: true, windowsHide: true });
   }
   return take.length ? `took ${take.join(' and ')} from ${path.basename(src)}'s landing build of this sim/${build.length ? `, rebuilt ${build.join(' and ')}` : ''}` : 'rebuilt';
 }

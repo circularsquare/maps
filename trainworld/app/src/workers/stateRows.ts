@@ -17,12 +17,14 @@
 // ends of the track whose lines changed, and those a list read whole names as changed; a line's own calls only for the
 // lines the model says changed, whose bulk numbers moved or that stop in those regions, and a bus or ferry line's
 // row only where its route or stops reach them. A read given a focus does the regions there first and leaves the
-// rest dirty for the next read, which never drops them. T-4291: no other edge or node is visited (a load and a repricing
-// visit every one); each read's changes go in a numbered log (workers/rowLog.ts) that the post and the
+// rest dirty for the next read, which never drops them. T-7575: it leaves lines the same way: while answered edits owe
+// their train work it reads only the lines edits changed (`takeLines`), and the next read without a focus the others.
+// T-4291: no other edge or node is visited (a load and a repricing visit every one); each read's changes go in a numbered log (workers/rowLog.ts) that the post and the
 // worker's derived tables patch by, and the lists are patched by id.
 // The result is the same as `new StateRows().read(...)` on the same model, rows field for field
 // (checks/incremental-state-rows.mjs, which runs it on the Asia save too; `?patch=check` compares them in the page).
 import type { TrackApi } from "../wasm/track/sim";
+import type { ProfileMeta } from "../map/profiles";
 import { backPathOf } from "../map/runRows";
 import { EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
@@ -114,6 +116,8 @@ export class StateRows {
    * (an older save's, `takeOldNames`) */
   private apart = new Set<number>();
   private lineKept = new Map<number, LineKept>();
+  /** the lines whose rows the last read left as they were, their train work still owed (`takeLines`) */
+  left: ReadonlySet<number> = new Set();
   private phaseCache = new StatePhases();
   /** T-4280: the lines whose phase tables may differ from those last posted (`ClockState.touched.phases`), and whether
    * every line's may (the rows read whole) */
@@ -224,6 +228,7 @@ export class StateRows {
     this.sizes.clear();
     this.apart.clear();
     this.lineKept.clear();
+    this.left = new Set();
     this.phaseCache.reset();
     this.regions.reset();
     this.scope = null;
@@ -319,7 +324,8 @@ export class StateRows {
     const li = a.lines_info();
     a.set_line_stamps(true);
     const touched = a.take_touched(), takeAt = performance.now();
-    const changed = a.take_changed_lines();
+    const wasLeft = this.left;
+    const changed = this.takeLines(a, li, !!focus && touched[0] !== ALL && this.lineKept.size > 0);
     const packed = a.take_stamped_rows();
     // A focused rows-only read never draws lines. The next read needs its own stamps.
     if (!focus) {
@@ -397,21 +403,20 @@ export class StateRows {
       for (const k of pn) if (!pw.has(k)) { mark(Math.floor(k / PAIR)); mark(k % PAIR); }
     };
     for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
-      const id = li[i], ok = li[i + LINE_COL.ok] === 1, running = li[i + LINE_COL.running] === 1;
-      const active = ok && running && (li[i + LINE_COL.tph] > 0 || li[i + LINE_COL.tph + 1] > 0 || li[i + LINE_COL.tph + 2] > 0);
+      const id = li[i], ok = li[i + LINE_COL.ok] === 1;
       const prev = this.lineKept.get(id);
       const kept = !linesAll && !!prev && !dirty.has(id);
       const isBus = kept ? !!prev!.row.bus : a.is_bus(id) || a.is_ferry(id);
       bus.set(id, isBus);
-      const prevActive = !!prev && prev.row.ok && prev.row.running && prev.row.tph.some((v) => v > 0);
-      if (kept && prev!.row.ok === ok && prev!.row.running === running && prevActive === active) continue;
+      const flags = this.flagsKept(li, i);
+      if (kept && flags) continue;
       fresh.add(id);
       const h = readHeavy(a, id, ok);
       heavies.set(id, h);
       // (a line that stops or starts counting, ok, running, or active tph, moves what its track derives from the lines, such as a
       // junction's crossing moves, with no entry of its path moving: its whole track is read again. T-4291: so does one
       // whose trains start or stop running back (one way, a loop), which takes or gives its own way back's moves)
-      const flip = !!prev && (prev.row.ok !== ok || prev.row.running !== running || prevActive !== active || (!isBus && (prev.row.oneWay !== a.line_one_way(id) || prev.row.loopKind !== a.line_loop(id))));
+      const flip = !!prev && (!flags || (!isBus && (prev.row.oneWay !== a.line_one_way(id) || prev.row.loopKind !== a.line_loop(id))));
       if (!isBus) {
         const prevBack = prev ? backPathOf(prev.heavy.runRows) : undefined, curBack = backPathOf(h.runRows);
         for (const [oldP, newP] of [[prev?.heavy.path, h.path], [prevBack, curBack]] as const) {
@@ -429,11 +434,35 @@ export class StateRows {
     for (const n of taken.nodes) nodes.add(n);
     for (const e of taken.edges) edges.add(e);
     // lines stopping where the read reads again have their own calls made again (a twin, a pair)
-    const lines = new Set<number>(fresh);
+    // (and those an earlier read left: it read the regions they stop in without them)
+    const lines = new Set<number>([...fresh, ...wasLeft]);
     if (!linesAll && nodes.size) for (const [id, k] of this.lineKept) if (k.row.stops.some((s) => nodes.has(s))) lines.add(id);
     // (an "everything" a focus split leaves the rest to the bulk numbers now and its regions to the next read)
     this.scope = { all: taken.all || all && !focus, walk, linesAll, ei, ni, li, edges, nodes, lines, heavies, fresh, bus, taken, dirty };
     this.work = { edges: 0, nodes: 0, lines: 0, buses: 0, leaves: taken.leaves, left: taken.left, busWhy: "", foldMs: 0, takeMs };
+  }
+
+  /** The model's changed lines, taken. `some`: while answered edits owe their train work, only the lines edits changed, new
+   * lines and lines whose flags moved; the rest are `left`. */
+  private takeLines(a: TrackApi, li: Float64Array, some: boolean): Uint32Array {
+    this.left = new Set();
+    // The check reads every line whatever the model lists, and must leave that list to the rows it checks.
+    if (this.trackReader === "check") return new Uint32Array(0);
+    if (!some) return a.take_changed_lines();
+    const flagged: number[] = [];
+    for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) if (!this.flagsKept(li, i)) flagged.push(li[i]);
+    const taken = a.take_edited_lines(Uint32Array.from(flagged));
+    this.left = new Set(a.peek_noted_lines());
+    return taken;
+  }
+
+  /** whether the line at `lines_info` entry `i` has a kept row, with the same ok, running and active (trains in some slot) */
+  private flagsKept(li: Float64Array, i: number): boolean {
+    const row = this.lineKept.get(li[i])?.row;
+    if (!row) return false;
+    const ok = li[i + LINE_COL.ok] === 1, running = li[i + LINE_COL.running] === 1, tph = i + LINE_COL.tph;
+    const active = ok && running && (li[tph] > 0 || li[tph + 1] > 0 || li[tph + 2] > 0);
+    return row.ok === ok && row.running === running && (row.ok && row.running && row.tph.some((v) => v > 0)) === active;
   }
 
   /** the read's scope, begun now when `begin` was not called (a caller reading one part) */
@@ -872,6 +901,8 @@ export class StateRows {
     for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
       const id = li[i];
       seen.add(id);
+      // (its whole kept row: any part read now would sit beside figures from before the train work)
+      if (this.left.has(id)) { out[i / LINE_INFO_STRIDE] = kept.get(id)!.row; continue; }
       const ok = li[i + LINE_COL.ok] === 1, running = li[i + LINE_COL.running] === 1;
       const bus = busOf.get(id) ?? (a.is_bus(id) || a.is_ferry(id));
       const prev = kept.get(id);
@@ -916,7 +947,7 @@ export class StateRows {
       // the numbers behind the cheap fields: when all are as kept (and the heavy parts are), the row is the kept one
       const raw = li.slice(i, i + LINE_INFO_STRIDE);
       const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, runsOn?.[0] ?? -1, runsOn?.[1] ?? -1, oneWay ? 1 : 0, limit, fareDist ? 1 : 0, shift, ...auto, weekend.length, ...weekend, ...restTph,
-        ...tphP, ...runRates, periods, periodsOwn, ...hours, hoursOwn ? 1 : 0, ...(daily ?? [-1, -1]), rows.figs.length, ...rows.figs, rows.auto?.length ?? -1, ...(rows.auto ?? []), rows.weekend.length, ...rows.weekend];
+        ...tphP, ...runRates, periods, periodsOwn, ...hours, hoursOwn ? 1 : 0, ...(daily?.flat() ?? [-1]), rows.figs.length, ...rows.figs, rows.auto?.length ?? -1, ...(rows.auto ?? []), rows.weekend.length, ...rows.weekend];
       const { i: _i, id: _id, ok: _ok, running: _running, bus: _bus, prev: _prev, fresh: _fresh, heavy: _heavy, upkeep: _upkeep, ...own } = r;
       const issue = lineIssue(a, li, i);
       if (!fresh && prev && prev.row.bus === r.busRow && prev.row.issue === issue && sameNumbers(raw, prev.raw) && sameNumbers(extra, prev.extra)) {
@@ -991,7 +1022,7 @@ export class StateRows {
   /** T-3966: each line's table as `phases` last laid them out (the kept arrays: never to be changed) */
   get phaseTablesLaid(): ReadonlyMap<number, Float32Array> { return this.phaseCache.tablesLaid; }
 
-  phases(a: TrackApi, meta?: Float32Array): Float32Array {
+  phases(a: TrackApi, meta?: ProfileMeta): Float32Array {
     return this.phaseCache.phases(a, meta, StateRows.wholePhases, StateRows.alternate);
   }
 

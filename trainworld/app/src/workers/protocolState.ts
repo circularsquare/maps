@@ -1,6 +1,7 @@
 // Messages from the clock worker to the main thread: state rows, money, patches, and replies (T-025).
 
-import type { BuildingInput, KeepInput, OuterGroup } from "../game/types";
+import type { BuildingInput, DailyTrains, KeepInput, OuterGroup } from "../game/types";
+import type { ProfileMeta } from "../map/profiles";
 import type { LineShape } from "../game/lineShape";
 import type { Loan } from "../game/loan";
 import type { FareArea } from "../game/fareCurve";
@@ -67,11 +68,9 @@ export interface MoneyState {
   upkeepOnePlatform: number;
   upkeepSingle: number;
   upkeepHsr: number;
-  /** T-867: the network's upkeep a game day, US$M (track and stations), the route-km and stations
-   * behind it; T-1464: bus routes' upkeep, US$M, and their road-km; `total` is all of it, what the clock charges */
-  upkeep: { total: number; track: number; stations: number; km: number; count: number; buses: number; busKm: number; ports: number; portCount: number; upgrades: number };
-  /** T-3922: upkeep a game day of what is bought on a station (upgrades, passages, buildings) over its price (0.002);
-   * in the stations' and ports' figures above, and `upgrades` alone */
+  /** T-867: the network's upkeep a game day, US$M, as the clock charges it (`TrackApi.upkeep`) */
+  upkeep: { total: number };
+  /** T-3922: upkeep a game day of what is bought on a station (upgrades, passages, buildings) over its price (0.002) */
   upkeepUpgradeShare: number;
   /** T-1464: buses owned and needed; a bus's price US$M, its running cost a bus-km and a route's
    * upkeep a road-km a day (real US$), a route's price a road-km US$M */
@@ -319,6 +318,8 @@ export interface ClockLine {
   colour: string;
   ok: boolean;
   running: boolean;
+  /** T-7505: built, and not running because it stops in an inactive city */
+  inactive?: true;
   broken: boolean;
   /** T-5414: sim `check_line` failure variant name (e.g. `"NoWayBack"`) when broken, absent otherwise */
   issue?: string;
@@ -417,8 +418,8 @@ export interface ClockLine {
    * (`line_hours_own`) */
   hours: number[];
   hoursOwn: boolean;
-  /** on an Exact timetable: its trains each way a day, weekdays then weekends (`TrackApi::line_daily_deps`); absent on Simple */
-  daily?: [number, number];
+  /** on an Exact timetable: its trains a day by run, weekdays then weekends (`TrackApi::line_daily_deps`); absent on Simple */
+  daily?: [DailyTrains, DailyTrains];
   /** T-3542: per row in the day's order (3, 4 or 5 rows) its figures (`line_rows`, five each), its headways
    * (`line_row_headways`, absent on counts) and its weekends (`line_row_weekend`, empty for a line never given trains) */
   rows: { figs: number[]; auto?: number[]; weekend: number[] };
@@ -438,6 +439,9 @@ export interface ClockBus {
   kinds: number[];
   /** road length, m: the drawn length, times 1.2 on the straight stretches */
   roadM: number;
+  /** T-7662: the share of the road outside the inactive cities, which alone is paid upkeep (`TrackApi.bus_paid_share`);
+   * absent for 1 */
+  paidShare?: number;
   /** the stops demand sees, in run 0's order: kind 0 an end, 1 a train station (`station` its
    * node), 2 a stop between, 3 where it crosses another bus route; `station` -1 for no station. Every
    * stop is on the route (T-2982); at a station `at` is the station's own longitude and latitude */
@@ -524,7 +528,7 @@ export interface ClockRender {
    * m), run 0 of each line resampled (x, y, world units), per line id (first sample, count,
    * length m, step m). Only service posts need phases and meta here. The network carries the full tables. */
   phases: Float32Array;
-  meta: Float32Array;
+  meta: ProfileMeta;
   samples: Float64Array;
   sampleSide?: Float32Array;
   lineTable: Float32Array;
@@ -953,14 +957,16 @@ export type FromClock =
   | { kind: "opened"; zones: string[] | null; start?: string }
   /** T-1813: the loaded game's hand order of lines and of stations, sent with "opened" */
   | { kind: "listOrder"; lines: number[]; stations: number[] }
-  /** T-3319: the game's line shapes (`SaveHeader.shapes`), sent with "opened" and after a new line or a copy */
+  /** T-3319: the game's line shapes (`SaveHeader.shapes`), sent with "opened" and after a line is copied */
   | { kind: "lineShapes"; shapes: Record<string, LineShape> }
   /** T-3543: the game's new-line headways (`SaveHeader.newHeadway`), sent with "opened" */
   | { kind: "newHeadway"; seconds: NewHeadways }
-  /** T-3420: the game's hidden lines (`SaveHeader.hidden`), sent with "opened" and after a new line takes a hidden one's id */
+  /** T-3420: the game's hidden lines (`SaveHeader.hidden`), sent with "opened" */
   | { kind: "hiddenLines"; lines: string[] }
   /** T-3409: the game's schematic cities, on a load */
   | { kind: "diagramCities"; cities: string[] }
+  /** T-7505: the inactive cities of the game being opened, before anything of its network */
+  | { kind: "inactiveCities"; ids: string[] }
   /** T-2395: the home of the game in hand (`SaveHeader.home`), sent with "opened" */
   | { kind: "home"; home: string | null }
   /** the save file, for the player to keep: `bytes` for a share, else in `parts` (T-3869: never one buffer); `error`

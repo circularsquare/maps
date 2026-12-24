@@ -92,6 +92,23 @@ it never moves to another country. Trips at home and every other border's trips 
   at home, so trips at home don't move.
 - Nothing simpler works: one normaliser for both sides moves trips at home (above); today's normaliser leaves "no
   border" meaningless (Bangladesh to China 22M a day, more than its whole budget), so a flat 5% of it was 388,705.
+- **The tie to T-7600** (domestic long trips; its design was still moving on the evening of 12-23, so this states only
+  what holds either way; the day's back and forth is in T-6730-state.md).
+  - The tie is "A's domestic level": the registry rule's [kR, kT] for the origin (`domestic`, `domestic_by_country`), mixed for the pair's ground and far legs.
+    It sets "no border", so the lift (2.70M of the 13.24M legs before the multiplier) and the limits in rule 2 and the
+    similar pair. Targets from counts do not use it.
+  - Her words, relayed by the T-7600 session (T-6730.md, row "Landing with T-7600"): the domestic fit first, then the
+    abroad fit, "and land it all at once in some future update"; the 0.5.1 dampening should not move trips abroad. So F
+    goes out in the same update as T-7600's change, each its own landing.
+  - **A1 holds today's four far numbers (1.917 default, 2.001 US, 1.833 Japan, 3.899 open Europe) as the fit's own
+    stored numbers, never read from the registry's rule** (landing A1 has the lines). T-7600 sets a country's domestic trips over 300 km from its income
+    and size, so any far level it computes has the country's size in it (0.4 to 630 in level units, by its own figures)
+    and cannot stand for "no border". Read unpinned, tonight's dampened levels alone would give 15.67M. The near
+    levels stay read from the home rule while T-7600 leaves the near kind as today (its recommendation, not decided).
+  - Kept for later, hers if ever raised: one world far number in place of the four. About 2.25 holds 15.89M at x1.2
+    (2.2 gives 15.84M, 2.3 15.95M) with Spain and Italy about 0.91 of the approved plan, France 0.93, Germany 0.96,
+    Japan 1.09, India 1.06, China 1.03 (scratch r11_compare.txt, runs n22, n23). Default: the four stay, nothing moves.
+  - China's rise (3.69x today's game) is its targets, 814,853 legs a day against today's 342,445, not the lift.
 
 ## How a pair's target is set
 
@@ -316,6 +333,11 @@ today's x2.27 (r3_landscale.txt).
 - **Myanmar to China, Vietnam to China and Uzbekistan to Kyrgyzstan** stay on GTMD's figure, which is the border-crossing
   count itself, local people included: 50,575, 41,046 and 25,339 legs a day, probably too high. No usable count was found. By
   Myanmar's own count China and Thailand together were at most 3.46M visits; GTMD has 7.56M (r9_lookups.md).
+- **Malaysia to Singapore** stays on GTMD's 5,894 legs a day (rule 2; plan 15,175 at x1.2, today 33,943), surely too low.
+  Looked up 12-23 on her yes (r12_counts_my_sg.md): Singapore's 1,220,730 arrivals from Malaysia in 2019 leave out
+  Malaysian citizens coming by land, the main group, and GTMD's figure is about that series. No source counts them as
+  visitors (the checkpoints' totals are all crossings, commuters included), so there is nothing to fit to. The other
+  direction has its count (Singapore to Malaysia, 126,039 at x1.2).
 - **GTMD alone on pairs that don't touch** is about 1.8 times too high in the middle, and nothing holds it down. 19.1%
   of those target legs have no flights figure to check against (r2_rule2_test9.txt).
 - **The day-trip multiple may add too few day trips at busy borders.** On Ukraine's border 47% of the foreigners crossing
@@ -337,9 +359,13 @@ today's x2.27 (r3_landscale.txt).
   above). The lift by income adds little there. France's fall is all inside the open area (0.37 of today's), where today's
   0.5 gives 0.56 of no border against a real 0.11 (r5_fr-FR.txt); outside it France rises to 1.66. Japan falls most to
   China, 235,384 to 60,179.
-- **Small places get no long trips from most far countries in the prototype**: Hong Kong, Macau, Sint Maarten, Luxembourg,
+- **Small places got no long trips from most far countries in the prototype**: Hong Kong, Macau, Sint Maarten, Luxembourg,
   Monaco, Bahrain. A small place's coarse map cell goes to its neighbour. 3,523 pairs, whose real figures come to 129,243
-  legs a day. Landing A1 checks it.
+  legs a day, all at target 0 in the 15.89M. A1 as built (T-7577) reads a coarse cell that holds several countries at its
+  finer cells, so these pairs have unit legs and A2 gives them their targets: expect A2's world total about 0.15M to
+  0.2M above 15.89M (129,243 x 1.2 plus their lift; an estimate, not run). Left after A1: Macau, whose fine cell is shared
+  with Zhuhai (462,718 people on the field against 670,661 in its place; unit legs 1.6 times too few, 1.8 from far
+  away). C settles it for every place at once (unit legs counted from the rows), so no fix to the field for Macau.
 - **The lift is most of the figure** where a huge neighbour sits behind a border with little counted travel: India to
   China 47,698 (32,472 today, target 4,548), India to Bangladesh 42,680 (29,992, target 3,796).
 
@@ -429,6 +455,15 @@ trainworld orchestrator's to schedule. Minutes are builder time.
   world total it aimed at go). It also checks how the fit and the game treat small places whose coarse cell belongs to a
   neighbour (Hong Kong, Macau, Luxembourg, Bahrain): where the game makes trips to them, the fit must have unit legs. A worker may run `border_fit.py --dry` only; writing
   `border_factors.json` is the orchestrator's run.
+  - *The far level is the fit's own* (added 12-23; T-7600's landing L1 is ordered after this and stops without it).
+    `Inputs` reads `[kR, kT]` from the registry's rule (`domestic`, `domestic_by_country`; border_fit.py lines 223-226),
+    and master's registry already carries the 0.5.1 dampening (506280699: far 1.2 or 1.3 for eight countries), so a
+    fit run before this would already move figures (15.67M against 15.89M in the prototype). `self.kT` becomes four
+    stored numbers beside the lift's: 3.899 for the rule's open-area countries, 2.001 US, 1.833 Japan, 1.917 for the
+    rest. That covers every use: `lift_room` and the report's "no border" (lines 379, 494), and the domestic legs at
+    line 239 that feed the home ratio until A2 drops it. `kR` stays read from the rule. Check: the pinned `kT` equals,
+    country by country, the one read from the registry as it was before 506280699, and the `--dry` table is the same
+    with tonight's registry and with that one.
 - **A2. The new targets, and the preview** (world data; pipeline, tools; about 150 min, a guess).
   - *The look-ups are done* (r9_lookups.md, r10_counts_verdict.md). Still worth a re-read if a source turns up, holding nothing
     up: Iran to Iraq and Argentina to Paraguay. Not looked up yet: Croatia to Bosnia, Russia to China. The 30 largest rule 2
@@ -457,6 +492,14 @@ trainworld orchestrator's to schedule. Minutes are builder time.
   rewrites only those two from the same helper when the table changes. `border_fit.py` reads the rows' `g_ab`, `t_ab`
   and refuses rows without them; its place-centre estimate goes. Data run: market-only pass, rows, fit, `--abroad`,
   rows. The game is unchanged.
+  - *Unit legs come from the rows, place to place* (added 12-23 after T-7577; allow about 20 min more, a guess). The
+    fit's unit legs and today's legs are counted as the game makes trips: the market scenario place to place, as
+    T-7577's `place_legs` counts today's, with every border at factor 1 and the abroad rates `g_ab`, `t_ab`. The field
+    then supplies only the two normalisers. Reason: on the field a destination weighs what its cells hold, in the game
+    what its place holds, and the two differ (9% over all pairs by legs; Macau 1.8 times from far away, Bahrain 1.49
+    from Saudi Arabia), so a factor fitted on the field gives the wrong trips in the game. Counted from the rows,
+    factor x unit legs is the game's trips for every place, and F's 5% check holds for Macau without a fix of its own.
+    The share of long legs overnight (the day-trip multiple) stays per field cell: it is a ratio.
 - **D. Sandbox border values above 1** (trainworld; app and sim; about 60 min; any time before F). One shared limit
   beside `savedBorders` in `saveFile.ts` (finite, 0 to a top value the registry build checks is above the table's
   largest factor) read by the clock worker's `border` op, `savedBorders` (so `sharedSave.ts` and both
@@ -589,7 +632,9 @@ trips to unzoned cells abroad would fall out of "elsewhere" (Nigeria has 20M of 
 - B, E: Rust suite passes; t1148 passes as on master (4 PASS lines, worst trips 5.8e-8 of the sim's); master's rows
   unchanged in `g`, `t`, `a`, `ta`, `dep`, `near`.
 - C: `market_check.py` reads every pack with 0 problems (master: 4,925 packs, 0 problems); every pack has the four
-  arrays; each zone's `zone_wg` at least its `zone_ng`; the game's figures on the real NYC save equal master's.
+  arrays; each zone's `zone_wg` at least its `zone_ng`; the game's figures on the real NYC save equal master's; the
+  fit's today's legs equal the rows' place to place for every pair (same count), Macau, Hong Kong, Luxembourg and
+  Bahrain named in the report.
 - D: a value of 5 typed in a sandbox holds, survives save and reload, passes the shared-save check, and undo then
   redo returns to it after 3 s (the case the read found).
 - F, on the new rows against master's in the same run: legs at home equal master's in every country (within 0.1%);

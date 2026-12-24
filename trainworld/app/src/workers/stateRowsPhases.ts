@@ -1,6 +1,6 @@
 // Per-line phase-table cache and incremental layout extracted from workers/stateRows.ts (T-5109).
 import type { TrackApi } from "../wasm/track/sim";
-import { META_PER_LINE, PROFILES_PER_LINE } from "../map/profiles";
+import { asProfileMeta, linePhases, metaLines, type ProfileMeta } from "../map/profiles";
 import { ALL, NO_TABLE } from "./stateRowsParts";
 import { sameNumbers } from "../same";
 
@@ -60,7 +60,7 @@ export class StatePhases {
    * array as last time while no line's tables changed; never to be transferred or changed.
    * `meta` (`profile_meta`, read with them): T-3896, tables laid out to another length than it counts
    * are read whole, since every line's after the first wrong one would be read from the wrong place. */
-  phases(a: TrackApi, meta: Float32Array | undefined, wholePhases: number, alternate: boolean): Float32Array {
+  phases(a: TrackApi, meta: ProfileMeta | undefined, wholePhases: number, alternate: boolean): Float32Array {
     const ids = new Set(this.pending);
     this.pending.clear();
     const moved = a.peek_changed_lines();
@@ -75,7 +75,7 @@ export class StatePhases {
     const out = this.stale || !this.allBuf ? this.layOut() : this.allBuf;
     if (!meta) return out;
     let n = 0;
-    for (let k = 1; k < meta.length; k += 4) n += meta[k];
+    for (let l = 0; l < metaLines(meta); l++) n += linePhases(meta, l)[1];
     if (n * 4 === out.length) return out;
     console.error(`T-3896: the phase tables laid out by line are ${out.length / 4} phases against the ${n} counted: read whole`);
     this.split(a);
@@ -125,15 +125,12 @@ export class StatePhases {
    * more past `wholePhases`): the answer is that array, and each line's table a view of it. `named`: the lines whose
    * tables differ from the last are named as changed (T-4280), else every line is. */
   private split(a: TrackApi, named = false) {
-    const whole = a.phases(), meta = a.profile_meta(), was = new Map(this.tables);
+    const whole = a.phases(), meta = asProfileMeta(a.profile_meta()), was = new Map(this.tables);
     this.tables.clear();
     this.stamps.clear();
     for (const id of this.seen) {
-      const m = id * META_PER_LINE;
-      if (m + META_PER_LINE > meta.length) continue;
-      let count = 0;
-      for (let p = 0; p < PROFILES_PER_LINE; p++) count += meta[m + p * 4 + 1];
-      if (count > 0) this.tables.set(id, whole.subarray(meta[m] * 4, (meta[m] + count) * 4));
+      const [first, count] = linePhases(meta, id);
+      if (count > 0) this.tables.set(id, whole.subarray(first * 4, (first + count) * 4));
     }
     // (as `read` names them; this read is a pass over every table anyway)
     if (!named) this.all = true;

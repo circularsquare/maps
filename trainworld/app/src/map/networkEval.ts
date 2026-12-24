@@ -5,7 +5,7 @@
 import { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, placeAlong, sameBands } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
 import { carsOf, vehicleLengthM, DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
-import { phaseArriveS, profileLine, profileRun, tripDrawn } from "./profiles";
+import { metaAt, pathLength, phaseArriveS, phaseCount, phaseFirst, profileLine, profileRun, tripDrawn, tripSeconds, type ProfileMeta } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
 import { otherRow, trainBounds, trainCentre, trainRowAt } from "./terminalBays";
@@ -33,7 +33,7 @@ export function speedAt(ph: Float32Array, first: number, count: number, x: numbe
  * its edges' points from both; its new segments are written into the arrays it shares with `prev` when it
  * is drawn (`netIn`). False, changing nothing that matters, when `prev` is not the build the changes are to.
  */
-export function mergeNet(prev: NetworkBuffers | null, n: NetworkBuffers, service?: { phases: Float32Array; meta: Float32Array } | null): boolean {
+export function mergeNet(prev: NetworkBuffers | null, n: NetworkBuffers, service?: { phases: Float32Array; meta: ProfileMeta } | null): boolean {
   const p = n.patch;
   if (!p) {
     if (n.checkStrokes) checkMergedStrokes(n, "whole");
@@ -167,7 +167,7 @@ export function strokeRuns<P extends object>(parts: P[], count: (p: P) => number
 
 /** T-4243: a profile's speed at trip time `tau`, m/s, as `profileS` moves it: none before it leaves or once at its last stop. */
 export function profileV(n: NetworkBuffers, profile: number, tau: number): number {
-  const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1];
+  const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row);
   if (!count || tau < 0 || tau >= arriveS(n, profile)) return 0;
   const k = phaseAt(n, first, count, tau);
   const v = n.phases[k * 4 + 2], a = n.phases[k * 4 + 3];
@@ -176,7 +176,7 @@ export function profileV(n: NetworkBuffers, profile: number, tau: number): numbe
 
 /** T-4243: the fastest a profile's train runs, m/s: the top of each phase, at its start or where the next one starts. */
 export function profileTop(n: NetworkBuffers, profile: number): number {
-  const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1], ph = n.phases;
+  const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row), ph = n.phases;
   let top = 0;
   for (let k = first; k < first + count; k++) {
     const v = ph[k * 4 + 2], a = ph[k * 4 + 3];
@@ -188,8 +188,8 @@ export function profileTop(n: NetworkBuffers, profile: number): number {
 /** T-2980: seconds into a profile's trip when it reaches its last stop (its turnaround is stood after
  * it, inside the trip's seconds): its last phase's stop, as the train shader's `arriveAt`. */
 export function arriveS(n: NetworkBuffers, profile: number): number {
-  const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1];
-  return count ? phaseArriveS(n.phases, first, count) : n.meta[profile * 4 + 2];
+  const row = metaAt(n.meta, profile), count = phaseCount(n.meta, row);
+  return count ? phaseArriveS(n.phases, phaseFirst(n.meta, row), count) : tripSeconds(n.meta, row);
 }
 
 const stationIndexes = new WeakMap<NetworkBuffers, Map<string, number>>();
@@ -235,12 +235,12 @@ export interface TrainLook { bandM: number; band: Float32Array | undefined; band
  * row direction there. No `look`: on its own rail. */
 export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: number, end = -Infinity, look?: TrainLook, bay?: ArrayLike<number>, bayAt = 0) {
   const tau = t - dep;
-  const tripS = n.meta[profile * 4 + 2];
+  const at = metaAt(n.meta, profile), tripS = tripSeconds(n.meta, at);
   // `end`: drawn until then, standing at the terminal for its next departure (T-206)
-  if (!tripDrawn(tau, tripS, t, end) || !n.meta[profile * 4 + 1]) return null;
+  if (!tripDrawn(tau, tripS, t, end) || !phaseCount(n.meta, at)) return null;
   const line = profileLine(profile), run = profileRun(profile);
   const s = profileS(n, profile, tau);
-  const len = n.meta[profile * 4 + 3];
+  const len = pathLength(n.meta, at);
   const raw = n.lineCars?.[line] ?? 8, count = Math.max(1, carsOf(raw));
   // T-3250: a return run on its own way back is drawn along it, as a run 0 of its own (`geo`, `gr`)
   const { geo, gr, d } = trainFrame(n, profile, s);

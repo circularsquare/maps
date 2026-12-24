@@ -466,11 +466,11 @@ fn t7199_deleted_end_crossover_names_turn_back() {
 
 #[test]
 fn t7199_other_track_of_a_double_names_the_hop() {
-    use crate::track::wasm::test_util::scenes;
-
-    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    // The 15 m of track past each platform holds no crossover for trains to change tracks at.
+    let mut a = api();
+    route(&mut a, 685.0, 0.0, 3315.0, 0.0);
     a.set_auto_crossovers(false);
-    let [sw, se] = [stations[0], stations[1]];
+    let [sw, se] = [station(&mut a, 800.0, 0.0, "W"), station(&mut a, 3200.0, 0.0, "E")];
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());

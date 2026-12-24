@@ -1,4 +1,5 @@
 """T-7482: a beta goes out only under its own series' name, a good one verifies, and a retired one sends its players to the main game.
+T-7567: a publish stops before the website when its data on R2 fails the check, uploaded now or before.
 
     venv/Scripts/python.exe -m unittest trainworld/tools/test_deploy_beta.py
 """
@@ -86,7 +87,47 @@ class DeployBeta(unittest.TestCase):
                     mock.patch.object(deploy, "range_through_members", return_value=(True, "")), \
                     mock.patch.object(deploy, "detours_by_range", return_value=(True, "")), \
                     contextlib.redirect_stdout(io.StringIO()):
-                return deploy.verify("v9", True, "beta")
+                return not deploy.verify("v9", True, "beta")
+
+    def publish(self, *checks, flags=("--smoked",)):
+        """main() with the uploads and website steps faked and the data check answering `checks` in turn (none: the real
+        check, with nothing to fetch): (exit code, output, website steps run, checks made)."""
+        info = {"commit": "c", "repo": "r", "app": "a", "zones": 1, "site": [], "data": [], "frozen": None}
+        website = ("copy_site", "write_redirects", "record_release")
+        fakes = {"preflight": ([], [], info), "summary": None, "remote_versions": [], "r2_terrain_count": 0,
+                 "stage_bins": "bin", "stage_gz": "gz", "run": 0, **dict.fromkeys(website)}
+        out, code = io.StringIO(), 0
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out), \
+                mock.patch.multiple(deploy, **{k: mock.Mock(return_value=v) for k, v in fakes.items()}), \
+                mock.patch.object(deploy.shutil, "which", return_value="rclone"), mock.patch.object(deploy.time, "sleep"), \
+                mock.patch.object(deploy, "fetch", side_effect=OSError("not there")), \
+                mock.patch.object(deploy, "verify", side_effect=checks or deploy.verify) as verify, \
+                mock.patch.object(sys, "argv", ["deploy.py", "--version", "v9", "--dist", d, "--channel", "live", *flags]):
+            try:
+                deploy.main()
+            except SystemExit as e:
+                code = e.code
+            steps = [k for k in website if getattr(deploy, k).called]
+        return code, out.getvalue(), steps, verify.call_count
+
+    def test_failed_data_stops_the_publish(self):
+        for flags in (("--smoked",), ("--smoked", "--skip-data")):
+            with self.subTest(flags=flags):
+                code, out, steps, tries = self.publish(flags=flags)
+                self.assertEqual((code, steps, tries), (1, [], 2))
+                self.assertIn(f"  - {deploy.PUBLIC}/v9/market-drives.bin\n", out)
+                self.assertNotIn("git -C", out)
+
+    def test_good_or_late_data_goes_on(self):
+        for checks in ([[]], [["a.bin"], []]):
+            code, out, steps, tries = self.publish(*checks)
+            self.assertEqual((code, len(steps), tries), (0, 3, len(checks)))
+            self.assertIn("git -C ../website push", out)
+
+    def test_a_dry_run_checks_nothing(self):
+        code, out, _, tries = self.publish(flags=("--dry-run",))
+        self.assertEqual((code, tries), (0, 0))
+        self.assertIn("git -C ../website push", out)
 
 
 if __name__ == "__main__":

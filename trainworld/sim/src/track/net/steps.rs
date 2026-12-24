@@ -1,5 +1,6 @@
-use super::{LineView, Network, PathEntry, View};
+use super::{LineView, Network, PathEntry};
 use crate::track::shunt::FarTurn;
+use crate::track::stubturn::StubPast;
 
 type Part<T> = Option<Box<[T]>>;
 pub(super) type Exit = (PathEntry, f64);
@@ -9,7 +10,7 @@ pub(in crate::track) struct StepCache {
     moves: Part<(Exit, bool)>,
     turns: Part<Exit>,
     ways_out: Part<Exit>,
-    stubs: Part<(Exit, f64, bool, bool, bool)>,
+    stubs: Part<(Exit, f64, bool, bool, StubPast)>,
     shunts: [Part<(Exit, f64, bool, bool)>; 2],
 }
 
@@ -75,7 +76,7 @@ impl Network {
         }
         // Include reversals even if the first state here cannot turn. Their price belongs to the state.
         let stubs = cache.stubs.get_or_insert_with(|| {
-            self.stub_steps(st, Some(0.0), View::Planned).filter_map(|(q, _, slow, past)| {
+            self.stub_steps(st, Some(0.0)).filter_map(|(q, _, slow, past)| {
                 Some((exit(q)?, slow, self.turns_back(st, q), self.stub_shunt_out_ok(st, q), past))
             }).collect()
         });
@@ -83,7 +84,7 @@ impl Network {
             if (rules.from_shunt && shunt_out_ok) || (rev && !rules.may_turn) {
                 continue;
             }
-            emit(Step { q, time_s, kind: StepKind::Stub { rev, slow_s }, past: (past && rules.view.view.planned_stations) || self.waits_on(rules.view, q) });
+            emit(Step { q, time_s, kind: StepKind::Stub { rev, slow_s }, past: past.in_way(rules.view.view) || self.waits_on(rules.view, q) });
         }
         if let Some(sh) = rules.shunt {
             let shunts = cache.shunts[sh.slot].get_or_insert_with(|| self.shunts_from(st).filter_map(|h0| {

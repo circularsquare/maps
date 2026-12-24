@@ -39,8 +39,10 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   - **within a country** (T-6732, `domestic` in `pipeline/longhaul.json`, flattened into
     `registry.market.rule` as `domestic` and `domestic_by_country`): the origin country's `[kR, kT]`
     multiplies the ground and far parts after the normalisers (US `[0.910, 2.001]`, Japan
-    `[0.802, 1.833]`, Europe's 32 `open_area` countries `[1.149, 3.899]`,
-    and the US-Japan blend `[0.856, 1.917]` everywhere else). Each zone file stores the domestic share
+    `[0.802, 1.2]`, Europe's 32 `open_area` countries `[1.149, 3.899]`,
+    China, India, Indonesia, Pakistan, Bangladesh, Egypt and the Philippines `[0.856, 1.3]`,
+    and `[0.856, 1.917]` everywhere else, the mean of the US's and Japan's surveyed levels; the 1.2 and
+    1.3 are interim, near v0.4.7.4's trips past 300 km, until T-7600). Each zone file stores the domestic share
     of its ground and far normalisers (`zone_dg`, `zone_dt`) so its total departures (`dep`) and
     "elsewhere" residual scale by the same domestic levels;
   - **across a border**: `b_g = b_t = max(floor, 0.26 x min(y_i / y_US, 1)^1.5)`
@@ -139,9 +141,9 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   bridge that is not there (all up to 3 times its cost, none from 4, linear between), the rest no
   way. Commutes and outings between two landmasses the same against their own car, with no walkers.
   Zones on two lands count as two landmasses (T-2216 stage 2, `Market::zone_rule`): a zone's land is
-  its main part's (`zone_parts`; the pack's most populous part is its place's landmass, another part
-  its world landmass where it reaches the grid's edge or lies on another landmass than the main
-  part, else an island of its own), so the pair loses the car, keeps its places' plane, and with
+  its main part's (`zone_parts`; the pack's most populous part is its place's landmass, the
+  landmass most of that part's people live on, another part its world landmass where it
+  reaches the grid's edge or lies on another landmass than the main part, else an island of its own), so the pair loses the car, keeps its places' plane, and with
   none takes the bound. A zone's sites walk and ride only to stations on its land, a station's land
   being its nearest site's own part's (the local layer's rule, demand-mode.md 4.3).
   Where that cut-off leaves rail at 0 the trip explorer still gives the best route, at share 0 (T-5906). The city

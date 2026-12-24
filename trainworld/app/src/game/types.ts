@@ -268,6 +268,8 @@ export type LineStatus =
   | "running"
   /** stops and path fine, some of it still blueprint */
   | "planned"
+  /** T-7505: all built, but it stops in an inactive city, so its trains don't run */
+  | "inactive"
   /** its path lost track, or a stop went */
   | "broken";
 
@@ -286,6 +288,9 @@ export const withOnlyFor = (packed: number | undefined, r: 0 | 1, kind: 0 | Stop
 export type StopPicks = { heading: number; at: [string | null, string | null]; choices: [string[], string[]] };
 /** T-4929, T-4984, T-5175: a waypoint of a rail line, as `TrackApi::line_vias` lists it; `gap` is its exact hop index in `run` (0 forward, 1 return; -1 if none) */
 export interface LineVia { edge: number; slot: number; at: number; index: number; gap: number; run: number }
+
+/** an Exact line's trains a day on run 0 and run 1 */
+export type DailyTrains = readonly [number, number];
 
 export interface LineStats {
   status: LineStatus;
@@ -388,8 +393,8 @@ export interface LineStats {
   /** T-3542: the hours it splits its day at (five, `Cuts`), and whether they are its own */
   hours: number[];
   hoursOwn: boolean;
-  /** on an Exact timetable: its trains each way a day, weekdays then weekends (`ClockLine.daily`); absent on Simple */
-  daily?: [number, number];
+  /** on an Exact timetable: its trains a day by run, weekdays then weekends (`ClockLine.daily`); absent on Simple */
+  daily?: [DailyTrains, DailyTrains];
   /** T-3542: its figures per row in the day's order (`RowFigs`), 3, 4 or 5 rows */
   rows: RowFigs;
   /** T-1464: a bus line's route and stops (its stops that are no station are in `nodes` only,

@@ -534,7 +534,7 @@ export class Tools {
 
   move(e: MapMouseEvent) {
     const t = tool.peek();
-    if (t === "select") return;
+    if (t === "select" || t === "cities") return;
     if (t === "delete") return deleteHover(this, e.point.x, e.point.y, !!(e.originalEvent?.ctrlKey || e.originalEvent?.metaKey));
     const d = this.drawTool(t);
     if (d) return d.move(e);

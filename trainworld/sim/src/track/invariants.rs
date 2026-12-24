@@ -372,11 +372,11 @@ fn moves_rails(op: &Op) -> bool {
 
 /// I3: a piece's endpoints and interior vertices (a piece whose endpoints or PIs moved was reshaped on purpose).
 fn piece_shape(net: &Network, e: u32) -> Vec<[f64; 2]> {
-    let (a, b) = (net.edge_a[e as usize] as usize, net.edge_b[e as usize] as usize);
+    let [a, b] = [0, 1].map(|w| net.line_end(e, w));
     let mut v = Vec::with_capacity(net.edge_vert(e).len() + 2);
-    v.push([net.node_x[a], net.node_y[a]]);
+    v.push([a.0, a.1]);
     v.extend_from_slice(net.edge_vert(e));
-    v.push([net.node_x[b], net.node_y[b]]);
+    v.push([b.0, b.1]);
     v
 }
 
@@ -400,8 +400,8 @@ fn end_ramps(net: &Network, e: u32, key: u8, s: f64) -> [f64; 2] {
             let end = if w == 0 { 0.0 } else { net.edge_len[e as usize] };
             if rec.holds(end) {
                 let mut one = rec.clone();
-                one.d[1 - w] = 0;
-                *value += one.value(s);
+                one.drop_end(1 - w);
+                *value += one.value(s).own_line_m();
             }
         }
     }
@@ -425,7 +425,7 @@ fn shares_at(spreads: &Spreads, e: u32, key: u8, rail: &super::drawn::Rail<'_>, 
     let mut shares = BTreeMap::new();
     let total = rail.push_at(s);
     for &(owner, p) in track_pushes(spreads, e, key) {
-        let share = shares.entry(owner).or_insert_with(|| Share { push: total - rail.push_excluding(s, &[owner]), ..Share::default() });
+        let share = shares.entry(owner).or_insert_with(|| Share { push: total.gap(rail.push_excluding(s, &[owner])), ..Share::default() });
         share.flat |= p.s[0] <= s && s <= p.s[1];
         share.reaches |= p.s[0] - p.l[0] <= s && s <= p.s[1] + p.l[1];
     }
@@ -622,9 +622,10 @@ impl EditProbe {
                 self.splits.iter().any(|x| x.0 == e)
                     || match splits.iter().find(|x| x.0 == e) {
                         Some((_, parts)) => parts.iter().all(|&q| net.live_piece(q)) && {
-                            let at = |q: u32, w: u32| { let n = net.end_node(q, w) as usize; [net.node_x[n], net.node_y[n]] };
+                            // (a cut in the first leg turns that leg by its rounding, and a line's end beside its node with it)
+                            let kept = |q: u32, w: usize, was: [f64; 2]| { let (x, y) = net.line_end(q, w); (x - was[0]).hypot(y - was[1]) <= RAIL_KEPT_M };
                             let whole: f64 = parts.iter().map(|&q| net.edge_len[q as usize]).sum();
-                            (whole - len).abs() <= RAIL_KEPT_M && at(e, 0) == v[0] && at(parts[parts.len() - 1], 1) == v[v.len() - 1]
+                            (whole - len).abs() <= RAIL_KEPT_M && kept(e, 0, v[0]) && kept(parts[parts.len() - 1], 1, v[v.len() - 1])
                         },
                         None => net.live_piece(e) && piece_shape(net, e) == *v,
                     }
@@ -645,7 +646,7 @@ impl EditProbe {
                 let len = net.edge_len[p.piece as usize];
                 for (w, s) in [0.0, len].into_iter().enumerate() {
                     let node = net.end_node(p.piece, w as u32);
-                    *changes.entry((node, owner, p.piece, p.key)).or_insert(0.0) += sign * super::net::push_at(p, s, len);
+                    *changes.entry((node, owner, p.piece, p.key)).or_insert(0.0) += sign * super::net::push_at(p, s, len).own_line_m();
                 }
             }
         }

@@ -12,14 +12,15 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { clock, lineSeconds } from "../../game/clock";
 import { lineCountry, rowIn } from "../../game/holidays";
+import { runCarry, runStops } from "../../game/lineRuns";
 import { drawnReversed } from "../../game/northUp";
 import { inkOn, legibleOn } from "../../game/palette";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import { display, shade as uiShade } from "../../game/ui";
 import { onlyFor, type LineInput, type LineStats } from "../../game/types";
-import { linesByNum, stationNames, stopsById, world } from "../../game/world";
+import { linesByNum, stationNames, stopLabel, stopsById, world } from "../../game/world";
 import { t } from "../../i18n";
-import { profileRun } from "../../map/profiles";
+import { metaAt, phaseCount, phaseFirst, profileRun, tripSeconds } from "../../map/profiles";
 import { live } from "../../map/live";
 import type { NetworkBuffers } from "../../map/networkTypes";
 import { queryClock } from "../../workers/clockClient";
@@ -77,7 +78,7 @@ const runOf = (p: number) => profileRun(p);
  * first moves on after its stand there (at once from the first stop); the last stop's is its
  * arrival. NaN where the profile never gets there. */
 function stopTimes(net: NetworkBuffers, p: number, offs: number[]): Float64Array {
-  const first = net.meta[p * 4], count = net.meta[p * 4 + 1], tripS = net.meta[p * 4 + 2];
+  const row = metaAt(net.meta, p), first = phaseFirst(net.meta, row), count = phaseCount(net.meta, row), tripS = tripSeconds(net.meta, row);
   const out = new Float64Array(offs.length).fill(NaN);
   // a first-off bus route leaves s = 0 before its first stop (`offs[0] > 0`)
   let k = 0, at = !(offs.length > 0 && count > 0 && offs[0] > net.phases[first * 4 + 1] + 1.5), arrived = 0;
@@ -258,7 +259,7 @@ function useColumns(srcs: Src[], rows0: number, rows1: number, day0: number): { 
       const times = new Map<number, Float64Array>();
       for (const trip of lineTrips(d)) {
         const { p, dep } = trip;
-        if (!net.meta[p * 4 + 1]) continue;
+        if (!phaseCount(net.meta, metaAt(net.meta, p))) continue;
         const run = runOf(p);
         let tt = times.get(p);
         if (!tt) {
@@ -509,17 +510,18 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const cols = both?.[dir] ?? [];
   const times = useMemo(() => Float64Array.from(cols, (c) => c.t), [cols]);
   const levels = useMemo(() => pickLanes(cols), [cols]);
-  const opening = useMemo(() => openingScale(levels, cols), [levels]);
 
   const scroller = useRef<HTMLDivElement>(null);
   const vw = useClientWidth(scroller);
   const plotW = Math.max(0, vw - GUTTER);
-  // the zoom the player chose, kept while the line is the same; the opening zoom until then
+  // the zoom, kept while the line is the same: the opening zoom of the first trains read, then the player's
   const [chosen, setChosen] = useState<{ for: string; scale: number } | null>(null);
   const lineKey = `${axis.num}:${otherKey}`;
   const lo = plotW > 0 ? plotW / SPAN_MAX : 0, hi = plotW > 0 ? plotW / SPAN_MIN : Infinity;
   // opening no closer than an hour across: trains leaving seconds apart (a quad twin's) never all fit
-  const scale = Math.min(hi, Math.max(lo, chosen?.for === lineKey ? chosen.scale : (plotW > 0 ? Math.min(opening, plotW / HOUR) : opening)));
+  const scale = Math.min(hi, Math.max(lo, chosen?.for === lineKey ? chosen.scale : Math.min(openingScale(levels, cols), plotW > 0 ? plotW / HOUR : Infinity)));
+  const opens = chosen?.for !== lineKey && plotW > 0 && cols.some((c) => c.rank === 0);
+  useLayoutEffect(() => { if (opens) setChosen({ for: lineKey, scale }); }, [opens, lineKey]);
   const level = levelOf(scale);
   const drawn = levels[level] ?? new Uint8Array(0);
   // the train under the pointer, here or on the chart: read only by the parts that draw it, so a
@@ -803,6 +805,8 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   // a rule between bands (b) or stations (c, fainter); a merged table's every 5 rows (its background)
   const rules = lanes ? rowsNow.flatMap((r, j) => (j && r.first ? [{ y: j * ROW - 1, faint: r.station !== null }] : [])) : [];
   const label = (d: number) => depDirection(w, axis, st, d, 0);
+  // a loop's trains carry on into the same direction, and a group's lines can differ
+  const goesOn = !others.length && !st.loop && runCarry(st, n, dir).ridesOn;
   // time marks from the day's start, as far apart as a label needs
   const h0 = (((Math.round((day0 + shift) / HOUR)) % 24) + 24) % 24;
   const step = (MARK_MIN.find((m) => m * 60 * scale >= 52) ?? 240) * 60;
@@ -869,6 +873,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
           </div>
         </div>
       </div>
+      {goesOn && <p class="note muted">{t("schedulePanel.continues", { station: stopLabel(w, runStops(axis.stops, st.backRun, 1 - dir).at(-1)!) })}</p>}
       <div class="tt-chart" {...grab}>
         {vw > 0 && scale > 0 && (
           <Chart hot={hot} key={axis.num} l={axis} st={st} links={links} width={vw + PAD_R} plotH={plotH} group={group} dir={dir}

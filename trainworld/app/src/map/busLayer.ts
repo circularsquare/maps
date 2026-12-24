@@ -49,7 +49,9 @@ import { brtJoins, busPlaceOf, busPlaces, busStopLinks } from "../game/busLinks"
 import { drawnConnections } from "../game/busConnections";
 import { dotGroups } from "../game/complexView";
 import { checkPatches, worldDiff } from "../game/worldDiff";
-import { ROW_SLOT, profileOf } from "./profiles";
+import { ROW_SLOT, metaAt, phaseCount, phaseFirst, profileOf, type ProfileMeta } from "./profiles";
+import { FADED_ALPHA } from "./networkTypes";
+import { inactiveText } from "../game/lineRunning";
 import type { BusAhead } from "./busAhead";
 import { sameNumbers } from "../same";
 
@@ -83,6 +85,8 @@ const DASH_WIDTHS = 3.2, DASH_ON = 0.6;
 const FLAG_TRANSFER = 8;
 /** T-3084: the route a bus line's Edit route is replacing, drawn muted under the draft */
 const FLAG_MUTE = 16;
+/** T-7505: a line of an inactive city, see-through as a rail line that doesn't run is */
+const FLAG_FADED = 32;
 /** Anita 2026-11-10: the line's own colour at 40% strength with a little grey mixed in, not plain grey */
 const MUTE_ALPHA = 0.4;
 const MUTE_GREY = "0.3";
@@ -118,6 +122,7 @@ interface BusSource {
   id: number;
   colour: string;
   built: boolean;
+  faded: boolean;
   route: number[];
   street: number[];
   /** the stops demand sees, as lng, lat, kind */
@@ -287,7 +292,7 @@ void main() {
   v_in = lane && u_lane_in > -1e5 ? 0.5 * (u_width * a_w + u_lane_in + (sel || lit ? u_extra : 0.0)) : -1.0;
   v_period = lane ? u_lane_period : xfer ? max(${TRANSFER_DASH_WIDTHS.toFixed(1)} * w, 5.0) : max(${DASH_WIDTHS.toFixed(1)} * w, 6.0);
   v_dash = (u_pass == 1 && (flags & ${FLAG_FERRY | FLAG_TRANSFER}) != 0) || (lane && (!bp || (flags & ${FLAG_LANE_FREE}) != 0)) ? a_info.w * u_px_per_unit + ua : -1.0;
-  v_alpha = faint * (u_pass == 2 ? u_alpha : (sel ? 1.0 : mute ? ${MUTE_ALPHA} : u_dim)) * (xfer ? (hotLink ? 1.0 : u_xfer_alpha) : 1.0);
+  v_alpha = faint * (u_pass != 2 && (flags & ${FLAG_FADED}) != 0 ? ${FADED_ALPHA} : 1.0) * (u_pass == 2 ? u_alpha : (sel ? 1.0 : mute ? ${MUTE_ALPHA} : u_dim)) * (xfer ? (hotLink ? 1.0 : u_xfer_alpha) : 1.0);
   v_edge = lane && u_lane_kind == 0 ? u_lane_edge : 0.0;
   if (lane) v_color = u_lane_kind == 0 ? u_bp_mid : u_lane_kind == 2 ? u_rail_rgb : u_lane_rgb;
   else if (u_pass == 0) v_color = bp ? u_rail_rgb : u_casing_rgb;
@@ -493,7 +498,7 @@ export interface BusStyle {
    * the Speed view reads, and the plain track's colour */
   paint: TrackPaint | null;
   phases: Float32Array;
-  meta: Float32Array;
+  meta: ProfileMeta;
   trackRgb: Float32Array;
   /** T-4262: the target drawn into has a stencil buffer; absent: asked of GL (a getParameter waits for the GPU) */
   stencil?: boolean;
@@ -528,7 +533,7 @@ function busSource(l: LineInput, st: LineStats, b: NonNullable<LineStats["bus"]>
   const marks = b.ferry ? b.ferry.ports.flatMap((p) => p.berth) : b.stops.flatMap((s) => [s.lng, s.lat]);
   const n = marks.length / 2;
   const runs = st.status === "running" && Math.max(l.tph.high, l.tph.medium, l.tph.low) > 0 && st.stopS.length === 2 && st.stopS.every((s) => s.length === n);
-  return { id: l.num, colour: l.colour, built: busBuilt(st, b), route: b.routeLL, street: b.streetLL, stops, stopIds, transfers, ferry: !!b.ferry, brt: !!b.brt, lanes: b.lanes ?? [], spurs, marks, stopS: runs ? st.stopS : null, oneWay: !!st.loop && st.oneWay, ways: st.oneWayAt ?? {} };
+  return { id: l.num, colour: l.colour, built: busBuilt(st, b), faded: st.status === "inactive", route: b.routeLL, street: b.streetLL, stops, stopIds, transfers, ferry: !!b.ferry, brt: !!b.brt, lanes: b.lanes ?? [], spurs, marks, stopS: runs ? st.stopS : null, oneWay: !!st.loop && st.oneWay, ways: st.oneWayAt ?? {} };
 }
 
 export class BusLayer {
@@ -654,7 +659,7 @@ export class BusLayer {
       for (const [num, o] of this.over ?? []) {
         const i = next.findIndex((x) => x.id === num), had = i >= 0 ? next[i] : null;
         if ((!had && o.colour === undefined) || hide.has(num)) continue;
-        const line: BusSource = { id: num, colour: o.colour ?? had!.colour, built: had?.built ?? false, route: o.route, street: [], stops: [], stopIds: [], transfers: [], ferry: !!o.ferry || !!had?.ferry, brt: had?.brt ?? false, lanes: [], spurs: o.ferry?.spurs ?? [], marks: o.ferry?.marks ?? [], stopS: null, oneWay: false, ways: {} };
+        const line: BusSource = { id: num, colour: o.colour ?? had!.colour, built: had?.built ?? false, faded: had?.faded ?? false, route: o.route, street: [], stops: [], stopIds: [], transfers: [], ferry: !!o.ferry || !!had?.ferry, brt: had?.brt ?? false, lanes: [], spurs: o.ferry?.spurs ?? [], marks: o.ferry?.marks ?? [], stopS: null, oneWay: false, ways: {} };
         if (i >= 0) next[i] = line;
         else next.push(line);
       }
@@ -723,7 +728,7 @@ export class BusLayer {
     let at = 0;
     for (const l of this.lines) {
       const muted = l.id === this.muted;
-      const col = pack(l.colour), flags = muted ? FLAG_MUTE | (l.ferry ? FLAG_FERRY : 0) : (l.built ? 0 : FLAG_BLUEPRINT) | (l.ferry ? FLAG_FERRY : 0), code = l.built ? 0 : 2;
+      const col = pack(l.colour), flags = muted ? FLAG_MUTE | (l.ferry ? FLAG_FERRY : 0) : (l.built ? 0 : FLAG_BLUEPRINT) | (l.faded ? FLAG_FADED : 0) | (l.ferry ? FLAG_FERRY : 0), code = l.built ? 0 : 2;
       let px = NaN, py = NaN, sumY = 0, run = 0;
       const first = at;
       // Leave space before the uncut route so the split segments never overwrite unread points.
@@ -819,7 +824,7 @@ export class BusLayer {
       if (l.id === this.muted) continue;
       const v = l.lanes, col = pack(l.colour);
       for (let k = 0; k + 1 < v.length; k += 2 + 2 * v[k + 1]) {
-        const kind = v[k], n = v[k + 1], flags = FLAG_LANE | (kind < 2 ? FLAG_BLUEPRINT : 0) | (kind === 1 ? FLAG_LANE_FREE : 0);
+        const kind = v[k], n = v[k + 1], flags = FLAG_LANE | (l.faded ? FLAG_FADED : 0) | (kind < 2 ? FLAG_BLUEPRINT : 0) | (kind === 1 ? FLAG_LANE_FREE : 0);
         let px = 0, py = 0, run = 0;
         for (let i = 0; i < n; i++) {
           const [x, y] = toLocal(v[k + 2 + 2 * i], v[k + 3 + 2 * i], a);
@@ -1244,7 +1249,7 @@ export class BusLayer {
   /** what the colours `cBuf` holds were made from */
   private coloursFor: unknown[] = [];
   /** the run profiles the last draw had, for the hover's speeds */
-  private keyframes: { phases: Float32Array; meta: Float32Array } | null = null;
+  private keyframes: { phases: Float32Array; meta: ProfileMeta } | null = null;
 
   /** Per route segment the display's colour packed (-1 the line's own, -2 plain track). */
   private segColours(b: Built, s: BusStyle): Float32Array {
@@ -1348,13 +1353,13 @@ function pointAlong(seg: Float32Array, cum: Float64Array, r: [number, number], s
 
 /** T-2452: the faster of a line's two runs at `f` of the way along run 0's stretch `k`, km/h, from
  * the run profiles as the rail track's Speed view reads them; null without a profile. */
-function runSpeed(l: BusSource, k: number, f: number, phases: Float32Array, meta: Float32Array): number | null {
+function runSpeed(l: BusSource, k: number, f: number, phases: Float32Array, meta: ProfileMeta): number | null {
   const S = l.stopS, n = S?.[0].length ?? 0;
   if (!S || k < 0 || k > n - 2) return null;
   let best: number | null = null;
   for (const run of [0, 1]) {
-    const m = profileOf(l.id, run, ROW_SLOT[SPEED_LEVEL]) * 4;
-    const first = meta[m], count = meta[m + 1];
+    const row = metaAt(meta, profileOf(l.id, run, ROW_SLOT[SPEED_LEVEL]));
+    const first = phaseFirst(meta, row), count = phaseCount(meta, row);
     if (!(count > 0)) continue;
     // run 1 runs the stops backwards: its stretch n - 2 - k is run 0's k
     const j = run === 0 ? k : n - 2 - k, g = run === 0 ? f : 1 - f;
@@ -1396,6 +1401,7 @@ export function busLineTip(w: WorldView, line: number, rows: TipLine[] = []): Ti
   if (typeof name !== "string") name.append(vehicleIcon(b?.ferry ? "ferry" : "bus"));
   // T-3944: what the blue band round it is
   const bp = b && !b.ferry && b.lanes.length > 0 && b.lanes[0] < 2 ? [t("busLayer.brtBlueprint")] : [];
+  if (l && st?.status === "inactive") return [name, inactiveText(w, l), ...bp];
   return built ? [name, ...bp, ...rows] : [name, t("busLayer.notRunning"), ...bp];
 }
 

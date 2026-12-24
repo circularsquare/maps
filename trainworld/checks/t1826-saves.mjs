@@ -5,10 +5,11 @@
 // open: the import answers the newer line, the game in hand plays on in its slot and no slot is added;
 // a save without a level opens as before. (3) Closing a normal tab does not ask.
 // (4) A 0.4 slot keeps its original through quota failures, a second tab and account replacements.
-//   node trainworld/checks/t1826-saves.mjs [url]     (from the maps root; default localhost:6189)
-// Prints PASS or FAIL lines and exits 1 on a failure. About three minutes.
+// (5) T-7593: that original is listed among the game's other versions and opens again as a new one.
+//   node trainworld/checks/t1826-saves.mjs [url] [picture of its row, .png]     (from the maps root; default localhost:6189)
+// Prints PASS or FAIL lines and exits 1 on a failure. About six minutes.
 import { readFile } from 'node:fs/promises';
-import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, dismissLoadDialogs, acrossLine, ANGLE, NOISE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, dismissLoadDialogs, acrossLine, buildLine, ANGLE, NOISE } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6189/';
 const NEWER = 'This game was saved on a newer game version. Reload the page to update.';
@@ -125,23 +126,19 @@ try {
   await a.waitForTimeout(1500);
   const home = (await state(a)).active;
   for (const end = Date.now() + 25000; Date.now() < end;) { await saveNow(a); await a.waitForTimeout(250); }
-  // the version list drops a backup with no player change since the slot's save (workers/versions.ts, T-2037: the clock
-  // alone moving on is the same version), so a real edit goes in before the last save, after the backups exist
-  // twice: a save also backs up the state it writes, so the second edit leaves every backup older than the slot
   for (const at of [[-73.95, 40.78], [-73.92, 40.8]]) { await acrossLine(a, at, 2); await saveNow(a); await a.waitForTimeout(1500); }
   const live = await backups(a, home);
   const tierKeys = live.filter((b) => /:t\d$/.test(b.key)).map((b) => b.key.slice(-2)).sort();
-  // a tier saved a moment after the same player change holds the slot's own version, which the list leaves out
-  // (workers/versions.ts, T-2037); so the rows are the tiers whose time and edit both differ from the slot's
-  const slot = await a.evaluate(async (k) => { const x = (await (await import('/src/workers/saveFile.ts')).listSlots()).find((x) => x.key === k); return { at: x?.at, edit: x?.edit ?? x?.at }; }, home);
-  const listed = live.filter((b) => /:t\d$/.test(b.key) && b.at !== slot.at && (b.edit ?? b.at) !== slot.edit).length;
+  // one row for each save the backups hold, but the slot's own (workers/versions.ts, T-7596)
+  const slotAt = await a.evaluate(async (k) => (await (await import('/src/workers/saveFile.ts')).listSlots()).find((x) => x.key === k)?.at, home);
+  const listed = new Set(live.map((b) => b.at).filter((at) => at !== slotAt)).size;
   await a.evaluate(async () => { (await import('/src/ui/SavesPanel.tsx')).savesOpen.value = true; });
   // T-2037: listed under the card's "other versions" line
   await a.waitForSelector('.save-slots li.on .save-versions-line');
   await a.click('.save-slots li.on .save-versions-line');
   await a.waitForTimeout(800);
   const rows = await a.locator('.save-slots li.on .save-version-list li[data-kind="backup"] .save-version > span').allTextContents();
-  report('live backups fill four tiers, listed with their age', line !== null && tierKeys.join() === 't0,t1,t2,t3' && rows.length === listed && listed >= 2 && rows.every((r) => /^Saved .* · Day \d+/.test(r)),
+  report('live backups fill four tiers, listed with their age', line !== null && tierKeys.join() === 't0,t1,t2,t3' && rows.length === listed && listed >= 2 && rows.every((r) => /^Backup · Saved .* · Day \d+/.test(r)),
     `(line ${line}; tiers ${tierKeys.join()}; ages ${live.map((b) => ((Date.now() - b.at) / 1000).toFixed(1) + ' s').join(', ')}; rows ${JSON.stringify(rows)})`);
   await a.evaluate(async () => { (await import('/src/ui/SavesPanel.tsx')).savesOpen.value = false; });
 
@@ -190,15 +187,15 @@ try {
 
   // T-7333: a tab still on 0.4 can hold the lease without converting its slot.
   const tokyo = await readFile(new URL('./fixtures/t3302-tokyo-day60.save', import.meta.url));
-  const seed = async (key, mode) => {
-    await b.evaluate(async ({ key, mode, bytes }) => {
+  const seed = async (key, mode, facts = { at: 1000 }) => {
+    await b.evaluate(async ({ key, mode, facts, bytes }) => {
       const sf = await import('/src/workers/saveFile.ts');
-      const original = { bytes: Uint8Array.from(bytes), at: 1000, day: 60 };
+      const original = { bytes: Uint8Array.from(bytes), day: 60, ...facts };
       if (!sf.isOldTrackModel((await sf.decodeSave(original.bytes)).track)) throw Error('expected old model');
       await sf.writeSlot(key, original);
       if (mode === 'full') await sf.writeStored('demand:t7333', original);
       if (mode === 'held' && !await sf.leaseSlot(key)) throw Error('lease unavailable');
-    }, { key, mode, bytes: Array.from(tokyo) });
+    }, { key, mode, facts, bytes: Array.from(tokyo) });
     return hashOf(b, key);
   };
   const converted = (key) => b.evaluate(async key => {
@@ -206,10 +203,10 @@ try {
     const record = await sf.readStored(key);
     return !!record.release && new TextDecoder().decode((await sf.decodeSave(record.bytes)).track.slice(0, 4)) === 'TWT7';
   }, key);
-  const waitWritten = (page, key) => page.waitForFunction(key => {
+  const waitWritten = (page, key, seededAt = 1000) => page.waitForFunction(([key, seededAt]) => {
     const s = window.__slots.value;
-    return s.active === key && s.at > 1000;
-  }, key, { timeout: 60000 });
+    return s.active === key && s.at > seededAt;
+  }, [key, seededAt], { timeout: 60000 });
   for (const mode of ['full', 'copy', 'held']) {
     const key = 'slot-t7333-' + mode, url = '&lang=en&slot=' + key;
     const original = await seed(key, mode);
@@ -263,6 +260,59 @@ try {
     return copies;
   }, base);
   report('each good 0.4 original replaces the previous one, a damaged one never does', damaged.join() === '2,2', JSON.stringify(damaged));
+
+  // ---- 5. T-7593: the 0.4 original is listed, and opens again as a new version
+  {
+    const key = 'slot-t7593', kept = 'old-model-' + key, at = Date.parse('2026-12-12T12:00:00Z');
+    const original = await seed(key, 'listed', { at, stations: 12 });
+    const page = await open('&lang=en&slot=' + key);
+    await waitWritten(page, key, at);
+    const loaded = { timeout: 180000 }; // the dialogs come with the first trip estimate, up to a minute in
+    await dismissLoadDialogs(page, loaded);
+    // another backup of the very same save, as an account copy replacing the slot leaves
+    await page.evaluate(async ([from, to]) => { const sf = await import('/src/workers/saveFile.ts'); await sf.writeStored(to, await sf.readStored(from)); }, [kept, `backup:${key}:pull`]);
+    const row = `.save-slots li.on li[data-version="${kept}"]`;
+    /** the playing card's other versions opened: the original's row, and how many rows are of its save */
+    const listed = async () => {
+      await page.evaluate(async () => { (await import('/src/ui/SavesPanel.tsx')).savesOpen.value = true; });
+      // the list stays open from an earlier look, its rows still being read
+      const line = page.locator('.save-slots li.on .save-versions-line');
+      if (await line.getAttribute('aria-expanded') === 'false') await line.click();
+      await page.waitForSelector(row);
+      const texts = await page.locator('.save-slots li.on .save-version-list .save-version > span').allTextContents();
+      return { text: await page.locator(row + ' .save-version > span').textContent(), same: texts.filter((x) => /^Backup · Saved Dec 12 /.test(x)).length };
+    };
+    const good = (r) => /^Backup · Saved Dec 12 at .+ · Day 60 · 12 stations · v0\.4\.7\.4$/.test(r.text) && r.same === 1;
+    const slotNow = (k) => page.evaluate(async (k) => {
+      const x = (await (await import('/src/workers/saveFile.ts')).listSlots()).find((x) => x.key === k);
+      return x && { lines: x.lines, stations: x.stations, edit: x.edit, origin: x.origin ?? x.key };
+    }, k);
+    const unbuilt = await listed(), first = await slotNow(key);
+    if (process.argv[3]) await page.locator('.save-slots li.on').screenshot({ path: process.argv[3] });
+    report('the 0.4 original is listed before anything is built', good(unbuilt), JSON.stringify(unbuilt));
+
+    await page.evaluate(async () => { (await import('/src/ui/SavesPanel.tsx')).savesOpen.value = false; });
+    // all this needs is a line the original lacks, so an answer's other issues (a train count, blueprint elsewhere) are only shown
+    const line = await buildLine(page, [139.278, 139.3, 139.322].map((lng) => [lng, 36.05]));
+    await saveNow(page);
+    await page.waitForTimeout(1500);
+    const built = await slotNow(key);
+    report('a line is added to the converted game', line?.line !== undefined && built.lines === first.lines + 1, JSON.stringify({ line: line?.line, issues: line?.issues, first, built }));
+
+    await listed();
+    await Promise.all([page.waitForEvent('load', { timeout: 120000 }), page.click(row + ' .save-version-open')]);
+    await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
+    await page.evaluate(async () => { window.__slots = (await import('/src/workers/clockClient.ts')).saveSlotsState; });
+    await page.waitForFunction((key) => { const s = window.__slots.value; return s.active && s.active !== key && s.at > 0; }, key, { timeout: 60000 });
+    await dismissLoadDialogs(page, loaded);
+    const active = (await state(page)).active, again = await slotNow(active), after = await slotNow(key);
+    report('opening it converts it into a new version of the same game',
+      await converted(active) && again.origin === built.origin && again.lines === first.lines, JSON.stringify({ active, again }));
+    report('the game built since keeps its line and latest change', JSON.stringify(after) === JSON.stringify(built), JSON.stringify(after));
+    const still = await listed();
+    report('the original is unchanged and still listed once', await hashOf(page, kept) === original && good(still), JSON.stringify(still));
+    await page.close();
+  }
   report('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } finally {
   await close();

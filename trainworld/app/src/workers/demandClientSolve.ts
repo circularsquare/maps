@@ -132,15 +132,27 @@ export class DemandClientSolve {
     // a city opened since the newest solve (also one that finished loading after the view moved
     // away again: it is open, so solve it rather than leave its load unfinished)
     // (T-1223: or opened again at another level since)
-    if (!this.covers(s, need)) this.dispatch(s.svc, performance.now());
+    // (T-7621: a refresh that waited for these also when nothing changed, a zone looked at again: it ends there)
+    if (this.h.pub.refreshFor === s.version && this.onlyCoarser(s, need)) this.h.pub.refreshNow();
+    else if (!this.covers(s, need)) this.dispatch(s.svc, performance.now());
   }
 
   /** T-4055: `s` covers every pack a solve of its network would now (`need`, the markets open and wanted), each at
    * the level it is open at, and none of them is opening (reached, wanted, or opening again at another level since
    * `s` was sent). Else a solve follows once they are open (`flush`), and `s`'s final is not its network's. */
   covers(s: Solve, need: Set<CityId>): boolean {
+    return this.fits(s, need, (was, is) => was === is);
+  }
+
+  /** T-7621: `s` covers what a solve now would, but for zones gone from fine to coarse since. */
+  private onlyCoarser(s: Solve, need: Set<CityId>): boolean {
+    return this.fits(s, need, (was, is) => is || !was);
+  }
+
+  /** `level`: whether a zone coarse or not in `s` (`was`) may be open coarse or not now (`is`) */
+  private fits(s: Solve, need: Set<CityId>, level: (was: boolean, is: boolean) => boolean): boolean {
     const coarse = new Set(s.coarse ?? []);
-    return [...need].every((id) => this.h.packs.opened.has(id) && s.cities.includes(id) && coarse.has(id) === (this.h.levels.levelPosted.get(id) === LOD_COARSE))
+    return [...need].every((id) => this.h.packs.opened.has(id) && s.cities.includes(id) && level(coarse.has(id), this.h.levels.levelPosted.get(id) === LOD_COARSE))
       && this.h.packs.marketWanted.every((id) => this.h.packs.opened.has(marketItem(id)) || !this.h.packs.fetching.has(marketItem(id)))
       && [...this.h.packs.opened].every((item) => !isMarket(item) || s.markets.includes(marketZone(item)));
   }
@@ -210,13 +222,12 @@ export class DemandClientSolve {
     this.rough = { svc, id };
     const { net, layout, ids } = packService(svc);
     const version = ++this.h.version;
-    this.h.pub.keepShownSums(null);
+    this.h.pub.pushed.clear();
     const now = performance.now();
     // T-2793: its figures are this zone's riders alone: over a final result they are for the zone's own view, no line's
     const onFinal = !!demandView.peek()?.final;
     this.h.cur = { version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.h.levels.coarseOf([id]), showEstimates: !shown && !onFinal, newZones: !shown && onFinal, rough: true };
-    this.h.log.push(this.h.cur);
-    if (this.h.log.length > 50) this.h.log.shift();
+    this.h.pub.noteSolve(this.h.cur);
     demandUpdating.value = true;
     demandScope.value = 0;
     const msg: ToDemand = { kind: "solve", version, net, rounds: ROUNDS, barrier: true, first: id, only: [id], ids };
@@ -246,7 +257,7 @@ export class DemandClientSolve {
     const need = this.h.packs.solveNeed(svc);
     const job = this.h.bars.job;
     if (job && this.h.jobNeedsSolve(job) && job.cities.every((id) => cities.includes(id) || (need !== null && !need.has(id)))) job.version = version;
-    this.h.pub.keepShownSums(null);
+    this.h.pub.pushed.clear();
     // T-232: a re-solve after an edit keeps the last final result shown until its own final round,
     // so the figures never step through the rounds; estimates show only where nothing final is
     // shown yet: before the first final result or after a whole-game load. T-2793: a zone just opened
@@ -270,8 +281,7 @@ export class DemandClientSolve {
       solveRestarted.value++;
     }
     this.h.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.h.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(refresh ? { refresh: { shown: false } } : {}), ...(refused ? { fresh: true } : {}) };
-    this.h.log.push(this.h.cur);
-    if (this.h.log.length > 50) this.h.log.shift();
+    this.h.pub.noteSolve(this.h.cur);
     // (T-2188: the refresh shows nothing unless an edit waits for it, `showRefresh`)
     if (!refresh) {
       demandUpdating.value = true;
@@ -338,7 +348,8 @@ export class DemandClientSolve {
   }
 
   /** A solve to every worker, each solving worker told its part of the origins (T-1543). */
-  private postSolve(msg: Extract<ToDemand, { kind: "solve" }>) {
+  private postSolve(job: Extract<ToDemand, { kind: "solve" }>) {
+    const msg = { ...job, onScreen: this.h.pub.onScreen() };
     const n = this.h.computeN;
     // T-3373 B: under `?split=1` each solving worker its holding plan (no T-1543 parts: every solve is whole)
     const plan = this.h.holding && this.splitPlan(msg.version);
@@ -359,8 +370,8 @@ export class DemandClientSolve {
     if (!s || !this.h.holding) return null;
     const cities = s.cities.map((id) => {
       const hs = this.h.solvingHolders(id);
-      const sv = this.h.holding!.solver(id);
-      return { id, box: this.boxes.get(id) ?? null, by: hs[0], ...(sv && hs.length > 1 ? { solver: [...sv] } : {}), kinds: this.kinds.get(id) ?? 0 };
+      const sv = this.h.holding!.solver(id), now = this.h.holding!.now(id);
+      return { id, box: this.boxes.get(id) ?? null, by: hs[0], ...(sv && hs.length > 1 ? { solver: [...sv] } : {}), ...(now ? { now: [...now] } : {}), kinds: this.kinds.get(id) ?? 0 };
     });
     const mhs = s.markets.length ? this.h.solvingHolders(MARKET) : [];
     const msv = s.markets.length ? this.h.holding.solver(MARKET_UNIT) : undefined;
@@ -464,10 +475,8 @@ export class DemandClientSolve {
       const key = `${msg.version}:${msg.round}:${msg.city}:${msg.day ?? 0}${msg.local ? ":local" : ""}`;
       const list = this.h.pub.pushed.get(key);
       if (list) list.push({ mask: msg.mask, sums: msg.sums, everyday: msg.everyday });
-      // (T-4265: or the final shown's, as a zone off screen's come after its results, when the next solve went at that final)
-      else if (this.h.cur && (msg.version === this.h.cur.version || (msg.round >= ROUNDS && msg.version === this.h.pub.shownOf(msg.city)))) this.h.pub.pushed.set(key, [{ mask: msg.mask, sums: msg.sums, everyday: msg.everyday }]);
-      // (T-4277: a final's, kept through the next solve, added into one as soon as it is whole: those that come after the
-      // next solve went would otherwise be held a solving worker's copy each until its end)
+      else if (msg.version === this.h.cur?.version) this.h.pub.pushed.set(key, [{ mask: msg.mask, sums: msg.sums, everyday: msg.everyday }]);
+      // (a final's, held until the next solve, added into one as soon as it is whole: one worker's memory however many sent them)
       const kept = msg.round >= ROUNDS ? this.h.pub.pushed.get(key) : undefined;
       if (kept && kept.length > 1 && everyPeriodOnce(kept)) this.h.pub.pushed.set(key, [mergeSums(kept)]);
       return;
@@ -615,7 +624,7 @@ export class DemandClientSolve {
     }
     if (msg.kind === "plan") {
       if (i === (s.lead ?? 0)) {
-        s.solving = new Set(msg.solving.flat());
+        if (msg.now) this.h.holding?.noteNow(s.cities, msg.now);
         if (s.refresh) s.refresh.solving = msg.solving.flat();
         if (!s.refresh || s.refresh.shown) demandSolving.value = new Set(msg.solving.flat());
         if (msg.ahead) s.ahead = { cities: msg.ahead, key: msg.ahead.join(",") };

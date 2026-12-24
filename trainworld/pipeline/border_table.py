@@ -72,9 +72,10 @@ def ne_land_pairs(ne_path=None):
 
 
 # Fixed road or rail links across water count as land borders (her 12-17: "count bridges / tunnels as land borders"),
-# for pairs whose outlines do not touch.
+# for pairs whose outlines do not touch. Macau's is a plain land border, listed because the two outlines miss each other.
 FIXED_LINKS = {
     "BH|SA": "King Fahd Causeway",
+    "CN|MO": "Portas do Cerco",
     "DK|SE": "Oresund Bridge",
     "FR|GB": "Channel Tunnel",
     "HK|MO": "Hong Kong-Zhuhai-Macau Bridge",

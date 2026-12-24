@@ -194,6 +194,9 @@ export interface SaveHeader extends Partial<Record<FleetField, number>> {
   /** T-4617: a sandbox's border multipliers the player set, by country pair ("DE|FR", alphabetical ISO 3166 codes), each
    * the long-trip factor chosen, 0 to 1 (`savedBorders`); absent for none, and never read outside a sandbox */
   borders?: Record<string, number>;
+  /** T-7505: the zones the player made inactive (game/inactiveCities.ts); absent for none, so a build that would run them
+   * refuses only a save that has some */
+  inactive?: string[];
   /** T-5258: whether the legacy station redraw modal has already been offered for this save */
   legacyAsked?: true;
 }
@@ -365,7 +368,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 /** T-1826: every header field this build reads, so a field added to `SaveHeader` must be listed. */
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
   game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, mode: true, start: true,
-  dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true, legacyAsked: true,
+  dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true, inactive: true, legacyAsked: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
 export const SAVE_HEADER_FIELDS: ReadonlySet<string> = new Set(Object.keys(HEADER_FIELDS));
@@ -410,7 +413,7 @@ export function zoneNow(id: string, have: (id: string) => boolean = (z) => REGIS
   return id;
 }
 
-/** Zone ids in cities, start, home, opened zones, demand, the schematic, city fares, region ledgers,
+/** Zone ids in cities, start, home, opened and inactive zones, demand, the schematic, city fares, region ledgers,
  * stars, goals and line notes must match the registry before load-time validation drops old ids.
  * Track, stations and lines are positions and need nothing. */
 export function currentZones(h: SaveHeader, now: (id: string) => string | null = (z) => zoneNow(z)): SaveHeader {
@@ -418,6 +421,7 @@ export function currentZones(h: SaveHeader, now: (id: string) => string | null =
   const out: SaveHeader = { ...h };
   if (h.cities) out.cities = list(h.cities);
   if (h.opened) out.opened = list(h.opened);
+  if (Array.isArray(h.inactive)) out.inactive = list(h.inactive);
   if (h.demandFine) out.demandFine = list(h.demandFine);
   if (h.demandBuilt) out.demandBuilt = h.demandBuilt.map((ids) => list(ids)).filter((b) => b.length);
   if (Array.isArray(h.schematic)) out.schematic = list(h.schematic, (id) => id === NO_CITIES ? id : now(id));
@@ -685,6 +689,8 @@ export interface SlotSummary {
   shade?: "light" | "dark";
   /** the cities the stations are in, most stations first (registry ids) */
   cities: string[];
+  /** T-7505: `SaveHeader.inactive`, for the memory check, which reads no save to list it */
+  inactive?: string[];
   lines: number;
   stations: number;
   /** US$M */
@@ -913,7 +919,7 @@ const stringKeys = async (s: IDBObjectStore) => (await req(s.getAllKeys())).filt
 const isSlotKey = (k: string) => k === ORIGINAL_SLOT || k.startsWith("slot-");
 const isTripResult = (k: string) => k.startsWith(DEMAND_PREFIX) || k.startsWith(AHEAD_PREFIX);
 /** The records among `keys` kept beside slot `slot`: they come and go with it. */
-const besideSlot = (slot: string, keys: string[]) => keys.filter((k) => [SYNC_PREFIX, AHEAD_PREFIX, OLD_FRAME_PREFIX, OLD_MODEL_PREFIX].some((p) => k === p + slot)
+const besideSlot = (slot: string, keys: string[]) => keys.filter((k) => [SYNC_PREFIX, AHEAD_PREFIX, OLD_FRAME_PREFIX].some((p) => k === p + slot)
   || k.startsWith(`${DEMAND_PREFIX}${slot}:`) || isBackupOf(k, slot) || (k.startsWith(UNREADABLE_PREFIX) && k.endsWith(":" + slot)));
 async function dropSlot(s: IDBObjectStore, slot: string) {
   for (const k of [slot, ...besideSlot(slot, await stringKeys(s))]) s.delete(k);
@@ -1486,17 +1492,22 @@ export const BACKUP_STEPS = [10 * 60_000, 3600_000, 86400_000, 7 * 86400_000];
 /** T-1826: the most a slot's tier backups hold, bytes; past it the oldest tiers are dropped (tier 0
  * is always kept). About 100 KB a save is usual. */
 export const BACKUP_CAP = 8 << 20;
-export interface SlotBackup { key: string; at: number; day: number; /** the slot before the account's copy replaced it */ pull?: boolean; /** T-3395: the newest copy that passed the check */ good?: boolean; /** T-2037 */ stations?: number; edit?: number; /** T-5799 */ release?: string }
+export interface SlotBackup { key: string; at: number; day: number; /** the slot before the account's copy replaced it */ pull?: boolean; /** T-3395: the newest copy that passed the check */ good?: boolean; /** T-7593: the 0.4 save the slot was converted from */ original?: true; /** T-2037 */ stations?: number; edit?: number; /** T-5799 */ release?: string }
 const backupKey = (slot: string, tier: string) => `${BACKUP_PREFIX}${slot}:${tier}`;
 
-export async function listBackups(slot: string): Promise<SlotBackup[]> {
-  const keys = (await req((await store("readonly")).getAllKeys())).filter((k): k is string => typeof k === "string" && isBackupOf(k, slot));
-  const out: SlotBackup[] = [];
-  for (const key of keys) {
+export const listBackups = async (slot: string): Promise<SlotBackup[]> => (await listAllBackups([slot]))[slot];
+
+/** The backups of each of `slots`, newest first. */
+export async function listAllBackups(slots: string[]): Promise<Record<string, SlotBackup[]>> {
+  const out = Object.fromEntries(slots.map((slot) => [slot, [] as SlotBackup[]]));
+  for (const key of await stringKeys(await store("readonly"))) {
+    const list = backupSlot(key) && out[backupSlot(key)];
+    if (!list) continue;
     const b = await readApart<StoredSave>(key); // one unreadable backup is left out (T-3610)
-    if (b && b !== UNREADABLE) out.push({ key, at: b.at, day: b.day, stations: b.stations, edit: b.edit, release: b.release, ...(key.endsWith(":pull") ? { pull: true } : {}), ...(key.endsWith(":" + GOOD) ? { good: true } : {}) });
+    if (b && b !== UNREADABLE) list.push({ key, at: b.at, day: b.day, stations: b.stations, edit: b.edit, release: b.release, ...(key.endsWith(":pull") ? { pull: true } : {}), ...(key.endsWith(":" + GOOD) ? { good: true } : {}), ...(key.startsWith(OLD_MODEL_PREFIX) ? { original: true } : {}) });
   }
-  return out.sort((a, b) => b.at - a.at);
+  for (const list of Object.values(out)) list.sort((a, b) => b.at - a.at);
+  return out;
 }
 
 /** T-1826: the tiers after `add` (newest first, `null` for an empty tier), or null when tier 0 is
@@ -1546,6 +1557,45 @@ export async function writeBackup(slot: string, v: StoredSave, steps: number[] =
     return true;
   } catch {
     return false;
+  }
+}
+
+const DAY_MS = 86400_000;
+/** T-7596: how long a backup is kept after it was saved */
+const BACKUP_KEEP_MS = 30 * DAY_MS;
+
+/** The backups of a slot saved at `at` that are too old to keep: those saved over 30 days ago, all together once a newer
+ * save of the slot is a day old, so that coming back to a game does not at once lose the ones from before. The slot's 0.4
+ * original always stays. */
+function oldBackups(at: number, backups: SlotBackup[], now: number): SlotBackup[] {
+  const tiers = backups.filter((b) => !b.original);
+  const old = tiers.filter((b) => b.at < now - BACKUP_KEEP_MS && b.at < at);
+  const last = Math.max(...old.map((b) => b.at));
+  return [at, ...tiers.map((b) => b.at)].some((t) => t > last && t <= now - DAY_MS) ? old : [];
+}
+
+/** T-7596: every slot's `oldBackups` deleted, but of a slot that is not whole (`checkSlot`): its backups may be the only
+ * good copies. Only for the clock worker: elsewhere the check does not read the network and calls such a slot whole. A big
+ * game's check blocks for half a second or more, so each step checks one slot and gives the number deleted there. */
+export async function* dropOldBackups(now: number): AsyncGenerator<number, void> {
+  const slots = (await stringKeys(await store("readonly"))).filter(isSlotKey);
+  for (const [key, backups] of Object.entries(await listAllBackups(slots))) {
+    if (!backups.some((b) => b.at < now - BACKUP_KEEP_MS)) continue;
+    let dropped = 0;
+    try {
+      const stored = await readStored(key), at = stored?.at;
+      const old = !stored || stored.damaged ? [] : oldBackups(stored.at, backups, now);
+      if (!old.length) continue;
+      if (await checkSlot(key) === "intact") dropped = await together(await store("readwrite"), async (s) => {
+        // another tab may have saved the slot, or moved a newer backup to one of these keys, since they were read
+        const slot = await req<StoredSave | undefined>(s.get(key));
+        if (!slot || slot.damaged || slot.at !== at) return 0;
+        let n = 0;
+        for (const b of old) if ((await req<StoredSave | undefined>(s.get(b.key)))?.at === b.at) { s.delete(b.key); n++; }
+        return n;
+      });
+    } catch { /* tried again another day */ }
+    yield dropped;
   }
 }
 
@@ -1615,10 +1665,11 @@ export async function checkSlot(key: string): Promise<SaveCheck | null> {
 }
 
 export function isBackupOf(key: string, slot: string): boolean {
-  return key.startsWith(`${BACKUP_PREFIX}${slot}:`);
+  return slot !== "" && backupSlot(key) === slot;
 }
-/** T-2037: the slot a backup key belongs to ("" for none). */
+/** T-2037: the slot a backup key belongs to ("" for none). A converted slot's 0.4 original is one of its backups (T-7593). */
 export function backupSlot(key: string): string {
+  if (key.startsWith(OLD_MODEL_PREFIX)) return key.slice(OLD_MODEL_PREFIX.length);
   return key.startsWith(BACKUP_PREFIX) ? key.slice(BACKUP_PREFIX.length, key.lastIndexOf(":")) : "";
 }
 

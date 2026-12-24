@@ -409,9 +409,87 @@ class Publishable(Scratch):
                 os.utime(corridor, (2_000_000_000, 2_000_000_000))
             return subprocess.CompletedProcess(args, 0, stdout="")
 
-        with mock.patch.object(subprocess, "run", run), self.assertRaisesRegex(SystemExit, "no copy of the corridor"):
+        with mock.patch.object(subprocess, "run", run), mock.patch.object(freeze.progress, "run_child", run), \
+                self.assertRaisesRegex(SystemExit, "no copy of the corridor"):
             freeze.build(path, self.r.p.parent, out, for_check=True)
         self.assertIn("cannot deploy a check build", self.deploy().preflight(str(out), allow_dirty=True)[0][0])
+
+    def _build_stubs(self, corridor_js, vite_js):
+        tree = self.r.p.parent
+        for rel, body in (
+            ("trainworld/tools/snap_wasm.py", "print('wasm ok')\n"),
+            ("trainworld/pipeline/realnet.py",
+             "import pathlib, sys\n"
+             "assert all(pathlib.Path(a).is_absolute() for a in sys.argv[2:4]), sys.argv\n"
+             "pathlib.Path(sys.argv[3]).mkdir(parents=True, exist_ok=True)\n"),
+            ("trainworld/tools/corridor_file.mjs", corridor_js),
+            ("trainworld/app/node_modules/vite/bin/vite.js", vite_js),
+        ):
+            f = tree / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(body, encoding="utf-8")
+        return tree
+
+    def test_build_resolves_relative_paths_and_shows_corridor_stderr(self):
+        path = self.frozen()
+        tree = self._build_stubs(
+            "import path from 'node:path';\n"
+            "console.error('drives=' + process.env.TW_MARKET_DRIVES);\n"
+            "console.error('corridor boom: bad drives');\n"
+            "if (!path.isAbsolute(process.env.TW_MARKET_DRIVES)) process.exit(2);\n"
+            "process.exit(1);\n",
+            "",
+        )
+        old_cwd = os.getcwd()
+        rel_tree = Path(tree.name)
+        rel_path = Path(os.path.relpath(path, tree.parent))
+        rel_out = rel_tree / "rel-out/dist"
+        try:
+            os.chdir(tree.parent)
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as x:
+                freeze.build(rel_path, rel_tree, rel_out)
+        finally:
+            os.chdir(old_cwd)
+        msg = str(x.exception.code)
+        self.assertIn("corridor_file.mjs failed (1)", msg)
+        self.assertIn("corridor boom: bad drives", msg)
+        self.assertIn(f"drives={path.resolve() / 'packs/market-drives.bin'}", msg)
+        self.assertNotIn("MODULE_NOT_FOUND", msg)
+
+    def test_build_step_failure_shows_output_tail_and_marks_check_dist(self):
+        path = self.frozen()
+        out = self.r.p / "rel-check/dist"
+        tree = self._build_stubs(
+            "import fs from 'node:fs';\n"
+            "import path from 'node:path';\n"
+            "const target = path.join(process.cwd(), 'src/game/market-corridors.bin');\n"
+            "fs.writeFileSync(target, 'corridor');\n"
+            "fs.utimesSync(target, 2000000000, 2000000000);\n",
+            "const fs = require('node:fs');\n"
+            "const path = require('node:path');\n"
+            "const outDir = process.argv[process.argv.indexOf('--outDir') + 1];\n"
+            "if (!path.isAbsolute(outDir) || !path.isAbsolute(process.env.TW_PACKS)) process.exit(3);\n"
+            "fs.mkdirSync(outDir, { recursive: true });\n"
+            "console.error('vite-early-line');\n"
+            "for (let i = 0; i < 30; i++) console.error('vite-line-' + i);\n"
+            "console.error('vite-final-error');\n"
+            "process.exit(1);\n",
+        )
+        old_cwd = os.getcwd()
+        rel_tree = Path(tree.name)
+        rel_path = Path(os.path.relpath(path, tree.parent))
+        rel_out = Path(os.path.relpath(out, tree.parent))
+        try:
+            os.chdir(tree.parent)
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as x:
+                freeze.build(rel_path, rel_tree, rel_out, for_check=True)
+        finally:
+            os.chdir(old_cwd)
+        msg = str(x.exception.code)
+        self.assertIn("vite build failed (1)", msg)
+        self.assertIn("vite-final-error", msg)
+        self.assertNotIn("vite-early-line", msg)
+        self.assertEqual(json.loads((out / "frozen.json").read_text(encoding="utf-8")), {"check": True})
 
     def test_deploy_refuses_a_freeze_not_publishable(self):
         path = self.frozen(carried={"ang": {"name": "Angeles", "country": "PH", "status": "parked"}})

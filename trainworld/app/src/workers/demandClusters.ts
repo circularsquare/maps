@@ -466,6 +466,41 @@ function perPeriodNode(v: Float32Array | undefined, n: DemandNetwork, nodeGlobal
   return out.some((x) => x !== 1) ? out : new Float32Array(0);
 }
 
+/** everything of a network's fares its riders pay by, as a key */
+function fareKey({ fare, fz }: DemandNetwork): string {
+  return `${fare.base}|${fare.perKm}|${curveKnots(fare).join(",")}|${JSON.stringify(fare.scales ?? {})}${fare.byCity ? `|c${JSON.stringify(fare.cityScales ?? {})}` : ""}${transferFare(fare) ? `|x${transferFare(fare)}` : ""}${fz && fare.zones?.length ? `|z${JSON.stringify(fare.zones.map((a) => [a.id, chargedPrices(fare, a)]))}` : ""}`;
+}
+
+/** the optional parts only where there are any, each after its name: two of one shape (passages and separated
+ * pairs, T-4048) never read as each other */
+function optParts(net: DemandNetwork): (ArrayBufferView | string)[] {
+  const opt = { ups: net.ups, passages: net.passages, apart: net.apart, catchN: net.catchN, catchXY: net.catchXY, fareW: net.fareW, baseW: net.baseW, fareS: net.fareS, baseS: net.baseS, ferry: net.ferry, tram: net.tram, streetStops: net.streetStops, back: net.back, on: net.on, fz: net.fz, fzDist: net.fzDist, fzPassOff: net.fzPassOff, fzPass: net.fzPass, islands: net.islands };
+  return Object.entries(opt).flatMap(([k, v]) => (v ? [k, v] : []));
+}
+
+/** T-124: per period, a signature of everything `net` gives that period: `head`, and its arrays less the other periods'
+ * run times, trains an hour, span and gaps. Hashed as they go to the sim, never sorted or rounded: the sim keeps a
+ * period only where they are equal to the bit (`Service::same_periods`), so equal here must mean kept there. */
+export function periodSigs(net: DemandNetwork, head = fareKey(net)): string[] {
+  const { stXY, complex, lineN, stops, times, tph, cars, hopKm, span, gaps } = net;
+  const ups = optParts(net), P = PERIODS.length, nr = 2 * stops.length;
+  return PERIODS.map((_, q) => {
+    // T-3542: the period's own run times and trains an hour
+    const lt = new Float32Array(nr), lp = new Float32Array(lineN.length);
+    let a = 0;
+    lineN.forEach((m, i) => {
+      lt.set(times.subarray(TIMES_PER_STOP * a + q * m, TIMES_PER_STOP * a + (q + 1) * m), 2 * a);
+      lt.set(times.subarray(TIMES_PER_STOP * a + (P + q) * m, TIMES_PER_STOP * a + (P + q + 1) * m), 2 * a + m);
+      lp[i] = tph[P * i + q];
+      a += m;
+    });
+    const sig = hashOf([`${head}|period ${q}`, stXY, complex, ...ups, lineN, stops, lt, lp, cars, hopKm]); // i18n-ignore
+    // T-842: its own span, where there is one; T-4514: its own gaps alike
+    const own = span?.length ? hashOf([sig, span.subarray(q * nr, (q + 1) * nr)]) : sig;
+    return gaps ? hashOf([own, "gaps", gaps.subarray(q * nr, (q + 1) * nr)]) : own;
+  });
+}
+
 function subNetwork(n: DemandNetwork, lineOff: Uint32Array, cities: CityId[], market: boolean, marketKey: string, stations: number[], lines: number[], rounds: number): Cluster {
   const { stLocal, stXY, complex } = stationsOf(n, stations);
   const nStops = lines.reduce((a, l) => a + n.lineN[l], 0);
@@ -490,32 +525,10 @@ function subNetwork(n: DemandNetwork, lineOff: Uint32Array, cities: CityId[], ma
   const span = spanOf(n, nodeGlobal);
   const at = lines.flatMap((l) => Array.from({ length: n.lineN[l] }, (_, k) => lineOff[l] + k));
   const net: DemandNetwork = { stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, lines, at, stations), lineN, stops, ...backOf(back, stops), ...runsOnOf(n, lines), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span, ...gapsOf(n, nodeGlobal), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
-  const head = `${cities.join(",")}|${market}|${marketKey}|${rounds}|${n.fare.base}|${n.fare.perKm}|${curveKnots(n.fare).join(",")}|${JSON.stringify(n.fare.scales ?? {})}${n.fare.byCity ? `|c${JSON.stringify(n.fare.cityScales ?? {})}` : ""}${transferFare(n.fare) ? `|x${transferFare(n.fare)}` : ""}${net.fz && n.fare.zones?.length ? `|z${JSON.stringify(n.fare.zones.map((a) => [a.id, chargedPrices(n.fare, a)]))}` : ""}`;
-  // the optional parts only where there are any, each after its name: two of one shape (passages and separated
-  // pairs, T-4048) never read as each other
-  const opt = { ups: net.ups, passages: net.passages, apart: net.apart, catchN: net.catchN, catchXY: net.catchXY, fareW: net.fareW, baseW: net.baseW, fareS: net.fareS, baseS: net.baseS, ferry: net.ferry, tram: net.tram, streetStops: net.streetStops, back: net.back, on: net.on, fz: net.fz, fzDist: net.fzDist, fzPassOff: net.fzPassOff, fzPass: net.fzPass, islands: net.islands };
-  const ups = Object.entries(opt).flatMap(([k, v]) => (v ? [k, v] : []));
+  const head = `${cities.join(",")}|${market}|${marketKey}|${rounds}|${fareKey(net)}`;
+  const ups = optParts(net);
   // (T-4514: the gaps only where there are any, so other networks keep their keys)
   const sig = hashOf([head, stXY, complex, ...ups, lineN, stops, times, tph, cars, hopKm, span, ...(net.gaps ? ["gaps", net.gaps] : [])]);
   const shape = hashOf([head, stXY, complex, ...ups, lineN, stops, cars, hopKm]);
-  // T-3542: each period's own run times and trains an hour
-  const P = PERIODS.length;
-  const periodSig = PERIODS.map((_, q) => {
-    const lt = new Float32Array(2 * nStops), lp = new Float32Array(lines.length);
-    let a = 0;
-    lineN.forEach((m, i) => {
-      lt.set(times.subarray(TIMES_PER_STOP * a + q * m, TIMES_PER_STOP * a + (q + 1) * m), 2 * a);
-      lt.set(times.subarray(TIMES_PER_STOP * a + (P + q) * m, TIMES_PER_STOP * a + (P + q + 1) * m), 2 * a + m);
-      lp[i] = tph[P * i + q];
-      a += m;
-    });
-    return hashOf([`${head}|period ${q}`, stXY, complex, ...ups, lineN, stops, lt, lp, cars, hopKm]); // i18n-ignore
-  });
-  // T-842: a period's own span, where there is one; T-4514: its own gaps alike
-  const nr = 2 * nStops, gaps = net.gaps;
-  const psig = PERIODS.map((_, q) => {
-    const own = span.length ? hashOf([periodSig[q], span.subarray(q * nr, (q + 1) * nr)]) : periodSig[q];
-    return gaps ? hashOf([own, "gaps", gaps.subarray(q * nr, (q + 1) * nr)]) : own;
-  });
-  return { cities, market, marketKey, net, lines: Uint32Array.from(lines), stLocal, nodeGlobal, sig, shape, psig };
+  return { cities, market, marketKey, net, lines: Uint32Array.from(lines), stLocal, nodeGlobal, sig, shape, psig: periodSigs(net, head) };
 }

@@ -22,7 +22,7 @@ orchestrator compacts instead of handing over (trial, 12-21; `docs/orchestrator.
 
 ## Handing over
 
-- **Worker trees are cleaned up at each handover** (her 12-15): while winding down, the outgoing orchestrator goes through every
+- **Worker trees are cleaned up every 12 hours** (her 12-23) and at each handover (her 12-15): on the watch's `trees:` line, an agent goes through every
   tree with no agent on the board (`handoff.py status` lists them). It lands what is finished, files what is unfinished as a task that
   names the tree, and removes the rest with `agent-tree.mjs remove` after reading its diff. A tree it keeps is listed in the handoff
   with why. The successor files or removes any it finds left at takeover.

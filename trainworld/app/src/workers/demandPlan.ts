@@ -38,6 +38,8 @@ export interface UnitMeasure { cost?: number[]; open?: number; held?: number; co
 export class Holding {
   private of = new Map<string, number[]>();
   private solverMap = new Map<string, number[]>();
+  /** per unit an edit left off `solverMap` (`evenOut`), the worker holding each period */
+  private moved = new Map<string, number[]>();
   private cost = new Map<string, number>();
   private memEst = new Map<string, number>();
   private measured = new Map<string, UnitMeasure>();
@@ -76,7 +78,7 @@ export class Holding {
   noteWork(work: readonly number[]) {
     const top = new Array<string>(this.n).fill(""), most = new Map<string, number>();
     const solved = [...this.solverMap].filter(([unit]) => this.measured.get(unit)?.cost);
-    const passes = solved.flatMap(([unit, sv]) => this.measured.get(unit)!.cost!.map((ms, q) => ({ ms, unit, w: sv[q] })));
+    const passes = solved.flatMap(([unit, sv]) => this.measured.get(unit)!.cost!.map((ms, q) => ({ ms, unit, w: (this.moved.get(unit) ?? sv)[q] })));
     // cheapest first, so each worker ends at its costliest pass's unit
     for (const p of passes.sort((a, b) => a.ms - b.ms)) top[p.w] = p.unit;
     top.forEach((unit, w) => most.set(unit, Math.max(most.get(unit) ?? 0, work[w] ?? 0)));
@@ -220,11 +222,23 @@ export class Holding {
   placedHolders(unit: string): readonly number[] | undefined { return this.of.get(unit); }
   /** per-period solver array for `unit` if placed, else undefined */
   solver(unit: string): readonly number[] | undefined { return this.solverMap.get(unit); }
+  /** the worker holding each of `unit`'s periods where an edit left them off `solver`, else undefined */
+  now(unit: string): readonly number[] | undefined { return this.moved.get(unit); }
+  /** where a solve of `units` leaves their periods: those off `solver` in `now`. A map from before a re-deal, naming
+   * a worker that no longer holds the unit, is dropped */
+  noteNow(units: readonly string[], now: Readonly<Record<string, number[]>>) {
+    for (const u of units) {
+      const at = now[u], hs = this.of.get(u);
+      if (at && hs && at.every((w) => hs.includes(w))) this.moved.set(u, at);
+      else this.moved.delete(u);
+    }
+  }
 
   /** forget a closed unit so it does not skew loads or a later re-deal (measured costs stay if it reopens) */
   drop(unit: string) {
     this.of.delete(unit);
     this.solverMap.delete(unit);
+    this.moved.delete(unit);
     this.cost.delete(unit);
     this.memEst.delete(unit);
   }
@@ -235,6 +249,7 @@ export class Holding {
     const prev = new Map(this.of);
     this.of.clear();
     this.solverMap.clear();
+    this.moved.clear();
     this.n = n;
     for (const [id, hs] of Object.entries(plan.holders)) {
       this.of.set(id, hs.map((w) => to[w]).sort((a, b) => a - b));
@@ -299,6 +314,7 @@ export class Holding {
   shrinkPlan(n: number): RedealChange[] {
     const prev = new Map<string, number[]>([...this.of].map(([u, hs]) => [u, hs.slice()]));
     const orphans: string[] = [];
+    this.moved.clear();
     this.n = n;
     for (const [u, hs] of [...this.of]) {
       const kept = hs.filter((w) => w < n);
@@ -342,6 +358,7 @@ export class Holding {
     const prev = new Map<string, number>([...this.of].map(([u, hs]) => [u, hs[0]]));
     this.of.clear();
     this.solverMap.clear();
+    this.moved.clear();
     this.n = n;
     const units = [...prev.keys()].sort((a, b) => (a === MARKET_UNIT ? -1 : b === MARKET_UNIT ? 1 : (this.cost.get(b) ?? 0) - (this.cost.get(a) ?? 0) || (a < b ? -1 : 1)));
     for (const u of units) {
@@ -470,6 +487,46 @@ export function keepPlaced(plan: Plan, units: readonly PlanUnit[], prev: Readonl
   const to = new Array<number>(n);
   for (let m = size - 1, a = n - 1; a >= 0; a--) { to[a] = last[m]; m ^= 1 << last[m]; }
   return to;
+}
+
+/** a zone an edit solves locally: the worker holding each period, each one's ms (-1: not known), and the periods (bits)
+ * the edit solves again */
+export interface EditZone { at: readonly number[]; ms: readonly number[]; todo: number }
+
+/**
+ * Where each of `zones`' periods goes for an edit's local solve, which leaves out what the plan balanced them against
+ * (the market): one at a time from the busiest worker to another already solving some of the zone, or in exchange for
+ * one of that worker's (New York's five can sit where no single move helps), while that shortens the busiest. A worker keeps at least one period of each zone it has, so a zone's questions go to the same workers.
+ * Every worker runs it on the same facts, so ties go by order alone.
+ */
+export function evenOut(zones: readonly EditZone[]): number[][] {
+  const at = zones.map((z) => z.at.slice()), load = new Map<number, number>();
+  const known = zones.map((z) => z.ms.every((ms) => ms >= 0));
+  for (const z of zones) z.at.forEach((w, q) => load.set(w, (load.get(w) ?? 0) + (z.todo & (1 << q) ? Math.max(0, z.ms[q]) : 0)));
+  for (;;) {
+    let top = -1, worst = 0;
+    for (const [w, l] of load) if (l > worst) { top = w; worst = l; }
+    let least = worst - 1e-9, best: { row: number[]; q: number; to: number; back: number; ms: number } | null = null;
+    for (const [i, z] of zones.entries()) {
+      const row = at[i];
+      if (!known[i]) continue;
+      const canGive = row.filter((w) => w === top).length > 1;
+      for (const to of new Set(row)) for (const [q, ms] of z.ms.entries()) {
+        if (to === top || row[q] !== top || !(z.todo & (1 << q))) continue;
+        for (let back = canGive ? -1 : 0; back < row.length; back++) {
+          if (back >= 0 && (row[back] !== to || !(z.todo & (1 << back)))) continue;
+          const net = ms - (back < 0 ? 0 : z.ms[back]), busiest = Math.max(worst - net, load.get(to)! + net);
+          if (busiest < least) { least = busiest; best = { row, q, to, back, ms: net }; }
+        }
+      }
+    }
+    if (!best) return at;
+    const { row, q, to, back, ms } = best;
+    row[q] = to;
+    if (back >= 0) row[back] = top;
+    load.set(top, worst - ms);
+    load.set(to, load.get(to)! + ms);
+  }
 }
 
 const leastOf = (cands: number[], load: readonly number[]) => cands.reduce((b, w) => (load[w] < load[b] ? w : b), cands[0]);

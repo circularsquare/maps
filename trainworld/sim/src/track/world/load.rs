@@ -33,7 +33,7 @@ impl LineNote {
         }
     }
 
-    /// Whether either direction is over 5% longer `now`. A return the save didn't have isn't compared.
+    /// Whether either direction is over 5% longer `now`. A return of unknown length isn't compared.
     pub(crate) fn longer(&self, now: &LineNote) -> bool {
         self.len.iter().zip(&now.len).any(|(was, now)| matches!((was, now), (Some(was), Some(now)) if *now > was * 1.05))
     }
@@ -105,11 +105,18 @@ impl TrackWorld {
         }
         // T-3974: a save's old crossover diagonals are plain pieces from here (limited to 50 km/h as loaded)
         self.net.loaded_crossovers.clear();
+        // (before `migrate_runs` takes the one-way stops 0.4 saved)
+        let retraced: Option<Vec<bool>> = self.load_lines.as_ref().is_some_and(Vec::is_empty)
+            .then(|| (0..self.net.line_count() as u32).map(|l| self.net.retraced(l)).collect());
         // T-5416 / T-5677: migrate pre-level-72 saves (without `LRS1`) from `load_table` into `line_runs` before
         // `keep_backs` judges stored returns against the real runs and before `merge_old_stations` emits `Op::Line`.
         let mut fill_ops = self.net.migrate_runs();
-        if self.load_lines.as_ref().is_some_and(Vec::is_empty) {
-            self.load_lines = Some((0..self.net.line_count() as u32).map(|l| LineNote::of(&self.net, l)).collect());
+        if let Some(retraced) = retraced {
+            self.load_lines = Some(retraced.into_iter().enumerate().map(|(l, retraced)| {
+                let mut was = LineNote::of(&self.net, l as u32);
+                was.len[1] = was.len[1].or(was.len[0].filter(|_| retraced));
+                was
+            }).collect());
         }
         // keep_backs checks both runs, including stops omitted from both in older saves.
         for l in 0..self.net.line_count() as u32 {
@@ -380,7 +387,7 @@ impl TrackWorld {
                     let clear = net.edge_recs[e as usize]
                         .recs()
                         .iter()
-                        .all(|r| net.spread_push_at(e, r.key, s, &[]).abs() <= 1e-6);
+                        .all(|r| net.spread_push_at(e, r.key, s, &[]).out() <= 1e-6);
                     clear.then_some(e << 1 | w)
                 })
             })

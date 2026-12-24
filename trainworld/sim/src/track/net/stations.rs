@@ -668,7 +668,7 @@ impl Network {
     }
     /// Drawn lateral offsets (m, left looking a to b) of every slot of station `n`'s piece at the station (`slot_place`).
     pub fn station_slot_offs(&self, n: u32) -> Vec<f64> {
-        self.slot_place(n).map_or(vec![], |(e, s)| self.slot_offs_at(e, s))
+        self.slot_place(n).map_or(vec![], |(e, s)| self.slot_offs_at(e, s).into_iter().map(|o| o.own_line_m()).collect())
     }
     /// T-5429: the slot on piece `e` (from the left looking a to b) of station `n`'s platform at `a`, or across `n`
     /// through the node's axis slots when `e` is another piece ending at `n`; None where it has none on `e`.
@@ -1260,12 +1260,11 @@ impl Network {
     /// Whether crossover `xo` touches or spans any track in `keys` on host piece `e`.
     pub(crate) fn crossover_touches_keys(&self, xo: u32, e: u32, keys: &[u8]) -> bool {
         let Some(run) = self.crossover(xo) else { return false };
-        let Some(step) = run.chain.iter().find(|s| s.piece == e) else { return true };
-        let sgn = if step.same_dir { 1.0 } else { -1.0 };
-        let (a, b) = (sgn * run.offs[0], sgn * run.offs[1]);
+        let Some(host) = run.spans(self).0.into_iter().find(|s| s.piece == e) else { return true };
+        let [a, b] = run.offs.map(|o| host.off_in_host(o).own_line_m());
         let (lo, hi) = (a.min(b) - 1e-3, a.max(b) + 1e-3);
         let recs = &self.edge_recs[e as usize];
-        keys.iter().filter_map(|&k| recs.slot_of(k)).any(|sl| (lo..=hi).contains(&recs.slot_off_m(sl as usize)))
+        keys.iter().filter_map(|&k| recs.slot_of(k)).any(|sl| (lo..=hi).contains(&recs.slot_off_m(sl as usize).own_line_m()))
     }
 
     /// Whether any blueprint crossover on `piece` touches `keys` and overlaps `[from - 1.0, to + 1.0]`.

@@ -326,19 +326,23 @@ countries); U India NSS report 597 statements 3.2 and 3.4; U IBGE PNAD Turismo 2
 Japan MLIT's 2015 brochure (shares by weekday and holiday only); G Japan by distance band and purpose (MLIT's
 trip data, on request; the published OD tables have modes, not purposes); G TurkStat's 2019 bulletin (needs JavaScript; only the 63.7% visiting relatives, second-hand).
 Trips abroad by border (`pipeline/border_fit.py` into `border_factors.json`, T-6845; research/trips-abroad-by-border.md):
-U GTMD 2.0 (EUI, Zenodo, 2019 `gtmd2_vflow_int`, every country pair, visitors by residence; a missing direction from
-its crossings `trips_s2`; Guadeloupe, Martinique, Guiana, Reunion, Bonaire, Christmas and Cocos Islands, Svalbard folded
-into their field country; her 12-16: fine to fit to) on pairs with no land border; U Eurostat tour_dem_ttw 2019
-(`data/raw/eurostat/tour_dem_ttw_2019.json`, residents 15+ overnight trips, all purposes, 31 EU/EFTA reporters plus
-Montenegro, North Macedonia, Albania, Serbia; only some 43 named destinations, Serbia not among them) on land borders,
-times the origin's home ratio (the game's long trips at home over the same table's overnight trips at home, `DOM`) and
-capped at GTMD (GTMD x the land share where there is none); N StatCan 24-10-0053-01 (Canadians to the US, less same-day
-car) and N INEGI's 2019 travellers' survey (Mexicans to the US, interior and border tourists), both in
-`border_targets.json`, waiting for Canada's and Mexico's own overnight trips at home (no task yet); U the flights project's country pairs (FR24, / 1.3,
-less hub connections) as a floor on pairs with no land border. Ruled out as figures: land crossing counts (mostly
-commuters, ceilings only); Hungary's arrivals by citizenship (they hold people driving through: the hand table
-overrides Montenegro, North Macedonia and Albania to Hungary). Needs a manual download: the UN Tourism Yearbook by
-origin (paid, 403 to automated reads), ASEANstats (interactive only).
+U official counts of 35 pairs (statistics offices and tourism ministries, mostly 2019), each in `border_targets.json` with
+its year, link and whether it was read at the source (all but Iran to Iraq and Argentina to Paraguay); U StatCan
+24-10-0053-01 (Canadians to the US, less same-day car) and U INEGI's 2019 travellers' survey (Mexicans to the US, interior
+and border tourists), in the same file; U Eurostat tour_dem_ttw 2019 (`data/raw/eurostat/tour_dem_ttw_2019.json`, residents
+15+ overnight trips, all purposes, 31 EU/EFTA reporters plus Montenegro, North Macedonia, Albania, Serbia; only some 43
+named destinations, Serbia not among them), over the share of people 15 and over, U World Bank SP.POP.0014.TO.ZS 2019 (CC BY 4.0).
+Overnight counts are raised to all long trips by the share of long trips that hold a night away at each distance, U from
+France's EMP 2019 (voyages in France, 80 km up) and the US NHTS 2017 (25 to 280 km), commutes left out of both. U GTMD 2.0
+(EUI, Zenodo, 2019 `gtmd2_vflow_int`, visitors by residence; Guadeloupe, Martinique, Guiana, Reunion, Bonaire, Christmas and
+Cocos Islands, Svalbard folded into their field country; her 12-16: fine to fit to) where there is no count; its crossings
+`trips_s2` only split flights between the two countries' residents (as a figure they came out 2 to 46 times over the
+official counts); U the flights project's country pairs (FR24, / 1.3, less hub connections) as a floor on pairs with no land
+border. Ruled out as figures (notes/T-7609.md has each reason): land crossing counts (Myanmar, Vietnam to China, Moldova to
+Ukraine, Ukraine to Russia, Uzbekistan to Kyrgyzstan, Thailand to Myanmar); guests in paid lodging only (Italy to Slovenia,
+Bosnia to Croatia, Germany to Luxembourg); Hungary's arrivals by citizenship (they hold people driving through: the hand
+table overrides Montenegro, North Macedonia and Albania to Hungary). Not used: UN Tourism's own tables by origin (the
+terms may not allow a public project), ASEANstats (interactive only).
 
 City pairs (T-5960) sit there too, as `pairs` rows on the average day, each a floor with its modes and a card: U CNMC
 INF/DTSP/269/25 (Madrid - Barcelona and Madrid - Valencia, all modes with the car modelled, and rail + air + bus),
@@ -395,7 +399,7 @@ unconfirmed), not fetched; Italy has no all-mode set beyond Milan - Rome.
 | Nigeria | U tier 0 OSM; ? GRID3 schools, T-507 | U tier 0 (World Bank rate from 2011) | U OSM, no beds; ? GRID3 health facilities, T-507 | U FAAN via the press |
 | Spain, Italy, Austria, Belgium, Greece, Poland, Hungary, Netherlands, Portugal, Russia, Belarus, Ukraine, Turkey, Mexico, Sweden, Romania, Denmark, Switzerland, Serbia, Norway, Finland, Bulgaria, Czechia, Ireland, Albania, Wales, Scotland, Northern Ireland, the zones-only countries (Population above), the T-2695, T-2696 and T-2697 countries, Morocco, Algeria, Tunisia and Egypt (Population above), Israel and Palestine (Population above), the T-3620 and T-3762 countries (Population above) | U tier 0 OSM (pupils = population x World Bank 0-14 share x 0.9); ? national school registers not looked for | U tier 0 (Wikidata students where tagged, scaled to the World Bank tertiary rate) | U OSM, beds by the World Bank rule below | U OurAirports sites in the pack with Wikidata patronage, O&D share 1 (Tirana: none inside the pack) |
 
-Everywhere: places and parks from OSM, water from OSM (TIGER and StatCan in the US and Canada),
+Everywhere: places and parks from OSM, water from OSM (StatCan for Toronto only),
 world market from the packs. Airports (T-2896): U OurAirports sites; U a national authority's count where
 `pipeline/airport_passengers.csv` has one (China only so far), else U Wikidata patronage (P3872, CC0) under
 the rule in demand-worldwide.md (whole years, 2020-22 avoided, from the next rebuild); G ACI World's

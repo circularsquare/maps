@@ -246,10 +246,9 @@ fn build_side_pieces(net: &Network, tracks: &[TrackId]) -> Vec<SidePiece> {
     by_edge
         .into_iter()
         .map(|(edge, keys)| {
-            let a = net.edge_a[edge as usize] as usize;
-            let b = net.edge_b[edge as usize] as usize;
+            let [a, b] = [0, 1].map(|w| net.line_end(edge, w)).map(|(x, y)| [x, y]);
             let plen = net.edge_pieces(edge).iter().map(|p| p.plen).sum();
-            SidePiece { edge, a: [net.node_x[a], net.node_y[a]], b: [net.node_x[b], net.node_y[b]], plen, keys }
+            SidePiece { edge, a, b, plen, keys }
         })
         .collect()
 }
@@ -617,7 +616,7 @@ impl TrackApi {
         let pt_a = [x, y];
         let h_me = head_in(net, e, w);
         let off_me = rail_me.off_at(s_me);
-        let side_me = if w == 0 { off_me } else { -off_me };
+        let side_me = net.place_past(node, e << 1 | w as u32, off_me);
 
         // Same joint: a free end of another piece at this node facing us within `JOINT_SIDE_M`.
         let mut best_joint: Option<(f64, [f64; 2])> = None;
@@ -637,7 +636,7 @@ impl TrackApi {
                 }
                 let rail_o = net.rail(oe, net.track(ot).key);
                 let off_o = rail_o.off_at(s_o);
-                let side_o = if ov == 0 { off_o } else { -off_o };
+                let side_o = net.place_past(node, c, off_o);
                 let g = (side_me + side_o).abs();
                 if g <= JOINT_SIDE_M && best_joint.is_none_or(|(bg, _)| g < bg) {
                     let p = rail_o.point(s_o);

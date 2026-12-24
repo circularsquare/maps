@@ -253,7 +253,7 @@ fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], raw: &[f64], l
             }
         };
         let off_in = |r: &[f64], f: Option<RowFrame>, s: f64| match f {
-            None => net.track_off_at(r[3] as u32, r[4] as u8, s),
+            None => net.track_off_at(r[3] as u32, r[4] as u8, s).own_line_m(),
             Some(f) => f.off_in_host(net, r[3] as u32, r[4] as u8, s),
         };
         let rows = routed(&mine);
@@ -337,7 +337,7 @@ fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], raw: &[f64], l
                     let xf = row_frame(net, xr[3] as u32, 0.5 * (xr[6] + xr[7])).expect("xo member has frame");
                     assert_eq!(xf.span.piece, e);
                     assert!(
-                        neighbouring_in_frame(net, e, net.track_off_at(e, host_keys[0], mid), Some(host_keys[0]), xf.off_in_host(net, xr[3] as u32, xr[4] as u8, mid), None, mid),
+                        neighbouring_in_frame(net, e, net.track_off_at(e, host_keys[0], mid).own_line_m(), Some(host_keys[0]), xf.off_in_host(net, xr[3] as u32, xr[4] as u8, mid), None, mid),
                         "{label}: invalid host+xo pair {s:?} {host_keys:?} {xr:?}"
                     );
                 }
@@ -544,7 +544,7 @@ fn t6592_four_track_line_on_two_tracks_is_one_stroke() {
                 let rb = net.rail(scene.main, q[4] as u8);
                 let fits = mid_chainages(&ra, &rb, r[6], r[7])
                     .iter()
-                    .all(|&s| (ra.off_at(s) - rb.off_at(s)).abs() <= crate::track::params::PAIR_COVER_M);
+                    .all(|&s| (ra.off_at(s).own_line_m() - rb.off_at(s).own_line_m()).abs() <= crate::track::params::PAIR_COVER_M);
                 if !fits {
                     assert!(!shared, "wide stretch paired {r:?} {q:?}");
                     continue;
@@ -606,7 +606,7 @@ fn t7147_pushed_apart_double_pairs_only_where_one_stroke_covers() {
     for r in &spread_rows {
         let is_pair = r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0;
         let mid_s = 0.5 * (r[6] + r[7]);
-        let mid_gap = (r0.off_at(mid_s) - r1.off_at(mid_s)).abs();
+        let mid_gap = (r0.off_at(mid_s).own_line_m() - r1.off_at(mid_s).own_line_m()).abs();
         if mid_gap <= crate::track::params::PAIR_COVER_M {
             assert!(is_pair, "plain stretch of spread piece (mid_gap={mid_gap:.2}) should pair: {r:?}");
             saw_spread_plain_pair = true;
@@ -616,7 +616,7 @@ fn t7147_pushed_apart_double_pairs_only_where_one_stroke_covers() {
             let (own_rail, other_rail) = if recs[0].key == key { (&r0, &r1) } else { (&r1, &r0) };
             for p in stroke_points(raw, r) {
                 let s = net.project(piece, p[0], p[1]).0;
-                let want = 0.5 * (other_rail.off_at(s) - own_rail.off_at(s));
+                let want = 0.5 * (other_rail.off_at(s).own_line_m() - own_rail.off_at(s).own_line_m());
                 assert!((p[6] - want).abs() < 0.05, "spread row at s={s:.1} shared_mid {} != {want}", p[6]);
                 if want.abs() > 4.5 {
                     saw_wide = true;
@@ -719,7 +719,7 @@ fn t5857_station_offsets_are_the_drawn_rails() {
         .map(|i| i as f64 * 0.1)
         .find(|&s| {
             s <= len - 31.1 && {
-                let offs = a.w.net.slot_offs_at(piece, s);
+                let offs = a.w.net.slot_offs_m(piece, s);
                 offs.len() == 2 && (offs[0] - offs[1]).abs() > 5.0 && (offs[0] - offs[1]).abs() < 11.0
             }
         })
@@ -786,7 +786,7 @@ fn t5857_station_offsets_are_the_drawn_rails() {
     let (ns_e, ns_s) = ns.a.w.net.slot_place(ns.mid).expect("slot_place for Mid");
     let ns_offs = ns.a.station_slot_offs(ns.mid);
     assert_eq!(ns_offs.len(), 3, "Mid has 3 slot offsets: {ns_offs:?}");
-    let expected_ns = ns.a.w.net.slot_offs_at(ns.xm, if ns_e == ns.xm { ns_s } else { ns.a.w.net.edge_len[ns.xm as usize] });
+    let expected_ns = ns.a.w.net.slot_offs_m(ns.xm, if ns_e == ns.xm { ns_s } else { ns.a.w.net.edge_len[ns.xm as usize] });
     for (i, (&got, &exp)) in ns_offs.iter().zip(&expected_ns).enumerate() {
         assert!((got - exp).abs() < 1e-9, "joint_station Mid slot {i}: {got} vs {exp}");
     }
@@ -796,7 +796,7 @@ fn t5857_station_offsets_are_the_drawn_rails() {
     let (ft_e, ft_s) = ft.a.w.net.slot_place(ft.st_b).expect("slot_place for B");
     assert_eq!(ft_e, ft.main);
     let ft_offs = ft.a.station_slot_offs(ft.st_b);
-    let expected_ft = ft.a.w.net.slot_offs_at(ft.main, ft_s);
+    let expected_ft = ft.a.w.net.slot_offs_m(ft.main, ft_s);
     assert_eq!(ft_offs, expected_ft, "four_track B offsets match slot_offs_at(main, mid)");
     assert_offs_match_rails(&ft.a, ft.st_b, "four_track B");
 }
@@ -1044,7 +1044,7 @@ fn t7025_rows_send_shared_middle() {
                 }
             } else if flags & LINE_STROKE == 0 {
                 let rail = net.rail(e, r[4] as u8);
-                let off = rail.off_at(0.5 * (r[6] + r[7]));
+                let off = rail.off_at(0.5 * (r[6] + r[7])).own_line_m();
                 if (off.abs() - 2.0).abs() < 0.1 {
                     saw_one_track = true;
                     let pts: Vec<&[f64]> = stroke_points(raw, r).collect();
@@ -1103,8 +1103,8 @@ fn t7087_crossover_row_sends_host_middle() {
     let pts: Vec<&[f64]> = stroke_points(raw, r).collect();
     assert!(pts.len() >= 5);
     let (s_first, s_last) = if r[5] == 0.0 { (r[6], r[7]) } else { (r[7], r[6]) };
-    let want_first = -rail.off_at(s_first);
-    let want_last = -rail.off_at(s_last);
+    let want_first = -rail.off_at(s_first).own_line_m();
+    let want_last = -rail.off_at(s_last).own_line_m();
     assert!(want_first.abs() > 1.5 && want_last.abs() > 1.5, "crossover ends on double tracks: {want_first}, {want_last}");
     assert!((pts[0][6] - want_first).abs() < 1e-6, "crossover start shared_mid {} != {want_first}", pts[0][6]);
     assert!((pts[pts.len() - 1][6] - want_last).abs() < 1e-6, "crossover end shared_mid {} != {want_last}", pts[pts.len() - 1][6]);
@@ -1113,7 +1113,7 @@ fn t7087_crossover_row_sends_host_middle() {
     let (spans, chain_len) = host_run.spans(net);
     for p in &pts {
         let s = net.project(xo, p[0], p[1]).0;
-        if s > SHARED_MID_FADE_M + 1.0 && s < len - SHARED_MID_FADE_M - 1.0 && rail.off_at(s).abs() > 0.2 {
+        if s > SHARED_MID_FADE_M + 1.0 && s < len - SHARED_MID_FADE_M - 1.0 && rail.off_at(s).own_line_m().abs() > 0.2 {
             let s_chain = (s / len) * chain_len;
             let span = spans.iter().find(|h| s_chain < h.s1).or_else(|| spans.last()).unwrap();
             let hs = span.to_host(s, len, chain_len);
@@ -1164,8 +1164,8 @@ fn t7147_off_centre_double_draws_on_its_middle() {
         }
         let recs = net.edge_recs[pe as usize].recs();
         let mid_s = 0.5 * (r[6] + r[7]);
-        let o0 = net.rail(pe, recs[0].key).off_at(mid_s);
-        let o1 = net.rail(pe, recs[1].key).off_at(mid_s);
+        let o0 = net.rail(pe, recs[0].key).off_at(mid_s).own_line_m();
+        let o1 = net.rail(pe, recs[1].key).off_at(mid_s).own_line_m();
         if ((o0 + o1) * 0.5).abs() < 2.0 {
             continue;
         }
@@ -1182,7 +1182,7 @@ fn t7147_off_centre_double_draws_on_its_middle() {
             assert!(err < 1e-3, "pair stroke midpoint should lie on the two rails' mean, err={err}");
         } else if flags & LINE_STROKE == 0 {
             let rail = net.rail(pe, r[4] as u8);
-            let own = rail.off_at(mid_s);
+            let own = rail.off_at(mid_s).own_line_m();
             let other = if recs[0].key == r[4] as u8 { o1 } else { o0 };
             let want = 0.5 * (other - own);
             if want.abs() > 1.0 && (want - (-own)).abs() > 2.0 {
@@ -1233,7 +1233,7 @@ fn t7147_station_single_pulls_to_the_double_it_meets() {
     assert!(!rows.is_empty(), "line should run on single {single}");
     let joint_s = if net.edge_a[single as usize] == j { 0.0 } else { net.edge_len[single as usize] };
     let rail = net.rail(single, rows[0][4] as u8);
-    assert!((rail.off_at(joint_s) - (-6.0)).abs() < 0.2, "single should sit ~6 m off its centre line, got {}", rail.off_at(joint_s));
+    assert!((rail.off_at(joint_s).own_line_m() - (-6.0)).abs() < 0.2, "single should sit ~6 m off its centre line, got {}", rail.off_at(joint_s).own_line_m());
     let mut saw_joint = false;
     let mut saw_zero = false;
     for r in rows {

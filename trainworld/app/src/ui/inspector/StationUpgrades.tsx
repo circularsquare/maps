@@ -18,6 +18,7 @@ import type { StationInput } from "../../game/types";
 import { inBuilding, oneTrackAny, upgradeCellState } from "../../game/upgradeEligibility";
 import { hasUpgrade, PASSAGE_BASE, PASSAGE_PER_KM, passingFromStationCost, UPGRADE, UPGRADE_BITS, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
 import { moneyState } from "../../game/money";
+import { stationVehicle } from "../../game/vehicle";
 import { edit, linesAt, say, stationsById, world } from "../../game/world";
 import { useClockQuery } from "../useClockQuery";
 import { ahead } from "../../game/pending";
@@ -94,13 +95,13 @@ export function UpgradeButton({ s, u, price, housed = false, passingState = 0 }:
   const Ic = UPGRADE_ICONS[u.bit];
   if (track && passingState > 0) return (
     <button class={"btn icon upgrade" + state} aria-label={u.name} aria-pressed disabled
-      data-tip={`${u.name}\n${u.does(s.tram, !!s.port)}`}>
+      data-tip={`${u.name}\n${u.does(stationVehicle(s))}`}>
       <Ic />
     </button>
   );
   if (s.brt && u.bit === UPGRADE.waitingRoom) return (
     <button class={"btn icon upgrade" + " on"} aria-label={u.name} aria-pressed disabled data-tip={`${u.name}
-${u.does(s.tram, !!s.port)}
+${u.does(stationVehicle(s))}
 ${t("stationUpgrades.brtBuiltIn")}`}>
       <Ic />
     </button>
@@ -114,12 +115,12 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
     else if (s.built) say(t("stationUpgrades.removed", { name: u.name, station: s.name }));
   };
   if (u.bit === UPGRADE.waitingRoom && housed && !on) return (
-    <button class="btn icon upgrade" aria-label={u.name} disabled data-tip={`${u.name}\n${u.does(s.tram, !!s.port)}\n${housedText()}`}>
+    <button class="btn icon upgrade" aria-label={u.name} disabled data-tip={`${u.name}\n${u.does(stationVehicle(s))}\n${housedText()}`}>
       <Ic />
     </button>
   );
   const description = on && u.bit === UPGRADE.terminal && missingCrossover(s)
-    ? t("upgrades.terminalMissingCrossover") : u.does(s.tram, !!s.port);
+    ? t("upgrades.terminalMissingCrossover") : u.does(stationVehicle(s));
   return (
     <button class={"btn icon upgrade" + state} aria-label={u.name} aria-pressed={on}
       data-tip={`${u.name}\n${description}\n${priceLines(price)}\n${act}`}

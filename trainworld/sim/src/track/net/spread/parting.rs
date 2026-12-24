@@ -163,7 +163,7 @@ pub(super) fn even_profile(start: f64, stop: Stop, d: f64, vt: f64, full: f64, l
 }
 
 pub(super) fn is_held(p: &Push, end: usize, s: f64) -> bool {
-    p.d.abs() > 1e-6
+    p.d.out() > 1e-6
         && (p.s[0] - 1e-6..=p.s[1] + 1e-6).contains(&s)
         && if end == 0 { s > p.s[0] + 1e-6 || p.l[0] <= 0.0 } else { s < p.s[1] - 1e-6 || p.l[1] <= 0.0 }
 }
@@ -181,7 +181,7 @@ impl Network {
         if same {
             Push { piece: g.piece, key, s: [a, b], ..push }
         } else {
-            Push { piece: g.piece, key, s: [b, a], d: -push.d, l: [push.l[1], push.l[0]], v: [push.v[1], push.v[0]] }
+            Push { piece: g.piece, key, s: [b, a], d: push.d.on_copy(false), l: [push.l[1], push.l[0]], v: [push.v[1], push.v[0]] }
         }
     }
 
@@ -292,7 +292,7 @@ impl Network {
             let (x, y, h) = geom::pos_at(self.edge_pieces(g.piece), s);
             let key = self.edge_recs[g.piece as usize].recs()[g.slot].key;
             let off = if laid { self.track_laid_at(g.piece, key, s) } else { self.track_own(g.piece, key) };
-            let o = off * self.k_at(y);
+            let o = off.own_line_m() * self.k_at(y);
             (x - h.sin() * o, y + h.cos() * o)
         };
         let (x, y) = pos(prev, prev.fwd, false);

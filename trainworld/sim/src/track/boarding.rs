@@ -22,7 +22,6 @@ use super::net::Network;
 use super::params::*;
 use super::service::{Era, LineSvc, Service, Trip};
 use super::span::{self, Mask};
-use super::timing::PROFILE_VARS;
 use crate::clock::now_ms;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -245,10 +244,9 @@ pub struct RunTrains {
     pub deps: Vec<f64>,
     pub levels: Vec<u8>,
     pub vars: Vec<u8>,
-    /// The departure times from each stop, from the trip's start, per slot and variant
-    /// (`slot * PROFILE_VARS + var`; empty for a variant the run has not). T-3346 stage 2: `vars`,
-    /// each departure's timetable variant (`Trip::var`).
-    pub stop_dep: Vec<Vec<f64>>,
+    /// Per slot, the departure times from each stop, from the trip's start: the slot's own timetable's, then its
+    /// variants'. T-3346 stage 2: `vars`, each departure's timetable variant (`Trip::var`).
+    pub stop_dep: [Vec<Vec<f64>>; SLOTS],
     /// Per stop, the trips in the order they leave it in a day (`stop * trips + k`); `RunAccount::stop_times`
     /// gives the time of day each leaves it.
     pub order: TripOrder,
@@ -267,8 +265,7 @@ impl RunTrains {
             && bits(&self.deps, &o.deps)
             && bits(&self.dep0, &o.dep0)
             && self.order == o.order
-            && self.stop_dep.len() == o.stop_dep.len()
-            && self.stop_dep.iter().zip(&o.stop_dep).all(|(a, b)| bits(a, b))
+            && self.stop_dep.iter().zip(&o.stop_dep).all(|(a, b)| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| bits(x, y)))
     }
 }
 
@@ -1406,7 +1403,7 @@ impl Boarding {
                 for ra in acc.runs.iter().chain(beside.flat_map(|w| w.iter())) {
                     let t = &ra.trains;
                     if trains_seen.insert(Arc::as_ptr(t)) {
-                        add("deps, levels, stop_dep", size_of::<RunTrains>() + v(t.deps.capacity(), 8) + 2 * t.levels.capacity() + v(t.stop_dep.capacity(), size_of::<Vec<f64>>()) + t.stop_dep.iter().map(|x| x.capacity() * 8).sum::<usize>());
+                        add("deps, levels, stop_dep", size_of::<RunTrains>() + v(t.deps.capacity(), 8) + 2 * t.levels.capacity() + t.stop_dep.iter().map(|s| v(s.capacity(), size_of::<Vec<f64>>()) + s.iter().map(|x| x.capacity() * 8).sum::<usize>()).sum::<usize>());
                         add("order, dep0", t.order.heap_bytes() + v(t.dep0.capacity(), 8));
                     }
                     add("load", v(ra.load.capacity(), 4));
@@ -1458,7 +1455,7 @@ pub const PERIOD_STRIDE: usize = 11;
 impl RunAccount {
     /// Departure `j`'s times leaving each stop, from its start (its variant's, T-3346 stage 2).
     pub fn stop_dep_of(&self, j: usize) -> &[f64] {
-        self.trains.stop_dep.get(self.trains.levels[j] as usize * PROFILE_VARS + self.trains.vars.get(j).copied().unwrap_or(0) as usize).map_or(&[], |v| &v[..])
+        self.trains.stop_dep[self.trains.levels[j] as usize].get(self.trains.vars.get(j).copied().unwrap_or(0) as usize).map_or(&[], |v| &v[..])
     }
 
     /// The time of day departure `j` leaves stop `k` (the same sum `simulate_with` orders by).
@@ -1765,7 +1762,7 @@ pub fn simulate_with(net: &Network, svc: &Service, l: usize, r: usize, lr: &Line
         deps: keep.iter().map(|&i| trips[i].draw.rem_euclid(DAY)).collect(),
         levels: keep.iter().map(|&i| trips[i].level).collect(),
         vars: keep.iter().map(|&i| trips[i].var).collect(),
-        stop_dep: (0..SLOTS * PROFILE_VARS).map(|x| { let (lev, v) = (x / PROFILE_VARS, x % PROFILE_VARS); if v == 0 || v <= ls.runs[r].vars[lev].len() { ls.prof_of(r, lev, v as u8).dep.clone() } else { vec![] } }).collect(),
+        stop_dep: std::array::from_fn(|lev| (0..=ls.runs[r].vars[lev].len()).map(|v| ls.prof_of(r, lev, v as u8).dep.clone()).collect()),
         order: TripOrder::zeros(mk * n, mk),
         dep0: keep.iter().map(|&i| trips[i].draw).collect(),
     };

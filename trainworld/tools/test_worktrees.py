@@ -55,6 +55,12 @@ class ParseTreesKeptTests(unittest.TestCase):
         self.assertEqual(worktrees.parse_trees_kept("- Trees kept: none.\n"), set())
         self.assertEqual(worktrees.parse_trees_kept(""), set())
 
+    def test_keep_trees_line_with_version_dots(self):
+        line = "Keep trees: r051 (a hotfix may be cut from it), t5900 (only 0.4.7.4 build with matching data), round-bench\n"
+        self.assertEqual(worktrees.parse_trees_kept(line), {"r051", "t5900", "round-bench"})
+        self.assertEqual(worktrees.parse_trees_kept("- Keep trees: alpha, beta.\n"), {"alpha", "beta"})
+        self.assertEqual(worktrees.parse_trees_kept("**Keep trees**: `foo`\n"), {"foo"})
+
 
 class ParsePorcelainTests(unittest.TestCase):
     def test_parses_live_and_prunable_entries(self):
@@ -146,6 +152,16 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(rep["stale"], [])
             self.assertEqual(len(rep["prunable"]), 1)
             self.assertEqual(rep["flagged_count"], 1)
+
+    def test_stale_hours_override_keeps_default_24h(self):
+        now = 1_800_000_000.0
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _make_maps(tmp)
+            _mk_tree_dir(root, "tree-13h", now - 13 * 3600)
+            entries = [{"worktree": str(root), "branch": "refs/heads/master"}]
+            self.assertEqual(worktrees.scan(str(root), now=now, worktree_entries=entries)["stale"], [])
+            rep = worktrees.scan(str(root), now=now, stale_hours=12, worktree_entries=entries)
+            self.assertEqual([s["name"] for s in rep["stale"]], ["tree-13h"])
 
 
 class CheckResourcesRowTests(unittest.TestCase):

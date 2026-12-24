@@ -2,6 +2,7 @@
 
 use super::*;
 use super::crossovers::{Laid, MovedCrossovers, Relay};
+use crate::track::lateral::LineOff;
 use crate::track::net::{Meets, PlatformAt, PlatformsAt};
 use crate::track::world::{carry_lines, TrackRemap};
 use std::cell::OnceCell;
@@ -1075,6 +1076,7 @@ impl TrackApi {
         let (x, y, th) = geom::pos_at(net.edge_pieces(e), s);
         let left = (crate::track::frame::wrap_dx(pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos()) / net.k_at(y);
         let offs = net.slot_offs_at(e, s);
+        let offs: Vec<f64> = offs.iter().map(|o| o.own_line_m()).collect();
         across::slot_at(&offs, left, crate::track::params::TRACK_PITCH_M)
     }
 
@@ -1086,7 +1088,7 @@ impl TrackApi {
     }
 
     pub(super) fn pushed_at_excluding(&self, e: u32, key: u8, s: f64, exclude: &[u32]) -> f64 {
-        self.w.net.spread_push_at(e, key, s, exclude)
+        self.w.net.spread_push_at(e, key, s, exclude).own_line_m()
     }
 
     pub(super) fn bare_end_at(&self, e: u32, s: f64, platform: u16) -> Option<(bool, u32, f64)> {
@@ -1687,8 +1689,10 @@ impl TrackApi {
             return None;
         }
         // Walk out along compatible two-way single-track pieces from each loop end that needs room.
-        let mut by_piece: Vec<(u32, Vec<(f64, f64)>, crate::track::tracks::Tracks)> = vec![];
+        // Each with the loop's tracks along it, and how far left of its line the loop's line runs on.
+        let mut by_piece: Vec<(u32, Vec<(f64, f64)>, (crate::track::tracks::Tracks, LineOff))> = vec![];
         for &(e, side_k, need) in &extends {
+            let mut aside = 0.0;
             let Some(ed) = net.edge_data(e) else { continue };
             if ed.tracks.n() != 2 {
                 continue;
@@ -1717,7 +1721,8 @@ impl TrackApi {
                     break;
                 }
                 let flip = (side_k == 0) == (which == 0);
-                let target = if flip { ed.tracks.reversed() } else { ed.tracks.clone() };
+                aside -= net.line_step(cur_node, cur << 1 | cur_end as u32, o << 1 | which);
+                let target = (if flip { ed.tracks.reversed() } else { ed.tracks.clone() }, LineOff::left(if which == 0 { aside } else { -aside }));
                 let o_len = net.edge_len[o as usize];
                 // Do not swallow an anchor station standing on the single piece.
                 let max_reach = net
@@ -1788,7 +1793,7 @@ impl TrackApi {
             .iter()
             .filter_map(|(p, target)| {
                 let ed = self.w.net.edge_data(*p)?;
-                let tracks = loops::extend_tracks(&ed.tracks, target);
+                let tracks = loops::extend_tracks(&ed.tracks, &target.0, target.1);
                 Some(Op::Edge { id: *p, data: Some(EdgeData { tracks, ..ed }) })
             })
             .collect();
@@ -1831,8 +1836,8 @@ impl TrackApi {
                 // the doubled stretches it takes in are laid: its ends on their side, and its own ramps where they meet
                 let net = &self.w.net;
                 let (before, len) = (at - s, net.edge_len[e as usize]);
-                let took: f64 = more.iter().filter_map(|o| if let Op::Edge { id, data: None } = o { Some(net.edge_len[*id as usize]) } else { None }).sum();
-                let grew = [before, took - before].map(|m| m > 1e-3);
+                let last = more.iter().find_map(|o| if let Op::JoinSpread { parts, .. } = o { parts.last().map(|p| p.piece) } else { None });
+                let grew = [before > 1e-3, last != Some(e)];
                 for k in extends.iter().filter(|x| x.0 == e && grew[x.1 as usize]).map(|x| x.1) {
                     laid.ends.push(e << 1 | k);
                     laid.joints.push((e, if k == 0 { before } else { before + len }, k as usize));
@@ -1868,20 +1873,27 @@ impl TrackApi {
         Some((Op::Batch(ops), fresh))
     }
 
-    /// T-751: what lengthening these stations' platforms to `platform` m would charge now, US$M.
-    pub fn platform_cost(&mut self, nodes: &[u32], platform: u16) -> f64 {
-        let mut sum = 0.0;
+    /// T-751: what lengthening these stations' platforms to `platform` m would charge now, US$M, then the nodes of
+    /// those `set_station_props` would refuse to lengthen. Each is tried alone, on the network as it is.
+    pub fn platform_cost(&mut self, nodes: &[u32], platform: u16) -> Vec<f64> {
+        let mut out = vec![0.0];
         let users = OnceCell::new();
         for &node in nodes {
             let Some(old) = self.w.net.station_data(node) else { continue };
-            if old.platform >= platform || self.w.net.over_crossovers(node) {
+            if old.platform >= platform {
                 continue;
             }
-            let Ok((op, laid, moved)) = self.lengthen_op(node, StationData { platform, ..old }, &users) else { continue };
-            sum += self.w.trial(op).map_or(0.0, |r| r.replacement_charge(moved));
-            self.release(&laid.nodes, &laid.edges);
+            let charge = self.lengthen_op(node, StationData { platform, ..old }, &users).ok().and_then(|(op, laid, moved)| {
+                let r = self.w.trial(op);
+                self.release(&laid.nodes, &laid.edges);
+                r.ok().map(|r| r.replacement_charge(moved))
+            });
+            match charge {
+                Some(c) => out[0] += c,
+                None => out.push(node as f64),
+            }
         }
-        sum
+        out
     }
 
     /// Remove a station (and its node if no track is left there), as `delete_pieces` does.

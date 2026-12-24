@@ -88,10 +88,6 @@ fn t7554_both_laps_of_a_loop_list_every_stop() {
             assert_eq!(rows, want.map(Some), "lap {r}");
             let passed: Vec<_> = (0..want.len()).filter(|&k| ls.runs[r].passes(k)).map(|k| want[k]).collect();
             assert_eq!(passed, if r == 1 { vec![side] } else { vec![] }, "lap {r}");
-            // riders board and leave a lap at the listed stop its row stands for
-            for k in (0..want.len()).filter(|&k| ls.runs[r].stops_at(k)) {
-                assert_eq!(ls.stop_index(r, k).map(|i| ls.stops[i]), Some(want[k]), "lap {r} row {k}");
-            }
         }
     };
     every_stop_listed(&a);

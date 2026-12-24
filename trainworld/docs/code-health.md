@@ -21,7 +21,7 @@ followed by fixing its top findings, whenever she has credits to spare, on top o
 - **Goal of each landing** (her 12-13, wary of line count as the goal): remove one named problem, stated before it
   starts: a second copy of a rule, a dead path or finished-migration leftover, or a function or file too big to read in
   one go. Done means that thing is gone. Guards, not targets: production lines must not grow, and no behaviour change
-  (its tests pass, and a sim change leaves the NYC figure diff identical). Never cut lines by packing code densely,
+  (its tests pass, and a sim change leaves the figure diff identical). Never cut lines by packing code densely,
   merging clear functions or dropping checks.
 - **Is it working**: every few runs, look back at the areas fixed: fewer review failures citing a missed copy, fewer
   repeats (`notes/repeats.md`), fewer files touched per fix there. Slow and noisy, so a look-back, not a target.

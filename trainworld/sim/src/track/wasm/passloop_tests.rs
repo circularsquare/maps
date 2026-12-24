@@ -283,7 +283,7 @@ fn assert_straight_platforms(net: &Network, n: u32, ctx: &str) {
         assert_eq!(tracks.n(), 2, "{ctx}: piece {e} is double");
         let from_node = |d: f64| if w == 0 { d } else { net.edge_len[e as usize] - d };
         let keys = [tracks.recs()[0].key, tracks.recs()[1].key];
-        let at = |d: f64| keys.map(|k| net.track_off_at(e, k, from_node(d)));
+        let at = |d: f64| keys.map(|k| net.track_off_at(e, k, from_node(d)).own_line_m());
         let start = at(0.0);
         for i in 0..=(half / 5.0) as usize {
             let off = at(i as f64 * 5.0);
@@ -428,8 +428,8 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
         for r in a.w.net.edge_recs[e as usize].eases() {
             let (dm, lm) = (r.d_m(), r.len_m());
             for w in 0..2 {
-                if dm[w].abs() > 1e-4 && lm[w] > 1e-6 {
-                    let rad = lm[w] * lm[w] / (6.0 * dm[w].abs());
+                if dm[w].out() > 1e-4 && lm[w] > 1e-6 {
+                    let rad = lm[w] * lm[w] / (6.0 * dm[w].out());
                     assert!(rad >= min_r, "{ctx}: ease radius {rad:.2} m < min_radius {min_r} m");
                 }
             }
@@ -461,7 +461,7 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
             let mut worst = f64::INFINITY;
             for i in 0..=20 {
                 let s = lo + (hi - lo) * (i as f64 / 20.0);
-                let gap = (a.w.net.track_off_at(e, k0, s) - a.w.net.track_off_at(e, k1, s)).abs();
+                let gap = (a.w.net.track_off_at(e, k0, s).own_line_m() - a.w.net.track_off_at(e, k1, s).own_line_m()).abs();
                 worst = worst.min(gap);
                 assert!(
                     (gap - TRACK_PITCH_M).abs() <= 0.01,
@@ -476,8 +476,8 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
                 .flat_map(|r| {
                     let (dm, lm) = (r.d_m(), r.len_m());
                     (0..2).filter_map(move |w| {
-                        (dm[w].abs() > 1e-4 && lm[w] > 1e-6).then(|| {
-                            let rad = lm[w] * lm[w] / (6.0 * dm[w].abs());
+                        (dm[w].out() > 1e-4 && lm[w] > 1e-6).then(|| {
+                            let rad = lm[w] * lm[w] / (6.0 * dm[w].out());
                             crate::track::geom::curve_speed(rad).min(cap) * 3.6
                         })
                     })
@@ -523,7 +523,7 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
         let (lo, hi) = (mid - plat as f64 / 2.0, mid + plat as f64 / 2.0);
         for i in 0..=20 {
             let s = lo + (hi - lo) * (i as f64 / 20.0);
-            let gap = (a.w.net.track_off_at(e, k0, s) - a.w.net.track_off_at(e, k1, s)).abs();
+            let gap = (a.w.net.track_off_at(e, k0, s).own_line_m() - a.w.net.track_off_at(e, k1, s).own_line_m()).abs();
             assert!(
                 (gap - TRACK_PITCH_M).abs() <= 0.01,
                 "term {label} {plat}: gap at s={s:.1} (platform [{lo:.1}, {hi:.1}]) is {gap:.3} m (want {TRACK_PITCH_M} ± 0.01 m)"

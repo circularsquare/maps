@@ -249,9 +249,11 @@ export function pricesOf(p: ArrayLike<number>) {
   };
 }
 
+/** the track module's memory, MB; undefined before it starts */
+export const wasmMB = () => cs.freezeMemory && Math.round(cs.freezeMemory.buffer.byteLength / 1048576);
 export function freezeCheckpoint(event: string, detail: unknown = null) {
   if (!cs.freezePort) return;
-  try { cs.freezePort.postMessage({ event, detail, wasmMB: cs.freezeMemory ? Math.round(cs.freezeMemory.buffer.byteLength / 1048576) : undefined }); }
+  try { cs.freezePort.postMessage({ event, detail, wasmMB: wasmMB() }); }
   catch { /* diagnostics must not affect the game */ }
 }
 export type StopClick = Extract<ToClock, { kind: "edit" }> & { op: { op: "toggleStop" } };
@@ -328,7 +330,8 @@ export const cs = {
   holidaysSent: "",
   rowsSent: "",
   lineShares: new Map<number, { fare: [string, number][]; ride: [string, number][]; run: [string, number][] }>(),
-  upkeepRegions: [] as [string, number][],
+  /** `upkeepSharesFor` */
+  upkeep: [] as [string, number][],
   linePoints: new Map<number, [string, number[][]][]>(),
   stars: new Map<string, number>(),
   goals: new Map<string, Record<string, number>>(),

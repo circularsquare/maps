@@ -155,6 +155,7 @@
 .save-version { display: flex; gap: 6px; align-items: center; }
 .save-version > span { flex: 1; min-width: 0; display: flex; align-items: center; }
 .save-version-list .pane-foot { margin-top: 6px; }
+.save-backup { margin-inline-start: 18px; }
 .start-saves li.has-versions .start-save { border-bottom: 0; }
 .start-saves .save-versions { margin: 0; padding: 0 8px 6px; border: 1px solid var(--rule); border-top: 0; background: var(--bg); }
 .purpose-scope { display: flex; gap: 6px; margin: 8px 0; }
@@ -357,10 +358,13 @@
   .tool-bar-pop .btn.lv { min-width: calc(40px / var(--ui, 1)); }
   /* the tool notes (the mode's descriptor first) right above a bar */
   #main:has(.tool-bar) #tools { bottom: calc(36px / var(--ui, 1) + 26px); }
+  /* T-7505: picking cities takes the whole screen: the dock folds away */
+  .cities-bar { flex-direction: column; align-items: stretch; gap: 6px; padding: 6px 10px; }
+  #game:has(.cities-bar) #dock { display: none; }
   /* T-4330: the selection bar over the Select tool's bar, the tool notes and the level choices over both */
   #main:has(.blueprint-bar.under-bar) { --select-offset: calc(36px / var(--ui, 1) + 17px); }
   .blueprint-bar { margin-bottom: var(--select-offset, 0px); }
-  #main:has(.blueprint-bar) #tools, .blueprint-levels { bottom: calc(var(--select-offset, 0px) + var(--selection-height) + 16px); }
+  #main:has(.blueprint-bar, .cities-bar) #tools, .blueprint-levels { bottom: calc(var(--select-offset, 0px) + var(--selection-height) + 16px); }
   /* T-3516: the track bar's one row is about 500 px of buttons, so on a phone the snap buttons take a row of their own under the rest */
   @media (max-width: 540px) {
     .track-bar { flex-wrap: wrap; overflow-x: hidden; }

@@ -576,9 +576,14 @@ impl Network {
         let shared: Vec<u32> = self.piece_nodes(e)
             .filter(|&n| e != f && (n == self.edge_a[i_f] || n == self.edge_b[i_f] || self.dedges.bp_hosts.get(&n) == Some(&f)))
             .collect();
+        // The piece ends at those nodes, each with where its line ends.
+        let ends: Vec<(u32, usize, f64, f64)> = [(e, 0), (e, 1), (f, 0), (f, 1)].into_iter()
+            .filter(|&(p, w)| shared.contains(&self.end_node(p, w as u32)))
+            .map(|(p, w)| { let (x, y, _) = geom::pos_at(self.edge_pieces(p), if w == 0 { 0.0 } else { self.edge_len[p as usize] }); (p, w, x, y) })
+            .collect();
         let (v1, v2) = (self.edge_vert(e), self.edge_vert(f));
         let eligible = |s1, s2, x: f64, y: f64| {
-            if shared.iter().any(|&n| frame::wrap_dx(self.node_x[n as usize] - x).hypot(self.node_y[n as usize] - y) < SHARED_NODE_CLEAR * self.k_at(y)) {
+            if ends.iter().any(|&(_, _, nx, ny)| frame::wrap_dx(nx - x).hypot(ny - y) < SHARED_NODE_CLEAR * self.k_at(y)) {
                 return None;
             }
             let (z1, z2) = (geom::height_at(v1, s1), geom::height_at(v2, s2));
@@ -589,6 +594,13 @@ impl Network {
         for (s1, s2, overlap) in hits {
             let (x, y, _) = geom::pos_at(self.edge_pieces(e), s1);
             let Some((z1, dz)) = eligible(s1, s2, x, y) else { continue };
+            let own = |&(p, w, ..): &(u32, usize, f64, f64)| {
+                let (s, o) = if p == e { (s1, f) } else { (s2, e) };
+                parts_across(self.edge_pieces(p), w, s, self.edge_pieces(o))
+            };
+            if ends.iter().any(own) {
+                continue;
+            }
             let kind = if overlap {
                 CrossKind::Overlap
             } else if dz < 1e-6 && !geom::on_ramp(v1, s1 - 1.0, s1 + 1.0) && !geom::on_ramp(v2, s2 - 1.0, s2 + 1.0) {

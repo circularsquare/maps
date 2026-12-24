@@ -19,7 +19,7 @@ import { addSummary, purposeRows } from "./demandWorkerPacks";
 import { marketFigures, purposeParts, zonePops } from "./demandWorkerMarket";
 import { layoutAt } from "./demandLayoutSpan";
 import { capOr, crowdOr, isBadLoad, solveCrowdedOr, type RefusalInfo } from "./crowdRefusal";
-import { asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, holeIn, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, noteRecovered, onSide, ready, sendMessage, setOn, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { addPass, asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, holeIn, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, noteRecovered, onSide, ready, sendMessage, setOn, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
 let dayTable: ReturnType<typeof day_factors> | null = null;
 
@@ -68,12 +68,12 @@ const setUpOrder = (pops: Population[]) => [...pops.filter((p) => p instanceof D
 function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) {
   for (const p of pops) {
     if (p instanceof IntercityApi) c.views.set(p, clusterView(c));
+    else setOn.set(p, viewOf(c, p));
     const m = viewOf(c, p).net;
     const sig = held.get(p);
     if (sig !== undefined) p.keep_shown(sig);
     held.delete(p);
     disturbed(p);
-    setOn.set(p, c.psig);
     p.set_complexes(m.complex);
     p.set_upgrades(m.ups ?? new Uint8Array(0));
     // T-2926, before set_network. Unguarded so a population type without the setter fails the typecheck (T-3909, T-3919)
@@ -382,8 +382,10 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
   keepTrails(trails, keep);
   for (const p of win ? [...fresh, win.sub] : fresh) {
     const m = p.solved_mask(), h = p === win?.sub ? undefined : heldQ.get(p);
-    for (let q = 0; q < PERIODS.length; q++) if (m & (1 << q) && !(keep & (1 << q)) && (!hl || p === win?.sub || hl.solvesQ(p, q))) p.forget_period(q);
-    heldQ.set(p, PERIODS.map((_, q) => (keep & (1 << q) && h?.[q]) || ""));
+    // (a period moved to another worker is that one's alone: held here too, it would be counted twice)
+    const keeps = (q: number) => !!(keep & (1 << q)) && (!hl || p === win?.sub || hl.solvesQ(p, q));
+    for (let q = 0; q < PERIODS.length; q++) if (m & (1 << q) && !keeps(q)) p.forget_period(q);
+    heldQ.set(p, PERIODS.map((_, q) => (keeps(q) && h?.[q]) || ""));
   }
   c.reuse = 0;
   if (o.books) ready.add(c);
@@ -430,12 +432,14 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
       const t = tt && asF32(tt);
       if (t) for (const a of freshQ) keepTrail(a, q, round - 1);
       for (const a of orderQ) {
+        const t1 = performance.now();
         if (t === null) a.solve(q);
         else {
           let info: RefusalInfo | undefined;
           const rec = crowdOr(a, q, ownOfIn(ctx, c, a, t), "local", (k) => sourceOf(round - 1, a, k), (d) => { info = d; });
           if (rec) noteRecovered(rec, { ...info, version: ctx.version, period: q, round });
         }
+        addPass(a, q, round, performance.now() - t1);
         await yieldNow();
         if (state.pending) return false;
         // T-3512: `whole` came while this worker still solves locally (another worker went

@@ -393,7 +393,7 @@ function localStationMask(mask: Uint8Array, stLocal: Int32Array, count: number):
 }
 
 async function runEditLocal(r: RunState) {
-  const { job, sp, solvesQ, holdNet, aliasPopMask, unaliasPopMask, agreed, keptOf, citiesOf, localOf, editOf, ends, editN, early, localKeep, inOf, books, planWhole, keptSums, tools: { figures, sharedOf, localSolve } } = r;
+  const { job, sp, dealWhole, solvesQ, holdNet, aliasPopMask, unaliasPopMask, agreed, keptOf, citiesOf, localOf, editOf, ends, editN, early, localKeep, inOf, books, planWhole, keptSums, tools: { figures, sharedOf, localSolve } } = r;
   // (T-4220 stage 8: each local stage's touched populations as they held the figures on screen, below)
   const befores: { fresh: Population[]; part: JobCluster["part"]; win: ReturnType<typeof windowShown.get>; snap: ReturnType<typeof snapPops>; ms: number; shown?: boolean }[] = [];
   // T-1733: every edited cluster's touched cities first, the zone in view's cluster first
@@ -485,7 +485,7 @@ async function runEditLocal(r: RunState) {
       sendMessage({ kind: "result", ...msg, cluster: { cities: touched, market: false, lines: c.lines.slice(), local: true } }, transfer);
     };
     try {
-      const keep = keptOf(c);
+      const keep = keptOf(c, e.fresh);
       localKeep.set(c, keep);
       const hasEarly = job.rounds > EARLY_ROUND;
       // (T-3373 B: for any period where this worker's populations are all frozen, send frozen loads and its part)
@@ -562,6 +562,7 @@ async function runEditLocal(r: RunState) {
   // solve read it. The lie: until a whole solve, the untouched cities and the market keep the loads they last
   // solved, so they do not answer the edit's crowding, and the market keeps its routes (DECISIONS)
   r.endHere = ends && !r.stale && state.wholeGo < job.version && state.endLocalGo >= job.version;
+  if (agreed && !r.endHere) for (const c of state.jobClusters) if (agreed.get(c)!.edit) dealWhole(c);
   if (r.endHere) for (const [c, e] of editOf) {
     const keep = localKeep.get(c) ?? 0;
     for (const p of c.pops) {

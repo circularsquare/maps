@@ -1,7 +1,7 @@
 // T-800, T-984: each registered zone's coarse outline, split by realm in `packs/outlines/<realm>.json`
 // (pipeline/zone_outlines.py, with `packs/outlines.json` as fallback or when every realm is wanted),
 // so the map fetches only the shown realms' outlines on startup and adds more as realms open. The
-// outlines, the realms' shade (T-1006) and the clock worker's place names (T-1265) share the loaded
+// outlines, the realms' clear shapes (T-1006) and the clock worker's place names (T-1265) share the loaded
 // set, the workers as `PackedOutlines` (T-2802).
 import type { MultiPolygon } from "geojson";
 import { dataUrl } from "../game/dataBase";
@@ -10,8 +10,9 @@ import { M_PER_DEG } from "../game/frame";
 import { atZero, cellSays, cellsSayInside, distanceTo, type Footprint } from "../workers/cityReach";
 import { patientFetch } from "../workers/patientFetch";
 
-/** `water` (T-1145): each coastal zone's sea, a little into its own land, for the focused zone's shade */
-export type OutlineFile = { q: number; zones: Record<string, number[][]>; water?: Record<string, number[][]> };
+/** `water` (T-1145): each coastal zone's sea, a little into its own land, for the focused zone's shade. `shapes`
+ * (T-5907): what the realms' shade leaves clear, by the realms that must all be shown, joined by "+" */
+export type OutlineFile = { q: number; zones: Record<string, number[][]>; water?: Record<string, number[][]>; shapes: Record<string, number[][]> };
 
 export type Outlines = ReadonlyMap<string, MultiPolygon>;
 
@@ -113,6 +114,13 @@ function polygons(p: PackedOutlines, k: number): MultiPolygon {
   return { type: "MultiPolygon", coordinates };
 }
 
+/** One zone's (or one clear shape's) rings in `p`, by its id, as flat lon, lat pairs. */
+export function ringsOf(p: PackedOutlines, id: string): Float64Array[] {
+  const k = p.ids.indexOf(id), out: Float64Array[] = [];
+  if (k >= 0) for (let r = p.zoneRing[k]; r < p.zoneRing[k + 1]; r++) out.push(decodeRing(p, r));
+  return out;
+}
+
 /** T-2794, T-3491, T-3160: the outlines. Every zone's rings stay as zigzag varints (about 4.8 MB for the whole world,
  * much less with per-realm loading) and become a MultiPolygon when asked for, the last few kept. */
 class CompactOutlines implements Outlines {
@@ -151,8 +159,8 @@ class CompactOutlines implements Outlines {
 
 let packedZones: PackedOutlines | null = null;
 let packedWater: PackedOutlines | null = null;
+let packedShapes: PackedOutlines | null = null;
 const zonesView = new CompactOutlines(null);
-const waterView = new CompactOutlines(null);
 const loadedRealms = new Set<string>();
 const inflight = new Map<string, Promise<void>>();
 let allLoaded = false;
@@ -171,10 +179,11 @@ function notify() {
 function applyData(doc: OutlineFile, replace: boolean) {
   const z = pack(doc.zones, doc.q);
   const w = pack(doc.water, doc.q);
+  const s = pack(doc.shapes, doc.q);
   packedZones = replace ? z : mergePacked(packedZones, z);
   packedWater = replace ? w : mergePacked(packedWater, w);
+  packedShapes = replace ? s : mergePacked(packedShapes, s);
   zonesView.update(packedZones);
-  waterView.update(packedWater);
   placeBy((id) => zonesView.get(id)?.coordinates.flatMap((p) => p.map((r) => Float64Array.from(r.flat()))), replace ? undefined : z.ids);
   notify();
 }
@@ -189,8 +198,10 @@ export function onOutlinesUpdate(fn: () => void): () => void {
 export const packedOutlinesNow = (): PackedOutlines | null => packedZones;
 /** Live map of loaded zones' coarse footprints. */
 export const coarseOutlinesNow = (): Outlines => zonesView;
-/** Live map of loaded coastal zones' sea outlines (T-1145). */
-export const coarseWaterNow = (): Outlines => waterView;
+/** The loaded coastal zones' sea (T-1145), and the clear shapes by the realms each needs shown (`OutlineFile.shapes`):
+ * only the shade reads them, a shape at a time (`ringsOf`). */
+export const packedWaterNow = (): PackedOutlines | null => packedWater;
+export const packedShapesNow = (): PackedOutlines | null => packedShapes;
 /** True when neither per-realm outlines nor `outlines.json` could be loaded. */
 export const outlinesUnavailable = (): boolean => unavailable;
 
@@ -293,7 +304,9 @@ export function decodeRing(p: PackedOutlines, r: number): Float64Array {
 const RETRY_MS = [1_000, 4_000, 10_000, 30_000, 60_000];
 
 /** Fetch and parse an outline JSON file. When `allowMissing` is true (per-realm files), a 404 or non-JSON
- * response (e.g. a dev server's SPA fallback) returns null at once so the caller can fall back to `outlines.json`. */
+ * response (e.g. a dev server's SPA fallback) returns null at once so the caller can fall back to `outlines.json`.
+ * So does any file without zones or clear shapes: without the shapes the shade would cover the whole world, and
+ * asking again brings the same file. */
 async function fetchOutlineJson(url: string, allowMissing: boolean): Promise<OutlineFile | null> {
   for (let k = 0; ; k++) {
     try {
@@ -310,10 +323,7 @@ async function fetchOutlineJson(url: string, allowMissing: boolean): Promise<Out
         if (allowMissing) return null;
         throw e;
       }
-      if (!parsed || typeof parsed !== "object" || !("zones" in parsed)) {
-        if (allowMissing) return null;
-        throw new Error(`Invalid outline file ${url}`);
-      }
+      if (!parsed || typeof parsed !== "object" || !("zones" in parsed) || !("shapes" in parsed)) return null;
       return parsed as OutlineFile;
     } catch (error) {
       if (k >= RETRY_MS.length) throw error;

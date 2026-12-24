@@ -36,14 +36,15 @@ impl TrackApi {
     /// or no turn-in place clears the run).
     pub(super) fn beside_ends(&self, ends: &[f64], eb: u32, spacing: f64) -> BesideEnds {
         let net = &self.w.net;
-        let at = |c: &[f64]| -> Option<(f64, f64, bool)> {
+        let at = |k: usize| -> Option<(f64, f64, bool)> {
+            let c = &ends[5 * k..5 * k + 5];
             match c[0] as i32 {
                 0 => Some((c[2], c[3], false)),
-                1 if net.node_ok(c[1] as u32) => Some((net.node_x[c[1] as usize], net.node_y[c[1] as usize], true)),
+                1 if net.node_ok(c[1] as u32) => Some(self.node_end_at(c[1] as u32, k)).map(|(x, y)| (x, y, true)),
                 _ => None,
             }
         };
-        let (Some(a), Some(b)) = (at(&ends[0..5]), at(&ends[5..10])) else {
+        let (Some(a), Some(b)) = (at(0), at(1)) else {
             return BesideEnds::None;
         };
         let scaled = net.frame().scaled();
@@ -56,7 +57,16 @@ impl TrackApi {
         if f.pieces.is_empty() {
             return BesideEnds::None;
         }
-        let (mut pa, mut pb) = (along(&f, a.0, a.1), along(&f, b.0, b.1));
+        // an end at a node of the run is on it, whichever of its rails it takes
+        let onto = |p: (f64, f64, bool), c: &[f64]| {
+            if !p.2 || !net.ports_at(c[1] as u32).ends().iter().any(|&q| run.contains(&(q >> 1))) {
+                return p;
+            }
+            let (x, y, _) = geom::pos_at(&f.pieces, along(&f, p.0, p.1).0);
+            (x, y, true)
+        };
+        let (a, b) = (onto(a, &ends[0..5]), onto(b, &ends[5..10]));
+        let (mut pa, mut pb) =(along(&f, a.0, a.1), along(&f, b.0, b.1));
         if pb.0 < pa.0 {
             v.reverse();
             f = geom::fit_in(&v, scaled);
@@ -189,24 +199,42 @@ impl TrackApi {
         Some(e)
     }
 
+    /// Where a stroke's end `k` (0 its start) at node `n` lies: on the rail picked there, else on the line of the one piece
+    /// there, else at the node.
+    fn node_end_at(&self, n: u32, k: usize) -> (f64, f64) {
+        let net = &self.w.net;
+        let ports = net.ports_at(n);
+        let ends = ports.ends();
+        if let Some((c, pk)) = self.pick_at[k].and_then(|pk| Some((*ends.iter().find(|&&c| c >> 1 == pk.piece)?, pk))) {
+            if net.edge_recs[pk.piece as usize].slot_of(pk.key).is_some() {
+                let (x, y, _) = net.track_pos_at(pk.piece, pk.key, net.port_s(n, c));
+                return (x, y);
+            }
+        }
+        match ends {
+            &[c] if net.end_node(c >> 1, c & 1) == n => net.line_end(c >> 1, (c & 1) as usize),
+            _ => (net.node_x[n as usize], net.node_y[n as usize]),
+        }
+    }
+
     /// The run of track holding both `ea` and `eb`, through plain joints and stations (or joined across branch nodes
-    /// between them when they lie on different runs), as one vertex list with every curve's radius as fitted (so a cut
-    /// leg keeps its curves' size), and its pieces. None if `eb` is unreachable from `ea`.
+    /// between them when they lie on different runs), as one vertex list on `ea`'s line and its parallels past it, with
+    /// every curve's radius as fitted (so a cut leg keeps its curves' size), and its pieces. None if `eb` is unreachable
+    /// from `ea`.
     pub(super) fn beside_run(&self, ea: u32, eb: u32, side: f64, scaled: bool) -> Option<(Vec<Pi>, Vec<u32>)> {
         let net = &self.w.net;
         let run = self.beside_pieces(ea, eb, side)?;
         let mut v: Vec<Pi> = vec![];
-        for &(e, rev) in &run {
-            let mut d = net.edge_data(e)?;
+        for (&(e, rev), aside) in run.iter().zip(self.run_asides(&run, ea)) {
+            let mut s = net.edge_vertices(e);
             if rev {
-                d.pis.reverse();
-                std::mem::swap(&mut d.a, &mut d.b);
+                s.reverse();
             }
-            let mut s = vertices_of(net, &d, &[]);
-            let f = geom::fit_in(&s, scaled);
+            let r = geom::fit_in(&s, scaled).radius;
+            let (mut s, r) = line_beside(net, s, r, -aside);
             for i in 1..s.len() - 1 {
-                if f.radius[i] > 0.0 {
-                    s[i].radius = quant(f.radius[i]);
+                if r[i] > 0.0 {
+                    s[i].radius = quant(r[i]);
                 }
             }
             if !v.is_empty() {
@@ -220,8 +248,8 @@ impl TrackApi {
     /// How far from the run of track holding `ea` and `eb` (or through `eb` when they don't connect)
     /// a route of `tracks` is drawn beside it, m (`route_pitch` between their nearest tracks).
     pub(super) fn beside_gap(&self, ea: u32, eb: u32, side: f64, tracks: u8) -> f64 {
-        let run = self.beside_pieces(ea, eb, side).or_else(|| self.beside_pieces(eb, eb, 0.0));
-        let near_outer = run.map_or(0.0, |r| self.run_outer(&r.iter().map(|x| x.0).collect::<Vec<_>>()));
+        let run = self.beside_pieces(ea, eb, side).map(|r| (r, ea)).or_else(|| Some((self.beside_pieces(eb, eb, 0.0)?, eb)));
+        let near_outer = run.map_or(0.0, |(r, on)| self.run_outer(&r, on));
         let new_outer = outer_offset_at(tracks as usize, self.route_pitch);
         pair_gap(self.route_pitch, near_outer, new_outer)
     }
@@ -245,7 +273,10 @@ impl TrackApi {
         };
         let s = match ends[0] as i32 {
             0 => side_of(ends[2], ends[3]),
-            1 if net.node_ok(ends[1] as u32) => side_of(net.node_x[ends[1] as usize], net.node_y[ends[1] as usize]),
+            1 if net.node_ok(ends[1] as u32) && !net.ports_at(ends[1] as u32).ends().iter().any(|&c| c >> 1 == ea) => {
+                let (x, y) = self.node_end_at(ends[1] as u32, 0);
+                side_of(x, y)
+            }
             _ => 0.0,
         };
         if s != 0.0 || ends.len() < 10 || ends[5] as i32 != 0 {
@@ -255,9 +286,19 @@ impl TrackApi {
         }
     }
 
-    /// The outermost track of pieces `run` from their centre lines, m.
-    fn run_outer(&self, run: &[u32]) -> f64 {
-        run.iter().map(|&e| self.w.net.edge_recs[e as usize].outer_off_m()).fold(0.0, f64::max)
+    /// How far left of `on`'s line, carried along `run`, the line of each of its pieces runs, m looking along the run.
+    fn run_asides(&self, run: &[(u32, bool)], on: u32) -> Vec<f64> {
+        let asides = self.w.net.line_asides(run.iter().map(|&(e, rev)| (e, !rev)));
+        let base = run.iter().position(|r| r.0 == on).map_or(0.0, |i| asides[i]);
+        asides.into_iter().map(|a| a - base).collect()
+    }
+
+    /// The outermost track of `run` from the line `beside_run` gives it, `on`'s, m.
+    fn run_outer(&self, run: &[(u32, bool)], on: u32) -> f64 {
+        run.iter().zip(self.run_asides(run, on)).fold(0.0, |out, (&(e, rev), aside)| {
+            let recs = &self.w.net.edge_recs[e as usize];
+            (0..recs.n() as usize).map(|s| (recs.slot_off_m(s).on_copy(!rev).own_line_m() + aside).abs()).fold(out, f64::max)
+        })
     }
 
     /// The pieces of the run holding both `ea` and `eb`: `run_through(ea)` when it holds `eb`, else the fewest-piece
@@ -339,7 +380,8 @@ impl TrackApi {
         for back in [false, true] {
             while run.len() < BESIDE_WALK {
                 let (from, rev) = if back { run[0] } else { *run.last().unwrap() };
-                let node = net.end_node(from, if back == rev { 1 } else { 0 });
+                let w = u32::from(back == rev);
+                let node = net.end_node(from, w);
                 let p = &net.node_ports[node as usize];
                 if net.port_count(node) != 2 || p.side[0] == p.side[1] {
                     break;

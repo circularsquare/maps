@@ -26,7 +26,7 @@ import { lineRunningADay } from "./profitEstimate";
 import { upkeepToday } from "./today";
 import { weekdayOf } from "./days";
 import { stationsById, world } from "./world";
-import { builtCitiesOf, RIDES_PER_PERSON, sumModes } from "./worldTotals";
+import { activeBuiltOf,RIDES_PER_PERSON, sumModes } from "./worldTotals";
 import { placeAt, zonesLoaded } from "./zones";
 import { modeOf } from "./vehicle";
 import type { LineInput, LineStats, StationInput, TrackEdge, WorldView } from "./types";
@@ -528,7 +528,7 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
   const run = w.running;
   const firsts = new Map<FirstId, Detail>();
   // Trips a day: the Cities tab's World row, coarse zones included
-  const built = [...builtCitiesOf(w.w).keys()];
+  const built = [...activeBuiltOf(w.w).keys()];
   // (T-3509: each zone's trips within it, its far-apart parts' longer trips included)
   const zones = zoneViewsOf(d);
   const views = built.map((id) => zones.get(id)).filter((x) => x?.final);

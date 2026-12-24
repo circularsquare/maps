@@ -4,9 +4,9 @@
 .title { display: flex; align-items: center; gap: 10px; min-height: 30px; }
 /* T-5131: keep adjacent title-bar icon buttons tighter (4 px) so 4-5 buttons don't squeeze the name */
 .title > .btn.icon + .btn.icon { margin-left: -6px; }
-/* T-1812: the panel's title row stays at the top of the scrolled panel; it covers the panel's padding
-   (12 px above, 14 px at the sides) and gives back the 6 px it takes below, so nothing moves */
-#inspector > .title:first-child { position: sticky; top: -12px; z-index: 3; background: var(--bg); margin: -12px -14px -6px; padding: 12px 14px 6px; }
+/* T-1812: the panel's title row stays at the top of the scrolled panel and covers the panel's padding (12 px
+   above, 14 px at the sides). Nothing below it: it would paint over whatever follows without a top margin */
+#inspector > .title:first-child { position: sticky; top: -12px; z-index: 3; background: var(--bg); margin: -12px -14px 0; padding: 12px 14px 0; }
 .title .name { font-size: 18px; font-weight: 700; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* T-3416: a very long group name makes a long bullet; it shrinks (ellipsis) so the buttons stay in the panel */
 .title > .badge-edit:has(.group-pill) { flex: 0 1 auto; min-width: 0; max-width: 96px; }
@@ -17,9 +17,7 @@
              background: var(--bg); border: 1px solid var(--accent); border-radius: 0; padding: 0 4px; height: 30px; }
 .sub { margin: 2px 0 0 40px; }
 .title:has(.name:first-child) + .sub { margin-left: 0; }
-/* T-5697: the row keeps the Construct button's height without it. Its margin matches how far the pinned title
-   reaches below itself on a line panel, which would otherwise cover the button's top edge */
-#inspector > .title:first-child:has(~ .line-sub) { margin-bottom: -3px; padding-bottom: 3px; }
+/* T-5697: the row keeps the Construct button's height without it */
 .line-sub { display: flex; align-items: center; gap: 8px; min-height: 22px; margin-top: 3px; }
 .line-sub > .sub { flex: 1; min-width: 0; margin-top: 0; }
 .line-sub > .sub:has(.alert-mark) { display: flex; align-items: center; gap: 5px; white-space: nowrap; }

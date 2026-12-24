@@ -51,6 +51,7 @@ import { BUBBLE_BASE, bubbleLevel, LINE, splitEdge, type DemandOverlay } from ".
 import { labelFont, type LabelFont } from "./labelLayout";
 import { anchor, kAtLat, pxPerUnitAt, toLocal, toLngLat, type Anchor } from "./geo";
 import { hiddenOnGlobe } from "./live";
+import { pickingCities } from "./cityPicks";
 
 /** A bubble selection's longer trips, for the commuters inspector; null while unknown. */
 export const intercityPick = signal<{ sel: Selection; data: IntercitySelection; own: number } | null>(null);
@@ -455,7 +456,8 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     texts = [];
     view.setLines("inter", null);
     // T-1006, T-1051: a blank map behind the start menu and while a game loads; the overview's place keeps the local bubbles off too
-    if (mapBlank.peek()) {
+    // T-7505: the cities' own bubbles (map/cityPicks.ts) stand alone
+    if (mapBlank.peek() || pickingCities.peek()) {
       cityOverview.value = true;
       view.setDiscs("inter", null);
       return;
@@ -561,6 +563,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     loadingZones.value;
     shownRealms.value;
     mapBlank.value;
+    pickingCities.value;
     tripsOff.value;
     farAreaPerTrip.value;
     render();

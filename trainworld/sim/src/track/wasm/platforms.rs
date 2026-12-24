@@ -933,6 +933,13 @@ fn price_slots(
     let passes = |r0: &[PathEntry], r1: &[PathEntry]| {
         through.is_none_or(|s| [r0, r1].iter().all(|r| super::route_search::runs_through(net, r, s)))
     };
+    // A shift-click says trains pass `through` one way. A detour over new crossovers at partway track ends would go
+    // through any stop, and later clicks can't undo it (R49), so its route is picked without them. The commit may still
+    // lay one where it saves more than 20 s (D1).
+    let cands_for = |closed_on_track| crate::track::net::Candidates {
+        not_partway: through.is_some(),
+        ..super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, closed_on_track)
+    };
     let mut best: Option<(usize, RouteCost, RouteCost, Option<f64>, Option<LineData>, Option<RouteMemo>)> = None;
     crate::track::net::HopBounds::scoped(net, || {
         for i in order {
@@ -979,7 +986,7 @@ fn price_slots(
                     }
                     let laid = (auto_xo && run_ends(&routed.runs) != d0_ends).then(|| {
                         let post = unrouted(net, routed);
-                        let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, true);
+                        let mut filter = cands_for(true);
                         CycleInput::of(net, id, &post, view)
                             .and_then(|inp| net.propose_cycle(&inp.runs(), &mut filter))
                             .filter(|p| !p.laid.is_empty() && p.cycle.rank().lt(cost))
@@ -1005,7 +1012,7 @@ fn price_slots(
                         continue;
                     }
                     let Some(inp) = CycleInput::of(net, id, target, view) else { continue };
-                    let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, false);
+                    let mut filter = cands_for(false);
                     let Some(p) = net.propose_cycle(&inp.runs(), &mut filter) else { continue };
                     if p.laid.is_empty() || !passes(&p.cycle.runs[0], &p.cycle.runs[1]) {
                         continue;

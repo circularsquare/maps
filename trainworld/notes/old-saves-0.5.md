@@ -25,7 +25,7 @@ lose over half their trains, on the card. Survey: artifacts/trainworld/scratch/t
 | 2. The same, other half not listed | 2 | C15 L12 L105 | T-7526 | both run since T-7503 (46d6a390a (12-23)), with 0.4's stops, and at 0.4's distance with T-7526 (km each way: L12 35.5, L105 27) |
 | 2. Sent to a stand-in platform at Akashi | 2 | yyq5ymt3 L1 L6 | T-7526 | both run with T-7526, at 0.4's distance and trains an hour |
 | 3. Needs a crossover partway | 11 | C06 L250; C09 L61; C14 L76; C15 L22 L70 L71; C19 L4 L12 L27; S19 L10; S31 L9 | T-7503 | landed 46d6a390a (12-23): all 11 run, no running line changed. C15 L22's detour is gone since T-7530 (50 km each way) |
-| 4. Not tried again once the joins settle | 9, and C02 L445 | C06 L376; C19 L19 L38 L42 L50; C20 L19; S23 L22; S29 L29; S33 L48 | T-7501 | landed 46d6a390a (12-23): all 10 run. S23 L22's detour is gone since T-7530 (12 km each way). Long detour one way still (km out and back), open under T-7526: C19 L19 21 and 86, C19 L42 21 and 53, S29 L29 260 and 647 |
+| 4. Not tried again once the joins settle | 9, and C02 L445 | C06 L376; C19 L19 L38 L42 L50; C20 L19; S23 L22; S29 L29; S33 L48 | T-7501 | landed 46d6a390a (12-23): all 10 run. S23 L22's detour is gone since T-7530 (12 km each way). Long detour one way still (km out and back), named on the save update card since T-7558: C19 L19 21 and 86, C19 L42 21 and 53, S29 L29 260 and 647 |
 | 5. 0.4 skipped a listed platform | 4 | C15 L78 to L81 | T-7526 | L79 and L81 run since T-7503 (46d6a390a (12-23)), and at 0.4's distance with T-7526 (38 km each way). L78 and L80 run with T-7526 (36.5 km each way, as in 0.4) |
 | 6. Junction with no link, no crossover fits | 7 | C14 L56; S29 L52; S23 L16; C19 L55; dz7ycnuc L66 L92; C13 L60 | none: the player adds a link; the card names the line | closes with the rerun |
 | 6 and 9 together: a junction with no link, and no turn at the last station | 2 | kg7ixe2w L55; C01 L222 | none for the link; T-7497 for the turn | the card names both |
@@ -33,12 +33,12 @@ lose over half their trains, on the card. Survey: artifacts/trainworld/scratch/t
 | 8. Reversed where no turn fits | 2 | C21 L18 L23 | none: the player changes the line; the card names it | closes with the rerun |
 | 9. No crossover room at the last station | 8 | C13 L30; S36 L21; 8ng66bk6 L32 L33 L34; whigy6j9 L45; C01 L37 L173 | T-7497 | set aside by Anita, 12-22, to look at again if more lines need it: 6 more do |
 | 9. No crossover room at a station partway where the line reverses | 7 | S21 L33; C22 L117 L118; 2rxa7mzv L9; ifh2gg37 L2 L19; sb5dg8cm L171 | none: the player moves the stop or adds track; the card names the line | closes with the rerun |
-| 10. Repaired onto platforms or track not built | 4 | C14 L95; 4eg8fxpm L3 L17; iz9i9rnp L51 | T-7526 (C14 L95); T-7508 (the other three) | C14 L95 runs with T-7526. The other three are open: T-7508's step "a built line stays built" is enough for iz9i9rnp L51 only (with a long way back), and 4eg8fxpm L3 L17 need the repair to look on built track only |
+| 10. Repaired onto platforms or track not built | 4 | C14 L95; 4eg8fxpm L3 L17; iz9i9rnp L51 | T-7526 (C14 L95); T-7508 (the other three) | all four run (C14 L95 since 0.5.1; the others with T-7508, for the update after) |
 | 11. 0.4 ran the built part of a line that was partly planned | 4 | S30 L148; k9sj7wvk L32 L39; qmdm82q3 L4 | none | open, Anita's call: trim to the built part, or leave planned and say what to construct. L39 had no trains in 0.4 |
 | 12. A loop whose track goes around only one way, set Both ways | 7 | C15 L23 L24; S31 L125 L151 L152; C01 L658 L659 | T-7553 | all 7 run: loading sets them One way and the card says so |
-| 13. The route search gives up too early | 1 | C06 L415 | none | open. Runs with a higher step limit |
-| 14. Repair taken back because a neighbour then breaks | 1 | j8nvmwsa L7 (the neighbour is L3) | none | open |
-| 15. Route is fine, timetable refuses it over one stop | 1 | dz7ycnuc L52 | none | open |
+| 13. The route search gives up too early | 1 | C06 L415 | T-7554 | left: a higher step limit makes every search's code carry a load setting and the load slower, for one line whose way back would be about twice its way out. The card names it |
+| 14. Repair taken back because a neighbour then breaks | 1 | j8nvmwsa L7 (the neighbour is L3) | T-7554 | both run, already so in the 12-23 survey; checked again 12-24 |
+| 15. Route is fine, timetable refuses it over one stop | 1 | dz7ycnuc L52 | T-7554 | runs and earns once T-7554 lands (notes/T-7554.md) |
 
 ### Listed as not traced, and running on 20c6c495c180 (48 lines)
 
@@ -57,7 +57,7 @@ lose over half their trains, on the card. Survey: artifacts/trainworld/scratch/t
 | A stop 0.4 served one way is now served both ways, and T-7526's rule doesn't cover it (the stops read on S35 and C22 are on track that runs both ways; the other saves' weren't read) | S35 L59 to L64; C22 L108 L111 L112; S19 L20; C14 L64; S31 L23; S33 L35. Over 5% longer one way: S35 L62 (out 14.8 to 22.3 km) and L64 (out 16.6 to 24.6, back 28 to 17.6) | T-7526 for S35 L62 | open, not traced further |
 | Over half its trains and more than 2 | 7 lines: S22 L53 L66; S36 L25; C03 L361 L542; C13 L38 L73 | T-7493, named on the card | planned |
 | Round trip over 5% slower, route the same | about 700 lines | none | Anita, 12-22: "leave it out" of the card |
-| Stopped but not named on the card | 6 lines in 5 saves in the 12-22 survey (S20 L170 one of them). In the 34 saves read 12-23: 5 lines, 4eg8fxpm L3 L17, iz9i9rnp L51, qmdm82q3 L4, k9sj7wvk L39. All five load as planned. Four are missed because their save (4eg8fxpm, iz9i9rnp, qmdm82q3) has no usable record of which lines ran, and then only broken lines are named. L39 had no trains in 0.4 | T-7506 | open |
+| Stopped but not named on the card | 6 lines in 5 saves in the 12-22 survey (S20 L170 one of them). In the 34 saves read 12-23: 2 lines left, qmdm82q3 L4 and k9sj7wvk L39 (T-7508 made 4eg8fxpm L3 L17 and iz9i9rnp L51 run). Both load as planned. L4 is missed because its save has no usable record of which lines ran, and then only broken lines are named. L39 had no trains in 0.4 | T-7506 | open |
 | Stops lost | 14 in S10 | T-7506, not traced | open |
 | Stops gained | 87 in 16 saves (S21 L18) | T-7502 for the added return stops; T-7506 counts what is left | open |
 | Passing tracks, split stations, profit, stop order | see T-7491 | none | Anita, 12-22: "dont care" |

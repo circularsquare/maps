@@ -25,7 +25,7 @@ import { LINE_K, lineGrowth, lineWidthEased, trafficWidth, TRAM_WIDTH } from "./
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";
-import { profileLine, tripDrawn } from "./profiles";
+import { metaAt, phaseCount, profileLine, tripDrawn } from "./profiles";
 import { movePlanStationAt } from "./movePlan";
 import { timed } from "../game/stepTimes";
 import { LINE_BLOCK, lineBlocks, type LineBlocks } from "./trainCull";
@@ -327,7 +327,7 @@ function markNearBlocks(n: NetworkBuffers, lx: number, ly: number, reach: number
  * half-car look-ups beside it. False only when neither can hit. */
 function tripMayBeNear(n: NetworkBuffers, lb: LineBlocks, profile: number, dep: number, t: number): boolean {
   const tau = t - dep;
-  if (!tripDrawn(tau) || !n.meta[profile * 4 + 1]) return false;
+  if (!tripDrawn(tau) || !phaseCount(n.meta, metaAt(n.meta, profile))) return false;
   const line = profileLine(profile);
   if (line * 4 + 3 >= n.lineTable.length) return true;
   // (a return run on its own way back is placed along its own slot, T-3250)

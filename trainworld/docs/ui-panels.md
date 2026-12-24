@@ -409,8 +409,8 @@ the button is gone.
 When a v0.4 save opens, one confirmation lists previously running lines that stopped, lines that lost over half
 their trains, lines with a longer route, loops set One way (`track-rules.md` E26), lines given free crossovers and stations that lost their passing tracks, in that
 order (`TrackApi::load_changes`). A line lost its trains if some row of its schedule has under half of them, more than 2
-fewer, and over 5% fewer trains an hour. Its route is longer if either direction is over 5% longer; a return the save
-didn't hold is not compared. Buses and ferries are in neither group. A line that only got slower on the same route is not listed. A line ran if the save's
+fewer, and over 5% fewer trains an hour. Its route is longer if either direction is over 5% longer. A return the save
+didn't hold is compared with the way out if v0.4 ran back along it, and otherwise not at all. Buses and ferries are in neither group. A line that only got slower on the same route is not listed. A line ran if the save's
 money record (`lineDays`) has fares or running cost for it in the record's last 7 days, so one the player broke in
 that week is listed too. A save whose record is missing or under other line ids counts every running or broken line as
 having run (`workers/ranInV04.ts`). Lines appear with
@@ -1058,6 +1058,22 @@ to the first row (`placesTotals`, `builtCountries` in `game/worldTotals.ts`; a c
 Hovers as a city row's with the country's name. A click opens the country view
 ([ui-inspectors.md](ui-inspectors.md#the-country-view)), a double click also moves the camera to its built stations.
 
+**Inactive cities** [T-7505, `game/pickCities.ts`, `map/cityPicks.ts`, `ui/CitiesBar.tsx`; what one is:
+[track-and-service.md](track-and-service.md) 6.5]: a crossed skyline beside the flag (hover "Deactivate cities for
+performance") starts the tool `cities`. It is disabled with no built city, and while looking at a shared network that
+isn't saved. The map fits every built station, and each built city is one bubble with its name, all one size, in place of
+every trip bubble and region button whatever the demand settings and zoom: filled blue with a white outline while active, hollow and grey
+once picked. A name with no clear room shows on hover, or after zooming in. A click or tap on a bubble switches it. The
+bubbles are page elements, so the player's bubble size and opacity leave them alone.
+The bar says, at each click, how many cities and lines will be inactive, which of those lines also stop in active cities
+(five bullets, then "+4 more") and which active cities will have no running line left. "Deactivate all" turns to
+"Activate all" once every city is picked. "Save and reload" works once the pick differs from the cities inactive now, and
+is the only thing that applies it (`reloadIntoGame({ inactive })`); Cancel, Esc, the cross or another tool drops the pick.
+On a phone the dock folds away meanwhile. Where the screen can't hold the cities and none would show, the map goes to the
+one with the most stations.
+An inactive city keeps its row in the list, greyed, with "Inactive" in place of its split bar, and its city view says
+"Inactive" in place of its trips.
+
 ## Achievements
 
 [T-2124, `game/achievements.ts`, `ui/Achievements.tsx`, `ui/inspector/AchievementsView.tsx`; design and
@@ -1217,21 +1233,22 @@ keeps what it had and earns no more.
   stations are in, lines, stations and cash. A save records the version that wrote it (newest entry of the update
   list); one saved before 0.5 reads the newest version published by its save time. A slot with no stored picture shows "No picture yet" until it is next
   saved. A card of an account game whose picture is still being fetched shows "Loading..." in its place
-  (a game with nothing built ends on "Nothing built"). Buttons sit at the card's bottom right, icons first, each icon with its hover [T-1395, T-2611]: under the picture and facts, on the row of the "3 other versions" line, at its right (on a row of their own when the game has one version):
+  (a game with nothing built ends on "Nothing built"). Buttons sit at the card's bottom right, icons first, each icon with its hover [T-1395, T-2611]: under the picture and facts, on the row of the "2 other versions and 14 backups" line, at its right (on a row of their own when the game has one version):
   - **The Playing card**: a pencil after the name (hover "Rename"), the Playing mark, then copy
     (hover "Make a copy"), download (hover "Download as a file", `trainsworld-nyc-day-12.save`),
-    bin (hover "Delete", asked first: `Delete "Tokyo" from this browser? The game ends and you go
-    back to the start menu.`, from this browser and your account when tied) and Save [T-1852].
+    bin (hover "Delete", asked first as below, ending "The game ends and you go back to the start menu.") and Save [T-1852].
     Deleting the game being played removes the slot, its backups and the account's copy, stops
     autosave writing it again, and reloads the page to the start menu as a page opened with no game
     chosen (`ClockClient.leave`, worker `deletePlaying`).
   - **Every other card in this browser**: download (its last save in this browser, read from
     storage as it is, so also one that is damaged or from a newer version [T-4126]) and bin (hover "Delete", asked first), then Open (accent border; closes the panel and
     loads it).
-  - **A card's bin deletes the game**: every version, after `Delete "Tokyo" and its 3 other
-    versions from this browser and your account?` (or "from this browser", "from your account" as
-    the versions are kept; the Playing card's adds "The game ends and you go back to the start
-    menu."), with Delete (in the red of negative money) and Keep; the game being played goes last
+  - **A card's bin deletes the game**: every copy with its backups, after `Delete "Tokyo", its 2 other
+    versions and all 14 backups from this browser and your account?`, naming only what there is (`Delete "Tokyo" and its
+    5 backups from ...`, `Delete "Tokyo" and its 2 other versions from ...`, `Delete "Tokyo" from ...`; one is "its
+    backup"; while the number isn't known, "its backups", or "all their backups" with other versions) and where ("from this browser", "from your account"; both when a slot is tied to an
+    account, signed in or not, as the account's goes at the next sign-in) [T-7596], with Delete (in the red of negative
+    money) and Keep; the game being played goes last
     [T-2738; `deleteVersions` in `game/accountGames.ts`, shared with the start menu]. The account's
     copies are recorded as owed before anything is deleted here and leave the card at once; until the
     server takes a deletion, the account's list read in this browser leaves that game out, so a
@@ -1283,30 +1300,31 @@ This is separate from the refusal [T-1197], which judges a save by its zones and
   menu's cloud is not a button]. A game whose versions are all on the account and none in this
   browser is a card of the server's picture and facts, a cloud after the name (hover "On your
   account. Open downloads it here."), download (hover "Download as a file": the account's copy as stored, also one
-  that does not open; "This game could not be downloaded." on a failure, T-4126), bin (hover "Delete", asked first: "Delete "Tokyo" from your
-  account?") and Open (downloads it into a new slot and opens it as Open does). Deleting a tied
-  slot asks "Delete "Tokyo" from this browser and your account?".
-- **Other versions** [T-2037, replacing T-1395's Earlier versions icon; `VersionsLine`]: a card
-  with more than one version ends in a line "3 other versions" ("1 other version") with a chevron
+  that does not open; "This game could not be downloaded." on a failure, T-4126), bin (hover "Delete", asked first) and Open (downloads it into a new slot and opens it as Open does).
+- **Other versions and backups** [T-2037, T-7596; `VersionsLine`]: a card with more than its own save ends in a line
+  "2 other versions and 14 backups" ("2 other versions", "5 backups"; "1 other version and 1 backup") with a chevron
   before it; a click opens or shuts the list under it (kept per game for the visit, in the panel
-  and the start menu alike). The list is every other version, newest save first, one row each:
-  "Saved today at 14:05 · Day 26 · 164 stations · v0.4.7.2" (the day and stations where the version knows
-  them; the version coloured as on the card), a bin for a slot or an account game (asked first in the row: `Delete this version from this
-  browser?`, "from this browser and your account?", "from your account?", with Delete version (red)
-  and Keep), and Open. The versions are the game's other slots in this browser (Open opens that slot,
-  which stays as it was until changed), its account games not in this browser (a cloud after the
-  text, hover "On your account. Open downloads it here."; Open downloads it into a new slot), each
-  slot's backups but those that are the slot's own version (its save time, or its latest player change with only the clock run since; up to four tiers reaching back about 10 minutes, an hour, a day and a week, hover
-  "A backup in this browser", and the one from before the account's copy last replaced the slot,
-  hover "This browser's copy before your account's replaced it") and, signed in, the account's
-  backups of each of its account games (time only; a cloud, hover "A backup on your account").
+  and the start menu alike). The list has a row for each other copy of the game, newest save first, and under each copy,
+  indented 18 px, its backups, newest first; the backups of the card's own copy come before the other copies.
+  - **A copy's row**: "Saved today at 14:05 · Day 26 · 164 stations · v0.4.7.2" (the day and stations where the version
+    knows them; the version coloured as on the card), a bin, and Open. The copies are the game's other slots in this
+    browser (Open opens that slot, which stays as it was until changed) and its account games not in this browser (a cloud
+    after the text, hover "On your account. Open downloads it here."; Open downloads it into a new slot). The bin asks
+    in the row: `Delete this version and its 5 backups from this browser?` (`Delete this version from ...` with none,
+    "its backups" while the number isn't known; where, as for the whole game), with Delete version (red) and Keep.
+  - **A backup's row**: the same after "Backup · ", with Open and no bin: it goes with its copy. In this browser: up to four
+    tiers reaching back about 10 minutes, an hour, a day and a week (hover "A backup in this browser"), and the one from
+    before the account's copy last replaced the slot (hover "This browser's copy before your account's replaced it").
+    Signed in, also the account's (time only; a cloud, hover "A backup on your account"). Two records of one save are one
+    row, and the copy's own save is none. A game converted from 0.4 lists its original here, always with a version ("v0.4"
+    when the exact one isn't known) [T-7593]. Backups over 30 days old are deleted (architecture.md "Old backups go").
   Opening a backup makes a new slot under the game's name, another version of it. Nothing opened
   writes over another version. A failed download says "This game could not be downloaded." or
   "This backup could not be downloaded.", and one whose copy is damaged "This save is damaged.".
 - **A damaged game** [T-3395; architecture.md "Damaged saves"]: its card's facts end in a red line,
   "This copy is damaged, so your account kept the last good one" when the account refused it, else
-  "This save is damaged." (also the playing card's crossed-cloud hover for the first). Its other
-  versions start open, the first row "Last undamaged copy · Saved Nov 14 at 15:31 · Day 26 · 164
+  "This save is damaged." (also the playing card's crossed-cloud hover for the first). Its list
+  starts open, the first of its backups "Last undamaged copy · Saved Nov 14 at 15:31 · Day 26 · 164
   stations" with "Open a copy" (a new slot, as a backup opens); with none, a muted line under the
   card's foot, "No undamaged copy of this game is left".
 - **A save the browser cannot read** [T-6420; architecture.md, the same name]: signed out, or never on the account, its
@@ -1574,7 +1592,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   close button, Esc or a click outside it. Heading: the
   line's bullet and name, "schedule" in grey, then on a rail or tram line the Simple / Exact choice. On an Exact line
   the line panel has no steppers and no Trains / Headway switch: under its Schedule heading and buttons is "Daily trains",
-  the window's count for today's kind of day.
+  the window's count for today's kind of day: one number, or both ways' where they differ, the way out first ("11 and 10",
+  `dailyCount`; a one-way loop's is its one way's). The window's count has - and + and can be typed (track-and-service.md
+  "Exact daily trains"); where the ways differ its box opens empty.
 - **Left**: the line panel's schedule table, its steppers, dots and hovers, under a "Set by" Trains / Headway
   switch; an edit here is the line panel's edit. **Periods** (T-3542; a bus or ferry line's window too, T-3767): under Set by,
   "Periods" 3 / 4 / 5 sets every line's rows for the whole game (lines with their own setting aside); "Set for this
@@ -1638,11 +1658,13 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   departure at each stop and the arrival at the last, "|" where a group's train runs through a station; a rule every
   5 rows, time marks along the top, a past train faded, the time now an accent line. It covers the hour before this
   one and the day after, opening with now a quarter of the way in. Each column stands at its train's first time.
+  Where the trains of the direction shown carry on into the other direction without turning back, a muted line under the
+  table says where they go ("Continues to Gum"); a loop, whose trains carry on into the same direction, and a group have none.
 - **Zoom** (T-3817): the wheel over the table or chart zooms both about the pointer (1.25 times a notch, coalesced to
   one step a frame), from the whole day across to a quarter hour; over the station names it scrolls the rows. A
   sideways wheel or Shift-wheel, a drag (mouse) or a swipe (touch) moves the view. It opens at the coarsest zoom
-  level that draws at least 95% of the day's columns (no closer than an hour across) and keeps the
-  player's zoom while the panel shows the same line. **Columns that fit**: only the columns that fit side by side
+  level that draws at least 95% of the day's columns (no closer than an hour across); from then on only the player changes
+  the zoom while the panel shows the same line, whatever is edited or shown (T-7587). **Columns that fit**: only the columns that fit side by side
   at the zoom are drawn; the rest are left out. The choice is made over the whole day in zoom levels (columns at
   least 10 s x 1.41^n apart, n the finest level whose gap is a column's width): each level keeps the coarser one's
   columns and adds, left to right, each that clears them, so scrolling never changes the set and zooming in only
@@ -1738,7 +1760,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
 - Every page load opens on the logo (below) over a card on the bare map, in the loading card's look:
   no tagline [T-1710], New game at the top with, at the right of its row, the account button when accounts are on
   [T-972] and Community; the new game sheet has the account button at the right of its heading; then "Saved games", one card per game as in the saves panel (T-2037: the version with the latest player change on top, the latest save first), each a button with the
-  saves panel's picture (the same 240 x 160 with its names) and facts (name, when saved, day, cities, lines, stations, cash), and under it, joined to it, the saves panel's "3 other versions" line and list (above).
+  saves panel's picture (the same 240 x 160 with its names) and facts (name, when saved, day, cities, lines, stations, cash), and under it, joined to it, the saves panel's "2 other versions and 14 backups" line and list (above).
   Signed in (T-988), the slots are first settled against the account (a click on a card waits for
   that, 10 s at most), and a game only on the account is a card with a cloud (hover "On your
   account"); a click downloads it into a new slot and opens it. A backup opened from the list waits
@@ -1782,11 +1804,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   game in a new slot, so no saved game is replaced. The slot is first written once the network has
   something in it (a real network at once): a new game left empty leaves no card.
 - **Delete and Load from file** [T-1612; the same code as the saves panel's: `deleteVersions`,
-  `deleteGroupQuestion`, `pickSaveFile`]. Every card has the panel's download and bin at its bottom right (hovers
+  `DeleteAsk`, `pickSaveFile`]. Every card has the panel's download and bin at its bottom right (hovers
   "Download as a file" and "Delete"). Download saves the card's top version as stored, from this browser or the
-  account, also one that does not open (damaged, or from a newer version), for a player to send in [T-4126]. The bin asks under the card, `Delete "Tokyo" from this browser?` (from this browser and your
-  account when the slot is tied to it; `Delete "Tokyo" from your account?` for an account-only card;
-  `Delete "Tokyo" and its 3 other versions from ...` with more than one version, T-2037), with
+  account, also one that does not open (damaged, or from a newer version), for a player to send in [T-4126]. The bin asks under the card, in the saves panel's words, with
   Delete (red) and Keep, and the card goes at once with every version, the account's copies with
   it (now, or at the next chance, as in the saves panel). A slot open in another tab says so and stays. Load from file (beside New game) is always
   shown, saved games or not [T-6289]; on a first visit it is behind the new game sheet's Back. A visitor whose browser has
@@ -2042,14 +2062,14 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   the clock is paused once (the player may run it again) and a notice with a red border sits at the
   top centre of the map: "Demand stopped, so the game is paused. Reload the page to start it again."
   ("Demand ran out of memory" for memory), with a Reload page button that writes the autosave and
-  waits for it (at most 1.5 s) before reloading. An error's text is the small line under it (its
+  waits for it (at most 10 s) before reloading. An error's text is the small line under it (its
   hover the whole text). The status tag goes, the figures shown stay. `failDemand()` on `window.tw`
   (`?debug=1`) forces it.
 - If the figures stop updating without a failure (a download the network dropped, a worker that never
   answers) [T-3314], the same kind of notice sits there once the game is up: "The game's figures stopped
   updating. Reload the page to start them again. Your last autosave from 24s ago is kept." (the age counts up
   while it shows; with nothing saved yet the last sentence is dropped) with a Reload button (it asks
-  for the autosave, at most 1.5 s, then reloads). It shows when an edit or read the page sent to the clock
+  for the autosave, at most 10 s, then reloads). It shows when an edit or read the page sent to the clock
   worker has gone unanswered, or a network has waited for the demand pool with no download or worker step,
   for 3 minutes of visible time (`game/figuresStopped.ts`; time in a hidden tab does not count); it goes
   when the wait ends. Not shown while the demand-stopped or new-version notice is. `?figuresMs=N` sets the

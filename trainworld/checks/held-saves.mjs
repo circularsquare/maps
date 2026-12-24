@@ -309,6 +309,7 @@ export const LANDING = [
   'trainsworld-helsinki-day-121.save',
   'trainsworld-new-york-day-1 (1).save',
   'trainsworld-sao-paulo-day-925.save',
+  'trainsworld-world-sandbox-day-73.save',
 ];
 
 export function verdict(root, hash, bytes, check, set = 'all') {

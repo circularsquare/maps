@@ -49,8 +49,10 @@ have been going faster), and tell her which.
 ## Starting one
 
 - **"Like it is now"** (her 12-14, after "43% like current" became 43% and made lines thinner): when Anita says something should stay like it is now, the task says "unchanged from today", never a number. Before she sees a picture, compare it with her own words.
-- **Below the target**, the board watch's idle line names the top Up next task to start. During a freeze only ready in-scope work
-  counts. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready, not to fill a slot.
+- **Below the target**, the board watch's idle line names the top Up next task to start. **No dead time** (her
+  12-23: "please dont hae any completely dead time. in general"): once a release has its own tree, master is free, so landings and
+  building for the next update go on through its checks. Only a timed speed run stops other builds, and only while it runs; line up
+  what starts when it ends. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready, not to fill a slot.
 - **Start a planned task** with `venv\Scripts\python.exe trainworld/tools/brief.py T-123`. It saves the brief in
   `artifacts/trainworld/scratch/orchestrator/brief-t123.md`, runs `tasks.py launch` and starts the worker on success.
   For a Claude builder, make the printed Agent call. Use `--no-start` for just the brief and resolved file list.

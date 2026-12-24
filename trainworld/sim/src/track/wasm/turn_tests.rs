@@ -138,6 +138,40 @@ fn t6017_exact_loop_turn_keeps_return_pins() {
     assert_eq!((r0[5].node, r0[5].side, r0[5].place), (b, b1.side, b1.place), "second visit at B keeps run 1 pin");
 }
 
+/// D3: a loop whose laps make the same stops in another order, as Side's one platform is passed on the way back of
+/// each, runs each lap on its own list, with exact stops or without.
+#[test]
+fn t7554_a_loop_whose_laps_order_their_stops_differently_keeps_both() {
+    let (s, b) = teardrop();
+    let (mut a, a0, m, k) = (s.a, s.first, s.mid, s.k);
+    a.set_station_one(&[1950.0, 10.0]);
+    let e = scenes::piece_near(&a, 1950.0, 0.0);
+    assert_eq!(a.add_station(2, e, 1950.0, 0.0, 60, "Side".into()), 0, "{}", a.issues());
+    a.set_station_one(&[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let p = scenes::station_named(&a, "Side");
+    let lap = [a0, b, m, k, m, p, b, a0];
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &lap, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_run_stops(id), [lap; 2].map(|l| l.to_vec()), "premise: both laps stop at Side on their way back");
+
+    let own_lists = |a: &TrackApi| {
+        let ls = &a.w.svc.lines[id as usize];
+        assert!(ls.running && ls.is_loop() && ls.asymmetric, "{}", a.line_issue(id));
+        assert_eq!(a.w.net.line_stops(id), lap);
+        assert_eq!(a.w.net.line_run_stops(id)[1], lap);
+        assert_eq!(a.line_back_run_stops(id), lap, "the list riders of the other lap are counted on");
+        assert!((0..2).all(|r| (0..lap.len()).all(|j| !ls.runs[r].passes(j))));
+    };
+    own_lists(&a);
+    let mut again = crate::track::wasm::test_util::api_rich();
+    assert!(again.load(&a.save()));
+    own_lists(&again);
+    assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
+    own_lists(&a);
+}
+
 /// T-6030 (R48): opening a turned exact loop keeps the way back's pinned stops (node, side, place, Pinned).
 #[test]
 fn t6030_open_loop_keeps_return_pins() {

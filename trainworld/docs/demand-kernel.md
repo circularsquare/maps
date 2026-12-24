@@ -55,10 +55,10 @@ levels:
    routes' windows go by each zone's lower-left square. A pack without `zone_size` is all squares.
 
    **The curve** (T-6814; before it T-198's d^-0.8 exp(-d / 30 km), notes/T-185.md, notes/T-198.md): d^-1
-   exp(-d / R km), one value for every US pack. It does not depend on the network, so edits never rerun it.
+   exp(-d / R km), one R per country. It does not depend on the network, so edits never rerun it.
    **The flat near end**. Every country's commute reach (`commute_reach_km`, else
    `commute_reach_default_km` 10 km) keeps its near end. Older packs built before
-   a country's reach solve may still carry a 2 km flat near end (`kernel::Curve`, `FLAT_NEAR_KM`),
+   a country's reach solve may still carry a 2 km flat near end (`kernel::Curve`),
    so a job in the home square (its own pair 1.04 km) weighs as one in the next square. Pairs 2 km apart and more are unchanged.
    A pack carries its value in its gravity block (`decay_flat_km`,
    absent, none), and every reader of the curve takes it from there: the runtime's table

@@ -352,7 +352,7 @@ fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
     assert_eq!(ghost_pushes.len(), placed_pushes.len(), "ghost push count matches placement");
     for (g, p) in ghost_pushes.iter().zip(&placed_pushes) {
         assert_eq!((g.piece, g.key), (p.piece, p.key));
-        assert!((g.d - p.d).abs() < 1e-6 && (g.s[0] - p.s[0]).abs() < 1e-6 && (g.s[1] - p.s[1]).abs() < 1e-6, "ghost {g:?} != placed {p:?}");
+        assert!(g.d.gap(p.d).abs() < 1e-6 && (g.s[0] - p.s[0]).abs() < 1e-6 && (g.s[1] - p.s[1]).abs() < 1e-6, "ghost {g:?} != placed {p:?}");
     }
 
     let mid_nodes: Vec<u32> = anchors(&a).into_iter().filter(|&m| (a.w.net.node_x[m as usize] - 2000.0).abs() < 20.0).collect();

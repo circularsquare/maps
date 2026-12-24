@@ -2,7 +2,7 @@
 // page. The head's icon says where the games are kept; New game and Open a file are above the list
 // (each gets a new slot, T-743). One card per browser slot: a picture of its network, name, when it
 // was saved, day, cities, lines, stations and cash. The game being played is marked and has Save, a
-// copy, a download and its earlier versions (T-744, T-988); every other card has Open.
+// copy, a download and its earlier versions (T-744, T-988); every other card has Open ("Save and Open" while a game is played).
 
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
@@ -16,18 +16,18 @@ import { lastSaved } from "../game/money";
 import { storageKept } from "../game/saveSafety";
 import { choosing } from "../game/loading";
 import { exportGame, leaveToMenu, newGame, manageSaveSlot, savedByHand, saveSlotsState } from "../workers/clockClient";
-import { deleteClipsOf, listBackups, listOtherSlots, WHOLE_PANEL, type OtherSlot, type SaveSlot, type SlotBackup } from "../workers/saveFile";
+import { deleteClipsOf, listAllBackups, listOtherSlots, WHOLE_PANEL, type OtherSlot, type SaveSlot, type SlotBackup } from "../workers/saveFile";
 import { BETA_BUILD, otherChannelHref } from "../game/trackBuild";
 import { copying, copyPickTo } from "../game/clips";
 import { describeIssues } from "../game/issues";
 import { accountConfig, accountOpen, accountState, cloudContext, session } from "../game/account";
 import { releaseOf } from "../game/release";
 import { ReleaseTag } from "./ReleaseTag";
-import { accountList, accountOnly, accountOtherOnly, addToAccount, cardOf, damagedAccount, deleteVersions, elsewhereAt, refreshAccountGames } from "../game/accountGames";
+import { accountHeld, accountList, accountOnly, accountOtherOnly, addToAccount, cardOf, damagedAccount, deleteVersions, elsewhereAt, refreshAccountGames } from "../game/accountGames";
 import { download, endSaveRun, loadingSave, prepareOpen, runSave, saveAndReturn, SaveSays, type Source } from "./saveRun";
 import { estimateGB, gbText, overBudget } from "../game/memoryEstimate";
 import { tiedTo, whyText, WHY_DAMAGED, WHY_NEWER, type AccountGame, type CloudContext } from "../workers/cloud";
-import { groupHeads, groupVersions, isLastGood, type GameGroup, type Version } from "../workers/versions";
+import { groupHeads, groupVersions, tieOf, type Copy, type GameGroup, type Version } from "../workers/versions";
 import { Icon } from "./widgets";
 import { startAtPicked } from "./locate";
 import { Modal } from "./Modal";
@@ -82,7 +82,7 @@ export function SlotThumb({ slot }: { slot: SaveSlot }) {
   const panels = (slot.panels ?? []).filter((p) => p.city === WHOLE_PANEL || isCity(p.city));
   const sh = SHADES[now];
   return <div class="save-thumb" style={{ "--thumb-ink": sh.mapInk, "--thumb-land": sh.land }}>
-    {src && <img src={src} alt="" data-tip={t("savesPanel.thumbTip", { name: slot.name })} />}
+    {src && <img src={src} alt="" />}
     {panels.map((p) => {
       const name = p.city === WHOLE_PANEL ? t("savesPanel.wholeNetwork") : tPlace(p.city, cityById(p.city).name), stations = stationsText(p.stations);
       return <div class="thumb-label" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%` }} data-tip={t("savesPanel.panelTip", { name, stations })}>
@@ -201,7 +201,9 @@ function panelOpen(id: string, source: Source, stations?: number) {
   return runSave(id, () => prepareOpen(source, { close: () => { savesOpen.value = false; } }), { stations });
 }
 
-const openTip = () => t("savesPanel.openTip");
+/** A button that opens another saved game says it saves too, where the click does: a game is being played (not the
+ * start menu) and this page can write its slot. */
+const openLabel = () => t(!choosing.value && saveSlotsState.value.writable ? "savesPanel.saveAndOpen" : "savesPanel.open");
 
 /** A saved game's buttons, the foot of its card at the right (in line with its other versions). */
 function SlotActions({ slot, playing, writable, copying, onCopy, onDelete }: { slot: SaveSlot; playing: boolean; writable: boolean; copying: boolean; onCopy: () => void; onDelete: () => void }) {
@@ -218,7 +220,7 @@ function SlotActions({ slot, playing, writable, copying, onCopy, onDelete }: { s
         <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")}
           disabled={loadingSave(slot.key)} onClick={() => void download(slot.key, slot)}><Icon.download /></button>
         <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.delete")} onClick={onDelete}><Icon.bin /></button>
-        <button class="btn text save-open" data-tip={openTip()} disabled={loadingSave(slot.key)} onClick={() => void panelOpen(slot.key, { slot }, slot.stations)}>{t("savesPanel.open")}</button>
+        <button class="btn text save-open" disabled={loadingSave(slot.key)} onClick={() => void panelOpen(slot.key, { slot }, slot.stations)}>{openLabel()}</button>
       </>}
     </div>
   );
@@ -275,15 +277,16 @@ function ViewCard({ slot, now }: { slot: SaveSlot; now: number }) {
 /** The cards whose other versions are listed, by origin (kept for the visit, in the menu and panel). */
 const versionsShown = signal<ReadonlySet<string>>(new Set());
 
-/** Each slot's backups (main thread, from storage), read again when `stamp` moves. */
-export function useBackups(keys: string[], stamp: number): Record<string, SlotBackup[]> {
-  const [got, setGot] = useState<Record<string, SlotBackup[]>>({});
-  const id = keys.join(",");
+/** Each slot's backups, from storage; null until they are read, or if they can't be. Read again for each new list, so
+ * `slots` must be the list as published, not one made in a render. */
+export function useBackups(slots: SaveSlot[] | undefined): Record<string, SlotBackup[]> | null {
+  const [got, setGot] = useState<Record<string, SlotBackup[]> | null>(null);
   useEffect(() => {
+    if (!slots) return;
     let live = true;
-    void Promise.all(keys.map(async (k) => [k, await listBackups(k).catch(() => [])] as const)).then((l) => { if (live) setGot(Object.fromEntries(l)); });
+    void listAllBackups(slots.map((s) => s.key)).catch(() => null).then((l) => { if (live) setGot(l); });
     return () => { live = false; };
-  }, [id, stamp]);
+  }, [slots]);
   return got;
 }
 
@@ -292,7 +295,7 @@ function versionFacts(v: Version): { day?: number; stations?: number; release?: 
   switch (v.kind) {
     case "slot": return { day: v.slot.day, stations: v.slot.stations, release: v.slot.release };
     case "account": return { day: v.game.facts?.day, stations: v.game.facts?.stations, release: v.game.facts?.release, cloud: t("savesPanel.accountCopy") };
-    case "backup": return { day: v.backup.day, stations: v.backup.stations, release: v.backup.release, tip: v.backup.pull ? t("savesPanel.backupPulled") : t("savesPanel.backupHere") };
+    case "backup": return { day: v.backup.day, stations: v.backup.stations, release: v.backup.original ? releaseOf(v.backup.release, v.at) ?? "v0.4" : v.backup.release, tip: v.backup.pull ? t("savesPanel.backupPulled") : t("savesPanel.backupHere") };
     case "accountBackup": return { tip: t("savesPanel.backupAccount"), cloud: t("savesPanel.backupAccount") };
     case "pinned": return { cloud: t("savesPanel.backupAccount") };
   }
@@ -300,17 +303,21 @@ function versionFacts(v: Version): { day?: number; stations?: number; release?: 
 const versionId = (v: Version) => v.kind === "slot" ? v.slot.key : v.kind === "account" ? "account:" + v.game.id : v.kind === "backup" ? v.backup.key : v.kind === "pinned" ? `account-pinned:${v.game.id}` : `account-backup:${v.game.id}:${v.backup.rev}`; // i18n-ignore (id)
 
 /** "1 other version", "11 other versions". */
-export const otherVersions = (n: number) => t("savesPanel.otherVersions", { count: n });
+const otherVersions = (n: number) => t("savesPanel.otherVersions", { count: n });
+/** How many backups go with `copies`, and whether that is all of them. */
+const backupsOn = (copies: Copy[]) => ({ count: copies.reduce((n, c) => n + c.backups.length, 0), known: copies.every((c) => c.counted) });
 
-export interface VersionActions { open: (id: string, v: Version) => void; remove: (v: Version) => Promise<string> }
+export interface VersionActions { open: (id: string, v: Version) => void; remove: (v: Copy) => Promise<string> }
 
-/** The line at the bottom of a game's card, "11 other versions", and under it, opened, each other
- * version: when it was saved, its day and stations, Open, and for a slot or account game a delete. */
+/** The line at the bottom of a game's card, "2 other versions and 14 backups", and under it, opened, each other copy with
+ * its backups indented under it, the backups of the card's own copy first: when it was saved, its day and stations, Open,
+ * and for a copy a delete. */
 export function VersionsLine({ group, now, act, children }: { group: GameGroup; now: number; act: VersionActions; children?: ComponentChildren }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
-  const n = group.others.length;
-  if (!n && !children && !group.noneLeft) return null;
+  const n = group.others.length, count = backupsOn(groupHeads(group)).count;
+  const backups = t("savesPanel.backups", { count });
+  if (!n && !count && !children && !group.noneLeft) return null;
   const open = versionsShown.value.has(group.origin) !== group.listOpen;
   const toggle = () => {
     const s = new Set(versionsShown.peek());
@@ -320,30 +327,30 @@ export function VersionsLine({ group, now, act, children }: { group: GameGroup; 
   const run = async (p: Promise<string>) => { setMsg(""); const why = await p; if (why) setMsg(why); };
   return <div class="save-versions">
     <div class="save-foot">
-      {n > 0 && <button class={"save-versions-line small" + (open ? " open" : "")} aria-expanded={open} onClick={toggle}><Icon.chevron />{otherVersions(n)}</button>}
+      {n + count > 0 && <button class={"save-versions-line small" + (open ? " open" : "")} aria-expanded={open} onClick={toggle}><Icon.chevron />
+        {n && count ? t("savesPanel.versionsAndBackups", { versions: otherVersions(n), backups }) : n ? otherVersions(n) : backups}</button>}
       {children}
     </div>
     {group.noneLeft && <div class="small muted save-none-left">{t("savesPanel.noneLeft")}</div>}
     {open && <ul class="save-version-list">
-      {group.others.map((v) => {
-        // T-6420: a save the browser cannot read has no Open, and no delete, which would take the copies under it too
+      {[...group.top.backups, ...group.others.flatMap((c): Version[] => [c, ...c.backups])].map((v) => {
+        // T-6420: a save the browser cannot read has no Open, and no delete, which would take its backups too
         if (v.kind === "slot" && v.slot.unreadable) return <li key={v.slot.key} data-version={v.slot.key} data-kind="slot">
           <div class="save-version"><span class="small bad">{t("clockWorker.saveDamaged")}</span></div>
         </li>;
-        const id = versionId(v), f = versionFacts(v), deletable = v.kind === "slot" || v.kind === "account", lastGood = isLastGood(v);
-        const where = v.kind === "account" ? "account" : v.kind === "slot" && onAccount(v.slot) ? "both" : "browser";
-        return <li key={id} data-version={id} data-kind={v.kind}>
+        const id = versionId(v), f = versionFacts(v), copy = v.kind === "slot" || v.kind === "account" ? v : null, lastGood = "lastGood" in v;
+        return <li key={id} data-version={id} data-kind={v.kind} class={copy ? undefined : "save-backup"}>
           <div class="save-version">
             <span class="small muted num" data-tip={f.tip}>
-              {lastGood && t("savesPanel.lastGood") + " · "}
+              {!copy && (lastGood ? t("savesPanel.lastGood") : t("savesPanel.backup")) + " · "}
               {savedWhen(v.at, now)}{f.day !== undefined && <> · {t("savesPanel.day", { day: f.day })}</>}{f.stations !== undefined && <> · {stationsText(f.stations)}</>}<ReleaseTag release={releaseOf(f.release, v.at)} />
               {f.cloud && <span class="save-cloud" data-tip={f.cloud}><Icon.cloud /></span>}
             </span>
-            {deletable && <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.deleteVersionLabel")} onClick={() => setAsking(id)}><Icon.bin /></button>}
-            <button class="btn text save-version-open" disabled={loadingSave(id)} onClick={() => act.open(id, v)}>{lastGood ? t("savesPanel.openCopy") : t("savesPanel.open")}</button>
+            {copy && <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.deleteVersionLabel")} onClick={() => setAsking(id)}><Icon.bin /></button>}
+            <button class="btn text save-version-open" disabled={loadingSave(id)} onClick={() => act.open(id, v)}>{lastGood ? t("savesPanel.openCopy") : openLabel()}</button>
           </div>
           <SaveSays id={id} />
-          {asking === id && <VersionDeleteAsk v={v} where={where} onYes={() => { setAsking(null); void run(act.remove(v)); }} onKeep={() => setAsking(null)} />}
+          {copy && asking === id && <VersionDeleteAsk copy={copy} onYes={() => { setAsking(null); void run(act.remove(copy)); }} onKeep={() => setAsking(null)} />}
         </li>;
       })}
     </ul>}
@@ -359,7 +366,7 @@ const stationsOf = (v: Version): number | undefined => v.kind === "slot" ? v.slo
 
 /** The count a typed confirm asks for: the most stations on any version the delete removes. */
 function biggestStations(group: GameGroup): number | undefined {
-  const all = [group.top, ...group.others].map(stationsOf).filter((n): n is number => n !== undefined);
+  const all = groupHeads(group).flatMap((c): Version[] => [c, ...c.backups]).map(stationsOf).filter((n): n is number => n !== undefined);
   return all.length ? Math.max(...all) : undefined;
 }
 
@@ -369,36 +376,47 @@ export function DeleteAsk({ group, playing = false, yesLabel, keepLabel, yesClas
   const [typed, setTyped] = useState("");
   const gate = stations !== undefined && stations >= TYPE_TO_DELETE;
   const ok = !gate || typed.trim() === String(stations);
+  useAccountCounted();
   return <>
     <p>{deleteGroupQuestion(group, playing)}</p>
-    {gate && <label class="delete-type"><span>{t(group.others.length ? "savesPanel.typeToDeleteBiggest" : "savesPanel.typeToDelete", { count: stations })}</span>
+    {gate && <label class="delete-type"><span>{t(group.others.length || group.top.backups.length ? "savesPanel.typeToDeleteBiggest" : "savesPanel.typeToDelete", { count: stations })}</span>
       <input type="text" inputMode="numeric" value={typed} autocomplete="off" onInput={(e) => setTyped((e.target as HTMLInputElement).value)} /></label>}
     <div class="pane-foot"><button class={"btn text danger " + yesClass} disabled={!ok} onClick={onYes}>{yesLabel}</button><button class="btn text" onClick={onKeep}>{keepLabel}</button></div>
   </>;
 }
 
-/** The question under one other-version row; a version with TYPE_TO_DELETE stations or more asks for its count. */
-function VersionDeleteAsk({ v, where, onYes, onKeep }: { v: Version; where: string; onYes: () => void; onKeep: () => void }) {
-  const stations = stationsOf(v);
+/** The account's games listed again as a delete is asked about, so the question counts the backups there now. */
+const useAccountCounted = () => useEffect(() => void refreshAccountGames(), []);
+
+/** Where `copies` are deleted from: a slot tied to an account takes that game along, signed in or not. */
+function deletedFrom(copies: Copy[]): "browser" | "account" | "both" {
+  const browser = copies.some((c) => c.kind === "slot"), account = copies.some((c) => c.kind === "account" || tieOf(c.slot.cloud));
+  return !browser ? "account" : account ? "both" : "browser";
+}
+
+/** The question under one copy's row; a copy with TYPE_TO_DELETE stations or more asks for its count. */
+function VersionDeleteAsk({ copy, onYes, onKeep }: { copy: Copy; onYes: () => void; onKeep: () => void }) {
+  const stations = stationsOf(copy), { count, known } = backupsOn([copy]), where = deletedFrom([copy]);
   const [typed, setTyped] = useState("");
   const gate = stations !== undefined && stations >= TYPE_TO_DELETE;
   const ok = !gate || typed.trim() === String(stations);
+  useAccountCounted();
   return <div class="callout bad">
-    <p>{t("savesPanel.deleteVersionQuestion", { where })}</p>
+    <p>{count || !known ? t("savesPanel.deleteVersionBackupsQuestion", { backups: t("savesPanel.itsBackups", { known, count }), where }) : t("savesPanel.deleteVersionQuestion", { where })}</p>
     {gate && <label class="delete-type"><span>{t("savesPanel.typeToDeleteVersion", { count: stations })}</span>
       <input type="text" inputMode="numeric" value={typed} autocomplete="off" onInput={(e) => setTyped((e.target as HTMLInputElement).value)} /></label>}
     <div class="pane-foot"><button class="btn text danger" disabled={!ok} onClick={onYes}>{t("savesPanel.deleteVersion")}</button><button class="btn text" onClick={onKeep}>{t("savesPanel.keepIt")}</button></div>
   </div>;
 }
 
-/** The question before a card's game is deleted with every version (T-2037); also the start menu's. */
-export function deleteGroupQuestion(group: GameGroup, playing = false): string {
+/** The question before a card's game is deleted with every version (T-2037). */
+function deleteGroupQuestion(group: GameGroup, playing = false): string {
   const name = group.top.kind === "slot" ? group.top.slot.name : group.top.game.name;
-  const heads = groupHeads(group);
-  const browser = heads.some((v) => v.kind === "slot"), account = heads.some((v) => v.kind === "account" || onAccount(v.slot));
-  const where = browser && account ? "both" : account ? "account" : "browser";
-  const what = group.others.length ? t("savesPanel.deleteWhatMore", { name, versions: otherVersions(group.others.length) }) : t("savesPanel.deleteWhat", { name });
-  return t("savesPanel.deleteGameQuestion", { playing, what, where });
+  const heads = groupHeads(group), n = group.others.length, { count, known } = backupsOn(heads);
+  const versions = otherVersions(n), backups = count || !known ? t(n ? "savesPanel.allBackups" : "savesPanel.itsBackups", { known, count }) : "";
+  const what = n && backups ? t("savesPanel.deleteWhatAll", { name, versions, backups }) : backups ? t("savesPanel.deleteWhatBackups", { name, backups })
+    : n ? t("savesPanel.deleteWhatMore", { name, versions }) : t("savesPanel.deleteWhat", { name });
+  return t("savesPanel.deleteGameQuestion", { playing, what, where: deletedFrom(heads) });
 }
 
 /** The head's icon: signed out a crossed cloud that opens Sign in, signed in a cloud that opens the
@@ -460,15 +478,15 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
     return () => { live = false; };
   }, []);
   // T-2037: one card per game
-  const backups = useBackups(saves.slots.map((s) => s.key), Math.floor(Math.max(0, ...saves.slots.map((s) => s.at)) / 60_000));
-  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots) : [], backups, saves.active, ctx ? accountList.value?.games ?? [] : [], damagedAccount.value);
+  const backups = useBackups(saves.slots);
+  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots) : [], accountHeld(), backups, damagedAccount.value, saves.active);
   const actions = (group: GameGroup): VersionActions => ({
     open: (id, version) => panelOpen(id, { group, version }),
     remove: (v) => removeVersions([v]),
   });
   // T-2738: every slot and account game of the game, the one being played last (the page then leaves it)
   const [removed, setRemoved] = useState("");
-  const removeVersions = async (versions: Version[]) => {
+  const removeVersions = async (versions: Copy[]) => {
     setRemoved("");
     const playing = versions.some((v) => v.kind === "slot" && v.slot.key === saves.active);
     if (playing) endSaveRun();
@@ -571,7 +589,7 @@ function AccountActions({ slot, game, onDelete }: { slot: SaveSlot; game: Accoun
       <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")}
         disabled={loadingSave(slot.key)} onClick={() => void download(slot.key, slot, game)}><Icon.download /></button>
       <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.delete")} onClick={onDelete}><Icon.bin /></button>
-      <button class="btn text save-open" data-tip={openTip()} disabled={loadingSave(slot.key)} onClick={() => void panelOpen(slot.key, { game }, slot.stations)}>{t("savesPanel.open")}</button>
+      <button class="btn text save-open" disabled={loadingSave(slot.key)} onClick={() => void panelOpen(slot.key, { game }, slot.stations)}>{openLabel()}</button>
     </div>
   );
 }
@@ -584,7 +602,7 @@ function CopyTo() {
   const ctx = useGamesOn();
   void accountList.value;
   const now = Date.now();
-  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots) : [], {}, saves.active, ctx ? accountList.value?.games ?? [] : [], damagedAccount.value)
+  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots) : [], accountHeld(), null, damagedAccount.value, saves.active)
     .filter((g) => !(g.top.kind === "slot" && g.top.slot.key === saves.active));
   return (
     <>
@@ -624,16 +642,10 @@ function CopyActions({ group, slot }: { group: GameGroup; slot: SaveSlot }) {
     <div class="save-actions">
       {msg && <span class={"small" + (state === "done" ? " muted" : " bad")}>{msg}</span>}
       {state === "done"
-        ? <button class="btn text save-open" data-tip={openTip()} disabled={loadingSave(slot.key)} onClick={open}>{t("savesPanel.open")}</button>
+        ? <button class="btn text save-open" disabled={loadingSave(slot.key)} onClick={open}>{openLabel()}</button>
         : <button class="btn text save-open" disabled={state === "busy"} onClick={() => void copy()}>{t("copyPanel.copyHere")}</button>}
     </div>
   );
-}
-
-/** T-988: a slot whose game is also on the account signed in. */
-function onAccount(slot: SaveSlot): boolean {
-  const ctx = cloudContext();
-  return !!ctx?.on && tiedTo(slot.cloud, ctx);
 }
 
 /** T-2850: at the right of the New game row while a game is open: the game is saved and the page goes to the start menu. */

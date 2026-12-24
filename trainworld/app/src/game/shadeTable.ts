@@ -124,6 +124,3 @@ export const DAY_TINT: Record<Shade, Record<keyof typeof SUN_EDGES, DayTint>> = 
   light: { night: { color: "#2a48a0", opacity: 0.1 }, glow: { color: "#ff9a4d", opacity: 0.05 }, day: { color: "#ff9a4d", opacity: 0 } },
   dark: { night: { color: "#0a1440", opacity: 0.16 }, glow: { color: "#ff8a4a", opacity: 0.04 }, day: { color: "#fff4e0", opacity: 0.03 } },
 };
-
-/** The paint of the fill outside the focused city, in a theme. */
-export const outsidePaint = (c: ShadeColours) => ({ "fill-color": c.outside, "fill-opacity": c.outsideOpacity, "fill-antialias": false }) as const;

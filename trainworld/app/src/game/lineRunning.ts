@@ -7,8 +7,11 @@ import { t } from "../i18n";
 import { computed } from "@preact/signals";
 import { lineSeconds } from "./clock";
 import { lineCountry, rowIn } from "./holidays";
-import type { LineStats } from "./types";
-import { linesById, rowHeadwayShown, rowTrainsShown, rowWeekendShown, world } from "./world";
+import type { LineInput, LineStats, StationId, WorldView } from "./types";
+import { linesById, rowHeadwayShown, rowTrainsShown, rowWeekendShown, stopsById, world } from "./world";
+import { cityById } from "./cities";
+import { inactiveAt } from "./inactiveCities";
+import { tPlace } from "../i18n/places";
 import { CUTS_DEFAULT, rowAt } from "./periods";
 
 /** T-3542: the row in force on a line now, by its hours in its own local time. */
@@ -40,6 +43,7 @@ export type IdleWhy =
   | { kind: "stops" }
   | { kind: "broken" }
   | { kind: "notBuilt" }
+  | { kind: "inactive" }
   | { kind: "trains"; row: number; weekend: boolean };
 
 /** Why line `id` is not running now (null when it is running with trains, or has no figures yet).
@@ -50,11 +54,35 @@ export function idleWhy(id: string): IdleWhy | null {
   if (l.stops.length < 2) return { kind: "stops" };
   if (st.status === "broken") return { kind: "broken" };
   if (st.status === "planned") return { kind: "notBuilt" };
+  if (st.status === "inactive") return { kind: "inactive" };
   const row = rowInForce(st);
   const day = rowNow(id);
   // a line whose weekend count is 0 is idle on a Saturday though its weekday count is not
   if (day === null || !rowRuns(id, day, row)) return { kind: "trains", row, weekend: day === 1 };
   return null;
+}
+
+/** T-7505: every stop that makes a line inactive when it is in an inactive city: its own, and those only its way back has. */
+export const lineStops = (st: LineStats | undefined, l: LineInput): StationId[] => [...l.stops, ...(st?.backStops ?? []), ...(st?.backRun ?? [])];
+/** The name of the inactive city line `l` stops in ("" where none is found). */
+function inactiveCityOf(w: WorldView, l: LineInput): string {
+  const at = stopsById(w);
+  for (const s of lineStops(w.lineStats[l.id], l)) {
+    const p = at.get(s), id = p && inactiveAt(p.lng, p.lat);
+    if (id) return tPlace(id, cityById(id).name);
+  }
+  return "";
+}
+/** Why an inactive line is, for its panel and hover. */
+export function inactiveText(w: WorldView, l: LineInput): string {
+  const city = inactiveCityOf(w, l);
+  return city ? t("lineRunning.inactive", { city }) : t("linesTab.inactive");
+}
+/** What the player is told when an edit makes a line inactive; null while the page can't tell which city it is (an outline
+ * not loaded yet), and the line's own panel says it is inactive. */
+export function nowInactiveText(w: WorldView, l: LineInput): string | null {
+  const city = inactiveCityOf(w, l);
+  return city ? t("lineRunning.nowInactive", { line: l.name, city }) : null;
 }
 
 /** The ids of the lines `idleWhy` finds not running. A line without figures yet is not listed. */

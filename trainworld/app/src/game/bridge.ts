@@ -12,7 +12,7 @@ import { kindIn, lineCountry } from "./holidays";
 import { moneyState } from "./money";
 import { PERIOD_CODE, PERIODS, rowHoursText, rowsOf } from "./periods";
 import { crowdGrade, HOURS, PERIOD_STRIDE, readToday, stretchLoad, today } from "./today";
-import type { LineInput, LineStats, StationInput, WorldView } from "./types";
+import type { LineInput, LineStats, LineStatus, StationInput, WorldView } from "./types";
 import { busStopsById, edit, linesAtMap, linesById, stationNames, stationsById, stopsById, world } from "./world";
 import { queryClock } from "../workers/clockClient";
 import { lineTrips } from "../ui/inspector/lineTrips";
@@ -76,7 +76,7 @@ export interface BridgeStation {
 
 export interface ListLinesOpts {
   kind?: LineKind;
-  status?: "running" | "planned" | "broken";
+  status?: LineStatus;
   search?: string;
   groupId?: number;
   includeStops?: boolean;
@@ -97,7 +97,7 @@ export interface BridgeLine {
   letter: string;
   colour: string;
   kind: LineKind;
-  status: "running" | "planned" | "broken" | null;
+  status: LineStatus | null;
   group: { id: number; name: string } | null;
   km: number;
   cars: number;
@@ -207,7 +207,7 @@ export interface BridgeTimetable {
   lineId: string;
   name: string;
   kind: LineKind;
-  status: "running" | "planned" | "broken" | null;
+  status: LineStatus | null;
   day: DayName;
   localUtcOffsetS: number;
   periodsCount: number;

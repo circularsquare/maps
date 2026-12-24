@@ -1,0 +1,2 @@
+LBA1 stores which station a bus stop placed manually is at; saves below it store it once on load.
+blocks: LBA1

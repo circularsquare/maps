@@ -870,6 +870,12 @@ pub fn sample(pieces: &[Piece], max_step: f64, chord_tol: f64, lateral: f64, out
     }
 }
 
+/// How far the corner between legs of unit directions `u` and `v` moves when both go `d` to the left.
+pub(crate) fn corner_aside(u: (f64, f64), v: (f64, f64), d: f64) -> (f64, f64) {
+    let k = d / (1.0 + u.0 * v.0 + u.1 * v.1);
+    (-k * (u.1 + v.1), k * (u.0 + v.0))
+}
+
 /// How far off the straight between its neighbours a joint may be and still be dropped when two pieces are joined
 /// under a platform, m (`unjoin_near`, and the old-save converter's `station_merge`).
 pub const JOINT_KINK_M: f64 = 1.0;

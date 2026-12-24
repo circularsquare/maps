@@ -352,6 +352,9 @@ class UnifiedBordersTests(unittest.TestCase):
         self.assertIn("NO|SE", oa_land)
         self.assertIn("FR|GB", oa_sea)
 
+        # each fixed link under the key its pair has everywhere else, so it adds a land border
+        self.assertEqual([k for k in border_table.FIXED_LINKS if k != borders.pair_key(*k.split("|"))], [])
+
 
 if __name__ == "__main__":
     unittest.main()

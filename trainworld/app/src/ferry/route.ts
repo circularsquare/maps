@@ -58,16 +58,33 @@ const STEP_M = 25;
 const DV_KEEP = 0.25;
 /** arc points at most this far apart, m */
 const ARC_STEP_M = 20;
-/** the longest leg for raster A* search, m (straight open-sea legs have no limit, T-4808) */
-export const MAX_LEG_M = 400000;
+/** the longest leg one search takes, m: a longer one's raster misses spits and small islands, so its search only
+ * plans which way around land to go, and the plan is sailed in stretches (T-7603) */
+const ONE_SEARCH_M = 400000;
+/** a planned leg's stretches, m: this long at most before each cut moves up to `CUT_SLIDE_M` along the plan to where
+ * the room is widest. A stretch and a slide at each end stay within `ONE_SEARCH_M`. */
+const STRETCH_M = 300000;
+const CUT_SLIDE_M = 50000;
+/** points this far apart along a plan are looked at for a cut, m */
+const CUT_STEP_M = 1000;
 /** tiles a straight open-sea check reads at most along the line (T-4808) */
 const STRAIGHT_MAX_TILES = 64;
 /** vertex spacing along a straight open-sea leg, m (keeps Mercator ground lengths and globe drawing accurate) */
 const STRAIGHT_STEP_M = 50000;
 /** length of each end of a coarse straight leg verified at `WATER_ZOOM` when its coarse tile has coastline, m */
 const STRAIGHT_END_M = 2000;
+/** a long leg's coarse path is looked at for land in steps this long, m; about 4 km searched again is still on fine cells */
+const LAND_STEP_M = 500;
+/** how far either side of land on a coarse path the path is searched again, m */
+const LAND_REACH_M = 1500;
+/** an end of that stretch too near land moves out in steps this long, m */
+const LAND_SLIDE_M = 100;
+/** searches inside searches that still look for land: the leg's own, and the one around the land it touched */
+const LAND_LOOKS = 2;
 /** tiles a raster reads at most; a long leg's coarse plan reads coarser tiles to stay under it */
 const MAX_TILES = 80;
+/** the coarsest tiles a long leg reads */
+const MIN_ZOOM = 4;
 /** a leg whose box needs a coarser cell than this is searched coarse, its ends fine */
 const FINE_CELL_M = 5;
 /** half the side and cell of each end's fine box, m: a leg searched coarse tries the first, then the later
@@ -98,7 +115,7 @@ const OPEN_INSIDE_M2 = 150000;
 /** a boat's acceleration and braking, m/s² (the sim's; here for `runSeconds`) */
 export const ACCEL = 0.15;
 
-export type Refusal = "no-water-path" | "far-from-water" | "on-water" | "too-long" | "tiles";
+export type Refusal = "no-water-path" | "far-from-water" | "on-water" | "tiles";
 
 // ------------------------------------------------------------------ frames and tiles
 
@@ -162,13 +179,18 @@ function boxOf(frame: Frame, x0: number, y0: number, x1: number, y1: number, cel
   return { frame, x0, y0, cell: c, W: Math.ceil((x1 - x0) / c), H: Math.ceil((y1 - y0) / c) };
 }
 
+/** The first column and row of the tiles under a box at a zoom, and how many across and down (each tile once). */
+function tileSpan(b: Box, z: number) {
+  const nt = 2 ** z, f = b.frame, x1 = b.x0 + b.W * b.cell, y1 = b.y0 + b.H * b.cell;
+  const x = tileX(f.lon(b.x0), nt), y = Math.max(0, tileY(f.lat(y1), nt));
+  return { x, y, across: Math.min(nt, tileX(f.lon(x1), nt) - x + 1), down: Math.max(0, Math.min(nt - 1, tileY(f.lat(b.y0), nt)) - y + 1) };
+}
+
 /** The tiles under a box, x, y, z. */
 export function tilesOf(b: Box): [number, number, number][] {
-  const z = b.z ?? WATER_ZOOM, nt = 2 ** z;
-  const f = b.frame, x1 = b.x0 + b.W * b.cell, y1 = b.y0 + b.H * b.cell;
-  const ta = tileX(f.lon(b.x0), nt), tb = tileX(f.lon(x1), nt), tc = tileY(f.lat(y1), nt), td = tileY(f.lat(b.y0), nt);
+  const z = b.z ?? WATER_ZOOM, nt = 2 ** z, t = tileSpan(b, z);
   const out: [number, number, number][] = [];
-  for (let x = ta; x <= tb; x++) for (let y = tc; y <= td; y++) if (y >= 0 && y < nt) out.push([((x % nt) + nt) % nt, y, z]);
+  for (let x = t.x; x < t.x + t.across; x++) for (let y = t.y; y < t.y + t.down; y++) out.push([((x % nt) + nt) % nt, y, z]);
   return out;
 }
 
@@ -676,7 +698,7 @@ export interface Piece {
 }
 
 /** A leg's route before rounding: one piece, or for a leg searched coarse its fine first stretch, the
- * coarse middle and its fine last stretch. A piece's raster is rebuilt from its box when a line is rounded
+ * coarse middle (in parts, with fine stretches around land it touched) and its fine last stretch, or for a leg over `ONE_SEARCH_M` its stretches' pieces in order. A piece's raster is rebuilt from its box when a line is rounded
  * and the raster is gone. */
 export type LegRoute =
   | { ok: true; pieces: Piece[]; m: number; stats: LegStats }
@@ -849,6 +871,26 @@ function tileSegClear(tile: WaterTile, px0: number, py0: number, px1: number, py
   return true;
 }
 
+/** Whether the part `tMin..tMax` of the Web Mercator segment `(u0, v0) -> (u1, v1)`, over its tiles `spans` at zoom
+ * `z`, stays in water with `halfM` either side and, if `edgeM > 0`, no shore within `edgeM`. */
+function spansClear(get: TileGet, spans: TileSpan[], z: number, [u0, v0, u1, v1]: [number, number, number, number], halfM: number, edgeM = 0, tMin = 0, tMax = 1): boolean {
+  const nt = 2 ** z;
+  const x0 = u0 * nt, y0 = v0 * nt, x1 = u1 * nt, y1 = v1 * nt;
+  for (const sp of spans) {
+    const a0 = Math.max(sp.t0, tMin), a1 = Math.min(sp.t1, tMax);
+    if (a1 <= a0 + 1e-12) continue;
+    const tile = get(sp.tx, sp.ty, z), ext = tile.extent;
+    // the tile's own column, for a line past 180 degrees
+    const tx = Math.floor(x0 + ((a0 + a1) / 2) * (x1 - x0));
+    const px0 = (x0 + a0 * (x1 - x0) - tx) * ext, py0 = (y0 + a0 * (y1 - y0) - sp.ty) * ext;
+    const px1 = (x0 + a1 * (x1 - x0) - tx) * ext, py1 = (y0 + a1 * (y1 - y0) - sp.ty) * ext;
+    const midLat = unMercLat(v0 + ((a0 + a1) / 2) * (v1 - v0));
+    const unitsPerM = (ext * nt) / (2 * Math.PI * EARTH_R * Math.max(0.05, Math.cos(midLat * D2R)));
+    if (!tileSegClear(tile, px0, py0, px1, py1, halfM * unitsPerM, edgeM * unitsPerM)) return false;
+  }
+  return true;
+}
+
 /** Check whether a point `p` in `tile` at zoom `z` is in open water at least `clearM` from every non-border edge. */
 function pointOpenInTile(tile: WaterTile, p: LonLat, z: number, clearM: number): boolean {
   if (isFullOcean(tile)) return true;
@@ -873,8 +915,8 @@ function pointOpenInTile(tile: WaterTile, p: LonLat, z: number, clearM: number):
 }
 
 /** Try a straight Web Mercator leg from `a` to `b` over open water (T-4808). When `requireOpen` is true
- * (fast path for legs within `MAX_LEG_M`), both ends and the whole line must keep `CLEAR_M` off land so
- * the straight path is already the optimal zero-penalty route; otherwise (`> MAX_LEG_M`) `HALF_M` clearance
+ * (fast path for legs within `ONE_SEARCH_M`), both ends and the whole line must keep `CLEAR_M` off land so
+ * the straight path is already the optimal zero-penalty route; otherwise (`> ONE_SEARCH_M`) `HALF_M` clearance
  * suffices, with coastal ends verified at `WATER_ZOOM`. Returns null when land blocks the straight line. */
 async function straightLeg(load: TileLoad, a: LonLat, b: LonLat, stats: LegStats, requireOpen: boolean): Promise<LegRoute | null> {
   const distM = metres(a, b);
@@ -883,7 +925,7 @@ async function straightLeg(load: TileLoad, a: LonLat, b: LonLat, stats: LegStats
     return { ok: true, pieces: [p], m: distM, stats };
   }
   const u0 = mercU(a[0]), v0 = mercV(a[1]), u1 = mercU(b[0]), v1 = mercV(b[1]);
-  // fast bail for coastal ports on <= MAX_LEG_M: check only the two end tiles at WATER_ZOOM (usually already cached)
+  // fast bail for coastal ports on <= ONE_SEARCH_M: check only the two end tiles at WATER_ZOOM (usually already cached)
   if (requireOpen) {
     const nt12 = 2 ** WATER_ZOOM;
     const tA: [number, number, number] = [((tileX(a[0], nt12) % nt12) + nt12) % nt12, tileY(a[1], nt12), WATER_ZOOM];
@@ -895,7 +937,7 @@ async function straightLeg(load: TileLoad, a: LonLat, b: LonLat, stats: LegStats
   }
   let z = WATER_ZOOM;
   let spans: TileSpan[] | null = null;
-  for (let cand = WATER_ZOOM; cand >= 4; cand--) {
+  for (let cand = WATER_ZOOM; cand >= MIN_ZOOM; cand--) {
     spans = lineTiles(u0, v0, u1, v1, cand, STRAIGHT_MAX_TILES);
     if (spans) {
       z = cand;
@@ -904,54 +946,27 @@ async function straightLeg(load: TileLoad, a: LonLat, b: LonLat, stats: LegStats
   }
   if (!spans || !spans.length) return null;
   const want: [number, number, number][] = spans.map((s) => [s.tx, s.ty, z]);
-  const get = await load(want);
-  if (!get) return { ok: false, reason: "tiles", stats };
-  stats.tiles += want.length;
-  stats.coarseZ = z;
-  // when coarse zoom is used and an end tile has coastline, verify that end's first STRAIGHT_END_M at WATER_ZOOM
+  // when coarse zoom is used and an end tile has coastline, verify that end's first STRAIGHT_END_M at WATER_ZOOM, before
+  // the line's other tiles load: most lines blocked by land are blocked beside a port
   const capT = z < WATER_ZOOM && !requireOpen ? Math.min(0.45, STRAIGHT_END_M / distM) : 0;
-  const fineA = capT > 0 && !isFullOcean(get(spans[0].tx, spans[0].ty, z));
-  const fineB = capT > 0 && !isFullOcean(get(spans[spans.length - 1].tx, spans[spans.length - 1].ty, z));
-  const checkSpans = async (sub: TileSpan[], subZ: number, subGet: TileGet, tMin: number, tMax: number): Promise<boolean> => {
-    const snt = 2 ** subZ;
-    const sx0 = u0 * snt, sy0 = v0 * snt, sx1 = u1 * snt, sy1 = v1 * snt;
-    for (const sp of sub) {
-      const a0 = Math.max(sp.t0, tMin), a1 = Math.min(sp.t1, tMax);
-      if (a1 <= a0 + 1e-12) continue;
-      const tile = subGet(sp.tx, sp.ty, subZ);
-      const ext = tile.extent;
-      const px0 = (sx0 + a0 * (sx1 - sx0) - sp.tx) * ext, py0 = (sy0 + a0 * (sy1 - sy0) - sp.ty) * ext;
-      const px1 = (sx0 + a1 * (sx1 - sx0) - sp.tx) * ext, py1 = (sy0 + a1 * (sy1 - sy0) - sp.ty) * ext;
-      const midLat = unMercLat(v0 + ((a0 + a1) / 2) * (v1 - v0));
-      const unitsPerM = (ext * snt) / (2 * Math.PI * EARTH_R * Math.max(0.05, Math.cos(midLat * D2R)));
-      if (!tileSegClear(tile, px0, py0, px1, py1, HALF_M * unitsPerM, requireOpen ? CLEAR_M * unitsPerM : 0)) return false;
-    }
-    return true;
-  };
-  const midMin = fineA ? capT : 0, midMax = fineB ? 1 - capT : 1;
-  if (!(await checkSpans(spans, z, get, midMin, midMax))) return null;
+  let fineA = false, fineB = false;
+  if (capT > 0) {
+    const endA = want[0], endB = want[want.length - 1];
+    const getEnds = await load([endA, endB]);
+    if (!getEnds) return { ok: false, reason: "tiles", stats };
+    fineA = !isFullOcean(getEnds(...endA));
+    fineB = !isFullOcean(getEnds(...endB));
+  }
   if (fineA || fineB) {
     const checkCap = async (t0: number, t1: number): Promise<boolean | "tiles"> => {
-      const caU = u0 + t0 * (u1 - u0), caV = v0 + t0 * (v1 - v0);
-      const cbU = u0 + t1 * (u1 - u0), cbV = v0 + t1 * (v1 - v0);
-      const capSpans = lineTiles(caU, caV, cbU, cbV, WATER_ZOOM, 16);
+      const cap: [number, number, number, number] = [u0 + t0 * (u1 - u0), v0 + t0 * (v1 - v0), u0 + t1 * (u1 - u0), v0 + t1 * (v1 - v0)];
+      const capSpans = lineTiles(...cap, WATER_ZOOM, 16);
       if (!capSpans) return false;
       const capWant: [number, number, number][] = capSpans.map((s) => [s.tx, s.ty, WATER_ZOOM]);
       const capGet = await load(capWant);
       if (!capGet) return "tiles";
       stats.tiles += capWant.length;
-      const snt = 2 ** WATER_ZOOM;
-      const sx0 = caU * snt, sy0 = caV * snt, sx1 = cbU * snt, sy1 = cbV * snt;
-      for (const sp of capSpans) {
-        const tile = capGet(sp.tx, sp.ty, WATER_ZOOM);
-        const ext = tile.extent;
-        const px0 = (sx0 + sp.t0 * (sx1 - sx0) - sp.tx) * ext, py0 = (sy0 + sp.t0 * (sy1 - sy0) - sp.ty) * ext;
-        const px1 = (sx0 + sp.t1 * (sx1 - sx0) - sp.tx) * ext, py1 = (sy0 + sp.t1 * (sy1 - sy0) - sp.ty) * ext;
-        const midLat = unMercLat(caV + ((sp.t0 + sp.t1) / 2) * (cbV - caV));
-        const unitsPerM = (ext * snt) / (2 * Math.PI * EARTH_R * Math.max(0.05, Math.cos(midLat * D2R)));
-        if (!tileSegClear(tile, px0, py0, px1, py1, HALF_M * unitsPerM, 0)) return false;
-      }
-      return true;
+      return spansClear(capGet, capSpans, WATER_ZOOM, cap, HALF_M);
     };
     if (fineA) {
       const okA = await checkCap(0, capT);
@@ -964,6 +979,12 @@ async function straightLeg(load: TileLoad, a: LonLat, b: LonLat, stats: LegStats
       if (!okB) return null;
     }
   }
+  const get = await load(want);
+  if (!get) return { ok: false, reason: "tiles", stats };
+  stats.tiles += want.length;
+  stats.coarseZ = z;
+  const midMin = fineA ? capT : 0, midMax = fineB ? 1 - capT : 1;
+  if (!spansClear(get, spans, z, [u0, v0, u1, v1], HALF_M, requireOpen ? CLEAR_M : 0, midMin, midMax)) return null;
   const nSeg = Math.max(1, Math.ceil(distM / STRAIGHT_STEP_M));
   const ll: number[] = [a[0], a[1]];
   for (let k = 1; k < nSeg; k++) {
@@ -977,12 +998,14 @@ async function straightLeg(load: TileLoad, a: LonLat, b: LonLat, stats: LegStats
   return { ok: true, pieces: [p], m, stats };
 }
 
-/** The box a leg between `a` and `b` is searched in: 0 normal, 1 wide, 2 wider third try for peninsulas and fjords (T-3837). */
-export function legBox(a: LonLat, b: LonLat, widen: 0 | 1 | 2 = 0): Box {
+/** The box a leg between `a` and `b` is searched in: 0 normal, 1 wide, 2 wider third try for peninsulas and fjords
+ * (T-3837). The cap keeps the cells of a leg's own route small; a plan (over `ONE_SEARCH_M`) needs none. */
+function legBox(a: LonLat, b: LonLat, widen: 0 | 1 | 2): Box {
   const f = new Frame((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
   const ax = f.x(a[0]), ay = f.y(a[1]), bx = f.x(b[0]), by = f.y(b[1]);
   const d = Math.hypot(ax - bx, ay - by);
-  const pad = widen === 2 ? Math.min(MAX_LEG_M, Math.max(15000, 3 * d)) : widen === 1 ? Math.max(3000, d) : Math.max(800, 0.35 * d);
+  const cap = d > ONE_SEARCH_M ? Infinity : ONE_SEARCH_M;
+  const pad = widen === 2 ? Math.min(cap, Math.max(15000, 3 * d)) : widen === 1 ? Math.max(3000, d) : Math.max(800, 0.35 * d);
   return boxOf(f, Math.min(ax, bx) - pad, Math.min(ay, by) - pad, Math.max(ax, bx) + pad, Math.max(ay, by) + pad);
 }
 
@@ -993,12 +1016,50 @@ function endBox(p: LonLat, [m, cell]: [number, number]): Box {
 
 const boxOnly = (r: Raster): Box => ({ frame: r.frame, x0: r.x0, y0: r.y0, cell: r.cell, W: r.W, H: r.H, z: r.z, narrow: r.narrow });
 
-/** The route of one leg between two points on water (berths, or waypoints). Legs over `MAX_LEG_M` succeed
- * when a straight open-sea path stays in water (T-4808); shorter legs take the straight open-sea fast path
- * when completely in open water (`CLEAR_M` off land), else are searched on one raster where the leg's box
- * allows a fine cell, or coarse with fine ends. Tried in three progressively wider boxes (`legBox`). */
-export async function routeLeg(load: TileLoad, a: LonLat, b: LonLat): Promise<LegRoute> {
-  const distM = metres(a, b);
+/** Where a planned leg is cut into stretches: even cuts `STRETCH_M` or less apart, each slid along the plan to the
+ * most room within `CUT_SLIDE_M`, so a stretch ends in open water and not beside land the plan's cells miss. */
+function planCuts(plan: Piece[], m: number): LonLat[] {
+  const n = Math.ceil(m / STRETCH_M);
+  const cuts: { at: LonLat; room: number }[] = Array.from({ length: n - 1 }, () => ({ at: [0, 0], room: -1 }));
+  let along = 0;
+  for (const { ll, raster: r } of plan)
+    for (let q = 2; q < ll.length; q += 2) {
+      const d = metres([ll[q - 2], ll[q - 1]], [ll[q], ll[q + 1]]), k = Math.ceil(d / CUT_STEP_M);
+      for (let s = 1; s <= k; s++) {
+        const f = s / k, cut = Math.round(((along + f * d) / m) * n);
+        if (cut < 1 || cut >= n || Math.abs(along + f * d - (cut * m) / n) > CUT_SLIDE_M) continue;
+        const at: LonLat = [ll[q - 2] + f * (ll[q] - ll[q - 2]), ll[q - 1] + f * (ll[q + 1] - ll[q - 1])];
+        const i = r ? cellAt(r, r.frame.x(at[0]), r.frame.y(at[1])) : -1;
+        const room = i < 0 ? 0 : r!.dist[i];
+        if (room > cuts[cut - 1].room) cuts[cut - 1] = { at, room };
+      }
+      along += d;
+    }
+  return cuts.map((c) => c.at);
+}
+
+/** A leg over `ONE_SEARCH_M` from its plan: each stretch between the plan's cuts routed as a leg of its own. */
+async function sailPlan(load: TileLoad, a: LonLat, b: LonLat, plan: Piece[], planM: number, stats: LegStats, depth: number): Promise<LegRoute> {
+  const ends = [a, ...planCuts(plan, planM), b];
+  const pieces: Piece[] = [];
+  let m = 0;
+  stats.plainM = 0;
+  for (let k = 0; k + 1 < ends.length; k++) {
+    const s = await routeLeg(load, ends[k], ends[k + 1], stats, depth);
+    if (!s.ok) return s;
+    pieces.push(...s.pieces);
+    m += s.m;
+  }
+  return { ok: true, pieces, m, stats };
+}
+
+/** The route of one leg between two points on water (berths, or waypoints). Legs over `ONE_SEARCH_M` take a
+ * straight open-sea path when it stays in water (T-4808), shorter ones when it is completely in open water
+ * (`CLEAR_M` off land). Else a leg is searched on one raster where its box allows a fine cell, or coarse with
+ * fine ends, in three progressively wider boxes (`legBox`); over `ONE_SEARCH_M` what that finds is a plan
+ * (`sailPlan`). `stats` collects over every search inside this one; `depth` counts the repairs it is inside (`sailAround`). */
+export async function routeLeg(load: TileLoad, a: LonLat, b: LonLat, stats = newStats(), depth = 0): Promise<LegRoute> {
+  const distM = metres(a, b), planned = distM > ONE_SEARCH_M;
   const t0 = performance.now();
   let fetchMs = 0;
   const timed: TileLoad = async (want) => {
@@ -1007,14 +1068,8 @@ export async function routeLeg(load: TileLoad, a: LonLat, b: LonLat): Promise<Le
     fetchMs += performance.now() - t1;
     return get;
   };
-  const stats = newStats();
-  if (distM > MAX_LEG_M) {
-    const s = await straightLeg(timed, a, b, stats, false);
-    stats.ms = performance.now() - t0 - fetchMs;
-    return s ?? { ok: false, reason: "too-long", stats };
-  }
   if (distM >= 2000) {
-    const s = await straightLeg(timed, a, b, stats, true);
+    const s = await straightLeg(timed, a, b, stats, !planned);
     if (s) {
       stats.ms = performance.now() - t0 - fetchMs;
       return s;
@@ -1035,16 +1090,19 @@ export async function routeLeg(load: TileLoad, a: LonLat, b: LonLat): Promise<Le
     } else {
       out = { ok: false, reason: "no-water-path", stats };
       for (const rung of END_RUNGS) {
-        out = await twoLevel(timed, a, b, box, stats, rung);
+        // a plan is not looked at for land: its stretches are, each as a leg of its own
+        out = await twoLevel(timed, a, b, box, stats, rung, planned ? LAND_LOOKS : depth);
         if (out.ok || out.reason !== "no-water-path") break;
+      }
+      if (out.ok && planned) {
+        // no wider box if a stretch has no path: a click for a new port waits in the worker behind this search
+        const sailed = await sailPlan(timed, a, b, out.pieces, out.m, stats, depth);
+        stats.ms = performance.now() - t0 - fetchMs;
+        return sailed;
       }
     }
     stats.ms = performance.now() - t0 - fetchMs;
     if (out.ok || out.reason === "tiles") return out;
-    if (out.reason === "too-long") {
-      if (widen === 0) return out;
-      break;
-    }
     last = out;
   }
   return last;
@@ -1193,24 +1251,104 @@ function routeIn(r: Raster, a: LonLat, b: LonLat, st: LegStats, record: boolean)
   return done(piece(r, best.cells, a, b));
 }
 
-/** A leg searched coarse: the coarse raster's path from water reached from `a` near it to water reached
- * from `b` near it, and fine searches from `a` out to that path and from it in to `b`. */
-async function twoLevel(load: TileLoad, a: LonLat, b: LonLat, box0: Box, st: LegStats, rung: [number, number]): Promise<LegRoute> {
-  let box: Box | null = null, tiles: [number, number, number][] = [];
-  for (const z of [WATER_ZOOM, WATER_ZOOM - 1, WATER_ZOOM - 2, WATER_ZOOM - 3, WATER_ZOOM - 4]) {
-    const bz = { ...box0, z };
-    tiles = tilesOf(bz);
-    if (tiles.length <= MAX_TILES) {
-      box = bz;
+/** The part of a path between `m0` and `m1` metres along it. */
+function pathPart(ll: number[], m0: number, m1: number): number[] {
+  const out: number[] = [];
+  let along = 0;
+  for (let q = 2; q < ll.length; q += 2) {
+    const d = metres([ll[q - 2], ll[q - 1]], [ll[q], ll[q + 1]]), end = along + d;
+    const push = (m: number) => {
+      const f = d > 0 ? (m - along) / d : 0;
+      out.push(ll[q - 2] + f * (ll[q] - ll[q - 2]), ll[q - 1] + f * (ll[q + 1] - ll[q - 1]));
+    };
+    if (!out.length && end >= m0) push(m0);
+    if (out.length && end >= m1) {
+      push(m1);
       break;
     }
+    if (out.length && end > m0) out.push(ll[q], ll[q + 1]);
+    along = end;
   }
-  if (!box) return { ok: false, reason: "too-long", stats: st };
+  return out;
+}
+
+/** Where a coarse path comes within `DP_M` of land in the tiles it was searched on, in metres along it. Its cells see
+ * only the water at their centres, so land thinner than a cell is missed; `DP_M` is also about as far as rounding a
+ * corner moves the line. */
+function landOn(get: TileGet, z: number, ll: number[]): [number, number][] {
+  const out: [number, number][] = [];
+  let along = 0;
+  for (let q = 2; q < ll.length; q += 2) {
+    const d = metres([ll[q - 2], ll[q - 1]], [ll[q], ll[q + 1]]), n = Math.ceil(d / LAND_STEP_M);
+    const u = (s: number) => mercU(ll[q - 2] + (s / n) * (ll[q] - ll[q - 2])), v = (s: number) => mercV(ll[q - 1] + (s / n) * (ll[q + 1] - ll[q - 1]));
+    for (let s = 0; s < n; s++) {
+      const seg: [number, number, number, number] = [u(s), v(s), u(s + 1), v(s + 1)];
+      const spans = lineTiles(...seg, z, 16);
+      if (!spans || !spansClear(get, spans, z, seg, DP_M)) out.push([along + (s / n) * d, along + ((s + 1) / n) * d]);
+    }
+    along += d;
+  }
+  return out;
+}
+
+/** A coarse piece with every stretch that touches land (`landOn`) searched again as a leg of its own, on fine cells.
+ * A stretch with no other way keeps its coarse path: a dam, or a canal whose bridges the tiles' water stops at. */
+async function sailAround(load: TileLoad, get: TileGet, z: number, mid: Piece, st: LegStats, depth: number): Promise<LegRoute> {
+  const total = pieceM(mid), nt = 2 ** z;
+  const open = (m: number) => {
+    const [lon, lat] = pathPart(mid.ll, m, m);
+    return pointOpenInTile(get(((tileX(lon, nt) % nt) + nt) % nt, tileY(lat, nt), z), [lon, lat], z, DP_M);
+  };
+  const slide = (m: number, step: number) => {
+    while (m > 0 && m < total && !open(m)) m += step;
+    return Math.max(0, Math.min(total, m));
+  };
+  const stretches: [number, number][] = [];
+  for (const [m0, m1] of landOn(get, z, mid.ll)) {
+    let lo = slide(m0 - LAND_REACH_M, -LAND_SLIDE_M), hi = slide(m1 + LAND_REACH_M, LAND_SLIDE_M);
+    while (stretches.length && lo <= stretches[stretches.length - 1][1]) {
+      const [p0, p1] = stretches.pop()!;
+      lo = Math.min(lo, p0);
+      hi = Math.max(hi, p1);
+    }
+    stretches.push([lo, hi]);
+  }
+  const pieces: Piece[] = [];
+  let at = 0;
+  const keep = (to: number) => {
+    if (to > at) pieces.push(at === 0 && to === total ? mid : { ...mid, ll: pathPart(mid.ll, at, to) });
+  };
+  // these say how the coarse plan went, not its repairs
+  const { k, plainM, coarseZ } = st;
+  for (const [lo, hi] of stretches) {
+    const s = await routeLeg(load, pathPart(mid.ll, lo, lo).slice(0, 2) as LonLat, pathPart(mid.ll, hi, hi).slice(0, 2) as LonLat, st, depth + 1);
+    if (!s.ok && s.reason !== "no-water-path") return s;
+    if (!s.ok) continue;
+    keep(lo);
+    pieces.push(...s.pieces);
+    at = hi;
+  }
+  keep(total);
+  Object.assign(st, { k, plainM, coarseZ });
+  return { ok: true, pieces, m: pieces.reduce((s, p) => s + pieceM(p), 0), stats: st };
+}
+
+/** A leg searched coarse: the coarse raster's path from water reached from `a` near it to water reached
+ * from `b` near it, and fine searches from `a` out to that path, from it in to `b`, and around land it touches. */
+async function twoLevel(load: TileLoad, a: LonLat, b: LonLat, box0: Box, st: LegStats, rung: [number, number], depth: number): Promise<LegRoute> {
+  let z = WATER_ZOOM;
+  const tooMany = () => {
+    const t = tileSpan(box0, z);
+    return t.across * t.down > MAX_TILES;
+  };
+  while (z >= MIN_ZOOM && tooMany()) z--;
+  if (z < MIN_ZOOM) return { ok: false, reason: "no-water-path", stats: st };
+  const box: Box = { ...box0, z }, tiles = tilesOf(box);
   const fa = endBox(a, rung), fb = endBox(b, rung);
   const ta = tilesOf(fa), tb = tilesOf(fb);
   const get = await load([...tiles, ...ta, ...tb]);
   if (!get) return { ok: false, reason: "tiles", stats: st };
-  st.coarseZ = box.z!;
+  st.coarseZ = z;
   // each end's fine raster and every cell's distance by water from the end, which is what a coarse start
   // or goal costs (a straight line would cut across a headland)
   const ends: { r: Raster; dist: Float64Array }[] = [];
@@ -1296,8 +1434,13 @@ async function twoLevel(load: TileLoad, a: LonLat, b: LonLat, box0: Box, st: Leg
   pieces.push(pa);
   if (kB > kA) {
     const t1 = performance.now();
-    pieces.push(piece(R, path.cells.slice(kA + 1, kB), P[kA], P[kB]));
+    const mid = piece(R, path.cells.slice(kA + 1, kB), P[kA], P[kB]);
     st.search += performance.now() - t1;
+    if (depth < LAND_LOOKS) {
+      const around = await sailAround(load, get, z, mid, st, depth);
+      if (!around.ok) return around;
+      pieces.push(...around.pieces);
+    } else pieces.push(mid);
   }
   pieces.push(pb);
   return { ok: true, pieces, m: pieces.reduce((s, p) => s + pieceM(p), 0), stats: st };
@@ -1541,7 +1684,9 @@ export function assembleLine(line: LinePoint[], parts: LegPart[]): LineRoute {
     let placed = false;
     if (lt > 0.2) {
       const legIn = legs[Q.leg - 1] ? Q.leg - 1 : Q.leg, legOut = Q.leg;
-      for (let L = Math.min(R_MAX_M / 2, lu / 2, lv / 2); L >= 5; L *= 0.6) {
+      // a side between two joints holds a corner of each: a third apiece leaves room for their bends
+      const share = (o: V) => (o.kind === KIND_JOINT ? 3 : 2);
+      for (let L = Math.min(R_MAX_M / 2, lu / share(P), lv / share(S)); L >= 5; L *= 0.6) {
         const e1x = Q.x - (tx / lt) * L, e1y = Q.y - (ty / lt) * L, e2x = Q.x + (tx / lt) * L, e2y = Q.y + (ty / lt) * L;
         if (okLine(legIn, P.x, P.y, e1x, e1y) && okLine(legIn, e1x, e1y, Q.x, Q.y) && okLine(legOut, Q.x, Q.y, e2x, e2y) && okLine(legOut, e2x, e2y, S.x, S.y)) {
           out.push({ x: e1x, y: e1y, leg: legIn, kind: KIND_ROUTE, r: Infinity }, { ...Q, leg: legOut }, { x: e2x, y: e2y, leg: legOut, kind: KIND_ROUTE, r: Infinity });

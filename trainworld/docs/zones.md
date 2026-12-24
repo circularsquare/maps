@@ -404,9 +404,8 @@ over every job in reach, in its own zone or another, so moving a zone line moves
 
 - **Within one pack** a pair uses the pack's own decay table and border factor, exactly as the pack
   does at runtime (with thin country's 4 km blocks too, docs/demand-kernel.md 1, T-852). Across
-  packs a block stands at the middle of its four squares. Every pack the solve balances takes the
-  its country's reach as a curve with no flat near end (T-1091's flat end is only for a pack in a
-  country with no reach) and ships it in its gravity block; a fixed neighbour keeps its own.
+  packs a block stands at the middle of its four squares. Every pack the solve balances takes
+  its country's reach as a curve with no flat near end and ships it in its gravity block; a fixed neighbour keeps its own.
 - **Across packs** a pair uses the great-circle distance between the two gravity zones' centres,
   cut at 150 km (beyond it the decay is under a thousandth of a 10 km pair's, and LODES's long
   links are mostly head-office addresses, notes/T-268.md), and a **border factor per region pair**:
@@ -632,14 +631,15 @@ the game has built there. A game started on the map (no start zone) shows every 
 no station or track [T-1133], so the player sees where a game can start; its first station or track
 ends that, leaving the realms the rule above shows (that "all shown" is not the player showing them).
 What is not shown is one shade over the whole world, land and water
-alike, with the shown realms' zones cut out along their coarse outlines (`packs/outlines/<realm>.json`,
-fetched per shown realm [T-984], with `packs/outlines.json` as fallback or when many realms open at once; the
-sea off each coast included, "Sea off the coast" above; shared borders cancel and gaps the zones enclose stay in the cut), so its edge follows the zone
-outlines and two hidden realms meeting have no edge (`inactive` in `game/shadeTable.ts`: 11% of the
+alike, left out over the clear shapes stored with the coarse outlines (`shapes` in `packs/outlines/<realm>.json`,
+fetched per shown realm [T-984], with `packs/outlines.json` as fallback or when many realms open at once; [T-5907]):
+each realm's zones as one, the sea off each coast included ("Sea off the coast" above), its holes filled and grown
+50 m into the realms next to it but not into the sea, and the dead space that realms enclose between them, clear once all of those are shown. So its edge follows
+the zone outlines, two hidden realms meeting have no edge, and a hidden realm inside shown ones is still shaded (`inactive` in `game/shadeTable.ts`: 11% of the
 outside shade's colour, 22.5% black in the dark theme, drawn over the outside shade: half way from
-the outside shade alone to the double shade it was). The cut is made in a worker (T-1026): when the
+the outside shade alone to the double shade it was). When the
 shown realms change, the circles and cities change at once and the shade keeps its old shape until
-the new one arrives, swapped in one frame. Each hidden
+the new shapes' triangles are ready, swapped in one frame. Each hidden
 realm has a circle at the centre of its zone nearest the mean of its zones' centres, and with the
 select tool its land has a hover naming it with "Click to load" [T-1151] (checked against registry zone boxes
 when the hidden realm's outline has not been fetched yet). Its zones are
@@ -736,7 +736,7 @@ is known without its files (T-302, T-400):
   leaves its buses at the top speed (track-and-service.md 6.7).
 - **Outlines**: one source and line layer hold the outlines of the zones whose boxes meet the view,
   fetched as the view comes near them at zoom 5 to 10.5 (they fade out at 10.5); a zone's footprint
-  and outside shade are built when it is focused or near the view.
+  is read when it is focused or near the view, its clear shape made when it is focused.
 - **Place lists**: a first search or the station tool fetches those of the zones whose boxes lie
   within 30 km of the view's centre (else the nearest zone's); a search of three or more letters with
   fewer than five results fetches the next four nearest zones' lists, until it has enough or all are

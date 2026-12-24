@@ -2,10 +2,13 @@
 
 use super::stations::{TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::TrackApi;
+use crate::track::bus::HandAt;
 use crate::track::ends::LaidEnds;
 use crate::track::world::Op;
 use crate::track::net::{EdgeData, Network, SavedStops};
+use crate::track::params::SLOTS;
 use crate::track::runs::ones_of;
+use crate::track::timing::PROFILE_VARS;
 
 #[path = "scenes.rs"]
 pub(crate) mod scenes;
@@ -50,6 +53,26 @@ pub(crate) fn mid_of(a: &TrackApi, e: u32) -> (f64, f64) {
     (x, y)
 }
 
+/// `profile_meta`'s row of a profile index (the app's `metaAt`, map/profiles.ts).
+pub(crate) fn meta_row(meta: &[f32], profile: usize) -> [f32; 4] {
+    let row = |i: usize| -> [f32; 4] { meta[i * 4..][..4].try_into().unwrap() };
+    let lines = meta[2] as usize;
+    let [first, width, ..] = row((profile / (2 * SLOTS * PROFILE_VARS)).min(lines)).map(|x| x as usize);
+    let (slot, var) = (profile / PROFILE_VARS % (2 * SLOTS), profile % PROFILE_VARS);
+    row(if var < width { first + slot * width + var } else { lines })
+}
+
+/// Line `l`'s profiles' rows in `profile_meta`, in the order of their index.
+pub(crate) fn meta_line(meta: &[f32], l: usize) -> impl Iterator<Item = [f32; 4]> + '_ {
+    let block = 2 * SLOTS * PROFILE_VARS;
+    (l * block..(l + 1) * block).map(move |p| meta_row(meta, p))
+}
+
+/// The phases `profile_meta` counts over every line.
+pub(crate) fn meta_phases(meta: &[f32]) -> usize {
+    (0..meta[2] as usize).flat_map(|l| meta_line(meta, l)).map(|r| r[1] as usize).sum()
+}
+
 /// The api at the tests' place, with a new game's money.
 pub(crate) fn api_bare() -> TrackApi {
     TrackApi::new(-73.985, 40.758, true)
@@ -69,6 +92,11 @@ pub(crate) fn meets_of(kinds: &str) -> String {
         (1, Some((meets, ..))) => meets,
         _ => kinds.to_string(),
     }
+}
+
+/// The lines' running cost an hour in demand period `k % 5` on kind of day `k / 5`, US$M (`TrackApi::line_run_rates`).
+pub(crate) fn run_hour(a: &TrackApi, k: usize) -> f64 {
+    (0..a.w.svc.lines.len() as u32).map(|l| a.line_run_rates(l)[k]).sum::<f64>() / 1e6
 }
 
 /// `api_bare`, money no object.
@@ -652,13 +680,13 @@ fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
             for p in &mut br.points {
                 p[0] += dx;
             }
-            if let Some(h) = &mut br.hand {
-                for p in h {
-                    p[0] += dx;
-                }
+            for h in br.placed_mut() {
+                h.p[0] += dx;
             }
-            for p in br.hand_kept.iter_mut().chain(&mut br.exact) {
-                p[0] += dx;
+            for at in br.stations_mut() {
+                if let HandAt::Station(n) = at {
+                    *n += n_off;
+                }
             }
             for (p, _) in &mut br.only {
                 p[0] += dx;

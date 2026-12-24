@@ -67,13 +67,8 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         for p in &mut bus.points {
             *p = at_pt(*p);
         }
-        if let Some(hand) = bus.hand.as_mut() {
-            for p in hand {
-                *p = at_pt(*p);
-            }
-        }
-        for p in &mut bus.exact {
-            *p = at_pt(*p);
+        for h in bus.placed_mut() {
+            h.p = at_pt(h.p);
         }
         for (p, _) in &mut bus.only {
             *p = at_pt(*p);

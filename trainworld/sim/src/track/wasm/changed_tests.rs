@@ -11,7 +11,7 @@ fn station_nodes(a: &TrackApi) -> Vec<u32> {
     (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0).collect()
 }
 
-fn two_lines() -> (TrackApi, u32, u32) {
+pub(in crate::track::wasm) fn two_lines() -> (TrackApi, u32, u32) {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.take_changed_lines();
     a.set_route_tangent(true);

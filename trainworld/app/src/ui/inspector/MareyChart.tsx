@@ -24,7 +24,7 @@ import { queryClock } from "../../workers/clockClient";
 import { useClockQuery, useFirstAsk } from "../useClockQuery";
 import { clipPath, gradePasses, sharedStretches, type Pass, type Shared } from "./mareyShare";
 import { lineTrips, type LineTrip } from "./lineTrips";
-import { profileRun } from "../../map/profiles";
+import { metaAt, pathLength, phaseCount, phaseFirst, profileRun, tripSeconds } from "../../map/profiles";
 import { runStops } from "../../game/lineRuns";
 import { backIndices } from "./ttRows";
 
@@ -64,7 +64,7 @@ function chartAxis(stops: string[], back: string[] | undefined, [out, ret]: Line
 /** A profile's curve as (trip seconds, offset) points: each phase's start, a few points inside a
  * phase that speeds up or slows, and the trip's end. */
 function profilePoints(n: NetworkBuffers, p: number, interior = true): number[] {
-  const first = n.meta[p * 4], count = n.meta[p * 4 + 1], tripS = n.meta[p * 4 + 2];
+  const row = metaAt(n.meta, p), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row), tripS = tripSeconds(n.meta, row);
   const out: number[] = [];
   for (let i = first; i < first + count; i++) {
     const t = n.phases[i * 4], s = n.phases[i * 4 + 1], v = n.phases[i * 4 + 2], a = n.phases[i * 4 + 3];
@@ -224,13 +224,13 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
       return new Path2D(d);
     };
     for (const t of answer.trips) {
-      if (paths.has(t.p) || !net.meta[t.p * 4 + 1]) continue;
+      if (paths.has(t.p) || !phaseCount(net.meta, metaAt(net.meta, t.p))) continue;
       const run = profileRun(t.p), pts = profilePoints(net, t.p);
       paths.set(t.p, { path: pathFrom(pts, run), coarse: pathFrom(profilePoints(net, t.p, false), run), pts, run });
     }
     const stands: number[][] = [];
     const runs: Run[] = answer.trips.filter((t) => paths.has(t.p)).map((t) => {
-      const pr = paths.get(t.p)!, tripS = net.meta[t.p * 4 + 2], stops = st.stopS[pr.run];
+      const pr = paths.get(t.p)!, tripS = tripSeconds(net.meta, metaAt(net.meta, t.p)), stops = st.stopS[pr.run];
       const ids = pr.run ? back : l.stops, first = ids[0], last = ids[ids.length - 1];
       const arrive = t.dep + reachTau(pr.pts, stops[stops.length - 1] ?? 0);
       if (t.end > t.dep + tripS + 1) stands.push([t.dep + tripS - answer.base, t.end - answer.base, yOf(toRun0(pr.run, pr.pts[pr.pts.length - 1] ?? 0))]);
@@ -256,8 +256,8 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
       const shared = links.shared.get(o) ?? [], passes = links.passes.filter((p) => p.o === o);
       const pts = new Map<number, { pts: number[]; path: Path2D | null; coarse: Path2D | null; run: number; len: number }>();
       for (const t of trips) {
-        if (pts.has(t.p) || !net.meta[t.p * 4 + 1]) continue;
-        const run = profileRun(t.p), len = net.meta[t.p * 4 + 3], raw = profilePoints(net, t.p);
+        if (pts.has(t.p) || !phaseCount(net.meta, metaAt(net.meta, t.p))) continue;
+        const run = profileRun(t.p), len = pathLength(net.meta, metaAt(net.meta, t.p)), raw = profilePoints(net, t.p);
         const clipped = (ps: number[]) => {
           let d = "";
           const s0 = run === 0 ? ps : ps.map((v, i) => (i % 2 ? len - v : v));
@@ -278,7 +278,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
           const ids = pr.run ? back : ol.stops, first = ids[0], last = ids[ids.length - 1];
           const arrive = t.dep + reachTau(pr.pts, stops[stops.length - 1] ?? 0);
           runs.push({
-            key: `${o}@${t.p}@${t.dep}`, path: pr.path, coarse: pr.coarse ?? pr.path, x: t.dep - answer.base, len: net.meta[t.p * 4 + 2], colour: ol.colour, own: group?.has(o), back: dir !== undefined && (pr.run ^ way) !== dir,
+            key: `${o}@${t.p}@${t.dep}`, path: pr.path, coarse: pr.coarse ?? pr.path, x: t.dep - answer.base, len: tripSeconds(net.meta, metaAt(net.meta, t.p)), colour: ol.colour, own: group?.has(o), back: dir !== undefined && (pr.run ^ way) !== dir,
             tip: tr("mareyChart.otherTip", { line: ol.name, from: names.get(first) ?? "", leave: local(t.dep), to: names.get(last) ?? "", arrive: local(arrive) }),
           });
         }

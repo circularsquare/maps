@@ -19,6 +19,8 @@ export interface LeaveRequest {
   pending?: Pending;
   instead?: ToClock;
   tolerant?: boolean;
+  /** T-7505: the inactive cities the game opens with next */
+  inactive?: string[];
 }
 
 /** Narrow handle to the live `ClockClient` (set by `ClockClient`'s constructor). */
@@ -325,13 +327,13 @@ function slotToReload(st: typeof saveSlotsState.value, w: () => WorldView | null
  * `before` runs only once the save has succeeded, right before navigating. `{ save: false }` skips `leave()` (when the
  * model is down or setup failed before a game started) and goes straight to `reloadTarget()`. T-6180: the target is read
  * at navigation, since a tolerant wait can outlast the open; `before` may return another. */
-export function reloadIntoGame(before?: (() => string | void) | { save?: boolean; before?: () => string | void; tolerant?: boolean }, tolerant = false) {
+export function reloadIntoGame(before?: (() => string | void) | { save?: boolean; before?: () => string | void; tolerant?: boolean; inactive?: string[] }, tolerant = false) {
   const opts = typeof before === "function" ? { before, tolerant } : { tolerant, ...before };
   const go = () => {
     const to = opts.before?.() || reloadTarget();
     afterDrops(() => { if (to === location.href) location.reload(); else location.replace(to); });
   };
-  if (opts.save !== false && host) host.leave({ go, tolerant: opts.tolerant });
+  if (opts.save !== false && host) host.leave({ go, tolerant: opts.tolerant, inactive: opts.inactive });
   else go();
 }
 /** The one address every in-game reload uses: the game being opened or viewed (`opening`), else the game in hand's slot,

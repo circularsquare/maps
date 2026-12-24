@@ -81,6 +81,7 @@ impl Network {
             edge_recs: vec![],
             edge_limit: vec![],
             edge_ramp: vec![],
+            edge_shift: vec![],
             track_changes: None,
             edge_bundle: vec![],
             bundle_members: Default::default(),
@@ -180,7 +181,6 @@ impl Network {
             #[cfg(test)]
             slots_pinned: false,
             line_broken: vec![],
-            line_free: vec![],
             stops: Pool::default(),
             paths: Pool::default(),
             links: vec![],
@@ -431,23 +431,11 @@ impl Network {
         let mut next = self.edge_count() as u32..;
         std::iter::from_fn(move || lowest_free(&mut free).or_else(|| next.next()))
     }
+    /// T-7578: a new line's id, never one a line had before in this network, since the app holds riders, money and
+    /// settings by it. Only an undo or redo gives a line its own id back (`claim_line`); a save numbers lines densely.
     pub fn alloc_line(&mut self) -> u32 {
-        self.line_free.pop().unwrap_or_else(|| {
-            self.grow_lines();
-            self.line_alive.len() as u32 - 1
-        })
-    }
-
-    /// The ids the next `n` `alloc_line` calls would hand out, without taking them (T-3333: an edit
-    /// planning new lines as ops).
-    pub fn spare_line_ids(&self, n: usize) -> Vec<u32> {
-        let mut out: Vec<u32> = self.line_free.iter().rev().copied().take(n).collect();
-        let mut next = self.line_alive.len() as u32;
-        while out.len() < n {
-            out.push(next);
-            next += 1;
-        }
-        out
+        self.grow_lines();
+        self.line_alive.len() as u32 - 1
     }
 
     /// Give back ids handed out by `alloc_*` that no op claimed (a refused or trial edit).
@@ -487,6 +475,7 @@ impl Network {
         self.edge_recs.push(Tracks::new(2));
         self.edge_limit.push(0);
         self.edge_ramp.push(0);
+        self.edge_shift.push([EndShift::NONE; 2]);
         self.edge_bundle.push(Bundle::NONE);
         self.edge_infer.push(0);
         self.edge_len.push(0.0);
@@ -562,12 +551,7 @@ impl Network {
     pub(super) fn claim_line(&mut self, id: u32) {
         while self.line_alive.len() <= id as usize {
             self.grow_lines();
-            let n = self.line_alive.len() as u32 - 1;
-            if n != id {
-                self.line_free.push(n);
-            }
         }
-        self.line_free.retain(|&x| x != id);
     }
 
     // ---------------------------------------------------------------- reading inputs
@@ -581,7 +565,7 @@ impl Network {
     pub fn edge_data(&self, e: u32) -> Option<EdgeData> {
         self.edge_ok(e).then(|| {
             let i = e as usize;
-            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_recs[i].clone(), pis: self.pis.get(self.edge_pis[i]).to_vec(), built: self.edge_built[i], off: self.edge_off[i], kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i], bundle: self.edge_bundle[i] }
+            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_recs[i].clone(), pis: self.pis.get(self.edge_pis[i]).to_vec(), built: self.edge_built[i], off: self.edge_off[i], kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i], bundle: self.edge_bundle[i], shift: self.edge_shift[i] }
         })
     }
 
@@ -1005,14 +989,10 @@ impl Network {
         }
         &self.edge_lines[self.edge_lines_off[i] as usize..self.edge_lines_off[i + 1] as usize]
     }
-    /// The edge's vertices: its a node, its PIs, its b node.
+    /// The edge's vertices (`line_points`).
     pub fn edge_vertices(&self, e: u32) -> Vec<Pi> {
         let i = e as usize;
-        let (a, b) = (self.edge_a[i] as usize, self.edge_b[i] as usize);
-        let mut v = Vec::with_capacity(self.edge_pis[i].len as usize + 2);
-        v.push(Pi::new(self.node_x[a], self.node_y[a], 0.0, self.node_level[a]));
-        v.extend_from_slice(self.pis.get(self.edge_pis[i]));
-        v.push(Pi::new(self.node_x[b], self.node_y[b], 0.0, self.node_level[b]));
+        let mut v = self.line_points([self.edge_a[i], self.edge_b[i]], self.edge_shift[i], self.pis.get(self.edge_pis[i]), |_| None);
         if self.frame.scaled() {
             // T-4248: each vertex the short way round from the one before (frame::SEAM_OPEN)
             for k in 1..v.len() {

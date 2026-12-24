@@ -32,7 +32,7 @@ import { dayViewRow, dayViewStart, TrainTable, useRelated } from "./TrainTable";
 import { AutoSpace, ResetMoves } from "./TrainMove";
 import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
-import { NO_LIMITS, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
+import { dailyCount, NO_LIMITS, oneCount, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
 import { depDirection, hasRunningAt, StationTimetableBody } from "./StationTimetable";
 import { runsOf } from "../../game/lineRuns";
 import { crowdingShown } from "./CrowdingPanel";
@@ -266,24 +266,29 @@ function decodeDaily(d: Float64Array | null | undefined): DailyState {
   return { isDaily: true, hasWeekend, fleet, run0, run1 };
 }
 
-function ExactControls({ l, daily, viewingWeekend }: {
-  l: LineInput; daily: DailyState; viewingWeekend: boolean;
+function ExactControls({ l, st, daily, viewingWeekend }: {
+  l: LineInput; st: LineStats; daily: DailyState; viewingWeekend: boolean;
 }) {
-  const editingWeekend = viewingWeekend && daily.hasWeekend;
-  const count = daily.run0.length;
-  const setCount = (to: number) => {
-    const n = Math.max(0, Math.min(1440, Math.round(to)));
-    if (n === count) return;
+  const weekend = viewingWeekend && daily.hasWeekend;
+  const counts = [daily.run0.length, daily.run1.length] as const;
+  const one = oneCount(counts, st) ? counts[0] : null;
+  const step = (by: number) => {
     pickedTrain.value = null;
-    void edit({ op: "setDailyCount", line: l.num, count: n, weekend: editingWeekend });
+    void edit({ op: "stepDailyCount", line: l.num, by, weekend });
+  };
+  const setCount = (to: number) => {
+    const count = Math.max(0, Math.min(1440, Math.round(to)));
+    if (count === one) return;
+    pickedTrain.value = null;
+    void edit({ op: "setDailyCount", line: l.num, count, weekend });
   };
   return (
     <div class="sp-exact">
       <div class="sp-exact-row">
         <span class="sp-periods-label" data-tip={t("schedulePanel.dailyTrainsTip")}>{t("schedulePanel.dailyTrains")}</span>
-        <Stepper value={count} label={t("schedulePanel.dailyTrains")} jump
-          onStep={(s) => setCount(count + s)}
-          type={{ text: String(count), set: setCount }} />
+        <Stepper value={dailyCount(counts, st)} label={t("schedulePanel.dailyTrains")} jump
+          onStep={step}
+          type={{ text: one === null ? "" : String(one), set: setCount }} />
         <span class="muted sp-exact-fleet">{t("schedulePanel.dailyFleet", { count: daily.fleet })}</span>
       </div>
       <div class="sp-exact-row">
@@ -323,7 +328,7 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
     <div class="sp-body">
       <div class={"sp-left" + (showOffsets ? " sp-nudge" : "")}>
         {daily.isDaily
-          ? <ExactControls l={l} daily={daily} viewingWeekend={viewingWeekend} />
+          ? <ExactControls l={l} st={st} daily={daily} viewingWeekend={viewingWeekend} />
           : <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} limits={limits} caps={weekday?.caps} restLimits={weekend?.limits} restCaps={weekend?.caps} crowd={periods} label={t("schedulePanel.setBy")} weekends hours nudge above={<Periods l={l} st={st} />} />}
         <Board key={l.num} l={l} st={st} />
       </div>

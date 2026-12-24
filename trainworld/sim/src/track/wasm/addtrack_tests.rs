@@ -405,12 +405,12 @@ fn t4444_capacity_update_is_whole_on_four_tracks() {
 
 pub(super) fn base_cm(a: &TrackApi, e: u32) -> Vec<i16> {
     let recs = &a.w.net.edge_recs[e as usize];
-    (0..recs.n() as usize).map(|s| (recs.slot_off_m(s) * 100.0).round() as i16).collect()
+    (0..recs.n() as usize).map(|s| (recs.slot_off_m(s).own_line_m() * 100.0).round() as i16).collect()
 }
 
 pub(super) fn drawn_cm(a: &TrackApi, e: u32, mid: f64) -> Vec<i16> {
     a.w.net.edge_recs[e as usize].recs().iter()
-        .map(|r| (a.w.net.track_off_at(e, r.key, mid) * 100.0).round() as i16).collect()
+        .map(|r| (a.w.net.track_off_at(e, r.key, mid).own_line_m() * 100.0).round() as i16).collect()
 }
 
 /// T-5591, T-5600: a point added on the piece whose end at M is M's lowest renames that end, which leaves M's axis as
@@ -994,7 +994,8 @@ fn edits_as_split_twin(mut a: TrackApi, undoable: bool, edit: impl Fn(&mut Track
     let (r, breaks) = TrackApi::collect_breaks(|| edit(&mut a));
     assert_eq!(r, 0, "whole host: {}", a.issue_kinds());
     let (got, want) = (rail_samples(&a), rail_samples(&twin));
-    assert!(got == want, "drawn rails differ from the split twin's: {} and {} samples, {} and {} pieces refused", got.len(), want.len(), a.last_skipped(), twin.last_skipped());
+    let only = |p: &[(i64, i64)], q: &[(i64, i64)]| p.iter().filter(|v| !q.contains(v)).take(6).copied().collect::<Vec<_>>();
+    assert!(got == want, "drawn rails differ from the split twin's: only here {:?}, only there {:?} (cm), {} and {} pieces refused", only(&got, &want), only(&want, &got), a.last_skipped(), twin.last_skipped());
     if undoable {
         let after = a.save();
         assert_eq!(a.undo(), 0, "{}", a.issues());
@@ -1111,7 +1112,8 @@ fn t7389_edits_near_blueprint_node_keep_all_track() {
         }),
         ("double to single past passing stations", || {
             let (mut a, _) = built_double();
-            draw_branch(&mut a, 2000.0);
+            // (away from the middle, where the track beside a piece chooses the side it keeps, `roomier_left`)
+            draw_branch(&mut a, 2400.0);
             // (a one-way branch would keep the split twin's west half double, `single_refusal`)
             let branch = a.route_pieces[0];
             assert_eq!(a.set_edge_oneway(branch, 3), 0, "{}", a.issues());

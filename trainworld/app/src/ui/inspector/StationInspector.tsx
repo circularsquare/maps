@@ -21,7 +21,7 @@ import { shiftAt } from "../../game/localTime";
 import { copyStationLayout } from "../../game/stationLayout";
 import { display, selection, TRAM_PLATFORM } from "../../game/ui";
 import { TRAM_STOP_UPKEEP } from "../../game/trackKinds";
-import { vehicleOf } from "../../game/vehicle";
+import { stationVehicle, vehicleOf } from "../../game/vehicle";
 import { edit, linesAt, linesAtMap, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
 import { platformRefusal } from "../../game/issues";
 import { live } from "../../map/live";
@@ -35,7 +35,7 @@ import { lineBoardingsAt, today, useToday, type LineToday } from "../../game/tod
 import { stationLineOrder } from "../stationLines";
 import { sortByLine, sortLines } from "../../game/placeLineOrder";
 import { moneyState } from "../../game/money";
-import { nodeUpkeepOf } from "../../game/regionMoney";
+import { nodeUpkeepHere } from "../../game/regionMoney";
 import { Actions, Built, Chip, Icon, Row, Stepper } from "../widgets";
 import { nextSuggestion } from "../../map/stationNames";
 import { NameEdit } from "./NameEdit";
@@ -98,7 +98,7 @@ function complexRows(members: string[], atMap: Map<string, LineInput[]> | null, 
     }
     const own = sortLines([...byName.values()]);
     const first = own[0] && world.peek()?.lineStats[own[0].id];
-    const vehicle = first ? vehicleOf(first) : "train";
+    const vehicle = first ? vehicleOf(first) : stationVehicle(station);
     const qs = (now?.queues ?? []).filter((q) => q.station === m);
     const waiting = now && now.platforms.size && own.length ? qs.reduce((a, q) => a + q.waiting, 0) : null;
     const p = now?.platforms.get(m);
@@ -521,7 +521,7 @@ function StationDetails({ s, lines, props, pic }: {
               ? tr("stationInspector.portUpkeep", { price: money(m.upkeepPort * m.economy) })
               : tr("stationInspector.stationUpkeep", { under: money(m.upkeepStationUnder * m.economy), other: money(m.upkeepStation * m.economy) }),
               ...(s.upgradeUpkeep ? [tr("stationInspector.upgradesUpkeep", { amount: money(s.upgradeUpkeep) })] : [])].join("\n")}>
-              {tr("inspector.perDay", { value: money(nodeUpkeepOf(m, s)) })}
+              {tr("inspector.perDay", { value: money(nodeUpkeepHere(m, s)) })}
             </span>
           </Row>
         )}

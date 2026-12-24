@@ -1,0 +1,35 @@
+### Hotfix risk & brief questions
+
+- **Risk to healthy players on 0.5.1:**
+  - **Step 2 (`webgl2State` -> renderer name)** is the main startup risk: [webgl2.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/webgl2.ts#L14-L27) runs on every start inside a single `try/catch` that returns `{ state: "refused" }` on any throw. Reading `WEBGL_debug_renderer_info` / `RENDERER` there **must** have its own `try/catch` (as [graphicsInfo.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/graphicsInfo.ts#L39-L52) does), or a browser quirk will block healthy players at startup.
+  - **Step 3 (`localStorage` read at startup)** runs on every start too; wrap in `try/catch` (like `DIED_SLOT` in [loading.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/loading.ts#L343-L348)) so blocked storage cannot break module load.
+  - **Steps 1, 4, 5, 6** are inert for players who have never lost graphics ([LoadingScreen.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/LoadingScreen.tsx#L30), [style-main.css](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/style-main.css#L194), [Modal.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/Modal.tsx#L40) uses `<dialog>.showModal()` in the top layer so `z-index: 101` cannot cover `FeedbackPanel`).
+- **What to leave out of the hotfix:** **Step 6 (ask again every 30 s)**. As [T-7628-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7628-plan.md#L50) notes, it prevents no losses and it is unverified whether Chrome/Edge lifts `"Web page caused context loss and was blocked"` without a browser restart. Dropping it avoids a new timer, `visibilitychange` hook, and `graphicsGone -> graphicsLost` transition on live.
+- **Step 5 — second model or small switch?** **Small switch.** Both paths already exist in production: `?logo=0` / `START_LOGO` ([StartMenu.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/StartMenu.tsx#L92-L94), [StartMenu.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/StartMenu.tsx#L240-L249), [main.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/main.ts#L643)) and `msaaHere` ([overlay.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/overlay.ts#L29), [overlay.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/overlay.ts#L113)), which `StrokeCache` already follows via `gl.getParameter(gl.SAMPLES)` ([strokeCache.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/strokeCache.ts#L44), [strokeCache.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/strokeCache.ts#L73-L81)) on `dpr >= 3` phones.
+- **Can polling every 30 s make a blocked browser worse?** On a domain-blocked Chromium browser it is unlikely to re-crash the GPU (the block rejects `getContext("webgl2")` before creating a GPU context), but on a non-blocked wedged driver creating and immediately `loseContext()`-ing a context every 30 s adds churn, and calling `webgl2State()` instead of `freshContextWorks()` would overwrite `creationError` in [graphicsInfo.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/graphicsInfo.ts#L33-L35). Better left out of the hotfix.
+
+---
+
+### Plan check
+
+VERDICT: simplest
+
+1. One stored build stamp in `localStorage` drives both the repeat count and two existing production switches (`LOGO`, `msaaHere`); no second model or fallback to maintain.
+   rule: If your browser refuses the map's graphics on this version, reloading on the same version opens the start menu without the animated logo and draws the map without antialiasing until the next version; exceptions: none.
+2. edit time ok — no edit-path, sim, or WASM code is touched; all changes are startup/failure/CSS/telemetry ([T-7628-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7628-plan.md#L76-L83)).
+3. derived state: none — the cached renderer string is captured once at the start probe and never depends on game edits; the `localStorage` build stamp is written on loss and read once at page start.
+4. visible: as asked — steps 1–4 add no player text or controls (step 1 fixes a hidden error screen); step 5 reuses the existing `?logo=0` heading (`startMenu.welcome`) and non-MSAA rendering only on browsers that already lost graphics, directly serving [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L481-L484). (The master-only still logo for everyone waits for Anita's word as noted at [T-7628-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7628-plan.md#L37-L38).)
+5. limits: ok — no fixed speed/memory stop rule, no removed penalty/rule/test limit, no track rules touched.
+6. gaps:
+   - **Startup refusal mislabelled as `"game"` in Step 4:** at [main.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/main.ts#L191-L198), `choosing.value` is still `false` (`showStartMenu` sets it at [StartMenu.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/StartMenu.tsx#L328)), while `loadGraphicsGone` sets `gameFailed.value = true` ([loading.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/loading.ts#L270-L274)). Specify how startup refusal is tagged (e.g., `choosing.peek() || gameFailed.peek() ? "menu" : "game"` or `"start"`), so it isn't counted as `"game"`.
+   - **Single `sent` key in `crashCount.ts`:** today [crashCount.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/crashCount.ts#L52-L53) uses two different keys (`"graphics"` and `"graphicsGone"`). Step 4 must share one key (e.g. `"graphics"`) so a page that hits both `graphicsLost` and `graphicsGone` sends at most one line, matching [T-7628-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7628-plan.md#L71).
+   - **Error isolation in Steps 2 & 3:** wrap the renderer-name read inside `webgl2State()` in its own `try/catch` ([webgl2.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/webgl2.ts#L17-L26)), and wrap Step 3's `localStorage` read/write in `try/catch`.
+   - **Drop Step 6 from the hotfix** (or, if kept, poll with `freshContextWorks()` rather than `webgl2State()` so it doesn't overwrite `creationError`).
+   - **Non-existent T-3582 check reference:** [T-7628-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7628-plan.md#L72) cites "as T-3582's check did", but no T-3582 script exists in `trainworld/checks/`. Tell the worker to write its one-off init-script probe in scratch/play rather than looking in `checks/`. (Unit test command `npm run test:ts --prefix trainworld/app src/game/crashCount.test.ts` is allowed per [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L15) and matches the App logic budget row in [CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L186).)
+
+### Goals
+
+- T-7628 has no goal tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L481).
+- goals: none further away (checked all sections in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L1-L54)).
+
+CHECK: PASS WITH FIXES

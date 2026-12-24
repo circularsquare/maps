@@ -5,7 +5,7 @@
 
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
 import type { TrackApi } from "../wasm/track/sim";
-import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, withRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, dropOldBackups, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, withRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
 import type { FromClock, ToClock } from "./protocol";
 import { claim, editedHere, editedThere, fetchGame, GAP_MS, lastListFailure, listGames, newGameId, onTokenGone, removeSlot, sendDeletes, settle as settleCloud, splitOff, tieNew, tiedTo, upload, writeFetched, type CloudContext } from "./cloud";
 import { editOf, slotOrigins, syncedEditOf } from "./versions";
@@ -93,6 +93,9 @@ export const saves = {
    * open of another tab's slot asks nothing and a newer account copy is still taken (each load lowers it alike) */
   loadLowered: false,
   unsavedSent: false,
+  /** T-7505: the inactive cities the player picked, for the one save the page reloads into; the game running never uses
+   * them. `edit`: the pick's time, a player's change like any other; `was`: `editAt` before it */
+  nextInactive: undefined as { ids: string[]; edit: number; was: number } | undefined,
   /** T-2037: the game's origin (versions.ts), the wall time of its latest player change (T-2030: the
    * clock's own saves leave it), and the slot's latest change as this page last read or wrote it, so a
    * save by hand can tell another tab's change it would write over */
@@ -485,7 +488,15 @@ async function leaveNow(msg: Extract<ToClock, { kind: "leave" }>, opening: boole
   try {
     // T-3478: a game still opening has nothing changed to save (its edits wait behind the load), and
     // its model may hold an empty network between steps, so it is let go as it is in storage
-    if (opening) saves.switching = true;
+    if (msg.inactive) {
+      const failed = "clockWorker.couldNotSaveLeaving" satisfies MessageKey;
+      if (opening) throw new Error(failed);
+      while (saves.saveInFlight) await saves.saveInFlight; // that one is of the game as it is
+      saves.nextInactive = { ids: msg.inactive, edit: Date.now(), was: saves.editAt };
+      saves.editAt = saves.nextInactive.edit;
+      saves.dirty = true;
+      if (!await autosave()) throw new Error(failed);
+    } else if (opening) saves.switching = true;
     else if (!saves.testPage) await flushBeforeSwitch();
     if (msg.pending) {
       try { await writePending(msg.pending); }
@@ -494,7 +505,19 @@ async function leaveNow(msg: Extract<ToClock, { kind: "leave" }>, opening: boole
     saves.activeLease?.release();
     saves.activeLease = null;
     send({ kind: "left" });
-  } catch (err) { send({ kind: "left", error: (err as Error).message }); }
+  } catch (err) {
+    dropNextInactive();
+    send({ kind: "left", error: (err as Error).message });
+  }
+}
+/** The game plays on with the inactive cities it has, and its slot is written so again. */
+function dropNextInactive() {
+  const next = saves.nextInactive;
+  if (!next) return;
+  // written already, and maybe on the account: going back is a change after it. Never written: there was none
+  if (saves.editAt === next.edit) saves.editAt = saves.seenEdit === next.edit ? Date.now() : next.was;
+  saves.nextInactive = undefined;
+  saves.dirty = true;
 }
 
 /** T-4408: the page stopped waiting for a leave and plays on (`stayInSlot`): the slot it let go is held again, unless
@@ -503,6 +526,7 @@ async function leaveNow(msg: Extract<ToClock, { kind: "leave" }>, opening: boole
 export async function stay() {
   await lastLeave;
   saves.switching = false;
+  dropNextInactive();
   if (!saves.activeLease && saves.activeSlot && !saves.leaseTaken && saves.viewing === null && !saves.testPage) {
     const lease = await leaseSlot(saves.activeSlot);
     if (lease) hold(lease);
@@ -554,6 +578,21 @@ function takeClips(): { keys: string[]; putBack: () => void } {
   return { keys, putBack: () => { box.unshift(...keys); } };
 }
 
+/** T-7596: old backups are looked for once a day on a page left open, in one game after each autosave (`dropping`) */
+let nextDrop = 0, dropping: AsyncGenerator<number, void> | null = null;
+async function dropOld(key: string) {
+  if (!dropping) {
+    if (Date.now() < nextDrop) return;
+    nextDrop = Date.now() + 86400_000;
+    dropping = dropOldBackups(Date.now());
+  }
+  const step = await dropping.next().catch(() => null); // a list that could not be read ends it for the day
+  if (!step || step.done) dropping = null;
+  if (!step?.value) return;
+  await publishSlots();
+  slotChanges?.postMessage({ key });
+}
+
 export function autosave(): Promise<boolean> {
   if (saves.saveInFlight) return saves.saveInFlight.then(ok => saves.dirty && ok ? autosave() : ok);
   if (!saves.dirty) return Promise.resolve(true);
@@ -591,7 +630,7 @@ export function autosave(): Promise<boolean> {
         const write = () => { if (saves.activeLease !== lease) throw new SlotTakenError(); return writeSlot(key, record, lastName, saves.seenEdit, { drop: clipsIn }); };
         const fresh = await withRoom(write);
         return { bytes, at, day, summary, edit, name, fresh };
-      }, force);
+      }, force || !!saves.nextInactive);
       // T-1829: a slot this game had written found gone (the browser's storage cleared under it):
       // the game is written again above, and its tie to the account put back
       const first = fresh && saves.unwritten === key;
@@ -607,6 +646,7 @@ export function autosave(): Promise<boolean> {
       send({ kind: "saved", at });
       await publishSlots();
       slotChanges?.postMessage({ key });
+      void dropOld(key).catch(() => {});
       return true;
     } catch (err) {
       saves.dirty = true;

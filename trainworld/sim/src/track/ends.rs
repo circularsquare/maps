@@ -14,8 +14,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::compile::TrackId;
 use super::drawn::Lead;
-use super::lateral::{ease_sum, min_ramp_len, old_ramp, q, ramp_lens, Shape, TrackEase};
-use super::net::{EdgeData, EndsState, Network, Where};
+use super::lateral::{ease_sum, min_ramp_len, old_ramp, q, ramp_lens, LineOff, Shape, TrackEase};
+use super::net::{EdgeData, EndsState, Network, NodePlace, Where};
 use super::world::TrackRemap;
 
 /// Placement precision, m: rails this close meet.
@@ -24,7 +24,7 @@ pub(crate) const MEET_M: f64 = 1e-3;
 pub(crate) const LEAD_M: f64 = 0.5;
 
 /// End moves owed per (piece, track key), m at its a and b, before they are stored.
-type Owed = HashMap<(u32, u8), [f64; 2]>;
+type Owed = HashMap<(u32, u8), [LineOff; 2]>;
 
 /// What an edit laid, marked by the code that lays the track (`Op::Laid`) for `end_eases`:
 /// the track ends it laid (`edge << 1 | end`), and the joints where a piece took in track the edit laid (a lengthened
@@ -36,7 +36,7 @@ pub struct LaidEnds {
     /// Track-specific laid ends `(edge << 1 | end, track_key)`: only the named track(s) at that piece end are laid.
     pub tracks: Vec<(u32, u8)>,
     /// Signed moves in the laid frame, before the station owns the push.
-    pub moves: Vec<(u32, u8, f64)>,
+    pub moves: Vec<(u32, u8, LineOff)>,
     pub joints: Vec<(u32, f64, usize)>,
     /// T-6080: newly drawn strokes (pieces in a->b order) whose unset tracks carry ways from their ends (`carried_ways`).
     pub runs: Vec<Vec<u32>>,
@@ -50,7 +50,7 @@ impl LaidEnds {
         let i = piece as usize;
         if !net.edge_ok(piece) || (net.edge_tracks[i] == 1 && data.tracks.n() >= 2)
             || net.edge_a[i] != data.a || net.edge_b[i] != data.b
-            || net.pis.get(net.edge_pis[i]) != data.pis
+            || net.pis.get(net.edge_pis[i]) != data.pis || net.edge_shift[i] != data.shift
         {
             return Self::of(&[piece]);
         }
@@ -147,11 +147,12 @@ impl LaidEnds {
     }
 }
 
-type RailEnd = (u32, u8);
+/// A track's end: its piece's end (`edge << 1 | end`) and key.
+type TrackAt = (u32, u8);
 #[derive(Clone, Default)]
 pub(super) struct MeetingPairs {
     pub pieces: HashSet<u32>,
-    nodes: std::collections::BTreeMap<u32, HashSet<[RailEnd; 2]>>,
+    nodes: std::collections::BTreeMap<u32, HashSet<[TrackAt; 2]>>,
 }
 
 impl MeetingPairs {
@@ -176,24 +177,25 @@ impl MeetingPairs {
     }
 }
 
-fn replace_end(recs: &mut Vec<TrackEase>, key: u8, len: f64, w: usize, cover: f64, by: f64) -> f64 {
+fn replace_end(recs: &mut Vec<TrackEase>, key: u8, len: f64, w: usize, cover: f64, by: LineOff) -> LineOff {
     let s = [0.0, len][w];
     let pos = if w == 0 { cover } else { len - cover };
     let target = by + ease_sum(recs, key, s);
-    let mut flat = TrackEase::from_m(key, [target; 2], [0.0, len], [len; 2], Shape::Smooth);
+    let mut flat = TrackEase::slide_to_end(key, [target; 2], [0.0, len], [len; 2], Shape::Smooth);
     let mut old_cut = None;
     let other = [len, 0.0][w];
     for r in recs.iter_mut().filter(|r| r.key == key && r.holds(s)) {
         // The platform's flat uses both amplitudes for one end. Leaving half creates a sliver on each shrink.
-        if r.win[1 - w] != flat.win[1 - w] && r.d[0] == r.d[1] && r.pos == flat.pos && r.len == flat.len && r.shape == flat.shape {
+        if r.win[1 - w] != flat.win[1 - w] && r.is_flat() && r.pos == flat.pos && r.len == flat.len && r.shape == flat.shape {
             old_cut = Some(r.win[1 - w]);
-            r.d = [0, 0];
+            r.drop_end(0);
+            r.drop_end(1);
         } else {
             // Only clear end w's ramp when its tail is already 0 at the far end (a split-off piece can carry a longer ramp).
             let mut only = *r;
-            only.d[1 - w] = 0;
-            if !r.holds(other) || only.value(other).abs() <= 1e-9 {
-                r.d[w] = 0;
+            only.drop_end(1 - w);
+            if !r.holds(other) || only.value(other).out() <= 1e-9 {
+                r.drop_end(w);
             }
         }
     }
@@ -203,14 +205,14 @@ fn replace_end(recs: &mut Vec<TrackEase>, key: u8, len: f64, w: usize, cover: f6
             r.win[w] = flat.win[w];
         }
     }
-    let mut delta = target - ease_sum(recs, key, pos);
+    let mut delta = LineOff::left(target.gap(ease_sum(recs, key, pos)));
     if cover > 0.0 {
         if cover >= len {
             recs.retain(|r| r.key != key);
-            delta = 0.0;
+            delta = LineOff::ZERO;
         } else {
             // The ramp holds its initial value back to the joint so I3 can attribute it to this end.
-            flat.d = [q(target) - q(delta); 2];
+            flat.hold(target, delta);
             let cut = q(pos);
             flat.win[1 - w] = cut;
             for r in recs.iter_mut().filter(|r| r.key == key) {
@@ -224,7 +226,7 @@ fn replace_end(recs: &mut Vec<TrackEase>, key: u8, len: f64, w: usize, cover: f6
 }
 
 impl Network {
-    fn joined_rails(&self, node: u32) -> impl Iterator<Item = [RailEnd; 2]> + '_ {
+    fn joined_rails(&self, node: u32) -> impl Iterator<Item = [TrackAt; 2]> + '_ {
         self.joined_at(node).into_iter().map(|(a, b)| {
             let mut pair = [a, b].map(|(e, w, slot)| (e << 1 | w as u32, self.edge_recs[e as usize].recs()[slot].key));
             pair.sort_unstable();
@@ -232,15 +234,13 @@ impl Network {
         })
     }
 
-    pub(super) fn rail_gap_at_join(&self, pair: [RailEnd; 2]) -> f64 {
-        let [a, b] = pair.map(|(c, key)| {
-            let rail = self.rail(c >> 1, key);
-            if c & 1 == 0 { rail.off_at(0.0) } else { -rail.off_at(rail.len()) }
-        });
-        (a + b).abs()
+    pub(super) fn rail_gap_at_join(&self, pair: [TrackAt; 2]) -> f64 {
+        let n = self.end_node(pair[0].0 >> 1, pair[0].0 & 1);
+        let [a, b] = pair.map(|(c, key)| self.track_off_at(c >> 1, key, self.port_s(n, c)));
+        self.off_across(n, pair[0].0, a, pair[1].0).gap(b).abs()
     }
 
-    pub(super) fn unmet_joins(&self, joined: &[[u32; 3]], over: f64) -> Vec<([u32; 3], [RailEnd; 2], [bool; 2])> {
+    pub(super) fn unmet_joins(&self, joined: &[[u32; 3]], over: f64) -> Vec<([u32; 3], [TrackAt; 2], [bool; 2])> {
         joined.iter().filter_map(|&join @ [node, a, b]| {
             // A later batch can replace the pair or remove one of its ends.
             self.conns_at(node).binary_search(&(a, b)).ok()?;
@@ -249,7 +249,7 @@ impl Network {
             let find = |id| ends.iter().find(|x| x.at.id == id && self.edge_tracks[x.edge as usize] >= 2);
             let pair = [find(a)?, find(b)?];
             let [left, right] = pair.map(|x| self.end_pos_m(node, x));
-            ((left - right).abs() > over).then(|| {
+            (left.gap(right).abs() > over).then(|| {
                 let rails = pair.map(|x| (x.edge << 1 | x.w as u32, self.edge_recs[x.edge as usize].recs()[x.slot].key));
                 let real = pair.map(|x| self.end_node(x.edge, x.w as u32) == node);
                 (join, rails, real)
@@ -311,11 +311,11 @@ impl Network {
     }
 
     /// Track `t`'s offset at its piece's end `w` plus `owed`.
-    fn end_off(&self, n: u32, t: TrackId, w: usize, owed: &Owed) -> f64 {
+    fn end_off(&self, n: u32, t: TrackId, w: usize, owed: &Owed) -> LineOff {
         let tr = self.track(t);
         let s = self.port_s(n, tr.piece << 1 | w as u32);
         let base = self.track_rail(t).stored_at(s);
-        if self.end_node(tr.piece, w as u32) == n { base + owed.get(&(tr.piece, tr.key)).map_or(0.0, |d| d[w]) } else { base }
+        if self.end_node(tr.piece, w as u32) == n { base + owed.get(&(tr.piece, tr.key)).map_or(LineOff::ZERO, |d| d[w]) } else { base }
     }
 
     /// Of ports `of` at node `n`, the one running most nearly straight on from port `j`.
@@ -428,12 +428,6 @@ impl Network {
         }
     }
 
-    /// A track's offset at node `n`'s port `j` as seen along the node's heading is `sign * off` (as `compile_node`).
-    pub(super) fn port_sign(&self, n: u32, j: usize) -> f64 {
-        let p = self.ports_at(n);
-        if (p.end[j] & 1 == 0) == (p.side[j] == 1) { 1.0 } else { -1.0 }
-    }
-
     /// The track ends across node `n` that track end `x` (an index into its `ends`) connects to: its hand links where it
     /// is linked, else its pairs (`pairs`, ways aside, for end placement) or its moves either way (`None`, for leads);
     /// as (port, track).
@@ -476,21 +470,21 @@ impl Network {
     }
 
     /// Where track end `x` of node `n` should meet across it (node heading), None where it stays.
-    fn end_target(&self, n: u32, x: usize, pairs: &super::bundle_ways::At, ends: &HashSet<u32>, owed: &Owed) -> Option<f64> {
+    fn end_target(&self, n: u32, x: usize, pairs: &super::bundle_ways::At, ends: &HashSet<u32>, owed: &Owed) -> Option<NodePlace> {
         let (p, nt) = (self.ports_at(n), self.node_compiled(n));
         let (j, t) = (self.end_at(n, &nt.ends[x]).port as usize, nt.ends[x].track);
-        let at = |q: usize, u: TrackId| self.port_sign(n, q) * self.end_off(n, u, (p.end[q] & 1) as usize, owed);
+        let at = |q: usize, u: TrackId| self.place_of(n, q, self.end_off(n, u, (p.end[q] & 1) as usize, owed));
         let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
         let cands = self.reached(n, x, Some(pairs));
         let mine = at(j, t);
-        if cands.is_empty() || cands.iter().any(|&(q, u)| (at(q, u) - mine).abs() <= MEET_M) {
+        if cands.is_empty() || cands.iter().any(|&(q, u)| at(q, u).gap(mine).abs() <= MEET_M) {
             return None;
         }
         let q = self.straightest(n, j, cands.iter().map(|c| c.0))?;
         let on_q: Vec<TrackId> = cands.iter().filter(|c| c.0 == q).map(|c| c.1).collect();
         let ranked = |k: usize| {
-            let mut v: Vec<(TrackId, f64)> = self.piece_tracks(p.end[k] >> 1).map(|u| (u, at(k, u))).collect();
-            v.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let mut v: Vec<(TrackId, NodePlace)> = self.piece_tracks(p.end[k] >> 1).map(|u| (u, at(k, u))).collect();
+            v.sort_by(|a, b| b.1.node_left_m().total_cmp(&a.1.node_left_m()));
             v
         };
         if let [u] = on_q[..] {
@@ -501,7 +495,7 @@ impl Network {
         } else if count(j) == 1 && !ends.contains(&p.end[q]) {
             on_q.iter()
                 .map(|&u| at(q, u))
-                .min_by(|a, b| (a - mine).abs().total_cmp(&(b - mine).abs()))
+                .min_by(|a, b| a.gap(mine).abs().total_cmp(&b.gap(mine).abs()))
         } else {
             None
         }
@@ -591,9 +585,9 @@ impl Network {
             for (x, j) in order {
                 let (t, w) = (nt.ends[x].track, (p.end[j] & 1) as usize);
                 let Some(v) = self.end_target(n, x, &pairs, &ends, &owed) else { continue };
-                let by = self.port_sign(n, j) * v - self.end_off(n, t, w, &owed);
+                let by = LineOff::left(self.off_for(n, j, v).gap(self.end_off(n, t, w, &owed)));
                 let id = (p.end[j] >> 1, self.track(t).key);
-                owed.entry(id).or_insert([0.0; 2])[w] += by;
+                owed.entry(id).or_default()[w] += by;
             }
         }
         let mut pieces: Vec<u32> = owed.keys().map(|k| k.0).chain(laid.joints.iter().map(|j| j.0).filter(|&e| live(e))).collect();
@@ -605,16 +599,16 @@ impl Network {
             let tracks = &self.edge_recs[e as usize];
             let mut recs = tracks.eases().to_vec();
             for &(_, at, side) in laid.joints.iter().filter(|j| j.0 == e) {
-                recs.iter_mut().filter(|r| (r.win_m()[side] - at).abs() <= MEET_M).for_each(|r| r.d[side] = 0);
+                recs.iter_mut().filter(|r| (r.win_m()[side] - at).abs() <= MEET_M).for_each(|r| r.drop_end(side));
             }
-            let mut keys: Vec<(u8, [f64; 2])> = owed.iter().filter(|o| o.0 .0 == e).map(|o| (o.0 .1, *o.1)).collect();
+            let mut keys: Vec<(u8, [LineOff; 2])> = owed.iter().filter(|o| o.0 .0 == e).map(|o| (o.0 .1, *o.1)).collect();
             keys.sort_unstable_by_key(|k| k.0);
             let (room, has_plat, cover) = if push_free { room_of(e) } else { ([len, len], false, [0.0; 2]) };
             let pos = [cover[0], len - cover[1]];
             let mut jump = [0.0_f64; 2];
             for (key, d) in &mut keys {
                 let key = *key;
-                let owes = [0, 1].map(|w| d[w].abs() > 1e-4 || (cover[w] > 0.0
+                let owes = [0, 1].map(|w| d[w].out() > 1e-4 || (cover[w] > 0.0
                     && laid.moves.iter().any(|&(c, k, _)| (c, k) == (e << 1 | w as u32, key))));
                 if !owes[0] && !owes[1] {
                     continue;
@@ -624,23 +618,24 @@ impl Network {
                     for r in recs.iter_mut().filter(|r| r.key == key && r.holds(0.0) && r.holds(len)) {
                         d[0] += r.value(0.0);
                         d[1] += r.value(len);
-                        r.d = [0, 0];
+                        r.drop_end(0);
+                        r.drop_end(1);
                     }
                 }
                 for w in (0..2).filter(|&w| owes[w]) {
                     d[w] = replace_end(&mut recs, key, len, w, cover[w], d[w]);
                 }
-                jump = [0, 1].map(|w| jump[w].max(d[w].abs()));
+                jump = [0, 1].map(|w| jump[w].max(d[w].out()));
             }
             // Blend wider ends only where the ramps meet. Longer pieces return to their own pitch.
             let wider_ends = || {
-                let mut delta = [[0.0; 2]; super::tracks::MAX_TRACKS];
+                let mut delta = [[LineOff::ZERO; 2]; super::tracks::MAX_TRACKS];
                 for &(key, d) in &keys {
                     delta[key as usize] = d;
                 }
                 let pitch = tracks.pitch_m();
                 let at = |slot: usize, w: usize| tracks.slot_off_m(slot) + delta[tracks.recs()[slot].key as usize][w];
-                (1..n).all(|s| (0..2).all(|w| at(s - 1, w) - at(s, w) > pitch))
+                (1..n).all(|s| (0..2).all(|w| at(s - 1, w).gap(at(s, w)) > pitch))
             };
             let mut shared = ramp_lens(jump, len, |total| !has_plat && (n == 1 || (total >= len && wider_ends())));
             if push_free && has_plat {
@@ -652,11 +647,11 @@ impl Network {
             }
             for (key, d) in keys {
                 let (shape, rlen) = if push_free { (Shape::Smooth, shared) } else { old_ramp(n, d, len) };
-                if d.iter().any(|v| v.abs() > 1e-4) && rlen.iter().any(|&r| r > 1e-6) {
-                    recs.push(TrackEase::from_m(key, d, pos, rlen, shape));
+                if d.iter().any(|v| v.out() > 1e-4) && rlen.iter().any(|&r| r > 1e-6) {
+                    recs.push(TrackEase::slide_to_end(key, d, pos, rlen, shape));
                 }
             }
-            recs.retain(|r| r.d != [0, 0]);
+            recs.retain(TrackEase::has_ramp);
             if recs != self.edge_recs[e as usize].eases() {
                 out.push((e, recs));
             }
@@ -696,9 +691,9 @@ impl Network {
                         let s = self.port_s(n, tr.piece << 1 | w as u32);
                         self.track_off_at(tr.piece, tr.key, s)
                     };
-                    let from = (self.port_sign(n, q) * self.port_sign(n, j) * drawn(t, (c & 1) as usize)) as f32;
-                    let to = drawn(u, (p.end[q] & 1) as usize) as f32;
-                    if (to - from).abs() as f64 > LEAD_M {
+                    let from = self.off_for(n, q, self.place_of(n, j, drawn(t, (c & 1) as usize)));
+                    let to = drawn(u, (p.end[q] & 1) as usize);
+                    if to.gap(from).abs() > LEAD_M {
                         out.push(Lead { node: n, piece: p.end[q] >> 1, single: c >> 1, track: t, end: (p.end[q] & 1) as u8, from, to });
                     }
                 }

@@ -4,6 +4,10 @@
 // Edge report the device's memory (`navigator.deviceMemory`, a power of two, at most 8); Safari and
 // Firefox do not.
 
+/** A WASM module's failed allocation (`failed_alloc` of either module) in words, as `isMemoryFailure` knows it; here
+ * since the demand workers take no message text (game/loadText.ts) in. */
+export const allocFailed = (bytes: number) => `out of memory: ${bytes} bytes could not be allocated`; // i18n-ignore: diagnostics
+
 let mobile: boolean | null = null;
 /** A phone or tablet, by its user agent (iPadOS gives a desktop Mac's, with touch) */
 export function mobileDevice(): boolean {

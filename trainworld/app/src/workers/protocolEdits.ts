@@ -189,8 +189,9 @@ export type EditOp =
   | { op: "busBrt"; line: number; on: boolean }
   /** T-5565: a bus line's bus size (0 Standard, 1 Articulated) */
   | { op: "busSize"; line: number; size: 0 | 1 }
-  /** T-2891: a stop on a by-hand bus line put where the route is nearest (x, y), or (`on` false) the stop there taken out */
-  | { op: "busHandStop"; line: number; x: number; y: number; on: boolean; exact?: boolean }
+  /** T-2891: a stop on a by-hand bus line put where the route is nearest (x, y), or (`on` false) the stop there taken out;
+   * `station`: at that station's node, where it stays; `exact`: never a station's */
+  | { op: "busHandStop"; line: number; x: number; y: number; on: boolean; exact?: boolean; station?: number }
   /** T-2194: a planned ferry line over its ports in route order (a port's node, or a new one added
    * first) and its route (world metres, x, y, kind, m/s per point, flat: notes/T-2177.md "F2 -> F3");
    * answered with its `line` */
@@ -294,8 +295,10 @@ export type EditOp =
   | { op: "autoSpace"; line: number; on: boolean }
   /** T-5116: switch line `line` into or out of Exact daily train count mode (`TrackApi.set_line_daily_mode`). Undoable */
   | { op: "setDailyMode"; line: number; on: boolean }
-  /** T-5116: set line `line` to `count` evenly spaced daily trains each way (`TrackApi.set_line_daily_count`). Undoable */
+  /** T-5116: set line `line` to `count` daily trains each way (`TrackApi.set_line_daily_count`). Undoable */
   | { op: "setDailyCount"; line: number; count: number; weekend?: boolean }
+  /** T-7587: `by` more daily trains each way on line `line`, fewer when negative (`TrackApi.step_line_daily_count`). Undoable */
+  | { op: "stepDailyCount"; line: number; by: number; weekend?: boolean }
   /** T-5116: add one daily departure on `run` at local second `sec` (`TrackApi.add_daily_train`). Undoable */
   | { op: "addDailyTrain"; line: number; run: number; sec: number; weekend?: boolean }
   /** T-5116: remove one daily departure on `run` near local second `sec` (`TrackApi.remove_daily_train`). Undoable */
@@ -440,8 +443,9 @@ export type ToClock =
    * and bus and ferry stops in them; `whole` on "diagram": while cities are chosen, the whole network's graphs too (a share) */
   | { kind: "diagramCut"; cities: string[]; stations: number[]; stops: number[] }
   /** T-1196: the page reloads into another game: save the one in hand, keep `pending` (the game the
-   * reloaded page opens, when not a slot) and let go of the slot; answered with "left" */
-  | { kind: "leave"; pending?: Pending; finalizeLine?: number }
+   * reloaded page opens, when not a slot) and let go of the slot; answered with "left". T-7505: `inactive`: the save
+   * written has these inactive cities; if it can't be written the game goes on with the ones it has */
+  | { kind: "leave"; pending?: Pending; finalizeLine?: number; inactive?: string[] }
   /** T-4408: the page stopped waiting for a leave and plays on: the slot is held again */
   | { kind: "stay" }
   /** T-3479: fetch the terrain and water that failed again now (the status tag clicked) */
@@ -512,8 +516,8 @@ export type ToClock =
    * worker to settle every slot again (after the sign-in question's Add) */
   | { kind: "account"; ctx: CloudContext | null; settle?: boolean }
   /** T-1007, dev server only: make the track model panic, now (`now` holds its borrow, `read`
-   * does not), on the next track preview or on the next edit once it is applied */
-  | { kind: "debugPanic"; when: "now" | "read" | "afterEdit" | "preview" }
+   * does not), on the next track preview or on the next edit once it is applied; `memory` runs it out of memory */
+  | { kind: "debugPanic"; when: "now" | "read" | "afterEdit" | "preview" | "memory" }
   /** T-2766, dev server only: set the cash, US$M, and with `fleet` own only the cars in use (a check's
    * refusal for want of money) */
   | { kind: "debugCash"; cash: number; fleet?: boolean }

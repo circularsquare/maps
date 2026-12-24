@@ -743,27 +743,6 @@ pub fn cell_walk_m(city: &City, a: u32, b: u32) -> f32 {
     }
 }
 
-/// The US packs' commute curve (T-198), fitted on LODES block pairs: `Params`' default.
-pub const US_DECAY_KM: f32 = 30.0;
-pub const US_DECAY_POW: f32 = 0.8;
-/// T-1091 (docs/demand-kernel.md 1): a curve fitted on units coarser than the 2 km squares
-/// (every curve but the US one) is held flat inside this many km, so a job in the home square
-/// weighs as one in the next square.
-pub const FLAT_NEAR_KM: f32 = 2.0;
-
-/// The flat near end a pack solved now takes for its curve (T-1091): none on the US curve, which
-/// was fitted at block level, nor on Japan's (T-5548 B, Anita 2026-12-09: set against the travel
-/// survey's straight-line trip lengths, where the flat end piled commutes up at 2-5 km),
-/// `FLAT_NEAR_KM` on any other. `country`: the pack header's, any case.
-pub fn flat_near_km(decay_km: f32, decay_pow: f32, country: &str) -> f32 {
-    let us_curve = (decay_km - US_DECAY_KM).abs() < 1e-6 && (decay_pow - US_DECAY_POW).abs() < 1e-6;
-    if us_curve || country.eq_ignore_ascii_case("JP") {
-        0.0
-    } else {
-        FLAT_NEAR_KM
-    }
-}
-
 /// The commute decay f(d) = d^-pow x exp(-d / km), d in km, held at f(flat_km) for d under
 /// flat_km (T-1091; 0: none).
 #[derive(Clone, Copy, Debug, PartialEq)]

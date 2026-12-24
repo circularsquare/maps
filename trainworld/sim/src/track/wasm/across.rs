@@ -128,7 +128,7 @@ impl TrackApi {
             (shifts, cluster_nodes)
         } else {
             let (pushes, cluster_nodes) = self.pick_pushes(joined, new, platform);
-            (pushes.into_iter().map(|p| (p.piece, p.key, p.d)).collect(), cluster_nodes)
+            (pushes.into_iter().map(|p| (p.piece, p.key, p.d.own_line_m())).collect(), cluster_nodes)
         }
     }
 
@@ -158,7 +158,7 @@ impl TrackApi {
         recs.recs()
             .iter()
             .enumerate()
-            .map(|(i, r)| Lane { piece: e, chain: s, slot: i, key: r.key, off: recs.slot_off_m(i) * k, turned: false })
+            .map(|(i, r)| Lane { piece: e, chain: s, slot: i, key: r.key, off: recs.slot_off_m(i).own_line_m() * k, turned: false })
             .collect()
     }
 
@@ -174,7 +174,7 @@ impl TrackApi {
         let (x, y, th) = geom::pos_at(net.edge_pieces(e), s_ptr);
         let k_ptr = net.k_at(y);
         let lp_m = (crate::track::frame::wrap_dx(pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos()) / k_ptr;
-        let mut piece_offs: Vec<(u32, Vec<f64>)> = vec![];
+        let mut piece_offs: Vec<(u32, Vec<crate::track::lateral::LineOff>)> = vec![];
         let offs_m: Vec<f64> = lanes
             .iter()
             .map(|l| {
@@ -188,7 +188,7 @@ impl TrackApi {
                     }
                 };
                 let base = net.edge_recs[l.piece as usize].slot_off_m(l.slot);
-                let delta = drawn - base;
+                let delta = drawn.gap(base);
                 l.off / k_s + if l.turned { -delta } else { delta }
             })
             .collect();
@@ -487,8 +487,8 @@ impl TrackApi {
             // offset as drawn there (eased, ramped, then pushed) for the ghost box (`wedge::station_pick_wedge` writes
             // the wedge's side of the same column)
             let rail = net.rail(l.piece, l.key);
-            let own = rail.off_at(mid) * k;
-            let ease = rail.unpushed_at(mid) - rail.own;
+            let own = rail.off_at(mid).own_line_m() * k;
+            let ease = rail.unpushed_at(mid).gap(rail.own);
             let pushed: f64 = shifts.iter().filter(|p| p.0 == l.piece && p.1 == l.key).map(|p| p.2).sum();
             let post_push = self.pushed_at_excluding(l.piece, l.key, mid, &joined_nodes) + pushed;
             let ci = match ends_cache.iter().position(|c| c.0 == l.piece && c.1 == mid.to_bits() && c.2 == plat) {
@@ -570,7 +570,7 @@ impl TrackApi {
             if len <= 0.0 {
                 continue;
             }
-            out.extend([n as f64, p.piece as f64, t as f64, p.s[0] / len, p.s[1] / len, p.d, p.l[0] / len, p.l[1] / len, net.station_built(n) as u8 as f64]);
+            out.extend([n as f64, p.piece as f64, t as f64, p.s[0] / len, p.s[1] / len, p.d.own_line_m(), p.l[0] / len, p.l[1] / len, net.station_built(n) as u8 as f64]);
         }
         out
     }

@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { UPGRADE } from "./upgradeRules";
+import type { Vehicle } from "./vehicle";
 // Station upgrades (T-1281, notes/T-1281.md): the bits are `sim/src/shared/mod.rs`'s.
 
 export {
@@ -26,7 +27,7 @@ export interface UpgradeText {
   bit: number;
   name: string;
   /** what it does, one sentence for its hover */
-  does: (tram?: boolean, port?: boolean) => string;
+  does: (vehicle: Vehicle) => string;
   /** the same, built for a whole complex (T-1528); absent: not offered there */
   doesAll?: (tram?: boolean) => string;
 }
@@ -35,7 +36,7 @@ export const UPGRADE_TEXT: UpgradeText[] = [
   { bit: UPGRADE.terminal, get name() { return t("upgrades.terminal"); }, does: () => t("upgrades.terminalDoes") },
   { bit: UPGRADE.parkRide, get name() { return t("upgrades.parking"); }, does: () => t("upgrades.parkingDoes"),
     doesAll: () => t("upgrades.parkingDoesAll") },
-  { bit: UPGRADE.waitingRoom, get name() { return t("upgrades.waiting"); }, does: (tram, port) => t("upgrades.waitingDoes", { vehicle: port ? "boat" : tram ? "tram" : "train" }),
+  { bit: UPGRADE.waitingRoom, get name() { return t("upgrades.waiting"); }, does: (vehicle) => t("upgrades.waitingDoes", { vehicle }),
     doesAll: (tram) => t("upgrades.waitingDoesAll", { vehicle: tram ? "tram" : "train" }) },
   // T-2232: Anita's wording
   { bit: UPGRADE.passing, get name() { return t("upgrades.passing"); }, does: () => t("upgrades.passingDoes") },

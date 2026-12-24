@@ -1,10 +1,11 @@
 //! Setters, the ground (water, terrain, roads) and what a setter reprices.
 
 use super::*;
+use crate::track::lateral::LineOff;
 
 impl EdgeData {
     pub(crate) fn built_view(self) -> Option<Self> {
-        let Self { built: _, tracks: _, a: _, b: _, pis: _, kind: _, sep: _, limit: _, ramp: _, bundle: _, off: _, day: _ } = self;
+        let Self { built: _, tracks: _, a: _, b: _, pis: _, kind: _, sep: _, limit: _, ramp: _, bundle: _, off: _, day: _, shift: _ } = self;
         if !self.built {
             return None;
         }
@@ -210,7 +211,8 @@ impl Network {
         if !r.join.iter().all(|j| j.is_link()) {
             return None;
         }
-        let mut off = [0.0; 2];
+        // Offsets from this piece's own line: 0 at both ends where the line itself runs from track to track.
+        let mut off = [LineOff::ZERO; 2];
         for w in 0..2u32 {
             let &(o, slot) = self.linked_ends(e << 1 | w, 0).first()?;
             let oe = o >> 1;
@@ -219,12 +221,10 @@ impl Network {
             }
             let key = self.edge_recs[oe as usize].recs()[slot].key;
             let t = self.piece_tracks(oe).find(|&t| self.track(t).key == key)?;
-            let s_end = self.port_s(self.end_node(e, w), o);
-            let left = self.track_rail(t).stored_at(s_end);
-            // left of this piece's a to b: the same where the track runs on into it in its own a to b
-            off[w as usize] = if (o & 1 == 1) == (w == 0) { left } else { -left };
+            let n = self.end_node(e, w);
+            off[w as usize] = self.off_across(n, o, self.track_rail(t).stored_at(self.port_s(n, o)), e << 1 | w);
         }
-        let d = (off[1] - off[0]).abs();
+        let d = off[1].gap(off[0]).abs();
         let l = self.edge_len[i];
         (d > 0.5).then(|| geom::s_speed(l, d))
     }
@@ -386,6 +386,7 @@ impl Network {
                 }
                 self.edge_limit[i] = piece_limit(d.limit, d.kind);
                 self.edge_ramp[i] = d.ramp;
+                self.edge_shift[i] = d.shift;
                 self.set_bundle_of(id, d.bundle);
                 self.node_ports[d.a as usize].add(id << 1, ka);
                 self.node_ports[d.b as usize].add(id << 1 | 1, kb);
@@ -408,6 +409,7 @@ impl Network {
                 self.edge_recs[i] = Tracks::new(2);
                 self.edge_limit[i] = 0;
                 self.edge_ramp[i] = 0;
+                self.edge_shift[i] = [EndShift::NONE; 2];
                 self.set_bundle_of(id, Bundle::NONE);
                 self.edge_infer[i] = 0;
                 self.edge_free.push(id);
@@ -632,7 +634,6 @@ impl Network {
                 self.paths.free(self.line_path[i]);
                 self.line_stops[i] = Span::default();
                 self.line_path[i] = Span::default();
-                self.line_free.push(id);
             }
         }
         let now = self.line_data(id);

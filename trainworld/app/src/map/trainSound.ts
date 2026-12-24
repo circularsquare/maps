@@ -9,7 +9,7 @@ import { anchor, localToMercMatrix, mul4 } from "./geo";
 import { clipToCss, type Camera } from "./gl";
 import { arriveS, backSlotOf, lineAt, phaseAt, trainFrameInto } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
-import { profileLine, tripDrawn } from "./profiles";
+import { metaAt, metaLines, phaseCount, phaseFirst, profileLine, tripDrawn, tripSeconds } from "./profiles";
 import type { DrawOptions, NetworkRenderer } from "./renderer";
 import { STATION_BOX_ZOOM } from "./stationGeometry";
 import { hidden } from "./visibility";
@@ -282,7 +282,7 @@ function lineBoxes(n: NetworkBuffers): Float32Array {
 // Motion at trip time `tau` (same piecewise quadratic phases as network.ts `profileS` / `profileV`).
 interface Motion { s: number; v: number; a: number; }
 function profileMotion(n: NetworkBuffers, profile: number, tau: number, out: Motion): boolean {
-  const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1], tripS = n.meta[profile * 4 + 2];
+  const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row), tripS = tripSeconds(n.meta, row);
   if (!count || !tripDrawn(tau, tripS)) return false;
   const lo = phaseAt(n, first, count, tau);
   const pt = n.phases[lo * 4], ps = n.phases[lo * 4 + 1], v = n.phases[lo * 4 + 2], a = n.phases[lo * 4 + 3];
@@ -372,7 +372,7 @@ export function updateTrainSounds(rnd: NetworkRenderer, cam: Camera, time: numbe
     seenTrips.clear();
     return;
   }
-  if (!n.lineTable.length || !n.meta.length || !n.phases.length) return;
+  if (!n.lineTable.length || !metaLines(n.meta) || !n.phases.length) return;
 
   const w = rnd.gl.canvas.width / Math.max(1, dpr);
   const h = rnd.gl.canvas.height / Math.max(1, dpr);

@@ -9,7 +9,7 @@
 import { t } from "../i18n";
 import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
 export { newGameId };
-import { accountEditOf, assignOrigins, editOf, syncedEditOf, withoutForkTime } from "./versions";
+import { accountEditOf, assignOrigins, editOf, syncedEditOf, tieOf, withoutForkTime } from "./versions";
 import { patientFetch, CLOUD_STALL_MS } from "./patientFetch";
 import { BETA_CHANNEL, isBetaChannel, MERGED_BETA } from "../game/trackBuild";
 
@@ -21,7 +21,7 @@ export interface CloudContext { base: string; token: string; acct: string; devic
 
 /** The card's facts sent with each save, so another device draws its card without opening it. */
 export interface GameFacts {
-  at: number; day: number; city?: string; mode?: GameMode; cities?: string[]; lines?: number; stations?: number; cash?: number;
+  at: number; day: number; city?: string; mode?: GameMode; cities?: string[]; /** T-7505: those of `cities` */ inactive?: string[]; lines?: number; stations?: number; cash?: number;
   panels?: ThumbPanel[]; shade?: "light" | "dark";
   /** T-2037: the game's origin and its latest player change (versions.ts); the server stores facts unread */
   origin?: string; edit?: number;
@@ -185,6 +185,7 @@ export async function fetchGame(ctx: CloudContext, g: AccountGame): Promise<Fetc
     thumb, panels: thumb ? f.panels : undefined, shade: f.shade, cities: f.cities ?? [], lines: f.lines ?? 0, stations: f.stations ?? 0, cash: f.cash ?? 0, mode: f.mode,
     origin: typeof f.origin === "string" ? f.origin : undefined, edit: typeof f.edit === "number" ? f.edit : undefined,
     release: typeof f.release === "string" ? f.release : undefined,
+    ...(Array.isArray(f.inactive) && f.inactive.length ? { inactive: f.inactive } : {}),
   };
   return { stored, id: g.id, rev, savedAt };
 }
@@ -249,8 +250,8 @@ export const owedDeletes = async (ctx: CloudContext) => (await readCloudDeletes(
 /** A slot deleted in this browser: its account game goes too, now or at the next chance. Call before
  * the slot (and its record) is deleted. */
 export async function forgetSlot(key: string) {
-  const rec = await readSync(key);
-  if (rec?.acct && !rec.local) await owe(rec.acct, [rec.id]);
+  const tie = tieOf(await readSync(key));
+  if (tie) await owe(tie.acct, [tie.id]);
 }
 /** A slot deleted from this browser (T-1612: the clock worker's and the start menu's delete), its
  * account game with it. The caller holds the slot's lock. */
@@ -282,10 +283,13 @@ function pictureOf(thumb?: string): Blob | null {
   for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
   return b.length <= MAX_PICTURE ? new Blob([b], { type: "image/png" }) : null;
 }
-export const factsOf = (s: StoredSave): GameFacts => ({
-  at: s.at, day: s.day, city: s.city, mode: s.mode, cities: s.cities?.slice(0, MAX_CITIES), lines: s.lines, stations: s.stations, cash: s.cash,
-  panels: s.panels, shade: s.shade, origin: s.origin, edit: s.edit, release: s.release,
-});
+export function factsOf(s: StoredSave): GameFacts {
+  const cities = s.cities?.slice(0, MAX_CITIES), inactive = s.inactive?.filter((id) => cities?.includes(id));
+  return {
+    at: s.at, day: s.day, city: s.city, mode: s.mode, cities, ...(inactive?.length ? { inactive } : {}), lines: s.lines, stations: s.stations, cash: s.cash,
+    panels: s.panels, shade: s.shade, origin: s.origin, edit: s.edit, release: s.release,
+  };
+}
 
 /** "ok"; "elsewhere": another device has the game open; "failed": not sent (the record says why);
  * "newer": not sent, as the account's copy is a newer build's (T-4014; not tried again here); "skip": nothing to send

@@ -1,4 +1,4 @@
-// Shared worker bundler and NYC edit sequence for edit-size.mjs and edit-work.mjs.
+// Shared worker bundler and edit sequence for edit-size.mjs and edit-work.mjs.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -50,7 +50,12 @@ export async function bundleWorker(appDir = path.resolve(here, '../../app')) {
   return { mod, url, code: entry.code, map };
 }
 
-export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi, onPost, busyStop = false, onStep }) {
+/** `playerSave`: the save is a player's. The first edit after loading is made 200 km from every line and told to its
+ * `onFirst({ retimed, lines })` (how many of the lines had their times changed), the made network goes on the clear ground nearest
+ * the busiest track, and a stop of the busiest line is clicked, then twice in a row, its `onRows({ noted, read, left })` told
+ * the lines the first of the two noted and those the second's rows state read and left. Without it edit-size.mjs gets the
+ * steps its record was made with. */
+export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi, onPost, playerSave = null, onStep }) {
   const { StateRows, PlatformLines, movedPaths, NEED_SETTLE, railsByPiece, drawnEdge, isApart,
     EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } = mod;
 
@@ -167,7 +172,7 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
 
   const edit = (name, op) => measure(name, () => {
     const r = op(api);
-    if (r !== 0) throw new Error(`${name}: ${rawApi.issues()}`);
+    if (r !== 0) throw new Error(`${name}: ${rawApi.issue_kinds()}`);
     syncState(true);
     if (onStep) onStep(name, r, '');
   });
@@ -180,7 +185,7 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
     edit(name, op);
     edit(`${name}-undo`, a => a.undo());
     edit(`${name}-redo`, a => a.redo());
-    if (rawApi.undo() !== 0) throw new Error(`${name} restore undo: ${rawApi.issues()}`);
+    if (rawApi.undo() !== 0) throw new Error(`${name} restore undo: ${rawApi.issue_kinds()}`);
     syncState(false);
   };
 
@@ -189,19 +194,46 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
     for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) out.add(ei[i]);
     return out;
   };
+  const addedSince = (before) => [...live()].filter(e => !before.has(e));
   const lay = (pts, n) => {
     const before = live();
     if (rawApi.add_route(Float64Array.from(pts), new Float64Array(), n, false) !== 0) {
-      throw new Error(`setup route: ${rawApi.issues()}`);
+      throw new Error(`setup route: ${rawApi.issue_kinds()}`);
     }
-    for (const e of live()) if (!before.has(e)) return e;
-    throw new Error('setup route added no edge');
+    const [e] = addedSince(before);
+    if (e === undefined) throw new Error('setup route added no edge');
+    return e;
   };
   const edgeB = (e) => rawApi.edges_info_of(Uint32Array.of(e))[EDGE_COL.b];
   const free = (x, y) => [0, 0, x, y, 0];
   const atNode = (n) => [1, n, 0, 0, 0];
   const on = (e, x, y) => [2, e, x, y, 0];
   const ends = (a, b) => [...a, ...b];
+
+  /** each line's phase tables, which hold every train's times */
+  const lineTimes = () => {
+    const li = rawApi.lines_info(), out = new Map();
+    for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) out.set(li[i], rawApi.line_phases(li[i]).slice());
+    return out;
+  };
+  if (playerSave) {
+    syncState(false);
+    const before = lineTimes(), ni = rawApi.nodes_info();
+    let farX = Infinity, farY = Infinity;
+    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) { farX = Math.min(farX, ni[i + NODE_COL.x]); farY = Math.min(farY, ni[i + NODE_COL.y]); }
+    farY -= 200000;
+    const far = Float64Array.of(0, 0, farX, farY, 0, 0, 0, farX + 3000, farY, 0);
+    edit('first-far', a => a.add_route(far, new Float64Array(), 2, false));
+    const after = lineTimes();
+    let retimed = 0;
+    for (const [id, t] of before) {
+      const now = after.get(id);
+      if (now?.length !== t.length || t.some((v, k) => !Object.is(v, now[k]))) retimed++;
+    }
+    playerSave.onFirst?.({ retimed, lines: before.size });
+    if (rawApi.undo() !== 0) throw new Error(`first-far undo: ${rawApi.issue_kinds()}`);
+    syncState(false);
+  }
 
   // Find busiest built regular edge, breaking ties towards the first copy.
   const runningOn = new Map();
@@ -216,7 +248,7 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
       const e = p >> 1;
       if (!seen.has(e)) { seen.add(e); runningOn.set(e, (runningOn.get(e) ?? 0) + 1); }
     }
-    if (busyStop && li0[i + LINE_COL.ok] === 1 && pathIds.length > 0) {
+    if (playerSave && li0[i + LINE_COL.ok] === 1 && pathIds.length > 0) {
       const st = rawApi.line_stops(id);
       if (st.length >= 3) {
         const tr = li0[i + LINE_COL.trains];
@@ -258,26 +290,37 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
   const ni0 = rawApi.nodes_info();
   let minY = 0;
   for (let i = 0; i < ni0.length; i += NODE_INFO_STRIDE) if (ni0[i + NODE_COL.y] < minY) minY = ni0[i + NODE_COL.y];
-  const y = minY - 15000;
-  const straight = (dy) => ends(free(-3000, y + dy), free(5000, y + dy));
+  /** The nearest ground to the busiest track with nothing built on it, for the made network: its x = 0, and its y. */
+  const clearSite = () => {
+    const CELL = 2000, taken = new Set();
+    for (let i = 0; i < ei0.length; i += EDGE_INFO_STRIDE) {
+      const p = rawApi.edge_render(ei0[i]);
+      for (let k = 3; k < p.length; k += 3) {
+        const n = Math.ceil(Math.hypot(p[k] - p[k - 3], p[k + 1] - p[k - 2]) / 1000) || 1;
+        for (let j = 0; j <= n; j++) taken.add(`${Math.floor((p[k - 3] + (p[k] - p[k - 3]) * j / n) / CELL)},${Math.floor((p[k - 2] + (p[k + 1] - p[k - 2]) * j / n) / CELL)}`);
+      }
+    }
+    const cx = Math.floor(bx / CELL), cy = Math.floor(by / CELL);
+    const clear = (i, j) => { for (let u = -2; u <= 4; u++) for (let v = -2; v <= 4; v++) if (taken.has(`${i + u},${j + v}`)) return false; return true; };
+    for (let r = 0; r <= 200; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j += Math.abs(i) === r ? 1 : 2 * r || 1) {
+      if (clear(cx + i, cy + j)) return [(cx + i) * CELL, (cy + j) * CELL];
+    }
+    throw new Error('no clear ground within 400 km of the busiest track');
+  };
+  const [x, y] = playerSave ? clearSite() : [0, minY - 15000];
+  const straight = (dy) => ends(free(x - 3000, y + dy), free(x + 5000, y + dy));
+  // (only the made network is constructed, never the player's own blueprints)
+  const beforeSite = live();
   const main = lay(straight(0), 2);
   const end = edgeB(main);
   const beside = lay(straight(30), 2);
   const stationEdge = lay(straight(60), 2);
-  if (rawApi.add_station_as(2, stationEdge, 0, y + 60, 200, 'Near', 0, 2, 0, y + 60) !== 0) throw new Error(rawApi.issues());
+  if (rawApi.add_station_as(2, stationEdge, x, y + 60, 200, 'Near', 0, 2, x, y + 60) !== 0) throw new Error(rawApi.issue_kinds());
   const near = rawApi.last_stations()[0];
   const host = lay(straight(3000), 2);
   const joint = edgeB(host);
-  const tail = lay(ends(atNode(joint), free(7000, y + 3000)), 1);
-  const nodeY = new Map();
-  const ni1 = rawApi.nodes_info();
-  for (let i = 0; i < ni1.length; i += NODE_INFO_STRIDE) nodeY.set(ni1[i], ni1[i + NODE_COL.y]);
-  const built = [];
-  const ei1 = rawApi.edges_info();
-  for (let i = 0; i < ei1.length; i += EDGE_INFO_STRIDE) {
-    if (nodeY.get(ei1[i + EDGE_COL.a]) < y + 4000) built.push(ei1[i]);
-  }
-  if (rawApi.construct(Uint32Array.from(built), Uint32Array.of(near)) !== 0) throw new Error(`build: ${rawApi.issues()}`);
+  const tail = lay(ends(atNode(joint), free(x + 7000, y + 3000)), 1);
+  if (rawApi.construct(Uint32Array.from(addedSince(beforeSite)), Uint32Array.of(near)) !== 0) throw new Error(`build: ${rawApi.issue_kinds()}`);
   syncState(false);
 
   const route = (name, pts, n, flying) => {
@@ -293,27 +336,29 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
   );
 
   route('open', straight(5000), 2, false);
-  route('extend', ends(atNode(end), free(6000, y)), 2, false);
+  route('extend', ends(atNode(end), free(x + 6000, y)), 2, false);
   route('branch', ends(on(busy, bx, by), free(bx + 600 * Math.cos(bh + 0.4), by + 600 * Math.sin(bh + 0.4))), 2, false);
-  station('station', main, 0, y);
-  station('beside', beside, 0, y + 30);
-  route('crossing', ends(free(2000, y - 500), free(2000, y + 500)), 2, false);
-  const xo = Float64Array.from(ends(on(main, 1500, y + 2), on(main, 1700, y - 2)));
+  station('station', main, x, y);
+  station('beside', beside, x, y + 30);
+  route('crossing', ends(free(x + 2000, y - 500), free(x + 2000, y + 500)), 2, false);
+  const xo = Float64Array.from(ends(on(main, x + 1500, y + 2), on(main, x + 1700, y - 2)));
   const pick = a => a.set_route_pick(Float64Array.of(main, 0, 4500, main, 1, 4700));
   trial('crossover', a => { pick(a); return a.preview_route(xo, new Float64Array(), 1, false); },
     a => { pick(a); return a.add_route(xo, new Float64Array(), 1, false); });
-  route('flyover', ends(on(main, 1000, y), free(3500, y - 1500)), 2, true);
-  route('merge', ends(atNode(joint), on(tail, 5500, y + 3000)), 1, false);
+  route('flyover', ends(on(main, x + 1000, y), free(x + 3500, y - 1500)), 2, true);
+  route('merge', ends(atNode(joint), on(tail, x + 5500, y + 3000)), 1, false);
   rawApi.set_route_kind(4);
   route('busway', straight(5000), 2, false);
   rawApi.set_route_kind(0);
-  trial('drag', a => a.preview_move_node(end, 5100, y), a => a.move_node(end, 5100, y));
+  trial('drag', a => a.preview_move_node(end, x + 5100, y), a => a.move_node(end, x + 5100, y));
   trial('delete', a => a.removal_spans(Uint32Array.of(main), new Uint32Array(), new Uint32Array(), false), a => a.delete_edge(main));
 
   const ly = y + 7000;
+  const beforeLine = live();
   lay(straight(7000), 2);
   const stops = [];
-  for (const sx of [-2000, 0, 2000]) {
+  for (const dx of [-2000, 0, 2000]) {
+    const sx = x + dx;
     const ni = rawApi.nodes_info(), nxy = new Map();
     for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) nxy.set(ni[i], [ni[i + NODE_COL.x], ni[i + NODE_COL.y]]);
     const ei = rawApi.edges_info();
@@ -325,25 +370,19 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
       }
     }
     if (hit < 0) throw new Error(`no edge at (${sx}, ${ly})`);
-    if (rawApi.add_station_as(2, hit, sx, ly, 200, `Stop ${sx}`, 0, 2, sx, ly) !== 0) throw new Error(rawApi.issues());
+    if (rawApi.add_station_as(2, hit, sx, ly, 200, `Stop ${dx}`, 0, 2, sx, ly) !== 0) throw new Error(rawApi.issue_kinds());
     stops.push(rawApi.last_stations()[0]);
   }
   syncState(false);
   const line = rawApi.new_line_id();
   const make = a => a.set_line_with_trains(line, Uint32Array.of(stops[0], stops[2]), 2, 2, 1, 20, 120, 4, 0xcc3333, 'Local');
   trial('planned', null, make);
-  if (make(rawApi) !== 0) throw new Error(rawApi.issues());
+  if (make(rawApi) !== 0) throw new Error(rawApi.issue_kinds());
   syncState(false);
   const hoverStop = a => a.click_path(line, stops[1]);
   const toggleStop = a => a.toggle_stop(line, stops[1]);
   trial('planned-stop', hoverStop, toggleStop);
-  const ni2 = rawApi.nodes_info(), ny2 = new Map();
-  for (let i = 0; i < ni2.length; i += NODE_INFO_STRIDE) ny2.set(ni2[i], ni2[i + NODE_COL.y]);
-  const pieces = [];
-  const ei2 = rawApi.edges_info();
-  for (let i = 0; i < ei2.length; i += EDGE_INFO_STRIDE) {
-    if (Math.abs(ny2.get(ei2[i + EDGE_COL.a]) - ly) < 1) pieces.push(ei2[i]);
-  }
+  const pieces = addedSince(beforeLine);
   edit('construct', a => a.construct(Uint32Array.from(pieces), Uint32Array.from(stops)));
   trial('running-stop', hoverStop, toggleStop);
   let next = 0xffffffff;
@@ -354,12 +393,30 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
   edit('delete-line', a => a.remove_line(next));
   edit('copy-line', a => a.copy_line(line, a.new_line_id(), 'Copy', undefined, undefined, undefined));
 
-  if (busyStop) {
+  if (playerSave) {
     if (busyLine < 0 || !busyLineStops || busyLineStops.length < 3) {
       throw new Error('No running rail line with at least 3 stops for busy-stop');
     }
     const midStop = busyLineStops[Math.floor(busyLineStops.length / 2)];
     trial('busy-stop', a => a.click_path(busyLine, midStop), a => a.toggle_stop(busyLine, midStop));
+    // The click before has its train work done but not read when the next one comes: the next one's rows state.
+    const clickBefore = () => {
+      if (rawApi.toggle_stop(busyLine, midStop) !== 0) throw new Error(`stop click: ${rawApi.issue_kinds()}`);
+      while (rawApi.settle_owed_step()) {}
+      rawApi.settle_owed();
+    };
+    clickBefore();
+    const noted = rawApi.peek_noted_lines().length;
+    measure('next-stop-rows', () => {
+      if (api.toggle_stop(busyLine, midStop) !== 0) throw new Error(`stop click: ${rawApi.issue_kinds()}`);
+      rows.bind(api, FRAME);
+      rows.begin(api, { rect: [bx - 3000, by - 3000, bx + 3000, by + 3000] });
+      pl.sync(rows.edges(api), rows.changes(0), (id) => rows.edgeNow(id));
+      const nodes = rows.nodes(api, env);
+      pl.setLines(rows.lines(api, env, nodes), rows.changes(2), (id) => rows.lineNow(id));
+    });
+    playerSave.onRows?.({ noted, read: rows.work.lines, left: rows.left?.size ?? 0 });
+    syncState(false);
   }
 
   rawApi.free();

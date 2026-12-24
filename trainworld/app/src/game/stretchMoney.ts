@@ -10,7 +10,7 @@
 //   whole edge; each station's split so between the lines stopping there, then half to the stretch on
 //   each side.
 // So a line's edges sum to its fares on that day and its upkeep share. Track no running line uses keeps
-// its own upkeep. Construction and trains bought are left out, as in the Cities tab.
+// its own upkeep, and what stands in an inactive city has none (T-7505). Construction and trains bought are left out, as in the Cities tab.
 //
 // A track stretch, what the colour and the hover cover, runs between stations (one inside a piece of
 // track too), junctions and track ends; it takes each amount placed on it by its share of the amount's
@@ -29,7 +29,9 @@ import { boatOf } from "./boats";
 import { lineRunningADay } from "./profitEstimate";
 import { baseTrips, busUpkeepDay, lineGeo, moneyTerms, moneyWorld, scalesOf, type MoneyTerms } from "./money";
 import { trainsADay } from "./periods";
-import { edgeUpkeep, lineRunFactor, nodeUpkeepOf } from "./regionMoney";
+import { edgeUpkeepHere, lineRunFactor, nodeUpkeepHere } from "./regionMoney";
+import { inactiveCities } from "./inactiveCities";
+import { zonesLoaded } from "./zones";
 import { stopsById, world } from "./world";
 import { ROW } from "../map/runRows";
 import type { LineInput, WorldView } from "./types";
@@ -74,7 +76,7 @@ let memo: { shape: WorldView; t: MoneyTerms; dv: WeakRef<DemandView>; run: strin
 export const stretchMoney = computed<StretchMoney | null>(() => {
   const shape = moneyWorld.value, w = world.value, t = moneyTerms.value, dv = demandView.value;
   if (!shape || !w || !t || !dv) return null;
-  let run = "";
+  let run = inactiveCities().length ? String(zonesLoaded.value) : ""; // boundaries arriving re-place the edges and stations
   for (const l of w.save.lines) run += `|${l.tphP.join()},${l.runCost.join()},${lineRunFactor(l.num)}`;
   for (const e of w.edges) if (e.built) run += `,${e.id}`;
   if (memo && memo.shape === shape && memo.t === t && memo.dv.deref() === dv && memo.run === run) return memo.out;
@@ -133,7 +135,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       if (s0?.length !== n) continue;
       const wt = weight.get(l.id) ?? 0;
       figs = Array.from({ length: n - 1 }, (_, j) => ({ fares: 0, running: 0, upkeep: 0, km: Math.abs(s0[j + 1] - s0[j]) / 1000, bare: !(wt > 0), noFigures: !dm }));
-      const upkeep = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepDay(t, st.bus) * E : 0;
+      const upkeep = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepDay(t, st.bus) * E * (st.bus.paidShare ?? 1) : 0;
       busFigs.set(l.id, { figs, running: lineRunningADay(l), upkeep });
     } else {
       const rr = st.runRows;
@@ -210,7 +212,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
   const paidBusways = new Set<number>();
   const bareUpkeep = new Map<number, number>();
   for (const e of w.edges) {
-    const u = edgeUpkeep(e, t);
+    const u = edgeUpkeepHere(w, e, t);
     if (!(u > 0)) continue;
     let total = 0;
     const lines = backLines.has(e.id) ? [...e.lines, ...backLines.get(e.id)!.filter((id) => !e.lines.includes(id))] : e.lines;
@@ -252,7 +254,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
     if (!s.built) continue;
     const on = stopping.get(s.id);
     if (!on) continue;
-    const u = nodeUpkeepOf(t, s);
+    const u = nodeUpkeepHere(t, s);
     let total = 0;
     for (const { l } of on) total += weight.get(l.id)!;
     for (const { l, k } of on) {

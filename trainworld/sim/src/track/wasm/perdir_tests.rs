@@ -122,9 +122,9 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             assert_eq!(a.set_stop_pick(l, click, th + std::f64::consts::PI, back), 1);
             assert_ne!(a.set_stop_pick(l, click, th, back), 0, "a station that doesn't serve that way is refused");
             assert_eq!(stand_in_of(&a.w.net, l), &[(click, other)]);
-            // saved and loaded, the pick stays
+            // saved and loaded, the pick stays (the only line, so numbered 0)
             let back_in = crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap();
-            assert_eq!(stand_in_of(&back_in, l), &[(click, other)]);
+            assert_eq!(stand_in_of(&back_in, 0), &[(click, other)]);
             // shift-clicked, it is one way again (served by its own leg's run alone); again, both ways
             assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
             a.settle_owed();
@@ -273,6 +273,15 @@ fn t7496_shift_clicks_split_two_double_branches() {
         assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
         l
     };
+    let crossovers = |a: &TrackApi| {
+        let net = &a.w.net;
+        let mut at: Vec<[i64; 2]> = (0..net.edge_count() as u32)
+            .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1)
+            .map(|e| [net.edge_a[e as usize], net.edge_b[e as usize]].map(|x| net.node_x[x as usize].round() as i64))
+            .collect();
+        at.sort_unstable();
+        at
+    };
     for right_hand in [true, false] {
         let s = split_doubles(api(right_hand));
         let (mut a, [w1, w2], [s1, s2], n, e) = (s.a, s.w, s.south, s.north, s.east);
@@ -286,15 +295,17 @@ fn t7496_shift_clicks_split_two_double_branches() {
         assert_eq!(a.set_stops(l, &[w1, w2, s1, s2, e, n]), 0, "{}", a.issues());
         a.settle_owed();
         assert_eq!(in_runs(&a, l, n), [true; 2], "the last stop");
-        let before = a.w.net.line_runs(l).clone();
+        let before = (crossovers(&a), a.w.net.line_data(l));
         assert!(shift_only(&mut a, l, n), "{}", a.issues());
         assert!(clean(&a, l), "right hand {right_hand}: {:?}", a.w.net.line_runs(l));
+        assert_ne!(crossovers(&a), before.0, "N no longer needs its own");
         assert_eq!(a.undo(), 0);
-        assert_eq!(a.w.net.line_runs(l), &before, "undo puts the last stop back");
+        assert_eq!((crossovers(&a), a.w.net.line_data(l)), before, "undo puts the last stop, its route and its crossovers back");
         assert_eq!(a.remove_line(l), 0, "{}", a.issues());
 
-        // Every order ends in the clean split. The four that don't end with N need it clicked again: it is refused while
-        // S1 or S2 is both ways.
+        // Every order ends in the clean split, with the same crossovers left. The four that don't end with N need it
+        // clicked again: it is refused while S1 or S2 is both ways.
+        let mut left_over = None;
         for order in ORDERS {
             let l = new_line(&mut a, &[w1, w2]);
             for st in [s1, s2, e, n] {
@@ -305,6 +316,7 @@ fn t7496_shift_clicks_split_two_double_branches() {
             assert_eq!(clean(&a, l), order[2] == 2, "right hand {right_hand}, {order:?}: {:?}", a.w.net.line_runs(l));
             if order[2] != 2 { assert!(shift_only(&mut a, l, n), "{}", a.issues()); }
             assert!(clean(&a, l), "right hand {right_hand}, {order:?}: {:?}", a.w.net.line_runs(l));
+            assert_eq!(&crossovers(&a), left_over.get_or_insert_with(|| crossovers(&a)), "right hand {right_hand}, {order:?}");
             assert_eq!(a.remove_line(l), 0, "{}", a.issues());
         }
 
@@ -348,6 +360,8 @@ fn t7496_shift_clicks_split_two_double_branches() {
         assert_eq!((a.one_way_stop(l, s2), a.w.net.line_runs(l)), (0, &before), "{}", a.issues());
         stand(&mut a, e);
         assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+
+        shift_click_keeps_a_turn_at_a_track_end(right_hand);
     }
 
     // A double loop at the far end: trains run around it, stopping once at each side.
@@ -370,6 +384,96 @@ fn t7496_shift_clicks_split_two_double_branches() {
         }
     }
     assert!(left.is_empty(), "{left:?}");
+}
+
+/// T-7460: a line that turns at a bare track end partway, over a crossover that is there, takes the shift-click on its
+/// last stop that needs a new crossover elsewhere.
+fn shift_click_keeps_a_turn_at_a_track_end(right_hand: bool) {
+    use test_util::scenes::split_doubles;
+    let s = split_doubles(api(right_hand));
+    let (mut a, [w1, w2], [s1, s2], n, e) = (s.a, s.w, s.south, s.north, s.east);
+    let fork = node_near(&a, 0.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, fork), free(-600.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, fork), free(3400.0, 1100.0)), &[], 2, false), 0, "{}", a.issues());
+    let arm = station_near(&mut a, 1600.0, 480.0);
+    let drawn = test_util::draw_xo(&mut a, -420.0, 2.0, -300.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[arm, w1, w2], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    for st in [s1, s2, e, n] { assert_eq!(a.add_stop(l, st), 0, "{}", a.issues()); }
+    a.settle_owed();
+    for st in [s1, s2] { assert!(shift_only(&mut a, l, st), "{}", a.issues()); }
+    let past_e = |a: &TrackApi| {
+        let net = &a.w.net;
+        let x = |e: u32| net.node_x[net.edge_a[e as usize] as usize];
+        (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && (4500.0..5000.0).contains(&x(e)))
+    };
+    if let Some(xo) = past_e(&a) { assert_eq!(a.delete_edge(xo), 0, "{}", a.issues()); }
+    a.settle_owed();
+    let turns_there = |a: &TrackApi| {
+        let net = &a.w.net;
+        let on = |path: &[crate::track::net::PathEntry]| path.iter().any(|&p| crate::track::net::path_edge(p) == drawn);
+        net.edge_ok(drawn) && !net.line_broken[l as usize] && (on(net.line_path(l)) || on(&net.back_run(l).unwrap().1))
+    };
+    assert!(turns_there(&a) && past_e(&a).is_none(), "premise, right hand {right_hand}");
+    assert!(shift_only(&mut a, l, n), "right hand {right_hand}: {}", a.issues());
+    assert!(turns_there(&a) && past_e(&a).is_some(), "right hand {right_hand}: the drawn crossover stays, a new one is laid by E");
+    let at = in_runs(&a, l, n);
+    assert!(at[0] != at[1] && a.w.net.line_stops(l).last() == Some(&e), "right hand {right_hand}: {:?}", a.w.net.line_runs(l));
+}
+
+/// 0.4 ran a line whose way back was still planned. Its save loads with that track built and no other, and the line runs.
+/// A save from a later version loads as it was, and so does a line that would still wait for a planned station on its way back.
+#[test]
+fn t7508_a_built_line_gets_its_way_back() {
+    way_back_loads(false);
+    way_back_loads(true);
+}
+
+fn way_back_loads(planned_stop: bool) {
+    use test_util::scenes::piece_near;
+    let (mut a, p, q, n, s) = split_world(true, 2);
+    assert_eq!(a.link_stations(n, s), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(1000.0, 2000.0), free(3000.0, 2000.0)), &[], 1, false), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    a.settle_owed();
+
+    let net = &a.w.net;
+    let legs = [n, s].map(|st| net.anchor_of(st).unwrap().0);
+    let way_out: Vec<u32> = net.line_path(l).iter().map(|&p| crate::track::net::path_edge(p)).collect();
+    let k = legs.iter().position(|e| !way_out.contains(e)).expect("a leg only the way back takes");
+    let (back_y, spare) = ([75.0, -75.0][k], piece_near(&a, 2000.0, 2000.0));
+    let first: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && e != legs[k] && e != spare).collect();
+    let (back_stop, out_stop) = ([n, s][k], [n, s][1 - k]);
+    if planned_stop {
+        assert_eq!(a.add_stop(l, out_stop), 0, "{}", a.issues());
+        assert_eq!(stand_in_of(&a.w.net, l), &[(out_stop, back_stop)], "premise: the way back stops on its own leg");
+    }
+    assert_eq!(a.construct(&first, &[p, q, out_stop]), 0, "{}", a.issues());
+    a.settle_owed();
+    let built = |a: &TrackApi, x: f64, y: f64| a.w.net.edge_built[piece_near(a, x, y) as usize];
+    let planned = |a: &TrackApi| [(3000.0, back_y), (2000.0, 2000.0)].map(|(x, y)| !built(a, x, y));
+    assert_eq!(planned(&a), [true; 2], "premise: the way back and the spare track are planned");
+
+    a.allow_invariant_breaks();
+    if !planned_stop {
+        // (kept otherwise: the load would make the stop one way)
+        a.w.net.line_runs[l as usize] = Default::default();
+    }
+    a.w.net.line_back[l as usize] = None;
+    let bytes = a.save();
+    for (level, old) in [(crate::track::save::LEGACY_04_LEVEL, true), (crate::track::save::LEVEL, false)] {
+        let mut b = api(true);
+        b.set_load_level(level);
+        assert!(b.load(&bytes));
+        let (ctx, given) = (format!("level {level}, planned stop {planned_stop}"), old && !planned_stop);
+        assert!(!b.line_broken(l), "{ctx}: {}", b.line_issue(l));
+        assert!(b.mend.was[l as usize].built, "{ctx}: premise: its saved route was built");
+        assert_eq!(!stand_in_of(&b.w.net, l).is_empty(), planned_stop, "{ctx}: premise: the way back's own stop");
+        assert_eq!(b.w.svc.lines[l as usize].running, given, "{ctx}");
+        assert_eq!(planned(&b), [!given, true], "{ctx}: no track but the way back is built, and that only where the line then runs");
+    }
 }
 
 /// T-7496: a shift-click on an end trains can't run straight through changes nothing and says why.

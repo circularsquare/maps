@@ -1,7 +1,11 @@
 # T-7460 plan: drawn lines get the crossover they need at a bare track end
 
+**Mid-build calls, 12-24 (orchestrator 15, to t7460); where the text below says otherwise, these hold:**
+1. On load, only a line's last try may lay a new crossover at a track end partway, as on master before (`lay_input`: `load_repair` and not `LastTry`). This replaces "The first repair can now use track ends too" and "loading" in the rule. Reason: with it, the player save w995skpk-r3 loaded with 13 lines clearly slower.
+2. A shift-click's search offers no new crossovers where a train reverses partway off its stops (`Candidates::not_partway`, set in `price_slots`), so shift-clicks behave as on master.
+
 **Settled by the orchestrator (12-23):**
-- Built as planned: one deletion, no exception added. Starts once T-7503's second part and T-7487 are on master.
+- Built as planned: one deletion. Starts once T-7503's second part and T-7487 are on master.
 - Survey: `node trainworld/tools/old-save-survey.mjs` (how: notes/T-7491.md) on the eight saves T-7503 used (S13, S16, S17, S23, S35, C15, C19, C20) plus S10 and C16, after against today's master. Report each line whose route or crossovers change; a line that stops is a reason to stop. No .py scripts of another tree.
 - Held saves on master today: 10 saves, 382 running lines, 0 failures, New York e21ba9813480f0b1. An accepted route change is pinned with its reason.
 - The S1, N, S2 clicks are shown by the t7496 test alone; no game run for it. One game run on New York: draw a double past the last stop, turn partway at its end, one picture.
@@ -65,7 +69,7 @@ Two double-track branches, right-hand running. The figures are from `notes/T-750
 
 A running line can gain a track-end crossover in two cases:
 - **The player edits that line,** and the crossover saves over 20 s. This is D1, as at stops today.
-- **A 0.4 save converts,** when a repair reroutes the line. The first repair can now use track ends too, which it couldn't before. Saves from the current version run no repair.
+- **A 0.4 save converts,** when a repair reroutes the line. Only its last try may use track ends, as before (mid-build call 1). Saves from the current version run no repair.
 
 How many converted lines this moves is **not known**. The survey below must list them.
 
@@ -142,7 +146,7 @@ If the survey shows many running lines moving, don't add an exception. Bring the
 - trainworld/sim/src/track/wasm/turns.rs#MidRun#propose_cands
 - trainworld/sim/src/track/wasm/mend.rs#mend_old_cycles (comment only, unless `LastTry` goes)
 
-Tests: `turns_tests.rs`, `gap_tests.rs`, `plats_tests.rs` and `perdir_tests.rs`, all in `trainworld/sim/src/track/wasm/`.
+Tests: `trainworld/sim/src/track/wasm/turns_tests.rs`, `trainworld/sim/src/track/wasm/gap_tests.rs`, `trainworld/sim/src/track/wasm/plats_tests.rs` and `trainworld/sim/src/track/wasm/perdir_tests.rs`.
 Docs: `trainworld/docs/track-rules.md`, `trainworld/docs/track-and-service.md`, `trainworld/DECISIONS.md`.
 
 VERDICT: PASS - simplest: delete the filter that withholds crossovers at track ends, so D1 applies wherever a train may turn

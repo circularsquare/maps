@@ -37,7 +37,7 @@ def pick_saves(old, new, extras, limit):
     eligible.sort(key=lambda z: -starts[z].stat().st_size)
 
     def real(z):
-        # The bench reserves its own names, including nyc.
+        # The bench reserves its own names.
         return Save(f"real-{z}", starts[z], f"{before[z]['name']} (real start)")
 
     candidates = [real(z) for z in eligible]

@@ -5,6 +5,7 @@
 // train's loads: arriving less getting off plus boarding is the load leaving.
 
 import { run0Stretch, runCarry, runStops } from "../../game/lineRuns";
+import { metaAt, tripSeconds } from "../../map/profiles";
 import type { BoardHour } from "../../game/boarding";
 import { tripLoad } from "../../game/boarding";
 import { clock } from "../../game/clock";
@@ -87,7 +88,7 @@ export function TrainStops({ line, dm, board, trip, run, seg, stopS, profile, de
   const shares = alightShares(dm, n, run * line.stops.length, fed, ridesOn);
   const load = (t: number) => tripLoad(board, trip, run0Stretch(line.stops, st?.backRun, run, t)) ?? 0;
   const net = live.overlay?.renderer.net;
-  const tripS = net ? net.meta[profile * 4 + 2] : 0;
+  const tripS = net ? tripSeconds(net.meta, metaAt(net.meta, profile)) : 0;
   const now = clock.now() - dep;
   const shift = w.lineStats[line.id]?.shift ?? 0;
   // T-886: the other lines calling at each stop or its complex, for changing trains

@@ -741,7 +741,13 @@ impl TrackWorld {
                 } else {
                     vec![]
                 };
-                if links.is_empty() && apart.is_empty() && cut.is_empty() && was_spread.is_empty() {
+                // and the bus stops and route ends stored at it are the street's from here on, for the same reason
+                let placed: Vec<u32> = if gone {
+                    n.bus_lines().into_iter().filter(|&l| n.line_bus[l as usize].as_ref().is_some_and(|r| r.placed_at(node))).collect()
+                } else {
+                    vec![]
+                };
+                if links.is_empty() && apart.is_empty() && cut.is_empty() && placed.is_empty() && was_spread.is_empty() {
                     inv
                 } else {
                     let mut back = vec![inv];
@@ -755,6 +761,14 @@ impl TrackWorld {
                         p.links.retain(|&l| l != super::bus::keep::KeepLink::Station(node));
                         let bare = p.name.trim().is_empty() && n.keep_links(k).is_empty();
                         back.push(Op::Keep { id: k, data: n.set_keep(k, (!bare).then_some(p))? });
+                    }
+                    for l in placed {
+                        let mut d = n.line_data(l).unwrap();
+                        for at in d.bus.iter_mut().flat_map(|r| r.stations_mut()).filter(|at| **at == super::bus::HandAt::Station(node)) {
+                            *at = super::bus::HandAt::Near;
+                        }
+                        let running = self.svc.lines.get(l as usize).is_some_and(|s| s.running);
+                        back.push(Op::RestoreLine { id: l, data: n.put_line_with_service(l, Some(d), running)? });
                     }
                     Op::Batch(back)
                 }
@@ -793,20 +807,17 @@ impl TrackWorld {
                 let swapped_daily = if reversed {
                     was_daily.as_ref().filter(|_| !data.as_ref().is_some_and(crate::track::net::line_runs_once)).map(|d| {
                         let mut next = (**d).clone();
-                        next.deps.swap(0, 1);
-                        if let Some(w) = &mut next.weekend {
-                            w.swap(0, 1);
-                        }
+                        next.swap_ways();
                         std::rc::Rc::new(next)
                     })
                 } else {
                     None
                 };
-                let running = self.svc.lines.get(id as usize).is_some_and(|s| s.running);
+                let built = self.svc.lines.get(id as usize).is_some_and(|s| s.built);
                 let old = if restore {
-                    self.net.put_line_with_service(id, data, running)?
+                    self.net.put_line_with_service(id, data, built)?
                 } else {
-                    self.net.set_line_with_service(id, data, running)?
+                    self.net.set_line_with_service(id, data, built)?
                 };
                 if let Some(n) = rerouted { self.net.touch.route_lines.truncate(n); }
                 let inv = Op::RestoreLine { id, data: old };
@@ -887,13 +898,13 @@ impl TrackWorld {
                         };
                         let key = part.key(p.key);
                         let np = if !part.flip {
-                            super::net::Push { piece: target, key, s: [part.off + p.s[0], part.off + p.s[1]], d: p.d, l: p.l, v: p.v }
+                            super::net::Push { piece: target, key, s: p.s.map(|s| part.at(s)), d: p.d, l: p.l, v: p.v }
                         } else {
                             super::net::Push {
                                 piece: target,
                                 key,
-                                s: [part.off + (part.len - p.s[1]), part.off + (part.len - p.s[0])],
-                                d: -p.d,
+                                s: [part.at(p.s[1]), part.at(p.s[0])],
+                                d: p.d.on_copy(false),
                                 l: [p.l[1], p.l[0]],
                                 v: [p.v[1], p.v[0]],
                             }
@@ -903,7 +914,7 @@ impl TrackWorld {
                                 && q.key == np.key
                                 && (q.s[0] - np.s[0]).abs() < 0.5
                                 && (q.s[1] - np.s[1]).abs() < 0.5
-                                && (q.d - np.d).abs() < 1e-3
+                                && q.d.gap(np.d).abs() < 1e-3
                                 && (q.l[0] - np.l[0]).abs() < 0.5
                                 && (q.l[1] - np.l[1]).abs() < 0.5
                         });
@@ -912,7 +923,7 @@ impl TrackWorld {
                             if let Some(q) = next.iter_mut().find(|q| {
                                 q.piece == np.piece
                                     && q.key == np.key
-                                    && (q.d - np.d).abs() < 1e-3
+                                    && q.d.gap(np.d).abs() < 1e-3
                                     && (((q.s[1] - np.s[0]).abs() < 0.5 && q.l[1] == 0.0 && np.l[0] == 0.0)
                                         || ((np.s[1] - q.s[0]).abs() < 0.5 && np.l[1] == 0.0 && q.l[0] == 0.0))
                             }) {

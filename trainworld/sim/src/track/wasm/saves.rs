@@ -387,13 +387,17 @@ impl TrackApi {
                 if level < save::LOCALS_OUT_LEVEL {
                     self.move_lines_once(move_off_through_tracks);
                 }
-                if level < save::BUS_STATIONS_LEVEL {
-                    crate::track::bus::keep_hand_stops(&mut self.w.net);
+                if level <= save::LEGACY_04_LEVEL {
+                    self.build_old_returns();
+                }
+                if level < save::END_STATIONS_LEVEL {
+                    crate::track::bus::store_end_stations(&mut self.w.net);
+                }
+                if level < save::HAND_STATIONS_LEVEL {
+                    crate::track::bus::store_hand_stations(&mut self.w.net, level < save::BUS_STATIONS_LEVEL);
                 }
                 self.w.rebuild_service();
                 crate::progress::step("trains and stops");
-                // T-2669: the last game's lines' prices are not this one's; the app sends them again
-                self.run_factor.clear();
                 self.placed_turnbacks.clear();
                 if std::mem::take(&mut self.w.net.unmarked_crossovers) {
                     self.w.net.mark_laid_crossovers();
@@ -444,7 +448,7 @@ impl TrackApi {
         let (mut stopped, mut fewer, mut longer) = (vec![], vec![], vec![]);
         for &l in ran {
             let (true, Some(was)) = (self.w.net.line_ok(l), m.was.get(l as usize)) else { continue };
-            if !self.w.svc_any(l).is_some_and(|s| s.running) {
+            if !self.w.svc_any(l).is_some_and(|s| s.built) {
                 stopped.extend([0, l, 0]);
                 continue;
             }
@@ -554,9 +558,9 @@ impl TrackApi {
     pub fn line_built_days(&self) -> Vec<i32> {
         built_days(&self.w.net.line_day)
     }
-    /// T-4457: whether a model opened from `save` has this one's node, edge and line ids and hands out the same new ones:
+    /// T-4457: whether a model opened from `save` has this one's node and edge ids and hands out the same new ones:
     /// no id is free below the highest one in use (a save renumbers densely; the free ones past it are handed out lowest
-    /// first, as the opened model appends).
+    /// first, as the opened model appends). Line ids may differ: the clock worker translates those (clockPanic.ts).
     pub fn save_keeps_ids(&self) -> bool {
         fn prefix(count: usize, ok: impl Fn(u32) -> bool) -> bool {
             let mut gap = false;
@@ -570,7 +574,7 @@ impl TrackApi {
             true
         }
         let n = &self.w.net;
-        prefix(n.node_count(), |i| n.node_ok(i)) && prefix(n.edge_count(), |i| n.edge_ok(i)) && prefix(n.line_count(), |i| n.line_ok(i))
+        prefix(n.node_count(), |i| n.node_ok(i)) && prefix(n.edge_count(), |i| n.edge_ok(i))
     }
     pub(super) fn auto_xos(&self) -> Vec<u32> {
         self.placed_turnbacks

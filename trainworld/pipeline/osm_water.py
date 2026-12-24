@@ -1,4 +1,4 @@
-"""T-041: a water mask from OpenStreetMap, for any city in the world (the US packs keep TIGER).
+"""T-041: a water mask from OpenStreetMap, for any city in the world (only Toronto keeps StatCan's).
 
     python pipeline/osm_water.py read <extract> [<extract> ...]
     python pipeline/osm_water.py mask <id> --extracts a,b --bbox w,s,e,n --origin lon,lat [--cell 25] [--min-width 2] [--png out.png]

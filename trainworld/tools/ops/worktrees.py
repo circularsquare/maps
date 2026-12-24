@@ -62,13 +62,13 @@ def main_tree(start_path):
 
 
 def parse_trees_kept(text):
-    """Extract folder names from `Trees kept:` line(s) in notes/handoff.md."""
+    """Extract folder names from `Keep trees:` / `Trees kept:` line(s) in notes/handoff.md."""
     kept = set()
     for line in (text or "").splitlines():
-        m = re.match(r"^\s*(?:[-*]\s*)?(?:\*\*)?Trees kept(?:\*\*)?\s*:\s*(.+)$", line, re.I)
+        m = re.match(r"^\s*(?:[-*]\s*)?(?:\*\*)?(?:Trees kept|Keep trees)(?:\*\*)?\s*:\s*(.+)$", line, re.I)
         if not m:
             continue
-        # Stop at the end of the Trees kept sentence so later sentences on the same line are ignored.
+        # Stop at the end of the kept-trees sentence so later sentences on the same line are ignored.
         clause = re.split(r"\.(?:\s|$)", m.group(1), maxsplit=1)[0]
         clause = re.sub(r"\([^)]*\)", "", clause)
         for part in re.split(r"[,;]|\s+and\s+", clause):

@@ -90,8 +90,8 @@ impl HopTable {
                     if past || net.waits_on(view, q) { has_past = true; } else { has_turn = true; }
                 };
                 for (q, _) in net.turns_from(p) { turn(q, false); }
-                for (q, _, _, past) in net.stub_steps(p, Some(0.0), View::Planned) {
-                    if net.turns_back(p, q) { turn(q, past && view.view.planned_stations); }
+                for (q, _, _, past) in net.stub_steps(p, Some(0.0)) {
+                    if net.turns_back(p, q) { turn(q, past.in_way(view.view)); }
                 }
                 if has_turn {
                     table.turns.insert(h, false);
@@ -201,8 +201,8 @@ impl HopTable {
                 if let Some(cost) = turn {
                     for (q, _) in net.turns_from(prev) { step(q, cost, true, false); }
                 }
-                for (q, _, cost, step_past) in net.stub_steps(prev, turn, View::Planned) {
-                    step(q, cost, net.turns_back(prev, q), step_past && view.view.planned_stations);
+                for (q, _, cost, step_past) in net.stub_steps(prev, turn) {
+                    step(q, cost, net.turns_back(prev, q), step_past.in_way(view.view));
                 }
             };
             if reverse {

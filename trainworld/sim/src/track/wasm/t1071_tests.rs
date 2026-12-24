@@ -441,6 +441,7 @@ fn a_percent_for_every_line_is_one_edit() {
 #[test]
 fn t3521_accounts_and_running_costs_per_kind_of_day() {
     use crate::track::boarding::Boarding;
+    use crate::track::wasm::test_util::run_hour;
     assert_eq!([0, 1, 2, AWAY, 4, BACK].map(Boarding::kind_row), [WEEKDAYS, WEEKEND, WEEKEND, WEEKDAYS, WEEKDAYS, WEEKDAYS]);
     let (mut a, id) = line_api();
     let deps = |a: &TrackApi, row: usize| {
@@ -456,15 +457,16 @@ fn t3521_accounts_and_running_costs_per_kind_of_day() {
 
     // two trains at every level, well within what the track takes (more are held, at the same rate)
     let (mut a, id) = line_api();
-    let week: Vec<f64> = (0..3).map(|lev| a.running_cost(lev)).collect();
-    for lev in 0..3 {
-        assert_eq!(a.running_cost(3 + lev).to_bits(), week[lev].to_bits(), "level {lev} at 100%");
+    let periods = [0, 3, 4];
+    let week = periods.map(|q| run_hour(&a, q));
+    for (q, week) in periods.into_iter().zip(week) {
+        assert_eq!(run_hour(&a, 5 + q).to_bits(), week.to_bits(), "period {q} at 100%");
     }
     assert_eq!(a.set_line_weekend_share(id, 50), 0, "{}", a.issues());
-    for lev in 0..3 {
-        assert_eq!(a.running_cost(lev).to_bits(), week[lev].to_bits(), "level {lev}'s weekdays");
-        let r = a.running_cost(3 + lev) / week[lev];
-        assert!(r > 0.4 && r < 0.65, "level {lev}: a weekend costs {r} of a weekday at 50%");
+    for (q, week) in periods.into_iter().zip(week) {
+        assert_eq!(run_hour(&a, q).to_bits(), week.to_bits(), "period {q}'s weekdays");
+        let r = run_hour(&a, 5 + q) / week;
+        assert!(r > 0.4 && r < 0.65, "period {q}: a weekend costs {r} of a weekday at 50%");
     }
 }
 

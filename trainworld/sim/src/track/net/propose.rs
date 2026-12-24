@@ -55,8 +55,6 @@ impl Candidate {
 pub enum MidPieces {
     #[default]
     Anywhere,
-    /// Anywhere, and at a bare track end the train then reverses at.
-    AndBareEnds,
     Only(Vec<u32>),
     Nowhere,
 }
@@ -72,7 +70,7 @@ impl MidPieces {
 
     pub fn allows(&self, piece: u32) -> bool {
         match self {
-            Self::Anywhere | Self::AndBareEnds => true,
+            Self::Anywhere => true,
             Self::Only(pieces) => pieces.binary_search(&piece).is_ok(),
             Self::Nowhere => false,
         }
@@ -85,15 +83,13 @@ pub struct Candidates {
     pub mid: MidPieces,
     /// Keep crossovers whose tightest S exceeds `room`, marked `short`, to diagnose a refusal.
     pub any_room: bool,
+    /// None where a train reverses partway off its stops, as at a bare track end.
+    pub not_partway: bool,
 }
 
 impl Candidates {
     pub fn turnbacks() -> Self {
         Self { mid: MidPieces::Nowhere, ..Self::default() }
-    }
-
-    pub fn and_bare_ends() -> Self {
-        Self { mid: MidPieces::AndBareEnds, ..Self::default() }
     }
 
     pub fn own_track() -> Self {
@@ -424,7 +420,7 @@ impl<'a> Pass<'a> {
             }
             // (of two that collide, the one whose cycle without it is cheaper goes, each judged by one pass)
             let mut without = |x: Candidate| {
-                let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), mid: off.mid.clone(), any_room: off.any_room };
+                let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), mid: off.mid.clone(), any_room: off.any_room, not_partway: off.not_partway };
                 self.with_cands(starts, &o, ub)
             };
             let (fa, fb) = (without(a), without(b));

@@ -80,7 +80,8 @@ fn t6416_four_singles_between_quads_cross_nothing() {
     for pair in [(2, 4), (3, 4)] {
         let c = a.w.net.crossings.iter().find(|c| (c.e1, c.e2) == pair).unwrap_or_else(|| panic!("missing crossing {pair:?}"));
         assert!(matches!(c.kind, crate::track::net::CrossKind::Flat(_)), "{c:?}");
-        assert!((c.x - 1800.0).hypot(c.y) < 0.001, "{c:?}");
+        // where the double's line meets the pair's, which is that of the single drawn first
+        assert!((c.x - 1800.0 - c.y / 5.0).abs() < 0.001 && (c.y - a.w.net.line_end(c.e1, 0).1).abs() < 0.001, "{c:?}");
     }
 }
 
@@ -97,8 +98,12 @@ fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
 
 #[test]
 fn t6452_a_stroke_lays_each_track_as_a_single_would() {
-    use crate::track::lateral::{ease_sum, ease_value, Shape};
     use crate::track::params::HEADING_TOL;
+    // The stroke's tracks keep their plain spacing around its line all the way.
+    let on_its_line = |a: &TrackApi, pieces: &[u32], case: &str| for &e in pieces {
+        let recs = &a.w.net.edge_recs[e as usize];
+        assert!(recs.eases().is_empty() && recs.recs().iter().all(|t| t.off.is_none()), "{case} piece {e}: {recs:?}");
+    };
 
     let sample_stroke = |a: &TrackApi, pieces: &[u32], slot: usize| -> Vec<[f64; 2]> {
         let net = &a.w.net;
@@ -137,39 +142,28 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
         assert!(!a.issues().contains("NodeHeading"), "{tag}: {}", a.issues());
         let pieces = a.route_pieces.clone();
 
-        // Reference world per slot: a single drawn from -10 -> +2 and -14 -> -2, click on the dy-m parallel via moved_left.
-        let mut ref_pts_by_slot = vec![];
-        for (slot, (sy, ey, dy)) in [(-10.0, 2.0, 2.0), (-14.0, -2.0, -2.0)].into_iter().enumerate() {
-            let mut ref_a = api(true);
-            assert_eq!(ref_a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 8, false), 0, "{tag} ref: {}", ref_a.issues());
-            assert_eq!(ref_a.add_route(&ends(free(2100.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{tag} ref: {}", ref_a.issues());
-            let (rl, rr) = (node_near(&ref_a, 1500.0, 0.0), node_near(&ref_a, 2100.0, 0.0));
-            let s_pis: Vec<f64> = if click.is_empty() {
-                vec![]
-            } else {
-                let mut poly = vec![Pi::new(1500.0, -12.0 * k, 0.0, Lv::of(0))];
-                poly.extend(click.chunks(4).map(|c| Pi::new(c[0], c[1] * k, c[2], Lv::of(c[3] as i8))));
-                poly.push(Pi::new(2100.0, 0.0, 0.0, Lv::of(0)));
-                let moved = draw::moved_left(&poly, [dy, dy], ref_a.w.net.frame().scaled()).unwrap();
-                moved[1..moved.len() - 1].iter().flat_map(|p| [p.x, p.y, p.radius, p.level.levels() as f64]).collect()
-            };
-            ref_a.set_route_join(&[1500.0, sy * k, 2100.0, ey * k]);
-            assert_eq!(ref_a.add_route(&ends(at_node(&ref_a, rl), at_node(&ref_a, rr)), &s_pis, 1, false), 0, "{tag} ref slot {slot}: {}", ref_a.issues());
-            ref_pts_by_slot.push(sample_stroke(&ref_a, &ref_a.route_pieces, 0));
+        // Reference world: one track drawn with the same clicks between loose ends where the pair's middle runs.
+        let mut ref_a = api(true);
+        for (y, x0, x1) in [(-12.0, 0.0, 1500.0), (0.0, 2100.0, 4000.0)] {
+            assert_eq!(ref_a.add_route(&ends(free(x0, y * k), free(x1, y * k)), &[], 1, false), 0, "{tag} ref: {}", ref_a.issues());
         }
+        let (rl, rr) = (node_near(&ref_a, 1500.0, -12.0 * k), node_near(&ref_a, 2100.0, 0.0));
+        assert_eq!(ref_a.add_route(&ends(at_node(&ref_a, rl), at_node(&ref_a, rr)), &pis, 1, false), 0, "{tag} ref: {}", ref_a.issues());
+        let beside = |left: f64| -> Vec<[f64; 2]> {
+            let net = &ref_a.w.net;
+            ref_a.route_pieces.iter().flat_map(|&e| {
+                let (key, len) = (net.edge_recs[e as usize].recs()[0].key, net.edge_len[e as usize]);
+                (0..=(len / 5.0).ceil() as usize).map(move |i| {
+                    let (x, y, th) = net.track_pos_at(e, key, (i as f64 * 5.0).min(len));
+                    let k = net.k_at(y);
+                    [x - th.sin() * left * k, y + th.cos() * left * k]
+                })
+            }).collect()
+        };
+        let ref_pts_by_slot = [beside(2.0), beside(-2.0)];
 
         let net = &a.w.net;
         let bundle_len = net.edge_len[bundle as usize];
-        let total_len: f64 = pieces.iter().map(|&e| net.edge_len[e as usize]).sum();
-        let slope_change = |offset: &dyn Fn(f64) -> f64| {
-            (1..total_len as usize)
-                .map(|i| {
-                    let s = i as f64;
-                    (offset(s + 1.0) - 2.0 * offset(s) + offset(s - 1.0)).abs()
-                })
-                .fold(0.0, f64::max)
-        };
-        let single_max = slope_change(&|s| ease_value(Shape::Smooth, [0.0, 6.0], [0.0, total_len], [0.0, 80.0], s));
         for slot in 0..2 {
             let pts = sample_stroke(&a, &pieces, slot);
             let err = hausdorff_m(&pts, &ref_pts_by_slot[slot], k);
@@ -178,20 +172,6 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
                 let d_click = dist_to([1800.0, -40.0 * k], &pts) / k;
                 assert!(d_click < 15.0, "{tag} slot {slot}: rail passes {d_click:.2} m from click (1800, -40)");
             }
-            let laid_at = |s_all: f64| {
-                let mut acc = 0.0;
-                for &e in &pieces {
-                    let len = net.edge_len[e as usize];
-                    if s_all <= acc + len || e == *pieces.last().unwrap() {
-                        let key = net.edge_recs[e as usize].recs()[slot].key;
-                        return net.track_laid_at(e, key, (s_all - acc).clamp(0.0, len));
-                    }
-                    acc += len;
-                }
-                unreachable!()
-            };
-            let change = slope_change(&laid_at);
-            assert!(change <= single_max, "{tag} slot {slot}: slope change {change} exceeds {single_max}");
 
             // Starts on bundle's lower pair (slots 6, 7) and ends on far double within 1 mm, at the joined rail's heading.
             let b_key = net.edge_recs[bundle as usize].recs()[6 + slot].key;
@@ -208,36 +188,8 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
             let (ex, ey, eh) = net.track_pos_at(last, kl, net.edge_len[last as usize]);
             assert!((ex - fx).hypot(ey - fy) / k < 0.001, "{tag} slot {slot}: misses far rail");
             assert!(geom::wrap(eh - fh).abs() <= HEADING_TOL, "{tag} slot {slot}: end heading off by {}", geom::wrap(eh - fh).abs());
-
-            // Offset from centre line moves monotonically from start (-10 / -14) to end (+2 / -2).
-            let mut prev = f64::NEG_INFINITY;
-            for &e in &pieces {
-                let key = net.edge_recs[e as usize].recs()[slot].key;
-                let len = net.edge_len[e as usize];
-                for i in 0..=(len / 5.0).ceil() as usize {
-                    let s = (i as f64 * 5.0).min(len);
-                    let off = net.track_off_at(e, key, s);
-                    assert!(off >= prev - 1e-9, "{tag} slot {slot}: non-monotone {prev} -> {off}");
-                    prev = off;
-                }
-            }
         }
-        // Per key: one Smooth record, no end_eases ramp, continuous across inner joints.
-        for &e in &pieces {
-            let eases = net.edge_recs[e as usize].eases();
-            assert_eq!(eases.len(), 2, "{tag} piece {e}: expected 2 Smooth eases, got {eases:?}");
-            assert!(eases.iter().all(|r| r.shape == Shape::Smooth), "{tag} piece {e}: {eases:?}");
-        }
-        for w in pieces.windows(2) {
-            let len0 = net.edge_len[w[0] as usize];
-            for slot in 0..2 {
-                let k0 = net.edge_recs[w[0] as usize].recs()[slot].key;
-                let k1 = net.edge_recs[w[1] as usize].recs()[slot].key;
-                let v0 = ease_sum(net.edge_recs[w[0] as usize].eases(), k0, len0);
-                let v1 = ease_sum(net.edge_recs[w[1] as usize].eases(), k1, 0.0);
-                assert!((v0 - v1).abs() < 1e-6, "{tag} inner joint slot {slot}: {v0} vs {v1}");
-            }
-        }
+        on_its_line(&a, &pieces, tag);
     }
 
     // 3. Single off a quad's outer track (+6 m) to a centred single.
@@ -265,15 +217,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
         let (ex, ey, eh) = net.track_pos_at(e, key, len);
         assert!((ex - fx).hypot(ey - fy) / k < 0.001, "single misses far rail");
         assert!(geom::wrap(eh - fh).abs() <= HEADING_TOL);
-        let mut prev = f64::INFINITY;
-        for i in 0..=(len / 5.0).ceil() as usize {
-            let off = net.track_off_at(e, key, (i as f64 * 5.0).min(len));
-            assert!(off <= prev + 1e-9, "single off quad non-monotone {prev} -> {off}");
-            prev = off;
-        }
-        let eases = net.edge_recs[e as usize].eases();
-        assert_eq!(eases.len(), 1);
-        assert_eq!(eases[0].shape, Shape::Smooth);
+        on_its_line(&a, &[e], "single off quad");
     }
 
     // 4. Single drawn into a 3-way junction node (picked and unpicked) ends on its joined rail.
@@ -336,16 +280,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
         let (fx, fy, _) = net.track_pos_at(tram_s, s_key, 0.0);
         let [ex, ey] = *pts.last().unwrap();
         assert!((ex - fx).hypot(ey - fy) / k < 0.001, "tram misses far rail");
-        for &e in &pieces {
-            let eases = net.edge_recs[e as usize].eases();
-            assert_eq!(eases.len(), 1, "tram piece {e}: {eases:?}");
-            assert_eq!(eases[0].shape, Shape::Smooth, "tram piece {e}: {eases:?}");
-        }
-        let k0 = net.edge_recs[pieces[0] as usize].recs()[0].key;
-        let k1 = net.edge_recs[pieces[1] as usize].recs()[0].key;
-        let v0 = ease_sum(net.edge_recs[pieces[0] as usize].eases(), k0, net.edge_len[pieces[0] as usize]);
-        let v1 = ease_sum(net.edge_recs[pieces[1] as usize].eases(), k1, 0.0);
-        assert!((v0 - v1).abs() < 1e-6, "tram inner joint: {v0} vs {v1}");
+        on_its_line(&a, &pieces, "tram");
     }
 
     // 6. Second double drawn to the same 4-track end joins its free pair cleanly with both ends on their rails.
@@ -394,7 +329,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
         let mid = pieces[1];
         let mid_before: [f64; 2] = [0, 1].map(|slot| {
             let key = a.w.net.edge_recs[mid as usize].recs()[slot].key;
-            a.w.net.track_off_at(mid, key, a.w.net.edge_len[mid as usize] * 0.5)
+            a.w.net.track_off_at(mid, key, a.w.net.edge_len[mid as usize] * 0.5).own_line_m()
         });
         let mut pis: Vec<f64> = a.w.net.edge_data(mid).unwrap().pis.iter().flat_map(|p| [p.x, p.y, p.radius, p.level.levels() as f64]).collect();
         assert!(!pis.is_empty(), "middle piece should have a corner PI");
@@ -415,7 +350,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
         }
         for (slot, &want_mid) in mid_before.iter().enumerate() {
             let key = net.edge_recs[mid as usize].recs()[slot].key;
-            let got_mid = net.track_off_at(mid, key, net.edge_len[mid as usize] * 0.5);
+            let got_mid = net.track_off_at(mid, key, net.edge_len[mid as usize] * 0.5).own_line_m();
             assert!((got_mid - want_mid).abs() < 0.01, "middle piece slot {slot} midpoint drifted: {got_mid:.4} vs {want_mid:.4}");
         }
     }
@@ -510,7 +445,7 @@ fn t4067_four_tracks_connected_by_singles() {
         let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
         let off = |p: u32, key: u8| {
             let net = &a.w.net;
-            net.piece_tracks(p).map(|t| net.track(t)).find(|t| t.key == key).unwrap().off as f64 * k
+            net.piece_tracks(p).map(|t| net.track(t)).find(|t| t.key == key).unwrap().off.own_line_m() * k
         };
         let (oe, ow) = (off(xm, east), off(xm, west));
         assert!(oe > 0.0 && ow > 0.0, "both north of the centre line: {oe} {ow}");
@@ -530,16 +465,15 @@ fn t4067_four_tracks_connected_by_singles() {
             (connect(&mut a, y, ow, 7100.0, n, 6600.0, 150.0), y, my, west),
         ];
         // each single runs the way of the track it is linked to, and is drawn meeting it at the junction
-        let drawn = super::offset_tests::stored_ends(&a.w.net);
         for &(sp, j, p, key) in &singles {
             let net = &a.w.net;
             let end = if net.edge_a[sp as usize] == j { 0 } else { 1 };
             // trains leave the junction on the eastbound track at X and come in on it at Y; the westbound the other way
             let out_of_single = (key == east) == (j == x);
             assert_eq!(net.edge_way(sp), if out_of_single == (end == 1) { 1 } else { 2 }, "single {sp} one way, into or out of its junction");
-            let t = net.piece_tracks(sp).next().unwrap();
-            let linked = net.piece_tracks(p).map(|u| net.track(u)).find(|u| u.key == key).unwrap();
-            assert_eq!(drawn[t.0 as usize][end].abs(), linked.off.abs(), "drawn meeting its track");
+            let at = |e: u32, key: u8| net.track_pos_at(e, key, if net.edge_a[e as usize] == j { 0.0 } else { net.edge_len[e as usize] });
+            let ((x, y, _), (u, v, _)) = (at(sp, net.edge_recs[sp as usize].recs()[0].key), at(p, key));
+            assert!((x - u).hypot(y - v) / k < 1e-3, "drawn meeting its track");
         }
         let links: Vec<Join> = [(xm, east, x), (xm, west, x), (my, east, y), (my, west, y)].iter().map(|&(p, k, n)| join_at(&a, p, k, n)).collect();
         assert!(links.iter().all(|j| j.is_link()), "{links:?}");
@@ -618,7 +552,7 @@ fn t4772_a_feeder_deleted_moves_a_line_to_the_platform_it_reaches() {
     let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
     let oe = {
         let net = &a.w.net;
-        net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == east).unwrap().off as f64 * k
+        net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == east).unwrap().off.own_line_m() * k
     };
     let feeder = connect(&mut a, x, oe, 1300.0, -2.0, 1700.0, 60.0);
     connect(&mut a, y, oe, 6700.0, -2.0, 6300.0, 60.0);
@@ -700,8 +634,7 @@ fn t6186_two_singles_double_to_quad_make_one_double() {
         a.set_route_join(&[sx0, sy0, sx1, sy1]);
         let prev = a.preview_route(&route_ends, &[], 1, false);
         assert_eq!(prev[0], 1.0, "{label} preview refused: {}", a.issues());
-        let (dx, dy) = (a.w.net.node_x[d_node as usize], a.w.net.node_y[d_node as usize]);
-        assert!((prev[5] - dx).hypot(prev[6] - dy) < 0.05, "{label} preview verts start off clicked node: ({}, {}) vs ({dx}, {dy})", prev[5], prev[6]);
+        assert!((prev[5] - x0).hypot(prev[6] - y0) < 0.05, "{label} preview verts start off the kept single's line: ({}, {}) vs ({x0}, {y0})", prev[5], prev[6]);
 
         a.set_route_join(&[sx0, sy0, sx1, sy1]);
         assert_eq!(a.add_route(&route_ends, &[], 1, false), 0, "{label} second: {}", a.issues());
@@ -810,7 +743,7 @@ fn t6186_two_singles_double_to_double_make_one_double() {
     a.set_route_join(&[sx0, sy0, sx1, sy1]);
     let prev = a.preview_route(&route_ends, &[], 1, false);
     assert_eq!(prev[0], 1.0, "preview refused: {}", a.issues());
-    assert!((prev[5] - qx).hypot(prev[6] - qy) < 0.05, "preview verts start off Q: ({}, {}) vs ({qx}, {qy})", prev[5], prev[6]);
+    assert!((prev[5] - x1).hypot(prev[6] - y1) < 0.05, "preview verts start off the kept single's line: ({}, {}) vs ({x1}, {y1})", prev[5], prev[6]);
     assert_eq!(a.route_slot_ways(), vec![WAY_BA], "preview slot_ways reports new track only in stroke order");
 
     a.set_route_join(&[sx0, sy0, sx1, sy1]);
@@ -888,7 +821,7 @@ fn t6186_ramped_singles_and_third_track_never_pinch() {
         }
     };
 
-    // 1. Double (0..1500) to quad (2100..4000): first single D0 (+2) -> Q0 (+6) carries Smooth EASE_M ramps;
+    // 1. Double (0..1500) to quad (2100..4000): the first single runs D0 (+2) -> Q0 (+6);
     // second single D1 (-2) -> Q2 (-2) (same-sign d) and D1 (-2) -> Q3 (-6) (opposite-sign d=[+2, -2]) both match it.
     for (label, q_slot) in [("unequal-same-sign", 2usize), ("unequal-opposite-sign", 3usize)] {
         let mut a = api(true);
@@ -908,7 +841,7 @@ fn t6186_ramped_singles_and_third_track_never_pinch() {
         let p = (0..a.w.net.edge_count() as u32)
             .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == d_node && a.w.net.edge_b[e as usize] == q_node)
             .unwrap();
-        assert!(!a.w.net.edge_recs[p as usize].eases().is_empty(), "{label}: first single must carry stored ramps");
+        assert!(a.w.net.edge_recs[p as usize].eases().is_empty(), "{label}: the first single is its line");
         let kept_key = a.w.net.edge_recs[p as usize].recs()[0].key;
         let p_len = a.w.net.edge_len[p as usize];
         let before = vec![(
@@ -943,7 +876,7 @@ fn t6186_ramped_singles_and_third_track_never_pinch() {
     let q1 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == n1).unwrap();
     let q2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == n2).unwrap();
 
-    // Double from q1 slots 0,1 (midpoint +4) to q2 slots 1,2 (midpoint 0): carries Smooth ramps.
+    // Double from q1 slots 0,1 (midpoint +4) to q2 slots 1,2 (midpoint 0): one line between the two, with no ramps.
     let (d0x, d0y) = (1500.0, 4.0 * kk(a.w.net.frame().scaled(), 0.0));
     let (d1x, d1y) = (2100.0, 0.0);
     a.set_route_join(&[d0x, d0y, d1x, d1y]);
@@ -953,7 +886,7 @@ fn t6186_ramped_singles_and_third_track_never_pinch() {
     let p = (0..a.w.net.edge_count() as u32)
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == n1 && a.w.net.edge_b[e as usize] == n2)
         .unwrap();
-    assert!(!a.w.net.edge_recs[p as usize].eases().is_empty(), "double must carry stored Smooth ramps");
+    assert!(a.w.net.edge_recs[p as usize].eases().is_empty(), "the double is its line");
     let p_len = a.w.net.edge_len[p as usize];
     let before: Vec<_> = a.w.net.edge_recs[p as usize]
         .recs()

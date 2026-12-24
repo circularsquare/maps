@@ -20,7 +20,7 @@ orchestrator also reads `docs/orchestrator.md`. Where rules came from: `notes/ru
 - **Asks and summaries to Anita assume zero prior context** (her 12-06): write in plain English so each item stands on its own — no section numbers (`§3`), code attributes (`#[ignore]`), or raw folder globs (`pipeline/test_*.py`) without explaining in plain words what they are and why they matter.
 - **Estimates to her in real minutes of one agent**, read from the minutes of similar finished agents
   (`tools/agent_tokens.py stats`, notes/agent-tokens.jsonl); never "agent-days". Claude's guesses run
-  pessimistic (Gemini's do not — budget realistically for rebases, WASM queues, and continuations): don't call something impossible by a time. No deadlines unless she gives one; aim for the next release.
+  pessimistic (Gemini's do not — budget realistically for rebases, WASM queues, and continuations): don't call something impossible by a time. No deadlines unless she gives one, and never a time for a release unless she asks; aim for the next release.
 - **A time saving as a percent** of the whole wait it belongs to, seconds after ("about 10% off an edit's wait, 11 of
   105 s"); seconds alone don't say much (her 11-23).
 
@@ -149,7 +149,7 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
 - **Playing the game**: probe with `node trainworld/checks/play.mjs` (how-to at its top). A standing check makes the
   same calls through `checks/lib/play.mjs`, which uses the real toolbar, pointer and panels. Build fixtures by the
   player's path where it matters; a new read goes in `checks/lib/reads.mjs`.
-- **The real save** is `T-007-real-nyc.save`. `?new=1` never writes a slot.
+- **The saves to judge on** (speed, memory, edits, trip figures) are two players' saves, a typical one and a big one, named in `checks/player-saves.json`. `?new=1` never writes a slot.
 - **Before you report**, run the landing's source gates: `node trainworld/checks/gates.mjs --change <fix|feature|delete|refactor|docs|tooling>` (your brief names the kind when known).
 - **Typecheck** with `npm run check --prefix trainworld/app` (from your tree root). No full builds; landing is the orchestrator's commit.
 - **Rust**: keep the crate compiling between edits. After a sim/ change, `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`
@@ -184,9 +184,9 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   |---|---|
   | UI, text, CSS | typecheck + 1 screenshot (about 5 min); no benchmarks |
   | App logic | typecheck + 1 game run showing the fix; no benchmarks |
-  | Edit speed | the above + 1 count of the edits' work, `node trainworld/checks/edit-work.mjs <tree>` (about 30 s, New York, the tree against master; build the tree's WASM first), with its verdict in the report; no timed run |
-  | Trip figures, sim | Rust tests (the full suite, `agent_cargo.py test --full`, when the change moves routes or capacity: her 12-08); no figure diff in the tree: the orchestrator runs 1 on the real NYC save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds the same count (`edit-work.mjs`), no timed run |
-  | Loading, memory | the above + 1 `perf_bench` NYC run, judged on bytes and memory, never on seconds |
+  | Edit speed | the above + 1 count of the edits' work, `node trainworld/checks/edit-work.mjs <tree>` (2-3 minutes, the tree against master; build the tree's WASM first), with its verdict in the report; no timed run |
+  | Trip figures, sim | Rust tests (the full suite, `agent_cargo.py test --full`, when the change moves routes or capacity: her 12-08); no figure diff in the tree: the orchestrator runs 1 on the typical save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds the same count (`edit-work.mjs`), no timed run |
+  | Loading, memory | the above + 1 `perf_bench` run, judged on bytes and memory, never on seconds |
 
   The benchmark runs in this table are the orchestrator's call: a worker asks for them in its report, and the orchestrator starts a Helium worker (`gemini_agent.py start --model helium`) that runs them on the tree with the core hold (her 11-28; her 12-08: never from the orchestrator's own session), not a wait for a quiet machine:
   `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run ..."`
@@ -231,8 +231,8 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   figures show it; a place that already looks right (the US intercity) keeps the worldwide rule. Look outward for how
   other games and map makers solve it; write what you find in notes or research/.
 - **Performance**: quantify impact, do the big ones first. An approximation is welcome when a player couldn't tell;
-  say what the lie is in DECISIONS.md. Speed is measured on real saves only (hand-built saves are for correctness). No
-  bit-exact rule (her 11-24): a speedup that changes figures at all says so to her, with the shift on the real NYC save
+  say what the lie is in DECISIONS.md. No
+  bit-exact rule (her 11-24): a speedup that changes figures at all says so to her, with the shift on the typical save
   (total rail trips, the lines that move most) and the network shape that would show it worst. Aim to keep most lines'
   riders within 1% of before; no hard limit. A bigger shift is her call. Report all of `perf_bench`'s numbers from
   the run your budget allows, not only the one you target. Seconds are judged only before a release, both builds in turns, as a sanity

@@ -222,8 +222,8 @@ impl Network {
             return false;
         }
         let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
-        let d01 = (self.track_off_at(e, k1, hi) - self.track_off_at(e, k0, lo)).abs();
-        let d10 = (self.track_off_at(e, k1, lo) - self.track_off_at(e, k0, hi)).abs();
+        let d01 = self.track_off_at(e, k1, hi).gap(self.track_off_at(e, k0, lo)).abs();
+        let d10 = self.track_off_at(e, k1, lo).gap(self.track_off_at(e, k0, hi)).abs();
         if hi - lo < fit.least_len(d01.max(d10), self.edge_kind[e as usize].spec().min_radius) - 1e-6 {
             return false;
         }

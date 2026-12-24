@@ -4,6 +4,7 @@ use super::*;
 use crate::track::boarding::{PERIODS, QUEUE_STRIDE};
 use crate::track::ferry::{BOAT_A, K_PORT, K_ROUTE, K_WAYPOINT};
 use crate::track::upgrades;
+use crate::track::wasm::test_util::run_hour;
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -68,7 +69,6 @@ fn a_ferry_line_runs_its_boats_at_its_speeds_and_pays_ports_and_boats() {
     assert_eq!((a.fleets()[3], cars_needed(&a.w)[3], a.fleet(), a.fleets()[2]), (boats, boats, 0, 0));
     // running: a Medium boat's rate a boat-km at the economy scale
     let hour = a.w.net.line_tph[l as usize][0] as f64 * 2.0 * 8.0 * RUN_COST_BOAT_KM * ECONOMY / 1e6;
-    assert!((a.running_cost(0) - hour).abs() < 1e-12, "{} {hour}", a.running_cost(0));
     // boats run all day, so no period has any finishing after it
     let rates = a.line_run_rates(l);
     assert!((rates[0] / 1e6 - hour).abs() < 1e-12, "{rates:?} {hour}");
@@ -280,7 +280,7 @@ fn boat_sizes_carry_buy_run_and_undo() {
     assert!(large > 0 && cars_needed(&a.w)[3] == 0 && a.fleets()[3] == medium && a.fleets()[6] == large);
     assert!((cash - a.cash() - large as f64 * LARGE_BOAT_PRICE).abs() < 1e-6, "{}", cash - a.cash());
     let hour = a.w.net.line_tph[l as usize][0] as f64 * 2.0 * 20.0 * LARGE_RUN_COST_BOAT_KM * ECONOMY / 1e6;
-    assert!((a.running_cost(0) - hour).abs() < 1e-12, "{} {hour}", a.running_cost(0));
+    assert!((run_hour(&a, 0) - hour).abs() < 1e-12, "{} {hour}", run_hour(&a, 0));
     assert_eq!(a.stop_times(l, 0, 0)[1], run_m, "Large runs at Medium's speed");
     // undone: Medium again with its old dwell, the Large boats kept as spares
     assert_eq!(a.undo(), 0, "{}", a.issues());

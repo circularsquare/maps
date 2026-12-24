@@ -3,7 +3,7 @@
 
 use super::corridor::{Through, LANE_GAP_M};
 use super::*;
-use crate::track::tracks::{TrackRec, MAX_TRACKS};
+use crate::track::tracks::{LineOff, TrackRec, MAX_TRACKS};
 use crate::track::world::{Op, TrackRemap};
 
 mod lanes;
@@ -185,7 +185,7 @@ pub struct Push {
     /// past a plain joint, the span lies beyond its end, in its chainage.
     pub s: [f64; 2],
     /// How far it moves, ground m, to the left of `piece` looking a to b (right negative).
-    pub d: f64,
+    pub d: LineOff,
     /// Each S's length along the track, m: the one before `s[0]` and the one after `s[1]`.
     pub l: [f64; 2],
     /// T-4940: the speed each S is laid for, m/s: the track's over the platforms, lower where the S was shortened to fit.
@@ -208,28 +208,28 @@ fn zero_seam_meets(q: &Push, bp: &Push) -> bool {
 /// T-5088, T-5089: how far `p` pushes its track aside (ground m, left looking a to b) at chainage `s` on a piece
 /// `len` m long. Half-open on a zero-length right S inside the piece (`l[1] == 0 && b < len`)
 /// so two adjacent stations sharing a spread across a gap meet without double-counting at their seam.
-pub fn push_at(p: &Push, s: f64, len: f64) -> f64 {
-    let (a, b, d) = (p.s[0], p.s[1], p.d);
+pub fn push_at(p: &Push, s: f64, len: f64) -> LineOff {
+    let (a, b, d) = (p.s[0], p.s[1], p.d.own_line_m());
     let lo_ok = if p.l[0] <= 0.0 { s >= a - if a > 1e-6 { 1e-9 } else { 1e-6 } } else { s >= a };
     let hi_ok = if p.l[1] <= 0.0 { if b < len - 1e-6 { s < b - 1e-9 } else { s <= b + 1e-6 } } else { s <= b };
     if lo_ok && hi_ok {
-        return d;
+        return p.d;
     }
     let l = if s < a { p.l[0] } else { p.l[1] };
     if l <= 0.0 {
-        return 0.0;
+        return LineOff::ZERO;
     }
     let x = if s < a { s - (a - l) } else { b + l - s };
     if x <= 0.0 {
-        return 0.0;
+        return LineOff::ZERO;
     }
     if x >= l {
-        return d;
+        return p.d;
     }
     let m = d.abs();
     let r = (l * l + m * m) / (4.0 * m);
     let half = |u: f64| r - (r * r - u * u).max(0.0).sqrt();
-    d.signum() * if x <= l / 2.0 { half(x) } else { m - half(l - x) }
+    LineOff::left(d.signum() * if x <= l / 2.0 { half(x) } else { m - half(l - x) })
 }
 
 /// T-5089: what limits a moved track's way out from its platforms (`Network::room_out`).
@@ -712,7 +712,7 @@ impl Network {
         !old_built.iter().zip(&new_built).all(|(a, b)| {
             a.piece == b.piece
                 && a.key == b.key
-                && (a.d - b.d).abs() <= 1e-3
+                && a.d.gap(b.d).abs() <= 1e-3
                 && (a.s[0] - b.s[0]).abs() <= 1e-3
                 && (a.s[1] - b.s[1]).abs() <= 1e-3
                 && (a.l[0] - b.l[0]).abs() <= 1e-3
@@ -1386,7 +1386,7 @@ impl Network {
             let Some(m) = m.as_ref() else { continue };
             let d = if l.turned { -m.d } else { m.d };
             let s = [m.span[0] - m.hold[0], m.span[1] + m.hold[1]];
-            let push = Push { piece: l.piece, key: l.key, s, d, l: m.ls, v: m.vs };
+            let push = Push { piece: l.piece, key: l.key, s, d: LineOff::left(d), l: m.ls, v: m.vs };
             out.push(push);
             for (side, way) in m.ways.iter().enumerate() {
                 for (arm, skip) in std::iter::once((&way.main, 1)).chain(way.branches.iter().filter(|b| b.admitted).map(|b| (b, 0))) {
@@ -1422,7 +1422,7 @@ impl Network {
         if !self.strips_clear(plats, pushes, &others, scope) { return false; }
         let siblings = self.spread_siblings(pushes);
         let reach = |e: u32| {
-            let shift = pushes.iter().filter(|q| q.piece == e).chain(others(e)).map(|q| q.d.abs()).fold(0.0, f64::max);
+            let shift = pushes.iter().filter(|q| q.piece == e).chain(others(e)).map(|q| q.d.out()).fold(0.0, f64::max);
             self.edge_recs[e as usize].reach_m() + shift
         };
         // R87: flat crossings of pushed pieces as `(other_piece, s_on_other, 1 / sin(angle))` for per-sample bands.
@@ -1457,7 +1457,7 @@ impl Network {
                 k_max = k_max.max(k);
                 samples.push((s, x, y, th, k));
             }
-            let moved = reach(ep) + p.d.abs();
+            let moved = reach(ep) + p.d.out();
             let pad_for = |width: f64| (moved + width + TRACK_PITCH_M + 10.0) * k_max;
             let pad = pad_for(outer_offset_at(MAX_TRACKS, TRACK_PITCH_MAX_M));
             let bbox = [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
@@ -1485,10 +1485,10 @@ impl Network {
             if near.is_empty() { continue; }
             let oth_ep: Vec<&Push> = others(ep).filter(|q| q.key == p.key).collect();
             for &(s, px, py, th0, k) in &samples {
-                let dp = push_at(p, s, len);
+                let dp = push_at(p, s, len).own_line_m();
                 if dp.abs() < 1e-3 { continue; }
-                let base_p = self.track_laid_at(ep, p.key, s);
-                let dp_other: f64 = oth_ep.iter().map(|q| push_at(q, s, len)).sum();
+                let base_p = self.track_laid_at(ep, p.key, s).own_line_m();
+                let dp_other: f64 = oth_ep.iter().map(|q| push_at(q, s, len).own_line_m()).sum();
                 let (nx, ny) = (-th0.sin(), th0.cos());
                 let pb = (px + (base_p + dp_other) * k * nx, py + (base_p + dp_other) * k * ny);
                 let pa = (px + (base_p + dp_other + dp) * k * nx, py + (base_p + dp_other + dp) * k * ny);
@@ -1502,9 +1502,9 @@ impl Network {
                         let p1 = p0 + dp;
                         for rf in recs_p {
                             if rf.key == p.key { continue; }
-                            let base_f = self.track_laid_at(ep, rf.key, s);
-                            let dq_own: f64 = own_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, s, len)).sum();
-                            let dq_other: f64 = oth_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, s, len)).sum();
+                            let base_f = self.track_laid_at(ep, rf.key, s).own_line_m();
+                            let dq_own: f64 = own_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, s, len).own_line_m()).sum();
+                            let dq_other: f64 = oth_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, s, len).own_line_m()).sum();
                             let a0 = p0 - (base_f + dq_other);
                             let a1 = p1 - (base_f + dq_other + dq_own);
                             let dist0 = a0.abs();
@@ -1526,9 +1526,9 @@ impl Network {
                     let (fnx, fny) = (-fth.sin(), fth.cos());
                     let recs_f = self.edge_recs[f as usize].recs();
                     for rf in recs_f {
-                        let base_f = self.track_laid_at(f, rf.key, sf);
-                        let dq_own: f64 = own_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, sf, lf)).sum();
-                        let dq_other: f64 = oth_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, sf, lf)).sum();
+                        let base_f = self.track_laid_at(f, rf.key, sf).own_line_m();
+                        let dq_own: f64 = own_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, sf, lf).own_line_m()).sum();
+                        let dq_other: f64 = oth_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, sf, lf).own_line_m()).sum();
                         if scope.allowed.is_some_and(|a| !a.has_piece(f)) && own_f.is_empty() && dq_other.abs() < 1e-6 {
                             continue;
                         }
@@ -1604,7 +1604,7 @@ impl Network {
                 let has_push = ask.beside.and_then(|b| b.shifts.get(&(owner, g.piece, key))).is_some_and(|d| (d - dp_g).abs() < parting::EVEN_M)
                     || spreads.as_ref().is_some_and(|all| all.on(g.piece).iter().any(|&i| {
                         let (m, p) = all.pushes[i];
-                        m == owner && p.key == key && (p.d - dp_g).abs() < parting::EVEN_M
+                        m == owner && p.key == key && (p.d.own_line_m() - dp_g).abs() < parting::EVEN_M
                     }));
                 if has_plat || has_push {
                     let d_st = first(po.mid - h, po.mid + h);

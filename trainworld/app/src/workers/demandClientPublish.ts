@@ -41,7 +41,6 @@ import { foldedLayout, dayFactor, dayResultOf, dayViews, summaryOnDay, unpackDay
 import { periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { localStep } from "./demandSteps";
 import { EARLY_ROUND, ROUNDS } from "./demandLoadModel";
-import { everyPeriodOnce, mergeSums } from "./demandQueries";
 import { yieldNow } from "./yieldNow";
 import type { DemandClient } from "./demandClient";
 import {
@@ -68,13 +67,17 @@ export class DemandClientPublish {
   /** T-2188: city edits ended at their local result since the last solve that left no local result anywhere; the refresh's timer */
   private localEdits = 0;
   private refreshTimer = 0;
+  /** T-7621: the solve whose refresh waits for zones to open again (its version): `flush` sends it once they have */
+  refreshFor = -1;
 
-  /** every worker's bubble sums for a round of the newest solve, sent unasked (T-119): `version:round:city:day`; and
-   * (T-4265) each zone's of the final it shows, until a newer final of it (`keepShownSums`) */
+  /** every worker's bubble sums for a round of the newest solve, sent unasked (T-119): `version:round:city:day`; gone
+   * as the next is sent, whose workers answer from the final they keep (T-7552) */
   pushed = new Map<string, { mask: number; sums: Float32Array; everyday: Float32Array | null }[]>();
   /** T-392: zones whose shown figures come from a cluster published ahead of a newer solve's final
    * (the version they came from); questions about them go to that solve */
   cityVersion = new Map<CityId, number>();
+  /** T-7552: as `cityVersion`, the regional market's */
+  marketVersion: number | undefined;
   /** T-2409: the edits' networks no final has covered yet, oldest first, with the game minute each came */
   uncovered: { svc: WeakRef<Service>; minute: number }[] = [];
   /** T-421: a game load's zones still without their final after its card went at the view's */
@@ -83,7 +86,7 @@ export class DemandClientPublish {
   netWorld = new WeakMap<Service, number>();
   /** T-2188: when the player's last edit reached the pool (`submitNetwork`), performance.now() */
   editAt = 0;
-  /** A refine or a cached local result starts a new quiet period without counting as a player edit. */
+  /** The end of a solve that leaves a refresh to come, or a cached local result: a new quiet period starts, no player edit. */
   private localAt = 0;
   /** T-4220 (notes/T-4220.md, "Stage 7"): the figures every publish merges into and writes, the main pool's (with T-2045's
    * and T-2605's put in). What is shown is these with a side job's over them (`sideOver`), so a side job's figures never
@@ -137,41 +140,35 @@ export class DemandClientPublish {
     else void this.h.queries.tripLengths(id);
   }
 
-  /** T-4265: the solve whose figures zone `id` shows: its cluster's final (T-392), else the view's */
-  shownOf(id: CityId): number | undefined {
-    return this.cityVersion.get(id) ?? demandView.peek()?.version;
+  /** The bubble sums of `s`'s rounds before `round` are never read again (T-2485: 20 MB a load) */
+  private dropSums(s: Solve, round: number) {
+    for (const k of [...this.pushed.keys()]) { const [v, r] = k.split(":"); if (Number(v) === s.version && Number(r) < round) this.pushed.delete(k); }
   }
 
-  /**
-   * T-4265: the bubble sums kept: every round's of the solve `running` (T-2485 drops its old rounds), and each zone's of
-   * the final it shows. A whole solve after an edit sets every population of the clusters it solves on the new network,
-   * after which no worker holds those zones' figures on screen: their bubbles are drawn from these until its final.
-   */
-  keepShownSums(running: number | null) {
-    for (const [k, parts] of [...this.pushed]) {
-      const [v, r, id] = k.split(":");
-      if (Number(v) === running) continue;
-      if (!(Number(r) >= ROUNDS && Number(v) === this.shownOf(id as CityId))) this.pushed.delete(k);
-      // (one worker's memory however many solving workers sent them)
-      else if (parts.length > 1 && everyPeriodOnce(parts)) this.pushed.set(k, [mergeSums(parts)]);
-    }
+  /** T-7552: the solves whose figures are on screen: the view's, and those of the clusters and the market put in it since */
+  onScreen(): number[] {
+    return [...new Set([demandView.peek()?.version, this.marketVersion, ...this.cityVersion.values()])].filter((v) => v !== undefined);
   }
 
-  /** T-4265: no worker holds zone `id`'s figures of solve `version` any more: the newer solve in hand solves its cluster.
-   * A question about them would wait behind a worker's pass and come back empty. */
-  gone(id: CityId, version: number): boolean {
-    const s = this.h.cur;
-    return !!s && version < s.version && !!s.solving?.has(id);
+  /** A solve sent: the log keeps the newest 50, and those on screen however old, whose plan a question about them needs. */
+  noteSolve(s: Solve) {
+    const log = this.h.log;
+    log.push(s);
+    if (log.length <= 50) return;
+    const on = this.onScreen();
+    const old = log.findIndex((x) => x !== s && !on.includes(x.version));
+    if (old >= 0) log.splice(old, 1);
   }
 
   /** T-2508: which solve `cellModes` reads a zone's legs from: the focus pool's (and whether settled), a
-   * cluster's final (T-392), or the view's. The bubbles are asked again when it changes, also while the
-   * view keeps its version (a game load's or an edit's figures put into the result shown before). */
+   * cluster's final (T-392), or the view's; and whose trips with other places it adds: the market's put in the view
+   * (`marketVersion`), or the view's; none to the focus pool's figures during a load. The bubbles are asked again when it
+   * changes, also while the view keeps its version (a game load's or an edit's figures put into the result shown before). */
   legsKey(zone: CityId = activeCity.peek()): string {
-    const f = this.h.asides.focusSource(zone);
-    if (f) return `f${f.s.version}${f.round >= ROUNDS ? "F" : ""}`;
+    const f = this.h.asides.focusSource(zone), view = demandView.peek(), market = f && !view?.final ? "none" : this.marketVersion ?? "";
+    if (f) return `f${f.s.version}${f.round >= ROUNDS ? "F" : ""}:${market}`;
     const src = this.cityVersion.get(zone);
-    return src !== undefined ? `c${src}` : `v${demandView.peek()?.version}`;
+    return `${src !== undefined ? `c${src}` : `v${view?.version}`}:${market}`;
   }
 
   /** T-1208: `work` once every earlier publish has been applied, so the views change in the order
@@ -271,8 +268,7 @@ export class DemandClientPublish {
   publish(s: Solve, round: number) {
     if (round === 0) s.firstAt = performance.now();
     if (s === this.h.cur && s.barrier) demandStep.value = { done: round + 1, of: ROUNDS + 1 };
-    // T-2485: the bubbles' sums of a round two behind this one are never read again (20 MB a load)
-    if (round >= 2) for (const k of [...this.pushed.keys()]) { const [v, r] = k.split(":"); if (Number(v) === s.version && Number(r) < round - 1) this.pushed.delete(k); }
+    this.dropSums(s, round - 1);
     // T-232: a round before the final one is shown only when nothing final would be held instead
     const final = round >= ROUNDS && !s.rough;
     const res = s.got.results as Result[];
@@ -309,9 +305,10 @@ export class DemandClientPublish {
         this.coverEdits(s);
         this.h.queries.aheadP.clear();
         this.cityVersion.clear();
+        this.marketVersion = undefined;
         this.h.memCtrl.flushPendingCloses(s.version);
         this.h.shownSnap.dropTo(s.version); // (T-4220: what was on screen before this final)
-        this.keepShownSums(this.h.cur !== s ? this.h.cur?.version ?? null : null);
+        this.dropSums(s, ROUNDS);
         if (s === this.h.cur) {
           // T-4055: a pack that began opening during the solve (a zone at another level, a market) makes it stale:
           // its figures show, and its network waits to be solved again once the pack is open, that solve the final
@@ -330,8 +327,7 @@ export class DemandClientPublish {
       }
       this.h.bars.progress();
       this.h.checkHold();
-      // T-4501: the bare copies this final made redundant close, and a zone drawn that it leaves out gets one
-      if (final) { this.h.packs.bareForBubbles(); this.h.packs.sweep(); }
+      if (final) this.h.packs.sweep(); // (T-4501: the bare copies this final made redundant close)
     });
   }
 
@@ -481,17 +477,20 @@ export class DemandClientPublish {
    * towards the refresh, a solve leaving no local result anywhere (a whole one, the refresh) clears it */
   solveDone(s: Solve) {
     if (s !== this.h.cur) return;
-    if (!s.localHeld?.slice(0, this.h.computeN).some(Boolean)) this.localEdits = 0;
+    const local = !!s.localHeld?.slice(0, this.h.computeN).some(Boolean);
+    if (!local) this.localEdits = 0;
     else {
       if (s.endLocal || !this.localEdits) this.localEdits++;
-      if (s.local?.length) this.localAt = performance.now();
       // (T-4260: the final result may have been kept before this `done` said it holds local figures)
       if (!this.h.cache.cachedLocal && !this.h.waiting) void this.h.cache.writeCache(s);
     }
+    // (from here, not the edit: a refresh sent before a long solve's figures are out would keep its notice up)
+    if (this.refreshOwed()) this.localAt = performance.now();
     this.refreshSoon();
     // T-3373 B stage 8: record measured per-population costs into the save header, and re-deal between solves if >25% imbalanced
     if (this.h.holding && !s.rough && s.unitMs?.size && !this.h.packs.netOnItsWay() && s.svc === this.h.latest()) {
-      for (const [unit, row] of s.unitMs) this.h.holding.noteMeasured(unit, { cost: row });
+      // (the plan balances whole solves, so a local solve's times are not its costs)
+      if (!local) for (const [unit, row] of s.unitMs) this.h.holding.noteMeasured(unit, { cost: row });
       this.h.holding.noteWork(this.h.memCtrl.solveWork());
       const saved = this.h.holding.savedCosts();
       if (Object.keys(saved).length) reportDemandCosts(saved);
@@ -512,22 +511,33 @@ export class DemandClientPublish {
     }
   }
 
-  /** Any solve sent clears the timer. A refine or cached local result can be newer than the last edit. */
+  /** Local results are shown, or zones wait to go coarse (T-7621). */
+  private refreshOwed(): boolean {
+    return this.localEdits > 0 || this.h.levels.leaving().length > 0;
+  }
+
+  /** Any solve sent clears the timer. A solve's end or a cached local result can be newer than the last edit. */
   private refreshSoon() {
     clearTimeout(this.refreshTimer);
-    if (!this.localEdits) return;
+    if (!this.refreshOwed()) return;
     const idleFrom = Math.max(this.editAt, this.localAt);
     this.refreshTimer = setTimeout(() => this.refreshNow(), Math.max(0, idleFrom + REFRESH_IDLE_MS - performance.now()));
   }
 
   /** T-2188: the network shown solved whole again, quietly, while nothing else waits; a game paused with "Recalculate
-   * trips while paused" off waits for it to run, as an edit does (T-3427) */
-  private refreshNow() {
-    const s = this.h.cur;
-    if (!this.localEdits || this.h.failed) return; // (T-4260: a failed pool does not recover, so there is nothing to wait for)
+   * trips while paused" off waits for it to run, as an edit does (T-3427). T-7621: the zones waiting to go coarse open
+   * again first, and `flush` comes back here once they have: a solve sent before would leave them out. */
+  refreshNow() {
+    const s = this.h.cur, again = () => { this.refreshTimer = setTimeout(() => this.refreshNow(), REFRESH_IDLE_MS); };
+    clearTimeout(this.refreshTimer);
+    if (this.h.failed || (!this.refreshOwed() && this.refreshFor !== s?.version)) return; // (T-4260: a failed pool does not recover, so there is nothing to wait for)
     // (a network held or the clock held passes: try again, as a pause below does)
-    if (!s || s.published < ROUNDS || s.rough || this.h.waiting || this.h.hold || gameLoadArmed() || (!display.peek().recalcWhilePaused && !clock.running.peek())) { this.refreshTimer = setTimeout(() => this.refreshNow(), REFRESH_IDLE_MS); return; }
-    this.h.solver.dispatch(s.svc, performance.now(), true);
+    if (!s || s.published < ROUNDS || s.rough || this.h.waiting || this.h.hold || gameLoadArmed() || (!display.peek().recalcWhilePaused && !clock.running.peek())) return again();
+    const need = this.h.packs.solveNeed(s.svc);
+    const opening = this.h.levels.leave() || !need || !this.h.packs.allOpen(need);
+    this.refreshFor = opening ? s.version : -1;
+    if (opening) return again();
+    if (this.localEdits || !this.h.solver.covers(s, need)) this.h.solver.dispatch(s.svc, performance.now(), true);
   }
 
   /** T-2188: an edit waits for the refresh (T-3925: past 40% of it), which then shows as an edit's whole solve does */
@@ -676,7 +686,7 @@ export class DemandClientPublish {
       if (final) this.h.asides.sideCovered(s, c.cities); // (T-4220)
       // (a final's zones are its version's before the figures go out: the bubbles' effect asks at once where they
       // come from, T-2508)
-      const settle = () => { if (final) for (const id of c.cities) this.cityVersion.set(id, s.version); };
+      const settle = () => { if (!final) return; for (const id of c.cities) this.cityVersion.set(id, s.version); if (c.market) this.marketVersion = s.version; };
       if (alone) { const days = await this.daysOf(s, fresh, round, false, res); settle(); this.days = this.h.asides.refineOver(days, s); }
       else {
         const ests = await this.daysOf(s, fresh, round, final, res, !c.market);
@@ -718,7 +728,6 @@ export class DemandClientPublish {
       this.h.levels.lodShown(c.cities, this.h.asides.shownCoarse(s));
       if (final) {
         for (const id of c.cities) this.cityVersion.set(id, s.version);
-        this.keepShownSums(s.version);
         if (s.barrier) this.askTurn(); // T-2453: its zones' questions now go to its final
         // T-2045: a cluster's own final beats the focus pool's figures of its zones (T-2605: not one solved coarse
         // over the zone refined aside)

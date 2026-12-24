@@ -2,9 +2,9 @@
   "world_cores": 4,
   "jobs": [
     {
-      "id": "t5548-casia",
+      "id": "t5548-hksg",
       "task": "T-5548",
-      "what": "Tajikistan, Kyrgyzstan and Turkmenistan at 5 km: solved with no cut on today's zones, then a freeze",
+      "what": "Hong Kong and Singapore at 20 km, from census homes and workplaces: solved with no cut on the zones as they are, then a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -12,11 +12,11 @@
         "trainworld/pipeline/world_run.py",
         "solve",
         "T-5548",
-        "TJ,KG,TM",
+        "HK,SG",
         "--jobs",
         "{cores}"
       ],
-      "min": 3,
+      "min": 2,
       "writes": [
         "packs",
         "registry"
@@ -24,84 +24,11 @@
       "locks": "own",
       "backup": true,
       "need_gb": 3,
-      "est_min": 50,
-      "after": [
-        "t5548-fit-before4"
-      ],
+      "est_min": 30,
       "asked": {
-        "on": "2026-12-22",
-        "words": "yeah i dont really care about nigeria ... whtas next"
-      },
-      "note": "No zone built again. Reaches by analogy and predictions: notes/no-cut-plan.md, scratch/reach-next/predict.py. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md).",
-      "not_before": "2026-12-24T09:00"
-    },
-    {
-      "id": "t5548-camerica",
-      "task": "T-5548",
-      "what": "Nicaragua, El Salvador, Costa Rica, Panama and Jamaica at 5 km: solved with no cut on today's zones, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "NI,SV,CR,PA,JM",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 60,
-      "after": [
-        "t5548-fit-before4"
-      ],
-      "asked": {
-        "on": "2026-12-22",
-        "words": "yeah i dont really care about nigeria ... whtas next"
-      },
-      "note": "No zone built again. Reaches by analogy and predictions: notes/no-cut-plan.md, scratch/reach-next/predict.py. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md).",
-      "not_before": "2026-12-24T09:00"
-    },
-    {
-      "id": "t5548-rest",
-      "task": "T-5548",
-      "what": "Paraguay, Uruguay, Georgia, Armenia, Lesotho and Timor-Leste at 5 km: solved with no cut on today's zones, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "PY,UY,GE,AM,LS,TL",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 60,
-      "after": [
-        "t5548-fit-before4"
-      ],
-      "asked": {
-        "on": "2026-12-22",
-        "words": "yeah i dont really care about nigeria ... whtas next"
-      },
-      "note": "No zone built again. Reaches by analogy and predictions: notes/no-cut-plan.md, scratch/reach-next/predict.py. After: show_fit.py; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md).",
-      "not_before": "2026-12-24T09:00"
+        "on": "2026-12-24",
+        "words": "lets do hong kong and singapore and then consider \"rebuild with no cut\" completely done"
+      }
     }
   ]
 }

@@ -16,6 +16,7 @@
 //! to b first: the order of the old `edge * 2 + dir` keys, which capacity sorts by. An unrelated edit keeps every
 //! other id.
 
+use super::lateral::LineOff;
 use super::net::conns::EndAt;
 use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, path_span, with_field, with_part, with_span, Join, Network, PathEntry, Ports};
 use super::params::{END_GAP_M, TRACK_PITCH_M};
@@ -42,6 +43,8 @@ pub(crate) struct HostStep {
     pub(crate) lo: f64,
     pub(crate) hi: f64,
     pub(crate) whole: bool,
+    /// How far left of the single its line runs, m looking along the single from its `a` end; 0 on its own.
+    pub(crate) aside: f64,
 }
 
 /// One stretch along a piece to the next blueprint node (when `view.planned_stations`) or piece end (`!view.planned_stations`),
@@ -53,6 +56,46 @@ pub(in crate::track) struct Stretch {
     pub entries: Vec<PathEntry>,
 }
 
+/// The line of a single, to tell whether host track runs along it (`Network::host_run`).
+struct SingleLine {
+    /// At a quarter, half and three quarters of it.
+    at: [(f64, f64, f64); 3],
+    len_tol: f64,
+    /// How much the single turns in all, radians.
+    turn: f64,
+}
+
+impl SingleLine {
+    /// Whether host track `len` long whose line runs `aside` of the single is as long as the single, `e_len`, which
+    /// goes `slant` m across it.
+    fn length_fits(&self, len: f64, e_len: f64, aside: f64, slant: f64) -> bool {
+        (len - e_len).abs() <= self.len_tol + aside.abs() * self.turn + slant * slant / e_len
+    }
+    /// Whether all along the single the host pieces of `chain`, which are as long, run no farther to either side of it
+    /// than they do at its ends.
+    fn on_hosts(&self, net: &Network, chain: &[HostStep], slant: f64) -> bool {
+        let len: f64 = chain.iter().map(|c| c.hi - c.lo).sum();
+        self.at.iter().all(|&(u, x, y)| {
+            let mut d = u * len;
+            let beside = chain.iter().find(|c| {
+                let here = d <= c.hi - c.lo;
+                if !here {
+                    d -= c.hi - c.lo;
+                }
+                here
+            });
+            beside.is_some_and(|c| {
+                let left = net.left_near(c.piece, if c.same_dir { c.lo + d } else { c.hi - d }, x, y);
+                lies_between(if c.same_dir { -left } else { left }, [c.aside, c.aside - slant])
+            })
+        })
+    }
+}
+
+fn lies_between(aside: f64, [a, b]: [f64; 2]) -> bool {
+    aside >= a.min(b) - 0.5 && aside <= a.max(b) + 0.5
+}
+
 /// Host pieces and end offsets of a crossover or tail-merge single (`Network::host_run`).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HostRun {
@@ -60,8 +103,8 @@ pub(crate) struct HostRun {
     pub(crate) tail: bool,
     /// Host piece stretches beside the single from its `a` end to its `b` end.
     pub(crate) chain: Vec<HostStep>,
-    /// Lateral offset (m left looking along the single) at its `a` and `b` ends.
-    pub(crate) offs: [f64; 2],
+    /// Lateral offset of its rail at its `a` and `b` ends, m left of a line along the host's from the single's `a` end.
+    pub(crate) offs: [LineOff; 2],
 }
 
 /// One host piece stretch in a `HostRun::chain` with its cumulative chainage `[s0, s1]` along the chain
@@ -74,9 +117,18 @@ pub(crate) struct HostSpan {
     pub(crate) s1: f64,
     pub(crate) lo: f64,
     pub(crate) hi: f64,
+    pub(crate) aside: f64,
 }
 
 impl HostSpan {
+    /// The offset, counted as `HostRun::offs`, of a rail `off` from the host piece's line, and the other way round.
+    pub(crate) fn off_in_single(self, off: LineOff) -> LineOff {
+        off.on_copy(self.same_dir) + LineOff::left(self.aside)
+    }
+    pub(crate) fn off_in_host(self, off: LineOff) -> LineOff {
+        (off + LineOff::left(-self.aside)).on_copy(self.same_dir)
+    }
+
     /// Host piece chainage corresponding to single chainage `s_e`.
     pub(crate) fn to_host(self, s_e: f64, e_len: f64, chain_len: f64) -> f64 {
         let m_len = self.s1 - self.s0;
@@ -102,7 +154,7 @@ impl HostRun {
         let mut spans = Vec::with_capacity(self.chain.len());
         for &step in &self.chain {
             let len = step.hi - step.lo;
-            spans.push(HostSpan { piece: step.piece, same_dir: step.same_dir, s0: cum, s1: cum + len, lo: step.lo, hi: step.hi });
+            spans.push(HostSpan { piece: step.piece, same_dir: step.same_dir, s0: cum, s1: cum + len, lo: step.lo, hi: step.hi, aside: step.aside });
             cum += len;
         }
         (spans, cum)
@@ -123,7 +175,7 @@ pub struct Track {
     /// `WAY_AB`, `WAY_BA` or both.
     pub way: u8,
     /// From the piece's centre line, m, positive to the left looking from a to b.
-    pub off: f32,
+    pub off: LineOff,
     /// The track a return run uses (05-sim section 6): on double track the partner its record names (the piece's
     /// other track), on single track itself where it runs both ways, else none. Partners never cross pieces, so
     /// quad's two pairs keep their own.
@@ -143,7 +195,7 @@ impl Track {
     }
 }
 
-const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: 0.0, partner: None, loose: [false; 2], linked: [false; 2], end: [0; 2] };
+const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: LineOff::ZERO, partner: None, loose: [false; 2], linked: [false; 2], end: [0; 2] };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PortIx(u16);
@@ -620,7 +672,7 @@ impl Network {
                         r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at)
                     };
                     // (T-4727: a base offset of its own, else its slot's)
-                    let off = r.off.map_or(off, |c| c as f32 / 100.0);
+                    let off = r.off.map_or(LineOff::left(off as f64), |c| LineOff::left(c.own_line_m() as f32 as f64));
                     Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose), linked: r.join.map(Join::is_link), end: r.end }
                 }
                 None => NO_TRACK,
@@ -638,7 +690,7 @@ impl Network {
 
     /// The width of piece `e`'s tracks, centre to centre of the outer two (0 for single track).
     pub(crate) fn piece_width(&self, e: u32) -> f64 {
-        let offs = self.piece_tracks(e).map(|t| self.track(t).off as f64);
+        let offs = self.piece_tracks(e).map(|t| self.track(t).off.own_line_m());
         let (lo, hi) = offs.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), o| (lo.min(o), hi.max(o)));
         if lo.is_finite() { hi - lo } else { 0.0 }
     }
@@ -675,17 +727,16 @@ impl Network {
         for j in 0..k {
             let c = p.end[j];
             let compare = onto[j].is_none() && count[p.side[j] as usize] > 1 && !self.edge_pieces(c >> 1).is_empty();
-            let sign = self.port_sign(n, j);
             for t in self.piece_tracks(c >> 1) {
                 let mid = host.filter(|_| j >= real).map(|(_, _, b)| b.chainage());
-                let off = mid.map_or_else(|| self.track(t).off as f64, |s| self.node_rail(t).off_at(s));
-                layout.push((t, sign * off));
+                let off = mid.map_or_else(|| self.track(t).off, |s| self.node_rail(t).off_at(s));
+                layout.push((t, self.place_of(n, j, off).node_left_m()));
                 if compare {
                     let rail = self.node_rail(t);
                     let len = rail.len();
                     let d = super::net::RANK_D.min(len);
                     let s = mid.unwrap_or(if c & 1 == 0 { 0.0 } else { len });
-                    drawn[j].push(sign * rail.off_at(s));
+                    drawn[j].push(self.place_of(n, j, rail.off_at(s)).node_left_m());
                     chords[j].push(if c & 1 == 0 { rail.chords(s, (s + d).min(len)) } else { rail.chords((s - d).max(0.0), s) });
                 }
             }
@@ -834,7 +885,7 @@ impl Network {
             } else {
                 (0..=part0).rev().map(|k| super::net::entry_part(m, key, k, dir)).collect()
             };
-            return Stretch { far, step: HostStep { piece: m, same_dir: fwd, lo, hi, whole: lo == 0.0 && hi == len }, entries };
+            return Stretch { far, step: HostStep { piece: m, same_dir: fwd, lo, hi, whole: lo == 0.0 && hi == len, aside: 0.0 }, entries };
         }
         let bps = self.edge_recs[m as usize].blueprint_nodes();
         let (far, lo, hi, span) = if fwd {
@@ -849,7 +900,7 @@ impl Network {
             }
         };
         let entry = super::net::with_span(super::net::entry_part(m, key, part0, dir), span);
-        Stretch { far, step: HostStep { piece: m, same_dir: fwd, lo, hi, whole: lo == 0.0 && hi == len }, entries: vec![entry] }
+        Stretch { far, step: HostStep { piece: m, same_dir: fwd, lo, hi, whole: lo == 0.0 && hi == len, aside: 0.0 }, entries: vec![entry] }
     }
 
     /// Stretch along piece `c >> 1` leaving node `n` in direction `c & 1` (`0` = toward B, `1` = toward A).
@@ -899,14 +950,11 @@ impl Network {
             return None;
         }
         let tail = self.merges_tail(e)?;
-        let mut offs = [0.0; 2];
+        // From this piece's own line at each end.
+        let mut offs = [LineOff::ZERO; 2];
         for w in 0..2u32 {
             let &(o, slot) = self.linked_ends(e << 1 | w, 0).first()?;
-            let left = self.edge_recs[(o >> 1) as usize].slot_off_m(slot);
-            offs[w as usize] = if (o & 1 == 1) == (w == 0) { left } else { -left };
-        }
-        if (offs[1] - offs[0]).abs() <= 0.5 {
-            return None;
+            offs[w as usize] = self.off_across([n_a, n_b][w as usize], o, self.edge_recs[(o >> 1) as usize].slot_off_m(slot), e << 1 | w);
         }
         let host_ok = |m: u32| {
             let n = self.edge_recs[m as usize].n();
@@ -915,8 +963,19 @@ impl Network {
         let pa = self.ports_at(n_a);
         let pb = self.ports_at(n_b);
         let (j_a, j_b) = (pa.find(e, 0)?, pb.find(e, 1)?);
-        let mid @ (mx, my, k_mid, len_tol) = self.parallel_mid(e)?;
         let e_len = self.edge_len[e as usize];
+        if self.edge_pieces(e).is_empty() || e_len <= 0.0 {
+            return None;
+        }
+        // How far across its host the single goes: a line drawn from rail to rail does, a copy of the host's doesn't.
+        let slant_to = |aside: f64, end: f64| if (aside - end).abs() <= 0.5 { 0.0 } else { aside - end };
+        // The rails at its ends lie on two of the host's tracks.
+        let crossing = |slant: f64| {
+            let offs = [offs[0], offs[1] + LineOff::left(slant)];
+            (offs[1].gap(offs[0]).abs() > 0.5).then_some(offs)
+        };
+        let made = std::cell::OnceCell::new();
+        let line = || made.get_or_init(|| self.single_line(e));
 
         // Fast path: 1-hop host stretch between n_a and n_b on the same side as e.
         for q in 0..pa.n as usize {
@@ -933,22 +992,36 @@ impl Network {
             }
             let (s_a, s_b) = (self.port_s(n_a, m << 1 | mw), self.port_s(n_b, m << 1 | (1 - mw)));
             let (lo, hi) = if mw == 0 { (s_a, s_b) } else { (s_b, s_a) };
-            if hi > lo && self.runs_beside(e, m, hi - lo, mid) {
-                let step = HostStep { piece: m, same_dir: mw == 0, lo, hi, whole: lo == 0.0 && hi == self.edge_len[m as usize] };
+            let aside = self.host_aside(n_a, e << 1, pa.end[q]);
+            let slant = slant_to(aside, self.host_aside(n_b, e << 1 | 1, pb.end[qb]));
+            let Some(offs) = crossing(slant) else { continue };
+            let step = HostStep { piece: m, same_dir: mw == 0, lo, hi, whole: lo == 0.0 && hi == self.edge_len[m as usize], aside };
+            if hi > lo && line().length_fits(hi - lo, e_len, aside, slant) && line().on_hosts(self, &[step], slant) {
                 return Some(HostRun { tail, chain: vec![step], offs });
             }
         }
 
         // Multi-hop path: walk continuing host stretches lying along e.
-        let starts_along = |step: HostStep| -> bool {
+        // The host's line at the b end, from the single's, as [least, most] of the pieces there.
+        let far = std::cell::OnceCell::new();
+        let far = || *far.get_or_init(|| {
+            (0..pb.n as usize)
+                .filter(|&q| q != j_b && pb.side[q] == pb.side[j_b] && host_ok(pb.end[q] >> 1))
+                .map(|q| self.host_aside(n_b, e << 1 | 1, pb.end[q]))
+                .fold([f64::INFINITY, f64::NEG_INFINITY], |[lo, hi], x| [lo.min(x), hi.max(x)])
+        });
+        // Its far end first: a branch starts along its host and is well away from it there. `from` is how far along the single it starts.
+        let lies_along = |step: HostStep, from: f64| -> bool {
             let l = step.hi - step.lo;
-            if l <= 0.0 {
+            if l <= 0.0 || far()[0] > far()[1] {
                 return false;
             }
-            let d = l.min(10.0) * 0.5;
-            let s = if step.same_dir { step.lo + d } else { step.hi - d };
-            let (px, py, _) = super::geom::pos_at(self.edge_pieces(step.piece), s);
-            self.project(e, px, py).1 <= 0.5 * self.k_at(py)
+            let [lo, hi] = far();
+            let asides = [step.aside.min(step.aside - slant_to(step.aside, lo)), step.aside.max(step.aside - slant_to(step.aside, hi))];
+            [l, l.min(10.0) * 0.5].into_iter().all(|d| {
+                let (px, py, _) = super::geom::pos_at(self.edge_pieces(step.piece), if step.same_dir { step.lo + d } else { step.hi - d });
+                lies_between(self.left_near(e, from + d, px, py), asides)
+            })
         };
         for q in 0..pa.n as usize {
             if q == j_a || pa.side[q] != pa.side[j_a] {
@@ -959,21 +1032,27 @@ impl Network {
                 continue;
             }
             let Stretch { far: mut next_n, step: first, .. } = self.stretch_from(n_a, m << 1 | mw, 0, super::net::View::Planned);
-            if next_n == n_b || !starts_along(first) {
+            let first = HostStep { aside: self.host_aside(n_a, e << 1, pa.end[q]), ..first };
+            if next_n == n_b || !lies_along(first, 0.0) {
                 continue;
             }
             let mut chain = vec![first];
             let mut sum_len = first.hi - first.lo;
             let mut cur_e = first.piece;
             let mut cur_out_w = u32::from(first.same_dir);
+            let mut aside = first.aside;
             let mut hops = 1usize;
-            while hops < 32 && sum_len <= e_len + len_tol {
+            while hops < 32 && (sum_len <= e_len || line().length_fits(sum_len, e_len, aside, 0.0)) {
                 if next_n == n_b {
+                    let widest = chain.iter().map(|c| c.aside).fold(0.0, |a: f64, b| if b.abs() > a.abs() { b } else { a });
+                    let slant = slant_to(aside, self.host_aside(n_b, e << 1 | 1, cur_e << 1 | cur_out_w));
                     if pb.find(cur_e, cur_out_w).is_some_and(|qb| pb.side[qb] == pb.side[j_b])
-                        && (sum_len - e_len).abs() <= len_tol
-                        && chain.iter().any(|c| self.project(c.piece, mx, my).1 <= 0.5 * k_mid)
+                        && line().length_fits(sum_len, e_len, widest, slant)
+                        && line().on_hosts(self, &chain, slant)
                     {
-                        return Some(HostRun { tail, chain, offs });
+                        if let Some(offs) = crossing(slant) {
+                            return Some(HostRun { tail, chain, offs });
+                        }
                     }
                     break;
                 }
@@ -990,11 +1069,11 @@ impl Network {
                         .filter(|&(ne, _)| (ne == cur_e) == same_piece && host_ok(ne))
                         .map(|(ne, nw)| {
                             let st = self.stretch_from(next_n, ne << 1 | nw, 0, super::net::View::Planned);
-                            (st.far, st.step)
+                            (st.far, HostStep { aside: aside + self.line_step(next_n, cur_e << 1 | cur_out_w, ne << 1 | nw), ..st.step })
                         })
                         .find(|&(_, ns)| {
                             !chain.iter().any(|c| c.piece == ns.piece && c.lo < ns.hi && ns.lo < c.hi)
-                                && starts_along(ns)
+                                && lies_along(ns, sum_len)
                         })
                 };
                 let Some((far, ns)) = pick(true).or_else(|| pick(false)) else { break };
@@ -1012,6 +1091,7 @@ impl Network {
                     chain.push(ns);
                 }
                 sum_len += ns.hi - ns.lo;
+                aside = ns.aside;
                 cur_e = ns.piece;
                 cur_out_w = u32::from(ns.same_dir);
                 next_n = far;
@@ -1021,19 +1101,20 @@ impl Network {
         None
     }
 
-    fn parallel_mid(&self, e: u32) -> Option<(f64, f64, f64, f64)> {
-        let e_len = self.edge_len[e as usize];
-        let e_pcs = self.edge_pieces(e);
-        if e_pcs.is_empty() || e_len <= 0.0 {
-            return None;
-        }
-        let (mx, my, _) = super::geom::pos_at(e_pcs, e_len * 0.5);
-        Some((mx, my, self.k_at(my), (0.01 * e_len).max(0.5)))
+    /// How far left of the line of single end `end` that of piece end `c` beside it at node `n` lies, m looking a to b
+    /// along the single.
+    fn host_aside(&self, n: u32, end: u32, c: u32) -> f64 {
+        let aside = self.place_seen(Some((n, c)), LineOff::ZERO, c & 1 == end & 1) - self.place_seen(Some((n, end)), LineOff::ZERO, true);
+        if aside.abs() < 1e-3 { 0.0 } else { aside }
     }
 
-    fn runs_beside(&self, e: u32, m: u32, m_len: f64, (mx, my, k_mid, len_tol): (f64, f64, f64, f64)) -> bool {
-        (m_len - self.edge_len[e as usize]).abs() <= len_tol
-            && self.project(m, mx, my).1 <= 0.5 * k_mid
+    fn single_line(&self, e: u32) -> SingleLine {
+        let (pcs, len) = (self.edge_pieces(e), self.edge_len[e as usize]);
+        let at = [0.25, 0.5, 0.75].map(|u| {
+            let (x, y, _) = super::geom::pos_at(pcs, len * u);
+            (u, x, y)
+        });
+        SingleLine { at, len_tol: (0.01 * len).max(0.5), turn: pcs.iter().map(|p| (p.k * p.plen).abs()).sum() }
     }
 
     /// `host_run(e)` when `e` is a crossover (2+ tracks at both ends), `None` for a tail merge or other piece.
@@ -1048,7 +1129,7 @@ impl Network {
     }
 
     /// Unsplit 2+ track host running beside an orphaned crossover single `e` whose linked piece at one or both ends was
-    /// deleted (both ends still `Join::Link`, same side at `edge_a[e]`, same far node, length and midpoint match).
+    /// deleted (both ends still `Join::Link`, same side at `edge_a[e]`, same far node, length and line match).
     pub(crate) fn orphan_host(&self, e: u32) -> Option<u32> {
         if !self.edge_ok(e) {
             return None;
@@ -1063,7 +1144,10 @@ impl Network {
         }
         let pa = &self.node_ports[n_a as usize];
         let j_a = pa.find(e, 0)?;
-        let mid = self.parallel_mid(e)?;
+        let e_len = self.edge_len[e as usize];
+        if self.edge_pieces(e).is_empty() || e_len <= 0.0 {
+            return None;
+        }
         (0..pa.n as usize).find_map(|q| {
             if q == j_a || pa.side[q] != pa.side[j_a] {
                 return None;
@@ -1071,7 +1155,13 @@ impl Network {
             let (m, mw) = (pa.end[q] >> 1, pa.end[q] & 1);
             (self.edge_recs[m as usize].n() >= 2
                 && self.end_node(m, 1 - mw) == n_b
-                && self.runs_beside(e, m, self.edge_len[m as usize], mid))
+                && {
+                    let aside = self.host_aside(n_a, e << 1, pa.end[q]);
+                    let slant = aside - self.host_aside(n_b, e << 1 | 1, m << 1 | (1 - mw));
+                    let (line, hi) = (self.single_line(e), self.edge_len[m as usize]);
+                    let step = HostStep { piece: m, same_dir: mw == 0, lo: 0.0, hi, whole: true, aside };
+                    line.length_fits(hi, e_len, aside, slant) && line.on_hosts(self, &[step], slant)
+                })
             .then_some(m)
         })
     }
@@ -1265,20 +1355,35 @@ impl Network {
         false
     }
 
+    /// The tracks laid on piece `e`, and how many lie side by side past its end `end`: rails starting on one another (a
+    /// branch) are one, and crossovers none.
     // Equal-width pieces across a plain joint can be parts of the same platform stretch.
     fn fed_by(&self, mut e: u32, mut end: u32, include_planned: bool) -> Option<(usize, usize)> {
-        let count = |piece| self.piece_tracks(piece).filter(|&t| self.passing_track_laid(t, include_planned)).count();
-        let own = count(e);
-        for _ in 0..PASS_REACH {
-            let p = &self.ports_at(self.end_node(e, end));
-            let mut others = p.ends().iter().copied().filter(|&c| c != (e << 1 | end));
-            let next = others.next()?;
-            let feed = count(next >> 1) + others.map(|c| count(c >> 1)).sum::<usize>();
-            if p.n != 2 || p.side[0] == p.side[1] || feed != own {
-                return Some((own, feed));
+        let laid = |piece| self.piece_tracks(piece).filter(|&t| self.passing_track_laid(t, include_planned));
+        let (first, own) = (e, laid(e).count());
+        let mut steps = 0;
+        while steps < PASS_REACH {
+            let n = self.end_node(e, end);
+            let p = self.line_ports(n);
+            let mine = p.find(e, end)?;
+            let across: Vec<u32> = (0..p.n as usize).filter(|&j| p.side[j] != p.side[mine]).map(|j| p.end[j]).collect();
+            let &next = across.first()?;
+            if p.n != 2 || laid(next >> 1).count() != own {
+                let mut at: Vec<f64> = self.node_ends(n).iter()
+                    .filter(|x| across.contains(&(x.edge << 1 | x.w as u32)))
+                    .filter(|x| laid(x.edge).any(|t| self.track(t).key == self.edge_recs[x.edge as usize].recs()[x.slot].key))
+                    .map(|x| self.end_pos_m(n, x).node_left_m())
+                    .collect();
+                at.sort_by(f64::total_cmp);
+                at.dedup_by(|b, a| *b - *a <= super::ends::LEAD_M);
+                return Some((own, at.len()));
             }
-            e = next >> 1;
-            end = 1 - (next & 1);
+            // Two crossovers inside the passing tracks must not use up the reach to where they join.
+            steps += usize::from(p.n == self.port_count(n));
+            (e, end) = (next >> 1, 1 - (next & 1));
+            if e == first {
+                break;
+            }
         }
         Some((own, own))
     }

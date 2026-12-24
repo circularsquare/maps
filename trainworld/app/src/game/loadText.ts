@@ -12,7 +12,15 @@ const outOfMemoryKey = (): MessageKey =>
 export const outOfMemoryText = () => t(outOfMemoryKey());
 export const loadFailedText = () => t("loadText.failed");
 
-/** Whether an error's text is a failed allocation: Rust's "out of memory" (`last_panic`), V8's "could not
+/** Text from a worker, or stored from one: it sends message keys (docs/localization.md "Workers"), worded here; anything
+ * else as it is. */
+export function workerText(s: string): string;
+export function workerText(s: string | undefined): string | undefined;
+export function workerText(s: string | undefined): string | undefined {
+  return s && /^(clockWorker|issues|loadText)\.[A-Za-z0-9]+$/.test(s) ? t(s as MessageKey) : s;
+}
+
+/** Whether an error's text is a failed allocation: ours (`allocFailed`), V8's "could not
  * allocate" and "Array buffer allocation failed", and WebAssembly.Memory refusing to grow. A dead worker's
  * text always names its WASM size and a panic always aborts as `unreachable`, so those alone do not count (T-1891). */
 export const isMemoryFailure = (why: string) => /out of memory|could not allocate|allocation failed|WebAssembly\.Memory|Array buffer allocation/i.test(why);

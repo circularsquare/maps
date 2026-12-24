@@ -13,7 +13,7 @@ export function ranInV04(info: Float64Array, days: ReadonlyMap<number, readonly 
   for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) {
     const id = info[i + LINE_COL.id], last = days.get(id)?.at(-1)?.[0];
     const ran = unusable
-      ? info[i + LINE_COL.running] === 1 || info[i + LINE_COL.broken] === 1
+      ? info[i + LINE_COL.built] === 1 || info[i + LINE_COL.broken] === 1
       : last !== undefined && last > newest - 7;
     if (ran) out.push(id);
   }

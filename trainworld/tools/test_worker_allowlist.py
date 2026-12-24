@@ -370,6 +370,14 @@ class SharedRules(Rooted):
         self.assertIn(f"write_file({mine})", gemini_agent.settings("mine")["permissions"]["allow"])
         self.assertIn(f"Write(/{wl._bash_path(mine)}/**)", claude_agent.worker_settings("mine")["permissions"]["allow"])
 
+    def test_only_the_new_zones_map_runs_from_release(self):
+        run = f"{wl.VENV_PY} trainworld/tools/release/"
+        cmd = f"{run}new_zones_map.py --version v0.5.0"
+        self.assertEqual(wl.verdict(cmd, "mine"), {"gemini": True, "claude": True})
+        self.assertTrue(wl.verdict(f"{cmd} --out {wl.scratch_dir('mine')}/a.png", "mine")["claude"])
+        for name in ("builds.py", "sub/new_zones_map.py"):
+            self.assertEqual(wl.verdict(run + name, "mine"), {"gemini": False, "claude": False}, name)
+
     def test_sweep_12_07_rules(self):
         """The 12-07 permission sweep (artifacts/trainworld/review/worker-permission-sweep.md): each rule allowed, and its
         near misses refused."""

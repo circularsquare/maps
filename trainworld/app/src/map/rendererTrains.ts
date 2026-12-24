@@ -8,6 +8,7 @@ import { backBaseOf, strokeSpans } from "./networkEval";
 import type { NetPatch, NetworkBuffers } from "./networkTypes";
 import { BEND_LIMIT, PHASE_ROOM, bendRows, blankSlots, checkSlots, phaseRows, planSlots, putSlots, sampleRows, slottedLineTable, slottedMeta, trainNamesTest, type SlotLayout, type SlotNames, type SlotSrc } from "./trainSlots";
 import type { EditTouched } from "../workers/protocol";
+import type { ProfileMeta } from "./profiles";
 import { BAY_STRIDE } from "./terminalBays";
 import { LINES_W, PROBE_FS, PROBE_VS, TEX_W } from "./rendererShaders";
 import { BAYS, EPOCH_S, STAGE_WAIT_MS, type TexName, type TripArgs, noBays } from "./rendererParts";
@@ -94,7 +95,7 @@ export function tripIndex(rnd: NetworkRenderer, profile: number, depRel: number)
 
 /** Only the service changed (a train count, T-229): the run profiles' phase tables and meta are
  * replaced and every other buffer kept, rather than uploading the whole network again. */
-export function setService(rnd: NetworkRenderer, phases: Float32Array, meta: Float32Array, touched?: EditTouched | null) {
+export function setService(rnd: NetworkRenderer, phases: Float32Array, meta: ProfileMeta, touched?: EditTouched | null) {
   const n = rnd.net;
   if (!n) return;
   // (T-4280: the lines whose tables the worker names as changed since the last it posted)
@@ -104,7 +105,7 @@ export function setService(rnd: NetworkRenderer, phases: Float32Array, meta: Flo
   rnd.phaseSlots = planPhases(rnd, meta);
   putTrain(rnd, "phases", n, named);
   if (rnd.checkPatch) checkTrains(rnd, ["phases"], n);
-  rnd.putTexture("meta", slottedMeta(meta.length ? meta : new Float32Array(4), rnd.phaseSlots), "rgba32f", TEX_W);
+  rnd.putTexture("meta", slottedMeta(meta, rnd.phaseSlots), "rgba32f", TEX_W);
 }
 
 /** T-4274: upload the trains' slotted tables for network `n` inside `setNetwork`. */
@@ -133,14 +134,14 @@ export function uploadTrainTables(
   // (two networks before a frame, as two staged states due at once: the lines either wrote)
   rnd.trainsWrote = sw === "all" || tw === "all" || stale === "all" ? "all" : new Set([...(stale ?? []), ...sw, ...tw]);
   put("lines", null, () => [slottedLineTable(n.lineTable.length ? n.lineTable : new Float32Array(4), base, rnd.sampleSlots!), "rgba32f", LINES_W]);
-  if (!(rnd.phaseSlots === phasesWere && same.has("meta") && rnd.tex.meta)) rnd.putTexture("meta", slottedMeta(n.meta.length ? n.meta : new Float32Array(4), rnd.phaseSlots!), "rgba32f", TEX_W);
+  if (!(rnd.phaseSlots === phasesWere && same.has("meta") && rnd.tex.meta)) rnd.putTexture("meta", slottedMeta(n.meta, rnd.phaseSlots!), "rgba32f", TEX_W);
   // the Traffic view's bands were the last network's
   rnd.trafficBands = null; // view: ridersRibbon
   putLane(rnd, n, names?.lane);
   rnd.trainMs = performance.now() - tt;
 }
 
-export function planPhases(rnd: NetworkRenderer, meta: Float32Array): SlotLayout {
+export function planPhases(rnd: NetworkRenderer, meta: ProfileMeta): SlotLayout {
   return planSlots(rnd.phaseSlots, phaseRows(meta), TEX_W, Infinity, PHASE_ROOM);
 }
 

@@ -1,4 +1,5 @@
 import { placesOn } from "../map/linePlace";
+import type { ProfileMeta } from "../map/profiles";
 // Main-thread side of the clock worker (T-025). Never waits on it: requests go out, answers
 // arrive as messages. Each "state" becomes the `world` snapshot (game/world.ts) and the
 // renderer's buffers; "trips" go to the renderer; network snapshots go to whoever registered
@@ -19,6 +20,7 @@ import { setNewHeadwaySink, takeNewHeadway } from "../game/newHeadway";
 import { bindNewStations } from "../game/stationBinding";
 import { setHiddenLinesSink, takeHiddenLines } from "../game/lineVisibility";
 import { takeDiagramCities } from "../game/diagramCities";
+import { setInactive } from "../game/inactiveCities";
 import { hiddenZones, setGameStart } from "../game/realms";
 import { home } from "../game/home";
 import { clockStepNow, fitView, holdForGameLoad, loadCannotFinish, markAlive, networkInWithoutTrips, noteClockStep, noteConverting, noteLoad, noteLoadSlot } from "../game/loading";
@@ -45,6 +47,7 @@ import { mergeNet } from "../map/networkEval";
 import type { NetworkBuffers } from "../map/networkTypes";
 import { setDrawParams } from "../map/trackStrokes";
 import { anchor, anchorShift, anchorWanted, HOME_ANCHOR, makeAnchor, setAnchor, type Anchor } from "../map/geo";
+import { workerText } from "../game/loadText";
 import { noteOpenFailure, openedFine } from "../game/openFailures";
 import { BETA_BUILD } from "../game/trackBuild";
 import { published } from "../game/localExtras";
@@ -76,13 +79,6 @@ export {
   reloadIntoGame, reloadTarget, savedByHand, saveSlotsState, saveThen, stayInSlot, switchGame,
 } from "./clockSaves";
 export type { GameChoice } from "./clockSaves";
-
-/** Text from the clock worker: it sends message keys (docs/localization.md "Workers"), worded here; anything else as it is. */
-export function workerText(s: string): string;
-export function workerText(s: string | undefined): string | undefined;
-export function workerText(s: string | undefined): string | undefined {
-  return s && /^(clockWorker|issues|loadText)\.[A-Za-z]+$/.test(s) ? t(s as MessageKey) : s;
-}
 
 /** T-1815: the panels' account reads, held while track previews are asked */
 const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineFollowSegments", "lineAccount"]);
@@ -671,9 +667,10 @@ export class ClockClient {
     request.go();
   }
   async leave(request: LeaveRequest) {
-    // A replacement shares the worker action already sent unless it asks for a different one (e.g. deleting the active slot).
+    // A replacement shares the worker action already sent unless it asks for a different one (e.g. deleting the active slot,
+    // or a save with other inactive cities).
     const prev = this.leaving;
-    const reuse = prev && (!request.instead || !!prev.instead) ? prev : null;
+    const reuse = prev && ((!request.instead && !request.inactive) || !!prev.instead) ? prev : null;
     if (prev && !reuse) {
       const posted = prev.save !== "preparing";
       this.abandonLeave();
@@ -705,13 +702,13 @@ export class ClockClient {
     if (this.leaving !== next) return;
     next.save = "posted";
     const line = tool.peek() === "line" ? lineDraft.peek().line : null;
-    this.post(next.instead ?? { kind: "leave", ...(line !== null ? { finalizeLine: line } : {}) });
+    this.post(next.instead ?? { kind: "leave", ...(line !== null ? { finalizeLine: line } : {}), ...(next.inactive ? { inactive: next.inactive } : {}) });
   }
 
   get running() { return this.startState === "started"; }
 
   private posts = 0;
-  private readsOut = new Map<string, { posts: number; p: Promise<Float64Array> }>();
+  private readsOut = new Map<string, { posts: number; at: number; p: Promise<Float64Array> }>();
   post(msg: ToClock, transfer: Transferable[] = []) {
     if (tracing() && msg.kind === "edit") trace("clock-post", { seq: msg.seq, edit: editTrace(msg.op) });
     // (a clock report, several a second, changes nothing a question in flight reads)
@@ -733,7 +730,7 @@ export class ClockClient {
   private lastLines: ClockState["lines"] = [];
   /** the last network posted, as merged (`mergeNet`), and the run profiles posted since */
   private lastNet: NetworkBuffers | null = null;
-  private lastService: { phases: Float32Array; meta: Float32Array } | null = null;
+  private lastService: { phases: Float32Array; meta: ProfileMeta } | null = null;
 
   /** T-3803: the last money record posted (as a state's or a "money" message's), and its serial */
   private money: { serial: number; m: MoneyState } | null = null;
@@ -1159,6 +1156,9 @@ export class ClockClient {
       case "diagramCities":
         takeDiagramCities(msg.cities);
         break;
+      case "inactiveCities":
+        setInactive(msg.ids);
+        break;
       case "redraw":
         this.takeState(msg);
         break;
@@ -1455,7 +1455,7 @@ export class ClockClient {
     // goals); with nothing posted since the first, one answer serves them all (each its own copy past the account reads)
     const poll = POLL_READS.has(q.what), key = poll || PANEL_READS.has(q.what) ? JSON.stringify(q) : "";
     const same = key ? this.readsOut.get(key) : undefined;
-    if (same && same.posts === this.posts) return PANEL_READS.has(q.what) ? same.p : same.p.then((d) => d.slice());
+    if (same && same.posts === this.posts && performance.now() - same.at < POLL_LOST_MS) return PANEL_READS.has(q.what) ? same.p : same.p.then((d) => d.slice());
     if (poll) this.dropUnwanted();
     if (poll && !fresh && (this.pollWait.has(key) || !this.pollGoes(key, soon))) {
       return new Promise((res) => {
@@ -1477,7 +1477,7 @@ export class ClockClient {
     if (poll) this.pollsOut.set(seq, at);
     const p = new Promise<Float64Array>((res) => this.queries.set(seq, res));
     if (key) {
-      const read = { posts: this.posts, p };
+      const read = { posts: this.posts, at, p };
       this.readsOut.set(key, read);
       void p.then(() => { if (this.readsOut.get(key) === read) this.readsOut.delete(key); });
     }

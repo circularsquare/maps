@@ -143,10 +143,11 @@ export function formatDurationMin(lang: Lang, minutes: number): string {
 }
 
 /** ["a", "b", "c"] -> "a, b and c", "a、b、c", "a、b和c"; `or` for "a, b or c". */
-export function formatList(lang: Lang, items: string[], type: "and" | "or" = "and"): string {
+export const formatList = (lang: Lang, items: string[], type: "and" | "or" = "and"): string => listFormat(lang, type).format(items);
+
+export function listFormat(lang: Lang, type: "and" | "or"): Intl.ListFormat {
   const loc = locale(lang, "list");
-  const f = cached(`l|${loc}|${type}`, () => new Intl.ListFormat(loc, { type: type === "and" ? "conjunction" : "disjunction" }));
-  return f.format(items);
+  return cached(`l|${loc}|${type}`, () => new Intl.ListFormat(loc, { type: type === "and" ? "conjunction" : "disjunction" }));
 }
 
 export function formatDate(lang: Lang, d: Date | number, opts: Intl.DateTimeFormatOptions = {}): string {

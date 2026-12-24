@@ -180,8 +180,10 @@ def mark_changes(items, path):
 def state(path=NEXT):
     """What the page reads: the file plus its version (mtime in microseconds, 0 with no file)."""
     d = read(path)
-    d["since"] = mark_changes(d["items"], path)
-    d["lineVersion"], d["released"] = released_items(path, d["items"])
+    d["since"], d["lineVersion"], d["released"] = None, None, []
+    if d["release"] == "next":      # any other list stands alone: nothing in it is new, and it has no earlier releases
+        d["since"] = mark_changes(d["items"], path)
+        d["lineVersion"], d["released"] = released_items(path, d["items"])
     try:
         d["version"] = os.stat(path).st_mtime_ns // 1000
     except OSError:

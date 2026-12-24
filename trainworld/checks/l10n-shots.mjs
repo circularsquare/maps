@@ -4,14 +4,15 @@
 //     [--save] [--pick station,line,train,track,city,world] [--page]
 // A ?new=1 game in New York, paused, one demand worker. --tabs: dock tabs (build, lines, stations, money, cities,
 // settings), each shot whole however long (settings by default). --ask <key>: also the confirm dialog showing that
-// message (values from --values, JSON or a JSON file). --save: the real save imported first (T-007-real-nyc.save),
+// message (values from --values, JSON or a JSON file). --save: the typical player's save imported first,
 // so tabs and inspectors have lines. --pick: an inspector each (the line with most stops, its first station, one of its
 // trains, a track, New York, the all cities view), the dock shot with it open. --page: the whole window as well (the top bar, the map's
 // tags). Prints each shot's path, buttons whose text is clipped, and rows taller than English's.
 import { readFileSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { GAME_NAVIGATION, launchChrome, importSave, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave } from './lib.mjs';
+import { playerSave } from './lib/player-saves.mjs';
 
 const [url, out] = process.argv.slice(2);
 const opt = (n, d) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : d);
@@ -36,7 +37,7 @@ try {
     await page.waitForFunction((l) => l === 'pseudo' || document.documentElement.lang === l || l === 'en', lang, { timeout: 30000 });
     await page.evaluate(() => document.fonts.ready);
     if (withSave) {
-      await importSave(page, await readFile(REAL_SAVE));
+      await importSave(page, await readFile(playerSave('typical')));
       await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 120000 });
       await page.waitForTimeout(3000);
     }

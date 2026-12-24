@@ -8,7 +8,7 @@ import { limitWhat, nearestStation } from "../../game/places";
 import { lineSeconds } from "../../game/clock";
 import { count, distance, duration, forecast, length, money, runCostLineFactor, speed, trainCostLine, trainKind } from "../../game/format";
 import { lineRunFactor } from "../../game/regionMoney";
-import { t as tr, tList, tNumber, tSeries } from "../../i18n";
+import { t as tr, tList, tListRich, tNumber, tRich, tSeries } from "../../i18n";
 import { tipKeys } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
@@ -23,12 +23,12 @@ import { CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR } from "../../map/render
 import { carsCost, liveMoney, moneyState } from "../../game/money";
 import { fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "../../game/capacityKinds";
 import { addPassedStops, queueLineStopEdit, toggleEditStops } from "../../game/lineActions";
-import { idleWhy } from "../../game/lineRunning";
+import { idleWhy, inactiveText } from "../../game/lineRunning";
 import { repeatedEdge } from "../../game/repeatTrack";
 import { brokenIssueText, faultText, routeFaults, showFault } from "../../game/routeFaults";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
 import { shown as pendingShown } from "../../game/pending";
-import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, setLineCars, stepLineCars, pendingCars, world, linesById, linesByNum, rowCount, fleetOf } from "../../game/world";
+import { noteHeadwayLimits, edit, linesAt, refusalText, say, stationNames, stationsById, stationsByNum, setLineCars, stepLineCars, pendingCars, world, linesById, linesByNum, rowCount, fleetOf } from "../../game/world";
 import { CUTS_DEFAULT, periodAt, rowAt } from "../../game/periods";
 import { linesStoppingAt } from "../../game/placeLineOrder";
 import { live } from "../../map/live";
@@ -43,7 +43,7 @@ import { BusInspector } from "./BusInspector";
 import { locateStation } from "../locate";
 import { demandView } from "../../game/demand";
 import { useClockQuery } from "../useClockQuery";
-import type { Vehicle } from "../../game/vehicle";
+import { ownsVehicles, type Vehicle } from "../../game/vehicle";
 import { drawnReversed } from "../../game/northUp";
 import { partwayReversals, turnedLine, type TurnRow } from "../../game/turnedLine";
 import { ScheduleButton } from "./SchedulePanel";
@@ -427,24 +427,50 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   );
 }
 
+/** A station's name that moves the camera there and selects the station. */
+function StationPlace({ at, name }: { at: { id: string; lng: number; lat: number }; name: string }) {
+  return <span class="place-link" onClick={() => { locateStation(at.lng, at.lat); selection.value = { kind: "station", station: at.id }; }}>{name}</span>;
+}
+
+/** How many of `n` stations a shortened list names before "and 12 more". */
+const namesShown = (n: number) => (n > 4 ? 3 : n);
+
+/** The stations whose platforms have no room to be longer, all of them once "and 12 more" is clicked. */
+function NoRoom({ stations }: { stations: StationInput[] }) {
+  const [all, setAll] = useState(false);
+  const n = stations.length, shown = all ? n : namesShown(n);
+  const link = (i: number) => <StationPlace at={stations[i]} name={stations[i].name} />;
+  const [before, after] = tr("lineInspector.andMore", { list: "\u0000", count: n - shown }).split("\u0000");
+  const more = (words: string) => {
+    const [, lead, text, end] = /^(\s*)(.*?)(\s*)$/.exec(words)!;
+    return text && <>{lead}<span class="place-link" onClick={() => setAll(true)}>{text}</span>{end}</>;
+  };
+  const list = shown === n
+    ? <>{tListRich(stations.map((s) => s.name), link)}</>
+    : <>{more(before)}{stations.slice(0, shown).map((_, i) => <>{i > 0 && tSeries(["", ""])}{link(i)}</>)}{more(after)}</>;
+  return <span class="grow">{tRich("lineInspector.noRoomToExpand", { list })}</span>;
+}
+
 /** T-751: under a train length refused for short platforms, the stops that cannot take `to` cars and
  * one button that lengthens their platforms (each a station edit, paid at once for a built station)
- * and then the trains. Refused for want of cash before anything is changed. */
+ * and then the trains. Refused for want of cash before anything is changed; the longer trains need every
+ * station, so while any has no room the row names those and there is no button. */
 function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; st: LineStats; stations: StationInput[]; cars: number; to: number; onDone: () => void }) {
   const metres = to * CAR_M;
   const short = [...new Map(stations.filter((s) => s.length < metres).map((s) => [s.id, s])).values()];
-  const key = short.map((s) => s.num).join(",");
-  const cost = useClockQuery(short.length ? { what: "platformCost", nodes: short.map((s) => s.num), platform: metres } : null, [key, metres], (d) => d[0]);
+  const [busy, setBusy] = useState(false);
+  // any edit can make or take the room; the row's own are asked about once they are all in
+  const quote = useClockQuery(short.length && !busy ? { what: "platformCost", nodes: short.map((s) => s.num), platform: metres } : null,
+    [short.map((s) => s.num).join(","), metres, world.value?.version, busy], (d) => ({ price: d[0], noRoom: new Set(d.slice(1)) }), true);
   const btn = useRef<HTMLButtonElement>(null);
-  const busy = useRef(false);
   const m = moneyState.value;
   const carsPrice = carsCost(l.id, (to - st.cars) * fleetOf(st));
   if (!short.length) return null;
   const n = short.length;
-  const price = cost === null ? null : cost;
-  const names = short.length > 4 ? tr("lineInspector.andMore", { list: tSeries(short.slice(0, 3).map((s) => s.name)), count: short.length - 3 }) : tList(short.map((s) => s.name));
+  const price = quote && quote.price;
+  const noRoom = short.filter((s) => quote?.noRoom.has(s.num));
+  const names = namesShown(n) < n ? tr("lineInspector.andMore", { list: tSeries(short.slice(0, namesShown(n)).map((s) => s.name)), count: n - namesShown(n) }) : tList(short.map((s) => s.name));
   const go = async () => {
-    if (busy.current) return;
     const have = liveMoney.value.cash, need = (price ?? 0) + carsPrice;
     if (m && m.mode !== "sandbox" && need > 1e-9 && need > have + 1e-6) {
       // i18n-ignore
@@ -452,18 +478,23 @@ function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; 
       shakeEl(btn.current);
       return;
     }
-    busy.current = true;
+    setBusy(true);
     try {
       for (let i = 0; i < short.length; i++) {
         const s = short[i];
-        const a = await edit({ op: "stationProps", node: s.num, platform: Math.max(s.length, metres), name: s.name }, false, i > 0);
-        if (!a.ok) return;
+        const op: EditOp = { op: "stationProps", node: s.num, platform: metres, name: s.name };
+        const a = await edit(op, true, i > 0);
+        if (!a.ok) {
+          // each had room alone, so one before it took this one's; the row then names it too
+          if (a.issues.length) say(a.issues.some((x) => x.startsWith("Money:")) ? refusalText(op, a.issues) : tr("lineInspector.noRoomToExpand", { list: s.name }), true);
+          return;
+        }
       }
       // the cash was checked above, and the platform edits may have bought the cars already
       setLineCars(l.id, cars, to, to, false);
       onDone();
     } finally {
-      busy.current = false;
+      setBusy(false);
     }
   };
   // i18n-ignore: a yes/no for the message
@@ -474,7 +505,9 @@ function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; 
   return (
     <li class="offer">
       <span class="grow">{tr("lineInspector.tooShort", { count: n, to, vehicle: vehicleOf(st) })}</span>
-      <button ref={btn} class="btn text" data-tip={tip} onClick={() => void go()} onAnimationEnd={() => btn.current?.classList.remove("shake")}>{label}</button>
+      {noRoom.length > 0
+        ? <NoRoom stations={noRoom} />
+        : <button ref={btn} class="btn text" disabled={!quote} data-tip={tip} onClick={() => void go()} onAnimationEnd={() => btn.current?.classList.remove("shake")}>{label}</button>}
     </li>
   );
 }
@@ -488,7 +521,7 @@ function TrainType({ l, st, lev }: { l: LineInput; st: LineStats; lev: number })
     const k = m && trainKind(m, fast);
     let t = tr(fast ? "lineInspector.fastTip" : "lineInspector.normalTip");
     const need = fleetOf(st) * st.cars;
-    if (k && fast !== st.fast && st.status === "running" && need > 0) t += "\n" + carsBought(k, need);
+    if (k && fast !== st.fast && ownsVehicles(st) && need > 0) t += "\n" + carsBought(k, need);
     return t;
   };
   return (
@@ -874,6 +907,7 @@ function RailLineInspector({ id }: { id: string }) {
       <LineSub flush construct={why?.kind === "notBuilt" ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
         <span class="line-summary">{tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
       </LineSub>
+      {why?.kind === "inactive" && <div class="sub muted">{inactiveText(w, l)}</div>}
       {broken && (
         <>
           <ul class="alerts"><Alert>{fault ? <>
@@ -904,7 +938,7 @@ function RailLineInspector({ id }: { id: string }) {
             const hs = held.filter((h) => h.place === place), h0 = hs[0];
             return (
               <Alert tip={h0.tip}>
-                {h0.head}{h0.at ? <span class="place-link" onClick={() => { locateStation(h0.at!.lng, h0.at!.lat); selection.value = { kind: "station", station: h0.at!.id }; }}>{h0.name}</span> : <span>{h0.name}</span>}{h0.tail}
+                {h0.head}{h0.at ? <StationPlace at={h0.at} name={h0.name} /> : <span>{h0.name}</span>}{h0.tail}
                 {hs.filter((h) => heldTrains(h.wait) > 0).map((h) => <div class="detail" data-tip={h.tip + "\n" + heldTip(vehicleOf(st))}>{tr("lineInspector.heldLevel", { level: rowLabel(h.rows, h.row), text: heldText(h.wait, vehicleOf(st)) })}</div>)}
               </Alert>
             );

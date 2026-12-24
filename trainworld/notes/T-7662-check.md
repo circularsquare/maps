@@ -1,0 +1,29 @@
+VERDICT: simplest
+
+1. Moving the inactive-city upkeep check into the sim's upkeep functions (`edge_upkeep`, `upkept_station`, `upkept_port`, `bus_upkeep_with`, `Kept::upkeep_now`) using the existing `track/inactive.rs` callback puts total, line shares, Profit view, and Blueprint on one rule and deletes the app's parallel `active` fraction, `charged`, `busUpkeepShare`, and 9 unused `MoneyState.upkeep` fields. Deleting `active` does **not** lose the city split: [`upkeepSharesFor`](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/regionRules.ts#L189-L205) still deletes inactive cities from `out` and normalizes active cities to sum to 1, which [`settle`](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockMoney.ts#L313-L355) and [`dayProfitByRegion`](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/profitEstimate.ts#L69-L70) multiply against the sim's active-only total. Switching a city off/on reloads the save with `openInactive` called before `openNetwork` ([`clockSaveOpen.ts`](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockSaveOpen.ts#L360-L382)), so `Kept::whole` and `unsettleAfter` immediately use the new list; old saves have no `inactive` field (`ASK = None`) and behave identically.
+   rule: What is built in an inactive city costs nothing to keep, and a line's upkeep is its share of what is charged; exceptions: none.
+
+2. edit time ok
+   With no inactive cities, `inactive_at` hits `ASK = None` with no JS call ([`inactive.rs`](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/inactive.rs#L37-L39)). With inactive cities, `edge_now`/`node_now` run only on dirty pieces in [`Kept::refresh`](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L625-L693), `LineK::paid` is computed only in `line_units` when `units_key` changes ([`kept.rs`](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L462-L475)), and `upkeep_now` sums the kept `BTreeMap` `self.up` and `self.l[l].paid` with no extra pass or JS call.
+
+3. derived state: `LineK::paid` in [`wasm/kept.rs`](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L109-L124) (refreshed in `line_units` on route change or full reload) and its wire copy `ClockBus.paidShare` in [`clockDemand.ts`](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockDemand.ts#L684) (refreshed when a bus row rebuilds). Storing `paid` on `LineK` beside `road` and `busway_m` avoids walking route points and calling JS `inactive_at` on every `upkeep()` or BRT-lane change, and it replaces two larger derived pieces (`cs.upkeep.active` and `busUpkeepShare`).
+
+4. visible: as asked
+   Only lines passing through an inactive city change (lower upkeep, higher profit), matching [`TASKS.md`](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L554-L557); no new strings or controls.
+
+5. limits: ok
+   No fixed speed/memory stop rule, no loosened refusal or test limit, and no changes to `docs/track-rules.md`.
+
+6. gaps:
+   - **Missed caller of `upkeepSharesFor` (typecheck break):** [`regionMoney.ts`](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/regionMoney.ts#L56) reads `upkeepSharesFor(w, m).shares`, so changing `upkeepSharesFor` to return `Shares` directly requires updating `regionMoney.ts` (not listed in Production files).
+   - **Missed reader for inactive empty buildings:** [`Network::upgrade_upkeep_by_node`](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/costs.rs#L603-L613) (called by `upkeep_shares_of` / `TrackApi::line_upkeep` at [`wasm/money.rs`](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/money.rs#L279)) still adds all empty buildings to `rest` without checking `inactive_at` on `b.corners[0]`, so `line_upkeep` would disagree with `kept.rs`'s `self.empty` (`upkeep()` and `line_upkeep_periods`).
+   - **Minor `placesUsed` edge case:** [`placesUsed`](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/regionRules.ts#L215-L219) doesn't include `w.save.buildings` (first corner), so an inactive city containing only an empty station building would still be dropped by `dropEmpty` after `Kept::whole` priced it as inactive.
+   - **Minor implementation details to keep in mind:** [`Blueprint.tsx`](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/Blueprint.tsx#L169) reads `paidShare` for unbuilt (blueprint) bus lines too, so `bus_paid_share` must work for both built and blueprint bus lines; `sendMoney()` in [`inactiveAtLoad`](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockWorked.ts#L170-L177) is now redundant since `sendState()` already sends the sim's exact `upkeep.total`; and `bus_km` in [`kept.rs`](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L1448) should scale by `k.paid` to match track `km`.
+   - Verified ok: all other readers of `upkeep` (total, line shares, city ledgers, `dayProfit`, `dayProfitByRegion`, `stretchMoney`, `Blueprint`, `TrackInspector`, `StationInspector`, `MoneyTab`/`MoneyHistory`/`Cities`/`TopBar`) end on the one rule; `MoneyState.upkeep`'s 9 removed fields and `Network::upkept_upgrades_value` have no callers; `service/inactive_tests.rs` is exempt under `UNKEYED` (`service`) in [`track-rules.mjs`](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L154); master's Tokyo-inactive total (`158.300` US$M/day vs `194.545` active) is in [`notes/T-7505.md`](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7505.md#L150-L154); and all planned commands are allowed by [`worker_allowlist.py`](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L208-L216) and within the budget row.
+
+## Goals
+
+No goal tag on `T-7662` in [`TASKS.md`](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L554).
+goals: none further away
+
+CHECK: PASS WITH FIXES

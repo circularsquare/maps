@@ -8,7 +8,7 @@
 // holds one whose place is still taken.
 import type { ClockEdge, ClockLine, ClockNode } from "../workers/protocol";
 import { WAY_HDR, wayAt, wayHeader, waysGlsl } from "./lineTails";
-import { META_PER_LINE, PROFILES_PER_LINE, phaseArriveS, profileLine, profileRun } from "./profiles";
+import { metaAt, phaseArriveS, phaseCount, phaseFirst, profileLine, profileOf, profileRun, type ProfileMeta } from "./profiles";
 import { ROW, type RunRows } from "./runRows";
 
 /** T-3202, T-3212: a station on single track is drawn as two tracks along its platform, parting
@@ -317,17 +317,17 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
  * `m` metres along its run (holds on the way included). `meta` is `TrackApi.profile_meta`,
  * `phases(line)` `TrackApi.line_phases`.
  */
-export function profileTimes(meta: Float32Array, lines: Iterable<number>, phases: (line: number) => Float32Array): { get(profile: number): ProfileTimes | undefined } {
+export function profileTimes(meta: ProfileMeta, lines: Iterable<number>, phases: (line: number) => Float32Array): { get(profile: number): ProfileTimes | undefined } {
   // (T-4456: worked out for a profile when asked for: a send's places read the profiles of the lines whose trips it
   // redoes, a handful, not the 242 lines' with their closures)
   const wanted = new Set(lines), made = new Map<number, ProfileTimes | null>(), tables = new Map<number, Float32Array>();
   const make = (p: number): ProfileTimes | null => {
-    const l = Math.floor(p / PROFILES_PER_LINE);
+    const l = profileLine(p);
     if (!wanted.has(l)) return null;
     let ph = tables.get(l);
     if (!ph) tables.set(l, (ph = phases(l)));
-    const base = meta[l * META_PER_LINE];
-    const first = meta[p * 4] - base, count = meta[p * 4 + 1];
+    const row = metaAt(meta, p), count = phaseCount(meta, row);
+    const first = phaseFirst(meta, row) - phaseFirst(meta, metaAt(meta, profileOf(l, 0, 0)));
     if (!count || (first + count) * 4 > ph.length) return null;
     const arrive = phaseArriveS(ph, first, count);
     const at = (m: number) => {

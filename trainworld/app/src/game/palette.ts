@@ -211,6 +211,8 @@ export function purposeColour3(work: number, other: number, errands: number): [n
 }
 const HEX =/^#[0-9a-f]{6}$/i;
 
+/** T-7552: a bubble's color while its train share is not known yet, the same under every scheme */
+export const shareUnknown = (): [number, number, number] => { const g = lightMap ? MIX_GREY_LIGHT : MIX_GREY; return [g, g, g]; };
 /** A bubble's colour under the chosen scheme: `modeMix`, or the ramp at the train share; then, with
  * trips no way serves (`none`, T-2215: between two land parts, no rail), pulled towards the No
  * route grey by their share. */
@@ -356,6 +358,7 @@ export const CLICK_MODE_COLOURS = {
   building: "#a15b7b",
   passage: "#b0866a",
   fares: "#e06a4e",
+  cities: "#64748b",
 } as const;
 
 /** T-3740: each fare zone number's colour, 1 to 12, on the map's tint, the tool's stepper and the station panel;

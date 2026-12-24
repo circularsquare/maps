@@ -3,6 +3,7 @@
     python trainworld/board/test_watch.py
 """
 import json
+import os
 import shutil
 import sys
 import time
@@ -269,9 +270,86 @@ class StandingTest(unittest.TestCase):
             self.assertEqual(run.call_args.args[0][-1], "due")
 
 
+class TreesTest(unittest.TestCase):
+    def _due_only_trees(self, now):
+        keys = ("quiet", "shared", "busy", "disk", "park", "prune", "standing", "idle", "floor", "upnext", "upnext_poll")
+        due = dict.fromkeys(keys, now + 1e9)
+        due["trees"] = now
+        watch._save_state(watch.state_path(), {"due": due})
+
+    def test_names_13h_unowned_skips_11h_owned_kept_and_repeats_after_12h(self):
+        root = testroot.make(self)
+        now = 1_800_000_000.0
+        trees_dir = root.parent / ".tw-trees"
+        for name, age_h in (("old-13h", 13), ("fresh-11h", 11), ("owned-13h", 13), ("kept-13h", 13)):
+            d = trees_dir / name
+            d.mkdir(parents=True)
+            ts = now - age_h * 3600
+            os.utime(d, (ts, ts))
+        (root / "notes" / "board-live.json").write_text(
+            json.dumps({"agents": [{"name": "w1", "tree": "owned-13h"}]}), encoding="utf-8")
+        (root / "notes" / "handoff.md").write_text(
+            "Keep trees: kept-13h (hotfix), other-tree (only 0.4.7.4 build)\n", encoding="utf-8")
+
+        expected = ("[watch, automatic] trees: 1 old work trees nobody works in: old-13h; "
+                    "start an agent to sweep them (docs/orchestrator/handover.md, Worker trees are cleaned up)")
+        self._due_only_trees(now)
+        sent = []
+
+        def fake_send(text, tw=None, roles=(), backlog=True):
+            sent.append((text, roles, backlog))
+            return roles[0]
+
+        with mock.patch.object(watch.inbox, "send", side_effect=fake_send):
+            watch.tick(now=now)
+            self.assertEqual(sent, [(expected, ("main",), False)])
+            self.assertTrue((trees_dir / "old-13h").is_dir())
+
+            # Second hourly look sends nothing even when the stale set changes.
+            new_stale = trees_dir / "new-13h"
+            new_stale.mkdir()
+            os.utime(new_stale, (now - 12 * 3600, now - 12 * 3600))
+            sent.clear()
+            watch.tick(now=now + watch.TREES_EVERY)
+            self.assertEqual(sent, [])
+
+            # After 12 hours, the next alert names every currently stale tree.
+            os.utime(trees_dir / "fresh-11h", (now + watch.TREES_REPEAT, now + watch.TREES_REPEAT))
+            expected_both = ("[watch, automatic] trees: 2 old work trees nobody works in: new-13h, old-13h; "
+                             "start an agent to sweep them (docs/orchestrator/handover.md, Worker trees are cleaned up)")
+            watch.tick(now=now + watch.TREES_REPEAT)
+            self.assertEqual(sent, [(expected_both, ("main",), False)])
+
+            # Clearing stale trees sends nothing and does not advance told.
+            for name in ("old-13h", "new-13h"):
+                os.utime(trees_dir / name, (now + 2 * watch.TREES_REPEAT, now + 2 * watch.TREES_REPEAT))
+            sent.clear()
+            watch.tick(now=now + 2 * watch.TREES_REPEAT)
+            self.assertEqual(sent, [])
+            saved = json.loads(watch.state_path().read_text(encoding="utf-8"))
+            self.assertEqual(saved["trees"], {"told": now + watch.TREES_REPEAT})
+
+    def test_dropped_trees_send_retries_next_hour(self):
+        root = testroot.make(self)
+        now = 1_800_000_000.0
+        d = root.parent / ".tw-trees" / "old-13h"
+        d.mkdir(parents=True)
+        os.utime(d, (now - 13 * 3600, now - 13 * 3600))
+        self._due_only_trees(now)
+        with mock.patch.object(watch.inbox, "send", return_value=None) as send:
+            watch.tick(now=now)
+            self.assertEqual(send.call_count, 1)
+            self.assertEqual(json.loads(watch.state_path().read_text(encoding="utf-8"))["trees"], {})
+            send.return_value = "main"
+            watch.tick(now=now + watch.TREES_EVERY)
+            self.assertEqual(send.call_count, 2)
+            self.assertEqual(json.loads(watch.state_path().read_text(encoding="utf-8"))["trees"],
+                             {"told": now + watch.TREES_EVERY})
+
+
 class ClashAndTickTest(unittest.TestCase):
     def setUp(self):
-        for name in ("park_check", "prune_check", "standing_check"):
+        for name in ("park_check", "prune_check", "standing_check", "trees_check"):
             patch = mock.patch.object(watch, name, return_value=None)
             patch.start()
             self.addCleanup(patch.stop)

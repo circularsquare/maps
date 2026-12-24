@@ -33,6 +33,7 @@ import os
 import re
 import subprocess
 import sys
+from functools import cached_property
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -296,27 +297,60 @@ class Field:
         departures are shared by (notes/T-376.md). With `by_country`, also each sum's terms added up
         by the field cell's country (T-5998), indexed as `wf.countries` plus a last bin for the cells
         with no country (-1, so index -1 is theirs too)."""
+        c, g, t, _ = self._terms(self.cells(lon, lat), country, inc_o, self.border_weights(country, inc_o))
+        ng, nt = float(g.sum()), float(t.sum())
+        return (ng, nt, *self._by_country(c, g, t)) if by_country else (ng, nt)
+
+    def trip_terms(self, lon, lat, country, inc_o, weigh):
+        """What a place's trips are shared by were there no border: the ground and tail sums over every cell of the
+        world with no border weight, then the terms that make trips, added up by country as `normalisers`' are, then
+        those again with each cell's times `weigh` of its km. The ground formula's trips fade where the tail takes over
+        (intercity.rs `ground`), though its sum, like the ground normaliser, counts them whole."""
+        parts = self.cells(lon, lat, split=True)
+        c, g, t, tail = self._terms(parts, country, inc_o)
+        made, w = g * (1.0 - tail), weigh(np.concatenate([km for _, _, km in parts]))
+        return (float(g.sum()), float(t.sum()), *self._by_country(c, made, t, made * w, t * w))
+
+    @cached_property
+    def mixed(self):
+        """Whether each r4 cell, and each r3 cell, holds more than one country."""
+        lo = hi = self.wf.r5.country
+        out = []
+        for lv in (self.wf.r4, self.wf.r3):
+            lo, hi = np.minimum.reduceat(lo, lv.start), np.maximum.reduceat(hi, lv.start)
+            out.append(lo != hi)
+        return out
+
+    def cells(self, lon, lat, split=False):
+        """The field as a place sees it, every person once, as (level, cells, km): r5 within W.NEAR_KM, r4 to W.MID_KM,
+        r3 beyond. A coarse cell carries its most populous country, so Hong Kong is China's from afar; with `split` a
+        cell of more than one country is read at its finer cells instead."""
         wf = self.wf
         d3 = W.km(lon, lat, wf.r3.lon, wf.r3.lat)
-        far = np.nonzero(d3 > W.MID_KM)[0]
-        i4 = W._children(wf.r3, np.nonzero(d3 <= W.MID_KM)[0])
+        open3 = d3 <= W.MID_KM
+        if split:
+            open3 = open3 | self.mixed[1]
+        i4 = W._children(wf.r3, np.nonzero(open3)[0])
         d4 = W.km(lon, lat, wf.r4.lon[i4], wf.r4.lat[i4])
-        mid, i5 = i4[d4 > W.NEAR_KM], W._children(wf.r4, i4[d4 <= W.NEAR_KM])
+        open4 = d4 <= W.NEAR_KM
+        if split:
+            open4 = open4 | self.mixed[0][i4]
+        i5 = W._children(wf.r4, i4[open4])
         d5 = W.km(lon, lat, wf.r5.lon[i5], wf.r5.lat[i5])
-        parts = [(0, i5, d5), (1, mid, d4[d4 > W.NEAR_KM]), (2, far, d3[far])]
-        return self._sum_parts(parts, country, inc_o, by_country)
-
-    def r5_terms(self, lon, lat, country, inc_o, cells):
-        """Country terms for selected fine cells when no coarse cell represents a destination in the fit."""
-        r5 = self.wf.r5
-        d = W.km(lon, lat, r5.lon[cells], r5.lat[cells])
-        return self._sum_parts([(0, cells, d)], country, inc_o, True)[2:]
+        return [(0, i5, d5), (1, i4[~open4], d4[~open4]), (2, np.nonzero(~open3)[0], d3[~open3])]
 
     def border_weights(self, country, inc_o):
         general = self.rule["border"] * inc_o ** self.rule["border_eps"]
         return np.maximum(self.floor[country], general)
 
-    def _sum_parts(self, parts, country, inc_o, by_country):
+    def _by_country(self, c, *terms):
+        n = len(self.wf.countries)
+        k = np.where(c < 0, n, c)
+        return [np.bincount(k, x, n + 1) for x in terms]
+
+    def _terms(self, parts, country, inc_o, border=None):
+        """Per cell of `parts`: its country, its ground and tail terms, and the tail's share at its distance. `border`
+        weighs the cells of every other country (None: no border)."""
         wf = self.wf
         lv = [wf.r5, wf.r4, wf.r3]
         cat = lambda arrs: np.concatenate([arrs[l][ix] for l, ix, _ in parts])
@@ -324,22 +358,17 @@ class Field:
         c = np.concatenate([lv[l].country[ix] for l, ix, _ in parts])
         a, tb, inc = cat(self.a), cat(self.tb), cat(self.inc)
         rule = self.rule
-        b = np.where(c == country, 1.0, self.border_weights(country, inc_o)[c])
+        home = c == country
+        b = 1.0 if border is None else np.where(home, 1.0, border[c])
         if not self.off[country]:
             # T-6732: the destinations' resort factor on the far part, unfaded
-            home = c == country
             tb = tb + np.where(home, cat(self.ptb[0]), cat(self.ptb[1]))
         on0, on1 = rule["onset_km"]
         on = np.clip((d - on0) / (on1 - on0), 0, 1)
         ont = handover(d, rule)
         g_terms = b * a * on * np.maximum(d, rule["d0_km"]) ** -rule["A"]
         t_terms = b * tb * np.minimum(inc / inc_o, 1) ** rule["eps_t"] * ont * np.maximum(d, rule["D1_km"]) ** -rule["G"]
-        ng, nt = float(g_terms.sum()), float(t_terms.sum())
-        if not by_country:
-            return ng, nt
-        n = len(wf.countries)
-        k = np.where(c < 0, n, c)
-        return ng, nt, np.bincount(k, g_terms, n + 1), np.bincount(k, t_terms, n + 1)
+        return c, g_terms, t_terms, ont
 
     def cell_pop(self, lon, lat):
         """People in each place's H3 r5 cell (0 where the field has none)."""
@@ -603,13 +632,30 @@ def zones_of(sites):
     return list(keys), zi, cx, cy
 
 
+def main_land(wf, zlon, zlat, people, parts):
+    """The world field's landmass (`road`) most of the people on the pack's main land part live on. The main part
+    is the one with the most people, the first on a tie, as the sim picks it (intercity.rs `part_lands`); a 6 km
+    zone counts, with all its people, for its biggest part. `parts` is `part_fields`' (empty for a pack without
+    parts, where every zone counts). Counted over zones, as any one point can fall in a cell mostly on another
+    landmass (Reggio Calabria's box centre on Sicily, T-3838)."""
+    zones = range(len(people))
+    if parts:
+        pop = parts["parts"]["people"]
+        main = pop.index(max(pop))
+        zones = [z for z in zones if parts["zone_parts"][z][0][0] == main]
+    on = {}
+    for z in zones:
+        land = wf.locate(float(zlon[z]), float(zlat[z]))[1]
+        on[land] = on.get(land, 0.0) + people[z]
+    return max(on, key=on.get)
+
+
 def zone_centres(cid, reg, F):
     """A pack's place, country (its index in the field's `wf.countries`), road, income, frame, sites
-    (with their parking and land parts) and 6 km zones with each one's centre: what `build` and
+    (with their parking), land part fields and 6 km zones with each one's centre: what `build` and
     country_parts.py work out normalisers from."""
     city = next(c for c in reg["cities"] if c["id"] == cid)
-    lon0, lat0 = city["center"]
-    country, road = F.wf.locate(lon0, lat0)
+    country = F.wf.locate(*city["center"])[0]
     # the pack's own country over the box centre's: Gorizia's box centre is in Slovenia (T-779)
     own = (shared_lock.read_json(PACKS / f"{cid}.json").get("country") or "").upper()
     country = next((k for k, c in enumerate(F.wf.countries) if own and c["iso2"] == own), country)
@@ -619,15 +665,17 @@ def zone_centres(cid, reg, F):
     keys, zi, cx, cy = zones_of(sites)
     _, to_ll = equirect(frame["lon"], frame["lat"])
     zlon, zlat = to_ll(cx, cy)
+    parts = {} if site_parts is None else part_fields(site_parts, zi, len(keys), head)
+    road = main_land(F.wf, zlon, zlat, np.bincount(zi, [s[2] for s in sites], len(keys)), parts)
     return SimpleNamespace(place=city["place"], country=country, cinfo=cinfo, road=road, inc=min(cinfo["gdp"] / RULE["y_us"], 1.0),
-                           frame=frame, sites=sites, parks=parks, site_parts=site_parts, head=head,
+                           frame=frame, sites=sites, parks=parks, parts=parts,
                            keys=keys, zi=zi, to_ll=to_ll, zlon=zlon, zlat=zlat)
 
 
 def build(cid, reg, F, air):
     zc = zone_centres(cid, reg, F)
     place, country, cinfo, road, inc, frame = zc.place, zc.country, zc.cinfo, zc.road, zc.inc, zc.frame
-    sites, parks, site_parts, head, keys, zi, to_ll = zc.sites, zc.parks, zc.site_parts, zc.head, zc.keys, zc.zi, zc.to_ll
+    sites, parks, keys, zi, to_ll = zc.sites, zc.parks, zc.keys, zc.zi, zc.to_ll
     ng, nt = np.zeros(len(keys)), np.zeros(len(keys))
     dg, dt = np.zeros(len(keys)), np.zeros(len(keys))
     for z in range(len(keys)):
@@ -650,8 +698,7 @@ def build(cid, reg, F, air):
     if tw:
         out.update(tw)
         out["sources"].append("pipeline/market_tourism.json (T-3280)")
-    if site_parts is not None:
-        out.update(part_fields(site_parts, zi, len(keys), head))
+    out.update(zc.parts)
     out.update(air.get(cid, {}))
     out["sources"].append(AIR_SOURCE)
     if cid in groups.rows:
@@ -872,8 +919,8 @@ def main(ids=None):
 
 
 def parts_only(ids):
-    """T-2213: the land part fields into each zone file as it stands (nothing else changes), each
-    site's from the pack's cells in its 600 m square (the nearest square holding cells where its own
+    """T-2213: the land part fields into each zone file as it stands (nothing else changes, so a zone whose main
+    part moved needs its file built again for its `road`, `main_land`), each site's from the pack's cells in its 600 m square (the nearest square holding cells where its own
     has none). Returns the ids whose sites differ a little from their pack's cells now (a pack merged
     again since its file was built): their next build moves them."""
     moved = []

@@ -354,3 +354,7 @@ Stalled: session ff571e64-be24-4ab7-8b2f-0c3b636b9d04, name world, hit its usage
 - 2026-12-23 12:57 orch 15 compacted again; reread handoff, orchestrator doc and plan before acting; nothing lost or repeated so far.
 - 2026-12-23 ~13:38 orch 15 compacted again; reread handoff, orchestrator doc, plan and her words at 13:59, after five of her or agents' messages were handled from the summary; nothing lost or repeated.
 - 2026-12-23 ~14:55 orch 15 compacted again; reread handoff, orchestrator doc and plan at 15:05, after about eight messages were handled from the summary; nothing lost or repeated. Times written in the handoff between 14:00 and 15:05 run up to 45 min ahead of the clock.
+- 12-23 ~15:50 compaction (orch 15): handoff reread first thing, nothing lost.
+- 2026-12-23 ~17:43 orch 15 compacted again; reread handoff, orchestrator doc, her words and status at 18:07, after about ten agent messages were handled from the summary; nothing lost or repeated.
+- 2026-12-23 ~21:43 orch 15 compacted again (fourth since 18:07; the ones at about 20:00 and 21:33 were not noted): handoff item 6a2, orchestrator doc and status reread 21:45; nothing lost or repeated.
+- 2026-12-23 22:27 orch 15 compacted again (sixth tonight); handoff item 6a2 reread 22:36; nothing lost

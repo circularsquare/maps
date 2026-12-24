@@ -20,10 +20,16 @@ export interface RouteHit {
   mx: number;
   my: number;
   name?: string;
+  /** the node of the station the stop is put at, unbuilt ones too */
+  station?: number;
   unbuilt?: true;
   snapped: boolean;
   exact?: true;
 }
+
+/** A place on the route that takes no stop because of one there: `station`, the station it would join has it already;
+ * `close`, another stop is within `HAND_GAP_M`. */
+export type BlockedHit = { kind: "blocked"; why: "station"; name: string } | { kind: "blocked"; why: "close" };
 
 const metres = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) => metresBetween(a.lng, a.lat, b.lng, b.lat);
 
@@ -44,7 +50,7 @@ export function pickOnRoute(
   here: RoutePosition,
   span: StopSpan,
   exact = false,
-): RouteHit | null {
+): RouteHit | BlockedHit | null {
   const outside = (p: RoutePosition) => p.along < span.first || p.along > span.last;
   if (outside(here)) return null;
   let station: Pass | undefined, nearM = HAND_STATION_REACH_M;
@@ -72,13 +78,16 @@ export function pickOnRoute(
   const target = meet?.p;
   if (target && reachOn.some((s) => canStop(s) && metres(s.p, target) <= HAND_STATION_REACH_M)) meet = undefined;
   const p = station?.p ?? meet?.p ?? here;
-  // Two passes of the same station can be close on the ground.
-  if (stops.some((s) => s.station >= 0 && station
-    ? s.station === station.node && metres(s, p) < 1
-    : metres(s, p) < HAND_GAP_M)) return null;
+  const stationName = (s: Pass) => names.get(String(s.node)) ?? t("stopMarkers.station");
+  for (const s of stops) {
+    if (s.station >= 0 && station) {
+      // Two passes of the same station can be close on the ground.
+      if (s.station === station.node && metres(s, p) < 1) return { kind: "blocked", why: "station", name: stationName(station) };
+    } else if (metres(s, p) < HAND_GAP_M) return { kind: "blocked", why: "close" };
+  }
 
   const [mx, my] = toMerc01(p.lng, p.lat);
   const pass = station ?? skipped;
-  const name = pass ? names.get(String(pass.node)) ?? t("stopMarkers.station") : (meet ?? join)?.name;
-  return { kind: "route", x: p.x, y: p.y, mx, my, ...(name ? { name } : {}), ...(pass?.unbuilt ? { unbuilt: true } : {}), snapped: p !== here, ...(exact ? { exact } : {}) };
+  const name = pass ? stationName(pass) : (meet ?? join)?.name;
+  return { kind: "route", x: p.x, y: p.y, mx, my, ...(name ? { name } : {}), ...(pass ? { station: pass.node } : {}), ...(pass?.unbuilt ? { unbuilt: true } : {}), snapped: p !== here, ...(exact ? { exact } : {}) };
 }

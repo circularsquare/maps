@@ -6,6 +6,7 @@
 //! Which crossovers a line needs is one rule, its cheapest cycle (`turns.rs`, T-5415).
 
 use super::*;
+use crate::track::lateral::LineOff;
 use crate::track::net::{path_dir, path_edge, path_key, path_part, EditFrom, PathEntry, View, DAY_UNKNOWN};
 use crate::track::pair_walk::placement::{split_pair, Walk};
 use crate::track::shunt::{FarTurn, WalkAction, WalkStep, XoStretch, WALK_LEGS};
@@ -82,14 +83,15 @@ pub(super) fn crossover_single_data(
     built: bool,
     kind: TrackKind,
     ramp: u16,
+    shift: [EndShift; 2],
 ) -> EdgeData {
     let mut tracks = Tracks::single(way, [Join::Link; 2]);
     tracks.mark_crossover();
     tracks.recs_mut()[0].end = [single_id, single_id + 1];
     let mid_cm = ((off_a + off_b) * 50.0).round() as i16;
-    tracks.recs_mut()[0].off = (mid_cm != 0).then_some(mid_cm);
+    tracks.recs_mut()[0].off = (mid_cm != 0).then(|| LineOff::from_cm(mid_cm));
     let day = if built { DAY_UNKNOWN } else { 0 };
-    EdgeData { a, b, tracks, pis, built, off: false, kind, sep: false, day, limit: 0, ramp, bundle: Default::default() }
+    EdgeData { a, b, tracks, pis, built, off: false, kind, sep: false, day, limit: 0, ramp, bundle: Default::default(), shift }
 }
 
 /// Metadata recorded for an auto-laid turnback crossover so cleanup only removes game-laid crossovers
@@ -282,7 +284,7 @@ impl TrackApi {
             return Err(no_room);
         }
         let recs = net.edge_recs[e as usize].recs();
-        let d = (net.track_off_at(e, recs[slots[1]].key, clicks[1]) - net.track_off_at(e, recs[slots[0]].key, clicks[0])).abs();
+        let d = net.track_off_at(e, recs[slots[1]].key, clicks[1]).gap(net.track_off_at(e, recs[slots[0]].key, clicks[0])).abs();
         let least = fit.least_len(d, net.edge_kind[e as usize].spec().min_radius);
         let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
         let (lo_at, hi_at) = (split_point_ok(net, e, lo, Some(slots))?, split_point_ok(net, e, hi, Some(slots))?);
@@ -337,7 +339,7 @@ impl TrackApi {
         let ((nd0, _, _, at0), (nd1, _, _, at1)) = (net.split_plan_at(e, s[0])?, net.split_plan_at(e, s[1])?);
         let off = |slot: usize, at: f64| {
             let o = net.track_off_at(e, net.edge_recs[e as usize].recs()[slot].key, at);
-            if fwd { o } else { -o }
+            o.on_copy(fwd).own_line_m()
         };
         let offs = [off(slots[0], at0), off(slots[1], at1)];
         let end = |k: usize| XoEnd::Split { edge: e, s: s[k], slot: slots[k] };
@@ -384,7 +386,7 @@ impl TrackApi {
         if fit.len <= 1e-6 || gap <= 0.5 || ma.level != mb.level {
             return Err(Issue::NoRoomForCrossover { edge: a_edge });
         }
-        let offs = [if a_fwd { -o_a } else { o_a }, if b_fwd { -o_b } else { o_b }];
+        let offs = [o_a.on_copy(!a_fwd).own_line_m(), o_b.on_copy(!b_fwd).own_line_m()];
         let [ka, kb] = [a_edge, b_edge].map(|e| net.edge_kind[e as usize]);
         let s = XoSingle {
             verts: self.crossover_s_along(&fit.pieces, fit.len, [ma.level, mb.level], offs),
@@ -394,6 +396,7 @@ impl TrackApi {
             built,
             kind: if ka.spec().v_cap_kmh <= kb.spec().v_cap_kmh { ka } else { kb },
             ramp: 0,
+            shift: Default::default(),
         };
         let mut cuts = XoCuts::new(net, XoCut::Real);
         let meets = self.cut_end(&mut cuts, a_edge, a_s, (at_a, ma), 0, a_fwd)
@@ -433,7 +436,7 @@ impl TrackApi {
         let recs = &net.edge_recs[e as usize];
         let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
         let (r0, r1) = (net.rail(e, k0), net.rail(e, k1));
-        let base_d = (r1.own - r0.own).abs();
+        let base_d = r1.own.gap(r0.own).abs();
         let v_cap = net.v_cap(e);
         let r_min = net.edge_kind[e as usize].spec().min_radius;
         let lengths = |gap| {
@@ -452,7 +455,7 @@ impl TrackApi {
             }
             let s0 = (b - a).min(want);
             let (lo0, hi0) = if near_hi { (b - s0, b) } else { (a, a + s0) };
-            let d_true = (r1.off_at(hi0) - r0.off_at(lo0)).abs().max(base_d);
+            let d_true = r1.off_at(hi0).gap(r0.off_at(lo0)).abs().max(base_d);
             lengths(d_true).1
         };
         let len = net.edge_len[e as usize];

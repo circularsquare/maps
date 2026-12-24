@@ -117,7 +117,9 @@ PAD_LOCK = threading.Lock()
 # the item's. {"op": "group", "text", "area", "fix"} adds a group item (T-3466); {"op": "delete", "id", "rev"} removes
 # a group with nothing under it. {"op": "move", "id", "before", "under"} puts an item before another with the same parent (under: a group's id or null to change it)
 # (null: last): the file's order is her order.
-CHANGELOGS = {"twboard": "trainworld/changelog/next.json"}
+# Both take ?list=<name> from this table (default next); a list whose file is gone is a 404. GET adds "lists", those there are.
+# A release's own list goes above next: the board opens on the first and shows the name. It leaves once its release is online: notes/T-7579.md.
+CHANGELOGS = {"twboard": {"next": "trainworld/changelog/next.json"}}
 PAD_MAX = 256 * 1024
 
 # Read-only pictures for a page (the board's thumbnails of screenshots named in tasks and notes):
@@ -522,10 +524,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_json(200, {"path": PASTES[name] + "/" + stem + ext})
 
     def changelog(self):
-        parts = urllib.parse.urlsplit(self.path).path.split("/")
-        if len(parts) == 3 and parts[2] == "_changelog" and parts[1] in CHANGELOGS:
-            return HERE / CHANGELOGS[parts[1]]
-        return None
+        """(path, the names of the lists there are) if this request is for a list of /<name>/_changelog, else None."""
+        url = urllib.parse.urlsplit(self.path)
+        parts = url.path.split("/")
+        if len(parts) != 3 or parts[2] != "_changelog" or parts[1] not in CHANGELOGS:
+            return None
+        files = CHANGELOGS[parts[1]]
+        lists = [n for n, f in files.items() if n == "next" or (HERE / f).is_file()]     # next.json is made by its first item
+        want = urllib.parse.parse_qs(url.query).get("list", ["next"])[0]
+        return (HERE / files[want], lists) if want in lists else None
 
     def post_changelog(self, path):
         sys.path.insert(0, str(HERE / "trainworld" / "tools"))
@@ -634,9 +641,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(200, reply)
         if len(parts) == 3 and parts[2] == "_paste" and parts[1] in PASTES:
             return self.post_paste(parts[1])
-        path = self.changelog()
-        if path:
-            return self.post_changelog(path)
+        found = self.changelog()
+        if found:
+            return self.post_changelog(found[0])
         path = self.messages()
         if path:
             return self.post_messages(path)
@@ -667,11 +674,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_front_page(True)
         if self.image():
             return
-        path = self.changelog()
-        if path:
+        found = self.changelog()
+        if found:
             sys.path.insert(0, str(HERE / "trainworld" / "tools"))
             import changelog
-            return self.send_json(200, changelog.state(str(path)))
+            return self.send_json(200, {**changelog.state(str(found[0])), "lists": found[1]})
         path = self.pad()
         if path:
             with PAD_LOCK:

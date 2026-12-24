@@ -298,14 +298,14 @@ impl Network {
                 if !f.issues.contains(&GeomIssue::RadiusTooSmall(j)) {
                     let (sign, r) = (p.k.signum(), p.ground_radius());
                     let tight = recs.iter().any(|rec| {
-                        let mut inward = self.track_laid_at(e, rec.key, s0) * sign;
+                        let mut inward = self.track_laid_at(e, rec.key, s0).own_line_m() * sign;
                         if has_eases {
                             inward = inward
-                                .max(self.track_laid_at(e, rec.key, 0.5 * (s0 + s1)) * sign)
-                                .max(self.track_laid_at(e, rec.key, s1) * sign);
+                                .max(self.track_laid_at(e, rec.key, 0.5 * (s0 + s1)).own_line_m() * sign)
+                                .max(self.track_laid_at(e, rec.key, s1).own_line_m() * sign);
                             let mut s = s0 + OFFSET_STEP_M;
                             while s < s1 {
-                                inward = inward.max(self.track_laid_at(e, rec.key, s) * sign);
+                                inward = inward.max(self.track_laid_at(e, rec.key, s).own_line_m() * sign);
                                 s += OFFSET_STEP_M;
                             }
                         }

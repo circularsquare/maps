@@ -9,7 +9,8 @@ import { editStamp, lineStopped, quietEdits, resetEdits, wideCovered, wideEdits 
 import { demandBehindFrom, demandHeld, demandUpdating, finalWorld, networkWorld } from "./demand";
 import { demandStopped, loadProgress, tripsOff } from "./loading";
 import { openedZones } from "./openedZones";
-import { world } from "./world";
+import { nowInactiveText } from "./lineRunning";
+import { say, world } from "./world";
 import type { LineInput, LineStats } from "./types";
 import { t } from "../i18n";
 
@@ -105,6 +106,12 @@ export function startLineFigures() {
     }
     const loading = clock.held.peek();
     if (prev && !loading) for (const [id, was] of prev) if (was.running && !next.get(id)?.running) { lineStopped(); break; }
+    if (prev && !loading) for (const { l, st } of next.values()) {
+      if (st?.status !== "inactive" || prev.get(l.id)?.st?.status === "inactive") continue;
+      const text = nowInactiveText(w, l);
+      if (text) say(text);
+      break;
+    }
     prev = next;
     // a loaded game starts with nothing pending (its world versions are its own)
     if (loading) { since.clear(); first.clear(); if (linesPending.peek().size) linesPending.value = new Map(); }

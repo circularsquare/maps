@@ -20,7 +20,7 @@ export const accountPictures = signal<Record<string, string>>({});
 const picturesTried = signal<Record<string, true>>({});
 /** The slots the sign-in question is about; null when there is nothing to ask. */
 export const mergeAsk = signal<SaveSlot[] | null>(null);
-/** Moves on whenever this browser's slots changed under the start menu (it lists them again). */
+/** Moves on whenever this browser's slots changed under the start menu, in any tab (it lists them again). */
 export const slotsChanged = signal(0);
 /** The start menu's sync left deletions owed to the account (it could not be reached). */
 export const deleteOwed = signal(false);
@@ -42,6 +42,12 @@ export function accountOnly(slots: SaveSlot[]): AccountGame[] {
   if (!left) return [];
   const here = new Set([...slots.map((s) => s.cloud?.id), ...left.map((b) => b.id)].filter(Boolean));
   return (accountList.value?.games ?? []).filter((g) => !here.has(g.id) && !isOtherChannelGame(g));
+}
+
+/** The account signed in and its games as last listed (versions.ts `groupVersions`); null signed out or unlisted. */
+export function accountHeld(): { id: string; games: AccountGame[] } | null {
+  const ctx = cloudContext(), list = accountList.value;
+  return ctx?.on && list ? { id: ctx.acct, games: list.games } : null;
 }
 
 /** T-5215: the account's games the beta offers a copy of, but those also in `otherSlots`. */
@@ -188,6 +194,7 @@ export async function deleteVersions(versions: Version[], playing = ""): Promise
 }
 
 const slotChannel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(`${SAVE_DB}-save-slots`);
+slotChannel?.addEventListener("message", () => { slotsChanged.value++; });
 /** Slots changed from this thread: the start menu lists them again, and every clock worker (this
  * page's and other tabs') publishes them again. */
 function slotsAltered() {

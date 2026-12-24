@@ -30,9 +30,11 @@ use super::service::{TimingKey, hold_plan, lattice_deps, lattice_deps_local, lat
 
 /// Variants per run and slot, besides the slot's own timetable.
 pub const MAX_VARS: usize = 16;
-/// Profiles per (line, run, slot) the renderer indexes: the slot's and its variants
-/// (`((line * 2 + run) * SLOTS + slot) * PROFILE_VARS + var`).
-pub const PROFILE_VARS: usize = MAX_VARS + 1;
+/// The numbers a trip's profile index keeps per (line, run, slot): every `Trip::var`, a byte
+/// (`((line * 2 + run) * SLOTS + slot) * PROFILE_VARS + var`). The index only names a profile; `profile_meta` holds
+/// no more rows than a line has.
+pub const PROFILE_VARS: usize = 1 << u8::BITS;
+const _: () = assert!(MAX_VARS < PROFILE_VARS);
 /// T-3929: the least a faster train that caught a slower one before the first passing station
 /// reaches it after the slower one (s): about a 400 m train's length at line speed, so the slower
 /// one is off the running line. (The plan's `PASS_CLEAR_S` there would hold every such train for

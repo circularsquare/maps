@@ -1,0 +1,2 @@
+LES1 stores how far beside its nodes a piece's line ends, for pieces drawn from or to rails off the middle.
+blocks: LES1

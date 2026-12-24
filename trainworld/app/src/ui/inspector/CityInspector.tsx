@@ -20,6 +20,7 @@ import { goTo } from "../Search";
 import { Icon, SegBar } from "../widgets";
 import { modeName, pctOf } from "../../game/tripText";
 import type { City } from "../../game/cities";
+import { isInactive } from "../../game/inactiveCities";
 import { builtCities } from "../../game/worldTotals";
 import { GoalTicks } from "../GoalTicks";
 import { CityFigures, CityNetwork } from "./CityDetails";
@@ -104,7 +105,9 @@ export function CityInspector({ id }: { id: string }) {
         </button>
       </div>
       <CityFigures city={city} built={built} />
-      {!market && !lm ? (
+      {isInactive(city.id) ? (
+        <p class="muted">{t("cities.inactive")}</p>
+      ) : !market && !lm ? (
         <p class="muted">{t("cityInspector.calculating")}</p>
       ) : (
         <>

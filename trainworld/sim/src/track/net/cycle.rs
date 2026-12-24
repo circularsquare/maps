@@ -1096,7 +1096,7 @@ impl<'a> Pass<'a> {
                 StepKind::Turn | StepKind::Stub { rev: true, .. } => out.push(on(Leaves::Back, s.time_s, turn_s.unwrap())),
                 StepKind::ShuntOut => out.push(on(Leaves::Through, s.time_s, 0.0)),
                 StepKind::Stub { slow_s, .. } => {
-                    if !(at_own_stop && self.net.stub_move_past(st, s.q)) {
+                    if !(at_own_stop && self.net.stub_past(st, s.q).counts(self.c.view)) {
                         out.push(on(Leaves::Through, s.time_s + slow_s, 0.0));
                     }
                 }
@@ -1255,13 +1255,12 @@ impl<'a> Pass<'a> {
             };
             let turn_s = turn_at.map(|t| self.c.turn_s.of(t));
             let free = turn_at.is_some_and(Turn::covered);
-            let with_turn = with.filter(|o| at_stop || free || matches!(o.mid, MidPieces::AndBareEnds));
             let shunt = (!at_stop && allowed(shunt_turn))
                 .then_some((run, self.c.turn_s.of(shunt_turn)));
             let mut successors = self.successors.borrow_mut();
             let parts = successors.entry(st.p).or_default();
             let mut steps: Vec<(usize, Onward)> = self
-                .next(parts, st.p, turn_s, with_turn.map(|o| (free, o)), shunt, from_shunt)
+                .next(parts, st.p, turn_s, with.filter(|o| at_stop || free || !o.not_partway).map(|o| (free, o)), shunt, from_shunt)
                 .into_iter()
                 .map(|x| (ku + usize::from(at_stop), Onward { extra_s: stand + x.extra_s, ..x }))
                 .collect();
@@ -1272,7 +1271,7 @@ impl<'a> Pass<'a> {
                 if off.mid.allows(path_edge(st.p)) && net.track_of(st.p).is_some() {
                     steps.extend(self.cands(parts, st.p, false, off).map(|x| (ku, over(x.q, Leaves::Short, x.s, 0.0, x.cand))));
                     // (one ending at the node ahead leads on through it; never a stop's node, `join_room`)
-                    if matches!(off.mid, MidPieces::Anywhere | MidPieces::AndBareEnds) {
+                    if matches!(off.mid, MidPieces::Anywhere) {
                         steps.extend(self.join_cands(parts, st.p, off).map(|(q, s, c)| (ku, over(q, Leaves::Through, s, 0.0, c))));
                     }
                 }
@@ -1538,7 +1537,9 @@ impl Network {
                 runs, vias: [&v0, &v1], one_way, tram, line, turn_s,
                 exact: [&[], &[]], lap, no_partway: false, is_exact: line.is_some_and(|l| self.line_exact[l as usize]), view, own,
             };
-            self.route_cycle(&cr).or_else(|| self.propose_cycle(&cr, &mut Candidates::default()).map(|p| p.cycle)).filter(|cy| !cy.runs[0].is_empty())
+            // An old save's repairs lay nothing at a track end partway while its joins are converted (`lay_input`).
+            let mut cands = Candidates { not_partway: self.conns_old, ..Candidates::default() };
+            self.route_cycle(&cr).or_else(|| self.propose_cycle(&cr, &mut cands).map(|p| p.cycle)).filter(|cy| !cy.runs[0].is_empty())
         };
         if prefer_circle { try_lap(LapMode::Circle).or_else(|| try_lap(LapMode::Either)) } else { try_lap(LapMode::Either) }
     }
@@ -1797,11 +1798,15 @@ impl Network {
         }
     }
 
-    /// Whether the round trip `paths` takes any `past` step (`for_each_past_step`); with `stations_only`, one past a station.
-    pub fn paths_past(&self, run_stops: [&[u32]; 2], paths: [&[PathEntry]; 2], stations_only: bool) -> bool {
+    /// Whether the round trip `paths` takes any step (`for_each_past_step`) past something in its way in `view`, where
+    /// unbuilt stations count as there.
+    pub fn paths_past(&self, run_stops: [&[u32]; 2], paths: [&[PathEntry]; 2], view: View) -> bool {
         let mut past = false;
-        self.for_each_past_step(run_stops, paths, |station, _| {
-            past = station.is_some() || !stations_only;
+        self.for_each_past_step(run_stops, paths, |_, step| {
+            past = match step {
+                PastStep::Stub { from: (r, i), to: (s, j) } => self.stub_past(paths[r][i], paths[s][j]).in_way(view),
+                PastStep::Shunt { .. } => true,
+            };
             past
         });
         past
@@ -1834,7 +1839,7 @@ impl Network {
 
     /// Whether stored cycle `runs` takes any `past` step in `c.view`.
     pub fn cycle_past(&self, c: &CycleRuns, runs: &[Vec<PathEntry>; 2]) -> bool {
-        if c.view.planned_stations && self.paths_past(c.runs, [&runs[0], &runs[1]], false) {
+        if c.view.planned_stations && self.paths_past(c.runs, [&runs[0], &runs[1]], c.view) {
             return true;
         }
         if !c.view.built_only {

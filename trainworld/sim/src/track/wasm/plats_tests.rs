@@ -476,13 +476,22 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
             continue;
         }
 
-        // On one-way tracks without a crossover, clicking C's opposite platform commits unrouted on opp_side (broken)
-        // instead of snapping back to orig_side (T-7162).
+        // On one-way tracks, clicking C's opposite platform lays the crossover trains need to come back to it from the
+        // track end past C (T-7460), instead of snapping back to orig_side (T-7162).
+        let past_c = |a: &TrackApi| {
+            let net = &a.w.net;
+            (0..net.edge_count() as u32)
+                .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.node_x[net.edge_a[e as usize] as usize] > 3000.0)
+                .count()
+        };
+        assert_eq!(past_c(&a), 0);
         assert_eq!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: {}", a.issues());
-        assert!(a.line_broken(l), "exact={exact}: unreachable without crossover commits broken");
+        assert!(runs(&a, l), "exact={exact}: {}", a.issues());
+        assert_eq!(past_c(&a), 1, "exact={exact}: one crossover past C");
         let added = a.w.net.line_runs(l).iter().flatten().find(|s| s.node == nc).copied().expect("C added");
         assert_eq!(added.side, opp_side, "exact={exact}: C must keep clicked opp_side, not snap back to orig_side");
         assert_eq!(a.undo(), 0);
+        assert_eq!(past_c(&a), 0, "exact={exact}: undo takes the crossover back");
         a.clear_crossover_offer();
 
         // With a crossover on the tail past C, clicking C's opposite platform succeeds and stays on opp_side.

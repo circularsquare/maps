@@ -768,7 +768,7 @@ fn t7412_a_shifted_train_keeps_its_stand() {
     // move aside
     let a = headway_line(&mut w, &n, [3.0; 3]);
     let deps: Vec<u32> = (0..86400).step_by(1200).collect();
-    let daily = super::daily::DailySchedule { deps: [deps.clone(), deps], weekend: None };
+    let daily = super::daily::DailySchedule { deps: [deps.clone(), deps], ..Default::default() };
     w.apply(Op::DailySchedule { id: a, daily: Some(std::rc::Rc::new(daily)) }).unwrap();
 
     // (an hour in from each end of the day, where a train's opposite may be outside it)

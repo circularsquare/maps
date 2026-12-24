@@ -226,6 +226,9 @@ fn shown_answers_survive_a_new_network() {
         assert!(flows[0] > 0.0);
         (end, rail, flows, timing)
     });
+    let sums = api.sub_sums_day(day);
+    let modes = [api.cell_modes_day(&sums, day), api.cell_unreach_day(&sums, day)].concat();
+    assert!(modes.iter().any(|&v| v > 0.0));
     api.keep_shown("first".into());
     let slower: Vec<_> = times.iter().map(|t| t * 1.1).collect();
     for same in [true, false] {
@@ -242,8 +245,11 @@ fn shown_answers_survive_a_new_network() {
             assert_eq!(bits(&api.shown_flows_day(*end, &cells, rail, day)), bits(flows));
             assert_eq!(bits(&api.shown_purpose_timing_day(*end, &cells, day)), bits(timing));
         }
+        assert_eq!(bits(&api.shown_sub_sums_day(day)), bits(&sums));
+        assert_eq!(bits(&api.shown_cell_modes_day(&sums, day)), bits(&modes));
     }
     api.drop_shown();
+    assert!(api.shown_sub_sums_day(day).is_empty() && api.shown_cell_modes_day(&sums, day).is_empty());
     assert!(api.shown_sig().is_empty());
     assert_eq!(api.shown_mask(), 0);
     for (end, rail, _, _) in answers {

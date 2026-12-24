@@ -12,6 +12,7 @@ import { moneyState } from "../game/money";
 import { POINTS_PER_KM, POINTS_PER_TRIP, pointsPending, pointsShown, pointsText, STAR_SHARE } from "../game/points";
 import { t, tSpaced } from "../i18n";
 import { tPlace } from "../i18n/places";
+import { isInactive } from "../game/inactiveCities";
 import { regionLedger } from "../game/regionMoney";
 import { splitTip } from "../game/splitTip";
 import { citySort, selection, showCountries, shownDay, shownDayOn, tool } from "../game/ui";
@@ -268,20 +269,20 @@ export function CitiesList({ empty = null }: { empty?: JSX.Element | null }) {
           const v = r.view, where = whereIn(r.name);
           const rides = v ? ridesOf(v) : null;
           const s = v?.split ?? { train: 0, walk: 0, drive: 0 }, shares = v ? zoneTransit(v, r.id) : null;
-          const f = r.money;
+          const f = r.money, off = isInactive(r.id);
           return (
-            <li class={(picked ?? here) === r.id ? "on" : ""} onClick={() => (selection.value = { kind: "city", city: r.id })}
+            <li class={((picked ?? here) === r.id ? "on" : "") + (off ? " muted" : "")} onClick={() => (selection.value = { kind: "city", city: r.id })}
               onDblClick={() => { goToCity(cityById(r.id)); selection.value = { kind: "city", city: r.id }; }}>
               <span class="grow" data-tip={t("cities.rowTip", { name: r.name, stations: r.stations })}>{r.name}</span>
               {m?.stars?.[r.id] !== undefined && <Star city={cityById(r.id)} at={m.stars[r.id]} />}
-              <span class="city-bar" data-tip={splitTip(where, v?.split ?? null, rides, "", shares)}>
+              {off ? <span class="city-bar city-off">{t("cities.inactive")}</span> : <span class="city-bar" data-tip={splitTip(where, v?.split ?? null, rides, "", shares)}>
                 <span class="bar">
                   <TransitSegs train={s.train} shares={shares} />
                   <i class="seg seg-walk" style={{ width: s.walk + "%" }} />
                   <i class="seg seg-drive" style={{ width: s.drive + "%" }} />
                   <i class="seg seg-none" style={{ width: (s.none ?? 0) + "%" }} />
                 </span>
-              </span>
+              </span>}
               <span class="val w-riders c-cities" data-tip={v ? t("cities.tripsTip", { count: count(v.railTripsPerDay), where: where.trim() }) : undefined}>{v ? count(v.railTripsPerDay) : "–"}</span>
               <span class={"val w-money c-cities c-money" + (f && moneyNegative(net(f.d) * 1e6) ? " neg" : "")} data-tip={f ? moneyTip(r.name, f) : undefined}>{f ? money(net(f.d) * 1e6) : "–"}</span>
               <PointsCell id={r.id} name={r.name} />

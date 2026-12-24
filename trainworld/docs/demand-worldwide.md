@@ -556,9 +556,9 @@ notes/T-420.md has the tables.
   longer trips, commutes and outings, each against its own car's cost on that bridge. It takes it
   too between 6 km zones on two lands (T-2216 stage 2, Anita's yes 2026-11-20; Sado in Niigata's
   place, Okinawa's outer islands, Aegina in Athens's): a zone's land is its main part's (T-2213's
-  `zone_parts`), its place's landmass on the pack's most populous part, else the part's world
-  landmass where the part reaches the grid's edge or lies on another landmass than the main part,
-  else an island of its own. A plane between the two places stays; there is none within a place. A
+  `zone_parts`), its place's landmass on the pack's most populous part (the landmass
+  most of that part's people live on), else the part's world landmass where the part reaches the
+  grid's edge or lies on another landmass than the main part, else an island of its own. A plane between the two places stays; there is none within a place. A
   zone's people walk and ride only to stations on its land (a station's land is its nearest site's).
   Why it may not carry over: where road ferries are part of
   the road network (Sweden's vägfärjor, Norway's riksvei ferries, the Philippines' RoRo routes,
@@ -678,7 +678,7 @@ notes/T-420.md has the tables.
   within the bound is no walk), with every OSM way a person may walk on that is a bridge opened
   at the plain cost. The 3 is one number for every place, standing for the bus, ferry and bike
   that cross water in real cities. Why it may not
-  carry over: the water mask is TIGER's in the US and OSM's elsewhere (T-041; within 0.6% of TIGER at New York); OSM's `foot=` tagging
+  carry over: the water mask is OSM's everywhere but Toronto (StatCan's); OSM's `foot=` tagging
   on bridges is good in Europe and patchy elsewhere, and trunk bridges are assumed to have no
   footway unless `foot=yes`, which drops real footways in countries that tag them on the road
   itself; walking ferries (Istanbul, Hong Kong's Star Ferry, Venice) are no walk; a bridge
@@ -1328,8 +1328,8 @@ notes/T-420.md has the tables.
   and a long-haul tail (0.00473, rising over 300-700 km, d^-0.70, toward dense places), both scaled by
   GDP per head^0.7, a poorer destination damped by its income over the origin's, per-country domestic
   levels `[kR, kT]` multiplying domestic ground and far trips after the normalisers (US `[0.910, 2.001]`,
-  Japan `[0.802, 1.833]`, Europe's 32 open-area countries `[1.149, 3.899]`,
-  US-Japan blend `[0.856, 1.917]` everywhere else; `pipeline/longhaul.json`), a border factor
+  Japan `[0.802, 1.2]`, Europe's 32 open-area countries `[1.149, 3.899]`,
+  seven big countries `[0.856, 1.3]` (docs/regional.md names them; interim, T-7600), `[0.856, 1.917]` everywhere else; `pipeline/longhaul.json`), a border factor
   `max(floor, 0.26 x origin income^1.5)` where `floor` comes from `pipeline/longhaul.json`
   (`border_floors` per country pair if set, else `open_area_border` = 0.5 between two countries of
   `open_area`: the EU 27, Norway, Iceland, Switzerland, Liechtenstein and the UK; T-809), and 0 across

@@ -1,34 +1,10 @@
 [
   {
-    "id": "a-2026-12-23-32",
-    "title": "trips at home: leave them exactly as today",
-    "text": "Ask Anita: trips at home: leave them exactly as today (recommended), or use the no-border budget at home too and accept the moves above? (from r-5df9d84b T-6730, report)",
-    "since": "2026-12-23",
-    "by": "T-6730 plan: far trips abroad",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-23-34",
-    "title": "may we look up counted overnight trips for",
-    "text": "Ask Anita: may we look up counted overnight trips for six big neighbour pairs (US to Canada, US to Mexico, Hong Kong and China both ways, Singapore and Malaysia both ways)? Without them they sit at 17% of all visits. (from r-cd0c5e7d T-6730, report)",
-    "since": "2026-12-23",
-    "by": "T-6730 plan: far trips abroad",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-23-39",
-    "title": "distance colors on blueprint track when zoomed out",
-    "text": "With 'Coloring track by distance' on and the map zoomed far out (zoom 4, a whole region on screen), blueprint track looks plain blue: its dark blue edges stay 1 px wide each and leave almost no room for the color between them. Constructed track shows its colors there. It was already like this before today's color bar changes. Should I file a task to show the colors on blueprints there too? I'd leave it: zooming in a bit shows them.",
-    "since": "2026-12-23",
-    "by": "trainworld orchestrator",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-23-41",
-    "title": "a way to open the 0.4 original again",
-    "text": "When a 0.4 save is opened in 0.5.1 it is converted, and the browser keeps the 0.4 original beside it, but nothing in the game lets the player get at it. Later updates will convert more lines, so a player whose lines stop tomorrow could convert the original again then, losing what they built since. Should I file a task for a way to do that, for an update after 0.5.1? I'd file it: the copy is already there, so it would mostly be a button in the saves panel.",
-    "since": "2026-12-23",
-    "by": "trainworld-orchestrator",
+    "id": "a-2026-12-24-44",
+    "title": "Tell players when trains take a very long detour between two stops?",
+    "text": "When trains go more than 1.5 times and 2 km farther between two stops than the track between them allows, the line's panel says so and shows the route: 'Trains go 66 km between Goromaru and Inuyama, 1.9 km apart by track' (T-7681). 26 of 10,326 lines in old saves and real networks would get it. No track is added by itself. I'd say yes.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
     "role": "main"
   }
 ]

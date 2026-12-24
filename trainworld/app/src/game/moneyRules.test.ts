@@ -144,4 +144,37 @@ const coverOf = (runCost?: number[]) => coverFor(losing, paid, { lines: new Map(
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-12;
 assert(near(coverOf(solved), 24 / weekdayCost(solved, 1)), "cover is over the running cost its figures were solved with");
 assert(near(coverOf(), 24 / weekdayCost(line.runCost, 1)), "a cached result's cover is over the line's running cost now");
+
+// T-7505: what is built in an inactive city is free, so the active cities share all that is charged
+const { upkeepSharesFor } = await import("./regionRules");
+const { setInactive } = await import("./inactiveCities");
+const { CITIES } = await import("./cities");
+const { stationZone } = await import("./zonePlace");
+// (no server here: with no outline in, the nearest city's centre places each station)
+globalThis.fetch = () => new Promise(() => {});
+const stations = CITIES.slice(0, 3).map((c, i) => ({ id: String(i), lng: c.center[0], lat: c.center[1], level: i === 0 ? -1 : 0, built: true }));
+const built = { edges: [], nodes: new Map(), save: { stations, lines: [] }, lineStats: {} } as unknown as WorldView;
+const upkeep = { economy: 1, upkeepStation: 100, upkeepStationUnder: 300, upkeepOnePlatform: 1 } as Parameters<typeof upkeepSharesFor>[1];
+const [one, ...others] = stations.map((s) => stationZone(s as never)!);
+assert(new Set([one, ...others]).size === 3, "each station is in a city of its own");
+setInactive([one]);
+assert(near(upkeepSharesFor(built, upkeep).reduce((n, [z, v]) => n + (z === one ? NaN : v), 0), 1), "the active cities share all that is charged");
+// a city with only a bus line in it, built or blueprint, still has something in it, so an inactive one stays on the list
+const { placesUsed } = await import("./regionRules");
+const { lngLatToPack } = await import("./coords");
+for (const isBuilt of [true, false]) {
+  const [lng, lat] = CITIES[0].center, at = { lng, lat, ...lngLatToPack(lng, lat) };
+  const busOnly = {
+    edges: [], nodes: new Map(), save: { stations: [], lines: [] },
+    lineStats: { bus: { bus: { built: isBuilt, stops: [{ id: 1, station: -1, ...at }, { id: 2, station: -1, ...at }] } } },
+  } as unknown as WorldView;
+  assert([...placesUsed(busOnly)].join() === one, `a ${isBuilt ? "built" : "blueprint"} bus line's stops count as something in their city`);
+}
+// so does one a bus route only passes through, and one with only a station building
+const nowhere = { edges: [], nodes: new Map(), save: { stations: [], lines: [] }, lineStats: {} } as unknown as WorldView;
+const [lng, lat] = CITIES[0].center;
+assert([...placesUsed(nowhere, [[lng, lat]])].join() === one, "a building's corner counts as something in its city");
+const from = lngLatToPack(lng - 0.01, lat), to = lngLatToPack(lng + 0.01, lat);
+const passing = { ...nowhere, lineStats: { bus: { bus: { built: true, roadM: 1000, stops: [], route: [from.x, from.y, to.x, to.y], routeLL: [lng - 0.01, lat, lng + 0.01, lat] } } } } as unknown as WorldView;
+assert([...placesUsed(passing)].join() === one, "a bus route's road counts as something in the city it passes through");
 console.log("moneyRules.test: ok");

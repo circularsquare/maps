@@ -1,9 +1,18 @@
-# T-6730 planning session: where it stands (12-23, end of the design)
+# T-6730 planning session: where it stands (12-23, late evening)
 
 For whoever picks this up. Her calls are the table at the top of T-6730.md, with her words; the plan is T-6730-plan.md;
 its third check is T-6730-check.md (pass with fixes, fixes made). This file is only the state.
 
-## Settled with her on 12-23: everything
+## On hold, and not final (12-23, about 23:05)
+Relayed by world data orch 22 (which now runs world data), not said to this session: "none of the new long trips stuff is
+finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can". So:
+- Nothing after landing A2 gets built. A1 (T-7577) and A2 change no trips in the game; B to G wait for her.
+- Nobody asks her to look at the trips abroad figures (the "Before and after" tab included) until she picks it up.
+- Everything under "Settled" below is what she agreed in the 12-23 design talk; treat it as the standing draft she may
+  reopen, not as a closed design. The plan's own text is unchanged.
+- Owed to her when she comes back, not before: A2's real world total, expected about 1% above 15.89M (an estimate).
+
+## Agreed with her in the 12-23 design talk (see "On hold" above)
 - How a pair's target is set: the ladder in the plan's "How a pair's target is set" (counts first, GTMD held to no border on
   neighbours, official counts in two kinds, the similar pair where GTMD lacks a direction or there is no figure, flights as
   a floor, Eurostat scaled up for children).
@@ -30,11 +39,24 @@ its third check is T-6730-check.md (pass with fixes, fixes made). This file is o
 ## Next steps (the build, after 0.5.1; scheduling is the world data orchestrator's)
 1. Landings A1, A2, C, G are the world data orchestrator's; B, D, E, F the trainworld orchestrator's. Trips in the game
    change only at F. An ack is due for the second normaliser and for income in the lift (complicating factors in demand).
-2. Her look comes twice: the twtrips "Before and after" tab once A2 has rebuilt it, and at F the top rows for five countries
-   she picks.
+2. Her look comes twice, both only once she has picked the design up again (see "On hold"): the twtrips "Before and
+   after" tab that A2 rebuilds, and at F the top rows for five countries she picks.
 3. T-7559 (everyday trips over borders) is the follow-on: its notes hold her idea (long plus everyday adds up to all
    visits), the join with this plan (the hold at all visits on 14 busy borders), and the faults found in how everyday trips
    over borders are added up.
+4. T-7600 (domestic long trips) ties in through the origin's domestic level, which sets "no border". What holds is in the
+   plan's "Simplest model", last bullet: A1 keeps today's four far numbers as the fit's own, F goes out in the same update
+   as T-7600's change, and one world far number (about 2.25) is kept as a later tidy-up, not asked of her.
+   The evening of 12-23, in order, so nobody repeats it:
+   - T-7600's session asked what the level is; answered (the fit needs a level without the country's size in it).
+   - It sent rough levels, 0.899 near and 1.1 far for every origin; the fit rerun gave 14.55M at x1.2 (-8.4%). It then
+     withdrew them (a slip in its script).
+   - It settled a home design with her that had no far level per unit of reach and a world near level of 0.90; I put two
+     yardsticks to her (one world pair 0.90 / 2.4, or the four blends). She then withdrew the near part of that design
+     ("shorter long trips are all spent at home" is not what she meant), so that question to her is moot as asked.
+   - Words she asked for: "domestic" or "inside the country", and "trips abroad"; not "stay home" or "at home".
+   Reruns: scratch `r11_levels.py <tag> <near, or -1 to keep> <far>` then `r11_compare.py`, about 10 s each; output
+   r11_compare.txt. The ninth pass's own files are untouched.
 
 ## Limits this session worked under
 Edits and commits only to trainworld/notes/T-6730*.md and T-7559.md, by explicit path; no push. Scripts on one core in the

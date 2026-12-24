@@ -1,6 +1,7 @@
 //! Stroke cutting, street tram splitting, quad/express offsets, lead-ins, tangent arcs and preview sampling.
 
 use super::*;
+use crate::track::lateral::LineOff;
 use crate::track::drawn::{offset_chainages, spaced};
 use crate::track::geom::render_chainages;
 
@@ -352,12 +353,11 @@ pub(super) fn express_verts(verts: &[Pi], first: usize, clicks: usize, scaled: b
     for i in lo..hi {
         let (ax, ay, _) = leg(i - 1)?;
         let (bx, by, _) = leg(i)?;
-        let (n1, n2) = ((-ay, ax), (-by, bx));
-        let dot = n1.0 * n2.0 + n1.1 * n2.1;
+        let dot = ax * bx + ay * by;
         if f.radius[i] <= 0.0 || dot < -0.9 {
             continue; // no curve here (straight on), or turning back
         }
-        let k = d / (1.0 + dot);
+        let (mx, my) = geom::corner_aside((ax, ay), (bx, by), d);
         let inside = (ax * by - ay * bx > 0.0) == (side > 0.0);
         let mut r = if inside { f.radius[i] - dg } else { f.radius[i] + dg };
         // T-1678: an inside corner under the minimum widens to it where that brings the arc's
@@ -366,7 +366,7 @@ pub(super) fn express_verts(verts: &[Pi], first: usize, clicks: usize, scaled: b
         if inside && r < min_r && f.radius[i] >= min_r - 1e-6 && (min_r - r) * ((2.0 / (1.0 + dot)).sqrt() - 1.0) <= QUAD_EASE_TOL {
             r = min_r;
         }
-        corners.push(Pi::new(quant(verts[i].x + k * (n1.0 + n2.0)), quant(verts[i].y + k * (n1.1 + n2.1)), quant(r.max(1.0)), verts[i].level));
+        corners.push(Pi::new(quant(verts[i].x + mx), quant(verts[i].y + my), quant(r.max(1.0)), verts[i].level));
     }
     let (a, b) = (verts[0], verts[n - 1]);
     let mut out = vec![];
@@ -620,15 +620,6 @@ pub(super) fn kk(scaled: bool, y: f64) -> f64 {
 /// The shortest leg either side of a joint between pieces of a stroke, m (T-244).
 pub(super) const MIN_JOINT_LEG: f64 = 20.0;
 
-/// A PI along a node's heading, so a new edge leaves the node the way its track runs (like a
-/// turnout) and its first arc starts right at the node: on the main line's heading, a straight
-/// would run on top of the main line (an overlap). `toward` is the next vertex of the route; of
-/// the directions the node allows, the one nearer to it. None where the node has no track yet
-/// or the route already leaves along the heading.
-pub(super) fn lead_in(r: &Resolved, toward: (f64, f64), scaled: bool, cap: f64) -> Option<Pi> {
-    lead_in_capped(r.x, r.y, r.level, nearer_dir(r, toward)?, toward, scaled, cap)
-}
-
 /// The lead-ins at the two ends of a stretch, a and b (`at_a`, `at_b`: that end's lead-in toward a
 /// point), with the corners `between`. With none, an end the other lies straight ahead of gets no
 /// lead-in, and the other end's lead-in would then move its straight off the heading, a kink at the
@@ -738,62 +729,6 @@ fn stretch_lone_lead(end: (f64, f64), other: (f64, f64), p: Pi) -> Pi {
     Pi::new(end.0 + dir.cos() * d, end.1 + dir.sin() * d, p.radius, p.level).quantised()
 }
 
-/// Street corners `tram_ends` may drop at each end of a route.
-const TRAM_DROP: usize = 3;
-
-/// T-2997: a street tram route's ends at track with a heading (`lead_in`): each lead-in at least long
-/// enough for a curve of `r_min` from the heading onto the street, and the street corners next to an
-/// end dropped where that curve has no room before them (the track then leaves the street there and
-/// is priced as off it, `street_pieces`). The fewest corners dropped whose alignment fits; if none
-/// does, the plain lead-ins, refused as before.
-pub(super) fn tram_ends(ra: &Resolved, rb: &Resolved, pis: Vec<Pi>, scaled: bool, r_min: f64, cap: f64) -> (Vec<Pi>, Option<Pi>, Option<Pi>) {
-    let lead = |r: &Resolved, toward: (f64, f64)| {
-        let dir = nearer_dir(r, toward)?;
-        let p = lead_in_capped(r.x, r.y, r.level, dir, toward, scaled, cap)?;
-        // the shortest lead that leaves room for the smallest curve, a hair over: the curve at the
-        // lead's end turns by more than the way to `toward` does from the node, so a few rounds
-        let (r_k, d0) = (1.02 * r_min * kk(scaled, r.y), (p.x - r.x).hypot(p.y - r.y));
-        let mut need = 0.0;
-        for _ in 0..6 {
-            let (lx, ly) = (r.x + dir.cos() * need, r.y + dir.sin() * need);
-            let turn = geom::wrap((toward.1 - ly).atan2(toward.0 - lx) - dir).abs();
-            need = r_k * (turn / 2.0).tan();
-            if !need.is_finite() || need > (toward.0 - r.x).hypot(toward.1 - r.y) {
-                return Some(p);
-            }
-        }
-        Some(if need > d0 { Pi::new(r.x + dir.cos() * need, r.y + dir.sin() * need, 0.0, r.level).quantised() } else { p })
-    };
-    let n = pis.len();
-    let (ha, hb) = (!ra.dirs.is_empty(), !rb.dirs.is_empty());
-    for total in 0..=2 * TRAM_DROP {
-        for da in 0..=total.min(TRAM_DROP) {
-            let db = total - da;
-            if db > TRAM_DROP || da + db > n || (da > 0 && !ha) || (db > 0 && !hb) {
-                continue;
-            }
-            let rest = &pis[da..n - db];
-            let (la, lb) = end_leads(|t| lead(ra, t), |t| lead(rb, t), (ra.x, ra.y), (rb.x, rb.y), rest);
-            let mut v = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
-            v.extend(la);
-            v.extend_from_slice(rest);
-            v.extend(lb);
-            v.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
-            if geom::fit_min(&v, scaled, R_CAP, r_min).issues.is_empty() {
-                return (rest.to_vec(), la, lb);
-            }
-        }
-    }
-    let (la, lb) = end_leads(|t| lead_in(ra, t, scaled, cap), |t| lead_in(rb, t, scaled, cap), (ra.x, ra.y), (rb.x, rb.y), &pis);
-    (pis, la, lb)
-}
-
-/// Of the directions an end allows a new edge to leave in, the one nearer to `toward`.
-pub(super) fn nearer_dir(r: &Resolved, toward: (f64, f64)) -> Option<f64> {
-    let want = (toward.1 - r.y).atan2(toward.0 - r.x);
-    r.dirs.iter().copied().min_by(|a, b| geom::wrap(a - want).abs().total_cmp(&geom::wrap(b - want).abs()))
-}
-
 /// The furthest off its start's heading a tangent segment's end may be (T-442): a turn of up to
 /// 350 degrees; right behind the start the circle grows without bound.
 const TANGENT_MAX_OFF: f64 = 175.0 * PI / 180.0;
@@ -883,27 +818,17 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
     verts.push(to);
     let made: Vec<usize> = (1..verts.len() - 1).collect();
     design_radii(&mut verts, &made, cap, scaled);
-    use super::draw::{laid_tracks, moved_left, per_track, start_offset, start_per_track, START_ROW};
-    let (shift, start_rows) = start_rows.split_first().map_or((0.0, &[][..]), |(&d, rows)| (d, rows));
+    use super::draw::{laid_tracks, per_track, start_offset, start_per_track, START_ROW};
     // Without an explicit rail pick the worker can carry on more tracks than the tool requests.
     let eased = !start_rows.is_empty();
     let tracks = if eased { (start_rows.len() / START_ROW) as u8 } else { tracks };
-    let tangent = geom::fit_in(&verts, scaled);
-    // As in route_op_as, sample the rails on the unshifted piece so the ramp grid follows its arc length.
-    let piece;
-    let f = if eased && shift != 0.0 {
-        let Some(v) = moved_left(&verts, [-shift; 2], scaled) else { return vec![] };
-        piece = geom::fit_in(&v, scaled);
-        &piece
-    } else {
-        &tangent
-    };
+    let f = geom::fit_in(&verts, scaled);
     let cap_v = kind.v_cap_on(&f.vert);
     let old = geom::ramps().old;
     let member = if eased {
         start_per_track(tracks, start_rows)
     } else {
-        per_track(tracks, kind.is_busway(), false, |slot| [slot as f64 * pitch; 3])
+        per_track(tracks, kind.is_busway(), false, |slot| [LineOff::left(slot as f64 * pitch); 3])
     };
     let laid = (member && !eased).then(|| laid_tracks(tracks, pitch, &[]));
     let plain = spaced(0.0, f.len, render_chainages(&f.pieces, &f.vert));
@@ -916,7 +841,7 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
             speeds.push(-1.0f32);
         }
         let row = (eased && member).then(|| &start_rows[slot * START_ROW..]);
-        let own = laid.as_ref().map_or(0.0, |t| t.slot_off_m(slot));
+        let own = laid.as_ref().map_or(LineOff::ZERO, |t| t.slot_off_m(slot));
         let off = |s| row.map_or(own, |r| start_offset(r, s));
         let grid;
         let ss = if row.is_some_and(|r| r[1] != 0.0) {
@@ -936,16 +861,16 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
         }
         for &s in ss {
             let (px, py, th) = geom::pos_at(&f.pieces, s);
-            let (ox, oy) = left_of(px, py, th, off(s), scaled);
+            let (ox, oy) = left_of(px, py, th, off(s).own_line_m(), scaled);
             pts.extend([ox, oy, geom::height_at(&f.vert, s)]);
         }
     }
-    let end = tangent.pieces.last().map_or(dir, |p| p.th0 + p.k * p.plen);
+    let end = f.pieces.last().map_or(dir, |p| p.th0 + p.k * p.plen);
     let c = circle.unwrap_or([f64::NAN; 3]);
     let mut out = vec![end, c[0], c[1], c[2], member as u8 as f64, speeds.len() as f64];
     out.extend(speeds.iter().map(|&v| v as f64));
-    out.extend([1.0, f64::NAN, tangent.len, verts.len() as f64, f64::NAN]);
-    vertex_rows(&tangent, &verts, &mut out, cap_v, old);
+    out.extend([1.0, f64::NAN, f.len, verts.len() as f64, f64::NAN]);
+    vertex_rows(&f,&verts, &mut out, cap_v, old);
     out.extend(pts);
     out
 }

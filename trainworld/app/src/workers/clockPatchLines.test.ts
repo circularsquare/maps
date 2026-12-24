@@ -80,11 +80,12 @@ function makeLineRow(id: number, overrides: Partial<ClockLine> = {}): ClockLine 
   } as ClockLine;
 }
 
-function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean; live: FakeLine[] }): TrackApi {
+function makeFakeApi(opts: { noted: number[]; edited?: number[]; stamped?: number[]; owes: boolean; live: FakeLine[] }): TrackApi {
   const byId = new Map(opts.live.map((l) => [l.id, l]));
   return {
     peek_noted_lines: () => Uint32Array.from(opts.noted),
-    peek_changed_lines: () => Uint32Array.from(opts.stamped ?? opts.noted),
+    peek_edited_lines: () => Uint32Array.from(opts.edited ?? opts.noted),
+    line_moved: (id: number) => (opts.stamped ?? opts.noted).includes(id),
     owes: () => opts.owes,
     is_bus: (id: number) => !!byId.get(id)?.bus,
     is_ferry: () => false,
@@ -178,7 +179,7 @@ function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean;
     owes: true,
     live: [{ id: 1, ok: false, running: false, broken: false, path: [10, 12], stops: [1, 2] }],
   });
-  apiOwed.peek_changed_lines = () => { throw new Error("owed mended line should not read stamps"); };
+  apiOwed.line_moved = () => { throw new Error("owed mended line should not read stamps"); };
   assert(movedPaths(apiOwed, new Map([[1, mended]])) === NEED_SETTLE, "mended line while owed must request settle");
 
   const backLine = makeLineRow(3, { path: [30], stops: [1, 2], backStops: [2, 1] });
@@ -191,6 +192,10 @@ function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean;
   assert(movedPaths(makeFakeApi(backOpts), posted) === NEED_SETTLE, "backStops line while owed must request settle");
   const skipped = movedPaths(makeFakeApi({ ...backOpts, stamped: [] }), posted);
   assert(typeof skipped !== "string" && !skipped.lines.length, "unchanged return service should not settle or patch");
+  const moved = makeFakeApi({ ...backOpts, edited: [] });
+  moved.line_moved = () => { throw new Error("a line only the train work moved should not be stamped"); };
+  const waits = movedPaths(moved, posted);
+  assert(typeof waits !== "string" && !waits.lines.length, "a line only the train work moved waits for the state");
 }
 
 {
@@ -335,7 +340,7 @@ function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean;
   assert(typeof res !== "string" && res.lines.length === 0 && res.goneLines.length === 0, `unchanged bus line should keep fast patch, got ${JSON.stringify(res)}`);
 
   const unchangedOwed = makeFakeApi({ noted: [12], owes: true, live: [{ id: 12, ok: true, running: true, broken: false, path: [], stops: [] }] });
-  unchangedOwed.peek_changed_lines = () => { throw new Error("owed bus should not read stamps"); };
+  unchangedOwed.line_moved = () => { throw new Error("owed bus should not read stamps"); };
   assert(movedPaths(unchangedOwed, new Map([[12, busLine]])) === NEED_SETTLE, "noted bus line while owed settles before deciding");
 
   const changedBus = makeFakeApi({ noted: [12], owes: false, live: [{ id: 12, ok: true, running: false, broken: false, path: [], stops: [] }] });

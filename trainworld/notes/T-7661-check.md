@@ -1,0 +1,37 @@
+VERDICT: simplest
+
+1. **Simpler model & rule:** One function `lap_stops(net, path, listed)` replacing `every_pass`, `stop_every_pass`, and loop `return_lap`s is the simplest model (no second model kept beside it; `return_lap`/`return_stops` stay only where there is no lap to read: empty paths and open exact lines).
+   - rule: A lap of a loop stops at a listed station on every pass where the track it runs on there has a platform; exceptions: (1) a pass on one-way track against its direction still counts as a stop so R62 sets the line One way — **keep** (else a one-way loop can shrink to a stem trip); (2) consecutive passes at the same station with no other stop between them count once — **keep** (else a train stops twice in a row at a turnaround); (3) loops saved before this keep their stored stop list on load until edited — **keep** (no silent load mutation); (4) one-way leg stations on split one-way tracks stay on their own lap in `autofill_in` — **keep** (else two-way circles on split one-way tracks are refused).
+
+2. **edit time ok**
+   - `lap_stops` is a single linear scan over `path` with no route search ([route_search.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7661/trainworld/sim/src/track/wasm/route_search.rs#L110-L124)), and deleting `stop_every_pass` removes a load-time pass over all rail lines ([saves.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L43-L58)).
+   - One guard needed in `d` (`autofill_in`): initialize `keep[1][j] = true` for back-only stations so the `for j` loop at [runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L690-L703) does not run two extra `plain_cycle` searches per back-only station on every `slot_cands` / `PathHint::Search` call.
+
+3. **derived state: none**
+   - `lap_stops` computes stops on demand from `path` and `listed`; deleting `stop_every_pass` removes a load-time repair pass.
+
+4. **visible: as asked**
+   - No new UI, strings, or panels (timetable Fix B is separate in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L773)).
+
+5. **limits: ok** (with one `track-rules.md` cap fix in #6)
+   - No fixed speed/memory stop rule; deleting `stop_every_pass` and changing `t7429_load_clears_the_return_of_an_end_loop` from 5 to 4 are justified with what they held up ([T-7661.md](file:///C:/Users/anita/projects/maps/.tw-trees/t7661/trainworld/notes/T-7661.md#L119-L123)). No rule text rewritten.
+
+6. **gaps:**
+   - **R48 Check cell is already full (5/5 tests):** [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L105) has 5 tests (`MAX_TESTS = 5` in [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L11)). `wasm/turn_tests.rs` is not in `UNKEYED` ([track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L154)), so adding tests to R48 without replacing one will fail `track-rules.mjs`. R24 has 3/5 (room for 2), D3 has 4/5 (room for 1), R62 has 2/5 (room for 3).
+   - **`seed_empty_lap1` also serves open exact lines:** called for open lines at [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L177), [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L251), [impact.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/impact.rs#L390), [impact.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/impact.rs#L436). `lap_stops` closes a loop, so [runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L566-L569) must use `lap_stops` only when `exact_closed(&d.runs[0]) && !path.is_empty()`, keeping `return_stops` for open lines and empty paths. Also guard `path.is_empty()` in `lap_stops` (currently indexes `path[0]` at [route_search.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7661/trainworld/sim/src/track/wasm/route_search.rs#L111)).
+   - **`turn_data` lap 1 pins:** Fix A maps `lap_stops` to `RunStop::auto` ([route_search.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7661/trainworld/sim/src/track/wasm/route_search.rs#L139)), dropping old pins; Design 2 point 2 requires keeping the old run's pin on lap 1 (R48).
+   - **`set_line_one_way(off)` `listed`:** [lines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L837-L838) must pass `d.stops` + `d.runs[0]` as `listed` (not just `d.runs[0]`), or a normal loop's lap-1-only station disappears when toggling One way on then off.
+   - **Three gaps in `b` (`edited_stops_in`) and `d` (`autofill_in`):** (i) `d`'s `lap_stops` for lap 1 must exclude stations with `player_one(old0, old1, st)` ([runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L760-L763)) or shift-clicked one-way stops get re-added to lap 1; (ii) `d` does not specify how complex stand-ins (`pick_alt` / `legs`) merge in order with `lap_stops(net, &back0, &listed)` since `back0` does not run on a parallel one-way leg; (iii) `b` only strips stations "in old run 1, not in old run 0", which misses a *newly added* back-only station, and "put back before the stop it stood before" needs a fallback if that following stop was removed.
+   - Verified master/tree claims: `lines.rs` is 2,023 lines in `.tw-trees/t7618` ([lines.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7618/trainworld/sim/src/track/wasm/lines.rs#L2023)); `load.rs:445` and `runs.rs:1064` in `.tw-trees/t7554` match; all callers of `every_pass` and `stop_every_pass` accounted for (also update stale comments at [lines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L1538) and [mend.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend.rs#L317)); `agent_cargo.py test --full`, `held-saves.mjs`, and `gates.mjs` are all allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L63-L91) and fit the sim/load budget; tests reuse `scenes::teardrop`.
+
+### Focus checks
+- **Can one function replace `every_pass`, `stop_every_pass`, and the reversals?** Yes for all routed loops (`a, b, c, e`), deleting `stop_every_pass` (`f`) and `every_pass`. `return_lap`/`return_stops` only remain for unrouted lines (no path) and open exact lines in `seed_empty_lap1`.
+- **`autofill_in` (`d`) & safe order:** **Split `b` + `d` (and deleting `every_pass`) into a named follow-up task**, and land **`a, c, e, f`** in T-7661. `a, c, e, f` completely achieves T-7661's goal with low blast radius, while `b + d` sits under every stop edit and still needs the 3 gaps above (`player_one`, stand-in/leg merge, newly added back-only station) designed cleanly first.
+- **Saved loops & first stop edit:** Deleting `stop_every_pass` ensures nothing changes on load. On the first stop edit, exact loops are untouched (`lines.rs:1568`), old pre-T-3122 normal loops gain the missing platformed pass, and old platform-less passes are dropped — no bad surprise (once `d` preserves `player_one`).
+- **`t7429_load_clears_the_return_of_an_end_loop` (5 vs 4):** **4 is right on load** (a saved stop list should not silently mutate on load; new/edited end loops still get 5). Needs Anita's yes to change the test's expected result from 5 to 4 (or update its comment to reflect that load preserves the saved 4 stops).
+
+### Goals
+- T-7661 has no `{goal:...}` tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L250).
+- goals: none further away
+
+CHECK: PASS WITH FIXES

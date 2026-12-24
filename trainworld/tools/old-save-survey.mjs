@@ -97,12 +97,15 @@ async function extract({ js, wasm }, savePath, layout) {
       periods: rows(api.line_rows(id), 5).map(([trip, trains, held, tph, weekendTph]) => ({ trip, trains, held, tph, weekendTph })),
     };
   }
-  const hours = layout.PERIOD_HOURS;
+  // US$M an hour in a weekday period. 0.4's figure leaves out the trains finishing after service ends, so 'costs more a
+  // day' can list a save for that alone
+  const rates = typeof api.line_run_rates === 'function' && Object.keys(lines).map(id => api.line_run_rates(Number(id)));
+  const runCost = i => (rates ? rates.reduce((sum, r) => sum + r[i], 0) / 1e6 : api.running_cost_period(i));
   return {
     ok: true, seconds, city: head.city, level: head.level, day: Math.floor(head.clock / 86400), sandbox: head.mode === 'sandbox',
     stations, edges, lines,
     needed: Array.from(api.fleet_needed()), owned: layout.FLEET_FIELDS.map(k => head[k] ?? 0),
-    running: hours.reduce((sum, h, i) => sum + h * api.running_cost_period(i), 0), upkeep: Array.from(api.upkeep()),
+    running: layout.PERIOD_HOURS.reduce((sum, h, i) => sum + h * runCost(i), 0), upkeep: Array.from(api.upkeep()),
     changes: now ? Array.from(api.load_changes(Uint32Array.from(await ranBefore(head.lineDays, info)))) : [], legacy: now ? api.legacy_station_count() : 0,
     lowered: now ? api.take_counts_lowered() : false,
   };

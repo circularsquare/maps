@@ -131,16 +131,7 @@ Take one screenshot after step 2 and one at step 3.
 
 ## Production files
 
-Landing 1 (landing 2's are under their own heading):
-- `trainworld/app/src/map/busStopPick.ts`
-- `trainworld/app/src/map/busStops.ts`
-- `trainworld/app/src/map/busStops.test.ts`
-- `trainworld/app/src/i18n/messages/en.json`
-- `trainworld/app/src/i18n/context.json`
-- `trainworld/docs/ui-building.md`
-
-## Files of landing 2
-
+Landing 2:
 - `trainworld/sim/src/track/bus.rs`
 - `trainworld/sim/src/track/bus/tests.rs`
 - `trainworld/sim/src/track/net.rs` (`same_service`)
@@ -162,3 +153,14 @@ Landing 1 (landing 2's are under their own heading):
 - `trainworld/docs/ui-building.md`
 
 VERDICT: PASS - ready to build: store the clicked station once on the stop, and show the reason where a click is refused
+
+## Files of landing 1 (landed)
+
+Landing 1 (landing 2's are under their own heading):
+- `trainworld/app/src/map/busStopPick.ts`
+- `trainworld/app/src/map/busStops.ts`
+- `trainworld/app/src/map/busStops.test.ts`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
+- `trainworld/docs/ui-building.md`
+

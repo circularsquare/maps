@@ -1,6 +1,7 @@
 // The network diagram's graph, and posting to the main thread only what changed (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
+import { packMeta } from "../map/profiles";
 import { anchor, worldToLocal, EARTH_C, localToMerc, WORLD_ANCHOR, toLngLat, makeAnchor, toMerc01, type Anchor } from "../map/geo";
 import { cutEdgeLinks, drawSetSince, localEdges, localNetwork, pointsSetSince, writesOf } from "../map/network";
 import { DrawMap, type DrawnEdge, type NetworkBuffers } from "../map/networkTypes";
@@ -220,6 +221,7 @@ export function localLoads() {
 
 /** the phase tables of a state that does not use them (the network's are posted as changes) */
 export const NO_PHASES = new Float32Array(0);
+export const NO_META = packMeta(0, []);
 
 /** The network as it is posted: whole (a copy of its edges' points in one buffer), or with
  * `patch` and the fields the client already has left out. */
@@ -366,7 +368,9 @@ export function checkRows(got: { edges: ClockEdge[]; nodes: ClockNode[]; lines: 
   if (tracks) console.error(`T-6556 check: track records differ from a whole read (${tracks})`);
   const planned = got.lines.some((l) => l.ok && !l.running);
   const keys: ("edges" | "nodes" | "lines")[] = planned ? ["edges", "nodes"] : ["edges", "nodes", "lines"];
-  const bad = keys.filter((k) => !sameValue(got[k], full[k]));
+  // (a rows state's lines whose train work is owed are as before it, until the full state)
+  const read = (l: ClockLine) => !stateRows.left.has(l.id);
+  const bad = keys.filter((k) => !(k === "lines" ? sameValue(got.lines.filter(read), full.lines.filter(read)) : sameValue(got[k], full[k])));
   if (bad.length) console.error(`T-1382 check: the ${bad.join(", ")} read from changes differ from a full read`);
   const names = stateRows.namesDiffer(fresh);
   if (names) console.error(`T-4300 check: the complexes' names kept from changes differ from a full read's (${names})`);

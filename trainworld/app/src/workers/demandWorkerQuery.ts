@@ -189,7 +189,7 @@ export function query(msg: Query) {
   // holding a route node asked about (`covers`, `of`, and per-population masks for copied units)
   const split = at?.split;
   const covers = { pops: new Set<string>(), of: new Set<string>(), masks: new Map<string, number>(), mask: ALL_PERIODS };
-  const answered = (r: WithoutCity<FromDemand>) => "mask" in r ? r.mask !== 0 : r.kind === "flows" ? !!r.packed : r.kind === "bareSquares" ? !!r.xy : false;
+  const answered = (r: WithoutCity<FromDemand>) => "mask" in r ? r.mask !== 0 : r.kind === "flows" ? !!r.packed : r.kind === "bareSquares" ? !!r.xy : r.kind === "cellModes" ? !!r.modes : false;
   const popsOf = (r: WithoutCity<FromDemand>): string[] => {
     if (r.kind === "transfers") return r.pairs ? [...covers.pops] : [];
     if (!answered(r)) return [];
@@ -216,8 +216,29 @@ export function query(msg: Query) {
   // the regional market's state at the round asked about (its clusters may not be the city's):
   // every part of it for a selection, the station's own for a station
   const clusterLive = (c: JobCluster) => msg.kind !== "cells" && (atRound(c) || (isHeld(c) && msg.round === at!.rounds));
-  const mcs = at?.clusters.filter((c) => msg.kind === "icSel" ? c.market : c.part) ?? [];
-  const marketLive = msg.kind !== "icSel" && mcs.length > 0 && mcs.every(clusterLive);
+  // (a kept selection's by `market`: a forgotten part leaves its market cluster behind, and the surviving parts alone are
+  // never the market's figures)
+  const mcs = at?.clusters.filter((c) => selection ? c.market : c.part) ?? [];
+  const marketLive = !selection && mcs.length > 0 && mcs.every(clusterLive);
+  // The market's parts, and whether each is read from the final it keeps; null while the version's figures of one are gone
+  // (a part is reused for another cluster of a newer network: its signature says whose figures it has)
+  const marketSources = (): { part: IntercityApi; shown: boolean }[] | null => {
+    const sources = mcs.flatMap((c) => {
+      const source = !c.part ? "none" : clusterLive(c) ? "held" : final ? finalSource(c.sig, c.part) : "none";
+      return source === "none" ? [] : [{ part: c.part!, shown: source === "shown" }];
+    });
+    return sources.length === mcs.length ? sources : null;
+  };
+  const sourcesMask = (sources: { part: IntercityApi; shown: boolean }[]) => sources.reduce((m, { part, shown }) => m & (shown ? part.shown_mask() : part.solved_mask()), ALL_PERIODS);
+  // `airLegs`, `regLegs`: whose rail to add to the all-mode legs of the market of every open pack (none where no station
+  // reaches across a zone line). No market, or a zone outside it, is an answer too: `sources` null with a mask.
+  const legSources = () => {
+    const place = MARKET_OF[msg.city], all = maskOf(at?.markets ?? state.mine);
+    if (!at) return { place, all, sources: null, mask: 0 };
+    if (!state.intercity || !(place >= 0)) return { place, all, sources: null, mask: all };
+    const sources = marketSources();
+    return { place, all, sources, mask: !sources ? 0 : sources.length ? sourcesMask(sources) : all };
+  };
   // T-260, T-464: the day asked about (0 weekday, 1 Saturday, 2 Sunday, 3 average); every answer weighs its periods by it
   const day = (msg as { day?: number }).day ?? 0;
   try {
@@ -232,32 +253,25 @@ export function query(msg: Query) {
         const p = cityToWorld(zoneXY[k], zoneXY[k + 1], msg.city); zoneXY[k] = p.x; zoneXY[k + 1] = p.y;
       }
       sendMessage({ kind: "cells", id: msg.id, xy, h3, zone, zoneXY }, [xy.buffer, h3.buffer, zone.buffer, zoneXY.buffer]);
-    } else if (msg.kind === "subSums" && day !== 0) {
-      // T-260: a weekend's sums are not kept per round (nobody asks while the weekday shows); they
-      // are worked out from the state now, so only while every period holds the round asked about
-      // (T-1904: or from the copy kept for the zones on screen when the round was whole)
-      const copy = a && msg.version === state.current ? sumsByRound.get(`${msg.city}:${msg.round}:${day}`) : undefined;
-      const sums = copy ? copy.sums.slice() : live ? a!.sub_sums_day(day) : null;
-      const extra = copy ? copy.everyday?.slice() ?? null : live ? everydayModes(everyday.get(msg.city), day) : null;
-      sendMessage({ kind: "subSums", id: msg.id, version: msg.version, mask: copy ? copy.mask : live ? a!.solved_mask() : 0, sums, everyday: extra }, [...(sums ? [sums.buffer] : []), ...(extra ? [extra.buffer] : [])]);
     } else if (msg.kind === "subSums") {
-      // from the copy taken when the round was whole, not from the state now (see sumsByRound)
-      // (or, for a cluster held to its last round, from its state, which has not moved since)
-      const copy = a && msg.version === state.current ? sumsByRound.get(`${msg.city}:${msg.round}`) : undefined;
-      const sums = copy ? copy.sums.slice() : live ? a!.sub_sums() : null;
-      const extra = copy ? copy.everyday?.slice() ?? null : live ? everydayModes(everyday.get(msg.city), 0) : null;
-      sendMessage({ kind: "subSums", id: msg.id, version: msg.version, mask: copy ? copy.mask : live ? a!.solved_mask() : 0, sums, everyday: extra }, [...(sums ? [sums.buffer] : []), ...(extra ? [extra.buffer] : [])]);
+      // from the copy taken when the round was whole, not from the state now (see sumsByRound: the weekday's, and the day
+      // shown for the zones on screen, T-1904), else from the round held, or the last final (T-7552)
+      const copy = a && msg.version === state.current ? sumsByRound.get(`${msg.city}:${msg.round}${day ? `:${day}` : ""}`) : undefined;
+      const sums = copy ? copy.sums.slice() : selectionApi?.[shown ? "shown_sub_sums_day" : "sub_sums_day"](day) ?? null;
+      const extra = copy ? copy.everyday?.slice() ?? null : !selectionApi || !layer ? null : shown ? layer.shown_cell_modes_day(-1, day) : everydayModes(layer, day);
+      sendMessage({ kind: "subSums", id: msg.id, version: msg.version, mask: copy ? copy.mask : selectionMask(), sums, everyday: extra }, [...(sums ? [sums.buffer] : []), ...(extra ? [extra.buffer] : [])]);
     } else if (msg.kind === "cellModes") {
       // reads the network's subzones and the sums it is given, not any period's state, so it holds
       // for the version whatever round this worker is in (T-4265: or for an older version whose subzones these are: the
       // figures on screen, from the sums the page kept, while a whole solve after an edit runs)
+      // (T-7552: or on the kept final's subzones, while this worker solves a newer network)
       const api = a ?? (state.aux ? cities.get(msg.city) : undefined);
       // In the dedicated aux worker `setupAuxCity` may swap a zone's layout out of order, so judge by `layoutSpan` alone.
       let subs = (!state.aux && !!a && sameNet) || layoutMatches(api, msg.version);
       if (state.aux && api && !subs && setupAuxCity(msg.city, msg.version)) {
         subs = layoutMatches(api, msg.version);
       }
-      const modes = api && subs ? withNone(api.cell_modes_day(msg.sums, day), api.cell_unreach_day(msg.sums, day)) : null;
+      const modes = shown ? a!.shown_cell_modes_day(msg.sums, day) : api && subs ? withNone(api.cell_modes_day(msg.sums, day), api.cell_unreach_day(msg.sums, day)) : null;
       sendMessage({ kind: "cellModes", id: msg.id, version: msg.version, modes: modes && modes.length ? modes : null }, modes ? [modes.buffer] : []);
     } else if (msg.kind === "station") {
       const packed = live ? stationRiders(at!, cl, a!, msg.station, day) : null;
@@ -278,31 +292,23 @@ export function query(msg: Query) {
       const packed = a && (shown || sameNet) ? a[shown ? "shown_flows_day" : "flows_day"](msg.end, msg.cells, msg.sums, day) : null;
       sendMessage({ kind: "flows", id: msg.id, version: msg.version, packed: packed && packed.length ? packed : null }, packed ? [packed.buffer] : []);
     } else if (msg.kind === "icSel") {
-      // A forgotten part leaves its market cluster behind. Never add just the surviving parts.
-      const sources = mcs.map(c => {
-        if (!c.part) return "none";
-        if (clusterLive(c)) return "held";
-        return final ? finalSource(c.sig, c.part) : "none";
-      });
-      const ok = !!state.intercity && sources.length > 0 && !sources.includes("none") && (!!msg.sq || !!selectionApi);
+      const sources = marketSources();
+      const ok = !!state.intercity && !!sources?.length && (!!msg.sq || !!selectionApi);
       const sq = !ok ? null : msg.sq ?? selectionSquares(msg.city, selectionApi!, msg.end, msg.cells, layer, day, shown);
       // T-409, T-377: the all-mode trips and the zones once, from the market of every open pack,
       // then every part's rail
       let packed: Float64Array | null = null;
-      let mask = ok ? ALL_PERIODS : 0;
       if (sq) {
         const place = MARKET_OF[msg.city];
         // (T-2747: packed, only the far zones the selection reaches)
         const air = sq.air ?? new Float32Array(0);
         packed = state.intercity!.selection_all_day(place, sq.xy, sq.share, air, day, maskOf(at?.markets ?? state.mine));
-        for (const [i, c] of mcs.entries()) {
-          const part = c.part!, saved = sources[i] === "shown";
-          mask &= saved ? part.shown_mask() : part.solved_mask();
-          const rail = part[saved ? "shown_selection_rail_day" : "selection_rail_day"](place, sq.xy, sq.share, air, day);
+        for (const { part, shown } of sources!) {
+          const rail = part[shown ? "shown_selection_rail_day" : "selection_rail_day"](place, sq.xy, sq.share, air, day);
           packed = addIntercity("icSel", packed, rail, REGISTRY.market.places.length);
         }
       }
-      sendMessage({ kind: "icSel", id: msg.id, version: msg.version, mask, packed }, packed ? [packed.buffer] : []);
+      sendMessage({ kind: "icSel", id: msg.id, version: msg.version, mask: ok ? sourcesMask(sources!) : 0, packed }, packed ? [packed.buffer] : []);
     } else if (msg.kind === "icStation") {
       const sc = mcs.find((c) => (c.stLocal[msg.station] ?? -1) >= 0);
       const ok = (live || netLive) && (!sc || clusterLive(sc)) && !!state.intercity;
@@ -310,9 +316,10 @@ export function query(msg: Query) {
       sendMessage({ kind: "icStation", id: msg.id, version: msg.version, mask: ok ? (sc?.part ?? state.intercity!).solved_mask() : 0, packed: packed && packed.length ? packed : null }, packed ? [packed.buffer] : []);
     } else if (msg.kind === "purposeModes") {
       // one everyday purpose's legs (T-158); a city without that purpose answers empty, not null
-      const layer = live ? everyday.get(msg.city) : undefined;
-      const modes = !live ? null : layer && msg.purpose < layer.purpose_count() ? (msg.terminals ? layer.cell_modes_of_day_terminals(msg.purpose, day) : withNone(layer.cell_modes_of_day(msg.purpose, day), layer.cell_unreach_day(msg.purpose, day))) : new Float32Array(0);
-      sendMessage({ kind: "purposeModes", id: msg.id, version: msg.version, mask: live ? a!.solved_mask() : 0, modes }, modes ? [modes.buffer] : []);
+      const modes = !selectionApi ? null : !layer || msg.purpose >= layer.purpose_count() ? new Float32Array(0)
+        : msg.terminals ? layer[shown ? "shown_cell_modes_of_day_terminals" : "cell_modes_of_day_terminals"](msg.purpose, day)
+        : shown ? layer.shown_cell_modes_day(msg.purpose, day) : withNone(layer.cell_modes_of_day(msg.purpose, day), layer.cell_unreach_day(msg.purpose, day));
+      sendMessage({ kind: "purposeModes", id: msg.id, version: msg.version, mask: selectionMask(), modes }, modes ? [modes.buffer] : []);
     } else if (msg.kind === "transfers") {
       if (split) {
         // T-3373 B: every population this worker holds, whether or not it holds the zone asked about
@@ -404,22 +411,18 @@ export function query(msg: Query) {
       const sq = b ? selectionSquares(msg.city, b.a, msg.end, msg.cells, b.e ?? undefined, day) : split && selectionApi ? selectionSquares(msg.city, selectionApi, msg.end, msg.cells, layer, day, shown) : null;
       sendMessage({ kind: "bareSquares", id: msg.id, xy: sq?.xy ?? null, share: sq?.share ?? null, ...(sq?.air ? { air: sq.air } : {}) });
     } else if (msg.kind === "airLegs") {
-      // T-3500: as `icSel`: the all-mode legs from the market of every open pack over this worker's
-      // periods, then every part's rail; with no part (no station reaches across a zone line) the
-      // legs alone
-      const place = MARKET_OF[msg.city];
-      const ok = !!state.intercity && !!at && place !== undefined && place >= 0 && (mcs.length === 0 || marketLive);
-      const all = maskOf(at?.markets ?? state.mine);
+      // T-3500: the all-mode legs over this worker's periods, then every part's rail
+      const { place, all, sources, mask } = legSources();
       const legs = (end: number, xy: Float32Array, w: Float32Array) => {
+        if (!sources) return mask ? new Float64Array(0) : null;
         const v = state.intercity!.airport_legs_day(place, end, xy, w, day, all, false);
-        for (const c of mcs) {
-          const r = c.part!.airport_legs_day(place, end, xy, w, day, c.part!.solved_mask(), true);
+        for (const { part, shown } of sources) {
+          const r = shown ? part.shown_airport_legs_day(place, end, xy, w, day) : part.airport_legs_day(place, end, xy, w, day, part.solved_mask(), true);
           for (let k = 0; k < v.length; k++) v[k] += r[k];
         }
         return v;
       };
-      const legs0 = ok ? legs(0, msg.xy0, msg.w0) : null, legs1 = ok ? legs(1, msg.xy1, msg.w1) : null;
-      const mask = !ok ? 0 : mcs.length ? mcs.reduce((m, c) => m & c.part!.solved_mask(), ALL_PERIODS) : all;
+      const legs0 = legs(0, msg.xy0, msg.w0), legs1 = legs(1, msg.xy1, msg.w1);
       sendMessage({ kind: "airLegs", id: msg.id, version: msg.version, mask, legs0, legs1 }, [...(legs0 ? [legs0.buffer] : []), ...(legs1 ? [legs1.buffer] : [])]);
     } else if (msg.kind === "zoneSquares") {
       // T-3503: a solving worker's copy of the zone, or the aux worker's of a zone open bare
@@ -427,20 +430,13 @@ export function query(msg: Query) {
       const r = za ? zoneSquares(msg.city, za) : null;
       sendMessage({ kind: "zoneSquares", id: msg.id, xy: r?.xy ?? null, sq: r?.sq ?? null, share: r?.share ?? null }, r ? [r.xy.buffer, r.sq.buffer, r.share.buffer] : []);
     } else if (msg.kind === "regLegs") {
-      // T-3503: as `airLegs`: the all-mode legs from the market of every open pack over this
-      // worker's periods (kept: they need no network), then every part's rail
-      const place = MARKET_OF[msg.city];
-      const ok = !!state.intercity && !!at && place !== undefined && place >= 0 && (mcs.length === 0 || marketLive);
-      const all = maskOf(at?.markets ?? state.mine);
-      let legs: Float64Array | null = null;
-      if (ok) {
-        legs = baseLegs(state.intercity!, msg.city, place, msg.xy, day, all, msg.kinds).slice();
-        for (const c of mcs) {
-          const r = c.part!.zone_legs_day(place, msg.xy, day, c.part!.solved_mask(), msg.kinds, true);
-          for (let k = 0; k < legs.length; k++) if (k % 4) legs[k] += r[k];
-        }
-      } else if (!state.intercity || place === undefined || place < 0) legs = new Float64Array(0); // none: no market, or a zone outside it
-      const mask = !ok ? 0 : mcs.length ? mcs.reduce((m, c) => m & c.part!.solved_mask(), ALL_PERIODS) : all;
+      // T-3503: as `airLegs` (the all-mode legs kept: they need no network)
+      const { place, all, sources, mask } = legSources();
+      const legs = sources ? baseLegs(state.intercity!, msg.city, place, msg.xy, day, all, msg.kinds).slice() : mask ? new Float64Array(0) : null;
+      for (const { part, shown } of sources ?? []) {
+        const r = shown ? part.shown_zone_legs_day(place, msg.xy, day, msg.kinds) : part.zone_legs_day(place, msg.xy, day, part.solved_mask(), msg.kinds, true);
+        for (let k = 0; k < legs!.length; k++) if (k % 4) legs![k] += r[k];
+      }
       sendMessage({ kind: "regLegs", id: msg.id, version: msg.version, mask, legs }, legs ? [legs.buffer] : []);
     } else if (msg.kind === "icEveryday") {
       // T-4610: the market parts' answers over this worker's periods, each part's rail added

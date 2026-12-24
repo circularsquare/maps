@@ -64,6 +64,7 @@ import { startRealStations } from "./map/realStations";
 import { startCityBoundaries } from "./map/cityBoundaries";
 import { startZoneLoading } from "./map/zoneLoading";
 import { startRealmOverlay } from "./map/realmOverlay";
+import { startShade } from "./map/shadeLayer";
 import { openedZones } from "./game/openedZones";
 import { startZoneFocus } from "./map/zoneFocus";
 import { StationLabels } from "./map/stationLabels";
@@ -160,7 +161,7 @@ import { startDemandViews, viewStats } from "./map/demandViews";
 import { startTripView } from "./map/tripView";
 import { modeColours } from "./game/palette";
 import { setClockDiagnosis } from "./game/diagnostics";
-import { PROFILES } from "./map/profiles";
+import { PROFILES, metaAt, phaseCount, phaseFirst } from "./map/profiles";
 
 // The mode colours are the network's, not the theme's (T-084): the top bar's split uses them. They
 // follow the bubble scheme (T-833).
@@ -249,9 +250,10 @@ const map = createMap(document.getElementById("map")!);
 if (!urlChoice) map.jumpTo(worldCover(map.getContainer()));
 // T-2774: the launch video's view (`?video=1`, video.tsx) has no boundaries and nothing darkened
 if (!VIDEO) {
-  startCityBoundaries(map);
-  startZoneLoading(map); // T-343: zones whose demand has not arrived, grey with a loading bar
-  startRealmOverlay(map); // T-975: the realms not shown, dark with a button each
+  const shadeLayer = startShade(map); // first, so it lies under the layers the others add
+  startCityBoundaries(map, shadeLayer);
+  startZoneLoading(map, shadeLayer); // T-343: zones whose demand has not arrived, grey with a loading bar
+  startRealmOverlay(map, shadeLayer); // T-975: the realms not shown, dark with a button each
 } else void import("./video").then((m) => m.startVideo(map));
 const demandSelectorRoot = document.createElement("div");
 map.getContainer().appendChild(demandSelectorRoot);
@@ -673,7 +675,7 @@ effect(() => {
   // a shift-click places a refused track point (T-410), which MapLibre's shift-drag zoom would eat
   if (tool.value === "select") map.boxZoom.enable();
   else map.boxZoom.disable();
-  map.getCanvas().style.cursor = tool.value === "select" ? "" : "crosshair";
+  map.getCanvas().style.cursor = tool.value === "select" || tool.value === "cities" ? "" : "crosshair";
   if (tool.value !== "track") tools.reset();
 });
 
@@ -1136,7 +1138,7 @@ if (DEBUG) {
         if (error > maxM) {
           maxM = error;
           const profile = src.data[i * 2];
-          const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1];
+          const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row);
           const phase = phaseAt(n, first, count, tau), k = phase * 4, start = n.phases[k];
           const next = phase + 1 < first + count ? n.phases[k + 4] : null;
           const speed = n.phases[k + 2] + n.phases[k + 3] * Math.max(0, tau - start);

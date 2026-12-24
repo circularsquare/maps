@@ -286,7 +286,7 @@ export class DemandClientCache {
     const [hash, key] = await Promise.all([sha256(canon.text), this.keyFor(sent.cities, sent.markets, s.coarse ?? [])]);
     // the bubbles, when they were asked for this result (the day shown, every purpose, the viewed zone)
     const m = this.h.queries.modesP, city = this.h.queries.focusCity;
-    const cm = m && m.version === s.version ? await m.p : null;
+    const got = m && m.version === s.version && m.legs === this.h.pub.legsKey(city) ? await m.p : null, cm = got?.first ? null : got;
     // T-1539: the network the loaded save worked out, so the next load of it shows this at once
     const lk = this.loadKey;
     const ahead = lk?.snapshot && lk.svcKey === keyOf(svc) ? { save: lk.key, snapshot: lk.snapshot, build: BUILD } : null;

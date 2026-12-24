@@ -233,6 +233,70 @@ fn a_line_alone_on_single_track_does_not_queue_against_itself() {
     assert!(w.svc.cap.delay[r][0] > 0.0, "two lines on one stretch wait for each other (rho {})", w.svc.cap.rho[r][0]);
 }
 
+/// T-7557: a run that comes back over a stretch later holds it for each pass, not for the time between. The first line
+/// goes A - single - Q - B, turns back and ends at P, over the single track again 60 km later; the second goes on from M
+/// to B twice, so it loads that track twice, and the track before M once.
+#[test]
+fn a_run_holds_a_stretch_for_each_pass() {
+    use super::super::tests::{edge, line, node, single, station, world};
+    let mut w = world();
+    let [a, p, q, m, b] = [0.0, 10_000.0, 12_000.0, 27_000.0, 42_000.0].map(|x| node(&mut w, x, 0.0, 0));
+    edge(&mut w, a, p, &[], 0).unwrap();
+    single(&mut w, p, q, &[], 0).unwrap();
+    edge(&mut w, q, m, &[], 0).unwrap();
+    edge(&mut w, m, b, &[], 0).unwrap();
+    for n in [a, p, q, m, b] {
+        station(&mut w, n, 200);
+    }
+    let l = line(&mut w, &[a, q, b, q, p], [1.0, 0.0, 0.0]);
+    assert!(w.net.check_line(l).is_ok() && w.svc.lines[l as usize].running);
+    let cap = &w.svc.cap;
+    let r = cap.res.iter().position(|r| r.kind == ResKind::SingleTrack).expect("a single-track stretch");
+    let us: Vec<_> = cap.users_of(r).iter().map(|u| (u.run, u.occ)).collect();
+    assert_eq!(us.iter().map(|u| u.0).collect::<Vec<_>>(), [0, 0, 1, 1], "two passes a run");
+    assert!(us.iter().all(|u| (SINGLE_TRACK_MARGIN_S + 30.0..400.0).contains(&u.1)), "each held for its own 2 km: {us:?}");
+    let tph = w.net.line_tph[l as usize][HIGH] as f64;
+    assert!(tph > 0.0 && (cap.trains(&w.net, r, HIGH) - 4.0 * tph).abs() < 1e-9, "the trains shown count each pass, as the load does");
+    let twice = line(&mut w, &[a, b, m, b], [1.0, 0.0, 0.0]);
+    assert!(w.net.check_line(twice).is_ok() && w.svc.lines[twice as usize].running);
+    same_as_global(&w, "two lines over it");
+    let cap = &w.svc.cap;
+    let mut most = 0;
+    for r in (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Section) {
+        let Tag::Section { first, count } = cap.tag[r] else { continue };
+        for run in 0..2u8 {
+            let users = cap.users_of(r).iter().filter(|u| (u.line, u.run) == (twice, run)).count();
+            most = most.max(users);
+            for &k in &cap.keys[first as usize..(first + count) as usize] {
+                let took = |way: u32| w.svc.lines[twice as usize].runs[run as usize].segs.iter().filter(|&&p| key_of(p) == k && p.dir() == way && !turn_holds(&w.net, p)).count();
+                assert_eq!(users, took(0).max(took(1)), "run {run}: every track of a section is passed as often as it is counted");
+            }
+        }
+    }
+    assert_eq!(most, 2, "M - B is passed twice one way");
+}
+
+/// T-7557: a track section carries on past a passing station, and a train passes it once however many such stations it has.
+#[test]
+fn a_section_past_passing_stations_is_one_pass() {
+    use super::super::overtake::tests::{set_passing, shinkansen};
+    let (mut w, n, local, _) = shinkansen();
+    set_passing(&mut w, &n[1..6], true);
+    let cap = &w.svc.cap;
+    let segs = &w.svc.lines[local as usize].runs[0].segs;
+    let mut past = 0;
+    for r in (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Section) {
+        let us: Vec<_> = cap.users_of(r).iter().map(|u| (u.line, u.run)).collect();
+        assert!((1..us.len()).all(|i| !us[..i].contains(&us[i])), "{us:?}");
+        if let Tag::Section { first, count } = cap.tag[r] {
+            let ks = &cap.keys[first as usize..(first + count) as usize];
+            let on: Vec<usize> = (0..segs.len()).filter(|&i| ks.contains(&key_of(segs[i]))).collect();
+            past += on.windows(2).filter(|x| x[1] > x[0] + 1).count();
+        }
+    }
+    assert!(past > 0, "the local leaves a section for its platform track and comes back to it");
+}
+
 /// T-3526: a shuttle on one stretch of single track goes from one train (no margin, T-3201) to two;
 /// the lone rate is past what two trains may run, so the second train's coming must cut the rate to
 /// the stretch rather than leave it over full with the line counted as held.
@@ -354,7 +418,7 @@ fn blueprint_extension_does_not_change_dead_end_turnaround_capacity() {
     super::super::tests::terminals_at_dead_ends(&mut w);
     let c = node(&mut w, 6000.0, 0.0, 0);
     let id = w.net.alloc_edge();
-    w.apply(lay_piece(&w.net, id, super::super::net::EdgeData { a: b, b: c, tracks: Tracks::new(2), pis: vec![], built: false, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+    w.apply(lay_piece(&w.net, id, super::super::net::EdgeData { a: b, b: c, tracks: Tracks::new(2), pis: vec![], built: false, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
     assert_eq!(w.net.built_ports(b), 1);
     let cap = &w.svc.cap;
     let term = cap.res.iter().position(|r| r.node == b && r.kind == ResKind::Terminus).unwrap();
@@ -407,7 +471,7 @@ fn double_track_blueprint_cannot_double_single_track_terminal_capacity() {
     single(&mut w, a, b, &[], 0).unwrap();
     station(&mut w, a, 200); station(&mut w, b, 200); line(&mut w, &[a,b], [8.0,4.0,2.0]);
     let c = node(&mut w, 6000.0, 0.0, 0); let extension = w.net.alloc_edge();
-    w.apply(lay_piece(&w.net, extension, super::super::net::EdgeData { a:b,b:c,tracks: Tracks::new(2),pis:vec![],built:false,off:false,kind: crate::track::params::TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+    w.apply(lay_piece(&w.net, extension, super::super::net::EdgeData { a:b,b:c,tracks: Tracks::new(2),pis:vec![],built:false,off:false,kind: crate::track::params::TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
     assert_eq!(w.net.node_tracks(b), 1, "the station stays on its single home piece beside the proposed double track");
     assert_eq!(active_node_tracks(&w.net,b),1, "active capacity sees only constructed track");
     let r = w.svc.cap.res.iter().position(|r|r.node==b&&r.kind==ResKind::Terminus).unwrap();
@@ -711,7 +775,7 @@ fn a_tram_section_takes_about_40_trains_an_hour() {
     let c = node(&mut w, 6000.0, 0.0, 0);
     for (x, y) in [(a, b), (b, c)] {
         let e = w.net.alloc_edge();
-        let d = super::super::net::EdgeData { a: x, b: y, tracks: Tracks::new(2), pis: vec![], built: true, off: false, kind: super::super::params::TrackKind::StreetTram, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
+        let d = super::super::net::EdgeData { a: x, b: y, tracks: Tracks::new(2), pis: vec![], built: true, off: false, kind: super::super::params::TrackKind::StreetTram, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() };
         w.apply(lay_piece(&w.net, e, d)).unwrap();
     }
     for n in [a, b, c] { station(&mut w, n, 40); }
@@ -996,7 +1060,7 @@ fn high_speed_behind_ordinary_trains() {
     let a = node(&mut w, 0.0, 0.0, 0);
     let b = node(&mut w, 60000.0, 0.0, 0);
     let id = w.net.alloc_edge();
-    w.apply(lay_piece(&w.net, id, super::super::net::EdgeData { a, b, tracks: Tracks::new(2), pis: vec![], built: true, off: false, kind: TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+    w.apply(lay_piece(&w.net, id, super::super::net::EdgeData { a, b, tracks: Tracks::new(2), pis: vec![], built: true, off: false, kind: TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
     station(&mut w, a, 200);
     station(&mut w, b, 200);
     let slow = line(&mut w, &[a, b], [8.0, 0.0, 0.0]);

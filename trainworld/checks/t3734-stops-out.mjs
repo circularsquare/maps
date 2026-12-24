@@ -1,4 +1,4 @@
-// T-3734 stage 1: stop clicks still being sent when the player saves or leaves (T-3731). On the real New York save,
+// T-3734 stage 1: stop clicks still being sent when the player saves or leaves (T-3731). On the typical player's save,
 // the longest rail line's stop editing gets five quick stop clicks and is ended at once, so the clicks are still
 // out at the exit (since T-4114 a plain click is sent at once, by station: all may be sent, still unanswered)
 // (120 line reads are queued on the clock worker as in T-3731's probe, a stand-in for a slow sim; on the code
@@ -8,14 +8,14 @@
 // Each line's stops afterwards are its stops before minus the five clicked.
 //   node trainworld/checks/t3734-stops-out.mjs [url]     (from the maps root; default localhost:6177)
 // Prints PASS / FAIL lines and exits 1 on a FAIL. About a minute (most of it the save's load).
-import { REAL_SAVE } from './lib.mjs';
 import { openGame } from './lib/play.mjs';
+import { playerSave } from './lib/player-saves.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6177/';
 let failed = false;
 const report = (name, ok, detail) => { failed ||= !ok; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`); };
 
-const g = await openGame({ url: BASE, save: REAL_SAVE, saveVia: 'post', prefix: 'tw-t3734-stops-' });
+const g = await openGame({ url: BASE, save: playerSave('typical'), saveVia: 'post', prefix: 'tw-t3734-stops-' });
 try {
   const page = g.page;
   // every edit, save and leave the page sends the clock worker, in order; a leave is kept here

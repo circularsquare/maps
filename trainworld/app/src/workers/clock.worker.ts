@@ -27,16 +27,17 @@ import { readOutlinesForPlaces } from "../map/coarseOutlines";
 import { isBorderPair, isMercTrack, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
-import { loadFailKey } from "../game/loadText";
+import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saves } from "./slots";
 import { setBetaChannel } from "../game/trackBuild";
 import { setPublished } from "../game/localExtras";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
+import { keepDemandCosts, keepDemandFine } from "../game/inactiveCities";
 import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
-import { apply, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, newLineShape, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
-import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
-import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
+import { apply, copyLineShape, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
+import { pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
+import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
@@ -378,8 +379,11 @@ async function dispatch(msg: ToClock) {
               if (panicked === null) console.error("real network did not load:", err);
               return;
             }
-            if (isPanic(err)) send({ kind: "loaded", from: "new", clock: START_CLOCK, error: SAVE_PANIC, why: afterLoadPanic(err), game });
-            else send({ kind: "loaded", from: "new", clock: START_CLOCK, error: (console.error("real network did not load:", err), loadFailKey(String(err))), game });
+            if (isPanic(err)) {
+              const why = afterLoadPanic(err);
+              if (!cs.api) throw err; // out of memory: no empty game goes on in its place
+              send({ kind: "loaded", from: "new", clock: START_CLOCK, error: SAVE_PANIC, why, game });
+            } else send({ kind: "loaded", from: "new", clock: START_CLOCK, error: (console.error("real network did not load:", err), loadFailKey(String(err))), game });
           }
         }
         const empty = msg.game && { ...msg.game, real: undefined };
@@ -426,7 +430,7 @@ async function dispatch(msg: ToClock) {
       // T-2820: after a panic nothing more is asked of the model, and the error is the first one
       const panic = isPanic(err);
       const error = panic ? panicWhy(err) : String(err);
-      send({ kind: "failed", error, detail: panic ? stopModel("startup", panicDetail(err, "init")) : undefined });
+      send({ kind: "failed", error, detail: panic ? stopModel(isMemoryFailure(error) ? error : "startup",panicDetail(err, "init")) : undefined });
     });
     // T-988: the game in hand claimed on the account, the other slots settled
     void ready.then(() => { saves.initDone = true; if (import.meta.env.DEV && msg.loadPanic === "late") panicState.panicOnLoad = true; void cloudKick(); });
@@ -440,9 +444,9 @@ async function dispatch(msg: ToClock) {
   if (!cs.api) await repairPending();
   // T-4214: a name its stations took when applied (or for a station refused, or another game's) has nothing left to do
   if (msg.kind === "stationName" && !nameOwed(msg.ticket, game)) return;
-  // T-3803: a follow-up's first edit HOLD_MS ago: an edit neither joins it nor goes ahead of it any more, so its state
-  // still comes at most then however quickly edits keep coming
-  const due = !!followUp && holdCapped(msg) && performance.now() - followUp.ask.at >= holdLimitMs(cs.clk.rate, HOLD_MS);
+  // Past the limit an edit neither joins the follow-up nor goes ahead of it, so new trips come before the drawn ones run
+  // out and the edits held stay few. Otherwise the follow-up waits for a pause in the clicks (Anita 12-24).
+  const due = !!followUp && holdCapped(msg) && performance.now() - followUp.ask.at >= holdLimitMs(cs.clk.rate);
   // T-4272: demand's results wait for the state; the page's money figures and the clock pass
   if (followUp && waitsFollowUp(msg, { epoch: cs.epoch })) return keepUntilState(msg);
   if (followUp && !jumpsAhead(msg) && !passesFollowUp(msg)) {
@@ -790,7 +794,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   send({ kind: "applied", seq, word, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
   crossoverOffer = readOffer();
   markEdited();
-  if (line !== undefined) { newLineShape(op, line); newLineFare(op, line); }
+  if (op.op === "copyLine" && line !== undefined) copyLineShape(op.line, line);
   // T-3581: a line deleted or brought back by an undo or redo has its fare multiple dropped or given back in the
   // state this edit sends, not only at the next network for demand
   if (op.op === "removeLine" || op.op === "undo" || op.op === "redo") tidyLineFares(a, op.op === "removeLine" ? op.line : undefined);
@@ -944,12 +948,11 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     saves.dirty = true;
   },
   demandFine: (msg) => {
-    cs.demandFine = [...msg.zones];
-    cs.demandBuilt = msg.built.map((b) => [...b]);
+    Object.assign(cs, keepDemandFine(cs, msg.zones, msg.built));
     saves.dirty = true;
   },
   demandCosts: (msg) => {
-    cs.demandCosts = Object.fromEntries(Object.entries(msg.costs).map(([k, v]) => [k, [...v]]));
+    cs.demandCosts = keepDemandCosts(cs.demandCosts, msg.costs);
     saves.dirty = true;
   },
   lineShape: (msg) => {
@@ -1096,6 +1099,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     if (msg.when === "afterEdit") panicState.panicAfterEdit = true;
     else if (msg.when === "preview") panicState.panicOnPreview = true;
     else if (msg.when === "read") cs.api!.edge_polyline(0xffffffff, 0);
+    else if (msg.when === "memory") cs.api!.debug_fill_memory();
     else panicNow();
   },
   debugCash: (msg) => {

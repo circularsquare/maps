@@ -118,7 +118,8 @@ Web first, so it can be shared as a link.
   context (phones drop them) is taken on both our canvases; on restore the renderer and the demand
   canvas compile again and upload what they last drew, and the camera layer is added back to
   MapLibre's restored style (T-953). Shaders are written to WebGL2's guaranteed limits and highp
-  floats in every fragment shader that measures px (notes/T-953.md), and each program's varyings to
+  floats in every fragment shader that measures px (notes/T-953.md), highp whole numbers in every
+  fragment shader (`compile` in map/gl.ts adds the line), and each program's varyings to
   8 vectors, what Firefox with fingerprinting resistance allows (`checks/shader-varyings.mjs`). A
   decorative layer's program the browser refuses is logged and the layer left out (`compileOptional`
   in map/gl.ts); a view wider than the context's largest renderbuffer draws its strokes every frame
@@ -159,15 +160,18 @@ Web first, so it can be shared as a link.
   follow-up waits (`keepUntilState`; a question from a game no
   longer in hand is answered empty, riders are dropped); trips from a timer (the boarding account's last step, the
   next hour) go after its state (`whenNoneWaits`); a held follow-up keeps its own passes and the rest end it; anything
-  else runs it first, as above (a state sent from outside, an edit 5 s after the follow-up's first, a question that is
+  else runs it first, as above (a state sent from outside, an edit past the hold limit below, a question that is
   no pass under a hold). Each edit's answer names the blocks run
   whole since the edit before it and what ran each (`ms["forced:…"]`). **An edit goes ahead** [T-3803]: one of
   the main path that changes no service, coming before or between the pieces of a follow-up that
   builds the network (`goesAhead`, `standAside`). An edit in that follow-up still waiting for a world
   holding it (its answer, or the page's split of an early answer's money) gets the rows built so far,
   or new ones, as a rows state and then its answer; the rest of the follow-up joins the new edit's
-  (one state for both, not held), or goes on its own when the new edit makes none. An edit 5 s or more after a
-  follow-up's first edit neither joins it nor goes ahead, so its state still comes at least that often. The network cache
+  (one state for both, not held), or goes on its own when the new edit makes none. So in a run of quick
+  clicks the redrawn network, new trips and autosave wait for a pause [T-7575], up to a limit
+  (`holdLimitMs`): an edit half a game hour or more after the follow-up's first edit (30 s at 1x, 7.5 s at 4x) runs it
+  whole first, since the page holds trips only for this game hour and the next. A clock paused or slower than 1x counts
+  as 1x, so the edits held stay few. The network cache
   is written only at the end of a build, so one dropped part way leaves it as the last finished build
   did. The track tool's blueprint segment that changes no line for demand asks `early`: it is
   answered before its state, the tool asks the next ghost from the answer's node, and the ghost
@@ -178,7 +182,9 @@ Web first, so it can be shared as a link.
   first** [T-2766]: the line tool's stop clicks ask `rows`; the worker applies the edit, posts a state
   of the rows alone (`rows`: world and money, no network, no trips; the renderer keeps its network)
   and then answers, so a refusal for money comes at its click. The rows go a task after the edit through the message
-  queue, so queued clicks share one rows state and each gets an answer after it [T-4114]. Consecutive plain stop
+  queue, so queued clicks share one rows state and each gets an answer after it [T-4114]. While train work is owed, a
+  rows state reads only the lines edits changed [T-7575]: the lines that work moved keep their last whole rows until the
+  next full state reads them. Consecutive plain stop
   clicks waiting on the same line in the same game with the same automatic speed setting go to the sim together.
   It places them in one undo step, skips a group that cancels out, or asks the worker to retry each click in order
   [T-6426]. A click already being placed cannot join a group. Its
@@ -385,15 +391,15 @@ Web first, so it can be shared as a link.
   run profiles' phase tables are kept per line the same way and laid end to end only when a line's
   differ; what the track model prices (the cost sums, the construct-all quote) asks the water mask
   once for a node while the node and the mask stay as they are (T-1540). The money and the lists a state reads whole
-  (upkeep, the cost sums, fleet needs, running cost, each line's upkeep share, the station upgrades' upkeep, the junction
+  (upkeep, the cost sums, fleet needs, each line's upkeep share, the station upgrades' upkeep, the junction
   conflicts, crossings, busy stations, `profile_meta` and the 15 flag lists) are kept per record in the track model
   (`wasm/kept.rs`): a record's old part comes off and its new one goes on, summed exactly (steps of 2^-64), so a
   fresh build gives the same bits and the old float sums agree to a part in 1e9. Parts move for the records an edit names (applied edits, the ends of
-  their edges, re-priced edges, the lines the service noted), the lines whose price factor the app moved and the
+  their edges, re-priced edges, the lines the service noted) and the
   passages and buildings (set outside an edit). A station with platform faces follows nearby track before and after
   the edit, changed spread pushes and both its old and current spread groups. Built stations with held sides and
   their partners need fresh prices after any edge or node change because planned curves can reach farther.
-  Fleet needs and running costs follow service notes and changes to line money. A load, a reload or a water mask
+  Fleet needs follow service notes and changes to line money. A load, a reload or a water mask
   change builds everything whole. Each state's
   first read also compares every line's money key and the passages and buildings, a net for a namer missing. The worker patches its flag lists from the
   model's log of records whose flags moved (`take_flag_changes`). The track limits, markers, full track and turn limits
@@ -410,7 +416,7 @@ Web first, so it can be shared as a link.
   (Mercator 0..1 to clip space) and, while MapLibre draws its globe (out to zoom 12), the globe's
   matrix (unit sphere to clip space), the horizon's plane and how far the view has blended to flat.
   Every vertex shader of ours (the renderer's, the crossing marks', the transfer bubbles', the demand
-  canvas's and the realm shade's) places points with `project()` (`PROJECT_GLSL`): on the flat map
+  canvas's and the shade's) places points with `project()` (`PROJECT_GLSL`): on the flat map
   exactly `u_matrix * p`, on the globe MapLibre's own sphere, horizon depth and blend (its
   `_projection_globe.vertex.glsl`), computed from the anchor's Mercator position plus the local
   offset in float32, which holds to a few metres where the globe is drawn (zoom 12 and out; closer in
@@ -673,23 +679,35 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   [T-6178]. Nothing is uploaded. Background throttling and sleep can also produce
   heartbeat gaps. `game/freezeTrace.ts`, `workers/freezeTrace.worker.ts`; use and limits in
   [notes/T-3385.md](../notes/T-3385.md).
-- **A Rust panic in the track model** [T-1007] leaves its wasm-bindgen borrow held, so the clock
+
+#### Rust panics
+
+- **A Rust panic in the track model** [T-1007] (a failed allocation is the next rule) leaves its wasm-bindgen borrow held, so the clock
   worker makes a new `TrackApi` and opens the network of the last load or edit in it as a load
   does (an edit's panic always goes back to before the edit; any other uses the live network when it
   can still be read). The network copy it opens (`kept`, clockPanic.ts) is taken at a quiet moment (1.5 s with no
   edit, nothing owed or waiting; the once-a-second tick) and not after every edit [T-4457]: the edits of
   tracks and stops since it (route, station, remove, stop clicks without a line type change; at most 40) are written
   down and made again in order on the new model. They name nodes, edges and lines by id and a save renumbers ids
-  densely, so the journal is used only while no id is free below the highest in use (`save_keeps_ids`; new ids are
-  handed out lowest first); otherwise, and for any other or paid edit, the edit takes a whole copy as it ends. An edit
-  made again that is refused, waits over 20 s for a mask, or panics (the copy is then opened again alone) loses it and
-  the ones after it: the notice says so and the slot is not written until the next edit. Then the main thread logs the panic and says so in the notice area. Undo
+  densely. For nodes and edges the journal is used only while no id is free below the highest in use (`save_keeps_ids`; new
+  ids are handed out lowest first); otherwise, and for any other or paid edit, the edit takes a whole copy as it ends.
+  A line's id is used once until the game is reopened [T-7578]: a new line never takes a deleted line's (`alloc_line`), so
+  what the app holds by line id is always that line's own, and an undo gives a deleted line its id back. Deleting a line
+  therefore leaves a gap, and the copy goes with a table from each line's id to its id in the copy (`Kept.lineIds`): once
+  the copy is open, the worker's records by line and the journal's lines go to the copy's ids together (`adoptCopy`),
+  before any edit is made again. An edit that names a line the copy lacks, or that when made again is refused, waits over
+  20 s for a mask, or panics (the copy is then opened again alone), is lost with the ones after it: the notice says so and the slot is not written until the next edit. Then the main thread logs the panic and says so in the notice area. Undo
   history and the draft are lost. Four panics in a minute or nine overall stop the model and prompt a reload from autosave.
   A preview panic counts toward neither limit and disables previews until the next edit. On the dev server, `?debug=1` has
-  `tw.client.debugPanic("now" | "read" | "afterEdit" | "preview")`. The first panic's own message comes from
+  `tw.client.debugPanic("now" | "read" | "afterEdit" | "preview" | "memory")`. The first panic's own message comes from
   `last_panic()` (T-2820), since "recursive use of an object" is only the next call on the stopped model. A panic while
   a game opens replaces the model before anything else runs: the player gets `clockWorker.savePanic` with
   that message, and the game they had, or a new one, goes on.
+- **A track model out of memory is never rebuilt** [T-7599]: it stops at once and the player is asked to reload (a game
+  that was opening goes back to the start menu, which reloads the page). The memory stays full, so a rebuild would put
+  a second copy beside the first; only a new page gives it back. A failed allocation leaves no panic message, so the
+  allocator notes its size and both modules give it as a plain number, which a full memory can still answer
+  (`failed_alloc`, sim/src/heap.rs); the app words it ("out of memory: N bytes could not be allocated", `allocFailed`).
 - **A Rust panic in a demand worker** [T-1174] (out of memory aborts the same way) leaves the
   objects it was in borrowed, so the worker posts `dead` with `last_panic()`'s text (the panic
   message, or the allocation that failed) and does nothing more; a pack that fails to open with a
@@ -706,6 +724,9 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   started again with all of them after 1 s, then 4 s; a third failure is the failure screen's "The
   train simulation could not start" [T-2710; `spawnWorker`]. The focus pool's workers are not
   retried (a failed focus pool falls back to the main pool).
+
+#### WASM memory
+
 - **Growing a WASM module's memory** [T-1594, T-2699, T-2716] (`sim/src/heap.rs`): a WASM memory
   grow costs about as much as the memory already held, not the bytes added, and dlmalloc on its own
   grows by what a request lacks (64 KB for a small one). So the modules run dlmalloc over a system
@@ -830,7 +851,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   build day of each constructed station, edge and line in dense order, as deltas (0 is never
   written: 1 is before recording began, otherwise the game day + 2), written only when some day is
   known [T-2871], then `LBP1` the bus lines' own stop spacings [T-2885] and in older saves `LHO1` the lines whose
-  stop order the player set (count, then line indices, now ignored) [T-2895, T-6283] and `LBH1` the stops placed by hand on bus lines (count, then per line its index, stop count and stops) [T-2891], and with `LRT1` when any line is paced, `LPC1` the count lines' pacing at merges (count, then per line its index and three f32 bits), which a load keeps instead of pacing again [T-3233], and `LTW1` / `LTW2` legacy twin-line and share blocks (folded into plain lines on load, T-5476), and last `LGN1` the line groups that sit in another group (each such group's number, the number of the group around it and that one's name, bullet text and colour) [T-3423, level 30], and `LEK1` the whole-gap overtake end stands for headway and count lines (`Network::line_end_k`: count, then per entry line index, slot, k0, k1, written always; saves below `save::END_GAPS_LEVEL` work it out once on load) [T-7192, T-7202]; a save without one loads with none. While a line's trains change over after a service
+  stop order the player set (count, then line indices, now ignored) [T-2895, T-6283] and `LBH1` the stops placed by hand on bus lines (count, then per line its index, stop count and stops) [T-2891], and with `LRT1` when any line is paced, `LPC1` the count lines' pacing at merges (count, then per line its index and three f32 bits), which a load keeps instead of pacing again [T-3233], and `LTW1` / `LTW2` legacy twin-line and share blocks (folded into plain lines on load, T-5476), and last `LGN1` the line groups that sit in another group (each such group's number, the number of the group around it and that one's name, bullet text and colour) [T-3423, level 30], and `LEK1` the whole-gap overtake end stands for headway and count lines (`Network::line_end_k`: count, then per entry line index, slot, k0, k1, written always; saves below `save::END_GAPS_LEVEL` work it out once on load) [T-7192, T-7202], and when any piece's line ends beside its node, `LES1` those pieces (count, then per piece its index and both ends' shifts in 0.1 mm) [T-7617]; a save without one loads with none. While a line's trains change over after a service
   edit, the network bytes end with the service's eras and shifts, their length and the tag `ERA1`
   (`Service::encode_eras`, T-1071), so the trains load where they were; the network decoder stops
   before them. Formats older than TWT4 (TWT2, TWT3) no longer open: the load says the save is from
@@ -926,7 +947,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   `read_old_body`, into today's records). Opening a writable TWT4–TWT6 slot triggers an immediate TWT7 autosave.
   When a save with a release replaces a TWT4–TWT6 save without a release or damage flag, `writeSlot` keeps the
   outgoing record under `old-model-<slot>` in the same transaction. If both do not fit, the slot stays as it was.
-  A later 0.4 original replaces the kept copy unless marked damaged. Deleting the slot removes the copy. A file
+  A later 0.4 original replaces the kept copy unless marked damaged. The kept copy is one of the slot's backups
+  ("Backups" below) [T-7593]: opening it converts it again, with the running build, into a new version. A file
   converts as it loads and keeps nothing, and so does a real network's start still in an older format. A release
   has none: `freeze.py build` puts the starts in the build already converted to its format (`realnet.py resave`, T-6338).
   `data/packs/real/`, the freezes and 8800 hold them as they were shipped there, so a new game on 8800 can still convert one.
@@ -972,7 +994,9 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   stops at least 1 km apart, as OSM maps Berlin's S-Bahn, runs commuter trains at commuter speed on its
   own track [T-3265]), names in Latin letters where OSM has them (Cyrillic
   transliterated, Chinese in pinyin), and a route whose line the track model cannot run (a terminal
-  with more tracks than a node takes) left out (`pipeline/realnet.py ship` copies them from realnet's game
+  with more tracks than a node takes) left out. A line of either kind with no room to turn back at its real last stop
+  ends at the station `pipeline/realnet_ends.json` names, and a row that no longer fits its network stops the
+  build (`pipeline/realnet.py ship` copies them from realnet's game
   files into `data/packs/real/`, `realauto.py ship` writes the app's list, and the build copies that folder). Between stations it follows the
   real track [T-1303]: each hop routed over the real-network graph (the track tool's router and fit,
   run when the saves are built, never in the game); lines on the same real track share double-track
@@ -1002,12 +1026,25 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   fails the save check (then it goes to `unreadable-<at>:<slot>`, never into a backup, and is deleted with the slot) [T-3395].
   `backup:<slot>:good` is the newest copy known to pass the check, outside the tiers and the 8 MB
   trim: each tier 0 write (or any backup write while it is missing) puts the autosave there too, and a
-  pull that passes and is newer replaces it. It is listed only for a damaged slot.
-  Backups from before T-1826 (`:0`, `:1`) seed the tiers at the next backup write. Each slot's
-  backups, and the account's of each of its game's account games, are listed among the card's other
-  versions (T-2037; ui-panels.md "Saved games"); opening one makes a new slot, a version of the same
-  game. A backup keeps the slot's `origin` and `edit`. Deleting a slot deletes them. `?backupMs=`
+  pull that passes and is newer replaces it.
+  `old-model-<slot>`, the 0.4 save a slot was converted from, is a backup too, also outside the tiers and the trim,
+  and only in the browser that converted it (`backupSlot`) [T-7593].
+  Backups from before T-1826 (`:0`, `:1`) seed the tiers at the next backup write. Opening a backup
+  makes a new slot, a version of the same game. A backup keeps the slot's `origin` and `edit`. `?backupMs=`
   sets the 10-minute step for checks, the others scaled with it.
+- **Each copy holds its backups** [T-7596; `groupVersions` in `workers/versions.ts`]: a copy is a slot (with its account
+  game, if tied to one) or an account game not in this browser, and its `backups` are what goes when it is deleted: one
+  for each save time among the slot's records other than the slot's own, and one for each earlier rev the account keeps.
+  The saves list, its counts, both delete questions and `deleteVersions` read those same objects. `counted` is false, and
+  the questions give no number, until the slot's backups are read and, for a tied slot, the account's list is at least as
+  new as the slot's last upload (so always while signed out). A backup with no slot is never listed or deleted.
+- **Old backups go** [T-7596; `dropOldBackups` in `workers/saveFile.ts`]: those saved over 30 days ago, all of a slot's
+  together, once a newer save of that slot is a day old, so a player who comes back after months keeps the ones from
+  before for a day. The clock worker goes through the slots once a day a page, at most one game after each autosave: the
+  full check of a big game stops the clock for half a second or so. Never on the start menu, whose check does not read
+  the network and would call some damaged slots whole. A 0.4 original always stays, and so do the backups of a slot that
+  does not pass the full check. The delete reads the slot and each backup again in its own transaction and leaves any
+  that changed.
 - **Damaged saves** [T-3395; `checkSave` in workers/saveFile.ts]: the check unpacks the gzip to its end
   with its checksum, reads the header and, in the clock worker only (the main thread has no track
   model), decodes the network (`TrackApi.save_stations`). A gzip that fails, a header cut short or a
@@ -1017,7 +1054,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   and a later check tries again; a file opened that way says the load failed (or ran out of memory). A slot found damaged (its load failed so, or the account
   refused it) is marked `damaged` on its record, bytes unchanged, until it is next written; its newest
   backup that passes becomes its good copy (`rescueGood`). A damaged slot is never uploaded. Its card
-  says it is damaged, and its other versions start open with the last undamaged copy first: the newer of
+  says it is damaged, and its versions list starts open with the last undamaged copy first: the newer of
   its good copy and the account's pinned copy (`GET .../pinned`, shonei-server's docs/trainworld-api.md),
   opened as a new version of the game ("Open a copy") like a backup, the damaged slot kept. With
   neither, the card says "No undamaged copy of this game is left", except for an account game whose
@@ -1060,7 +1097,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
 - **Deleting is for good** [T-1827 removed]: deleting a slot (saves panel, start menu, or a
   deletion from the account taking off an unchanged copy, `settleSlot`) deletes it, its backups,
   sync record and demand cache. A card's delete deletes every slot and account game of its origin
-  (T-2037); one version is deleted from the card's list of other versions. T-1827 had kept deleted slots 30 days under `deleted:<ms>-<id>`;
+  (T-2037); one copy, with its backups, is deleted from the card's list of other versions. T-1827 had kept deleted slots 30 days under `deleted:<ms>-<id>`;
   Anita removed it the same day, and `sweepDeleted` clears any such keys at every start. On the account,
   the server keeps a deleted game 7 days for an admin restore under a new id (T-3789); the browser never sees it.
 - **Copied selections** [T-1447; `Clip` in `workers/saveFile.ts`, `game/clips.ts`, `sim/src/track/wasm/copy.rs`;
@@ -1243,8 +1280,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
     a game the account deleted, under a tombstone, never comes back under its id (410): a kept
     copy gets a new id. A game opened unchanged after another device deleted it is kept in this
     browser only.
-  - **The account's backups** (up to three a game, made by the server) are listed among the card's
-    other versions and opened as a new version of the game through Open a file's path, the origin
+  - **The account's backups** (up to three a game, made by the server) are listed under the
+    game's copy and opened as a new version of the game through Open a file's path, the origin
     passed with it (`filePending`); the route names a
     backup by place, so the page checks its `X-Rev`.
   - **Signing out with Remove** marks the account in sessionStorage (`trainworld.signout-remove`),

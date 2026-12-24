@@ -94,7 +94,7 @@ fn t6619_side_station_passing_tracks() {
     assert_eq!(lanes.iter().map(|l| l.slot).collect::<Vec<_>>(), [0, 1, 2, 3]);
     assert_eq!(a.station_layout(s.mid), [TEMPLATE_ISLAND as f64, 4.0]);
 
-    let (x, y, px, py) = beside(&a, e, net.slot_offs_at(e, mid)[3]);
+    let (x, y, px, py) = beside(&a, e, net.slot_offs_m(e, mid)[3]);
     for template in [TEMPLATE_SIDE, TEMPLATE_ISLAND] {
         let rows = a.station_pick(e, x, y, len, template, 2, px, py);
         assert_eq!(rows.get(1), Some(&4.0), "template {template}: {rows:?}");

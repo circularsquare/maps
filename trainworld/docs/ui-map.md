@@ -1210,7 +1210,7 @@ those who got on, less the load carried on.
   heading it [T-2007, T-2387]) (the markup and CSS of
   the `Chip` in `ui/widgets.tsx`, built as plain DOM by `lineBullets`; no row when none runs
   there) [T-532, T-559]. A planned line adds
-  "Not running yet", a broken one "Not running"; before the first solve the traffic view says
+  "Not running yet", an inactive one "Inactive because it stops in {city}" (T-7505), a broken one "Not running"; before the first solve the traffic view says
   "Calculating demand". The tag follows the pointer along the track; leaving, pressing, dragging or
   zooming hides it. It follows the pick order: with the select tool, bubbles, capacity tags and
   handles above the network keep it hidden, except on a line, station or train, which come before
@@ -1229,7 +1229,8 @@ those who got on, less the load carried on.
   are drawn a row per line and direction with anyone waiting (the line's bullet, "to Van Cortlandt
   Park-242 St", "120 waiting"), the count in the alert red while that platform side is full, or
   "Nobody waiting on the platforms". On a dot, the crowd lines are its pie's numbers ("1,257
-  waiting", red when full, then "Fullest platform 45% full"). A
+  waiting", red when full, then "Fullest platform 45% full"). Both name the place by the station's kind: platforms for
+  trains, stop for trams and buses, port for ferries (`stationVehicle` in `game/vehicle.ts`) [T-7563]. A
   ridership circle away from the network gives its busiest station's name and the same rows. Refreshed each
   game minute while shown.
 - **What else is here** [T-732, `map/hoverRest.ts`]: with the select tool, when the pointer rests
@@ -1307,13 +1308,19 @@ zones share is drawn once, as a line of the first zone loaded, so every edge has
 (`OutlineEdges`; the coarse file keeps shared runs identical in both zones). The focused zone keeps
 a thin boundary at closer zooms (darker outside stroke at 36%, lighter inside at 14%), and draws
 the borders it shares itself, so a neighbour's outline leaves those out. A subtle shade darkens the basemap outside its exact footprint (at every zoom, so the edge of the data always shows; T-2975),
-enclaves included, with its sea (the coarse file's `water`) left clear like its land [T-1145]: that
-union of footprint and sea is made in a worker (`workers/focusShade.worker.ts`), the shade over the
-sea standing until it arrives. These are demand areas, not municipal limits. They sit under labels and game
+enclaves included, with its sea (the coarse file's `water`) left clear like its land [T-1145]. These are demand areas, not municipal limits. They sit under labels and game
 overlays, never take clicks, and survive basemap style changes. A change of focus swaps the shade
-in one step, never through an empty frame [T-904]: a zone near the view has its shade ready at each
-pan's end, and a zone focused before its footprint has arrived (a long pan straight onto it) has
+in one step, never through an empty frame [T-904]: the zone before stays clear for the moment the new
+one's triangles take, and a zone focused before its footprint has arrived (a long pan straight onto it) has
 the shade over the whole map, itself included, until it comes.
+
+**How both shades are drawn** [T-5907; `map/shadeLayer.ts`, `map/shadeMesh.ts`]: one layer, `tw-shade`,
+under the zone outlines, draws the outside shade and then the realms' shade. Each is a cover over the
+whole world, left out wherever a stored clear shape is: the shapes mark the stencil, then the cover
+shades each unmarked pixel once. Nothing computes the world minus the zones, so a bad triangle can only
+be wrong inside its own shape. Only the shapes in use are kept as triangles. The outside shade's clear shapes are the focused zone's boundary and its
+sea; the realms' are the outlines files' `shapes`, each clear once every realm in its key is shown. A
+worker (`workers/shadeMesh.worker.ts`) turns them into triangles.
 
 ## Realms not shown
 
@@ -1321,7 +1328,7 @@ the shade over the whole map, itself included, until it comes.
 Everything outside the realms shown (those the game has built in, starts in or the player has shown)
 is covered by one shade, a little darker than the outside shade and over it (11% of the outside shade's colour, 22.5% black in the dark theme: together about 18% and 50%), on land and water alike, under
 labels and the network, taking no clicks. Its edge is the shown zones' coarse outline, the line the
-zone outlines draw, never a coast; nothing of a hidden realm's zones is drawn. Each hidden realm has
+zone outlines draw (up to 50 m past it at a hidden realm's border), never a coast; nothing of a hidden realm's zones is drawn. Each hidden realm has
 one floating circle, 16 px across, filled and outlined like an unopened zone's dot (white, a 1 px medium grey outline, T-2391; in the dark theme toned down to a mid grey #8a857f with a near-black rim, T-1298), at its point (the centre of the zone nearest the
 mean of its zones' centres, so on its land), moving with the map and leaving the screen with that
 point, never pinned at the edge [T-1142] (hover: the realm's name over "Click the shaded area to show the cities there").
@@ -1355,7 +1362,7 @@ and 12, and the flat map itself from 12 in, so building close in is exactly as o
 
 Everything the flat map draws is on the globe in its place: track and lines, stations, trains,
 platform crowds and transfer bubbles, crossing marks, demand bubbles and their lines, the realm
-shade (cut into pieces no longer than about 5.6 degrees so it bends with the sphere, with caps over
+shade (in triangles no longer than about 5.6 degrees so it bends with the sphere, with caps over
 both poles), zone outlines, the real network, labels, airport badges, realm circles and loading bars.
 Sizes on screen are the flat map's at the same zoom (a line's width, a dot, a bubble's radius).
 What lies beyond the horizon is not drawn and takes no click or hover; a DOM mark whose place is

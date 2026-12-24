@@ -34,9 +34,6 @@ export function sendStale(seq: number) {
 
 /** how long an `early` edit's state waits for the ghost the track tool asks on its answer, ms */
 export const EARLY_WAIT_MS = 30;
-/** T-3803: an edit this long after a follow-up's first edit neither joins it nor goes ahead of it, so its state still
- * comes at least this often however quickly edits keep coming, ms */
-export const HOLD_MS = 5000;
 /** What a follow-up's state is, so two edits' can be one: `net`, the renderer's network built again (not for a train
  * count or a name, T-229, T-3803); `name`, a name edit's (the schematic's graph sent again; a full state after all if
  * the drawn pieces are to move to a new anchor); `service`, a train count's (its lead is timed from `at`, when the edit

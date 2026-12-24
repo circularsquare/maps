@@ -7,7 +7,7 @@ use super::touched::Ahead;
 /// Packed row strides for `edges_info`, `nodes_info`, and `lines_info` (`app/src/workers/infoRows.ts`).
 pub(super) const EDGE_INFO_STRIDE: usize = 10;
 pub(super) const NODE_INFO_STRIDE: usize = 10;
-pub const LINE_INFO_STRIDE: usize = 25;
+pub const LINE_INFO_STRIDE: usize = 26;
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -34,10 +34,25 @@ impl TrackApi {
         if self.w.net.take_repriced() && v.first() != Some(&u32::MAX) {
             v = vec![u32::MAX];
         }
+        self.take_stamped(v)
+    }
+    /// `take_changed_lines` for a state of the rows alone. While answered edits owe their train work, only the lines edits
+    /// changed and `also` are taken: what the train work moved stays noted for the next `take_changed_lines`, as a click
+    /// often begins that work again.
+    pub fn take_edited_lines(&mut self, also: &[u32]) -> Vec<u32> {
+        if !self.w.owes() || self.w.net.repriced() {
+            return self.take_changed_lines();
+        }
+        match self.w.svc.take_edited(also) {
+            Some(v) => self.take_stamped(v),
+            None => self.take_changed_lines(),
+        }
+    }
+    fn take_stamped(&mut self, noted: Vec<u32>) -> Vec<u32> {
         // (T-4299: the kept money first, whose model state the track limits are worked out for once; the state's first read,
         // so with every line's money compared)
         self.kept_with(true);
-        let a = self.stamped_kept(v);
+        let a = self.stamped_kept(noted);
         self.stamped_rows = a.rows;
         self.keep_stamps(a.now);
         a.out
@@ -49,6 +64,17 @@ impl TrackApi {
     /// The edit's map patch compares its own fields against the page, so it needs no line stamps.
     pub fn peek_noted_lines(&self) -> Vec<u32> {
         if self.w.net.repriced() { vec![u32::MAX] } else { self.w.svc.peek_changed() }
+    }
+    /// Of `peek_noted_lines`, those edits changed, or `[u32::MAX]` when every line is noted.
+    pub fn peek_edited_lines(&self) -> Vec<u32> {
+        if self.w.net.repriced() { None } else { self.w.svc.peek_edited() }.unwrap_or_else(|| vec![u32::MAX])
+    }
+    /// Whether `peek_changed_lines` would list noted line `l`.
+    pub fn line_moved(&mut self, l: u32) -> bool {
+        self.kept_now();
+        let mut a = Ahead { noted: vec![l], ..Ahead::default() };
+        self.stamped(&mut a, 1);
+        !a.out.is_empty()
     }
     /// `take_changed_lines` without taking: what has changed since, for the phase tables to be read
     /// after the trials that pricing a planned line runs (T-1540).
@@ -166,7 +192,7 @@ impl TrackApi {
         let live: Vec<u32> = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).collect();
         let leads = n.leads_at(&live);
         let mut out = self.track_rows_of(&live);
-        out.extend(leads.iter().flat_map(|l| [l.node as f32, l.piece as f32, l.end as f32, l.from, l.to, l.single as f32]));
+        out.extend(leads.iter().flat_map(|l| [l.node as f32, l.piece as f32, l.end as f32, l.from.own_line_m() as f32, l.to.own_line_m() as f32, l.single as f32]));
         out
     }
 
@@ -285,7 +311,7 @@ impl TrackApi {
     }
     /// Per live line, `LINE_INFO_STRIDE` numbers: id, colour (0xRRGGBB), ok, running, broken, tph high, medium,
     /// low, cars, path length m, round trip s x3, trains needed x3, delay s x3, dwell s,
-    /// turnaround s, cars that fit, lap m, turning ends, total stop dwell s.
+    /// turnaround s, cars that fit, lap m, turning ends, total stop dwell s, built.
     pub fn lines_info(&self) -> Vec<f64> {
         self.line_rows_for(0..self.w.net.line_count() as u32)
     }
@@ -328,6 +354,7 @@ impl TrackApi {
                     out.extend([n.line_dwell[i] as f64, n.line_turn[i] as f64, 0.0, 0.0, 0.0, 0.0]);
                 }
             }
+            out.push(svc.is_some_and(|s| s.built) as u8 as f64);
             debug_assert_eq!(out.len() - start, LINE_INFO_STRIDE);
         }
         out
@@ -648,11 +675,14 @@ mod drawn_tests {
             let j = node_near(&a, 3000.0, 0.0);
             let k = end_at(&a, s, j);
             let at_j = |a: &TrackApi| {
-                let r = rows(a, s)[0];
-                if k == 0 { r.1 } else { r.2 }
+                let net = &a.w.net;
+                let (x, y, _) = net.track_pos_at(s, net.edge_recs[s as usize].recs()[0].key, if k == 0 { 0.0 } else { net.edge_len[s as usize] });
+                (x, y)
             };
             let laid = at_j(&a);
-            assert_eq!(laid.abs(), 2.0, "drawn on a track of the main");
+            let net = &a.w.net;
+            let off = (laid.0 - net.node_x[j as usize]).hypot(laid.1 - net.node_y[j as usize]) / net.k_at(laid.1);
+            assert!((off - 2.0).abs() < 1e-3, "drawn on a track of the main: {off} m off its node");
             for way in [1u8, 2] {
                 assert_eq!(a.set_edge_oneway(s, way), 0, "{}", a.issues());
                 assert_eq!(at_j(&a), laid,"right_hand {right_hand} way {way}: the leg stays where it was laid");
@@ -702,8 +732,8 @@ impl TrackApi {
         for e in ids.filter(|&e| n.edge_ok(e)) {
             for t in n.piece_tracks(e) {
                 let tr = n.track(t);
-                let d = n.track_end_offs(t).map(|v| v as f32);
-                out.extend([t.0 as f32, e as f32, tr.way as f32, tr.off, tr.partner.map_or(-1.0, |p| p.0 as f32), d[0], d[1]]);
+                let d = n.track_end_offs(t).map_or([f32::NAN; 2], |d| d.map(|v| v.own_line_m() as f32));
+                out.extend([t.0 as f32, e as f32, tr.way as f32, tr.off.own_line_m() as f32, tr.partner.map_or(-1.0, |p| p.0 as f32), d[0], d[1]]);
             }
         }
         out[0] = ((out.len() - 1) / 7) as f32;

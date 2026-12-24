@@ -6,6 +6,7 @@
 //! saved with its loop only drawn (`TrackWorld::lay_old_loops`). A station whose loop cannot be laid (a cut on a ramp)
 //! keeps the drawn loop: one platform track both ways, the single-track section cut there (capacity.rs).
 
+use super::lateral::LineOff;
 use super::net::conns::EndAt;
 use super::net::{EdgeData, EndsState, Network, PlatformAt};
 use super::params::TrackKind;
@@ -171,6 +172,28 @@ pub fn on_loop(net: &Network, n: u32, built: bool) -> bool {
                 && single_beyond(&pieces)
         }
     }
+}
+
+/// The nodes whose station reads node `v`: the stations at the ends of the pieces at `v` or among `pieces`, the
+/// anchors on any 2-track `loop_run` touching `v` (for `on_loop` across split loops of any length), and
+/// the anchors whose platforms can reach them (`anchors_near`).
+pub(crate) fn beside_node(n: &Network, v: u32, pieces: &[u32], out: &mut Vec<u32>) {
+    let ports: Vec<u32> = if (v as usize) < n.node_ports.len() && n.node_alive[v as usize] { n.node_ports[v as usize].ends().iter().map(|&c| c >> 1).collect() } else { vec![] };
+    let ys: Vec<u32> = pieces.iter().copied().chain(ports).filter(|&y| n.edge_ok(y)).collect();
+    for &y in &ys {
+        out.extend([n.edge_a[y as usize], n.edge_b[y as usize]]);
+        if n.edge_recs[y as usize].n() == 2 {
+            for p in loop_run(n, y, false) {
+                out.extend(n.stops_cut_on(p));
+            }
+        }
+        if n.built_tracks(y) == 2 {
+            for p in loop_run(n, y, true) {
+                out.extend(n.stops_cut_on(p));
+            }
+        }
+    }
+    out.extend(n.anchors_near(&ys));
 }
 
 /// A single can meet the loop several pieces away from the station on a split loop.
@@ -428,14 +451,10 @@ fn loop_tracks(net: &Network, p: u32, single: &Tracks, hold: bool) -> Tracks {
     // replaces any 1-to-2 fan with clean 1-to-1 joins at the loop's ends.
     let new = TrackRec { key, way: 0, partner: Some(r.key), join, end: [0; 2], planned: hold, held: false, set: false, off: None };
     let old = TrackRec { way: 0, partner: Some(key), join, end: [0; 2], planned: false, held: hold, ..r };
-    let cm = |t: &Tracks| (0..t.n() as usize).map(|s| (t.slot_off_m(s) * 100.0).round() as i32).collect::<Vec<_>>();
     let lines_up = |t: &Tracks| {
-        [0usize, 1].into_iter().any(|end| {
-            net.plain_joint_other(net.end_node(p, end as u32), p).is_some_and(|(o, which)| {
-                let ot = &net.edge_recs[o as usize];
-                // (pieces meeting at the same end face each other)
-                cm(&if end == which as usize { ot.reversed() } else { ot.clone() }) == cm(t)
-            })
+        [0u32, 1].into_iter().any(|end| {
+            let n = net.end_node(p, end);
+            net.plain_joint_other(n, p).is_some_and(|(o, which)| net.rails_run_on(n, p << 1 | end, t, o << 1 | which))
         })
     };
     let [left, right] = [vec![new, old], vec![old, new]].map(|recs| single.laid_beside(recs));
@@ -529,9 +548,9 @@ pub(crate) fn loop_link_ops(net: &Network, nodes: &[u32], doubled: &[u32]) -> Ve
 }
 
 /// T-4977: piece `single`'s tracks doubled to match `target` (a loop piece's two tracks, already oriented along
-/// `single`), so the doubled stretch joins the loop slot-for-slot in `unjoin_near` (matching `planned`, `held`, `way`,
+/// `single`, from a line `aside` of its own), so the doubled stretch joins the loop slot-for-slot in `unjoin_near` (matching `planned`, `held`, `way`,
 /// `only`, `set`); the old track stays where it lies and the new one is laid beside it (R3, `laid_beside`).
-pub(crate) fn extend_tracks(single: &Tracks, target: &Tracks) -> Tracks {
+pub(crate) fn extend_tracks(single: &Tracks, target: &Tracks, aside: LineOff) -> Tracks {
     let r = single.recs()[0];
     let join = r.join;
     // T-6551: widening 1 -> 2 clears both end ids so `store_joins` replaces any 1-to-2 fan at either end.
@@ -539,7 +558,7 @@ pub(crate) fn extend_tracks(single: &Tracks, target: &Tracks) -> Tracks {
     let key = if r.key == 0 { 1 } else { 0 };
     let t = target.recs();
     // the old track carries on as the loop track nearest its rail, a tie as `loop_tracks` laid it (new one planned)
-    let gap = |s: usize| ((target.slot_off_m(s) - single.slot_off_m(0)).abs() * 100.0).round();
+    let gap = |s: usize| ((target.slot_off_m(s) + aside).gap(single.slot_off_m(0)).abs() * 100.0).round();
     let old_slot = if gap(0) != gap(1) { usize::from(gap(1) < gap(0)) } else if t[1].planned && !t[0].planned { 0 } else { 1 };
     let (to, tn) = (t[old_slot], t[1 - old_slot]);
     let old = TrackRec { way: to.way, partner: Some(key), join, end, planned: to.planned, held: to.held, set: to.set, ..r };

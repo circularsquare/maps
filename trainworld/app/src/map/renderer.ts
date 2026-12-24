@@ -11,6 +11,7 @@
 // re-uploaded. Phase tables change only on edits.
 
 import { levelColour, rgbf } from "../game/palette";
+import { phasesInOrder, type ProfileMeta } from "./profiles";
 import { LEVELS } from "../game/types";
 import { ST_ROOM, BOX_WIDTH_ZOOM, PLATFORM_POINTS, platformPoints, TRAINS_ZOOM, stationRadii, stationRing, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 import { shadeColours } from "../game/shades";
@@ -36,7 +37,7 @@ import { placeReach, placesOn } from "./linePlace";
 import { BOATS } from "../game/boats";
 import { BUSES } from "../game/buses";
 import { BOAT_CAR, BUS_CAR, carsOf, F_BLUEPRINT, type NetworkBuffers, type Strokes } from "./networkTypes";
-import { phaseRows, phasesFromFirst, type SlotLayout, type SlotTex } from "./trainSlots";
+import type { SlotLayout, SlotTex } from "./trainSlots";
 import type { EditTouched, StationBox } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
 import { BAND_ATTRS, bandBounds, BAND_M_RANGE } from "./bandConstants";
@@ -1077,7 +1078,7 @@ export class NetworkRenderer {
     if (this.checkPatch) {
       this.texturesRead = checkTextures(this);
       checkTrains(this, ["samples", "bendAt", "bends", "phases", "stretch", "lane", "curve"], n);
-      if (!phasesFromFirst(n.meta, phaseRows(n.meta))) console.error("T-4274 check: a line's phases do not start at its first profile's first phase");
+      if (!phasesInOrder(n.meta)) console.error("T-4274 check: a line's phases do not follow its first profile's in order");
     }
     this.netMs = performance.now() - t0;
   }
@@ -1150,7 +1151,7 @@ export class NetworkRenderer {
 
   /** Only the service changed (a train count, T-229): the run profiles' phase tables and meta are
    * replaced and every other buffer kept, rather than uploading the whole network again. */
-  setService(phases: Float32Array, meta: Float32Array, touched?: EditTouched | null) { setService(this, phases, meta, touched); }
+  setService(phases: Float32Array, meta: ProfileMeta, touched?: EditTouched | null) { setService(this, phases, meta, touched); }
 
   /** T-4274: the trains' tables' layouts (trainSlots.ts): per line's run its samples' slot and its bend points', per line
    * its phases'; and the tables written through them */

@@ -128,14 +128,35 @@ impl Heap {
     }
 }
 
+/// An allocation the memory could not grow for aborts the instance as a bare `unreachable` with no message (the
+/// alloc error hook prints nowhere on wasm32, and no panic hook runs), so its size is noted here first.
+static FAILED_ALLOC: AtomicUsize = AtomicUsize::new(0);
+
+/// The bytes asked for by the last allocation that failed, 0 if none has. A plain number, so that a full memory can
+/// still answer; the app words it (`allocFailed`, app/src/game/loadText.ts).
+#[wasm_bindgen]
+pub fn failed_alloc() -> f64 {
+    FAILED_ALLOC.load(Ordering::Relaxed) as f64
+}
+
+/// So that a later fault of another kind is not taken for the failed allocation.
+pub fn clear_failed_alloc() {
+    FAILED_ALLOC.store(0, Ordering::Relaxed);
+}
+
+fn noted(p: *mut u8, size: usize) -> *mut u8 {
+    if p.is_null() { FAILED_ALLOC.store(size, Ordering::Relaxed); }
+    p
+}
+
 unsafe impl GlobalAlloc for Heap {
     #[inline(never)]
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        (*self.0.get()).malloc(l.size(), l.align())
+        noted((*self.0.get()).malloc(l.size(), l.align()), l.size())
     }
     #[inline(never)]
     unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
-        (*self.0.get()).calloc(l.size(), l.align())
+        noted((*self.0.get()).calloc(l.size(), l.align()), l.size())
     }
     #[inline(never)]
     unsafe fn dealloc(&self, ptr: *mut u8, l: Layout) {
@@ -143,7 +164,7 @@ unsafe impl GlobalAlloc for Heap {
     }
     #[inline(never)]
     unsafe fn realloc(&self, ptr: *mut u8, l: Layout, new_size: usize) -> *mut u8 {
-        (*self.0.get()).realloc(ptr, l.size(), l.align(), new_size)
+        noted((*self.0.get()).realloc(ptr, l.size(), l.align(), new_size), new_size)
     }
 }
 

@@ -1,0 +1,21 @@
+{"what": "Lines of the real networks whose trains have no room to turn back at their real last stop, so they end at another station: per city [line, its end, the stop next to that end, the station it ends at]. realnet.py net applies them (end_lines). A station on the line cuts it short there; the end's own name is the platform at the station's own place; any other station takes the end's place. Names are the network JSON's. A row stays only if its line stops without it and runs with it, and no other line stops because of it, on a build of today (notes/T-7569.md).",
+"nyc": [
+["NEC", "Penn Station / NEW YORK PENN STATION", "SECAUCUS UPPER LEVEL", "Penn Station / NEW YORK PENN STATION"],
+["NJCL", "Penn Station / NEW YORK PENN STATION", "SECAUCUS UPPER LEVEL", "Penn Station / NEW YORK PENN STATION"],
+["RARV", "Penn Station / NEW YORK PENN STATION", "SECAUCUS UPPER LEVEL", "Penn Station / NEW YORK PENN STATION"]
+],
+"tor": [
+["512", "St. Clair", "St Clair Ave West at Yonge St West Side", "St Clair Ave West at Yonge St West Side"]
+],
+"osa": [
+["まいづる", "Higashi-Maizuru", "Nishi-Maizuru", "Nishi-Maizuru"],
+["Keihan Electric Railway Keihan Main Line", "Yodoyabashi", "Kitahama", "Kitahama"]
+],
+"mad": [
+["C-5", "Móstoles-El Soto - Vía 2", "Móstoles Central - Vía 2", "Móstoles-El Soto - Vía 1"]
+],
+"fuk": [
+["NK", "Kaizuka", "Nishitetsu Shingu", "Nishitetsu Shingu"],
+["JR Nippō Line (Nobeoka - Yukuhashi)", "Yukuhashi", "Minami-Yukuhashi", "Yukuhashi"]
+]
+}

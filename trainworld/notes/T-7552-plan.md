@@ -183,9 +183,9 @@ No running times, because entries are written only when something changes.
 
 **Changelog (landing 1, a fix):** "A city's demand bubbles show up within seconds while trips are being calculated."
 
-## Production files
+## Files of landing 1 (landed 12-23)
 
-Landing 1 only; landing 2 has its own list below.
+For the record.
 - `trainworld/app/src/game/cityBubbles.ts` (new)
 - `trainworld/app/src/game/cityBubbles.test.ts` (new)
 - `trainworld/app/src/map/commuterView.ts`
@@ -199,7 +199,9 @@ Landing 1 only; landing 2 has its own list below.
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/context.json`
 
-## Files of landing 2, for its own launch
+## Production files
+
+Landing 2.
 - `trainworld/sim/src/demand/api/views.rs`
 - `trainworld/sim/src/demand/everyday/selection.rs`
 - `trainworld/sim/src/demand/intercity/selection.rs`
@@ -212,7 +214,7 @@ Landing 1 only; landing 2 has its own list below.
 - `trainworld/app/src/workers/demandClientSolve.ts`
 - `trainworld/app/src/workers/demandClient.ts`
 
-No new question for Anita: the yes/no this depends on is already filed. The one new string is in section 4.
+No new question for Anita: she said yes to both landings on 12-23. The one new string is in section 4.
 
 VERDICT: PASS - two landings: one owner whose first drawing can only ask the helper worker, then the train share from the kept last final. The diagnosis's three-landing order is not needed.
 

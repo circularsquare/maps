@@ -1,8 +1,10 @@
 // The standing smoke check (T-329): run on master after a batch lands and before a publish, not in agent trees. Prints one PASS or FAIL line per check
 // and exits 1 if any failed. A few minutes.
-//   node trainworld/checks/smoke.mjs [url]       (from the maps root)
-// With no url it starts its own Vite (checks/dev-nowatch.mjs, SMOKE_PORT or a free port) and stops it
-// at the end; or pass a running one, e.g. http://localhost:8800/trainworld/ for the served build.
+//   node trainworld/checks/smoke.mjs [url | build folder]       (from the maps root)
+// With neither it starts its own Vite (checks/dev-nowatch.mjs, SMOKE_PORT or a free port) and stops it
+// at the end; or pass a running one, e.g. http://localhost:8800/trainworld/ for the served build. A release build goes by
+// its folder, from the release tree (the Node checks read the tree they are in): it is served here (static-serve.mjs
+// `serveRelease`), and a file the game would miss stops the run before the first check.
 // Headless Chrome with a throwaway profile (deleted afterwards). Playwright from PLAYWRIGHT_MODULE,
 // else `playwright`, else the npx cache.
 //
@@ -19,6 +21,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, NOISE, SMOKE_FIGURES, launchChrome, collectErrors, importSave, keepLegacyButton, demandFinal, acrossLine, buildLine, pickFreePort, startVite } from './lib.mjs';
 import { PROFILES_PER_LINE } from './lib/profiles.mjs';
+import { serveRelease } from './static-serve.mjs';
 
 const EXPECT = { lines: 109, stations: 1756, trackKm: 4510.3, kmTolerance: 1 };
 // a glyph range glyphs.py leaves out on purpose: its 404 makes MapLibre draw the codepoints locally
@@ -305,9 +308,10 @@ async function browserChecks(BASE) {
   }
 }
 
-const given = process.argv[2];
+let given = process.argv[2];
 let vite = null;
 try {
+  if (given && !/^https?:/.test(given)) given = (await serveRelease(given)).url;
   // T-2831: the Node checks read the working tree, not the build under test, so on 8800 they only repeat the dev pass
   const only = process.env.SMOKE_ONLY === 'phone';
   const served = only || /:8800\b/.test(given ?? '');

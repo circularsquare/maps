@@ -24,6 +24,7 @@ Measuring happens inside `update()` in `cores.py`, right after `prune`, so every
 2. **One Windows call:** `NtQuerySystemInformation(SystemProcessInformation)` returns pid, parent, start time, CPU time and name for every process. It needs no per-process handles and starts no PowerShell. If it fails, or the machine is not Windows, nothing is measured and every claim counts as today.
 3. **Sum the CPU seconds** of the claim's process and its descendants. A child that started before its supposed parent is a reused pid and is skipped, as in `ancestors()`.
 4. **Compare with the row's last figure.** A change of at least 5% of one core over the gap, up or down, means it worked: `idle = 0`. A drop counts because it means a busy child ended.
+   A paused game may read as idle at this line: `play.mjs` gives its cores back after 8 quiet seconds anyway, and a claim that wakes up counts again.
 5. **Otherwise** `idle += min(gap, 90 s)`. An hour in which nobody looked therefore adds only 90 seconds. Work by children that came and went unseen can't make a claim look idle for 10 minutes.
 6. At `idle >= 600`, `claimed()` skips the row.
 
@@ -35,7 +36,7 @@ Each row gains three keys: `cpu`, `seen`, `idle`. They live in the row because o
 
 When `--pid` is missing, the row also stores `owner` and `owner_born`:
 
-- the owner is `TW_CLAIM_PID` if set and alive, otherwise the nearest ancestor named `claude.exe`
+- the owner is the nearest ancestor named `claude.exe`, `agy.exe` or `codex.exe`, otherwise `TW_CLAIM_PID` if set and alive (a builder's `TW_CLAIM_PID` lives only as long as one command)
 - `pid` stays null, so nesting works exactly as now
 - the claim ends when its owner ends, or after 6 hours as today
 - its CPU is the owner's descendants, minus the process trees of claims that name their own pid
@@ -98,7 +99,7 @@ In `trainworld/tools/test_cores.py`, with the test's own ledger. Nothing waits 1
 
 **Builder's measurements, reported before landing**
 - Time of one snapshot on this machine. Target: under 50 ms. If it is over, raise the 30-second spacing.
-- CPU share of a paused game check, a `bench_hold` run, and an idle Claude session with its helper processes. The 5% is my estimate, not a measurement. It must sit below the first two and above the third. If no single number does, stop and report.
+- CPU share of working claims, a `bench_hold` run, and an idle Claude session with its helper processes. The 5% must sit below the first two and above the third. If no single number does, stop and report. Readings: T-7551.md.
 
 ## Landing
 

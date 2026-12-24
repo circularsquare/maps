@@ -420,7 +420,7 @@ function onRails(tk: Tools, st: Placed, o: Leave, h: Snap): Leave {
   const [ux, uy] = o.dir, left = rails.map((r) => Math.round(((r.x - lx) * uy - (r.y - ly) * ux) / kAtY(ly) * 100) / 100).sort((a, b) => b - a);
   const ramp = Math.hypot(h.lx - lx, h.ly - ly) / kAtY(ly);
   const rows = left.flatMap((d, k) => { const own = ((tracks - 1) / 2 - k) * spacing; return [own, d - own, 0, ramp, 0]; });
-  return { ...o, lx, ly, startRows: tracks > 1 ? Float64Array.of(0, ...rows) : undefined };
+  return { ...o, lx, ly, startRows: tracks > 1 ? Float64Array.from(rows) : undefined };
 }
 
 /** whether track can leave start `st` both ways along it (as the worker resolves it, draw.rs `resolve`): on a piece

@@ -191,7 +191,7 @@ impl Network {
         let through_owners: std::collections::HashSet<u32> = spreads.on(g0.piece).iter()
             .filter_map(|&i| {
                 let (owner, p) = &spreads.pushes[i];
-                (!nodes.contains(owner) && push_at(p, g0.from, g0_len).abs() > 1e-6).then_some(*owner)
+                (!nodes.contains(owner) && push_at(p, g0.from, g0_len).out() > 1e-6).then_some(*owner)
             })
             .collect();
         // Check all slots of `g.piece` so tracks leaving together share one stop.
@@ -205,18 +205,18 @@ impl Network {
                 let mut best: Option<(f64, bool)> = None;
                 for &i in spreads.on(g.piece) {
                     let (owner, p) = &spreads.pushes[i];
-                    if nodes.contains(owner) || through_owners.contains(owner) || p.key != r.key || p.d.abs() <= 1e-6 {
+                    if nodes.contains(owner) || through_owners.contains(owner) || p.key != r.key || p.d.out() <= 1e-6 {
                         continue;
                     }
                     let (lo, hi) = (p.s[0] - p.l[0], p.s[1] + p.l[1]);
                     let (hit_s, same_held) = if g.fwd {
                         if hi <= g.from + 1e-6 || lo >= g.from + g.len - 1e-6 { continue; }
                         let s = lo.max(g.from);
-                        (s, (p.d - want_d).abs() < parting::EVEN_M && parting::is_held(p, 0, s))
+                        (s, (p.d.own_line_m() - want_d).abs() < parting::EVEN_M && parting::is_held(p, 0, s))
                     } else {
                         if lo >= g.from - 1e-6 || hi <= g.from - g.len + 1e-6 { continue; }
                         let s = hi.min(g.from);
-                        (s, (p.d - want_d).abs() < parting::EVEN_M && parting::is_held(p, 1, s))
+                        (s, (p.d.own_line_m() - want_d).abs() < parting::EVEN_M && parting::is_held(p, 1, s))
                     };
                     let at = g.along(hit_s);
                     if best.is_none_or(|(b, _)| at < b) {
@@ -361,11 +361,11 @@ impl Network {
                         for (far, gap) in group {
                             let key = self.edge_recs[far.0 as usize].recs()[far.2].key;
                             let by = if far.1 == 0 { -gap } else { gap };
-                            laid.moves.push((far.0 << 1 | far.1 as u32, key, by));
+                            laid.moves.push((far.0 << 1 | far.1 as u32, key, LineOff::left(by)));
                             let len = self.edge_len[far.0 as usize];
                             if hop.is_some_and(|h| h.covered + len <= half) {
                                 // A flat piece carries its new entry offset, even if its old ends differed.
-                                let diff = self.track_laid_at(far.0, key, 0.0) - self.track_laid_at(far.0, key, len);
+                                let diff = self.track_laid_at(far.0, key, 0.0).gap(self.track_laid_at(far.0, key, len));
                                 let carried = gap - diff;
                                 if carried.abs() > crate::track::ends::MEET_M {
                                     carry.insert(far.2, carried);
@@ -386,12 +386,11 @@ impl Network {
     }
 
     fn laid_gap(&self, n: u32, a: (u32, usize, usize), b: (u32, usize, usize)) -> f64 {
-        let outward = |(piece, end, slot): (u32, usize, usize)| {
-            let key = self.edge_recs[piece as usize].recs()[slot].key;
-            let off = self.track_laid_at(piece, key, self.port_s(n, piece << 1 | end as u32));
-            if end == 0 { off } else { -off }
+        let past = |(piece, end, slot): (u32, usize, usize)| {
+            let (key, c) = (self.edge_recs[piece as usize].recs()[slot].key, piece << 1 | end as u32);
+            self.place_past(n, c, self.track_laid_at(piece, key, self.port_s(n, c)))
         };
-        outward(a) + outward(b)
+        -(past(a) + past(b))
     }
 
     /// T-4940 / T-5169: the way out along track `slot` of piece `e` from chainage `s`, toward its b end (`fwd`) or its

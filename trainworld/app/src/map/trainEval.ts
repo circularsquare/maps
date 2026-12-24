@@ -1,7 +1,7 @@
 // Leaf CPU/GPU train-evaluation twins (`phaseAt`, `profileS`, `lineAt`, `bendAt`, `trainFrame`, `TRAIN_EVAL_GLSL`).
 // Imports only `profiles.ts` at runtime so `rendererShaders.ts` and `networkEval.ts` can both import it without a cycle.
 import type { NetworkBuffers } from "./networkTypes";
-import { META_PER_LINE, PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S, profileLine, profileRun } from "./profiles";
+import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, PROFILE_VARS, SLOTS, TRAIN_TIME_EPS_S, metaAt, metaLines, pathLength, phaseCount, phaseFirst, profileLine, profileRun, type ProfileMeta } from "./profiles";
 
 /** The phase of a profile's `count` phases from `first` that trip time `tau` is in: the last one starting by then, else the first. */
 export function phaseAt(n: NetworkBuffers, first: number, count: number, tau: number): number {
@@ -16,13 +16,13 @@ export function phaseAt(n: NetworkBuffers, first: number, count: number, tau: nu
 
 /** Offset along a profile's run at trip time `tau`: the shader's arithmetic in float64. */
 export function profileS(n: NetworkBuffers, profile: number, tau: number): number {
-  const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1];
+  const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row);
   if (!count) return 0;
   const lo = phaseAt(n, first, count, tau);
   const t = n.phases[lo * 4], s = n.phases[lo * 4 + 1], v = n.phases[lo * 4 + 2], a = n.phases[lo * 4 + 3];
   let tt = Math.max(0, tau - t);
   if (a < 0) tt = Math.min(tt, v / -a);
-  return Math.max(0, Math.min(n.meta[profile * 4 + 3], s + v * tt + 0.5 * a * tt * tt));
+  return Math.max(0, Math.min(pathLength(n.meta, row), s + v * tt + 0.5 * a * tt * tt));
 }
 
 /** The sample segment of a line (two or more samples) that offset `d` along run 0 is on: its first
@@ -64,7 +64,7 @@ export function bendAt(n: Pick<NetworkBuffers, "sampleBend" | "bends">, si: numb
 
 /** T-3250: the line table's slot of a line's return run where it takes its own way back (the clock
  * worker's second half of the table, after the `meta` lines), else -1. */
-export function backSlotOf(table: ArrayLike<number>, meta: ArrayLike<number>, line: number): number {
+export function backSlotOf(table: ArrayLike<number>, meta: ProfileMeta, line: number): number {
   const lines = backBaseOf(table, meta);
   if (!lines || line >= lines) return -1;
   return table[(lines + line) * 4 + 1] >= 2 ? lines + line : -1;
@@ -72,8 +72,8 @@ export function backSlotOf(table: ArrayLike<number>, meta: ArrayLike<number>, li
 
 /** T-3250: the lines in the line table when it has a second half of return runs' own slots, else 0
  * (the train shader's `u_back_base`). */
-export function backBaseOf(table: ArrayLike<number>, meta: ArrayLike<number>): number {
-  const lines = meta.length / META_PER_LINE;
+export function backBaseOf(table: ArrayLike<number>, meta: ProfileMeta): number {
+  const lines = metaLines(meta);
   return lines > 0 && table.length >= lines * 8 ? lines : 0;
 }
 
@@ -87,7 +87,7 @@ export function trainFrame(n: Pick<NetworkBuffers, "lineTable" | "meta">, p: num
 export function trainFrameInto<T extends { geo: number; gr: number; d: number }>(n: Pick<NetworkBuffers, "lineTable" | "meta">, p: number, s: number, out: T): T {
   const line = profileLine(p), run = profileRun(p);
   const slot = run === 1 ? backSlotOf(n.lineTable, n.meta, line) : -1;
-  if (slot >= 0) { out.geo = slot; out.gr = 0; out.d = s; } else { out.geo = line; out.gr = run; out.d = run === 0 ? s : n.meta[p * 4 + 3] - s; }
+  if (slot >= 0) { out.geo = slot; out.gr = 0; out.d = s; } else { out.geo = line; out.gr = run; out.d = run === 0 ? s : pathLength(n.meta, metaAt(n.meta, p)) - s; }
   return out;
 }
 
@@ -122,7 +122,13 @@ vec3 lineAt(vec4 L, float d) {
 /** The train's distance along run 0 of its line now; false if it is not on the track. */
 bool trainDist(out vec4 L, out float d, out int line, out float runLen) {
   int prof = int(a_trip.x + 0.5);
-  vec4 M = texelFetch(u_meta, tc(prof, ${texW}), 0);
+  line = prof / ${PROFILES_PER_LINE};
+  // its row in the profile table, as profiles.ts metaAt
+  int lines = int(texelFetch(u_meta, tc(0, ${texW}), 0).z);
+  vec4 H = texelFetch(u_meta, tc(line < lines ? line : lines, ${texW}), 0);
+  int width = int(H.y), slot = (prof / ${PROFILE_VARS}) % ${2 * SLOTS}, v = prof % ${PROFILE_VARS};
+  int row = v < width ? int(H.x) + slot * width + v : lines;
+  vec4 M = texelFetch(u_meta, tc(row, ${texW}), 0);
   runLen = M.w;
   float tau = u_time - a_trip.y - a_lag;
   const float eps = float(${TRAIN_TIME_EPS_S});
@@ -143,7 +149,6 @@ bool trainDist(out vec4 L, out float d, out int line, out float runLen) {
     // braking into a stand: not there yet, though the stretch ahead may already be the next one
     else if (p.w < 0.0 && p1.z == 0.0 && p1.w == 0.0) g_stand = 0.0;
   }
-  line = prof / ${PROFILES_PER_LINE};
   int run = (prof / ${PROFILES_PER_RUN}) % 2;
   d = run == 0 ? s : M.w - s;
   L = texelFetch(u_lines, tc(line, ${linesW}), 0);

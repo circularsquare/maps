@@ -9,12 +9,14 @@ import { baseTrips, busUpkeepDay, lineGeo, scalesOf, SNAP_CHECK, type LineGeo, t
 import { blendLevels, specOf, TRAM_STOP_UPKEEP } from "./trackKinds";
 import { builtShare } from "./trackShare";
 import type { MoneyState } from "../workers/protocol";
+import type { CityId } from "./cities";
+import { inactiveAt, inactiveCities, isInactive } from "./inactiveCities";
 import { placeAt, stationZone, zonesIn } from "./zonePlace";
 import { groundDist } from "./coords";
 import { lineFareMul } from "./fareCurve";
 import { boatOf } from "./boats";
 import { lineFares } from "./fareInEffect";
-import { stopsById } from "./stops";
+import { busStopsById, stopsById } from "./stops";
 import type { LineInput, LineStats, StationInput, WorldView } from "./types";
 import { checkPatches, freshly, perLineOf, sameBuilt, type PerLine } from "./worldDiff";
 
@@ -181,14 +183,13 @@ export const nodeUpkeepOf = (m: Pick<MoneyState, "upkeepStation" | "upkeepStatio
 export const stationUpkeep = (m: Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "economy">, level: number) =>
   blendLevels(level, (w) => (w < 0 ? m.upkeepStationUnder : m.upkeepStation)) * m.economy;
 
-/** T-867: how the network's upkeep divides between regions: each constructed edge by its midpoint, each constructed
- * station by its own region, each bus route's by its road km. */
+/** T-867: how the upkeep charged divides between regions: each constructed edge by its midpoint, each constructed station
+ * by its own region, each bus route's by its road km; an inactive city's is free (T-7505), as the track model has it. */
 export function upkeepSharesFor(w: WorldView, m: MoneyTerms): Shares {
   const out = new Map<string, number>();
   for (const e of w.edges) {
     const u = edgeUpkeepAt(e, m);
-    const a = u > 0 && w.nodes.get(e.a), b = u > 0 && w.nodes.get(e.b);
-    if (a && b) add(out, midZone(e.id, (a.lng + b.lng) / 2, (a.lat + b.lat) / 2), u);
+    if (u > 0) add(out, edgeZone(w, e), u);
   }
   for (const s of w.save.stations) if (s.built) add(out, stationZone(s) ?? "", nodeUpkeepOf(m, s));
   for (const l of w.save.lines) {
@@ -197,13 +198,37 @@ export function upkeepSharesFor(w: WorldView, m: MoneyTerms): Shares {
     const b = w.lineStats[l.id]!.bus!, perKm = b.roadM > 0 ? busUpkeepDay(m, b) / (b.roadM / 1000) : 0;
     for (const [z, km] of busKmByRegion(w, l.id)) add(out, z, km * perKm * m.economy);
   }
+  for (const z of out.keys()) if (isInactive(z)) out.delete(z);
   return norm(out);
 }
 
+/** What a piece of track costs a day where it is: nothing in an inactive city (T-7505). */
+export const edgeUpkeepHere = (w: WorldView, e: Parameters<typeof edgeUpkeepAt>[0] & Parameters<typeof edgeZone>[1], m: UpkeepTerms): number =>
+  inactiveCities().length && isInactive(edgeZone(w, e)) ? 0 : edgeUpkeepAt(e, m);
+/** The same of a station or port. */
+export const nodeUpkeepHere = (m: Parameters<typeof nodeUpkeepOf>[0], s: Parameters<typeof nodeUpkeepOf>[1] & { lng: number; lat: number }): number =>
+  inactiveAt(s.lng, s.lat) ? 0 : nodeUpkeepOf(m, s);
+
+/** The cities something is in, built or blueprint: a station, a junction, a bus stop, a piece of track, a bus route's road
+ * or a station building (`corners`: each one's first corner, lng, lat). The track model asks about each of these places, so
+ * a city left out here could go off the list after its upkeep was left out. */
+export function placesUsed(w: WorldView, corners: readonly [number, number][] = []): Set<CityId | null> {
+  const out = new Set<CityId | null>(w.edges.map((e) => edgeZone(w, e)));
+  for (const p of [...w.nodes.values(), ...busStopsById(w).values()]) out.add(placeAt(p.lng, p.lat));
+  for (const [id, { bus }] of Object.entries(w.lineStats)) if (bus && !bus.ferry) for (const z of busKmByRegion(w, id).keys()) out.add(z || null);
+  for (const [lng, lat] of corners) out.add(placeAt(lng, lat));
+  return out;
+}
+
+/** The region a piece of track is in: its middle's ("" outside every zone). */
+export function edgeZone(w: WorldView, e: Pick<WorldView["edges"][number], "id" | "a" | "b">): string {
+  const a = w.nodes.get(e.a), b = w.nodes.get(e.b);
+  return a && b ? midZone(e.id, (a.lng + b.lng) / 2, (a.lat + b.lat) / 2) : "";
+}
 /** Each edge midpoint's zone, kept while the edge's ends and the zone boundaries stay (T-1209). */
 const midZones = new Map<number, { lng: number; lat: number; zone: string }>();
 let midZonesAt = -1;
-export function midZone(id: number, lng: number, lat: number): string {
+function midZone(id: number, lng: number, lat: number): string {
   if (midZonesAt !== zonesIn()) { midZones.clear(); midZonesAt = zonesIn(); }
   const c = midZones.get(id);
   if (c && c.lng === lng && c.lat === lat) return c.zone;

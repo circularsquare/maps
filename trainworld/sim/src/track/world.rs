@@ -459,7 +459,8 @@ pub(super) struct StopMemo {
 pub(crate) struct LineNote {
     /// Whether its route was all built.
     pub built: bool,
-    /// Its run's and its return's length, m. None where no path is stored, as on a bus or ferry.
+    /// Its run's and its return's length, m. As loaded with no return, the run's where 0.4 ran back along it
+    /// (`Network::retraced`). None where no path is known, as on a bus or ferry.
     pub len: [Option<f64>; 2],
     /// Each schedule row's trains, and its trains an hour. Empty for a bus or ferry.
     pub rows: Vec<(u32, f32)>,

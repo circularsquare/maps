@@ -11,7 +11,7 @@ import { effect } from "@preact/signals";
 import { SHADES, type ShadeColours } from "./shadeTable";
 import { mapShade } from "./ui";
 
-export { outsidePaint, SHADES, type ShadeColours } from "./shadeTable";
+export { SHADES, type ShadeColours } from "./shadeTable";
 
 /** The current theme's map colours. */
 export const shadeColours = (): ShadeColours => SHADES[mapShade.peek()];

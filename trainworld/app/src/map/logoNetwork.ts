@@ -13,7 +13,7 @@ import { LINE_PALETTE, rgb } from "../game/palette";
 import { makeAnchor, pxPerUnitAt, unitPerPxAt } from "./geo";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
 import { PLATFORM_HALF_M, platformPoints, platformShape } from "./stationGeometry";
-import { META_PER_LINE, profileOf } from "./profiles";
+import { packMeta, profileOf } from "./profiles";
 
 /** The zoom the logo is drawn at: boxes as the game draws them close in. */
 export const LOGO_ZOOM = 15;
@@ -235,7 +235,7 @@ export function logoNetwork(): LogoNetwork {
 
   const seg: number[] = [], colour: number[] = [], dist: number[] = [], samples: number[] = [];
   const lineTable: number[] = [], lineColours: number[] = [], lineCars: number[] = [], lineIds: string[] = [];
-  const phases: number[] = [], meta: number[] = [], trips: number[] = [], ends: number[] = [];
+  const phases: number[] = [], meta: Parameters<typeof packMeta>[1][number][] = [], trips: number[] = [], ends: number[] = [];
   const stations: number[] = [], axis: number[] = [], shape: number[] = [], stLine: number[] = [], stIds: string[] = [];
   const STEP = 2;
   /** a station `d` m along a local polyline, its platform found from the track either side as the
@@ -289,11 +289,7 @@ export function logoNetwork(): LogoNetwork {
     const tripS = Math.max(r0.t, r1.t);
     const cycle = CYCLES.find((c) => c >= 2 * (tripS + TURN)) ?? 3600;
     for (const [run, r] of [[0, r0], [1, r1]] as const) {
-      const prof = profileOf(li, run, 0);
-      meta[prof * 4] = phases.length / 4;
-      meta[prof * 4 + 1] = r.ph.length / 4;
-      meta[prof * 4 + 2] = r.t;
-      meta[prof * 4 + 3] = len;
+      meta.push([profileOf(li, run, 0), phases.length / 4, r.ph.length / 4, r.t, len]);
       phases.push(...r.ph);
     }
     // the train leaves at a different moment on each line, so they are not all in step
@@ -305,7 +301,6 @@ export function logoNetwork(): LogoNetwork {
       ends.push(dep + cycle);
     }
   });
-  for (let i = 0; i < strokes.length * META_PER_LINE; i++) meta[i] ??= 0;
   // interchanges: a station another's box overlaps
   const S = stations;
   for (let i = 0; i < S.length / 3; i++)
@@ -321,7 +316,7 @@ export function logoNetwork(): LogoNetwork {
     stations: new Float32Array(stations), stationAxis: new Float32Array(axis), stationShape: new Float32Array(shape),
     stationLine: new Float32Array(stLine), stationIds: stIds, stationCount, stationLength: new Float32Array(stationCount).fill(PLATFORM_M),
     junctions: new Float32Array(0), junctionIds: [],
-    phases: new Float32Array(phases), meta: new Float32Array(meta), samples: new Float32Array(samples),
+    phases: new Float32Array(phases), meta: packMeta(strokes.length, meta), samples: new Float32Array(samples),
     lineTable: new Float32Array(lineTable), lineCars: new Float32Array(lineCars), edgePts: new Map(), anchor: ANCHOR,
     trips: new Float32Array(trips), ends: new Float32Array(ends),
     w, h, mx: ANCHOR.merc[0] + (w / 2) * M / 40075016.686, my: ANCHOR.merc[1] + (h / 2) * M / 40075016.686, period: 3600,

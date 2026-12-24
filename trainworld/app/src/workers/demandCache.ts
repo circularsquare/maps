@@ -87,12 +87,12 @@ export interface CacheAhead { save: string; snapshot: NetworkSnapshot; build?: s
  * work out another snapshot, which the network's arrival finds (`dropEarly`). So only an `ahead` of this build holds
  * the demand workers' packs back through the network's load (`holdsAhead`): a dropped one would only have delayed them.
  */
-export async function saveNetKey(track: Uint8Array, h: { city?: string; fares?: unknown; fleet?: number; fleetFast?: number; fleetBus?: number; mode?: string; borders?: Record<string, number> }): Promise<string> {
+export async function saveNetKey(track: Uint8Array, h: { city?: string; fares?: unknown; fleet?: number; fleetFast?: number; fleetBus?: number; mode?: string; borders?: Record<string, number>; inactive?: string[] }): Promise<string> {
   // T-2679: the reference country changes no fare, so no key
   const { ref: _, ...fares } = (h.fares ?? {}) as { ref?: unknown };
   // T-4617: a sandbox's border multipliers, which only a sandbox reads; none leaves the key as it was
   const borders = h.mode === "sandbox" && h.borders ? Object.entries(h.borders).sort(([a], [b]) => (a < b ? -1 : 1)) : [];
-  const head = new TextEncoder().encode(JSON.stringify([h.city ?? "", h.fares ? fares : null, h.fleet ?? 0, h.fleetFast ?? 0, h.fleetBus ?? 0, h.mode ?? "normal", ...(borders.length ? [borders] : [])]));
+  const head = new TextEncoder().encode(JSON.stringify([h.city ?? "", h.fares ? fares : null, h.fleet ?? 0, h.fleetFast ?? 0, h.fleetBus ?? 0, h.mode ?? "normal", ...(borders.length ? [borders] : []), ...(h.inactive?.length ? [{ inactive: [...h.inactive].sort() }] : [])]));
   const net = withoutEras(track);
   const all = new Uint8Array(net.length + head.length);
   all.set(net);

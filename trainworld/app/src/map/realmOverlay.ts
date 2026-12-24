@@ -1,7 +1,6 @@
 // T-975, T-1006: the realms not shown (game/realms.ts). One shade covers the world, land and water
-// alike, with the shown realms' zones cut out along their coarse outlines (the lines every other zone
-// outline follows), drawn by its own layer (shadeLayer.ts, T-1025), under labels and the network and
-// taking no clicks; where hidden realms meet there is no edge. Each hidden realm has a floating
+// alike (shadeLayer.ts), left out over the clear shapes whose realms are all shown (T-5907), under labels
+// and the network and taking no clicks; where hidden realms meet there is no edge. Each hidden realm has a floating
 // circle at its point (an unopened zone's dot, a little bigger, T-1046) that shows it, and a plain
 // click on the realm with the select tool shows it too (T-1049). A circle stays at its point and
 // leaves the screen with it, never pinned at the edge (T-1142); circles that would overlap give way
@@ -13,24 +12,16 @@
 import { t } from "../i18n";
 import { effect } from "@preact/signals";
 import { h, render } from "preact";
-import type { MultiPolygon } from "geojson";
 import type { Map as MlMap } from "maplibre-gl";
-import { CITIES } from "../game/cities";
 import { linking } from "../game/links";
 import { mapBlank } from "../game/loading";
-import { followStations, hiddenRealmAt, inactiveRealms, loadRealms, outlinesVersion, realmName, shownRealms, showRealm, zoneOutlines, zoneShown, type RealmSpot } from "../game/realms";
-import { SHADES } from "../game/shadeTable";
-import { selection, mapShade, tool } from "../game/ui";
-import type { ShadeIn, ShadeOut } from "../workers/shade.worker";
-import { outsideZones } from "./boundaryGeometry";
-import { firstSymbolId } from "./basemap";
-import { packedOutlinesNow } from "./coarseOutlines";
-import { whenGameReady } from "../game/loading";
+import { followStations, hiddenRealmAt, inactiveRealms, loadRealms, outlinesVersion, realmName, shownRealms, showRealm, type RealmSpot } from "../game/realms";
+import { selection, tool } from "../game/ui";
+import { packedShapesNow, ringsOf } from "./coarseOutlines";
 import { CITY_MARKS_MIN_ZOOM } from "./intercityView";
-import { ShadeLayer } from "./shadeLayer";
+import type { ShadeLayer } from "./shadeLayer";
 import { hiddenOnGlobe } from "./live";
 
-const FILL = "tw-realms-inactive";
 /** the room kept round a circle when two would overlap, px */
 const GAP = 6;
 /** a circle's diameter, CSS px (style.css .realm-button button) */
@@ -50,7 +41,7 @@ export function hiddenRealmTip(map: MlMap, px: number, py: number): string[] | n
   return id ? [realmName(id), t("realmOverlay.clickLoad")] : null;
 }
 
-export function startRealmOverlay(map: MlMap): () => void {
+export function startRealmOverlay(map: MlMap, shade: ShadeLayer): () => void {
   const stopStations = followStations();
   void loadRealms();
   const layer = document.createElement("div");
@@ -58,7 +49,6 @@ export function startRealmOverlay(map: MlMap): () => void {
   map.getContainer().appendChild(layer);
   const buttons = new Map<string, { el: HTMLDivElement; w: number; h: number; shown: boolean; tf: string }>();
   let hidden: RealmSpot[] = [];
-  const shadeLayer = new ShadeLayer(FILL);
   const marksOff = () => marksOffAt(map);
   let layerHidden = false;
   let viewW = map.getContainer().clientWidth, viewH = map.getContainer().clientHeight;
@@ -109,23 +99,6 @@ ${t("realmOverlay.tip")}`,
     }
   };
 
-  const paint = () => {
-    const c = SHADES[mapShade.peek()];
-    shadeLayer.setColor(c.inactive, c.inactiveOpacity);
-  };
-  const visibility = () => {
-    shadeLayer.visible = !mapBlank.peek();
-    map.triggerRepaint();
-  };
-  const add = () => {
-    if (!map.getLayer(FILL)) {
-      map.addLayer(shadeLayer, firstSymbolId(map));
-    }
-    paint();
-    visibility();
-  };
-  map.on("style.load", add);
-  if (map.isStyleLoaded()) add();
   map.on("move", place);
   map.on("resize", onResize);
 
@@ -157,22 +130,13 @@ ${t("realmOverlay.tip")}`,
   };
   map.on("moveend", onRest);
 
-  const cutter = shadeCutter((tri) => shadeLayer.setTriangles(tri));
-  let lastCutKey: string | null = null;
-  const disposeCut = effect(() => {
-    const shown = shownRealms.value, outlines = zoneOutlines.value;
+  const disposeClear = effect(() => {
+    const shown = shownRealms.value, shapes = packedShapesNow();
     void outlinesVersion.value;
-    if (!shown || !outlines) {
-      lastCutKey = null;
-      cutter.cancel();
-      shadeLayer.setTriangles(new Float64Array(0));
-    } else {
-      const ids = CITIES.filter((c) => outlines.has(c.id) && zoneShown(c.id)).map((c) => c.id);
-      const key = ids.join(",");
-      if (key === lastCutKey) return;
-      lastCutKey = key;
-      cutter.cut(ids, outlines);
-    }
+    // (`_other`: a zone in no realm is always shown)
+    shade.setClear("realms", shown && shapes ? shapes.ids
+      .filter((key) => key.split("+").every((r) => r === "_other" || shown.has(r)))
+      .map((key) => ({ key, polys: () => ringsOf(shapes, key).map((r) => [r]) })) : null);
   });
   const disposeButtons = effect(() => {
     hidden = [...inactiveRealms.value].sort((a, b) => b.zones - a.zones);
@@ -180,16 +144,13 @@ ${t("realmOverlay.tip")}`,
     for (const [id, b] of buttons) if (!keep.has(id)) { render(null, b.el); b.el.remove(); buttons.delete(id); }
     place();
   });
-  const disposeShade = effect(() => { void mapShade.value; paint(); });
-  const disposeBlank = effect(() => { void mapBlank.value; visibility(); place(); });
+  const disposeBlank = effect(() => { void mapBlank.value; place(); });
   return () => {
     stopStations();
-    disposeCut();
-    cutter.stop();
+    disposeClear();
+    shade.setClear("realms", null);
     disposeButtons();
-    disposeShade();
     disposeBlank();
-    map.off("style.load", add);
     map.off("move", place);
     map.off("resize", onResize);
     map.off("click", onClick);
@@ -197,74 +158,5 @@ ${t("realmOverlay.tip")}`,
     clearTimeout(restTimer);
     for (const b of buttons.values()) render(null, b.el);
     layer.remove();
-    if (map.getLayer(FILL)) map.removeLayer(FILL);
-  };
-}
-
-/** T-1026: the shade's cut in a worker, one at a time, only the newest asked for applied; the shade
- * keeps its triangles until then. On the main thread when the worker cannot run. */
-function shadeCutter(apply: (tri: Float64Array) => void) {
-  let worker: Worker | null | undefined;
-  let gen = 0, busy = false;
-  let queued: string[] | null = null;
-  let last: { ids: string[]; outlines: ReadonlyMap<string, MultiPolygon> } | null = null;
-  const onMain = () => {
-    worker?.terminate();
-    worker = null;
-    busy = false;
-    queued = null;
-    if (last) apply(outsideZones(last.ids.map((id) => last!.outlines.get(id)!)));
-  };
-  const send = (ids: string[]) => {
-    busy = true;
-    worker!.postMessage({ kind: "cut", gen, ids } satisfies ShadeIn);
-  };
-  // T-2794, T-3493: a worker per cut, ended with its answer (it held 32-42 MB all game on desktop); cuts come only
-  // when the realms shown change
-  let loaded = false, waiting = false;
-  const start = () => {
-    const packed = packedOutlinesNow();
-    if (!packed) return null;
-    try {
-      const w = new Worker(new URL("../workers/shade.worker.ts", import.meta.url), { type: "module" });
-      w.onmessage = (e: MessageEvent<ShadeOut>) => {
-        busy = false;
-        w.terminate();
-        worker = undefined;
-        if (queued) {
-          const q = queued;
-          queued = null;
-          if (worker === undefined) worker = start();
-          if (worker) send(q); else onMain();
-        } else if (e.data.gen === gen) apply(e.data.tri);
-      };
-      w.onerror = (e) => { console.warn("Shade worker failed", e.message); onMain(); };
-      // T-2802: a copy of the page's parse, about 12 MB, in place of the worker's own fetch and parse of the file
-      w.postMessage({ kind: "outlines", packed } satisfies ShadeIn);
-      return w;
-    } catch (error) {
-      console.warn("Shade worker unavailable", error);
-      return null;
-    }
-  };
-  return {
-    cut(ids: string[], outlines: ReadonlyMap<string, MultiPolygon>) {
-      gen++;
-      last = { ids, outlines };
-      // T-2794: the worker's rings of every zone wait for the load to end, the loading card still up
-      if (!loaded) {
-        if (!waiting) {
-          waiting = true;
-          void whenGameReady().then(() => { loaded = true; if (last) this.cut(last.ids, last.outlines); });
-        }
-        return;
-      }
-      if (worker === undefined) worker = start();
-      if (!worker) return onMain();
-      if (busy) queued = ids;
-      else send(ids);
-    },
-    cancel() { gen++; queued = null; last = null; },
-    stop() { worker?.terminate(); worker = null; },
   };
 }

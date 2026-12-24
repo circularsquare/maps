@@ -25,6 +25,8 @@ mod edge_use_tests;
 mod eras;
 #[cfg(test)]
 mod handover_tests;
+#[cfg(test)]
+mod inactive_tests;
 mod lattice;
 
 pub use eras::{Before, Era, InFlight};
@@ -202,7 +204,9 @@ impl Run {
 pub struct LineSvc {
     /// Alive, not broken, profiles built.
     pub ok: bool,
-    /// `ok` and the whole plan constructed (track, stations, platforms): the line carries trains,
+    /// `ok` and the whole plan constructed (track, stations, platforms): the player owns its trains.
+    pub built: bool,
+    /// `built` and no stop in an inactive city (`inactive::stops_inactive`): the line carries trains,
     /// loads capacity and has trips (SPEC 6.4). A line that is `ok` but not running shows its
     /// times as a preview.
     pub running: bool,
@@ -514,9 +518,12 @@ impl LineSvc {
     /// `Lattice::lead` of this line `l`, s: half its one-way run at Medium (a loop's middle is half a lap from its first
     /// stop, T-798: the same figure), at most `LEAD_MAX_S` and, off an exact daily timetable, half its shortest row.
     pub fn lead(&self, net: &Network, l: usize) -> f64 {
-        let row = if net.daily_of(l).is_some() { None } else { net.mix(l) };
-        let most = row.map_or(lattice::LEAD_MAX_S, |m| m.lead_max_s.min(lattice::LEAD_MAX_S));
-        (0.25 * (self.runs[0].prof[MEDIUM].duration + self.runs[1].prof[MEDIUM].duration)).clamp(0.0, most)
+        let lead = self.exact_lead();
+        if net.daily_of(l).is_some() { lead } else { net.mix(l).map_or(lead, |m| lead.min(m.lead_max_s)) }
+    }
+    /// `lead` on an exact daily timetable.
+    fn exact_lead(&self) -> f64 {
+        (0.25 * (self.runs[0].prof[MEDIUM].duration + self.runs[1].prof[MEDIUM].duration)).clamp(0.0, lattice::LEAD_MAX_S)
     }
     /// The profile a trip with variant `var` runs (T-3346 stage 2): the slot's, or its own.
     pub fn prof_of(&self, run: usize, level: usize, var: u8) -> &Profile {
@@ -626,6 +633,15 @@ impl LineSvc {
     pub fn close_stand(&self, net: &Network, line: u32, r: usize) -> f64 {
         if self.carries_on[r] { net.line_dwell[line as usize] as f64 } else { net.line_turn[line as usize] as f64 }
     }
+    /// T-7586: how long (s) before the end of its turn at the end of each run a train of an exact daily timetable may leave
+    /// again: its departures are whole seconds, and its trips can lengthen a little after they are placed.
+    fn exact_early_s(&self, net: &Network, line: u32) -> [f64; 2] {
+        self.close_stands(net, line).map(|s| lattice::EXACT_EARLY_S.min(0.25 * s))
+    }
+    /// How long before it is ready a train may take its next departure at the end of each run (`Service::hand_over`).
+    fn early_s(&self, net: &Network, line: u32) -> [f64; 2] {
+        if net.daily_of(line as usize).is_some() { self.exact_early_s(net, line) } else { [HANDOVER_TOL_S; 2] }
+    }
     pub fn is_loop(&self) -> bool {
         self.kind != LoopKind::None
     }
@@ -655,6 +671,10 @@ impl LineSvc {
     /// A loop run both ways: its trains are half each way, so its count is even (T-798).
     pub fn paired(&self) -> bool {
         self.is_loop() && !self.one_way
+    }
+    /// T-7505: stopped only because it stops in an inactive city. Its trains stay reserved until that city is active again.
+    pub fn inactive(&self) -> bool {
+        self.built && !self.running
     }
     /// The runs that carry trains, from run 0: both, or run 0 alone on a one-way loop (T-2981).
     pub fn live_runs(&self) -> usize {
@@ -825,6 +845,8 @@ pub struct Service {
     /// them all (a world just made or reloaded).
     changed: Vec<u32>,
     pub changed_all: bool,
+    /// Of `changed`, the lines the edits themselves touched (`note_edited`), not those their train work moved.
+    edited: Vec<u32>,
     /// T-4299: the same lines for the model's kept money (`wasm/kept.rs`, `take_kept`), its own cursor
     kept_changed: Vec<u32>,
     kept_all: bool,
@@ -878,7 +900,7 @@ impl Service {
             lines, moves,
             // an edit's train work leaves these to `note_changes` and the clock worker, so the reading sees them as they stand
             eras: _, shifts: _, cal: _,
-            cap: _, pairs: _, changed: _, changed_all: _, kept_changed: _, kept_all: _, timing_memo: _, timing_keys: _,
+            cap: _, pairs: _, changed: _, changed_all: _, edited: _, kept_changed: _, kept_all: _, timing_memo: _, timing_keys: _,
             spaced: _, timing_held: _, moved: _, spans: _, taken_spans: _, recut_only: _,
         } = self;
         (lines.clone(), moves.clone())
@@ -929,6 +951,12 @@ impl Service {
         self.kept_changed.extend_from_slice(lines);
     }
 
+    /// `note_changed` for the lines an applied edit or undo touched itself.
+    pub fn note_edited(&mut self, lines: &[u32]) {
+        self.note_changed(lines);
+        self.edited.extend_from_slice(lines);
+    }
+
     /// Every line changed (a world just made or reloaded), for both readers.
     pub fn note_all(&mut self) {
         self.changed_all = true;
@@ -949,12 +977,36 @@ impl Service {
     /// The lines whose service changed since the last call, ascending; `[u32::MAX]` for all of them.
     pub fn take_changed(&mut self) -> Vec<u32> {
         let mut v = std::mem::take(&mut self.changed);
+        self.edited.clear();
         if std::mem::take(&mut self.changed_all) {
             return vec![u32::MAX];
         }
         v.sort_unstable();
         v.dedup();
         v
+    }
+
+    /// `take_changed` for the edited lines and `also` alone, the others staying noted; None (nothing taken) when every
+    /// line is noted.
+    pub fn take_edited(&mut self, also: &[u32]) -> Option<Vec<u32>> {
+        let mut v = self.peek_edited()?;
+        self.edited.clear();
+        v.extend_from_slice(also);
+        v.sort_unstable();
+        v.dedup();
+        self.changed.retain(|l| v.binary_search(l).is_err());
+        Some(v)
+    }
+
+    /// The lines noted by `note_edited` since a take, ascending; None when every line is noted.
+    pub fn peek_edited(&self) -> Option<Vec<u32>> {
+        if self.changed_all {
+            return None;
+        }
+        let mut v = self.edited.clone();
+        v.sort_unstable();
+        v.dedup();
+        Some(v)
     }
 
     /// `take_changed` without taking.
@@ -1269,8 +1321,9 @@ impl Service {
     /// On a loop (T-798) a train finishing a run takes that run's next departure, which is where
     /// it stands; its stand there is the timing hold.
     /// T-5535: up to `places[r]` trains (`LineSvc::end_places`) wait at the end of run `r`, taking its
-    /// next departures in the order they came.
-    fn hand_over(trips: &mut Vec<Trip>, eras: &[Era], is_loop: bool, places: [u8; 2], caps: Option<[[u32; SLOTS]; 2]>, hcap: f64) {
+    /// next departures in the order they came. A departure no train waits for takes the first to be ready within `early`
+    /// (`LineSvc::early_s`) of it.
+    fn hand_over(trips: &mut Vec<Trip>, eras: &[Era], is_loop: bool, places: [u8; 2], early: [f64; 2], caps: Option<[[u32; SLOTS]; 2]>, hcap: f64) {
         // T-4545: trains are paired by the departures' unmoved times and the trains' unmoved readiness, so moving a departure
         // brings no train into service and sends none away; the move shows in each trip's own `end` and `next`
         let ready: Vec<f64> = trips.iter().map(|t| t.ready).collect();
@@ -1288,7 +1341,7 @@ impl Service {
         // change unless it was drawn then
         let can = |trips: &[Trip], w: usize, d: f64, hw: f64, cap: usize| {
             let span = if from[w] > ready[w] { cap as f64 + MIN_GAP_SHARE } else { 1.0 };
-            d >= from[w] - HANDOVER_TOL_S
+            d >= from[w] - early[trips[w].run as usize]
                 && d - from[w] <= HANDOVER_MAX_S.min(span * hw.max(1.0)) + HANDOVER_TOL_S
                 && eras.iter().all(|e| !(ready[w] < e.until && d > e.until) || e.drawn.contains(&(trips[w].run, trips[w].dep)))
         };
@@ -1316,6 +1369,13 @@ impl Service {
                 deps[terminal(trips[i].run)].push((d, trips[i].hw));
             }
         }
+        // the trains still to be ready at each end, in order
+        let mut coming = [VecDeque::new(), VecDeque::new()];
+        for &(_, kind, i) in &events {
+            if kind == Event::Arrive {
+                coming[trips[i].run as usize].push_back(i);
+            }
+        }
         let mut queues = places.map(|n| VecDeque::<usize>::with_capacity(n as usize));
         let mut active = [0u32; 2];
         let mut dropped = vec![false; trips.len()];
@@ -1327,10 +1387,17 @@ impl Service {
                 continue;
             }
             let arriving = kind == Event::Arrive;
+            let r = if arriving { t.run as usize } else { terminal(t.run) };
+            // (a train that left early is no longer coming)
+            if arriving && coming[r].front() != Some(&i) {
+                continue;
+            }
+            if arriving {
+                coming[r].pop_front();
+            }
             if dropped[i] {
                 continue;
             }
-            let r = if arriving { t.run as usize } else { terminal(t.run) };
             let wait = &mut queues[r];
             let cap = places[r].max(1) as usize;
             let next = if arriving {
@@ -1350,7 +1417,10 @@ impl Service {
                 } else {
                     *count -= 1;
                 }
-            } else if let Some(w) = wait.pop_front() {
+            } else if let Some(w) = wait.pop_front().or_else(|| {
+                let k = coming[r].iter().take_while(|&&w| from[w] - early[r] <= time).position(|&w| !dropped[w] && takes(w))?;
+                coming[r].remove(k)
+            }) {
                 trips[w].end = t.draw;
                 trips[w].next = Some(t.draw);
                 trips[w].next_prof = (t.run, t.level, t.var);
@@ -1431,14 +1501,14 @@ impl Service {
         // from any other window
         let (dur, hcap) = self.reach_over(net, l, eras);
         let (earlier, later) = self.move_reach(l, eras, plain);
-        let caps = self.fleet_caps(net, l);
+        let (caps, early) = (self.fleet_caps(net, l), ls.early_s(net, l as u32));
         let extra = caps.as_ref().map_or(0.0, |_| self.fleet_lookback(net, l));
-        let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra - later, t1 + dur + hcap + HANDOVER_TOL_S + 1.0 + earlier);
+        let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra - later, t1 + dur + hcap + early[0].max(early[1]) + 1.0 + earlier);
         buf.clear();
         for r in 0..2 {
             self.run_deps_with(net, l, r, a, b, None, plain, false, eras, buf);
         }
-        Self::hand_over(buf, eras, ls.is_loop(), ls.end_places(net, l), caps, hcap);
+        Self::hand_over(buf, eras, ls.is_loop(), ls.end_places(net, l), early, caps, hcap);
         // a train that had left service before a change stays gone, whatever the new profile
         // says about how long its trip would have taken
         let gone = |t: &Trip| eras.iter().any(|e| t.draw < e.until && t.end > e.until && !e.drawn.contains(&(t.run, t.dep)));
@@ -1454,14 +1524,14 @@ impl Service {
         let t1 = (super::timing::DAY_REF + 1) as f64 * DAY_S - ls.shift;
         let (dur, hcap) = self.reach_over(net, l, &[]);
         let (earlier, later) = self.move_reach(l, &[], false);
-        let caps = self.fleet_caps(net, l);
+        let (caps, early) = (self.fleet_caps(net, l), ls.early_s(net, l as u32));
         let extra = caps.as_ref().map_or(0.0, |_| self.fleet_lookback(net, l));
-        let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra - later, t1 + dur + hcap + HANDOVER_TOL_S + 1.0 + earlier);
+        let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra - later, t1 + dur + hcap + early[0].max(early[1]) + 1.0 + earlier);
         let mut buf = vec![];
         for r in 0..2 {
             self.run_deps_with(net, l, r, a, b, Some(WEEKDAYS), false, true, &[], &mut buf);
         }
-        Self::hand_over(&mut buf, &[], ls.is_loop(), ls.end_places(net, l), caps, hcap);
+        Self::hand_over(&mut buf, &[], ls.is_loop(), ls.end_places(net, l), early, caps, hcap);
         buf
     }
 

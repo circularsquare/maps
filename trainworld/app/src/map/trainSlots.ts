@@ -5,7 +5,7 @@
 // sample's first bend point), which are the values rewritten here; the network's arrays stay packed for every reader
 // on the CPU. Nothing here is drawn in order (unlike the strokes, strokeSlots.ts), so a slot goes wherever it fits.
 
-import { META_PER_LINE, PROFILES_PER_LINE } from "./profiles";
+import { linePhases, metaLines, movePhases, type ProfileMeta } from "./profiles";
 import type { NetworkRenderer } from "./renderer";
 import type { TexKind } from "./rendererStrokes";
 
@@ -163,38 +163,18 @@ export function bendRows(sampleBend: ArrayLike<number>, rows: readonly number[])
 }
 
 /** The phase tables' rows (line id, first phase, count): each line's profiles' phases lie together (`profile_meta`). */
-export function phaseRows(meta: ArrayLike<number>): number[] {
+export function phaseRows(meta: ProfileMeta): number[] {
   const out: number[] = [];
-  for (let l = 0; (l + 1) * META_PER_LINE <= meta.length; l++) {
-    let lo = Infinity, hi = -Infinity;
-    for (let o = l * META_PER_LINE; o < (l + 1) * META_PER_LINE; o += 4) {
-      if (meta[o + 1] > 0) (lo = Math.min(lo, meta[o])), (hi = Math.max(hi, meta[o] + meta[o + 1]));
-    }
-    if (hi > lo) out.push(l, lo, hi - lo);
+  for (let l = 0; l < metaLines(meta); l++) {
+    const [first, count] = linePhases(meta, l);
+    if (count > 0) out.push(l, first, count);
   }
   return out;
 }
 
 /** The profile meta as drawn: each profile's first phase in its line's slot (0 for a profile of no phases). */
-export function slottedMeta(meta: Float32Array, L: SlotLayout): Float32Array {
-  const out = meta.slice();
-  for (let l = 0; (l + 1) * META_PER_LINE <= meta.length; l++) {
-    const a = L.at.get(l), f = L.first.get(l) ?? 0;
-    for (let o = l * META_PER_LINE; o < (l + 1) * META_PER_LINE; o += 4) out[o] = meta[o + 1] > 0 && a !== undefined ? a + meta[o] - f : 0;
-  }
-  return out;
-}
-
-/** `?patch=check`: whether every line's phases are laid out from its first profile's first phase, as the readers that
- * slice a line's phases take them (stateRows `splitPhases`, terminalBays.ts) */
-export function phasesFromFirst(meta: ArrayLike<number>, rows: readonly number[]): boolean {
-  for (let i = 0; i < rows.length; i += 3) {
-    const m = rows[i] * META_PER_LINE;
-    let n = 0;
-    for (let p = 0; p < PROFILES_PER_LINE; p++) n += meta[m + p * 4 + 1];
-    if (meta[m] !== rows[i + 1] || n !== rows[i + 2]) return false;
-  }
-  return true;
+export function slottedMeta(meta: ProfileMeta, L: SlotLayout): ProfileMeta {
+  return movePhases(meta, (l, first) => (L.at.get(l) ?? 0) + first - (L.first.get(l) ?? 0));
 }
 
 /** A train table on the GPU in a layout's slots, and what it was last written from. */

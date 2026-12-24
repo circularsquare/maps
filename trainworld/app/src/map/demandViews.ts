@@ -7,6 +7,7 @@
 // - Station ridership circles, over the bubbles: map/stationCircles.ts.
 // - Commuter bubbles and a bubble selection: map/commuterView.ts.
 // - Longer trips of a selection, and one bubble per city zoomed far out: map/intercityView.ts.
+// - The bubbles that pick inactive cities, in place of all of these: map/cityPicks.ts.
 // - Hovering any of these discs shows how many people they stand for (map/demandHover.ts).
 
 import { computed, effect } from "@preact/signals";
@@ -20,6 +21,7 @@ import { display, purposeFilter, selection, shownDay, stopEditing } from "../gam
 import { world, worldIsRows } from "../game/world";
 import { startAirportMarks } from "./airportMarks";
 import { startAttractionMarks } from "./attractionMarks";
+import { startCityPicks } from "./cityPicks";
 import { commuterStats, startCommuterView } from "./commuterView";
 import { buildLayers, FADED_WIDTH, PLAIN_WIDTH, ridersWidths, widthsNow, type RidersWidths } from "./demandLayers";
 import { timed } from "../game/stepTimes";
@@ -153,6 +155,7 @@ export function startDemandViews(overlay: Overlay, map: MlMap, post: (msg: Traff
   startAttractionMarks(map, overlay);
   // ---- longer trips of a selection (T-118) ----
   const intercity = startIntercityView(view, map);
+  startCityPicks(map);
 
   return {
     networkChanged() {

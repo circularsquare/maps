@@ -29,6 +29,7 @@ import { tipKeys } from "./tip";
 import { mobileDevice } from "../workers/deviceMemory";
 import { toggleKeepPlacing } from "../game/keys";
 import { FareBar } from "./FareZoneParts";
+import { CitiesBar } from "./CitiesBar";
 
 export type ClickMode = keyof typeof CLICK_MODE_COLOURS | "select";
 /** What a click on the map does now: the tool, or picking a passage's other station (T-197). */
@@ -412,5 +413,5 @@ export function ModeAura() {
 /** The map's tool bar for the track, station, Delete and Select tools (the selection bar is `BlueprintBar`). */
 export function MapToolBar() {
   const tl = tool.value;
-  return tl === "track" ? <TrackBar /> : tl === "station" ? <StationBar /> : tl === "fares" ? <FareBar /> : tl === "blueprint" ? <SelectBar /> : tl === "delete" ? <DeleteBar /> : null;
+  return tl === "track" ? <TrackBar /> : tl === "station" ? <StationBar /> : tl === "fares" ? <FareBar /> : tl === "cities" ? <CitiesBar /> : tl === "blueprint" ? <SelectBar /> : tl === "delete" ? <DeleteBar /> : null;
 }

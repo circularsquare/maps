@@ -1,8 +1,10 @@
 // T-1007: forced panics in the clock worker (dev server only), recovery and state: a panicking edit
-// is undone, an idle or read panic keeps the state, the fourth non-preview panic in a minute leaves the model down.
+// is undone, an idle or read panic keeps the state, the fourth non-preview panic in a minute leaves the model down,
+// and so does the first failed allocation.
 //   node trainworld/checks/t1007-panic.mjs [url]   (about 2 minutes)
 import { readFile } from 'node:fs/promises';
-import { GAME_NAVIGATION, launchChrome, importSave, demandFinal, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, demandFinal } from './lib.mjs';
+import { playerSave } from './lib/player-saves.mjs';
 const BASE = process.argv[2] ?? 'http://localhost:6132/';
 const { ctx, close } = await launchChrome({ prefix: 'tw-t1007-' });
 const page = await ctx.newPage();
@@ -101,11 +103,31 @@ try {
   check('B3 feedback and download keep the terminal read panic and repair limit', report.every(s =>
     s?.includes('Rust panic in debugPanic, last edit route') && !s.includes('Rust panic in edit route') && s.includes('repairs attempted: 3') && s.includes('too many panics') &&
     /\n\s+at /.test(s) && !s.includes('recursive use')), JSON.stringify(report));
-  // ---- phase C: the real save, after a reload (own page state)
+  // ---- phase M: the model out of memory stops at once, never rebuilt in the full memory; Reload opens the game
   await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await settle(1500);
-  const bytes = await readFile(REAL_SAVE);
+  const m1 = await route(-74.30, 40.65, -74.24, 40.65);
+  check('M1 track placed before the memory runs out', m1.ok, JSON.stringify(m1.issues));
+  const gameNumber = () => page.evaluate(async () => (await import('/src/workers/clockClient.ts')).gameStamp.peek());
+  const numberBefore = await gameNumber(), errorsBefore = consoleErrors.length;
+  await page.evaluate(() => window.tw.client.debugPanic('memory'));
+  await page.locator('.demand-stopped-note').waitFor({ timeout: 30000 });
+  await settle();
+  const told = consoleErrors.slice(errorsBefore);
+  check('M2 one failure, named with its size, no repair tried', told.length === 1 &&
+    /Rust panic in debugPanic.*: out of memory: [1-9]\d* bytes could not be allocated, [1-9]\d* MB held/.test(told[0]) && told[0].includes('repairs attempted: 0'), JSON.stringify(told).slice(0, 600));
+  check('M2 one notice, nothing rebuilt', await page.locator('.demand-stopped-note').count() === 1 && await gameNumber() === numberBefore);
+  const m3 = await route(-74.0, 40.58, -73.95, 40.58);
+  check('M3 edits are refused cleanly', !m3.ok && m3.issues.length === 0, JSON.stringify(m3));
+  await page.evaluate(() => { window.__t1007BeforeReload = true; });
+  await page.locator('.demand-stopped-note button').click();
+  await page.waitForFunction(() => !window.__t1007BeforeReload && window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
+  await settle(1500);
+  const m4 = await route(-74.30, 40.65, -74.24, 40.65);
+  check('M4 Reload opens the game and track can be placed', m4.ok && await page.locator('.demand-stopped-note').count() === 0, JSON.stringify(m4.issues));
+  // ---- phase C: the real save, in the reloaded page
+  const bytes = await readFile(playerSave('typical'));
   await importSave(page, bytes);
   await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 120000 });
   await settle(3000);
@@ -124,7 +146,7 @@ try {
   const c0 = await fp();
   await waitForRebuild(await forcePanic('now'));
   const c1 = await fp();
-  check('C1 real save: state after an idle panic equals before', c1 === c0, c0 === c1 ? '' : c0 + '\n' + c1);
+  check('C1 typical save: state after an idle panic equals before', c1 === c0, c0 === c1 ? '' : c0 + '\n' + c1);
   const platform = 320;
   const at = await page.evaluate(async platform => {
     const tw = window.tw, net = tw.renderer.net;
@@ -140,13 +162,13 @@ try {
     throw new Error(`No single-line edge midpoint fits a ${platform} m station`);
   }, platform);
   const st = await edit({ op: 'addStation', at, platform, name: '' });
-  check('C2 station added on the real save', st.ok, JSON.stringify(st.issues));
+  check('C2 station added on the typical save', st.ok, JSON.stringify(st.issues));
   const c2 = await fp();
   const beforeEdit = await forcePanic('afterEdit');
   const st2 = await edit({ op: 'constructAll' });
   check('C3 panicking constructAll answers not ok', !st2.ok);
   await waitForRebuild(beforeEdit);
-  check('C3 real save: state equals the one before the panicking edit', (await fp()) === c2);
+  check('C3 typical save: state equals the one before the panicking edit', (await fp()) === c2);
   const st3 = await page.evaluate(() => window.tw.client.edit({ op: 'constructAll' }));
   check('C4 constructAll works after the panic', st3.ok, JSON.stringify(st3.issues));
   check('C4 cash fell', JSON.parse(await fp()).cash < JSON.parse(c2).cash);

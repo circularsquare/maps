@@ -49,7 +49,7 @@ fn t6537_open_oval_runs_one_lap() {
     let (circle, c, _) = oval_line(true);
     let metres = circle.w.svc.lines[c as usize].runs[0].len;
     assert!((ls.lap_m() - metres).abs() < 1e-6);
-    let per_trip = |api: &TrackApi| api.running_cost(0) / api.lines_info()[5];
+    let per_trip = |api: &TrackApi| super::test_util::run_hour(api, 0) / api.lines_info()[5];
     assert!(per_trip(&a) > 0.0);
     assert!((per_trip(&a) - per_trip(&circle)).abs() < 1e-9);
     assert!((per_trip(&a) / ls.lap_m() - per_trip(&circle) / metres).abs() < 1e-12);

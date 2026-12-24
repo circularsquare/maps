@@ -145,7 +145,7 @@ impl TrackApi {
             for k in 0..SLOTS {
                 one(&ls.runs[r].prof[k]);
                 if self.w.net.slot_worked(k) {
-                    for x in ls.runs[r].vars[k].iter().take(crate::track::timing::PROFILE_VARS - 1) {
+                    for x in ls.runs[r].vars[k].iter() {
                         one(&x.prof);
                     }
                 }
@@ -232,7 +232,7 @@ impl TrackApi {
     pub(super) fn kept_with(&mut self, full: bool) {
         self.drain_priced();
         let noted = self.w.svc.take_kept();
-        self.kept.refresh(&self.w, &self.run_factor, noted, full);
+        self.kept.refresh(&self.w, noted, full);
     }
 
     /// a live train line's stamp; none for a bus or ferry line (whose rows read more) or a line gone

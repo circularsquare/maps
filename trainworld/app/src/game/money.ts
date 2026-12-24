@@ -15,6 +15,7 @@ import { awayNear, DAY_KINDS, kindMade, PLAIN_KIND, rushRun } from "./days";
 import { mainDemandByDay, type DemandView } from "./demand";
 import { boatFleet } from "./boats";
 import { busFleet } from "./buses";
+import { ownsVehicles } from "./vehicle";
 import { fleetOf, setCarBuyCheck, setTrainBuyCheck, world } from "./world";
 import { zonesLoaded } from "./zones";
 import type { LineId, LineStats, WorldView } from "./types";
@@ -38,7 +39,7 @@ export function setMoneyState(m: MoneyState) {
   moneyState.value = m;
   liveMoney.value = { cash: m.cash, today: m.ledger[m.ledger.length - 1] ?? null, hour: m.hours[m.hours.length - 1] ?? null };
 }
-/** T-1797: the rule the worker applies to a train count edit (`apply_paid`): a running line pays for
+/** T-1797: the rule the worker applies to a train count edit (`apply_paid`): a built line pays for
  * the cars its busiest level needs beyond the cars the network owns, and the edit is refused when
  * that comes to more than the cash. A sandbox is never refused. */
 export function trainShortfall(id: LineId, trains: readonly number[]): { need: number; have: number } | null {
@@ -48,10 +49,10 @@ export function trainShortfall(id: LineId, trains: readonly number[]): { need: n
   const more = Math.max(...trains) - fleetOf(st);
   return more > 0 ? carShortfall(id, more * (st.bus ? 1 : st.cars)) : null;
 }
-/** Extra vehicles cost US$M only once the running lines need more than the network owns. */
+/** Extra vehicles cost US$M only once the built lines need more than the network owns. */
 export function carsCost(id: LineId, more: number): number {
   const m = moneyState.peek(), st = world.peek()?.lineStats[id];
-  if (!m || !st || st.status !== "running" || !(more > 0)) return 0;
+  if (!m || !st || !ownsVehicles(st) || !(more > 0)) return 0;
   const [owned, needed, price] = st.bus?.ferry ? boatFleet(m, st) : st.bus ? busFleet(m, st)
     : st.tram ? [m.fleetTram, m.tramsNeeded, m.tramPrice] : st.fast ? [m.fleetFast, m.carsNeededFast, m.hsCarPrice] : [m.fleet, m.carsNeeded, m.carPrice];
   return Math.max(0, needed + more - owned) * price;
@@ -96,10 +97,10 @@ function sameShape(a: WorldView, b: WorldView): boolean {
   return true;
 }
 /** T-1464: a bus line's stops in the same places, built or not, the same road length; T-3892: a ferry line's boat
- * size too (its fare multiple); T-3907: on BRT or not (its upkeep); T-5565: its bus size (its running cost). */
+ * size too (its fare multiple); T-3907: on BRT or not (its upkeep); T-7662: the share of its road that is paid for; T-5565: its bus size (its running cost). */
 function sameBus(a: LineStats["bus"], b: LineStats["bus"]): boolean {
   if (!a || !b) return a === b;
-  if (a.built !== b.built || a.roadM !== b.roadM || a.buswayM !== b.buswayM || a.plannedBuswayM !== b.plannedBuswayM || a.stops.length !== b.stops.length || a.ferry?.boat !== b.ferry?.boat || a.size !== b.size || a.brt !== b.brt || a.townM !== b.townM || a.laneM !== b.laneM || a.newM !== b.newM) return false;
+  if (a.built !== b.built || a.roadM !== b.roadM || a.paidShare !== b.paidShare || a.buswayM !== b.buswayM || a.plannedBuswayM !== b.plannedBuswayM || a.stops.length !== b.stops.length || a.ferry?.boat !== b.ferry?.boat || a.size !== b.size || a.brt !== b.brt || a.townM !== b.townM || a.laneM !== b.laneM || a.newM !== b.newM) return false;
   return sameList(a.busways, b.busways) && a.stops.every((s, i) => s.id === b.stops[i].id && s.lng === b.stops[i].lng && s.lat === b.stops[i].lat);
 }
 let shaped: WorldView | null = null;

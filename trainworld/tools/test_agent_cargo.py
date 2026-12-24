@@ -6,9 +6,11 @@ Run from the maps root:
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -404,6 +406,38 @@ class TestPlanTests(unittest.TestCase):
 
 
 class WasmPlanTests(unittest.TestCase):
+    def test_landing_pins_through_compile_even_without_a_grant(self):
+        testroot.make(self)
+        for modules, script, grant, rc in [
+            (["track", "demand"], "wasm:agent", 2, 1),
+            (["demand"], "wasm:agent:demand", 0, 0),
+            (["track"], "wasm:agent:track", 1, 0),
+        ]:
+            events = []
+
+            def ledger(cmd, **kwargs):
+                events.append(cmd[2])
+                if cmd[2] == "claim":
+                    self.assertEqual(cmd[cmd.index("--min") + 1], "1")
+                    self.assertLessEqual(int(cmd[cmd.index("--timeout") + 1]), 10)
+                    return subprocess.CompletedProcess(cmd, 0 if grant else 2, stdout=str(grant))
+
+            def compile_wasm(cmd, env, *args, **kwargs):
+                events.append(cmd[2])
+                for key in ("CARGO_BUILD_JOBS", "BINARYEN_CORES", "RAYON_NUM_THREADS"):
+                    self.assertEqual(env[key], str(grant or 1))
+                return subprocess.CompletedProcess(cmd, rc, stdout="")
+
+            with self.subTest(modules=modules), mock.patch.object(agent_cargo.subprocess, "run", ledger), \
+                    mock.patch.object(agent_cargo, "_find_lld_link", return_value=None), \
+                    mock.patch.object(agent_cargo, "run_cargo_captured", compile_wasm), \
+                    mock.patch.object(agent_cargo.win_pin, "pin_claimed", events.append), \
+                    mock.patch.object(agent_cargo.win_pin, "release_claimed", lambda: events.append("unpin")), \
+                    self.assertRaises(SystemExit) as ex:
+                agent_cargo._run("landing-wasm", modules)
+            self.assertEqual(ex.exception.code, rc)
+            self.assertEqual(events, ["claim", grant or 1, script, "unpin"] + (["release"] if grant else []))
+
     def test_parse_wasm_args(self):
         self.assertFalse(agent_cargo.parse_wasm_args([]))
         self.assertTrue(agent_cargo.parse_wasm_args(["--demand"]))
@@ -759,6 +793,29 @@ class SeedCopyTests(unittest.TestCase):
                   "agent/deps/serde-1.d", "agent/deps/sim-1.exe", "agent/deps/sim-1.pdb", "agent/.cargo-lock"):
             self.assertEqual(f(p), "copy", p)
         self.assertEqual(f("agent/deps/trainworld_sim-1.0abc.1pytlo9.rcgu.o"), "skip")
+
+    @unittest.skipUnless(shutil.which("robocopy"), "the warm copy needs robocopy")
+    def test_seeded_output_is_older_than_the_trees_crate_roots(self):
+        maps = testroot.make(self).parent
+        tree = maps / ".tw-trees" / "t1"
+        sim = tree / "trainworld" / "sim"
+        out = Path("agent", "build", "sim-1", "output")
+        seeded = maps / ".tw-trees" / "_seed" / "target" / out
+        roots = [sim / "build.rs", sim / "src" / "lib.rs"]
+        now = time.time()
+        for path, age_s in ((seeded, 1000), *((r, 2000) for r in roots)):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("x")
+            os.utime(path, (now - age_s, now - age_s))
+        with mock.patch.object(agent_cargo, "TREE", str(tree)), mock.patch.object(agent_cargo, "SIM", str(sim)), \
+             mock.patch.object(agent_cargo, "free_disk_gb", return_value=100.0), \
+             mock.patch.dict(os.environ), mock.patch("sys.stdout", new_callable=io.StringIO):
+            os.environ.pop("TW_NO_SEED", None)
+            agent_cargo.seed_target()
+        copied = (sim / "target" / out).stat().st_mtime
+        self.assertAlmostEqual(copied, now - 1000, delta=5)
+        for root in roots:
+            self.assertGreater(root.stat().st_mtime, copied, root)
 
     def test_passthrough_adds_agent_profile(self):
         f = agent_cargo.cargo_passthrough_args
