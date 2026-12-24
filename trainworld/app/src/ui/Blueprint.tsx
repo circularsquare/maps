@@ -143,16 +143,16 @@ function rowTip(r: BlueprintItem) {
   return lines.join("\n");
 }
 
-export function ConstructTotal({ total, estimate, pending }: { total: number; estimate: boolean; pending?: boolean }) {
+export function ConstructTotal({ total, estimate }: { total: number; estimate: boolean }) {
   const tip = t("blueprint.totalTip") + (estimate ? "\n" + t("quote.estimateTip") : "");
   const short = moneyState.value?.mode !== "sandbox" && total > liveMoney.value.cash * 1e6;
-  return <b class={"num construct-total" + (short ? " bad" : "")} data-tip={tip}>{!pending && quoteMoney(total, estimate)}</b>;
+  return <b class={"num construct-total" + (short ? " bad" : "")} data-tip={tip}>{quoteMoney(total, estimate)}</b>;
 }
 
 /** Build's quote and undo controls. Every item is priced by the clock worker's track model. */
 export function BlueprintControls() {
   const w = world.value;
-  const { items, estimate, pending, offCost } = useBlueprintQuote();
+  const quote = useBlueprintQuote(), items = quote?.items ?? [];
   const total = items.reduce((sum, r) => sum + r.cost, 0);
   const m = moneyState.value;
   // T-867: what the blueprint will cost a day once constructed, the pieces switched off left out
@@ -173,8 +173,7 @@ export function BlueprintControls() {
       <div class="blueprint-head">
         <span class="b">{t("blueprint.title")}</span>
         <span class="bp-total">
-          <ConstructTotal total={total} estimate={estimate} pending={pending} />
-          <OffCost cost={offCost} />
+          {quote && <><ConstructTotal total={total} estimate={quote.estimate} /><OffCost cost={quote.offCost} /></>}
         </span>
         <div class="group">
           <button class="btn icon" data-tip={tipKeys(t("blueprint.undoTip"))} aria-label={t("blueprint.undo")} disabled={!w?.canUndo} onClick={() => void undo()}><Icon.undo /></button>

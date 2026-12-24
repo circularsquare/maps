@@ -3,24 +3,46 @@
 // save), which every clock state used to pay for every planned line.
 
 import { effect, signal } from "@preact/signals";
+import { useEffect } from "preact/hooks";
 import { useLatestAnswer, type ClockQuery } from "../ui/useClockQuery";
 import { t } from "../i18n";
 import { money } from "./format";
 import { queryClock } from "../workers/clockClient";
+import { numberedAt } from "../workers/clockSaves";
 import { world } from "./world";
 import type { BlueprintItem } from "./types";
 
 interface BlueprintQuote { items: BlueprintItem[]; estimate: boolean; offCost: number }
 
+/** The last answer to each price question in the game in hand (`numberedAt`). A price on screen stays until the same
+ * question's next answer, whatever the world does meanwhile; a click is charged what the clock worker works out then. */
+function lastAnswers<T>() {
+  const last = signal<{ game: number; by: ReadonlyMap<string, T> }>({ game: 0, by: new Map() });
+  return {
+    /** `quote` null: there is nothing to price any more */
+    take(game: number, key: string, quote: T | null) {
+      if (game !== numberedAt.peek()) return;
+      const was = last.peek(), by = new Map(was.game === game ? was.by : []);
+      if (quote) by.set(key, quote); else by.delete(key);
+      last.value = { game, by };
+    },
+    shown(key: string): T | null {
+      const { game, by } = last.value;
+      return (game === numberedAt.value && by.get(key)) || null;
+    },
+  };
+}
+const blueprintPrice = lastAnswers<BlueprintQuote>();
+const constructPrices = lastAnswers<ConstructQuote>();
 /** one answer per world version, shared by every panel asking */
-let blueprint: { v: number; now: boolean; p: Promise<BlueprintQuote | null>; got?: BlueprintQuote | null } | null = null;
+let blueprint: { v: number; now: boolean; p: Promise<BlueprintQuote | null>; got?: BlueprintQuote } | null = null;
 const quoteTick = signal(0);
 /** T-5159: world version known by StationInspector/PlatformPicture to have a held platform-face plan, so Build's
  * Construct blueprints button enables in lockstep with Construct station before the quote round-trip finishes. */
 export const heldPlatformVersion = signal(-1);
 type Target = Extract<ClockQuery, { what: "constructCost" }>["target"];
 interface ConstructQuote { estimate: boolean; total: number; build: number; trains: number; crossovers: boolean }
-interface Answer { v: number; p: Promise<ConstructQuote | null>; got?: ConstructQuote | null }
+interface Answer { v: number; got?: ConstructQuote }
 const quotes = new Map<string, Answer>();
 
 export function dropEstimatedQuotes() {
@@ -62,13 +84,13 @@ effect(() => {
 /** The construct-all quote's rows at world version `v`, US$; null when an edit came first. */
 export function blueprintQuote(v: number, now = false): Promise<BlueprintQuote | null> {
   if (blueprint?.v !== v || (now && !blueprint.now && blueprint.got === undefined)) {
-    const ask = () => queryClock({ what: "blueprintQuote" });
+    const ask = () => queryClock({ what: "blueprintQuote" }), game = numberedAt.peek();
     const q: NonNullable<typeof blueprint> = (blueprint = {
       v,
       now,
       p: (now ? ask() : settled(v, ask)).then((d) => {
         if (!d?.length) {
-          q.got = null;
+          if (blueprint === q) blueprint = null;
           return null;
         }
         const rows = d.subarray(2);
@@ -77,6 +99,7 @@ export function blueprintQuote(v: number, now = false): Promise<BlueprintQuote |
           return { kind: r[0], level: r[1] as BlueprintItem["level"], tracks: r[2], wet: !!r[3], ground: r[4], quantity: r[5], cost: r[6] * 1e6 };
         });
         q.got = { items, estimate: !d[0], offCost: d[1] * 1e6 };
+        blueprintPrice.take(game, "all", q.got);
         if (!items.length && heldPlatformVersion.peek() === v) heldPlatformVersion.value = -1;
         return q.got;
       }),
@@ -85,13 +108,10 @@ export function blueprintQuote(v: number, now = false): Promise<BlueprintQuote |
   return blueprint.p;
 }
 
-/** T-5159: ask the current world's blueprint quote immediately (skipping SETTLE_MS) and notify `useBlueprintQuote`. */
+/** T-5159: ask the current world's blueprint quote immediately, skipping SETTLE_MS. */
 export function refreshBlueprintQuote() {
   const v = world.peek()?.version;
-  if (v === undefined) return;
-  void blueprintQuote(v, true).then((r) => {
-    if (r && world.peek()?.version === v) quoteTick.value++;
-  });
+  if (v !== undefined) void blueprintQuote(v, true);
 }
 
 /** T-4181: the construct-all quote's total at world version `v`, US$, when final; else undefined */
@@ -100,37 +120,33 @@ export function blueprintTotalNow(v: number): number | undefined {
   return got && !got.estimate ? got.items.reduce((s, r) => s + r.cost, 0) : undefined;
 }
 
-function currentQuote(key: string, v: number) {
-  const q = quotes.get(key);
-  return q?.v === v ? q.got ?? null : null;
-}
-
+/** A Construct button's price at world version `v`, US$, when final; else undefined */
 export function constructTotalNow(target: Target, id: number, v: number): number | undefined {
-  const q = currentQuote(`${target}:${id}`, v);
-  return q && !q.estimate ? q.total : undefined;
+  const q = quotes.get(`${target}:${id}`), got = q?.v === v ? q.got : undefined;
+  return got && !got.estimate ? got.total : undefined;
 }
 
-/** The price on a button must belong to this selection and world, even while its next answer is pending. */
-export function useConstructQuote(target: Target, id: number | null) {
+/** The price on a Construct button, asked again as the world changes; this selection's last one meanwhile, never another's. */
+export function useConstructQuote(target: Target, id: number | null): ConstructQuote | null {
   const v = world.value?.version ?? -1;
   const key = `${target}:${id}`;
-  useLatestAnswer(id === null ? null : () => {
-    const prior = quotes.get(key);
-    if (prior?.v === v) return prior.p;
+  useEffect(() => {
+    if (id === null || quotes.get(key)?.v === v) return;
+    const game = numberedAt.peek(), q: Answer = { v };
+    quotes.set(key, q);
     // The button label skips the panels' poll rest (T-5432).
-    const q: Answer = { v, p: settled(v, () => queryClock({ what: "constructCost", target, id }, true)).then((d) => {
+    void settled(v, () => queryClock({ what: "constructCost", target, id }, true)).then((d) => {
       if (!d?.length) {
         if (quotes.get(key) === q) quotes.delete(key);
-        return null;
+        if (d) constructPrices.take(game, key, null);
+        return;
       }
       const [, build, trains = 0] = d;
       q.got = { estimate: !d[0], total: (build + trains) * 1e6, build: build * 1e6, trains: trains * 1e6, crossovers: d[4] === 1 };
-      return q.got;
-    }) };
-    quotes.set(key, q);
-    return q.p;
+      constructPrices.take(game, key, q.got);
+    });
   }, [key, v, quoteTick.value]);
-  return currentQuote(key, v);
+  return constructPrices.shown(key);
 }
 
 let pieces: { v: number; p: Promise<Float64Array | null> } | null = null;
@@ -146,13 +162,11 @@ export function useBlueprintPieces(shown: boolean): Float64Array | null {
   return useLatestAnswer(shown ? () => blueprintPieces(v) : null, [v, shown]);
 }
 
-/** The blueprint's quote rows for a panel, asked again as the world changes; the last ones meanwhile. */
-export function useBlueprintQuote() {
+/** The blueprint's quote for a panel, asked again as the world changes; the last one meanwhile, null before a game's first. */
+export function useBlueprintQuote(): BlueprintQuote | null {
   const v = world.value?.version ?? -1;
-  const tick = quoteTick.value;
-  const last = useLatestAnswer(() => blueprintQuote(v), [v, tick]);
-  const current = blueprint?.v === v && blueprint.got;
-  return { ...(current || last || { items: [], estimate: false, offCost: 0 }), pending: !current };
+  useEffect(() => { void blueprintQuote(v); }, [v, quoteTick.value]);
+  return blueprintPrice.shown("all");
 }
 
 /** T-4864: one connected pending MovePlan group for the Build tab Cost breakdown (`TrackApi.move_plan_groups`). */
