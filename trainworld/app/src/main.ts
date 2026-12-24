@@ -25,7 +25,7 @@ import { clock, lineSeconds, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, trackSettings, viaTap, VIDEO } from "./game/ui";
+import { ask, buildLevel, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, startMarket, stopEditing, tab, tool, trackSettings, viaTap, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { BAY_STRIDE } from "./map/terminalBays";
@@ -152,7 +152,7 @@ import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
 import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, setFilesGate, stayInSlot } from "./workers/clockClient";
-import { openingFrom } from "./workers/clockSaves";
+import { openingFrom, type GameChoice } from "./workers/clockSaves";
 import { warmWorkerFiles, workerFilesIn } from "./workers/workerWarm";
 import { language, t } from "./i18n";
 import { demandQuietWhat, demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
@@ -232,8 +232,12 @@ const startDemandPool = (newGame: boolean) => {
 // the overlay and the panels hold the page another half second); waited for before the demand pool and the clock
 // worker start, so they still find the page set up as they always have
 if (urlChoice) await new Promise<void>((done) => afterPaint(done));
+const startWait = (choice: GameChoice) => {
+  startMarket(choice.slot);
+  startGameWait(waitKey(choice), choice);
+};
 if (urlChoice) {
-  startGameWait(waitKey(urlChoice), urlChoice);
+  startWait(urlChoice);
   // T-3851: a network opened without calculating trips starts no demand pool at all
   if (urlChoice.noTrips) startWithoutTrips();
   else startDemandPool(!!urlChoice.newGame);
@@ -290,12 +294,9 @@ if (installBannerApplies()) {
   map.getContainer().appendChild(installRoot);
   render(h(InstallBanner, null), installRoot);
 }
-// T-3933: a load that ran out of memory opened again with fewer workers
-if (lastDied) {
-  const retryRoot = document.createElement("div");
-  map.getContainer().appendChild(retryRoot);
-  render(h(RetryNote, null), retryRoot);
-}
+const retryRoot = document.createElement("div");
+map.getContainer().appendChild(retryRoot);
+render(h(RetryNote, null), retryRoot); // T-3933, T-7630: what the game runs without
 const modeAuraRoot = document.createElement("div");
 map.getContainer().appendChild(modeAuraRoot);
 render(h(ModeAura, null), modeAuraRoot); // T-2284: the mode's aura round the whole map
@@ -1025,7 +1026,7 @@ if (!urlChoice && !lastDied) {
       enterGame(); // T-2477: a pan before the pick does not count
       if (choice.game) viewStart(choice.game.start, !choice.game.real);
       else if (!choice.newGame) client.fitNextGame(); // T-895: a saved game opens on its network
-      startGameWait(waitKey(choice), choice);
+      startWait(choice);
       startDemandPool(!!choice.newGame && !choice.game?.real);
       pauseNewGame(choice.newGame);
       guideNewGame(!!choice.newGame);

@@ -26,7 +26,7 @@ import { lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandUpdating } from "../game/demand";
-import { designSpeed, display, guideFinished, highSpeed, legacyPromptPending, levelReach, lineDraft, loadChanges, selection, tool } from "../game/ui";
+import { designSpeed, display, guideFinished, highSpeed, legacyPromptPending, levelReach, lineDraft, loadChanges, marketSlot, selection, tool } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
@@ -1281,7 +1281,7 @@ export class ClockClient {
         lastSaved.value = msg.at;
         openingSlots(saveSlotsState.peek());
         // T-3933, T-7121: the slot a tab death reopens: the active slot once written (never a test page or viewed network)
-        if (!this.testPage && !msg.viewing && msg.active && msg.slots.some((s) => s.key === msg.active && !s.unreadable)) noteLoadSlot(msg.active);
+        if (!this.testPage && !msg.viewing && msg.active && msg.slots.some((s) => s.key === msg.active && !s.unreadable)) { noteLoadSlot(msg.active); marketSlot(msg.active); }
         if (msg.at > 0 && !this.testPage) void keepStorage(); // T-1214: a slot is written
         // a test page does not make its slot the one the next page opens, until it changes (T-320)
         if (msg.active && ((!this.sawSlots && !this.testPage) || before.active !== msg.active)) {
