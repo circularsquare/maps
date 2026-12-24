@@ -72,6 +72,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Driving times inside a zone follow winding roads but use flat-land speeds, so cars beat trains by more than they should in hilly places. Trips between zones already slow down on slopes. Found 12-24 planning Nepal; Switzerland and others may be affected, not measured.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-3764-himalaya.md 'Terrain'
+- T-7741 [P3] {L:world-tooling} Zones building together can't trip over half-registered neighbors
+  - Context: A new zone's entry in the game's zone list has no country until its whole batch is registered. A zone with an airport nearby that builds in that gap fails. Nepal's Triyuga did on 12-24; a retry fixes it, but costs another run.
+  - Goal: A zone's entry always has its country, so builds in one batch never fail this way
+  - Other: pipeline/enrich_airports.py neighbour_zones; market_rows.py fills the country in last
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
@@ -246,7 +250,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: A line turned into a loop keeps every stop it made in either direction
   - Other: notes/player-bugs-2026-12-24.md
 - T-7669 [P3] {L:small-fixes} {after:T-7661} Loop stop edits respect one-sided platforms
-  - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading.
+  - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading. Part b must not land without part d: replacing every_pass alone loses a one-sided stop on the stem (T-7661).
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
   - Other: notes/T-7661-check.md, parts b and d
 - T-7672 [P3] {L:small-fixes} Gaps between drawn track pieces on a big network (taking, 2026-12-24, agent t7672)
@@ -955,10 +959,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that.
   - Goal: A job that says it touches no code starts at once
   - Other: checks/overlap.mjs, the hotspots rule
-- T-7728 [P2] {L:checks} New track rules can't land without Anita's OK (taking, 2026-12-24, agent t7728)
-  - Context: T-7618 added two rows to docs/track-rules.md that she hadn't seen; the landing tool only said 'tell Anita' afterwards. The tool already finds rows a landing adds or rewords. She asked on 12-24 whether she should have been consulted.
-  - Goal: A landing that adds, rewords or drops a row stops until it is given her words of OK
-  - Other: agent-tree.mjs finish; after T-7324 (same file)
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
