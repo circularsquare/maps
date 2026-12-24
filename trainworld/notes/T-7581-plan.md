@@ -149,9 +149,9 @@ $2.50 fare to a player who does not know a game day counts 100 days; that worry 
 **Boats** (hers, 12-24: small ferries seem to speed up too slowly). My 0.4 and 0.25 had no source and are
 withdrawn. Measured from public vessel tracking (artifacts/trainworld/scratch/t7581/ferry/ferry-acceleration.md):
 real ferries average 0.08-0.15 m/s² from a stop when small, 0.07-0.11 when medium and 0.035-0.055 when large, so
-today's 0.15 is at the top of real for small and medium and about three times real for large. Unchanged at 0.15 for
-all three until she says; the most the report would defend is 0.2 small, 0.15 medium, 0.05 large, since the game
-charges time at the berth apart.
+today's 0.15 is at the top of real for small and medium and about three times real for large. Her call after seeing
+it, 12-24: small 0.25, medium 0.2, large 0.15 as today ("just so that theyre a bit mroe viable feeling"), above real
+on purpose. A value change, so under the switch.
 
 ## Landings, in order
 
