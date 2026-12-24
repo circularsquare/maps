@@ -1038,6 +1038,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7600 [P2] {L:world-rebuild} {goal:D6} Domestic long trips fit each country and its city pairs
   - Context: Her 12-23: 'do we think chinese long distance domestic travel is too high'. Only the US, Japan and Europe are fitted; China, Turkey and Russia look 1.5-2x too high past 300 km, some pairs too low. Its own planning session, design open. notes/T-7600.md
   - Goal: A design she agrees with, then long trips at home near real travel in the biggest countries
+- T-7609 [P2] {L:world-rebuild} {goal:D6} Trips abroad A2, new targets and the preview
+  - Context: Second landing of notes/T-6730-plan.md, after A1 (T-7577, landed 12-23). Pipeline and tools, about 150 min, Opus. Changes no trips: the switch is F. Then Anita looks at the Before and after tab.
+  - Goal: The Before and after tab shows trips abroad on the agreed targets, with the real world total
+  - Other: Plan: notes/T-7609-plan.md, from notes/T-6730-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
