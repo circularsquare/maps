@@ -1,5 +1,11 @@
 # T-7266 plan: a line's waiting split follows the lines beside it
 
+**From the check (passed with fixes, T-7266-check.md); these win over the steps below:**
+- `services_settle` builds the weekday neighbors before `t.weekend` joins `direct`, then adds the neighbors of `t.weekend` for `place_weekend`
+  only. Otherwise a weekend-only edit would place weekday departures.
+- `place_weekend` calls `place_departures` itself (load.rs:866): it gets the weekend neighbors too, only those with weekend rates of their own.
+- Build the tree's WASM (`agent_cargo.py wasm`) before `edit-work.mjs`.
+
 From reading master at df798eb58 on 12-24. Nothing was run; figures marked (worked out) are arithmetic from the code.
 
 ## What the fault is
