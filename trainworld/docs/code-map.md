@@ -636,7 +636,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 
 ### Real networks, calibration and adapters
 
-- `realnet.py`, `realnet_n02.py`, `n02_trim.json`: GTFS/OSM/N02 -> demand networks and game saves
+- `realnet.py`, `realnet_n02.py`, `n02_trim.json`: GTFS/OSM/N02 -> demand networks and game saves; `realnet_ends.json`: lines that end at another station than in the sources, since their trains can't turn back there
 - `realroute.py`, `realcorridors.py`, `realshared.py`, `reallevels.py`, `realcolour.py`, `realtracks.py`, `realside.py`: corridor routing, shared tracks, levels, colours, side conversion
 - `realauto.py`, `realauto.json`, `realauto_keep/`: automated real-network builds and ship list
 - `realgraph.py`, `real_extra.py`: real-network snap graphs and freight/abandoned archives

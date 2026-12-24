@@ -969,7 +969,9 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   stops at least 1 km apart, as OSM maps Berlin's S-Bahn, runs commuter trains at commuter speed on its
   own track [T-3265]), names in Latin letters where OSM has them (Cyrillic
   transliterated, Chinese in pinyin), and a route whose line the track model cannot run (a terminal
-  with more tracks than a node takes) left out (`pipeline/realnet.py ship` copies them from realnet's game
+  with more tracks than a node takes) left out. A line of either kind with no room to turn back at its real last stop
+  ends at the station `pipeline/realnet_ends.json` names, and a row that no longer fits its network stops the
+  build (`pipeline/realnet.py ship` copies them from realnet's game
   files into `data/packs/real/`, `realauto.py ship` writes the app's list, and the build copies that folder). Between stations it follows the
   real track [T-1303]: each hop routed over the real-network graph (the track tool's router and fit,
   run when the saves are built, never in the game); lines on the same real track share double-track
