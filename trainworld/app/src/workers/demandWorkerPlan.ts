@@ -222,7 +222,6 @@ async function agreeSplit(
   r: Prep,
   noisy: boolean,
   noiseOk: (c: JobCluster) => boolean,
-  keptOf: (c: JobCluster<Reader>) => number,
   citiesOf: (c: JobCluster, f: Population[]) => CityId[],
   intact: (c: JobCluster, p: Population) => boolean,
   localable: boolean,
@@ -242,11 +241,11 @@ async function agreeSplit(
   const factsOf = (c: JobCluster): ClusterFacts | null => {
     if (!c.pops.length) return null;
     // (T-3373 B stage 8: a re-deal that adds or drops periods for a population must run setUp to solve gained periods and forget dropped ones)
-    const f: ClusterFacts = { pops: c.pops.length, part: !!c.part, same: c.pops.every((p) => held.get(p) === c.sig && (p.solved_mask() & allMask) === maskOfPop(p)) && !(job.refresh && localHeld(c)), noise: noisy && !job.refresh && noiseOk(c), kept: keptOf(c) };
+    const f: ClusterFacts = { pops: c.pops.length, part: !!c.part, same: c.pops.every((p) => held.get(p) === c.sig && (p.solved_mask() & allMask) === maskOfPop(p)) && !(job.refresh && localHeld(c)), noise: noisy && !job.refresh && noiseOk(c) };
     if (!localable) return f;
     const rf = c.pops.filter((p) => held.get(p) !== c.sig);
     const frozen = c.pops.every((p) => { const needM = maskOfPop(p); return rf.includes(p) || ((p.solved_mask() & needM) === needM && state.mine.every((q) => { if (!solvesQ(p, q)) return true; const h = heldQ.get(p)?.[q]; return h === c.psig[q] || h === c.psig[q] + LOCAL; })); });
-    f.refine = { zones: citiesOf(c, rf), n: rf.length, market: rf.some((p) => p instanceof IntercityApi), frozen, trail: trailMask(c, c.pops.filter((p) => !rf.includes(p))) };
+    f.refine = { zones: citiesOf(c, rf), n: rf.length, kept: keptIn(c, state.mine, rf, solvesQ), market: rf.some((p) => p instanceof IntercityApi), frozen, trail: trailMask(c, c.pops.filter((p) => !rf.includes(p))) };
     if (!job.refresh) {
       const fresh = c.pops.filter((p) => !(p instanceof IntercityApi) && !intact(c, p));
       const prev = prevOf.get(c), mPart = prev ?? c.part;
@@ -256,7 +255,7 @@ async function agreeSplit(
       const ed = base ? editedStations(base, lastNet!, nodeMap(base, lastNet!)) : null;
       const fares = kept ? (!marketFare.has(kept) || faresMoved(marketFare.get(kept)!, getFareNow())) : undefined;
       const intercity = kept ? (!!prev || fares || (!!ed && (ed.switched || ed.stopMinutes >= WINDOW_EDIT_MIN || ed.shift >= RUN_SHIFT_MIN))) : undefined;
-      f.edit = { zones: citiesOf(c, fresh), n: fresh.length, ok, ms: msOf(fresh), all: msOf(c.pops), trail: trailMask(c, c.pops.filter((p) => !fresh.includes(p))), window: !!mPart && ok && !!ed && (!!prev || ed.minutes >= WINDOW_EDIT_MIN || ed.switched), ...(intercity !== undefined ? { intercity } : {}) };
+      f.edit = { zones: citiesOf(c, fresh), n: fresh.length, kept: keptIn(c, state.mine, fresh, solvesQ), ok, ms: msOf(fresh), all: msOf(c.pops), trail: trailMask(c, c.pops.filter((p) => !fresh.includes(p))), window: !!mPart && ok && !!ed && (!!prev || ed.minutes >= WINDOW_EDIT_MIN || ed.switched), ...(intercity !== undefined ? { intercity } : {}) };
     }
     return f;
   };
@@ -265,14 +264,15 @@ async function agreeSplit(
     const all = maskOf(state.mine);
     if (!list.length) return { dirty: false, noise: false, kept: 0, holders: [] };
     const holders = list.map(([w]) => w), same = list.every(([, f]) => f.same), noise = !same && list.every(([, f]) => f.noise);
-    const kept = list.reduce((m, [, f]) => m & f.kept, all), need = all & ~kept;
-    const out: Agreed = { dirty: !same && !noise, noise, kept, holders };
+    const keptBy = (get: (f: ClusterFacts) => number) => list.reduce((m, [, f]) => m & get(f), all);
+    const out: Agreed = { dirty: !same && !noise, noise, kept: 0, holders };
     if (!out.dirty || !list.every(([, f]) => f.refine)) return out;
     const zones = (get: (f: ClusterFacts) => CityId[]) => { const s = new Set(list.flatMap(([, f]) => get(f))); return c.cities.filter((id) => s.has(id)); };
     const pops = list.reduce((s, [, f]) => s + f.pops, 0);
     // T-1609: only zones opened again at another level (at most half the cluster's populations, leaving at least one city frozen), the rest frozen: those refined alone
-    const rn = list.reduce((s, [, f]) => s + f.refine!.n, 0), rz = zones((f) => f.refine!.zones);
-    if (rn > 0 && 2 * rn <= pops && rz.length < c.cities.length && list.every(([, f]) => !f.refine!.market && f.refine!.frozen && (f.refine!.trail & need) === need)) {
+    const rn = list.reduce((s, [, f]) => s + f.refine!.n, 0), rz = zones((f) => f.refine!.zones), rk = keptBy((f) => f.refine!.kept);
+    if (rn > 0 && 2 * rn <= pops && rz.length < c.cities.length && list.every(([, f]) => !f.refine!.market && f.refine!.frozen && (f.refine!.trail | rk) === all)) {
+      out.kept = rk;
       out.refine = { zones: rz, locals: list.filter(([, f]) => f.refine!.n > 0).map(([w]) => w) };
       return out;
     }
@@ -280,6 +280,7 @@ async function agreeSplit(
     // T-1733: the touched zones solved locally first, unless they took 35% or more of the cluster's changed
     // periods' passes in its last whole solve (T-3512; T-2188: a city edit keeps its local solve regardless)
     const en = list.reduce((s, [, f]) => s + f.edit!.n, 0), hasPart = list.some(([, f]) => f.part);
+    const kept = keptBy((f) => f.edit!.kept), need = all & ~kept;
     if ((!hasPart && en >= pops) || !list.every(([, f]) => f.edit!.ok && (f.edit!.trail & need) === need)) return out;
     let fr = 0, al = 0, known = true;
     for (const q of state.mine) if (need & (1 << q)) for (const [, f] of list) { const a = f.edit!.ms[q], b = f.edit!.all[q]; if (a < 0 || b < 0) known = false; fr += a; al += b; }
@@ -289,6 +290,7 @@ async function agreeSplit(
     const whole = share >= shareMax;
     if (import.meta.env.DEV) console.info(`T3373 v${job.version} split: ${en} of ${pops} populations touched, ${Math.round(100 * share)}% of the cluster's passes${whole ? ", solved whole at once unless a city edit" : ""}`); // i18n-ignore
     const touchedLocals = list.filter(([, f]) => f.edit!.n > 0).map(([w]) => w);
+    out.kept = kept;
     out.edit = { zones: zones((f) => f.edit!.zones), window: list.some(([, f]) => f.edit!.window), locals: list.filter(([, f]) => f.edit!.n > 0 || f.edit!.window).map(([w]) => w), touchedLocals, intercity, whole, en };
     return out;
   };
@@ -336,27 +338,17 @@ export async function planJob(r: Prep) {
   };
   // T-3512: this worker's periods every population of c holds from c's last solve on these inputs: a local solve
   // keeps them as they are, and the whole solve after it keeps those held from a whole solve (setUp's test; T-2188:
-  // one held from a local solve, `LOCAL`, it solves; T-3373 B: under the split, those every holder keeps)
+  // one held from a local solve, `LOCAL`, it solves; T-3373 B: under the split, those every holder keeps, settled before
+  // any set-up; without one, `localSolve` asks once its populations are set up)
   let agreed: Map<JobCluster, Agreed> | null = null;
-  const keptSp = (c: JobCluster) => {
-    let mask = maskOf(state.mine);
-    for (const p of c.pops) {
-      const m = p.solved_mask(), h = heldQ.get(p);
-      for (const q of state.mine) {
-        if (!solvesQ(p, q)) continue;
-        if (!(m & (1 << q)) || (h?.[q] !== c.psig[q] && h?.[q] !== c.psig[q] + LOCAL)) mask &= ~(1 << q);
-      }
-    }
-    return mask;
-  };
-  const keptOf = (c: JobCluster<Reader>) => (job.fresh ? 0 : agreed?.get(c as JobCluster)?.kept ?? (sp ? keptSp(c as JobCluster) : keptIn(c, state.mine)));
+  const keptOf = (c: JobCluster<Reader>) => (job.fresh ? 0 : agreed?.get(c as JobCluster)?.kept ?? keptIn(c, state.mine));
   const citiesOf = (c: JobCluster, f: Population[]) => c.cities.filter((id) => f.includes(cities.get(id)!) || (everyday.has(id) && f.includes(everyday.get(id)!)));
   // T-1733: a city population holding every period solved on the view it has now
   const intact = (c: JobCluster, p: Population) => { const needM = maskOfPop(p); return cityOn.has(p) && (p.solved_mask() & needM) === needM && sameView(cityOn.get(p)!, viewOf(c, p)); };
   const localable = !job.barrier && !job.fresh && !only && state.mine.length > 0;
   let agreedEnds = false;
   if (sp && !only) {
-    const res = await agreeSplit(r, noisy, noiseOk, keptOf, citiesOf, intact, localable);
+    const res = await agreeSplit(r, noisy, noiseOk, citiesOf, intact, localable);
     if (!res) return null;
     agreed = res.agreed;
     agreedEnds = res.agreedEnds;

@@ -160,16 +160,15 @@ export interface ClusterFacts {
   pops: number; part: boolean;
   /** every one holds the cluster's `sig` (T-326) and (under `refresh`) no local period (T-2188); every one is kept within noise of it (T-1862) */
   same: boolean; noise: boolean;
-  /** the periods every one holds from the last whole solve on these inputs (T-3512 `keptOf`) */
-  kept: number;
-  /** T-1733: its zones the edit touched, their populations, whether the rest may stay frozen, the touched and all
+  /** T-1733: its zones the edit touched, their populations, the periods every one of its populations keeps once those
+   * are set up (T-3512, `keptIn`), whether the rest may stay frozen, the touched and all
    * populations' pass ms per period in the last whole solve (-1 where one has none), the periods its frozen
    * populations hold a full trail of, (the market's holder) whether the market's window opens, and (a holder with
    * the market or a frozen city) whether this is an intercity edit (T-2188) */
-  edit?: { zones: CityId[]; n: number; ok: boolean; ms: number[]; all: number[]; trail: number; window: boolean; intercity?: boolean };
-  /** T-1609: its zones opened again at another level, their populations, whether one is the market, whether the
-   * others hold their periods frozen, and the periods those hold a full trail of */
-  refine?: { zones: CityId[]; n: number; market: boolean; frozen: boolean; trail: number };
+  edit?: { zones: CityId[]; n: number; kept: number; ok: boolean; ms: number[]; all: number[]; trail: number; window: boolean; intercity?: boolean };
+  /** T-1609: its zones opened again at another level, their populations, the periods kept as `edit`'s, whether one is
+   * the market, whether the others hold their periods frozen, and the periods those hold a full trail of */
+  refine?: { zones: CityId[]; n: number; kept: number; market: boolean; frozen: boolean; trail: number };
 }
 /** T-3373 B (`solve.split`): the market's 6 km zones as its holder composed them for `version` (`IntercityApi.zone_boxes`,
  * empty: no market), which the workers holding no market split their clusters by. The page passes it on. */

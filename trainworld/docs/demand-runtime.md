@@ -460,7 +460,9 @@ station or stop of theirs added, removed or moved, their lines' trains changed; 
 trains an hour within 5% and a stop's service span (the share of riders with a train due) within 0.06,
 one train a day more or less, count as unchanged), through their rounds and the capacity fit. A
 period every population of the cluster holds from its last solve on the same inputs (setUp's test, T-124, or held
-from a local solve, T-2188) is not solved locally: it keeps its figures and its `trail`, and the whole solve after
+from a local solve, T-2188), and every touched one was last set up on (`setOn`, T-7598: a zone an edit did not count
+for is marked up to date without a set-up, and its next set-up drops the periods that moved), is not solved locally: it
+keeps its figures and its `trail`, and the whole solve after
 keeps it too when it was a whole solve's, so a train change at one level costs that level's periods twice at most, not all five
 (T-3512). For an intercity edit (below, T-2188), a worker whose touched populations took 35% or more of its changed
 periods' passes in the cluster's last whole solve (`passMs`, `LOCAL_SHARE_MAX`) skips the local solve and goes straight

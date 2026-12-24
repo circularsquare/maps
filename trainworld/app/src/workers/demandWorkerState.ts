@@ -196,7 +196,7 @@ export interface HeldLocal {
   tag: "local" | "refine";
 }
 /** T-3373 B stage 6: what a cluster's holders agreed for a solve under the split: solved (`dirty`) or kept, kept by
- * noise (T-1862), the periods every holder keeps for a local solve (T-3512), the workers holding some of it (`holders`),
+ * noise (T-1862), the periods every holder keeps through its local solve or refine (T-3512; 0 with neither), the workers holding some of it (`holders`),
  * and the zones solved locally after an edit (T-1733, T-2188) or refined (T-1609) with the workers solving them (`locals`;
  * the other holders send their frozen loads) and whether the market's window opens (T-1735) */
 export interface Agreed { dirty: boolean; noise: boolean; kept: number; holders: number[]; edit?: { zones: CityId[]; window: boolean; locals: number[]; touchedLocals: number[]; intercity: boolean; whole: boolean; en: number }; refine?: { zones: CityId[]; locals: number[] } }
@@ -311,10 +311,21 @@ export const heldQ = new Map<Population, string[]>();
 /** T-1609: a period solved alone against its cluster's frozen loads (`heldQ` psig plus this), which
  * a later solve may refine against again but never keeps as a whole solve's */
 export const LOCAL = "~local"; // i18n-ignore
+/** T-7598: per population, the `psig`s of its cluster on the network it was last set up on. `heldQ` moves on to later
+ * networks an edit did not count for it on, or that are within noise; the sim compares the next set-up with this one */
+export const setOn = new WeakMap<Population, string[]>();
 /** T-3512: the periods of `periods` (bits) every population of c holds solved for c's `psig`, in a whole solve or a
- * local one (`LOCAL`); a stand-in from the snapshot (`ShownPop.psig`) */
-export function keptIn(c: JobCluster<Reader>, periods: readonly number[]): number {
-  return periods.reduce((m, q) => (c.pops.every((p) => { const h = p instanceof ShownPop ? p.psig(q) : heldQ.get(p)?.[q]; return p.solved_mask() & (1 << q) && (h === c.psig[q] || h === c.psig[q] + LOCAL); }) ? m | (1 << q) : m), 0);
+ * local one (`LOCAL`); a stand-in from the snapshot (`ShownPop.psig`). T-7598: one in `setUp` is about to be set up on
+ * c's network, which drops every period whose inputs moved since its last set-up, so it keeps only those of `setOn`.
+ * `solves`: the periods of a population solved here, under a split (T-3373 B); the others are their holders' to judge */
+export function keptIn(c: JobCluster<Reader>, periods: readonly number[], setUp: readonly Population[] = [], solves?: (p: Reader, q: number) => boolean): number {
+  const keeps = (p: Reader, q: number) => {
+    if (solves && !solves(p, q)) return true;
+    const h = p instanceof ShownPop ? p.psig(q) : heldQ.get(p)?.[q];
+    if (!(p.solved_mask() & (1 << q)) || (h !== c.psig[q] && h !== c.psig[q] + LOCAL)) return false;
+    return p instanceof ShownPop || setOn.get(p)?.[q] === c.psig[q] || !setUp.includes(p);
+  };
+  return periods.reduce((m, q) => (c.pops.every((p) => keeps(p, q)) ? m | (1 << q) : m), 0);
 }
 /** T-1609: per cluster `sig` and period, the last whole solve's loads before the capacity fit over
  * those after it, where they differ (route nodes of the whole network, the three blocks as `step`'s
