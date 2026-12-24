@@ -212,18 +212,20 @@ fn t7618_a_click_takes_a_place_it_can_build() {
     assert_eq!(click(false), ["Branch", "Trunk", "Main"]);
     assert_eq!(click(true), ["Trunk", "Main", "Branch"]);
 
-    // Where no place can be built, the click is refused, after a hover or without one, and the line runs on.
+    // Where no place can be built, the stop goes in at the first one and the line stops, after a hover or without one.
     for hovered in [false, true] {
         let mut s = scenes::y_junction();
-        let was = s.a.w.net.line_data(s.main_line);
         stop_places::REFUSE_PLACES.set(usize::MAX);
-        if hovered {
-            s.a.click_path(s.main_line, s.branch);
-        }
-        assert_ne!(s.a.toggle_stop(s.main_line, s.branch), 0);
+        let hover = hovered.then(|| s.a.click_path(s.main_line, s.branch));
+        let code = s.a.toggle_stop(s.main_line, s.branch);
         stop_places::REFUSE_PLACES.set(0);
-        assert!(!s.a.issues.is_empty() && !s.a.line_broken(s.main_line));
-        assert_eq!(s.a.w.net.line_data(s.main_line), was);
+        assert_eq!(code, 0, "{}", s.a.issues());
+        assert!(s.a.line_broken(s.main_line) && s.a.w.net.line_path(s.main_line).is_empty());
+        let names: Vec<_> = s.a.w.net.line_stops(s.main_line).iter().map(|&n| s.a.w.net.station_name(n).to_string()).collect();
+        assert_eq!(names, ["Branch", "Trunk", "Main"]);
+        if let Some(hover) = hover {
+            assert_eq!(lines::tail_rows(&hover, 3), s.a.line_polylines_of(&[s.main_line]).as_slice(), "the hover shows the click");
+        }
     }
 
     // A stop whose quickest place is in the middle, over a crossover not laid yet, though trains could go the long way

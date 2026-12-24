@@ -84,8 +84,8 @@ impl TrackApi {
     }
 
     /// `add_stop`: puts `station` in its quickest place (`best_runs`). On a running line, a place that can't be built is left
-    /// out for the next quickest; where none of `STOP_PLACES_MAX` can, the click is refused, for the first one's reason if
-    /// it has one, and the line runs on.
+    /// out for the next quickest; where none of `STOP_PLACES_MAX` can, the stop goes in at the first without a route, as
+    /// `finish_line_edit` does for any stop edit.
     pub(super) fn add_stop_with(&mut self, id: u32, station: u32, no_pick: bool, cx: &ComplexesOnce) -> u32 {
         use crossovers::EditKind::Add;
         let Some(before) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
@@ -111,12 +111,9 @@ impl TrackApi {
         };
         self.issues.clear();
         let res = commit(self, &runs);
-        if before.path.is_empty() || stands(self, &res) {
-            return self.finish_line_edit(id, place(&runs), false, false, Add, res);
-        }
-        if !retried {
+        if !(before.path.is_empty() || retried || stands(self, &res)) {
             let (issues, memo) = (std::mem::take(&mut self.issues), std::mem::take(&mut self.w.stop_memo));
-            let mut left_out = vec![runs];
+            let mut left_out = vec![runs.clone()];
             while left_out.len() < crate::track::params::STOP_PLACES_MAX {
                 let Ok((runs, _)) = self.best_runs(id, &before, station, no_pick, cx, &left_out) else { break };
                 self.issues.clear();
@@ -132,9 +129,6 @@ impl TrackApi {
                 pick.retried = true;
             }
         }
-        match res {
-            Ok(code) if !self.issues.is_empty() => code,
-            _ => self.refuse_no_insert(id, &before, station, None),
-        }
+        self.finish_line_edit(id, place(&runs), false, false, Add, res)
     }
 }
