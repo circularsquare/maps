@@ -195,3 +195,15 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   earlier. Still open: Beijing-Shanghai at about 21 thousand.
 - When the check passes: append it to notes/T-7600-check.md, message the world data orchestrator, delete
   scratch t7600/fetched_mlit/jp2015_pref_annual_rep.csv.
+
+## 12-23 21:05: handed over
+
+- The plan passed its second check with fixes (notes/T-7600-check.md); the fixes are in (commit 9f569d8ee).
+- Handed to the world data orchestrator 21:05 with the plan, check, calls, the landing L1 (world data, after T-7577,
+  120 minutes plus 30), what to look up, and the acks due to her. The trips abroad session has the note on T-7577's pin
+  (`self.kT` at border_fit.py:226).
+- Her calls since 20:57: "okay yeah." to the cap (no country rises); the publish order is not this session's question.
+- Open with her: Beijing-Shanghai at about 21 thousand; and she must be told plainly that in the 75 capped countries
+  the domestic total over 300 km still depends on trips abroad (told 21:05 in my message).
+- Deleted: scratch t7600/fetched_mlit/jp2015_pref_annual_rep.csv (the MLIT table she let me download).
+- This session stays open for her questions until L1 is in. Nothing is running.
