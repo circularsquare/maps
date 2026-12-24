@@ -155,3 +155,14 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   what the near kind leaves (her "ok." 20:25); no income by region; crowding at the origin stays; no falloff.
 - Told the trips abroad session 20:45 that the near kind change is withdrawn.
 - The code inventory (scratch t7600/build/report.md) and the reviewer's report (check2/report.md) hold for the rewrite.
+
+## 12-23 21:00
+
+- Her 20:55: "separate" means only that a country's domestic total does not depend on trips abroad (decided). And
+  the property she wants: trips in a distance range follow from how much of the country lies in it, naturally.
+- Answered: over 300 km has it (the rule); the near kind today does not; a form that does is "share of the budget
+  used = reach inside the country / (reach + K)". Recommended two steps: (1) the over-300 km rule as a levels-only
+  landing soon (far level per country computed; farlevel.py has the table); (2) the near kind by reach, K fitted on
+  the 100-300 km figures, landing with T-6730's code. Asked her whether she wants step 2 and in that order.
+- The trips abroad fit keeps its own far numbers (default: today's four); A1's pin must be in before computed far
+  levels reach longhaul.json.
