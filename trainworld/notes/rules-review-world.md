@@ -5,6 +5,9 @@ For the world-data orchestrator (Anita 12-24: "yes make cuts"; quotes and dates 
 `notes/rule-history.md`, take the "World data" section out of `docs/orchestrator/traps.md` if it is still there (its four lines are now at the end of "Runs"),
 and lower the file's limit in `RULE_FILE_CHARS` (`tools/tasks.py`) to 13,000.
 
+Changed by the world-data orchestrator 12-24: "No piecemeal rebuilds" was written for the no-cut conversion, which she called completely done on 12-24; it is
+now "One job per country", with what still holds.
+
 Dropped, not moved: the tooling freeze (it ended 12-14); the handoff's 60-line rule (`tasks.py check` enforces it); how builders and helpers are started
 (`docs/orchestrator/agents.md`); "a session on the other account may not be reachable" (one account now). Its hand-over at 500k stays as it was: her
 answer about going on in one session was to a question about the trainworld orchestrator.
@@ -64,12 +67,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
 - A job held for her look that shares rows with one you queue or lift goes to her first, so it can ride along
   (`folded_into`); `rebuildq.py check` and the runner refuse every other overlap between unstarted jobs (overlaps with
   a job already running are let through, T-6161).
-- **No piecemeal rebuilds**: any rebuild in a country whose no-cut rebuild at its fitted reach hasn't run is held and folded into that
-  country's no-cut rebuild, in player order.
-  **A held job is work to prepare, not to park**: every country with a held fix has a task on the borders line for its no-cut conversion,
-  and its status in notes/no-cut-plan.md "Countries with held fixes". Keep at least the next one in player order prepared; when its fit is
-  ready, its held fixes and its no-cut solve go in as one queue job, at once. A rebuild of any member solves its whole unit, so the held
-  fix's rebuild is that solve: no separate solve job. A question about an earlier country's result doesn't hold the next.
+- **One job per country**: a country's small fixes and its solve go in as one queue job, since a rebuild of any member solves its whole unit.
+  A country still on the old commute curve (the one-zone ones, notes/no-cut-plan.md) gets its commute reach in borders.json first and moves over
+  in that job. Every country with a held fix has a task on the borders line; keep at least the next one in player order prepared, and queue it
+  when ready. A question about an earlier country's result doesn't hold the next.
 - **Before asking Anita about a design, read its task note's record of her answers**: the methods worked out there are carried forward, and a
   settled call is not asked again. When its figures have moved since, say which call, what she saw then and what it is now, in one review.
 - Rebuild work across several countries is one task per country, so each lands and
