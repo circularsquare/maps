@@ -258,7 +258,7 @@ Web first, so it can be shared as a link.
   (`owed_left`), and for a quiet moment (1.5 s with no edit, nothing waiting; 3 minutes after the game first went unsaved
   it goes anyway; a paid edit's save waits for it too; never while a panic's rebuild runs, T-4457). Clicks are owed together, those that can move a running line's trains too (Anita 11-27): one that comes
   before the work of those before it ends joins it, and the work begins again over all of them (after the settle, with
-  every line's rates, trains, pacing and departures put back as before the run, `put_back_run`; where that settle
+  every line's rates, trains and departures put back as before the run, `put_back_run`; where that settle
   dropped the weekend service it began from, the work is finished before the click instead), so a quick run is worked
   out as the whole path's one edit making all of it, with its trains noted and bought once. Lie: on shared track a settle depends on where it starts, so a line
   there can end a train up or down from the same clicks made slowly. The run's first click's undo puts back exactly
@@ -851,7 +851,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   build day of each constructed station, edge and line in dense order, as deltas (0 is never
   written: 1 is before recording began, otherwise the game day + 2), written only when some day is
   known [T-2871], then `LBP1` the bus lines' own stop spacings [T-2885] and in older saves `LHO1` the lines whose
-  stop order the player set (count, then line indices, now ignored) [T-2895, T-6283] and `LBH1` the stops placed by hand on bus lines (count, then per line its index, stop count and stops) [T-2891], and with `LRT1` when any line is paced, `LPC1` the count lines' pacing at merges (count, then per line its index and three f32 bits), which a load keeps instead of pacing again [T-3233], and `LTW1` / `LTW2` legacy twin-line and share blocks (folded into plain lines on load, T-5476), and last `LGN1` the line groups that sit in another group (each such group's number, the number of the group around it and that one's name, bullet text and colour) [T-3423, level 30], and `LEK1` the whole-gap overtake end stands for headway and count lines (`Network::line_end_k`: count, then per entry line index, slot, k0, k1, written always; saves below `save::END_GAPS_LEVEL` work it out once on load) [T-7192, T-7202], and when any piece's line ends beside its node, `LES1` those pieces (count, then per piece its index and both ends' shifts in 0.1 mm) [T-7617]; a save without one loads with none. While a line's trains change over after a service
+  stop order the player set (count, then line indices, now ignored) [T-2895, T-6283] and `LBH1` the stops placed by hand on bus lines (count, then per line its index, stop count and stops) [T-2891], and, read from older saves only, `LPC1` the count lines held to another line's headway at a merge (count, then per line its index and three f32 bits), whose weekends a load settles again, as it does for a line with a nonzero third number for a slot in `LPD1` or `LWP1` [T-7654], and `LTW1` / `LTW2` legacy twin-line and share blocks (folded into plain lines on load, T-5476), and last `LGN1` the line groups that sit in another group (each such group's number, the number of the group around it and that one's name, bullet text and colour) [T-3423, level 30], and `LEK1` the whole-gap overtake end stands for headway and count lines (`Network::line_end_k`: count, then per entry line index, slot, k0, k1, written always; saves below `save::END_GAPS_LEVEL` work it out once on load) [T-7192, T-7202], and when any piece's line ends beside its node, `LES1` those pieces (count, then per piece its index and both ends' shifts in 0.1 mm) [T-7617]; a save without one loads with none. While a line's trains change over after a service
   edit, the network bytes end with the service's eras and shifts, their length and the tag `ERA1`
   (`Service::encode_eras`, T-1071), so the trains load where they were; the network decoder stops
   before them. Formats older than TWT4 (TWT2, TWT3) no longer open: the load says the save is from
@@ -1012,7 +1012,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   dead-end station has a terminal, as real termini turn trains on all their platforms [T-3233]. A
   sandbox started from one loads it as a new game: its network, fleet and fares, with the clock,
   cash, ledgers and stars of a new game. They are built and settled in the game's Mercator frame
-  and saved with their settled rates and pacing, so a start loads them without settling again
+  and saved with their settled rates, so a start loads them without settling again
   (a converted save loses its rates and settles in full, 40 s and more for London) [T-3233].
 - **Backups** [T-744, T-1826]: in the same store, the slot's record without its picture, in four
   tiers `backup:<slot>:t0` to `:t3` (`writeBackup`, `planBackups` in workers/saveFile.ts). An

@@ -19,7 +19,7 @@ pub(super) fn busy(slots: Option<[usize; 5]>) -> TrackWorld {
 }
 
 /// A synthetic network with shared track, two of its lines switched to headways and one line's
-/// weekends at 70%, so the settle, the pacing, the spacing and the weekend settle all run.
+/// weekends at 70%, so the settle, the spacing and the weekend settle all run.
 fn build(slots: Option<[usize; 5]>) -> TrackWorld {
     let mut net: Network = synth(400.0, 90, 14, 11);
     if let Some(p) = slots {
@@ -45,7 +45,7 @@ fn build(slots: Option<[usize; 5]>) -> TrackWorld {
 }
 
 /// A slot no period uses is never written: its rates, round trips, fleets, delays, holds,
-/// profiles, utilisation, pacing and phases keep their defaults through loads and edits, and a
+/// profiles, utilisation and phases keep their defaults through loads and edits, and a
 /// day's high periods are one stretch of departures.
 #[test]
 fn t3542_slots_no_period_uses_stay_as_made() {
@@ -58,7 +58,6 @@ fn t3542_slots_no_period_uses_stay_as_made() {
             assert_eq!(w.net.line_tph[l][s].to_bits(), 0, "line {l} slot {s} rate");
             assert_eq!(w.net.line_tph_rest[l][s].to_bits(), 0, "line {l} slot {s} weekend rate");
             assert_eq!(w.net.line_phase_of(l as u32)[s].to_bits(), 0);
-            assert_eq!(w.net.line_pace_of(l as u32)[s].to_bits(), 0);
             assert_eq!((ls.round_trip[s].to_bits(), ls.trains[s], ls.delay[s].to_bits()), (0, 0, 0), "line {l} slot {s}");
             for r in &ls.runs {
                 assert!(r.holds[s].is_empty() && r.prof[s].phases.is_empty() && r.prof[s].dep.is_empty(), "line {l} slot {s} profile");
@@ -89,7 +88,7 @@ fn t3542_five_slots_settle_as_three() {
     assert!((0..5).all(|s| five.net.slot_worked(s)));
     let of = |w: &TrackWorld, l: usize, s: usize| {
         let ls = &w.svc.lines[l];
-        (w.net.line_tph[l][s].to_bits(), w.net.line_tph_rest[l][s].to_bits(), ls.round_trip[s].to_bits(), ls.trains[s], ls.delay[s].to_bits(), ls.runs.iter().map(|r| r.prof[s].duration.to_bits()).collect::<Vec<_>>(), w.net.line_pace_of(l as u32)[s].to_bits())
+        (w.net.line_tph[l][s].to_bits(), w.net.line_tph_rest[l][s].to_bits(), ls.round_trip[s].to_bits(), ls.trains[s], ls.delay[s].to_bits(), ls.runs.iter().map(|r| r.prof[s].duration.to_bits()).collect::<Vec<_>>())
     };
     for l in 0..three.net.line_count() {
         for (s5, s3) in [(0, HIGH), (1, HIGH), (2, HIGH), (3, MEDIUM), (4, LOW)] {

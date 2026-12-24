@@ -69,9 +69,8 @@ use decode::decode_read_at;
 /// default (count, then indices): a train line one way, a bus or ferry line both ways.
 /// A trailing `LSL1` block (T-2987) gives the rail lines with a speed limit of their own (count, then
 /// index and km/h); without it none has one.
-/// A trailing `LPC1` block (T-3233), written with `LRT1` when any line is paced, gives the count
-/// lines paced at a merge (count, then index and the three levels' headways as f32 bits); a load
-/// keeps that pacing, and without the block it paces them again (T-2973).
+/// A trailing `LPC1` block (T-3233, read only) gave the lines an older version held to another line's headway at a merge
+/// (count, then index and the three levels' headways as f32 bits); a load only notes them (`Network::held_rest_old`).
 /// A trailing `LTW1` block (T-3333) gives the lines run on both pairs of quad track and their hidden
 /// twins (count, then index and kind: 1 a line on one pair for now, 2 on both, 3 a twin, then its
 /// line's index); without it no line has one. Superseded when line shares are used by `LTW2`
@@ -94,7 +93,7 @@ use decode::decode_read_at;
 /// (`Network::rows`): the game's rows, the lines with their own (count, index, rows), the lines of four
 /// or five rows' midday and afternoon trains, headways, weekend counts and weekend headways (count,
 /// index, eight numbers), then a mask of the midday and afternoon slots worked out and, if any, per
-/// line their phase, split and pace bits, then per kind of day settled (weekdays, then weekends) the
+/// line their phase bits, split bits and 0 (older saves: a headway held, as `LPC1`), then per kind of day settled (weekdays, then weekends) the
 /// rated lines' rates there and the kept lines there as `LRT1`'s with the slot in place of the row.
 /// The other blocks keep three rows: each from the row's slot (`ROW_SLOT`), so a line of four or five
 /// rows reads there as its rush or morning, evening and night. Without it every line sets three.
@@ -116,9 +115,9 @@ use decode::decode_read_at;
 /// level (`EdgeData::ramp`): count, then edge index and metres; without it every piece is older track.
 /// A trailing `LWP1` block (T-3735, level 32), written where `LWE1` gives the weekends' rates, gives
 /// where the lines running other rates on weekends leave then (`Network::line_phase_rest`,
-/// `line_split_rest`) and their weekend pacing (`line_pace_rest`): a mask of the slots worked out (a
+/// `line_split_rest`): a mask of the slots worked out (a
 /// bit per slot), then the lines whose differ from their weekdays' (count, then index and per slot of
-/// the mask its phase, split and pace as f32 bits); every other line's are its weekdays'. Without it a
+/// the mask its phase bits, split bits and 0, or a headway held as `LPD1`); every other line's are its weekdays'. Without it a
 /// load places the weekends again.
 /// A trailing `LFB1` block (T-3892, level 33) gives the ferry lines whose boat is other than Medium:
 /// count, then line index and `ferry::Boat::code`; without it every ferry line's boats are Medium.
@@ -367,7 +366,7 @@ pub const BLOCKS: [Block; 76] = [
     rw(b"LBH1", blocks::early::write_lbh1, blocks::early::read_lbh1),
     rw(b"LOW1", blocks::early::write_low1, blocks::early::read_low1),
     rw(b"LSL1", blocks::early::write_lsl1, blocks::early::read_lsl1),
-    rw(b"LPC1", blocks::early::write_lpc1, blocks::early::read_lpc1),
+    ro(b"LPC1", blocks::early::read_lpc1),
     ro(b"LTW1", blocks::early::read_ltw1),
     rw(b"LPS1", blocks::early::write_lps1, blocks::early::read_lps1),
     rw(b"LWE1", blocks::early::write_lwe1, blocks::early::read_lwe1),

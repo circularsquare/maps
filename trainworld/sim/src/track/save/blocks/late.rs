@@ -842,7 +842,6 @@ pub(crate) fn fold_ltw(c: &mut DecodeCtx) {
     }
     if rescaled {
         c.net.rates_from_save = false;
-        c.net.pace_from_save = false;
         c.net.settle_kept.clear();
         c.net.settle_kept_rest.clear();
     }

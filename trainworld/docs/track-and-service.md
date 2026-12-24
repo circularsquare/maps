@@ -1621,9 +1621,9 @@ so its rates and run times stay the same to the bit (T-415). On an edit, a line 
 trains of its fleet is left as it is while the rest of its level steps (T-1787: on shared track
 each line moved re-times its neighbours), and only the lines the edit changed and those that share
 track with them, directly or through others, are read or stepped at all: the rest keep their rates, run
-times and pacing to the bit (T-1863, T-7313; `TrackWorld::settle_scope`, every line on a load). Sharing counts as it was before the edit too, so removing a line (one with no
+times to the bit (T-1863, T-7313; `TrackWorld::settle_scope`, every line on a load). Sharing counts as it was before the edit too, so removing a line (one with no
 trains among them) steps the lines it shared track with (T-3646). An undo or redo is not settled: it puts
-back every rate, train count, pacing and departure the edit moved, to the bit, and the services those lines
+back every rate, train count and departure the edit moved, to the bit, and the services those lines
 run, so it lands where the edit started (or ended) rather than wherever a settle from the edited state would
 go. A bus or ferry line shares no track, so it is stepped exactly when its own
 counts or headways change (T-3704). On edits the step's 1% probe reads each round trip's rise
@@ -2097,8 +2097,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   at the line's hours and at the period bounds (`service::Hours`, `day_stretches`), and demand reads
   the rate of the mean headway the period's riders meet, riders arriving by the period's shape and
   those in a piece with no trains left to the span (`Service::demand_tph`). A row's borrowed hours
-  run no more often than the row does in a slot of its own (`running_borrowed`), a mixed slot is
-  not paced at merges, and the lead and the overtake sweep's longest headway are capped at half and
+  run no more often than the row does in a slot of its own (`running_borrowed`), and the lead and the overtake sweep's longest headway are capped at half and
   all of the line's shortest row (2 h and 4 h at the default hours, so those games run as before).
   Weekends keep the same hours. **Weekends** (T-3521, from
   GabrielMoraez's PR 13; `LineData::weekend`): Saturday and Sunday (a country's own weekend) and
@@ -2128,7 +2127,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   in a trailing `LWE1` block (save level 21). A load keeps the exact saved weekend rates unless a
   line's weekend rate is past what its track carries on weekends by more than 0.01% (T-7499), or a
   count line needs more or fewer trains than its weekend fleet on the drawn round trip by more than the
-  settle's swing bounds. A saved hold matching the line, slot and exact rate stays valid even
+  settle's swing bounds, or a version before T-7654 held the line to another's headway at a merge. A saved hold matching
+  the line, slot and exact rate stays valid even
   outside those bounds, since rebuilding end waits can change the trip. A stale line and those
   sharing its track settle their weekends again. A line on a daily timetable takes its weekend rates from
   the timetable at the load. Without the block every line
@@ -2148,29 +2148,14 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   round trip, whose waits a circling local's trains need on their own timetables; on headways on
   the side with trains to spare, where the next settle buys it no train. Lines sharing track are
   settled this way one at a time, and settling one lets those settled before it (once a settle) show
-  whether they still circle. Either stays so while its rate, round trip, trains, headway and pace
+  whether they still circle. Either stays so while its rate, round trip, trains and headway
   (and where its hours mix rows, its other slots' rates) are unchanged; a circle wider than both
   still runs to the cap.
   Extending track or changing congestion adjusts the headway while preserving the allocation.
   It never exceeds what the line's track can carry (6.2): trains beyond that wait at the ends.
-  **In step at a merge** (T-2973, `TrackWorld::pace_merges`, Anita 2026-11-10): lines set by count
-  that meet at a merge (directly or through other merges) and whose headways (round trip over
-  trains) are within 3% of the longest of them all run that longest one, 0.2% over it
-  (`PACE_SLACK`), so a round trip drifting by a second keeps them together; their trains stand the
-  time over at their ends as a headway line's do (`Network::line_pace`, derived on every settle and
-  saved with the settled rates in `LPC1`, so a load keeps it rather than pacing again, T-3233; the
-  spacing places where it stands, 6.3 "Departures"). The pacing holds still (T-3388, `PACE_HOLD`):
-  a merge's lines at one level are paced again only when one of them has moved, its headway by more
-  than 0.5% or past its pace, or joined or left; then a line that
-  has not moved stays in its set, and a set that ran one pace keeps it while every line can run it
-  and it is within 0.5% of the new one. The move a pacing makes in the paced lines' own round trips
-  counts as part of that pacing, not as a move. Without this London's 130 lines at one merge paced each
-  other back and forth on every edit. A load takes the saved pacing and its sets as they are. On weekends the same
-  pacing runs on the weekend counts and service (T-3584: inside `settle_weekend`, from the weekdays'
-  pacing at first, then from their own; saved in `LWP1`, and a load takes it and its sets as they are,
-  as the weekdays'), so lines sharing track are paced from their weekend headways. A headway line there counts with its
-  set headway and is never moved. So two branches of different lengths take even turns at the merge
-  all day, for at most 3% fewer trains an hour on the faster.
+  **Lines set by count at a merge** (T-7654): each runs the headway its trains and round trip give, as
+  anywhere else. Two branches with nearly the same headway drift in and out of even turns over the day.
+  Give both the same headway to keep them even (6.3 "Departures").
   An open line's round trip includes both runs and the stand at each end. Where a train carries on
   into the next run without reversing, it takes the usual dwell and holds the platform as a stopping
   train. Timetable slack still applies. A turn beyond the platform or a nearby turn using the end's
@@ -2275,15 +2260,15 @@ Greedy on
   history (a refused or trial edit puts the phases back), saved in trailing `LPH1` and `LSP1` (the
   shares) blocks and in the eras (`ERA2`, whose reverse offset carries the share); a save without them has every line placed once, in id order, on load.
   **On weekends** (T-3735): a line whose weekend rates differ from its weekday ones lays out its weekend
-  departures on its weekend headway, pacing and spare time, with weekend phases and shares of its own
+  departures on its weekend headway and spare time, with weekend phases and shares of its own
   (`Network::line_phase_rest`, `line_split_rest`), placed the same way among every line's weekend trains
   (`TrackWorld::place_weekend`: the lines an edit changes, its weekend-only edits' too, with the weekend
-  rates, headways and pacing swapped in). Every other line runs its weekday departures on weekends too,
+  rates and headways swapped in). Every other line runs its weekday departures on weekends too,
   so the weekday pattern of every line is left to the bit. A quieter weekend track cannot shorten
   the round trip used to set a count line's headway (`TrackWorld::drawn_trip`). The run times are the weekdays': weekend
   trains run their slot's timetable (6.2), and the weekend service's run times differ only where the
   holds do (DECISIONS 2026-11-20). Saved in a trailing
-  `LWP1` block with the weekend pacing (save level 32); a save without it places them on load.
+  `LWP1` block (save level 32); a save without it places them on load.
   **Nudged** (T-3742, notes/T-3742.md): a rail line's row nudged in the schedule panel's Offset column (1 min
   a click, 15 s with Shift, 10 min with Ctrl, within half its headway either way; wrapped into that where the headway
   is shorter since) is held: its slots (`Network::line_offset`, in the undo history as `Op::Nudge`, saved in a trailing

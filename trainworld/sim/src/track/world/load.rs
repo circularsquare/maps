@@ -70,7 +70,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { load_routed: vec![], load_no_passing: vec![], load_lines: Some(vec![]), #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_memo: Default::default(), net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, first: None, counts_lowered: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, impact: vec![], drawn_xos: vec![], end_k_owed: vec![], #[cfg(test)] invariants: true, #[cfg(test)] plans_on: 0 };
+        let mut w = TrackWorld { load_routed: vec![], load_no_passing: vec![], load_lines: Some(vec![]), #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_memo: Default::default(), net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, first: None, counts_lowered: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, owed: None, owed_done: None, runs: 0, impact: vec![], drawn_xos: vec![], end_k_owed: vec![], #[cfg(test)] invariants: true, #[cfg(test)] plans_on: 0 };
         w.reload_with(merge, true);
         w
     }
@@ -327,19 +327,9 @@ impl TrackWorld {
         step("service");
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;
-        self.pace_in.clear();
-        self.pace_in_rest.clear();
-        if self.net.pace_from_save {
-            // T-3233: the save's rates were settled with its pacing; pacing again would move them
-            self.sync_daily_rates();
-            self.settle_unpaced(false);
-            self.pace_merges(true);
-            self.settle_weekend(false);
-            self.sync_daily_rates();
-        } else {
-            self.settle_train_counts(!self.net.rates_from_save);
-        }
+        self.settle_train_counts(!self.net.rates_from_save);
         let stale = if std::mem::take(&mut self.weekend_as_saved) { self.stale_weekend_lines() } else { vec![] };
+        self.net.held_rest_old.clear();
         // A rate outside the bounds can settle back to itself. Keep its saved departure placement.
         let moved = if stale.is_empty() { vec![] } else { self.settle_weekend_for(&stale) };
         step("departures and timetables");
@@ -646,7 +636,7 @@ impl TrackWorld {
         #[cfg(test)]
         let mut to = crate::track::scans::start();
         let outer = self.settle_scope.replace(self.sharing_closure(&moved));
-        self.settle_unpaced(false);
+        self.settle_weekdays(false);
         if self.net.rest_solved {
             let rest: Vec<u32> = if old_load {
                 moved.iter().copied().filter(|&l| self.net.line_auto[l as usize].is_none()).collect()
@@ -702,7 +692,7 @@ impl TrackWorld {
     /// T-3542: after an edit split or joined the slots (`Network::refresh_slots`, from `old`): the
     /// slots it split off start from what their periods ran (`Network::seed_slots`), those it joined
     /// go back to as made, and everything is worked out again as a load with saved rates does, the
-    /// rates and pacing taken as they stand and the departures kept. Only stale weekend rates
+    /// rates taken as they stand and the departures kept. Only stale weekend rates
     /// trigger a weekend settle here, as on load (London's weekends at 70% took 9 s natively).
     pub(super) fn reslot(&mut self, old: [usize; 5]) {
         self.net.seed_slots(old);
@@ -717,7 +707,7 @@ impl TrackWorld {
             self.end_k_owed = (0..self.net.line_count() as u32).collect();
         }
         let settled = self.net.rates_settled;
-        (self.net.rates_from_save, self.net.pace_from_save, self.net.phases_placed) = (settled, settled, true);
+        (self.net.rates_from_save, self.net.phases_placed) = (settled, true);
         // trains already running keep their patterns (each era carries its own slots)
         let (eras, shifts) = (std::mem::take(&mut self.svc.eras), std::mem::take(&mut self.svc.shifts));
         self.reload();
@@ -819,7 +809,7 @@ impl TrackWorld {
 
     /// T-3735: `place_departures` on weekends, into `line_phase_rest` and `line_split_rest`: those of
     /// `lines` that run other rates then (`Network::runs_own_weekend`) are placed among every line's
-    /// weekend trains, on the weekends' rates, headways and pacing swapped in as `settle_weekend`
+    /// weekend trains, on the weekends' rates and headways swapped in as `settle_weekend`
     /// swaps them. The service placed on is the weekdays': weekend trains run its timetables. Every
     /// other line keeps a copy of its weekday phases and splits, as it runs its weekday departures.
     ///
@@ -856,8 +846,6 @@ impl TrackWorld {
             let counts = self.weekend_own_of(walk.iter().copied());
             let week = self.swap_in_weekend(&counts);
             std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
-            let paced = !self.net.line_pace_rest.is_empty();
-            if paced { std::mem::swap(&mut self.net.line_pace, &mut self.net.line_pace_rest); }
             std::mem::swap(&mut self.net.line_phase, &mut phase);
             std::mem::swap(&mut self.net.line_split, &mut split);
             // (the lattices read while placing are the weekends', in the weekdays' fields)
@@ -868,7 +856,6 @@ impl TrackWorld {
             self.net.rest_solved = true;
             std::mem::swap(&mut self.net.line_phase, &mut phase);
             std::mem::swap(&mut self.net.line_split, &mut split);
-            if paced { std::mem::swap(&mut self.net.line_pace, &mut self.net.line_pace_rest); }
             std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
             self.put_back_weekdays(week);
             // a line placed alongside (its spare time moved) that runs its weekday pattern keeps it
@@ -1065,7 +1052,6 @@ impl TrackWorld {
         self.net.line_back.iter_mut().for_each(|b| *b = None);
         // junction capacity moves with the side: rates are settled again, not kept from the save
         self.net.rates_from_save = false;
-        self.net.pace_from_save = false;
         self.reload();
         // T-4033: a double's tracks swap ways with the side, so each entry and waypoint takes the track that runs its way now
         let mut rekeyed = false;

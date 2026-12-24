@@ -7,8 +7,6 @@ use super::*;
 pub(crate) struct LineTables {
     pub line_tph: Vec<[f32; SLOTS]>,
     pub line_tph_rest: Vec<[f32; SLOTS]>,
-    pub line_pace: Vec<[f32; SLOTS]>,
-    pub line_pace_rest: Vec<[f32; SLOTS]>,
     pub line_trains: Vec<Option<[u32; ROWS]>>,
     pub line_auto: Vec<Option<[u32; ROWS]>>,
     pub line_weekend: Vec<Weekend>,
@@ -64,7 +62,7 @@ impl LineTables {
             was.get(l).unwrap_or(&none) != now.get(l).unwrap_or(&none)
         }
         let LineTables {
-            line_tph, line_tph_rest, line_pace, line_pace_rest, line_x, line_phase,
+            line_tph, line_tph_rest, line_x, line_phase,
             line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
             line_end_k, line_dwell, line_turn, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
             // (`ask_of` below)
@@ -74,8 +72,6 @@ impl LineTables {
         // The rates are what an undo puts back: a list the settle writes belongs here and in `world::LineRates`.
         let rates = moved(line_tph, &n.line_tph, l, z)
             || moved(line_tph_rest, &n.line_tph_rest, l, z)
-            || moved(line_pace, &n.line_pace, l, z)
-            || moved(line_pace_rest, &n.line_pace_rest, l, z)
             || self.schedule().ask_of(l) != n.schedule().ask_of(l)
             || moved(line_phase, &n.line_phase, l, z)
             || moved(line_split, &n.line_split, l, half)
@@ -253,7 +249,7 @@ impl Network {
     #[deny(unused_variables)]
     pub(crate) fn line_tables(&self) -> LineTables {
         let Network {
-            line_tph, line_tph_rest, line_pace, line_pace_rest, line_trains, line_auto, line_weekend, line_x, line_phase,
+            line_tph, line_tph_rest, line_trains, line_auto, line_weekend, line_x, line_phase,
             line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
             line_end_k, line_dwell, line_turn, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
 
@@ -276,7 +272,8 @@ impl Network {
             load_table: _, line_only: _, line_fare_dist: _, line_autospace: _, line_name: _, line_symbol: _,
             next_line_number: _, today: _, line_colour: _, line_group: _, line_group_name: _, line_group_look: _,
             line_group_outer: _, line_rank: _, node_rank: _, line_broken: _,
-            rates_settled: _, rates_from_save: _, pace_from_save: _, placing_rest: _, phases_placed: _, end_k_old: _,
+            rates_settled: _, rates_from_save: _, placing_rest: _, phases_placed: _, end_k_old: _,
+            held_rest_old: _,
             mix_moved: _,
             #[cfg(test)]
             slots_pinned: _,
@@ -292,8 +289,6 @@ impl Network {
         LineTables {
             line_tph: line_tph.clone(),
             line_tph_rest: line_tph_rest.clone(),
-            line_pace: line_pace.clone(),
-            line_pace_rest: line_pace_rest.clone(),
             line_trains: line_trains.clone(),
             line_auto: line_auto.clone(),
             line_weekend: line_weekend.clone(),
@@ -324,14 +319,12 @@ impl Network {
     pub(crate) fn swap_line_tables(&mut self, t: &mut LineTables) {
         use std::mem::swap;
         let LineTables {
-            line_tph, line_tph_rest, line_pace, line_pace_rest, line_trains, line_auto, line_weekend, line_x, line_phase,
+            line_tph, line_tph_rest, line_trains, line_auto, line_weekend, line_x, line_phase,
             line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
             line_end_k, line_dwell, line_turn, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
         } = t;
         swap(&mut self.line_tph, line_tph);
         swap(&mut self.line_tph_rest, line_tph_rest);
-        swap(&mut self.line_pace, line_pace);
-        swap(&mut self.line_pace_rest, line_pace_rest);
         swap(&mut self.line_trains, line_trains);
         swap(&mut self.line_auto, line_auto);
         swap(&mut self.line_weekend, line_weekend);
@@ -472,7 +465,7 @@ impl Network {
     pub fn weekend_auto(&self, l: usize) -> Option<[u32; 5]> { self.schedule().weekend_auto(l) }
 
     /// T-3542: after `period_slot` changed from `old`: each slot now worked out that was not takes
-    /// what its periods' slot had (rates both kinds of day, phase, split, pace, kept lines), so the
+    /// what its periods' slot had (rates both kinds of day, phase, split, kept lines), so the
     /// service starts from where it was; each no longer worked out goes back to as made (0, a split
     /// of half, no kept lines), as the slots no period uses stay.
     pub fn seed_slots(&mut self, old: [usize; 5]) {
@@ -490,10 +483,8 @@ impl Network {
         fix(&mut self.line_tph_rest, &new, &gone, 0.0);
         fix(&mut self.line_phase, &new, &gone, 0.0);
         fix(&mut self.line_split, &new, &gone, 0.5);
-        fix(&mut self.line_pace, &new, &gone, 0.0);
         fix(&mut self.line_phase_rest, &new, &gone, 0.0);
         fix(&mut self.line_split_rest, &new, &gone, 0.5);
-        fix(&mut self.line_pace_rest, &new, &gone, 0.0);
         fix(&mut self.line_offset, &new, &gone, None);
         fix(&mut self.line_offset_rest, &new, &gone, None);
         fix(&mut self.line_hold_rest, &new, &gone, 0.0);
@@ -639,12 +630,12 @@ impl Network {
             let Some(f) = self.fleet(l) else { return 0.0 };
             return (0..5).filter(|&k| w[k] > 0.0).map(|k| w[k] * self.running_borrowed(l, lev, k, trip_s, &f)).sum();
         }
-        self.running_place(l, lev, self.trains_at(l, lev), self.auto_at(l, lev), trip_s)
+        running_place(self.trains_at(l, lev), self.auto_at(l, lev), trip_s)
     }
     /// T-4227: line `l`'s fleet as its fields stand: the weekdays', or the weekends' while a weekend
     /// settle or placing swaps them in. None while it has no trains allocated.
     pub fn fleet(&self, l: usize) -> Option<DayFleet> {
-        Some(DayFleet { trains: self.trains_of(l)?, auto: self.auto_of(l), tph: self.line_tph.get(l).copied().unwrap_or([0.0; SLOTS]), pace: self.line_pace_of(l as u32) })
+        Some(DayFleet { trains: self.trains_of(l)?, auto: self.auto_of(l), tph: self.line_tph.get(l).copied().unwrap_or([0.0; SLOTS]) })
     }
     /// T-3542: the trains an hour place `k` of line `l` runs in slot `s` where its hours mix places
     /// there (`mixed`): the slot's rate `tph` (the places' time-weighted mean, as settled) shared
@@ -678,16 +669,12 @@ impl Network {
     /// runs in its own (the rate of a slot it runs alone, the least of them): the borrowed hour of a
     /// row on full track never leaves more often than the row does on that track.
     pub fn running_borrowed(&self, l: usize, lev: usize, k: usize, trip_s: f64, f: &DayFleet) -> f64 {
-        let run = running_paced(f.trains[k], f.auto.map(|a| a[k]), f.pace[lev], trip_s);
+        let run = running_place(f.trains[k], f.auto.map(|a| a[k]), trip_s);
         let own = self.slots().filter(|&s| s != lev && self.mixed(l, s).is_none() && self.place(l, s) == k).map(|s| f.tph[s] as f64).reduce(f64::min);
         match own {
             Some(r) if trip_s > 0.0 => run.min(r * trip_s / 3600.0),
             _ => run,
         }
-    }
-    /// T-3542: `running_trains` of one place: `n` trains, headway `auto`, in slot `lev`.
-    pub fn running_place(&self, l: usize, lev: usize, n: u32, auto: Option<u32>, trip_s: f64) -> f64 {
-        running_paced(n, auto, self.line_pace_of(l as u32)[lev], trip_s)
     }
 
     /// T-3521: whether any line's weekend setting is other than the weekdays' trains at 100%,
@@ -784,10 +771,6 @@ impl Network {
     pub fn any_offset(&self, l: u32) -> bool {
         self.line_offset.get(l as usize).is_some_and(|o| o.iter().any(|x| x.is_some()))
     }
-    /// T-2973: the headway a count line keeps to run in step at a merge per level (`line_pace`).
-    pub fn line_pace_of(&self, l: u32) -> [f32; SLOTS] {
-        self.line_pace.get(l as usize).copied().unwrap_or([0.0; SLOTS])
-    }
     /// T-2972: the share of a line's spare time stood at its last stop per level (`line_split`).
     pub fn line_split_of(&self, l: u32) -> [f32; SLOTS] {
         self.line_split.get(l as usize).copied().unwrap_or([0.5; SLOTS])
@@ -799,11 +782,6 @@ impl Network {
     /// T-3735: `line_split_of` on weekends (`line_split_rest`, else the weekdays').
     pub fn line_split_rest_of(&self, l: u32) -> [f32; SLOTS] {
         self.line_split_rest.get(l as usize).copied().unwrap_or_else(|| self.line_split_of(l))
-    }
-    /// T-3584: `line_pace_of` on weekends (`line_pace_rest`; the weekdays' before a weekend settle
-    /// has paced them).
-    pub fn line_pace_rest_of(&self, l: u32) -> [f32; SLOTS] {
-        if self.line_pace_rest.is_empty() { self.line_pace_of(l) } else { self.line_pace_rest.get(l as usize).copied().unwrap_or([0.0; SLOTS]) }
     }
     /// T-3735: whether line `l` runs other rates on weekends than on weekdays at some slot, so its
     /// weekend departures are laid out on their own (`Service::lattice`, `TrackWorld::place_weekend`);
@@ -868,13 +846,11 @@ impl Network {
     }
 }
 
-/// `Network::running_place` at pace `pace` (`line_pace`, or a fleet's, `DayFleet::pace`).
-fn running_paced(n: u32, auto: Option<u32>, pace: f32, trip_s: f64) -> f64 {
+/// T-3542: `Network::running_trains` of one place: `n` trains, headway `auto`.
+fn running_place(n: u32, auto: Option<u32>, trip_s: f64) -> f64 {
     let n = n as f64;
     match auto {
         Some(a) if a > 0 && trip_s > 0.0 => n.min(trip_s / a as f64),
-        // T-2973: a count line in step with others at a merge
-        _ if pace > 0.0 && trip_s > 0.0 => n.min(trip_s / pace as f64),
         _ => n,
     }
 }

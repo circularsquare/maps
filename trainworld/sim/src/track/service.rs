@@ -499,14 +499,13 @@ impl LineSvc {
         (0..p.arr.len()).map(|i| if i == 0 { 0.0 } else { p.arr[i] - p.dep[i - 1] }).collect()
     }
     /// T-7192: whether slot `lev` of line `l` is an eligible count-line own-end slot (judged only
-    /// by `timing::search_end_k`): unpaced, non-daily, non-mixed, sharing no merge with another
+    /// by `timing::search_end_k`): non-daily, non-mixed, sharing no merge with another
     /// line, with at least 2 trains.
     pub(crate) fn count_own_end_slot(&self, net: &Network, cap: &super::capacity::Capacity, l: usize, lev: usize) -> bool {
         self.running && !self.is_loop() && !self.one_way && l < net.line_count()
             && !net.auto_at(l, lev).is_some_and(|a| a > 0)
             && net.line_trains[l].is_some()
             && net.daily_of(l).is_none()
-            && net.line_pace_of(l as u32)[lev] <= 0.0
             && net.mixed(l, lev).is_none()
             && net.trains_at(l, lev) > 1
             && !cap.shares_merge(net, l as u32)

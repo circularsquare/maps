@@ -8,7 +8,7 @@
 //! 1. its train makes its next departure on its own waits, standing at the far end no less than `TURN_MIN_S` (and the
 //!    train that runs it stood at the first stop that long before on its own waits); a train going into or out of
 //!    service has no stand to keep: a line set by train counts stands exactly its turnaround, so about 2 minutes either
-//!    way; a Headway or paced line adds its spare time;
+//!    way; a Headway line adds its spare time;
 //! 2. it keeps clear of its own line's trains before and after it, by the longest time one of its trains holds a place it
 //!    uses that way (`User::occ`) and at least a minute;
 //! 3. its line runs a timetable: a running rail or tram line, not a circle;

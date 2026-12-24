@@ -637,7 +637,7 @@ impl TrackWorld {
     /// T-1649: an undo, a redo or a trial's rollback puts back what an edit took, so it is not
     /// checked afresh: track the saved game already had problems on (an old save under a newer
     /// water mask) would otherwise make the restore refuse, leaving a trial's deletions in place.
-    /// T-3646: and the rates, pacing and departures the edit moved, as they were, where it finds
+    /// T-3646: and the rates and departures the edit moved, as they were, where it finds
     /// them as the edit left them.
     fn restore(&mut self, step: (Op, Rates)) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
         let (op, rates) = step;
@@ -887,7 +887,7 @@ impl TrackWorld {
         }
     }
 
-    /// T-4442: owed train work begun again after its settle set rates (`Part::stage`): every line's rates, trains, pacing,
+    /// T-4442: owed train work begun again after its settle set rates (`Part::stage`): every line's rates, trains,
     /// what the settle kept and departures as they were before the run (`snap`), the weekends settled on their own or
     /// not as then, and no weekend service if there was none, so the work begun again starts
     /// where one piece for every click owed would. The lines put back, which the rebuild reschedules (as an undo's).
@@ -1175,14 +1175,9 @@ impl TrackWorld {
             return None;
         }
         let z = [0.0; SLOTS];
-        let p = [PaceIn::default(); SLOTS];
         Some(LineRates {
             tph: n.line_tph[i],
             tph_rest: n.line_tph_rest.get(i).copied().unwrap_or(z),
-            pace: n.line_pace.get(i).copied().unwrap_or(z),
-            pace_rest: n.line_pace_rest.get(i).copied().unwrap_or(z),
-            pace_in: self.pace_in.get(i).copied().unwrap_or(p),
-            pace_in_rest: self.pace_in_rest.get(i).copied().unwrap_or(p),
             ask: n.schedule().ask_of(i),
             phases: [(&n.line_phase, z), (&n.line_split, SPLIT_NONE), (&n.line_phase_rest, z), (&n.line_split_rest, SPLIT_NONE)].map(|(v, d)| v.get(i).copied().unwrap_or(d)),
             kept: [net::kept_slice(&n.settle_kept, l).to_vec(), net::kept_slice(&n.settle_kept_rest, l).to_vec()],
@@ -1195,7 +1190,7 @@ impl TrackWorld {
         (0..self.net.line_count() as u32).map(|l| self.line_rates_of(l)).collect()
     }
 
-    /// T-3646: `restore_to`'s rates, pacing, trains and what the settle kept put back; the lines.
+    /// T-3646: `restore_to`'s rates, trains and what the settle kept put back; the lines.
     #[deny(unused_variables)]
     pub(super) fn put_rates(&mut self, set: &[(u32, LineRates)]) -> Vec<u32> {
         let count = self.net.line_count();
@@ -1205,14 +1200,10 @@ impl TrackWorld {
         n.settle_kept_rest.retain(|e| !lines.contains(&e.0));
         for (l, r) in set.iter().filter(|e| (e.0 as usize) < count) {
             let i = *l as usize;
-            let &LineRates { tph, tph_rest, pace, pace_rest, pace_in, pace_in_rest, ask, phases: _, ref kept, end_k } = r;
+            let &LineRates { tph, tph_rest, ask, phases: _, ref kept, end_k } = r;
             n.line_tph[i] = tph;
             put_at(&mut n.line_tph_rest, i, tph_rest, [0.0; SLOTS]);
-            put_at(&mut n.line_pace, i, pace, [0.0; SLOTS]);
-            put_at(&mut n.line_pace_rest, i, pace_rest, [0.0; SLOTS]);
             put_at(&mut n.line_end_k, i, end_k, [None; SLOTS]);
-            put_at(&mut self.pace_in, i, pace_in, [PaceIn::default(); SLOTS]);
-            put_at(&mut self.pace_in_rest, i, pace_in_rest, [PaceIn::default(); SLOTS]);
             n.put_ask(i, ask);
             n.settle_kept.extend_from_slice(&kept[0]);
             n.settle_kept_rest.extend_from_slice(&kept[1]);
@@ -1230,7 +1221,7 @@ impl TrackWorld {
         let n = &mut self.net;
         for (l, r) in set.iter().filter(|e| (e.0 as usize) < count) {
             let i = *l as usize;
-            let &LineRates { phases, tph: _, tph_rest: _, pace: _, pace_rest: _, pace_in: _, pace_in_rest: _, ask: _, kept: _, end_k: _ } = r;
+            let &LineRates { phases, tph: _, tph_rest: _, ask: _, kept: _, end_k: _ } = r;
             for ((v, d), x) in [(&mut n.line_phase, [0.0; SLOTS]), (&mut n.line_split, SPLIT_NONE), (&mut n.line_phase_rest, [0.0; SLOTS]), (&mut n.line_split_rest, SPLIT_NONE)].into_iter().zip(phases) {
                 put_at(v, i, x, d);
             }
@@ -1622,7 +1613,7 @@ impl TrackWorld {
         // The capacity pass rebuilds only around what was touched (T-050).
         let mut cap_nodes = der.nodes.clone();
         cap_nodes.extend_from_slice(&t.stations);
-        // T-3646: an undo or redo that finds the state its step left puts back the rates, pacing and
+        // T-3646: an undo or redo that finds the state its step left puts back the rates and
         // trains the step moved, so the settle below starts from a settled state and keeps it
         let set = self.restore_to.take();
         let mut schedules = t.schedules.clone();

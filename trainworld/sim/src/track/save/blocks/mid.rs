@@ -112,25 +112,25 @@ pub(crate) fn write_lwp1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     w.tag(tag);
     let slots: Vec<usize> = c.net.slots().collect();
     w.u(slots.iter().map(|&s| 1u64 << s).sum());
-    let rest = |l: u32| [c.net.line_phase_rest_of(l), c.net.line_split_rest_of(l), c.net.line_pace_rest_of(l)];
-    let week = |l: u32| [c.net.line_phase_of(l), c.net.line_split_of(l), c.net.line_pace_of(l)];
+    let rest = |l: u32| [c.net.line_phase_rest_of(l), c.net.line_split_rest_of(l)];
+    let week = |l: u32| [c.net.line_phase_of(l), c.net.line_split_of(l)];
     let other: Vec<(usize, u32)> = c
         .lines
         .iter()
         .enumerate()
         .filter(|(_, &l)| {
             let (a, b) = (rest(l), week(l));
-            slots.iter().any(|&k| (0..3).any(|j| a[j][k].to_bits() != b[j][k].to_bits()))
+            slots.iter().any(|&k| (0..2).any(|j| a[j][k].to_bits() != b[j][k].to_bits()))
         })
         .map(|(i, &l)| (i, l))
         .collect();
     w.u(other.len() as u64);
     for (i, l) in other {
         w.u(i as u64);
-        let a = rest(l);
+        let [phase, split] = rest(l);
         for &k in &slots {
-            for x in &a {
-                w.u(x[k].to_bits() as u64);
+            for x in [phase[k], split[k], 0.0] {
+                w.u(x.to_bits() as u64);
             }
         }
     }
@@ -145,13 +145,17 @@ pub(crate) fn read_lwp1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
     // every line's as on weekdays bar those listed
     c.net.line_phase_rest = (0..c.n_lines as u32).map(|l| c.net.line_phase_of(l)).collect();
     c.net.line_split_rest = (0..c.n_lines as u32).map(|l| c.net.line_split_of(l)).collect();
-    c.net.line_pace_rest = (0..c.n_lines as u32).map(|l| c.net.line_pace_of(l)).collect();
     for _ in 0..r.u()? {
         let i = r.ux()?;
+        // (its weekends' own, in place of the weekdays' that `LPC1` and `LPD1` give)
+        c.net.held_rest_old.remove(&(i as u32));
         for &k in &slots {
-            let (p, s, pc) = (f32::from_bits(r.u32()?), f32::from_bits(r.u32()?), f32::from_bits(r.u32()?));
+            let (p, s, held) = (f32::from_bits(r.u32()?), f32::from_bits(r.u32()?), f32::from_bits(r.u32()?));
             if i < c.n_lines && k < SLOTS && c.net.slot_worked(k) {
-                (c.net.line_phase_rest[i][k], c.net.line_split_rest[i][k], c.net.line_pace_rest[i][k]) = (p, s, pc);
+                (c.net.line_phase_rest[i][k], c.net.line_split_rest[i][k]) = (p, s);
+                if held != 0.0 {
+                    c.net.held_rest_old.insert(i as u32);
+                }
             }
         }
     }

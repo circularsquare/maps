@@ -801,14 +801,13 @@ impl Default for Weekend {
 
 /// T-4227: what a line runs on one kind of day, as a slot its hours share between rows shares its
 /// rate out by (`Network::place_tph_in`): its whole trains and headways at its five places, and its
-/// rates and pacing per slot. The weekdays' (or what a weekend settle swaps in) are
+/// rates per slot. The weekdays' (or what a weekend settle swaps in) are
 /// `Network::fleet`, the weekends' `Service::rest_fleet`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DayFleet {
     pub trains: [u32; 5],
     pub auto: Option<[u32; 5]>,
     pub tph: [f32; SLOTS],
-    pub pace: [f32; SLOTS],
 }
 
 /// T-3542: the slots `period_slot` uses, in order, and how many (`Network::slots`).
@@ -1326,9 +1325,6 @@ pub struct Network {
     /// T-1787: the rates came from a save's `LRT1`, so loading settles from them with an edit's
     /// quick settle, a no-op when nothing changed; without it a load settles fully, as before
     pub rates_from_save: bool,
-    /// T-3233: the pacing came from a save's `LPC1` with its rates, so a reload keeps it rather than
-    /// pacing again (the pacing can flip lines in and out of step every round, T-2973)
-    pub pace_from_save: bool,
     /// The lines and levels the last settle left circling (`TrackWorld::settle_counts`): line, level,
     /// rate and round trip bits, trains. Saved with the rates, so a load keeps them settled.
     pub settle_kept: Vec<(u32, usize, u32, u64, u32)>,
@@ -1357,19 +1353,15 @@ pub struct Network {
     /// times the reverse departures (`spacing::place`); 0.5 where none is set. Outside the undo
     /// history; saved in `LSP1`.
     pub line_split: Vec<[f32; SLOTS]>,
-    /// T-2973: derived, by line id and level: the headway a line set by train count keeps so it runs
-    /// in step with the lines it meets at a merge (`TrackWorld::pace_merges`), s; 0 none. Its trains
-    /// stand the time over at its ends, as a headway line's do. Not saved: every settle works it out.
-    pub line_pace: Vec<[f32; SLOTS]>,
     /// T-3735: `line_phase` and `line_split` of the weekends, placed on the weekends' rates where a
     /// line's differ from its weekdays' (`TrackWorld::place_weekend`), a copy of the weekdays' for
     /// every other line. Read only where `rest_solved` says so; empty (or short): the weekdays'.
     /// Saved in `LWP1`.
     pub line_phase_rest: Vec<[f32; SLOTS]>,
     pub line_split_rest: Vec<[f32; SLOTS]>,
-    /// T-3584: `line_pace` of the weekends (`TrackWorld::settle_weekend`), saved in `LWP1`; empty:
-    /// the weekdays'.
-    pub line_pace_rest: Vec<[f32; SLOTS]>,
+    /// The lines a save from an older version holds to another line's headway at a merge on weekends (`LPC1`, `LPD1`,
+    /// `LWP1`), whose weekends the load settles again (`TrackWorld::stale_weekend_lines`); empty after it.
+    pub held_rest_old: std::collections::BTreeSet<u32>,
     /// T-3742: by line id, the offset (s) a player nudged each slot's departures by from where the spacing placed them,
     /// None where not held. A held slot is never placed again (`spacing::place`): its `line_phase` (and on weekends
     /// `line_phase_rest`) already includes the offset, which is kept raw (wrapped by the headway only when shown). In

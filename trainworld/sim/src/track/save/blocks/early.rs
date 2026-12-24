@@ -834,43 +834,19 @@ pub(crate) fn read_lsl1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
     Ok(())
 }
 
-// --- LPC1 ---
-
-pub(crate) fn write_lpc1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let paced: Vec<(usize, [f32; ROWS])> = c
-        .lines
-        .iter()
-        .enumerate()
-        .map(|(i, &l)| (i, c.net.rows_of(c.net.line_pace_of(l))))
-        .filter(|(_, p)| p.iter().any(|&x| x != 0.0))
-        .collect();
-    if !(c.net.rates_settled && c.lines.iter().any(|&l| c.net.line_trains[l as usize].is_some()) && !paced.is_empty()) {
-        return;
-    }
-    w.tag(tag);
-    w.u(paced.len() as u64);
-    for (i, p) in paced {
-        w.u(i as u64);
-        for x in p {
-            w.u(x.to_bits() as u64);
-        }
-    }
-}
+// --- LPC1 (read-only) ---
 
 pub(crate) fn read_lpc1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
     if !r.take_tag(tag) {
         return Ok(());
     }
-    let mut pace = vec![[0.0f32; SLOTS]; c.n_lines];
     for _ in 0..r.u()? {
-        let i = r.ux()?;
-        let p = [r.u32()?, r.u32()?, r.u32()?].map(f32::from_bits);
-        if i < c.n_lines {
-            pace[i] = c.net.rows_in(p, 0.0);
+        let i = r.u32()?;
+        let held = [r.u32()?, r.u32()?, r.u32()?];
+        if (i as usize) < c.n_lines && held != [0; ROWS] {
+            c.net.held_rest_old.insert(i);
         }
     }
-    c.net.line_pace = pace;
-    c.net.pace_from_save = c.net.rates_from_save;
     Ok(())
 }
 
@@ -1169,16 +1145,16 @@ pub(crate) fn write_lpd1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
         }
     }
     // the midday and afternoon slots worked out (bit 0 midday, bit 1 afternoon), then per line
-    // their phases, splits and pacing, and the settled rates and kept lines as LRT1 and LWE1 give
+    // their phases, splits and a 0, and the settled rates and kept lines as LRT1 and LWE1 give
     // the three rows', each with its slot
     let extra: Vec<usize> = [1, 2].into_iter().filter(|&s| c.net.slot_worked(s)).collect();
     w.u(extra.iter().map(|&s| 1u64 << (s - 1)).sum());
     if !extra.is_empty() {
         w.u(c.lines.len() as u64);
         for &l in c.lines {
-            let (p, s, pc) = (c.net.line_phase_of(l), c.net.line_split_of(l), c.net.line_pace_of(l));
+            let (p, s) = (c.net.line_phase_of(l), c.net.line_split_of(l));
             for &k in &extra {
-                for v in [p[k], s[k], pc[k]] {
+                for v in [p[k], s[k], 0.0] {
                     w.u(v.to_bits() as u64);
                 }
             }
@@ -1262,13 +1238,15 @@ pub(crate) fn read_lpd1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
     let n = r.ux()?;
     for i in 0..n {
         for &k in &extra {
-            let (p, s, pc) = (bits(r)?, bits(r)?, bits(r)?);
+            let (p, s, held) = (bits(r)?, bits(r)?, bits(r)?);
             // a slot this build does not work out (it reads the lines' rows otherwise) is left as made
             if i < c.n_lines && c.net.slot_worked(k) {
                 c.net.line_phase.resize(c.net.line_phase.len().max(i + 1), [0.0; SLOTS]);
                 c.net.line_split.resize(c.net.line_split.len().max(i + 1), [0.5; SLOTS]);
-                c.net.line_pace.resize(c.net.line_pace.len().max(i + 1), [0.0; SLOTS]);
-                (c.net.line_phase[i][k], c.net.line_split[i][k], c.net.line_pace[i][k]) = (p, s, pc);
+                (c.net.line_phase[i][k], c.net.line_split[i][k]) = (p, s);
+                if held != 0.0 {
+                    c.net.held_rest_old.insert(i as u32);
+                }
             }
         }
     }
