@@ -205,7 +205,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7607 [P3] {L:edit-speed} Edits recalculate the right cities for lines with few stops
+- T-7607 [P3] {L:edit-speed} Edits recalculate the right cities for lines with few stops (taking, 2026-12-24, agent t7607)
   - Context: demandView.ts 57 divides by old 3 and 6 numbers a line, now 5 and 10, so it can skip the wrong line. After an edit in one city, the next in another city of its cluster can recalculate 5 periods, not 1: setOn holds the cluster's signature (T-7598). Narrower: compare the city's own view per period. More: T-7598.md.
   - Goal: An edit recalculates the cities it touches, and no others
   - Other: notes/T-7607-plan.md. After T-7552 and T-7561, same files
