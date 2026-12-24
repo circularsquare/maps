@@ -43,14 +43,15 @@
       "id": "c1092",
       "text": "fixed some loop lines earning nothing when their second lap skips stops",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7554",
       "by": "t7554",
       "at": "2026-12-24T16:46:21Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
       "fix": true,
-      "note": "hotfix 0.5.1.1 ships the smaller fix for this; hide once that is out"
+      "note": "hotfix 0.5.1.1 ships the smaller fix for this; hide once that is out",
+      "changed": "2026-12-24T18:36:02Z"
     },
     {
       "id": "c1091",
@@ -104,14 +105,15 @@
       "id": "c1087",
       "text": "fixed stations not showing on some Android phones",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7670",
       "by": "t7670",
       "at": "2026-12-24T16:01:12Z",
-      "rev": 1,
+      "rev": 2,
       "area": "other",
       "fix": true,
-      "note": "likely cause, not proven on such a phone: 16-bit whole numbers in the station shader (report 1798120031, PowerVR D-Series)"
+      "note": "likely cause, not proven on such a phone: 16-bit whole numbers in the station shader (report 1798120031, PowerVR D-Series)",
+      "changed": "2026-12-24T18:36:02Z"
     },
     {
       "id": "c1086",
@@ -153,14 +155,15 @@
       "id": "c1083",
       "text": "fixed a game sometimes becoming two copies on the account when the page reloaded right after a change",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7505",
       "by": "t7505",
       "at": "2026-12-24T14:17:44Z",
-      "rev": 1,
+      "rev": 2,
       "area": "community",
       "fix": true,
-      "note": "also in 0.5.1, may ship alone as a hotfix"
+      "note": "also in 0.5.1, may ship alone as a hotfix",
+      "changed": "2026-12-24T18:36:02Z"
     },
     {
       "id": "c1082",
@@ -250,14 +253,15 @@
       "id": "c1075",
       "text": "a phone whose map graphics stop while calculating trips uses fewer cores next time. if they stop twice, the game opens without calculating trips",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7628",
       "by": "t7628",
       "at": "2026-12-24T10:49:03Z",
-      "rev": 1,
+      "rev": 2,
       "area": "performance",
       "fix": true,
-      "note": "pieces B (first half) and C (second half) of T-7628-plan2"
+      "note": "pieces B (first half) and C (second half) of T-7628-plan2",
+      "changed": "2026-12-24T18:36:02Z"
     },
     {
       "id": "c1074",
@@ -275,13 +279,14 @@
       "id": "c1073",
       "text": "Real networks no longer have level crossings where a crossover passes over another line.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7641",
       "by": "t7641",
       "at": "2026-12-24T10:20:43Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-24T18:36:02Z"
     },
     {
       "id": "c1072",
@@ -311,13 +316,14 @@
       "id": "c1070",
       "text": "a game that runs out of memory no longer turns off Calculate intercity trips for every game, and the map says when a game has no intercity trips",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7630",
       "by": "t7630",
       "at": "2026-12-24T08:23:46Z",
-      "rev": 1,
+      "rev": 2,
       "area": "demand",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-24T18:36:01Z"
     },
     {
       "id": "c1069",
@@ -371,13 +377,14 @@
       "id": "c1065",
       "text": "tall cards and panels fit the window at every UI size, buttons included",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7629",
       "by": "t7629",
       "at": "2026-12-24T07:06:24Z",
-      "rev": 1,
+      "rev": 2,
       "area": "other",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-24T18:36:01Z"
     },
     {
       "id": "c1064",
@@ -395,13 +402,14 @@
       "id": "c1063",
       "text": "Copying a bus line works again.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7623",
       "by": "t7623",
       "at": "2026-12-24T06:01:54Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-24T18:36:01Z"
     },
     {
       "id": "c1062",
@@ -419,13 +427,14 @@
       "id": "c1061",
       "text": "The satellite map shows imagery in Korea and in Canada near the US border, where it had white and navy blocks or a blur.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7605",
       "by": "agent",
       "at": "2026-12-24T04:22:14Z",
-      "rev": 1,
+      "rev": 2,
       "area": "schematic",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-24T18:36:01Z"
     },
     {
       "id": "c1060",
@@ -443,37 +452,40 @@
       "id": "c1059",
       "text": "dropping a line on the only other line in its group no longer puts another group around them",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7602",
       "by": "t7602",
       "at": "2026-12-24T03:49:37Z",
-      "rev": 1,
+      "rev": 2,
       "area": "scheduling",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-24T18:36:01Z"
     },
     {
       "id": "c1058",
       "text": "New lines no longer skip a number right after a new line is deleted or renamed",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7604",
       "by": "agent",
       "at": "2026-12-24T03:47:34Z",
-      "rev": 1,
+      "rev": 2,
       "area": "other",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-24T18:36:01Z"
     },
     {
       "id": "c1057",
       "text": "the blueprint cost and the prices on Construct buttons no longer disappear while a game loads or after an edit",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7616",
       "by": "t7616",
       "at": "2026-12-24T03:45:20Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-24T18:36:00Z"
     },
     {
       "id": "c1056",

@@ -2,5 +2,4 @@
 - 12-21, T-7345's review (artifacts/trainworld/review/t7345-opus-review.md, minor 1): track copied before 0.5.0.4 and pasted now has unmarked crossovers, so Add a track still widens and charges for them. wasm/copy.rs paste should mark them as wasm/saves.rs load does.
 - T-7316 (12-21, review/t7316-opus-review2.md, four small ones, none visible): RunSnap::swap_into can miss a new table without an error; same_rates repeats LineRates by hand; the train key loop is written twice in service/eras.rs; two stale comments. Take with T-7313 or T-7343.
 - T-7360 (12-21, its report): the test t7286_laying_oneway_single_links_to_carrying_track (wasm/conns_tests.rs) gives add_station_as a piece id where it takes a node, so its E station is probably not on the single.
-- 12-24, hotfix 0.5.1.1's two review fixes (RetryNote.tsx, demandClientPublish.ts; scratch/r0511/review-fixes.patch) are on tw/r051 only: check they reach master when r051 is merged back.
 - T-7632, privacy page: before it goes online, set its date line to that day, and check on the server how long the Cloudflare backups are kept (the page says 7 days; the README says 7, the script's default is 14).
