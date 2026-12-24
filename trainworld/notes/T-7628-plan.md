@@ -23,8 +23,6 @@ lost them here) drives the lighter page and the first or again count.
    - no logo canvas: the menu's own `?logo=0` path, headed "Welcome to trainsworld!" (a reused string);
    - no antialiasing on the network canvas: `msaaHere` returns false, and the kept line layers follow it by themselves.
      That saves most of the canvas's 100 MB at 1.2 megapixels (an estimate), and lines have rougher edges there.
-6. **Ask again.** While the gone screen covers a game, try one context every 30 s on a visible page. When it works, swap the
-   screen for the existing notice with "Save and reload". Today the screen stays even if the browser relents.
 
 No new or changed player text, no change for a browser that never lost its graphics. If it must be cut short, ship 1 to 4 only.
 
@@ -47,7 +45,7 @@ No new or changed player text, no change for a browser that never lost its graph
 | Waiting before the reload | about 5%: few losses are at startup | low |
 | Turning off the new line drawing | about 5%: 0.5.0.5 was worst without it | high: the old line bugs return |
 
-Step 6 stops no loss. It spares the player a browser restart if the browser gives the graphics back, which is not checked.
+Left out after the check: asking for graphics again every 30 s. It stops no loss, and nobody has shown that a browser gives them back.
 
 ## When to ship
 
@@ -70,8 +68,15 @@ sends both lines, and only if its player opens feedback.
 
 - `crashCount.test.ts`: the four forms of the line, and one line a page.
 - Typecheck, and one game run with a faked refusal (an init script that loses the contexts and refuses new ones, as T-3582's check did):
-  the screen covers the menu, the next page has no logo, and the notice comes once contexts work again.
+  the screen covers the menu, the next page has no logo.
 - `rate.py` in the crash scratch folder matches "context refused" anywhere in a line, so it double counts. Use the rule above.
+
+## From the check (12-24)
+
+- Steps 2 and 3 run at every start, so each has its own try and catch: a browser that won't name its card or has storage blocked starts as before.
+- A refusal at the start happens before the menu is marked as open. It counts as "start", so the places are start, menu and game.
+- One key per page in `crashCount.ts`, so a page that is lost and then refused sends one line.
+- There is no T-3582 check in checks: write the faked refusal as a throwaway script.
 
 ## Production files
 trainworld/app/src/ui/style-main.css
