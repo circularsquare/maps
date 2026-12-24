@@ -353,6 +353,14 @@ export class NetworkRenderer {
   lodCarried: { worked: number; of: number; wrote: number; bands: number; ms: number } | null = null;
   /** T-4262 stage 2: stroke sets laid out whole (a network posted whole, or room run out near an edit) */
   slotLayouts = 0;
+  /** T-7649: when another network was last set, and when one's track or lines were last laid out whole (performance.now()) */
+  netAt: number | null = null;
+  laidOutAt: number | null = null;
+  /** T-7649: how long ago those were, for the line kept when the graphics are lost */
+  lastChanges(): string {
+    const ago = (at: number | null) => (at === null ? "never" : `${Math.round((performance.now() - at) / 1000)} s before`);
+    return `network changed ${ago(this.netAt)}, lines laid out whole ${ago(this.laidOutAt)}`; // i18n-ignore: sent in a report
+  }
   lodOf = new Map<StrokeVao, StrokeLodState>();
   trainIndex = new TrainIndex();
   trainGather: TrainGather | null = null;
@@ -395,6 +403,8 @@ export class NetworkRenderer {
   strokeRedraws = 0;
   /** stroke instances the last stroke redraw drew, and ms spent simplifying (checks read them) */
   strokeInstances = 0;
+  /** T-7665: those of the map's own last stroke redraw, without the ghost's or the complex map's (`Overlay.report`) */
+  mapStrokes = 0;
   lodMs = 0;
   strokeLoc: Record<string, number> = {};
 
@@ -752,6 +762,8 @@ export class NetworkRenderer {
     this.res = [];
     this.probeVao = null;
     this.net = n;
+    // (`restore` sets the same one again, which changes nothing)
+    if (n !== was) this.netAt = t0;
     this.profitRedrawn();
     timed("guard.net", () => this.guard.setNetwork(n, touched));
     if (this.checkPatch && this.guard.lastPatched) {
@@ -1329,6 +1341,8 @@ export class NetworkRenderer {
     for (const k of Object.keys(this.tex) as TexName[]) this.tex[k] = null;
     this.track = this.lines = null;
     this.lodOf.clear();
+    this.gathers.clear();
+    this.aheadRes = []; // (`setNetwork` below draws what is ahead again)
     this.previewRes = [];
     this.placedRes = []; // the stand-ins go with the old context; their state is on its way
     this.placed = [];

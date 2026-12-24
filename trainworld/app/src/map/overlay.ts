@@ -20,7 +20,8 @@ import { watchGraphics } from "../game/loading";
 import { graphicsRefusedBefore } from "./graphicsInfo";
 import type { DrawOptions, NetworkRenderer } from "./renderer";
 import { anchor, EARTH_C, toLocal } from "./geo";
-import { cameraFrom, clipToCss, mercToCss, sizeCanvasLike, type Camera } from "./gl";
+import { cameraFrom, clipToCss, errorsTaken, mercToCss, sizeCanvasLike, takeErrors, type Camera } from "./gl";
+import { hidden } from "./visibility";
 import { cameraMoving } from "../game/ui";
 
 /** Frame interval while the window is visible but does not have focus. */
@@ -255,6 +256,30 @@ export class Overlay {
     if (!ctx) return;
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(cv, 0, cv.height - h, w, h, 0, 0, w, h);
+  }
+
+  /** T-7665: one line for a feedback report on what the map was showing at its last draw, so a report of vanished lines
+   * tells whether they were faded, hidden, never drawn or lost by the graphics card (notes/T-7650-plan.md has how to
+   * read it). "" while no game is drawn. No place, name or id goes in it (app/public/privacy.html). */
+  report(): string {
+    const r = this.renderer, o = this.lastOpt, gl = this.gl, a = r.ahead;
+    if (!r.net || !o) return "";
+    const bits = (mask: number) => { let n = 0; for (let m = mask; m; m &= m - 1) n++; return n; };
+    const picked = o.selEdges.length ? "track" : o.selLines?.length ? "a line group" : o.selTrain ? "a train" : o.selLine >= 0 ? "one line" : o.selStation >= 0 ? "a station" : "nothing"; // i18n-ignore
+    try {
+      takeErrors(gl);
+      return [
+        `view ${o.paint ?? (r.trafficWidths ? "traffic" : "line")}, zoom ${this.map.getZoom().toFixed(1)}, ${picked} selected${(o.dimOthers ?? 1) < 1 ? ", the rest faded" : ""}`, // i18n-ignore // view: ridersWidth
+        `hidden: ${hidden.lines.size} lines, ${bits(hidden.levels)} levels, ${bits(hidden.modes)} kinds${hidden.blueprints ? ", blueprints" : ""}`, // i18n-ignore
+        `ahead hides ${a.lines.size + a.hideLines.size} lines, ${a.edges.size + a.hideEdges.size} track`, // i18n-ignore
+        `strokes ${r.mapStrokes}`, // i18n-ignore
+        // (a lost context reads back as an empty picture)
+        gl.isContextLost() ? "graphics lost" : r.mainCache?.report(gl.drawingBufferWidth, gl.drawingBufferHeight) ?? "no picture", // i18n-ignore
+        `WebGL errors ${errorsTaken()}`, // i18n-ignore
+      ].join("; ");
+    } catch (e) {
+      return `not read: ${String(e).slice(0, 80)}`; // i18n-ignore
+    }
   }
 
   /** Something drawn changed (selection, settings, network): redraw once if no loop is running. */

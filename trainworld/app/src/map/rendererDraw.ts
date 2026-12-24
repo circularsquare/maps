@@ -463,6 +463,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
     }
     cache.draw(0);
   }
+  if (redraw && !c.view) rnd.mapStrokes = rnd.strokeInstances;
   ghostPass(rnd, c);
 }
 

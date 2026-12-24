@@ -25,6 +25,8 @@ void main() {
 }`;
 /** a texture unit none of the renderer's passes use */
 const UNIT = 12;
+/** rows read back at a time (`report`), so a large window's picture is never held whole */
+const STRIP = 64;
 
 export class StrokeCache {
   private prog: WebGLProgram;
@@ -190,5 +192,22 @@ export class StrokeCache {
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
+  }
+
+  /** T-7665: for a feedback report, the antialiasing the picture was made with and how many of its pixels hold anything,
+   * read back from the graphics card. Never used to decide: some privacy browsers alter or refuse such a read. The
+   * caller has taken the errors before it, so one after it is the read's own. */
+  report(w: number, h: number): string {
+    if (!this.resolveFb.length || w !== this.w || h !== this.h) return "no picture"; // i18n-ignore: sent in a report
+    const gl = this.gl, px = new Uint8Array(w * STRIP * 4);
+    let coloured = 0;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.resolveFb[0]);
+    for (let y = 0; y < h; y += STRIP) {
+      const rows = Math.min(STRIP, h - y);
+      gl.readPixels(0, y, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (let i = 3; i < w * rows * 4; i += 4) if (px[i]) coloured++;
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    return `picture ${this.samples}x, coloured pixels ${takeErrors(gl) ? "not read" : coloured}`; // i18n-ignore: sent in a report
   }
 }

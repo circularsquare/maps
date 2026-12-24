@@ -7,6 +7,11 @@ import { EARTH_C, localToMercMatrix, mul4, type Anchor } from "./geo";
  * read as failing to compile); the page's setup takes it as its graphics' failure (ui/LoadingScreen.tsx) */
 export const GL_LOST = "the graphics context was lost"; // i18n-ignore: error code, shown through loadText
 
+/** What `compile` throws. A real error always has a log: an empty one means the graphics card is gone and the browser
+ * has not said so yet. */
+const compileError = (gl: WebGL2RenderingContext, step: "shader" | "link", log: string | null) =>
+  new Error(gl.isContextLost() || !log?.trim() ? GL_LOST : `${step}: ${log}`);
+
 export function compile(gl: WebGL2RenderingContext, vs: string, fs: string, feedback?: string[]): WebGLProgram {
   if (gl.isContextLost()) throw new Error(GL_LOST);
   const prog = gl.createProgram()!;
@@ -17,20 +22,27 @@ export function compile(gl: WebGL2RenderingContext, vs: string, fs: string, feed
     const sh = gl.createShader(type)!;
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.isContextLost() ? GL_LOST : "shader: " + gl.getShaderInfoLog(sh));
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw compileError(gl, "shader", gl.getShaderInfoLog(sh));
     gl.attachShader(prog, sh);
   }
   if (feedback) gl.transformFeedbackVaryings(prog, feedback, gl.INTERLEAVED_ATTRIBS);
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.isContextLost() ? GL_LOST : "link: " + gl.getProgramInfoLog(prog));
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw compileError(gl, "link", gl.getProgramInfoLog(prog));
   return prog;
 }
+
+/** How often `takeErrors` took each code since the page opened: reading an error clears it, and a report wants them all. */
+const taken = new Map<number, number>();
+export const errorsTaken = () => [...taken].map(([code, n]) => (n > 1 ? `${code} x${n}` : code)).join(", ") || "none"; // i18n-ignore: sent in a report
 
 /** Take every error WebGL holds (`getError` gives one at a time): whether there was any. A lost context can go on
  * answering with one, so the loop is bounded. */
 export function takeErrors(gl: WebGL2RenderingContext): boolean {
   let any = false;
-  for (let i = 0; i < 8 && gl.getError() !== gl.NO_ERROR; i++) {
+  for (let i = 0; i < 8; i++) {
+    const code = gl.getError();
+    if (code === gl.NO_ERROR) break;
+    taken.set(code, (taken.get(code) ?? 0) + 1);
     any = true;
     if (gl.isContextLost()) break;
   }

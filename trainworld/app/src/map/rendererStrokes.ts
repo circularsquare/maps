@@ -318,6 +318,7 @@ function slotted(rnd: NetworkRenderer, s: Strokes, list: { del: () => void }[], 
     }
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
     rnd.slotLayouts++;
+    rnd.laidOutAt = performance.now();
     if (reuse) return Object.assign(reuse, { count: n, drawn: layout.end, layout, wmulPlain: !held, wmulHeld: held });
     return { ...vaoOf(rnd, bufs, list), count: n, drawn: layout.end, layout, wmulPlain: !held, wmulHeld: held };
   }

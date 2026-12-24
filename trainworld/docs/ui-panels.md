@@ -696,10 +696,7 @@ there, the "sent" note shows at the page's top centre]: a centred modal "Feedbac
 and Message, and Send feedback. Under the feedback row, a Ko-fi cup icon link (inline SVG, the cup in the theme's colour and its heart in Ko-fi's red #ff5e5b, https://ko-fi.com/anitamaps in a new tab) with Anita's line "please consider donating to keep trains world running!" beside it; both carry the hover "this game is free, but the cost to host it is starting to get expensive. please consider donating!", then About and Changelog [T-3340]. Feedback POSTs to the account server's `/trainworld/feedback`
 (`sendFeedback` in `game/account.ts`, the same server choice as the account: live on anita.garden, `?acct=local` for
 127.0.0.1:8083), with the build id as `version`; the server stores it and mails it on, so no address is in the page.
-Beside the message the report carries the browser, memory, language, the last load failure, the currency, and
-`state` [T-3313, `game/diagnostics.ts`]: the clock worker's oldest unanswered edit or read and the last hour of trips,
-and the demand pool's newest solve, last step and oldest download, each with its age, so a report of figures that
-stopped says where they stuck.
+What goes with the message: [below](#what-a-feedback-report-carries).
 Screenshots [T-3326, `game/feedbackImages.ts`]: against a server whose config has `trainworldFeedbackImages` above 0, an "Attach screenshots" button, a count ("n/4") and thumbnails with a remove button sit under the message. Up to 4, from the picker, a paste (Ctrl/Cmd+V) or a file dropped on the form; PNG, JPEG or WebP only. Each is shrunk to 1920 px on its long edge and encoded as WebP (JPEG where the browser cannot) under the server's 1.5 MB, then sent with the message. Replies take none. The inbox page shows them as small thumbnails that open the full image.
 Signed in, the session rides along so the report names the account [T-1719]. A send that works closes the panel and shows a passing note at the map's upper left under the edit note, "sent! thank you for feedback" (plain text as the edit note's, 5 s; `showPassingNote` in `ui/PassingNote.tsx`) [T-1709, T-2166]; a failure says why (no server for this copy,
 not reachable, too many from here, or a server whose `/noritetsu/config` lacks `trainworldFeedback`: "Feedback can't be
@@ -809,6 +806,21 @@ the browser (a ticked "Use levels −5 to +5" from before is −5 to +5): the le
 or -5 to +5; Any level puts one level between down and up arrows, to -30 and +30, Show levels keeping -5 to +5 with
 hovers "Hide track at +5 and up" / "Show track at +5 and up" and "and down". The game's own ramps and flyovers go as far; a narrower pick brings the drawing
 level back within it ([track-and-service.md](track-and-service.md) "Levels").
+
+### What a feedback report carries
+
+The browser, memory, language, the last load failure, the currency, and:
+
+- `state` [T-3313, `game/diagnostics.ts`]: the clock worker's oldest unanswered edit or read and the last hour of trips,
+  and the demand pool's newest solve, last step and oldest download, each with its age, so a report of figures that
+  stopped says where they stuck.
+- `map` [T-7665, `Overlay.report`; none while no game is drawn]: what the map was showing at its last draw, so a report of
+  vanished lines tells faded, hidden, never drawn and lost by the graphics card apart (how to read it: notes/T-7665.md). It has the view,
+  the zoom, the kind of thing selected, what is hidden, the strokes drawn, how many pixels of the kept picture hold
+  anything (read back once, for the report only) and every WebGL error taken since the page opened.
+- `graphicsLoss` [T-7649]: the last loss of the graphics ([Loading](#loading)).
+
+`app/public/privacy.html` has to name every fact in a report. No place, name or id goes in these three.
 
 ## Finances tab (id `money`)
 
@@ -2049,8 +2061,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   next version, whatever is picked (`coresPicked`). A game in a slot that lost them so on two pages running, on a device
   that calculates on one worker, opens without its trips, as a light view saved to a slot does ("A light view";
   `lightEnough`, `game/oomRetry.ts`), until its Calculate trips, which gives it one more try. Final figures on a map that still
-  draws, another slot opened and a new version each start the count again. The failure counts say where the graphics went (start, menu or game) and whether this browser had
-  refused them before on this version (first or again), one line a page [T-7628]. A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`,
+  draws, another slot opened and a new version each start the count again. The failure counts say where the graphics went (start, menu, calculating: before a game's first final figures, or game) and whether this browser had
+  refused them before on this version (first or again), one line a page. The next feedback report, from any later page too,
+  carries one line on the last loss: when, workers, memory, the ratio drawn at, tool, and how long before it the network last changed and lines were last laid out whole; no game name, place or id [T-7628, T-7649]. A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`,
   `map/wasmSimd.ts`, asked right after WebGL2) gets the same screen with its own sentence: no WebAssembly
   SIMD, worded "missing a feature the game needs", update the browser (Safari 16.4 or later), Edge, Chrome or
   Firefox may work better [T-3315].

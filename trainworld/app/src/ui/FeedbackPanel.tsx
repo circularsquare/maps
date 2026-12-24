@@ -23,7 +23,9 @@ import { BETA_BUILD } from "../game/trackBuild";
 import { BUILD } from "../game/buildInfo";
 import { saveSlotsState } from "../workers/clockClient";
 import { display } from "../game/ui";
-import { graphicsReport } from "../map/graphicsInfo";
+import { diagramShown } from "../diagram/view";
+import { graphicsReport, keepLossLine, lossLine } from "../map/graphicsInfo";
+import { live } from "../map/live";
 import { language, t, tDate } from "../i18n";
 import { Modal } from "./Modal";
 import { PassingNote, showPassingNote } from "./PassingNote";
@@ -79,6 +81,12 @@ async function reportContext(): Promise<Record<string, string>> {
   // start on another one)
   ctx.state = stateReport();
   ctx.graphics = graphicsReport();
+  // T-7665
+  const map = live.overlay?.report();
+  if (map) ctx.map = (diagramShown.peek() ? "schematic open; " : "") + map; // i18n-ignore: sent in a report
+  // T-7649: the last loss, which an earlier page may have had
+  const loss = lossLine();
+  if (loss) ctx.graphicsLoss = loss;
   ctx.currency = display.peek().currency;
   // T-3774
   ctx.saves = await saveStateReport(saveSlotsState.peek().active);
@@ -186,6 +194,7 @@ function FeedbackPanel() {
     try {
       const pics = room ? await Promise.all(images.map(imageField)) : [];
       await sendFeedback({ name: name.trim(),message: message.trim(), context: await reportContext(), kind: kind || undefined, images: pics });
+      if (lossLine()) keepLossLine("");
       images.forEach(dropImage); setImages([]);
       setMessage(""); setKind(""); setState("");
       close();

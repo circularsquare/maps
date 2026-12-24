@@ -17,7 +17,7 @@ import { leftText, type BarPlace } from "./loadBar";
 import { clock } from "./clock";
 import { cityById, type CityId } from "./cities";
 import { webgl2State } from "../map/webgl2";
-import { clearCalcLosses, noteGraphicsRefused, noteLostCalculating } from "../map/graphicsInfo";
+import { calcLosses, clearCalcLosses, keepLossLine, noteGraphicsRefused, noteLostCalculating } from "../map/graphicsInfo";
 
 export interface LoadProgress {
   /** the cities being loaded, the viewed one first */
@@ -261,12 +261,30 @@ const calculatingFirst = () => !figuresIn && !tripsOff.peek() && !loadFailure.pe
 export type GraphicsPlace = "start" | "menu" | "calculating" | "game";
 let lossPlace: GraphicsPlace = "start";
 export const graphicsLossPlace = () => lossPlace;
+/** T-7649: what the page was running when its graphics went (main.ts): no slot, name, place or id in it */
+let lossState: () => string = () => "";
+export function onGraphicsLoss(f: () => string) { lossState = f; }
+let loss: { at: number; when: string; state: string } | null = null;
+/** Kept at once, since the page that lost them may never send a report. A hidden page loses its canvases as a matter of
+ * course, which says nothing. */
+function noteLoss() {
+  if (lostCanvases.size === 1) {
+    const at = performance.now(), slot = mark?.slot ?? "";
+    loss = document.visibilityState === "hidden" ? null : {
+      at,
+      when: `${Math.round((at - (gameLoadSeq.peek() ? wait.since : 0)) / 1000)} s after ${gameLoadSeq.peek() ? "opening" : "the page started"}, ${lossPlace}`, // i18n-ignore
+      state: lossState() + (lossPlace === "calculating" ? `; loss ${calcLosses(slot) + (calcLossNoted ? 0 : 1)} here` : ""), // i18n-ignore
+    };
+  }
+  if (loss) keepLossLine(`${loss.when}; ${lostCanvases.size} canvases in ${Math.round(performance.now() - loss.at)} ms; ${loss.state}`); // i18n-ignore
+}
 /** T-2794: tell the player, and pause, when `canvas`'s context is lost and does not come back. */
 export function watchGraphics(canvas: HTMLCanvasElement) {
   canvas.addEventListener("webglcontextlost", () => {
     if (!lostCanvases.size) lossPlace = choosing.peek() ? "menu" : !gameLoadSeq.peek() ? "start" : calculatingFirst() ? "calculating" : "game";
     lostCanvases.add(canvas);
     armGraphicsTimer();
+    noteLoss();
   });
   canvas.addEventListener("webglcontextrestored", () => {
     lostCanvases.delete(canvas);

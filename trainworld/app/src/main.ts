@@ -70,7 +70,7 @@ import { startZoneFocus } from "./map/zoneFocus";
 import { StationLabels } from "./map/stationLabels";
 import { phaseAt, profileV, stationIndexOf, tripAt } from "./map/networkEval";
 import { cityOverview } from "./map/intercityView";
-import { Overlay } from "./map/overlay";
+import { msaaHere, Overlay } from "./map/overlay";
 import { slotLines } from "./map/trackStrokes";
 import { pointAlong } from "./map/stationSnap";
 import { badgeAt, carryGrids, pick, SLOP_PX, trackAt } from "./map/pick";
@@ -143,7 +143,7 @@ import { startTips } from "./ui/tip";
 import { startModded } from "./game/modded";
 import { setupDone, startLoadingGate } from "./ui/LoadingScreen";
 import { afterPaint } from "./game/busy";
-import { choosing, lastLoadDied, loadCannotFinish, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, startGameWait, startup, startWithoutTrips, waitKey } from "./game/loading";
+import { choosing, lastLoadDied, loadCannotFinish, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, onGraphicsLoss, startGameWait, startup, startWithoutTrips, waitKey } from "./game/loading";
 import { webgl2State } from "./map/webgl2";
 import { hasWasmSimd } from "./map/wasmSimd";
 import { outOfMemoryText } from "./game/loadText";
@@ -160,7 +160,7 @@ import { demandQuietWhat, demandStuckSince, netAhead, retryPackDownloads, saveRo
 import { startDemandViews, viewStats } from "./map/demandViews";
 import { startTripView } from "./map/tripView";
 import { modeColours } from "./game/palette";
-import { setClockDiagnosis } from "./game/diagnostics";
+import { runningLine, setClockDiagnosis } from "./game/diagnostics";
 import { PROFILES, metaAt, phaseCount, phaseFirst } from "./map/profiles";
 
 // The mode colours are the network's, not the theme's (T-084): the top bar's split uses them. They
@@ -378,6 +378,7 @@ onHot(() => overlay.invalidate()); // T-730: what the pointer is on lightens
 groupHover.subscribe(() => overlay.invalidate());
 live.map = map;
 live.overlay = overlay;
+onGraphicsLoss(() => `${runningLine(map.getPixelRatio(), msaaHere(map.getPixelRatio()))}; ${renderer.lastChanges()}`); // T-7649
 effect(() => {
   renderer.lineBands = display.value.lineBands; // T-1886
   overlay.invalidate();

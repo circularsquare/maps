@@ -127,6 +127,7 @@ eq(sent[1].line, "page died last time, out of memory", "crashCount sends English
 // 3. T-7628: the graphics line says where and whether it happened before; a page lost and then refused sends one line.
 eq(crash.graphicsLine("refused", "menu", false), "graphics context refused (menu, first)", "refused, first");
 eq(crash.graphicsLine("refused", "game", true), "graphics context refused (game, again)", "refused, again");
+eq(crash.graphicsLine("refused", "calculating", true), "graphics context refused (calculating, again)", "refused, calculating");
 eq(crash.graphicsLine("lost", "menu", true), "graphics context lost (menu, again)", "lost, again");
 eq(crash.graphicsLine("lost", "game", false), "graphics context lost (game, first)", "lost, first");
 const listeners: Record<string, () => void> = {};
@@ -138,11 +139,13 @@ loading.choosing.value = false;
 loading.graphicsLost.value = true;
 eq(sent.length, 3, "graphics report sent");
 eq(sent[2].line, "graphics context lost (menu, first)", "the place is the loss's, not the later pick's");
-eq(localStorage.getItem("tw-graphics-refused"), null, "a loss alone is not remembered");
+const kept = JSON.parse(localStorage.getItem("tw-graphics-refused")!);
+assert(!kept.refused && kept.slot === undefined, "a loss alone leaves its line, not a refusal");
+assert(/^\d+ s after the page started, menu; 1 canvases in 0 ms; /.test(kept.line), `the line kept: ${kept.line}`);
 loading.graphicsLost.value = false;
 loading.graphicsGone.value = true;
 eq(sent.length, 3, "lost and then refused is one line");
-eq(localStorage.getItem("tw-graphics-refused"), JSON.stringify({ build: sent[2].v, refused: true }), "a refusal is remembered under this build");
+eq(localStorage.getItem("tw-graphics-refused"), JSON.stringify({ build: sent[2].v, line: kept.line, refused: true }), "a refusal is remembered under this build");
 
 globalThis.setInterval = origSetInterval;
 globalThis.performance = origPerf;

@@ -47,6 +47,8 @@ interface GraphicsRecord {
   slot?: string;
   /** how many pages have lost them there since its trips were last calculated */
   calc?: number;
+  /** how things stood at the last loss, for the next feedback report ("" once sent) */
+  line?: string;
 }
 const RECORD_KEY = "tw-graphics-refused";
 function graphicsRecord(): GraphicsRecord {
@@ -70,6 +72,12 @@ export const noteGraphicsRefused = () => keepGraphicsRecord({ refused: true });
 export function noteLostCalculating(slot: string) {
   const r = graphicsRecord();
   keepGraphicsRecord({ slot, calc: r.slot === slot ? (r.calc ?? 0) + 1 : 1 });
+}
+export const keepLossLine = (line: string) => keepGraphicsRecord({ line });
+export const lossLine = () => graphicsRecord().line ?? "";
+export function calcLosses(slot: string): number {
+  const r = graphicsRecord();
+  return r.slot === slot ? r.calc ?? 0 : 0;
 }
 export function clearCalcLosses() {
   if (graphicsRecord().calc) keepGraphicsRecord({ calc: 0 });
