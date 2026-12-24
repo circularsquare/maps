@@ -1,7 +1,9 @@
-# T-7581 planning session: where it stands (12-24, plan drafted)
+# T-7581 planning session: where it stands (12-24, plan checked twice and handed to the orchestrator)
 
-For whoever picks this up. Her calls are the table at the top of notes/T-7581.md, with her words. The plan is a draft in
-notes/T-7581-plan.md (12-24): not checked, and eight picks of mine in it (A1 to A8) wait for her. This file is only the state.
+For whoever picks this up. Her calls are the table at the top of notes/T-7581.md, with her words. The plan is
+notes/T-7581-plan.md (third draft, 12-24): she agreed the design, and two read-only checks are in
+artifacts/trainworld/scratch/t7581/check/ (the second: simplest, failing only on a goals ask she has since answered).
+This file is only the state.
 The sections below are a log, oldest first; "Next" is current.
 
 ## Done
@@ -60,18 +62,17 @@ The sections below are a log, oldest first; "Next" is current.
   session from ending a turn with work left ("it looks like you ended again"); the rule below is the answer.
 
 ## Next
-1. She answered A1 to A8 on 12-24 (in the plan). The first plan check failed and is folded into a second draft; five
-   things wait for her (the plan, "Waiting for her"). Then the plan's table and landings
-   fixed to them.
-2. The plan check (docs/orchestrator/plan-check.md) on notes/T-7581-plan.md, by a read-only helper, once she has agreed.
-3. The message to the orchestrator: where the plan, its check and her calls are, the landings, the six lookups, the
-   acks due, the follow-ups. The brief names local_d859d0b8-c1ae-4a91-aa95-832ec00fac37 ("trainworld orchestrator
-   15"), which the session list marks done on 12-24; "trainworld orchestrator 23" is the live one. Demand questions go
-   to "world data orch 22" ("world data orch 0" is done); it answered the maglev question on 12-24.
-4. Still not worked out: upkeep by use for busways, tram stops, bus stations, ports, cable car and underground
-   stations; turning at the ends per mode (she kept high speed at 3 minutes); a second pass on the icons.
+1. Handed to "trainworld orchestrator 23" on 12-24: the final report, the Money tab's Vehicles list (hers: out of this
+   session's scope), the rule for old games short of cars (hers: the orchestrator's), her answer for GOALS.md Track 4
+   and Track 9 to record.
+2. One question still with her: whether a bus station follows the tram stop to $4M (the plan keeps $2M).
+3. Not put to her: the rider and train parts of upkeep following a country's running-cost factor (my pick, in the plan).
+4. Still guesses she accepted as a set: metro's 100 km/h and 160 (240), intercity's 0.9 and 140 (210), the
+   rubber-tyred row, maglev's acceleration, room and prices. Not worked out: upkeep by use for busways; a second pass
+   on the icons (all new ones are placeholders).
 5. The sheet: artifacts/trainworld/scratch/t7581/modes_sheet.py builds modes-sheet.html, .txt and both screenshots;
-   maglev.py has the high-speed and maglev figures.
+   maglev.py has the high-speed and maglev figures. Demand questions go to "world data orch 22".
+6. If she comes back here: her calls go in the table at the top of T-7581.md in her words, then into the plan.
 
 ## Files
 - artifacts/trainworld/scratch/t7581/stops.py and stops.txt: what a stop costs and average speeds, from the rules.

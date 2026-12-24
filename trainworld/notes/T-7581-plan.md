@@ -1,8 +1,11 @@
 # T-7581 plan: train types and new track kinds from two tables, and how a mode is picked
 
-**Second draft, 12-24, after the first plan check (CHECK: FAIL; its report is
-artifacts/trainworld/scratch/t7581/check/plan-check.md, and its findings are folded in below). Not yet re-checked.
-Nothing built.** Written by the planning session from her calls (the table at the top of notes/T-7581.md, in her
+**Third draft, 12-24, after two plan checks** (reports: artifacts/trainworld/scratch/t7581/check/plan-check.md
+and plan-check-2.md). The second reads "VERDICT: simplest" and "CHECK: FAIL (only for the unanswered Track 4
+ask)"; she answered that ask the same day and the orchestrator has it to record; its text fixes B1 to B7 are folded
+in below. Not read a third time. Nothing built.
+
+Written by the planning session from her calls (the table at the top of notes/T-7581.md, in her
 words), the code survey (artifacts/trainworld/scratch/t7581/survey/findings.md, 12-23) and the check's reading of the
 code (12-24; I re-read five of its findings in the code and they held). Every figure is in
 artifacts/trainworld/scratch/t7581/modes-sheet.txt, made by `modes_sheet.py` beside it; the picture is
@@ -50,18 +53,21 @@ asked 12-24, not answered). Nothing else.
   rubber-tyred metro, maglev.
 - A **kind** is one row of `TRACK_SPECS`, as now: prices by level, curve, ramp, the speed the track allows, which
   types may run on it.
-- Regular and high-speed track allow four types (the picker); tram, monorail, rubber-tyred and maglev track allow
-  one each, so their lines show no picker.
+- The type follows a line's stops, as the train a line runs does today: at train stations it is the player's pick of
+  four (the picker); at tram stops, monorail, rubber-tyred or maglev stations it is that kind's one type, with no
+  picker. A tram line stays a tram line on regular track.
 - Buses, boats and cabins have no train type; their numbers stay in their fleet rows (`FLEET_ROWS`, the bus
   constants, `ferry::Boat`), the third and last source.
 
 **Invariant**: every number a player sees about a mode comes from the type table, the kind table or a fleet row, and
-one function answers dwell and turning for any line (the type's, the bus constant, or the boat's by size). Nothing
-about how a train runs is stored on the line but its type.
+one function answers dwell and turning for any line (the type's, the bus constant, or the boat's by size). It
+takes a line's data, since route search asks about lines not yet saved. The bus figures (30 and 120 s) exist only in
+the app today (`game/newLine.ts`) and move to the sim. Nothing about how a train runs is stored on the line but its
+type.
 
 **Deleted with it** (in landing 4 unless named): `line_fast` and the app's `.fast` (about 45 lines), the save block
 `LHS1` except as a read for old saves; stop dwell and turnaround stored on each line, with `fit_kind`'s dwell moves,
-their hard-coded copy in `wasm/rebuild.rs` and `bump_tram_dwell` except as an old-save read; `TrackSpec.dwell_s`,
+their hard-coded copy in `wasm/rebuild.rs` and `bump_tram_dwell`; `TrackSpec.dwell_s`,
 `.turnaround_s`, `CarSpec` and `FAMILY_CAR` (landing 1); the 320 and 160 written into `LineTopSpeed.tsx` and four
 hovers (landing 5); the tram's second room number (landing 2); the app's hand-written copies of a level's height
 (landing 8); the clock's fleet list of 8 (landing 9).
@@ -105,12 +111,26 @@ tools aim for where there is room stays (100 m trams, 135 m monorail). Loosened 
 curve of 18 m was the one every common low-floor tram takes (T-2997; the Combino takes 15, old networks 11 to 13); the
 ramp floors keep a ramp's speed from falling too far.
 
-**Upkeep by use.** Track: every km costs $20k a day under today's rate, and each line pays $50 for every train-km it
-runs ($25 a tram-km), worked out per line as running cost is and listed under upkeep (hers: shown as upkeep).
-Stations: $10k + $10 for each boarding and each disembarking, riders changing trains counted; a station's rider part
-is shared between its lines by their boardings and disembarkings there (my pick). The other kinds (hers 12-24: "seem
-ok", with the tram stop raised): underground station $40k + $10, port and cable car station $2k + $10, tram stop
-$2k + $5 ("they are quite fast and good overall"), bus station $1k + $2, street bus stops free as now.
+**Upkeep by use.** Figures in day money.
+- Track: a kind's flat rate drops by its cut, at every level, and single track takes its usual share of the result:
+  (the kind's rate minus the kind's cut) times the track share. The cut is $20k a km for regular, high-speed,
+  monorail, rubber-tyred and maglev track and $10k for tram track (street tram $11k from $21k). Busways keep $35k and
+  bus lanes $21k: not worked out, and the bus lane's rate is worked out from the ground rate in the code
+  (`UPKEEP_BRT_KM`), so it must be held where it is. Each line then pays for the train-km it runs: $50, a tram $25, a
+  maglev $10. Listed under upkeep (hers: shown as upkeep).
+- Stations: $10k + $10 for each boarding and each disembarking, riders changing trains counted. Each boarding or
+  disembarking already belongs to one line, so nothing has to be shared out. Bus riders at a train station pay
+  nothing there, as buses pay no station share today; cities not yet active stay free. The other kinds (hers 12-24:
+  "seem ok", with the tram stop raised): underground station $40k + $10, port and cable car station $2k + $10, tram
+  stop $2k + $5 ("they are quite fast and good overall"), bus station $1k + $2, street bus stops free as now.
+- Where it is charged: one function per line, worked out in the clock worker beside the line's fare income
+  (boardings and disembarkings by stop already arrive there), added to the flat figure the sim gives and drained
+  evenly through the day; the day's profit, its by-region twin and each line's upkeep figure read the same function
+  (`workers/clockMoney.ts` `settle`, `unsettleAfter`; `game/profitEstimate.ts`).
+- Country prices: running costs are scaled by country and upkeep is not, on purpose. The check would keep the use
+  parts at world prices. My pick is the other way: the rider and train parts follow the country's running-cost
+  factor, because fares follow income (a base fare of about $0.80 where income is a tenth of the US's, against which
+  $0.20 a ride would be a quarter); the flat part stays at world prices. Not put to her; one line in the ack.
 
 **How it is shown** (her 12-24: "$10 per rider" confuses, since players do not know a game day counts 100 days). The
 game already shows prices per ride and per km in one money (a $2.50 fare, running a train $4 a km plus $2 a car) and
@@ -124,6 +144,8 @@ shown now ("$10k + $0.10" in the sheet). The figures above in this section are d
 Minutes are one builder's, from the monorail landings (T-4483 to T-4485: about 20 each after a 6 to 11 minute plan)
 and the medians in notes/agent-tokens.jsonl (sim 24, app logic 13, text and CSS 8). Sim work that moves trip figures
 or money goes to Opus or Astra; app lists and text to Sonnet.
+Owners: 1 to 4, 7, 8, 14 a sim builder (Opus or Astra); 5, 9, 15 an app builder (Sonnet, with a Neon text pass); 10 to
+13 a sim builder then an app builder each; 6 and 18 a benchmark worker (Helium); 16 a pipeline builder (Opus).
 
 | # | Landing | Needs | Minutes | Moves old games |
 |---|---|---|---|---|
@@ -151,7 +173,10 @@ About 18 hours of builder time in about 35 runs, before plan checks, reviews and
 
 ## Old games
 
-- Every line loads as Train or High speed, by `LHS1`, and still runs (goal Saves 1). Heights and routes do not move.
+- Every line at train stations loads as Train or High speed, by `LHS1`, and lines at tram stops as Tram; all still
+  run (goal Saves 1). Heights do not move. A line saved with a complete route keeps it; others, 0.4 saves among
+  them, are routed at load as today, so landing 7 also runs `checks/held-saves.mjs`. `fleet_tests.rs` asserts that
+  `LHS1` is written and changes in 4.
 - After 7 a full train line carries 6% less a train and a high-speed line is slower at stops. Lines set by a train
   count keep their trains and run less often. Lines set by a headway are recounted at load and need more cars than
   the game owns; today nothing buys them at load, and the player's next edit of any sort is charged for the whole
@@ -175,7 +200,8 @@ her yes. Nothing else beyond her calls.
 ## Edit time and derived state
 
 No new scan per edit. A type switch is one line's retime, as `set_line_fast` is today; the type is read once per
-line outside search loops. Derived state: none. Track by trains is worked out per line when asked, as running cost
+line outside search loops. Derived state: one, each line's upkeep by use in the clock worker, refreshed where its
+fare income is. Track by trains is worked out per line when asked, as running cost
 is, never added to the kept per-stretch upkeep (`wasm/kept.rs`), so a train-count edit marks no track as changed.
 Station upkeep by riders is a separate sum, so riders settling mark no station as changed.
 
@@ -196,5 +222,6 @@ limits (12: `V_HSR`, `DESIGN_SPEEDS`, `DESIGN_MAX`, `SPEED_STOPS`, `LineTopSpeed
 ## Done when
 
 The design: she agreed A1 to A8 and the guessed rows on 12-24; the one thing under "Waiting for her" is answered;
-this file passes docs/orchestrator/plan-check.md on a second read. Each landing sets its own exit before its first
+this file passes docs/orchestrator/plan-check.md (second read: simplest; failing only on the goals ask she has
+since answered). Each landing sets its own exit before its first
 run; 7's is set from 6's figures.
