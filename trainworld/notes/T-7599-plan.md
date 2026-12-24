@@ -32,50 +32,31 @@ unreachable`, `sim_bg-B08CvErh.wasm:wasm-function[1932]:0x2b5cf9`. No save came 
 - Normal size is far below the limit: the clock worker's module holds 257 to 289 MB on saves of 2,200 to 2,600 stations
   (docs/memory-breakdown.md). So one step asks for gigabytes; the save isn't simply too big.
 
-## What is left (orchestrator, 12-24): steps 2 and 3 only
+## What is left (orchestrator, 12-24): this replaces everything below it
 
-Step 1 is done (notes/T-7599.md): the read that filled the memory is gone since 0.5.0.2, so no table changes and no Rust test for one. Step 3 goes by the memory held: a failed allocation while the module holds 2 GB or more skips `rebuildModel` and goes to `stopModel`; under 2 GB the repair is tried once, as now, since the machine may have been short for a moment. Any second memory failure in the same session goes straight to `stopModel`. T-7628 (de08065ba) landed since this was written: read how it opens a game after lost graphics and keep the two apart.
+Step 1 is done (notes/T-7599.md): the read that filled the memory is gone since 0.5.0.2, so no table changes. The query's name is already in the panic text on master. Two things are left.
 
-## The fix
+**Rule: when the track model runs out of memory, the game stops at once and asks for a reload; it never rebuilds in place.** No size limit and no counter (the check of 12-24 showed a 2 GB line leaves out phones and 32-bit browsers, which run out well below it). A rebuild there puts a second copy beside the full one. A player loses the edits since the last autosave, as today.
 
-1. **Measure first (no code).** On master's build, open the largest converted saves in `artifacts/trainworld/perfbench/saves/`
-   (`player-big.save` first) and any player save on disk of 5,000 stations or more. In node, straight on the track module: add, remove and reorder a stop on
-   the 10 lines with most stops, then on the 10 that share track with most other lines; call `settle_owed` after each and read the memory's size.
-   The size never shrinks, so a new module for each line shows which edit grew it. Do it at the save's own day and at day 4,000.
-   - Any edit that grows it by over 300 MB is the cause or its cousin: fix that step so its tables follow what the edit
-     touches, never days or every pair of lines. Write the step here before coding.
-   - None does: the crash belongs to 0.4.7.4's code. Say so, close that part, and still do 2 and 3.
-2. **The game says "out of memory" when that is what happened.** `heap.rs`: when `alloc`, `alloc_zeroed` or `realloc` returns null, keep the
-   size asked for in a static number (no allocation there). Export `failed_alloc() -> f64`; the panic hook sets it back to 0, so
-   a later real panic isn't misnamed. `clockPanic.ts` `panicWhy` reads it before `last_panic()` and answers `out of memory: N bytes asked,
-   M MB held`, which `isMemoryFailure` already matches. This also ends the stale text T-6513 noted.
-3. **No repair inside a full memory.** `clockPanic.ts` `repair`: on a memory failure, skip `rebuildModel` and go straight to
-   `stopModel`. The stopped notice's Reload button (`ui/ModelStopped.tsx`) already opens the same game in a fresh memory. This saves the
-   repeated freezes, not the last edits: those since the last autosave are lost, as today.
-   Keeping them (write `kept` and the journal, then reload by itself) is a separate task; don't add it here.
+1. **The memory failure has its name.** `sim/src/heap.rs`: when `alloc`, `alloc_zeroed` or `realloc` returns null, keep the size asked for in a static number (no allocation there). `sim/src/track/wasm.rs` exports `failed_alloc() -> f64` from the track module only (the demand module has its own). Reading it changes nothing; the panic hook and `newModel()` set it to 0, so a later fault isn't misnamed. `clockPanic.ts` `panicWhy` reads it before `last_panic()` and answers `out of memory: N bytes asked, M MB held`, which `isMemoryFailure` already matches. It is called twice on one panic, so it must give the same answer twice.
+2. **No repair.** `clockPanic.ts` `repair`: on a memory failure go to `stopModel`, before the `if (preview)` branch. The notice and its Reload button (`ui/ModelStopped.tsx`) stay as they are. T-7628's reload after lost graphics is separate and untouched.
 
-## Production files
+### Production files
 
 - trainworld/sim/src/heap.rs
 - trainworld/sim/src/track/wasm.rs
 - trainworld/app/src/workers/clockPanic.ts
+- trainworld/app/src/workers/clockPanic.test.ts (new)
+- trainworld/app/src/workers/protocolEdits.ts and clock.worker.ts (the debug call only)
+- trainworld/checks/t1007-panic.mjs
 - trainworld/docs/architecture.md
-- whatever step 1 names, added to this list before it is edited
 
 No new player text.
 
-## How to prove it
+### Proof (budget row: App logic)
 
-- Rust: a test for the step that step 1 names, asserting its table's size on a small fixture late in a game, as `gap_pass_tests.rs` does.
-- Unit test of `panicWhy`: with `failed_alloc` above 0 the text matches `isMemoryFailure`; after a real panic it is that panic's own text.
-- Browser: `debug_panic`'s neighbours in `checks/t1007-panic.mjs`. Add a debug call that asks for more than can be given; the notice comes up
-  once, nothing is rebuilt, Reload opens the game.
-- Step 1's script again afterwards: the largest growth of any stop edit, before and after.
+- Master's result of `node trainworld/checks/t1007-panic.mjs` first, written here.
+- `clockPanic.test.ts`: with `failed_alloc` above 0 the text matches `isMemoryFailure`, twice in a row; after 0 a real panic gives its own text.
+- `t1007-panic.mjs` gains a debug call that asks for more than can be given: the notice comes up once, nothing is rebuilt, Reload opens the game. An ordinary panic is still repaired in place. This is the one game run.
+- Done when that check, `agent_cargo.py test`, the typecheck and `node trainworld/checks/gates.mjs --change fix` pass.
 
-## What could go wrong
-
-- A code path that survives a failed allocation (`try_reserve`) would leave the number set. The hook's reset covers a later panic; grep for such paths first.
-- `heap.rs` serves the demand workers' module too. Export the number from the track module only, or its glue changes as well.
-- Skipping the repair costs a player whose memory failure was brief (a machine short of memory for a moment) a reload. If wanted, try the rebuild once when the module holds under 2 GB.
-- If step 1 finds nothing, don't call the player's crash fixed. The next report from 0.5.1 will carry the size asked for, and up to 1,100 characters of
-  the trace (already in master, 2a98b3ade). **Missing until then: this player's save.** The report is anonymous, so nobody can be asked for it.
