@@ -741,6 +741,8 @@ export interface SyncRecord {
   syncedAt: number;
   /** T-2037: the slot's `edit` at that moment; absent before T-2037, read as `syncedAt` */
   edit?: number;
+  /** T-7505: the slot's `edit` in the last upload begun: a page that reloads before the answer still knows it as its own */
+  sent?: number;
   /** Date.now() of the last upload that went through */
   upAt?: number;
   /** when the account's copy was saved (ms), for "Saved to your account" */

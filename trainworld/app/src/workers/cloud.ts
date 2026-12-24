@@ -102,8 +102,9 @@ export const tiedTo = (rec: SyncRecord | null | undefined, ctx: CloudContext): r
 export const changedHere = (slot: { at: number }, rec: SyncRecord) => slot.at !== rec.syncedAt;
 /** T-2030: a player change made here since its last sync; the clock's own saves are not one. */
 export const editedHere = (slot: { at: number; edit?: number }, rec: SyncRecord) => editOf(slot) > syncedEditOf(rec);
-/** T-2030: the account's copy has a player change this slot's last sync did not have. */
-export const editedThere = (g: AccountGame, rec: SyncRecord) => g.rev !== rec.rev && accountEditOf(g) > syncedEditOf(rec);
+/** T-2030: the account's copy has a player change this slot neither had at its last sync nor sent itself (an upload whose
+ * answer a reload cut off, T-7505). */
+export const editedThere = (g: AccountGame, rec: SyncRecord) => g.rev !== rec.rev && accountEditOf(g) > syncedEditOf(rec) && accountEditOf(g) !== rec.sent;
 
 // ---------------------------------------------------------------- HTTP
 
@@ -346,6 +347,7 @@ export async function upload(ctx: CloudContext, key: string, force = false): Pro
     fd.append("save", new Blob([stored.bytes as BlobPart], { type: "application/octet-stream" }), "game.save");
     const pic = pictureOf(stored.thumb);
     if (pic) fd.append("picture", pic, "game.png");
+    await writeSync(key, { ...rec, sent: editOf(stored) });
     const a = await call(ctx, "PUT", `trainworld/games/${rec.id}`, fd);
     const now = await readSync(key); // a rename or delete may have come meanwhile
     if (!now) return "skip";

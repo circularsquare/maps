@@ -1223,7 +1223,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   - **Conflicts** [T-2037, T-2030]: a slot with a player change here whose account game moved on, or
     which another device opened from the same rev, keeps its version. If the account's copy has no
     player change this slot's last sync lacked (its facts' `edit`; `editedThere`), the clock alone
-    moved it on and this slot is saved over it with `force` (the server keeps the copy written over
+    moved it on, or this slot's own upload did and a reload cut its answer off (the record's `sent`), and this slot is
+    saved over it with `force` (the server keeps the copy written over
     as a backup). Otherwise this slot is split off (`splitOff`): tied to a new account game of the
     same origin and name and uploaded, while the account's copy stays under the old id; both are
     versions of the one card, the later player change on top. A game being played carries on in
