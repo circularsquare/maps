@@ -12,6 +12,13 @@ Continues `player-bugs-2026-12-23.md`. Times are local. Verdicts mean the same a
 | Demi | After updating to 0.5 none of the commuter lines make a profit (10 lines, all negative) | 1585524308946714634 | Same as J's, or not: not settled |
 | myworld3, Amberley | Unsure whether to pick "Redraw all"; what "do not take up space" means | 1585546035453890590, 1585546196896841769 | Not a bug: the card's wording is unclear to two players. myworld3's card also lists 1 stopped line, "Island" |
 | riley | Copying lines doesn't work for large networks | 1585512694121758761 | Not settled: no detail. T-7623 is bus lines only |
+| thejmfc | All bus lines that made a profit "have suddenly gone deep red" | 1585567529269600451 | Not settled: version not said, probably 0.5.1. No cause found |
+| tengen | From 0.4.7 to 0.5.1: about 1% fewer riders, 10M less profit, 14M fewer points | 1585576435635191839 | Not a bug report. T-7634 only if the save is in Finland or Russia |
+| HWTra | Opening the Paris save in 0.5.1 made a level crossing at Chatelet that wasn't there; +5:28 delay in the picture. Single track onto a double looks fixed there | 1585578643503980645 | Not settled: probably from converting old stations, not checked. The fix is T-7401 |
+| myworld3 | How to join an old station's passing tracks to new extra tracks (picture) | 1585552816519381002 | A question. Near T-7631 and T-7434 |
+| myworld3 | One line can't turn back; another on the same track can | 1585549068057182219, 1585549104996425850 | Not settled. Nearest is T-7497 |
+| tengen | Can trains use crossovers past their terminal? | 1585549663086313575 | A question, asked by three players now with thedanxx1 and Dale X |
+| mnemosynova, Amberley | What redrawing legacy stations does | 1585554112454332518, 1585568685270114337 | Not a bug: four players now unsure about the card's wording. natteru explained it |
 
 ## In the game
 
@@ -23,6 +30,15 @@ Continues `player-bugs-2026-12-23.md`. Times are local. Verdicts mean the same a
 | 1798091740 (takamaru_87) | Passing track built, but one end isn't joined; joining it makes the station count as four tracks, not passing tracks (iPad, 0.5.1) | Not settled. T-7434 and T-6195 are near it, neither is the same |
 | 1798079712 (thedanxx1) | A short track from a platform end bulges sideways, 18 and 31 km/h on the labels (picture). Sent 21:35 on beta 0.5.0.6, missed by the 12-23 file | T-7617, judged from the picture |
 | 1798079712 (thedanxx1) | Turn trains back on a track past the terminal, so both platforms are used | Design wish. 0.5 already allows crossovers past a terminal (T-4863); T-7460 covers drawn lines turning at a bare track end |
+| 1798101244 (Satria M.) | "Chrome keeps crashing when doing a new train track" | T-7628 |
+| 1798101009 | "Version 0.5 barely works" (picture: graphics message) | T-7628 |
+| 1798099453 | The graphics message comes up again and again, so the game can't start; changing settings doesn't help (picture) | T-7628 |
+| 1798095069 | "Gaan" (dismay), nothing else | T-7628. Its page error in `map/realSnap.ts` (`nearestDrawn`) is probably from the lost map |
+| 1798101613 | iPhone runs out of memory loading a 76 line Osaka game | Out of memory. T-7599 is the nearest, but this is at load |
+| 1798098835 | Crashes often now, loads slower; some lines stopped for want of a turnback and the player can't tell how to fix them (Safari on a Mac, 4,868 stations, 294 lines) | Crash: out of memory is likely, not shown. Stopped lines: T-7506, T-7497 |
+| 1798094486 | On an upright phone, drawing track shows no advanced settings; sideways it does (picture) | T-6368: by reading, on a narrow screen they open from the speed button ("160") |
+| 1798095414 | Re-laying track and doubling a single are harder than before | A complaint about 0.5, no detail. T-7434 is near |
+| 1798097103 | Trains that add or drop cars at a stop partway | Design wish |
 
 ## The graphics loss
 
@@ -32,18 +48,31 @@ Continues `player-bugs-2026-12-23.md`. Times are local. Verdicts mean the same a
 - Against the line drawing: 1798091666 had no save and no trips, so few lines or none to draw.
 - Undo for the line drawing: `!== "0"` to `=== "1"` in `map/linePlace.ts` (notes/T-7362.md). Adding `?places=0` to the address does it for one page.
 
+Four more by 03:47, all 0.5.1 (T-7628). All are refused graphics after a loss.
+
+| Id | Device | Lost / restored | Doing what |
+|---|---|---|---|
+| 1798101244 | Chrome 159, 8 GB, 975x627 | 6 / 3 | Drawing track, 114 lines, open 22 min. An earlier loss came back |
+| 1798101009 | Android phone, Chrome 159, 4 GB, 970x1128 | 3 / 0 | First trip calculation, open 2 min, 123 lines, 1 worker, 1.6 GB used of 3 |
+| 1798099453 | Android phone, Chrome 159, 8 GB, 720x804 | 3 / 0 | First trip calculation, open 2 min, 267 lines, 5 workers, 2 GB used. Every time |
+| 1798095069 | Chrome 158, 4 GB, 1028x590, kind not known | 3 / 0 | 4 lines, open 14 min, trips done |
+
+- Two are the first known phones, and both lost graphics about 2 minutes in, during the first trip calculation of a big save.
+  Memory running short is a guess that fits those two. It doesn't fit 1798095069, with 4 lines.
+- 7 of the 13 in-game reports from 0.5.1 are graphics losses.
+
 ## Wishes
 
-Dale X: crossover past the terminal, and a named depot between or after stations (1585527249875112029). riley: merge two saves (1585512912213254237).
+Dale X: crossover past the terminal, and a named depot between or after stations (1585527249875112029). riley: merge two saves (1585512912213254237). Rai: another way to set which platform is which at big stations (1585575505938227362, picture of Manggarai).
 
 ## Where the last look stopped
 
-Looked at 01:39 on 12-24.
+Looked at 03:47 on 12-24.
 
 | Source | Last id | Time |
 |---|---|---|
-| bug-reports | 1585546300622110803 | 12-24 01:34 |
-| general | 1585546196896841769 | 12-24 01:34 |
-| screenshots | 1585524308946714634 | 12-24 00:07 |
+| bug-reports | 1585578643503980645 | 12-24 03:43 |
+| general | 1585578762249048086 | 12-24 03:43 |
+| screenshots | 1585578165735133306 | 12-24 03:41 |
 | suggestions | 1585527249875112029 | 12-24 00:19 |
-| In the game | 1798091740 | 12-24 00:55 |
+| In the game | 1798101613 | 12-24 03:40 |

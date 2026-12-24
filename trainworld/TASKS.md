@@ -237,6 +237,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found while reading for T-7628: privacy.html doesn't seem to mention that failures are counted by version and device kind, or that feedback sends the graphics card's name. Check it against everything the page sends.
   - Goal: Each thing the game sends to our server is named on the privacy page, in Anita's wording
   - Other: notes/T-7628.md; the text goes to Anita before it ships
+- T-7640 [P1] {L:small-fixes} Bus lines that made money don't suddenly lose it
+  - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
+  - Goal: The cause is known, and bus lines keep their profit when a game is updated
+  - Other: notes/T-7640.md
+- T-7641 [P2] {L:small-fixes} Opening an old game adds no level crossing
+  - Context: A player's Paris game got a level crossing at Chatelet when opened in 0.5.1, with a delay of 5:28. Probably from converting old stations.
+  - Goal: Tracks that didn't cross before the update don't cross after it
+  - Other: notes/T-7641.md
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
