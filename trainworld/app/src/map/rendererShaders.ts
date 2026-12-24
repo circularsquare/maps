@@ -1136,6 +1136,7 @@ void main() {
 
 export const STATION_FS = `#version 300 es
 precision highp float;
+precision highp int;
 uniform float u_ring;
 uniform vec3 u_ink;
 uniform vec3 u_bad;
