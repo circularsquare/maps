@@ -263,6 +263,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7729 [P1] {L:small-fixes} "Money stands still." is out of the no-trips notice again
   - Context: Anita dropped the sentence on 12-24 and the live 0.5.1.1 has it out, but master's text still has it (topBar.noTrips): merging the hotfix back kept master's version. Before the next release.
   - Goal: The notice says only: Trips aren't calculated for this game.
+- T-7732 [P3] {L:small-fixes} Account panel says Sign in, not Logged in
+  - Context: The word list in docs/text-style.md says 'Sign in' everywhere; the account panel shows 'Logged in'. Found by T-7696.
+  - Goal: One wording for signing in across the game
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -610,6 +613,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
+- T-7731 [P3] {L:schematic-layout} Remove the schematic's unused layout stages
+  - Context: layout.ts and blocks.ts still hold stage A, placeBlocks, DISTORT, LAYOUT and LAYOUT_R2, which nothing calls (a docs review and T-7696's reading). Players see nothing; it saves reading.
+  - Goal: They are gone and the schematic draws the same
 - T-7592 [P2] {L:releases} Last two New York checks and old Rust tests go
   - Context: Left: checks t1174 and edit-size, the AWS timing runs, and Rust tests that only run on request. t1174 finds trips 61 off, of 7.6 million, after a crashed calculation is replaced; cause unknown. Its patch and logs: artifacts/trainworld/scratch/t7592. Anita 12-23: get rid of any tests that only look at New York.
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
