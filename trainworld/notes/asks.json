@@ -38,5 +38,13 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-8",
+    "title": "ack: Calculate intercity trips applies after a reload",
+    "text": "Ticking or unticking 'Calculate intercity trips' during a game now applies after 'Save and reload', and the line under it says so, like the Cores setting. Before, ticking waited for the next calculation and unticking waited for a reload without saying so. Also new: when a game runs without intercity trips, a note on the map says so until the player closes it, and running out of memory no longer unticks the box for every game (T-7630).",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
