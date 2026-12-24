@@ -273,3 +273,19 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   Canada rise; Spain, Britain, Turkey, Russia fall.
 - Running: fit.py, started with a sleep so it begins just after 22:00 (the orchestrator's timing run ends then); it
   writes scratch t7600/fit.txt and fit.json. When it is back: show her the table; no hand-over.
+
+## 12-23 21:35: fit to totals, not pairs
+
+- Her call: fit a country as a whole, to its total; pairs are not a target. So: no balanced fit of pairs (fit.py's
+  pair columns are not for her), the cap's pair reason is gone, Beijing-Shanghai is not a test of this piece.
+- Her worry: the totals are rough, is it hopeless. My answer: no. One rule across the countries (trips over 300 km =
+  a world number x income factor x far share; 12 before her factor) is far less sensitive than a number per country,
+  and it agrees with the totals we trust most (Japan 5.0 against 4.8, Britain 2.5 against 2.4, China 5.1 against 5.3,
+  Australia 7.9 against 8.2, US 11.3 against 10.2-14.2, France 6.4 against 7.3-8.6) and misses mainly the ones we
+  trust least (Canada 7.9 against 5.0, Russia 7.3 against 4.2, Turkey 5.3 against 3.8, Korea 1.4 against 2.2-3.2).
+- Proposed to her, not decided: (1) keep that rule as the design for totals; a guard only for countries with almost
+  nothing over 300 km; (2) a research pass to firm up the weak totals (Canada, Russia, Turkey, Korea, Spain, Germany,
+  China's rail and car), which needs a fresh session: this one has about 7 web searches left of its 200 and is past
+  500k of context.
+- With her: never mention her end factor; show plain fits; no shorthand column names (say what the game shows).
+- Still queued: fit.py at about 22:00 (its output is now of little use; read only the total-only column).
