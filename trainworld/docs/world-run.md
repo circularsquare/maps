@@ -205,7 +205,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   only goes in the report's notes. Every network request a build makes (those, GHSL tiles,
   `build_city.fetch`, ArcGIS layers, Wikidata) goes through `netget.request`: a reset connection, a
   timeout, a 429 or a 5xx waits 5, 20, 60, 120 and 240 s and asks again, so a server's bad minute
-  costs seconds, not the row.
+  costs seconds, not the row. `netget.settle` puts a download in the cache: an empty file, or a `.zip` that
+  isn't one (an outage page), is deleted and stops the build.
 - **Rows** go in plan order, a region at a time: rows sharing a Geofabrik extract, chained. The
   region's extracts are downloaded (four tries) unless their caches or `.osm.pbf` are on disk, and
   read once into the caches (`osm_features`, inland water, roads, admin relations). Regions overlap

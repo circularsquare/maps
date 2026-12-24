@@ -39,6 +39,7 @@ import borders
 import shared_lock
 from country_rules import PACK_COUNTRY, admin_totals_source
 import group_quarters
+import netget
 import packio
 import regions
 import simbin
@@ -569,24 +570,11 @@ def fetch(url, name=None):
         return path
     print(f"  downloading {url}", flush=True)
     tmp = f"{path}.{os.getpid()}.part"  # builds at once may fetch the same file (T-1065)
-    import netget
     with netget.request(url, headers=UA, timeout=300, stream=True) as r:
         with open(tmp, "wb") as f:
             for chunk in r.iter_content(1 << 20):
                 f.write(chunk)
-    return settle(tmp, path)
-
-
-def settle(tmp, path):
-    """tmp in place as path; if another process got there first and Windows will not replace a file
-    it has open, theirs stays."""
-    try:
-        os.replace(tmp, path)
-    except OSError:
-        if not os.path.exists(path):
-            raise
-        os.remove(tmp)
-    return path
+    return netget.settle(tmp, path, url)
 
 
 class HttpRangeFile(io.RawIOBase):
@@ -661,7 +649,7 @@ def fetch_zip_member(url, suffix):
             member = next(m for m in z.namelist() if m.endswith(suffix))
             with z.open(member) as zin, open(tmp, "wb") as out:
                 out.write(zin.read())
-    return settle(tmp, path)
+    return netget.settle(tmp, path, url)
 
 
 # ---------------------------------------------------------------- readers

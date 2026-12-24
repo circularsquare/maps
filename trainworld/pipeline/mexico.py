@@ -42,8 +42,6 @@ DENUE_URL = f"{INEGI}/masiva/denue/denue_{{ent}}_csv.zip"  # no national file: d
 DENUE_PAGE = "https://www.inegi.org.mx/app/descarga/?ti=6"
 ENTS = [f"{i:02d}" for i in range(1, 33)]
 DENUE_PARTS = [p for e in ENTS for p in ((f"{e}_1", f"{e}_2") if e == "15" else (e,))]  # the State of Mexico in two
-# INEGI answers a wrong path with HTTP 200 and a page of about 2 KB; every real file here is over 1 MB
-MIN_BYTES = 1 << 20
 NATIONAL = 126_014_024  # ITER 2020, Total nacional, POBTOT
 RURAL_KM = 2.0
 # DENUE's per_ocu bands, workers counted at each: Censos Economicos 2019's mean sizes for the bottom and top
@@ -64,20 +62,10 @@ def raw(*p):
 
 
 def fetch(url, name=None):
-    """url into data/raw/mexico once; a download under MIN_BYTES or not a zip is INEGI's soft 404 and raises."""
+    """url into data/raw/mexico once. INEGI answers a wrong path with HTTP 200 and a page, which netget.settle refuses."""
     name = name or url.rsplit("/", 1)[1]
-    path = raw(name)
-    if os.path.exists(path):
-        return path
     os.makedirs(RAW_MX, exist_ok=True)
-    b.fetch(url, os.path.join("mexico", name))
-    size = os.path.getsize(path)
-    with open(path, "rb") as f:
-        magic = f.read(4)
-    if size < MIN_BYTES or magic != b"PK\x03\x04":
-        os.remove(path)
-        raise SystemExit(f"{url}: {size:,} bytes, not a zip (INEGI's answer to a wrong path); find the file on its page")
-    return path
+    return b.fetch(url, os.path.join("mexico", name))
 
 
 def fetch_all(threads=6):

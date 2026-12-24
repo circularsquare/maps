@@ -46,7 +46,7 @@ def national_file(name, url):
         tmp = f"{path}.{os.getpid()}.part"  # fits at once may fetch the same file
         with open(tmp, "wb") as f:
             f.write(content)
-        netget.settle(tmp, str(path))
+        netget.settle(tmp, str(path), url)
     return path
 
 

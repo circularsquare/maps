@@ -34,7 +34,6 @@ place), GHSL per unit in data/work/admin_totals/.
 import os
 import subprocess
 import sys
-import zipfile
 
 import numpy as np
 import pandas as pd
@@ -43,6 +42,7 @@ from shapely import make_valid
 
 from geom import overlay, unite
 import build_city as b
+import netget
 import shared_lock
 from country_rules import ADMIN_TOTALS_CONFIGS as CONFIGS, admin_totals_source
 
@@ -65,11 +65,7 @@ def source_path(spec):
     tmp = f"{path}.{os.getpid()}.part"
     print(f"  downloading {spec['url']}", flush=True)
     subprocess.run(["curl", "-sS", "-L", "--fail", "-o", tmp, spec["url"]], check=True)
-    if os.path.getsize(tmp) == 0 or (path.endswith(".zip") and not zipfile.is_zipfile(tmp)):
-        os.remove(tmp)
-        raise SystemExit(f"{spec['url']}: an empty or broken file (a bot check?); fetch it in a browser into {path}")
-    os.replace(tmp, path)
-    return path
+    return netget.settle(tmp, path, spec["url"])
 
 
 def _codes(s):

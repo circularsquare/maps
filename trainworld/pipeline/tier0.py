@@ -215,14 +215,14 @@ def _tile_path(kind, epoch, r, c):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     print(f"  downloading {url}", flush=True)
     resp = netget.request(url, timeout=600, ok=(404,))
-    if resp.status_code == 404:  # GHSL has no tile over open ocean
+    # GHSL has no tile over open ocean; a 404 at another address is a redirect to an outage page, which settle refuses
+    if resp.status_code == 404 and resp.url.split("?")[0].endswith(os.path.basename(path)):
         open(path + ".none", "w").close()
         return None
-    resp.raise_for_status()
     tmp = f"{path}.{os.getpid()}.part"  # builds at once may fetch the same tile (T-1065)
     with open(tmp, "wb") as f:
         f.write(resp.content)
-    return b.settle(tmp, path)
+    return netget.settle(tmp, path, url)
 
 
 def _read_tile_window(path, r0, r1, c0, c1, tile_x0=None, tile_y0=None, dtype=np.float64):

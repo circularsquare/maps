@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import time
+import zipfile
 
 import requests
 
@@ -43,9 +44,14 @@ def request(url, method="get", waits=None, ok=(), **kw):
         time.sleep(wait)
 
 
-def settle(tmp, path):
-    """tmp in place as path; if another process got there first and Windows will not replace a file
-    it has open, theirs stays."""
+def settle(tmp, path, url):
+    """tmp, downloaded from url, in place as path; if another process got there first and Windows will not
+    replace a file it has open, theirs stays. An empty file, or a .zip that is not one (a server's outage or
+    bot-check page, sent as a 200), is deleted and stops the build: once in place every later build reads it."""
+    if os.path.getsize(tmp) == 0 or (path.endswith(".zip") and not zipfile.is_zipfile(tmp)):
+        os.remove(tmp)
+        raise SystemExit(f"{url}: the server sent an empty or broken file, so nothing was saved. It may be down, or "
+                         f"checking for bots: try again later, or fetch it in a browser into {path}")
     try:
         os.replace(tmp, path)
     except OSError:
@@ -64,7 +70,7 @@ def cached_json(url, path, **kw):
         tmp = f"{path}.{os.getpid()}.part"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f)
-        settle(tmp, path)
+        settle(tmp, path, url)
     return path
 
 
