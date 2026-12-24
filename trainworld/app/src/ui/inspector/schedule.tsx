@@ -6,9 +6,8 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { lineMoneyTip, Money } from "../MoneyText";
-import { count, duration, headway, headwaySet, money, speed, trainKind } from "../../game/format";
-import { boatFleet } from "../../game/boats";
-import { busFleet } from "../../game/buses";
+import { count, duration, headway, headwaySet, money, speed } from "../../game/format";
+import { fleetKind, fleetStock } from "../../game/fleets";
 import { lowerWord, t, tDurationMin, tList, tNumber, tSeries } from "../../i18n";
 import { pctWhole } from "../../game/tripText";
 import { crowdColour } from "../../game/palette";
@@ -69,13 +68,9 @@ export const sizeBought = (v: "boat" | "bus", k: { price: number; spare: number 
 
 /** What a schedule change draws on: a train's cars of its kind (T-631), or buses or boats. */
 function stockOf(m: MoneyState, st: LineStats, v: Vehicle): { unit: (n: number) => string; per: number; price: number; spare: number } | null {
-  if (onRails(v)) {
-    if (!st.cars) return null;
-    const k = trainKind(m, st.fast, st.tram);
-    return { unit: carsText, per: st.cars, price: k.carPrice, spare: k.spare };
-  }
-  const [owned, needed, price] = v === "boat" ? boatFleet(m, st) : busFleet(m, st);
-  return { unit: (n) => vehiclesText(v, n), per: 1, price, spare: Math.max(0, owned - needed) };
+  const rail = onRails(v), { owned, needed, price } = fleetStock(m, fleetKind(st));
+  if (rail && !st.cars) return null;
+  return { unit: rail ? carsText : (n) => vehiclesText(v, n), per: rail ? st.cars : 1, price, spare: Math.max(0, owned - needed) };
 }
 
 /** What a stepper's button leads to: the vehicle count, and for a built line what it needs beyond

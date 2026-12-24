@@ -32,8 +32,3 @@ export function boatStock(m: BoatFleet, boat: Boat): { owned: number; needed: nu
   if (boat === 2) return { owned: m.fleetFerryLarge, needed: m.boatsNeededLarge, price: m.largeBoatPrice };
   return { owned: m.fleetFerry, needed: m.boatsNeeded, price: m.boatPrice };
 }
-/** `boatStock` of a ferry line's own boat size, as [owned, needed, price]. */
-export function boatFleet(m: BoatFleet, st: { bus?: { ferry?: { boat?: Boat } } }): [number, number, number] {
-  const s = boatStock(m, boatOf(st.bus));
-  return [s.owned, s.needed, s.price];
-}

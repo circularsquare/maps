@@ -776,9 +776,8 @@ line at the stations it meets; hidden while the riders are worked out again, as 
 average load (against its rated load, 47 a Standard bus, 80 an Articulated one) and Buses leaving full; no riders left at
 platform, since a stop that is no station keeps no crowd. Under the stops the line panel's round trip block: running,
 dwell at stops (the line's dwell at each train station between the ends and 20 s at each other stop, both ways)
-and turning at the ends. No train kind, length, stop editor or related lines. The Money tab shows buses owned, needed and spare once there are any, and the same three rows for articulated buses
-once there are any of those (the Buses owned hover then adds an articulated bus's price and running cost);
-the Build tab's quote has rows for bus routes and new buses.
+and turning at the ends. No train kind, length, stop editor or related lines. The Money tab's Vehicles list has a row for buses and one for
+articulated buses (track-and-service.md, "Trains"); the Build tab's quote has rows for bus routes and new buses.
 
 **A ferry line's panel** (T-2194) is the same panel in boats: Edit route opens the ferry tool on its
 ports (ui-building.md, "Drawing a ferry line"); Delete line removes it at once (its ports stay, its
@@ -805,9 +804,8 @@ named "boat", its On board against two cars (88 seats, 320 at the rated load, 48
 boat this hour" (a bus's "Typical bus this hour"). A port's panel is a station's: "Port" under its
 name, no platform length, upkeep of US$10k a game day, Construct port with its price and Remove port. The upgrade row
 offers Waiting room (waits for a boat count 0.8, as at a station) and Passage. Opening a complex from
-a port shows the same upgrade row as opening it from a train station. The Money tab shows boats owned,
-needed and spare once there are any (T-3892: a set of rows per boat size,
-named by size, "Small boats owned", unless Medium is the only one), and a ferry fare row per boat size in use under High
+a port shows the same upgrade row as opening it from a train station. The Money tab has a Vehicles row
+per boat size owned (T-3892: named by size, "Small boats", but "Boats" while Medium is the only one), and a ferry fare row per boat size in use under High
 speed, **Small ferry**, **Ferry** (Medium) and **Large ferry** (a stepper by 0.05, 1.50x, 1.00x and 1.00x by default, a button
 back to the default once set, saved with the game; a change solves demand again, T-2195). The Build tab's quote
 has rows for ports, new boats and the ferry route (free).

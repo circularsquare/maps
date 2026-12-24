@@ -280,9 +280,9 @@ export function Actions({ children }: { children: ComponentChildren }) {
   return <div class="inspector-actions">{children}</div>;
 }
 
-/** A bar of coloured segments with a hover each: `share` is a segment's part of the bar (0 to 1),
- * `cls` its class or `colour` its fill. `kind` is the bar's look: the trip panels' or the split bars'. */
-export function SegBar({ parts, kind, label }: { parts: { share: number; cls?: string; colour?: string; tip: string }[]; kind: "trip-bar" | "split-bar"; label: string }) {
+/** A bar of coloured segments: `share` is a segment's part of the bar (0 to 1), `cls` its class or `colour` its fill, `tip`
+ * its own hover (none where the whole bar has one). `kind` is the bar's look: the trip panels', the split bars' or the vehicles'. */
+export function SegBar({ parts, kind, label }: { parts: { share: number; cls?: string; colour?: string; tip?: string }[]; kind: "trip-bar" | "split-bar" | "fleet-bar"; label: string }) {
   return (
     <div class={"bar " + kind} role="img" aria-label={label}>
       {parts.map((p) => p.share > 0 && (

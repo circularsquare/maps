@@ -1,7 +1,7 @@
 // The Money tab: cash, the ledger, the fare curve and the fleet.
 
 import { FareLimitNote } from "./MoneyText";
-import { boatRunRule, boatsText, busesText, busRouteRule, busRunRule, currencySpec, fromShown, money, moneyCash, price, priceTyped, runCostHere, runCostLine, runCostRule, toShown, upkeepLines } from "../game/format";
+import { boatRunRule, busRouteRule, busRunRule, currencySpec, fromShown, money, moneyCash, price, priceTyped, runCostHere, runCostLine, runCostRule, toShown, upkeepLines } from "../game/format";
 import { roundTo } from "../game/currency";
 import { borrow, repay, setFareBus, setFareCityScale, setFareFerry, setFareHsr, setFareRef, setFareScale, setFareTransfer, stationsById, world } from "../game/world";
 import { LOAN_AMOUNTS, LOAN_RATE, LOAN_TERM, loanAllowed, loanBalance, loanPayment, loanProfit, type Loan } from "../game/loan";
@@ -9,6 +9,10 @@ import { liveMoney, moneyState, stationCity, stationCountry } from "../game/mone
 import { cityById, HOME_CITY, isCity, viewedZone, zoneCountry } from "../game/cities";
 import { BRT_FARE, brtFare, BUS_FARE, busFare, FERRY_FARES, ferryFare, HSR_FARE, hsrFare, isCustomCurve, passesLimit, scaleNodes, tidyHsr, tidyTransfer, transferFare, type FareNode, type Fares } from "../game/fareCurve";
 import { boatOf, boatRunKm, boatStock, MEDIUM, type Boat } from "../game/boats";
+import { FLEETS, fleetMode, fleetStock, type Fleet } from "../game/fleets";
+import { vehiclesInUse } from "../game/lineRunning";
+import { SPARE_TAN } from "../game/palette";
+import { TRANSIT_COLOURS } from "../game/transitModes";
 import { shownEstimate } from "../game/fareEstimate";
 import { faresIn, roundedDefault } from "../game/fareDefault";
 import { tPlace } from "../i18n/places";
@@ -19,13 +23,14 @@ import { selection } from "../game/ui";
 import { scopeZone, viewCentre } from "../game/listScope";
 import { regionLedger } from "../game/regionMoney";
 import type { DayLedger, MoneyState } from "../workers/protocol";
-import { Icon, Row, Stepper } from "./widgets";
+import { tipBullet } from "./tip";
+import { Icon, Row, SegBar, Stepper } from "./widgets";
 import { Money } from "./MoneyText";
 import { START_CASH } from "../workers/saveFile";
 import { advancedFares, FareButtons, FareGraph, FareNodeRows, farePreview } from "./FareGraph";
 import { MoneyHistory } from "./MoneyHistory";
 import { ScopeToggle } from "./listParts";
-import { t, tCountry, tNumber } from "../i18n";
+import { t, tCountry, tNumber, tSeries } from "../i18n";
 
 /** two decimals, in the language's digits */
 const fix2 = (v: number) => tNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -247,41 +252,72 @@ export function FerryFareRow({ mul, boat = MEDIUM }: { mul: number; boat?: Boat 
     </li>
   );
 }
-/** T-5565: Articulated buses owned or needed, which show their own fleet rows. */
+/** T-5565: Articulated buses owned or needed, which have their own running cost. */
 const artHeld = (m: MoneyState) => m.fleetBusArt > 0 || m.busesNeededArt > 0;
-const artBusTip = (m: MoneyState) => t("moneyTab.artBusTip", { price: money(m.artBusPrice * 1e6), rule: busRunRule({ runCostBusKm: m.runCostArtBusKm }) });
 /** T-3892: the boat sizes with boats owned or needed, Small to Large. */
 const boatSizesHeld = (m: MoneyState): Boat[] => ([0, 1, 2] as const).filter((b) => { const k = boatStock(m, b); return k.owned > 0 || k.needed > 0; });
 const SIZE_NAMES = ["small", "medium", "large"] as const;
 
-/** T-2193: the fleet rows of the boats, as the buses'; T-3892: one set per boat size held, named by size unless
- * Medium is the only one. */
-function BoatRows({ m }: { m: MoneyState }) {
-  const sizes = boatSizesHeld(m), plain = sizes.length === 1 && sizes[0] === MEDIUM;
+/** Medium boats are just "Boats" while they are the only size held. */
+const plainBoats = (sizes: readonly Boat[]) => sizes.length === 1 && sizes[0] === MEDIUM;
+
+/** What one of a fleet's vehicles costs to buy and run, in the hover on its name. */
+function fleetCostTip(m: MoneyState, f: Fleet): string {
+  const price = money(fleetStock(m, f).price * 1e6);
+  const boat = (b: Boat) => t("moneyTab.boatTip", { price, rule: boatRunRule({ runCostBoatKm: boatRunKm(m, b) }), port: money(m.portPrice * 1e6) });
+  switch (f) {
+    case "cars": return t("moneyTab.carTip", { price, rule: runCostRule(m) });
+    case "fastCars": return t("moneyTab.hsCarTip", { price, rule: runCostRule({ runCostTrainKm: m.hsRunCostTrainKm, runCostCarKm: m.hsRunCostCarKm }) });
+    case "tramCars": return t("moneyTab.tramCarTip", { price, rule: runCostRule(m) });
+    case "buses": return t("moneyTab.busTip", { price, rule: busRunRule(m), route: busRouteRule(m) });
+    case "artBuses": return t("moneyTab.artBusTip", { price, rule: busRunRule({ runCostBusKm: m.runCostArtBusKm }) });
+    case "smallBoats": return boat(0);
+    case "mediumBoats": return boat(1);
+    case "largeBoats": return boat(2);
+  }
+}
+
+/** T-7679: a row per kind of vehicle owned: its name, a bar and the count. A bar's length grows with the log of the count, the
+ * most owned filling the column; its parts are true shares, since a log split would misstate how many run. */
+function VehicleRows({ m }: { m: MoneyState }) {
+  const running = vehiclesInUse.value, plain = plainBoats(boatSizesHeld(m));
+  const held = FLEETS.map((f) => ({ f, ...fleetStock(m, f) })).filter((k) => k.owned > 0);
+  if (!held.length) return null;
+  const most = Math.log1p(Math.max(...held.map((k) => k.owned)));
   return (
     <>
-      {sizes.map((b) => {
-        const k = boatStock(m, b), rule = boatRunRule({ runCostBoatKm: boatRunKm(m, b) }), size = SIZE_NAMES[b];
-        return (
-          <>
-            <Row label={<span data-tip={t("moneyTab.boatTip", { price: money(k.price * 1e6), rule, port: money(m.portPrice * 1e6) })}>{plain ? t("moneyTab.boatsOwned") : t("moneyTab.sizedBoatsOwned", { size })}</span>}>
-              <span data-tip={t("moneyTab.boatsBought", { boats: boatsText(k.owned), price: money(k.price * 1e6), total: money(k.owned * k.price * 1e6) })}>{k.owned}</span>
-            </Row>
-            <Row label={plain ? t("moneyTab.boatsNeeded") : t("moneyTab.sizedBoatsNeeded", { size })}>
-              {k.needed}
-            </Row>
-            <Row label={plain ? t("moneyTab.boatsSpare") : t("moneyTab.sizedBoatsSpare", { size })}>
-              {Math.max(0, k.owned - k.needed)}
-            </Row>
-          </>
-        );
-      })}
+      <div class="h">{t("moneyTab.vehicles")}</div>
+      <ul class="rows vehicles">
+        {held.map(({ f, owned, needed }) => {
+          const name = t("moneyTab.fleetName", { fleet: plain && f === "mediumBoats" ? "boats" : f });
+          // a count typed but not yet applied can run ahead of what the clock says is owned
+          const wanted = Math.min(needed, owned), inUse = Math.min(running[f], wanted);
+          const colour = TRANSIT_COLOURS[fleetMode(f)];
+          const parts = [
+            { n: inUse, colour, text: t("moneyTab.vehiclesInUse", { count: tNumber(inUse) }) },
+            { n: wanted - inUse, colour: `color-mix(in srgb, ${colour} 30%, var(--bg))`, text: t("moneyTab.vehiclesNotInUse", { count: tNumber(wanted - inUse) }) }, // i18n-ignore (CSS)
+            { n: owned - wanted, colour: SPARE_TAN, text: t("moneyTab.vehiclesSpare", { count: tNumber(owned - wanted) }) },
+          ];
+          const tip = [name, t("moneyTab.vehiclesOwned", { count: tNumber(owned) }), ...parts.map((p) => tipBullet("", p.colour) + p.text)].join("\n");
+          return (
+            <li key={f}>
+              <span class="vh-name" data-tip={fleetCostTip(m, f)}>{name}</span>
+              <span class="vh-bar" data-tip={tip}>
+                <span style={{ width: `${(100 * Math.log1p(owned)) / most}%` }}>
+                  <SegBar kind="fleet-bar" label={tSeries(parts.map((p) => p.text))} parts={parts.map((p) => ({ share: p.n / owned, colour: p.colour }))} />
+                </span>
+              </span>
+              <span class="val" data-tip={tip}>{tNumber(owned)}</span>
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }
 /** T-3892: the Running trains row's hover lines for the boats, one per size held (unnamed while Medium is the only one). */
 function boatsCostLines(m: MoneyState): string {
-  const sizes = boatSizesHeld(m), plain = sizes.length === 1 && sizes[0] === MEDIUM;
+  const sizes = boatSizesHeld(m), plain = plainBoats(sizes);
   return sizes.map((b) => {
     const rule = boatRunRule({ runCostBoatKm: boatRunKm(m, b) });
     return "\n" + (plain ? t("moneyTab.boatsCost", { rule }) : t("moneyTab.sizedBoatsCost", { size: SIZE_NAMES[b], rule }));
@@ -418,65 +454,7 @@ export function MoneyTab() {
         </>} />
       <FareEffect preview={farePreview.value} scale={scale} />
       <MoneyHistory zone={zone} />
-      <div class="h">{t("moneyTab.trains")}</div>
-      <ul class="rows">
-        <Row label={<span data-tip={t("moneyTab.carTip", { price: money(m.carPrice * 1e6), rule: runCostRule(m) })}>{t("moneyTab.carsOwned")}</span>}>
-          <span data-tip={t("moneyTab.carsBought", { count: m.fleet, price: money(m.carPrice * 1e6), total: money(m.fleet * m.carPrice * 1e6) })}>{m.fleet}</span>
-        </Row>
-        <Row label={t("moneyTab.carsNeeded")}>
-          {m.carsNeeded}
-        </Row>
-        <Row label={t("moneyTab.carsSpare")}>
-          {Math.max(0, m.fleet - m.carsNeeded)}
-        </Row>
-        {(m.fleetFast > 0 || m.carsNeededFast > 0) && (
-          <>
-            <Row label={<span data-tip={t("moneyTab.hsCarTip", { price: money(m.hsCarPrice * 1e6), rule: runCostRule({ runCostTrainKm: m.hsRunCostTrainKm, runCostCarKm: m.hsRunCostCarKm }) })}>{t("moneyTab.hsCarsOwned")}</span>}>
-              <span data-tip={t("moneyTab.hsCarsRunning", { count: tNumber(m.carsNeededFast) })}>{m.fleetFast}</span>
-            </Row>
-            <Row label={t("moneyTab.hsCarsSpare")}>
-              {Math.max(0, m.fleetFast - m.carsNeededFast)}
-            </Row>
-          </>
-        )}
-        {(m.fleetTram > 0 || m.tramsNeeded > 0) && (
-          <>
-            <Row label={<span data-tip={t("moneyTab.tramCarTip", { price: money(m.tramPrice * 1e6), rule: runCostRule({ runCostTrainKm: m.runCostTrainKm, runCostCarKm: m.runCostCarKm }) })}>{t("moneyTab.tramCarsOwned")}</span>}>
-              <span data-tip={t("moneyTab.hsCarsRunning", { count: tNumber(m.tramsNeeded) })}>{m.fleetTram}</span>
-            </Row>
-            <Row label={t("moneyTab.tramCarsSpare")}>
-              {Math.max(0, m.fleetTram - m.tramsNeeded)}
-            </Row>
-          </>
-        )}
-        {(m.fleetBus > 0 || m.busesNeeded > 0 || artHeld(m)) && (
-          <>
-            <Row label={<span data-tip={t("moneyTab.busTip", { price: money(m.busPrice * 1e6), rule: busRunRule(m), route: busRouteRule(m) }) + (artHeld(m) ? "\n" + artBusTip(m) : "")}>{t("moneyTab.busesOwned")}</span>}>
-              <span data-tip={t("moneyTab.busesBought", { buses: busesText(m.fleetBus), price: money(m.busPrice * 1e6), total: money(m.fleetBus * m.busPrice * 1e6) })}>{m.fleetBus}</span>
-            </Row>
-            <Row label={t("moneyTab.busesNeeded")}>
-              {m.busesNeeded}
-            </Row>
-            <Row label={t("moneyTab.busesSpare")}>
-              {Math.max(0, m.fleetBus - m.busesNeeded)}
-            </Row>
-          </>
-        )}
-        {artHeld(m) && (
-          <>
-            <Row label={<span data-tip={artBusTip(m)}>{t("moneyTab.artBusesOwned")}</span>}>
-              <span data-tip={t("moneyTab.busesBought", { buses: busesText(m.fleetBusArt), price: money(m.artBusPrice * 1e6), total: money(m.fleetBusArt * m.artBusPrice * 1e6) })}>{m.fleetBusArt}</span>
-            </Row>
-            <Row label={t("moneyTab.artBusesNeeded")}>
-              {m.busesNeededArt}
-            </Row>
-            <Row label={t("moneyTab.artBusesSpare")}>
-              {Math.max(0, m.fleetBusArt - m.busesNeededArt)}
-            </Row>
-          </>
-        )}
-        <BoatRows m={m} />
-      </ul>
+      <VehicleRows m={m} />
       <ul class="rows">
         <Row label={t("moneyTab.built")}><Money dollars={w.money.builtValue} /></Row>
       </ul>

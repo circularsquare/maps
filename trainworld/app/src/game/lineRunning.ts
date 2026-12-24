@@ -6,6 +6,7 @@ import { effect } from "@preact/signals";
 import { t } from "../i18n";
 import { computed } from "@preact/signals";
 import { lineSeconds } from "./clock";
+import { FLEETS, fleetKind, type Fleet } from "./fleets";
 import { lineCountry, rowIn } from "./holidays";
 import type { LineInput, LineStats, StationId, WorldView } from "./types";
 import { linesById, rowHeadwayShown, rowTrainsShown, rowWeekendShown, stopsById, world } from "./world";
@@ -100,6 +101,23 @@ export const idleLines = computed<ReadonlySet<string>>(() => {
 
 /** Whether line `id` has no trains now. Read in a component, it draws again when that changes. */
 export const isIdleLine = (id: string): boolean => idleLines.value.has(id);
+
+let lastInUse = {} as Record<Fleet, number>;
+/** Vehicles running now, by fleet: each line's at the demand level in force on its own clock (a rail line's cars), none
+ * for a line that is not running. */
+export const vehiclesInUse = computed<Record<Fleet, number>>(() => {
+  const w = world.value, idle = idleLines.value;
+  const out = Object.fromEntries(FLEETS.map((f) => [f, 0])) as Record<Fleet, number>;
+  if (w) {
+    for (const id in w.lineStats) {
+      const st = w.lineStats[id];
+      if (!idle.has(id)) out[fleetKind(st)] += trainsNowAt(id) * (st.bus ? 1 : st.cars);
+    }
+  }
+  // the same counts keep the same object, so the clock's ticks redraw nothing
+  if (FLEETS.some((f) => out[f] !== lastInUse[f])) lastInUse = out;
+  return lastInUse;
+});
 
 /** The hover line a dimmed bullet adds. */
 export let IDLE_TIP = "";

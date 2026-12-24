@@ -24,8 +24,3 @@ type BusFleet = Pick<MoneyState, "fleetBus" | "busesNeeded" | "busPrice" | "flee
 export function busStock(m: BusFleet, size: BusSize): { owned: number; needed: number; price: number } {
   return size === 1 ? { owned: m.fleetBusArt, needed: m.busesNeededArt, price: m.artBusPrice } : { owned: m.fleetBus, needed: m.busesNeeded, price: m.busPrice };
 }
-/** `busStock` of a bus line's own size, as [owned, needed, price]. */
-export function busFleet(m: BusFleet, st: { bus?: { size?: BusSize } }): [number, number, number] {
-  const s = busStock(m, busSizeOf(st.bus));
-  return [s.owned, s.needed, s.price];
-}

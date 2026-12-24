@@ -506,7 +506,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   value stays, `save::bump_tram_dwell`), 120 s turnaround and 2 cars of 20 m (1 to 4), brakes at 0.9 m/s²
   like a train (`TRAM_BRAKE`, T-3921: 0.8 first, raised for consistency; with the dwell matched a tram stop costs
   what a train's does at the same speed; real trams brake harder, about 1.2-1.3 m/s² in service), and uses
-  the tram fleet ("Tram cars owned" in the Money tab, `fleetTram` in the save header), US$2M a car, running costs as
+  the tram fleet ("Tram cars" in the Money tab, `fleetTram` in the save header), US$2M a car, running costs as
   a train's. Demand counts a tram car as 0.75 of a car (docs/demand-worldwide.md).
 - **Street tram track** (T-2927, `TrackKind::StreetTram`): tram track on streets, 0.1x at ground, 60 km/h cap at ground (raised or sunk it is priced as tram track and takes tram track's 75 km/h cap, T-4438), 0.6x the
   upkeep of ground rail, a quarter of what hills add (T-3004) and half what water adds (T-2928). It may run at ground level over water (T-3106, "Water, bridges and ramps"). With Tram picked, Snap to
@@ -2698,8 +2698,12 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   the cash going below zero if short as a loan payment can, and a notice says what they cost (an undo of one buys only
   what it needs then, as any undo). Cars are never sold or refunded: those a line no
   longer needs stay in the depot as spares and serve the next line that grows, any line's (T-631).
-  Loaded fleets count as already paid. The Money tab lists cars owned, needed and spare (and the
-  high-speed cars owned and spare, once there are any); the line
+  Loaded fleets count as already paid. The Money tab's **Vehicles** list has a row per kind owned (train cars, high-speed
+  cars, tram cars, Standard and Articulated buses, each boat size): its name, a bar and the count [T-7679]. The bar's
+  length is log(1 + owned) over the same of the kind owned most; its parts are true shares: in use (the kind's color,
+  `TRANSIT_COLOURS`), what the running lines run at the demand level in force on each line's own clock (`vehiclesInUse`);
+  not in use (the same, faded), needed only at other hours or by a line not running, an inactive city's too; spare (tan),
+  owned beyond what the lines need. The three add up to the count. The line
   panel's train buttons say in their hover what a step buys or frees; the blueprint quote and a
   planned line's Construct button include the cars.
 - **Running cost** US$4 per train-km plus US$2 per car-km (trains an hour at the current level

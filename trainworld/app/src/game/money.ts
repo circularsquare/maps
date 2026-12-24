@@ -13,8 +13,7 @@
 import { computed, signal } from "@preact/signals";
 import { awayNear, DAY_KINDS, kindMade, PLAIN_KIND, rushRun } from "./days";
 import { mainDemandByDay, type DemandView } from "./demand";
-import { boatFleet } from "./boats";
-import { busFleet } from "./buses";
+import { fleetKind, fleetStock } from "./fleets";
 import { ownsVehicles } from "./vehicle";
 import { fleetOf, setCarBuyCheck, setTrainBuyCheck, world } from "./world";
 import { zonesLoaded } from "./zones";
@@ -53,8 +52,7 @@ export function trainShortfall(id: LineId, trains: readonly number[]): { need: n
 export function carsCost(id: LineId, more: number): number {
   const m = moneyState.peek(), st = world.peek()?.lineStats[id];
   if (!m || !st || !ownsVehicles(st) || !(more > 0)) return 0;
-  const [owned, needed, price] = st.bus?.ferry ? boatFleet(m, st) : st.bus ? busFleet(m, st)
-    : st.tram ? [m.fleetTram, m.tramsNeeded, m.tramPrice] : st.fast ? [m.fleetFast, m.carsNeededFast, m.hsCarPrice] : [m.fleet, m.carsNeeded, m.carPrice];
+  const { owned, needed, price } = fleetStock(m, fleetKind(st));
   return Math.max(0, needed + more - owned) * price;
 }
 export function carShortfall(id: LineId, more: number): { need: number; have: number } | null {

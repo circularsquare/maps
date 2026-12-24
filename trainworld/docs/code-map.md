@@ -317,6 +317,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `carryLoads.ts`, `openingDay.ts`: load carryover, opening day
 - `nudge.ts`, `trainMove.ts`: departure nudge and single-train move helpers
 - `vehicle.ts`, `boats.ts`, `trackKinds.ts`: vehicle and track metadata
+- `fleets.ts`: the kinds of vehicle owned, which one a line draws on, and each one's stock
 - `trackSpecs.ts` comes from the simulation's `TRACK_SPECS`. The tests in `sim/src/app_tables.rs` write it (`write_track_specs`, ignored) and check it (`track_specs_file_is_current`).
 - `oneTrack.ts`, `oneWay.ts`, `pieceLimit.ts`: single/one-way track, speed limits
 - `blueprintPick.ts`, `rebuild.ts`, `clips.ts`: Select pick, rebuild checks, copy clipboard

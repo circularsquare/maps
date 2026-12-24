@@ -72,6 +72,10 @@
   .rows.fare-rows { grid-template-columns: auto minmax(0, 1fr); }
   .fare-rows .fr-what { grid-column: 1 / -1; }
   .fare-rows .stepper.wide .v { min-width: 44px; }
+  /* and the vehicles: the name, then its bar and count */
+  .rows.vehicles { grid-template-columns: minmax(0, 1fr) auto; grid-auto-rows: auto; }
+  .vehicles .vh-name { grid-column: 1 / -1; margin-top: 4px; }
+  .vehicles .vh-bar { padding-inline-start: 0; }
   /* T-3739: the country list keeps its four columns, the name narrowing */
   .rows.fare-rows.af-countries { grid-template-columns: minmax(min-content, 1fr) auto auto auto; }
   .af-countries .fr-what { grid-column: auto; }
