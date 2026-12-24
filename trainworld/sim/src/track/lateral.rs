@@ -26,6 +26,69 @@ pub const MAX_RECS: usize = 16;
 /// How far a join may move a rail to put a split ramp back together (`concat`), units: the 1 mm no rail moves by.
 const SEAM_SLIP: f64 = 10.0;
 
+/// A rail's sideways distance from its piece's line, ground m, left positive looking a to b. Only distances from one
+/// piece's line can be added or compared: across a node each piece has its own line and direction, so rails there are
+/// compared by their place on the node (`net::rail_end`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LineOff(f64);
+
+/// Never NaN, so records that hold one may be `Eq`.
+impl Eq for LineOff {}
+
+impl LineOff {
+    pub const ZERO: LineOff = LineOff(0.0);
+    /// `m` metres left of the line looking a to b.
+    pub fn left(m: f64) -> Self {
+        Self(m)
+    }
+    pub fn from_cm(cm: i16) -> Self {
+        Self(cm as f64 / 100.0)
+    }
+    pub fn cm(self) -> i16 {
+        (self.0 * 100.0).round() as i16
+    }
+    /// Metres left of the piece's own line looking a to b, to draw, save or sum with others of the same piece. Where the
+    /// rail lies at a node takes the line's own end there too: ask `net::rail_end`.
+    pub fn own_line_m(self) -> f64 {
+        self.0
+    }
+    /// How far left of `other`, a rail of the same piece, this lies looking a to b, m.
+    pub fn gap(self, other: Self) -> f64 {
+        self.0 - other.0
+    }
+    pub fn mid(self, other: Self) -> Self {
+        Self((self.0 + other.0) * 0.5)
+    }
+    /// The distance to either side, m.
+    pub fn out(self) -> f64 {
+        self.0.abs()
+    }
+    /// The same rail from a line lying on this one (a crossover's on its host's, or this piece turned around), which runs
+    /// the same way where `same_dir`. Never across a node, where lines may end apart (`Network::off_across`).
+    pub fn on_copy(self, same_dir: bool) -> Self {
+        Self(if same_dir { self.0 } else { -self.0 })
+    }
+}
+
+impl std::ops::Add for LineOff {
+    type Output = LineOff;
+    fn add(self, o: LineOff) -> LineOff {
+        LineOff(self.0 + o.0)
+    }
+}
+
+impl std::ops::AddAssign for LineOff {
+    fn add_assign(&mut self, o: LineOff) {
+        self.0 += o.0;
+    }
+}
+
+impl std::iter::Sum for LineOff {
+    fn sum<I: Iterator<Item = LineOff>>(it: I) -> LineOff {
+        LineOff(it.map(|o| o.0).sum())
+    }
+}
+
 /// Ground metres to stored units.
 #[inline]
 pub fn q(v: f64) -> i32 {
@@ -70,16 +133,17 @@ pub(crate) fn smooth_unit(x: f64) -> f64 {
 /// T-5401: an end ramp pair at chainage `s`: `d[0]` before `pos[0]` fading to 0 over `rlen[0]`, and the mirror at end
 /// b (all ground m).
 #[inline]
-pub fn ease_value(shape: Shape, d: [f64; 2], pos: [f64; 2], rlen: [f64; 2], s: f64) -> f64 {
+pub fn ease_value(shape: Shape, d: [LineOff; 2], pos: [f64; 2], rlen: [f64; 2], s: f64) -> LineOff {
     let ramp = |u: f64| if shape == Shape::Smooth { 1.0 - smooth_unit(u) } else { (1.0 - u).clamp(0.0, 1.0) };
     let mut o = 0.0;
+    let d = d.map(|v| v.0);
     if d[0].abs() > 1e-9 && rlen[0] > 0.0 {
         o += d[0] * ramp((s - pos[0]) / rlen[0]);
     }
     if d[1].abs() > 1e-9 && rlen[1] > 0.0 {
         o += d[1] * ramp((pos[1] - s) / rlen[1]);
     }
-    o
+    LineOff(o)
 }
 
 fn ramp_ends(d: [f64; 2]) -> [bool; 2] {
@@ -109,9 +173,9 @@ pub fn min_ramp_len(jump: f64, min_radius: f64) -> f64 {
 }
 
 /// Save conversion and drawn leads must agree with the original count-dependent ramps.
-pub fn old_ramp(n: usize, d: [f64; 2], len: f64) -> (Shape, [f64; 2]) {
+pub fn old_ramp(n: usize, d: [LineOff; 2], len: f64) -> (Shape, [f64; 2]) {
     let (shape, base) = if n == 1 { (Shape::Smooth, EASE_M) } else { (Shape::Linear, TAPER_M) };
-    let has = ramp_ends(d);
+    let has = ramp_ends(d.map(|v| v.0));
     let full = has == [true, true] && (n == 1 || (n >= 2 && len < 2.0 * base));
     let reach = if full { len } else { base.min(len) };
     (shape, has.map(|owed| if owed && len > 0.0 { reach } else { 0.0 }))
@@ -122,7 +186,7 @@ pub fn old_ramp(n: usize, d: [f64; 2], len: f64) -> (Shape, [f64; 2]) {
 pub struct TrackEase {
     pub key: u8,
     /// Each end's amplitude relative to the base offset, left looking a to b.
-    pub d: [i32; 2],
+    d: [i32; 2],
     /// Where each end's ramp starts (end a's ramps up after it, end b's before it).
     pub pos: [i64; 2],
     /// Each ramp's length.
@@ -134,11 +198,37 @@ pub struct TrackEase {
 
 impl TrackEase {
     /// A record over the whole piece.
-    pub fn from_m(key: u8, d: [f64; 2], pos: [f64; 2], len: [f64; 2], shape: Shape) -> Self {
-        Self { key, d: d.map(q), pos: pos.map(q64), len: len.map(q64), win: [OPEN_LO, OPEN_HI], shape }
+    pub fn from_m(key: u8, d: [LineOff; 2], pos: [f64; 2], len: [f64; 2], shape: Shape) -> Self {
+        Self { key, d: d.map(|v| q(v.0)), pos: pos.map(q64), len: len.map(q64), win: [OPEN_LO, OPEN_HI], shape }
     }
-    pub fn d_m(&self) -> [f64; 2] {
-        self.d.map(|v| v as f64 / EASE_SCALE)
+    pub fn d_m(&self) -> [LineOff; 2] {
+        self.d.map(|v| LineOff(v as f64 / EASE_SCALE))
+    }
+    /// The amplitudes as a save writes them.
+    pub(super) fn d_units(&self) -> [i32; 2] {
+        self.d
+    }
+    /// As a save holds it.
+    pub(super) fn stored(key: u8, d: [i32; 2], pos: [i64; 2], len: [i64; 2], shape: Shape) -> Self {
+        Self { key, d, pos, len, win: [OPEN_LO, OPEN_HI], shape }
+    }
+    pub(super) fn with_key(self, key: u8) -> Self {
+        Self { key, ..self }
+    }
+    /// With end `w`'s ramp gone.
+    pub(super) fn drop_end(&mut self, w: usize) {
+        self.d[w] = 0;
+    }
+    /// Flat at one value: both amplitudes the same.
+    pub(super) fn is_flat(&self) -> bool {
+        self.d[0] == self.d[1]
+    }
+    /// Holding `target` minus `delta` at both ends, rounded as the ramp that takes over from it is.
+    pub(super) fn hold(&mut self, target: LineOff, delta: LineOff) {
+        self.d = [q(target.0) - q(delta.0); 2];
+    }
+    pub(super) fn has_ramp(&self) -> bool {
+        self.d != [0, 0]
     }
     pub fn pos_m(&self) -> [f64; 2] {
         self.pos.map(|v| v as f64 / EASE_SCALE)
@@ -156,7 +246,7 @@ impl TrackEase {
         self.win.map(m)
     }
     /// Its value at `s` m, inside its window or not.
-    pub fn value(&self, s: f64) -> f64 {
+    pub fn value(&self, s: f64) -> LineOff {
         ease_value(self.shape, self.d_m(), self.pos_m(), self.len_m(), s)
     }
     pub fn holds(&self, s: f64) -> bool {
@@ -216,7 +306,7 @@ impl TrackEase {
 }
 
 /// The stored profile of track `key` at `s` m: the sum of its records whose window holds `s`. The only evaluator.
-pub fn ease_sum(recs: &[TrackEase], key: u8, s: f64) -> f64 {
+pub fn ease_sum(recs: &[TrackEase], key: u8, s: f64) -> LineOff {
     recs.iter().filter(|r| r.key == key && r.holds(s)).map(|r| r.value(s)).sum()
 }
 
@@ -341,11 +431,11 @@ mod tests {
     use super::*;
 
     fn sum(recs: &[TrackEase], s: f64) -> f64 {
-        ease_sum(recs, 0, s)
+        ease_sum(recs, 0, s).own_line_m()
     }
 
     fn rec(shape: Shape) -> TrackEase {
-        TrackEase::from_m(0, [2.5, -1.5], [0.0, 300.0], [80.0, 120.0], shape)
+        TrackEase::from_m(0, [2.5, -1.5].map(LineOff), [0.0, 300.0], [80.0, 120.0], shape)
     }
 
     /// The halves of a split sum to the whole at every point; split then concat gives the record back.
@@ -360,8 +450,8 @@ mod tests {
                 for k in 0..=600 {
                     let s = k as f64 / 2.0;
                     let got = if s < cut { sum(&a, s) } else { sum(&b, s - cut) };
-                    assert!((got - r.value(s)).abs() < 1e-4, "{shape:?} cut {cut} s {s}");
-                    assert!((sum(&back, s) - r.value(s)).abs() < 1e-4, "{shape:?} cut {cut} s {s} joined");
+                    assert!((got - r.value(s).0).abs() < 1e-4, "{shape:?} cut {cut} s {s}");
+                    assert!((sum(&back, s) - r.value(s).0).abs() < 1e-4, "{shape:?} cut {cut} s {s} joined");
                 }
                 assert!(back.len() <= 1, "{shape:?} cut {cut}: split then join merges back");
                 if a.len() == 1 && b.len() == 1 {
@@ -369,7 +459,7 @@ mod tests {
                 }
             }
             // a ramp that is 0 over the far half leaves no copy there
-            let only_a = TrackEase::from_m(0, [2.0, 0.0], [0.0, 300.0], [80.0, 0.0], shape);
+            let only_a = TrackEase::from_m(0, [2.0, 0.0].map(LineOff), [0.0, 300.0], [80.0, 0.0], shape);
             assert_eq!(only_a.split_at(150.0, 300.0).1, None);
             // the second half run against the joined piece
             let (a, b) = r.split_at(120.0, 300.0);
@@ -383,7 +473,7 @@ mod tests {
     #[test]
     fn t5418_shape_is_the_records() {
         let r = rec(Shape::Linear);
-        assert!((r.value(40.0) - 1.25).abs() < 1e-9, "linear halfway down its ramp");
-        assert!((rec(Shape::Smooth).value(20.0) - 2.5 * (1.0 - smooth_unit(0.25))).abs() < 1e-9);
+        assert!((r.value(40.0).0 - 1.25).abs() < 1e-9, "linear halfway down its ramp");
+        assert!((rec(Shape::Smooth).value(20.0).0 - 2.5 * (1.0 - smooth_unit(0.25))).abs() < 1e-9);
     }
 }

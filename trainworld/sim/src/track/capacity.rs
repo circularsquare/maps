@@ -654,7 +654,7 @@ fn crossover_diamonds_on(net: &Network, hot: &dyn Fn(u32) -> bool) -> Vec<Crosso
         if chain_len <= 0.0 || net.edge_len[e as usize] <= 0.0 {
             continue;
         }
-        xovers.push(Xover { e, track, e_len: net.edge_len[e as usize], off_a: run.offs[0], off_b: run.offs[1], chain_len, spans });
+        xovers.push(Xover { e, track, e_len: net.edge_len[e as usize], off_a: run.offs[0].own_line_m(), off_b: run.offs[1].own_line_m(), chain_len, spans });
     }
     if xovers.is_empty() {
         return vec![];
@@ -682,8 +682,8 @@ fn crossover_diamonds_on(net: &Network, hot: &dyn Fn(u32) -> bool) -> Vec<Crosso
             let recs = &net.edge_recs[h.piece as usize];
             for t in net.piece_tracks(h.piece) {
                 let Some(slot) = recs.slot_of(net.track(t).key) else { continue };
-                let raw = recs.slot_off_m(slot as usize);
-                let off_t = if h.same_dir { raw } else { -raw };
+                // A crossover's line is its host's, so both count from one line.
+                let off_t = recs.slot_off_m(slot as usize).on_copy(h.same_dir).own_line_m();
                 if off_t <= lo + 0.5 || off_t >= hi - 0.5 {
                     continue;
                 }

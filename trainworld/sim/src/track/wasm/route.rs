@@ -11,6 +11,7 @@ use super::draw::{
 };
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
+use crate::track::lateral::LineOff;
 use crate::track::net::conns::{nearest_pairs, MeetEnd};
 
 fn selection_view(pick: Option<TrackPick>, net: &Network, r: &Resolved, out: &[Pi], toward: (f64, f64)) -> (f64, f64) {
@@ -293,7 +294,7 @@ impl TrackApi {
             }
             let left = (dx * -th.sin() + dy * th.cos()) / k;
             let offs = net.slot_offs_at(e, sc);
-            let (min_o, max_o) = offs.iter().copied().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), o| (lo.min(o), hi.max(o)));
+            let (min_o, max_o) = offs.iter().map(|o| o.own_line_m()).fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), o| (lo.min(o), hi.max(o)));
             min_o.is_finite() && left >= min_o - TRACK_PITCH_M && left <= max_o + TRACK_PITCH_M
         };
 
@@ -800,12 +801,14 @@ impl TrackApi {
                     let s_host = if w_host == 0 { 0.0 } else { net.edge_len[e_host as usize] };
                     let key_src = net.edge_recs[e_host as usize].recs()[slot_src].key;
                     let raw_src = net.track_off_at(e_host, key_src, s_host);
-                    let off_src = if w_host == 1 { raw_src } else { -raw_src };
+                    // Both from the line of the stretch the single is laid along.
+                    let n_host = net.end_node(e_host, w_host as u32);
+                    let off_src = net.off_across(n_host, e_host << 1 | w_host as u32, raw_src, segs[0].edge << 1 | u32::from(!segs[0].fwd)).on_copy(segs[0].fwd).own_line_m();
                     let last = segs.last().unwrap();
                     let s_dst = if last.fwd { last.s1 } else { last.s0 };
                     let key_dst = net.edge_recs[last.edge as usize].recs()[0].key;
                     let raw_dst = net.track_off_at(last.edge, key_dst, s_dst);
-                    let off_dst = if last.fwd { raw_dst } else { -raw_dst };
+                    let off_dst = raw_dst.on_copy(last.fwd).own_line_m();
                     if (off_dst - off_src).abs() <= 0.5 {
                         continue;
                     }
@@ -1315,13 +1318,13 @@ impl TrackApi {
                     let recs = d.tracks.recs_mut();
                     let (n, half) = (recs.len(), (recs.len() as f64 - 1.0) / 2.0);
                     for (slot, t) in recs.iter_mut().enumerate() {
-                        let off = t.off.unwrap_or(((half - slot as f64) * TRACK_PITCH_M * 100.0).round() as i16).saturating_add(cm);
-                        t.off = (n >= 2 || off != 0).then_some(off);
+                        let off = t.off.map_or(((half - slot as f64) * TRACK_PITCH_M * 100.0).round() as i16, |o| o.cm()).saturating_add(cm);
+                        t.off = (n >= 2 || off != 0).then(|| LineOff::from_cm(off));
                     }
                 }
                 if blend && total_len > 1e-6 {
                     let (s0, dd) = (starts[idx], [aim[0] - base, aim[1] - base]);
-                    let eases = d.tracks.recs().iter().map(|t| crate::track::lateral::TrackEase::from_m(t.key, dd, [-s0, total_len - s0], [total_len, total_len], crate::track::lateral::Shape::Smooth)).collect();
+                    let eases = d.tracks.recs().iter().map(|t| crate::track::lateral::TrackEase::from_m(t.key, dd.map(LineOff::left), [-s0, total_len - s0], [total_len, total_len], crate::track::lateral::Shape::Smooth)).collect();
                     d.tracks.set_eases(eases);
                 }
             }
@@ -1454,7 +1457,7 @@ impl TrackApi {
                 if left == along { 0 } else { n - 1 }
             });
             let off_ab = net.track_off_at(orig_e, recs.recs()[slot].key, s_orig);
-            let offset_m = if along { off_ab } else { -off_ab };
+            let offset_m = net.place_seen(None, off_ab, along);
             return Some(SingleTarget { edge: orig_e, w: if along { 1 } else { 0 }, slot, offset_m, split: true });
         }
         if pick.is_some() || !r.ops.is_empty() || !net.node_ok(r.node) {
@@ -1497,13 +1500,13 @@ impl TrackApi {
             // T-3609 / T-5172: a double that currently tapers into an unjoined single draws both tracks at 0 at the
             // node, but untapers to its own track offsets once a second single splits it.
             let off_m = if recs.n() == 2
-                && (net.track_off_at(e, recs.recs()[0].key, s_end) - net.track_off_at(e, recs.recs()[1].key, s_end)).abs() < 1e-3
+                && net.track_off_at(e, recs.recs()[0].key, s_end).gap(net.track_off_at(e, recs.recs()[1].key, s_end)).abs() < 1e-3
             {
                 recs.slot_off_m(slot)
             } else {
                 net.track_off_at(e, key, s_end)
             };
-            let offset_m = if w == 1 { off_m } else { -off_m };
+            let offset_m = net.place_past(r.node, e << 1 | w as u32, off_m);
             SingleTarget { edge: e, w, slot, offset_m, split: false }
         };
         // T-3609 / T-5194: when no track slot was explicitly picked and double track splits into singles
@@ -1571,15 +1574,14 @@ impl TrackApi {
         let shifted_view = Self::shifted_orig(net, r).map(|(_, _, orig)| orig);
         let r_eff = shifted_view.as_ref().unwrap_or(r);
         let k = tracks as usize;
-        let sign = |w: usize| if w == 1 { 1.0 } else { -1.0 };
         if let Some(all) = carry_on(net, r_eff, out, pick) {
             return Some((all.slots[0].place + all.slots.last()?.place) / 2.0);
         }
         if k == 1 {
             if let Some((c, slot)) = link_pick(net, r_eff, out, pick) {
-                let (e, w) = (c >> 1, (c & 1) as usize);
+                let e = c >> 1;
                 let (key, s) = (net.edge_recs[e as usize].recs()[slot].key, net.port_s(r_eff.node, c));
-                return Some(sign(w) * net.rail(e, key).off_at(s));
+                return Some(net.place_past(r_eff.node, c, net.rail(e, key).off_at(s)));
             }
             if let Some(target) = self.single_track_pick(r_eff, other, out, pick) {
                 return Some(target.offset_m);
@@ -1609,17 +1611,21 @@ impl TrackApi {
             }).collect(),
             None => vec![],
         };
+        // Metres left of the stroke's start looking the way it goes, `along` where the piece runs that way too.
+        let at = |e: u32, key: u8, s: f64, along: f64| {
+            let end = split.is_none().then_some((r_eff.node, e << 1 | u32::from(s > 0.0)));
+            net.place_seen(end, net.rail(e, key).off_at(s), along >= 0.0)
+        };
         if k == 1 {
             if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(e, ..)| net.edge_tracks[e as usize] == 1).max_by(|a, b| a.3.total_cmp(&b.3)) {
                 let [t] = net.edge_recs[e as usize].recs() else { return None };
-                let dir = (th - h).cos();
-                return Some(net.rail(e, t.key).off_at(s) * dir.signum());
+                return Some(at(e, t.key, s, (th - h).cos()));
             }
             if net.node_ok(r_eff.node) && net.port_count(r_eff.node) >= 2 {
                 if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(_, _, _, dot)| dot > 0.0).max_by(|a, b| a.3.total_cmp(&b.3)) {
-                    let (dir, host) = ((th - h).cos().signum(), net.host_at(r_eff.node, e));
+                    let (dir, host) = ((th - h).cos(), net.host_at(r_eff.node, e));
                     let recs = net.edge_recs[e as usize].recs();
-                    let best = |skip_loose: bool| recs.iter().filter(|r| !skip_loose || r.port_join(host, usize::from(s > 0.0)) != Join::Loose).map(|r| net.rail(e, r.key).off_at(s) * dir).max_by(|a, b| (prefer * a).total_cmp(&(prefer * b)));
+                    let best = |skip_loose: bool| recs.iter().filter(|r| !skip_loose || r.port_join(host, usize::from(s > 0.0)) != Join::Loose).map(|r| at(e, r.key, s, dir)).max_by(|a, b| (prefer * a).total_cmp(&(prefer * b)));
                     return best(true).or_else(|| best(false));
                 }
             }
@@ -1635,7 +1641,7 @@ impl TrackApi {
                 let (recs, dir, host) = (net.edge_recs[e as usize].recs(), (th - h).cos(), net.host_at(r_eff.node, e));
                 let w = pick.and_then(|pk| pick_window(net, pk, e, k, s, toward)).unwrap_or_else(|| {
                     let best = (0..=recs.len() - k).max_by(|&a, &b| {
-                        let score = |i: usize| (recs[i..i + k].iter().filter(|r| r.port_join(host, usize::from(s > 0.0)) != Join::Loose).count(), prefer * (net.rail(e, recs[i].key).off_at(s) + net.rail(e, recs[i + k - 1].key).off_at(s)) * dir.signum());
+                        let score = |i: usize| (recs[i..i + k].iter().filter(|r| r.port_join(host, usize::from(s > 0.0)) != Join::Loose).count(), prefer * (at(e, recs[i].key, s, dir) + at(e, recs[i + k - 1].key, s, dir)));
                         score(a).0.cmp(&score(b).0).then_with(|| score(a).1.total_cmp(&score(b).1))
                     }).unwrap_or(0);
                     (best..best + k).collect()
@@ -1649,10 +1655,9 @@ impl TrackApi {
         });
         if let Some((e, s, h, slots)) = across {
             let recs = net.edge_recs[e as usize].recs();
-            let offs: Vec<f64> = slots.iter().filter_map(|&sl| recs.get(sl).map(|r| net.rail(e, r.key).off_at(s))).collect();
+            let offs: Vec<f64> = slots.iter().filter_map(|&sl| recs.get(sl).map(|r| at(e, r.key, s, (th - h).cos()))).collect();
             if let (Some(&lo), Some(&hi)) = (offs.iter().min_by(|a, b| a.total_cmp(b)), offs.iter().max_by(|a, b| a.total_cmp(b))) {
-                let dir = (th - h).cos();
-                return Some((lo + hi) * 0.5 * dir.signum());
+                return Some((lo + hi) * 0.5);
             }
         }
         None
@@ -1974,13 +1979,8 @@ impl TrackApi {
                     let mut moves = vec![];
                     if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == piece)) {
                         let looking_ab = w == 0;
-                        let sign = if looking_ab { 1.0 } else { -1.0 };
                         let len = end_lens[w];
-                        let wide_places: Vec<f64> = (0..k).map(|i| {
-                            let sl = slot(i, k);
-                            let rec = &d.tracks.recs()[sl];
-                            sign * (d.tracks.slot_off_m(sl) + crate::track::lateral::ease_sum(d.tracks.eases(), rec.key, if w == 0 { 0.0 } else { len }))
-                        }).collect();
+                        let wide_places: Vec<f64> = (0..k).map(|i| d.end_place_seen(slot(i, k), w, len, looking_ab)).collect();
                         let mapped = crate::track::net::conns::fan_pairs(&wide_places, &target_places, prefer);
                         for &(di, gi) in &mapped {
                             let id = *ids;
@@ -2325,7 +2325,7 @@ impl TrackApi {
                     let mut on_piece: Vec<(f64, u8, f64, bool)> = recs
                         .iter()
                         .map(|rec| {
-                            let off_m = net.track_off_at(e, rec.key, s_end);
+                            let off_m = net.place_seen(Some((n, c)), net.track_off_at(e, rec.key, s_end), true);
                             let off = off_m * k;
                             let (x, y) = (nx - off * ab.sin(), ny + off * ab.cos());
                             ((x - pt[0]).hypot(y - pt[1]), rec.key, off_m, matches!(rec.port_join(host, which), Join::Loose | Join::Link))

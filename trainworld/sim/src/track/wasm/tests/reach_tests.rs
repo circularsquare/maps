@@ -903,8 +903,8 @@ fn t7329_island_blueprint_lengthen_over_built_crossover() {
     assert_eq!(twin.set_station_props(tmid, 340, "Mid".into()), 0, "{}", twin.issues());
     let (ea, sa) = a.w.net.anchor_of(mid).unwrap();
     let (et, st) = twin.w.net.anchor_of(tmid).unwrap();
-    let off_a = a.w.net.slot_offs_at(ea, sa);
-    let off_t = twin.w.net.slot_offs_at(et, st);
+    let off_a = a.w.net.slot_offs_m(ea, sa);
+    let off_t = twin.w.net.slot_offs_m(et, st);
     assert_eq!(off_a.len(), off_t.len());
     for (x, y) in off_a.iter().zip(&off_t) {
         assert!((x - y).abs() < 1e-3, "island spread offs differ: {off_a:?} vs {off_t:?}");
@@ -947,7 +947,7 @@ fn t7329_island_quad_and_beside_crossover() {
     assert_eq!(a.rail_polylines(), rails0, "built tracks stay put at click");
     let e2_pre = edge_under(&a, 1020.0, y2);
     let planned_pushes = a.w.net.compute_station_spread(st, crate::track::net::SpreadAsk { planned: true, ..Default::default() }).1.expect("planned spread");
-    assert!(planned_pushes.iter().any(|p| p.piece == e2_pre && p.d.abs() > 0.1), "planned spread must include pair 3-4");
+    assert!(planned_pushes.iter().any(|p| p.piece == e2_pre && p.d.out() > 0.1), "planned spread must include pair 3-4");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_no_xo_in(&a, 850.0, 1190.0);
     let e2 = edge_under(&a, 1020.0, y2);
@@ -1323,8 +1323,8 @@ fn t7329_beside_station_lengthened_past_neighbor_crossover() {
             let et = edge_under(&twin, s2_x, y);
             let (sa, _) = a.w.net.project(ea, s2_x, y);
             let (st, _) = twin.w.net.project(et, s2_x, y);
-            let oa = a.w.net.slot_offs_at(ea, sa);
-            let ot = twin.w.net.slot_offs_at(et, st);
+            let oa = a.w.net.slot_offs_m(ea, sa);
+            let ot = twin.w.net.slot_offs_m(et, st);
             assert_eq!(oa.len(), ot.len(), "{tag} y={y}");
             for (x, z) in oa.iter().zip(&ot) {
                 assert!((x - z).abs() < 1e-3, "{tag} y={y}: {oa:?} vs {ot:?}");

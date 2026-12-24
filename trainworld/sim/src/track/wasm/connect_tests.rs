@@ -169,7 +169,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
                 })
                 .fold(0.0, f64::max)
         };
-        let single_max = slope_change(&|s| ease_value(Shape::Smooth, [0.0, 6.0], [0.0, total_len], [0.0, 80.0], s));
+        let single_max = slope_change(&|s| ease_value(Shape::Smooth, [0.0, 6.0].map(crate::track::lateral::LineOff::left), [0.0, total_len], [0.0, 80.0], s).own_line_m());
         for slot in 0..2 {
             let pts = sample_stroke(&a, &pieces, slot);
             let err = hausdorff_m(&pts, &ref_pts_by_slot[slot], k);
@@ -184,7 +184,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
                     let len = net.edge_len[e as usize];
                     if s_all <= acc + len || e == *pieces.last().unwrap() {
                         let key = net.edge_recs[e as usize].recs()[slot].key;
-                        return net.track_laid_at(e, key, (s_all - acc).clamp(0.0, len));
+                        return net.track_laid_at(e, key, (s_all - acc).clamp(0.0, len)).own_line_m();
                     }
                     acc += len;
                 }
@@ -216,7 +216,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
                 let len = net.edge_len[e as usize];
                 for i in 0..=(len / 5.0).ceil() as usize {
                     let s = (i as f64 * 5.0).min(len);
-                    let off = net.track_off_at(e, key, s);
+                    let off = net.track_off_at(e, key, s).own_line_m();
                     assert!(off >= prev - 1e-9, "{tag} slot {slot}: non-monotone {prev} -> {off}");
                     prev = off;
                 }
@@ -235,7 +235,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
                 let k1 = net.edge_recs[w[1] as usize].recs()[slot].key;
                 let v0 = ease_sum(net.edge_recs[w[0] as usize].eases(), k0, len0);
                 let v1 = ease_sum(net.edge_recs[w[1] as usize].eases(), k1, 0.0);
-                assert!((v0 - v1).abs() < 1e-6, "{tag} inner joint slot {slot}: {v0} vs {v1}");
+                assert!(v0.gap(v1).abs() < 1e-6, "{tag} inner joint slot {slot}: {v0:?} vs {v1:?}");
             }
         }
     }
@@ -267,7 +267,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
         assert!(geom::wrap(eh - fh).abs() <= HEADING_TOL);
         let mut prev = f64::INFINITY;
         for i in 0..=(len / 5.0).ceil() as usize {
-            let off = net.track_off_at(e, key, (i as f64 * 5.0).min(len));
+            let off = net.track_off_at(e, key, (i as f64 * 5.0).min(len)).own_line_m();
             assert!(off <= prev + 1e-9, "single off quad non-monotone {prev} -> {off}");
             prev = off;
         }
@@ -345,7 +345,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
         let k1 = net.edge_recs[pieces[1] as usize].recs()[0].key;
         let v0 = ease_sum(net.edge_recs[pieces[0] as usize].eases(), k0, net.edge_len[pieces[0] as usize]);
         let v1 = ease_sum(net.edge_recs[pieces[1] as usize].eases(), k1, 0.0);
-        assert!((v0 - v1).abs() < 1e-6, "tram inner joint: {v0} vs {v1}");
+        assert!(v0.gap(v1).abs() < 1e-6, "tram inner joint: {v0:?} vs {v1:?}");
     }
 
     // 6. Second double drawn to the same 4-track end joins its free pair cleanly with both ends on their rails.
@@ -394,7 +394,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
         let mid = pieces[1];
         let mid_before: [f64; 2] = [0, 1].map(|slot| {
             let key = a.w.net.edge_recs[mid as usize].recs()[slot].key;
-            a.w.net.track_off_at(mid, key, a.w.net.edge_len[mid as usize] * 0.5)
+            a.w.net.track_off_at(mid, key, a.w.net.edge_len[mid as usize] * 0.5).own_line_m()
         });
         let mut pis: Vec<f64> = a.w.net.edge_data(mid).unwrap().pis.iter().flat_map(|p| [p.x, p.y, p.radius, p.level.levels() as f64]).collect();
         assert!(!pis.is_empty(), "middle piece should have a corner PI");
@@ -415,7 +415,7 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
         }
         for (slot, &want_mid) in mid_before.iter().enumerate() {
             let key = net.edge_recs[mid as usize].recs()[slot].key;
-            let got_mid = net.track_off_at(mid, key, net.edge_len[mid as usize] * 0.5);
+            let got_mid = net.track_off_at(mid, key, net.edge_len[mid as usize] * 0.5).own_line_m();
             assert!((got_mid - want_mid).abs() < 0.01, "middle piece slot {slot} midpoint drifted: {got_mid:.4} vs {want_mid:.4}");
         }
     }
@@ -510,7 +510,7 @@ fn t4067_four_tracks_connected_by_singles() {
         let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
         let off = |p: u32, key: u8| {
             let net = &a.w.net;
-            net.piece_tracks(p).map(|t| net.track(t)).find(|t| t.key == key).unwrap().off as f64 * k
+            net.piece_tracks(p).map(|t| net.track(t)).find(|t| t.key == key).unwrap().off.own_line_m() * k
         };
         let (oe, ow) = (off(xm, east), off(xm, west));
         assert!(oe > 0.0 && ow > 0.0, "both north of the centre line: {oe} {ow}");
@@ -539,7 +539,7 @@ fn t4067_four_tracks_connected_by_singles() {
             assert_eq!(net.edge_way(sp), if out_of_single == (end == 1) { 1 } else { 2 }, "single {sp} one way, into or out of its junction");
             let t = net.piece_tracks(sp).next().unwrap();
             let linked = net.piece_tracks(p).map(|u| net.track(u)).find(|u| u.key == key).unwrap();
-            assert_eq!(drawn[t.0 as usize][end].abs(), linked.off.abs(), "drawn meeting its track");
+            assert_eq!(drawn[t.0 as usize][end].abs(), linked.off.out() as f32, "drawn meeting its track");
         }
         let links: Vec<Join> = [(xm, east, x), (xm, west, x), (my, east, y), (my, west, y)].iter().map(|&(p, k, n)| join_at(&a, p, k, n)).collect();
         assert!(links.iter().all(|j| j.is_link()), "{links:?}");
@@ -618,7 +618,7 @@ fn t4772_a_feeder_deleted_moves_a_line_to_the_platform_it_reaches() {
     let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
     let oe = {
         let net = &a.w.net;
-        net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == east).unwrap().off as f64 * k
+        net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == east).unwrap().off.own_line_m() * k
     };
     let feeder = connect(&mut a, x, oe, 1300.0, -2.0, 1700.0, 60.0);
     connect(&mut a, y, oe, 6700.0, -2.0, 6300.0, 60.0);

@@ -16,6 +16,7 @@
 //! to b first: the order of the old `edge * 2 + dir` keys, which capacity sorts by. An unrelated edit keeps every
 //! other id.
 
+use super::lateral::LineOff;
 use super::net::conns::EndAt;
 use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, path_span, with_field, with_part, with_span, Join, Network, PathEntry, Ports};
 use super::params::{END_GAP_M, TRACK_PITCH_M};
@@ -61,7 +62,7 @@ pub(crate) struct HostRun {
     /// Host piece stretches beside the single from its `a` end to its `b` end.
     pub(crate) chain: Vec<HostStep>,
     /// Lateral offset (m left looking along the single) at its `a` and `b` ends.
-    pub(crate) offs: [f64; 2],
+    pub(crate) offs: [LineOff; 2],
 }
 
 /// One host piece stretch in a `HostRun::chain` with its cumulative chainage `[s0, s1]` along the chain
@@ -123,7 +124,7 @@ pub struct Track {
     /// `WAY_AB`, `WAY_BA` or both.
     pub way: u8,
     /// From the piece's centre line, m, positive to the left looking from a to b.
-    pub off: f32,
+    pub off: LineOff,
     /// The track a return run uses (05-sim section 6): on double track the partner its record names (the piece's
     /// other track), on single track itself where it runs both ways, else none. Partners never cross pieces, so
     /// quad's two pairs keep their own.
@@ -143,7 +144,7 @@ impl Track {
     }
 }
 
-const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: 0.0, partner: None, loose: [false; 2], linked: [false; 2], end: [0; 2] };
+const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: LineOff::ZERO, partner: None, loose: [false; 2], linked: [false; 2], end: [0; 2] };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PortIx(u16);
@@ -620,7 +621,7 @@ impl Network {
                         r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at)
                     };
                     // (T-4727: a base offset of its own, else its slot's)
-                    let off = r.off.map_or(off, |c| c as f32 / 100.0);
+                    let off = r.off.map_or(LineOff::left(off as f64), |c| LineOff::left(c.own_line_m() as f32 as f64));
                     Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose), linked: r.join.map(Join::is_link), end: r.end }
                 }
                 None => NO_TRACK,
@@ -638,7 +639,7 @@ impl Network {
 
     /// The width of piece `e`'s tracks, centre to centre of the outer two (0 for single track).
     pub(crate) fn piece_width(&self, e: u32) -> f64 {
-        let offs = self.piece_tracks(e).map(|t| self.track(t).off as f64);
+        let offs = self.piece_tracks(e).map(|t| self.track(t).off.own_line_m());
         let (lo, hi) = offs.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), o| (lo.min(o), hi.max(o)));
         if lo.is_finite() { hi - lo } else { 0.0 }
     }
@@ -675,17 +676,16 @@ impl Network {
         for j in 0..k {
             let c = p.end[j];
             let compare = onto[j].is_none() && count[p.side[j] as usize] > 1 && !self.edge_pieces(c >> 1).is_empty();
-            let sign = self.port_sign(n, j);
             for t in self.piece_tracks(c >> 1) {
                 let mid = host.filter(|_| j >= real).map(|(_, _, b)| b.chainage());
-                let off = mid.map_or_else(|| self.track(t).off as f64, |s| self.node_rail(t).off_at(s));
-                layout.push((t, sign * off));
+                let off = mid.map_or_else(|| self.track(t).off, |s| self.node_rail(t).off_at(s));
+                layout.push((t, self.place_of(n, j, off).node_left_m()));
                 if compare {
                     let rail = self.node_rail(t);
                     let len = rail.len();
                     let d = super::net::RANK_D.min(len);
                     let s = mid.unwrap_or(if c & 1 == 0 { 0.0 } else { len });
-                    drawn[j].push(sign * rail.off_at(s));
+                    drawn[j].push(self.place_of(n, j, rail.off_at(s)).node_left_m());
                     chords[j].push(if c & 1 == 0 { rail.chords(s, (s + d).min(len)) } else { rail.chords((s - d).max(0.0), s) });
                 }
             }
@@ -899,13 +899,13 @@ impl Network {
             return None;
         }
         let tail = self.merges_tail(e)?;
-        let mut offs = [0.0; 2];
+        // From this piece's own line, which runs along its host's.
+        let mut offs = [LineOff::ZERO; 2];
         for w in 0..2u32 {
             let &(o, slot) = self.linked_ends(e << 1 | w, 0).first()?;
-            let left = self.edge_recs[(o >> 1) as usize].slot_off_m(slot);
-            offs[w as usize] = if (o & 1 == 1) == (w == 0) { left } else { -left };
+            offs[w as usize] = self.off_across([n_a, n_b][w as usize], o, self.edge_recs[(o >> 1) as usize].slot_off_m(slot), e << 1 | w);
         }
-        if (offs[1] - offs[0]).abs() <= 0.5 {
+        if offs[1].gap(offs[0]).abs() <= 0.5 {
             return None;
         }
         let host_ok = |m: u32| {

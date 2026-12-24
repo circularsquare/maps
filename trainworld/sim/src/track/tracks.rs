@@ -95,13 +95,13 @@ pub struct TrackRec {
     /// direction, or Run one way). Unset 2+ tracks run their way as laid (copied from what they continue at laying,
     /// else the running side's default). A single holds none; its mark is `way != 0`.
     pub set: bool,
-    /// T-4727, T-4865, T-6452 (01-model "offset"): its base offset, cm left of the piece's centre line looking a to b,
+    /// T-4727, T-4865 (01-model "offset"): its base offset, whole cm left of the piece's centre line looking a to b,
     /// where it is not its slot's default (`compile::layout`): a stroke's start offset (blended to its end by a
     /// whole-stroke `Shape::Smooth` `TrackEase`), or a piece drawn with custom track spacing (`TrackApi::set_track_spacing`).
-    pub off: Option<i16>,
+    pub off: Option<LineOff>,
 }
 
-pub use super::lateral::{TrackEase, EASE_SCALE};
+pub use super::lateral::{LineOff, TrackEase, EASE_SCALE};
 
 // A path window has four bits per endpoint, with zero reserved for the part's own end.
 pub const MAX_BLUEPRINT_NODES: usize = 15;
@@ -424,24 +424,30 @@ impl Tracks {
 
     /// Slot `slot`'s base offset from the piece's centre line, m left looking a to b: its record's own (`TrackRec::off`)
     /// where set, else `TRACK_PITCH_M` apart about the centre line (`compile::layout`).
-    pub fn slot_off_m(&self, slot: usize) -> f64 {
-        let n = self.0.len();
-        self.0
-            .get(slot)
-            .and_then(|r| r.off)
-            .map_or(((n.saturating_sub(1) as f64) / 2.0 - slot as f64) * super::params::TRACK_PITCH_M, |c| c as f64 / 100.0)
+    pub fn slot_off_m(&self, slot: usize) -> LineOff {
+        self.0.get(slot).and_then(|r| r.off).unwrap_or_else(|| Self::default_off(self.0.len(), slot))
+    }
+
+    /// Slot `slot`'s offset on a piece of `n` tracks laid evenly about its line.
+    pub fn default_off(n: usize, slot: usize) -> LineOff {
+        LineOff::left(((n.saturating_sub(1) as f64) / 2.0 - slot as f64) * super::params::TRACK_PITCH_M)
+    }
+
+    /// What a record in `slot` of `n` stores for offset `off`: whole cm, none where that is the slot's default.
+    pub fn own_off(n: usize, slot: usize, off: LineOff) -> Option<LineOff> {
+        (off.cm() != Self::default_off(n, slot).cm()).then(|| LineOff::from_cm(off.cm()))
     }
 
     /// The spacing the piece's tracks were laid at, m (T-4865): the narrowest gap between neighbouring tracks, so a
     /// bundle with a wider platform-cleared gap still reads as its pitch; `TRACK_PITCH_M` for single track.
     pub fn pitch_m(&self) -> f64 {
-        let narrowest = (1..self.0.len()).map(|s| (self.slot_off_m(s - 1) - self.slot_off_m(s)).abs()).fold(f64::INFINITY, f64::min);
+        let narrowest = (1..self.0.len()).map(|s| self.slot_off_m(s - 1).gap(self.slot_off_m(s)).abs()).fold(f64::INFINITY, f64::min);
         if narrowest.is_finite() { narrowest.max(super::params::TRACK_PITCH_M) } else { super::params::TRACK_PITCH_M }
     }
 
     /// How far the piece's outermost track lies from its centre line, m.
     pub fn outer_off_m(&self) -> f64 {
-        (0..self.0.len()).map(|s| self.slot_off_m(s).abs()).fold(0.0, f64::max)
+        (0..self.0.len()).map(|s| self.slot_off_m(s).out()).fold(0.0, f64::max)
     }
 
     /// Upper bound on any laid track's absolute offset, including stored ramps but excluding station pushes.
@@ -449,32 +455,28 @@ impl Tracks {
         let mut extra = [0.0; MAX_TRACKS];
         for ease in self.eases() {
             let [a, b] = ease.d_m();
-            extra[ease.key as usize] += a.abs() + b.abs();
+            extra[ease.key as usize] += a.out() + b.out();
         }
-        self.recs().iter().enumerate().map(|(s, r)| self.slot_off_m(s).abs() + extra[r.key as usize]).fold(0.0, f64::max)
+        self.recs().iter().enumerate().map(|(s, r)| self.slot_off_m(s).out() + extra[r.key as usize]).fold(0.0, f64::max)
     }
 
     /// T-5229: each slot's `TrackRec::off` once `left` more tracks are laid outside slot 0 and `right` more outside the
     /// last slot, in the new slot order. Adding track never shifts a placed one: each track here keeps its exact offset,
     /// and each new one lies a pitch (this piece's spacing, else `TRACK_PITCH_M`) beyond the one inside it. None where
     /// that is the new slot's default.
-    pub fn offs_widened(&self, left: usize, right: usize) -> Vec<Option<i16>> {
+    pub fn offs_widened(&self, left: usize, right: usize) -> Vec<Option<LineOff>> {
         let n = self.0.len();
-        let old: Vec<f64> = (0..n).map(|s| self.slot_off_m(s)).collect();
+        let old: Vec<LineOff> = (0..n).map(|s| self.slot_off_m(s)).collect();
         let pitch = self.pitch_m();
-        let (first, last) = (old.first().copied().unwrap_or(0.0), old.last().copied().unwrap_or(0.0));
+        let (first, last) = (old.first().copied().unwrap_or_default(), old.last().copied().unwrap_or_default());
         let m = n + left + right;
         (1..=left)
             .rev()
-            .map(|k| first + k as f64 * pitch)
+            .map(|k| first + LineOff::left(k as f64 * pitch))
             .chain(old.iter().copied())
-            .chain((1..=right).map(|k| last - k as f64 * pitch))
+            .chain((1..=right).map(|k| last + LineOff::left(-(k as f64) * pitch)))
             .enumerate()
-            .map(|(s, off)| {
-                let def = (((m - 1) as f64 / 2.0 - s as f64) * super::params::TRACK_PITCH_M * 100.0).round() as i16;
-                let cm = (off * 100.0).round() as i16;
-                (cm != def).then_some(cm)
-            })
+            .map(|(s, off)| Self::own_off(m, s, off))
             .collect()
     }
 
@@ -522,7 +524,7 @@ impl Tracks {
     /// The slots nearest the centre line, leftmost and rightmost (the same slot where one is nearest): where a piece
     /// going single keeps its track (R3).
     pub fn middle(&self) -> [usize; 2] {
-        let d: Vec<i32> = (0..self.0.len()).map(|s| (self.slot_off_m(s).abs() * 100.0).round() as i32).collect();
+        let d: Vec<i32> = (0..self.0.len()).map(|s| (self.slot_off_m(s).out() * 100.0).round() as i32).collect();
         let near = d.iter().copied().min().unwrap_or(0);
         let mut at = (0..d.len()).filter(|&s| d[s] == near);
         let l = at.next().unwrap_or(0);
@@ -612,7 +614,7 @@ impl Tracks {
                     way: if matches!(t.way, 1 | 2) { 3 - t.way } else { t.way },
                     join: [t.join[1], t.join[0]],
                     end: [t.end[1], t.end[0]],
-                    off: t.off.map(|o| -o),
+                    off: t.off.map(|o| o.on_copy(false)),
                     ..*t
                 })
                 .collect(),
@@ -629,8 +631,7 @@ impl Tracks {
     pub fn keep_one(&self, key: u8, way: u8) -> Option<Tracks> {
         let slot = self.0.iter().position(|t| t.key == key)?;
         let t = &self.0[slot];
-        let cm = (self.slot_off_m(slot) * 100.0).round() as i16;
-        let off = (cm != 0).then_some(cm);
+        let off = Self::own_off(1, 0, self.slot_off_m(slot));
         let eases = self.1.iter().copied().filter(|e| e.key == key).collect();
         Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, off, ..*t }], eases, self.2, self.nodes_for(|k| k == key), self.4))
     }
@@ -651,15 +652,12 @@ impl Tracks {
         let ways = self.ways(right_hand);
         let kept: Vec<(usize, &TrackRec, u8)> = self.0.iter().zip(ways).enumerate().filter(|(s, _)| !gone.contains(&(*s as u8))).map(|(s, (r, w))| (s, r, w)).collect();
         let m = kept.len();
-        let half = (m.saturating_sub(1) as f64) / 2.0;
         let eases: Vec<TrackEase> = self.1.iter().copied().filter(|e| kept.iter().any(|(_, r, _)| r.key == e.key)).collect();
         let mut t = Tracks(
             kept.iter().copied()
                 .enumerate()
                 .map(|(new_s, (old_s, r, way))| {
-                    let cm = (self.slot_off_m(old_s) * 100.0).round() as i16;
-                    let def = ((half - new_s as f64) * super::params::TRACK_PITCH_M * 100.0).round() as i16;
-                    let off = (cm != def).then_some(cm);
+                    let off = Self::own_off(m, new_s, self.slot_off_m(old_s));
                     TrackRec { way, off, ..*r }
                 })
                 .collect(),

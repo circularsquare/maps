@@ -617,7 +617,7 @@ impl TrackApi {
         let pt_a = [x, y];
         let h_me = head_in(net, e, w);
         let off_me = rail_me.off_at(s_me);
-        let side_me = if w == 0 { off_me } else { -off_me };
+        let side_me = net.place_past(node, e << 1 | w as u32, off_me);
 
         // Same joint: a free end of another piece at this node facing us within `JOINT_SIDE_M`.
         let mut best_joint: Option<(f64, [f64; 2])> = None;
@@ -637,7 +637,7 @@ impl TrackApi {
                 }
                 let rail_o = net.rail(oe, net.track(ot).key);
                 let off_o = rail_o.off_at(s_o);
-                let side_o = if ov == 0 { off_o } else { -off_o };
+                let side_o = net.place_past(node, c, off_o);
                 let g = (side_me + side_o).abs();
                 if g <= JOINT_SIDE_M && best_joint.is_none_or(|(bg, _)| g < bg) {
                     let p = rail_o.point(s_o);

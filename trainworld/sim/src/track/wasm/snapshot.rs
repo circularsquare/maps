@@ -166,7 +166,7 @@ impl TrackApi {
         let live: Vec<u32> = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).collect();
         let leads = n.leads_at(&live);
         let mut out = self.track_rows_of(&live);
-        out.extend(leads.iter().flat_map(|l| [l.node as f32, l.piece as f32, l.end as f32, l.from, l.to, l.single as f32]));
+        out.extend(leads.iter().flat_map(|l| [l.node as f32, l.piece as f32, l.end as f32, l.from.own_line_m() as f32, l.to.own_line_m() as f32, l.single as f32]));
         out
     }
 
@@ -702,8 +702,8 @@ impl TrackApi {
         for e in ids.filter(|&e| n.edge_ok(e)) {
             for t in n.piece_tracks(e) {
                 let tr = n.track(t);
-                let d = n.track_end_offs(t).map(|v| v as f32);
-                out.extend([t.0 as f32, e as f32, tr.way as f32, tr.off, tr.partner.map_or(-1.0, |p| p.0 as f32), d[0], d[1]]);
+                let d = n.track_end_offs(t).map_or([f32::NAN; 2], |d| d.map(|v| v.own_line_m() as f32));
+                out.extend([t.0 as f32, e as f32, tr.way as f32, tr.off.own_line_m() as f32, tr.partner.map_or(-1.0, |p| p.0 as f32), d[0], d[1]]);
             }
         }
         out[0] = ((out.len() - 1) / 7) as f32;

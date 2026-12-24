@@ -88,7 +88,7 @@ pub(crate) fn write_lss1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
                 .stored_spread(n)
                 .iter()
                 .filter_map(|&p| {
-                    if !push_valid(p.s, p.d, p.l, p.v) {
+                    if !push_valid(p.s, p.d.own_line_m(), p.l, p.v) {
                         return None;
                     }
                     let ei = c.edge_id.get(p.piece as usize).copied().filter(|&id| id != u32::MAX && c.net.edge_ok(p.piece))?;
@@ -109,7 +109,7 @@ pub(crate) fn write_lss1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
             w.u(slot as u64);
             w.f64(p.s[0]);
             w.f64(p.s[1]);
-            w.f64(p.d);
+            w.f64(p.d.own_line_m());
             w.f64(p.l[0]);
             w.f64(p.l[1]);
             w.f64(p.v[0]);
@@ -138,7 +138,7 @@ pub(crate) fn read_lss1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
                 .filter(|&e| c.net.edge_ok(e))
                 .and_then(|e| slot.and_then(|sl| c.net.edge_recs[e as usize].recs().get(sl).map(|t| (e, t.key))));
             if let Some((e, k)) = key {
-                pushes.push(crate::track::net::Push { piece: e, key: k, s: [s0, s1], d, l: [l0, l1], v: [v0, v1] });
+                pushes.push(crate::track::net::Push { piece: e, key: k, s: [s0, s1], d: crate::track::lateral::LineOff::left(d), l: [l0, l1], v: [v0, v1] });
             }
         }
         if let Some(n) = node.filter(|&n| c.net.node_ok(n) && c.net.station(n).is_some()) {
@@ -292,7 +292,8 @@ pub(crate) fn write_lte2(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
         w.u(v.len() as u64);
         for (slot, te) in v {
             w.u(slot as u64);
-            for x in [te.d[0] as i64, te.d[1] as i64, te.pos[0], te.pos[1]] {
+            let d = te.d_units();
+            for x in [d[0] as i64, d[1] as i64, te.pos[0], te.pos[1]] {
                 w.i(x);
             }
             w.u(te.len[0] as u64);
@@ -326,15 +327,14 @@ fn read_lte(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4], windowed: bool) -> Resu
         }
         let live = piece.filter(|&e| c.net.edge_ok(e));
         let n = live.map_or(1, |e| c.net.edge_recs[e as usize].n() as usize);
-        let (shape, _) = crate::track::lateral::old_ramp(n, [0.0; 2], 0.0);
+        let (shape, _) = crate::track::lateral::old_ramp(n, [crate::track::tracks::LineOff::ZERO; 2], 0.0);
         let mut eases: Vec<crate::track::tracks::TrackEase> = Vec::with_capacity(count.min(16));
         for _ in 0..count {
             let slot = usize::try_from(r.u()?).ok();
             let d = [i32::try_from(r.i()?).map_err(|_| bad())?, i32::try_from(r.i()?).map_err(|_| bad())?];
             let pos = [r.i()?, r.i()?];
             let len = [i64::try_from(r.u()?).map_err(|_| bad())?, i64::try_from(r.u()?).map_err(|_| bad())?];
-            let mut te = crate::track::tracks::TrackEase::from_m(0, [0.0; 2], [0.0; 2], [0.0; 2], shape);
-            (te.d, te.pos, te.len) = (d, pos, len);
+            let mut te = crate::track::tracks::TrackEase::stored(0, d, pos, len, shape);
             if windowed {
                 te.win[0] = i32::try_from(r.i()?).map_err(|_| bad())?;
                 te.win[1] = i32::try_from(r.i()?).map_err(|_| bad())?;
@@ -345,7 +345,7 @@ fn read_lte(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4], windowed: bool) -> Resu
             }
             if let Some(key) = live.and_then(|e| slot.and_then(|sl| c.net.edge_recs[e as usize].recs().get(sl).map(|t| t.key))) {
                 if windowed || !eases.iter().any(|x| x.key == key) {
-                    eases.push(crate::track::tracks::TrackEase { key, ..te });
+                    eases.push(te.with_key(key));
                 }
             }
         }

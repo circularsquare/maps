@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::addtrack::Laying;
-use crate::track::tracks::TrackEase;
+use crate::track::tracks::LineOff;
 
 impl Network {
     /// T-6554: update `spread` for a track-set change on piece `piece` from `old_tracks` to `new_tracks`: drop pushes on
@@ -78,17 +78,13 @@ impl Network {
         }
         let pitch = old.pitch_m();
         let strip_min = TRACK_PITCH_M + PLATFORM_STRIP_M;
-        let def_m = |slot: usize| ((new_n - 1) as f64 / 2.0 - slot as f64) * TRACK_PITCH_M;
-        let set_off = |r: &mut TrackRec, slot: usize, off: f64| {
-            let (off_cm, def_cm) = ((off * 100.0).round() as i16, (def_m(slot) * 100.0).round() as i16);
-            r.off = (off_cm != def_cm).then_some(off_cm);
-        };
+        let set_off = |r: &mut TrackRec, slot: usize, off: LineOff| r.off = Tracks::own_off(new_n, slot, off);
         let mut widened = [false, false];
         if left > 0 && pitch < strip_min - 1e-6 && widen(true) {
             let outer_off = old.slot_off_m(0);
             for i in 0..left {
                 let s = left - 1 - i;
-                set_off(&mut tracks.recs_mut()[s], s, outer_off + strip_min + i as f64 * pitch);
+                set_off(&mut tracks.recs_mut()[s], s, outer_off + LineOff::left(strip_min) + LineOff::left(i as f64 * pitch));
             }
             widened[0] = true;
         }
@@ -96,7 +92,7 @@ impl Network {
             let outer_off = old.slot_off_m(old_n - 1);
             for i in 0..right {
                 let s = left + old_n + i;
-                set_off(&mut tracks.recs_mut()[s], s, outer_off - strip_min - i as f64 * pitch);
+                set_off(&mut tracks.recs_mut()[s], s, outer_off + LineOff::left(-strip_min) + LineOff::left(-(i as f64) * pitch));
             }
             widened[1] = true;
         }
@@ -106,7 +102,7 @@ impl Network {
             for s in 0..left {
                 let new_key = tracks.recs()[s].key;
                 for r in old.eases().iter().filter(|r| r.key == adj_key) {
-                    eases.push(TrackEase { key: new_key, ..*r });
+                    eases.push(r.with_key(new_key));
                 }
             }
         }
@@ -115,7 +111,7 @@ impl Network {
             for s in left + old_n..new_n {
                 let new_key = tracks.recs()[s].key;
                 for r in old.eases().iter().filter(|r| r.key == adj_key) {
-                    eases.push(TrackEase { key: new_key, ..*r });
+                    eases.push(r.with_key(new_key));
                 }
             }
         }
@@ -175,11 +171,9 @@ impl Network {
                     continue;
                 }
                 let delta = strip_min - pitch;
-                let def_m = |slot: usize| ((new_n - 1) as f64 / 2.0 - slot as f64) * TRACK_PITCH_M;
                 let shift = |tracks: &mut Tracks, s: usize, d_off: f64| {
-                    let off = tracks.slot_off_m(s) + d_off;
-                    let (off_cm, def_cm) = ((off * 100.0).round() as i16, (def_m(s) * 100.0).round() as i16);
-                    tracks.recs_mut()[s].off = (off_cm != def_cm).then_some(off_cm);
+                    let off = tracks.slot_off_m(s) + LineOff::left(d_off);
+                    tracks.recs_mut()[s].off = Tracks::own_off(new_n, s, off);
                 };
                 if add_l {
                     for s in 0..left {

@@ -3,19 +3,9 @@
 use super::*;
 use crate::track::geom::Pi;
 
-/// An edge's vertices: its a node, its PIs, its b node; `moved` puts one node somewhere else.
+/// An edge's vertices (`Network::line_points`); `moved` puts nodes somewhere else.
 pub(crate) fn vertices_of(net: &Network, d: &EdgeData, moved: &[(u32, f64, f64)]) -> Vec<Pi> {
-    let at = |n: u32| -> Pi {
-        let i = n as usize;
-        match moved.iter().find(|m| m.0 == n) {
-            Some(&(_, x, y)) => Pi::new(x, y, 0.0, net.node_level[i]),
-            None => Pi::new(net.node_x[i], net.node_y[i], 0.0, net.node_level[i]),
-        }
-    };
-    let mut v = vec![at(d.a)];
-    v.extend_from_slice(&d.pis);
-    v.push(at(d.b));
-    v
+    net.line_points([d.a, d.b], &d.pis, |n| moved.iter().find(|m| m.0 == n).map(|m| (m.1, m.2, net.node_level[n as usize])))
 }
 
 /// Join the vertex lists (each paired with its fitted radii) of consecutive pieces into one vertex list,
@@ -186,7 +176,7 @@ impl TrackWorld {
                 tracks.mark_branch(k, outer.is_branch_end(k));
             }
         }
-        let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle };
+        let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle, shift: Default::default() };
         let (mut off, mut base) = (0.0, 0);
         let pieces = sides[0].iter().rev().map(|(o, which, _)| (*o, *which == 0)).chain([(e, false)]).chain(sides[1].iter().map(|(o, which, _)| (*o, *which == 1)));
         let parts: Vec<JoinPart> = pieces

@@ -3,7 +3,7 @@
 use super::*;
 use crate::track::addtrack::{added_track_way, Addition, Laying, NewTrack};
 use crate::track::ends::MEET_M;
-use crate::track::lateral::{ramp_lens, Shape, TrackEase};
+use crate::track::lateral::{ramp_lens, LineOff, Shape, TrackEase};
 
 /// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, lines moved),
 /// each picked segment's piece ids and outcome (`None` when it takes a track, `Some(issue)` when skipped).
@@ -505,10 +505,10 @@ impl TrackApi {
             rev: bool,
             left: bool,
             targets: [(u32, usize, usize); 2],
-            laid_in_p: [f64; 2],
+            laid_in_p: [LineOff; 2],
         }
 
-        let pick_side = |p: u32, w: usize, node: u32, pk: TrackPick| -> Option<((u32, usize, usize), f64, bool)> {
+        let pick_side = |p: u32, w: usize, node: u32, pk: TrackPick| -> Option<((u32, usize, usize), LineOff, bool)> {
             if pk.piece == p || !net.edge_ok(pk.piece) {
                 return None;
             }
@@ -532,14 +532,14 @@ impl TrackApi {
             }
             let (_, ow) = best?;
             let os = if ow == 0 { 0.0 } else { olen };
-            let sign = if (ow == 1) == (w == 0) { 1.0 } else { -1.0 };
-            let picked_drawn = sign * net.rail(pk.piece, pk.key).off_at(os);
-            let picked_laid = sign * net.track_laid_at(pk.piece, pk.key, os);
+            let in_p = |off| net.off_across(node, pk.piece << 1 | ow as u32, off, p << 1 | w as u32);
+            let picked_drawn = in_p(net.rail(pk.piece, pk.key).off_at(os)).own_line_m();
+            let picked_laid = in_p(net.track_laid_at(pk.piece, pk.key, os));
             let ps = if w == 0 { 0.0 } else { net.edge_len[p as usize] };
             let mut p_min = f64::INFINITY;
             let mut p_max = f64::NEG_INFINITY;
             for r in net.edge_recs[p as usize].recs() {
-                let o = net.rail(p, r.key).off_at(ps);
+                let o = net.rail(p, r.key).off_at(ps).own_line_m();
                 p_min = p_min.min(o);
                 p_max = p_max.max(o);
             }
@@ -617,16 +617,16 @@ impl TrackApi {
 
         // Only the remainder beyond the copied neighbour ramps needs a Smooth ramp.
         let p_len = self.w.net.edge_len[p as usize];
-        let ease_d = [cand.laid_in_p[0] - new_own_off, cand.laid_in_p[1] - new_own_off];
+        let ease_d = cand.laid_in_p.map(|o| o.gap(new_own_off));
         let adj_own = self.w.net.track_own(p, adj_key);
         let rem = [
-            ease_d[0] - (self.w.net.track_laid_at(p, adj_key, 0.0) - adj_own),
-            ease_d[1] - (self.w.net.track_laid_at(p, adj_key, p_len) - adj_own),
+            ease_d[0] - self.w.net.track_laid_at(p, adj_key, 0.0).gap(adj_own),
+            ease_d[1] - self.w.net.track_laid_at(p, adj_key, p_len).gap(adj_own),
         ];
         let rlen = ramp_lens(rem.map(f64::abs), p_len, |_| true);
         if rem.iter().any(|v| v.abs() > 1e-4) && rlen.iter().any(|&x| x > 1e-6) {
             let mut eases = widened.tracks.eases().to_vec();
-            eases.push(TrackEase::from_m(new_key, rem, [0.0, p_len], rlen, Shape::Smooth));
+            eases.push(TrackEase::from_m(new_key, rem.map(LineOff::left), [0.0, p_len], rlen, Shape::Smooth));
             widened.tracks.set_eases(eases);
         }
 

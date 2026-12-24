@@ -302,7 +302,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
             if c == 3 { join_in(4, unknown) } else { join_in(c, unknown) }
         };
         let tracks = if tracks == 1 { Tracks::single(oneway, [join(0, tb >> 13 & 3), join(1, tb >> 15 & 3)]) } else { Tracks::new(tracks) };
-        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built, off, kind, sep, day: 0, limit: if crossover { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built, off, kind, sep, day: 0, limit: if crossover { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default(), shift: Default::default() })).map_err(|e| format!("{e:?}"))?;
         if crossover {
             net.loaded_crossovers.push(id);
         }
@@ -597,7 +597,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         }
         // T-4727, T-4865, T-5091: each track's base offset (`TrackRec::off`), if stored
         for (t, &o) in tracks.recs_mut().iter_mut().zip(&offs) {
-            t.off = o.filter(|&c| c != 0 || n >= 2);
+            t.off = o.filter(|&c| c != 0 || n >= 2).map(crate::track::tracks::LineOff::from_cm);
         }
         if !tracks.valid() {
             // a join this build cannot hold (left or right on a bundle): kept as the old rule's
@@ -621,7 +621,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             return Err("bad edge".into());
         }
         let pis = pis_in(r, &net, a as usize, fl & 4 != 0, bytes.len(), fifths)?;
-        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, kind, sep: fl & 16 != 0, day: 0, limit: if fl & 8 != 0 { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, kind, sep: fl & 16 != 0, day: 0, limit: if fl & 8 != 0 { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default(), shift: Default::default() })).map_err(|e| format!("{e:?}"))?;
         if fl & 8 != 0 {
             net.loaded_crossovers.push(id);
         }

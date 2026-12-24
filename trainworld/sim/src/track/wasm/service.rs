@@ -808,11 +808,11 @@ impl RunSampler<'_> {
                 let o2 = partner.off_at(cs);
                 let (x, y, th) = c.at_off(o1);
                 let (ox, oy, _) = c.at_off(o2);
-                (x, y, th, ox, oy, sgn * 0.5 * (o1 - o2))
+                (x, y, th, ox, oy, sgn * 0.5 * o1.gap(o2))
             } else {
                 let (x, y, th) = entry.rail.pos_at(cs);
                 let (ox, oy, _) = partner.pos_at(cs);
-                let side = sgn * 0.5 * (entry.rail.off_at(cs) - partner.off_at(cs));
+                let side = sgn * 0.5 * entry.rail.off_at(cs).gap(partner.off_at(cs));
                 (x, y, th, ox, oy, side)
             };
             let travel_th = if entry.dir == 0 { th } else { th + std::f64::consts::PI };

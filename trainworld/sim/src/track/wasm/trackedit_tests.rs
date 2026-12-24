@@ -30,12 +30,12 @@ fn rail_points(net: &Network, e: u32) -> Vec<Vec<(f64, f64, f64)>> {
 
 fn end_offs(net: &Network, e: u32, w: usize) -> Vec<f64> {
     let s = if w == 0 { 0.0 } else { net.edge_len[e as usize] };
-    net.edge_recs[e as usize].recs().iter().map(|r| net.track_off_at(e, r.key, s)).collect()
+    net.edge_recs[e as usize].recs().iter().map(|r| net.track_off_at(e, r.key, s).own_line_m()).collect()
 }
 
 fn assert_all_joined_meet(net: &Network, node: u32) {
     let ends = net.node_ends(node);
-    let pos = |id| net.end_pos_m(node, ends.iter().find(|e| e.at.id == id).unwrap());
+    let pos = |id| net.end_pos_m(node, ends.iter().find(|e| e.at.id == id).unwrap()).node_left_m();
     for &(x, y) in net.conns_at(node) {
         assert!((pos(x) - pos(y)).abs() <= MEET_M, "node {node}: {x} at {} vs {y} at {}", pos(x), pos(y));
     }

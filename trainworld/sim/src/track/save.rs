@@ -750,7 +750,7 @@ fn push_valid(s: [f64; 2], d: f64, l: [f64; 2], v: [f64; 2]) -> bool {
 /// at least one active end, and a window holding some chainage (`w0 < w1`).
 const EASE_MAX_D: u32 = (200.0 * super::tracks::EASE_SCALE) as u32;
 fn ease_valid(te: &super::tracks::TrackEase) -> bool {
-    let (d, len) = (te.d, te.len);
+    let (d, len) = (te.d_units(), te.len);
     d[0].unsigned_abs() <= EASE_MAX_D
         && d[1].unsigned_abs() <= EASE_MAX_D
         && len[0] >= 0

@@ -405,12 +405,12 @@ fn t4444_capacity_update_is_whole_on_four_tracks() {
 
 pub(super) fn base_cm(a: &TrackApi, e: u32) -> Vec<i16> {
     let recs = &a.w.net.edge_recs[e as usize];
-    (0..recs.n() as usize).map(|s| (recs.slot_off_m(s) * 100.0).round() as i16).collect()
+    (0..recs.n() as usize).map(|s| (recs.slot_off_m(s).own_line_m() * 100.0).round() as i16).collect()
 }
 
 pub(super) fn drawn_cm(a: &TrackApi, e: u32, mid: f64) -> Vec<i16> {
     a.w.net.edge_recs[e as usize].recs().iter()
-        .map(|r| (a.w.net.track_off_at(e, r.key, mid) * 100.0).round() as i16).collect()
+        .map(|r| (a.w.net.track_off_at(e, r.key, mid).own_line_m() * 100.0).round() as i16).collect()
 }
 
 /// T-5591, T-5600: a point added on the piece whose end at M is M's lowest renames that end, which leaves M's axis as

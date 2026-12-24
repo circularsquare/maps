@@ -211,6 +211,8 @@ pub struct EdgeData {
     pub ramp: u16,
     /// T-3949: the bundle this piece is laid in (`Bundle`), none for most track.
     pub bundle: Bundle,
+    /// How far to the side of its a and b node its line ends (`EndShift`); 0 on most track.
+    pub shift: [EndShift; 2],
 }
 
 /// T-3949: tracks laid together as one record (notes/T-3444-design/01-model.md): quad's two pairs, set by drawing
@@ -1219,6 +1221,8 @@ pub struct Network {
     pub edge_limit: Vec<u16>,
     /// T-3027: `EdgeData::ramp`.
     pub edge_ramp: Vec<u16>,
+    /// `EdgeData::shift`.
+    pub edge_shift: Vec<[EndShift; 2]>,
     /// T-3949: `EdgeData::bundle`.
     pub edge_bundle: Vec<Bundle>,
     /// Derived with `edge_bundle`: each bundle's live pieces.
@@ -1750,6 +1754,8 @@ use super::{building, bus, ferry, frame, streets, upgrades};
 mod service;
 pub(crate) use service::{kept_slice, LineAsk, LineSchedule, LineTables};
 mod store;
+pub(crate) mod rail_end;
+pub use rail_end::{EndShift, NodePlace};
 mod beside;
 mod stations;
 pub use stations::HomePick;

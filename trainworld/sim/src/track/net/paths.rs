@@ -819,8 +819,9 @@ impl Network {
         let i = e as usize;
         let (built, off, kind, sep) = (self.edge_built[i], self.edge_off[i], self.edge_kind[i], self.edge_sep[i]);
         let (tracks, limit, ramp) = (&self.edge_recs[i], self.edge_limit[i], self.edge_ramp[i]);
-        let mut a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1[1..p1.len() - 1].to_vec(), built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
-        let mut b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2[1..p2.len() - 1].to_vec(), built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
+        let [sa, sb] = self.edge_shift[i];
+        let mut a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1[1..p1.len() - 1].to_vec(), built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i], shift: [sa, EndShift::NONE] };
+        let mut b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2[1..p2.len() - 1].to_vec(), built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i], shift: [EndShift::NONE, sb] };
         if let Some(bp) = nodes.iter().find(|x| x.s == q64(s)) {
             a.b = bp.node;
             b.a = bp.node;

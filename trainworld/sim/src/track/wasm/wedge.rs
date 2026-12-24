@@ -107,7 +107,7 @@ fn track_world_pos(net: &Network, e: u32, slot: usize, s: f64) -> (f64, f64, f64
     let (x, y, th) = geom::pos_at(net.edge_pieces(e), sc);
     let k = net.k_at(y);
     let rec = &net.edge_recs[e as usize].recs()[slot];
-    let off = net.track_off_at(e, rec.key, sc) * k;
+    let off = net.track_off_at(e, rec.key, sc).own_line_m() * k;
     (x - off * th.sin(), y + off * th.cos(), th, k)
 }
 
@@ -455,8 +455,8 @@ impl TrackApi {
         let lp = wrap_dx(pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos();
         let recs_e = net.edge_recs[e as usize].recs();
         let n_e = recs_e.len();
-        let e_left = net.track_off_at(e, recs_e[0].key, sc) * k;
-        let e_right = net.track_off_at(e, recs_e[n_e - 1].key, sc) * k;
+        let e_left = net.track_off_at(e, recs_e[0].key, sc).own_line_m() * k;
+        let e_right = net.track_off_at(e, recs_e[n_e - 1].key, sc).own_line_m() * k;
         let want_side: Option<f64> = if n_e >= 2 {
             // Pointer over `e`'s own tracks -> normal island on `e`, not a wedge
             if lp <= e_left && lp >= e_right {
@@ -753,7 +753,7 @@ impl TrackApi {
             let ends = super::super::polylines::platform_ends_in(net, p, mid, plat, &[]);
             for (slot, r) in recs.iter().enumerate() {
                 let k = net.k_at(mid_pos.1);
-                let own = net.track_off_at(p, r.key, mid) * k;
+                let own = net.track_off_at(p, r.key, mid).own_line_m() * k;
                 let (mut pa, mut pb) = ends
                     .iter()
                     .find(|x| x.0 == r.key)

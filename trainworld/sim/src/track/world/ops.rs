@@ -893,7 +893,7 @@ impl TrackWorld {
                                 piece: target,
                                 key,
                                 s: [part.off + (part.len - p.s[1]), part.off + (part.len - p.s[0])],
-                                d: -p.d,
+                                d: p.d.on_copy(false),
                                 l: [p.l[1], p.l[0]],
                                 v: [p.v[1], p.v[0]],
                             }
@@ -903,7 +903,7 @@ impl TrackWorld {
                                 && q.key == np.key
                                 && (q.s[0] - np.s[0]).abs() < 0.5
                                 && (q.s[1] - np.s[1]).abs() < 0.5
-                                && (q.d - np.d).abs() < 1e-3
+                                && q.d.gap(np.d).abs() < 1e-3
                                 && (q.l[0] - np.l[0]).abs() < 0.5
                                 && (q.l[1] - np.l[1]).abs() < 0.5
                         });
@@ -912,7 +912,7 @@ impl TrackWorld {
                             if let Some(q) = next.iter_mut().find(|q| {
                                 q.piece == np.piece
                                     && q.key == np.key
-                                    && (q.d - np.d).abs() < 1e-3
+                                    && q.d.gap(np.d).abs() < 1e-3
                                     && (((q.s[1] - np.s[0]).abs() < 0.5 && q.l[1] == 0.0 && np.l[0] == 0.0)
                                         || ((np.s[1] - q.s[0]).abs() < 0.5 && np.l[1] == 0.0 && q.l[0] == 0.0))
                             }) {

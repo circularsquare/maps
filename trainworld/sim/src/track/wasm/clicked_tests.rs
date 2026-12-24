@@ -78,7 +78,7 @@ fn t6476_separate_pieces() {
             let mut expected = [single, single, beside, beside];
             expected.sort_unstable();
             assert_eq!(targets, expected);
-            let offset = |e: u32, slot: usize| net.track_off_at(e, net.edge_recs[e as usize].recs()[slot].key, 0.0);
+            let offset = |e: u32, slot: usize| net.track_off_at(e, net.edge_recs[e as usize].recs()[slot].key, 0.0).own_line_m();
             assert!((offset(new, 0) + offset(new, 3) + offset(single, 0) + offset(beside, 0)).abs() < 1e-3);
         }
     }

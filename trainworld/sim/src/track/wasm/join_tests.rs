@@ -4,7 +4,7 @@ use crate::track::ends::MEET_M;
 fn assert_meet(a: &TrackApi, node: u32) {
     let net = &a.w.net;
     let ends = net.node_ends(node);
-    let pos = |id| net.end_pos_m(node, ends.iter().find(|e| e.at.id == id).unwrap());
+    let pos = |id| net.end_pos_m(node, ends.iter().find(|e| e.at.id == id).unwrap()).node_left_m();
     assert!(!net.conns_at(node).is_empty());
     for &(x, y) in net.conns_at(node) {
         assert!((pos(x) - pos(y)).abs() <= MEET_M, "{node}: {x} at {} vs {y} at {}", pos(x), pos(y));

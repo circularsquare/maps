@@ -637,7 +637,7 @@ fn met_old_joins(before: &Network, net: &Network) -> std::collections::HashMap<(
         let find = |id| ends.iter().find(|x| x.at.id == id && net.edge_tracks[x.edge as usize] >= 2);
         for &(a, b) in net.conns_at(n) {
             let (Some(ea), Some(eb)) = (find(a), find(b)) else { continue };
-            if (net.end_pos_m(n, ea) - net.end_pos_m(n, eb)).abs() > LEAD_M {
+            if (net.end_pos_m(n, ea).node_left_m() - net.end_pos_m(n, eb).node_left_m()).abs() > LEAD_M {
                 continue;
             }
             let key_of = |edge: u32, slot: usize| net.edge_recs[edge as usize].recs()[slot].key;
@@ -646,7 +646,7 @@ fn met_old_joins(before: &Network, net: &Network) -> std::collections::HashMap<(
                 x.edge == edge && x.w == w && before.edge_recs[edge as usize].recs()[x.slot].key == key
             });
             if let (Some(sa), Some(sb)) = (before_end(ea.edge, ea.w, ka), before_end(eb.edge, eb.w, kb)) {
-                if (before.end_pos_m(n, sa) - before.end_pos_m(n, sb)).abs() > LEAD_M {
+                if (before.end_pos_m(n, sa).node_left_m() - before.end_pos_m(n, sb).node_left_m()).abs() > LEAD_M {
                     for (e, w, k) in [(ea.edge, ea.w, ka), (eb.edge, eb.w, kb)] {
                         if eases_of(net, e, k) != eases_of(before, e, k) {
                             let ws = met.entry((e, k)).or_default();
@@ -727,9 +727,9 @@ fn t6518_held_saves_keep_station_pushes() {
             // The extension must take the ramp even when the station piece comes first.
             for key in [0, 1] {
                 let station = saved.rail(441, key);
-                let want = station.stored_at(station.len());
+                let want = station.stored_at(station.len()).own_line_m();
                 for (e, s) in [(441, world.net.edge_len[441]), (442, 0.0)] {
-                    let got = world.net.track_off_at(e, key, s);
+                    let got = world.net.track_off_at(e, key, s).own_line_m();
                     assert!((got - want).abs() < 1e-3, "{name} piece {e} key {key}: {got} m instead of {want} m");
                 }
             }
@@ -849,7 +849,7 @@ fn t6592_real_saves_two_track_strokes() {
                     if end - start > SAME_S && !window(q) && neighbouring_tracks(net, e, r[4] as u8, q[4] as u8, (start + end) / 2.0) {
                         let rail_of = |key: u8| net.piece_tracks(e).find(|&t| net.track(t).key == key).map(|t| net.track_rail(t));
                         let fits = rail_of(r[4] as u8).zip(rail_of(q[4] as u8)).is_none_or(|(ra, rb)| {
-                            mid_chainages(&ra, &rb, start, end).iter().all(|&s| (ra.off_at(s) - rb.off_at(s)).abs() <= PAIR_COVER_M)
+                            mid_chainages(&ra, &rb, start, end).iter().all(|&s| (ra.off_at(s).own_line_m() - rb.off_at(s).own_line_m()).abs() <= PAIR_COVER_M)
                         });
                         if fits {
                             mismatches += 1;
@@ -884,14 +884,14 @@ fn t6592_real_saves_two_track_strokes() {
                         let mid = (start + end) * 0.5;
                         let s_mid = h.to_single(mid, e_len, chain_len);
                         let s_off = {
-                            let raw = net.track_off_at(se, r[4] as u8, s_mid);
+                            let raw = net.track_off_at(se, r[4] as u8, s_mid).own_line_m();
                             if h.same_dir { raw } else { -raw }
                         };
-                        let h_off = net.track_off_at(h.piece, q[4] as u8, mid);
+                        let h_off = net.track_off_at(h.piece, q[4] as u8, mid).own_line_m();
                         let (lo, hi) = (s_off.min(h_off), s_off.max(h_off));
                         let neighbour = !net.piece_tracks(h.piece).any(|t| {
                             let k = net.track(t).key;
-                            k != q[4] as u8 && { let z = net.track_off_at(h.piece, k, mid); lo < z && z < hi }
+                            k != q[4] as u8 && { let z = net.track_off_at(h.piece, k, mid).own_line_m(); lo < z && z < hi }
                         });
                         if !neighbour {
                             continue;
@@ -1105,7 +1105,7 @@ fn t6098_bastioni_last_stop_round_trips() {
                     let end_s = if tag == "p" { if r[5] == 0.0 { r[7] } else { r[6] } } else { if r[5] == 0.0 { r[6] } else { r[7] } };
                     let t = net.piece_tracks(e).find(|&t| net.track(t).key == key);
                     let own = t.map(|t| net.track(t).off);
-                    let drawn = net.track_off_at(e, key, end_s);
+                    let drawn = net.track_off_at(e, key, end_s).own_line_m();
                     format!("{tag}: run={} br={} entry={} piece={e} (a={},b={},len={len:.1},tracks={}) key={key} dir={} win=[{:.2},{:.2}] moved={} t={t:?} own={own:?} track_off_at({end_s:.2})={drawn:.2} eases={:?}", r[1], r[13], r[2], net.edge_a[e as usize], net.edge_b[e as usize], net.edge_tracks[e as usize], r[5], r[6], r[7], r[8] as u32 & 3, net.edge_recs[e as usize].eases())
                 };
                 eprintln!("T6098 {label} GAP {gap:.3} m at line {} node {node}:", p[0]);

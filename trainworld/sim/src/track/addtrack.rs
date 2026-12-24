@@ -174,7 +174,7 @@ impl Network {
             let radius = fit.radius[vertex as usize];
             if radius - was >= min && slots.iter().any(|&(_, slot)| {
                 let off = d.tracks.slot_off_m(slot);
-                arc.k * off > 0.0 && radius - off.abs() < min
+                arc.k * off.own_line_m() > 0.0 && radius - off.out() < min
             }) {
                 return Err(Issue::AddTrack { edge: e, why: "Tight" });
             }
@@ -209,7 +209,7 @@ fn station_parting(news: Sides, net: &Network, n: u32, e: u32) -> f64 {
     let old_n = old.n() as usize;
     let jump = keys
         .iter()
-        .map(|&(_, slot)| (d.tracks.slot_off_m(slot) - old.slot_off_m(if slot == 0 { 0 } else { old_n - 1 })).abs())
+        .map(|&(_, slot)| d.tracks.slot_off_m(slot).gap(old.slot_off_m(if slot == 0 { 0 } else { old_n - 1 })).abs())
         .fold(0.0_f64, f64::max);
     if jump > 0.0 { super::lateral::ramp_lens([jump, 0.0], f64::INFINITY, |_| false)[0].ceil() } else { 0.0 }
 }

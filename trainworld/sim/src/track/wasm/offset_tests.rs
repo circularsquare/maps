@@ -18,7 +18,7 @@ fn single_near(a: &TrackApi, x: f64, y: f64) -> u32 {
 }
 /// Per track id, its stored offsets at its piece's a and b (`Network::track_end_offs`).
 pub(super) fn stored_ends(net: &Network) -> Vec<[f32; 2]> {
-    (0..net.track_id_count() as u32).map(|t| net.track_end_offs(TrackId(t)).map(|v| v as f32)).collect()
+    (0..net.track_id_count() as u32).map(|t| net.track_end_offs(TrackId(t)).map_or([f32::NAN; 2], |d| d.map(|v| v.own_line_m() as f32))).collect()
 }
 #[test]
 fn t6233_single_between_tracks_runs_straight() {
@@ -57,8 +57,8 @@ fn t6233_single_between_tracks_runs_straight() {
             // with a newly laid ramp at end b (T-6452 sets `off: Some(200)` at lay time).
             let mut data = a.w.net.edge_data(e).unwrap();
             data.tracks.recs_mut()[0].off = None;
-            let delta = [2.0, 0.0];
-            data.tracks.set_eases(vec![TrackEase::from_m(key, delta, [0.0, len], ramp_lens(delta, len, |_| true), Shape::Smooth)]);
+            let delta = [2.0, 0.0].map(crate::track::lateral::LineOff::left);
+            data.tracks.set_eases(vec![TrackEase::from_m(key, delta, [0.0, len], ramp_lens([2.0, 0.0], len, |_| true), Shape::Smooth)]);
             a.w.net.set_edge(e, Some(data)).unwrap();
             a.w.reload();
             let laid = LaidEnds { ends: vec![e << 1 | 1], ..Default::default() };
@@ -88,13 +88,13 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
     {
         let mut d = a.w.net.edge_data(e1).unwrap();
         for (r, off) in d.tracks.recs_mut().iter_mut().zip([1200i16, 800, -200, -600]) {
-            r.off = Some(off);
+            r.off = Some(crate::track::lateral::LineOff::from_cm(off));
         }
         // T-6583: The preview sets explicit offsets.
         assert!(a.w.sketch(Op::Edge { id: e1, data: Some(d) }, false).is_ok());
     }
     let len1 = a.w.net.edge_len[e1 as usize];
-    let spread_offs = a.w.net.slot_offs_at(e1, len1);
+    let spread_offs = a.w.net.slot_offs_m(e1, len1);
     assert_eq!(spread_offs.len(), 4);
     assert!(
         (spread_offs[0] - 12.0).abs() < 0.05 && (spread_offs[1] - 8.0).abs() < 0.05 && (spread_offs[2] + 2.0).abs() < 0.05 && (spread_offs[3] + 6.0).abs() < 0.05,
@@ -106,9 +106,9 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
     let j1 = node_near(&a, 400.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, j1), free(1000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     let e2 = a.route_pieces[0];
-    let e1_after = a.w.net.slot_offs_at(e1, len1);
-    let e2_start = a.w.net.slot_offs_at(e2, 0.0);
-    let e2_end = a.w.net.slot_offs_at(e2, a.w.net.edge_len[e2 as usize]);
+    let e1_after = a.w.net.slot_offs_m(e1, len1);
+    let e2_start = a.w.net.slot_offs_m(e2, 0.0);
+    let e2_end = a.w.net.slot_offs_m(e2, a.w.net.edge_len[e2 as usize]);
     for (got, want) in e1_after.iter().zip(&spread_offs) {
         assert!((got - want).abs() < 0.02, "e1 shifted: {e1_after:?} vs {spread_offs:?}");
     }
@@ -119,28 +119,28 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
     for (got, want) in e2_end.iter().zip(want_4m) {
         assert!((got - want).abs() < 0.02, "e2 did not taper back to 4 m spacing: {e2_end:?} vs {want_4m:?}");
     }
-    let e2_stored: Vec<Option<i16>> = a.w.net.edge_recs[e2 as usize].recs().iter().map(|r| r.off).collect();
+    let e2_stored: Vec<Option<i16>> = a.w.net.edge_recs[e2 as usize].recs().iter().map(|r| r.off.map(|o| o.cm())).collect();
     assert_eq!(e2_stored, vec![Some(900), Some(500), Some(100), Some(-300)], "e2 stores 4 m spacing about midpoint +3 m");
 
     // 3. Continuing a 2nd 4-track piece e3 from e2's far end keeps the same shifted 4 m offsets
     let j2 = node_near(&a, 1000.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, j2), free(1600.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     let e3 = a.route_pieces[0];
-    assert_eq!(a.w.net.edge_recs[e3 as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), e2_stored, "e3 continues shifted 4 m offsets");
+    assert_eq!(a.w.net.edge_recs[e3 as usize].recs().iter().map(|r| r.off.map(|o| o.cm())).collect::<Vec<_>>(), e2_stored, "e3 continues shifted 4 m offsets");
 
     // 4. Delete the outermost north track (slot 0, +9 m) of e3: surviving 3 tracks stay at [+5, +1, -3] (zero shift)
     assert_eq!(a.delete_tracks(&[e3], &[0]), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_tracks[e3 as usize], 3);
     assert_eq!(
-        a.w.net.edge_recs[e3 as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(),
+        a.w.net.edge_recs[e3 as usize].recs().iter().map(|r| r.off.map(|o| o.cm())).collect::<Vec<_>>(),
         vec![Some(500), Some(100), Some(-300)],
         "outer delete keeps remaining 3 tracks' offsets"
     );
-    let e3_drawn = a.w.net.slot_offs_at(e3, 0.0);
+    let e3_drawn = a.w.net.slot_offs_m(e3, 0.0);
     for (got, want) in e3_drawn.iter().zip([5.0, 1.0, -3.0]) {
         assert!((got - want).abs() < 0.02, "e3 remaining 3 shifted: {e3_drawn:?}");
     }
-    let e2_after_del = a.w.net.slot_offs_at(e2, a.w.net.edge_len[e2 as usize]);
+    let e2_after_del = a.w.net.slot_offs_m(e2, a.w.net.edge_len[e2 as usize]);
     for (got, want) in e2_after_del.iter().zip(want_4m) {
         assert!((got - want).abs() < 0.02, "e2 shifted after deleting e3 outer track: {e2_after_del:?}");
     }
@@ -156,9 +156,9 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
     assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
     let q = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
     assert_eq!(c.delete_tracks(&[q], &[0]), 0, "{}", c.issues());
-    assert_eq!(c.w.net.edge_recs[q as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), vec![Some(200), Some(-200), Some(-600)]);
+    assert_eq!(c.w.net.edge_recs[q as usize].recs().iter().map(|r| r.off.map(|o| o.cm())).collect::<Vec<_>>(), vec![Some(200), Some(-200), Some(-600)]);
     assert_eq!(c.delete_tracks(&[q], &[2]), 0, "{}", c.issues());
-    assert_eq!(c.w.net.edge_recs[q as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), vec![None, None]);
+    assert_eq!(c.w.net.edge_recs[q as usize].recs().iter().map(|r| r.off.map(|o| o.cm())).collect::<Vec<_>>(), vec![None, None]);
 
     // 7. Connecting a spread 4-track station end to an existing unspread 4-track end keeps placed rails put
     // and both pieces joined, with no lower speed limit (E1 + R59)
@@ -177,8 +177,8 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
     assert_eq!(d.add_route(&ends(at_node(&d, na), at_node(&d, nb)), &[], 4, false), 0, "{}", d.issues());
     let conn = d.route_pieces[0];
     assert_rails_kept("t5230", &d.w.net, &snap_d, 1.0);
-    let ds_offs_after = d.w.net.slot_offs_at(ds, d.w.net.edge_len[ds as usize]);
-    let conn_start = d.w.net.slot_offs_at(conn, 0.0);
+    let ds_offs_after = d.w.net.slot_offs_m(ds, d.w.net.edge_len[ds as usize]);
+    let conn_start = d.w.net.slot_offs_m(conn, 0.0);
     for (got, want) in ds_offs_after.iter().zip(&conn_start) {
         assert!((got - want).abs() < 1e-3, "pieces did not meet at joint: {ds_offs_after:?} vs {conn_start:?}");
     }
@@ -187,8 +187,8 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
         assert!(v_after >= min_v_d[i] - 1e-6, "t5230 slot {i} speed dropped: {v_after} < {}", min_v_d[i]);
     }
     assert_eq!(d.set_station_props(st_d, 220, "S".into()), 0, "{}", d.issues());
-    let ds_offs_edit = d.w.net.slot_offs_at(ds, d.w.net.edge_len[ds as usize]);
-    let conn_start_edit = d.w.net.slot_offs_at(conn, 0.0);
+    let ds_offs_edit = d.w.net.slot_offs_m(ds, d.w.net.edge_len[ds as usize]);
+    let conn_start_edit = d.w.net.slot_offs_m(conn, 0.0);
     for (got, want) in ds_offs_edit.iter().zip(&conn_start_edit) {
         assert!((got - want).abs() < 1e-3, "after platform edit pieces did not meet: {ds_offs_edit:?} vs {conn_start_edit:?}");
     }
@@ -198,8 +198,8 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
 
 fn assert_connector_meets(a: &TrackApi, e: u32, conn: u32) {
     let net = &a.w.net;
-    let near = net.slot_offs_at(e, net.edge_len[e as usize]);
-    let far = net.slot_offs_at(conn, 0.0);
+    let near = net.slot_offs_m(e, net.edge_len[e as usize]);
+    let far = net.slot_offs_m(conn, 0.0);
     assert_eq!(near.len(), far.len());
     for (x, y) in near.iter().zip(&far) {
         assert!((x - y).abs() < 1e-3, "after platform edit pieces did not meet: {near:?} vs {far:?}");
@@ -210,9 +210,9 @@ fn lengthen_onto_connector(a: &mut TrackApi, st: u32, e: u32, pieces: &[u32]) {
     let conn = pieces[0];
     let tail = *pieces.last().unwrap();
     let len_tail = a.w.net.edge_len[tail as usize] as usize;
-    let before: Vec<_> = (0..=len_tail).map(|s| a.w.net.slot_offs_at(tail, s as f64)).collect();
+    let before: Vec<_> = (0..=len_tail).map(|s| a.w.net.slot_offs_m(tail, s as f64)).collect();
     let reach = |net: &Network| {
-        let ramps = net.edge_recs[tail as usize].eases().iter().filter(|r| r.d[0] != 0)
+        let ramps = net.edge_recs[tail as usize].eases().iter().filter(|r| r.d_units()[0] != 0)
             .map(|r| (r.pos_m()[0] + r.len_m()[0]).min(r.win_m()[1]));
         ramps.chain(net.stored_spread(st).iter().filter(|p| p.piece == tail).map(|p| p.s[1] + p.l[1])).fold(0.0, f64::max)
     };
@@ -223,18 +223,18 @@ fn lengthen_onto_connector(a: &mut TrackApi, st: u32, e: u32, pieces: &[u32]) {
     let past = old.max(reach(net)).ceil() as usize;
     assert!(past <= len_tail);
     for s in past..=len_tail {
-        let now = net.slot_offs_at(tail, s as f64);
+        let now = net.slot_offs_m(tail, s as f64);
         for (x, y) in now.iter().zip(&before[s]) {
             assert!((x - y).abs() < 1e-3, "past ramps at {s}: {now:?} vs {:?}", before[s]);
         }
     }
     let len = net.edge_len[e as usize];
     for (r, t) in net.edge_recs[e as usize].recs().iter().zip(net.edge_recs[conn as usize].recs()) {
-        let x = net.track_laid_at(e, r.key, len);
-        let y = net.track_laid_at(conn, t.key, 0.0);
+        let x = net.track_laid_at(e, r.key, len).own_line_m();
+        let y = net.track_laid_at(conn, t.key, 0.0).own_line_m();
         assert!((x - y).abs() < 1e-3, "station-free offsets {x} vs {y}");
     }
-    let mid = net.slot_offs_at(e, 290.0);
+    let mid = net.slot_offs_m(e, 290.0);
     let mut left = 30;
     let mut spans = vec![(e, 150, 400)];
     for &piece in pieces {
@@ -245,7 +245,7 @@ fn lengthen_onto_connector(a: &mut TrackApi, st: u32, e: u32, pieces: &[u32]) {
     assert_eq!(left, 0);
     for (piece, start, end) in spans {
         for s in (start..=end).step_by(5) {
-            let offsets = net.slot_offs_at(piece, s as f64);
+            let offsets = net.slot_offs_m(piece, s as f64);
             for (x, y) in offsets.iter().zip(&mid) {
                 assert!((x - y).abs() < 1e-3, "piece {piece} at {s}: {offsets:?} vs {mid:?}");
             }
@@ -256,7 +256,7 @@ fn lengthen_onto_connector(a: &mut TrackApi, st: u32, e: u32, pieces: &[u32]) {
     assert_eq!(stored.len(), fresh.len());
     for p in stored {
         let q = fresh.iter().find(|q| (q.piece, q.key) == (p.piece, p.key)).unwrap();
-        for (x, y) in [(p.d, q.d), (p.s[0], q.s[0]), (p.s[1], q.s[1]), (p.l[0], q.l[0]), (p.l[1], q.l[1])] {
+        for (x, y) in [(p.d.own_line_m(), q.d.own_line_m()), (p.s[0], q.s[0]), (p.s[1], q.s[1]), (p.l[0], q.l[0]), (p.l[1], q.l[1])] {
             assert!((x - y).abs() < 1e-3, "stored {p:?}, fresh {q:?}");
         }
     }
@@ -318,8 +318,8 @@ fn t6566_held_island_keeps_the_built_connectors_ease() {
 fn t6762_a_track_beside_the_connector_is_not_refused() {
     let (mut a, st, e, pieces) = connector_scene(super::stations::TEMPLATE_ISLAND, 2, None);
     let net = &a.w.net;
-    let p = net.stored_spread(st).iter().find(|p| p.piece == e && p.d > 0.0).unwrap();
-    let y = net.track_off_at(e, p.key, 290.0) + crate::track::net::CLEAR_OTHER_M + p.d.abs() / 2.0;
+    let p = net.stored_spread(st).iter().find(|p| p.piece == e && p.d.own_line_m() > 0.0).unwrap();
+    let y = net.track_off_at(e, p.key, 290.0).own_line_m() + crate::track::net::CLEAR_OTHER_M + p.d.out() / 2.0;
     assert_eq!(a.add_route(&ends(free(410.0, y), free(1000.0, y)), &[], 1, false), 0, "{}", a.issues());
     lengthen_onto_connector(&mut a, st, e, &pieces);
 }
@@ -565,8 +565,8 @@ fn t5399_spread_double_to_spread_double_invariant() {
         assert_eq!(a.add_station_as(3, stn_b, xb + 110.0, dy_m, 200, "IslandB".into(), tpl, 2, xb + 110.0, dy_m), 0, "{}", a.issues());
 
         let len_a = a.w.net.edge_len[stn_a as usize];
-        let offs_a = a.w.net.slot_offs_at(stn_a, len_a);
-        let offs_b = a.w.net.slot_offs_at(stn_b, 0.0);
+        let offs_a = a.w.net.slot_offs_m(stn_a, len_a);
+        let offs_b = a.w.net.slot_offs_m(stn_b, 0.0);
         let spread_w = offs_a[0] - offs_a[1];
         assert!(spread_w > 5.0 && (offs_b[0] - offs_b[1] - spread_w).abs() < 0.02, "{label}: both ends spread wide");
 
@@ -584,10 +584,10 @@ fn t5399_spread_double_to_spread_double_invariant() {
             assert_eq!(a.add_route(&r_ends, &[], 2, false), 0, "{label}: add_route failed: {}", a.issues());
             let conn = a.route_pieces[0];
             let clen = a.w.net.edge_len[conn as usize];
-            for (g, w) in a.w.net.slot_offs_at(conn, 0.0).iter().zip(a.w.net.slot_offs_at(stn_a, len_a)) {
+            for (g, w) in a.w.net.slot_offs_m(conn, 0.0).iter().zip(a.w.net.slot_offs_m(stn_a, len_a)) {
                 assert!((g - w).abs() < 1e-3, "{label}: start mismatch {g} vs {w}");
             }
-            for (g, w) in a.w.net.slot_offs_at(conn, clen).iter().zip(a.w.net.slot_offs_at(stn_b, 0.0)) {
+            for (g, w) in a.w.net.slot_offs_m(conn, clen).iter().zip(a.w.net.slot_offs_m(stn_b, 0.0)) {
                 assert!((g - w).abs() < 1e-3, "{label}: end mismatch {g} vs {w}");
             }
         }
@@ -595,7 +595,7 @@ fn t5399_spread_double_to_spread_double_invariant() {
 
         let conn = a.route_pieces[0];
         let conn_len = a.w.net.edge_len[conn as usize];
-        let mid_offs = a.w.net.slot_offs_at(conn, conn_len * 0.5);
+        let mid_offs = a.w.net.slot_offs_m(conn, conn_len * 0.5);
         let mid_w = mid_offs[0] - mid_offs[1];
         if seamed {
             assert!(
@@ -644,7 +644,7 @@ fn t5399_spread_double_to_spread_double_invariant() {
 
         let conn = a.route_pieces[0];
         let conn_len = a.w.net.edge_len[conn as usize];
-        let mid_offs = a.w.net.slot_offs_at(conn, conn_len * 0.5);
+        let mid_offs = a.w.net.slot_offs_m(conn, conn_len * 0.5);
         let mid_w = mid_offs[0] - mid_offs[1];
         let want_mid = (w_a + w_b) * 0.5;
         assert!((mid_w - want_mid).abs() < 0.02, "{label}: midpoint width {mid_w:.3} vs {want_mid:.3}");
@@ -756,7 +756,7 @@ fn t6114_a_refused_turnout_ghost_starts_on_a_drawn_rail() {
     let nb = b.w.net.edge_b[eb as usize];
     assert_eq!(b.add_station_as(1, nb, 0.0, 0.0, 200, "End".into(), super::stations::TEMPLATE_ISLAND, 2, len_b, 0.0), 0, "{}", b.issues());
     let keys: Vec<u8> = b.w.net.edge_recs[eb as usize].recs().iter().map(|r| r.key).collect();
-    assert!(b.w.net.spread_push_at(eb, keys[0], len_b, &[]).abs() > 0.1, "dead end must have push > 0.1 m");
+    assert!(b.w.net.spread_push_at(eb, keys[0], len_b, &[]).own_line_m().abs() > 0.1, "dead end must have push > 0.1 m");
     let (bx, by) = (b.w.net.node_x[nb as usize], b.w.net.node_y[nb as usize]);
     let drawn_pts: Vec<[f64; 2]> = keys.iter().map(|&k| { let p = b.w.net.rail(eb, k).point(len_b); [p[0], p[1]] }).collect();
     let snap = snapshot_rails(&b.w.net, 2.0);
@@ -809,12 +809,12 @@ fn t6571_add_track_beside_side_platform_bends_past_joint() {
             let new_k1 = a.w.net.edge_recs[e1 as usize].recs().iter().map(|r| r.key).find(|k| !old_k1.contains(k)).unwrap();
             let new_k2 = a.w.net.edge_recs[e2 as usize].recs().iter().map(|r| r.key).find(|k| !old_k2.contains(k)).unwrap();
             let slot1 = a.w.net.edge_recs[e1 as usize].slot_of(new_k1).unwrap() as usize;
-            let own1 = a.w.net.edge_recs[e1 as usize].slot_off_m(slot1);
+            let own1 = a.w.net.edge_recs[e1 as usize].slot_off_m(slot1).own_line_m();
             let len1 = a.w.net.edge_len[e1 as usize];
             let (p_lo, p_hi) = (st_x - 100.0, st_x + 100.0);
             for i in 0..=20 {
                 let s = p_lo + (p_hi - p_lo) * (i as f64 / 20.0);
-                let laid = a.w.net.track_laid_at(e1, new_k1, s);
+                let laid = a.w.net.track_laid_at(e1, new_k1, s).own_line_m();
                 assert!(
                     (laid - own1).abs() <= 1e-3,
                     "{tracks}t side {side}: new track bent beside platform at s={s:.1}: laid={laid:.3} own={own1:.3}"
@@ -822,15 +822,15 @@ fn t6571_add_track_beside_side_platform_bends_past_joint() {
                 if tracks == 2 {
                     let adj_slot = if slot1 == 0 { 1 } else { slot1 - 1 };
                     let adj_k = a.w.net.edge_recs[e1 as usize].recs()[adj_slot].key;
-                    let gap = (a.w.net.track_off_at(e1, new_k1, s) - a.w.net.track_off_at(e1, adj_k, s)).abs();
+                    let gap = (a.w.net.track_off_at(e1, new_k1, s).own_line_m() - a.w.net.track_off_at(e1, adj_k, s).own_line_m()).abs();
                     assert!((gap - 10.0).abs() <= 1e-2, "{tracks}t side {side}: 2t gap beside platform at s={s:.1} is {gap:.3} m, want 10.0 m");
                 }
             }
-            let end1 = a.w.net.track_off_at(e1, new_k1, len1);
-            let end2 = a.w.net.track_off_at(e2, new_k2, 0.0);
+            let end1 = a.w.net.track_off_at(e1, new_k1, len1).own_line_m();
+            let end2 = a.w.net.track_off_at(e2, new_k2, 0.0).own_line_m();
             assert!((end1 - end2).abs() <= 1e-3, "{tracks}t side {side}: ends do not meet at joint: {end1:.4} vs {end2:.4}");
             assert!(
-                a.w.net.spread_push_at(e2, new_k2, 0.0, &[]).abs() > 0.0,
+                a.w.net.spread_push_at(e2, new_k2, 0.0, &[]).own_line_m().abs() > 0.0,
                 "{tracks}t side {side}: new track should bend past the joint on e2"
             );
             let cap = a.w.net.edge_kind[e1 as usize].v_cap();
@@ -849,8 +849,8 @@ fn t6571_add_track_beside_side_platform_bends_past_joint() {
                 .flat_map(|r| {
                     let (dm, lm) = (r.d_m(), r.len_m());
                     (0..2).filter_map(move |w| {
-                        (dm[w].abs() > 1e-4 && lm[w] > 1e-6).then(|| {
-                            let rad = lm[w] * lm[w] / (6.0 * dm[w].abs());
+                        (dm[w].out() > 1e-4 && lm[w] > 1e-6).then(|| {
+                            let rad = lm[w] * lm[w] / (6.0 * dm[w].out());
                             crate::track::geom::curve_speed(rad).min(cap) * 3.6
                         })
                     })
@@ -908,7 +908,7 @@ fn assert_passing_spacing(a: &TrackApi, length: u16, template: u8) {
         assert_eq!(keys.len(), 4);
         let s = net.project(e, x, 0.0).0;
         for pair in keys.chunks_exact(2) {
-            let gap = (net.track_off_at(e, pair[0].key, s) - net.track_off_at(e, pair[1].key, s)).abs();
+            let gap = (net.track_off_at(e, pair[0].key, s).own_line_m() - net.track_off_at(e, pair[1].key, s).own_line_m()).abs();
             assert!((gap - want).abs() <= 0.01, "piece {e} x={x} gap={gap} expected {want}");
         }
     }
@@ -926,7 +926,7 @@ fn passing_shape(tram: bool, length: u16, template: u8, joints: &[f64]) -> f64 {
         let least = net.edge_kind[e].spec().min_radius;
         for r in net.edge_recs[e].eases() {
             for w in 0..2 {
-                let min = crate::track::lateral::min_ramp_len(r.d_m()[w].abs(), least);
+                let min = crate::track::lateral::min_ramp_len(r.d_m()[w].out(), least);
                 assert!(r.len_m()[w] + 0.001 >= min, "piece {e} end {w} needs {min} m for radius {least}");
             }
         }
@@ -1201,11 +1201,11 @@ fn t6571_two_stations_close_together_bend_between_platforms() {
     assert_eq!(a.add_station_as(3, mid_e, bx, by, 100, "B".into(), super::stations::TEMPLATE_SIDE, 2, bx, by), 0, "{}", a.issues());
     assert_eq!(a.add_track(&[mid_e], 1), 0, "{}", a.issues());
     let new_k = a.w.net.edge_recs[mid_e as usize].recs()[0].key;
-    let own = a.w.net.edge_recs[mid_e as usize].slot_off_m(0);
+    let own = a.w.net.edge_recs[mid_e as usize].slot_off_m(0).own_line_m();
     for (p_lo, p_hi) in [(s1 - 50.0, s1 + 50.0), (s2 - 50.0, s2 + 50.0)] {
         for i in 0..=10 {
             let s = p_lo + (p_hi - p_lo) * (i as f64 / 10.0);
-            let laid = a.w.net.track_laid_at(mid_e, new_k, s);
+            let laid = a.w.net.track_laid_at(mid_e, new_k, s).own_line_m();
             assert!((laid - own).abs() <= 1e-3, "bent beside platform at s={s:.1}: laid={laid:.3} own={own:.3}");
         }
     }
@@ -1231,7 +1231,7 @@ fn t6571_two_stations_close_together_bend_between_platforms() {
         let (k0, k1) = (recs[0].key, recs[1].key);
         for i in 0..=10 {
             let s = mid - 50.0 + 100.0 * (i as f64 / 10.0);
-            let gap = (b.w.net.track_off_at(e, k0, s) - b.w.net.track_off_at(e, k1, s)).abs();
+            let gap = (b.w.net.track_off_at(e, k0, s).own_line_m() - b.w.net.track_off_at(e, k1, s).own_line_m()).abs();
             assert!(gap >= 3.6, "{name} s={s:.1}: gap {gap:.3} m < 3.6 m");
         }
     }

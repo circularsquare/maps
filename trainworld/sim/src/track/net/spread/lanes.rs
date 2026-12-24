@@ -2,7 +2,7 @@ use super::*;
 
 fn pushed_d(pushes: &[Push], piece: u32, key: u8, [lo, hi]: [f64; 2]) -> Option<f64> {
     pushes.iter().filter(|p| p.piece == piece && p.key == key && p.s[1] > lo && p.s[0] < hi)
-        .map(|p| p.d).reduce(|a, b| a + b)
+        .map(|p| p.d.own_line_m()).reduce(|a, b| a + b)
 }
 
 impl LaneShifts {
@@ -96,7 +96,7 @@ impl Network {
         let h0 = geom::height_at(self.edge_vert(e), s);
         let left = |px: f64, py: f64, th: f64| super::super::frame::wrap_dx(px - x) * -th.sin() + (py - y) * th.cos();
         // a track's place left of its piece's centre line, plane m: its slot's, or its own base offset (T-4727)
-        let place = |r: &TrackRec, i: usize, n: usize| r.off.map_or(((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * pitch, |c| c as f64 / 100.0 * k);
+        let place = |r: &TrackRec, i: usize, n: usize| r.off.map_or(((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * pitch, |c| c.own_line_m() * k);
         let n = self.edge_recs[e as usize].recs().len();
         let mut lanes: Vec<Lane> = self.edge_recs[e as usize].recs().iter().enumerate().map(|(i, r)| Lane { piece: e, chain: s, slot: i, key: r.key, off: place(r, i, n), turned: false }).collect();
         let reach = LANE_REACH_M * k;
@@ -318,7 +318,7 @@ impl Network {
                 for i in 0..=steps {
                     let s = (lo + i as f64 * CLEAR_STEP_M).min(hi);
                     // The solver replaces station pushes, so only the laid taper counts as existing room.
-                    let width = self.track_laid_at(piece, key, s) - self.track_laid_at(piece, other, s);
+                    let width = self.track_laid_at(piece, key, s).gap(self.track_laid_at(piece, other, s));
                     gap = gap.min(width.abs());
                 }
             }
@@ -335,11 +335,11 @@ impl Network {
     pub(super) fn strips_clear<'a, I: Iterator<Item = &'a Push>>(&self, plats: &[SpreadPlatform], pushes: &'a [Push], others: impl Fn(u32) -> I, scope: SpreadScope<'_>) -> bool {
         let need = PLATFORM_STRIP_M;
         let offset = |e: u32, key, s, shifts: &[&Push]| {
-            self.track_laid_at(e, key, s) + shifts.iter().filter(|p| p.key == key)
-                .map(|p| push_at(p, s, self.edge_len[e as usize])).sum::<f64>()
+            (self.track_laid_at(e, key, s) + shifts.iter().filter(|p| p.key == key)
+                .map(|p| push_at(p, s, self.edge_len[e as usize])).sum()).own_line_m()
         };
         let shifts = |e| pushes.iter().filter(move |p| p.piece == e).chain(others(e)).collect::<Vec<_>>();
-        let reach = |e: u32, ps: &[&Push]| self.edge_recs[e as usize].reach_m() + ps.iter().map(|p| p.d.abs()).sum::<f64>();
+        let reach = |e: u32, ps: &[&Push]| self.edge_recs[e as usize].reach_m() + ps.iter().map(|p| p.d.out()).sum::<f64>();
         for &(home, key, mid, half, face) in plats {
             // The anchor spans all its cover tuples, including those with off-piece midpoints.
             if face == 0 || !(0.0..=self.edge_len[home as usize]).contains(&mid) { continue; }
@@ -382,7 +382,7 @@ impl Network {
                         for r in self.edge_recs[f as usize].recs() {
                             if f == e && r.key == key { continue; }
                             let off = offset(f, r.key, sf, &other);
-                            if restricted && (off - self.track_laid_at(f, r.key, sf)).abs() < 1e-6 { continue; }
+                            if restricted && (off - self.track_laid_at(f, r.key, sf).own_line_m()).abs() < 1e-6 { continue; }
                             let gap = lateral + off * sign;
                             let side = if gap > 0.0 { FACE_LEFT } else { FACE_RIGHT };
                             if face & side != 0 && gap.abs() < need - 1e-6 { return false; }

@@ -43,7 +43,7 @@ fn t6108_wide_track_keeps_its_way_after_edits() {
         let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
         let ow = {
             let net = &a.w.net;
-            net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == west).unwrap().off as f64 * k
+            net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == west).unwrap().off.own_line_m() * k
         };
         let south = if rh { -2.0 } else { 2.0 };
         let _single = connect(&mut a, x, ow, 1300.0, south, 1700.0, 60.0);
@@ -84,7 +84,7 @@ fn t4980_one_platform_pick_on_quad_reads_slot_way() {
             let mid = a.w.net.edge_len[q as usize] * 0.5;
             let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(q), mid);
             let k = kk(a.w.net.frame().scaled(), y);
-            let off_y = a.w.net.edge_recs[q as usize].slot_off_m(slot) * k;
+            let off_y = a.w.net.edge_recs[q as usize].slot_off_m(slot).own_line_m() * k;
             let key = a.w.net.edge_recs[q as usize].recs()[slot].key;
             let along = crate::track::net::one_for_travel(0.0);
             let before = a.w.net.node_count() as u32;
@@ -132,7 +132,7 @@ fn t7054_held_track_platform_keeps_its_way() {
             let mid = a.w.net.edge_len[e as usize] * 0.5;
             let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), mid);
             let k = kk(a.w.net.frame().scaled(), y);
-            let off_y = a.w.net.edge_recs[e as usize].slot_off_m(slot) * k;
+            let off_y = a.w.net.edge_recs[e as usize].slot_off_m(slot).own_line_m() * k;
             assert_eq!(a.add_station_as(3, e, x, y, 100, "Held".into(), super::stations::TEMPLATE_SINGLE, 1, x, y + off_y), 0, "rh={rh} sides={sides:?}: {}", a.issues());
             let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.is_station(n)).unwrap();
             let bp_one = a.w.net.station_one(st);

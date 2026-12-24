@@ -81,6 +81,7 @@ impl Network {
             edge_recs: vec![],
             edge_limit: vec![],
             edge_ramp: vec![],
+            edge_shift: vec![],
             track_changes: None,
             edge_bundle: vec![],
             bundle_members: Default::default(),
@@ -474,6 +475,7 @@ impl Network {
         self.edge_recs.push(Tracks::new(2));
         self.edge_limit.push(0);
         self.edge_ramp.push(0);
+        self.edge_shift.push([EndShift::NONE; 2]);
         self.edge_bundle.push(Bundle::NONE);
         self.edge_infer.push(0);
         self.edge_len.push(0.0);
@@ -563,7 +565,7 @@ impl Network {
     pub fn edge_data(&self, e: u32) -> Option<EdgeData> {
         self.edge_ok(e).then(|| {
             let i = e as usize;
-            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_recs[i].clone(), pis: self.pis.get(self.edge_pis[i]).to_vec(), built: self.edge_built[i], off: self.edge_off[i], kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i], bundle: self.edge_bundle[i] }
+            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_recs[i].clone(), pis: self.pis.get(self.edge_pis[i]).to_vec(), built: self.edge_built[i], off: self.edge_off[i], kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i], bundle: self.edge_bundle[i], shift: self.edge_shift[i] }
         })
     }
 
@@ -987,14 +989,10 @@ impl Network {
         }
         &self.edge_lines[self.edge_lines_off[i] as usize..self.edge_lines_off[i + 1] as usize]
     }
-    /// The edge's vertices: its a node, its PIs, its b node.
+    /// The edge's vertices (`line_points`).
     pub fn edge_vertices(&self, e: u32) -> Vec<Pi> {
         let i = e as usize;
-        let (a, b) = (self.edge_a[i] as usize, self.edge_b[i] as usize);
-        let mut v = Vec::with_capacity(self.edge_pis[i].len as usize + 2);
-        v.push(Pi::new(self.node_x[a], self.node_y[a], 0.0, self.node_level[a]));
-        v.extend_from_slice(self.pis.get(self.edge_pis[i]));
-        v.push(Pi::new(self.node_x[b], self.node_y[b], 0.0, self.node_level[b]));
+        let mut v = self.line_points([self.edge_a[i], self.edge_b[i]], self.pis.get(self.edge_pis[i]), |_| None);
         if self.frame.scaled() {
             // T-4248: each vertex the short way round from the one before (frame::SEAM_OPEN)
             for k in 1..v.len() {

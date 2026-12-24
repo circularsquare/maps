@@ -1,6 +1,7 @@
 //! Stroke cutting, street tram splitting, quad/express offsets, lead-ins, tangent arcs and preview sampling.
 
 use super::*;
+use crate::track::lateral::LineOff;
 use crate::track::drawn::{offset_chainages, spaced};
 use crate::track::geom::render_chainages;
 
@@ -903,7 +904,7 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
     let member = if eased {
         start_per_track(tracks, start_rows)
     } else {
-        per_track(tracks, kind.is_busway(), false, |slot| [slot as f64 * pitch; 3])
+        per_track(tracks, kind.is_busway(), false, |slot| [LineOff::left(slot as f64 * pitch); 3])
     };
     let laid = (member && !eased).then(|| laid_tracks(tracks, pitch, &[]));
     let plain = spaced(0.0, f.len, render_chainages(&f.pieces, &f.vert));
@@ -916,7 +917,7 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
             speeds.push(-1.0f32);
         }
         let row = (eased && member).then(|| &start_rows[slot * START_ROW..]);
-        let own = laid.as_ref().map_or(0.0, |t| t.slot_off_m(slot));
+        let own = laid.as_ref().map_or(LineOff::ZERO, |t| t.slot_off_m(slot));
         let off = |s| row.map_or(own, |r| start_offset(r, s));
         let grid;
         let ss = if row.is_some_and(|r| r[1] != 0.0) {
@@ -936,7 +937,7 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
         }
         for &s in ss {
             let (px, py, th) = geom::pos_at(&f.pieces, s);
-            let (ox, oy) = left_of(px, py, th, off(s), scaled);
+            let (ox, oy) = left_of(px, py, th, off(s).own_line_m(), scaled);
             pts.extend([ox, oy, geom::height_at(&f.vert, s)]);
         }
     }

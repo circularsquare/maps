@@ -400,8 +400,8 @@ fn end_ramps(net: &Network, e: u32, key: u8, s: f64) -> [f64; 2] {
             let end = if w == 0 { 0.0 } else { net.edge_len[e as usize] };
             if rec.holds(end) {
                 let mut one = rec.clone();
-                one.d[1 - w] = 0;
-                *value += one.value(s);
+                one.drop_end(1 - w);
+                *value += one.value(s).own_line_m();
             }
         }
     }
@@ -425,7 +425,7 @@ fn shares_at(spreads: &Spreads, e: u32, key: u8, rail: &super::drawn::Rail<'_>, 
     let mut shares = BTreeMap::new();
     let total = rail.push_at(s);
     for &(owner, p) in track_pushes(spreads, e, key) {
-        let share = shares.entry(owner).or_insert_with(|| Share { push: total - rail.push_excluding(s, &[owner]), ..Share::default() });
+        let share = shares.entry(owner).or_insert_with(|| Share { push: total.gap(rail.push_excluding(s, &[owner])), ..Share::default() });
         share.flat |= p.s[0] <= s && s <= p.s[1];
         share.reaches |= p.s[0] - p.l[0] <= s && s <= p.s[1] + p.l[1];
     }
@@ -645,7 +645,7 @@ impl EditProbe {
                 let len = net.edge_len[p.piece as usize];
                 for (w, s) in [0.0, len].into_iter().enumerate() {
                     let node = net.end_node(p.piece, w as u32);
-                    *changes.entry((node, owner, p.piece, p.key)).or_insert(0.0) += sign * super::net::push_at(p, s, len);
+                    *changes.entry((node, owner, p.piece, p.key)).or_insert(0.0) += sign * super::net::push_at(p, s, len).own_line_m();
                 }
             }
         }

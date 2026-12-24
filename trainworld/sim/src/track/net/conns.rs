@@ -608,10 +608,10 @@ impl Network {
     }
 
     /// Signed drawn lateral offset (m) of `end` in node `n`'s frame (same axis as `leads_at`).
-    pub(in crate::track) fn end_pos_m(&self, n: u32, end: &NodeEnd) -> f64 {
+    pub(in crate::track) fn end_pos_m(&self, n: u32, end: &NodeEnd) -> NodePlace {
         let key = self.edge_recs[end.edge as usize].recs()[end.slot].key;
         let s = self.port_s(n, end.edge << 1 | end.w as u32);
-        self.port_sign(n, end.at.port as usize) * self.track_off_at(end.edge, key, s)
+        self.place_of(n, end.at.port as usize, self.track_off_at(end.edge, key, s))
     }
 
     /// R9 / I6: missing pairs at `nodes` where an unpaired end with an id on a 2+ track piece meets an
@@ -631,7 +631,7 @@ impl Network {
         for n in uniq {
             let p = &self.ports_at(n);
             let ends = self.node_ends(n);
-            let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x)).collect();
+            let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x).node_left_m()).collect();
             let stored = self.conns_at(n);
             let mut used: Vec<bool> =
                 ends.iter().map(|x| stored.iter().any(|&(u, v)| u == x.at.id || v == x.at.id)).collect();
@@ -734,10 +734,10 @@ impl Network {
 
     /// Signed laid lateral offset (m, before station spreads) of `end` in node `n`'s frame: passing tracks eased onto
     /// the line track at a joint meet each other here even when a side-platform spread pushes them apart in drawn offsets.
-    fn end_laid_pos_m(&self, n: u32, end: &NodeEnd) -> f64 {
+    fn end_laid_pos_m(&self, n: u32, end: &NodeEnd) -> NodePlace {
         let key = self.edge_recs[end.edge as usize].recs()[end.slot].key;
         let s = self.port_s(n, end.edge << 1 | end.w as u32);
-        self.port_sign(n, end.at.port as usize) * self.track_laid_at(end.edge, key, s)
+        self.place_of(n, end.at.port as usize, self.track_laid_at(end.edge, key, s))
     }
 
     /// T-6551 (review finding 1): whether `(a, b)` in `pp` (pairs between two 2+ pieces) is a co-located fan-in
@@ -811,7 +811,7 @@ impl Network {
             }
             let ranks = auto_rank(p, &at);
             let auto = self.connector(n, p, &at, false);
-            let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x)).collect();
+            let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x).node_left_m()).collect();
             let mut all_fresh = vec![true; p.n as usize];
             let mut any_fresh = vec![false; p.n as usize];
             for (i, x) in at.iter().enumerate() {
@@ -987,8 +987,8 @@ impl Network {
             let p = self.ports_at(n);
             let ends = self.node_ends(n);
             let mut conns = self.conns_at(n).to_vec();
-            let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x)).collect();
-            let laid_pos_m: Vec<f64> = ends.iter().map(|x| self.end_laid_pos_m(n, x)).collect();
+            let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x).node_left_m()).collect();
+            let laid_pos_m: Vec<f64> = ends.iter().map(|x| self.end_laid_pos_m(n, x).node_left_m()).collect();
             let mut port_count = vec![0usize; p.n as usize];
             for e in &ends {
                 port_count[e.at.port as usize] += 1;
@@ -1209,8 +1209,7 @@ impl Network {
             let (edge, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
             let key = self.track(te.track).key;
             let Some(slot) = self.edge_recs[edge as usize].slot_of(key) else { continue };
-            let off = self.track_off_at(edge, key, self.port_s(n, p.end[j]));
-            let place = if w == 1 { off } else { -off };
+            let place = self.place_past(n, p.end[j], self.track_off_at(edge, key, self.port_s(n, p.end[j])));
             list.push((te.pos * sign, PickedEnd { edge, w, slot: slot as usize, place }));
         }
         list.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -1262,8 +1261,7 @@ impl Network {
         for t in self.piece_tracks(e) {
             let tr = self.track(t);
             if let Some(s) = recs.iter().position(|q| q.key == tr.key) {
-                let off = self.track_off_at(e, tr.key, s_end);
-                place[s] = if w == 1 { off } else { -off };
+                place[s] = self.place_past(n, p.end[j], self.track_off_at(e, tr.key, s_end));
             }
         }
         let make_pick = |cand: Vec<usize>| BundlePick {
@@ -1331,8 +1329,7 @@ impl Network {
         for t in self.piece_tracks(e) {
             let tr = self.track(t);
             if let Some(s) = recs.iter().position(|q| q.key == tr.key) {
-                let off = self.track_off_at(e, tr.key, s_end);
-                place[s] = if w == 1 { off } else { -off };
+                place[s] = self.place_past(n, p.end[j], self.track_off_at(e, tr.key, s_end));
             }
         }
         struct Their {
@@ -1373,8 +1370,7 @@ impl Network {
             .filter_map(|t| {
                 let tr = self.track(t);
                 let slot = recs.iter().position(|q| q.key == tr.key)?;
-                let off = self.track_off_at(e, tr.key, s_end);
-                Some((if w == 1 { off } else { -off }, slot))
+                Some((self.place_past(n, c, self.track_off_at(e, tr.key, s_end)), slot))
             })
             .collect();
         tracks.sort_by(|a, b| {

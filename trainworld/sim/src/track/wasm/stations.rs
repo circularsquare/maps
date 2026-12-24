@@ -1075,6 +1075,7 @@ impl TrackApi {
         let (x, y, th) = geom::pos_at(net.edge_pieces(e), s);
         let left = (crate::track::frame::wrap_dx(pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos()) / net.k_at(y);
         let offs = net.slot_offs_at(e, s);
+        let offs: Vec<f64> = offs.iter().map(|o| o.own_line_m()).collect();
         across::slot_at(&offs, left, crate::track::params::TRACK_PITCH_M)
     }
 
@@ -1086,7 +1087,7 @@ impl TrackApi {
     }
 
     pub(super) fn pushed_at_excluding(&self, e: u32, key: u8, s: f64, exclude: &[u32]) -> f64 {
-        self.w.net.spread_push_at(e, key, s, exclude)
+        self.w.net.spread_push_at(e, key, s, exclude).own_line_m()
     }
 
     pub(super) fn bare_end_at(&self, e: u32, s: f64, platform: u16) -> Option<(bool, u32, f64)> {

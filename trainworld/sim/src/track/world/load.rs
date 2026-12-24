@@ -380,7 +380,7 @@ impl TrackWorld {
                     let clear = net.edge_recs[e as usize]
                         .recs()
                         .iter()
-                        .all(|r| net.spread_push_at(e, r.key, s, &[]).abs() <= 1e-6);
+                        .all(|r| net.spread_push_at(e, r.key, s, &[]).out() <= 1e-6);
                     clear.then_some(e << 1 | w)
                 })
             })

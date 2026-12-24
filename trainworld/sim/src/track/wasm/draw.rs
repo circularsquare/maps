@@ -4,6 +4,8 @@
 
 use super::*;
 use crate::track::geom::render_chainages;
+use crate::track::lateral::LineOff;
+use crate::track::net::rail_end::move_seen;
 
 pub(super) use super::bridges::{flat_spans, stored_ramp, Ramp};
 pub(super) use super::stations::{
@@ -683,7 +685,7 @@ impl TrackApi {
             };
             let edge = self.w.net.alloc_edge();
             edges.push(edge);
-            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: laid.clone(), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
+            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: laid.clone(), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default(), shift: Default::default() }) });
             from = to;
         }
         if let Some((ex_left, true)) = quad_half {
@@ -750,7 +752,7 @@ pub(super) fn laid_tracks(n: u8, pitch: f64, ways: &[u8]) -> Tracks {
     for (slot, r) in t.recs_mut().iter_mut().enumerate() {
         if spaced {
             let cm = ((half - slot as f64) * pitch * 100.0).round() as i16;
-            r.off = (cm != 0).then_some(cm);
+            r.off = (cm != 0).then(|| LineOff::from_cm(cm));
         }
         let w = ways.get(slot).copied().unwrap_or(0);
         if (1..=3).contains(&w) {
@@ -765,23 +767,23 @@ pub(super) fn laid_tracks(n: u8, pitch: f64, ways: &[u8]) -> Tracks {
 pub(super) use crate::track::throat::PLAT_TURNOUT_CLEAR;
 
 /// A double within one pitch uses one stroke with varying lanes.
-pub(super) fn per_track(n: u8, busway: bool, spread: bool, offsets: impl Fn(usize) -> [f64; 3]) -> bool {
-    !busway && (n > 2 || spread || (n == 2 && offsets(0).into_iter().zip(offsets(1)).any(|(a, b)| (a - b).abs() > TRACK_PITCH_M + 1e-3)))
+pub(super) fn per_track(n: u8, busway: bool, spread: bool, offsets: impl Fn(usize) -> [LineOff; 3]) -> bool {
+    !busway && (n > 2 || spread || (n == 2 && offsets(0).into_iter().zip(offsets(1)).any(|(a, b)| a.gap(b).abs() > TRACK_PITCH_M + 1e-3)))
 }
 
 pub(super) const START_ROW: usize = 5;
 
-pub(super) fn start_offset(row: &[f64], s: f64) -> f64 {
+pub(super) fn start_offset(row: &[f64], s: f64) -> LineOff {
     use crate::track::lateral::{ease_value, Shape};
     let shape = Shape::of_code(row[4] as u64).unwrap_or(Shape::Smooth);
-    row[0] + ease_value(shape, [row[1], 0.0], [row[2], 0.0], [row[3], 0.0], s)
+    LineOff::left(row[0]) + ease_value(shape, [LineOff::left(row[1]), LineOff::ZERO], [row[2], 0.0], [row[3], 0.0], s)
 }
 
 fn start_rows(net: &Network, pieces: &[u32], shift: f64) -> Vec<f64> {
     let Some(&e) = pieces.first().filter(|&&e| net.edge_ok(e)) else { return vec![] };
     let i = e as usize;
     let recs = &net.edge_recs[i];
-    if !recs.eases().iter().any(|r| r.d[0] != 0) || net.edge_kind[i].is_busway() {
+    if !recs.eases().iter().any(|r| r.d_m()[0] != LineOff::ZERO) || net.edge_kind[i].is_busway() {
         return vec![];
     }
     // The tangent vertices follow the picked track, but offsets and ramp distances use the piece's centre line.
@@ -789,9 +791,9 @@ fn start_rows(net: &Network, pieces: &[u32], shift: f64) -> Vec<f64> {
     rows.push(shift);
     for t in net.piece_tracks(e) {
         let rail = net.track_rail(t);
-        rows.push(rail.own);
-        let ramp = recs.eases().iter().find(|r| r.key == rail.key && r.d[0] != 0);
-        rows.extend(ramp.map_or([0.0; 4], |r| [r.d_m()[0], r.pos_m()[0], r.len_m()[0], r.shape.code() as f64]));
+        rows.push(rail.own.own_line_m());
+        let ramp = recs.eases().iter().find(|r| r.key == rail.key && r.d_m()[0] != LineOff::ZERO);
+        rows.extend(ramp.map_or([0.0; 4], |r| [r.d_m()[0].own_line_m(), r.pos_m()[0], r.len_m()[0], r.shape.code() as f64]));
     }
     rows
 }
@@ -799,7 +801,7 @@ fn start_rows(net: &Network, pieces: &[u32], shift: f64) -> Vec<f64> {
 pub(super) fn start_per_track(n: u8, rows: &[f64]) -> bool {
     per_track(n, false, false, |i| {
         let row = &rows[i * START_ROW..];
-        [row[0], start_offset(row, 0.0), row[0]]
+        [LineOff::left(row[0]), start_offset(row, 0.0), LineOff::left(row[0])]
     })
 }
 
@@ -814,7 +816,7 @@ fn drawn_off_line(net: &Network, pieces: &[u32], rows: &[f64]) -> bool {
         net.edge_ok(e) && !net.edge_kind[e as usize].is_busway() && net.piece_tracks(e).enumerate().any(|(slot, t)| {
             let rail = net.track_rail(t);
             let start = if i == 0 && !rows.is_empty() { start_offset(&rows[slot * START_ROW..], 0.0) } else { rail.own };
-            (rail.off_at(0.0) - start).abs() > MEET_M || (rail.off_at(net.edge_len[e as usize]) - rail.own).abs() > MEET_M
+            rail.off_at(0.0).gap(start).abs() > MEET_M || rail.off_at(net.edge_len[e as usize]).gap(rail.own).abs() > MEET_M
         })
     })
 }
@@ -855,9 +857,9 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
         let n = net.edge_tracks[ei];
         let kind = net.edge_kind[ei];
         let busway = kind.is_busway();
-        let trs: Vec<(crate::track::drawn::Rail<'_>, [f64; 2])> = net
+        let trs: Vec<(crate::track::drawn::Rail<'_>, [LineOff; 2])> = net
             .piece_tracks(e)
-            .map(|t| (net.track_rail(t), net.track_end_offs(t)))
+            .map(|t| (net.track_rail(t), net.track_end_offs(t).unwrap_or_default()))
             .collect();
         if trs.is_empty() {
             continue;
@@ -879,7 +881,7 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
                     None if n == 1 => trs[0].0.point(s),
                     None => {
                         let (x, y, th) = geom::pos_at(pcs, s);
-                        let o = (trs[0].0.off_at(s) + trs[1].0.off_at(s)) * 0.5 * net.k_at(y);
+                        let o = trs[0].0.off_at(s).mid(trs[1].0.off_at(s)).own_line_m() * net.k_at(y);
                         [x - th.sin() * o, y + th.cos() * o, geom::height_at(vert, s)]
                     }
                 }
@@ -912,7 +914,7 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
                     match only {
                         Some(_) => 0,
                         None if n == 1 => 0,
-                        None => (255.0 * ((trs[0].0.off_at(s) - trs[1].0.off_at(s)).abs() / TRACK_PITCH_M).clamp(0.0, 1.0)).round() as u8,
+                        None => (255.0 * (trs[0].0.off_at(s).gap(trs[1].0.off_at(s)).abs() / TRACK_PITCH_M).clamp(0.0, 1.0)).round() as u8,
                     }
                 }
             };
@@ -986,25 +988,20 @@ pub(super) fn end_width(net: &Network, r: &Resolved, pick: Option<TrackPick>) ->
 
 /// `LaidEnds.moves` easing each track at `piece`'s end `w` onto its `fan_pairs` target in `targets`
 /// (ordered left to right in the `looking_ab` frame, where `looking_ab` is along a->b).
-pub(super) fn narrow_moves(piece: u32, d: &EdgeData, w: usize, len: f64, targets: &[f64], looking_ab: bool, prefer: f64) -> Vec<(u32, u8, f64)> {
+pub(super) fn narrow_moves(piece: u32, d: &EdgeData, w: usize, len: f64, targets: &[f64], looking_ab: bool, prefer: f64) -> Vec<(u32, u8, LineOff)> {
     let recs = d.tracks.recs();
     if targets.is_empty() || recs.len() < targets.len() {
         return vec![];
     }
-    let sign = if looking_ab { 1.0 } else { -1.0 };
-    let s = if w == 0 { 0.0 } else { len };
-    let mut wide: Vec<(usize, u8, f64)> = recs.iter().enumerate().map(|(slot, rec)| {
-        let off = d.tracks.slot_off_m(slot) + crate::track::lateral::ease_sum(d.tracks.eases(), rec.key, s);
-        (slot, rec.key, sign * off)
-    }).collect();
+    let mut wide: Vec<(usize, u8, f64)> = recs.iter().enumerate().map(|(slot, rec)| (slot, rec.key, d.end_place_seen(slot, w, len, looking_ab))).collect();
     wide.sort_by(|a, b| b.2.total_cmp(&a.2));
     let places: Vec<f64> = wide.iter().map(|t| t.2).collect();
     let c = piece << 1 | w as u32;
     crate::track::net::conns::fan_pairs(&places, targets, prefer)
         .into_iter()
         .filter_map(|(wi, ti)| {
-            let by = sign * (targets[ti] - wide[wi].2);
-            (by.abs() > 1e-6).then_some((c, wide[wi].1, by))
+            let by = targets[ti] - wide[wi].2;
+            (by.abs() > 1e-6).then(|| (c, wide[wi].1, move_seen(by, looking_ab)))
         })
         .collect()
 }
@@ -1032,11 +1029,9 @@ pub(super) fn narrow_open_ends(
         let prefer = crate::track::net::conns::preferred_side(lean, net.right_hand);
         let len = end_lens[w];
         let looking_ab = w == 1;
-        let sign = if looking_ab { 1.0 } else { -1.0 };
-        let s = if w == 0 { 0.0 } else { len };
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
-        for (slot, rec) in d.tracks.recs().iter().enumerate() {
-            let p = sign * (d.tracks.slot_off_m(slot) + crate::track::lateral::ease_sum(d.tracks.eases(), rec.key, s));
+        for slot in 0..d.tracks.recs().len() {
+            let p = d.end_place_seen(slot, w, len, looking_ab);
             lo = lo.min(p);
             hi = hi.max(p);
         }

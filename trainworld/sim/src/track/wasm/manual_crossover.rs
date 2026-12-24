@@ -322,14 +322,16 @@ impl TrackApi {
                     let seg = if k == 0 { req.segs[0] } else { *req.segs.last().unwrap() };
                     let key = net.edge_recs[*edge as usize].recs()[*slot].key;
                     let o = net.track_off_at(*edge, key, end_at[k]);
-                    if seg.fwd { o } else { -o }
+                    o.on_copy(seg.fwd).own_line_m()
                 }
                 XoEnd::Node { node, outer_edge, outer_w, outer_slot, .. } => {
                     let key = net.edge_recs[*outer_edge as usize].recs()[*outer_slot].key;
                     let s_end = net.port_s(*node, *outer_edge << 1 | *outer_w);
                     let o = net.track_off_at(*outer_edge, key, s_end);
-                    let same_dir = if k == 0 { *outer_w == 1 } else { *outer_w == 0 };
-                    if same_dir { o } else { -o }
+                    // From the line of the stretch the single is laid along, looking along the single.
+                    let seg = if k == 0 { req.segs[0] } else { *req.segs.last().unwrap() };
+                    let w = u32::from((k == 0) != seg.fwd);
+                    net.off_across(*node, *outer_edge << 1 | *outer_w, o, seg.edge << 1 | w).on_copy(seg.fwd).own_line_m()
                 }
             }
         };
