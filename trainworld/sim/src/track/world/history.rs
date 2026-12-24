@@ -287,15 +287,17 @@ impl TrackWorld {
     pub fn trial_light<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(EditResult, T), Vec<Issue>> {
         #[cfg(test)]
         let _trial = crate::track::scans::scope("tw.trial");
-        let can_partial = !has_other_cost_op(&op) && !op_moves_linked_station(&self.net, &op);
+        let can_partial = !has_other_cost_op(&self.net, &op) && !op_moves_linked_station(&self.net, &op);
+        let mut longer = vec![];
+        longer_stations(&self.net, &op, &mut longer);
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);
         let flags = self.net.line_broken.clone();
         let (inv, t, der, _) = self.apply_checked(op, true, Some(false))?;
         let crossings = flat_crossings_of(&self.net, mp_before.as_ref(), &t.cuts);
-        let use_partial = can_partial && t.stations.is_empty();
+        let use_partial = can_partial && t.stations.iter().all(|n| longer.contains(n));
         let (edges, nodes) = if use_partial {
-            self.trial_cost_scope(&t, &der, &inv)
+            self.trial_cost_scope(&t, &der, &inv, &longer)
         } else {
             (vec![], vec![])
         };
@@ -319,7 +321,7 @@ impl TrackWorld {
         Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, rise, charge }, value))
     }
 
-    fn trial_cost_scope(&self, t: &super::net::Touch, der: &super::net::Derived, inv: &Op) -> (Vec<u32>, Vec<u32>) {
+    fn trial_cost_scope(&self, t: &super::net::Touch, der: &super::net::Derived, inv: &Op, longer: &[u32]) -> (Vec<u32>, Vec<u32>) {
         let mut edges: Vec<u32> = t.edges.iter().chain(&der.edges).chain(&t.spread_edges).copied().collect();
         edges.sort_unstable();
         edges.dedup();
@@ -337,6 +339,10 @@ impl TrackWorld {
             }
         }
         nodes.extend(self.net.anchors_touching(&scope));
+        for &n in longer {
+            let cover: Vec<u32> = self.net.platform_cover(n).into_iter().map(|c| c.piece).collect();
+            crate::track::loops::beside_node(&self.net, n, &cover, &mut nodes);
+        }
         let mut spread_owners = std::collections::BTreeSet::new();
         collect_spread_nodes(inv, &mut spread_owners);
         if !edges.is_empty() {
@@ -1880,11 +1886,26 @@ fn collect_spread_nodes(op: &Op, out: &mut std::collections::BTreeSet<u32>) {
     }
 }
 
-/// Whether `op` can change costs outside `Network::partial_cost` (passages, buses, buildings, stations, or deletions).
-fn has_other_cost_op(op: &Op) -> bool {
+/// Whether `op` gives station `node` a longer platform and changes nothing else of it but where its platforms lie.
+fn only_longer(net: &Network, node: u32, d: &StationData) -> bool {
+    net.station_data(node).is_some_and(|old| d.platform > old.platform && *d == StationData { platform: d.platform, at: d.at.clone(), ..old })
+}
+
+fn longer_stations(net: &Network, op: &Op, out: &mut Vec<u32>) {
     match op {
+        Op::Station { node, data: Some(d) } if only_longer(net, *node, d) => out.push(*node),
+        Op::Batch(v) => v.iter().for_each(|o| longer_stations(net, o, out)),
+        _ => {}
+    }
+}
+
+/// Whether `op` can change costs outside `Network::partial_cost` (passages, buses, buildings, stations but for a longer
+/// platform, or deletions).
+fn has_other_cost_op(net: &Network, op: &Op) -> bool {
+    match op {
+        Op::Station { node, data: Some(d) } => !only_longer(net, *node, d),
         Op::Node { data: Some(_), .. } | Op::Edge { data: Some(_), .. } | Op::Split { .. } | Op::Conns { .. } | Op::Laid(_) | Op::Outer { .. } => false,
-        Op::Batch(v) => v.iter().any(has_other_cost_op),
+        Op::Batch(v) => v.iter().any(|o| has_other_cost_op(net, o)),
         _ => true,
     }
 }
@@ -1894,8 +1915,10 @@ fn op_moves_linked_station(net: &Network, op: &Op) -> bool {
     if net.links.is_empty() {
         return false;
     }
+    let linked = |n: u32| net.links_live().any(|[a, b]| a == n || b == n);
     match op {
-        Op::Node { id, data: Some(_) } => net.node_ok(*id) && net.platform_len(*id) > 0 && net.links_live().any(|[a, b]| a == *id || b == *id),
+        Op::Node { id, data: Some(_) } => net.node_ok(*id) && net.platform_len(*id) > 0 && linked(*id),
+        Op::Station { node, data: Some(d) } => net.station_data(*node).is_some_and(|old| old.at != d.at) && linked(*node),
         Op::Batch(v) => v.iter().any(|o| op_moves_linked_station(net, o)),
         _ => false,
     }

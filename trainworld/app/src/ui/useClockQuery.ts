@@ -1,7 +1,7 @@
 // Asking the clock worker an inspector question and keeping the last answer in a panel.
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { queryClock } from "../workers/clockClient";
+import { POLL_LOST_MS, queryClock } from "../workers/clockClient";
 
 export type ClockQuery = Parameters<typeof queryClock>[0];
 
@@ -20,19 +20,27 @@ export function useFirstAsk(): (target?: unknown) => boolean {
 }
 
 /** The worker's answer to `req`, parsed, asked again when `deps` change; null until it comes (and
- * with a null `req`). A newer ask drops an older answer still on its way. The last answer stays
- * while the next is awaited, unless `reset`: then the panel is null in between. */
+ * with a null `req`). A newer ask drops an older answer still on its way, and one unanswered for `POLL_LOST_MS` is
+ * asked again. The last answer stays while the next is awaited, unless `reset`: then only the answer to these `deps`
+ * is given, and null in between. */
 export function useClockQuery<T>(req: ClockQuery | null, deps: unknown[], parse: (d: Float64Array) => T, reset = false): T | null {
-  const [value, set] = useState<T | null>(null);
+  const [got, set] = useState<{ deps: unknown[]; value: T } | null>(null);
   const first = useFirstAsk();
   useEffect(() => {
     if (!req) return;
-    let on = true;
-    if (reset) set(null);
-    void queryClock(req, false, () => on, first()).then((d) => { if (on && d) set(parse(d)); });
-    return () => { on = false; };
+    let on = true, timer: ReturnType<typeof setTimeout>;
+    const send = () => {
+      timer = setTimeout(send, POLL_LOST_MS);
+      void queryClock(req, false, () => on, first()).then((d) => {
+        if (!on || !d) return;
+        clearTimeout(timer);
+        set({ deps, value: parse(d) });
+      });
+    };
+    send();
+    return () => { on = false; clearTimeout(timer); };
   }, deps);
-  return value;
+  return got && (!reset || deps.every((d, i) => d === got.deps[i])) ? got.value : null;
 }
 
 /** The latest answer of `ask`, asked again when `deps` change; null until one comes. A null answer

@@ -7,7 +7,7 @@ import type { ComponentChild, ComponentChildren } from "preact";
 import IntlMessageFormat from "intl-messageformat";
 import en from "./messages/en.json";
 import { setDefaultNameMessage } from "../game/lineLetter";
-import { countryName, formatCompact, formatDate, formatDuration, formatDurationMin, formatList, formatNumber, myriadUnits, formatSeries, formatSpaced, isLang, isRtl, langOfBrowser, OFFERED, PICKER, type Lang } from "./intl";
+import { countryName, formatCompact, formatDate, formatDuration, formatDurationMin, formatList, formatNumber, listFormat, myriadUnits, formatSeries, formatSpaced, isLang, isRtl, langOfBrowser,OFFERED, PICKER, type Lang } from "./intl";
 
 export { LANGS, LANG_NAMES, isLang, type Lang } from "./intl";
 
@@ -93,6 +93,11 @@ export function tRich(key: MessageKey, values: RichValues): ComponentChildren {
 // The formatting helpers in the current language (./intl.ts takes the language as its first argument).
 export const tNumber = (n: number, opts?: Intl.NumberFormatOptions) => formatNumber(language.value, n, opts);
 export const tList = (items: string[], type?: "and" | "or") => formatList(language.value, items, type);
+/** `tList` with each name drawn by `node` (a link): from the names, as a language's "and" can follow the word after it. */
+export const tListRich = (names: string[], node: (i: number) => ComponentChild): ComponentChild[] => {
+  let i = 0;
+  return listFormat(language.value, "and").formatToParts(names).map((p) => (p.type === "element" ? node(i++) : p.value));
+};
 export const tSeries = (items: string[]) => formatSeries(language.value, items);
 export const tSpaced = (phrase: string) => formatSpaced(language.value, phrase);
 export const tDate = (d: Date | number, opts?: Intl.DateTimeFormatOptions) => formatDate(language.value, d, opts);

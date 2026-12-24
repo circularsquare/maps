@@ -708,7 +708,7 @@ export class ClockClient {
   get running() { return this.startState === "started"; }
 
   private posts = 0;
-  private readsOut = new Map<string, { posts: number; p: Promise<Float64Array> }>();
+  private readsOut = new Map<string, { posts: number; at: number; p: Promise<Float64Array> }>();
   post(msg: ToClock, transfer: Transferable[] = []) {
     if (tracing() && msg.kind === "edit") trace("clock-post", { seq: msg.seq, edit: editTrace(msg.op) });
     // (a clock report, several a second, changes nothing a question in flight reads)
@@ -1455,7 +1455,7 @@ export class ClockClient {
     // goals); with nothing posted since the first, one answer serves them all (each its own copy past the account reads)
     const poll = POLL_READS.has(q.what), key = poll || PANEL_READS.has(q.what) ? JSON.stringify(q) : "";
     const same = key ? this.readsOut.get(key) : undefined;
-    if (same && same.posts === this.posts) return PANEL_READS.has(q.what) ? same.p : same.p.then((d) => d.slice());
+    if (same && same.posts === this.posts && performance.now() - same.at < POLL_LOST_MS) return PANEL_READS.has(q.what) ? same.p : same.p.then((d) => d.slice());
     if (poll) this.dropUnwanted();
     if (poll && !fresh && (this.pollWait.has(key) || !this.pollGoes(key, soon))) {
       return new Promise((res) => {
@@ -1477,7 +1477,7 @@ export class ClockClient {
     if (poll) this.pollsOut.set(seq, at);
     const p = new Promise<Float64Array>((res) => this.queries.set(seq, res));
     if (key) {
-      const read = { posts: this.posts, p };
+      const read = { posts: this.posts, at, p };
       this.readsOut.set(key, read);
       void p.then(() => { if (this.readsOut.get(key) === read) this.readsOut.delete(key); });
     }

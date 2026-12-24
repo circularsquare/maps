@@ -1422,6 +1422,7 @@
   "lineInspector.lineNum": "Line {num}",
   "lineInspector.normal": "Normal",
   "lineInspector.normalTip": "Normal trains run up to 160 km/h",
+  "lineInspector.noRoomToExpand": "No room to expand {list}.",
   "lineInspector.openLoop": "Open loop",
   "lineInspector.oneWay": "One way",
   "lineInspector.oneWayTip": "The way the route was drawn",

@@ -147,6 +147,7 @@ fn t6315_automatic_crossovers_off_keeps_the_planned_junction() {
     let (mut a, n, _, l) = terminus_line(false);
     let before = a.line_crossovers(l);
     auto_off(&mut a);
+    assert_eq!(a.platform_cost(&[n], 300), [0.0, n as f64], "the quote names the station the edit refuses");
     assert_ne!(a.set_station_props(n, 300, "End".into()), 0);
     assert_eq!(meets_of(&a.issue_kinds()), "Junction");
     assert_eq!(before, a.line_crossovers(l));
@@ -170,7 +171,7 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
     let before = a.line_crossovers(l);
     assert!(before.iter().any(|&xo| a.is_blueprint_turnback(xo) && a.crossover_spot(xo)[0] < 304.0));
     let cash = a.cash();
-    let price = a.platform_cost(&[n], 300);
+    let price = a.platform_cost(&[n], 300)[0];
     assert!(price > 0.0);
     assert_eq!(before, a.line_crossovers(l));
     assert_eq!(a.set_station_props(n, 300, "End".into()), 0, "{}", a.issues());
@@ -222,7 +223,7 @@ fn t6340_built_automatic_crossover_moves_charged_as_new() {
     let n = a.line_stops(l)[1];
     let automatic = |a: &TrackApi, xo| a.is_auto_turnback(xo) && a.w.net.edge_built[xo as usize];
     assert!(a.line_crossovers(l).iter().any(|&xo| automatic(&a, xo) && a.crossover_spot(xo)[0] < 344.0));
-    let quote = a.platform_cost(&[n], 340);
+    let quote = a.platform_cost(&[n], 340)[0];
     assert_eq!(a.set_station_props(n, 340, "End".into()), 0, "{}", a.issues());
     assert_eq!(a.last_trains, 0.0);
     assert!((quote - (cash - a.cash())).abs() < 1e-6, "quoted {quote}, charged {}", cash - a.cash());
@@ -371,9 +372,14 @@ fn t6315_end_station_keeps_its_end_when_lengthened_or_shortened() {
     }
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let stations: Vec<_> = a.nodes_info().chunks(10).filter(|c| c[7] > 0.0).map(|c| c[0] as u32).collect();
+    let _ = crate::track::scans::take();
     let price = a.platform_cost(&stations[..1], 300);
-    assert!(price > 0.0);
+    assert!(price[0] > 0.0);
     assert_eq!(price, a.platform_cost(&stations[1..], 300));
+    assert_eq!(crate::track::scans::take()[crate::track::scans::Scan::TotalCost as usize], 0, "a longer platform is priced from what it touches");
+    let cash = a.cash();
+    assert_eq!(a.set_station_props(stations[1], 300, "S".into()), 0, "{}", a.issues());
+    assert!((price[0] - (cash - a.cash())).abs() < 1e-6, "quoted {}, charged {}", price[0], cash - a.cash());
 }
 
 /// A station refused for room names what its platform would reach (T-1870): a loose end, a
@@ -804,7 +810,7 @@ fn t7329_blueprint_lengthen_leaves_built_crossover_until_construct() {
         let cash0 = a.cash();
         let path0 = a.w.net.line_path(l).to_vec();
         let rt0 = a.w.svc.lines[l as usize].round_trip[0];
-        assert_eq!(a.platform_cost(&[mid], 340), 0.0, "{tag}");
+        assert_eq!(a.platform_cost(&[mid], 340), [0.0], "{tag}");
         // Rename does no route search.
         let _ = crate::track::scans::take();
         assert_eq!(a.set_station_props(mid, 80, "Mid Renamed".into()), 0, "{tag}: {}", a.issues());
@@ -1264,7 +1270,7 @@ fn t7329_end_station_no_room_and_node_station() {
     let nl2 = ns.a.new_line_id();
     assert_eq!(ns.a.set_line_with_trains(nl2, &[ns.stations[0], end_node], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "Node".into()), 0, "{}", ns.a.issues());
     let nc0 = ns.a.cash();
-    assert!(ns.a.platform_cost(&[end_node], 340) > 0.0, "node station still priced at click");
+    assert!(ns.a.platform_cost(&[end_node], 340)[0] > 0.0, "node station still priced at click");
     assert_eq!(ns.a.set_station_props(end_node, 340, "NodeSt".into()), 0, "{}", ns.a.issues());
     assert!(nc0 - ns.a.cash() > 0.0, "node station still charged at click");
 }

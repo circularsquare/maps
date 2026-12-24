@@ -174,6 +174,28 @@ pub fn on_loop(net: &Network, n: u32, built: bool) -> bool {
     }
 }
 
+/// The nodes whose station reads node `v`: the stations at the ends of the pieces at `v` or among `pieces`, the
+/// anchors on any 2-track `loop_run` touching `v` (for `on_loop` across split loops of any length), and
+/// the anchors whose platforms can reach them (`anchors_near`).
+pub(crate) fn beside_node(n: &Network, v: u32, pieces: &[u32], out: &mut Vec<u32>) {
+    let ports: Vec<u32> = if (v as usize) < n.node_ports.len() && n.node_alive[v as usize] { n.node_ports[v as usize].ends().iter().map(|&c| c >> 1).collect() } else { vec![] };
+    let ys: Vec<u32> = pieces.iter().copied().chain(ports).filter(|&y| n.edge_ok(y)).collect();
+    for &y in &ys {
+        out.extend([n.edge_a[y as usize], n.edge_b[y as usize]]);
+        if n.edge_recs[y as usize].n() == 2 {
+            for p in loop_run(n, y, false) {
+                out.extend(n.stops_cut_on(p));
+            }
+        }
+        if n.built_tracks(y) == 2 {
+            for p in loop_run(n, y, true) {
+                out.extend(n.stops_cut_on(p));
+            }
+        }
+    }
+    out.extend(n.anchors_near(&ys));
+}
+
 /// A single can meet the loop several pieces away from the station on a split loop.
 pub(crate) fn passing_loop_end(net: &Network, piece: u32) -> bool {
     // Blueprint tracks beside a built loop must not take away its turn.

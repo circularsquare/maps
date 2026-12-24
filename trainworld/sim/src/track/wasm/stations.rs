@@ -1873,20 +1873,27 @@ impl TrackApi {
         Some((Op::Batch(ops), fresh))
     }
 
-    /// T-751: what lengthening these stations' platforms to `platform` m would charge now, US$M.
-    pub fn platform_cost(&mut self, nodes: &[u32], platform: u16) -> f64 {
-        let mut sum = 0.0;
+    /// T-751: what lengthening these stations' platforms to `platform` m would charge now, US$M, then the nodes of
+    /// those `set_station_props` would refuse to lengthen. Each is tried alone, on the network as it is.
+    pub fn platform_cost(&mut self, nodes: &[u32], platform: u16) -> Vec<f64> {
+        let mut out = vec![0.0];
         let users = OnceCell::new();
         for &node in nodes {
             let Some(old) = self.w.net.station_data(node) else { continue };
-            if old.platform >= platform || self.w.net.over_crossovers(node) {
+            if old.platform >= platform {
                 continue;
             }
-            let Ok((op, laid, moved)) = self.lengthen_op(node, StationData { platform, ..old }, &users) else { continue };
-            sum += self.w.trial(op).map_or(0.0, |r| r.replacement_charge(moved));
-            self.release(&laid.nodes, &laid.edges);
+            let charge = self.lengthen_op(node, StationData { platform, ..old }, &users).ok().and_then(|(op, laid, moved)| {
+                let r = self.w.trial(op);
+                self.release(&laid.nodes, &laid.edges);
+                r.ok().map(|r| r.replacement_charge(moved))
+            });
+            match charge {
+                Some(c) => out[0] += c,
+                None => out.push(node as f64),
+            }
         }
-        sum
+        out
     }
 
     /// Remove a station (and its node if no track is left there), as `delete_pieces` does.
