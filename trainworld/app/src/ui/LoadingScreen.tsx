@@ -29,7 +29,7 @@ function LoadingScreen() {
   const up = failureScreenUp.value, noWayOn = graphicsGone.value || noWebgl2.value || noSimd.value;
   // Tab only works from inside the screen (`blockKeysOutside` below)
   useLayoutEffect(() => { if (up) screen.current?.querySelector("button")?.focus(); }, [up, noWayOn]);
-  // T-3582: the browser refuses the page graphics, at startup or mid-game: the same screen, a restart sentence
+  // T-3582: the browser refuses the page graphics, at startup or mid-game: the same screen, its own sentence
   if (!up) return null;
   // T-3307: no WebGL2: what to do about it, and no retry or way on (neither can help); T-3675: only a way to report it
   // T-3315: no WASM SIMD (Safari before 16.4): the same, with its own sentence
@@ -212,7 +212,7 @@ const GRAPHICS_BACK_MS = 8_000, GRAPHICS_ASK_MS = 500;
 const GL_RELOAD_KEY = "tw-gl-reload";
 /** T-4073: the setup stopped on lost graphics. Once they work again the page starts afresh, once per tab session (a
  * page set up halfway cannot rebuild what it skipped); if they do not, or it happened again after that reload, the
- * graphics screen says to restart the browser (T-3582). Nothing was loaded yet, so nothing is lost by the reload. */
+ * graphics screen says what to do (T-3582). Nothing was loaded yet, so nothing is lost by the reload. */
 function graphicsLostAtStart(reason: string) {
   console.warn("graphics lost while the page started:", reason); // i18n-ignore
   let reloaded = false;

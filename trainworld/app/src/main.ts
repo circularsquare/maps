@@ -127,7 +127,7 @@ import { DeviceNote, deviceNoteApplies } from "./ui/DeviceNote";
 import { RetryNote } from "./ui/RetryNote";
 import { BasemapNote } from "./ui/BasemapNote";
 import { InstallBanner, installBannerApplies } from "./ui/InstallBanner";
-import { retryDiedLoad, retryLoadsInPage } from "./game/oomRetry";
+import { lightEnough, retryDiedLoad, retryLoadsInPage } from "./game/oomRetry";
 import { MapSky, TopBar } from "./ui/TopBar";
 import { cycleDemandEnd, MapTopLeft } from "./ui/DemandSelector";
 import { diagramShown, startDiagramView } from "./diagram/view";
@@ -187,7 +187,7 @@ if (params.get("paused") === "1") clock.setRunning(false);
 startLoadingGate();
 // T-3307: MapLibre cannot start without WebGL2; say what to do, start nothing (the throw ends this module)
 // T-3582: a browser that has WebGL2 but refuses it has most likely blocked the page after its graphics were lost
-// (a restart brings them back; the screen also names hardware acceleration); one with no WebGL2 gets T-3307's advice
+// (the player's reload brings them back; the screen also names hardware acceleration); one with no WebGL2 gets T-3307's advice
 const gl2 = webgl2State();
 if (gl2.state !== "ok") {
   if (gl2.state === "refused") {
@@ -208,7 +208,8 @@ if (!hasWasmSimd()) {
 // start no game, or a game too big for the device would load and die again; T-3933: unless it can open again once
 // with fewer solving workers
 const lastDied = lastLoadDied();
-const urlChoice = lastDied ? retryDiedLoad() : choiceFromUrl();
+const asked = lastDied ? retryDiedLoad() : choiceFromUrl();
+const urlChoice = asked && lightEnough(asked);
 if (urlChoice) openingFrom(urlChoice);
 if (lastDied && !urlChoice) loadCannotFinish(outOfMemoryText(), true, "page died last time, out of memory"); // i18n-ignore
 setFilesGate(workerFilesIn); // T-4725
@@ -232,16 +233,14 @@ const startDemandPool = (newGame: boolean) => {
 // the overlay and the panels hold the page another half second); waited for before the demand pool and the clock
 // worker start, so they still find the page set up as they always have
 if (urlChoice) await new Promise<void>((done) => afterPaint(done));
-const startWait = (choice: GameChoice) => {
+const startLoad = (choice: GameChoice) => {
   startMarket(choice.slot);
   startGameWait(waitKey(choice), choice);
+  // T-3851: a game opened without calculating trips starts no demand pool at all
+  if (choice.noTrips) startWithoutTrips();
+  else startDemandPool(!!choice.newGame && !choice.game?.real);
 };
-if (urlChoice) {
-  startWait(urlChoice);
-  // T-3851: a network opened without calculating trips starts no demand pool at all
-  if (urlChoice.noTrips) startWithoutTrips();
-  else startDemandPool(!!urlChoice.newGame);
-}
+if (urlChoice) startLoad(urlChoice);
 
 // ---- map and overlay ----
 // T-927: the menu's class goes on before the map is made, so the map is sized without the dock
@@ -262,7 +261,7 @@ let earlyClient: ClockClient | null = null;
 const saveGame = () => earlyClient ? earlyClient.saveBeforeReload() : Promise.resolve();
 // T-4408: through the slot switch's own save, which waits for the write and says if it failed
 retryLoadsInPage(() => new Promise<void>((done, fail) => (earlyClient ? saveThen(done, fail) : done())), stayInSlot); // T-3933: a load the page sees run out of memory opens again with fewer workers
-// T-3582: the browser refused the page graphics mid-game: the game is saved before the player restarts the browser
+// T-3582: the browser refused the page graphics mid-game: the game is saved before the player reloads
 onGraphicsGone(() => { void saveGame(); });
 // T-5512: single top-centre stack so tool bars, selection bar, and error notices (T-2657, T-2962, T-3314, T-4109) never overlap
 const topCenterRoot = document.createElement("div");
@@ -1020,14 +1019,14 @@ onNetAhead(netAhead);
 // T-3643: after a died load the failure screen is the page, and Try again reloads to the menu
 if (!urlChoice && !lastDied) {
   warmWorkerFiles(); // T-4725: the worker files download while the menu is up
-  showStartMenu((choice) => {
+  showStartMenu((picked) => {
     try {
+      const choice = lightEnough(picked);
       // T-728: a new game opens on its start city, or the world map; a real network (T-731) has stations, so it does not open bare
       enterGame(); // T-2477: a pan before the pick does not count
       if (choice.game) viewStart(choice.game.start, !choice.game.real);
       else if (!choice.newGame) client.fitNextGame(); // T-895: a saved game opens on its network
-      startWait(choice);
-      startDemandPool(!!choice.newGame && !choice.game?.real);
+      startLoad(choice);
       pauseNewGame(choice.newGame);
       guideNewGame(!!choice.newGame);
       client.start(choice);

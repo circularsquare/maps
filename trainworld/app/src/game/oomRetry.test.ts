@@ -39,9 +39,15 @@ function setVisibility(state: "visible" | "hidden") {
   for (const fn of visListeners) fn();
 }
 
+// T-7628: an earlier page of this build lost the map's graphics while calculating slot-g's trips
+const { BUILD } = await import("./buildInfo");
+local.setItem("tw-graphics-refused", JSON.stringify({ build: BUILD, refused: true, slot: "slot-g", calc: 1 }));
+
 const loading = await import("./loading");
 const oomRetry = await import("./oomRetry");
 const ui = await import("./ui");
+const { coresPicked, forgetPoolCap } = await import("../workers/demandClientCores");
+const { calculateOnceMore } = await import("../map/graphicsInfo");
 
 // 1. Visibility toggle updates the stored record, and dying while hidden reopens normally with nothing lowered.
 loading.startGameWait("slot-a", { slot: "slot-a" });
@@ -165,4 +171,40 @@ ui.dropMarket(true, "slot-f");
 ui.startMarket("slot-f");
 assert(oomRetry.withoutIntercityUrl() === null, "not for a game that already runs without them");
 
-console.log("oomRetry.test.ts ok (9 cases)");
+// 10. T-7628: after graphics lost while calculating, a phone's picked core count is left out, a computer's is not.
+assert(coresPicked(2, true) === null, "a phone goes back to Auto");
+assert(coresPicked(2, false) === 2, "a computer keeps its pick");
+
+// 11. T-7628: a slot whose trips were being calculated at two losses running opens without them; at most one loss a page.
+const calc = () => JSON.parse(local.getItem("tw-graphics-refused")!).calc;
+const canvas: Record<string, () => void> = {};
+let afterWait: () => void = () => {};
+Object.assign(globalThis, { window: { setTimeout: (f: () => void) => { afterWait = f; return 1; } } });
+loading.watchGraphics({ addEventListener: (k: string, f: () => void) => { canvas[k] = f; } } as unknown as HTMLCanvasElement);
+const lose = () => { canvas.webglcontextlost(); afterWait(); };
+const light = (c: Parameters<typeof oomRetry.lightEnough>[0]) => !!oomRetry.lightEnough(c).noTrips;
+forgetPoolCap();
+start("slot-g", false);
+assert(!light({ slot: "slot-g" }), "one loss: with its trips");
+lose();
+canvas.webglcontextrestored();
+lose();
+assert(calc() === 2, `a page counts one loss, got ${calc()}`);
+local.setItem("anitabuilder-save-slot", "slot-g");
+assert(light({ slot: "slot-g" }) && light({ url: "http://localhost/?continue=1" }), "two losses: without them, by its name or as the last game");
+assert(!light({ fresh: true, newGame: true }) && !light({ newGame: true, newSlot: "New" }) && !light({ pending: "p" }), "never a game in no slot");
+ui.setDisplay("cores", 2);
+assert(!light({ slot: "slot-g" }), "with 2 workers fewer cores come first");
+ui.setDisplay("cores", null);
+
+// 12. Figures behind a lost map don't clear the losses, figures on a map that draws do; so does another slot.
+loading.finalFiguresIn();
+assert(calc() === 2, "the map is still lost");
+canvas.webglcontextrestored();
+assert(calc() === 0, "the map came back with the figures in");
+local.setItem("tw-graphics-refused", JSON.stringify({ build: BUILD, slot: "slot-g", calc: 2 }));
+calculateOnceMore("slot-g");
+assert(calc() === 1 && !light({ slot: "slot-g" }), "Calculate trips gets its try");
+assert(!light({ slot: "slot-h" }) && calc() === 0, "another slot forgets them");
+
+console.log("oomRetry.test.ts ok (12 cases)");

@@ -31,7 +31,7 @@ import {
 import { clock } from "../game/clock";
 import { PERIODS } from "../game/periods";
 import { reportDemandCosts } from "../game/openedZones";
-import { gameLoadArmed } from "../game/loading";
+import { finalFiguresIn, gameLoadArmed } from "../game/loading";
 import { linesSettled } from "../game/lineFigures";
 import { noteEditSolve } from "../game/editLeft";
 import { takesMarketless } from "../game/fareInEffect";
@@ -289,7 +289,7 @@ export class DemandClientPublish {
         this.days = this.h.asides.withFocus(days, s, round, final);
         if (final) this.settle(s, res, days);
       });
-      if (final) finalWorld.value = this.netWorld.get(s.svc) ?? -1;
+      if (final) { finalWorld.value = this.netWorld.get(s.svc) ?? -1; finalFiguresIn(); }
       this.h.levels.lodShown(s.cities, this.h.asides.shownCoarse(s));
       if (final && s === this.h.cur && !this.h.asides.refineKept(s)) this.h.asides.endFocus();
       else this.h.asides.retireFocus();

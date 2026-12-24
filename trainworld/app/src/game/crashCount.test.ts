@@ -142,7 +142,7 @@ eq(localStorage.getItem("tw-graphics-refused"), null, "a loss alone is not remem
 loading.graphicsLost.value = false;
 loading.graphicsGone.value = true;
 eq(sent.length, 3, "lost and then refused is one line");
-eq(localStorage.getItem("tw-graphics-refused"), sent[2].v, "a refusal is remembered under this build");
+eq(localStorage.getItem("tw-graphics-refused"), JSON.stringify({ build: sent[2].v, refused: true }), "a refusal is remembered under this build");
 
 globalThis.setInterval = origSetInterval;
 globalThis.performance = origPerf;

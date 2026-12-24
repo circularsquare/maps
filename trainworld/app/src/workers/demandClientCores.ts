@@ -6,9 +6,10 @@ import { around, zoneUnsettled } from "../game/zonePlace";
 import { footprintOf } from "./cityReach";
 import { BACK_DAY, DEMAND_DAYS, OUT_DAY, rushRun, type DemandDay } from "../game/days";
 import { display } from "../game/ui";
+import { lostCalculatingBefore } from "../map/graphicsInfo";
 import type { WorkPart } from "../game/demand";
 import { periodsOfWorker } from "./demandPack";
-import { addressLimited, deviceGB, memBudget, smallDevice } from "./deviceMemory";
+import { addressLimited, deviceGB, memBudget, mobileDevice, smallDevice } from "./deviceMemory";
 import { PERIODS } from "../game/periods";
 import type { FromDemand, QueryKind, SplitPlan } from "./demandProtocol";
 import { SPLIT } from "./exactSum";
@@ -128,8 +129,10 @@ export function coresMax(): number {
   return Math.max(1, Math.min(PERIODS.length, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
 }
 /** T-3932: the count picked on the Cores slider (`display.cores`), within `coresMax`; null for Auto. Shared with
- * `CoresRow` so corrupted/out-of-range stored values always match what the pool runs. */
-export function coresPicked(raw: unknown = display.peek().cores): number | null {
+ * `CoresRow` so corrupted/out-of-range stored values always match what the pool runs. T-7628: Auto too on a phone that
+ * lost the map's graphics while calculating trips: more workers take memory its graphics share. */
+export function coresPicked(raw: unknown = display.peek().cores, phone = mobileDevice()): number | null {
+  if (phone && lostCalculatingBefore) return null;
   return typeof raw === "number" && Number.isInteger(raw) && raw >= 1 ? Math.min(raw, coresMax()) : null;
 }
 
