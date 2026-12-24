@@ -93,5 +93,13 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-17",
+    "title": "Text: hovers at ports and stops",
+    "text": "Text acknowledged for the hovers that name a port or a stop (T-7563), or which lines would you change?\n(1) Ferry port: \"Nobody waiting on the platforms\" -> \"Nobody waiting at the port\". Zoomed out: \"Fullest platform full\" -> \"Port full\", \"Fullest platform 45% full\" -> \"Port 45% full\".\n(2) Bus station: \"Nobody waiting on the platforms\" -> \"Nobody waiting at the stop\", \"Fullest platform 45% full\" -> \"Fullest stop 45% full\" (the words tram stops already use).\n(3) A bus station's waiting room: \"Waiting here for a train feels 20% shorter.\" -> \"Waiting here for a bus feels 20% shorter.\"\n(4) A port or stop with no line, in a complex: \"No train stops here this hour.\" -> \"No boat stops here this hour.\" (bus and tram likewise).\n(5) \"Calculating trips in 1 cities…\" -> \"Calculating trips in 1 city…\"",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
