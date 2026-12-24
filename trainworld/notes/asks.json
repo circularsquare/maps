@@ -30,5 +30,13 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-7",
+    "title": "Text: the saved games list counts backups apart",
+    "text": "The saved games list now counts the backups the game makes by itself apart from other versions of a game (T-7596). OK as worded, or which lines would you change? (1) '16 other versions' -> '2 other versions and 14 backups'. (2) '5 other versions' -> '5 backups' when all are backups. (3) On a backup's row: 'Saved ...' -> 'Backup · Saved ...'. (4) 'Delete this version from this browser?' -> 'Delete this version and its 5 backups from this browser?', the same with 'from your account?'; for one: 'and its backup'. (5) 'Delete \"Asianita\" and its 5 other versions from this browser?' -> 'Delete \"Asianita\" and its 5 backups from this browser?'. (6) 'Delete \"Asianita\" and its 16 other versions from this browser?' -> 'Delete \"Asianita\", its 2 other versions and all 14 backups from this browser?'; count not known: 'and all their backups'. (7) Reused: 'from this browser and your account', now also asked while signed out for a game tied to an account. Picture: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\t3395-backups-phone.png",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
