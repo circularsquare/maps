@@ -83,7 +83,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   parked changelogs and approvals, then finish any outstanding WASM, removal and task steps. A failed ledger write
   warns and archiving continues. If a tree gains edits after publication, `finish` names the files, keeps the tree
   and archives the landed task. Inspect those files before removing it.
-- Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` on ten saves.
+- Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` on its short list of saves.
   Approvals always recheck the verdict under the lock because the reference lives outside Git.
   Release prep checks all 40. Dry runs print the trigger.
   A refusal lists losses, affected lines and the verdict file. Compare
