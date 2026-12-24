@@ -2062,14 +2062,14 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   the clock is paused once (the player may run it again) and a notice with a red border sits at the
   top centre of the map: "Demand stopped, so the game is paused. Reload the page to start it again."
   ("Demand ran out of memory" for memory), with a Reload page button that writes the autosave and
-  waits for it (at most 1.5 s) before reloading. An error's text is the small line under it (its
+  waits for it (at most 10 s) before reloading. An error's text is the small line under it (its
   hover the whole text). The status tag goes, the figures shown stay. `failDemand()` on `window.tw`
   (`?debug=1`) forces it.
 - If the figures stop updating without a failure (a download the network dropped, a worker that never
   answers) [T-3314], the same kind of notice sits there once the game is up: "The game's figures stopped
   updating. Reload the page to start them again. Your last autosave from 24s ago is kept." (the age counts up
   while it shows; with nothing saved yet the last sentence is dropped) with a Reload button (it asks
-  for the autosave, at most 1.5 s, then reloads). It shows when an edit or read the page sent to the clock
+  for the autosave, at most 10 s, then reloads). It shows when an edit or read the page sent to the clock
   worker has gone unanswered, or a network has waited for the demand pool with no download or worker step,
   for 3 minutes of visible time (`game/figuresStopped.ts`; time in a hidden tab does not count); it goes
   when the wait ends. Not shown while the demand-stopped or new-version notice is. `?figuresMs=N` sets the
