@@ -16,13 +16,13 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 
 | Task | For players | State 12-24 14:50 |
 |---|---|---|
-| T-7618, T-7639 | Editing stops doesn't stop a line | built; six lines on one save change route, being traced |
-| T-7654 | Lines at a junction keep their own headway | built, in review |
-| T-7671 | A clearer alert where a line ends on bare track | built, in review |
-| T-7677 | No false "figures stopped" notice | in work |
-| T-6368 | Advanced track settings on an upright phone | in work |
+| T-7618, T-7639 | Editing stops doesn't stop a line | landed 12-24; one line of the big save hovers slower (T-7724) |
+| T-7654 | Lines at a junction keep their own headway | landed 12-24 |
+| T-7671 | A clearer alert where a line ends on bare track | landed 12-24 |
+| T-7677 | No false "figures stopped" notice | landed 12-24 |
+| T-6368 | Advanced track settings on an upright phone | landed 12-24 |
 | T-7681 | A long detour is named, with help | planned, after T-7618 |
-| T-7650 (P1) | Lines vanish from the map while clicking | still happens on 0.5.1.1 (third player); second diagnosis running |
+| T-7650 (P1) | Lines vanish from the map while clicking | likely cause found (the second set of stroke buffers comes out empty on some Intel graphics); new plan being written; could go out alone as a hotfix |
 | T-7716 (P1) | Saving the schematic picture crashes | filed, new on 0.5.1.1 |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs a player's answer, or T-7693's finding |
 | T-7628 | Lost map graphics | count on 12-25 UTC says whether more is needed |
