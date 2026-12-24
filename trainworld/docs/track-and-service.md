@@ -1394,8 +1394,10 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   13.6 an hour plain, 24.8 with a terminal; a partway reversal pays half each way, once per round trip).
   Through trains do not load the turn and are never limited by it. Turning on a track of its own (a bay,
   pocket or stub no through line uses) pays nothing extra. A track end with
-  no station has one place. Unused blueprint extensions add no active platform capacity. All of it is wire
-  kind 3, so the hint is "build a terminal" without one and "turn some trains at another station" with one.
+  no station has one place. Unused blueprint extensions add no active platform capacity. A station's
+  turning is wire kind 3, so the hint is "build a terminal" without one and "turn some trains at another station"
+  with one. Where all trains turn beyond the station, on no more platforms than are counted, it is kind 16, with the second hint always, since a terminal
+  gives them nothing; at a track end it is kind 15 and the hint is to change the route (T-7671).
   **A reversal partway turns on its arrival platform track** (T-4178, Anita 2026-11-24; T-7005): a line
   holds a place no longer a round trip than one turn, so a reversal, turned by each direction, counts
   half a turn each way (15 an hour at 3 minutes, even at a terminal). No track section joins across the
@@ -1659,7 +1661,7 @@ utilisation ("shared track at 81% of capacity", ">100%" when over), its trains a
 most it takes ("20/25 trains per hour"), and the wait per train in the period in force ("Slows
 trains by 1m21s in the morning peak", at midday, in the evening peak, in the evening, at night; no line without a wait). Each resource has a kind the app words by
 (`Capacity::wire_kind`, `game/capacityKinds.ts`, the hover's word in brackets): track, single track,
-platform, turning (kind 3, the pooled turn of 6.2, worded "Turning at Nerul Village is full"; T-3107
+platform, turning (kinds 3, 15 and 16, the pooled turn of 6.2, worded "Turning at Nerul Village is full"; T-3107
 folded the older kinds 6, 8, 9, 10 and 14 into it, and they are no longer made), junction, flat
 crossing, track several lines run over ("shared track"), and a **merge** (T-2185, wire kind 12, "merge"): shared double track
 whose lines come onto it from two or more edges at one node (a line turning back there, or starting
@@ -2160,7 +2162,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   into the next run without reversing, it takes the usual dwell and holds the platform as a stopping
   train. Timetable slack still applies. A turn beyond the platform or a nearby turn using the end's
   turnaround still costs that turnaround once (`LineSvc::carries_on`). Route choice prices both ends
-  as turns even when the train carries on (R100). Riders still disembark at each open end.
+  as turns even when the train carries on (R100). Riders stay on there (T-6632, T-6855). A reversal on track beyond an end's stop is that
+  end's turn, whether trains stop before or after it, so everyone disembarks.
   A two-way loop's lap is a run and its closing stand. Its round trip is twice the longer lap, and its count
   is even, half each way (the stepper moves by 2, headway mode doubles each way's count, an odd
   count from a save or an edit rounds up), so each way's trains keep the headway over their lap.

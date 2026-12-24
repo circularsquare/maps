@@ -33,6 +33,12 @@ impl Turn {
     }
 }
 
+/// The reversals of `turns` that stand no turnaround of their own, and which of them are lent.
+fn covered_turns(turns: &[(usize, Turn)]) -> (Vec<usize>, Vec<usize>) {
+    let at = |keep: fn(Turn) -> bool| turns.iter().filter(|x| keep(x.1)).map(|x| x.0).collect();
+    (at(Turn::covered), at(|t| t == Turn::Lent))
+}
+
 const FRESH: u8 = 1;
 const FRESH_USED0: u8 = 2;
 const START: u8 = 4;
@@ -848,18 +854,12 @@ impl Network {
     /// Internal turns covered by the terminus stands, without platform or waypoint constraints.
     pub fn end_turns(&self, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>) -> Vec<usize> {
         let visits = serve_walk(self, &stand_list(stops, &[]), &[], 0.0, path);
-        self.end_turns_on(stops, path, &visits, kind, came_in, &mut [false; 2]).0
+        self.end_turns_on(stops, path, &visits, kind, came_in).0
     }
 
     /// The sim stands no extra turnaround for a reversal covered by `TurnState`.
-    pub(crate) fn end_turns_on(&self, stops: &[u32], path: &[PathEntry], visits: &Visits, kind: LoopKind, came_in: Option<PathEntry>, lent: &mut [bool; 2]) -> (Vec<usize>, Vec<usize>) {
-        let mut covered = vec![];
-        let mut borrowed = vec![];
-        for (k, turn) in self.run_turns(stops, path, visits, kind, came_in, lent) {
-            if turn.covered() { covered.push(k); }
-            if turn == Turn::Lent { borrowed.push(k); }
-        }
-        (covered, borrowed)
+    pub(crate) fn end_turns_on(&self, stops: &[u32], path: &[PathEntry], visits: &Visits, kind: LoopKind, came_in: Option<PathEntry>) -> (Vec<usize>, Vec<usize>) {
+        covered_turns(&self.run_turns(stops, path, visits, kind, came_in, &mut [false; 2]))
     }
 
     /// Only stops this run serves bound a stretch or end a fresh departure.
@@ -922,12 +922,55 @@ impl Network {
     }
 
     pub(super) fn open_end_turns(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], visits: [&Visits; 2]) -> [Vec<(usize, Turn)>; 2] {
+        self.open_turns(c, paths, visits).0
+    }
+
+    /// `open_end_turns`, and per run whether the end it arrives at has lent its turnaround.
+    fn open_turns(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], visits: [&Visits; 2]) -> ([Vec<(usize, Turn)>; 2], [bool; 2]) {
         let mut lent = [false; 2];
-        std::array::from_fn(|r| {
+        let turns = std::array::from_fn(|r| {
             let turns = self.run_turns(c.runs[r], paths[r], visits[r], LoopKind::None, paths[1 - r].last().copied(), &mut lent);
             lent.swap(0, 1);
             turns
-        })
+        });
+        // (in the order of a run 2, whose first stop is where run 1 arrives)
+        (turns, [lent[1], lent[0]])
+    }
+
+    /// Whether trains on `leg`, from leaving a station to next coming into it, go out by one side and come back in by it
+    /// with none of `stops` between: what they reverse at on it lies beyond the station.
+    fn turn_beyond(&self, stops: &[u32], leg: &[PathEntry]) -> bool {
+        let (Some(&out), Some(&back)) = (leg.first(), leg.last()) else { return false };
+        let side = self.leave_side(out);
+        side.is_some() && side == self.arrive_side(back) && !leg[1..].iter().any(|&p| stops.contains(&self.path_nodes(p).0))
+    }
+
+    /// An open line's turns as its trains stand them: each run's as `end_turns_on` gives them, and per run whether the
+    /// end it arrives at has a turn of its own. A reversal on track beyond the last stop is that end's own turn, whether
+    /// trains stop there before or after it (R28). An end has one, so where it comes before the stop, the first reversal
+    /// after the stop is a turn partway. Route choice charges a turn before the stop all the same (`open_end_turns`):
+    /// free, it would make passing the platform on the way in the cheaper route.
+    pub(crate) fn own_turns(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], visits: [&Visits; 2]) -> ([(Vec<usize>, Vec<usize>); 2], [bool; 2]) {
+        let (mut turns, mut turned) = self.open_turns(c, paths, visits);
+        let first = turns.each_ref().map(|t| t.iter().position(|x| x.1 == Turn::RunEnd));
+        for r in 0..2 {
+            let d = 1 - r;
+            turned[r] |= first[d].is_some();
+            let Some(end) = paths[r].last().map(|&p| self.path_nodes(p).1) else { continue };
+            let after = first[d].is_some_and(|i| {
+                let back = paths[d].iter().position(|&p| self.path_nodes(p).1 == end);
+                back.is_some_and(|b| turns[d][i].0 <= b && self.turn_beyond(c.runs[d], &paths[d][..=b]))
+            });
+            let out = paths[r].iter().rposition(|&p| self.path_nodes(p).0 == end);
+            let before = out.filter(|&o| !after && self.turn_beyond(c.runs[r], &paths[r][o..]))
+                .and_then(|o| turns[r].iter().rposition(|&(k, turn)| k > o && turn == Turn::Bare));
+            // (a `turnless` end lends its turnaround by its own rule)
+            let Some(own) = before.filter(|_| !self.turnless(end)) else { continue };
+            turns[r][own].1 = Turn::RunEnd;
+            if let Some(i) = first[d] { turns[d][i].1 = Turn::Bare; }
+            turned[r] = true;
+        }
+        (turns.each_ref().map(|t| covered_turns(t)), turned)
     }
 
     pub(crate) fn far_end_turns<'a>(&self, c: &CycleRuns, paths: [&'a [PathEntry]; 2]) -> Vec<FarEnd<'a>> {

@@ -84,7 +84,7 @@ pub struct Run {
     pub away: Vec<(u32, u32)>,
     /// Track ends where trains reverse between stops (T-797 B3; a station there no stop, T-3595): index into `nodes`, where
     /// the train's middle stands on arrival, how far on it leaves from (`stop_s`/`jump`), and `own` (true when this
-    /// reversal is a run end's own turn, `Network::end_turns`, standing 0 s and holding no extra terminus).
+    /// reversal is a run end's own turn, `Network::own_turns` and on a loop `end_turns_on`, standing 0 s and holding no extra terminus).
     /// Not stops: the profile leaves them out of `arr`/`dep`.
     pub ends: Vec<(u32, f64, f64, bool)>,
     /// Where the train stands again at its first stop for `dwell` (`Network::own_platform_again`), as

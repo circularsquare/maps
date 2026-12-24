@@ -21,7 +21,7 @@ import { purposeName } from "../../game/purposes";
 import { dailyRiders } from "../../map/trackHover";
 import { CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR } from "../../map/rendererShaders";
 import { carsCost, liveMoney, moneyState } from "../../game/money";
-import { fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "../../game/capacityKinds";
+import { atStation, fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "../../game/capacityKinds";
 import { addPassedStops, queueLineStopEdit, toggleEditStops } from "../../game/lineActions";
 import { idleWhy, inactiveText } from "../../game/lineRunning";
 import { repeatedEdge } from "../../game/repeatTrack";
@@ -84,7 +84,7 @@ function spotsFrom(d: Float64Array, v: Vehicle): Spots {
     const text =
       kind === 11
         ? ahead ? tr("lineInspector.behindLine", { line: ahead, vehicle: v }) : tr("lineInspector.behindSlower", { vehicle: v })
-        : (kind === 2 || kind === 3 || kind === 6 || kind === 8 || kind === 9 || kind === 10 || kind === 14) && at
+        : atStation(kind) && at
           ? tr("lineInspector.spotAt", { name: at })
           : kind === 1
             ? tr("lineInspector.spotSingle", { hasNear: !!near, near: near ?? "" })

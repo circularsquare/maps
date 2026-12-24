@@ -321,6 +321,99 @@ fn t5695_run_end_turnaround_counted_once() {
     assert!((a.w.net.cycle_cost(&cr_neg, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "negative-case cycle_cost matches router");
 }
 
+/// Line `l` with its run `r` ending on its last station's platform for the other way, as a pick there moves it, so
+/// trains pass the station, turn beyond it and stop on the way back.
+fn stop_after_turning(a: &mut TrackApi, l: u32, r: usize) {
+    use crate::track::net::{CycleInput, View};
+    let mut d = a.w.net.line_data(l).unwrap();
+    let arriving = *[&d.path, &d.back.as_ref().expect("a routed way back").path][r].last().unwrap();
+    let (last, side) = (d.runs[r].len() - 1, a.w.net.arrive_side(arriving).unwrap());
+    let node = d.runs[r][last].node;
+    super::platforms::pin_with_twin(&mut d.runs, r, last, node, 1 - side, None, false);
+    assert!(CycleInput::on_track(&a.w.net, l, &mut d, View::Planned), "trains reach the other platform: {:?}", d.runs);
+    assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
+    a.settle_owed();
+}
+
+/// T-7671: trains that pass First on the way in, turn on the tail behind it and stop on the way back use First's own
+/// turnaround there, so everyone disembarks at First and the tail's end limits nothing.
+#[test]
+fn t7671_a_tail_turn_before_the_stop_is_the_ends_own() {
+    use super::test_util::scenes::{teardrop, TeardropShape};
+    use crate::track::capacity::ResKind;
+    let mut s = teardrop(TeardropShape::default().short_tail());
+    super::test_util::auto_off(&mut s.a);
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid], 4, 2, 2, 30.0, 180.0, 0, 0, "Tail".into()), 0, "{}", s.a.issues());
+    let after_stop = s.a.w.svc.lines[l as usize].round_trip[0];
+    stop_after_turning(&mut s.a, l, 1);
+    let ls = &s.a.w.svc.lines[l as usize];
+    let back = &ls.runs[1];
+    assert_eq!(back.nodes.iter().filter(|&&n| n == s.first).count(), 2, "premise: trains pass First, then stop there: {:?} {:?}", ls.runs[0].nodes, back.nodes);
+    assert_eq!(back.ends.iter().map(|x| (back.nodes[x.0 as usize], x.3)).collect::<Vec<_>>(), [(s.tail_end, true)]);
+    assert!(ls.runs[0].ends.is_empty() && ls.runs_on(&s.a.w.net, 1), "premise: the turn is before the stop alone");
+    assert_eq!(ls.carries_on, [true, false], "round the loop at Mid, everyone off at First");
+    assert_eq!(s.a.line_dwell_split(l), [30.0, 180.0]);
+    assert_eq!(ls.close_stands(&s.a.w.net, l), [30.0, 180.0]);
+    let round_trip = ls.round_trip[0];
+    assert!(round_trip < after_stop, "one stand at First, where stopping first and turning after stands there twice");
+    let cap = &s.a.w.svc.cap;
+    let turns: Vec<_> = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Terminus).map(|r| (cap.res[r].node, cap.wire_kind(r))).collect();
+    assert_eq!(turns, [(s.first, 16)], "First alone is held, and a Terminal is no help to trains that leave it forward");
+    let mut d = s.a.w.net.line_data(l).unwrap();
+    d.turnaround_s = 300.0;
+    s.a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
+    assert!((s.a.w.svc.lines[l as usize].round_trip[0] - round_trip - 120.0).abs() < 1e-6, "one turnaround at First");
+
+    // A second line stops at First's other platform and turns on the tail after: the two share one turning place, and a
+    // Terminal counts both platforms, so the station's limit asks for one until it is there.
+    let l2 = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l2, &[s.first, s.mid], 4, 2, 2, 30.0, 180.0, 0, 0, "Both".into()), 0, "{}", s.a.issues());
+    s.a.settle_owed();
+    let whole = |a: &TrackApi| {
+        let cap = &a.w.svc.cap;
+        let r = (0..cap.res.len()).find(|&r| cap.res[r].kind == ResKind::Terminus && cap.res[r].node == s.first && cap.users_of(r).len() == 2).expect("both lines turn at First");
+        (cap.wire_kind(r), cap.users_of(r).iter().map(|u| u.occ).sum::<f64>())
+    };
+    let (kind, held) = whole(&s.a);
+    assert_eq!(kind, 3, "a Terminal helps two platforms' trains");
+    assert_eq!(s.a.set_station_upgrade(&[s.first], crate::track::upgrades::TERMINAL, true), 0, "{}", s.a.issue_text());
+    let (kind, held_after) = whole(&s.a);
+    assert!(kind == 16 && held_after < held - 200.0, "the Terminal took a place's worth off: {held} -> {held_after}, kind {kind}");
+}
+
+/// T-7671: A and C sit on two branches of a switch whose stem ends at X, so trains reverse at X between them both ways,
+/// and turn at Y beyond C before stopping there. Y is C's own turn; X, the first reversal after C, isn't.
+#[test]
+fn t7671_a_switchback_before_an_end_keeps_its_turnaround() {
+    use crate::track::capacity::ResKind;
+    let mut w = world();
+    let [j, x, a_st, c, y] = [(0.0, 0.0), (-100.0, 0.0), (2000.0, 900.0), (2000.0, -900.0), (2500.0, -1200.0)].map(|(x, y)| node(&mut w, x, y, 0));
+    for (m, n, pis) in [(x, j, &[][..]), (j, a_st, &[(500.0, 0.0)]), (j, c, &[(500.0, 0.0)]), (c, y, &[])] {
+        single(&mut w, m, n, pis, 0).unwrap();
+    }
+    for n in [a_st, c] {
+        node_station(&mut w, n, 200);
+    }
+    let mut a = api();
+    a.w = w;
+    super::test_util::auto_off(&mut a);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[a_st, c], 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    stop_after_turning(&mut a, l, 0);
+    let ls = &a.w.svc.lines[l as usize];
+    let ends = [0, 1].map(|r| ls.runs[r].ends.iter().map(|e| (ls.runs[r].nodes[e.0 as usize], e.3)).collect::<Vec<_>>());
+    assert_eq!(ends, [vec![(x, false), (y, true)], vec![(x, false)]], "{:?} {:?}", ls.runs[0].nodes, ls.runs[1].nodes);
+    assert_eq!(ls.carries_on, [false; 2]);
+    assert_eq!(a.line_dwell_split(l), [0.0, 4.0 * 180.0], "A, C and X each way");
+    let cap = &a.w.svc.cap;
+    let mut turns: Vec<_> = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Terminus).map(|r| (cap.res[r].node, cap.wire_kind(r), cap.users_of(r).len())).collect();
+    turns.sort_unstable();
+    let mut want = [(x, 15, 2), (a_st, 3, 1), (c, 16, 1)];
+    want.sort_unstable();
+    assert_eq!(turns, want);
+}
+
 /// T-5788 (stage B): a balloon's first stop stands where trains arrive (`run_ins` returns the lap's own last entry):
 /// (1) on `teardrop_tail`, `settle_auto` settles First to the arrival side (opposite the leaving side), I2 holds with
 /// First Pinned on the arrival side and catches First Pinned on the leaving side, and `pin_with_twin` moves First and

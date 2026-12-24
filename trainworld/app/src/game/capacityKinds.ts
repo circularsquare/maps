@@ -22,15 +22,15 @@ export interface CapacityKindText {
   readonly fix: string;
 }
 
-type KindBase = "track" | "single" | "platform" | "terminus" | "junction" | "flat" | "turnPlatform" | "shared" | "turnAcross" | "reversing" | "sidings" | "merge" | "terminusOne" | "lane";
+type KindBase = "track" | "single" | "platform" | "terminus" | "junction" | "flat" | "turnPlatform" | "shared" | "turnAcross" | "reversing" | "sidings" | "merge" | "terminusOne" | "lane" | "trackEnd";
 // the texts read their messages when read, so the list follows the language
 // and say tram for a tram's track (T-3067): every message takes the vehicle
 // and, for turning, the advice for a station that already has a terminal (T-3107: one doubles the
-// turns, so the advice there is to turn some elsewhere)
-const kind = (base: KindBase, prep: "at" | "near", ways: "each" | "both" | "") => (vehicle: Vehicle, terminal = false, cross = false): CapacityKindText => ({
-  get name() { return t(`capacityKinds.${base}Name` as MessageKey, { vehicle }); }, // i18n-ignore
-  get short() { return t(`capacityKinds.${base}Short` as MessageKey, { vehicle }); }, // i18n-ignore
-  get title() { return t(`capacityKinds.${base}Title` as MessageKey, { vehicle }); }, // i18n-ignore
+// turns, so the advice there is to turn some elsewhere); `named`: the kind whose names it goes by
+const kind = (base: KindBase, prep: "at" | "near", ways: "each" | "both" | "", named = base) => (vehicle: Vehicle, terminal = false, cross = false): CapacityKindText => ({
+  get name() { return t(`capacityKinds.${named}Name` as MessageKey, { vehicle }); }, // i18n-ignore
+  get short() { return t(`capacityKinds.${named}Short` as MessageKey, { vehicle }); }, // i18n-ignore
+  get title() { return t(`capacityKinds.${named}Title` as MessageKey, { vehicle }); }, // i18n-ignore
   prep, ways, // i18n-ignore
   get cause() {
     const s = t(`capacityKinds.${base}Cause` as MessageKey, { vehicle }); // i18n-ignore
@@ -42,8 +42,9 @@ const kind = (base: KindBase, prep: "at" | "near", ways: "each" | "both" | "") =
 
 /** Indexed by kind: 0 track, 1 single track, 2 platform, 3 terminus, 4 junction, 5 flat crossing,
  * 7 track shared by several lines, 12 shared track from where lines join it, a merge (T-2185).
- * Every turn at a station is 3 (T-3107: a line's end or a reversal, dead end or through); 6, 8, 9,
- * 10 and 14 were its variants and are no longer made, their words kept for old saves.
+ * Every turn at a station is 3 (T-3107: a line's end or a reversal, dead end or through), but 16 where
+ * all trains turn beyond it and a terminal would not help; 15 is a reversal at a track end (T-7671). 6, 8, 9,
+ * 10 and 14 were variants of 3 and are no longer made, their words kept for old saves.
  * 11, behind slower trains, and 13, waiting at passing tracks for faster ones (T-2231), are never a
  * dot or a limit. */
 const KINDS = [
@@ -61,9 +62,15 @@ const KINDS = [
 ];
 KINDS[12] = kind("merge", "near", "");
 KINDS[14] = kind("terminusOne", "at", "");
+KINDS[15] = kind("trackEnd", "near", "", "terminus");
+// a tram's plain advice never names a terminal, and the advice for a station with one is worded for trains only
+KINDS[16] = (vehicle, _terminal, cross) => KINDS[3](vehicle, vehicle !== "tram", cross);
 
 /** A kind's words for a train's or a tram's track; `terminal`: the station has a terminal; `cross`: CROSS_TURN_S applied. */
 export const capacityKind = (kind: number, vehicle: Vehicle = "train", terminal = false, cross = false): CapacityKindText => (KINDS[kind] ?? KINDS[0])(vehicle, terminal, cross);
+
+/** Whether a kind is tied to one station (a platform, or any turning there): "at" it, where the others are "near" one. */
+export const atStation = (kind: number) => capacityKind(kind).prep === "at";
 
 /** A resource's name with its station, for a sentence about it: "Turning at Nerul Village", "Turning" with no station to name. */
 export function spotName(kind: number, place: string, vehicle: Vehicle = "train"): string {
