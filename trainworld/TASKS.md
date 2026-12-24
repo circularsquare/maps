@@ -770,7 +770,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7596 [P2] {L:accounts-server} Backups sit under their copy in the versions list
   - Context: Her 12-23: "this is probably how people accidentally delete their saves", they see lots of backups and think some stay. A delete takes the backups too, but the question for one version doesn't say so, and nothing tells backups from copies.
   - Goal: A player can see what is a copy and what is its backup, and a delete says how many backups go with it
-  - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; ask on dropping backups over 30 days old. After T-7593
+  - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. After T-7593
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
