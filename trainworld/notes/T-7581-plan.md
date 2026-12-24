@@ -91,7 +91,7 @@ limits of track already laid (her 12-23).
 | Train | regular track | 140 | 1.0 | 30 s | 150 / 225 | 20 | today 160 km/h, 160 / 240 |
 | Intercity | regular track | 160 | 0.9 (guess) | 60 s | 140 / 210 (guess) | 20 | |
 | High speed | high-speed track; regular at 160 | 320 | 0.8 | 60 s (a leaning) | 140 / 210 | 20 | today 1.0, 30 s, 160 / 240 |
-| Tram | streets, tram, regular | 75 | 1.0 | 30 s | 120 / 180 | 4 sections | curve 15 m (18 today); stop $4M |
+| Tram | streets, tram, regular | 75 | 1.0 | 30 s | 120 / 180 | 4 sections | curve 15 m (18 today); stop $4M at ground, $18M elevated, $25M underground (a fifth of a train station's there; hers 12-24) |
 | Monorail | its beam, ground and up | 80 | 1.0 | 30 s | 130 / 195 (guess) | 6 | |
 | Rubber-tyred metro (all guess) | its own track | 80 | 1.4 | 25 s | 160 / 240 | 10 | dearer to run than a metro (hers, 12-24): $4 a train + $3 a car |
 | Maglev | its own guideway | 600 | 1.4 (guess) | 90 s | 100 / 150 (guess) | 16 (guess) | track 3x high speed's; curves by the speed rule |
@@ -141,12 +141,13 @@ ramp floors keep a ramp's speed from falling too far.
   about a third more, China about half. Her income floor of 0.02 of the US's (a factor of 0.14 at the least) applies
   here as everywhere; it reaches into demand, so the world data session and the orchestrator have it.
 
-**How it is shown** (her 12-24: "$10 per rider" confuses, since players do not know a game day counts 100 days). The
-game already shows prices per ride and per km in one money (a $2.50 fare, running a train $4 a km plus $2 a car) and
-day totals in another, 100 times larger. So the rider and train parts are shown the way fares and running costs are:
-$0.10 a boarding or disembarking, $0.05 at a tram stop, $0.50 a train-km, beside the flat part per day as upkeep is
-shown now ("$10k + $0.10" in the sheet). The figures above in this section are day money. My proposal; her yes,
-12-24, with a slash before the icon.
+**How it is shown** (hers, 12-24, her second answer that day): in day money throughout, "$15k + $50 /" and a train,
+"$10k + $10 /" and a person, so one cell holds one money and trains or riders a day times the rate give the day's
+figure. Her first answer had the use parts in fare money ($0.50, $0.10), because $10 a rider looks large beside a
+$2.50 fare to a player who does not know a game day counts 100 days; that worry stands and has no fix here.
+
+**Boats** (hers, 12-24: small ferries speed up too slowly): acceleration by size, small 0.4, medium 0.25, large 0.15
+as today (my figures). A value change, so under the switch.
 
 ## Landings, in order
 
@@ -265,7 +266,9 @@ Station upkeep by riders is a separate sum, so riders settling mark no station a
 
 Sketch: artifacts/trainworld/scratch/t7581/map-looks.png. Hers: they should be told apart at a glance, cable car and
 maglev most of all, rubber-tyred metro slightly. Monorail: one thin beam with a dot at each pillar. Rubber-tyred
-metro: regular track with a dark middle, where high speed has a white one. Maglev: wider than high speed and hollow.
+metro: regular track with a dark middle, where high speed has a white one. Maglev: hollow, two thin edges at normal
+width. Nothing is drawn wider than regular track (hers, 12-24: lines side by side and the traffic view rely on one
+width); thinner is allowed.
 Cable car: a hairline with a dot at each tower and cabins as small squircles (her 11-25). Three track looks fit the
 four combinations the stroke flags leave free; the cable car is drawn apart from track, as ferries are. Maglev's
 colour is a slightly dark periwinkle (hers; `#7481d6` in the sheet).
