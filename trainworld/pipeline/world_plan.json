@@ -21852,8 +21852,7 @@
     "gate_sha": {
      "json_sha256": "a74f1fe553d2d16ebdfed4628fe1b44e7545146ad649a8f6e6271ca6a50f61dc",
      "bin_sha256": "d1a543ca4a76209883b36c4a11fec00110bd28ca104a46048ecf4ea6b90af6ba"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -458556,8 +458555,7 @@
     "gate_sha": {
      "json_sha256": "fe67fa57b6d85d36bd7b852b59f8bdeb083b3deb53ec40ba83507753230f3f71",
      "bin_sha256": "643d7cafa79c6add05a3bb267addad9bc11e6446e8dabe3f91f857ee0f1a6bbb"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -458780,8 +458778,7 @@
     "gate_sha": {
      "json_sha256": "d2ad398feb8d762535dbc67b76e6e86e83aa8114555358ec297b4625f8f0cf03",
      "bin_sha256": "b205333bb1102d6972462c6d32c30c3201114f66a19c5224a11312e8dfe2b133"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -458942,8 +458939,7 @@
     "gate_sha": {
      "json_sha256": "1ba1f8ee49be76e1c091a7141eb2469502dc7d15146e144da416611b6302d1b0",
      "bin_sha256": "889d095598eeb77b3a6c5ab1f5c060bd2479a15ca7cbcc5c73acdd8be2e3beeb"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -459091,8 +459087,7 @@
     "gate_sha": {
      "json_sha256": "de16d6338868259a48e774b8fc01938a250b03324b1b5fd061e2deb1c25bd036",
      "bin_sha256": "9bfdad8b069f478c6b7d60f1b27584fc5a74cb84c012a5309741f5cf48205a4c"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -459324,8 +459319,7 @@
     "gate_sha": {
      "json_sha256": "063198bdcb6659e3a3572157d504c1168f116a6479709e2e2d228190afdbb077",
      "bin_sha256": "9c0a6dbec85c5328a41b86c3877e3e29e0d414463713f158c1d13e55e8739f8c"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -459486,8 +459480,7 @@
     "gate_sha": {
      "json_sha256": "f6e1c44264a93d252bba44519ddc80e01c51e29e737dbd3e030c1dba327493da",
      "bin_sha256": "85deeba6cf7e119c2cd8151638d46b74a175eaedc03db845492db58dbae63dd6"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -459658,8 +459651,7 @@
     "gate_sha": {
      "json_sha256": "2bbd9e772fa1523a111bdcf18fd847c004cbe6cdc2e9f4ace56ce0363cb1c609",
      "bin_sha256": "d3616476ea5ac94fd91b0e30b3a94d58706271cd18590db0552bff632d147489"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -459831,8 +459823,7 @@
     "gate_sha": {
      "json_sha256": "51e7e8f3493784b5194a3f6ac1b90c129babd05e7fea3a5e4edb4c0d04c4349b",
      "bin_sha256": "40bbd3a1562dd28a59320002e44176722701861c576527a32c6a2a9286c486d3"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -459951,8 +459942,7 @@
     "gate_sha": {
      "json_sha256": "18ab713fc7a5d727738dce032d28151b1f0f729ed0c849e0dc01f5dfdd4eb407",
      "bin_sha256": "f97c9aef8fb5b8570ffc94f32d7097195e5be5d4e59e6d15f7c12362e03ffd3f"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -460094,8 +460084,7 @@
     "gate_sha": {
      "json_sha256": "26eb345965d10769352cd461fa52ac4037127bd3e05fd21122a86e80f8935c00",
      "bin_sha256": "1da5a63a3389b8fa07d873edeae78b9ecd778765201485011b3f244de787a70b"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -460240,8 +460229,7 @@
     "gate_sha": {
      "json_sha256": "125a7cc57062a7130df9e4f1669b725597bd2e500ca2c68fb06f9463b0d52858",
      "bin_sha256": "ccf50600725588891219bce72e56fdcb9f7971acf6c3216df04e843077e2299e"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -460370,8 +460358,7 @@
     "gate_sha": {
      "json_sha256": "6775887ba56c52120970e0b949e04b37d74073d4c601ebf4e901427696d41ae3",
      "bin_sha256": "544461affd1625ac4f27e5315b0fe8e3de9f9020d071c64e036e4140f5c5ce6c"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -460581,8 +460568,7 @@
     "gate_sha": {
      "json_sha256": "a5dc1efa9308d3f3c3c27fc2e85cde126bf787107f409e0d74a5c2d796506fd1",
      "bin_sha256": "3a694745fa01a630da3ad56494734ec9c75d0e0f92a1b7afd1469416ed843bf6"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -460689,8 +460675,7 @@
     "gate_sha": {
      "json_sha256": "58276d70618d2257310c306553dbf04ca15e4e5b6b44fcb70fdde18cffcd52f5",
      "bin_sha256": "8d3dcff6d577e98a20f7e4e91101a237005c4f456287237e25ce93a09990fba3"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -460794,8 +460779,7 @@
     "gate_sha": {
      "json_sha256": "9df113d99d02443979d9e6eea70fa21269efdbae021b29db2e51fdc0bdec9b04",
      "bin_sha256": "4625104f0cd3a8c135b3a0c1b64f14fb835715381b5f02d88f5db5a66d7281e1"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -460947,7 +460931,6 @@
       "fleet_range 4"
      ]
     },
-    "claim": "20261224-174210",
     "gated": "2026-12-24T17:54:09",
     "gate_sha": {
      "json_sha256": "83fc17365e11229adf06573d4edd4bb0b218ec67fff24c6b8678d287fc826467",
@@ -461100,8 +461083,7 @@
     "gate_sha": {
      "json_sha256": "7450ce6a1fc991402e952fdbbcbd33a0ffd0a6a78eced996dd09526037dcdbcb",
      "bin_sha256": "32cc4935bf281626c85d985de53d1bd48bc75b2e17b5b169ac849b2cfc4e4b5a"
-    },
-    "claim": "20261224-174210"
+    }
    }
   },
   {
@@ -461209,8 +461191,7 @@
     "gate_sha": {
      "json_sha256": "010b5e3ea49c02facc6354fed11e235410d78f7026e2ff981327de8a2d131071",
      "bin_sha256": "9d20fe01e1d19d66268939ba2986003e7e7db45595b34152ce4558a986442e92"
-    },
-    "claim": "20261224-174210"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "T-7721: Himalayan valleys, roads wind round ridges and climb in switchbacks (gate picture, 3.44)"
