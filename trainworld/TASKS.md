@@ -240,7 +240,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: orch15/reports/findings.md; lineActions.ts 44-55
 - T-7616 [P2] {L:small-fixes} The blueprint cost stays put while a game loads (taking, 2026-12-23, agent t7616)
   - Context: Anita 12-23, on the 0.5.1 build, waiting for the first load: 'the displayed blueprint cost keeps like disappearing for a second and then reappearing for a second with a slightly higher cost. kinda annoying.'
-  - Goal: The cost never blinks out while a game loads: the last figure stays, marked as an estimate, until the next one is ready
+  - Goal: The cost keeps its old number until the new one is ready, while a game loads and after edits (her 12-23: 'i think we should just show the old number')
   - Other: ui/Blueprint.tsx ConstructTotal, game/quotes.ts useBlueprintQuote; T-6792 blanks it on purpose
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
