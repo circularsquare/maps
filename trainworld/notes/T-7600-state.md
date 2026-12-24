@@ -511,5 +511,8 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   the plan. If one pot: rerun P exactly first (it is approximate). Nothing is running.
 - 12-24, night: **one nearby pot decided.** Running: the exact run of it (s2/short/modelP.json). Then redraw all-trips.png
   and write the plan.
+- 12-24, night, later: not one pot after all: separate pots, the nearby domestic one scaled by way 2 with frozen
+  border weights (calls table). The helper's run of P is still the right figures. It fits the trips abroad plan: at its
+  switch abroad gets its own sum, and domestic keeps today's stored sums.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.

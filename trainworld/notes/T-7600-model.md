@@ -12,14 +12,17 @@ Every long trip, by any way of travelling, is one of four kinds.
 
 | | Domestic | Abroad |
 |---|---|---|
-| **Nearby** (25 km up, fades out 300-700 km) | One pot with abroad. Closer and bigger places get more. | The other part of the same pot |
+| **Nearby** (25 km up, fades out 300-700 km) | The pot shrinks where many of the people around you are foreign. Closer and bigger places get more. | As in the game today |
 | **Faraway** (fades in 300-700 km) | The more of the country is far away, the more trips. A place gets trips by its share of the country, denser and holiday places more, closer ones slightly more (twice as far, about 40% fewer). | As in the game today |
 
-- **Nearby: one pot, the same for everyone** (by income), split between domestic and abroad by who lives around you: closer
-  people count more, people across a border less. Dutch 72% domestic, Luxembourg 11%, US and North Korea 99%.
-- **Faraway: two pots.** The domestic one depends on how much of the country is far away; places abroad take nothing from it.
-- So a person's long trips do not depend on the size of the country. Retuning borders for nearby trips abroad moves nearby
-  domestic trips too: fit the two together.
+- **Domestic and abroad have separate pots, for both kinds.** Neither takes trips from the other, so either can be retuned
+  without moving the other.
+- **Geography sizes the domestic pot.** Nearby: a full pot (the same for everyone, by income) x the share of the people around
+  you who are in your country; closer people count more, people across a border less, people behind a closed one not at
+  all. Dutch 72%, Swiss 61%, Luxembourg 11%, US and North Korea 99%. Faraway: how much of the country is far away.
+- How much people across a border count in that share is a setting of its own, starting at today's border numbers. It is
+  not the border number trips abroad use, and does not move when that is retuned.
+- So with today's trips abroad, a person's total of long trips does not depend on the size of the country.
 - Richer countries make more long trips, dampened: half the income is about 60% of the trips. The US level is the top.
 - No number is set per country, and no country total is worked out and then spread over places.
 - Trips are worked out first. Then each one picks train, car or plane.
@@ -53,7 +56,7 @@ Every long trip, by any way of travelling, is one of four kinds.
 - Beijing to Shanghai falls well under real.
 
 ## Inconsistencies (12-24: she agreed 1 to 3 are to be fixed: 1 and 3 with trips abroad, 2 with the holiday work;
-4 is solved by the one nearby pot, her call)
+4 is solved by the size of the nearby domestic pot, her call)
 
 1. Density boost is half strength for domestic, full for abroad.
 2. Holiday places count for faraway trips, not nearby ones.
