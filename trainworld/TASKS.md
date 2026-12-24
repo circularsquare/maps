@@ -745,9 +745,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7242 [P3] {L:timetables} Move arrow hover says why a train can't go further
   - Context: Her 12-20 yes to idea 1 of a-2026-12-20-5: when a manual train move has no room left one way, the arrow's hover says why before the click (e.g. 'Its train has to leave X again at 08:12'), instead of only after the click knocks. From the T-7211 plan. Astra, about 40 min; needs a plan.
   - Goal: The move arrow's hover names what stops a train moving further
-- T-7266 [P2] {L:timetables} Lone line keeps a stale passing split
-  - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
-  - Goal: A line's passing split always matches the lines it shares track with now
+- T-7266 [P3] {L:timetables} Trains stop queueing after a neighbor line goes
+  - Context: A line set by headway splits its spare time between its two ends by the lines it shares track with. When such a neighbor is deleted, rerouted or put back in blueprint, the old split stays, so trains can queue outside the last stop for a minute or more until the next edit nearby. No player has reported it.
+  - Goal: A line's spare time is always split by the lines it shares track with now
+  - Other: notes/T-7266-plan.md. Found by T-7106. After T-7505 (both change history.rs)
 - T-7586 [P2] {L:timetables} Switching a line to Exact doesn't add trains
   - Context: With the same service, a 4-train line became 5 and a 1-train line became 3 on pressing Exact. Likely the 15 s rounding of departures (daily.rs:261) and gaps between periods, so a train just misses its next trip. Whether it charges for them is unchecked.
   - Goal: A line switched to Exact keeps its train count unless its service changes
