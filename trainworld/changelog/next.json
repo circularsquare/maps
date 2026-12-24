@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1072",
+      "text": "connected cities you pan to get their train colors while trips are being calculated",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7552",
+      "by": "t7552",
+      "at": "2026-12-24T10:08:10Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    },
+    {
       "id": "c1071",
       "text": "fixed switching a line to exact timetables adding trains",
       "edited": null,
