@@ -632,13 +632,30 @@ def zones_of(sites):
     return list(keys), zi, cx, cy
 
 
+def main_land(wf, zlon, zlat, people, parts):
+    """The world field's landmass (`road`) most of the people on the pack's main land part live on. The main part
+    is the one with the most people, the first on a tie, as the sim picks it (intercity.rs `part_lands`); a 6 km
+    zone counts, with all its people, for its biggest part. `parts` is `part_fields`' (empty for a pack without
+    parts, where every zone counts). Counted over zones, as any one point can fall in a cell mostly on another
+    landmass (Reggio Calabria's box centre on Sicily, T-3838)."""
+    zones = range(len(people))
+    if parts:
+        pop = parts["parts"]["people"]
+        main = pop.index(max(pop))
+        zones = [z for z in zones if parts["zone_parts"][z][0][0] == main]
+    on = {}
+    for z in zones:
+        land = wf.locate(float(zlon[z]), float(zlat[z]))[1]
+        on[land] = on.get(land, 0.0) + people[z]
+    return max(on, key=on.get)
+
+
 def zone_centres(cid, reg, F):
     """A pack's place, country (its index in the field's `wf.countries`), road, income, frame, sites
-    (with their parking and land parts) and 6 km zones with each one's centre: what `build` and
+    (with their parking), land part fields and 6 km zones with each one's centre: what `build` and
     country_parts.py work out normalisers from."""
     city = next(c for c in reg["cities"] if c["id"] == cid)
-    lon0, lat0 = city["center"]
-    country, road = F.wf.locate(lon0, lat0)
+    country = F.wf.locate(*city["center"])[0]
     # the pack's own country over the box centre's: Gorizia's box centre is in Slovenia (T-779)
     own = (shared_lock.read_json(PACKS / f"{cid}.json").get("country") or "").upper()
     country = next((k for k, c in enumerate(F.wf.countries) if own and c["iso2"] == own), country)
@@ -648,15 +665,17 @@ def zone_centres(cid, reg, F):
     keys, zi, cx, cy = zones_of(sites)
     _, to_ll = equirect(frame["lon"], frame["lat"])
     zlon, zlat = to_ll(cx, cy)
+    parts = {} if site_parts is None else part_fields(site_parts, zi, len(keys), head)
+    road = main_land(F.wf, zlon, zlat, np.bincount(zi, [s[2] for s in sites], len(keys)), parts)
     return SimpleNamespace(place=city["place"], country=country, cinfo=cinfo, road=road, inc=min(cinfo["gdp"] / RULE["y_us"], 1.0),
-                           frame=frame, sites=sites, parks=parks, site_parts=site_parts, head=head,
+                           frame=frame, sites=sites, parks=parks, parts=parts,
                            keys=keys, zi=zi, to_ll=to_ll, zlon=zlon, zlat=zlat)
 
 
 def build(cid, reg, F, air):
     zc = zone_centres(cid, reg, F)
     place, country, cinfo, road, inc, frame = zc.place, zc.country, zc.cinfo, zc.road, zc.inc, zc.frame
-    sites, parks, site_parts, head, keys, zi, to_ll = zc.sites, zc.parks, zc.site_parts, zc.head, zc.keys, zc.zi, zc.to_ll
+    sites, parks, keys, zi, to_ll = zc.sites, zc.parks, zc.keys, zc.zi, zc.to_ll
     ng, nt = np.zeros(len(keys)), np.zeros(len(keys))
     dg, dt = np.zeros(len(keys)), np.zeros(len(keys))
     for z in range(len(keys)):
@@ -679,8 +698,7 @@ def build(cid, reg, F, air):
     if tw:
         out.update(tw)
         out["sources"].append("pipeline/market_tourism.json (T-3280)")
-    if site_parts is not None:
-        out.update(part_fields(site_parts, zi, len(keys), head))
+    out.update(zc.parts)
     out.update(air.get(cid, {}))
     out["sources"].append(AIR_SOURCE)
     if cid in groups.rows:
@@ -901,8 +919,8 @@ def main(ids=None):
 
 
 def parts_only(ids):
-    """T-2213: the land part fields into each zone file as it stands (nothing else changes), each
-    site's from the pack's cells in its 600 m square (the nearest square holding cells where its own
+    """T-2213: the land part fields into each zone file as it stands (nothing else changes, so a zone whose main
+    part moved needs its file built again for its `road`, `main_land`), each site's from the pack's cells in its 600 m square (the nearest square holding cells where its own
     has none). Returns the ids whose sites differ a little from their pack's cells now (a pack merged
     again since its file was built): their next build moves them."""
     moved = []

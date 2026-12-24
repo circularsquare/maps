@@ -141,9 +141,9 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   bridge that is not there (all up to 3 times its cost, none from 4, linear between), the rest no
   way. Commutes and outings between two landmasses the same against their own car, with no walkers.
   Zones on two lands count as two landmasses (T-2216 stage 2, `Market::zone_rule`): a zone's land is
-  its main part's (`zone_parts`; the pack's most populous part is its place's landmass, another part
-  its world landmass where it reaches the grid's edge or lies on another landmass than the main
-  part, else an island of its own), so the pair loses the car, keeps its places' plane, and with
+  its main part's (`zone_parts`; the pack's most populous part is its place's landmass, the
+  landmass most of that part's people live on, another part its world landmass where it
+  reaches the grid's edge or lies on another landmass than the main part, else an island of its own), so the pair loses the car, keeps its places' plane, and with
   none takes the bound. A zone's sites walk and ride only to stations on its land, a station's land
   being its nearest site's own part's (the local layer's rule, demand-mode.md 4.3).
   Where that cut-off leaves rail at 0 the trip explorer still gives the best route, at share 0 (T-5906). The city
