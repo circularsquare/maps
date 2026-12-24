@@ -37,7 +37,7 @@ export function landing({ dir, branch, skipChecks, pins, members, gate, name = p
       throw new Error(`${name}: tree changed during checks, land again`);
   }
 
-  function verify(candidate, simOwed, reuse) {
+  function verify(candidate, reuse) {
     const { base, commit, tw } = candidate;
     const review = members ? approvals(candidate.entries) : { pins };
     const sim = reuse ? reuse.sim : simAt(dir, commit);
@@ -47,7 +47,7 @@ export function landing({ dir, branch, skipChecks, pins, members, gate, name = p
       requireClean(commit);
       const offset = members && runOffset(dir);
       try {
-        const checked = check(base, tw, simOwed, Boolean(reuse), review);
+        const checked = check(base, tw, Boolean(reuse), review);
         result = reuse ? { ...reuse, publish: checked.publish } : checked;
       } catch (e) {
         if (git(dir, 'rev-parse', 'HEAD') !== commit) throw e;
@@ -58,7 +58,7 @@ export function landing({ dir, branch, skipChecks, pins, members, gate, name = p
           const note = `chain search: suspect ${suspect.s.name}, ${e.row} failed at ${suspect.commit}`;
           let retry;
           try {
-            retry = testCommit(false, active().filter(s => s !== suspect.s));
+            retry = testCommit(active().filter(s => s !== suspect.s));
             if (!retry) throw new Error('no trees left to test');
           } catch (second) {
             const summary = `${note}; retest without it failed too (${second.row || second.message}); no tree identified`;
@@ -77,24 +77,22 @@ export function landing({ dir, branch, skipChecks, pins, members, gate, name = p
     return { ...candidate, sim, checks: result.checks, publish: result.publish };
   }
 
-  function testCommit(simOwed = false, group) {
+  function testCommit(group) {
     if (members) {
       const candidate = prepare(git(dir, 'rev-parse', 'master'), group);
-      return candidate.entries.length ? verify(candidate, false) : null;
+      return candidate.entries.length ? verify(candidate) : null;
     }
-    if (!simOwed && wantsMainWasm(treeFiles(dir), skipChecks)) waitWasm(name);
+    if (wantsMainWasm(treeFiles(dir), skipChecks)) waitWasm(name);
     stage();
-    return verify(prepare(git(dir, 'rev-parse', 'master')), simOwed);
+    return verify(prepare(git(dir, 'rev-parse', 'master')));
   }
 
-  function publish({ acquireLanding, simOwed }, tested) {
-    // The round already holds the lock. Give the next suite its own full lease.
-    if (simOwed) acquireLanding(false, name);
-    tested ??= testCommit(simOwed);
+  function publish({ acquireLanding }, tested) {
+    tested ??= testCommit();
     let attempt = 0;
     while (attempt < LAND_ATTEMPTS) {
       if (!tested) return null;
-      acquireLanding(false, name);
+      acquireLanding();
       const files = [];
       for (const s of members ? active() : [{ name }]) {
         const own = stage(s);
@@ -106,7 +104,7 @@ export function landing({ dir, branch, skipChecks, pins, members, gate, name = p
       tell(`${name}: landing.lock held, master at ${short(base)}`);
       const { reuse, reason } = recordStands(dir, tested, base, tables, Boolean(gate?.deletes));
       tell(skipChecks ? `${name}: checks skipped (--skip-checks)` : `${name}: checks ${reuse ? 'stand' : 'do not stand'}: ${reason}`);
-      if (!members && !reuse && !simOwed && wantsMainWasm(files, skipChecks) && othersRebuilding()) {
+      if (!members && !reuse && wantsMainWasm(files, skipChecks) && othersRebuilding()) {
         releaseLanding();
         waitWasm(name);
         continue;
@@ -116,17 +114,17 @@ export function landing({ dir, branch, skipChecks, pins, members, gate, name = p
       if (members && (!reuse || candidate.entries.length !== tested.entries.length)) {
         releaseLanding();
         tell(`${name}: landing.lock let go for chain checks`);
-        if (attempt < LAND_ATTEMPTS) tested = candidate.entries.length ? verify(candidate, false) : null;
+        if (attempt < LAND_ATTEMPTS) tested = candidate.entries.length ? verify(candidate) : null;
         continue;
       }
       const changedSim = touchesSim(candidate.tw);
-      if (!reuse && !skipChecks && !simOwed && changedSim && simAt(dir, candidate.commit) !== tested.sim) {
+      if (!reuse && !skipChecks && changedSim && simAt(dir, candidate.commit) !== tested.sim) {
         releaseLanding();
         tell(`${name}: landing.lock let go, simulation changed`);
-        if (attempt < LAND_ATTEMPTS) tested = verify(candidate, simOwed);
+        if (attempt < LAND_ATTEMPTS) tested = verify(candidate);
         continue;
       }
-      tested = verify(candidate, simOwed, reuse && tested);
+      tested = verify(candidate, reuse && tested);
       const { commit, tw, checks, wiki } = tested;
       beforeMerge(tested);
       const sim = simAt(dir, commit);

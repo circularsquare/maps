@@ -43,7 +43,7 @@ function fixture(t) {
   const base = advance('sim/base.rs');
   const calls = [], logs = [];
   let locked = false;
-  const turn = { simOwed: false, acquireLanding() { locked = true; } };
+  const turn = { acquireLanding() { locked = true; } };
   function tree(name = 'one', options = {}) {
     const dir = path.join(root, name), branch = 'tw/' + name;
     git(main, 'worktree', 'add', '-q', '-b', branch, dir, base);
@@ -55,12 +55,12 @@ function fixture(t) {
         return git(dir, 'diff', '--name-only', 'master...HEAD').split('\n');
       },
       build: onto => buildLanding(spec, onto),
-      check(onto, files, owed, approvalsOnly) {
+      check(onto, files, approvalsOnly) {
         ops.onCheck?.();
         assert.equal(git(dir, 'rev-parse', 'HEAD^'), onto);
         assert.equal(git(dir, 'log', '-1', '--format=%s'), spec.message);
         assert.match(git(dir, 'log', '-1', '--format=%B'), /Co-Authored-By: Another.*\nCo-Authored-By: Claude Opus \d+(\.\d+)? </);
-        calls.push({ locked: ops.locked(), commit: head(dir), sim: simAt(dir, 'HEAD'), files, owed, approvalsOnly });
+        calls.push({ locked: ops.locked(), commit: head(dir), sim: simAt(dir, 'HEAD'), files, approvalsOnly });
         if (ops.fail) throw new Error('suite failed');
         return { checks: 'passed', publish: spec.pins?.length ? () => approvalsOnly : undefined };
       },
@@ -243,7 +243,7 @@ test('a real rebase conflict leaves both sides available for resolution', t => {
   assert.equal(git(a.dir, 'show', ':3:trainworld/sim/base.rs'), 'worker');
 });
 
-test('the second simulation fails with the lock still held and master at the tested first commit', async t => {
+test('a round tests a simulation after an app landing with the lock free, and its failure leaves master at the app commit', async t => {
   const f = fixture(t);
   const previous = process.env.TW_TEST_ROOT;
   process.env.TW_TEST_ROOT = f.main;
@@ -253,21 +253,14 @@ test('the second simulation fails with the lock still held and master at the tes
   });
   const { runLandingRound } = await import('./agent-tree.mjs?commit-round');
   const lock = path.join(f.main, 'trainworld/data/work/landing.lock');
-  const a = f.tree(), b = f.tree('two');
+  const a = f.tree('one', { file: 'app/game.ts' }), b = f.tree('two');
   a.ops.locked = b.ops.locked = () => fs.existsSync(lock);
-  let refreshed = false;
-  b.ops.onCheck = () => assert.ok(refreshed, 'lock refreshed before the second suite');
   b.ops.fail = true;
   assert.throws(() => runLandingRound([a, b], {
     names: ['one', 'two'],
-    onTree(item, turn) {
-      return item.publish({ ...turn, acquireLanding(...args) {
-        turn.acquireLanding(...args);
-        if (item === b) refreshed = true;
-      } });
-    },
+    onTree: (item, turn) => item.publish(turn),
   }), /suite failed/);
-  assert.deepEqual(f.calls.map(c => [c.locked, c.owed]), [[false, false], [true, true]]);
+  assert.deepEqual(f.calls.map(c => c.locked), [false, false]);
   assert.equal(head(f.main), f.calls[0].commit);
   assert.equal(simAt(f.main, 'HEAD'), f.calls[0].sim);
   assert.equal(fs.existsSync(lock), false);

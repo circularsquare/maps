@@ -293,7 +293,7 @@ await testAsync('holdLanding refuses to acquire landing.lock while holding a was
   }
 });
 
-await testAsync('runLandingRound keeps landing.lock across sim trees, defers wasm-rebuild until handoff, and handles later-tree failure', async () => {
+await testAsync('runLandingRound frees landing.lock after each turn, marks the rebuild with a sim/ landing, and refuses a turn after it', async () => {
   const tmp = makeWork('tw-t5375-handoff-');
   const lockFile = path.join(tmp, 'landing.lock');
   const wasmDir = path.join(tmp, 'wasm-rebuild');
@@ -305,41 +305,29 @@ await testAsync('runLandingRound keeps landing.lock across sim trees, defers was
     `import { runLandingRound, payWasm } from ${JSON.stringify(agentTreeUrl)};`,
     `const lockFile = ${JSON.stringify(lockFile)};`,
     `const myMarker = path.join(${JSON.stringify(wasmDir)}, process.pid + '.json');`,
-    // Case A: [app1, sim1, sim2] — app1 releases landing.lock, sim1 keeps it through sim2 without writing marker early
     `const events = [];`,
-    `const simChangedA = runLandingRound(['app1', 'sim1', 'sim2'], {`,
-    `  names: ['app1', 'sim1', 'sim2'], pollMs: 25,`,
-    `  onTree: (name, { simOwed, acquireLanding }) => {`,
-    `    if (name === 'sim1') assert.equal(fs.existsSync(lockFile), false, 'lock released after non-sim app1');`,
-    `    if (name === 'sim2') {`,
-    `      assert.equal(simOwed, true, 'simOwed must be true on tree after sim1');`,
-    `      assert.equal(fs.existsSync(lockFile), true, 'landing.lock must stay held across sim1 -> sim2');`,
-    `      assert.equal(fs.existsSync(myMarker), false, 'wasm-rebuild marker must not exist before sim2 finishes');`,
-    `    }`,
-    `    acquireLanding(name === 'app1', name);`,
-    `    assert.equal(fs.existsSync(lockFile), true, 'landing.lock must be held during ' + name);`,
-    `    events.push(name);`,
-    `    return { simChanged: name.startsWith('sim') };`,
-    `  },`,
-    `});`,
-    `assert.equal(simChangedA, true);`,
-    `assert.deepEqual(events, ['app1', 'sim1', 'sim2']);`,
-    `assert.equal(fs.existsSync(lockFile), false, 'landing.lock released after round');`,
-    `assert.equal(fs.existsSync(myMarker), true, 'wasm-rebuild marker written at round handoff');`,
+    `const turn = (name, { acquireLanding }) => {`,
+    `  assert.equal(fs.existsSync(lockFile), false, 'landing.lock must be free before ' + name);`,
+    `  acquireLanding();`,
+    `  assert.equal(fs.existsSync(lockFile), true, 'landing.lock must be held during ' + name);`,
+    `  assert.equal(fs.existsSync(myMarker), false, 'no wasm-rebuild marker during ' + name);`,
+    `  events.push(name);`,
+    `  if (name === 'fails') throw new Error('turn failed');`,
+    `  return { simChanged: name === 'sim' };`,
+    `};`,
+    `const round = names => runLandingRound(names, { names, pollMs: 25, onTree: turn });`,
+    `assert.throws(() => round(['fails']), /turn failed/);`,
+    `assert.equal(fs.existsSync(lockFile), false, 'landing.lock released after a failed turn');`,
+    `assert.equal(fs.existsSync(myMarker), false, 'a failed turn owes no rebuild');`,
+    `round(['app', 'sim']);`,
+    `assert.equal(fs.existsSync(lockFile), false, 'landing.lock released after the round');`,
+    `assert.equal(fs.existsSync(myMarker), true, 'wasm-rebuild marker written at the handoff');`,
     `payWasm(25, () => {});`,
     `assert.equal(fs.existsSync(myMarker), false, 'wasm-rebuild marker dropped after payWasm');`,
-    // Case B: [sim1, sim2-fails] — handoff still writes marker and releases landing.lock when sim2 stops
-    `const simChangedB = runLandingRound(['sim1', 'sim2-fails'], {`,
-    `  names: ['sim1', 'sim2-fails'], pollMs: 25,`,
-    `  onTree: (name, { acquireLanding }) => {`,
-    `    acquireLanding(false, name);`,
-    `    if (name === 'sim2-fails') return;`,
-    `    return { simChanged: true };`,
-    `  },`,
-    `});`,
-    `assert.equal(simChangedB, true);`,
-    `assert.equal(fs.existsSync(lockFile), false, 'landing.lock released even when sim2 failed');`,
-    `assert.equal(fs.existsSync(myMarker), true, 'wasm-rebuild marker still written after sim1 when sim2 failed');`,
+    `assert.throws(() => round(['sim', 'late']), /lock-order violation/);`,
+    `assert.deepEqual(events, ['fails', 'app', 'sim', 'sim']);`,
+    `assert.equal(fs.existsSync(lockFile), false, 'landing.lock free after the refused turn');`,
+    `assert.equal(fs.existsSync(myMarker), true, 'the sim/ landing still owes its rebuild');`,
     `payWasm(25, () => {});`,
     `console.log('HANDOFF_OK');`,
   ].join('\n');
@@ -362,7 +350,7 @@ await testAsync('runLandingRound keeps landing.lock across sim trees, defers was
 });
 
 // Concurrent multi-process property test: simulate whole class of --and + concurrent finish shapes
-// (app-only, sim-only, two concurrent --and rounds, failing second tree, and an adversarial peer that
+// (app-only, sim-only, two concurrent --and rounds, a failing simulation turn, and an adversarial peer that
 // waits on wasm-rebuild while holding landing.lock) and verify zero deadlock + clean lock teardown.
 await testAsync('concurrent --and + second finish shapes never deadlock across lock-order matrix', async () => {
   const agentTreeUrl = pathToFileURL(path.join(HERE, 'agent-tree.mjs')).href;
@@ -382,22 +370,23 @@ await testAsync('concurrent --and + second finish shapes never deadlock across l
       `  console.log('DONE:' + spec.id);`,
       `  process.exit(0);`,
       `}`,
-      `const simChanged = runLandingRound(spec.trees, {`,
+      `runLandingRound(spec.trees, {`,
       `  names: spec.names, pollMs: 25,`,
-      `  onTree: (t, { simOwed, acquireLanding }) => {`,
-      `    acquireLanding(t.wantsMainWasm, t.name);`,
-      `    // Mirror landTree's post-acquire re-check for app-only trees`,
-      `    while (t.wantsMainWasm && !simOwed && othersRebuilding()) {`,
+      `  onTree: (t, { acquireLanding }) => {`,
+      `    if (t.wantsMainWasm) waitWasm(t.name, 25);`,
+      `    acquireLanding();`,
+      `    // Mirror publish's re-check for app-only trees`,
+      `    while (t.wantsMainWasm && othersRebuilding()) {`,
       `      releaseLanding();`,
       `      waitWasm(t.name, 25);`,
-      `      holdLanding(spec.names, 25);`,
+      `      acquireLanding();`,
       `    }`,
       `    if (t.workMs) sleep(t.workMs);`,
       `    if (t.fail) return;`,
       `    return { simChanged: Boolean(t.sim) };`,
       `  },`,
       `});`,
-      `if (simChanged) payWasm(25, () => sleep(spec.wasmMs ?? 120));`,
+      `if (spec.trees.some(t => t.sim && !t.fail)) payWasm(25, () => sleep(spec.wasmMs ?? 120));`,
       `console.log('DONE:' + spec.id);`,
     ].join('\n');
     const child = spawn(process.execPath, ['--input-type=module', '-e', workerCode], {
@@ -418,37 +407,37 @@ await testAsync('concurrent --and + second finish shapes never deadlock across l
 
   const shapes = [
     {
-      name: 'reported AB-BA: --and [sim1, sim2] + concurrent app-only finish',
+      name: 'reported AB-BA: --and [app, sim] + concurrent app-only finish',
       workers: [
-        { id: 'A', names: ['sim1', 'sim2'], trees: [{ name: 'sim1', sim: true, workMs: 80 }, { name: 'sim2', sim: true, workMs: 120 }], wasmMs: 150 },
+        { id: 'A', names: ['app', 'sim'], trees: [{ name: 'app', wantsMainWasm: true, workMs: 80 }, { name: 'sim', sim: true, workMs: 120 }], wasmMs: 150 },
         { id: 'B', names: ['appB'], startDelayMs: 40, trees: [{ name: 'appB', wantsMainWasm: true, workMs: 40 }] },
       ],
     },
     {
-      name: '--and [sim1, sim2] + concurrent sim-only finish (FIFO payWasm)',
+      name: '--and [app, sim] + concurrent sim-only finish (FIFO payWasm)',
       workers: [
-        { id: 'A', names: ['sim1', 'sim2'], trees: [{ name: 'sim1', sim: true, workMs: 80 }, { name: 'sim2', sim: true, workMs: 100 }], wasmMs: 120 },
+        { id: 'A', names: ['app', 'sim'], trees: [{ name: 'app', wantsMainWasm: true, workMs: 80 }, { name: 'sim', sim: true, workMs: 100 }], wasmMs: 120 },
         { id: 'B', names: ['simB'], startDelayMs: 40, trees: [{ name: 'simB', sim: true, workMs: 60 }], wasmMs: 80 },
       ],
     },
     {
-      name: 'two concurrent --and rounds: [app1, sim1, sim2] + [simB1, simB2]',
+      name: 'two concurrent --and rounds: [app1, app2, sim] + [appB, simB]',
       workers: [
-        { id: 'A', names: ['app1', 'sim1', 'sim2'], trees: [{ name: 'app1', wantsMainWasm: true, workMs: 40 }, { name: 'sim1', sim: true, workMs: 60 }, { name: 'sim2', sim: true, workMs: 60 }], wasmMs: 100 },
-        { id: 'B', names: ['simB1', 'simB2'], startDelayMs: 20, trees: [{ name: 'simB1', sim: true, workMs: 60 }, { name: 'simB2', sim: true, workMs: 60 }], wasmMs: 100 },
+        { id: 'A', names: ['app1', 'app2', 'sim'], trees: [{ name: 'app1', wantsMainWasm: true, workMs: 40 }, { name: 'app2', wantsMainWasm: true, workMs: 60 }, { name: 'sim', sim: true, workMs: 60 }], wasmMs: 100 },
+        { id: 'B', names: ['appB', 'simB'], startDelayMs: 20, trees: [{ name: 'appB', wantsMainWasm: true, workMs: 60 }, { name: 'simB', sim: true, workMs: 60 }], wasmMs: 100 },
       ],
     },
     {
-      name: '--and [sim1, sim2-fails] + concurrent app-only finish',
+      name: '--and [app, sim-fails] + concurrent app-only finish',
       workers: [
-        { id: 'A', names: ['sim1', 'sim2'], trees: [{ name: 'sim1', sim: true, workMs: 80 }, { name: 'sim2', sim: true, workMs: 60, fail: true }], wasmMs: 120 },
+        { id: 'A', names: ['app', 'sim'], trees: [{ name: 'app', wantsMainWasm: true, workMs: 80 }, { name: 'sim', sim: true, workMs: 60, fail: true }] },
         { id: 'B', names: ['appB'], startDelayMs: 40, trees: [{ name: 'appB', wantsMainWasm: true, workMs: 40 }] },
       ],
     },
     {
-      name: '--and [sim1, sim2] + adversarial peer holding landing.lock while waiting on wasm-rebuild',
+      name: '--and [app, sim] + adversarial peer holding landing.lock while waiting on wasm-rebuild',
       workers: [
-        { id: 'A', names: ['sim1', 'sim2'], trees: [{ name: 'sim1', sim: true, workMs: 80 }, { name: 'sim2', sim: true, workMs: 100 }], wasmMs: 150 },
+        { id: 'A', names: ['app', 'sim'], trees: [{ name: 'app', wantsMainWasm: true, workMs: 80 }, { name: 'sim', sim: true, workMs: 100 }], wasmMs: 150 },
         { id: 'B', names: ['adv'], startDelayMs: 40, adversarial: true },
       ],
     },

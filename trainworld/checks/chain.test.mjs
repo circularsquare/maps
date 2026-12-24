@@ -58,6 +58,7 @@ function scripts(main) {
     for (const [, rel] of text.matchAll(/from ['"](\.[^'"]+\.mjs)['"]/g)) copy(path.resolve(path.dirname(file), rel));
   }
   copy(path.join(checks, 'agent-tree.mjs'));
+  copy(path.join(checks, '../tools/worker_models.py'));
   write(main, 'trainworld/checks/finish.mjs', `import { main } from './agent-tree.mjs';
 await main(() => [{ ProcessId: 1, CommandLine: 'unrelated' }]);`);
   write(main, 'trainworld/checks/gates.mjs', `export const GATE_FLAGS = {}, gateProblem = () => null;
@@ -190,7 +191,7 @@ function fixture(t, n = 2) {
       return git(s.dir, 'diff', '--name-only', 'master...HEAD').split('\n');
     },
     build: buildLanding,
-    check(base, files, owed, approvalsOnly, review) {
+    check(base, files, approvalsOnly, review) {
       if (approvalsOnly) return { publish: () => review.pins };
       assert.equal(locked, false);
       calls.push(simAt(dir, 'HEAD'));

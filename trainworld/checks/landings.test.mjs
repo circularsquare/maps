@@ -122,7 +122,7 @@ test('external source inputs restart checks except stamped Rust world tables', (
     assert.ok(seen.has(input), input);
 });
 
-test('dry rounds never land and each non-simulation turn releases its lock', async (t) => {
+test('dry rounds never land and each turn releases its lock', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-round-'));
   const previous = process.env.TW_TEST_ROOT;
   t.after(() => {
@@ -135,14 +135,14 @@ test('dry rounds never land and each non-simulation turn releases its lock', asy
   process.env.TW_TEST_ROOT = root;
   const { runLandingRound } = await import('./agent-tree.mjs?landing-round');
   const lock = path.join(root, 'trainworld/data/work/landing.lock');
-  const names = ['app', 'sim1', 'sim2'];
+  const names = ['app1', 'app2', 'sim'];
   const round = dry => {
     const events = [];
     runLandingRound(names, {
       names, dry,
       onTree(name, { acquireLanding }) {
         assert.equal(fs.existsSync(lock), false);
-        acquireLanding(false, name);
+        acquireLanding();
         assert.equal(JSON.parse(fs.readFileSync(lock, 'utf8')).pid, process.pid);
         events.push('land ' + name);
       },

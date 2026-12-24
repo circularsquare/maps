@@ -34,7 +34,7 @@
 // agent_cargo.py wasm, when app/ is to be typechecked), rebuilds the wiki and tests the finished commit before taking
 // landing.lock (--skip-checks only for a check already failing on master). Master fast-forwards to that commit.
 // The parked changelog items reach the main tree's next.json once master has the commit. A round
-// (--and) lands sim/-free trees first, then up to four sim/ trees in one tested fast-forward, and rebuilds the main tree's WASM once, also when a later tree fails
+// (--and) lands sim/-free trees first, then up to four sim/ trees in one tested fast-forward, and rebuilds the main tree's WASM once
 // (taking the modules a landing just built in its tree from that same sim/, T-5780). A
 // landing holds landing.lock only until its commit is in; the WASM rebuild after a sim/ change runs under a marker of its own, which
 // only the main tree's WASM readers wait for (T-4881). Unrelated commits keep checks valid after rebase.
@@ -871,9 +871,9 @@ function rebuildTreeWasm(dir) {
   say(`the tree's WASM rebuilt in ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 const wantsMainWasm = (files, skipChecks) => !skipChecks && files.some((f) => f.startsWith('trainworld/app/')) && !touchesSim(files);
-function refreshWasm(dir, onto = 'master', simOwed = false) {
+function refreshWasm(dir, onto = 'master') {
   if (simAt(dir, 'HEAD') !== simAt(dir, onto)) return 'the tree has sim/ work: its own WASM build is used (rebuilt below when stale)';
-  if (simOwed || owing || wasmMarkers().length) return "the main tree's WASM is being rebuilt: the tree keeps its own (rebuilt below when stale)";
+  if (owing || wasmMarkers().length) return "the main tree's WASM is being rebuilt: the tree keeps its own (rebuilt below when stale)";
   if (!mainWasmFresh(onto)) return "the main tree's WASM is older than master's sim/ (its last rebuild failed, or was made by hand: node trainworld/checks/agent-tree.mjs wasm): the tree keeps its own (rebuilt below when stale)";
   const src = path.join(maps, 'trainworld', 'app', 'src', 'wasm'), dst = path.join(dir, 'trainworld', 'app', 'src', 'wasm');
   fs.rmSync(dst, { recursive: true, force: true });
@@ -1053,11 +1053,11 @@ function treeLanding(s) {
         return false;
       } catch (e) { say(e.message); return true; }
     },
-    check(base, files, simOwed, approvalsOnly, review) {
+    check(base, files, approvalsOnly, review) {
       const rows = landingChecks({ dir, files, base, deletes: s.gate?.deletes });
       let checks;
       if (!approvalsOnly) {
-        say(`wasm before the checks: ${refreshWasm(dir, base, simOwed)}`);
+        say(`wasm before the checks: ${refreshWasm(dir, base)}`);
         tell(`${treeName}: running landing checks`);
         checks = quickChecks(dir, rows, base);
       }
@@ -1185,8 +1185,7 @@ function requireLanding() {
 }
 
 // Strict lock-order invariant (T-5375): never acquire landing.lock while holding a wasm-rebuild marker, and never wait
-// on wasm-rebuild while holding landing.lock. A multi-tree round that changes sim/ keeps landing.lock held through its
-// remaining trees and hands off to wasm-rebuild/<pid>.json via endLanding() right before releasing landing.lock.
+// on wasm-rebuild while holding landing.lock.
 function holdLanding(mine, pollMs = 3000) {
   if (owing && !holdingLanding) {
     throw new Error('lock-order violation: cannot acquire landing.lock while holding a wasm-rebuild marker');
@@ -1208,33 +1207,14 @@ function endLanding(needsWasm = false) {
   if (needsWasm) oweWasm();
   releaseLanding();
 }
-// Runs one or more trees' landing phase under the strict lock-order invariant (T-5375):
-//   1. Never wait on wasm-rebuild while holding landing.lock.
-//   2. Never wait on landing.lock while holding a wasm-rebuild marker.
-//   3. Once any tree in the round changes sim/, keep landing.lock held across remaining trees and hand off to
-//      wasm-rebuild/<pid>.json via endLanding(true) right before releasing landing.lock (zero stale-WASM window).
+// Each item takes landing.lock for its own turn. The one that changes sim/ (a lone tree or the bench) comes last: its turn
+// leaves this process a wasm-rebuild marker, and holdLanding refuses any turn after that.
 function runLandingRound(items, { names, pollMs = 3000, onTree, dry = false }) {
-  if (dry) return false;
-  let roundSimChanged = false;
-  try {
-    for (const item of items) {
-      try {
-        const res = onTree(item, {
-          simOwed: roundSimChanged,
-          acquireLanding: (needsMainWasm, label) => {
-            if (!roundSimChanged && needsMainWasm) waitWasm(label, pollMs);
-            holdLanding(names, pollMs);
-          },
-        });
-        if (res?.simChanged) roundSimChanged = true;
-      } finally {
-        if (!roundSimChanged) releaseLanding();
-      }
-    }
-  } finally {
-    endLanding(roundSimChanged);
+  if (dry) return;
+  for (const item of items) {
+    let res;
+    try { res = onTree(item, { acquireLanding: () => holdLanding(names, pollMs) }); } finally { endLanding(res?.simChanged); }
   }
-  return roundSimChanged;
 }
 
 // Agents' pages in the main tree load its WASM bindings, which a landed Rust change leaves stale
@@ -1260,8 +1240,8 @@ function rebuildWasm() {
 }
 
 // T-4881, T-5375: the main tree's WASM is rebuilt outside landing.lock, so a landing that needs no WASM never waits for a rebuild.
-// A process whose landing (or --and round) changed sim/ owes the rebuild: endLanding(true) writes its marker (wasm-rebuild/<pid>.json)
-// right before releasing landing.lock at the end of the landing phase, so from the merge until the WASM is built one of the two is live,
+// A process whose landing changed sim/ owes the rebuild: endLanding(true) writes its marker (wasm-rebuild/<pid>.json)
+// right before releasing landing.lock, so from the merge until the WASM is built one of the two is live,
 // and no process ever waits on landing.lock while holding a wasm-rebuild marker. The readers of the main tree's WASM
 // wait while a marker lives: a world run's gate copy and corridor step and freeze.py build of the main tree (shared_lock.wait_app,
 // the same rule in Python), and here a landing whose typecheck takes the main tree's bindings. Markers build oldest first, one at a

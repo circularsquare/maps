@@ -370,7 +370,7 @@ docs/orchestrator/tasks.md:
 - On the fence about whether something is worth a task, ask her first: 12-22.
 
 docs/orchestrator/landing.md:
-- The landing agent (12-22): "land: yes". The simulation grouping trial (`--and`): 12-21 to 12-24, T-7324.
+- The landing agent (12-22): "land: yes". Landing simulation trees together (`--and`): 12-21, kept 12-24, T-7324.
 
 docs/orchestrator/plan-check.md:
 - Question 1, no old model kept beside the new (12-20): "we should not be maintaining old models. if we are replacing a system, we need to
