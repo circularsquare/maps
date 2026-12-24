@@ -556,6 +556,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: An inactive city's lines stop, its trips aren't calculated and its upkeep is free, but nothing in the game sets it yet. Her design: a button in the Cities panel, map bubbles to pick cities in bulk, then confirm and reload. Also left: memory text, wiki upkeep page, changelog, and a passing line's upkeep share (notes/T-7505.md).
   - Goal: Players can switch off cities they aren't working on, so a big game uses less memory and calculates trips faster, and switch them back on as they were.
   - Other: Her yes 12-22, with her own way in: a button in the Cities panel, bubbles on the map to deactivate or activate in bulk, then confirm and reload. After 0.5.1. Plan: notes/T-7505-plan.md, being redone. notes/T-7459.md
+- T-7662 [P3] {L:memory} Lines passing through an inactive city show too much upkeep
+  - Context: Found building T-7505: a running line that only passes through a switched-off city still counts the track there in its own upkeep and profit, though the player isn't charged for it. The city's own figures are right.
+  - Goal: A line's upkeep and profit match what the player pays
+  - Other: notes/T-7505.md. Needs edge_shares and bus_upkeep_with to skip that track. After T-7505
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.

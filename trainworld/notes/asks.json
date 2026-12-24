@@ -141,5 +141,13 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-32",
+    "title": "ack: switching cities off for performance",
+    "text": "Built the way you described on 12-22, not yet on master. The Cities panel has a new button, 'Deactivate cities for performance'. It zooms the map out to every city you built in, one bubble each. Click a bubble to switch the city off or on, or use 'Deactivate all' / 'Activate all'. A bar shows how many cities and lines will be inactive, which of those lines also serve active cities, and which cities lose their last running line. 'Save and reload' applies it, Cancel changes nothing. After the reload an inactive city isn't loaded, costs no upkeep and earns nothing, and every line that stops there stops running. Two things differ from what you agreed to. First, trains stay owned, where the first plan sold or took them away, so nothing has to be bought again when you switch the city back on. Second, the bar has no memory estimate yet, because only one big save was measured (4.5 GB with 3 cities on, was 7.7 GB with 268). In the test, switching Tokyo off and on again gave the same trips, trains and upkeep.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
