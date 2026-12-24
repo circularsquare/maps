@@ -3,6 +3,14 @@
 Read this before giving Anita a publish estimate (her 12-13: "deploying updates takes longer than your estimates").
 Estimate from these rows, not from each step's ideal time; add a row after every publish.
 
+## 0.5.1, the beta merge (12-23, orchestrator 15)
+
+**From her yes (22:22) to live for everyone (22:50): 28 min**: upload 15 min (23,887 files, most of it packing), push
+22:39, new build served 22:41, the old page out of the cache 22:50 (it is kept for 10 minutes, so `--verify --page`
+fails on "the page carries this version" until then).
+- From the first freeze (14:28) to her yes: 8 hours, for two faults found by timing players' saves (T-7589, T-7598), each a
+  rebuild, a smoke and a dry upload (about 80 min a round).
+
 ## Beta 0.5.0.6 (12-22, orchestrator 16)
 
 **From her yes (14:56) to live (15:20): about 25 min**, with one text change after it (the start-menu line). Read from the logs' times.
