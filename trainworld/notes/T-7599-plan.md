@@ -32,6 +32,10 @@ unreachable`, `sim_bg-B08CvErh.wasm:wasm-function[1932]:0x2b5cf9`. No save came 
 - Normal size is far below the limit: the clock worker's module holds 257 to 289 MB on saves of 2,200 to 2,600 stations
   (docs/memory-breakdown.md). So one step asks for gigabytes; the save isn't simply too big.
 
+## What is left (orchestrator, 12-24): steps 2 and 3 only
+
+Step 1 is done (notes/T-7599.md): the read that filled the memory is gone since 0.5.0.2, so no table changes and no Rust test for one. Step 3 goes by the memory held: a failed allocation while the module holds 2 GB or more skips `rebuildModel` and goes to `stopModel`; under 2 GB the repair is tried once, as now, since the machine may have been short for a moment. Any second memory failure in the same session goes straight to `stopModel`. T-7628 (de08065ba) landed since this was written: read how it opens a game after lost graphics and keep the two apart.
+
 ## The fix
 
 1. **Measure first (no code).** On master's build, open the largest converted saves in `artifacts/trainworld/perfbench/saves/`
