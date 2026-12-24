@@ -62,7 +62,8 @@ The sections below are a log, oldest first; "Next" is current.
   session from ending a turn with work left ("it looks like you ended again"); the rule below is the answer.
 
 ## Next
-1. Handed to "trainworld orchestrator 23" on 12-24: the final report, the Money tab's Vehicles list (hers: out of this
+1. Handed to "trainworld orchestrator 23" on 12-24 (it filed landings 1 and 3 as T-7691 and T-7692, landing 2 is T-7595,
+   and recorded her goals answer as a-2026-12-24-43): the final report, the Money tab's Vehicles list (hers: out of this
    session's scope), the rule for old games short of cars (hers: the orchestrator's), her answer for GOALS.md Track 4
    and Track 9 to record.
 2. Answered 12-24: a bus station stays at $2M; the rider and train parts of upkeep follow a country's running-cost

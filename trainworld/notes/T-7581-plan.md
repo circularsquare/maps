@@ -4,7 +4,8 @@
 and plan-check-2.md). The second reads "VERDICT: simplest" and "CHECK: FAIL (only for the unanswered Track 4
 ask)"; she answered that ask the same day and the orchestrator has it to record; its text fixes B1 to B7 are folded
 in below. A third, short read (plan-check-3.md) reads "CHECK: PASS WITH FIXES"; its fixes C1 to C6 are under
-"From the third check" below. Nothing built.
+"From the third check" below. The orchestrator ran its own check as well (notes/T-7581-check3.md, pass with fixes);
+its three points are in. Nothing built.
 
 Written by the planning session from her calls (the table at the top of notes/T-7581.md, in her
 words), the code survey (artifacts/trainworld/scratch/t7581/survey/findings.md, 12-23) and the check's reading of the
@@ -117,7 +118,8 @@ ramp floors keep a ramp's speed from falling too far.
 **Upkeep by use.** Figures in day money.
 - Track: a kind's flat rate drops by its cut, at every level, and single track takes its usual share of the result:
   (the kind's rate minus the kind's cut) times the track share. The cut is $20k a km for regular, high-speed,
-  monorail, rubber-tyred and maglev track and $10k for tram track (street tram $11k from $21k). Busways keep $35k and
+  monorail, rubber-tyred and maglev track and $10k for tram track. The cut comes after a kind's own factors: street tram track is $35k x 0.6 = $21k today and
+  becomes $21k - $10k = $11k (not $35k - $10k, then x 0.6); tram track off the street is $35k - $10k = $25k. Busways keep $35k and
   bus lanes $21k: not worked out, and the bus lane's rate is worked out from the ground rate in the code
   (`UPKEEP_BRT_KM`), so it must be held where it is. Each line then pays for the train-km it runs: $50, a tram $25, a
   maglev $10. Listed under upkeep (hers: shown as upkeep).
@@ -157,7 +159,7 @@ Owners: 1 to 4, 7, 8, 14 a sim builder (Opus or Astra); 5, 9, 15 an app builder 
 | # | Landing | Needs | Minutes | Moves old games |
 |---|---|---|---|---|
 | 1 | **The type table** in `params.rs` with today's values for train, high speed, tram and monorail, read for top speed, dwell, turning, riders, longest train, fleet and running cost, exported to the app like `trackSpecs.ts`. `TrackSpec`'s copies, `CarSpec` and `FAMILY_CAR` go. Wiki markers follow the moved constants. | - | 60 | no |
-| 2 | **One room number for a tram section** in the trip model, boarding and the app (T-7595). | 1 | 30 | tram figures |
+| 2 | **One room number for a tram section** in the trip model, boarding and the app (T-7595). When the app's `vehicleCarCapacity` changes, the second multiply by 0.75 in `service.rs` goes with it (the orchestrator's check). | 1 | 30 | tram figures |
 | 3 | **The acceleration number** passed beside braking through the run code and into route search (`CycleInput`), every type at 1.0; the tram's braking stays 0.9. | 1 | 45 | no |
 | 4 | **The type on a line**: save block and level; `set_line_type`; dwell and turning from one function (the type's, the bus constant, the boat's by size) and no longer stored; running cost by type on the one pool; `line_fast`, `LHS1` writing and the app's `.fast` go. A type switch or a load keeps the line's route; only a new search uses the new numbers. | 1, 3 | three runs of 40 | no |
 | 5 | **The line panel's picker** (A1): four icon buttons on lines at train stations, the type's figures in hovers and load bars, the first-load offer to turn close-stop lines into Metro (hers, optional), strings. | 4 | 45, then a text pass | no |
