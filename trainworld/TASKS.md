@@ -61,6 +61,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7201 [P3] {L:world-tooling} Landmarks the attractions list misses
   - Context: A player in Japan asked for Tottori Sand Dunes and Amanohashidate. Nature counts only for a few scenic classes; dunes, sandbars, gorges, waterfalls and caves are missed. Bangkok's Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missed the same way: their Wikidata classes reach no counted kind.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules.
+- T-7636 [P3] {L:world-tooling} City check tests an old commute length after country solves
+  - Context: gravity.mean_trip_km in a pack's header is written when the city is built and copied on by a country solve, so checks/pack_gate.py tests the old number against 2-25 km (St Petersburg says 7.84, today 6.58). Either the solve writes the new one or the gate works it out. Written in sim/src/demand/pack.rs; nothing in the game uses it.
+  - Goal: After a country solve, pack_gate checks the commute the city has now
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, batch 4 next
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), Yemen (29M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
@@ -950,6 +953,9 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Nine borders use official worker counts; open Europe shares 0.07 from four borders, most of the world takes 0.05. A multiplier works the same both ways, real commuting doesn't. Everyday trips were never fitted. The country view shows only the long trip multiplier beside trips that include commutes. Her 12-23: a lot of work before showing it.
   - Goal: Each border's multiplier has a stated source, and the country view shows commutes and long trips separately.
   - Other: notes/T-6174.md
+- T-7634 [P2] {L:borders} Helsinki commutes too short, Moscow and St Petersburg probably
+  - Context: Straight-line mean, 0.5.1 against real: Helsinki area 7.0 km against 9.3; Moscow 7.8 against about 12.8 (mostly drivers); St Petersburg 6.5 against about 13 (one weak source). Mexico City, Berlin match; Los Angeles runs long. Finland is at reach 10, Russia at 8; Rostov already fits 8. Sources: artifacts/trainworld/scratch/commute-check/findings.md
+  - Goal: Finland's and Russia's reach set from trial fits against real figures, and re-solved with her yes
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
