@@ -564,9 +564,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors (taking, 2026-12-24, agent t6637)
-  - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
-  - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
 - T-7590 [P1] {L:releases} Speed and figure checks run on players' own saves
   - Context: Anita 12-23: New York's real network is 'a small save and not at all representative of what players build. please get rid of any tests that only look at real network nyc.' Its 4 cities hid a 7 times longer wait in 0.5.1 (T-7589).
   - Goal: No speed, memory, edit or trip figure check uses New York's real network alone; each runs on a typical and a big save by players
