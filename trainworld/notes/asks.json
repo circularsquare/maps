@@ -14,13 +14,5 @@
     "since": "2026-12-24",
     "by": "Plan T-7681: detour notes and help",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-49",
-    "title": "(1) rider shifts over 1%: her yes, or",
-    "text": "Ask Anita:** (1) rider shifts over 1%: her yes, or decide and tell? (2) refused commands: allow after a second model's check, or ask first? (3) keep compacting for good? (4) always ask before landing something that makes a goal less true? (5) quotes to the history file? (6) is the claude2 messenger tab still used? (from r-c9672145 Review the agents' rules for bloat, report)",
-    "since": "2026-12-24",
-    "by": "Review the agents' rules for bloat",
-    "role": "main"
   }
 ]
