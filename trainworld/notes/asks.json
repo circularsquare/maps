@@ -30,5 +30,13 @@
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-71",
+    "title": "Privacy page: the last things reports send",
+    "text": "The privacy page leaves out a few things feedback reports send. OK to change 'If a game crashed while loading, it also says which cities it had and how many stations and lines.' to 'If a game crashed, it also says which cities it had and how many stations and lines.', and to add to the list: 'the size of the map on your screen, how many lines your game has, which areas were downloading or failed to load, and whether your browser agreed to keep the game's data'? Not live yet; needed before the next update.",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
   }
 ]
