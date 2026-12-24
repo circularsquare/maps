@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1094",
+      "text": "fixed the end of a bus line moving to another station built nearby",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7544",
+      "by": "t7544",
+      "at": "2026-12-24T18:07:34Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "same kind of fix as T-6490 (placed bus stops), which is unreleased: fold the two"
+    },
+    {
       "id": "c1093",
       "text": "on a big network, stops show up faster when you click several quickly",
       "edited": null,
