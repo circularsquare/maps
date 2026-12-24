@@ -202,6 +202,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
+- T-7589 [P1] {L:edit-speed} The first edit after loading moves no other line (taking, 2026-12-23, agent t7589)
+  - Context: On the big Arab Homeland save the first edit re-times 102 lines it doesn't touch, so trips take 16 min instead of 2 to finish calculating. 0.5.0.6 re-timed 73 but escaped the slow path by luck. Found 12-23; it holds 0.5.1.
+  - Goal: The first edit after opening a save re-times only the lines it reaches, and trips finish as fast as in 0.5.0.6
+  - Other: notes/T-7589.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
@@ -493,7 +497,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7505 [P2] {L:memory} Players can deactivate cities they built (taking, 2026-12-23, agent t7505)
+- T-7505 [P2] {L:memory} Players can deactivate cities they built
   - Context: Her 12-22 idea, for memory and long calculations. T-7459 measured it: with only one city left, opening is about 80% shorter and an edit's trips 31-48%. Memory falls 47% at best, about 28% (5.1 to 3.7 GB) if a real pause keeps everything but the trip workers. Paused cities stay paused on loading; resuming recalculates.
   - Goal: A paused city's lines stop, its trips aren't calculated, and it resumes as it was
   - Other: Her yes 12-22, with her own way in: a button in the Cities panel, bubbles on the map to deactivate or activate in bulk, then confirm and reload. After 0.5.1. Plan: notes/T-7505-plan.md, being redone. notes/T-7459.md
