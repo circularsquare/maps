@@ -1,0 +1,32 @@
+VERDICT: simplest
+
+1. Simplest model: ferry routes already store their water points, so joining the single existing removal path ([links.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/links.rs#L1437-L1462)) with one pure helper (`ferry::without_ports`) and deleting `Issue::StationInUse` plus its extra line scan ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L915-L919)) is the simplest model; no second path or old-save fallback.
+   rule: Removing a port takes it off every ferry line that stops there, keeping the rest of each line's route; exceptions:
+   - A loop of three ports losing one becomes a two-port line on the shorter way (keep: a loop requires at least three distinct ports, and this matches `FerryPorts` in [BusInspector.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/BusInspector.tsx#L198)).
+   - A line left with one port or none stays in the Lines tab inactive with no route drawn (keep: matches rail lines so the player keeps name, colour, boat size and schedule and can add ports back with Edit route).
+
+2. edit time ok
+   - `post_split_removal_ops` already walks lines once ([links.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/links.rs#L1437-L1449)); `without_ports` is one O(points) pass (max 8,000) only for ferry lines stopping at a removed port. Deleting the `StationInUse` loop in [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L915-L919) removes a whole-line scan per removed station.
+
+3. derived state: none
+   - `stops` and `ferry` are updated in place in the same `Op::Line` batch; `LineSvc` / `bus_stops` are already recomputed by the existing service pipeline.
+
+4. visible: as asked
+   - Hiding Construct when `idleWhy` is not `"notBuilt"` ([BusInspector.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/BusInspector.tsx#L544), [lineRunning.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/lineRunning.ts#L55-L58)) prevents a broken Construct offer on the new 1-port state rather than adding an unasked feature. (Keeping the existing water route rather than re-searching is settled by the orchestrator.)
+
+5. limits: ok
+   - No fixed speed or memory stop rules. Removing `Issue::StationInUse` only removes a refusal that rail already bypassed in `post_split_removal_ops`, while `StopNotStation` still catches any line left with a non-station stop. No track rule rows are added, removed or reworded (R35 already states the rule at [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L161)).
+
+6. gaps: 4 fixes needed in the plan before launch:
+   - **`MIN_ROUTE_M` in `ferry::check` can still refuse a port removal (violates R35):** [ferry.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/ferry.rs#L197) rejects any route under `MIN_ROUTE_M` (100 m) with `Issue::LinePath`, and [validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L219-L225) runs `check_line` -> `ferry::check` on edited lines. On a legal 3-port line `A -> B -> C` where `A -> B` is < 100 m and `B -> C` is >= 100 m, removing `C` cuts the route to `A -> B` (< 100 m) and `remove_station` will refuse. Move `MIN_ROUTE_M` alongside `ports.len() < 2` into `set_ferry_line`, `set_ferry_route`, and `ferry_quote` so `ferry::check` accepts any surviving route with >= 2 stops.
+   - **`ferry_quote` misses the moved `ports.len() < 2` (and `MIN_ROUTE_M`) check:** [wasm/ferry.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/ferry.rs#L133) computes `ok` via `ferry::check(net, line, ports, &r).is_ok()`. Without checking `ports.len() >= 2` (and `MIN_ROUTE_M`) there too, `ferry_quote` would return `ok = 1.0` for 0- or 1-port routes.
+   - **`BusInspector.tsx` subtitle shows "0 ports" on a 1-port ferry line:** `stopCount(bus, !!st.loop)` ([BusInspector.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/BusInspector.tsx#L108), [BusInspector.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/BusInspector.tsx#L545)) counts `bus.stops.length` from `a.bus_stops(id)` ([clockDemand.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockDemand.ts#L693)), which is empty when `build_ferry` returns an empty `LineSvc` for < 2 stops ([service/build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L691)). Use `bus.ferry.ports.length` (minus 1 if `st.loop`) for ferries so a 1-port line reads "1 port" to match `FerryPorts` below it.
+   - **Invalid / disallowed l10n check command:** Plan line 142 lists bare `node trainworld/checks/l10n.mjs`, which is neither a valid subcommand of [l10n.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/l10n.mjs#L1-L9) nor allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L304-L306) (`l10n\.mjs {other}` requires an argument). Replace it with `node trainworld/checks/i18n.mjs --no-scan`.
+   - Verified ok: all other `StationInUse` readers, `ferry_tests.rs` `UNKEYED` exemption ([track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L154)), `docs/track-and-service.md` heading `### 6.9 Ferry lines` ([track-and-service.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-and-service.md#L3531)), `changelog.py` area `other` ([changelog.py](file:///C:/Users/anita/projects/maps/trainworld/tools/changelog.py#L58)), copy/paste ([wasm/copy.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/copy.rs#L35-L50), [wasm/lines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L265-L309)), undo order in `post_split_removal_ops`, loop deduplication in [remove.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/remove.ts#L184), budget row (App logic), 2-run stop instruction, and `.tw-trees/t7618` (does not touch `wasm/links.rs`, `ferry.rs`, or `net/stations.rs`).
+
+## Goals
+
+- goal T6 still untrue: T6 ("Anything you pick (a platform, a track, a station's size and side, a waypoint) stays as you picked it through later edits") spans rail platforms, tracks, stations and waypoints across all edits; this task preserves ferry waypoints on surviving legs, while other open Track 6 tasks in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md) hold the rest.
+- goals: none further away
+
+CHECK: PASS WITH FIXES
