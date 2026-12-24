@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7673 [P3] {L:small-fixes} Own name for the Terminal upgrade in every translation (2026-12-24): Each language now has four different names for the Terminal upgrade, a line's last stop, terminal sidings and a turnback track; the table is in notes/T-7673.md. Close check (Neon): done.
 - T-7103 [P3] {L:edit-speed} Prove a stop order unroutable without a capped search (2026-12-24): closed without code: T-7618 proves a 'no way' without a limit, so no search is capped any more.
 - T-7639 [P1] {L:edit-speed} A stop on a huge network is placed within seconds (2026-12-24): The route search runs to an end and says no way exists only when it has proved it; a refused stop leaves the line running and names what blocks it. A stop at a line's end lays and routes at most one crossover spot on each side. On one v0.4 save a line that ran 105 km out now runs its saved 50 km. Close check (Neon): done.
 - T-7618 [P2] {L:track-rework} Adding a station doesn't stop a running line (2026-12-24): The route search runs to an end and says no way exists only when it has proved it; a refused stop leaves the line running and names what blocks it. A stop at a line's end lays and routes at most one crossover spot on each side. On one v0.4 save a line that ran 105 km out now runs its saved 50 km. Close check (Neon): done.

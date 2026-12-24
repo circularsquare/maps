@@ -769,10 +769,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24 on judging detours by the result: 'ok i think that detour idea makes sense'. 26 of 10,326 lines in old saves and real networks have trains going over 1.5 times and 2 km farther between two stops than the built track allows, most over 3 times. Only the update card says so, once.
   - Goal: A player sees which two stops trains take a very long way between, and the way they take
   - Other: notes/T-7558-trace.md section 7
-- T-7726 [P1] {L:track-rework} A stop click is never refused for having no route
+- T-7726 [P1] {L:track-rework} A stop click is never refused for having no route (taking, 2026-12-24, agent t7726)
   - Context: T-7618 made a stop click on a running line a refusal where no place can be built. That goes against what Anita OK'd on 12-20 (T-7198, T-7162): the stop is added and the line shows as broken until the player fixes it. Her objection: 12-24. The two track rule rows it added without her OK also come out.
   - Goal: The stop is added and the line is marked not running, as before T-7618; track-rules.md has no row she hasn't agreed to
   - Other: notes/T-7618.md 'Connor's five clicks'
+- T-7727 [P1] {L:track-rework} Waypoints build crossovers the way stops do
+  - Context: Anita, 12-24: 'waypoints should act almost exactly as normal stops. so i think thats correct to do'. Since T-7618 a stop edit builds a crossover in the middle of a line where it is needed or saves over 20 s; a waypoint edit and turning a line's end build one only when the line can't run without it.
+  - Goal: Every edit of a line follows rule D1 in the middle of a line too, the hover shows what the click builds, and rule row R111 is gone
+  - Other: After T-7726 (same files). MidRun in wasm/turns.rs
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
