@@ -6,7 +6,7 @@
 //! `set_line`, `set_tph`), which record what they touched; `derive` then rebuilds just those
 //! parts. `world.rs` builds undoable operations on top.
 
-pub use super::bus::BusRoute;
+pub use super::bus::{BusRoute, HandAt, HandStop};
 pub use super::ferry::FerryRoute;
 use super::cost::{self, NoWater, Terrain, WaterMask};
 use super::cross::{self, Grid};
@@ -693,6 +693,10 @@ impl LineData {
             let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None, ..d.clone() };
             if let Some(r) = b.bus.as_mut() {
                 r.only.clear();
+                // (a placed bus stop losing its station's name, as its deletion leaves it, sets no rates either)
+                for h in r.placed_mut().filter(|h| matches!(h.at, HandAt::Station(_))) {
+                    h.at = HandAt::Near;
+                }
             }
             b
         };

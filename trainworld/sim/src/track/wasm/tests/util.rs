@@ -2,6 +2,7 @@
 
 use super::stations::{TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::TrackApi;
+use crate::track::bus::HandAt;
 use crate::track::ends::LaidEnds;
 use crate::track::world::Op;
 use crate::track::net::{EdgeData, Network, SavedStops};
@@ -657,13 +658,11 @@ fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
             for p in &mut br.points {
                 p[0] += dx;
             }
-            if let Some(h) = &mut br.hand {
-                for p in h {
-                    p[0] += dx;
+            for h in br.placed_mut() {
+                h.p[0] += dx;
+                if let HandAt::Station(n) = &mut h.at {
+                    *n += n_off;
                 }
-            }
-            for p in br.hand_kept.iter_mut().chain(&mut br.exact) {
-                p[0] += dx;
             }
             for (p, _) in &mut br.only {
                 p[0] += dx;

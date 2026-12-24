@@ -1,6 +1,7 @@
 //! Trailing blocks `LGN1` through `LRW2`, each writer paired with its reader.
 
 use super::super::super::bus::keep::{KeepLink, KeptStop};
+use super::super::super::bus::HandAt;
 use super::super::super::geom::{Lv, Pi};
 use super::super::super::moves::{self, Move, MoveKind};
 use super::super::super::net::{EdgeData, GroupLook, OuterGroup, PlatformAt, StationData, ALIGHT_ONLY, BOARD_ONLY};
@@ -309,15 +310,14 @@ pub(crate) fn read_lbo1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LBE1 ---
 
 pub(crate) fn write_lbe1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let pinned: Vec<(usize, &[[f64; 2]])> = c
+    let pinned: Vec<(usize, Vec<[f64; 2]>)> = c
         .lines
         .iter()
         .enumerate()
         .filter_map(|(i, &l)| {
-            c.net.line_bus[l as usize]
-                .as_ref()
-                .filter(|r| r.hand.is_some() && !r.exact.is_empty())
-                .map(|r| (i, r.exact.as_slice()))
+            let hand = c.net.line_bus[l as usize].as_ref()?.hand.as_ref()?;
+            let exact: Vec<[f64; 2]> = hand.iter().filter(|h| h.at == HandAt::Exact).map(|h| h.p).collect();
+            (!exact.is_empty()).then_some((i, exact))
         })
         .collect();
     if pinned.is_empty() {
@@ -351,7 +351,63 @@ pub(crate) fn read_lbe1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
             stops.push([x, y]);
         }
         if let Some(Some(b)) = c.net.line_bus.get_mut(i) {
-            b.exact = stops;
+            for h in b.hand.iter_mut().flatten().filter(|h| stops.contains(&h.p)) {
+                h.at = HandAt::Exact;
+            }
+        }
+    }
+    Ok(())
+}
+
+// --- LBA1 ---
+
+pub(crate) fn write_lba1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    let at: Vec<(usize, Vec<(usize, u32)>)> = c
+        .lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &l)| {
+            let hand = c.net.line_bus[l as usize].as_ref()?.hand.as_ref()?;
+            let at: Vec<(usize, u32)> = hand
+                .iter()
+                .enumerate()
+                .filter_map(|(k, h)| match h.at {
+                    HandAt::Station(n) if c.net.is_station(n) => Some((k, n)),
+                    _ => None,
+                })
+                .collect();
+            (!at.is_empty()).then_some((i, at))
+        })
+        .collect();
+    if at.is_empty() {
+        return;
+    }
+    w.tag(tag);
+    w.u(at.len() as u64);
+    for (i, stops) in at {
+        w.u(i as u64);
+        w.u(stops.len() as u64);
+        for (k, n) in stops {
+            w.u(k as u64);
+            w.u(c.node_id[n as usize] as u64);
+        }
+    }
+}
+
+pub(crate) fn read_lba1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
+    if !r.take_tag(tag) {
+        return Ok(());
+    }
+    for _ in 0..r.u()? {
+        let i = r.ux()?;
+        for _ in 0..r.u()? {
+            let (k, n) = (r.ux()?, r.u32()?);
+            if !c.net.is_station(n) {
+                continue;
+            }
+            if let Some(h) = c.net.line_bus.get_mut(i).and_then(|b| b.as_mut()).and_then(|b| b.hand.as_mut()).and_then(|h| h.get_mut(k)) {
+                h.at = HandAt::Station(n);
+            }
         }
     }
     Ok(())

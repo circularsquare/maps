@@ -40,7 +40,7 @@ const stops: ClockBus["stops"] = [
 const hit2 = pickPlace(stops, reachOn, [], names, pt(1000, 145), span);
 assert(hit2 !== null, "pass 2 should be pickable when pass 1 is 150 m away");
 assert(hit2.x === pass2.x && hit2.y === pass2.y && hit2.snapped, `expected snap to pass 2, got ${JSON.stringify(hit2)}`);
-assert(hit2.name === "Elm St" && hit2.unbuilt === undefined, `expected Elm St without a skip, got ${JSON.stringify(hit2)}`);
+assert(hit2.name === "Elm St" && hit2.station === 42 && hit2.unbuilt === undefined, `expected Elm St without a skip, got ${JSON.stringify(hit2)}`);
 
 // Hovering pass 1 where the stop already exists must say so
 const hit1 = pickOnRoute(stops, reachOn, [], names, pt(1000, 5), span);
@@ -52,7 +52,7 @@ const hereSkip = pt(2000, 30);
 const hitSkip = pickPlace([], [{ p: skipAt, node: 99, unbuilt: true }], [], names, hereSkip, span);
 assert(hitSkip !== null, "skipped BRT station area should still allow adding a plain stop");
 assert(hitSkip.x === hereSkip.x && hitSkip.y === hereSkip.y && !hitSkip.snapped, `skipped BRT should not snap, got ${JSON.stringify(hitSkip)}`);
-assert(hitSkip.name === "Oak St" && hitSkip.unbuilt === true, `expected Oak St to be unbuilt, got ${JSON.stringify(hitSkip)}`);
+assert(hitSkip.name === "Oak St" && hitSkip.station === 99 && hitSkip.unbuilt === true, `expected Oak St to be unbuilt, got ${JSON.stringify(hitSkip)}`);
 
 const station = [reachOn[0]];
 const plain = [{ ...stops[0], ...pt(1000, 49), station: -1 }];

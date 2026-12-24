@@ -3275,10 +3275,14 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   stops at most 800 m apart leave no gap). The bus stands 20 s at each plain stop inside the hop's time
   (`bus::spaced_profile`). The Save keeps it (`LBP1`); a redraw keeps it. Free, on a constructed line
   too: a stop costs nothing by itself.
-- **Stops by hand** (T-2891; `BusRoute::hand`, points on the route; the spacing is then 0). The route's ends
+- **Stops by hand** (T-2891; `BusRoute::hand`, each a point on the route and what it is at, `HandAt`; the spacing is then 0). The route's ends
   stay stops; between them the bus stops only where the player placed a stop (at most 1,000), taken along
-  the road. A manually placed stop within 120 m along the road of a station the route reaches is that station's
-  (a constructed route: constructed stations only); no two come closer than 50 m. A station the route passes twice at
+  the road. **A stop placed at a station stays at it** (`HandAt::Station`, T-6490) wherever the route can serve it (within
+  200 m, between the line's two end stops; a constructed route: constructed stations only), whatever is built nearer: on
+  the station's pass within 120 m along the road, or its nearest pass once the station or the route has moved. Where the
+  route can't serve it, it acts as a street stop until the route can again. Deleting the station makes it a street stop
+  in the same edit. A street stop (`HandAt::Near`) within 120 m along the road of a station the route reaches is that
+  station's, one built later too, and joins the nearest. No two stops come closer than 50 m, but two stations' own. A station the route passes twice at
   least 1 km apart along the road (`REPASS_M`, measured around the loop on a closed route) is a stop on each pass
   (Manual only; Auto and spaced lines still take the one nearest pass). A station's boarding-only or disembarking-only
   mark is keyed by station, so both passes share it. It stops at nothing else, crossings and
@@ -3286,7 +3290,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   length (below) stands, the first stop placed makes that one a placed stop too, and the last placed one cannot be
   taken out. An edit that leaves the stops as they were (compared stop by stop) is no edit. In all other ways it is a line with its own spacing: 400 m of
   `cover` each way, `bus::spaced_profile`. A redraw keeps the stops within 200 m of the new route, moved onto
-  it. Leaving to a spacing keeps the stops in `BusRoute::hand_kept` for the session (not saved); choosing hand again gives them back (T-2939). The Save keeps them (`LBH1`). A stop placed with Ctrl+click (T-4069) is never a station's: `BusRoute::exact` lists those points, `StopRule::Hand` takes them beside the hand points, and the Save keeps them in a trailing `LBE1` block after `LBO1` (level 39).
+  it, and those whose station is. Leaving to a spacing keeps the stops in `BusRoute::hand_kept` for the session (not saved); choosing hand again gives them back (T-2939). The Save keeps them (`LBH1`). A stop placed with Ctrl+click (T-4069) is never a station's (`HandAt::Exact`). The Save keeps these in `LBE1` and the stations of stops placed at one in `LBA1`; a save from before `LBA1` has each street stop that is at a station stored as that station's once on load, none moving (`store_hand_stations`).
 - **Kept stops** (T-4080, `bus::keep`; design notes/T-4080-design.md). A plain stop's id lasts only until its line's
   stops are placed again, so a name or a connection belongs to a point, the stop's place when it was made: a kept stop,
   with its name (or none) and its connections (stations and other kept stops up to 1 km away, `LINK_MAX_M`; free, no
@@ -3301,7 +3305,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   with no name and no connection goes in that edit; a connection to a removed station no longer counts, as passages.
   Making, moving or removing a kept stop places again the stops of the lines passing within 50 m of it; a name or a
   connection alone moves no stop. One no stop takes waits for the session (an undo finds it again, and a line drawn past
-  it stops there) and is forgotten at the next load. Saved in a trailing `LBK1` block after `LBE1` (level 40). The
+  it stops there) and is forgotten at the next load. Saved in a trailing `LBK1` block after `LBA1` (level 40). The
   panels name and connect them (docs/ui-inspectors.md "A bus stop's panel"); a named stop's map label is one for each kept stop some bus stop takes its name from, at the spot named (`StationLabels.setBusNames`).
 - **Run** (T-2904, `streets.rs`, `bus::Pace`): a hop between two stops takes the car's time over its road
   at the bus's moving speed, plus 28 s for the stop (`BUS_STOP_S`: 20 standing, 8 speeding up and slowing
@@ -3382,9 +3386,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   not removable; no park and ride, though one from an older save still loads and can be removed; a waiting room an
   older save bought is dropped on load), a passage joins it as any station, no building, no platform or track rows. Any
   bus line can stop there. A constructed line lists unbuilt bus stations in `Plan::reach` with `unbuilt` set so
-  its panel and Manual hover can say what to build. On saves before level 109, `keep_hand_stops` preserves
-  placed Manual stops that would newly snap to a bus station by pinning street stops and moving train station
-  clicks to the station's route point. Neither bus type adds line dwell here. A BRT bus's stop costs 18 s
+  its panel and Manual hover can say what to build. On saves before level 109, `store_hand_stations` keeps
+  placed Manual stops that would newly snap to a bus station where they were: on the street, or at their train station. Neither bus type adds line dwell here. A BRT bus's stop costs 18 s
   (`BRT_STATION_STOP_S`) in place of 28: the hop arriving there is 10 s shorter and the bus stands the 18 s inside it
   (`bus::profile_cut`). People reach it as any station (walk, car, 6 nearest); in demand's snapshot it carries
   `upgrades::BRT_STATION`, so a wait there counts 0.8 as in a waiting room (`wait_factor`), and a station of bus

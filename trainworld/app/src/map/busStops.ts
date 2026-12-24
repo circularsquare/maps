@@ -278,7 +278,7 @@ export class BusStopMarkers {
     if (hit?.kind === "blocked") return this.hover(px, py, exact);
     this.hideTag();
     if (this.line === null || !hit || hit.kind === "end") return;
-    void edit({ op: "busHandStop", line: this.line, x: hit.x, y: hit.y, on: hit.kind !== "stop", ...(hit.kind === "route" && hit.exact ? { exact: true } : {}) });
+    void edit({ op: "busHandStop", line: this.line, x: hit.x, y: hit.y, on: hit.kind !== "stop", ...(hit.kind === "route" ? { exact: hit.exact, station: hit.station } : {}) });
   }
 
   private hideTag() {

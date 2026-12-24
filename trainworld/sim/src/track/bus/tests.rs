@@ -30,8 +30,8 @@ fn a_route_that_loops_back_stops_both_ways_on_its_way_out() {
     let at: Vec<f64> = p.stops.iter().filter(|s| s.station == Some(n)).map(|s| s.s).collect();
     assert_eq!(at.len(), 2, "the station both ways: {at:?}");
     assert!((at[0] - 500.0 * ROAD_FACTOR).abs() < 1.0 && (p.len - at[1] - 500.0 * ROAD_FACTOR).abs() < 1.0);
-    let hand = [[1500.0, 0.0], [3000.0, 500.0]];
-    let p = plan_by(&net, 0, &pts, &[], false, StopRule::Hand(&hand, &[], false));
+    let hand = [[1500.0, 0.0], [3000.0, 500.0]].map(|p| HandStop { p, at: HandAt::Near });
+    let p = plan_by(&net, 0, &pts, &[], false, StopRule::Hand(&hand, false));
     let middles = p.stops.iter().filter(|s| s.kind == KIND_MIDDLE).count();
     assert_eq!(middles, 3, "{:?}", p.stops.iter().map(|s| s.s).collect::<Vec<_>>());
 }
@@ -388,7 +388,7 @@ fn a_brt_station_between_two_close_train_stations_does_not_stop_them_merging() {
         let brt = add(1030.0, 10.0, Some(0.0));
         let t2 = add(1060.0, y2, None);
         let poly = Poly::new(&net, &[[0.0, 0.0], [2000.0, 0.0]], &[K_CORNER, K_CORNER | K_ROAD]);
-        let got: Vec<u32> = reach(&net, &poly, false, f64::INFINITY).into_iter().map(|k| k.1).collect();
+        let got: Vec<u32> = merged(&net, &passes(&net, &poly, false, f64::INFINITY), true).into_iter().map(|k| k.1).collect();
         (t1, brt, t2, got)
     };
     let (_, brt, t2, got) = make(50.0, 20.0);

@@ -2046,3 +2046,163 @@ fn a_station_near_a_manual_loops_closing_corner_has_one_pass() {
     assert_eq!(a.set_bus_stop(b, 0.0, 150.0, true), 0, "{}", a.issues());
     assert_eq!(stops(&a, b).iter().filter(|c| c[5] == st as f64).count(), 1, "at most one stop at the corner station: {:?}", stops(&a, b));
 }
+
+/// A Manual bus line 100 m beside a rail line with stations every 2 km; the rail stations and the line.
+fn manual_beside_rail(a: &mut TrackApi) -> (Vec<u32>, u32) {
+    let (_, st) = rail(a, 8, 2000.0);
+    let b = a.new_line_id();
+    assert_eq!(a.set_bus_line(b, &[500.0, 100.0, 1.0, 7500.0, 100.0, 3.0], 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_hand(b), 0);
+    (st, b)
+}
+
+/// A station at (x, y) on a short track of its own, its platform from the track's west end.
+fn station_at(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {
+    assert_eq!(a.add_route(&[0.0, 0.0, x - 63.0, y, -1.0, 0.0, 0.0, x + 500.0, y, -1.0], &[], 2, false), 0, "{}", a.issues());
+    let n = a.nodes_info().chunks_exact(10).find(|c| c[1] == x - 63.0 && c[2] == y).unwrap()[0] as u32;
+    let s = tool_station(a, n, 120, name);
+    assert!((a.w.net.node_x[s as usize] - x).abs() < 1.0, "{}", a.w.net.node_x[s as usize]);
+    a.settle_owed();
+    s
+}
+
+fn stations_of(a: &TrackApi, l: u32) -> Vec<u32> {
+    stops(a, l).iter().filter(|c| c[5] >= 0.0).map(|c| c[5] as u32).collect()
+}
+
+/// T-6490: a stop placed at a station stays there when another opens nearer the route; a street stop joins the nearer.
+#[test]
+fn a_bus_stop_stays_at_the_station_it_was_placed_at() {
+    let mut a = api();
+    let (st, b) = manual_beside_rail(&mut a);
+    assert_eq!(a.set_bus_stop_at(b, 2000.0, 100.0, st[1]), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_stop(b, 6000.0, 100.0, true), 0, "{}", a.issues());
+    assert_eq!(stations_of(&a, b), [st[1], st[3]]);
+    let near = [station_at(&mut a, 2040.0, 140.0, "Near"), station_at(&mut a, 6040.0, 140.0, "Nearer")];
+    assert_eq!(stations_of(&a, b), [st[1], near[1]]);
+    // both of two close stations can be clicked
+    let reach: Vec<u32> = a.bus_reach(b).chunks_exact(6).map(|r| r[0] as u32).collect();
+    assert!(reach.contains(&st[1]) && reach.contains(&near[0]), "{reach:?}");
+    let saved = a.save();
+    assert!(a.load(&saved));
+    assert_eq!(stations_of(&a, b), [st[1], near[1]]);
+    assert_eq!(a.save(), saved);
+    // on Auto and back, and on a copy
+    assert_eq!((a.set_bus_spacing(b, 0.0), a.set_bus_hand(b)), (0, 0));
+    let copy = a.new_line_id();
+    assert_eq!(a.copy_line(b, copy, "Copy".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!((stations_of(&a, b), stations_of(&a, copy)), (vec![st[1], near[1]], vec![st[1], near[1]]));
+    assert_ne!(a.set_bus_stop_at(b, 3000.0, 100.0, u32::MAX), 0, "no station there");
+}
+
+/// T-6490: a save from before stops stored their station has it stored on load: nothing moves, and it stays from then on.
+#[test]
+fn an_older_saves_bus_stops_are_stored_at_the_stations_they_are_at() {
+    let mut a = api();
+    let (st, b) = manual_beside_rail(&mut a);
+    for x in [2050.0, 4500.0] {
+        assert_eq!(a.set_bus_stop(b, x, 100.0, true), 0, "{}", a.issues());
+    }
+    let before = a.bus_stops(b);
+    let saved = a.save();
+    assert!(!saved.windows(4).any(|w| w == b"LBA1"));
+    a.set_load_level(save::HAND_STATIONS_LEVEL - 1);
+    assert!(a.load(&saved));
+    assert_eq!(a.bus_stops(b).iter().map(|v| v.to_bits()).collect::<Vec<_>>(), before.iter().map(|v| v.to_bits()).collect::<Vec<_>>());
+    station_at(&mut a, 2040.0, 140.0, "Near");
+    let later = station_at(&mut a, 4540.0, 140.0, "Street");
+    assert_eq!(stations_of(&a, b), [st[1], later], "the street stop still joins a station built later");
+
+    // a loop out and back 20 m apart, a stop on both ways: each way is at a station of its own, so it is neither's
+    let mut a = api();
+    let b = a.new_line_id();
+    let route = [0.0, 0.0, 1.0, 1000.0, 0.0, 1.0, 1000.0, 20.0, 1.0, 0.0, 20.0, 1.0, 0.0, 0.0, 1.0];
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "Loop".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_hand(b), 0);
+    let two = [-50.0, 70.0].map(|y| {
+        assert_eq!(a.add_brt_station(800.0, y, 0.0, "Side".into()), 0, "{}", a.issues());
+        a.last_brt_station()
+    });
+    a.settle_owed();
+    assert_eq!(a.set_bus_stop(b, 800.0, 0.0, true), 0, "{}", a.issues());
+    assert_eq!(stations_of(&a, b), two);
+    let saved = a.save();
+    a.set_load_level(save::HAND_STATIONS_LEVEL - 1);
+    assert!(a.load(&saved));
+    assert_eq!(stations_of(&a, b), two);
+    let hand = a.w.net.line_bus[b as usize].as_ref().unwrap().hand.clone().unwrap();
+    assert!(hand.iter().all(|h| h.at == bus::HandAt::Near), "{hand:?}");
+}
+
+/// T-6490: a stop goes with its station along the route, and taking it out takes that stop, not the one its old point is
+/// near; a redraw past the station keeps it.
+#[test]
+fn a_bus_stop_follows_its_station_and_comes_out_there() {
+    let mut a = api();
+    let b = a.new_line_id();
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_hand(b), 0);
+    assert_eq!(a.add_brt_station(2000.0, 20.0, 0.0, "Road".into()), 0, "{}", a.issues());
+    let s = a.last_brt_station();
+    assert_eq!(a.set_bus_stop_at(b, 2000.0, 0.0, s), 0, "{}", a.issues());
+    let xs = |a: &TrackApi| stops(a, b).iter().map(|c| (c[1].round(), c[5])).collect::<Vec<_>>();
+    let node = a.w.net.node_data(s).unwrap();
+    let at = |x: f64| Op::Node { id: s, data: Some(NodeData { x, ..node.clone() }) };
+    assert_eq!(a.run(at(2600.0)), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.set_bus_stop(b, 2050.0, 0.0, true), 0, "{}", a.issues());
+    let (road, street, ends) = ((2600.0, s as f64), (2050.0, -1.0), [(0.0, -1.0), (6000.0, -1.0)]);
+    assert_eq!(xs(&a), [ends[0], street, road, ends[1]]);
+    assert_eq!(a.set_bus_stop(b, 2600.0, 0.0, false), 0);
+    assert_eq!(xs(&a), [ends[0], street, ends[1]], "the station's stop came out, the street one stays");
+    assert_eq!(a.undo(), 0);
+    // the new route is over 200 m from where the stop was put, and passes the station
+    assert_eq!(a.set_bus_route(b, &[2600.0, -2000.0, 1.0, 2600.0, 2000.0, 1.0]), 0, "{}", a.issues());
+    assert_eq!(stations_of(&a, b), [s]);
+}
+
+/// T-6490: a deleted station's stop is a street stop, which no station later made on the same node takes; an undo gives
+/// it back.
+#[test]
+fn deleting_a_station_leaves_its_bus_stop_on_the_street() {
+    let mut a = api();
+    let b = a.new_line_id();
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_hand(b), 0);
+    assert_eq!(a.add_brt_station(2000.0, 20.0, 0.0, "Road".into()), 0, "{}", a.issues());
+    let s = a.last_brt_station();
+    assert_eq!(a.set_bus_stop_at(b, 2000.0, 0.0, s), 0, "{}", a.issues());
+    let tph = a.w.net.line_tph[b as usize];
+    assert_eq!(a.remove_station(s), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!((stops(&a, b).len(), stations_of(&a, b), a.w.net.line_tph[b as usize]), (3, vec![], tph));
+    assert_eq!(a.undo(), 0);
+    assert_eq!(stations_of(&a, b), [s]);
+    assert!(a.w.net.line_bus[b as usize].as_ref().unwrap().placed_at(s));
+    assert_eq!(a.redo(), 0);
+    a.settle_owed();
+    assert_eq!(a.add_brt_station(4000.0, 20.0, 0.0, "Other".into()), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.last_brt_station(), s, "the node is used again");
+    assert_eq!((stops(&a, b).len(), stations_of(&a, b)), (3, vec![]));
+}
+
+/// T-6490: marks are saved by the stop's place in the list, so the stations are read before them.
+#[test]
+fn a_boarding_mark_keeps_its_stop_through_a_save_with_two_close_stations() {
+    use crate::track::net::{pack_only, BOARD_ONLY};
+    let mut a = api();
+    let (st, b) = manual_beside_rail(&mut a);
+    let near = station_at(&mut a, 2040.0, 140.0, "Near");
+    assert_eq!(a.set_bus_stop_at(b, 2000.0, 100.0, st[1]), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_stop_at(b, 2040.0, 100.0, near), 0, "{}", a.issues());
+    assert_eq!(stations_of(&a, b), [st[1], near]);
+    let mut d = a.w.net.line_data(b).unwrap();
+    d.only = vec![(st[1], pack_only(BOARD_ONLY, 0))];
+    assert_eq!(a.run(Op::Line { id: b, data: Some(d) }), 0, "{}", a.issues());
+    let marks = a.w.net.line_only(b).to_vec();
+    let saved = a.save();
+    assert!(a.load(&saved));
+    assert_eq!((stations_of(&a, b), a.w.net.line_only(b).to_vec()), (vec![st[1], near], marks));
+}

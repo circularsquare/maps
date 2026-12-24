@@ -20,6 +20,8 @@ export interface RouteHit {
   mx: number;
   my: number;
   name?: string;
+  /** the node of the station the stop is put at, unbuilt ones too */
+  station?: number;
   unbuilt?: true;
   snapped: boolean;
   exact?: true;
@@ -87,5 +89,5 @@ export function pickOnRoute(
   const [mx, my] = toMerc01(p.lng, p.lat);
   const pass = station ?? skipped;
   const name = pass ? stationName(pass) : (meet ?? join)?.name;
-  return { kind: "route", x: p.x, y: p.y, mx, my, ...(name ? { name } : {}), ...(pass?.unbuilt ? { unbuilt: true } : {}), snapped: p !== here, ...(exact ? { exact } : {}) };
+  return { kind: "route", x: p.x, y: p.y, mx, my, ...(name ? { name } : {}), ...(pass ? { station: pass.node } : {}), ...(pass?.unbuilt ? { unbuilt: true } : {}), snapped: p !== here, ...(exact ? { exact } : {}) };
 }

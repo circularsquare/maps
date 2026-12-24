@@ -741,7 +741,13 @@ impl TrackWorld {
                 } else {
                     vec![]
                 };
-                if links.is_empty() && apart.is_empty() && cut.is_empty() && was_spread.is_empty() {
+                // and the bus stops placed at it are street stops from here on, for the same reason
+                let placed: Vec<u32> = if gone {
+                    n.bus_lines().into_iter().filter(|&l| n.line_bus[l as usize].as_ref().is_some_and(|r| r.placed_at(node))).collect()
+                } else {
+                    vec![]
+                };
+                if links.is_empty() && apart.is_empty() && cut.is_empty() && placed.is_empty() && was_spread.is_empty() {
                     inv
                 } else {
                     let mut back = vec![inv];
@@ -755,6 +761,14 @@ impl TrackWorld {
                         p.links.retain(|&l| l != super::bus::keep::KeepLink::Station(node));
                         let bare = p.name.trim().is_empty() && n.keep_links(k).is_empty();
                         back.push(Op::Keep { id: k, data: n.set_keep(k, (!bare).then_some(p))? });
+                    }
+                    for l in placed {
+                        let mut d = n.line_data(l).unwrap();
+                        for h in d.bus.iter_mut().flat_map(|r| r.placed_mut()).filter(|h| h.at == super::bus::HandAt::Station(node)) {
+                            h.at = super::bus::HandAt::Near;
+                        }
+                        let running = self.svc.lines.get(l as usize).is_some_and(|s| s.running);
+                        back.push(Op::RestoreLine { id: l, data: n.put_line_with_service(l, Some(d), running)? });
                     }
                     Op::Batch(back)
                 }
