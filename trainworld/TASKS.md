@@ -226,9 +226,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
-- T-7563 [P3] {L:small-fixes} A port's hover doesn't talk about platforms (taking, 2026-12-24, agent t7563)
-  - Context: Hovering a ferry port says 'Nobody waiting on the platforms': that message only tells trams from everything else. Seen while building T-7485, whose lineVehicle in game/world.ts gives the vehicle.
-  - Goal: A port's hover says port, a bus stop's says stop
 - T-7599 [P2] {L:small-fixes} A full memory says so and reloads clean
   - Context: The crash this came from (0.4.7.4, about 7,000 stations) is explained: one read for the station markers filled the memory, and it is gone since 0.5.0.2 (notes/T-7599.md). Left are steps 2 and 3 of the plan: name the memory and the read that failed, and skip the repair when the memory is nearly full.
   - Goal: The game doesn't freeze again and again when its memory is full
@@ -473,7 +470,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
   - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
   - Goal: Riders at stations occasionally speak a short phrase in the local language
-- T-5907 [P3] {L:map-look} Dark bands on the map, one general fix (taking, 2026-12-24, agent t5907)
+- T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
   - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
   - Goal: No dark bands anywhere on the map, by one rule rather than per place
 - T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
