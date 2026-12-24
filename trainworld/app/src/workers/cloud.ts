@@ -9,7 +9,7 @@
 import { t } from "../i18n";
 import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
 export { newGameId };
-import { accountEditOf, assignOrigins, editOf, syncedEditOf, withoutForkTime } from "./versions";
+import { accountEditOf, assignOrigins, editOf, syncedEditOf, tieOf, withoutForkTime } from "./versions";
 import { patientFetch, CLOUD_STALL_MS } from "./patientFetch";
 import { BETA_CHANNEL, isBetaChannel, MERGED_BETA } from "../game/trackBuild";
 
@@ -248,8 +248,8 @@ export const owedDeletes = async (ctx: CloudContext) => (await readCloudDeletes(
 /** A slot deleted in this browser: its account game goes too, now or at the next chance. Call before
  * the slot (and its record) is deleted. */
 export async function forgetSlot(key: string) {
-  const rec = await readSync(key);
-  if (rec?.acct && !rec.local) await owe(rec.acct, [rec.id]);
+  const tie = tieOf(await readSync(key));
+  if (tie) await owe(tie.acct, [tie.id]);
 }
 /** A slot deleted from this browser (T-1612: the clock worker's and the start menu's delete), its
  * account game with it. The caller holds the slot's lock. */

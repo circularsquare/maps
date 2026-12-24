@@ -1212,21 +1212,22 @@ keeps what it had and earns no more.
   stations are in, lines, stations and cash. A save records the version that wrote it (newest entry of the update
   list); one saved before 0.5 reads the newest version published by its save time. A slot with no stored picture shows "No picture yet" until it is next
   saved. A card of an account game whose picture is still being fetched shows "Loading..." in its place
-  (a game with nothing built ends on "Nothing built"). Buttons sit at the card's bottom right, icons first, each icon with its hover [T-1395, T-2611]: under the picture and facts, on the row of the "3 other versions" line, at its right (on a row of their own when the game has one version):
+  (a game with nothing built ends on "Nothing built"). Buttons sit at the card's bottom right, icons first, each icon with its hover [T-1395, T-2611]: under the picture and facts, on the row of the "2 other versions and 14 backups" line, at its right (on a row of their own when the game has one version):
   - **The Playing card**: a pencil after the name (hover "Rename"), the Playing mark, then copy
     (hover "Make a copy"), download (hover "Download as a file", `trainsworld-nyc-day-12.save`),
-    bin (hover "Delete", asked first: `Delete "Tokyo" from this browser? The game ends and you go
-    back to the start menu.`, from this browser and your account when tied) and Save [T-1852].
+    bin (hover "Delete", asked first as below, ending "The game ends and you go back to the start menu.") and Save [T-1852].
     Deleting the game being played removes the slot, its backups and the account's copy, stops
     autosave writing it again, and reloads the page to the start menu as a page opened with no game
     chosen (`ClockClient.leave`, worker `deletePlaying`).
   - **Every other card in this browser**: download (its last save in this browser, read from
     storage as it is, so also one that is damaged or from a newer version [T-4126]) and bin (hover "Delete", asked first), then Open (accent border; closes the panel and
     loads it).
-  - **A card's bin deletes the game**: every version, after `Delete "Tokyo" and its 3 other
-    versions from this browser and your account?` (or "from this browser", "from your account" as
-    the versions are kept; the Playing card's adds "The game ends and you go back to the start
-    menu."), with Delete (in the red of negative money) and Keep; the game being played goes last
+  - **A card's bin deletes the game**: every copy with its backups, after `Delete "Tokyo", its 2 other
+    versions and all 14 backups from this browser and your account?`, naming only what there is (`Delete "Tokyo" and all
+    5 backups from ...`, `Delete "Tokyo" and its 2 other versions from ...`, `Delete "Tokyo" from ...`; "all backups"
+    while the number isn't known) and where ("from this browser", "from your account"; both when a slot is tied to an
+    account, signed in or not, as the account's goes at the next sign-in) [T-7596], with Delete (in the red of negative
+    money) and Keep; the game being played goes last
     [T-2738; `deleteVersions` in `game/accountGames.ts`, shared with the start menu]. The account's
     copies are recorded as owed before anything is deleted here and leave the card at once; until the
     server takes a deletion, the account's list read in this browser leaves that game out, so a
@@ -1278,32 +1279,31 @@ This is separate from the refusal [T-1197], which judges a save by its zones and
   menu's cloud is not a button]. A game whose versions are all on the account and none in this
   browser is a card of the server's picture and facts, a cloud after the name (hover "On your
   account. Open downloads it here."), download (hover "Download as a file": the account's copy as stored, also one
-  that does not open; "This game could not be downloaded." on a failure, T-4126), bin (hover "Delete", asked first: "Delete "Tokyo" from your
-  account?") and Open (downloads it into a new slot and opens it as Open does). Deleting a tied
-  slot asks "Delete "Tokyo" from this browser and your account?".
-- **Other versions** [T-2037, replacing T-1395's Earlier versions icon; `VersionsLine`]: a card
-  with more than one version ends in a line "3 other versions" ("1 other version") with a chevron
+  that does not open; "This game could not be downloaded." on a failure, T-4126), bin (hover "Delete", asked first) and Open (downloads it into a new slot and opens it as Open does).
+- **Other versions and backups** [T-2037, T-7596; `VersionsLine`]: a card with more than its own save ends in a line
+  "2 other versions and 14 backups" ("2 other versions", "5 backups"; "1 other version and 1 backup") with a chevron
   before it; a click opens or shuts the list under it (kept per game for the visit, in the panel
-  and the start menu alike). The list is every other version, newest save first, one row each:
-  "Saved today at 14:05 · Day 26 · 164 stations · v0.4.7.2" (the day and stations where the version knows
-  them; the version coloured as on the card), a bin for a slot or an account game (asked first in the row: `Delete this version from this
-  browser?`, "from this browser and your account?", "from your account?", with Delete version (red)
-  and Keep), and Open. The versions are the game's other slots in this browser (Open opens that slot,
-  which stays as it was until changed), its account games not in this browser (a cloud after the
-  text, hover "On your account. Open downloads it here."; Open downloads it into a new slot), each
-  slot's backups but those that are the slot's own version (its save time, or its latest player change with only the clock run since; up to four tiers reaching back about 10 minutes, an hour, a day and a week, hover
-  "A backup in this browser", and the one from before the account's copy last replaced the slot,
-  hover "This browser's copy before your account's replaced it") and, signed in, the account's
-  backups of each of its account games (time only; a cloud, hover "A backup on your account").
-  A game converted from 0.4 lists its original among its backups even with nothing built since, once, always with a
-  version ("v0.4" when the exact one isn't known) [T-7593].
+  and the start menu alike). The list has a row for each other copy of the game, newest save first, and under each copy,
+  indented 18 px, its backups, newest first; the backups of the card's own copy come before the other copies.
+  - **A copy's row**: "Saved today at 14:05 · Day 26 · 164 stations · v0.4.7.2" (the day and stations where the version
+    knows them; the version coloured as on the card), a bin, and Open. The copies are the game's other slots in this
+    browser (Open opens that slot, which stays as it was until changed) and its account games not in this browser (a cloud
+    after the text, hover "On your account. Open downloads it here."; Open downloads it into a new slot). The bin asks
+    in the row: `Delete this version and its 5 backups from this browser?` (`Delete this version from ...` with none,
+    "its backups" while the number isn't known; where, as for the whole game), with Delete version (red) and Keep.
+  - **A backup's row**: the same after "Backup · ", with Open and no bin: it goes with its copy. In this browser: up to four
+    tiers reaching back about 10 minutes, an hour, a day and a week (hover "A backup in this browser"), and the one from
+    before the account's copy last replaced the slot (hover "This browser's copy before your account's replaced it").
+    Signed in, also the account's (time only; a cloud, hover "A backup on your account"). Two records of one save are one
+    row, and the copy's own save is none. A game converted from 0.4 lists its original here, always with a version ("v0.4"
+    when the exact one isn't known) [T-7593]. Backups over 30 days old are deleted (architecture.md "Old backups go").
   Opening a backup makes a new slot under the game's name, another version of it. Nothing opened
   writes over another version. A failed download says "This game could not be downloaded." or
   "This backup could not be downloaded.", and one whose copy is damaged "This save is damaged.".
 - **A damaged game** [T-3395; architecture.md "Damaged saves"]: its card's facts end in a red line,
   "This copy is damaged, so your account kept the last good one" when the account refused it, else
-  "This save is damaged." (also the playing card's crossed-cloud hover for the first). Its other
-  versions start open, the first row "Last undamaged copy · Saved Nov 14 at 15:31 · Day 26 · 164
+  "This save is damaged." (also the playing card's crossed-cloud hover for the first). Its list
+  starts open, the first of its backups "Last undamaged copy · Saved Nov 14 at 15:31 · Day 26 · 164
   stations" with "Open a copy" (a new slot, as a backup opens); with none, a muted line under the
   card's foot, "No undamaged copy of this game is left".
 - **A save the browser cannot read** [T-6420; architecture.md, the same name]: signed out, or never on the account, its
@@ -1735,7 +1735,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
 - Every page load opens on the logo (below) over a card on the bare map, in the loading card's look:
   no tagline [T-1710], New game at the top with, at the right of its row, the account button when accounts are on
   [T-972] and Community; the new game sheet has the account button at the right of its heading; then "Saved games", one card per game as in the saves panel (T-2037: the version with the latest player change on top, the latest save first), each a button with the
-  saves panel's picture (the same 240 x 160 with its names) and facts (name, when saved, day, cities, lines, stations, cash), and under it, joined to it, the saves panel's "3 other versions" line and list (above).
+  saves panel's picture (the same 240 x 160 with its names) and facts (name, when saved, day, cities, lines, stations, cash), and under it, joined to it, the saves panel's "2 other versions and 14 backups" line and list (above).
   Signed in (T-988), the slots are first settled against the account (a click on a card waits for
   that, 10 s at most), and a game only on the account is a card with a cloud (hover "On your
   account"); a click downloads it into a new slot and opens it. A backup opened from the list waits
@@ -1779,11 +1779,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   game in a new slot, so no saved game is replaced. The slot is first written once the network has
   something in it (a real network at once): a new game left empty leaves no card.
 - **Delete and Load from file** [T-1612; the same code as the saves panel's: `deleteVersions`,
-  `deleteGroupQuestion`, `pickSaveFile`]. Every card has the panel's download and bin at its bottom right (hovers
+  `DeleteAsk`, `pickSaveFile`]. Every card has the panel's download and bin at its bottom right (hovers
   "Download as a file" and "Delete"). Download saves the card's top version as stored, from this browser or the
-  account, also one that does not open (damaged, or from a newer version), for a player to send in [T-4126]. The bin asks under the card, `Delete "Tokyo" from this browser?` (from this browser and your
-  account when the slot is tied to it; `Delete "Tokyo" from your account?` for an account-only card;
-  `Delete "Tokyo" and its 3 other versions from ...` with more than one version, T-2037), with
+  account, also one that does not open (damaged, or from a newer version), for a player to send in [T-4126]. The bin asks under the card, in the saves panel's words, with
   Delete (red) and Keep, and the card goes at once with every version, the account's copies with
   it (now, or at the next chance, as in the saves panel). A slot open in another tab says so and stays. Load from file (beside New game) is always
   shown, saved games or not [T-6289]; on a first visit it is behind the new game sheet's Back. A visitor whose browser has

@@ -1012,14 +1012,25 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   fails the save check (then it goes to `unreadable-<at>:<slot>`, never into a backup, and is deleted with the slot) [T-3395].
   `backup:<slot>:good` is the newest copy known to pass the check, outside the tiers and the 8 MB
   trim: each tier 0 write (or any backup write while it is missing) puts the autosave there too, and a
-  pull that passes and is newer replaces it. It is listed only for a damaged slot.
+  pull that passes and is newer replaces it.
   `old-model-<slot>`, the 0.4 save a slot was converted from, is a backup too, also outside the tiers and the trim,
   and only in the browser that converted it (`backupSlot`) [T-7593].
-  Backups from before T-1826 (`:0`, `:1`) seed the tiers at the next backup write. Each slot's
-  backups, and the account's of each of its game's account games, are listed among the card's other
-  versions (T-2037; ui-panels.md "Saved games"); opening one makes a new slot, a version of the same
-  game. A backup keeps the slot's `origin` and `edit`. Deleting a slot deletes them. `?backupMs=`
+  Backups from before T-1826 (`:0`, `:1`) seed the tiers at the next backup write. Opening a backup
+  makes a new slot, a version of the same game. A backup keeps the slot's `origin` and `edit`. `?backupMs=`
   sets the 10-minute step for checks, the others scaled with it.
+- **Each copy holds its backups** [T-7596; `groupVersions` in `workers/versions.ts`]: a copy is a slot (with its account
+  game, if tied to one) or an account game not in this browser, and its `backups` are what goes when it is deleted: one
+  for each save time among the slot's records other than the slot's own, and one for each earlier rev the account keeps.
+  The saves list, its counts, both delete questions and `deleteVersions` read those same objects. `counted` is false, and
+  the questions give no number, until the slot's backups are read and, for a tied slot, the account's list is at least as
+  new as the slot's last upload (so always while signed out). A backup with no slot is never listed or deleted.
+- **Old backups go** [T-7596; `dropOldBackups` in `workers/saveFile.ts`]: those saved over 30 days ago, all of a slot's
+  together, once a newer save of that slot is a day old, so a player who comes back after months keeps the ones from
+  before for a day. The clock worker goes through the slots once a day a page, at most one game after each autosave: the
+  full check of a big game stops the clock for half a second or so. Never on the start menu, whose check does not read
+  the network and would call some damaged slots whole. A 0.4 original always stays, and so do the backups of a slot that
+  does not pass the full check. The delete reads the slot and each backup again in its own transaction and leaves any
+  that changed.
 - **Damaged saves** [T-3395; `checkSave` in workers/saveFile.ts]: the check unpacks the gzip to its end
   with its checksum, reads the header and, in the clock worker only (the main thread has no track
   model), decodes the network (`TrackApi.save_stations`). A gzip that fails, a header cut short or a
@@ -1029,7 +1040,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   and a later check tries again; a file opened that way says the load failed (or ran out of memory). A slot found damaged (its load failed so, or the account
   refused it) is marked `damaged` on its record, bytes unchanged, until it is next written; its newest
   backup that passes becomes its good copy (`rescueGood`). A damaged slot is never uploaded. Its card
-  says it is damaged, and its other versions start open with the last undamaged copy first: the newer of
+  says it is damaged, and its versions list starts open with the last undamaged copy first: the newer of
   its good copy and the account's pinned copy (`GET .../pinned`, shonei-server's docs/trainworld-api.md),
   opened as a new version of the game ("Open a copy") like a backup, the damaged slot kept. With
   neither, the card says "No undamaged copy of this game is left", except for an account game whose
@@ -1072,7 +1083,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
 - **Deleting is for good** [T-1827 removed]: deleting a slot (saves panel, start menu, or a
   deletion from the account taking off an unchanged copy, `settleSlot`) deletes it, its backups,
   sync record and demand cache. A card's delete deletes every slot and account game of its origin
-  (T-2037); one version is deleted from the card's list of other versions. T-1827 had kept deleted slots 30 days under `deleted:<ms>-<id>`;
+  (T-2037); one copy, with its backups, is deleted from the card's list of other versions. T-1827 had kept deleted slots 30 days under `deleted:<ms>-<id>`;
   Anita removed it the same day, and `sweepDeleted` clears any such keys at every start. On the account,
   the server keeps a deleted game 7 days for an admin restore under a new id (T-3789); the browser never sees it.
 - **Copied selections** [T-1447; `Clip` in `workers/saveFile.ts`, `game/clips.ts`, `sim/src/track/wasm/copy.rs`;
@@ -1254,8 +1265,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
     a game the account deleted, under a tombstone, never comes back under its id (410): a kept
     copy gets a new id. A game opened unchanged after another device deleted it is kept in this
     browser only.
-  - **The account's backups** (up to three a game, made by the server) are listed among the card's
-    other versions and opened as a new version of the game through Open a file's path, the origin
+  - **The account's backups** (up to three a game, made by the server) are listed under the
+    game's copy and opened as a new version of the game through Open a file's path, the origin
     passed with it (`filePending`); the route names a
     backup by place, so the page checks its `X-Rev`.
   - **Signing out with Remove** marks the account in sessionStorage (`trainworld.signout-remove`),

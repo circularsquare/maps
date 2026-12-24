@@ -411,7 +411,7 @@ a normal game can become one once, never back), starts in a city or on the world
 in one of 37 cities can start from its real network [T-728, T-731, T-3225; docs/ui-panels.md "Saved
 games"]. A sandbox's border multipliers are saved in the header [T-4617]. Each slot keeps backups reaching back about 10 minutes, an hour, a day and a week, and
 one from before the account's copy last replaced it, each restorable as a new slot [T-744,
-T-1826]. A damaged save (cut short, or unreadable) is never uploaded, written over a slot or kept as a
+T-1826], listed under the copy it goes with and deleted once over 30 days old [T-7596]. A damaged save (cut short, or unreadable) is never uploaded, written over a slot or kept as a
 backup; its card offers its last undamaged copy, from this browser or the account, opened as a new slot
 [T-3395]. A game that fails to open (damaged, a crash or running out of memory while loading) goes back to
 the start menu with the reason on its card, its slot and account copy untouched and nothing new saved

@@ -5,7 +5,7 @@
 
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
 import type { TrackApi } from "../wasm/track/sim";
-import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, withRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, dropOldBackups, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, withRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
 import type { FromClock, ToClock } from "./protocol";
 import { claim, editedHere, editedThere, fetchGame, GAP_MS, lastListFailure, listGames, newGameId, onTokenGone, removeSlot, sendDeletes, settle as settleCloud, splitOff, tieNew, tiedTo, upload, writeFetched, type CloudContext } from "./cloud";
 import { editOf, slotOrigins, syncedEditOf } from "./versions";
@@ -554,6 +554,21 @@ function takeClips(): { keys: string[]; putBack: () => void } {
   return { keys, putBack: () => { box.unshift(...keys); } };
 }
 
+/** T-7596: old backups are looked for once a day on a page left open, in one game after each autosave (`dropping`) */
+let nextDrop = 0, dropping: AsyncGenerator<number, void> | null = null;
+async function dropOld(key: string) {
+  if (!dropping) {
+    if (Date.now() < nextDrop) return;
+    nextDrop = Date.now() + 86400_000;
+    dropping = dropOldBackups(Date.now());
+  }
+  const step = await dropping.next().catch(() => null); // a list that could not be read ends it for the day
+  if (!step || step.done) dropping = null;
+  if (!step?.value) return;
+  await publishSlots();
+  slotChanges?.postMessage({ key });
+}
+
 export function autosave(): Promise<boolean> {
   if (saves.saveInFlight) return saves.saveInFlight.then(ok => saves.dirty && ok ? autosave() : ok);
   if (!saves.dirty) return Promise.resolve(true);
@@ -607,6 +622,7 @@ export function autosave(): Promise<boolean> {
       send({ kind: "saved", at });
       await publishSlots();
       slotChanges?.postMessage({ key });
+      void dropOld(key).catch(() => {});
       return true;
     } catch (err) {
       saves.dirty = true;

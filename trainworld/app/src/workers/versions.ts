@@ -2,7 +2,7 @@
 // from); the saves of one origin are versions of one game, and the version with the latest player
 // change is the game. Plain functions, used by both threads.
 
-import type { SaveSlot, SlotBackup } from "./saveFile";
+import type { SaveSlot, SlotBackup, SyncRecord } from "./saveFile";
 import type { AccountBackup, AccountGame } from "./cloud";
 
 /** The wall time of the latest player change in a save; a save from before T-2037 counts its save
@@ -66,85 +66,87 @@ export function assignOrigins(entries: OriginEntry[]): Map<string, string> {
   return out;
 }
 
-/** One version of a game: a slot in this browser, a game on the account not in this browser, or a
- * backup of either. */
-export type Version =
-  | { kind: "slot"; slot: SaveSlot; at: number; edit: number }
-  | { kind: "account"; game: AccountGame; at: number; edit: number }
-  | { kind: "backup"; backup: SlotBackup; slot: SaveSlot; at: number; edit: number }
-  | { kind: "accountBackup"; backup: AccountBackup; game: AccountGame; slot?: SaveSlot; at: number; edit: number }
-  /** T-3395: the account's pinned copy, the newest rev that passed the server's check */
-  | { kind: "pinned"; game: AccountGame; slot?: SaveSlot; at: number; edit: number };
+/** A slot's tie to an account's game, which goes with the slot when it is deleted; none for a slot kept in this browser only. */
+export const tieOf = (rec: SyncRecord | null | undefined): (SyncRecord & { acct: string }) | undefined =>
+  rec?.acct && !rec.local ? { ...rec, acct: rec.acct } : undefined;
 
-/** T-3395: a version listed as the last undamaged copy (the slot's good copy, or the account's pinned one). */
-export const isLastGood = (v: Version): boolean => v.kind === "pinned" || (v.kind === "backup" && !!v.backup.good);
+/** A backup of a copy. `pinned` (T-3395): the account's newest rev that passed the server's check. `lastGood`: the last
+ * undamaged copy of a damaged one. */
+export type Backup = ({ kind: "backup"; backup: SlotBackup } | { kind: "accountBackup"; backup: AccountBackup; game: AccountGame } | { kind: "pinned"; game: AccountGame })
+  & { at: number; lastGood?: true };
+/** A copy of a game: a slot in this browser (with its account game, if tied to one), or a game on the account not in this
+ * browser. Deleting it deletes its `backups`, and only those. `counted`: they are all known. */
+export type Copy = ({ kind: "slot"; slot: SaveSlot } | { kind: "account"; game: AccountGame })
+  & { at: number; edit: number; backups: Backup[]; counted: boolean };
+export type Version = Copy | Backup;
 
-/** A game's card: `top` is the version shown (the playing slot if any, else the latest player change),
- * `others` the rest, newest first. `listOpen`, they start listed: the top failed the check (T-3395; its last undamaged
- * copy, if any, is first in `others`), or a copy of a slot the browser cannot read has a later player change than the top
- * (T-6420); `noneLeft`, the top damaged with no undamaged copy known to be left. */
-export interface GameGroup { origin: string; top: Extract<Version, { kind: "slot" | "account" }>; others: Version[]; at: number; listOpen: boolean; noneLeft?: boolean }
+/** A game's card: `top` is the copy shown (the playing slot if any, else the latest player change), `others` its other
+ * copies, newest first. `listOpen`, the list starts open: the top failed the check (T-3395), or a backup of a slot the
+ * browser cannot read has a later player change than the top (T-6420); `noneLeft`, the top damaged with no undamaged
+ * copy known to be left. */
+export interface GameGroup { origin: string; top: Copy; others: Copy[]; at: number; listOpen: boolean; noneLeft?: boolean }
 
-/** Slots and the account's games not in this browser grouped by origin, the group with the latest save
- * first. `backups`: each slot's backups, where known; `playing`: the slot being played, which heads
- * its card. Saves with no origin get one by `assignOrigins`. `damaged` (T-3395): the account games whose
- * copy failed the check here. A game's good copy and pinned copy are listed only when its top is damaged,
- * the newer of the two, as its last undamaged copy. */
-export function groupVersions(slots: SaveSlot[], account: AccountGame[], backups: Record<string, SlotBackup[]> = {}, playing = "", accountAll: AccountGame[] = account, damaged: ReadonlySet<string> = new Set()): GameGroup[] {
+/** A copy's backups, newest first, one for each save: `kept` the records beside `slot`, and those of its account game.
+ * With the copy damaged (`bad`) its last undamaged copy comes first: the slot's good copy or the account's pinned one,
+ * the newer. */
+function backupsOf(bad: boolean, slot: SaveSlot | undefined, kept: SlotBackup[], game: AccountGame | undefined): Backup[] {
+  const rank = (b: SlotBackup) => (b.good ? (bad ? 0 : 3) : b.original ? 1 : 2);
+  const here = new Map<number, Backup & { kind: "backup" }>();
+  for (const b of kept.slice().sort((x, y) => rank(x) - rank(y))) {
+    // a damaged slot's own save may still be whole in a backup
+    if (!here.has(b.at) && (bad || b.at !== slot?.at)) here.set(b.at, { kind: "backup", backup: b, at: b.at });
+  }
+  const all: Backup[] = [...here.values()];
+  let last: Backup | undefined = bad ? all.find((v) => v.kind === "backup" && v.backup.good) : undefined;
+  if (game) {
+    const pin = game.pinned, pinned: Backup | undefined = pin && { kind: "pinned", game, at: pin.savedAt * 1000 };
+    // the account's current rev is the damaged copy itself, unless the damage is the slot's
+    if (bad && pinned && (slot || pin!.rev !== game.rev) && pinned.at > (last?.at ?? 0)) last = pinned;
+    const listed = (game.backups ?? []).filter((b) => last !== pinned || b.rev !== pin?.rev);
+    all.push(...listed.map((b): Backup => ({ kind: "accountBackup", backup: b, game, at: b.savedAt * 1000 })));
+    if (pinned && last !== pinned && pin!.rev !== game.rev && !listed.some((b) => b.rev === pin!.rev)) all.push(pinned);
+  }
+  const rest = all.filter((v) => v !== last).sort((a, b) => b.at - a.at);
+  return last ? [{ ...last, lastGood: true }, ...rest] : rest;
+}
+
+/** Every slot and the account's games not in this browser (`only`) as copies with their backups, grouped by origin, the
+ * group with the latest save first. `account`: the account signed in and all its games, null while that is not known;
+ * `backups`: each slot's backups in this browser, null or without the slot until read; `playing`: the slot being
+ * played, which heads its card. Saves with no origin get one by `assignOrigins`. `damaged` (T-3395): the account games
+ * whose copy failed the check here. */
+export function groupVersions(slots: SaveSlot[], only: AccountGame[], account: { id: string; games: AccountGame[] } | null, backups: Record<string, SlotBackup[]> | null, damaged: ReadonlySet<string>, playing = ""): GameGroup[] {
   const entries: OriginEntry[] = [
     ...slots.map((s) => ({ id: s.cloud?.id || s.key, name: s.name, origin: s.origin })),
-    ...account.map((g) => ({ id: g.id, name: g.name, origin: typeof g.facts?.origin === "string" ? g.facts.origin : undefined })),
+    ...only.map((g) => ({ id: g.id, name: g.name, origin: typeof g.facts?.origin === "string" ? g.facts.origin : undefined })),
   ];
   const origins = assignOrigins(entries);
-  const groups = new Map<string, Version[]>();
-  const add = (o: string, v: Version) => { const l = groups.get(o); if (l) l.push(v); else groups.set(o, [v]); };
+  const groups = new Map<string, Copy[]>();
+  const add = (o: string, c: Copy) => { const l = groups.get(o); if (l) l.push(c); else groups.set(o, [c]); };
+  const gameOf = (s: SaveSlot) => { const tie = tieOf(s.cloud); return tie && tie.acct === account?.id ? account.games.find((g) => g.id === tie.id) : undefined; };
   for (const s of slots) {
-    const o = origins.get(s.cloud?.id || s.key)!;
-    add(o, { kind: "slot", slot: s, at: s.at, edit: editOf(s) });
-    // a backup of the slot's own save, or with no player change between it and the slot (the clock
-    // alone moved on), is the same version. T-7593: not so the 0.4 original, which a later build may convert
-    // better; another backup of that same save is not listed beside it
-    const kept = backups[s.key] ?? [], original = kept.find((b) => b.original);
-    const apart = (b: SlotBackup) => b.original || (b.good ? s.damaged : editOf(b) !== editOf(s) && b.at !== original?.at);
-    for (const b of kept.filter((b) => b.at !== s.at && apart(b))) add(o, { kind: "backup", backup: b, slot: s, at: b.at, edit: editOf(b) });
-    const g = s.cloud?.id ? accountAll.find((x) => x.id === s.cloud!.id) : undefined;
-    for (const b of g?.backups ?? []) add(o, { kind: "accountBackup", backup: b, game: g!, slot: s, at: b.savedAt * 1000, edit: b.savedAt * 1000 });
-    if (s.damaged && g?.pinned) add(o, { kind: "pinned", game: g, slot: s, at: g.pinned.savedAt * 1000, edit: g.pinned.savedAt * 1000 });
+    const kept = backups?.[s.key], tie = tieOf(s.cloud), game = gameOf(s);
+    // a list from before the slot's last upload may lack the backup that upload made
+    const listed = !tie || (tie.acct === account?.id && (game?.rev ?? 0) >= tie.rev);
+    add(origins.get(s.cloud?.id || s.key)!, { kind: "slot", slot: s, at: s.at, edit: editOf(s), backups: backupsOf(!!s.damaged, s, kept ?? [], game), counted: !!kept && listed });
   }
-  for (const g of account) {
-    const o = origins.get(g.id)!;
-    add(o, { kind: "account", game: g, at: g.savedAt * 1000, edit: accountEditOf(g) });
-    for (const b of g.backups ?? []) add(o, { kind: "accountBackup", backup: b, game: g, at: b.savedAt * 1000, edit: b.savedAt * 1000 });
-    if (damaged.has(g.id) && g.pinned && g.pinned.rev !== g.rev) add(o, { kind: "pinned", game: g, at: g.pinned.savedAt * 1000, edit: g.pinned.savedAt * 1000 });
-  }
-  /** T-3395: whether a card's top failed the check, and whether an undamaged copy of it may be left
-   * unlisted (an account game whose current rev the server never checked: its missing pin says nothing) */
-  const topDamaged = (v: GameGroup["top"]) => v.kind === "slot" ? !!v.slot.damaged : damaged.has(v.game.id);
-  const unknownLeft = (v: GameGroup["top"]) => {
-    const g = v.kind === "account" ? v.game : v.slot.cloud?.id && v.slot.cloud.acct && !v.slot.cloud.local ? accountAll.find((x) => x.id === v.slot.cloud!.id) : undefined;
-    return !!g && !g.check;
-  };
+  for (const g of only) add(origins.get(g.id)!, { kind: "account", game: g, at: g.savedAt * 1000, edit: accountEditOf(g), backups: backupsOf(damaged.has(g.id), undefined, [], g), counted: true });
   const out: GameGroup[] = [];
-  for (const [origin, list] of groups) {
-    const heads = list.filter((v): v is GameGroup["top"] => v.kind === "slot" || v.kind === "account");
-    if (!heads.length) continue;
-    const top = heads.find((v) => v.kind === "slot" && v.slot.key === playing)
-      ?? heads.slice().sort((a, b) => b.edit - a.edit || b.at - a.at)[0];
-    let others = list.filter((v) => v !== top).sort((a, b) => b.at - a.at);
-    const bad = topDamaged(top), good = others.filter(isLastGood), last = bad ? good[0] : undefined;
-    // the newest last undamaged copy first, and not again as the backup it was copied from; none listed for a
-    // card that is not damaged
-    const same = (v: Version) => !!last && ((v.kind === "backup" && last.kind === "backup" && v.backup.at === last.backup.at)
-      || (v.kind === "accountBackup" && last.kind === "pinned" && v.game.id === last.game.id && v.backup.rev === last.game.pinned?.rev));
-    others = [...(last ? [last] : []), ...others.filter((v) => !isLastGood(v) && !same(v))];
-    out.push({ origin, top, others, at: Math.max(...list.filter((v) => v.kind === "slot" || v.kind === "account").map((v) => v.at)),
-      listOpen: bad || others.some((v) => v.kind === "backup" && v.slot.unreadable && v.edit > top.edit),
-      ...(bad ? { noneLeft: !good.length && !unknownLeft(top) && !(top.kind === "slot" && top.slot.unreadable && others.length) } : {}) });
+  for (const [origin, copies] of groups) {
+    const top = copies.find((c) => c.kind === "slot" && c.slot.key === playing)
+      ?? copies.slice().sort((a, b) => b.edit - a.edit || b.at - a.at)[0];
+    const others = copies.filter((c) => c !== top).sort((a, b) => b.at - a.at);
+    const bad = top.kind === "slot" ? !!top.slot.damaged : damaged.has(top.game.id);
+    const newer = copies.some((c) => c.kind === "slot" && c.slot.unreadable && c.backups.some((b) => b.kind === "backup" && editOf(b.backup) > top.edit));
+    // an undamaged copy may be left unlisted: a save the browser cannot read with others beside it, or an account game whose
+    // current rev the server never checked (its missing pin says nothing)
+    const game = top.kind === "slot" ? gameOf(top.slot) : top.game;
+    const maybe = (!!game && !game.check) || (top.kind === "slot" && !!top.slot.unreadable && others.length + top.backups.length > 0);
+    out.push({ origin, top, others, at: Math.max(...copies.map((c) => c.at)), listOpen: bad || newer,
+      ...(bad ? { noneLeft: !maybe && !copies.some((c) => c.backups.some((b) => b.lastGood)) } : {}) });
   }
   return out.sort((a, b) => b.at - a.at);
 }
 
-/** The slots and account games a card's delete removes (backups go with them). */
-export function groupHeads(g: GameGroup): GameGroup["top"][] {
-  return [g.top, ...g.others.filter((v): v is GameGroup["top"] => v.kind === "slot" || v.kind === "account")];
-}
+/** The copies a card's delete removes, each with its backups. */
+export const groupHeads = (g: GameGroup): Copy[] => [g.top, ...g.others];

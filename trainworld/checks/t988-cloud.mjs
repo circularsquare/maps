@@ -148,7 +148,8 @@ try {
   // T-1395: signed out, the head's crossed cloud asks to sign in; the playing card's icons
   await panel(a);
   const headOut = await tipOf(a, '.saves-head .save-head-mark');
-  const icons = await a.locator('.save-slots li.on .save-actions button').evaluateAll((bs) => bs.map((b) => b.dataset.tip?.replace(/ \(Ctrl\+S\).*/, '') ?? b.textContent));
+  // \x12: the mark `tipKeys` (ui/tip.ts) puts before a key's brackets
+  const icons = await a.locator('.save-slots li.on .save-actions button').evaluateAll((bs) => bs.map((b) => b.dataset.tip?.replace(/ \x12?\(Ctrl\+S\).*/, '') ?? b.textContent));
   await shotsOf(a, T1395, 'built-a');
   report('signed out: head and card icons', headOut === 'Kept in this browser only. Sign in to keep your games on your account.' && icons.join('|') === 'Make a copy of this save|Download as a file|Delete|Save this game now',
     `("${headOut}"; ${icons.join(', ')})`);
@@ -230,9 +231,10 @@ try {
 
   // 7. back online. B, stopped, keeps a change of its own, so a third device C joins, opens the game (writer, idle)
   // and makes a player change that goes up; A, whose change never went up, changes again: its game is split off in
-  // place, the account's copy kept as another version
+  // place, the account's copy kept as another version. A is kept off the server until C's change is up, else A's retry
+  // (CLOUD_RETRY_MS) sends its own change first
   await B.close();
-  if (OWN_SERVER) await startServer(); else await A.ctx.unroute(SERVER + '**');
+  if (OWN_SERVER) { await A.ctx.route(SERVER + '**', (r) => r.abort()); await startServer(); }
   const C = await device('c');
   let c = await open(C);
   await c.waitForSelector('.start-menu .acct-start', { timeout: 60000 });
@@ -249,6 +251,7 @@ try {
   await until(async () => (await account()).games.find((x) => x.id === gid)?.writer === devC, 20000);
   await change(c);
   const revC = await until(async () => { const g = (await account()).games.find((x) => x.id === gid); return g?.writer === devC && g.rev > revA ? g.rev : null; }, 150000, 1000);
+  await A.ctx.unroute(SERVER + '**');
   await change(a);
   const split = await until(async () => { const s = await slotOf(a, G); const l = await account(); return s?.cloud?.id && s.cloud.id !== gid && l.games.length === 2 && l.games.some((g) => g.id === s.cloud.id) ? { s, l } : null; }, 150000, 1000);
   const fork = split ? { key: G, name: split.s.name, cloud: split.s.cloud } : null;
@@ -274,7 +277,14 @@ try {
   const oldRow = `.save-slots li.on .save-version-list li[data-version="account:${gid}"]`;
   if (await a.locator('.save-slots li.on .save-versions-line[aria-expanded="false"]').count()) await a.click('.save-slots li.on .save-versions-line');
   await a.click(`${oldRow} .save-delete`);
-  const ask = await a.locator(`${oldRow} .callout p`).textContent();
+  const old8 = (await account()).games.find((x) => x.id === gid), revs8 = new Set([...(old8?.backups ?? []), ...(old8?.pinned ? [old8.pinned] : [])].map((b) => b.rev));
+  revs8.delete(old8?.rev);
+  const expect8 = `Delete this version and its ${revs8.size} backup${revs8.size > 1 ? 's' : ''} from your account?`;
+  // the question counts again once the account is read, as it opens
+  let ask = '';
+  await until(async () => (ask = await a.locator(`${oldRow} .callout p`).textContent()) === expect8, 10000);
+  // T-2784: a big version asks for its station count
+  if (await a.locator(`${oldRow} .delete-type input`).count()) await a.fill(`${oldRow} .delete-type input`, String(old8?.facts?.stations));
   await a.click(`${oldRow} .callout button.danger`);
   const gone = await until(async () => { const l = await account(); return !l.games.some((g) => g.id === gid) && l.tombstones.some((t) => t.id === gid) ? l : null; }, 20000);
   await panel(a, false);
@@ -284,7 +294,7 @@ try {
     const slots = await c.evaluate(async () => (await (await import('/src/workers/saveFile.ts')).listSlots()).map((s) => s.cloud?.id));
     return !slots.includes(gid) && (await c.locator(`.start-save[data-slot="account:${fork?.cloud?.id}"]`).count()) ? slots : null;
   }, 20000);
-  report('delete crosses over', /^Delete this version from your account\?$/.test(ask ?? '') && !!gone && !!cGone, `("${ask}"; C's slots ${JSON.stringify(cGone)})`);
+  report('delete crosses over', revs8.size > 0 && ask === expect8 && !!gone && !!cGone, `("${ask}"; C's slots ${JSON.stringify(cGone)})`);
 
   // 9. A game made signed out and kept here only at the next sign-in: the crossed cloud (A's page
   // opened while the server was down has no sign-in form, so it is opened again first)
@@ -356,7 +366,7 @@ try {
   const rowTip = row ? await tipOf(a, `${BK} .num`) : '';
   const rowText = row ? await a.locator(BK).first().textContent() : '';
   await shotsOf(a, T1395, 'built-b', () => a.locator('.save-slots li.on').scrollIntoViewIfNeeded());
-  report('account backups: rows of the card', !!withBackup && !!row && /on your account/i.test(rowTip ?? '') && /^Saved (just now|\d+ \w+ ago|(Today|\w{3} \d+) at \d{1,2}:\d\d).*Open$/.test(rowText ?? ''),
+  report('account backups: rows of the card', !!withBackup && !!row && /on your account/i.test(rowTip ?? '') && /^Backup · Saved (just now|\d+ \w+ ago|(Today|\w{3} \d+) at \d{1,2}:\d\d).*Open$/.test(rowText ?? ''),
     `(backups ${JSON.stringify(withBackup?.backups?.map((b) => b.rev))}, rows ${row}, "${rowText}", "${rowTip}")`);
   const before3 = (await account()).games.length;
   await a.locator(`${BK} button.save-version-open`).first().click();
@@ -370,7 +380,7 @@ try {
   await a.waitForTimeout(1500);
   await accountPanel(a);
   const usage = await until(() => a.locator('dialog.acct-panel .acct-games').first().textContent(), 15000);
-  report('account panel: games and room', /^\d+ games? on your account · [\d.]+ MB of 64 MB$/.test(usage ?? ''), `("${usage}")`);
+  report('account panel: games and room', /^\d+ games? on your account · [\d.]+ MB of 256 MB$/.test(usage ?? ''), `("${usage}")`);
 
   report('no page errors', errors.length === 0, errors.slice(0, 4).join(' | '));
 } catch (err) {

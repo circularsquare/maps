@@ -16,7 +16,7 @@ import { deleteClipsOf, failLists, listOtherSlots, listSlots, newGameName, Stora
 import { Spinner } from "./Spinner";
 import { BETA_BUILD, otherChannelHref } from "../game/trackBuild";
 import { CHOICE_PARAMS, type GameChoice } from "../workers/clockClient";
-import { groupHeads, groupVersions, type GameGroup, type Version } from "../workers/versions";
+import { groupHeads, groupVersions, type Copy, type GameGroup } from "../workers/versions";
 import { download, endSaveRun, loadingSave, prepareOpen, runSave, saveRun, SaveSays, topNotice, type Source } from "./saveRun";
 import { blockKeysOutside } from "../game/keys";
 import { NewGameSheet } from "./NewGame";
@@ -30,7 +30,7 @@ import { Icon } from "./widgets";
 import { Changelog } from "./Changelog";
 import { CommunityButton } from "./Community";
 import { dismissUpdate, updateToShow } from "./updates";
-import { accountList, accountOnly, accountOtherOnly, betaLeft, cardOf, damagedAccount, deleteOwed, deleteVersions, settleOnStart, slotsChanged, stopStartSettle } from "../game/accountGames";
+import { accountHeld, accountOnly, accountOtherOnly, betaLeft, cardOf, damagedAccount, deleteOwed, deleteVersions, settleOnStart, slotsChanged, stopStartSettle } from "../game/accountGames";
 import { t } from "../i18n";
 import { takeOpenFailNotice } from "../game/openFailures";
 import { VERSION } from "../game/buildInfo";
@@ -218,7 +218,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   // T-1612: the card whose delete is being asked about
   const [removing, setRemoving] = useState<string | null>(null);
   // T-2738: a card's every version, or one, here and on the account (`deleteVersions`)
-  const remove = async (versions: Version[]) => {
+  const remove = async (versions: Copy[]) => {
     setRemoving(null);
     endSaveRun();
     await settled();
@@ -229,8 +229,8 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   const load = () => pickSaveFile((file) => void open("file", file));
   const now = Date.now();
   // T-2037: one card per game, its version with the latest player change on top
-  const backups = useBackups(slots.map((s) => s.key), slots.length);
-  const groups = groupVersions(slots, account, backups, "", accountList.value?.games ?? [], damagedAccount.value);
+  const backups = useBackups(listed?.slots);
+  const groups = groupVersions(slots, account, accountHeld(), backups, damagedAccount.value);
   const actions = (group: GameGroup): VersionActions => ({
     open: (id, version) => open(id, { group, version }),
     remove: async (v) => { await remove([v]); return ""; },
@@ -264,7 +264,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
         <ul class="start-saves">
           {groups.map((g) => {
             const s = g.top.kind === "slot" ? g.top.slot : cardOf(g.top.game);
-            return <li key={g.origin} data-origin={g.origin} class={g.others.length ? "has-versions" : undefined}>
+            return <li key={g.origin} data-origin={g.origin} class={g.others.length || g.top.backups.length ? "has-versions" : undefined}>
               <div class="start-slot">
                 <button class="start-save" data-slot={s.key} disabled={loadingSave(s.key)} onClick={() => open(s.key, g.top, s.stations)}>
                   <SlotThumb slot={s} />

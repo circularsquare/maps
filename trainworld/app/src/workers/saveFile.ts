@@ -1487,14 +1487,19 @@ export const BACKUP_CAP = 8 << 20;
 export interface SlotBackup { key: string; at: number; day: number; /** the slot before the account's copy replaced it */ pull?: boolean; /** T-3395: the newest copy that passed the check */ good?: boolean; /** T-7593: the 0.4 save the slot was converted from */ original?: true; /** T-2037 */ stations?: number; edit?: number; /** T-5799 */ release?: string }
 const backupKey = (slot: string, tier: string) => `${BACKUP_PREFIX}${slot}:${tier}`;
 
-export async function listBackups(slot: string): Promise<SlotBackup[]> {
-  const keys = (await req((await store("readonly")).getAllKeys())).filter((k): k is string => typeof k === "string" && isBackupOf(k, slot));
-  const out: SlotBackup[] = [];
-  for (const key of keys) {
+export const listBackups = async (slot: string): Promise<SlotBackup[]> => (await listAllBackups([slot]))[slot];
+
+/** The backups of each of `slots`, newest first. */
+export async function listAllBackups(slots: string[]): Promise<Record<string, SlotBackup[]>> {
+  const out = Object.fromEntries(slots.map((slot) => [slot, [] as SlotBackup[]]));
+  for (const key of await stringKeys(await store("readonly"))) {
+    const list = backupSlot(key) && out[backupSlot(key)];
+    if (!list) continue;
     const b = await readApart<StoredSave>(key); // one unreadable backup is left out (T-3610)
-    if (b && b !== UNREADABLE) out.push({ key, at: b.at, day: b.day, stations: b.stations, edit: b.edit, release: b.release, ...(key.endsWith(":pull") ? { pull: true } : {}), ...(key.endsWith(":" + GOOD) ? { good: true } : {}), ...(key.startsWith(OLD_MODEL_PREFIX) ? { original: true } : {}) });
+    if (b && b !== UNREADABLE) list.push({ key, at: b.at, day: b.day, stations: b.stations, edit: b.edit, release: b.release, ...(key.endsWith(":pull") ? { pull: true } : {}), ...(key.endsWith(":" + GOOD) ? { good: true } : {}), ...(key.startsWith(OLD_MODEL_PREFIX) ? { original: true } : {}) });
   }
-  return out.sort((a, b) => b.at - a.at);
+  for (const list of Object.values(out)) list.sort((a, b) => b.at - a.at);
+  return out;
 }
 
 /** T-1826: the tiers after `add` (newest first, `null` for an empty tier), or null when tier 0 is
@@ -1544,6 +1549,45 @@ export async function writeBackup(slot: string, v: StoredSave, steps: number[] =
     return true;
   } catch {
     return false;
+  }
+}
+
+const DAY_MS = 86400_000;
+/** T-7596: how long a backup is kept after it was saved */
+const BACKUP_KEEP_MS = 30 * DAY_MS;
+
+/** The backups of a slot saved at `at` that are too old to keep: those saved over 30 days ago, all together once a newer
+ * save of the slot is a day old, so that coming back to a game does not at once lose the ones from before. The slot's 0.4
+ * original always stays. */
+function oldBackups(at: number, backups: SlotBackup[], now: number): SlotBackup[] {
+  const tiers = backups.filter((b) => !b.original);
+  const old = tiers.filter((b) => b.at < now - BACKUP_KEEP_MS && b.at < at);
+  const last = Math.max(...old.map((b) => b.at));
+  return [at, ...tiers.map((b) => b.at)].some((t) => t > last && t <= now - DAY_MS) ? old : [];
+}
+
+/** T-7596: every slot's `oldBackups` deleted, but of a slot that is not whole (`checkSlot`): its backups may be the only
+ * good copies. Only for the clock worker: elsewhere the check does not read the network and calls such a slot whole. A big
+ * game's check blocks for half a second or more, so each step checks one slot and gives the number deleted there. */
+export async function* dropOldBackups(now: number): AsyncGenerator<number, void> {
+  const slots = (await stringKeys(await store("readonly"))).filter(isSlotKey);
+  for (const [key, backups] of Object.entries(await listAllBackups(slots))) {
+    if (!backups.some((b) => b.at < now - BACKUP_KEEP_MS)) continue;
+    let dropped = 0;
+    try {
+      const stored = await readStored(key), at = stored?.at;
+      const old = !stored || stored.damaged ? [] : oldBackups(stored.at, backups, now);
+      if (!old.length) continue;
+      if (await checkSlot(key) === "intact") dropped = await together(await store("readwrite"), async (s) => {
+        // another tab may have saved the slot, or moved a newer backup to one of these keys, since they were read
+        const slot = await req<StoredSave | undefined>(s.get(key));
+        if (!slot || slot.damaged || slot.at !== at) return 0;
+        let n = 0;
+        for (const b of old) if ((await req<StoredSave | undefined>(s.get(b.key)))?.at === b.at) { s.delete(b.key); n++; }
+        return n;
+      });
+    } catch { /* tried again another day */ }
+    yield dropped;
   }
 }
 

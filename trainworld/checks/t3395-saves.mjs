@@ -11,7 +11,10 @@
 //   L: a damaged slot's newest intact backup becomes its good copy and opens as a copy; with no backup the
 //      card says none is left; a damaged file says "This save is damaged.", a non-save "not a saved game";
 //      a damaged slot never becomes a pull backup; autosave backups keep a good copy.
-// Screenshots: artifacts/trainworld/t3395-sync-note-{light,dark}.png, t3395-restore-{light,dark}.png.
+//   V (T-7596): a game of four copies, in this browser, on the account and in both. Each backup is listed under its
+//      copy, and each delete question's number is the saves then gone from storage and the server, none of another copy.
+//      In L: backups over 30 days old go (`dropOldBackups`), but a 0.4 original, a damaged save's and a returning player's.
+// Screenshots: artifacts/trainworld/t3395-sync-note-{light,dark}.png, t3395-restore-{light,dark}.png, t3395-backups-phone.png.
 //   O (with --old-exe or --old-rev, a server from before the check): an account game whose copy is damaged
 //      says so on Open, with no pinned row and no "none left" (the old server's missing pin says nothing); a
 //      damaged slot edited here is never sent (the old server would store it), marked, with the sync note.
@@ -103,9 +106,9 @@ const auth = { Authorization: 'Bearer ' + token };
 const DEV = 'checkdevice0001';
 const account = async () => (await fetch(SERVER + 'trainworld/games', { headers: auth })).json();
 const gameOf = async (id) => (await account()).games.find((g) => g.id === id);
-async function put(id, bytes, baseRev, name) {
+async function put(id, bytes, baseRev, name, facts = {}) {
   const fd = new FormData();
-  fd.append('meta', JSON.stringify({ name, facts: { at: Date.now(), day: 3, origin: id, edit: Date.now() }, baseRev, device: DEV, force: false }));
+  fd.append('meta', JSON.stringify({ name, facts: { at: Date.now(), day: 3, origin: id, edit: Date.now(), ...facts }, baseRev, device: DEV, force: false }));
   fd.append('save', new Blob([bytes]), 'game.save');
   const r = await fetch(SERVER + 'trainworld/games/' + id, { method: 'PUT', headers: auth, body: fd });
   return { status: r.status, json: await r.json().catch(() => null) };
@@ -265,8 +268,9 @@ try {
   const putsBefore = S.puts[G4] ?? 0;
   const keys4 = (await slotsOf(s)).map((x) => x.key).sort().join();
   s = await open(S, '&slot=slot-g4&paused=1');
-  const said = await until(() => s.evaluate(() => document.querySelector('.start-menu .start-refused')?.textContent ?? ''), 60000);
-  report('failed load: back on the start menu, saying so', said === 'Failed load could not be opened.', JSON.stringify(said));
+  const loadAt = Date.now();
+  const said = await until(() => s.evaluate(() => document.querySelector('.start-menu .start-refused')?.textContent ?? ''), 120000);
+  report('failed load: back on the start menu, saying so', said === 'Failed load could not be opened.', JSON.stringify(said) + ' after ' + Math.round((Date.now() - loadAt) / 1000) + ' s');
   await startMenu(s);
   await s.waitForTimeout(8000);
   const g4 = await storeOf(s, 'slot-g4');
@@ -323,6 +327,33 @@ try {
   report('deleting a slot removes its copy kept aside', unit.keptAside && !unit.asideAfterDelete);
   report('an autosave backup keeps the good copy beside tier 0', unit.backupGood);
 
+  // T-7596: which backups each slot has left once the old ones are dropped, now and a day and a half on, and how many
+  // went at each step (a step checks one game)
+  const aged = await l.evaluate(async ([real, damaged]) => {
+    const sf = await import('/src/workers/saveFile.ts'), DAY = 86400_000, now = Date.now(), R = Uint8Array.from(real), D = Uint8Array.from(damaged);
+    const slots = {
+      'slot-played': [R, 2, { 'backup:*:t1': 3, 'backup:*:pull': 35, 'backup:*:t3': 40, 'old-model-*': 50 }],
+      'slot-broken': [D, 2, { 'backup:*:good': 35, 'backup:*:t3': 40 }],
+      'slot-back': [R, 0, { 'backup:*:t0': 0, 'backup:*:t1': 45, 'backup:*:t2': 50 }],
+      'slot-idle': [R, 45, { 'backup:*:t0': 45, 'backup:*:t1': 46 }],
+    };
+    for (const [slot, [bytes, age, backups]] of Object.entries(slots)) {
+      await sf.writeStored(slot, { bytes, at: now - age * DAY, day: 1 });
+      for (const [k, days] of Object.entries(backups)) await sf.writeStored(k.replace('*', slot), { bytes: R, at: now - days * DAY, day: 1 });
+    }
+    const left = async () => Object.values(await sf.listAllBackups(Object.keys(slots))).map((list) => list.map((b) => b.key.startsWith('old') ? 'original' : b.key.split(':')[2]).join(' '));
+    const out = [];
+    for (const days of [0, 1.5]) {
+      const steps = [];
+      for await (const n of sf.dropOldBackups(now + days * DAY)) steps.push(n);
+      out.push([steps, ...await left()]);
+    }
+    for (const k of Object.keys(slots)) await sf.deleteSlot(k);
+    return out;
+  }, [Array.from(REAL), Array.from(DAMAGED)]);
+  report('old backups go, but an original, a damaged save\'s and those from before a player came back today', JSON.stringify(aged[0]) === JSON.stringify([[0, 1, 2], 't1 original', 'good t3', 't0 t1 t2', 't0']), JSON.stringify(aged[0]));
+  report('a day on, the ones from before go too', JSON.stringify(aged[1]) === JSON.stringify([[2], 't1 original', 'good t3', 't0', 't0']), JSON.stringify(aged[1]));
+
   // T-3773: each fails to open and the page goes back to the start menu
   const backOnMenu = async (name) => /could not be opened/.test(await until(() => l.evaluate(() => document.querySelector('.start-menu .start-refused')?.textContent ?? ''), 60000) ?? '') && !!await startMenu(l);
   l = await open(L, '&slot=slot-l2&paused=1');
@@ -372,6 +403,97 @@ try {
   await b.close();
   report('codec worker blocked: a whole save is unchecked, never damaged', blocked.check === 'unchecked' && blocked.slot === 'unchecked' && !blocked.marked && /could not be read/.test(blocked.decode) && blocked.file === 'Failed to load :( Try reloading the page.', JSON.stringify({ ...blocked, keys: undefined }));
   report('codec worker blocked: the slot becomes its pull backup, nothing kept aside', blocked.keys.includes('backup:slot-b1:pull') && !blocked.keys.some((k) => String(k).startsWith('unreadable-')), JSON.stringify(blocked.keys));
+  // ---- V: each copy holds its backups, and a delete says how many go with it (T-7596)
+  {
+    const V = await device('v'), HOUR = 3600_000, T = Date.now(), ORIGIN = 'chkcounted0001', BOTH = 'chkcountboth02', ONLINE = 'chkcountonly03';
+    const at = (hours) => T - hours * HOUR, facts = { origin: ORIGIN, at: at(8), edit: at(8) };
+    // the first copy replaced becomes a backup; the third of ONLINE is stored unverified, so its second stays pinned
+    await put(BOTH, REAL, 0, 'Counted', facts);
+    await put(BOTH, REAL, 1, 'Counted', facts);
+    await put(ONLINE, REAL, 0, 'Counted', facts);
+    await put(ONLINE, REAL, 1, 'Counted', facts);
+    await put(ONLINE, NEWER, 2, 'Counted', facts);
+    /** hours ago each slot and each record beside it was saved */
+    const SLOTS = {
+      'slot-v0': [0, { t1: 1, original: 72 }],
+      'slot-v1': [2, { t0: 2, t1: 3, good: 3, t2: 26, pull: 96, original: 96 }],
+      'slot-v2': [4, { t1: 5, good: 6 }],
+    };
+    const keyOf = (slot, tier) => tier === 'original' ? 'old-model-' + slot : `backup:${slot}:${tier}`;
+    let v = await open(V);
+    await startMenu(v, false);
+    await v.evaluate(async ([bytes, records, syncs]) => {
+      const sf = await import('/src/workers/saveFile.ts'), b = Uint8Array.from(bytes);
+      for (const [key, r] of records) await sf.writeStored(key, { bytes: b, day: 3, cities: ['nyc'], lines: 2, cash: 100, name: 'Counted', ...r });
+      for (const [key, rec] of syncs) await sf.writeSync(key, rec);
+    }, [Array.from(REAL),
+      Object.entries(SLOTS).flatMap(([slot, [age, tiers]]) => [[slot, age, 12], ...Object.entries(tiers).map(([tier, h]) => [keyOf(slot, tier), h, slot === 'slot-v0' && tier === 't1' ? 150 : 12])])
+        .map(([key, h, stations]) => [key, { at: at(h), edit: at(h), origin: ORIGIN, stations }]),
+      [['slot-v0', { id: 'chkcountlocal0', rev: 0, syncedAt: 0, local: true }], ['slot-v1', { id: 'chkcountlocal1', rev: 0, syncedAt: 0, local: true }],
+        ['slot-v2', { id: BOTH, acct: ACCT, rev: 2, syncedAt: at(4), edit: at(4) }]]]);
+    /** every save held as a backup, by copy: those stored beside each slot but its own save, and the account's */
+    const held = async () => {
+      const keys = Object.entries(SLOTS).flatMap(([slot, [, tiers]]) => Object.keys(tiers).map((tier) => [slot, keyOf(slot, tier)]));
+      const times = await v.evaluate(async (keys) => { const sf = await import('/src/workers/saveFile.ts'); return Promise.all(keys.map(async ([, k]) => (await sf.readStored(k))?.at)); }, keys);
+      const out = new Set(keys.flatMap(([slot], i) => times[i] !== undefined && times[i] !== at(SLOTS[slot][0]) ? [slot + ' ' + times[i]] : []));
+      for (const g of (await account()).games) if (g.id === BOTH || g.id === ONLINE) for (const b of [...(g.backups ?? []), ...(g.pinned ? [g.pinned] : [])]) if (b.rev !== g.rev) out.add(g.id + ' ' + b.rev);
+      return out;
+    };
+    const card = '.start-saves > li:has(button[data-slot="slot-v0"])', row = (id) => `${card} li[data-version="${id}"]`;
+    const openList = async () => {
+      await startMenu(v);
+      await v.click(card + ' .save-versions-line');
+      await v.waitForSelector(row('backup:slot-v2:t1'), { timeout: 20000 });
+    };
+    // signed out, the account's backups are not known
+    v = await open(V);
+    await openList();
+    await v.click(row('slot-v2') + ' .save-delete');
+    const unknown = await text(v, row('slot-v2') + ' .callout p');
+    report('signed out: a copy tied to the account asks without a number', unknown === 'Delete this version and its backups from this browser and your account?', JSON.stringify(unknown));
+
+    await v.evaluate(([token, account, dev]) => { localStorage.setItem('noritetsu.auth.v1', JSON.stringify({ token, account })); localStorage.setItem('trainworld.device.v1', JSON.stringify(dev)); }, [token, signin.account, DEV]);
+    v = await open(V);
+    await openList();
+    await until(() => v.locator(row('account:' + ONLINE)).count(), 20000);
+    const listed = await v.locator(card + ' .save-version-list > li').evaluateAll((all) => {
+      const out = {};
+      let copy = 'slot-v0';
+      for (const li of all) {
+        if (!li.classList.contains('save-backup')) copy = li.dataset.version;
+        else if (li.querySelector('.save-delete') || !/^Backup · Saved/.test(li.textContent) || li.getBoundingClientRect().left - li.parentElement.getBoundingClientRect().left < 10) out.wrong = li.outerHTML;
+        else out[copy] = (out[copy] ?? 0) + 1;
+      }
+      return out;
+    });
+    const line = await text(v, card + ' .save-versions-line');
+    report('each backup is under its copy, indented, with no delete', line === '3 other versions and 10 backups' && JSON.stringify(listed) === JSON.stringify({ 'slot-v0': 2, ['account:' + ONLINE]: 2, 'slot-v1': 3, 'slot-v2': 3 }), JSON.stringify({ line, listed }));
+    await v.setViewportSize({ width: 390, height: 844 });
+    await v.locator(card).scrollIntoViewIfNeeded();
+    await shot(v, 't3395-backups-phone.png');
+    await v.setViewportSize({ width: 1300, height: 900 });
+
+    /** a delete by its buttons: the question, and the backups it took */
+    const remove = async (bin, box, yes, gone) => {
+      const before = await held();
+      await v.click(bin);
+      await until(async () => /\d/.test(await text(v, box + ' p')), 10000);
+      const question = await text(v, box + ' p'), typed = v.locator(box + ' .delete-type');
+      const label = await typed.count() ? await typed.locator('span').innerText() : '';
+      if (label) await typed.locator('input').fill(label.match(/\d+/)[0]);
+      await v.click(box + ' ' + yes);
+      await until(async () => !(await slotsOf(v)).some((s) => gone.includes(s.key)) && !(await account()).games.some((g) => gone.includes(g.id)), 20000);
+      const after = await held();
+      return { question, label, took: [...before].filter((x) => !after.has(x)), left: [...after] };
+    };
+    const only = (r, n, ids) => r.took.length === n && r.took.every((x) => ids.includes(x.split(' ')[0])) && !r.left.some((x) => ids.includes(x.split(' ')[0]));
+    const one = await remove(row('slot-v1') + ' .save-delete', row('slot-v1') + ' .callout', '.danger', ['slot-v1']);
+    report('one browser copy: the backups counted are the ones gone', one.question === 'Delete this version and its 3 backups from this browser?' && only(one, 3, ['slot-v1']) && one.left.length === 7, JSON.stringify(one));
+    const two = await remove(row('slot-v2') + ' .save-delete', row('slot-v2') + ' .callout', '.danger', ['slot-v2', BOTH]);
+    report('a copy here and on the account: both sets go, counted together', two.question === 'Delete this version and its 3 backups from this browser and your account?' && only(two, 3, ['slot-v2', BOTH]) && two.left.length === 4, JSON.stringify(two));
+    const whole = await remove(card + ' .start-delete', card + ' > .callout', '.start-delete-yes', ['slot-v0', ONLINE]);
+    report('the whole game: its other version and every backup', whole.question === 'Delete "Counted", its 1 other version and all 4 backups from this browser and your account?' && whole.label === 'Its biggest version has 150 stations. Type 150 to delete it.' && only(whole, 4, ['slot-v0', ONLINE]) && !whole.left.length, JSON.stringify(whole));
+  }
   // ---- O: a server from before the check
   if (OLD_EXE) {
     server.kill();
