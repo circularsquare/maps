@@ -41,7 +41,7 @@ difference. `compare` prints every bucket at each stage and the MB above the cit
 | Bucket | What it is | Grows with | Big save (Asia / North America, 1 solving worker, final + 30 s) |
 |---|---|---|---|
 | Solving worker WASM | every reached zone (fine or coarse), the market packs and corridor table, the network's set-up, its periods | zones reached, market packs, stops x samples | 1,489 (1,232 in use) / 1,325 (1,144) (T-3917) |
-| Aux worker WASM | a commute copy of every open zone, fine (bubbles' cells and modes), zones open bare | zones open | 225 / 385 (T-3917) |
+| Aux worker WASM | a commute copy of the zones on or near screen or selected, fine (bubbles' cells and modes), zones open bare | zones near screen | 225 / 385 (T-3917) |
 | Clock worker | the world: track model (WASM), lines, timetables, trains, ledgers, packed outlines copy | stations, track, trains, game days | JS 124 + buffers 168 + WASM 289 = 581 / 116 + 196 + 257 = 569 (T-3917) |
 | Page JS + ArrayBuffers | UI state, drawn network, results and bubble sums, outlines, corridor table | network, zones shown, results | 202 + 260 / 158 + 257 at load; 284 + 933 (up to 1,215) / 227 + 686 after 15 min (T-3917) |
 | GPU process | MapLibre's and the overlay's textures and buffers | tiles cached while flying, canvases | 426 -> 1,030 / 439 -> 1,019 over 15 min (T-3917) |
@@ -63,7 +63,7 @@ heap at the peak. WASM never shrinks (T-3472): 400-470 MB of Asia's sits empty o
 costs a whole re-solve (T-3492). Under the split pool (`?split`, on by default) each solving worker holds only its
 zones and the market's holder (T-3373 B), so this is per worker, not per pool.
 
-**Aux worker.** It opens every zone the solves cover, fine, with no everyday layer and no market (`demandWorkerPacks.ts`
+**Aux worker.** It opens the zones on or near screen or selected (`auxWanted`), fine, with no everyday layer and no market (`demandWorkerPacks.ts`
 `aux`), plus the zones open bare. It is never busy, so it answers the questions that need no period's result.
 Its consumers (all `demandQueries.ts`, worker `auxAt`):
 - `cityCells` (a zone's cell positions; the page keeps them per zone and frame): commuter bubbles for the zone in view
@@ -93,7 +93,7 @@ still held 0.37-0.41 GB more buffers than at load after 15 minutes (T-3917); `--
 (below): about 1,500 chained buffers and the track and sample tables.
 
 **GPU process and MapLibre.** MapLibre 6.13.0 (`app/package.json` `^6.13.0`). The map is made in `map/mapView.ts`
-`createMap` with no `maxTileCacheSize` or `maxTileCacheZoomLevels`, so MapLibre's defaults apply: each source keeps up
+`createMap` with `maxTileCacheSize` from `map/tileCache.ts` (below). By MapLibre's default each source would keep up
 to (tiles across + 1) x (tiles down + 1) x 5 tiles out of view (`TileManager.updateCacheSize`), 60 for a 512 px
 vector source at 1400 x 900, 100 at 1920 x 1080, 175 for a 256 px raster source at 1400 x 900. Every source has its
 own cache, the GeoJSON ones included, and a cached tile keeps its GPU buffers. Only `video.tsx` touches it (it raises
@@ -117,14 +117,13 @@ the memory-infra table below shows `malloc` and the partitions moving most.
 - **No store of the figures on screen**: `ShownStore`, which Stage 3 would have reused, is deleted (T-7656). It stayed
   empty on every default pool; git keeps it at b35c2121f (`demandShown.ts`). It was made for workers that each hold every
   zone, so a new one needs each holder to send its own zones.
-- **MapLibre's tile cache** is the default above; Stage 2 sets `maxTileCacheSize` (and if wanted
-  `maxTileCacheZoomLevels`) in `createMap`'s options, both public 6.13 map options.
+- **MapLibre's tile cache** was the default above until Stage 2 set `maxTileCacheSize` in `createMap`'s options.
   *Stage 2 done:* `map/tileCache.ts`; Settings' Map tile cache (8-60 tiles per source, Auto 12 on a
   `smallDevice()`, else 28) sets `maxTileCacheSize` at creation and live on the map and each source's
   `tileManagers` entry (private fields, as video.tsx's); video recording lifts it. `demFlat`'s terrain
   PNG cache is 5 x that count (was 400).
 - **The aux worker's consumers** are the list above; none needs a zone off screen.
-  *Stage 1 done:* `demandClient.ts` (`holdersOf`/`holds` solving holders only; `auxFetching`/`auxOpen`/`onAuxOpen`),
+  *Stage 1 done:* `demandClient.ts` (`solvingHolders` solving holders only; `auxFetching`/`auxOpen`/`onAuxOpen`),
   `demandClientPacks.ts` (`auxWanted`/`auxKeepSet`/`ensureAux`/`fetchAux`/`whenAuxOpen`/`closeAux`, swept with
   `CLOSE_MS` 60 s and `KEEP_SPARE` 2), `demandWorkerPlan.ts` (`setupAuxCity` from `auxJobs`, kept by `pruneVersions`: the newest 6 and those on screen)
   and `demandWorkerQuery.ts` (lazy `cellModes` subzone setup on demand); `auxShared` (phones) unchanged.

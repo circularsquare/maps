@@ -29,9 +29,7 @@ levels:
    **Borders outside the US**. National borders default to 0.05. Open European land borders
    take 0.07 except Italy–Slovenia, which keeps the default (see
    [demand-worldwide.md](demand-worldwide.md) "Commutes between zones"). First-level regions
-   (states, provinces, prefectures, Länder) inside a pack get none, factor 1, by default; a country
-   whose own OD data shows an admin-1 effect can fit one, on its own commuting data when its first
-   pack is built. Between packs the joint gravity takes its factors from `pipeline/border_pairs.json`,
+   (states, provinces, prefectures, Länder) inside a pack get none, factor 1. Between packs the joint gravity takes its factors from `pipeline/border_pairs.json`,
    a hand list of named pairs of packs (T-2984: Gaza with each West Bank pack 0, West Jerusalem and
    the Ramallah pack 0.2; it also sets those packs' everyday outings and airport trips in
    `demand/cross.rs`), else from `pipeline/borders.json`:
@@ -56,9 +54,8 @@ levels:
 
    **The curve** (T-6814; before it T-198's d^-0.8 exp(-d / 30 km), notes/T-185.md, notes/T-198.md): d^-1
    exp(-d / R km), one R per country. It does not depend on the network, so edits never rerun it.
-   **The flat near end**. Every country's commute reach (`commute_reach_km`, else
-   `commute_reach_default_km` 10 km) keeps its near end. Older packs built before
-   a country's reach solve may still carry a 2 km flat near end (`kernel::Curve`),
+   **The flat near end**. A curve on a country's commute reach (`commute_reach_km`, else
+   `commute_reach_default_km` 10 km) has none. Packs not solved since still carry a 2 km one (`kernel::Curve`),
    so a job in the home square (its own pair 1.04 km) weighs as one in the next square. Pairs 2 km apart and more are unchanged.
    A pack carries its value in its gravity block (`decay_flat_km`,
    absent, none), and every reader of the curve takes it from there: the runtime's table
@@ -226,8 +223,7 @@ levels:
    snapshot (`SnapshotLine.ferry`), its stops its ports, which are stations: walked to as any station
    (a landing the pack's walk grid calls water starts its walks from the nearest land pixels, as any
    station does, step 2), joined to stations near them in complexes, its hop times the boats' run
-   with their acceleration. A boat is 2 cars (`BOAT_DEMAND_CARS`; 88 seats, 320 rated, 480 at crush,
-   the track sim's `BOAT_CRUSH`), so it is no bus line and is crowded as a train. Its route nodes
+   with their acceleration. A boat is 1, 2 or 8 cars by size (`Boat::cars`; Medium 320 rated, 480 at crush), so it is no bus line and is crowded as a train. Its route nodes
    charge the Ferry multiplier (`Fares.ferry`) as a high-speed line's charge theirs. The ferry fans
    (T-2196, [demand-mode.md](demand-mode.md) "Ferry fans") compose their costs from these tables
    through the ports, with no search of their own; the everyday layer and the commute are told
@@ -492,7 +488,7 @@ levels:
    trains: an even headway at the period's frequency, riders arriving at each stop by the
    account's shape for the period (fastest mid-period, the busiest hour at the busiest-hour
    factor), each train letting off the stop's alighting share and taking riders up to crush (240
-   a car, 150% of rated; a Standard bus 7/24 of a car, 70; a boat two cars, 480), the
+   a car, 150% of rated; a Standard bus 7/24 of a car, 70; a boat 1, 2 or 8 cars), the
    rest waiting a headway more for the next train of the same line and direction. A queue left
    at the period's end clears at the trains' average spare room. The rider-minutes waited
    beyond the first train, over the stop's boardings, are that boarding's average extra wait

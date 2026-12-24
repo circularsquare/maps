@@ -1,8 +1,7 @@
 # Localization
 
 How the game's text is kept by language. The plan and its reasons are in `research/localization.md`;
-this file is the rules. The languages are English (the source), Japanese (`ja`), Simplified Chinese
-(`zh-Hans`), Traditional Chinese as written in Taiwan (`zh-TW`), then Spanish (`es`), Portuguese (`pt`, Brazilian), Turkish (`tr`), Russian (`ru`) and German (`de`).
+this file is the rules. The languages are `LANGS` in `i18n/intl.ts`: English (the source) and 15 more, Arabic written right to left (`isRtl`).
 
 ## Files
 
@@ -112,7 +111,7 @@ The registry's cities (rows with no `kind`) and zones show in Japanese and Chine
 Wikidata labels: cities in `i18n/place-names.json`, zones (T-3318) in `i18n/place-names-zones.json` (`place_names.mjs
 --zones`; `tPlace` fetches that file the first time a ja or zh name is asked for, and a zone shows Latin until it
 arrives). Both are `{ id: { q, ja, "zh-Hans", "zh-TW" } }`, read through
-`tPlace(id, latinName)` (`i18n/places.ts`) where a city's name is shown. A missing label, an unmatched city
+`tPlace(id, latin)` (`i18n/places.ts`) where a city's name is shown. A missing label, an unmatched city
 (`q: null`) and every other language show the Latin name. Labels: ja's own; zh-Hans from zh-hans, zh-cn, then zh
 (through OpenCC to Simplified); zh-TW from zh-tw, zh-hant, then zh-Hans through OpenCC s2twp. A city is matched to the
 item with the most sitelinks among those Wikidata's search finds for its shown name that have a coordinate within 60 km
@@ -157,8 +156,8 @@ translated `label` (`CostTerm` in `game/trip.ts`).
 
 ## Choosing a language
 
-`setLanguage(lang)` fetches that language's messages, then sets `language` and `<html lang>` (`en`, `ja`,
-`zh-Hans`, `zh-TW`), and asks canvas text to be measured again (`tw-fontchange`). At startup `i18n/index.ts`
+`setLanguage(lang)` fetches that language's messages, then sets `language` and `<html lang>` (its
+code), and asks canvas text to be measured again (`tw-fontchange`). At startup `i18n/index.ts`
 awaits the language's messages at its top level, so every module that imports it, `main.ts` among them, runs
 and first renders in that language; English is bundled and waits for nothing, and a failed fetch opens in
 English. Workers (no document) skip this and are passed their language. At startup the language is,
@@ -167,8 +166,8 @@ in order: `?lang=<code>` in the address (not remembered), the player's pick on t
 `zh-Hant` give zh-TW, other `zh` zh-Hans; English ranked first keeps English), else English. `?lang=pseudo`
 shows every message in ⟦ ⟧ over the English, so text still inline stands out on screen.
 
-**Offered languages** are `OFFERED` in `i18n/intl.ts`: English, Japanese, Simplified and Traditional Chinese
-(released 2026-11-07, T-2585); a new language joins once released (below). Settings shows the Language row
+**Offered languages** are `OFFERED` in `i18n/intl.ts`, now all 16;
+a new language joins once released (below). Settings shows the Language row
 (`ui/SettingsTab.tsx`, right under the first row's Help and account buttons), and the start menu the same picker
 (`ui/LanguageSelect.tsx`) in its foot line, on the menu and the new game sheet alike (T-2753, T-3630), while `OFFERED` has two
 languages, and with `?lang=` in the address lists all of `PICKER` so a language can be seen before release.
@@ -281,14 +280,13 @@ OpenCC for `--opencc`: `npm install --prefix <scratch>/opencc opencc-js`, then p
 - Narrow places (the note says button, segmented, short or narrow): no longer than the English looks; lint
   flags them.
 
-**Splitting the whole UI.** About 2,400 keys and 10,000 English words, in five scopes of 300-600 keys: `ui`
+**Splitting the whole UI.** About 4,000 keys, in five scopes: `ui`
 A-L and L-Z (`--keys` lists), `ui/inspector`, `game`, `map` with `workers`, `diagram` and the root, and
-`common`. That is 15 units for three languages. Agents of one language translate different scopes at once;
+`common`. Agents of one language translate different scopes at once;
 reviewers start on a unit once its translation is merged. Back-translation, review and screenshots of a unit
 can run while its language's next unit is being translated.
 
 **Releasing a language**: once `l10n.mjs status <lang>` shows every key done and none stale, and every unit's
 review is in, add the language to `OFFERED` (`i18n/intl.ts`). Every English string added or changed after that
-shows as stale (`checks/i18n.mjs --stale`) and shows in English until a batch (`batch` picks the stale keys,
-with their old translation and old English) goes through passes 1 to 3 again; the orchestrator runs one before
-each deploy.
+shows as stale (`checks/i18n.mjs --stale`) and shows in English until the release sweep
+translates it (above, `batch` picks the stale keys with their old translation and old English).

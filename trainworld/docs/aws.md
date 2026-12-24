@@ -36,7 +36,7 @@ user `bench` (EC2 and S3 full access). Setup she followed: notes/aws-own-account
    (notes/aws-budget-action.md); a machine already up ends by its timer. Billing data lags up to a day.
 4. **One 4-vCPU machine at a time**, at most $0.25 an hour (spot first, then on-demand), at most 3 hours, with a hard
    timer: a shutdown set first thing at launch, a cron check of the deadline, and shutdown behaviour terminate. The quota raises were refused;
-   on 2026-11-24 AWS enforced **1 vCPU on-demand and no spot**. Her 11-27: the raise to about 5 vCPU was refused too; AWS wants a usage history first, so use the account now and then for runs that fit (country adds, say) to build one.
+   on 2026-11-24 AWS enforced **1 vCPU on-demand and no spot**. Her 11-27: the raise to about 5 vCPU was refused too; AWS wants a usage history first.
 5. **Nothing billing while idle**: no NAT gateway, VPC endpoint, load balancer, Elastic IP, snapshot, AMI, extra
    volume, IAM role or stack. What stays is the data cache in bucket `twbench-use2-r7k2m9`
    (private, tagged `project=twbench`; `runs/` objects expire in 3 days, `data/` in 45): about 60 MB, under a
@@ -47,7 +47,7 @@ user `bench` (EC2 and S3 full access). Setup she followed: notes/aws-own-account
 
 **Once AWS is allowed again** (paused, see the top), timing runs go here by default (her 11-28): perf_bench and edit_bench run on AWS, not after a quiet moment at home, and the account is used on purpose to build the usage history AWS asked for. Every machine gets one line in `notes/aws-usage.md` (date, purpose, type, vCPU, minutes, cost); `bench.py` adds it itself when it ends a run, so a hand run needs no entry. Tell her when the history looks long enough to ask for the raise again. As of 11-28 the account still allows 1 vCPU on-demand and no spot, so a 4-vCPU launch fails with VcpuLimitExceeded or MaxSpotInstanceCountExceeded.
 
-**Usage runs on the 1-vCPU machine** (her 11-28; paused too, see the top, and its daily task is gone): `bench.py run --fuzz nyc [--hours H]` runs `edit_fuzz` on the NYC save on one on-demand `r7a.medium` (1 vCPU, about $0.08/h with disk and IPv4) until 8 minutes before its timer (3 h by default), with no Node, Chrome or data. A daily Windows task (`AwsDailyFuzz`, made by `tools/aws/daily_task.ps1`, which runs `tools/aws/daily_fuzz.py`) starts it; it skips a day that already ran, a month past $12, and tears down a run whose session died. Panics come home in `artifacts/trainworld/awsbench/<run>/fuzz/`. Details: notes/T-4166.md.
+**Usage runs on the 1-vCPU machine** (her 11-28; paused too, see the top, and its daily task is gone): `bench.py run --fuzz nyc [--hours H]` runs `edit_fuzz` on the NYC save on one on-demand `r7a.medium` (1 vCPU, about $0.08/h with disk and IPv4) until 8 minutes before its timer (3 h by default), with no Node, Chrome or data. `tools/aws/daily_fuzz.py` starts it (`tools/aws/daily_task.ps1` makes the daily Windows task again); it skips a day that already ran, a month past $12, and tears down a run whose session died. Panics come home in `artifacts/trainworld/awsbench/<run>/fuzz/`. Details: notes/T-4166.md.
 
 The flow, from the maps root with `venv\Scripts\python.exe`:
 

@@ -38,7 +38,7 @@ the market packs waiting for it together, one composition for them all (T-889), 
 at a time (T-1533, "The zone in view first" below). **Packs close when
 nobody needs them** (T-301): a zone that is
 neither viewed, beside the view nor reached by a station (nor a market's) closes in every
-worker (bare or not) once it has been so for 60 s, or at once when more than two such zones are
+worker that has it (bare or not) once it has been so for 60 s, or at once when more than two such zones are
 open (the least recently needed first); a zone's market pack closes 60 s after the zone is in none
 of those sets and no station is in its reach. A closed zone carries no rider on any line, so the shown
 figures stand (a bare zone's city figures stay shown); the next solve leaves it out, and a worker
@@ -91,39 +91,39 @@ solved with no station in it.
 
 - **At startup** (T-351) the viewed zone's pack downloads before the network's reach (the first
   network and the footprints) is known, and is sent once downloaded: bare if the reach is known by
-  then and leaves the zone out, else to every worker. A new game (`?new=1`) has no station, so its
+  then and leaves the zone out, else to its holders. A new game (`?new=1`) has no station, so its
   reach is known at once: the viewed zone opens bare, the solving workers open only the market and
   solve it (under 0.1 s), and the loading card and held clock go when the bare figures arrive,
   which are final as they come (`holdDone`). The city figures and bubbles are identical to
   the bit to the full solve's; the network's own totals leave the bare zone out, as after a pan.
   A saved game's network arrives after its viewed pack has downloaded, so a save's viewed pack
-  goes to every worker; waiting for the reach would cost every save that reaches its viewed zone
+  goes to its holders; waiting for the reach would cost every save that reaches its viewed zone
   more than it saves. In a game load's hold, a zone sent that way that the network, once known,
   neither reaches nor views (the last game's place, a save opened from a file) closes before the
   load's solve (`closeStrays`, T-2579), so the load's figures are the same however the page started;
   a cached result read ahead of the network leaves such a zone out of the zones it must cover (T-2588).
   The same holds for a game loaded into a running one (T-4505): the first time the load's reach is known, every zone
-  open in every worker that it neither reaches nor views, every market pack it does not want and every bare copy
+  open in its holders that it neither reaches nor views, every market pack it does not want and every bare copy
   beside none of those closes (`closeOldGame`), since `sweep` does not run in the hold and a solve covers every
-  zone open in every worker.
+  zone open in its holders.
 - **The first station** (T-351): with no station in the game, picking the track, station or
-  blueprint tool opens the bare viewed zone in every solving worker as well (`prefetchViewed`),
+  blueprint tool opens the bare viewed zone in its holders as well (`prefetchViewed`),
   with no solve started for it, so a first line's solve need not wait. Timings: notes/T-351.md.
-- A station built within reach opens the pack in every worker. This needs another download unless
+- A station built within reach opens the pack in its holders. This needs another download unless
   the page still holds the pack. On a save load with a plan across multiple workers, the page keeps
   each header and packed .bin until the first re-deal decision so moved zones can open from those bytes.
   The solve waits for the pack and covers it from then on. Its bare figures serve until a
   shown solve covers it. A zone with no figures shown yet (reached before any bare opening of it)
-  opens bare in the auxiliary worker first, from the same download and ahead of its open in every
-  worker there (T-4051, `bareFirst`), so the solve covering it finds its figures and runs as any
+  opens bare in the auxiliary worker first, from the same download and ahead of its open in its
+  holders (T-4051, `bareFirst`), so the solve covering it finds its figures and runs as any
   edit's solve, not round by round with a barrier (`newZones`: 3.5x the wait on a big game); never a
   loading save's zones, which open ahead of its network and are solved with the barrier anyway (T-4433).
   While a zone a station reaches shows figures of no solve covering it (`solvedShown`: the solve shown's, its cluster's
   final, the focus pool's), its bare copy answers for it (`isBare`). Its trips with other places come from the solving
   workers at their next break, of the last final ("The bubbles of a zone on screen" below).
-  A bare copy beside an open in every worker (T-4051's, or one opened for "The first drawing" below) closes once a
+  A bare copy beside an open in its holders (T-4051's, or one opened for "The first drawing" below) closes once a
   solve's figures show and the zone's bubbles have their full answer (at the next sweep or final), or as a spare zone's (60 s after its bubbles leave the map, at most 2 kept); one that fails to
-  download or open is dropped alone, the zone staying open in every worker, and asked for again 10, 30, 60 s later.
+  download or open is dropped alone, the zone staying open in its holders, and asked for again 10, 30, 60 s later.
   Memory and timings of a pan with bare zones: notes/demand-measurements.md.
 - **Zones track crosses** (T-1047, `openCrossed`): a zone built track crosses (game/trackZones.ts)
   that no station reaches opens bare too, outside a load's card and only while no other bare
@@ -208,8 +208,8 @@ workers' city packs until it is ready (`demandClient.ts` `held`). Compiled code 
 page's workers, so they all open on optimised code. Timings in
 notes/T-174.md and notes/demand-measurements.md.
 
-**The pool and the bubbles' chain** (T-119). The pool is half the logical cores less one, at most
-5, at least 1 workers that solve, and one more that holds no period ([architecture.md](architecture.md) 7). On a phone or
+**The pool and the bubbles' chain** (T-119). On Auto the pool is 3 workers that solve from 12 threads, 2 from 6, else 1,
+fewer on a small device; a picked count goes to half the threads, at most 5. One more holds no period ([architecture.md](architecture.md) 7). On a phone or
 tablet (`phoneLoad`, T-4103), whose pool is one solving worker, there is no such aux worker: the solving worker opens
 the bare zones too (`bareToo`) and answers the aux worker's questions between its populations, as the focus pool's
 does (65-80 MB less; a bare zone's figures and every drawing of the bubbles, the first too, wait behind a population there; identical to the bit,
@@ -418,11 +418,8 @@ along its strategy and dropped. The strategy, searched at the first read, is kep
 station x station table is held: on all of Japan (9,253 stations) at most 197 stations' route costs
 and 1,954 stations' trips at once, the trips home of commutes making the long spans. A station's
 loads are its column's, added in the window's order (rounding apart, the figures of one table of
-every pair). On a small
-cluster the strategies and route costs come from the table the cities share (`with_skims`,
-T-119). When every destination's strategy would pass 256 MB (`MARKET_STRATEGY_BYTES`) and no
-population on the worker has searched the period's graph (T-761), each destination is searched as
-the window first needs it (`pass_searched`), the cities' cached tables dropped first
+every pair). Each destination is searched as
+the window first needs it (`pass_searched`, T-3256), the cities' cached tables dropped first
 (the market solves last in its cluster). The longer trips' zone pairs are dealt in chunks
 ([regional.md](regional.md) 5.1, T-780), so the logsums and the far-zone table shrink with the
 pairs; the far-zone table a station click reads (`station_flows`) holds only the entries a station's
@@ -645,7 +642,7 @@ opens city packs one at a time and market packs together after them, and the pag
 market packs only once its city packs are in, since composing China's 370 holds a worker for a
 minute; the aux worker opens one pack at a time, so the bubbles' questions are answered in
 between. While a whole solve waits for packs still downloading or opening, the zone in view, once
-open in every worker and with no figures yet, is solved alone with no market (`solve.only`, a
+open in its holders and with no figures yet, is solved alone with no market (`solve.only`, a
 **rough solve**): it starts ahead of the opens waiting, which wait for its
 free-flow round, and its rounds show as estimates (never final: the card, the held clock and the
 cache wait for the whole solve, whose figures replace them): over the whole view while nothing final
@@ -729,8 +726,8 @@ whatever an edit held meanwhile did to them.
 Those figures stay over any solve that covers the zone coarse or is of an older network, its final included,
 and the pool ends when a solve of the main pool of that network shows the zone (its local result or final) or at a
 newer edit. They carry the same lie as during a load; the main pool's solves are untouched.
-**One period first** (T-1538). A worker holds two or three of the five
-periods (the pool is at most 3), and on a big network each period's free flow takes seconds. So
+**One period first** (T-1538). A worker may solve several of the five
+periods, and on a big network each period's free flow takes seconds. So
 in a rough solve, and in that free-flow round after an edit, a worker solves its first period
 and estimates its others from it (`DemandApi::estimate`, `EverydayApi::estimate`, a few ms a
 population): the period's own network and graph, the first period's mode choice, loads and places

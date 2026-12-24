@@ -7,8 +7,8 @@ whole world is one map, and the simulation stays fast.
 
 This file is a summary of what is true **now**, one short section per area with a link to its
 detailed doc. It is rewritten in place when a decision changes; the history and the reasons live
-in `DECISIONS.md`, finished work in `ARCHIVE.md`, measurements in `notes/`. Where it says
-**open**, ask Anita; everything else is decided unless she changes it.
+in `DECISIONS.md`, finished work in `ARCHIVE.md`, measurements in `notes/`, open
+questions in `notes/asks.json`. Everything here is decided unless Anita changes it.
 
 | Area | Detailed doc |
 |---|---|
@@ -53,8 +53,8 @@ day at a time; a rider comes and waits only for a train with room within 30 minu
 riders are held to the same queue), full trains leaving nobody behind past 90 minutes, and a
 platform side holds at most 5,000 [T-1067, T-1255]. [docs/architecture.md](docs/architecture.md) 2.
 
-**2.1 No signals, for now.** Trains do not block each other; tangles cost delay through capacity
-computed from schedules (section 6). Trains are drawn from keyframes on a directed track graph, so
+**2.1 No signals, for now.** Running times never depend on another train's position; tangles cost delay through
+capacity computed from schedules (section 6), and the map holds a train back on screen only. Trains are drawn from keyframes on a directed track graph, so
 a block simulator could come later without touching renderer or demand.
 
 ## 3. World, zones and cities
@@ -119,7 +119,7 @@ institutions** (prisons, nursing homes and the like, T-234). **No trip under 500
 line** is counted inside a pack, commute or outing [T-5980].
 
 - **Commutes are one gravity over each group of zones that commute to each other** [T-276,
-  T-463] (the Northeast; Japan's 45 packs), solved offline (`joint_gravity`); the cross-pack part
+  T-463] (the Northeast; Japan's 41 packs), solved offline (`joint_gravity`); the cross-pack part
   travels in the regional layer. Each pack carries its own distance curve and border factor in its
   header until re-solved. On their next solve or build, every country's packs take its commute reach
   (`pipeline/borders.json` `commute_reach_km`, else `commute_reach_default_km` 10 km) with power 1,
@@ -151,11 +151,11 @@ line** is counted inside a pack, commute or outing [T-5980].
   near a short trip takes some walkers and a long walk loses to the train. Rail and the car split
   the rest on the ratio of their costs [T-918]: rail's share is 1 / (1 + (rail / car)^3), so twice
   as dear gets 1 in 9, symmetric for the car, fading to nothing from 3 to 4 times either way; no
-  rail constant (time and money alone), car ownership $2.00 a trip plus $0.13 a km and 7 minutes to
+  rail constant (time and money alone), car ownership $2.10 a trip plus $0.1365 a km and 7 minutes to
   park [T-636, T-637, T-938]; a school trip's car counts twice, pupils being driven [T-3624]. A fare dollar costs 4.4 x (GDP per head / $90,000)^-0.5 perceived
   minutes in the trip's country, GDP at market rates (the US 4.4, Japan 7.0, China 11.2, India 25),
-  the car's money 3 everywhere [T-1277, T-1166, T-1521, T-2670]. The regional market keeps a damped logit
-  with the plane [T-495, T-502]; its longer trips come from three income groups per country, each
+  the car's money 3 everywhere [T-1277, T-1166, T-1521, T-2670]. The regional market's longer trips
+  split among rail, car and plane by 1 / cost^8 [T-5573] and come from three income groups per country, each
   weighing every mode's money (car, plane, rail) at its own minutes a dollar [T-1431] times 0.4 [T-1521].
   There the car costs its country's fuel and tolls a km and the plane $100 plus 5 cents a km. Game
   dollars are US dollars at market rates: the car and the plane match published prices [T-1521]
@@ -210,7 +210,7 @@ The regional layer carries what crosses zones or goes far [T-117, T-276]. Detail
   line** [T-1175, T-1176]: a third list in each zone's market pack, by 6 km pair and purpose with its
   walking share with no rail, built as the commutes are and chosen as the everyday layer chooses
   (walking, then rail against the car on the ratio curve), at each purpose's timing; their loads are
-  their purposes' (docs/zones.md 4a). The data comes with the next rebuild.
+  their purposes' (docs/zones.md 4a).
 - **5.2 Access**: the same walks and rides to stations as local demand, so feeder lines and
   transfers carry real loads; nothing bypasses the player's local network.
 - **5.3 Park-and-ride** [T-295, T-371, T-389, T-373, T-372]: a commute or everyday trip of 5 km or more
@@ -282,7 +282,7 @@ US$150M at -2) [T-1267], a 20 m car costs US$2.5M, bought as a line's fleet grow
 when it shrinks [T-028, T-631], and running costs are US$4 a train-km plus US$2 a car-km [T-807]. Constructed
 track and stations cost upkeep whether trains run or not, US$35k a km of double track on the ground (US$50k on a viaduct, 100k in cut and cover, 130k in a bored tunnel, T-1931) and US$50k a station a game
 day, US$200k for one underground (-1 to -3) [T-2619], and what is bought on a station 0.2% of its price a day [T-3922], draining evenly; a line's profit takes off its share, each piece's split by the trains a day of the lines
-using it [T-867]. The fare is a curve of trip length through three points, never falling with distance: in the Money tab the player drags the points on a graph to set fares, or sets a base fare at 0 km and, for each of the two stretches after it, its end distance and its rate per km (at least $0) [T-626, T-1112, T-1143, T-1201]. The Advanced fares panel, opened from the Money tab, sets 1 to 12 points instead, added with Add point and a click on its graph, so a curve can be a flat fare or a staircase of fare bands [T-3739]. Each country charges the curve times its fare scale: by default its income's, (its GDP per head at market rates over the start country's)^0.5, or the player's own, set in the Money tab as a multiple of the reference country's fares (the first country built in, or one the player picks; switching it changes no fare); a trip pays its starting country's [T-2021, T-1277, T-1554, T-1906, T-2670, T-2679]. Advanced fares can set multiples by city instead, never both: each city charges its own where its country's would stand, a city not set its country's default [T-3766]. A new game's curve is set once for the country it starts in: $2.50, $6.50 and $22.50 at 0, 20 and 100 km in the US, those times the country's scale elsewhere (Japan $1.30, $3.40 and $12). Rides on a line with high-speed trains pay the curve's part above the base times a multiplier, 1.25 unless the player sets another in the Money tab; ferry lines do the same with their own by boat size (Small 1.50, Medium and Large 1.00), bus lines with 0.80 and BRT lines with 1.00 by default, each row shown while such a line exists [T-1626, T-2194, T-2195, T-3028, T-3892, T-3915]. Each line has its own fare multiple too (0 to 10, in its panel, refused when its base fare times it is over US$1,000), which also scales the base: a trip pays the base times the highest multiple among the lines it rides [T-3567, T-3578, T-4253]. A fare change shows in the Money tab at once, but a line's income keeps the fares its riders were solved with until riders solved with the new ones show [T-2266]. Each line's fare income takes a share of the network's base fares, half by its boardings and half by its passenger-km, at most one base a boarding [T-2104]. The player may take one loan at a time, of $1B, $5B or $10B, repaid in 60 equal daily payments at 1% interest a game day ($22.2M a day for $1B), and refused while a payment is more than the recent daily profit [T-1661, T-2022, T-1906]. Prices and fares in full: track-and-service.md 6.4.
+using it [T-867]. The fare is a curve of trip length through three points, never falling with distance: in the Money tab the player drags the points on a graph to set fares, or sets a base fare at 0 km and, for each of the two stretches after it, its end distance and its rate per km (at least $0) [T-626, T-1112, T-1143, T-1201]. The Advanced fares panel, opened from the Money tab, sets 1 to 12 points instead, added with Add point and a click on its graph, so a curve can be a flat fare or a staircase of fare bands [T-3739]. Each country charges the curve times its fare scale: by default its income's, (its GDP per head at market rates over the start country's)^0.5, or the player's own, set in the Money tab as a multiple of the reference country's fares (the first country built in, or one the player picks; switching it changes no fare); a trip pays its starting country's [T-2021, T-1277, T-1554, T-1906, T-2670, T-2679]. Advanced fares can set multiples by city instead, never both: each city charges its own where its country's would stand, a city not set its country's default [T-3766]. A new game's curve is set once for the country it starts in: $2.50, $6.50 and $22.50 at 0, 20 and 100 km in the US, those times the country's scale elsewhere (Japan $1.55, $4.10 and $14). Rides on a line with high-speed trains pay the curve's part above the base times a multiplier, 1.25 unless the player sets another in the Money tab; ferry lines do the same with their own by boat size (Small 1.50, Medium and Large 1.00), bus lines with 0.80 and BRT lines with 1.00 by default, each row shown while such a line exists [T-1626, T-2194, T-2195, T-3028, T-3892, T-3915]. Each line has its own fare multiple too (0 to 10, in its panel, refused when its base fare times it is over US$1,000), which also scales the base: a trip pays the base times the highest multiple among the lines it rides [T-3567, T-3578, T-4253]. A fare change shows in the Money tab at once, but a line's income keeps the fares its riders were solved with until riders solved with the new ones show [T-2266]. Each line's fare income takes a share of the network's base fares, half by its boardings and half by its passenger-km, at most one base a boarding [T-2104]. The player may take one loan at a time, of $1B, $5B or $10B, repaid in 60 equal daily payments at 1% interest a game day ($22.2M a day for $1B), and refused while a payment is more than the recent daily profit [T-1661, T-2022, T-1906]. Prices and fares in full: track-and-service.md 6.4.
 **Points** measure each city's network: what its network earns on a forecast weekday (the current solve's, so an edit moves it as soon as the solve answers; the clock, weekends and holidays never do), at 20 a rail trip (a rider's whole journey, changes included, counted in the
 city it starts in) and 1 a passenger-km, each line's times the share of its running cost its fares pay, at most all of it (fares paying half: half its points; upkeep not counted) [T-3657]; not a running total, and they unlock nothing yet [T-684,
 T-694]. A city's goals are train shares of 10%, 20%, 30% and 40% of its trips within (its local trips and the regional market's between its own far-apart parts [T-3509]), each kept once reached: the 10%
@@ -291,12 +291,12 @@ goals reached once reached [T-1437, T-1438, T-1551, T-2145]. In the seven cities
 the train share that real network gets in this game [T-2145].
 **Achievements** are goals for the whole game, each kept once earned: four tiered ones (Cities served
 2/10/25/100, Trips a day 1M to 1B, Busiest station 500k to 5M boardings a day, Busiest line 500k to 10M
-riders a day, the last three on the average day) and seventeen firsts (a line in two countries, on two
-continents, crossing 10 km of open water, 1,000 km long, with $200M profit in a day, a ferry line with $5M, a train at 300 km/h, a circle of 10 stops, one
-change per trip, a city at 20% of its own trips and of its trips to other places by train, a rider 12
-hours on one train, a city where buses carry 10% of its trips, trams 10% or ferries 2%), then hidden ones, named for the countries' rail agencies where they are by country, shown only once earned: eight long corridors (Hokkaido to Shikoku, Paris to
+riders a day, the last three on the average day) and eighteen firsts (a line in two countries, on two
+continents, crossing 10 km of open water, 5,000 km long, 3,000 km long and in profit, with $200M profit in a day, a ferry line with $5M, a train at 300 km/h, a circle of 10 stops, one
+change per trip, a city at 20% and at 50% of its own trips and at 20% of its trips to other places by train, a rider 12
+hours on one train, a city where buses carry 10% of its trips, trams 10% or ferries 2%, 100 hours played), then hidden ones, named for the countries' rail agencies where they are by country, shown only once earned: eight long corridors (Hokkaido to Shikoku, Paris to
 Istanbul, New York to San Francisco, western Europe to eastern Russia, Santiago to Buenos Aires, Cape Town to
-Cairo, Adelaide to Darwin, Istanbul to Xi'an), a share of a region's rides by train in Europe and in fourteen
+Cairo, Adelaide to Darwin, Istanbul to Xi'an), a share of a region's rides by train in Europe and in 21
 countries [T-3037], and 26 named straits and Alpine passes crossed by a running rail line [T-2200]. The achievements view's hovers give the share of players who have each [T-3038]. A small toast at the map's bottom left says each one earned; the medal at the
 top of the Cities tab opens them. A sandbox earns none [T-2124; docs/ui-panels.md "Achievements"].
 
@@ -335,7 +335,7 @@ Web first, so it can be shared as a link. TypeScript, Vite and Preact with signa
 MapLibre GL 6 for the basemap, flat or as a globe (Settings, T-033), with our own WebGL2 renderer on a canvas over it for track,
 stations and trains, drawn in the same frame as MapLibre's, as are the canvases and DOM marks over it (faces, names, tags; T-1418). Rust compiled to WebAssembly in Web
 Workers: one clock worker (track model, lines, money, boarding account, autosave) and a pool of
-demand workers that each own a fixed set of the five periods. Threads talk by transferring
+demand workers that each hold some of the zones. Threads talk by transferring
 versioned snapshots. The page opens on a start menu (New game, then the saved games); the workers
 start with the pick (T-677). A loaded game holds only its clock, behind a loading card, until its
 fresh demand solve's final result lands (T-347), or until its network is in when the last final
@@ -349,7 +349,7 @@ Detail: [docs/architecture.md](docs/architecture.md) 7; file layout in `docs/cod
 
 ## 8. Look and UI
 
-A pastel style in Zen Maru Gothic, light or dark (Settings, Theme) with three colours each [T-039].
+A pastel style in Nunito, light or dark (Settings, Theme) with three colours each [T-039].
 Panels take CSS tokens (`ui/style.css`); the map's light and dark colours (basemap, line casing, map
 ink) are one table, `game/shades.ts`, whose basemap palette is warm paper land, soft teal water and sage parks [T-676]. The network takes the line colours, the same in both themes. One dock on the left holds the icon tabs (Build, Lines, Stations, Finances, Cities), the
 saved games button and the Settings gear, with the inspector under them, whose top edge never
@@ -366,7 +366,7 @@ then a second card on reading demand (Homes, a bubble, a trip, a star), until th
 the first once in the browser [T-1822, T-2123; docs/ui-panels.md "Tutorial card"]; a browser's first elevation is +1. **Panels count the past 24 hours, not a forecast** [T-293, T-446]: the line and station panels
 count the past 24 hours from the boarding account (labelled "today", the profit "expected profit today" [T-1893]), while the map's demand views (Homes and Destinations bubbles
 coloured by mode share, line widths by riders, station ridership circles, inter-city trips) show demand's
-whole day: the average day by default, or a weekday, a Saturday or a Sunday [T-464, T-262]. On the map, lines sharing track are drawn over each other,
+whole day: the average day by default, or a weekday, a Saturday or a Sunday [T-464, T-262]. On the map, lines sharing track are drawn side by side,
 stations are dots from zoom 9 and their true platforms from 14, and trains fill like a gauge with
 their riders.
 
@@ -381,8 +381,8 @@ Rough on purpose: the bar is the right order (section 1).
   GTFS, else OSM routes; `realnet.py net <city>`) is solved natively through the sim's demand code
   (the `calib` bin) and compared by `calib.py` with census rail shares by area, station entries and
   line counts where published. Nothing is fitted to them (Anita, 2026-10-17); a moderate overshoot
-  where real riders shun transit (New York) is accepted. Known gaps are open tasks (Tokyo's commute
-  rail share, T-529; commuter rail high, T-271; subway peak loads, T-216).
+  where real riders shun transit (New York) is accepted. Known gaps: commuter rail high and
+  subway peak loads (T-1345).
 - **Tier-2 check** against LODES OD: commute lengths and county pairs (notes/T-198.md).
 - To do: long-distance rail share on corridors with known rail and air numbers (Northeast
   Corridor first).
@@ -395,7 +395,7 @@ Rough on purpose: the bar is the right order (section 1).
 - **M3, world** (under way): whole countries from the world plan by the unattended runner, the
   world market with air, clusters that re-solve only what an edit touched, and the game published
   by direct link (T-924). Covered so far: section 3.
-- **M4**: POIs, the look pass, sharing saves by link, accounts.
+- **M4**: POIs, the look pass.
 
 ## 11. Saves and accounts
 
@@ -408,7 +408,7 @@ another game [T-743]. Beside the bytes, each stored record keeps its card's fact
 wrote it, shown on the saves menu [T-5799]. The save header records that update too. Community shows the release a network was shared from [T-7250]. The Select tool's pick can be copied into another saved game as blueprint, kept in this browser
 and added when that game next opens here [T-1447]. A game is normal or a sandbox (nothing refused for money, the cash hidden;
 a normal game can become one once, never back), starts in a city or on the world map, and a sandbox
-in one of 37 cities can start from its real network [T-728, T-731, T-3225; docs/ui-panels.md "Saved
+in a city of `app/src/game/realNetworks.json` can start from its real network [T-728, T-731, T-3225; docs/ui-panels.md "Saved
 games"]. A sandbox's border multipliers are saved in the header [T-4617]. So are the inactive cities: a line with a stop in one doesn't run, its people take no trips and what is built there costs no upkeep, until a reload without it on the list [T-7505; docs/track-and-service.md 6.5]. Each slot keeps backups reaching back about 10 minutes, an hour, a day and a week, and
 one from before the account's copy last replaced it, each restorable as a new slot [T-744,
 T-1826], listed under the copy it goes with and deleted once over 30 days old [T-7596]. A damaged save (cut short, or unreadable) is never uploaded, written over a slot or kept as a
@@ -421,7 +421,7 @@ or anything else this one cannot read) does not open, says it was saved on a new
 it is, never marked damaged; nor does this build upload over an account copy a newer build saved, which the server
 refuses too [T-3948, T-4014]. Closing the page asks first only while a change cannot be saved. Beside each slot the page keeps its last final demand result, shown at once
 on reload when the network and packs match [T-328]; one from an older demand code or older data for trips to other places stands in until the new solve's final replaces it [T-4202, T-4586].
-Keeping old saves loading is a nicety: only Anita has saves. An optional account, noritetsu's on
+Old saves convert on load and their lines keep running (`checks/held-saves.mjs`). An optional account, noritetsu's on
 `shonei-server` (one sign-in for both pages), lists a signed-in player's normal games by points on
 a world leaderboard and one per city and country, and by weekday profit (fares minus running costs and upkeep) on the
 same places, only games in profit listed [T-3879, T-3885], each person once per board. A game counts at its
@@ -430,10 +430,5 @@ they are sent only once trips are calculated for the network as it is, never a l
 on each board a person's row is their best game there; a game that was ever a sandbox, or is modded (a mod ran, or
 another site or the public repo's build played it), is never listed, and the server keeps figures only from the
 published game on anita.garden [T-972, T-973, T-3248, T-3465, T-3639, T-3707; docs/ui-panels.md "Account and leaderboards"].
-Games synced between devices and sharing by link come later (T-988 to T-990).
+A signed-in player's games are kept on the account and synced between devices [T-988].
 [docs/architecture.md](docs/architecture.md) 11.
-
-## 12. Open questions
-
-- Open items in the detailed docs: border factor fade (T-273), how commutes between zones are
-  labelled (T-298).

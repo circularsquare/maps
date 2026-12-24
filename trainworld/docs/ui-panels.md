@@ -10,8 +10,7 @@ still minimal with the map first. **The style applies to the UI only** (dock, pa
 bars); the network takes the line colours ([ui-map.md](ui-map.md)).
 
 - **Nunito** (Zen Maru Gothic for kana and kanji, T-703) everywhere, station names, map DOM controls and form controls included (the
-  map container inherits it rather than MapLibre's Helvetica) [T-101]. Few font sizes and weights:
-  3 sizes and 2 weights at most (the T-009 mock's, `mock/`). The basemap's labels are Zen Maru
+  map container inherits it rather than MapLibre's Helvetica) [T-101]. Few font sizes and weights. The basemap's labels are Zen Maru
   Gothic, Regular only, faint grey, from glyph tiles hosted beside the app (`app/public/fonts/`, `pipeline/glyphs.py`,
   Noto Sans merged in for every other script, Greek and Cyrillic included, so a word never mixes the two; Zen Maru's Latin is extended with the Vietnamese, Latin Extended-A and Romanian letters it lacked by `pipeline/zenmaru_ext.py`); kana and kanji are drawn in the system font for now
   [T-057, notes/T-056.md].
@@ -42,15 +41,15 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   row's buttons do not fit beside their text, they go under it.
 - **Motion where it helps** (Anita 2026-10-29, dropping the old "no motion but trains" rule): state
   changes stay quick and no control waits on an animation. Camera moves the game makes (search, Go to)
-  jump with no flight [T-182]; the map's own gestures keep MapLibre's easing. Every motion runs whatever
+  jump with no flight [T-182]; the map's own gestures keep MapLibre's easing. A CSS
+  transition or animation needs `!important`, since `ui/style.css` turns the rest off. Every motion runs whatever
   the player's reduced-motion setting: nothing reads `prefers-reduced-motion` (Anita 2026-12-11, T-6241).
 - **Panels show what can change** (Anita) [T-253]: labels, numbers and states. No explanatory
   notes or how-it-works sentences; a fact worth keeping goes in the hover of the label it explains.
   Icons with hovers over word labels where the icon is clear.
 - **Live feel** (Anita, 2026-10-13): a figure that would change often if every train and passenger
   were simulated (money, riders, waiting counts) moves smoothly, not once an hour.
-- Player-facing text follows the copy rules in Anita's global CLAUDE.md (no dash-joined phrases,
-  sentence case, no softeners, no hype).
+- Player-facing text follows [text-style.md](text-style.md) and the copy rules in Anita's global CLAUDE.md.
 
 ## Hover tags
 
@@ -75,8 +74,8 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
 
 ## The dock
 
-**Fixed layout, no floating windows** (the saved games panel, confirmations and the
-[tutorial card](#tutorial-card) are the exceptions). One dock on the left [T-252, `ui/Dock.tsx`]:
+**Fixed layout.** A job that needs the width or stops play gets a centred window (`Modal`); only the
+[tutorial card](#tutorial-card) floats. One dock on the left [T-252, `ui/Dock.tsx`]:
 
 - A row of icon tabs, names and keys in their hovers ("Build (B)"): **Build** (a wrench, T-2415), **Lines** (a route with stops),
   **Stations** (a platform under its canopy), **Finances** (a bill and a coin) [T-1819], **Cities** (a skyline) [T-749], sharing the row's width
@@ -123,8 +122,8 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
 ## The top bar
 
 `ui/TopBar.tsx`, left to right, 44 px high, **every part centred on one line** [T-349, T-1853]: the
-name, the split (the bar, then the train share), cash, the clock (the time and date), speed
-buttons; the day and night picture is on the map, not in the bar [T-1868]. **The name, train share, cash and time are one size, 16 px, and one weight, medium (500)**
+name, the split (the bar, then the transit share), cash, the clock (the time and date), speed
+buttons; the day and night picture is on the map, not in the bar [T-1868]. **The name, transit share, cash and time are one size, 16 px, and one weight, medium (500)**
 (Anita: equally important numbers, T-1853; one font style, T-1865); the date is 14 px regular and the
 status small (12 px, regular, muted). **The clock and speed buttons have fixed widths**
 [T-341, T-1136] and sit together at the right, so nothing moves them. The cash follows the train
@@ -132,7 +131,7 @@ share (after the name it would read as the city's, T-1865) in a box of fixed wid
 figures: it holds the widest figure written, "−$893.6M", and the usual 7 characters leave a little room),
 so the mode bar (at least 60 px), which widens into the rest, does not change width as the money changes. The name takes what it needs up to 140 px (124 px under 760 px
 of map column; "Ho Chi Minh City" is 122 px and fits on one line in both, T-2271), on two lines at most with an ellipsis (the whole name on hover, with the city's
-points and points a day, T-684, T-694) [T-1108]. The train share is in tabular figures in a box of
+points and points a day, T-684, T-694) [T-1108]. The transit share is in tabular figures in a box of
 fixed width, and the split bar is centred in the bar with nothing under it: the status is a tag
 over the map (Status, below). The time and date are one line ("06:50 Mon May 5") [T-1136,
 T-1853, Anita's sketch] behind a thin divider (the faint rule colour) after the cash, in a box 132 px
@@ -145,11 +144,11 @@ wide so a longer date moves nothing [T-1868].
   within (its modelled local legs: commutes, everyday outings, school and university; and the
   market's longer trips and long commutes between its own far-apart parts, T-3509), so the shares
   are of trips per day, not people [T-342]. The Distance row's km are the local legs' alone.
-  The train share follows the bar ("18.5%"; no word "Train" [T-650] and no rides count [T-832]). The
-  bar's hover [T-1107, T-2365, `splitTable` in `game/splitTip.ts`; the city view's Train share row has the same] is a
+  The transit share follows the bar ("18.5%"; no word "Train" [T-650] and no rides count [T-832]). The
+  bar's hover [T-1107, T-2365, `splitTable` in `game/splitTip.ts`; the city view's Transit share row has the same] is a
   title, "Per day in New York", then a small table: **Trip count**, a strip of the modes as wide as their trips and
   the total ("68.2M"); **Distance**, the same by the trips' straight-line km ("516.5M km", from the zone's trips by
-  length, asked for while the pointer is on the bar and left out until they come); then heads "Train", "Walking",
+  length, asked for while the pointer is on the bar and left out until they come); then heads "Transit", "Walking",
   "Driving" (and "Not traveling" where its share shows as 0.1% or more), each with a square of its colour, over the
   shares of the trip count and of the distance. The bar, its number, the goal ticks and the star stay on the share
   of trips (T-2364). **Transit by mode** [T-3695, `game/transitModes.ts`]: with Settings' "Show transit by mode" (off
@@ -162,24 +161,24 @@ wide so a longer date moves nothing [T-1868].
   between places, its trips to other places those alone; a trip explorer shares its routes by ride length. Where
   no boarding is counted the bar keeps one transit part, as do a pair of zones, bubbles and their hovers, airport and
   attraction hovers and the trips-by-length graph. The demand bubbles keep three colours. The player's job is
-  to make the train share grow. It shows "–" and an empty bar until the zone has figures of its own
+  to make the transit share grow. It shows "–" and an empty bar until the zone has figures of its own
   (a solve's, or the bare pass's for a zone no station reaches; not the no-rail split a pack gives
   before that), and over dead space [T-318]. The hover says "on a weekday", "on a Saturday", "on a Sunday" or "on average" for the
   day shown. The zone named is the focused zone ([ui-demand-views.md](ui-demand-views.md)).
   **The zone's goals** [T-1437, `ui/GoalTicks.tsx`; on the city panel's "Trips within" bar only, not on
-  this one, T-1551] are at train shares of 10%, 20%, 30% and 40% (`GOAL_SHARES`); only 10% and 20%
+  this one, T-1551] are at transit shares of 10%, 20%, 30% and 40% (`GOAL_SHARES`); only 10% and 20%
   are drawn, as ticks over the bar [T-2145], laid over it so nothing moves, 1 px past the bar at either side: a reached goal's tick is 2 px in
   the text colour, an unreached one 1 px muted; under the 10% tick is the star, 7 px, filled in the
   accent colour once earned, an outline before. Each tick's hover names the goal and, once reached,
-  when ("Goal: 20% train share, reached on Monday, day 71, at 14:08", the zone's local time). A
-  goal is reached the first time the zone's train share on the average day reaches it in a final
+  when ("Goal: 20% transit share, reached on Monday, day 71, at 14:08", the zone's local time). A
+  goal is reached the first time the zone's transit share on the average day reaches it in a final
   result, and kept from then (the save's `stars` for 10%, `goals` for the rest); 30% and 40% are
   still reached and kept, and shown in the city view's Goals reached row. **The real network**
   [T-2145, `game/realShare.ts`]: in the seven cities with a real network save (New York, London,
   Paris, Tokyo, Seoul, Toronto, Sendai) a 1 px line in the text colour through the bar with a 7 px
-  pointer above it, at the train share that city's real network gets in this game's demand on the
+  pointer above it, at the transit share that city's real network gets in this game's demand on the
   day shown (a holiday's days take the plain day they stand in for); its hover "Real world network:
-  22.7% train share in Paris" (with " on a weekday" and the like off the average day). A fixed
+  22.7% transit share in Paris" (with " on a weekday" and the like off the average day). A fixed
   table, measured on each save in a new game with every zone open (notes/T-2145.md).
   **Zoomed out below zoom 7** (a country or a few regions on screen) [T-1865] the bar names "World" instead [T-1110]:
   the train rides summed over every city with a built stop (a station or a bus, tram or ferry stop) and a demand view, as the Cities
@@ -200,22 +199,23 @@ wide so a longer date moves nothing [T-1868].
   day and night picture at the top right, right-aligned and as wide as its text (`MapSky`), taking no
   row of its own [T-1704, T-2202]; the demand row stops short of the day and night picture
   at the top right [T-1868]. Top-centre bars and notices can share the find button's row [T-6344].
-  **"Trips here being recomputed…"** shows whenever the trips of the zone in view are rough,
+  **"Calculating trips here…"** shows whenever the trips of the zone in view are rough,
   early, from before an edit or from the last session's cache, or while its detailed solve is on the
   way [T-1851, T-1223, T-328, T-421]; when the solve doing it is a whole one over several zones (a
-  game's load, an intercity edit's whole solve after its local one) it says **"Trips in 171 cities being
-  recomputed…"** instead, the zones that solve has still to finish (`demandScope`, `demandSolving`),
+  game's load, an intercity edit's whole solve after its local one) it says **"Calculating trips in
+  171 cities…"** instead, the zones that solve has still to finish (`demandScope`, `demandSolving`),
   since that takes much longer on a big game than the zone in view alone [T-1904], except while a
-  game's load solves the zone in view on its own first, which says "Trips here being recomputed…"
+  game's load solves the zone in view on its own first, which says "Calculating trips here…"
   [T-2045]; it goes once the zone in view's figures are final, though other zones still solve
-  [T-392], and a zone solved on its own first counts as final at its last round [T-2045]. The tag
+  [T-392], but with no zone in view it shows through a whole solve of several zones [T-3884], and a zone solved on its own first counts as final at its last round [T-2045]. The tag
   shows all the while the clock is capped (below): when the zone in view is final and the cap still
   holds for an edit, it says **"Calculating trips after your change…"** [T-2622]. It says the same
   while an intercity edit's whole solve runs after its local result showed, until that solve's final: the
   local result keeps the longer trips and other zones' riders as they were before the edit (a line
   with no trains left can read tens of thousands) [T-3601]. A city edit's solve ends at its local result, and the
   tag with it; the idle refresh after it shows nothing unless an edit waits for it [T-2188, docs/demand-runtime.md]. While capped, the
-  tag's hover says "Time capped at 4x while updating demand". After an edit the hover's first line is
+  tag's hover says "Time capped at 4x while calculating trips". With "Recalculate trips while paused" off, edits made
+  while paused say "Trips recalculate when you unpause" [T-3427]; a basemap missing its tiles for 3 s says "Loading map…" [T-2870]. After an edit the hover's first line is
   the time left [T-3599]: on "Calculating trips after your change…" to the edit's final, on the
   recomputing tag to the zone in view's figures; "About 5 min left" in whole minutes, "Less than a
   minute left" under 60 s, "Time left not known yet" before the solve has a plan, or while units whose
@@ -237,7 +237,7 @@ wide so a longer date moves nothing [T-1868].
   in view recomputing [T-2409]. Lines whose local result is in count for nothing [T-1733, T-2410]. While the
   edit changes the zone in view's figures the split is faded, the figures held [T-232]; a zone the edit
   does not touch, or whose cluster is already done, keeps its split unfaded. The split's hover ends
-  "(trips being recomputed…)" in the same cases. A city loading later shows "Loading data" with a thin bar
+  "(calculating trips…)" in the same cases. A city loading later shows "Loading data" with a thin bar
   after it (Loading, below). Every status text has a thin bar after it and nothing before it
   (no bar on a failure) [T-2693, T-2728], past half only where measured (Loading, "Every bar passes half only on a
   measured time left"): the load's own bar for "Loading data"; a zone's bar (`zoneLoads`) for a wait on a
@@ -262,7 +262,7 @@ wide so a longer date moves nothing [T-1868].
 ### Cash and the clock
 
 - **Cash**, four significant figures (to the dollar under a million), moving as fares are paid and
-  running costs drain [T-284, T-722], in tabular figures in a box of fixed width after the train share,
+  running costs drain [T-284, T-722], in tabular figures in a box of fixed width after the transit share,
   so nothing beside it moves as it changes [T-305, T-310, T-1865]. In a sandbox the box says
   "Sandbox" in the muted colour, with the money since day 1 (the cash minus the $10B start) and
   today's fares and running costs in its hover [T-728]. The hover ends with a line saying money
@@ -339,7 +339,7 @@ wide so a longer date moves nothing [T-1868].
   `game/editCap.ts`]: a train count or headway change at a level not in force on that line now, or by
   less than half of what it was (counted from before the edits since demand last settled, in trains
   for a count and trains an hour for a headway; from or to 0 is never small), or a stop edit on a line
-  with no trains at any level. The status still shows "Trips here being recomputed…" (or the cities form) meanwhile, its hover without
+  with no trains at any level. The status still shows "Calculating trips here…" (or the cities form) meanwhile, its hover without
   the clock line. One edit that would cap among quiet ones caps for them all; every other edit
   (track, stations, new lines, train length or type, fares, undo) caps as above. **Space** pauses and resumes at the speed that was running, even with a button focused.
   **A new game starts paused** [T-2142, `pauseNewGame` in `main.ts`], a sandbox and a real network's
@@ -352,11 +352,11 @@ wide so a longer date moves nothing [T-1868].
 
 - **Narrow maps** [T-1853, T-1868, T-1883, Anita's sketch]: two rows below 700 px of map column, 56 px high.
   Row one has the name, the cash (the same box as the wide bar's), then the time and date at the row's end; row two has the mode bar
-  with the train share under the name and cash, then the speed buttons under the clock. The same thin divider as the wide bar spans both
+  with the transit share under the name and cash, then the speed buttons under the clock. The same thin divider as the wide bar spans both
   rows, left of the clock and the speed buttons (`.bar-rule`). The rows are 1 px apart; the first row sits 4 px lower than it
   did and the name and the bar are 12 px from the left edge. On a short row the name
   gives way (onto two lines, whole words). Below 300 px the bar takes three rows (the name and cash; the split; the clock and speed, no divider),
-  with cash, time, train share and all speed controls kept. The time and date end at the same right
+  with cash, time, transit share and all speed controls kept. The time and date end at the same right
   edge as the speed buttons under them (`.clock-text` right-aligned, T-1893). Hovering the split or the time gives
   what was dropped [T-106, T-1775].
 - An **Autosave off** notice when this tab cannot autosave (saves, below); a click opens the saved
@@ -439,12 +439,12 @@ in hand, and once the step is ticked it stays for the rest of the card in the sa
 | Step | Counter | Counts | Note |
 |---|---|---|---|
 | Zoom into a city | none | only in a game started on the world map (Choose on map, or a location far from every zone): a zone in view at city zoom (not the zoomed-out bubbles) with its demand drawn | |
-| Hover the red and green bar at the top of the screen to see how people travel | none | the pointer on the top bar's mode split in this page | Green is walking, red is cars and other modes, blue is your trains. |
+| Hover the red and green bar at the top of the screen to see how people travel | none | the pointer on the top bar's mode split in this page | Green is walking, red is cars and other modes, blue is transit. |
 | Click a red bubble to see where its trips go | none | a bubble selection | A bubble shows trips from homes there. Red bubbles mostly drive and green bubbles mostly walk. |
 | Click one of its destinations to see that trip | none | the trip explorer with both ends | |
 | Click Destinations to see where trips end | none | the demand view on Destinations [T-2685] | |
-| Place 5km of track | 2.3/5.0 km | any track, blueprint or built, not switched off | |
-| Place stations on the track (space them ~1km apart) | 1/3 | stations, blueprint or built, at least 500 m apart | |
+| Place 5 km of track | 2.3/5.0 km | any track, blueprint or built, not switched off | |
+| Place stations on the track (space them 1-2 km apart) | 1/3 | stations, blueprint or built, at least 500 m apart | |
 | Construct your blueprints | none | at least 5 km of built track and 3 built stations 500 m apart | |
 | Create a line | none | any line | |
 | Assign stops for the line by clicking them on the map | 1/3 | stops of the line with most, goal the lesser of 3 and the built stations | |
@@ -458,7 +458,7 @@ in hand, and once the step is ticked it stays for the rest of the card in the sa
 | Hover the dot by High to see if there are enough trains | none | the pointer on a line panel's crowding dot (any level's) in this page | If trains are crowded, they will show as >100% capacity, and people will be less likely to ride. To carry more, you can increase train length. |
 | Add trains at high, medium and low demand | 1/3 | the demand levels with at least one train, on the rail line with most | If only a short stretch is crowded, adding more trains can end up costing more than they earn. |
 | Show line traffic on the map | none | the track display on Traffic | Thicker lines represent more riders. Red borders indicate track at full capacity. |
-| Reach 1% train share in New York (the zone in focus) | 0.6/1% | the zone's train share on the average day at 1% (`GUIDE_SHARE`, T-2689), or any region's star | |
+| Reach 1% transit share in New York (the zone in focus) | 0.6/1% | the zone's transit share on the average day at 1% (`GUIDE_SHARE`, T-2689), or any region's star | |
 
 A step ticks the first time its check holds and stays ticked (undo never unticks it); counters keep
 following the world and cap at their goal. A later step can tick before an earlier one. Once every
@@ -613,7 +613,7 @@ with Ctrl, Meta or Alt held]. Each button's or tab's hover shows its key.
 | Shift+1 to Shift+7 | draw at elevation +3 down to -3 (Shift+4 is ground level; -5, -4, +4 and +5 have no key, T-3691); by key code, digit row only; with a blueprint pick in the selection bar, put the pick at that level instead [T-2285] | any tab |
 | Shift+=, Shift+- | raise or lower the drawing elevation by 1 within Settings' Track levels (or the picked blueprint track's, from 0 when mixed); by key code on `document` capture so Shift+= works on US keyboards without colliding with plain `=`/`-` map zoom [T-5279] | any tab |
 | B, L, A, F, Y | open the Build, Lines, Stations, Finances or Cities tab (`TAB_KEYS`; a half-drawn route stays) | any tab |
-| U, O | start a new bus line, a new ferry line (`BUS_KEY`, `FERRY_KEY`; active only while the mode is shown by the Build tab's mode gear, T-4481) | any tab |
+| U, O | start a new bus line, a new ferry line (`BUS_KEY`, `FERRY_KEY`) | any tab |
 | M | swap the map for the network diagram, and back (`DIAGRAM_KEY`, `diagram/view.ts`) | any tab |
 | T | explore a trip; the tab stays | any tab |
 | P | add a point to track; the tab stays | any tab |
@@ -635,20 +635,14 @@ or the start menu is up) opens a panel over the map beside the dock, under the t
 **Common questions** first (Anita, T-3527): a compact list of what players ask again and again, each a line with
 a chevron that opens its answer under it, one open at a time, ruled off from the controls below. The answers name
 the game's own controls through their keys ("Copy line", "Calculate intercity trips", the Select tool and its
-key, "Rebuild"), so they follow those labels in every language. Now: a branching or short turning line ("Copy
-line", then the new line's stops), an express line ("Copy line", then drop the skipped stations), a loop line
-(right click, on a phone hold, the stop to loop back to while adding stops), no intercity riders (only while
-the setting is off: turn on "Calculate intercity trips"), rebuilding sections of track (the Select tool and
-its bar's Rebuild), editing or deleting built track (the Delete tool, or the Select tool's Rebuild or Remove),
-four tracks using only two (new stations on the new pair and a new line), and the game recalculating after every
-piece (pause and turn off "Recalculate trips while paused", which is on by default; an entry points to a setting
-only when its default does not already fix the problem, Anita). New questions are proposed to Anita first.
+key, "Rebuild"), so they follow those labels in every language. The list is `questions()` in `ui/HelpPanel.tsx`. An entry points to a setting
+only when its default does not already fix the problem (Anita). New questions are proposed to Anita first.
 
 **The controls** then list only those no button shows: turning the map (right drag or Ctrl drag, T-2031), the bubble
 gestures (Shift+drag box, hold then drag, Shift+click, Shift+drag over far bubbles), building
-modifiers (Shift+click, double click or Enter, Backspace, Caps Lock, right drag, E and Delete in the blueprint tool; a bus point's right click and drag, and a click on a bus route's end, T-1514), the keys (1 to 7, the tab and tool letters, T, P, D, N, S, G, C, U, O, Space, Ctrl+Z/Y, `/` and Ctrl+K, Esc,
+modifiers (Shift+click, double click or Enter, Backspace, Caps Lock, right drag, E and Delete in the blueprint tool; a bus point's right click and drag, and a click on a bus route's end, T-1514), the keys (1 to 4, Shift+1 to 7, Shift+= and Shift+-, `,` and `.`, Ctrl+S, the rename key, the tab and tool letters, T, P, D, N, S, G, C, U, O, Space, Ctrl+Z/Y, `/` and Ctrl+K, Esc,
 the letters read from `TAB_KEYS`, `TOOL_KEYS`, `ACTION_KEYS`, `TRIP_KEY`, `POINT_KEY`, `DEMAND_KEY` and `MODES` in `game/modes.ts`; F2 hides the interface, below; F1 itself) and panel gestures (double click
-a fare node, a name, a list row; Shift or Ctrl on the train stepper). Mode-specific building rows (ferry waypoints, route-point gestures, and the bus wording in Stop drawing / Undo) and route-mode key rows (U, O) follow the Build tab's mode gear (`modeShown`, T-4482), and a heading left with no rows (such as Building on a phone with Bus and Ferry hidden) is omitted. Esc (before the game's own
+a fare node, a name, a list row; Shift or Ctrl on the train stepper). Mode-specific building rows (ferry waypoints, route-point gestures, and the bus wording in Stop drawing / Undo) and route-mode key rows (U, O) show for shown modes (`modeShown`, T-4482; every mode while the mode gear is hidden, `SHOW_MODES_GEAR`), and a heading left with no rows (such as Building on a phone with Bus and Ferry hidden) is omitted. Esc (before the game's own
 Esc, so the selection stays), a press outside, F1 or the button again closes it. A control added or
 changed that a button does not show gets its row here.
 
@@ -675,18 +669,18 @@ shows the tab as it was. Every section with more than two rows folds and unfolds
 arrow (`ui/SettingsSection.tsx`, T-7145), remembered per browser (`foldedSettings`), with every section showing while
 searching.
 
-`ui/SettingsTab.tsx`, remembered per browser, in order: two icon buttons at the top, Help (a plain "?",
-opens the [Help](#help) panel) and, when accounts are on, Account or Sign in (the person icon, the account
+`ui/SettingsTab.tsx`, remembered per browser, in order: icon buttons at the top, Help (a plain "?",
+opens the [Help](#help) panel), Community and, when accounts are on, Account or Sign in (the person icon, the account
 panel, [Account and leaderboards](#account-and-leaderboards)) [T-1099], with light text beside the icon,
 "Logged in as alice" or "Not logged in" [T-1728]; Demand bubbles, first the Day choice (Average, Weekday, Sat, Sun;
-"Demand shown for", below) [T-703], under this heading since it sets the day of every demand figure [T-2345], then the Purpose
+"Demand shown for", above) [T-703], under this heading since it sets the day of every demand figure [T-2345], then the Purpose
 choice (the map's purpose filter, the same list as the one on the map's demand row, which phones do not show; T-2548), then three sliders: Size
 (0.25-2x, [T-099, T-2271]; the radius is the slider times `BUBBLE_BASE`, 0.75, so 1x is the old 0.75x, T-1852), Opacity (20-100% of the built alpha, default 70%, [T-470, T-1726]; for the
 commuter and longer-trip bubbles, not station discs; ignored while bubbles are selected, T-936, but not while a whole zone is, T-1726) and Detail (4 steps from coarser to finer,
-the third by default; its hover reads "How many bubbles are aggregated together"; [T-795, T-1838]), the Colors
-choice (3-color by default [T-1724], the old Mode mix, 2-color [T-833], the old Train share, which shows two colour pickers labelled 0% train and
-100% train, Purpose [T-2886] or Color blind [T-3005]; no hovers on any of it [T-804, T-1838]; both in [ui-demand-views.md](ui-demand-views.md) "Local trip bubbles"), "Show transit by mode" (off by default, no hover; "The goal number" [T-3695]), then two sliders lined up with Size, Opacity and Detail: "Station size" (0.5-2x, 1x by default, the zoomed-out station dots) and "Station circle size" (0.5-2x, 1x by default, the station ridership circles' radius; [T-1565], [ui-demand-views.md](ui-demand-views.md) "Station ridership circles"), Show (trains, stations, station names [off by default, T-1729], "Track at capacity" [the capacity markers; hover "Marks where stations or track cannot smoothly handle scheduled train frequencies", T-1843], "Crowded trains" [T-1152, T-1843, T-2236: the Traffic view's red edges, on by default; hover "Stretches where trains carry more than their rated load at the busiest hour"; [ui-map.md](ui-map.md) "Track display"], "Track issues" [hover lists the marks, ui-map.md], "Ramps", "Lines side by side" [T-1886: lines sharing track as bands beside each other, on by default, T-2346; [ui-map.md](ui-map.md) "Lines sharing track side by side"], map labels, Terrain [hover "Construction is more expensive in steep terrain", T-1843], "Attractions and airports", "Faces" [on by default, no hover; [ui-map.md](ui-map.md) Life at stations], then two rows of toggle buttons with no label above them: first the level buttons +3 to -3 [T-3420], all lit, a click removes from the map that level's track, the lines on it, its stations and their names, its junction, ramp and capacity marks and the cars of trains on it, and picks and snaps pass over them, so pieces laid exactly over each other at two levels can be reached; a ramp fades out toward a hidden level (removed rather than faded, DECISIONS.md 2026-11-27); hovers say "Hide +3 track" / "Show +3 track", "Hide ground-level track" / "Show ground-level track" at 0, or "Hide track at +5 and up" / "Show track at +5 and up" and "and down" with Any level; kept while the page is open, not remembered, so a reload never opens on a map missing a level; 0 also hides every bus and ferry line with its stops and ports, from the map and the schematic, while a raised busway or bus station goes by its own level [T-6091]; under them icon buttons [T-4400, T-6091] for every mode, whether or not the game has any (Train, High speed, Tram, Bus and Ferry, the Lines tab's Type icons, each white with its icon in its `MODE_ICON_COLOURS` mode colour [T-4423], lit and unlit like the level buttons; hovers say "Hide trains" / "Show trains", "Hide high-speed trains", "Hide trams", "Hide buses", "Hide ferries"), a click removes that kind's lines and their vehicles, its track (a busway is the buses') and the stations no shown kind uses (one stays while its own kind or any line stopping there is shown), with their names and marks, from the map and the schematic, picks and snaps passing over them, kept while the page is open as the levels are, with a small "Show all" button at the end of the mode buttons row while any level or mode is hidden [T-3593, T-4406, T-7144; takes no space when nothing is hidden]; then "Blueprints" [T-4003, remembered in this browser (localStorage)]: unticked, no blueprint is drawn or picked (track, stations, lines, BRT lanes, their marks and drag squares), Construct and the blueprints themselves unchanged, a viewed community network opens with them hidden whatever the setting, with a switch of its own while viewing, the Lines tab hides lines one by one, [ui-inspectors.md](ui-inspectors.md) "Hiding lines"), then Game (right after Show; below), Real world network (None, Passenger or All, then "Show stations", off by default, [ui-map.md](ui-map.md) "Real network" [T-3570]), Riders on trains
-and platforms: no setting, since each train's fullness and each platform's filling up are always drawn [T-164, T-3579], Volume in bold on its own row (0-100% in 5% steps, 60% by default. 0% silences every sound, including building and fare changes. A stored Sound off loads as 0%. See [ui-map.md](ui-map.md) Life at stations) [T-7146], Map (Flat or Globe, flat by default; hover "Zoomed in to a city, the globe becomes the flat map"; [ui-map.md](ui-map.md) "Globe") [T-033], then two sliders: Line width (50-200% of the drawn width of lines, track, casings and trains, 100% by default; station shapes and picking follow it; once double track parts into its two tracks up close, those keep their width on the ground) [T-1248] and Base map (contrast, 0-100%, 100% by default: below it every basemap colour but water and the land, so roads, parks, woods, buildings, boundaries and airfields, is mixed that much toward the land colour, in both themes, the basemap's labels fade toward transparent by it instead, text and halo alike, so a faded name never leaves a pale patch on water [T-1266]; the real network is left as it is, T-1291; `map/basemap.ts`) [T-1249], "Rotate map with right drag" (off by default, Anita 2026-11-02: with no tilt it adds little; off turns the map back to north; [ui-map.md](ui-map.md) "Globe") [T-2031], and "Show zoom buttons" (on by default: a plus and a minus at the map's right edge, halfway down, one zoom step a click with the map's own easing, `ui/ZoomButtons.tsx`; no hover, just aria labels) [T-3268], Theme (Light or Dark, light by default, over Pink, Blue or Green, then "Day/Night shading", on by default, no hover; [ui-map.md](ui-map.md)) [T-039, T-678], Panel and text size, Localization (Language, Metric / US units, Currency, New station names), Performance (Cores, Run in background, Recalculate trips while paused, Calculate intercity trips, Calculate trips in less detail, Memory), Default bullet shapes (below), then,
+the third by default; its hover reads "How many nearby bubbles merge into one"; [T-795, T-1838]), the Colors
+choice (3-color by default [T-1724], 2-color [T-833], which shows two colour pickers labelled 0% transit and
+100% transit, Purpose [T-2886] or Color blind [T-3005]; no hovers on any of it [T-804, T-1838]; both in [ui-demand-views.md](ui-demand-views.md) "Local trip bubbles"), "Show transit by mode" (off by default, no hover; "The goal number" [T-3695]), then two sliders lined up with Size, Opacity and Detail: "Station size" (0.5-2x, 1x by default, the zoomed-out station dots) and "Station circle size" (0.5-2x, 1x by default, the station ridership circles' radius; [T-1565], [ui-demand-views.md](ui-demand-views.md) "Station ridership circles"), Show (trains, stations, station names [off by default, T-1729], "Track at capacity" [the capacity markers; hover "Places where track or stations can't fit the trains scheduled", T-1843], "Crowded trains" [T-1152, T-1843, T-2236: the Traffic view's red edges, on by default; hover "Stretches where trains carry more than their rated load at the busiest hour"; [ui-map.md](ui-map.md) "Track display"], "Track issues" [hover lists the marks, ui-map.md], "Ramps", "Lines side by side" [T-1886: lines sharing track as bands beside each other, on by default, T-2346; [ui-map.md](ui-map.md) "Lines sharing track side by side"], map labels, Terrain [hover "Show terrain. Steep terrain costs more to build on.", T-1843], "Attractions and airports", "Faces" [on by default, no hover; [ui-map.md](ui-map.md) Life at stations], then two rows of toggle buttons with no label above them: first the level buttons +3 to -3 [T-3420], all lit, a click removes from the map that level's track, the lines on it, its stations and their names, its junction, ramp and capacity marks and the cars of trains on it, and picks and snaps pass over them, so pieces laid exactly over each other at two levels can be reached; a ramp fades out toward a hidden level (removed rather than faded, DECISIONS.md 2026-11-27); hovers say "Hide +3 track" / "Show +3 track", "Hide ground-level track" / "Show ground-level track" at 0, or "Hide track at +5 and up" / "Show track at +5 and up" and "and down" with Any level; kept while the page is open, not remembered, so a reload never opens on a map missing a level; 0 also hides every bus and ferry line with its stops and ports, from the map and the schematic, while a raised busway or bus station goes by its own level [T-6091]; under them icon buttons [T-4400, T-6091] for every mode, whether or not the game has any (Train, High speed, Tram, Bus and Ferry, the Lines tab's Type icons, each white with its icon in its `MODE_ICON_COLOURS` mode colour [T-4423], lit and unlit like the level buttons; hovers say "Hide trains" / "Show trains", "Hide high-speed trains", "Hide trams", "Hide buses", "Hide ferries"), a click removes that kind's lines and their vehicles, its track (a busway is the buses') and the stations no shown kind uses (one stays while its own kind or any line stopping there is shown), with their names and marks, from the map and the schematic, picks and snaps passing over them, kept while the page is open as the levels are, with a small "Show all" button at the end of the mode buttons row while any level or mode is hidden [T-3593, T-4406, T-7144; takes no space when nothing is hidden]; then "Blueprints" [T-4003, remembered in this browser (localStorage)]: unticked, no blueprint is drawn or picked (track, stations, lines, BRT lanes, their marks and drag squares), Construct and the blueprints themselves unchanged, a viewed community network opens with them hidden whatever the setting, with a switch of its own while viewing, the Lines tab hides lines one by one, [ui-inspectors.md](ui-inspectors.md) "Hiding lines"), then Game (right after Show; below), Real world network (None, Passenger or All, then "Show stations", off by default, [ui-map.md](ui-map.md) "Real network" [T-3570]), Riders on trains
+and platforms: no setting, since each train's fullness and each platform's filling up are always drawn [T-164, T-3579], Volume in bold on its own row (0-100% in 5% steps, 60% by default. 0% silences every sound, including building and fare changes. A stored Sound off loads as 0%. See [ui-map.md](ui-map.md) Life at stations) [T-7146], Map (Map or Satellite; Flat or Globe, flat by default; hover "Zoomed in to a city, the globe becomes the flat map"; [ui-map.md](ui-map.md) "Globe") [T-033], then two sliders: Line width (50-200% of the drawn width of lines, track, casings and trains, 100% by default; station shapes and picking follow it; once double track parts into its two tracks up close, those keep their width on the ground) [T-1248] and Base map (contrast, 0-100%, 100% by default: below it every basemap colour but water and the land, so roads, parks, woods, buildings, boundaries and airfields, is mixed that much toward the land colour, in both themes, the basemap's labels fade toward transparent by it instead, text and halo alike, so a faded name never leaves a pale patch on water [T-1266]; the real network is left as it is, T-1291; `map/basemap.ts`) [T-1249], "Rotate map with right drag" (off by default, Anita 2026-11-02: with no tilt it adds little; off turns the map back to north; [ui-map.md](ui-map.md) "Globe") [T-2031], and "Show zoom buttons" (on by default: a plus and a minus at the map's right edge, halfway down, one zoom step a click with the map's own easing, `ui/ZoomButtons.tsx`; no hover, just aria labels) [T-3268], Theme (Light or Dark, light by default, over Pink, Blue or Green, then "Day/Night shading", on by default, no hover; [ui-map.md](ui-map.md)) [T-039, T-678], Panel and text size, Localization (Language, Metric / US units, Currency, New station names), Performance (Cores, Run in background, Recalculate trips while paused, Calculate intercity trips, Calculate trips in less detail, Memory), Default bullet shapes (below), then,
 when accounts are on, Account [T-1139]: who is logged in ("Logged in as alice", "Logged in with
 Google" or "Not logged in") and a button, Account settings or Sign in, that opens the same account
 panel as the icon at the top and the start menu's (sign in, recovery email, change password, sign
@@ -704,7 +698,7 @@ not reachable, too many from here, or a server whose `/noritetsu/config` lacks `
 sent yet") and keeps the text. Station ridership
 circles are a row on the map instead, under the demand buttons [T-1448].
 
-**Default bullet shapes** [T-3319, T-3329, T-4482]: after the Performance section, a row per shown mode (following the Build tab's mode gear: Train always, plus Tram, Bus and Ferry when shown), each a row of the four bullet shapes,
+**Default bullet shapes** [T-3319, T-3329, T-4482]: after the Performance section, a row per shown mode (Train, Tram, Bus and Ferry), each a row of the four bullet shapes,
 the buttons touching in one compact grid (no gaps between rows or buttons)
 (circle, square, diamond, outline; no hovers, aria labels only), the shape of that mode's lines that have none of their
 own ([ui-inspectors.md](ui-inspectors.md) "Line shapes"). Train and Tram start on the circle, Bus on the square,
@@ -799,8 +793,8 @@ with Show list, until another game opens. In a normal game a
 row "Tutorial" with a Start again button (restarts the [tutorial card](#tutorial-card))
 sits under the mode [T-1822, T-1835]. In a game with legacy stations, a "Redraw v0.4 stations" button comes next
 [T-6239]: the same free, one-undo redraw offered once on loading a v0.4 save (never in a Community
-view), with the same notice after; it goes once no legacy station is left. Then "Name new stations after their complex" [T-3759], off for a new player
-(on for one who had settings stored before T-3814) and remembered in the browser, shown before a game is loaded too ([ui-inspectors.md](ui-inspectors.md) "Renaming"). Then "Buses obey one-way streets" [T-3480; moved here from Show, T-3579; follows the Build tab's mode gear, T-4482], off by default and remembered
+view), with the same notice after; it goes once no legacy station is left. Then "Auto-build crossovers", and "Name new stations after their complex" [T-3759], off for a new player
+(on for one who had settings stored before T-3814) and remembered in the browser, shown before a game is loaded too ([ui-inspectors.md](ui-inspectors.md) "Renaming"). Then "Buses obey one-way streets" [T-3480; moved here from Show, T-3579], off by default and remembered
 in the browser: a bus route runs a one-way street only its way, with arrows on those streets in the bus tool. It shows before a game is loaded too (while Bus is shown). Then "Use legacy time speed controls" [T-3765, T-7144; the top bar's older pause, 1x, 4x and custom-speed buttons, `Speed` in `ui/TopBar.tsx`], shown before a game is loaded too.
 Then "Track levels" [T-3691, T-4711], a choice of "−3 to +3" (the default), "−5 to +5" and "Any level", remembered in
 the browser (a ticked "Use levels −5 to +5" from before is −5 to +5): the level buttons (and Show levels) list -3 to +3
@@ -830,7 +824,7 @@ T-728; the Cash row's label and the Yesterday and Today headings have the 100x h
 [T-1660, T-1691]. Yesterday and today: fares, running trains, upkeep, "Loan" (the loan's payments,
 hover "Paid back over 60 game days in equal payments")
 while a loan is out or was paid yesterday (the network's only, never a region's) [T-2022], new trains,
-construction, net (Upkeep's hover is seven lines: $35k per km of ground track per day, $50k on a viaduct, $100k in cut and cover, $130k in a bored tunnel, $50k per station per day, $200k underground, High speed rail 1.5x [T-1931, T-2619]; Running trains' hover reads "Trains cost $4 per km, plus $2 per train car"; T-867, T-1838), headed by the Lines and Stations tabs' place-or-world toggle (T-332, one setting
+construction, net (Upkeep's hover: dollars per km of viaduct, the other levels as multiples of it, dollars per station, High speed rail's multiple and the station upgrades' share, `upkeepLines` [T-1931, T-2619]; Running trains' hover reads "Trains cost $4 per km, plus $2 per train car"; T-867, T-1838), headed by the Lines and Stations tabs' place-or-world toggle (T-332, one setting
 for all three): with the place on, these figures and History are that region's (T-531; the
 place's hover adds how a region's money is counted), with the globe the network's. A region with
 nothing in it shows $0. Money figures
@@ -911,7 +905,7 @@ line runs high-speed trains, "High speed" with the high-speed fare multiplier in
 by 0.05 from 0 to 5, a click types one), its hover the rule, and after a change an undo icon ("Back
 to 1.50x") [T-1626]. Then "Transfer fare" with the fare each change of line pays in a stepper
 ("$0.00" in a new game, by $0.25 as the base fare, a click types one; at most the base fare, T-3689), shown times the country's
-fare scale as the curve is [T-1801]. Last, one row "Japan fares" (the country above; no hover on the label, T-1852)
+fare scale as the curve is [T-1801]. Fares over the trip limit add "Riders pay at most…" (`FareLimitNote`). Last, one row "Japan fares" (the country above; no hover on the label, T-1852)
 with its fares as a multiple of the reference country's (T-2679, docs/track-and-service.md "Fares by country").
 With fares by city (T-3766) the fares and this row are a city's, picked as the country is (the selected station's
 city, the selected city, the nearest built station's, the zone in view, the home city): "Osaka fares", no anchor
@@ -938,8 +932,8 @@ demand has solved it, two more rows follow: "Riders a day" with the estimated ch
 the estimate and today's figure; otherwise neither shows [T-1300, `game/fareEstimate.ts`: each
 layer's rail trips times exp(its fare sensitivity over its rail trips x the curve's change at its
 riders' mean trip length, line by line), fare income as the riders kept pay the new fares]. Under
-History, cars
-owned (prices in its hover), cars the lines need and spare cars [T-631]; the value of the track and stations built. Last, "Loan"
+History, "Vehicles": a row per kind owned with a bar (in use, not in use, spare) and the count, prices in the
+name's hover [T-7679]; the value of the track and stations built. Last, "Loan"
 (not in a sandbox) [T-1661, T-2022]: with none out, "Borrow" and three buttons, $1B, $5B and $10B, each hover
 "Borrow $1.00B and pay back $22.2M per day for 60 days", or, disabled, why it is refused
 [T-1906]: "Payments would be $111M per day. Average profit over the past 7 days was $32.0M per
@@ -1048,12 +1042,12 @@ same hover), its train trips per day and its profit a day (the column is headed 
 until the game has a first full day; hover: fares, running trains and upkeep, then new trains and
 construction, left out of the figure, when there were any; losses red), and its points, its forecast
 weekday's, changing when a solve answers with a whole final (the last final stays shown through an edit's solve), and a dash (hover "calculating trips…") from a load until its first final [T-3465, T-3644], to three significant digits ("512k", "4.56M", "103M"; `pointsShort`) [T-831] (hover: the exact figure "on a weekday", and the rule) [T-684, T-694]. A star after the name marks a region
-whose train share has reached 10% (hover: when it was earned, "Monday, day 71, at 14:08" in the
+whose transit share has reached 10% (hover: when it was earned, "Monday, day 71, at 14:08" in the
 region's local time) [T-685]. The top bar's city name has the same points in its hover. A narrow
 list keeps about six characters of each name (60 px): below that the star goes first, then the
 profit column, then (beside the city view on a phone) the points and the bar (container queries on
 `.cities-box`) [T-693, T-1438]. Sorted by rides, largest first; a click on a header sorts by that
-column (name, train share, rides, profit, points) as in the Lines tab. A click on a row opens the
+column (name, transit share, rides, profit, points) as in the Lines tab. A click on a row opens the
 city view ([ui-inspectors.md](ui-inspectors.md#the-city-view)) and a double click moves the camera
 to the region as search does, as the Stations tab's rows do [T-1438]; the selected city's row is
 tinted, or with no city selected the viewed region's. On a phone the inspector stands beside the
@@ -1589,7 +1583,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
 - **A copy never ranks**: its header carries `copy` (the share's id), the saves list marks it Copy (hover "Never on
   the leaderboards"), it sends no figures and no achievement counts, and sharing it tells the server it is a
   sandbox, with the reason (copy), so it shows tagged Copy and only in Random (a real sandbox shows Sandbox). It plays as a normal game otherwise.
-- **What goes up with the tick** [T-3642]: the save as the game writes it, minus the Getting started card's progress and
+- **What goes up with the tick** [T-3642]: the save as the game writes it, minus the Tutorial card's progress and
   each region's money days older than the last 120 (the network's own ledger stays whole), up to 4 MB gzipped, 128 MB
   unpacked and a 32 MB header (the server's caps are the same as for a saved game's; a viewer's header is parsed
   only up to 32 MB); the game checks what it made as a viewer's copy would, and a refusal on size reads "This network is too big to share.". With it goes the game's name beside it (through the server's name filter on upload and on read, blanked if it fails; it names the
@@ -1623,7 +1617,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   "Hours" after the names in the Weekdays rows, each row's hours in a box ("6-10", rush "6-10, 16-20", an evening
   past midnight "20-1"), typed in whole hours; the game's, or the line's own once it has its own periods. Hours that
   leave a row under two hours (high on three rows under six) are refused: the box shakes with the refusal's knock
-  and a red line under the row says "2 hours at least" for five seconds. The row now (bold) and the names' hovers
+  and a red line under the row says "Each period needs at least 2 hours" for five seconds. The row now (bold) and the names' hovers
   follow the hours; the window's left side is 330 px wide, 430 px while a rail line's Offset column is shown. **Offset**
   (T-3742): a rail line's last column, a stepper in each Weekdays and Weekends row, hidden until the icon button (two opposite arrows) in the "Set by" header turns it on (hovers "Show offsets", "Hide offsets"; kept per player in `display.scheduleOffsets`, off by default) (T-4510) ("+4 min", "−1m15s", "0 min", grey while the
   row is not held; clicking the value opens a box for typing an offset in seconds, `m:ss`, or `1m30s`/`4 min`, T-5129); minus "1 min earlier", plus "1 min later", each with "Shift-click for 15 s, Ctrl-click for 10
@@ -1641,7 +1635,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   stepper, the count beside it; the headway stepped to is kept with the counts and the weekends run it, T-3557),
   which on full track is the one the line runs, as on weekdays (T-7517). Beside the Weekends heading the
   line's percent of its weekdays in a stepper (5% a click, typed 10-200), greyed with the hover "Weekend service
-  set by hand" once a weekend count is stepped, and "Apply to all lines", which asks "Set weekends to 70% of weekdays on every line, and on new lines too?" first (new lines start on that percent, `SaveHeader.newWeekendShare`, T-3588). The level in force is bold in today's section only; each section's dots are its
+  set manually" once a weekend count is stepped, and "Apply to all lines", which asks "Set weekends to 70% of weekdays on every line, and on new lines too?" first (new lines start on that percent, `SaveHeader.newWeekendShare`, T-3588). The level in force is bold in today's section only; each section's dots are its
   own kind of day's (today's, else a weekday's or a Saturday's). A stepper's hover counts the fleet over both
   kinds of day. Under the table, **Headways for new regular, tram, high-speed, bus or ferry lines** (the heading names the selected line's kind): the headways every new line of that kind starts with, "Default not set" until the player sets one (a new game has none, so a first rail line runs on train counts; without a default a rail line starts on counts, which give no fixed headway to show; a bus or ferry line shows its tool's headways until one is set, 8, 15 and 30 min for a bus, 20, 30 and 60 for a boat, `NEW_LINE`), a "Set as default" button that makes this line's headways the default for its kind (a line on counts is switched to Headway first at the headways its trains give, so it runs the same service; off while they already are) and "Use default", which gives the line its kind's default (off while there is none or the line already runs it). The row uses the table's 12 px text
   (T-3767: the list has one headway per row of the selected line; a default set from a line of three rows is high, medium and low, and read at four or five rows runs high's in the morning, at midday and in the afternoon; one set from a line of four or five rows keeps a headway per period, and a line of fewer rows reads each row as the shortest of its periods'; a new line takes one for each of the game's rows) (T-3543, T-3588, T-3703; saved with the game, `SaveHeader.newHeadway` {rail, tram, fast, bus, ferry}; the clock worker applies them to each new rail line after it is
@@ -1773,7 +1767,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
 - Every page load opens on the logo (below) over a card on the bare map, in the loading card's look:
   no tagline [T-1710], New game at the top with, at the right of its row, the account button when accounts are on
   [T-972] and Community; the new game sheet has the account button at the right of its heading; then "Saved games", one card per game as in the saves panel (T-2037: the version with the latest player change on top, the latest save first), each a button with the
-  saves panel's picture (the same 240 x 160 with its names) and facts (name, when saved, day, cities, lines, stations, cash), and under it, joined to it, the saves panel's "2 other versions and 14 backups" line and list (above).
+  saves panel's picture (the same 204 x 136 with its names) and facts (name, when saved, day, cities, lines, stations, cash), and under it, joined to it, the saves panel's "2 other versions and 14 backups" line and list (above).
   Signed in (T-988), the slots are first settled against the account (a click on a card waits for
   that, 10 s at most), and a game only on the account is a card with a cloud (hover "On your
   account"); a click downloads it into a new slot and opens it. A backup opened from the list waits
@@ -1859,14 +1853,14 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   same network and packs; after an update or a country run, the kept result stands in [T-4202, T-4586]) holds the clock only
   until that network is in, the result shown and the zone in view with figures [T-2560]: its figures are that
   network's final (a stand-in's the kept ones, replaced at the fresh final), so the game plays on them while
-  the workers solve the same network again. The status tag then says "Trips in 81 cities being recomputed…"
+  the workers solve the same network again. The status tag then says "Calculating trips in 81 cities…"
   until the zone in view's cluster has its fresh final (the tag's own rule in "Status and busy
   tags"); the clock is not capped for it [T-2622]. Zones still solving then show their own loading bar and grey ("A zone still loading
   is grey" in [ui-demand-views.md](ui-demand-views.md)) until their final lands. The time is
   greyed, the play and speed buttons are dimmed, and their hovers say "The clock starts when demand
   has loaded". Meanwhile a card in the middle of the map names the stage in hand over a filling bar
   [T-1194]: "Loading" (the game itself, until its network reaches demand), "Loading city data" (the
-  packs downloading and opening in every worker) and "Calculating trips" (the solve to the zone in
+  packs downloading and opening in the workers that hold them) and "Calculating trips" (the solve to the zone in
   view's final), naming no cities and counting nothing (the packs open in one batch per worker, so
   no count could move). **Opening a v0.4 save** shows "Converting save from v0.4" in place of "Loading" while the track
   model converts it [T-6244]: the bar follows the sim's counted steps (`progress::step_of`, one per unit: "N/M
@@ -1880,7 +1874,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   trips here…" or "Calculating trips in N cities…" with the same filling bar) so the player can
   build while the clock stays held until the final lands [T-4346]. The card goes when the clock
   starts; a failure still shows the failure screen whether the card was closed or not.
-  Loading is the one place with motion [T-647, T-677, T-2693, Anita; `ui/Spinner.tsx`]: on top of the card a
+  **Motion while loading** [T-647, T-677, T-2693, Anita; `ui/Spinner.tsx`]: on top of the card a
   drawn bunny rides a toy train in the theme's accent (104 px wide; wheels turn, the track's ties run
   by, the train chugs, the ears bob; each moving part a box of its own moved by a CSS transform, so its motion never
   repaints the page, T-3160, and the browser keeps it moving while the page is busy; the
@@ -1893,7 +1887,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   space); a line whose shown result has no riders for it as its stops are now (just given trains,
   its stops just changed) has the ring, never a dot, until one that does lands, since its trains run
   empty in the boarding account till then (`lineFiguresIn` in `game/demand.ts`, T-1279); and in a clicked bubble's panel in place of each line that waited ("Trip purposes", the far ends, "Inter-city trips") while they load.
-  Nothing else animates. The figures behind it are the solve's estimates, or a cached result found
+  The figures behind it are the solve's estimates, or a cached result found
   before the game's network is in (T-1539).
 - **Another game replaces this one by reloading the page into it** [T-1196]: Open, Open a file,
   Open as a copy and New game in the saves panel save the game in hand, let go of its slot, then
@@ -1907,12 +1901,12 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   memory goes. The switch leaves the address bar, so reloading from there opens the start menu.
 - **A game too big for the device is refused** [T-1197; `game/memoryCheck.ts`]: before a saved game
   opens (the start menu, Open, Open a file, Open as a copy), the zones its stations are in (a file, which
-  has no slot: the save's opened zones) give each solving worker's memory, 0.7 GB plus 1.2 GB per billion local trips a day
-  of those zones, and the whole game's, 1.5 GB plus 15 MB a zone plus the workers'. A worker over
-  3.5 GB (a browser worker cannot pass 4) or, on a device reporting under 8 GB, a game over three
-  quarters of it is refused: the start menu shows the reason over the saved games, and in a game a
-  notice says it ("Not enough memory. This save needs about 4.3 GB and your device has about 4 GB.
-  This game works best on a computer.") [T-2545]. Once the network is in, the zones it reaches (a
+  has no slot: the save's opened zones) give each solving worker's memory for the zones it holds,
+  and the whole game's, 1.8 GB plus 5 MB a zone plus the workers'. A worker over
+  3.5 GB (a browser worker cannot pass 4) is refused: the start menu shows the reason over the saved games, and in a game a
+  notice says it ("Not enough memory. This save covers 551 zones. Each demand calculation needs about 4.3 GB, and
+  browsers allow 4."). On a device reporting under 8 GB, a game over three quarters of it gets a warning the player
+  can load past [T-3061]. Once the network is in, the zones it reaches (a
   station within 4.5 km) are judged again, and a worker over 3.5 GB stops the load with the same reason
   and Play without demand [T-4744]; a save's opened zones also keep every zone track crosses or a station
   once reached, which no worker holds.
@@ -1966,10 +1960,10 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   pass runs slower than the last. Under 5 s "A few seconds left", under 55 s "About 40 s left" in tens
   of seconds, under 90 s "About 1 min left", then whole minutes.
 - A city opened later (a pan, construction) shows its estimate at once and the crowding rounds
-  refine it with the clock running; the status says "Trips here being recomputed…" until the zone in view's cluster has its final [T-421].
+  refine it with the clock running; the status says "Calculating trips here…" until the zone in view's cluster has its final [T-421].
 - **After an edit** nothing changes until a final round: split, riders, bubbles and
-  the boarding account keep the last finished forecast, the split faded and the status "Updating
-  demand 1/2…" (Status, above), then each changes in one step [T-232]: the zones the local solve
+  the boarding account keep the last finished forecast, the split faded and the status "Calculating
+  trips after your change…" (Status, above), then each changes in one step [T-232]: the zones the local solve
   covers when it lands, their bubbles with them [T-2532], everything at the whole solve's final (docs/demand-runtime.md). Queries asked meanwhile (a station's riders, a bubble
   selection, a trip) wait for that round. A line new or changed by the edit has no figures to keep,
   so it takes the free-flow estimate's riders as soon as that lands, as do stations only such
@@ -1998,9 +1992,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   no bubbles is made again after 1 s, doubling to 8 s, until they come, so the bubbles of a zone in
   view always arrive. A zone come back to (the last 6 left) takes its cells and final legs from its last
   visit: at once for the same result, else shown until the result shown's come [T-2756].
-- **Why a wait is slow** [T-2756]: the tag's hover adds "Your internet connection seems slow" while a
+- **Why a wait is slow** [T-2756]: the tag's hover adds "Internet connection seems slow" while a
   city-data download has been open over 10 s, or terrain has been downloading 10 s past its tag; and
-  "Recalculating after freeing up memory" while the workers restarted (or cut) to give back memory solve
+  "Calculating trips again after freeing memory" while the workers restarted (or cut) to give back memory solve
   the game again (T-1205), which every question waits for.
 - **A click that waits** [T-2523]: a bubble selection whose far end has not come, a trip the explorer
   is working out, or a city picked in the overview that is loading or has no trips to other places yet,
@@ -2008,7 +2002,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   "Loading Boston…" while that zone's packs load, "Calculating trips in New York…" while a game load
   solves the zone in view on its own (the focus pool), "Calculating trips after your change…" while an
   edit's solve runs, "Calculating trips in 81 cities…" while a whole solve runs (the zones it still
-  has to finish, as "Trips in 81 cities being recomputed…" counts them; the zone's name for one), and
+  has to finish; the zone's name for one), and
   "Loading data…" with no solve running. Its hover has the time left as the loading card words it
   (the zone's load's, else the running whole solve's; none for the zone's own solve; after an edit, the
   edit's, as the capped tag's above), counted down each
@@ -2026,9 +2020,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   place [T-2703, T-6420]. The box is centred, 400 px wide, the sentence balanced over its lines; unless
   Try again would open the start menu itself, a Back to start button sits beside it (it opens the address
   without its game switches, so the start menu) [T-6180]. The small muted line under the sentence (`.load-why`) is the
-  slot for the failure's reason text. The screen gives no reason, only "Ran out of memory. This game works best on a computer." when
-  the failure was a failed allocation (`isMemoryFailure`, `game/loadText.ts`), else "Failed to load :( This game
-  works best on a computer." [T-2545]; the cause goes to the console. The same two sentences come
+  slot for the failure's reason text. The screen gives no reason, only "Ran out of memory." and what to do on this device when
+  the failure was a failed allocation (`isMemoryFailure`, `game/loadText.ts`), else "Failed to load :( Try reloading
+  the page." [T-2545]; the cause goes to the console. The same sentences come
   back for a game or a real network the clock worker could not load, and as the hover of the status
   tag's "Demand could not load". A page that finds the flag set in sessionStorage at its start
   (set when a game starts loading, kept through play once in a slot, and cleared when the page leaves on purpose) was
@@ -2070,7 +2064,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   Firefox may work better [T-3315].
 - A card that sees nothing move (no demand worker message other than a query's answer, no pack
   bytes, no game or network from the clock worker) for 3 minutes, or 10 with a bar up, gives way
-  to that screen ("No demand figures arrived in 3 minutes"); a hidden or frozen page counts no
+  to that screen; a hidden or frozen page counts no
   quiet [T-950].
 - If demand stops later (a worker out of memory on a very big network, or an error) [T-757, T-2657],
   the clock is paused once (the player may run it again) and a notice with a red border sits at the

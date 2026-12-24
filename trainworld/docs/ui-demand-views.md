@@ -32,9 +32,9 @@ blue, half and half magenta). A bubble's mix is pulled towards a grey (190, 190,
 mode share rises to a third (`modeMix`; fully grey at a third each, unchanged when a mode has none), so an
 even three-way mix is not white [T-653, T-1450]. Bars and swatches by mode follow the bubble colours chosen
 (the Colours setting, "Local trip bubbles"; `modeColours()` in `game/palette.ts`, the CSS
-variables `--mode-*`): under Mode mix (the default, T-1724) they are the colours above with planes muted grey, under Train share
+variables `--mode-*`): under 3-color (the default, T-1724) they are the colours above with planes muted grey, under 2-color
 car is #ff4d4d and train #4d4dff (the default ramp's ends, lighter than the mode colours,
-T-1138), walking the same green #1eaa3c as under Mode mix and planes orange #f07a14 [T-833, T-1724]. Planes are the longer-trip tables' plane column icon.
+T-1138), walking the same green #1eaa3c as under 3-color and planes orange #f07a14 [T-833, T-1724]. Planes are the longer-trip tables' plane column icon.
 The local layers' modes are train, walk and car; "car" stands for every way of getting about but
 those two (T-854, [demand-mode.md](demand-mode.md) 4.3).
 
@@ -44,7 +44,7 @@ nearby zones', a selection's own, the zone bubbles zoomed out) is pulled towards
 of its trips, under either colouring (`towardNone` in `game/palette.ts`: 214 in the dark theme, 182 in the light,
 lighter and flatter than the mix grey; a bubble of only such trips is that grey). Bars and swatches give them a
 fourth part after car, "Not traveling", in the same grey (`--none-grey`, `modeColours().none`), shown only where there
-are any: the hover bars, the top bar's and the Cities tab's train share bars (the Cities tab's hover adds "Not traveling 0.8%
+are any: the hover bars, the top bar's and the Cities tab's transit share bars (the Cities tab's hover adds "Not traveling 0.8%
 (86k)", the top bar's a Not traveling column where it shows as 0.1% or more), the city view's Trips within bar and trip
 length graph, a selection's rows and the trip explorer. No legend entry.
 
@@ -55,7 +55,7 @@ closest pair), the same in the pie, bars, filter swatch and purpose split.
 ## The demand selector and purpose filter
 
 - **None / Homes / Destinations / Total** [T-132, T-1903, `ui/DemandSelector.tsx`], always at the map's upper left,
-  remembered per browser, None by default [T-1101]; starting a new game turns Destinations on, a start on the world map included [T-801, T-1441], and opening a saved game leaves the setting as it is. Destinations is every activity end (work, shopping, social, school and
+  remembered per browser, None by default [T-1101]; starting a new game turns Homes on with the tutorial, else Destinations, a start on the world map included [T-801, T-1441, T-2685], and opening a saved game leaves the setting as it is. Destinations is every activity end (work, shopping, social, school and
   university, airport, medical, attractions); Total is both ends summed per bubble, trips to and from
   the place (`commuterEnd` "both"). The D key steps through the four in turn; the hovers name it ("Hide demand
   bubbles (D)", "Show homes (D)", "Show destinations (D)", "Show homes and destinations (D)") [T-2338]. While the
@@ -63,15 +63,15 @@ closest pair), the same in the pie, bars, filter swatch and purpose split.
   built too, for the zone in view and the nearby zones, and kept while those figures stand; a switch
   shows them at once, also while a newer result's bubbles are on their way, which then replace them
   (T-1904, `buildRest` in map/commuterView.ts). Before the buttons, joined to them, the row's icon [T-1137]: a selected
-  demand bubble, filled with the default Train share ramp's middle purple mixed 38% toward white
+  demand bubble, filled with the default 2-color ramp's middle purple mixed 38% toward white
   (`.hint-cell .bubble`), no outline [T-1835]; a click folds the row (Folding, below).
 - **Track display** [T-703, `ui/DemandSelector.tsx`]: right below None / Homes / Destinations, in the
-  same style, four buttons (Line, Traffic, Level, Speed; [ui-map.md](ui-map.md) "Lines and track")
-  after the track icon; no key for the height or speed colours (T-1499), the track hover says.
+  same style, six buttons (Line, Traffic, Level, Speed, Profit, Direction; [ui-map.md](ui-map.md) "Track display")
+  after the track icon; no key for the level or speed colours (T-1499), the track hover says.
 - **Station ridership** [T-1448, T-1477, `ui/DemandSelector.tsx`]: below the track display, in the same style, None, Origins, Transfers and Total ("Station ridership circles" below; hovers "Show riders starting a trip at each station", "Show transfers at each station",
   "Show riders at each station"), after the interchange icon (two station boxes crossing, one outline) with a big blue station
   circle centred on the boxes' crossing [T-1851, T-1865]. The track display's hovers read "Show line colors", "Show line colors, thickness by traffic",
-  "Show track elevation colors", "Show track speed", and its icon has a short yellow line along its lower right.
+  "Show track level colors", "Show track speed", "Show track profit colors", "Show track direction colors", and its icon has a short yellow line along its lower right.
 - **Folding** [T-1448]: each row's icon is a button that folds the row down to the icon and opens it
   again (its hover "Hide demand bubble choices" or "Show ...", likewise "station ridership" and
   "track colour"); folded rows are remembered per browser (`foldedRows`) and the choices in them
@@ -102,7 +102,7 @@ closest pair), the same in the pie, bars, filter swatch and purpose split.
 
 [T-227, T-267, T-274] In the Traffic track display, each stretch between two stops is as wide as
 its riders over the whole day shown, both directions together, linear: 0.5 times the normal width
-with no riders up to 6.6 times for the network's busiest stretch-day (`busiestDay`: the purpose
+with no riders up to 6.6 times for the network's busiest stretch-day (the purpose
 shown, the larger of the days, so a weekend's or the average's lines are thinner), all of it drawn
 at 65% of the normal width (`TRAFFIC_WIDTH` = 0.85 / `LINE_VIEW_WIDTH`, T-1799, T-1821; a line
 without figures is that wide). The
@@ -204,13 +204,13 @@ hover and clicks. They do not enlarge the station's click target.
   the whole set is still under 1), so every level adds up to the zone's legs. The bubble that took
   them counts them in its hover and selects their cells with its own; a selection's own bubbles
   fold the same way among themselves; the purpose colouring takes the same fold. Display only.
-- **Colour** by the **Colors** setting: **2-color** (the old Train share) (default since T-833; a stored Mode mix
-  from before settings version 6 is reset once) colours by the train share of the bubble's legs along a ramp from a start colour
+- **Colour** by the **Colors** setting: **2-color** (a stored 3-color
+  from before settings version 6 is reset to it once) colours by the transit share of the bubble's legs along a ramp from a start colour
   at 0% (default #ff4d4d) to an end colour at 100% (default #4d4dff; Anita, T-1138, lighter than
   the mode colours so the middling purples are not dark; a stored end still at the old default
   #e61e1e or #1e3ce6 is dropped once, settings version 9, and any other stays), blended in OKLab and
   skewed towards the end colour (position = share^0.576, so 30% train is halfway and 70% is 81% of
-  the way; Anita, T-812), with two colour pickers shown while it is chosen (`game/palette.ts` `bubbleColour`). **3-color** (the old Mode mix)
+  the way; Anita, T-812), with two colour pickers shown while it is chosen (`game/palette.ts` `bubbleColour`). **3-color** (the default)
   blends the mode colours by share. **Color blind** (T-3005) is 2-color with fixed ends, a deeper Okabe-Ito yellow #f2c200 at 0% train and blue #0072b2 at 100%, no pickers; the player's own 2-color ends are kept for when they switch back, and the mode bars and swatches follow (train blue, car yellow). **Purpose** (T-2886) colours by what the trips are for, the same three colours blended by
   share with no grey pull: work and school blue, errands and leisure red, everything else green (medical, airports, attractions, longer trips);
   the purposes' legs are asked for only while it is on (`commuterView.ts` `attachPurp`), and until they are in,
@@ -233,8 +233,8 @@ hover and clicks. They do not enlarge the station's click target.
   Drawn over the network and capacity tags, under station names.
 - **Hover** [T-323, T-494]: "422 trips per day from here" (Homes; "to here" for
   Destinations, "to and from here" for Total and a Total selection's far end [T-1903], a purpose's name before "trips" under a filter), then a thin **mode bar**
-  (`map/modeBar.ts`): train blue, walking green (yellow under Train share), driving red, Not traveling grey (T-2215), widths by share, no numbers; the count is the four together.
-  Bubbles whose train share is not worked out yet are gray, with "Transit share still calculating" in the bar's place
+  (`map/modeBar.ts`): train blue, walking green, driving red, Not traveling grey (T-2215), widths by share, no numbers; the count is the four together.
+  Bubbles whose transit share is not worked out yet are gray, with "Transit share still calculating" in the bar's place
   ([demand-runtime.md](demand-runtime.md) "The first drawing"). These
   bubbles' bars (a selection's ends too) are as wide as its count on a log scale, a quarter of the tag at 10 trips or
   fewer to the whole tag at 100,000 (`BAR_*` in `map/commuterView.ts`) [T-2271]. A far-end
@@ -411,14 +411,7 @@ inspector lists no commuters or inter-city riders [T-1812].
 [T-118, T-120, T-135, T-136, T-139, T-222; the market in [regional.md](regional.md)]
 
 - Neither a station's inspector [T-1812] nor a local bubble's [T-1668] has an "Inter-city trips"
-  section. A selection's inter-city section, were it shown, would list trips leaving its areas and trips arriving there, each by place with all modes, then by
-  train, car and plane [T-378] (column heads are the modes' icons, `Icon.train`, `Icon.ride`,
-  `Icon.plane` in `map/icons.tsx`; every number's hover gives the exact count and its share), then
-  an "Elsewhere" row for trips with places that have no zone (all modes only; counted in the
-  direction's total); its own zone's row reads "Other New York places". Each direction lists its 15 biggest places, the rest
-  summed in one "To other places" (or "From other places") row whose hover counts them [T-1165].
-  A selection's lists also hold its errands, visits, school and medical trips across a zone line
-  [T-1229], which add a walking column (the walking icon, hover "on foot") where some walk.
+  section.
 - On the map a bubble selection's are always drawn (no setting), except under a local purpose
   filter, which draws only that purpose's outings across a zone line [T-1229] (none under Work,
   Airport and Attractions): the far end of its own end (Homes: where the trips go; Destinations:
@@ -455,7 +448,7 @@ is open: reached, near a station or selected [T-801]; the longer trips and commu
 places from the corridors, the everyday outings across its lines with other places from the
 market's result, at both ends [T-3503]; with no market result yet, as on a start on
 the world map, local trips alone), drawn as a red dot (all its trips; car, plane and walking all
-red) with a concentric blue dot inside whose area is the train share, so its radius is the square
+red) with a concentric blue dot inside whose area is the transit share, so its radius is the square
 root of the share times the red one's [T-901], with no minimum size, so the dot says what the
 hover's bars say: no train draws no blue and a share of a few in a thousand a speck (Anita
 2026-10-24, T-1217). The share is kept to 1/100,000 (`SPLIT_SHARE` in `map/demandOverlay.ts`); a

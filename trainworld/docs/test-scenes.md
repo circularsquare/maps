@@ -52,8 +52,8 @@ wider count and narrows at its far end. `single_off_double` draws the single fir
 A station on a single with
 no other station and a bare end sees one-way track and gets one platform, so a loop station goes after the end one.
 
-A test's empty world comes from the same file's start helpers (`api_bare`, `api_rich`, `api_rich_side`, `api_no_xo`,
-`api_no_auto`, `api_hand`), never a private copy.
+A test's empty world comes from the same file's start helpers (`api_bare`, `api_rich`, `api_rich_side`,
+`api_no_auto`), never a private copy.
 
 ## Her saves
 

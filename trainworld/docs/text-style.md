@@ -134,12 +134,8 @@ money and durations"). A message never formats a number, so a pass changes the w
   "1,312,237"; percent "35%"; ranges with a hyphen, "5-7", "$10-55M".
 - Time: minutes "5.5 min"; short durations "4m08s", "1h01m"; play time "2 h 5 min"; clock "06:00-10:00".
 - Rates: "/day" in a compact label ("{n} trips/day"), "per day" in a sentence ("Upkeep $40 per day"); trains
-  "trains an hour" (the glossary term) or "per hour"; a count against its limit "12/30".
+  "trains per hour" (the glossary term); a count against its limit "12/30".
 
 Open, for Anita (follow the game as it is until she answers):
 - Her 12-06 "18m" has no space; the game writes "18 m", "3.2 km", "5.5 min" everywhere. Which?
-- Her rule says rates are "/day" or "per day", never "a day". The game says "trains an hour" (a glossary term) and
-  "15 an hour". Does the rule cover hours too?
-- A line's end: "Trains can't turn back at the end of this line" (and the v0.5 notice) beside "{line} needs this
-  crossover to turn around". One word: turn back or turn around?
 - Durations come three ways ("1h01m", "2 h 5 min", "65 min"). Fine as is, or one form?

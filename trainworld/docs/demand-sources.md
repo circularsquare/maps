@@ -15,8 +15,8 @@ them (SPEC.md's city list, [data-register.md](data-register.md)):
 
 | Tier | Inputs | Used by |
 |---|---|---|
-| 0 | GHSL population grid scaled to district totals + a jobs proxy (GHSL non-residential volume weighted by height, OSM job places, population) + OSM, Wikidata and OurAirports for the other purposes | every place outside the US |
-| 1 | population + real jobs counts by small area | the US cities (LODES) |
+| 0 | GHSL population grid scaled to district totals + a jobs proxy (GHSL non-residential volume weighted by height, OSM job places, population) + OSM, Wikidata and OurAirports for the other purposes | every place not in tier 1 |
+| 1 | population + real jobs counts by small area | the countries with job counts of their own (the US's LODES) |
 | 2 | a real home-to-work OD matrix | not an input; a **check** on the fit where it exists (LODES OD for the US) |
 
 **Cells** are the unit of local demand: H3 resolution 9 (about 0.1 km², 170 m edge), only cells
@@ -53,11 +53,7 @@ zone's land. Enrichments and routes run on the res-9 pack, kept in `data/built/r
   employers' jobs are placed by a model among their sites, so aggregate a little before trusting
   one block.
 - Japan: Economic Census 2021 mesh, workers per 500 m square.
-- England and Wales: Census 2021 workplace population by output area. **Caution: the census was in
-  March 2021 lockdown**; many people working from home count at home. Usable for shape, biased
-  against office districts.
-- Australia: destination zones; Italy: 2011 census sections; EU: JRC ENACT 1 km (2011).
-- Everyone else, China included: tier 0.
+- Every other country: [data-register.md](data-register.md) says whether it has job counts or tier 0's proxy.
 - A small country held by its neighbour's zone (a guest, [zones.md](zones.md) 2): its published national total,
   spread over its own cells by tier 0's proxy; its people are published counts by unit, spread by GHSL.
 
@@ -216,7 +212,7 @@ model purpose School, shown to the player together with University as "School an
 (T-192). Private schools are not modelled (NCES's Private School Survey is the
 national source for them, T-142).
 Estimated homes are not observed student journeys or catchment/grade assignments.
-There is no school calendar, escort demand, school-bus choice or student-fare policy yet.
+There is no school calendar, school-bus choice or student-fare policy yet.
 Source selection and international follow-ups: [education data](../research/education-data.md).
 
 **University attendance (T-152, metro IPEDS; every city T-142).** IPEDS 2023 directory and Fall
@@ -237,7 +233,7 @@ attendance factor everywhere (T-3218; UBC's daytime estimate is 0.83 of enrolmen
 schedule. The purpose joins the same bubbles, fares, assignment, loads and
 crowding as other local trips as the model purpose University (shown with School as "School and
 university", T-192). Homes, attendance and timing are
-estimates; staff remain in Work. Universities in other countries need country/source adapters.
+estimates; staff remain in Work.
 
 #### Airports, medical visits and attractions
 
@@ -353,6 +349,6 @@ first, are left out of social's leisure-jobs half (its visitors come by this pur
 uses of leisure jobs keep them.
 `ATTRACTIONS_ROW.rate` in purpose.rs (1.0) is the one multiplier. Measured: notes/T-263.md "Stage 2 as built".
 
-Unmodelled purposes are labelled explicitly. Activity chains, visitor origins and cross-pack everyday outings
+Unmodelled purposes are labelled explicitly. Activity chains and visitor origins
 remain later work. Research: [T-138](../notes/T-138.md); implementation and checks:
 [T-066](../notes/T-066.md), [T-140](../notes/T-140.md).

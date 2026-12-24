@@ -125,6 +125,6 @@ weekday timing (too few weekend trips in NHTS to shape them), and attractions ta
 **The average day** (T-464) is a fourth day the views and queries can be asked for: 5 weekdays, a
 Saturday and a Sunday over 7, taken on each purpose's rate and period shares (`days.rs`
 `AVERAGE`), so every figure linear in them is the same blend. It is the demand views' default;
-the clock, the money and the boarding account know only the three kinds. Saturday and Sunday
+the clock, the money and the boarding account know only the six kinds of day (`DAY_KINDS`), never the average. Saturday and Sunday
 bubbles are asked for only while shown; New York's weekend figures and the costs are in
 notes/T-170.md and notes/T-263.md.

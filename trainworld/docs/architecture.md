@@ -38,7 +38,7 @@ Comparison with how another game does it: notes/architecture-history.md.
 
 ### 2.1 No signals, with the door left open
 
-Trains do not block each other: two lines on one track pass through each other. Tangles are
+Running times never depend on another train's position; the map holds a train back on screen only (`map/trainGuard.ts`). Tangles are
 discouraged by capacity and junction delays computed from scheduled frequencies
 ([track-and-service.md](track-and-service.md) 6.2), and by the price of junctions and crossings.
 If blocking trains are wanted later:
@@ -50,9 +50,6 @@ If blocking trains are wanted later:
   table and carries only its departure time (format in notes/T-040.md); an event-driven block
   simulator could give each train its own phases without touching renderer or demand code.
 - The simulation is deterministic and event-driven, so "wait for block" is a new event type.
-
-An idea for later: signals simulated by clumps of shared track with a stored repeating pattern
-(T-265, notes/T-170.md).
 
 ## 7. Technology
 
@@ -487,7 +484,7 @@ Web first, so it can be shared as a link.
   with 0-byte static uploads while the camera is still; Pass 1 gathers only `selectedDrawn()` and selected pairs,
   and `stationAt()` queries the same index on both flat and globe cameras. Trains are culled in two levels: line
   AABBs (cached while the camera is still) and per-trip active time plus 16-sample `LineBlocks` for multi-block
-  lines; up to 2,048 active visible trips (75% cap) are packed into `TrainGather` with a per-frame `visMaxCars`
+  lines; up to 2,048 active visible trips (75% cap) are packed into `TrainGather` with a per-frame `maxCars`
   vertex count and a 1-instance selected-train VAO.
 - **While the camera moves** [T-1207; `map/moving.ts`]: work done for each MapLibre frame that need
   not be runs at most every 100 ms (`MOVING_PLACE_MS`) and in full on the frame after the move ends:
@@ -571,14 +568,14 @@ Web first, so it can be shared as a link.
   at most 5, one per period) replaces that rule at the next load, the pool keeping the pick it started with until then;
   `?demandWorkers=N` overrides both. A 32-bit browser gets 1 whatever the setting, no focus pool (`addressLimited`, T-2867: a resizable ArrayBuffer's 4 GB maximum refused; its user agent cannot tell), and a declared WebAssembly memory maximum on the demand module (`demandMaxMemory`, `wasmInit.ts` `withMaxMemory`, T-2868: 1,024 MB for the solving worker and 384 MB for aux, stepping down by 128 MB to 256 MB if the address reservation fails, then unpatched) so 32-bit SpiderMonkey reserves contiguous space once instead of moving the memory on each grow. A worker that cannot get memory halves the solving workers, `memoryShort`, and the rest solve again; with one left it is replaced as after a panic (a load that runs out of memory opens again once in a fresh page with half the workers, or on one worker without intercity trips or in less detail, T-3933, T-4396, ui-panels.md "Loading"), and the failure offers "Play without intercity trips" (`dropMarket`, for that game in this tab, game/ui.ts; T-7630; notes/T-2867.md). Plus one auxiliary worker with no periods
   that answers at once what needs no period's result (a city's cells, each bubble's commuters by
-  mode). Worker i owns periods i, i + n, .... Every worker opens only the packs the game needs, each
-  its own copy: the viewed zone first (only above zoom 7.5, docs/zones.md, T-871), and every zone with a built station inside its footprint or
+  mode). Each zone and the market opens in the workers that hold it, any of which may solve any period
+  ([demand-runtime.md](demand-runtime.md)), and only the packs the game needs open: the viewed zone first (only above zoom 7.5, docs/zones.md, T-871), and every zone with a built station inside its footprint or
   within 4.5 km of it, since only those can put a rider on a line (`workers/cityReach.ts`); a zone
   viewed or on screen, or crossed by built track [T-1047], that no station reaches opens bare in the
   auxiliary worker alone [T-325, [demand-runtime.md](demand-runtime.md) "Bare zones"], the viewed zone of a new game from the start [T-351]. Solving
   workers also open the regional market once a market zone is viewed or reached or a station lies
   within its reach [T-396]. A solve waits until every pack it needs is open in
-  every worker, so a published result never leaves out a constructed city; a pack that starts opening
+  its holders, so a published result never leaves out a constructed city; a pack that starts opening
   while a solve runs (a zone reached, a market, a zone at another level) leaves that solve's figures
   shown but its network waiting, and the next solve's final is the final [T-4055]. Each worker solves the
   network's clusters (populations and the lines they reach, sharing no rider) apart, and after an
@@ -817,7 +814,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   worker is replaced (the memory they held is free until the replacements reopen it; half the solving workers go
   for the session, as at T-2867); an autosave has them replaced at most once in 10 minutes. The header keeps `city: nyc` and adds optional region and pack metadata. The header's per-line records (`fares.lines`, `lineDays`, `notes`, `shapes`, `madeSymbols`, `hidden`) are written under the line ids a load will give, as the track bytes number lines densely [T-4713]; a panic recovery reopens such a copy too, so it moves the worker's own records to the new ids before it restarts [T-4764]. The
   network bytes are TWT7 [T-3953, level 44; notes/T-3444-design/07-saves.md]: the magic and origin as TWT6's, then
-  a body level (its layout, counted on its own; a higher one is a newer save), the frame (Mercator in the game,
+  a body level (its layout, counted on its own, every level at `BODY_LEVEL` in `sim/src/track/save.rs`; a higher one is a newer save), the frame (Mercator in the game,
   T-306) and the running side, then nodes, stations naming their node, from body level 3 [T-3959] the
   stations' platforms (each its station, the track beside it by the node's axis when it has no track, or its track on a
   bundle at an end or chainage [T-5862], and its length; before that a
@@ -837,7 +834,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   body level 3 each stop has its stored picks [T-3960]: 1 plus their count. A save since T-5678 writes 1 (none), its
   stand-ins being in the runs (`LRS1`); older saves' picks are read into the load table (0 also reads as none). TWT6 (TWT5
   byte for byte but for the magic, the Mercator frame) and older are the model from before the rework; its origin
-  fields keep the game's home origin, unused by the frame, and its radii are ground metres. After the lines come optional trailing blocks (`sim/src/track/save.rs`): `LUI1` (custom
+  fields keep the game's home origin, unused by the frame, and its radii are ground metres. After the lines come optional trailing blocks (all in `BLOCKS`, `sim/src/track/save.rs`), among them `LUI1` (custom
   badge symbols and the line-name counter, T-110/T-111), then, each only when there are any, `LNK1`
   links [T-197], `LAU1` lines kept by headway [T-625] and `LHS1` lines running high-speed trains
   [T-817], then `LRT1`, the settled rates of the lines with trains to the bit and the lines the
@@ -986,7 +983,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   saved (T-728); the original slot `autosave` is only ever an old one.
 - **Real networks** [T-731]: `packs/real/<id>.save` for New York, London, Paris, Tokyo, Seoul,
   Toronto and Sendai, made by hand from timetables, and [T-3225] the cities in `pipeline/realauto.json`
-  (the 30 biggest metros by annual riders that have a pack), made with no hand work from noritetsu's OSM
+  (big metros that have a pack), made with no hand work from noritetsu's OSM
   extract: route relations cut to the pack, intercity, high-speed and heritage trains left out (Kansai and Nagoya
   also get the lines OSM maps only as track, from N02 [T-3935, `pipeline/realtracks.py`]), stations
   by name within 400 m, trains an hour from OSM's `interval` else a default by kind of line (a suburban
@@ -1108,7 +1105,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   track is picked is left out; a line keeps the periods and hours it runs by, as its own where the game it is pasted into has others, T-7430). A game of that origin opening in a tab that holds its slot pastes each clip, oldest
   first, as one undoable edit (`pasteClip`, `TrackApi::paste`) once the masks under it are in: what the checks refuse
   is left out by name and the rest tried again, and a line name or symbol the game uses already is stepped as Copy
-  line's. The clip is deleted once an autosave holding the paste is written (`pastedClips` in slots.ts), at once when
+  line's. The clip is deleted once an autosave holding the paste is written (`takeClips` in slots.ts), at once when
   nothing went in or it does not read; one above this build's level, with a newer network magic or bytes this build
   does not read (`clip_check`) waits. No other slot is written by a copy, clips are never uploaded, and a card's delete
   of a whole game deletes its clips.
@@ -1194,7 +1191,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   same network as on any load, under the load's barrier (`cacheSolve`), their estimates not shown;
   until that final the levels of detail stay as they are (as under a load's card, T-1223), and an
   edit meanwhile is an edit like any other, its solve replacing that one. The status tag says
-  "Trips in 81 cities being recomputed…" until the zone in view's cluster has its final (ui-panels.md
+  "Calculating trips in 81 cities…" until the zone in view's cluster has its final (ui-panels.md
   "Status and busy tags"); other purposes' or days' bubbles wait for the workers. A question about the zone in
   view (a station's riders, a bubble's far end) can go to the focus pool. For a zone covered by
   the cache it answers from round 0 until the main pool has a round of the zone. For a missing
@@ -1215,8 +1212,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   page shows the result through the same key checks, on the stored network; the network that
   arrives is compared with it: the same one takes its place with no second look, a different one
   takes the result down and is looked up as on any load.
-- **Old saves are a nicety** (Anita, 2026-10-12): only Anita has saves, so no real effort goes into
-  migrations.
+- **Old saves convert on load** and their lines keep running (goal Saves 1 in `GOALS.md`).
 - **The beta's saves** [T-5215, T-7482; `game/trackBuild.ts`, `workers/saveFile.ts` `betaSavesMoved`]: a beta series keeps its
   games under a name of its own (`BETA_CHANNEL`: its database, its localStorage prefix and the mark on its account games), so
   the main game never lists them. Once the series is released, `MERGED_BETA` names it and the main game takes its games in: the page moves each slot,
@@ -1302,4 +1298,3 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   Nothing is sent with `notrack` in localStorage (the website's owner opt-out; `?notrack` sets it,
   `?track` clears it), on localhost or from an automated browser (smoke, screenshots) unless the address
   has `?track`, and a localhost page also needs `?acct=local` to have a server. Failures are silent.
-- **Later**: sharing a game by link (T-989).

@@ -10,9 +10,9 @@ access to stations.
 #### Cost and the rail-against-car curve
 
 Per OD pair and period, rail, driving and walking the whole way (below) compete by
-**generalised cost** in minutes. Buses are out of scope (Anita, 2026-10-09). Everyone can drive:
-there is no car ownership in demand (Anita, 2026-10-21, T-854), and "car" in every view stands for
-the car and every other way of getting about (bus, taxi, bike).
+**generalised cost** in minutes. Everyone can drive:
+there is no car ownership in demand (Anita, 2026-10-21, T-854). "Car" in every view stands for
+the car and taxis, walking also for cycling.
 
 - rail = walk to a station + the boarding cost (below) + wait (for the first
   train that gets the rider there first, docs/demand-kernel.md 4) + ride + walks between platforms + walk from station + fare / value of time (a
@@ -35,7 +35,7 @@ share falls linearly to nothing, and the car's the same where it costs 3 to 4 ti
 useless detour line cannot be farmed. Drivers parking free and those paying for a space take the
 curve apart, each on their own car cost (below). One rule for commutes, everyday trips, the trip
 explorer and the regional layer's commutes between zones; the regional market (rail, car and air
-between regions) keeps its damped logit (docs/regional.md 5.1). The ceiling tests pass with room
+between regions) takes 1 / cost^8 (docs/regional.md 5.1). The ceiling tests pass with room
 (T-918, notes/T-918.md). **No train slower than walking** (Anita, T-1059, T-2265 in real minutes;
 `Params::walk_rule`, docs/demand-kernel.md step 5): the curve alone never compares the train with
 walking, so within walking's reach a station pair whose real minutes (walks or drive, waits, rides;
@@ -50,7 +50,7 @@ line, and the real cities are loose checks (T-636, notes/T-636.md).
 `beta` 0.10 a perceived minute, with **cost damping** (T-495, `Params::mode_beta`): past 60
 perceived minutes of the car's trip T the scale is 0.10 x sqrt(60 / T) (0.058 at 3 hours, 0.028 at
 13), T the car's perceived minutes door to door including parking. Rail and the car split the rest
-by the ratio. The regional market damps the same way (docs/regional.md 5.1). **Catchment is soft** (T-090): there
+by the ratio. **Catchment is soft** (T-090): there
 is no circle the player sees. A farther station makes the walk, and so the whole trip, worse, and
 the station loses riders where that trip gets worse than driving. **A fare dollar weighs by
 national income** (T-1277, with T-1166, T-1521; T-2670): 4.4 x (GDP per head / $90,000)^-0.5 perceived
@@ -226,8 +226,8 @@ household keeps a car either way); the regional layer does not. Owning a car add
 `car_own_usd_trip` dollars a car trip (`car_own_min`, in `park_parts`' fixed part) plus
 `car_own_usd_km` a km of the car's own road (`Params::car_drive`), at 3 minutes a dollar; a drive to
 a station pays both on its own road, parked or dropped off; the longer trips (`market_params`)
-pay none. The shipped values are $2.00 a trip and $0.13 a km (T-621,
-T-636, T-938), so a typical trip pays $2.90-5.25 and a driver's day about $13. The same rule serves all
+pay none. The shipped values are $2.10 a trip and $0.1365 a km (T-621,
+T-636, T-938), so a typical trip pays $3.05-5.50 and a driver's day about $14. The same rule serves all
 three layers: the commutes and the everyday layer call `park_parts` (both take the mix of the two
 drivers' choices per pair, `Params::car_choice`); the regional layer's market pack holds each
 site's mean over drivers (`site_park`), written by `pipeline/intercity.py park_by_cell`, which

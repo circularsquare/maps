@@ -40,7 +40,7 @@ followed by fixing its top findings, whenever she has credits to spare, on top o
 - One agent per area (the Neon finder of "A code health run" above), read-only while it finds: no edits outside its findings file, no game runs, no benchmarks. Counting,
   history and fast checks are fine (`wc -l`, `git log --stat`, `rg`, lint, unit tests under 10 s).
 - The brief lists switches and paused work that are meant to stay (TASKS.md), so they aren't reported as dead.
-- Areas skip what a big branch is about to rewrite (in 2026-11: track and drawing wait for track rework's merge, T-4521).
+- Areas skip what a big branch is about to rewrite.
 - Each agent writes `notes/code-health-<date>-<area>.md`; the orchestrator writes `notes/code-health-<date>.md`: a
   short index, which findings became tasks, and what to change about the procedure next time.
 - Findings worth doing become tasks on line `code-health`, sized to one agent; the rest stay in the file. A finding that
@@ -65,7 +65,3 @@ Not: style nits, renames for taste, anything the typecheck or tests already catc
 One heading per finding: what it is, where (files), what it costs (an example of a change it made slower or a bug it
 caused, if there is one), the proposed fix, a size in agent minutes, and P2 or P3. At most about 10 per area, biggest
 first.
-
-## Runs
-
-- 2026-11-28: demand, workers, pipeline, tools (track and drawing after T-4521).

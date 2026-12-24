@@ -22,10 +22,10 @@ icon (a house, `HomeButton.tsx`, T-2395) makes the zone the game's home, where t
 game is opened ([ui-panels.md](ui-panels.md#start-menu)); it is filled while the zone is home, and a click on
 it then clears the home. Hover "Set as home" with "Start here whenever you open this game" under it, or when home
 "Home" with "You start here whenever you open this game". One home per game, kept in the save (`home`). Under the
-title, rows: **Train share** (the
+title, rows: **Transit share** (the
 zone's, as the top bar gives it; hover the top bar's split hover, [ui-panels.md](ui-panels.md#the-top-bar)), and for a zone with a built station
 **Stations** (built ones, the Cities tab's count), **Lines** (lines with a stop in the zone) and
-**Train trips** ("12.3M/day", the Cities tab's Trips figure for the day shown, hover the whole figure
+**Transit trips** ("12.3M/day", the Cities tab's Trips figure for the day shown, hover the whole figure
 "per weekday" and so on) [T-1892], then **Points** (the forecast weekday's, hover as the Cities tab's), **Profit** ("$389M a day", the Cities
 tab's figure and hover, losses red) and **Goals reached** (each goal reached, the star's as a small
 star before "10%", then "20%" and on; hover when it was reached; "None" before the first)
@@ -70,9 +70,9 @@ row's sums (`allCitiesTotals` in `ui/Cities.tsx`) laid out as the city view's ro
 cities", then the home icon and the go-to icon (hover "Go to all cities": every built station in view, all
 stations if none is built, as a home of all cities opens). Home here means the game opens zoomed out on all
 cities; its hover "Set as home" with "Start zoomed out on all cities whenever you open this game" under it, or
-"Home" with "You start zoomed out on all cities whenever you open this game". Rows: **Train share** (of the
+"Home" with "You start zoomed out on all cities whenever you open this game". Rows: **Transit share** (of the
 cities' trips, the row's bar; hover its split "in all cities"), **Cities**, **Stations**, **Lines** (lines with
-a stop at a built station in one of the cities), **Train trips** ("12.3M/day"), **Points** and **Profit** (the
+a stop at a built station in one of the cities), **Transit trips** ("12.3M/day"), **Points** and **Profit** (the
 row's figures and hovers, losses red).
 
 ## The country view
@@ -114,8 +114,7 @@ through a weekend as the past 24 hours would [T-2475, notes/T-2475.md]. It shows
 trains and a demand result has landed for it, an entry for the line or none once its edit is no longer pending (`profitKnown`, game/today.ts) [T-2536]: before
 that the Lines tab's Money cell is blank, the line panel's Profit row reads "calculating..." (muted) when it has trains and is
 absent when it has none, and the line is left out of the group and Lines totals, so the upkeep alone is never
-shown as the line's loss. Deleting a rail or bus line with no stops asks nothing; one with stops asks "Delete <name>? Track
-and stations stay." [T-2535]. The line panel's block has no heading, only the rule above it. The points (Cities
+shown as the line's loss. The line panel's block has no heading, only the rule above it. The points (Cities
 tab, top bar, leaderboard) are not these: they are the forecast weekday's (T-3465, "on a weekday"). The past 24 hours are counted by the clock worker from the boarding
 account's departures (`TrackApi.past_day`: the rest of yesterday from the time of day now, on
 yesterday's kind of day, then today so far on today's; a stop's boardings in a stretch are the
@@ -734,7 +733,7 @@ line panel's own remove button works as before.
   bullet sits above its first stop and below its last (side by side where several end at one
   place, moved out to the side where another line runs through); while a line's top bullet is
   scrolled away, it floats at the top of the visible panel over the line. A line with no trains at
-  its level now is drawn at 40%, its bullets too (hover adds "No trains at high demand"). While the
+  its level now is drawn at 70%, its bullets too (hover adds "No trains at high demand"). While the
   pointer is on a line the map draws that line full and every other line muted (ui-map.md "Lines
   and track"), as stop editing does. Names are cut with an ellipsis; a click on one selects the station.
 - **Editing stops**, every edit keeping the line's path and a normal service edit (demand
@@ -871,7 +870,7 @@ station's panel once it is a station's stop).
   weighted by those shares; the purpose, by this stretch's riders by purpose. Rows: **From** and
   **To** (station names; hover: the homes and places around it, as a station picked in the trip
   tool stands for them), **Purpose** (its colour; hover: the stretch's top purposes by share),
-  **By train** and **By car** (the trip explorer's Effective time in minutes, asked of the demand
+  **By transit** and **By car** (the trip explorer's Effective time in minutes, asked of the demand
   workers for the two stations' points as the explorer would, in the period of the clock; the lower
   one bold; hover with the people making the trip who take the train and who drive). Between two zones the minutes
   are the regional market's. The rider stays the same until the train passes their stop, then a new
@@ -1227,7 +1226,7 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   exact over both groups, as for one bubble. Below it is an average over up to 3 x 3 cell pairs
   (`GROUP_SAMPLE_SIDE`): the busiest cell of each of the 3 near bubbles with most trip legs, to the
   busiest cell of each of the 3 far bubbles with most trips with the selection, each pair weighted
-  by the near bubble's legs times the far bubble's trips (`averageTrips` in game/trip.ts). By train
+  by the near bubble's legs times the far bubble's trips (`averageTrips` in game/trip.ts). By transit
   is then the Effective time (the weighted mean over the pairs the train is offered for; hover
   names the pair count) and Busiest routes: the routes merged by their lines and last station,
   each pair's weighted by its train chance, the five biggest with their share of the train trips
@@ -1245,7 +1244,7 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   Until then it reads "Working out this trip" [T-1242].
 - **No train route** [T-1252]: once answered, when the period shown has no train route (or there is
   no answer), a dotted straight line in map ink on a casing joins the two ends, so the pair still
-  shows. Hover: "No train route between these two points" (or "No train route at this time of
+  shows. Hover: "No transit route between these two points" (or "No transit route at this time of
   day" when another period has one) and "98 km in a straight line, 178 km by road" (T-4752: the road km is the
   trip's car road, the Drive row's; the plain "98 km in a straight line" where no car goes, and, T-4753, where the
   answer is the market's average over whole places or over a place and an area: that road is the places', not these
@@ -1290,7 +1289,7 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   trips as the market chooses them, the walkers rail takes out; between two places both ways, from
   a selection the outings of its homes, or arriving at its activities), the block absent while no
   network reaches the market [T-5569: no whole-places comparison row; every section is a part of
-  the header's count]; By train (the period with most trips, "Inter-city,
+  the header's count]; By transit (the period with most trips, "Inter-city,
   midday"; with commutes or outings beside them, the period with most trips of every kind) with
   the main route of the inter-city riders [T-3374: short commutes across a zone line otherwise
   outnumber them and showed as the cities' route; only when no inter-city trip goes by train are
@@ -1306,9 +1305,9 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   in the rows, the equation, Time and the other routes' hovers), then "Car on the same trips" (or "Plane", or "Car or plane" where the plane has
   0.5% of the trips or more: the other ways as the choice weighs them together, the reference minus
   ln(rest) over the scale, over the same pairs and riders; hover "Effective time by car on trips
-  possible by train."), so the train's share reads as its share of the trips possible by train
+  possible by transit."), so the train's share reads as its share of the trips possible by train
   times that share (the row goes where the ends have neither car nor plane); a far end not open in the game reads "No route."; the
-  main route's share ("43% of train users between these cities take this exact route", "places"
+  main route's share ("43% of transit users between these cities take this exact route", "places"
   when an end is a 6 km area or a selection) and up to four other routes (routes under 0.5% of the riders are left out,
   but while any rail rider is counted the biggest route stays, so riders spread thin over many
   station pairs still show their trip [T-1500]); **By car** [T-1148]: Drive with its road km in
@@ -1329,7 +1328,7 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   or Train by period. With no distance known, neither the distance nor By car is shown.
 - **Between places with no station** [T-1148, T-4604, T-4720]: two whole places (the city view's path) where
   either end, or every far place, has no stop (a station or a bus stop) within 40 km of its zone's box (`stationNear`;
-  past the market's 15 km drive to a station) have no train in play: By train reads "There is no
+  past the market's 15 km drive to a station) have no train in play: By transit reads "There is no
   station near Paris region." and the bar has no Train.
 - **A whole pair's counts** [T-4606, T-5580]: between two whole places, with or without stations, the
   panel and the zone pair's hover ask the workers first, so all three kinds are in them. Where the
@@ -1339,7 +1338,7 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   `game/corridorFigures.ts`; the panel waits for the current result's, `pairKindsNow`). The market rows
   give the panel the rest (`rowsAnswer` in `game/marketRule.ts`, a mirror of the sim's place-pair rule
   held to it by `checks/t1148-market-rule.mjs`: the long trips' split by the corridor's, with the car
-  and the distance centre to centre), and By train reads "No transit route found." where there are
+  and the distance centre to centre), and By transit reads "No transit route found." where there are
   stations.
 
 ### The headline
@@ -1361,11 +1360,11 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   Random rider) reads "none" with that line as its hover.
 - **Whole trips** [T-911]: counted shares are rounded to what whole trips allow: the trip count
   rounded (at least 1; under half a trip the line reads "Under 1 trip") is dealt among the modes by
-  largest remainder (`wholePeople` in `game/trip.ts`), and each share is its trips over that count,
+  largest remainder (`wholePeople`), and each share is its trips over that count,
   so 1 trip at 30% train and 70% drive shows 100% drive. The bar, the rows and the market view's
-  Train / Plane / Car (over the day's trips, and each Train by period row over its period's) are
+  Train / Plane / Car (over the day's trips, and each Transit by period row over its period's) are
   rounded so; the rows' hovers add the model's own share ("Model: 30.4%"). The route shares under
-  By train (main route's sentence, Other routes, Smaller routes, Busiest routes) are dealt the same
+  By transit (main route's sentence, Other routes, Smaller routes, Busiest routes) are dealt the same
   way among the train trips the headline counts (the market's: the period's train trips), the
   routes too small to list taking a leftover rider only after every listed route, and routes no
   one takes at that count left out; with no counted train trips they stay the model's. The
@@ -1378,10 +1377,10 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   All purposes the purpose with most of the trips between the two places (work when none), else
   the filter's (school and university: the kind with more trips between the two areas); a commute
   through `DemandApi.trip`, an everyday purpose through `EverydayApi.trip`. Its period is the one
-  with most of that purpose's trips, until a "Train by period" row is clicked; a new pair of places
-  starts from the busiest again. "By train" names the purpose and period at its right, its hover
+  with most of that purpose's trips, until a "Transit by period" row is clicked; a new pair of places
+  starts from the busiest again. "By transit" names the purpose and period at its right, its hover
   saying why those.
-- **The inspector**: under "By train" the main route as rows (walk to the first
+- **The inspector**: under "By transit" the main route as rows (walk to the first
   station, each line ridden with its chip and the station it goes to, each change and walk, the
   walk from the last station; each row's minutes its wait and ride; a ride access [T-374] reads
   "Drive to" with its drive minutes; the hovers give real minutes only), the fare (with any
@@ -1409,8 +1408,8 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   ("People board the first train to come, so some ride other routes from the same stations.",
   "Choice of routes is the time saved by having several ways to go."); the terms are the worker's
   perceived minutes, `routeTerms` and `pairCost` in `game/trip.ts`), then one sentence with the share of the
-  trip's train users on the route and the same trains from other platforms or walks added ("65% of
-  train users between these places take this exact route."), with up to four
+  trip's transit users on the route and the same trains from other platforms or walks added ("65% of
+  transit users between these places take this exact route."), with up to four
   "Other routes" and their shares, then a "Smaller routes" row with what is left [T-709]; the
   sentence's and the row's hover say how many pairs of stations the users spread over and what the
   busiest pair takes [T-709].
@@ -1425,16 +1424,16 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   price of parking and any congestion charge counted as minutes), **Car ownership** (dollars) and
   Effective time ("Drive 17.6 × 1.33 + parking 67.3 + ownership $1.99 × 3 = 97 min"). Walking: one
   Effective time row [T-704] (its hover "Walk 52.4 × 1.5 = 79 min" holds the real minutes of
-  walking the whole way); over 10 km the whole walking section is left out [T-935]. "Train by period": a row a period with the representative
+  walking the whole way); over 10 km the whole walking section is left out [T-935]. "Transit by period": a row a period with the representative
   trip's chance of the train, a click showing that period. Without a train it says why [T-910]: no
   station within a walk or a drive of the start, none within a walk of the end, no service in the
   period, or the way to and from the trains over `pair_walk_max` (80 felt minutes together), named
   by what holds it back: on a trip under `ride_min_km` (5 km) "too far to walk to, and the trip is
   too short to drive to one"; with no station within a drive, "none is within a drive of the start";
-  else the bigger end: the end's, "No train trip found" [T-2144], or the start's, "The stations
+  else the bigger end: the end's, "No transit trip found" [T-2144], or the start's, "The stations
   near the start are too far, even by car". Its hover gives the two ends' felt minutes and the limit.
   Where every station pair takes longer than walking there [T-2265]: "Walking there is quicker than
-  the train.", its hover "By train at least 34 min, walking 28 min." and "Nobody takes a train that
+  transit.", its hover "By transit at least 34 min, walking 28 min." and "Nobody takes transit when it
   takes longer than walking." (real minutes, the quickest pair's, `DemandApi.trip` slot 44).
   **When the headline counts train trips anyway** [T-1902] (at least 0.5% of them, T-5906; the headline
   counts the homes and places around the two points; the commuters' far end goes only to cells within
@@ -1462,7 +1461,7 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   of. The trip is the two places' own (each one's walk to its stations, T-720); where the map's
   bubbles count it differently, grouped with the homes and places near each end, the period rows'
   hovers add that count ("Counted with the homes and places near here, as the map's bubbles count
-  it: train 62%, drive 30%, walk 8%") and the first walk's hover the group's walk when it is a
+  it: transit 62%, drive 30%, walk 8%") and the first walk's hover the group's walk when it is a
   minute or more apart.
 - **On the map**: a veil of the land colour at 60%; the start an open ring and the end a filled
   disc; the main route over the veil in its lines' colours along their track (straight between
