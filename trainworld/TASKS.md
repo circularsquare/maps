@@ -433,6 +433,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Found reviewing T-7544: while redrawing a bus route held to a station, the preview highlights the nearest station and draws the dashed link to it, even when the stop belongs to another. The route saves right; only the picture while drawing is wrong. No player report.
   - Goal: While drawing a bus route, the highlight and link show the station each stop will belong to
   - Other: wasm/bus.rs bus_quote, app busLinks.ts
+- T-7678 [P3] {L:other-modes} {goal:T6} A bus route redrawn to a blueprint station stays there
+  - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
+  - Goal: A bus route keeps ending at the station it was drawn to, also when that station was blueprint
+  - Other: notes/T-7544.md, notes/T-7544-plan.md last section
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
