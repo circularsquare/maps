@@ -47,7 +47,8 @@ Step 1 is done (notes/T-7599.md): the read that filled the memory is gone since 
 - trainworld/sim/src/track/wasm.rs
 - trainworld/app/src/workers/clockPanic.ts
 - trainworld/app/src/workers/clockPanic.test.ts (new)
-- trainworld/app/src/workers/protocolEdits.ts and clock.worker.ts (the debug call only)
+- trainworld/app/src/workers/protocolEdits.ts (the debug call only)
+- trainworld/app/src/workers/clock.worker.ts (the debug call only)
 - trainworld/checks/t1007-panic.mjs
 - trainworld/docs/architecture.md
 
