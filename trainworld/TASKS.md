@@ -64,6 +64,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7636 [P3] {L:world-tooling} City check tests an old commute length after country solves
   - Context: gravity.mean_trip_km in a pack's header is written when the city is built and copied on by a country solve, so checks/pack_gate.py tests the old number against 2-25 km (St Petersburg says 7.84, today 6.58). Either the solve writes the new one or the gate works it out. Written in sim/src/demand/pack.rs; nothing in the game uses it.
   - Goal: After a country solve, pack_gate checks the commute the city has now
+- T-7660 [P3] {L:world-tooling} World run says when outlines or place names fail (taking, 2026-12-24, agent t7660)
+  - Context: After a join, world_run.py publish() only prints a warning when realms, zone_outlines, zone_aliases or place_index fails, so the run ends done and freezes the old files (T-7657 would have gone unseen). Routed drives and corridors beside them use self.problem, which ends the run not done. About 20 minutes.
+  - Goal: A failed step after the join ends the run not done, naming the step and how to run it again
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, batch 4 next
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), Yemen (29M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
