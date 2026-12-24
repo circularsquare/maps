@@ -112,6 +112,9 @@ it never moves to another country. Trips at home and every other border's trips 
   approved plan (its rise is its targets, 814,853 against today's 342,445, not the lift), India 0.85, Japan 0.84,
   Germany 0.91, France 0.85. Targets above "no border" go from 27% of target legs to 36% (Britain: no border 698,196
   against 614,736 counted). Unpinned, tonight's registry would give 15.67M. Rough figures, shown to her as such.
+  Withdrawn by the T-7600 session the same evening: its 1.1 for every country came from a slip in its script (rich
+  Europe would be about 0.35-0.4, the others 1.0-1.3) and it is reworking how the far level is defined. So this try
+  shows only the size of the effect (a lower "no border" shrinks the lift, targets hardly move); firm levels to come.
 
 ## How a pair's target is set
 
