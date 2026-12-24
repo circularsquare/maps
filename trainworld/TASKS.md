@@ -444,6 +444,14 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Found with T-7653: a line set by number of trains gets no wait at its end if any junction on it is shared with another line. That rules out all 150 such lines in the kept saves that wait for faster trains, so what T-7192 built reaches none of them. The reason for the exclusion seems gone.
   - Goal: The end waits Anita agreed to on 12-19 work on lines set by train count
   - Other: notes/T-7653.md. After T-7653
+- T-7658 [P2] {L:passing-tracks} A train turning back at a station isn't passing it
+  - Context: Found counting T-7631 on the biggest player save: an express moves its stop to an outer track and waits for a local that only turned back there and runs out again. Two lines moved for no gain, one needing a fourth train. The choice (outer_plat_ops) is in the live game too.
+  - Goal: An express waits at a station only for a train that really passes it
+  - Other: notes/T-7631.md, artifacts/trainworld/scratch/t7631/
+- T-7659 [P3] {L:passing-tracks} Passing tracks button also joins loose outer tracks
+  - Context: At 7 stations on one big save the outer tracks stop loose at an end. By rule R82 the station already has passing tracks, so the button refuses, though no train can pass there. The rule's wording would change, so it needs Anita's OK first.
+  - Goal: The button makes a station with loose outer tracks usable for passing
+  - Other: notes/T-7631.md, docs/track-rules.md R82
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
