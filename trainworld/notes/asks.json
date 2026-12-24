@@ -1,34 +1,10 @@
 [
   {
-    "id": "a-2026-12-24-4",
-    "title": "Privacy page: new text for what it leaves out",
-    "text": "The privacy page leaves out some things the game sends (T-7632). Biggest gaps: failure counts aren't mentioned at all, and it doesn't say that feedback carries the graphics card's name and recent errors. It also says the server keeps four older copies of a game; the code keeps three. Drafts A to M, old and new text, are in C:\\Users\\anita\\projects\\maps\\trainworld\\notes\\T-7632.md: are they OK, or which lines would you change? One sentence is yours to decide: 'Your feedback is private. Only you and Anita can see it.' AI agents read the reports too. Proposed: 'Your feedback is private. Only you, Anita and the AI tools she uses to fix bugs see it.'",
+    "id": "a-2026-12-24-42",
+    "title": "when an old save's line runs but its",
+    "text": "Ask Anita: when an old save's line runs but its way back is 2.5 to 4 times too long, may loading add the one missing crossover? I'd say yes, on loading only. (from r-de243b50 T-7558, report)",
     "since": "2026-12-24",
-    "by": "orchestrator 23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-7",
-    "title": "Text: the saved games list counts backups apart",
-    "text": "The saved games list now counts the backups the game makes by itself apart from other versions of a game (T-7596). OK as worded, or which lines would you change? (1) '16 other versions' -> '2 other versions and 14 backups'. (2) '5 other versions' -> '5 backups' when all are backups. (3) On a backup's row: 'Saved ...' -> 'Backup · Saved ...'. (4) 'Delete this version from this browser?' -> 'Delete this version and its 5 backups from this browser?', the same with 'from your account?'; for one: 'and its backup'. (5) 'Delete \"Asianita\" and its 5 other versions from this browser?' -> 'Delete \"Asianita\" and its 5 backups from this browser?'. (6) 'Delete \"Asianita\" and its 16 other versions from this browser?' -> 'Delete \"Asianita\", its 2 other versions and all 14 backups from this browser?'; count not known: 'and all their backups'. (7) Reused: 'from this browser and your account', now also asked while signed out for a game tied to an account. Picture: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\t3395-backups-phone.png",
-    "since": "2026-12-24",
-    "by": "orchestrator 23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-17",
-    "title": "Text: hovers at ports and stops",
-    "text": "Text acknowledged for the hovers that name a port or a stop (T-7563), or which lines would you change?\n(1) Ferry port: \"Nobody waiting on the platforms\" -> \"Nobody waiting at the port\". Zoomed out: \"Fullest platform full\" -> \"Port full\", \"Fullest platform 45% full\" -> \"Port 45% full\".\n(2) Bus station: \"Nobody waiting on the platforms\" -> \"Nobody waiting at the stop\", \"Fullest platform 45% full\" -> \"Fullest stop 45% full\" (the words tram stops already use).\n(3) A bus station's waiting room: \"Waiting here for a train feels 20% shorter.\" -> \"Waiting here for a bus feels 20% shorter.\"\n(4) A port or stop with no line, in a complex: \"No train stops here this hour.\" -> \"No boat stops here this hour.\" (bus and tram likewise).\n(5) \"Calculating trips in 1 cities…\" -> \"Calculating trips in 1 city…\"",
-    "since": "2026-12-24",
-    "by": "orchestrator 23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-31",
-    "title": "Calculate everything at once after a long new line on huge networks?",
-    "text": "After you add or delete a long line (20 minutes or more), the game first calculates the cities and long trips near it, shows those numbers, and then calculates everything. The plan is to drop that first step and calculate everything at once, which deletes about 1,250 lines of code. On the typical player save and on New York nothing changes, because the game already does that there. It matters on networks of about 260 cities or more. On the Asia save the first new numbers would come after about 45 seconds instead of 5, every city's after about 4 minutes instead of about 1, and the final ones 11 to 22 percent sooner. On the very biggest save the final ones come up to about 40 percent sooner. A line that reaches a new city gets its final numbers sooner on every network. Edits that only touch some cities, like changing train counts, stay as quick as now. The times are worked out from counts, not timed. I'd say yes.",
-    "since": "2026-12-24",
-    "by": "orchestrator 23",
+    "by": "Trace why converted old lines take detou",
     "role": "main"
   }
 ]
