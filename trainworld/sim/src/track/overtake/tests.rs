@@ -208,6 +208,18 @@ fn passing_tracks_on_headway_lines() {
     assert_ne!(cap_waits(&w, local), o.waits.iter().sum::<f64>());
 }
 
+/// T-7589: an edit that changes nothing moves no line: the capacity rebuilt around any one piece is the whole build's,
+/// where a section two lines share runs on past stations whose passing tracks the edit does not reach.
+#[test]
+fn an_edit_beside_passing_tracks_changes_nothing() {
+    let (mut w, n, ..) = shinkansen();
+    set_passing(&mut w, &n[1..6], true);
+    for e in (0..w.net.edge_count() as u32).filter(|&e| w.net.edge_ok(e)).collect::<Vec<_>>() {
+        w.svc.update_scoped(&w.net, &[], &[], true, Some((&[e], &[], &[])));
+        same_as_global(&w, &format!("rebuilt around piece {e}"));
+    }
+}
+
 /// The local's waits at level 0 per train, summed over its run 0 (s).
 fn cap_waits(w: &TrackWorld, l: u32) -> f64 {
     w.svc.lines[l as usize].runs[0].stop_holds[0].iter().sum()

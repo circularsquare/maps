@@ -92,7 +92,21 @@ pub(super) fn build_sections(net: &Network, lines: &LineSvcs, cand: &[u32], in_k
         }
     }
     let kidx = |k: u32| keys.binary_search(&k).ok().map(|i| i as u32);
-    let is_directed = |k: u32| section_directed(net, k, kidx(k).map_or(0, |i| dirs[i as usize]));
+    // T-7589: the track next to an edit's sections, which `in_k` leaves out, is held as the section kept over it is, so
+    // the edit cuts sections where the whole build does
+    let mut beside: Vec<u32> = if cap.res.is_empty() { vec![] } else {
+        occ.iter().flat_map(|o| {
+            let (segs, i) = (&lines[o.1 as usize].runs[o.2 as usize].segs, o.3 as usize);
+            [(i + segs.len() - 1) % segs.len(), (i + 1) % segs.len()].map(|j| key_of(segs[j]))
+        }).filter(|&k| kidx(k).is_none()).collect()
+    };
+    beside.sort_unstable();
+    beside.dedup();
+    let kept: Vec<Option<bool>> = beside.iter().map(|&k| cap.kept_directed(net, k)).collect();
+    let is_directed = |k: u32| match kidx(k) {
+        Some(i) => section_directed(net, k, dirs[i as usize]),
+        None => beside.binary_search(&k).ok().and_then(|i| kept[i]).unwrap_or_else(|| section_directed(net, k, 0)),
+    };
     let mut uf = Uf((0..keys.len() as u32).collect());
     for (_, ls) in running(lines, cand) {
         // a circle's runs carry on through their first stop (T-798)
@@ -107,15 +121,16 @@ pub(super) fn build_sections(net: &Network, lines: &LineSvcs, cand: &[u32], in_k
                 if net.d_turns_back(p, q) || turn_holds(net, p) || turn_holds(net, q) {
                     continue;
                 }
-                let (Some(a), Some(b)) = (kidx(key_of(p)), kidx(key_of(q))) else { continue };
+                let Some(a) = kidx(key_of(p)) else { continue };
+                let b = kidx(key_of(q));
                 let (te, tf) = (is_directed(key_of(p)), is_directed(key_of(q)));
                 // (single track runs on through a station with no passing loop, T-3332.) Directed track
                 // runs on through a junction too where the same trains come in and go on: where double
                 // track parts into a track each way and meets again (a one-way pair, T-3565) no train
                 // joins or leaves the others, so no queue starts there; a merge or a parting changes the
                 // set, and single track stops at any junction.
-                let join = if te && tf { sig[a as usize] == sig[b as usize] } else { !parts && !te && !tf && (net.platform_len(node as u32) == 0 || net.no_passing(node as u32)) };
-                if join {
+                let join = b.filter(|&b| if te && tf { sig[a as usize] == sig[b as usize] } else { !parts && !te && !tf && (net.platform_len(node as u32) == 0 || net.no_passing(node as u32)) });
+                if let Some(b) = join {
                     uf.union(a, b);
                 } else if te && tf && net.passes_beside(q) {
                     // T-3972: where trains part onto passing tracks at a station and rejoin with the same set of users
