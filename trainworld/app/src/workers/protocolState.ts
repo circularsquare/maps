@@ -953,11 +953,11 @@ export type FromClock =
   | { kind: "opened"; zones: string[] | null; start?: string }
   /** T-1813: the loaded game's hand order of lines and of stations, sent with "opened" */
   | { kind: "listOrder"; lines: number[]; stations: number[] }
-  /** T-3319: the game's line shapes (`SaveHeader.shapes`), sent with "opened" and after a new line or a copy */
+  /** T-3319: the game's line shapes (`SaveHeader.shapes`), sent with "opened" and after a line is copied */
   | { kind: "lineShapes"; shapes: Record<string, LineShape> }
   /** T-3543: the game's new-line headways (`SaveHeader.newHeadway`), sent with "opened" */
   | { kind: "newHeadway"; seconds: NewHeadways }
-  /** T-3420: the game's hidden lines (`SaveHeader.hidden`), sent with "opened" and after a new line takes a hidden one's id */
+  /** T-3420: the game's hidden lines (`SaveHeader.hidden`), sent with "opened" */
   | { kind: "hiddenLines"; lines: string[] }
   /** T-3409: the game's schematic cities, on a load */
   | { kind: "diagramCities"; cities: string[] }

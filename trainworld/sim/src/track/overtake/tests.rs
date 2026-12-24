@@ -984,7 +984,7 @@ fn t7404_locals_keep_off_the_express_track() {
         let (mut plain, [st_a, st_b, st_d, st_c]) = scene();
         let local = draw(&mut plain, &[st_a, st_b, st_c]);
         let before = pieces(&plain);
-        let second = draw(&mut plain, &[st_a, st_b, st_c]);
+        let mut second = draw(&mut plain, &[st_a, st_b, st_c]);
         let laid_plain = pieces(&plain) - before;
         let (passing, through) = (tracks_at(&plain, local, st_b), tracks_at(&plain, second, st_b));
         for side in 0..2 {
@@ -1030,7 +1030,9 @@ fn t7404_locals_keep_off_the_express_track() {
             for l in [express, second] {
                 assert_eq!(plain.remove_line(l), 0, "rh={rh}: {}", plain.issue_text());
             }
-            assert_eq!(draw(&mut plain, &[st_a, st_b, st_c]), second);
+            let redrawn = draw(&mut plain, &[st_a, st_b, st_c]);
+            assert_ne!(redrawn, second, "rh={rh}: a deleted line's id is not used again");
+            second = redrawn;
         }
 
         // Locals ending at B, once lines ending at each platform have had their crossovers laid.

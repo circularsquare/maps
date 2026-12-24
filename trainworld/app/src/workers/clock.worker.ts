@@ -34,8 +34,8 @@ import { setPublished } from "../game/localExtras";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
-import { apply, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, newLineShape, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
-import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
+import { apply, copyLineShape, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
+import { pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
@@ -790,7 +790,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   send({ kind: "applied", seq, word, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
   crossoverOffer = readOffer();
   markEdited();
-  if (line !== undefined) { newLineShape(op, line); newLineFare(op, line); }
+  if (op.op === "copyLine" && line !== undefined) copyLineShape(op.line, line);
   // T-3581: a line deleted or brought back by an undo or redo has its fare multiple dropped or given back in the
   // state this edit sends, not only at the next network for demand
   if (op.op === "removeLine" || op.op === "undo" || op.op === "redo") tidyLineFares(a, op.op === "removeLine" ? op.line : undefined);

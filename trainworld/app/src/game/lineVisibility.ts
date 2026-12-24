@@ -31,7 +31,7 @@ let sink: ((lines: string[]) => void) | null = null;
 /** Where a change goes (the clock worker, for the save). */
 export function setHiddenLinesSink(f: (lines: string[]) => void) { sink = f; }
 
-/** The game's hidden lines as the clock worker has them: on a load, and after a new line reuses an id. A game
+/** The game's hidden lines as the clock worker has them, on a load. A game
  * with lines hidden opens in hide mode, the only place they can be shown again. */
 export function takeHiddenLines(lines: readonly string[]) {
   hiddenLines.value = new Set(lines);

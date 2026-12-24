@@ -1920,7 +1920,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   group around it and that one's name and bullet); a save without it loads no group in another.
   The Lines and Stations tabs' hand order is a rank per line
   and per node on the network (`set_list_order`, `list_order`), outside the undo history, saved in
-  `LOR1`; a deleted line's rank stays with its id, so a new line reusing it takes its place.
+  `LOR1`; a deleted line's rank stays with its id, so an undo puts it back in its place.
   The group view edits stops (`wasm/lines.rs`): `drop_stop(line, i)` takes a stop out of both
   directions, an exact line's too, and routes the line again via `commit_runs`. `end_line_at(line,
   i)` drops the stops past `i` toward the nearer end (the later end when level) the same way.
@@ -2878,7 +2878,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   station pair by `trip_base_mul` into the route cost; in income the base pool takes it, `base_extra` and
   `baseTrips`; docs/demand-worldwide.md).
   A deleted line's is kept in hand, not saved, until an undo brings the line
-  back or a new line takes its id [T-3581] (the clock's `tidyLineFares`). So a trip pays base x M + (curve(km) - base) x
+  back [T-3581] (the clock's `tidyLineFares`). So a trip pays base x M + (curve(km) - base) x
   (1 + (m - 1) x its share of km on high-speed lines), M its lines' largest own multiple.
   **Trip limit** [T-6532]: after all multiples and fare zones, riders weigh and pay at most US$500 plus US$5 per
   fare km for the whole trip, with the base and distance or zone charges reduced by the same percentage.

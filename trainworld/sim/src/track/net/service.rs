@@ -275,7 +275,7 @@ impl Network {
             line_day: _, line_exact: _, line_vias: _, line_xo_drops: _, line_ones: _, line_beside: _, line_plats: _,
             load_table: _, line_only: _, line_fare_dist: _, line_autospace: _, line_name: _, line_symbol: _,
             next_line_number: _, today: _, line_colour: _, line_group: _, line_group_name: _, line_group_look: _,
-            line_group_outer: _, line_rank: _, node_rank: _, line_broken: _, line_free: _,
+            line_group_outer: _, line_rank: _, node_rank: _, line_broken: _,
             rates_settled: _, rates_from_save: _, pace_from_save: _, placing_rest: _, phases_placed: _, end_k_old: _,
             mix_moved: _,
             #[cfg(test)]

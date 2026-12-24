@@ -122,9 +122,9 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             assert_eq!(a.set_stop_pick(l, click, th + std::f64::consts::PI, back), 1);
             assert_ne!(a.set_stop_pick(l, click, th, back), 0, "a station that doesn't serve that way is refused");
             assert_eq!(stand_in_of(&a.w.net, l), &[(click, other)]);
-            // saved and loaded, the pick stays
+            // saved and loaded, the pick stays (the only line, so numbered 0)
             let back_in = crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap();
-            assert_eq!(stand_in_of(&back_in, l), &[(click, other)]);
+            assert_eq!(stand_in_of(&back_in, 0), &[(click, other)]);
             // shift-clicked, it is one way again (served by its own leg's run alone); again, both ways
             assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
             a.settle_owed();

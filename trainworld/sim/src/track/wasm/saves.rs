@@ -557,9 +557,9 @@ impl TrackApi {
     pub fn line_built_days(&self) -> Vec<i32> {
         built_days(&self.w.net.line_day)
     }
-    /// T-4457: whether a model opened from `save` has this one's node, edge and line ids and hands out the same new ones:
+    /// T-4457: whether a model opened from `save` has this one's node and edge ids and hands out the same new ones:
     /// no id is free below the highest one in use (a save renumbers densely; the free ones past it are handed out lowest
-    /// first, as the opened model appends).
+    /// first, as the opened model appends). Line ids may differ: the clock worker translates those (clockPanic.ts).
     pub fn save_keeps_ids(&self) -> bool {
         fn prefix(count: usize, ok: impl Fn(u32) -> bool) -> bool {
             let mut gap = false;
@@ -573,7 +573,7 @@ impl TrackApi {
             true
         }
         let n = &self.w.net;
-        prefix(n.node_count(), |i| n.node_ok(i)) && prefix(n.edge_count(), |i| n.edge_ok(i)) && prefix(n.line_count(), |i| n.line_ok(i))
+        prefix(n.node_count(), |i| n.node_ok(i)) && prefix(n.edge_count(), |i| n.edge_ok(i))
     }
     pub(super) fn auto_xos(&self) -> Vec<u32> {
         self.placed_turnbacks

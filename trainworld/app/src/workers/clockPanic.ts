@@ -78,10 +78,12 @@ let applies = 0;
 let copyHolds = 0;
 /** the last edit written down: a follow-up's end that runs again (a throw part way, T-4457 review F6) writes nothing more */
 let lastJournalled = 0;
-/** a change to the model that is no edit in the journal went in (a fare): the next copy is a whole one */
+/** a change to the model that is in neither the copy nor the journal went in (a fare, or an edit whose whole copy failed): the
+ * next copy is a whole one */
 let unjournalled = false;
-/** the last whole copy opens with the live ids (`save_keeps_ids`): a journalled edit names its nodes, edges and lines by id,
- * and a save renumbers them densely, so with a gap the journal is off until a whole copy is taken without one */
+/** the last whole copy can be opened and the journal made again on it. A save renumbers densely. A journalled edit's nodes
+ * and edges are named by id, so with a gap in those (`save_keeps_ids`) the journal is off until a whole copy is taken
+ * without one; its line is taken to the copy's number by `Kept.lineIds` (`adoptCopy`), so there must be one. */
 let copyKeepsIds = false;
 /** after this many journalled edits the next one takes a whole copy, so a run of clicks with no quiet moment has a bound */
 const MAX_JOURNAL = 40;
@@ -119,8 +121,10 @@ export function keep(edit?: { op: EditOp; n: number; at: number }) {
         return;
       }
     }
-    kept = modelNow(cs.api!);
-    copyKeepsIds = cs.api!.save_keeps_ids();
+    unjournalled = true; // until the copy is made: after a failed one the old copy lacks this edit, so no later edit may follow it in the journal
+    const copy = modelNow(cs.api!), keepsIds = cs.api!.save_keeps_ids(); // a panic in either leaves the last copy with its journal
+    kept = copy;
+    copyKeepsIds = !!copy.lineIds && keepsIds;
     journal = [];
     copyHolds = applies;
     unjournalled = false;
@@ -136,7 +140,7 @@ export function keepIfDue() {
   if ((journal.length || unjournalled) && quiet()) keep();
 }
 
-/** T-4764: a recovery's model is half made (the network in, the records not yet moved to its ids): a save made then waits for the end */
+/** T-4764: a recovery's model is half made (the network in, the journal's edits not yet): a save made then waits for the end */
 let rebuilt: Promise<void> | null = null;
 let endRebuild: () => void = () => {};
 let rebuildFailed = false;
@@ -232,6 +236,33 @@ export function openFailReason(err: unknown, panicked: string | null, otherwise:
   return panicked !== null ? { error: SAVE_PANIC, why: panicked } : { error: otherwise };
 }
 
+/** The journal with each edit's line under the number `ids` gives it, up to the first edit whose line has none: that one
+ * cannot be made again, nor can the ones after it. */
+function renumberJournal(ids: ReadonlyMap<string, string>): Journalled[] {
+  const out: Journalled[] = [];
+  for (const e of journal) {
+    if (!("line" in e.op) || typeof e.op.line !== "number") { out.push(e); continue; }
+    const line = ids.get(String(e.op.line));
+    if (line === undefined) {
+      console.error(`clock: the edit "${e.op.op}" after a panic names a line the copy does not have; it and the ones after it are lost`); // i18n-ignore
+      break;
+    }
+    out.push({ ...e, op: { ...e.op, line: Number(line) } as EditOp });
+  }
+  return out;
+}
+
+/** Copy `k` has just been opened in the new model: what the worker holds by line goes to its numbers, the records (T-4764)
+ * and the journal both, and `k` is the kept copy, its own numbers now the live ones. All of it before anything else can
+ * run or fail, so a second panic at any later point finds one numbering and nothing translates twice. */
+function adoptCopy(k: Kept) {
+  if (k !== kept) { kept = k; journal = []; copyHolds = applies; copyKeepsIds = false; unjournalled = false; }
+  if (!k.lineIds) return;
+  renumberLineRecords(k.lineIds);
+  journal = renumberJournal(k.lineIds);
+  k.lineIds = new Map([...k.lineIds.values()].map((id) => [id, id]));
+}
+
 /** Rebuild from the kept copy (or the live model's own, when it can still be read). Returns how many journalled edits
  * could not be made again; the slot is then left as it is until the next edit (the rebuilt game holds less than it). */
 async function rebuildModel(old: TrackApi, fromKept: boolean): Promise<number> {
@@ -241,7 +272,7 @@ async function rebuildModel(old: TrackApi, fromKept: boolean): Promise<number> {
   }
   if (!k) throw new Error("no network was kept");
   // a copy read from the live model holds every edit; the one kept, those before the journal's
-  const again = k === kept ? journal.slice() : [];
+  const owed = k === kept ? journal.length : 0;
   // the tick's autosave and whole copy wait: the model is half made until the replay ends
   saves.rebuilding = true;
   rebuilt = new Promise<void>((done) => { endRebuild = done; });
@@ -249,8 +280,9 @@ async function rebuildModel(old: TrackApi, fromKept: boolean): Promise<number> {
   try {
     replaceModel(old);
     await openNetwork(k.net);
+    adoptCopy(k);
     let made = 0;
-    for (const e of again) {
+    for (const e of journal) {
       let ok = false;
       try { ok = !!panicState.replayEdit && await panicState.replayEdit(e.op, e.at); } catch (err) {
         // a panic leaves the new model's borrow held: open the copy again, without the journal
@@ -263,16 +295,10 @@ async function rebuildModel(old: TrackApi, fromKept: boolean): Promise<number> {
       if (!ok) { console.error(`clock: the edit "${e.op.op}" could not be made again after a panic; the ones after it are lost`); break; } // i18n-ignore
       made++;
     }
-    // T-4764: the copy numbers lines densely, the worker's per-line records are still under the old ids
-    if (k.lineIds) {
-      renumberLineRecords(k.lineIds);
-      // the records now follow the copy's own numbering: it is the copy from here on, so no later read applies the map again
-      k.lineIds = new Map([...k.lineIds.values()].map((id) => [id, id]));
-      if (k !== kept) { kept = k; journal = []; copyHolds = applies; copyKeepsIds = false; unjournalled = false; }
-    }
+    journal = journal.slice(0, made);
     reopened(k, made);
     rebuildFailed = false;
-    return again.length - made;
+    return owed - made;
   } finally {
     saves.rebuilding = false;
     endRebuild(); rebuilt = null;

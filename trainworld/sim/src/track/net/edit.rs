@@ -632,7 +632,6 @@ impl Network {
                 self.paths.free(self.line_path[i]);
                 self.line_stops[i] = Span::default();
                 self.line_path[i] = Span::default();
-                self.line_free.push(id);
             }
         }
         let now = self.line_data(id);

@@ -670,6 +670,9 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   [T-6178]. Nothing is uploaded. Background throttling and sleep can also produce
   heartbeat gaps. `game/freezeTrace.ts`, `workers/freezeTrace.worker.ts`; use and limits in
   [notes/T-3385.md](../notes/T-3385.md).
+
+#### Rust panics
+
 - **A Rust panic in the track model** [T-1007] leaves its wasm-bindgen borrow held, so the clock
   worker makes a new `TrackApi` and opens the network of the last load or edit in it as a load
   does (an edit's panic always goes back to before the edit; any other uses the live network when it
@@ -677,10 +680,14 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   edit, nothing owed or waiting; the once-a-second tick) and not after every edit [T-4457]: the edits of
   tracks and stops since it (route, station, remove, stop clicks without a line type change; at most 40) are written
   down and made again in order on the new model. They name nodes, edges and lines by id and a save renumbers ids
-  densely, so the journal is used only while no id is free below the highest in use (`save_keeps_ids`; new ids are
-  handed out lowest first); otherwise, and for any other or paid edit, the edit takes a whole copy as it ends. An edit
-  made again that is refused, waits over 20 s for a mask, or panics (the copy is then opened again alone) loses it and
-  the ones after it: the notice says so and the slot is not written until the next edit. Then the main thread logs the panic and says so in the notice area. Undo
+  densely. For nodes and edges the journal is used only while no id is free below the highest in use (`save_keeps_ids`; new
+  ids are handed out lowest first); otherwise, and for any other or paid edit, the edit takes a whole copy as it ends.
+  A line's id is used once until the game is reopened [T-7578]: a new line never takes a deleted line's (`alloc_line`), so
+  what the app holds by line id is always that line's own, and an undo gives a deleted line its id back. Deleting a line
+  therefore leaves a gap, and the copy goes with a table from each line's id to its id in the copy (`Kept.lineIds`): once
+  the copy is open, the worker's records by line and the journal's lines go to the copy's ids together (`adoptCopy`),
+  before any edit is made again. An edit that names a line the copy lacks, or that when made again is refused, waits over
+  20 s for a mask, or panics (the copy is then opened again alone), is lost with the ones after it: the notice says so and the slot is not written until the next edit. Then the main thread logs the panic and says so in the notice area. Undo
   history and the draft are lost. Four panics in a minute or nine overall stop the model and prompt a reload from autosave.
   A preview panic counts toward neither limit and disables previews until the next edit. On the dev server, `?debug=1` has
   `tw.client.debugPanic("now" | "read" | "afterEdit" | "preview")`. The first panic's own message comes from
@@ -703,6 +710,9 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   started again with all of them after 1 s, then 4 s; a third failure is the failure screen's "The
   train simulation could not start" [T-2710; `spawnWorker`]. The focus pool's workers are not
   retried (a failed focus pool falls back to the main pool).
+
+#### WASM memory
+
 - **Growing a WASM module's memory** [T-1594, T-2699, T-2716] (`sim/src/heap.rs`): a WASM memory
   grow costs about as much as the memory already held, not the bytes added, and dlmalloc on its own
   grows by what a request lacks (64 KB for a small one). So the modules run dlmalloc over a system

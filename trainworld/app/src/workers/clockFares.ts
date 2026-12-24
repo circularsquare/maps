@@ -8,7 +8,6 @@ import { areaOfCode, zonesOf } from "../game/fareZones";
 import { capTransfer, FARE_MAX, faresOf, kindFares, simpleNodes, START_FARE, START_NODES, tidyLineFare, tidyTransfer, type Fares } from "../game/fareCurve";
 import { EVERY, FARE_BASELINE, FARE_E, keepOwn, OLD_FARE_E, oldCurveFactor, oldIncomeScale, scaleFromOld, START, startFromOld, tidyOwn } from "../game/income";
 import { LEGACY_SAVE_CITY, type SaveHeader } from "./saveFile";
-import type { EditOp } from "./protocol";
 import { cs, startFares } from "./clockState";
 
 export { startFares };
@@ -81,7 +80,7 @@ export function setLineFare(a: TrackApi, line: number, mul: number): boolean {
   cs.fares = Object.keys(own).length ? { ...rest, lines: own } : rest;
   return true;
 }
-/** A deleted line's fare stays available for undo until another line takes its id. */
+/** A deleted line's fare stays available for undo. */
 export function tidyLineFares(a: TrackApi, removed?: number): void {
   if (!cs.fares.lines && !goneLineFares.size) return;
   const had = cs.fares.lines ?? {};
@@ -102,19 +101,8 @@ export function tidyLineFares(a: TrackApi, removed?: number): void {
   const { lines: _, ...rest } = cs.fares;
   cs.fares = Object.keys(own).length ? { ...rest, lines: own } : rest;
 }
-/** T-3581: the own fare multiples of deleted lines, by id, until an undo brings one back or a new line takes its
- * id; never saved. */
+/** T-3581: the own fare multiples of deleted lines, by id, until an undo brings one back; never saved. */
 export const goneLineFares = new Map<string, number>();
-/** T-3581: a new line starts at 1.00x, whatever a deleted line of its id had. */
-export function newLineFare(op: EditOp, line: number) {
-  if (op.op !== "addLine" && op.op !== "addBusLine" && op.op !== "addFerryLine" && op.op !== "copyLine") return;
-  const id = String(line);
-  goneLineFares.delete(id);
-  if (cs.fares.lines?.[id] === undefined) return;
-  const { [id]: _, ...own } = cs.fares.lines;
-  const { lines: __, ...rest } = cs.fares;
-  cs.fares = Object.keys(own).length ? { ...rest, lines: own } : rest;
-}
 /** T-2679: the fares as demand reads them, without the reference country, which changes no fare. */
 export function demandFares(): Fares {
   const { ref: _, zones, zoneNext: __, ...all } = cs.fares;

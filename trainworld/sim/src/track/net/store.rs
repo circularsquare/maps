@@ -180,7 +180,6 @@ impl Network {
             #[cfg(test)]
             slots_pinned: false,
             line_broken: vec![],
-            line_free: vec![],
             stops: Pool::default(),
             paths: Pool::default(),
             links: vec![],
@@ -431,23 +430,11 @@ impl Network {
         let mut next = self.edge_count() as u32..;
         std::iter::from_fn(move || lowest_free(&mut free).or_else(|| next.next()))
     }
+    /// T-7578: a new line's id, never one a line had before in this network, since the app holds riders, money and
+    /// settings by it. Only an undo or redo gives a line its own id back (`claim_line`); a save numbers lines densely.
     pub fn alloc_line(&mut self) -> u32 {
-        self.line_free.pop().unwrap_or_else(|| {
-            self.grow_lines();
-            self.line_alive.len() as u32 - 1
-        })
-    }
-
-    /// The ids the next `n` `alloc_line` calls would hand out, without taking them (T-3333: an edit
-    /// planning new lines as ops).
-    pub fn spare_line_ids(&self, n: usize) -> Vec<u32> {
-        let mut out: Vec<u32> = self.line_free.iter().rev().copied().take(n).collect();
-        let mut next = self.line_alive.len() as u32;
-        while out.len() < n {
-            out.push(next);
-            next += 1;
-        }
-        out
+        self.grow_lines();
+        self.line_alive.len() as u32 - 1
     }
 
     /// Give back ids handed out by `alloc_*` that no op claimed (a refused or trial edit).
@@ -562,12 +549,7 @@ impl Network {
     pub(super) fn claim_line(&mut self, id: u32) {
         while self.line_alive.len() <= id as usize {
             self.grow_lines();
-            let n = self.line_alive.len() as u32 - 1;
-            if n != id {
-                self.line_free.push(n);
-            }
         }
-        self.line_free.retain(|&x| x != id);
     }
 
     // ---------------------------------------------------------------- reading inputs

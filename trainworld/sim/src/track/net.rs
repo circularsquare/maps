@@ -1420,7 +1420,6 @@ pub struct Network {
     slots_pinned: bool,
     /// Derived: the path uses a deleted edge or no longer fits the stops.
     pub line_broken: Vec<bool>,
-    line_free: Vec<u32>,
     pub stops: Pool<u32>,
     pub paths: Pool<PathEntry>,
 
