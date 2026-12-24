@@ -101,8 +101,9 @@ condition for all edits alike: whether the line's stops are being edited.
 - A **stop** at such spots goes in and the line runs (dead ends of 1,500, 1,900 and 2,080 in the scene, Auto-build on and off). So trains can get there.
 - **Two faults, both traced** (`notes/T-7447-plan-2.md`). First column: the search keeps a cheaper trip that runs to the bare end and back on the same track, which is
   stored as a short shunt and misses the waypoint, and drops the good one. Under 450 m: the crossover asked for at the dead end is laid beside the station's.
-- **The fix**: skip that turn in the search, and lay at the bare end. With both tried in a tree, every cell above goes in and runs, or asks for a crossover with Auto-build
-  off. No extra search work on the big save's busiest and longest lines.
+- **The fix**: the search keeps such trips apart from the good ones, and the crossover is laid at the bare end. With both tried in a tree, every cell above goes in and
+  runs, or asks for a crossover with Auto-build off. It costs 0.2 to 1.7% more search on the big save's busiest and longest lines.
+- **Still wrongly refused after it**: a waypoint 10 to 60 m from the end when another crossover stands near that end. B must not stop a line there: keep the refusal, or trace it first.
 - If T-7447 isn't in when B is ready, B lands without section 3a and the refusal stays. B alone does not remove these refusals.
 
 **What the player will see from B.** With Auto-build on, adding, moving or removing a waypoint, or turning a line's end around a loop, builds a crossover partway
@@ -292,7 +293,7 @@ shows while editing stops). In-game strings: B `issues.viaRoute` out, `issues.vi
 
 ## Estimate and builder
 
-- A about 60 min, B about 100 min, C about 75 min, T-7447 before B about 45 min. Wall time from launch to landing of similar track edits on 12-24: T-7544 53 min (182 lines added), T-7599 98 min (115), T-7671 109 min
+- A about 60 min, B about 100 min, C about 75 min, T-7447 before B about 60 min. Wall time from launch to landing of similar track edits on 12-24: T-7544 53 min (182 lines added), T-7599 98 min (115), T-7671 109 min
   (143). T-7618, the change before this one, took 7 hours for 915 lines, so B stops after step 4 and hands back if it is past 100 min.
 - Builder: Claude Opus for A and B, Gemini Neon for C. An estimate that is too high loses routes silently, as T-7618's plan said. Gemini Neon can check.
 
