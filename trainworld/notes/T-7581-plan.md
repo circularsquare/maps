@@ -32,12 +32,10 @@ Also hers, 12-24: a tram stop costs twice today's ($4M at ground); a cable car s
 **Waiting for her**
 1. What a load does when an old game's lines need more cars than it owns after landing 7 (below, "Old games"): the
    cars are given free at that load (my pick), or bought at load with a notice.
-2. Upkeep by riders at the other kinds (proposed: $10 a boarding or disembarking wherever there is a building, $2 at
-   a platform with a shelter; the flat part a fifth of today's: underground station $40k, port and cable car station
-   $2k, tram stop and bus station $1k; street bus stops free as now).
-3. Whether a bus station follows the tram stop to $4M (her 11-21 call priced it as a tram stop).
-4. The Vehicles sketch.
-5. Two lines for her goals list (GOALS.md Track 4 and Track 9, the only reasons a track or station is refused):
+2. Whether a bus station follows the tram stop to $4M (her 11-21 call priced it as a tram stop). Asked 12-24, not
+   answered.
+3. How the rider and train parts of upkeep are shown (below, "Upkeep by use"): my proposal, put to her 12-24.
+4. Two lines for her goals list (GOALS.md Track 4 and Track 9, the only reasons a track or station is refused):
    monorail track below ground is refused (her 12-20 "is a refusal yeah"), and each new kind's stations go on its own
    track. The orchestrator files it as one ask; the check does not pass without her answer.
 
@@ -107,7 +105,16 @@ ramp floors keep a ramp's speed from falling too far.
 **Upkeep by use.** Track: every km costs $20k a day under today's rate, and each line pays $50 for every train-km it
 runs ($25 a tram-km), worked out per line as running cost is and listed under upkeep (hers: shown as upkeep).
 Stations: $10k + $10 for each boarding and each disembarking, riders changing trains counted; a station's rider part
-is shared between its lines by their boardings and disembarkings there (my pick). The other kinds: "Waiting for her" 2.
+is shared between its lines by their boardings and disembarkings there (my pick). The other kinds (hers 12-24: "seem
+ok", with the tram stop raised): underground station $40k + $10, port and cable car station $2k + $10, tram stop
+$2k + $5 ("they are quite fast and good overall"), bus station $1k + $2, street bus stops free as now.
+
+**How it is shown** (her 12-24: "$10 per rider" confuses, since players do not know a game day counts 100 days). The
+game already shows prices per ride and per km in one money (a $2.50 fare, running a train $4 a km plus $2 a car) and
+day totals in another, 100 times larger. So the rider and train parts are shown the way fares and running costs are:
+$0.10 a boarding or disembarking, $0.05 at a tram stop, $0.50 a train-km, beside the flat part per day as upkeep is
+shown now ("$10k + $0.10" in the sheet). The figures above in this section are day money. My proposal; hers to
+confirm.
 
 ## Landings, in order
 
@@ -133,10 +140,10 @@ or money goes to Opus or Astra; app lists and text to Sonnet.
 | 14 | **Upkeep by use** (T-6101): stations by riders as a sum beside upkeep, then track by trains per line; the app's own upkeep copies (region money, the profit view, track and blueprint prices, the station and track panels). | 7 for the release | three of 45 | yes |
 | 15 | **The Modes sheet**: the table in the game, from the three sources, opened from the track bar; the wiki's mode pages from the same. | 7, 9, 14 | 45, then a text pass | no |
 | 16 | **Real starts rebuilt once**: subway and light rail lines as Metro, the rest Train; monorails on monorail track. | 4, 7, 8, 10 (11 if rubber-tyred lines are listed) | 60 and the rebuild's machine time | starts only |
-| 17 | **The Money tab's "Trains" becomes "Vehicles"** (hers, 12-24): one row a kind, a bar split into in use (the mode's colour), not in use (faded) and spare (tan), the counts in the hover. Cars in use can be summed on the page from each line's trains at the demand level in force (the check's reading, `game/lineRunning.ts`). Sketch: `vehicles-sketch.png`. | 4, 9 | 30, a text pass | no |
+| 17 | **The Money tab's "Trains" becomes "Vehicles"**: not this plan's. Her 12-24: out of this session's scope; passed to the orchestrator the same day with her words and the sketch (`vehicles-sketch.png`). It only needs the shared "Train cars" row to match landing 4. | - | - | - |
 | 18 | **Are the new modes ever worth building** (hers, 12-24): after 10 to 13, one test network a kind beside the mode it competes with (monorail and rubber-tyred metro against metro on a city line; maglev beside high speed on a 1,000 to 1,500 km corridor), reading rides and profit. A benchmark worker's job; figures to her. | 10 to 13 | 60 | - |
 
-About 19 hours of builder time in about 36 runs, before plan checks, reviews and translations (16 languages, through
+About 18 hours of builder time in about 35 runs, before plan checks, reviews and translations (16 languages, through
 `checks/l10n.mjs`). 7 and 14 release together with 5 and at least one new kind (A7).
 
 ## Old games
@@ -154,8 +161,7 @@ About 19 hours of builder time in about 36 runs, before plan checks, reviews and
 A type row in the line panel (5). New numbers on trains and high speed, tram stops at twice the price (7). Depths and
 grades at 6 m a level, tighter tram curves (8). One icon per enabled track kind in the track bar, icons on the Build
 tab's buttons, the modes gear back, three new track kinds over time (9 to 12). A Cable car button beside Bus and
-Ferry (13). Upkeep that follows trains and riders (14). A Modes sheet (15). A "Vehicles" list with bars in the Money
-tab (17). All of it is a big design: one ack for the picker and the sheet, one for the numbers and upkeep.
+Ferry (13). Upkeep that follows trains and riders (14). A Modes sheet (15). All of it is a big design: one ack for the picker and the sheet, one for the numbers and upkeep.
 
 ## Not asked for
 
@@ -185,6 +191,6 @@ limits (12: `V_HSR`, `DESIGN_SPEEDS`, `DESIGN_MAX`, `SPEED_STOPS`, `LineTopSpeed
 
 ## Done when
 
-The design: she agreed A1 to A8 and the guessed rows on 12-24; the five things under "Waiting for her" are answered;
+The design: she agreed A1 to A8 and the guessed rows on 12-24; the four things under "Waiting for her" are answered;
 this file passes docs/orchestrator/plan-check.md on a second read. Each landing sets its own exit before its first
 run; 7's is set from 6's figures.
