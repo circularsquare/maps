@@ -410,7 +410,7 @@ Web first, so it can be shared as a link.
   (Mercator 0..1 to clip space) and, while MapLibre draws its globe (out to zoom 12), the globe's
   matrix (unit sphere to clip space), the horizon's plane and how far the view has blended to flat.
   Every vertex shader of ours (the renderer's, the crossing marks', the transfer bubbles', the demand
-  canvas's and the realm shade's) places points with `project()` (`PROJECT_GLSL`): on the flat map
+  canvas's and the shade's) places points with `project()` (`PROJECT_GLSL`): on the flat map
   exactly `u_matrix * p`, on the globe MapLibre's own sphere, horizon depth and blend (its
   `_projection_globe.vertex.glsl`), computed from the anchor's Mercator position plus the local
   offset in float32, which holds to a few metres where the globe is drawn (zoom 12 and out; closer in

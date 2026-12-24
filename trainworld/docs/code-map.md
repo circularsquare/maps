@@ -393,7 +393,8 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `stationCircles.ts`, `airportMarks.ts`, `attractionMarks.ts`: ridership circles, airports, attractions
 - `trackHover.ts`, `networkTips.ts`, `trackTagRows.ts`, `stretchLoad.ts`, `hoverRest.ts`, `hovered.ts`, `hoverHtml.ts`: hover tags, resting list, highlight state
 - `cityBoundaries.ts`, `boundaryGeometry.ts`, `coarseOutlines.ts`, `coarseEdges.ts`: exact and coarse metro outlines
-- `realmOverlay.ts`, `shadeLayer.ts`, `zoneLoading.ts`, `zoneFocus.ts`: realm shade, loading grey, viewed-zone tracking
+- `shadeLayer.ts`, `shadeMesh.ts`: the shades outside the focused zone and the realms shown
+- `realmOverlay.ts`, `zoneLoading.ts`, `zoneFocus.ts`: realm circles, loading grey, viewed-zone tracking
 - `demFlat.ts`, `terrainTint.ts`: flattened hillshade and build-time terrain wash
 
 ### src/ferry/
@@ -491,7 +492,7 @@ Network diagram (docs/ui-diagram.md).
 - `commuters.worker.ts`, `commutersProtocol.ts`: commuter bubble sums
 - `realRoute.worker.ts`: real-network A* router and fitter
 - `diagram.worker.ts`, `ferryWater.worker.ts`, `placeSearch.worker.ts`: diagram layout, ferry water, sharded place search
-- `outlineTopo.worker.ts`, `shade.worker.ts`, `focusShade.worker.ts`, `countryNear.worker.ts`: outline topology, shade triangulation, nearby countries
+- `outlineTopo.worker.ts`, `shadeMesh.worker.ts`, `countryNear.worker.ts`: outline topology, shade triangulation, nearby countries
 - `demFlat.worker.ts`, `freezeTrace.worker.ts`: flat-ground hillshade mask and blur, and freeze trace
 - `gzip.ts`, `gzip.worker.ts`, `gzipCore.ts`, `packZip.ts`, `rangeFetch.ts`, `patientFetch.ts`: gzip inflate, multi-member Range fetches, retries
 - `wasmInit.ts`, `workerWarm.ts`: shared WASM loader and worker warm-up

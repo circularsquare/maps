@@ -304,10 +304,9 @@ riders counters keep their own smoothing (Live feel).
   still without its final after the card went at the zone in view's (its figures, if any, estimates
   or the cache's), is grey inside its boundary.
   It is the one grey of "not the zone in view" [T-350]: the shade outside the focused zone
-  (`map/cityBoundaries.ts`, `shadePaint`; #182536 at 7.5% in the light theme, black at 35% in the dark one, T-543) is the same colour and opacity, so a loading zone looks
-  like an unselected one. Only the zone in view gets the loading fill (over the basemap, under the
-  labels and the network, whether or not a demand view is on); every other loading zone already lies
-  under the outside shade, and a second fill would darken it. A thin bar sits a little under the zone's centre, kept inside the zone's on-screen part,
+  (`map/shadeLayer.ts`; #182536 at 7.5% in the light theme, black at 35% in the dark one, T-543) covers the zone
+  in view and its sea too until it has loaded, whether or not a demand view is on, so a loading zone looks
+  like an unselected one. Every other loading zone lies under that shade already. A thin bar sits a little under the zone's centre, kept inside the zone's on-screen part,
   at most half the zone's width on screen, 24 to 96 px [T-2694],
   filling as it loads (the top bar's load for the zones in it, a
   loaded game's zone still solving its solve's rounds and time against its expected final, else

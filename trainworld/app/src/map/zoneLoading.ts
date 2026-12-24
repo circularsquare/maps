@@ -2,8 +2,8 @@
 // "nothing known here yet" rather than "no demand", with a small bar over it filling as it loads
 // (hover: "Loading Toronto, 40%"). Grey: every zone being loaded (game/loading.ts `zoneLoads`), and
 // a nearby zone whose bubbles would show but has not been opened yet (it opens after the startup
-// load). T-350: the grey is the outside shade's own (`shadePaint`), filled only on the zone in view,
-// since every other zone already lies under the outside shade. The shade goes in one step when the
+// load). T-350: the grey is the outside shade itself (shadeLayer.ts), which every other zone already lies
+// under and which the zone in view is not left out of while it loads. It opens in one step when the
 // zone's figures arrive. A zone re-solving after an
 // edit keeps its figures and is never grey. The bars hide while the startup card is up, which says
 // the same thing in the middle of the map.
@@ -12,8 +12,7 @@ import { t, tNumber } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { effect } from "@preact/signals";
 import { h, render } from "preact";
-import type { FeatureCollection, MultiPolygon } from "geojson";
-import type { GeoJSONSource, Map as MlMap } from "maplibre-gl";
+import type { Map as MlMap } from "maplibre-gl";
 import { cityBoundary } from "../game/boundaries";
 import { activeCity, cityById, viewedZone, type CityId } from "../game/cities";
 import { cityDemandViews } from "../game/demand";
@@ -22,13 +21,11 @@ import { nearbyZones } from "../game/zones";
 import { zoneShown } from "../game/realms";
 import { LoadBar } from "./LoadBar";
 import { cityGeometry } from "./boundaryGeometry";
-import { firstSymbolId } from "./basemap";
 import { screenBounds } from "./labelLayout";
-import { followShade, shadePaint } from "./cityBoundaries";
 import { hiddenOnGlobe } from "./live";
 import { placeAt } from "./screenPlace";
+import type { ShadeLayer } from "./shadeLayer";
 
-const SHADE = "tw-zone-loading";
 /** how far a bar keeps from the map's edges, px */
 const EDGE = 48;
 /** how far under the zone's centre a bar sits, px */
@@ -39,11 +36,13 @@ const BAR_SHARE = 0.5, BAR_MIN = 24, BAR_MAX = 96;
 
 type Box = [number, number, number, number];
 
-export function startZoneLoading(map: MlMap): () => void {
+export function startZoneLoading(map: MlMap, shade: ShadeLayer): () => void {
   let alive = true;
-  const shapes = new Map<CityId, { geometry: MultiPolygon; box: Box }>();
+  /** the boxes of the zones with a bar */
+  const boxes = new Map<CityId, Box>();
   const asked = new Set<CityId>();
-  let grey: CityId[] = [];
+  /** the zone in view is loading */
+  let grey = false;
   let loads: ReadonlyMap<CityId, number> = new Map();
 
   const box = document.createElement("div");
@@ -54,22 +53,19 @@ export function startZoneLoading(map: MlMap): () => void {
   box.appendChild(layer);
   const bars = new Map<CityId, HTMLDivElement>();
 
-  const shape = (id: CityId) => {
-    const s = shapes.get(id);
-    if (s || asked.has(id)) return s;
+  const askBox = (id: CityId) => {
+    if (asked.has(id)) return;
     asked.add(id);
     cityBoundary(id).then((fc) => {
       if (!alive) return;
-      const geometry = cityGeometry(fc);
       const box: Box = [Infinity, Infinity, -Infinity, -Infinity];
-      for (const poly of geometry.coordinates) for (const [x, y] of poly[0]) {
+      for (const poly of cityGeometry(fc).coordinates) for (const [x, y] of poly[0]) {
         box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y);
         box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
       }
-      shapes.set(id, { geometry, box });
-      draw();
+      boxes.set(id, box);
+      place();
     }, () => asked.delete(id));
-    return undefined;
   };
 
   let viewW = map.getContainer().clientWidth, viewH = map.getContainer().clientHeight;
@@ -84,15 +80,15 @@ export function startZoneLoading(map: MlMap): () => void {
     if (!bars.size) return;
     const w = viewW, ht = viewH;
     for (const [id, el] of bars) {
-      const s = shapes.get(id);
-      if (!s) { el.style.display = "none"; continue; }
-      const { left, right, top, bottom } = screenBounds(map, s.box, w, ht, EDGE);
+      const b = boxes.get(id);
+      if (!b) { el.style.display = "none"; continue; }
+      const { left, right, top, bottom } = screenBounds(map, b, w, ht, EDGE);
       if (left > right || top > bottom || hiddenOnGlobe(...cityById(id).center)) { el.style.display = "none"; continue; }
       // a little under the centre, clear of the basemap's name for the place
       const p = map.project(cityById(id).center);
       const x = Math.min(right, Math.max(left, p.x)), y = Math.min(bottom, Math.max(top, p.y + BELOW));
       el.style.display = "";
-      const sw = Math.abs(map.project([s.box[2], s.box[1]]).x - map.project([s.box[0], s.box[1]]).x);
+      const sw = Math.abs(map.project([b[2], b[1]]).x - map.project([b[0], b[1]]).x);
       el.style.setProperty("--zl-w", String(Math.round(Math.min(BAR_MAX, Math.max(BAR_MIN, sw * BAR_SHARE)))));
       placeAt(el, x, y);
     }
@@ -113,18 +109,12 @@ export function startZoneLoading(map: MlMap): () => void {
   };
 
   const draw = () => {
-    const fc: FeatureCollection<MultiPolygon> = { type: "FeatureCollection", features: [] };
-    for (const id of grey) {
-      const s = shape(id);
-      if (s) fc.features.push({ type: "Feature", properties: { id }, geometry: s.geometry });
-    }
-    (map.getSource(SHADE) as GeoJSONSource | undefined)?.setData(fc);
     // (T-4110: a quiet reload shows the bars, with no card)
     const cardUp = loadingHeld() && !quietLoad.value;
     shownBars = cardUp ? new Map<CityId, number>() : barsShown();
     for (const [id, el] of bars) if (!shownBars.has(id)) { render(null, el); el.remove(); bars.delete(id); }
     for (const id of shownBars.keys()) {
-      shape(id);
+      askBox(id);
       if (bars.has(id)) continue;
       const el = document.createElement("div");
       el.className = "zone-load";
@@ -150,20 +140,6 @@ export function startZoneLoading(map: MlMap): () => void {
     }
   };
 
-  const add = () => {
-    if (!map.getSource(SHADE)) map.addSource(SHADE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    if (!map.getLayer(SHADE)) {
-      // over the basemap and the outside shade, under its labels and the network
-      const before = firstSymbolId(map);
-      map.addLayer({
-        id: SHADE, type: "fill", source: SHADE,
-        paint: shadePaint(),
-      }, before);
-    }
-    draw();
-  };
-  map.on("style.load", add);
-  if (map.isStyleLoaded()) add();
   // placed on every move, so a bar stays on its spot through a zoom
   map.on("move", place);
   map.on("resize", onResize);
@@ -180,32 +156,26 @@ export function startZoneLoading(map: MlMap): () => void {
     quietLoad.value;
     zoneSteps.value; // and their hovers the stage and time left
     const blank = mapBlank.value; // T-1051: no grey either while a game loads
-    // T-350: only the zone in view takes the fill: every other zone already lies under the outside
-    // shade (map/cityBoundaries.ts), which is this same grey, and stacking would darken it
-    const focus = activeCity.value;
-    grey = blank ? [] : [...ids].filter((id) => id === focus);
+    grey = !blank && ids.has(activeCity.value);
+    shade.setFocusLoading(grey);
     draw();
   });
 
   // ?debug=1 (T-1493's check): what says the zone in view is loading
   if (new URLSearchParams(location.search).get("debug") === "1") (window as any).twZoneLoading = () => {
     const focus = activeCity.peek();
-    return { focus, viewed: viewedZone.peek(), realmShown: zoneShown(focus), grey: grey.includes(focus), bar: bars.has(focus) && bars.get(focus)!.style.display !== "none", bars: bars.size, loading: loads.has(focus) };
+    return { focus, viewed: viewedZone.peek(), realmShown: zoneShown(focus), grey, bar: bars.has(focus) && bars.get(focus)!.style.display !== "none", bars: bars.size, loading: loads.has(focus) };
   };
 
-  const disposeShade = followShade(map, SHADE);
   return () => {
     alive = false;
     dispose();
-    disposeShade();
-    map.off("style.load", add);
+    shade.setFocusLoading(false);
     map.off("move", place);
     map.off("resize", onResize);
     map.off("moveend", repick);
     for (const el of bars.values()) render(null, el);
     if (ticker) clearInterval(ticker);
     box.remove();
-    if (map.getLayer(SHADE)) map.removeLayer(SHADE);
-    if (map.getSource(SHADE)) map.removeSource(SHADE);
   };
 }

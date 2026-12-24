@@ -101,7 +101,7 @@ the private `_maxTileCacheZoomLevels` to 40 for recording). The GPU process grew
 between cities (T-3917); on a phone after five jumps 12-13 tiles were cached a source (T-3497).
 
 **Other workers.** The app's own: `clock`, `demand` (solving, aux; and the focus pool's while it runs), `demandSums`,
-`commuters`, `shade`, `focusShade`, `outlineTopo`, `demFlat`, `realRoute` (track and street snapping), `ferryWater`,
+`commuters`, `shadeMesh`, `outlineTopo`, `demFlat`, `realRoute` (track and street snapping), `ferryWater`,
 `countryNear`, `placeSearch`, `diagram`, `gzip`, `cacheWrite`, `freezeTrace`; plus MapLibre's workers, which parse
 vector tiles and hold every GeoJSON source's data and index. MapLibre's worker held up to 90 MB committed after the
 basemap's tiles parsed, collected late (T-2802). The harness lists every worker by file.

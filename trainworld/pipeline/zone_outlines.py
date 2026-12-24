@@ -26,7 +26,8 @@ trial over the zones whose boxes meet it. Format: {"tol": metres, "q": grid unit
 `water` and `shapes` are what the map's shade leaves clear (T-5907), stored so that the game never works
 out "the world minus the zones". `water`: a coastal zone's sea alone, a little into its land, and the
 small gaps between the two. `shapes`: a realm's area without holes, or the dead space several realms
-enclose, keyed by the realms that must all be shown for it to be clear ("laos+thailand+vietnam").
+enclose, keyed by the realms that must all be shown for it to be clear ("laos+thailand+vietnam"). They
+overlap each other by GROW and end where the zones do, so the shade starts at one line off a coast.
 """
 import json
 import math
@@ -55,7 +56,7 @@ Q = 10000  # the file's grid, 1/Q degree (about 11 m)
 G = 100000  # the app's identity grid for a shared vertex (cityBoundaries' OutlineEdges)
 M_LAT = 110574.0
 M_LON = 111320.0
-GROW = 0.0005  # degrees, about 50 m: a clear shape reaches this far over its edge, so neighbours overlap
+GROW = 0.0005  # degrees, about 50 m: a clear shape reaches this far over its edge, so neighbours overlap (`within` takes it off the outer edge)
 
 
 def pt(p):
@@ -249,8 +250,13 @@ def canonical_ring(r):
     return c + [c[0]]
 
 
+def on_file_grid(ring):
+    """Identity-grid vertices as the file holds them, in its grid units."""
+    return np.rint(np.asarray(ring, dtype=float) / G * Q).astype(np.int64)
+
+
 def encode(ring):
-    q = [(round(p[0] / G * Q), round(p[1] / G * Q)) for p in ring]
+    q = list(map(tuple, on_file_grid(ring).tolist()))
     q = [p for i, p in enumerate(q) if p != q[i - 1]]
     if len(q) < 3:
         return None
@@ -276,6 +282,12 @@ def solid(polys):
     return [Polygon(p.exterior) for p in geom.poly_parts(shapely.set_precision(g, 1 / Q))]
 
 
+def within(polys, cover):
+    """The parts of polys inside cover (an STRtree of polygons), on the file's grid: [polygon without holes]."""
+    cut = [geom.overlay(p, "intersection", cover.geometries[i]) for p in polys for i in cover.query(p, predicate="intersects")]
+    return [Polygon(q.exterior) for g in cut for q in geom.poly_parts(shapely.set_precision(g, 1 / Q))]
+
+
 def encode_solid(polys):
     out = []
     for p in polys:
@@ -292,11 +304,14 @@ def coast_gaps(land, sea):
 
 
 def realm_shapes(rings, realm):
-    """{realms joined by "+": [polygon without holes]}: each realm's area, and the dead space realms enclose."""
+    """{realms joined by "+": [polygon without holes]}: each realm's area, and the dead space realms enclose.
+    None reaches past the outer edge of all the zones, which is where the sea in `water` ends too."""
     zones = {}
     for cid, rs in rings.items():
-        zones.setdefault(realm[cid], {})[cid] = [area(r) for r in rs]
-    shapes = {rid: solid([p for ps in zs.values() for p in ps]) for rid, zs in zones.items()}
+        zones.setdefault(realm[cid], {})[cid] = [area(on_file_grid(r) * (G // Q)) for r in rs]
+    every = geom.unite([p for zs in zones.values() for ps in zs.values() for p in ps])
+    cover = shapely.STRtree([Polygon(p.exterior) for p in geom.poly_parts(every)])
+    shapes = {rid: within(solid([p for ps in zs.values() for p in ps]), cover) for rid, zs in zones.items()}
     for rid, zs in zones.items():
         tree = shapely.STRtree(shapes[rid])
         for cid, ps in zs.items():
@@ -305,7 +320,7 @@ def realm_shapes(rings, realm):
     parts = [(p, rid) for rid, ps in shapes.items() for p in ps]
     tree = shapely.STRtree([p for p, _ in parts])
     # one at a time: two gaps a few metres apart can lie between different realms
-    for gap in [q for h in holes(geom.unite([p for p, _ in parts])) for q in solid([h])]:
+    for gap in [q for h in holes(geom.unite([p for p, _ in parts])) for q in within(solid([h]), cover)]:
         around = sorted({parts[i][1] for i in tree.query(gap, predicate="intersects")})
         shapes.setdefault("+".join(around), []).append(gap)
     return shapes

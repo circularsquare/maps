@@ -361,7 +361,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   off its coast and the realms' clear shapes for the map's shade (T-5907), and splits it by the newly assigned
   realms (T-800, T-1145). It uses the run's `--jobs` and keeps sea work in `data/work/zone_outlines_cache` (T-1977,
   about two minutes when a few zones changed). It writes nothing when a clear shape is invalid, and an app build
-  stops on an `outlines.json` without them. Both steps warn on failure. A new zone without an outline waits for its pack to load.
+  stops on an `outlines.json` without them (the game takes such a file as missing: every zone shows, with no realm shade). Both steps warn on failure. A new zone without an outline waits for its pack to load.
   For hairline spikes in boundaries run `boundary_spikes.py scan` (T-4722). Then `zone_aliases.py` rewrites
   `app/src/game/zone-aliases.json`, the search aliases of every zone (T-836, seconds; the same
   warning-only failure, so the new zones are found by their own name only until it is rerun), then

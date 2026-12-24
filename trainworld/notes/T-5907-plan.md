@@ -1,5 +1,10 @@
 # T-5907 plan: the shade is a mask of stored shapes
 
+## Call made mid-build, 12-24
+The orchestrator's: each grown realm shape is clipped to the ungrown union of all zones, its holes filled. Realms still overlap
+each other by 50 m, so no crack can show between them, and no shape reaches out to sea past the zones' own edge, so a focused zone has no pale strip along its coast.
+At a hidden realm's land border the strip stays (master is off by up to 300 m there either way). "Its edge sits 50 m further out" below now holds only there.
+
 By reading and offline counts, 2026-12-24. No game run. Counts come from the scripts in artifacts/trainworld/scratch/t5907/.
 
 ## The rule

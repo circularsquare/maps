@@ -64,6 +64,7 @@ import { startRealStations } from "./map/realStations";
 import { startCityBoundaries } from "./map/cityBoundaries";
 import { startZoneLoading } from "./map/zoneLoading";
 import { startRealmOverlay } from "./map/realmOverlay";
+import { startShade } from "./map/shadeLayer";
 import { openedZones } from "./game/openedZones";
 import { startZoneFocus } from "./map/zoneFocus";
 import { StationLabels } from "./map/stationLabels";
@@ -249,9 +250,10 @@ const map = createMap(document.getElementById("map")!);
 if (!urlChoice) map.jumpTo(worldCover(map.getContainer()));
 // T-2774: the launch video's view (`?video=1`, video.tsx) has no boundaries and nothing darkened
 if (!VIDEO) {
-  startCityBoundaries(map);
-  startZoneLoading(map); // T-343: zones whose demand has not arrived, grey with a loading bar
-  startRealmOverlay(map); // T-975: the realms not shown, dark with a button each
+  const shadeLayer = startShade(map); // first, so it lies under the layers the others add
+  startCityBoundaries(map, shadeLayer);
+  startZoneLoading(map, shadeLayer); // T-343: zones whose demand has not arrived, grey with a loading bar
+  startRealmOverlay(map, shadeLayer); // T-975: the realms not shown, dark with a button each
 } else void import("./video").then((m) => m.startVideo(map));
 const demandSelectorRoot = document.createElement("div");
 map.getContainer().appendChild(demandSelectorRoot);
