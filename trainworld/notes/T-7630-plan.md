@@ -37,6 +37,12 @@ after the reload, so `retryPlan` goes on to less detail, then the out of memory 
 doesn't fit fails once with trips, then loads without (1 worker), or fails twice and lands on the out of memory screen (more workers:
 that retry only cuts cores). The screen has "Play without intercity trips", so it is one click, but today such a game may just load.
 
+**From the check (passed with fixes, T-7630-check.md):**
+- `retryPlan(d)` runs before a game is picked, so it reads the tab's mark for `d.slot` itself, never only `marketOff()`. Otherwise a
+  game that fell back, loaded and died in play would retry "without intercity trips" again and again.
+- `noteLoadSlot` is skipped for test pages and shared networks being viewed: a game without a slot uses up the pending mark for its own
+  page, so it can't reach a later game in the tab.
+
 ## The settings box, one behavior for on and off
 The box shows the setting. When it differs from what the game runs with, the line under it is the Cores row's: "Applies after a reload"
 and "Save and reload" (hidden where the Cores button is). It covers ticked, unticked, and ticked while the game fell back.
@@ -47,6 +53,9 @@ Changed: ticking in play no longer takes effect at the next edit. Today on and o
 - It ran out of memory: today's sentence, without the 45 s limit. It comes back at the next load that falls back.
 - The setting is off (J, if the guess is right, and anyone who forgot): two sentences the help panel already has. Closing it is
   remembered in the browser. Not for a network opened without trips. Phones keep their own note.
+- `RetryNote` is mounted always, not only after a death, and the setting-off note waits for a loaded game with trips. Only the intercity
+  note loses its 45 s limit; the cores and detail notes keep it. `help.aIntercity` gets its `setting` value.
+- On a computer with 4 GB or less `DeviceNote` could show at the same time: it stays away while `RetryNote` shows.
 
 Not picked: turning the box back on once for everyone on a computer. It frees J without a word, but nothing stored tells an automatic
 off from a chosen one. A player who chose it for memory could run out twice and land on the out of memory screen.
@@ -68,8 +77,10 @@ off from a chosen one. A player who chose it for memory could run out twice and 
 ## Checks
 
 `oomRetry.test.ts`: after a death on 1 worker the setting is still on and `marketOff()` is true for that slot; false for another slot;
-a second death in play goes to less detail; a retry that dies gets the screen; after the mark is cleared trips are on.
-By hand, one small game: untick, tick, and fall back, each showing the line and coming back with trips after the button.
+a second death in play, after the game had loaded, goes to less detail; a retry that dies gets the screen; after the mark is cleared trips are on.
+Commands: `npm run test:ts --prefix trainworld/app src/game/oomRetry.test.ts`, `npm run check --prefix trainworld/app`,
+`node trainworld/checks/gates.mjs --change fix`. Docs: the two passages on this setting and the notes in docs/ui-panels.md.
+One game run, one small game: untick, tick, and fall back, each showing the line and coming back with trips after the button.
 
 ## Production files
 trainworld/app/src/game/ui.ts
@@ -77,4 +88,5 @@ trainworld/app/src/game/loading.ts
 trainworld/app/src/game/oomRetry.ts
 trainworld/app/src/main.ts
 trainworld/app/src/ui/RetryNote.tsx
+trainworld/app/src/ui/DeviceNote.tsx
 trainworld/app/src/ui/SettingsTab.tsx
