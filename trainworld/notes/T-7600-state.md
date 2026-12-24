@@ -447,5 +447,11 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   Netherlands. So the two-kind fit moves the shorter kind far less than I told her.
 - Her open questions from 15:45 stand (they rest on trips over 300 km): far-kind total instead of a knob and cap;
   what to do with countries whose far pairs are one or two small ones.
+- **16:25: her principle (calls table 16:10) rejects a country total spread afterwards, and any guard.** The 15:45
+  proposal (far-kind total per country) and the cap and guard questions are dead. Put to her instead: her rule
+  written per pair (T-7600.md "Her rule written per pair"). Open in that form, told to her: (1) how much big built-up
+  places count (head count fits Japan, Australia, Sweden; today's far-kind weights fit China, Russia; no one setting
+  fits both); (2) it must own every trip over 300 km, so the shorter kind would hand over by about 360 km; (3) it
+  needs game code and a data rebuild, not new level numbers. Asked her whether to go on in this direction.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
