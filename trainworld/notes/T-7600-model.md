@@ -12,10 +12,14 @@ Every long trip, by any way of travelling, is one of four kinds.
 
 | | Domestic | Abroad |
 |---|---|---|
-| **Nearby** (25 km up, fades out 300-700 km) | More people within reach, more trips. Closer and bigger places get more. | As in the game today |
+| **Nearby** (25 km up, fades out 300-700 km) | One pot with abroad. Closer and bigger places get more. | The other part of the same pot |
 | **Faraway** (fades in 300-700 km) | The more of the country is far away, the more trips. A place gets trips by its share of the country, denser and holiday places more, closer ones slightly more (twice as far, about 40% fewer). | As in the game today |
 
-- Domestic and abroad have separate pots. A place abroad never takes trips from a domestic one.
+- **Nearby: one pot, the same for everyone** (by income), split between domestic and abroad by who lives around you: closer
+  people count more, people across a border less. Dutch 72% domestic, Luxembourg 11%, US and North Korea 99%.
+- **Faraway: two pots.** The domestic one depends on how much of the country is far away; places abroad take nothing from it.
+- So a person's long trips do not depend on the size of the country. Retuning borders for nearby trips abroad moves nearby
+  domestic trips too: fit the two together.
 - Richer countries make more long trips, dampened: half the income is about 60% of the trips. The US level is the top.
 - No number is set per country, and no country total is worked out and then spread over places.
 - Trips are worked out first. Then each one picks train, car or plane.
@@ -49,7 +53,7 @@ Every long trip, by any way of travelling, is one of four kinds.
 - Beijing to Shanghai falls well under real.
 
 ## Inconsistencies (12-24: she agreed 1 to 3 are to be fixed: 1 and 3 with trips abroad, 2 with the holiday work;
-4 is open: one nearby pot shared by domestic and abroad was put to her)
+4 is solved by the one nearby pot, her call)
 
 1. Density boost is half strength for domestic, full for abroad.
 2. Holiday places count for faraway trips, not nearby ones.

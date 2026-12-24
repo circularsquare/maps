@@ -509,5 +509,7 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
 - 12-24, night: **the exact run is in** (T-7600.md "The exact run"); it confirms the quick version. Waiting on her: one
   nearby pot or separate. Then: redraw all-trips.png on the exact figures (short/model.json or modelP.json), and write
   the plan. If one pot: rerun P exactly first (it is approximate). Nothing is running.
+- 12-24, night: **one nearby pot decided.** Running: the exact run of it (s2/short/modelP.json). Then redraw all-trips.png
+  and write the plan.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
