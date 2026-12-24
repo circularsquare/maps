@@ -19,8 +19,8 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    start_hidden.ps1 (scratch/orchestrator/rebuildq-run.cmd). At the end: scratch/t5548-next/show_fit.py <CC>, moves.py, accept under docs/orchestrator-world.md
    "Before a region's run" (`fit_board.py yes <CC>`). Requeue a stopped job only after `rebuildq.py pause`.
    Still to question: the half share for farm and family workers (borders.json `vulnerable_at_home`). T-7709: delete the old curve code.
-   **New countries, T-3764** (her 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya"): helper sahel-plan plans Libya, Senegal, Gambia,
-   Guinea-Bissau, Mauritania, Mali and Guinea (mine); plan in notes/T-3764-sahel.md. **Blocked: GHSL tile server down until 4 Jan 2027**, tiles R8_C17/18 missing; build all in one go after it.
+   **New countries, T-3764** (her 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya"): planned, 73 rows, 75.7M: Libya, Senegal, Gambia, Cape Verde,
+   Guinea-Bissau, Mauritania, Mali and Guinea (mine); plan in notes/T-3764-sahel.md. **Blocked: GHSL tile server down until 4 Jan 2027**, six tiles missing (listed in the plan); build all in one go after it.
    Realms (what players see as regions), drawn by her 12-24 ("for regions maybe we coudl do this?"), as I read it: Mauritania; Senegal, Gambia and Cape Verde;
    Guinea-Bissau, Guinea, Sierra Leone and Liberia; Ivory Coast; Mali and Burkina Faso; Ghana, Togo and Benin; Niger; Nigeria as it is. Libya alone (mine).
    Nepal and Bhutan have every tile, so they go first: helper himalaya-plan, notes/T-3764-himalaya.md. Sri Lanka lacks tiles too, waits.
