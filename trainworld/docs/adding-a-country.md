@@ -106,6 +106,11 @@ Open the picture, fix every FLAG, and run it again. What is left goes in the not
 
 | Flag | Fix |
 |---|---|
+| no reach | its `commute_reach_km` in borders.json (section 4) |
+| farm share (at or over the listed share of jobs) | its `vulnerable_at_home` in borders.json (section 4) |
+| no realm | its line in `realms.json` (section 4) |
+| no student figure | a national count in `country_rules.NATIONAL_TERTIARY` (section 1) |
+| any of these with "isn't cached" | `<tw>\pipeline\netget.py XX`, then run the preflight again |
 | origin (over 25 km from the lead unit) | on the live plan, `checks/zone_new_origins.py <ids> --apply` |
 | off town (a village or an outskirt) | set the origin to the town's centre by hand on the live plan |
 | scattered (parts over 100 km apart) | the far unit to dead space. Ordinary small units with parts far apart mean the file merged units of the same name: add the country to `country_rules.GB_SPLIT_FAR`. A unit's own real islands stay |
@@ -116,7 +121,7 @@ Open the picture, fix every FLAG, and run it again. What is left goes in the not
 
 NOTE lines need no fix, but the borders one lists the built countries within 50 km, which section 4 asks about.
 
-Done when: every FLAG is fixed, listed for the live plan, or explained.
+Done when: every FLAG is fixed, listed for section 4, or explained.
 
 ## 4. Before the build
 
@@ -134,8 +139,8 @@ In this order:
 5. **`pipeline/borders.json`.** Each value goes in the task's note with its reason. The rules are in
    `docs/orchestrator-world.md` "Choosing world work" (commute reach; farm and family workers).
    - `commute_reach_km`: from a census or survey of how far people commute; with none, by analogy with a measured
-     neighbour of similar income, naming it. A country left out silently gets 10 km.
-   - `vulnerable_at_home`: list the country if farming is enough of its jobs (World Bank SL.AGR.EMPL.ZS).
+     neighbour of similar income, naming it.
+   - `vulnerable_at_home`: list the country if the preflight flags its farm share.
    - `national`: 0 for each land border closed to people, keyed with the two codes in alphabetical order. An open
      border needs no entry.
 
