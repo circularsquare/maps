@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1060",
+      "text": "a new line no longer starts with a deleted line's riders, money or width",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7578",
+      "by": "t7578b",
+      "at": "2026-12-24T03:59:44Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1059",
       "text": "dropping a line on the only other line in its group no longer puts another group around them",
       "edited": null,
