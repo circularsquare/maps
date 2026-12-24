@@ -211,9 +211,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
-- T-6089 [P2] {L:small-fixes} Save panel drops two tooltips and says Save and Open (taking, 2026-12-24, agent t6089)
-  - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
-  - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
 - T-6613 [P3] {L:small-fixes} Moved trains reset and hold limits on the right day
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
