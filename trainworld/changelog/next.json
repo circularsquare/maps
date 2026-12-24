@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1097",
+      "text": "the money tab lists vehicles with one row and one bar per kind, showing how many are in use, not in use and spare",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7679",
+      "by": "t7679",
+      "at": "2026-12-24T19:06:17Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
       "id": "c1096",
       "text": "fixed the first click on a button in the line panel doing nothing while the line's name was being edited",
       "edited": null,

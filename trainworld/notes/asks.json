@@ -6,5 +6,13 @@
     "since": "2026-12-24",
     "by": "t7665",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-46",
+    "title": "you said yes to this feature on 11-27",
+    "text": "Ask Anita: you said yes to this feature on 11-27 (quick figures for an edit made during a long recalculation). It has been off by accident since 11-30, before 0.5. OK to delete it? I'd say yes, given your 12-22 \"edit speed is good enough\". (from r-c33084c3 T-7656, report)",
+    "since": "2026-12-24",
+    "by": "Plan T-7656: delete the idle side calcul",
+    "role": "main"
   }
 ]
