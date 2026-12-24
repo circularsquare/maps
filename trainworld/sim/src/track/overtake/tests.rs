@@ -946,6 +946,52 @@ fn t7185_no_overtake_on_one_track() {
     }
 }
 
+/// T-7658: a line that ends at a passing station and turns back beyond it runs through on its way back, but passes
+/// nothing there: no stop moves out for it and no train waits for it. A line that really runs through does both.
+#[test]
+fn t7658_a_line_turning_back_beyond_its_last_station_passes_nothing_there() {
+    use crate::track::wasm::test_util::{auto_off, draw_xo};
+    // whether the express's stop at D (the fourth station) moves out, the line passes the local there, and a train waits for it
+    let at_d = |stops: &[usize]| {
+        let (mut w, n, local, express) = shinkansen();
+        let d = n[3];
+        set_passing(&mut w, &[d], true);
+        let mut a = crate::track::wasm::TrackApi::of_world(w);
+        a.set_cash(1e9);
+        auto_off(&mut a);
+        // the only way to turn at D lies beyond it
+        let x = a.w.net.node_x[d as usize];
+        draw_xo(&mut a, x + 6000.0, -2.0, x + 6100.0, 2.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+        let l = a.new_line_id();
+        let stops: Vec<u32> = stops.iter().map(|&k| n[k]).collect();
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+        let mut data = a.w.net.line_data(l).unwrap();
+        data.fast = true;
+        a.w.apply(Op::Line { id: l, data: Some(data) }).unwrap();
+        a.settle_owed();
+
+        // on the way back (side 1) it runs through D, beside the local's platform
+        let net = &a.w.net;
+        let through = net.through_places(&[(d, vec![l])]);
+        let place = through[&d].iter().find(|x| x.1 == 1).expect("runs back through D").2;
+        let local_place = net.line_runs(local).iter().flatten().find(|s| s.node == d && s.side == 1).unwrap().place;
+        assert!(place.is_some() && place != local_place, "{stops:?}: on another track than the local");
+
+        let moves = a.w.outer_plat_ops(&[d]).iter().any(|op| matches!(op, Op::Line { id, .. } if *id == express));
+        let cap = &a.w.svc.cap;
+        let passed = (0..cap.res.len()).flat_map(|r| cap.plans_of(r))
+            .any(|p| p.fast.0 == l && p.slow.0 == local && p.points.iter().any(|pt| pt.passing && pt.node == d));
+        let waits = (0..cap.res.len()).any(|r| cap.wire_kind(r) == 13 && cap.res[r].node == d && cap.wait_for(r) == Some(l));
+        [moves, passed, waits]
+    };
+    let (slow, quick, control) = (at_d(&[0, 1, 2, 3]), at_d(&[0, 3]), at_d(&[0, 6]));
+    eprintln!("ends at D with more stops than the express {slow:?}, with fewer {quick:?}, runs through {control:?}");
+    assert_eq!(control, [true; 3], "a line that runs through");
+    assert_eq!(slow, [false; 3], "a line that ends at D with more stops than the express");
+    assert_eq!(quick, [false; 3], "a line that ends at D with fewer stops than the express");
+}
+
 /// T-7404: a stop with no platform picked keeps off the track other lines run through on, a stop it already has too once
 /// its line is edited; a picked platform stays, and with no line running through the second local takes the free track.
 #[test]

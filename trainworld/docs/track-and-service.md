@@ -1083,8 +1083,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     stopping there again once on load). When passing tracks enter service, a stop with no platform picked goes on the
     passing track if its line is the only one there or a faster line shares the way, unless that faster line already
     runs on the passing track (`outer_plat_ops`, a step of that edit; faster is a line passing without stopping, then
-    fewest stops, then Fast trains; a passing track is one with another track the same way beside it, parting before and
-    meeting after, up to 4 nodes each way, `Network::passes_beside`). A save from before this has the same done once on
+    fewest stops, then Fast trains; a line that ends there comes after the others, wherever its trains turn back;
+    a passing track is one with another track the same way beside it, parting before and meeting after, up to 4 nodes each way, `Network::passes_beside`). A save from before this has the same done once on
     load at every station with built passing tracks (T-7403), and
     the map's `trainGuard` keys occupancy by track so trains on separate tracks of the same piece pass freely. Old saves' `PASSING` bit is
     cleared on load and laid free as real track where it fits, keeping the original cuts to preserve routes
@@ -1486,7 +1486,8 @@ slower line's path and stops change its `D`), and solved again when a line on th
 
 **Waiting for faster trains** (T-2231, `track/overtake.rs`, notes/T-2228.md 5). Where the slower run
 stops at a station with passing tracks strictly inside the stretch (a passing point), the timetable
-makes it wait there instead. Per demand level, from the two
+makes it wait there instead. A line never passes the station where it ends, wherever its trains turn back
+(`Network::ends_at`). Per demand level, from the two
 lines' headways and free profiles, train by train over one cycle of departures (the shortest whole
 number of the slower headway that is a whole number of the faster one, at most 12 of them and 2 hours,
 else 2 hours), among the trains before and after it that could meet them (T-4590: within what one run gains on the
