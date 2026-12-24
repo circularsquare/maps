@@ -503,7 +503,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Players get the new drawing in 0.5.1 (T-7362). The old code stays for that release, so it can be turned back on. Anita 12-23: no more work on the drawing itself. Delete the old drawing, its tests and the ?places switch once 0.5.1 has been out a few days without a drawing problem.
   - Goal: One line drawing in the code, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
-- T-7617 [P1] {L:track-drawing} Track drawn from a spread station bends oddly
+- T-7617 [P1] {L:track-drawing} Track drawn from a spread station bends oddly (taking, 2026-12-24, agent t7617)
   - Context: Anita 12-23: 'can we drop the correction and do this the right way?' A new stroke is still fitted from the middle of the bundle and then slid sideways, so it dips, shows wrong speeds and can be refused as too tight. Step 1 has landed (sideways distances are their own type). The rest is under Left in the notes.
   - Goal: New track runs from the clicked track to its target in one smooth curve, with true speed labels, and is refused only when the best curve is too tight.
   - Other: Her save, diagnostics and picture: scratch/orchestrator/orch15/curve7617; Tokyo sharp corner: feedback/1798028691-c788e485-1.jpg
@@ -544,7 +544,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
+- T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors (taking, 2026-12-24, agent t6637)
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
 - T-7590 [P1] {L:releases} Speed and figure checks run on players' own saves
@@ -661,10 +661,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Two spots are still refused: near the end of a dead end 420 to 600 m past the stop, with one crossover beside the stop (cause not known; notes/T-7447.md, Known edges), and the exact 10 cm where a shunting train reverses, since a waypoint at a cut counts on the part before. Clicks don't snap to that spot.
   - Goal: A waypoint near the end of a dead end 420 to 600 m past the stop is taken, or the message says why not.
   - Other: Plan: notes/T-7447-plan.md
-- T-7460 [P2] {L:track-rework} {goal:S1} Drawn lines can turn at a bare track end
-  - Context: Done for loading (T-7503). Left: lines the player draws. Anita 12-23: the normal rule holds here too: lay a crossover if the line can't run without it or it saves much time, else don't. Cases: t7199, t5199 and the S1, N, S2 split in t7496's scene (notes/T-7503.md).
-  - Goal: A drawn line whose route turns at a bare track end gets its crossover and runs, and those three cases keep their results
-  - Other: notes/T-7455.md, first cause: net/cycle.rs and net/propose.rs
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
   - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
   - Goal: A line that stops while any save loads is named on the card
