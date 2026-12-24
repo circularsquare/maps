@@ -93,7 +93,7 @@ limits of track already laid (her 12-23).
 | High speed | high-speed track; regular at 160 | 320 | 0.8 | 60 s (a leaning) | 140 / 210 | 20 | today 1.0, 30 s, 160 / 240 |
 | Tram | streets, tram, regular | 75 | 1.0 | 30 s | 120 / 180 | 4 sections | curve 15 m (18 today); stop $4M |
 | Monorail | its beam, ground and up | 80 | 1.0 | 30 s | 130 / 195 (guess) | 6 | |
-| Rubber-tyred metro (all guess) | its own track | 80 | 1.4 | 25 s | 160 / 240 | 10 | |
+| Rubber-tyred metro (all guess) | its own track | 80 | 1.4 | 25 s | 160 / 240 | 10 | dearer to run than a metro (hers, 12-24): $4 a train + $3 a car |
 | Maglev | its own guideway | 600 | 1.4 (guess) | 90 s | 100 / 150 (guess) | 16 (guess) | track 3x high speed's; curves by the speed rule |
 | Cable car | its own cable | 21.6 | 1.0 | 40 s | 6.7 / 10 a cabin | 1 cabin | the 11-27 design, notes/T-4334.md; station $10M |
 
@@ -260,6 +260,15 @@ line outside search loops. Derived state: one, each line's upkeep by use in the 
 fare income is. Track by trains is worked out per line when asked, as running cost
 is, never added to the kept per-stretch upkeep (`wasm/kept.rs`), so a train-count edit marks no track as changed.
 Station upkeep by riders is a separate sum, so riders settling mark no station as changed.
+
+## How the new kinds look on the map (my proposal, shown to her 12-24, not agreed)
+
+Sketch: artifacts/trainworld/scratch/t7581/map-looks.png. Hers: they should be told apart at a glance, cable car and
+maglev most of all, rubber-tyred metro slightly. Monorail: one thin beam with a dot at each pillar. Rubber-tyred
+metro: regular track with a dark middle, where high speed has a white one. Maglev: wider than high speed and hollow.
+Cable car: a hairline with a dot at each tower and cabins as small squircles (her 11-25). Three track looks fit the
+four combinations the stroke flags leave free; the cable car is drawn apart from track, as ferries are. Maglev's
+colour is a slightly dark periwinkle (hers; `#7481d6` in the sheet).
 
 ## From the third check (12-24; for landing 14's plan unless named)
 
