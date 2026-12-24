@@ -1045,9 +1045,7 @@ fn t6479_station_start() {
                 let pv = a.preview_route(&[1.0, nb as f64, x, y, 0.0, 0.0, 0.0, tx, ty, 0.0], &[], tracks, false);
                 let case = format!("{n} -> {tracks}, {distance} m, {angle} degrees");
                 let rows = a.preview_start_rows();
-                let (&shift, slots) = rows.split_first().unwrap_or_else(|| panic!("{case}: {}", a.issues()));
-                assert_eq!(shift, a.route_shift[0], "{case}");
-                assert_eq!(slots.len(), tracks as usize * draw::START_ROW, "{case}");
+                assert_eq!(rows.len(), tracks as usize * draw::START_ROW, "{case}: {}", a.issues());
                 if distance == 30.0 {
                     assert!(a.preview_off_line(), "{case}");
                     continue;
@@ -1222,7 +1220,9 @@ fn t6115_tracks_carry_on_one_to_one_from_a_station_curve() {
         assert!(a.issues().is_empty(), "{tag} turnout edit issues: {}", a.issues());
         let br = a.route_pieces[0];
         let jn = a.w.net.edge_a[br as usize] as usize;
-        let dist = (a.w.net.node_x[jn] - nx).hypot(a.w.net.node_y[jn] - ny) / a.w.net.k_at(ny);
+        // (the extension's line starts beside nb, on the middle of the tracks it carries)
+        let (lx, ly) = a.w.net.line_end(ext, ext_w);
+        let dist = (a.w.net.node_x[jn] - lx).hypot(a.w.net.node_y[jn] - ly) / a.w.net.k_at(ny);
         // nb is the platform end. The minimum split distance can move the turnout out to 5.1 m.
         assert!(clear - 1e-3 <= dist && dist < clear + 1.0, "{tag} turnout {dist} m past platform, expected {clear} m clearance");
         assert_branch_joined(&a, br);
@@ -1499,13 +1499,19 @@ fn t6414_a_double_off_a_quad_carries_straight_on() {
         assert!(net.stored_spread(st).iter().all(|p| p.piece != double));
         assert_eq!(net.track_limits(double, r.key, cap), net.edge_limits(double, cap));
     }
-    let expected = [0, 1].map(|slot| net.track_off_at(e, keys[slot], len).own_line_m());
-    for i in 0..=(net.edge_len[double as usize] / 5.0) as usize {
-        let offset = |slot: usize| net.track_off_at(double, tracks[slot].key, i as f64 * 5.0).own_line_m();
-        for slot in 0..2 {
-            assert!((offset(slot) - expected[slot]).abs() < 1e-3, "sample {i}, slot {slot}");
-        }
-        assert!(((offset(0) - offset(1)).abs() - 4.0).abs() < 1e-3, "sample {i}");
+    // From the quad's own rails, 4 m apart all along, to either side of the click.
+    let k = net.k_at(y);
+    let at = |net: &Network, slot: usize, s: f64| net.track_pos_at(double, net.edge_recs[double as usize].recs()[slot].key, s);
+    let apart = |p: (f64, f64, f64), q: (f64, f64, f64)| (p.0 - q.0).hypot(p.1 - q.1) / k;
+    let end = net.edge_len[double as usize];
+    let samples = (end / 5.0) as usize;
+    let placed = [0, 1].map(|slot| (0..=samples).map(|i| at(net, slot, i as f64 * 5.0)).collect::<Vec<_>>());
+    for slot in 0..2 {
+        assert!(apart(placed[slot][0], net.track_pos_at(e, keys[slot], len)) < 1e-3, "slot {slot} starts on the quad");
+        assert!((apart(at(net, slot, end), (x + 600.0, y, 0.0)) - 2.0).abs() < 1e-3, "slot {slot} ends 2 m from the click");
+    }
+    for (i, (p, q)) in placed[0].iter().zip(&placed[1]).enumerate() {
+        assert!((apart(*p, *q) - 4.0).abs() < 1e-3, "sample {i}");
     }
     assert_branch_joined(&a, double);
     assert_eq!(a.set_station_props(st, 220, "S".into()), 0, "{}", a.issues());
@@ -1514,9 +1520,9 @@ fn t6414_a_double_off_a_quad_carries_straight_on() {
         let start = if after_delete {
             net.edge_recs[double as usize].eases().iter().map(|r| r.len_m()[0]).fold(0.0, f64::max)
         } else { 0.0 };
-        for (slot, r) in net.edge_recs[double as usize].recs().iter().enumerate() {
-            for i in (start / 5.0).ceil() as usize..=(net.edge_len[double as usize] / 5.0) as usize {
-                assert!((net.track_off_at(double, r.key, i as f64 * 5.0).own_line_m() - expected[slot]).abs() < 1e-3);
+        for slot in 0..2 {
+            for i in (start / 5.0).ceil() as usize..=samples {
+                assert!(apart(at(net, slot, i as f64 * 5.0), placed[slot][i]) < 1e-3, "slot {slot}, sample {i} moved");
             }
         }
     };

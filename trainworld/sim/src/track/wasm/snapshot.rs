@@ -648,11 +648,14 @@ mod drawn_tests {
             let j = node_near(&a, 3000.0, 0.0);
             let k = end_at(&a, s, j);
             let at_j = |a: &TrackApi| {
-                let r = rows(a, s)[0];
-                if k == 0 { r.1 } else { r.2 }
+                let net = &a.w.net;
+                let (x, y, _) = net.track_pos_at(s, net.edge_recs[s as usize].recs()[0].key, if k == 0 { 0.0 } else { net.edge_len[s as usize] });
+                (x, y)
             };
             let laid = at_j(&a);
-            assert_eq!(laid.abs(), 2.0, "drawn on a track of the main");
+            let net = &a.w.net;
+            let off = (laid.0 - net.node_x[j as usize]).hypot(laid.1 - net.node_y[j as usize]) / net.k_at(laid.1);
+            assert!((off - 2.0).abs() < 1e-3, "drawn on a track of the main: {off} m off its node");
             for way in [1u8, 2] {
                 assert_eq!(a.set_edge_oneway(s, way), 0, "{}", a.issues());
                 assert_eq!(at_j(&a), laid,"right_hand {right_hand} way {way}: the leg stays where it was laid");

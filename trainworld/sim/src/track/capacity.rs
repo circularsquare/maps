@@ -12,6 +12,7 @@
 use super::compile::TrackId;
 use super::geom;
 use super::derived::DEntry;
+use super::lateral::LineOff;
 use super::net::{app_entry, path_dir, path_edge, path_part, CrossKind, Crossing, LineSchedule, Network, PathEntry};
 use super::params::*;
 use super::profile::{self, Hold};
@@ -682,8 +683,7 @@ fn crossover_diamonds_on(net: &Network, hot: &dyn Fn(u32) -> bool) -> Vec<Crosso
             let recs = &net.edge_recs[h.piece as usize];
             for t in net.piece_tracks(h.piece) {
                 let Some(slot) = recs.slot_of(net.track(t).key) else { continue };
-                // A crossover's line is its host's, so both count from one line.
-                let off_t = recs.slot_off_m(slot as usize).on_copy(h.same_dir).own_line_m();
+                let off_t = h.off_in_single(recs.slot_off_m(slot as usize)).own_line_m();
                 if off_t <= lo + 0.5 || off_t >= hi - 0.5 {
                     continue;
                 }
@@ -722,9 +722,11 @@ fn crossover_diamonds_on(net: &Network, hot: &dyn Fn(u32) -> bool) -> Vec<Crosso
             }
             let off1 = |s: f64| c1.off_a + (c1.off_b - c1.off_a) * smooth_unit(s / c1.chain_len);
             let s2_of = |s: f64| if same_dir { s - c2_start } else { c2_end - s };
+            // c2's line from c1's, through the host piece they share
+            let apart = h1.off_in_single(h2.off_in_host(LineOff::ZERO)).own_line_m();
             let off2 = |s: f64| {
                 let raw = c2.off_a + (c2.off_b - c2.off_a) * smooth_unit(s2_of(s) / c2.chain_len);
-                if same_dir { raw } else { -raw }
+                apart + if same_dir { raw } else { -raw }
             };
             let (da, db) = (off1(a) - off2(a), off1(b) - off2(b));
             if da * db >= -0.25 {

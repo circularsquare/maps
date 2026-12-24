@@ -334,7 +334,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     if d.tracks.own_ways() || od.tracks.own_ways() {
         return Err(Unmerged::Ways);
     }
-    let Some(eases) = net.join_across(keep, end as usize, gone, which as usize).filter(|_| od.sep == d.sep) else { return Err(Unmerged::Unlike) };
+    let Some(eases) = net.join_across(keep, end as usize, gone, which as usize).filter(|_| od.sep == d.sep && net.line_step(n, keep << 1 | end, gone << 1 | which) == 0.0) else { return Err(Unmerged::Unlike) };
     let oriented = |e: u32, rev: bool| {
         let mut v = net.edge_vertices(e);
         let mut r = net.fit(&v).radius;

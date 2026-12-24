@@ -73,8 +73,7 @@ impl TrackApi {
             return None;
         }
         let at_b = d.b == n;
-        let end = |m: u32| net.node_data(m).map(|p| Pi::new(p.x, p.y, 0.0, p.level));
-        let mut now: Vec<Pi> = std::iter::once(end(d.a)?).chain(d.pis.iter().copied()).chain(std::iter::once(end(d.b)?)).collect();
+        let mut now = vertices_of(net, &d, &[]);
         if !at_b {
             now.reverse();
         }
@@ -134,11 +133,21 @@ impl TrackApi {
         net.node_ok(n) && !net.station_at_end(n) && net.port_count(i as u32) == 1 && net.node_level[i].is_ground()
     }
 
+    /// The pieces a stroke's end `r` meets: the one it cuts, else those at its node.
+    pub(super) fn pieces_met(net: &Network, r: &Resolved, other: &Resolved) -> Vec<u32> {
+        if let Some(e) = r.split_orig(net, other) {
+            return vec![e];
+        }
+        let n = Self::shifted_orig(net, r).map_or(r.node, |s| s.2.node);
+        if net.node_ok(n) { net.ports_at(n).ends().iter().map(|&c| c >> 1).collect() } else { vec![] }
+    }
+
     /// `shape` as `bridged` makes it; with a ramp to try (T-1615) and track crossed at the shape's
     /// own level, ramped over or under that track instead: up first from level 0 or above, down
     /// first from -1 or below. Going up from level 0 clears the water in the same pass. Sets
-    /// `ramp_found` where there is such track, and `ramp_failed` where the ramps have no room.
-    pub(super) fn shaped(&mut self, shape: &[Pi], lift: [bool; 2]) -> Option<Vec<Pi>> {
+    /// `ramp_found` where there is such track, and `ramp_failed` where the ramps have no room. `on`: the pieces the
+    /// shape meets at each end (`pieces_met`).
+    pub(super) fn shaped(&mut self, shape: &[Pi], lift: [bool; 2], on: [&[u32]; 2]) -> Option<Vec<Pi>> {
         let n = shape.len();
         if self.ramp_try == Ramp::Flat || n < 2 {
             return self.bridged(shape, lift);
@@ -154,9 +163,9 @@ impl TrackApi {
         } else if shape[0].level == shape[1].level {
             shape[0].level
         } else if (shape[0].level - shape[1].level).fifths().abs() == Lv::STEP {
-            if !flat_spans(net, &f, shape[0].level, shape[0].level.m()).is_empty() {
+            if !flat_spans(net, &f, shape[0].level, shape[0].level.m(), on).is_empty() {
                 shape[0].level
-            } else if !flat_spans(net, &f, shape[1].level, shape[1].level.m()).is_empty() {
+            } else if !flat_spans(net, &f, shape[1].level, shape[1].level.m(), on).is_empty() {
                 shape[1].level
             } else {
                 return self.bridged(shape, lift);
@@ -164,7 +173,7 @@ impl TrackApi {
         } else {
             return self.bridged(shape, lift);
         };
-        if (n > 2 || shape[0].level == shape[1].level) && flat_spans(net, &f, base, base.m()).is_empty() {
+        if (n > 2 || shape[0].level == shape[1].level) && flat_spans(net, &f, base, base.m(), on).is_empty() {
             return self.bridged(shape, lift);
         }
         self.ramp_found = true;
@@ -176,7 +185,7 @@ impl TrackApi {
         let mut r = Err(bridge::NoRoom);
         for room in [true, false] {
             let spans = |f: &geom::Fit, fine: bool| {
-                let mut s = flat_spans(net, f, base, 0.0);
+                let mut s = flat_spans(net, f, base, 0.0, on);
                 if room {
                     for w in &mut s {
                         let (x, y, _) = geom::pos_at(&f.pieces, w[0]);
@@ -198,7 +207,7 @@ impl TrackApi {
         // a ramp onto a flat crossing at the next level does not fit either
         let to = base.up(if up { 1 } else { -1 });
         match r {
-            Ok(Some(v)) if flat_spans(net, &geom::fit_in(&v, scaled), to, to.m()).is_empty() => Some(v),
+            Ok(Some(v)) if flat_spans(net, &geom::fit_in(&v, scaled), to, to.m(), on).is_empty() => Some(v),
             _ => {
                 self.ramp_failed = true;
                 None
@@ -218,8 +227,9 @@ pub(super) enum Ramp {
 
 /// Where alignment `f`, at height `own` there, crosses other track within `LEVEL_H` of level `base`
 /// (flat, fractional or on a ramp, T-5118), as spans of no length; none within `SHARED_NODE_CLEAR`
-/// of its ends, where it meets the track it leaves.
-pub(super) fn flat_spans(net: &Network, f: &geom::Fit, base: Lv, own: f64) -> Vec<[f64; 2]> {
+/// of its ends, where it meets the track it leaves, or where it parts from that track across its line (`parts_across`).
+/// `on`: the pieces it meets at each end.
+pub(super) fn flat_spans(net: &Network, f: &geom::Fit, base: Lv, own: f64, on: [&[u32]; 2]) -> Vec<[f64; 2]> {
     let z = base.m();
     let (mut out, mut hits) = (vec![], vec![]);
     for e in net.grid.near(&f.pieces) {
@@ -233,7 +243,9 @@ pub(super) fn flat_spans(net: &Network, f: &geom::Fit, base: Lv, own: f64) -> Ve
             if overlap || s < SHARED_NODE_CLEAR || s > f.len - SHARED_NODE_CLEAR {
                 continue;
             }
-            if (geom::height_at(&f.vert, s) - own).abs() < 1e-6 && (geom::height_at(v, t) - z).abs() < LEVEL_H - 1e-6 {
+            if (geom::height_at(&f.vert, s) - own).abs() < 1e-6 && (geom::height_at(v, t) - z).abs() < LEVEL_H - 1e-6
+                && !(0..2).any(|w| on[w].contains(&e) && crate::track::net::parts_across(&f.pieces, w, s, net.edge_pieces(e)))
+            {
                 out.push([s, s]);
             }
         }

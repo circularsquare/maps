@@ -578,7 +578,7 @@ impl Network {
     }
 
     pub(super) fn store_linked_ends(&mut self) {
-        use super::lateral::TrackEase;
+        use super::lateral::{q, q64, TrackEase};
 
         for e in 0..self.edge_count() as u32 {
             let i = e as usize;
@@ -594,7 +594,7 @@ impl Network {
             let len = rail.len();
             let d = [0, 1].map(|k| targets[k].map_or(LineOff::ZERO, |v| LineOff::left(v.gap(rail.stored_at(k as f64 * len)))));
             let (shape, reach) = old_ramp(1, d, len);
-            let ramp = TrackEase::from_m(key, d, [0.0, len], reach, shape);
+            let ramp = TrackEase::stored(key, d.map(|v| q(v.own_line_m())), [0, q64(len)], reach.map(q64), shape);
             if !ramp.is_zero() {
                 let mut records = self.edge_recs[i].eases().to_vec();
                 records.push(ramp);

@@ -350,13 +350,11 @@ impl Network {
             .expect("a span holds its own piece")
     }
 
-    /// T-5418: the run of `e` between nodes that are not inline, along which its tracks keep their base offsets
-    /// (`TrackRec::off`; a split never changes them).
+    /// T-5418: the run of `e` between nodes that are not inline, along which its rails run on as laid (`rails_run_on`; a
+    /// split never changes that).
     pub fn corridor_run(&self, e: u32) -> Run {
-        let offs = |t: &Tracks| t.recs().iter().map(|r| r.off).collect::<Vec<_>>();
         let same_off = |p: u32, pend: usize, o: u32, which: usize| {
-            let t = &self.edge_recs[o as usize];
-            offs(&if which == pend { t.reversed() } else { t.clone() }) == offs(&self.edge_recs[p as usize])
+            self.rails_run_on(self.end_node(p, pend as u32), p << 1 | pend as u32, &self.edge_recs[p as usize], o << 1 | which as u32)
         };
         let len = self.edge_len[e as usize];
         let (mut total, mut start, mut ends) = (len, 0.0, [(e, 0), (e, 1)]);
@@ -391,17 +389,17 @@ impl Network {
         }
     }
 
-    /// T-4031..T-4775: whether the pieces `d` (its end `end`) and `od` (its end `which`), meeting there, are one track in
-    /// every respect a join keeps: both alike in state, offset and count, kind and limit and ramp, running the same ways
-    /// (T-3094, T-4033, set by the player T-4775), with the same tracks in the blueprint (T-4085) and
-    /// base offsets (T-4727), no track apart at the joint (T-4031, T-4067). Stored eases are not compared: a split cuts
+    /// T-4031..T-4775: whether the pieces `d` (its end `end`) and `od` (its end `which`), meeting there with their rails
+    /// running on (`rails_run_on`), are one track in every other respect a join keeps: both alike in state and count, kind
+    /// and limit and ramp, running the same ways (T-3094, T-4033, set by the player T-4775), with the same tracks in the
+    /// blueprint (T-4085), no track apart at the joint (T-4031, T-4067). Stored eases are not compared: a split cuts
     /// each track's profile and a join concatenates it (`joined_eases`), so eased pieces join as any others do (T-5427).
     fn alike_across(&self, d: &EdgeData, end: usize, od: &EdgeData, which: usize) -> bool {
         let flip = end == which;
         let (way, own) = (od.tracks.single_way(), d.tracks.single_way());
         let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
         let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };
-        let per = |t: &Tracks| t.recs().iter().map(|r| (r.planned, r.set, r.off)).collect::<Vec<_>>();
+        let per = |t: &Tracks| t.recs().iter().map(|r| (r.planned, r.set)).collect::<Vec<_>>();
         let ways = |t: &Tracks| t.ways(self.right_hand);
         let unlike = (od.tracks.n() > 1 && ways(&along) != ways(&d.tracks)) || per(&along) != per(&d.tracks);
         let apart = d.tracks.apart_at(end) || od.tracks.apart_at(which);
@@ -409,17 +407,18 @@ impl Network {
     }
 
     /// T-5418b, T-5427: the stored records of pieces joined end to end into one with `keep`'s tracks, `parts` in the
-    /// joined piece's order, each (piece, whether it runs against the joined piece, its tracks): the profiles
-    /// concatenated, so no rail moves. None where a track would exceed the merge limit.
-    pub fn joined_eases(&self, keep: &Tracks, parts: &[(u32, bool, &Tracks)]) -> Option<Vec<crate::track::lateral::TrackEase>> {
+    /// joined piece's order, each (piece, whether it runs against the joined piece, its tracks, how its line runs along
+    /// the joined one, `lateral::beside_s`): the profiles concatenated, so no rail moves. None where a track would exceed
+    /// the merge limit.
+    pub fn joined_eases(&self, keep: &Tracks, parts: &[(u32, bool, &Tracks, &[[f64; 2]])]) -> Option<Vec<crate::track::lateral::TrackEase>> {
         let mut start = 0.0;
         let parts: Vec<crate::track::lateral::Part> = parts
             .iter()
-            .map(|&(q, flip, t)| {
-                let len = self.edge_len[q as usize];
-                start += len;
+            .map(|&(q, flip, t, along)| {
+                let (len, from) = (self.edge_len[q as usize], start);
+                start += crate::track::lateral::beside_s(along, len);
                 let keys = t.recs().iter().map(|r| (r.key, keep.joined_key(t, r.key, flip))).collect();
-                crate::track::lateral::Part { eases: t.eases(), len, start: start - len, flip, keys }
+                crate::track::lateral::Part { along, eases: t.eases(), len, start: from, flip, keys }
             })
             .collect();
         Some(crate::track::lateral::concat(&parts)).filter(|e| crate::track::lateral::fits(e))
@@ -430,10 +429,11 @@ impl Network {
     /// those records fit on one piece; None where they cannot be joined.
     pub fn join_across(&self, e: u32, end: usize, o: u32, which: usize) -> Option<Vec<crate::track::lateral::TrackEase>> {
         let (d, od) = (self.edge_data(e)?, self.edge_data(o)?);
-        if !d.tracks.blueprint_nodes().is_empty() || !od.tracks.blueprint_nodes().is_empty() || !self.alike_across(&d, end, &od, which) {
+        let on = self.rails_run_on(self.end_node(e, end as u32), e << 1 | end as u32, &d.tracks, o << 1 | which as u32);
+        if !on || !d.tracks.blueprint_nodes().is_empty() || !od.tracks.blueprint_nodes().is_empty() || !self.alike_across(&d, end, &od, which) {
             return None;
         }
-        let (mine, theirs) = ((e, false, &d.tracks), (o, end == which, &od.tracks));
+        let (mine, theirs) = ((e, false, &d.tracks, &[][..]), (o, end == which, &od.tracks, &[][..]));
         self.joined_eases(&d.tracks, &if end == 0 { [theirs, mine] } else { [mine, theirs] })
     }
 

@@ -294,15 +294,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   narrower count and links each new track to every track sharing its place.
   At other nodes the route can take the track on
   its side of the double or beside the other single there to avoid a crossing. The sim supplies the drawn positions
-  ("Where tracks are drawn", below). **On the track's line** (T-4727, T-6452): a route aims each end at its own track's
-  line (the picked rail for a single, the picked tracks' midpoint for 2+, or the other end's offset for an end on open
-  ground), so it starts and ends in line with those tracks and follows the line drawn between them. When both ends share
-  one offset, the centre line is moved back by that constant (curves at least the kind's smallest radius plus the
-  offset), and an end on open ground moves its node off the click so the track ends where clicked. When the two ends
-  differ, the centre line runs from node to node along each node's heading through clicks moved back by the smoothstep
-  blend, and each piece stores the start offset as its base (`TrackRec::off`, cm left looking a to b) plus one
-  stroke-wide `Shape::Smooth` `TrackEase` blending gently to the far end. Each end's join and pick read the route as
-  laid on its track. A single-track
+  ("Where tracks are drawn", below). **On the track's line** (T-7617): a route is one curve from the
+  middle of the rails it takes at one end (the picked rail for a single) to the middle of those at the other, through the
+  clicked corners, along each end's heading (`fit_stroke`). A piece's line is that curve, so it may end beside its node:
+  each end stores how far (`EdgeData::shift`, 0.1 mm left looking a to b, save block `LES1`), and speed labels, the
+  smallest radius and train times are all read off the track as laid. An end on open ground is where it was clicked. The
+  tracks lie evenly about the line, and leave it only where an end's spacing differs (`end_eases`). A single-track
   route that makes a junction of a plain joint between double and single track also gives that single
   end the track beside it. Splits keep each outer end's join on its half, joined pieces keep their
   outer ends', and a piece that stops being single loses its joins.
@@ -1188,7 +1185,7 @@ A plain extension using every track of the only piece keeps its ordinary joins.
 **Without a pick**, at a tangent X each drawn track pairs per piece across. Into a single wider piece,
 `Network::bundle_pick` prefers adjacent free tracks near the middle, breaking ties toward the stroke or the running side.
 For explicit pairs, `bundle_ends` links each drawn track (`Join::Link`) in order so they never cross, and
-a picked loose end stops being loose. Picked tracks are always side by side and keep the route one piece, laid from its start tracks' line to its end tracks' line (`route_end_targets`, `TrackRec::off` plus a stroke-wide `Shape::Smooth` `TrackEase` when the two ends differ, T-5091, T-6452) so it follows the drawn line with no jog or taper; continuing from a shifted piece of the same track count keeps that line.
+a picked loose end stops being loose. Picked tracks are always side by side and keep the route one piece, one curve from the middle of its start tracks to the middle of its end tracks ("On the track's line", T-7617).
 A crossover's single, which lies on the track it is linked onto, is no target. **From a narrower end without an explicit selection** (T-4993,
 `Network::bundle_widen`): a route of 3 or more tracks drawn from a node where the one piece across has fewer (including
 a dead-end station's shifted stub) carries that piece's active tracks on left to right into the drawn tracks nearest

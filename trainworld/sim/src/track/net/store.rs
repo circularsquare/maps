@@ -992,7 +992,7 @@ impl Network {
     /// The edge's vertices (`line_points`).
     pub fn edge_vertices(&self, e: u32) -> Vec<Pi> {
         let i = e as usize;
-        let mut v = self.line_points([self.edge_a[i], self.edge_b[i]], self.pis.get(self.edge_pis[i]), |_| None);
+        let mut v = self.line_points([self.edge_a[i], self.edge_b[i]], self.edge_shift[i], self.pis.get(self.edge_pis[i]), |_| None);
         if self.frame.scaled() {
             // T-4248: each vertex the short way round from the one before (frame::SEAM_OPEN)
             for k in 1..v.len() {

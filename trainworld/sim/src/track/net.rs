@@ -1756,6 +1756,7 @@ pub(crate) use service::{kept_slice, LineAsk, LineSchedule, LineTables};
 mod store;
 pub(crate) mod rail_end;
 pub use rail_end::{EndShift, NodePlace};
+pub(crate) use rail_end::{parts_across, RailEnd, StraightJoint};
 mod beside;
 mod stations;
 pub use stations::HomePick;

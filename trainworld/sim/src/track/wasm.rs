@@ -17,14 +17,14 @@ use super::ends::LaidEnds;
 use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, TransformedMask, UnionMask, WaterMask, WorldWater};
 use super::frame::FrameKind;
 use super::geom::{self, design_radii, GeomIssue, Lv, Pi, Ramps};
-use super::net::{app_path, path_edge, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, StationData, StopRules, Weekend, Where, CUT_ROOM, SPLIT_ROOM};
+use super::net::{app_path, path_edge, CrossKind, Bundle, EdgeData, EndShift, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, RailEnd, StationData, StopRules, Weekend, Where, CUT_ROOM, SPLIT_ROOM};
 use super::params::*;
 use super::profile;
 use super::roads::{self, RoadTile, Roads};
 use super::save;
 use super::streets::StreetGrid;
 use super::throat::Fit;
-use super::world::join::{concat_part_pis, vertices_of};
+use super::world::join::{concat_part_pis, line_beside, vertices_of};
 use super::world::{auto_trains, ChargeError, EditResult, KeptTrial, Local, Op, TrackWorld};
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
@@ -186,9 +186,6 @@ pub struct TrackApi {
     pick_at: [Option<TrackPick>; 2],
     #[cfg(test)]
     test_join: Option<[f64; 4]>,
-    /// T-6452: start and end offsets (m left of the centre line looking from the start) of the last route, for preview
-    /// vertices (`verts`) to sit on the drawn line.
-    route_shift: [f64; 2],
     route_pieces: Vec<u32>,
     route_ways: Vec<u8>,
     /// T-6080: per-slot effective ways (1/2/3, left to right in drawing order) of the last route preview (`route_slot_ways`).
@@ -438,7 +435,6 @@ impl TrackApi {
             pick_at: [None; 2],
             #[cfg(test)]
             test_join: None,
-            route_shift: [0.0; 2],
             route_pieces: vec![],
             route_ways: vec![],
             route_slot_ways: vec![],
@@ -507,6 +503,7 @@ mod world_data;
 mod route_search;
 pub(super) mod order_table;
 mod stroke;
+mod stroke_fit;
 mod money;
 mod edits;
 mod draw;

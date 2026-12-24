@@ -221,6 +221,8 @@ mod plats_tests;
 /// T-4067: an added track connected manually.
 #[path = "connect_tests.rs"]
 mod connect_tests;
+#[path = "stroke_direct_tests.rs"]
+mod stroke_direct_tests;
 /// T-4116: panics found by replaying random edits on real saves.
 #[path = "t4116_tests.rs"]
 mod t4116_tests;

@@ -131,14 +131,14 @@ fn at(net: &Network, w: &Walk, s: f64) -> Option<(f64, f64, f64)> {
 
 /// The leg `v` (its corners at `level`, J to J3) a level up over the track it crosses at its own
 /// level, or else down under it, by the bridge's ramps (`shaped` as a route is): None where neither
-/// fits, or past `reach` (T-3691). Where each end leaves the track it starts beside is no crossing.
-fn ramp_leg(net: &Network, v: &[Pi], level: Lv, reach: i8) -> Option<Vec<Pi>> {
+/// fits, or past `reach` (T-3691). Where each end leaves the track it meets there (`on`) is no crossing.
+fn ramp_leg(net: &Network, v: &[Pi], level: Lv, reach: i8, on: [&[u32]; 2]) -> Option<Vec<Pi>> {
     let scaled = net.frame().scaled();
     let water = bridge::water(net.water_mask.as_ref());
     for up in [level >= Lv::GROUND, level < Lv::GROUND] {
         let wet = up && level.is_ground();
         let spans = |f: &geom::Fit, fine: bool| {
-            let mut s = super::draw::flat_spans(net, f, level, 0.0);
+            let mut s = super::draw::flat_spans(net, f, level, 0.0, on);
             s.retain(|w| w[0] > SHARED_NODE_CLEAR + 5.0 && w[1] < f.len - SHARED_NODE_CLEAR - 5.0);
             if wet {
                 s.extend(water(f, fine));
@@ -148,7 +148,7 @@ fn ramp_leg(net: &Network, v: &[Pi], level: Lv, reach: i8) -> Option<Vec<Pi>> {
         };
         if let Ok(Some(out)) = bridge::ramp_over(v, scaled, &spans, level, up, [false; 2], false, reach) {
             let to = level.up(if up { 1 } else { -1 });
-            if super::draw::flat_spans(net, &geom::fit_in(&out, scaled), to, to.m()).is_empty() {
+            if super::draw::flat_spans(net, &geom::fit_in(&out, scaled), to, to.m(), on).is_empty() {
                 return Some(out);
             }
         }
@@ -162,7 +162,7 @@ fn ramp_leg(net: &Network, v: &[Pi], level: Lv, reach: i8) -> Option<Vec<Pi>> {
 /// curves, never past `reach` up or down (T-3691). The shortest run that keeps SHORE level either side
 /// of the crossing, crosses nothing else flat at either level and keeps every ramp whole; None where
 /// none does.
-fn ramp_levels(net: &Network, v: &[Pi], level: Lv, s_x: f64, reach: i8, shore: f64) -> Option<Vec<Pi>> {
+fn ramp_levels(net: &Network, v: &[Pi], level: Lv, s_x: f64, reach: i8, shore: f64, on: [&[u32]; 2]) -> Option<Vec<Pi>> {
     let scaled = net.frame().scaled();
     let n = v.len();
     let base = geom::fit_in(v, scaled);
@@ -192,7 +192,7 @@ fn ramp_levels(net: &Network, v: &[Pi], level: Lv, s_x: f64, reach: i8, shore: f
                 level_there &= (geom::height_at(&f.vert, s) - z).abs() < 0.01;
                 s += 2.0;
             }
-            if level_there && !ends(&super::draw::flat_spans(net, &f, to, z), f.len) && !ends(&super::draw::flat_spans(net, &f, level, level.m()), f.len) {
+            if level_there && !ends(&super::draw::flat_spans(net, &f, to, z, on), f.len) && !ends(&super::draw::flat_spans(net, &f, level, level.m(), on), f.len) {
                 return Some(w);
             }
         }
@@ -238,7 +238,7 @@ fn build_flyover(
     crossing_out: bool,
     (j3, e3b, leg): (u32, u32, u32),
     (e3, t3, fwd3, d3, mut first3, mut second3): (u32, f64, bool, f64, EdgeData, EdgeData),
-    shape: &[Pi],
+    (shape, shift): (&[Pi], EndShift),
     stored_ramp: u16,
     ids: &mut u32,
 ) -> Option<Vec<Op>> {
@@ -284,7 +284,7 @@ fn build_flyover(
     }
     leg_tracks.recs_mut()[0].end[1] = leg_j3_id;
     let pis = shape[1..shape.len() - 1].to_vec();
-    ops.extend(Op::lay(leg, EdgeData { a: j, b: j3, tracks: leg_tracks, pis, built: false, off: false, kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: stored_ramp, bundle: Default::default(), shift: Default::default() }));
+    ops.extend(Op::lay(leg, EdgeData { a: j, b: j3, tracks: leg_tracks, pis, built: false, off: false, kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: stored_ramp, bundle: Default::default(), shift: [shift, EndShift::NONE] }));
     let (pt, lt, base) = joined;
     let mut conns = base.clone();
     conns.push((plain_id.min(*pt), plain_id.max(*pt)));
@@ -389,12 +389,15 @@ impl TrackApi {
     #[allow(clippy::too_many_arguments)]
     fn lay_flyover(&mut self, j: u32, re: u32, fwd: u32, back: u32, rside: u8, route_edges: &[u32], ids: &mut u32) -> Option<FlyoverPlan> {
         let reach = self.level_reach;
-        let (level, scaled, jx, jy, k, u, nrm, far_gap, shore, crossing_out, plain_out, joined, route, main, limit, main_room, kind, leg_min) = {
+        let (level, scaled, jx, jy, shift, k, u, nrm, far_gap, shore, crossing_out, plain_out, joined, route, main, limit, main_room, kind, leg_min) = {
             let net = &self.w.net;
             let i = j as usize;
             let level = net.node_level[i];
             let scaled = net.frame().scaled();
-            let (jx, jy) = (net.node_x[i], net.node_y[i]);
+            // the leg runs on from the main behind, whose line may end beside the node
+            let w = usize::from(net.edge_a[back as usize] != j);
+            let (jx, jy) = if net.end_node(back, w as u32) == j { net.line_end(back, w) } else { (net.node_x[i], net.node_y[i]) };
+            let shift = net.shift_along(j, (back << 1) | w as u32, w == 1);
             let k = net.k_at(jy);
             let h = net.node_heading[i] + if rside == 1 { 0.0 } else { PI };
             let u = (h.cos(), h.sin());
@@ -452,7 +455,7 @@ impl TrackApi {
             };
             let kind = net.edge_kind[re as usize];
             let leg_min = kind.spec().min_radius + LEG_MIN_OVER;
-            (level, scaled, jx, jy, k, u, nrm, far_gap, shore, crossing_out, plain_out, joined, route, main, limit, main_room, kind, leg_min)
+            (level, scaled, jx, jy, shift, k, u, nrm, far_gap, shore, crossing_out, plain_out, joined, route, main, limit, main_room, kind, leg_min)
         };
         // the main's frame at J, ground m: `a` along the main, `l` toward the branch's side
         let local = |x: f64, y: f64| (((x - jx) * u.0 + (y - jy) * u.1) / k, ((x - jx) * nrm.0 + (y - jy) * nrm.1) / k);
@@ -655,7 +658,9 @@ impl TrackApi {
                             split = Some((nd3, first3, second3));
                         }
                         tries += 1;
-                        match ramp_levels(net, &v, level, s_x, reach, shore).or_else(|| ramp_leg(net, &v, level, reach)) {
+                        let at_j: Vec<u32> = net.ports_at(j).ends().iter().map(|&c| c >> 1).collect();
+                        let on = [&at_j[..], &[e][..]];
+                        match ramp_levels(net, &v, level, s_x, reach, shore, on).or_else(|| ramp_leg(net, &v, level, reach, on)) {
                             Some(shape) => TryShape::Ready(shape),
                             None => TryShape::RampFailed,
                         }
@@ -677,7 +682,7 @@ impl TrackApi {
                     let built = build_flyover(
                         &self.w.net, j, re, &route, &joined, plain_out, crossing_out,
                         (j3, e3b, leg_e), (e, t, f, d3, first3.clone(), second3.clone()),
-                        &shape, stored, ids,
+                        (&shape, shift), stored, ids,
                     );
                     if let Some(more) = built {
                         let laid = match self.w.sketch(Op::Batch(more.clone()), true) {

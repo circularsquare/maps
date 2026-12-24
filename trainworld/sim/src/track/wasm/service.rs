@@ -812,8 +812,9 @@ impl RunSampler<'_> {
             } else {
                 let (x, y, th) = entry.rail.pos_at(cs);
                 let (ox, oy, _) = partner.pos_at(cs);
-                let side = sgn * 0.5 * entry.rail.off_at(cs).gap(partner.off_at(cs));
-                (x, y, th, ox, oy, side)
+                // two pieces' lines may run apart, so the gap comes from where the rails lie
+                let (dx, dy) = (crate::track::frame::wrap_dx(x - ox), y - oy);
+                (x, y, th, ox, oy, sgn * 0.5 * (dy * th.cos() - dx * th.sin()) / self.net.k_at(y))
             };
             let travel_th = if entry.dir == 0 { th } else { th + std::f64::consts::PI };
             (SamplePt { x: 0.5 * (x + ox), y: 0.5 * (y + oy), side, own: (x, y), other: Some((ox, oy)) }, travel_th)

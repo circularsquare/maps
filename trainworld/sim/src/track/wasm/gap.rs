@@ -246,10 +246,9 @@ fn build_side_pieces(net: &Network, tracks: &[TrackId]) -> Vec<SidePiece> {
     by_edge
         .into_iter()
         .map(|(edge, keys)| {
-            let a = net.edge_a[edge as usize] as usize;
-            let b = net.edge_b[edge as usize] as usize;
+            let [a, b] = [0, 1].map(|w| net.line_end(edge, w)).map(|(x, y)| [x, y]);
             let plen = net.edge_pieces(edge).iter().map(|p| p.plen).sum();
-            SidePiece { edge, a: [net.node_x[a], net.node_y[a]], b: [net.node_x[b], net.node_y[b]], plen, keys }
+            SidePiece { edge, a, b, plen, keys }
         })
         .collect()
 }

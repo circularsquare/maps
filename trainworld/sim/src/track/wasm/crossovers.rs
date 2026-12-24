@@ -83,6 +83,7 @@ pub(super) fn crossover_single_data(
     built: bool,
     kind: TrackKind,
     ramp: u16,
+    shift: [EndShift; 2],
 ) -> EdgeData {
     let mut tracks = Tracks::single(way, [Join::Link; 2]);
     tracks.mark_crossover();
@@ -90,7 +91,7 @@ pub(super) fn crossover_single_data(
     let mid_cm = ((off_a + off_b) * 50.0).round() as i16;
     tracks.recs_mut()[0].off = (mid_cm != 0).then(|| LineOff::from_cm(mid_cm));
     let day = if built { DAY_UNKNOWN } else { 0 };
-    EdgeData { a, b, tracks, pis, built, off: false, kind, sep: false, day, limit: 0, ramp, bundle: Default::default(), shift: Default::default() }
+    EdgeData { a, b, tracks, pis, built, off: false, kind, sep: false, day, limit: 0, ramp, bundle: Default::default(), shift }
 }
 
 /// Metadata recorded for an auto-laid turnback crossover so cleanup only removes game-laid crossovers
@@ -395,6 +396,7 @@ impl TrackApi {
             built,
             kind: if ka.spec().v_cap_kmh <= kb.spec().v_cap_kmh { ka } else { kb },
             ramp: 0,
+            shift: Default::default(),
         };
         let mut cuts = XoCuts::new(net, XoCut::Real);
         let meets = self.cut_end(&mut cuts, a_edge, a_s, (at_a, ma), 0, a_fwd)

@@ -1260,8 +1260,8 @@ impl Network {
     /// Whether crossover `xo` touches or spans any track in `keys` on host piece `e`.
     pub(crate) fn crossover_touches_keys(&self, xo: u32, e: u32, keys: &[u8]) -> bool {
         let Some(run) = self.crossover(xo) else { return false };
-        let Some(step) = run.chain.iter().find(|s| s.piece == e) else { return true };
-        let [a, b] = run.offs.map(|o| o.on_copy(step.same_dir).own_line_m());
+        let Some(host) = run.spans(self).0.into_iter().find(|s| s.piece == e) else { return true };
+        let [a, b] = run.offs.map(|o| host.off_in_host(o).own_line_m());
         let (lo, hi) = (a.min(b) - 1e-3, a.max(b) + 1e-3);
         let recs = &self.edge_recs[e as usize];
         keys.iter().filter_map(|&k| recs.slot_of(k)).any(|sl| (lo..=hi).contains(&recs.slot_off_m(sl as usize).own_line_m()))

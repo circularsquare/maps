@@ -3,6 +3,7 @@
 use super::super::super::params::*;
 use super::super::{ease_valid, plat_place, plat_slot, push_valid, saved_stops, ONES_LEVEL, R, W};
 use super::{DecodeCtx, EncodeCtx};
+use crate::track::net::EndShift;
 
 // --- LTW2 (read-only) ---
 
@@ -770,6 +771,39 @@ pub(crate) fn read_lek1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
         } else {
             c.unknown += 1;
         }
+    }
+    Ok(())
+}
+
+// --- LES1 ---
+
+pub(crate) fn write_les1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    let rows: Vec<_> = c.edges.iter().enumerate().map(|(i, &e)| (i, c.net.edge_shift[e as usize])).filter(|r| r.1 != <[EndShift; 2]>::default()).collect();
+    if rows.is_empty() {
+        return;
+    }
+    w.tag(tag);
+    w.u(rows.len() as u64);
+    for (i, shift) in rows {
+        w.u(i as u64);
+        for s in shift {
+            w.i(s.to_saved());
+        }
+    }
+}
+
+pub(crate) fn read_les1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
+    if !r.take_tag(tag) {
+        return Ok(());
+    }
+    let bad = || "LES1: bad line end".to_string();
+    for _ in 0..r.ux()? {
+        let e = r.u32()?;
+        let mut data = c.net.edge_data(e).ok_or_else(bad)?;
+        for end in &mut data.shift {
+            *end = EndShift::from_saved(r.i()?).ok_or_else(bad)?;
+        }
+        c.net.set_edge(e, Some(data)).map_err(|_| bad())?;
     }
     Ok(())
 }

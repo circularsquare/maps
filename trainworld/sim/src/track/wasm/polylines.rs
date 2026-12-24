@@ -428,7 +428,7 @@ impl RowFrame {
 
     /// Lateral offset (ground m) of crossover track `(e, key)` in host coordinates at host chainage `s_m`.
     pub(super) fn off_in_host(self, net: &Network, e: u32, key: u8, s_m: f64) -> f64 {
-        net.track_off_at(e, key, self.to_single(s_m)).on_copy(self.span.same_dir).own_line_m()
+        self.span.off_in_host(net.track_off_at(e, key, self.to_single(s_m))).own_line_m()
     }
 }
 
@@ -464,7 +464,7 @@ pub(super) fn crossover_spans(net: &Network, e: u32) -> Option<(Vec<HostSpan>, f
             let pb = net.rail(span.piece, recs[1].key).point(hs);
             return point_gap_m(net, pa, pb) <= PAIR_COVER_M;
         }
-        let [xo_here, xo_other] = [s_xo, s_other].map(|s| net.track_off_at(e, key, s).on_copy(span.same_dir).own_line_m());
+        let [xo_here, xo_other] = [s_xo, s_other].map(|s| span.off_in_host(net.track_off_at(e, key, s)).own_line_m());
         let mut offs: Vec<(f64, u8)> = recs.iter().map(|r| (net.track_off_at(span.piece, r.key, hs).own_line_m(), r.key)).collect();
         offs.sort_by(|a, b| a.0.total_cmp(&b.0));
         let idx = (0..offs.len()).min_by(|&i, &j| (offs[i].0 - xo_here).abs().total_cmp(&(offs[j].0 - xo_here).abs())).unwrap();

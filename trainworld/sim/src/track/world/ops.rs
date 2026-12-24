@@ -887,12 +887,12 @@ impl TrackWorld {
                         };
                         let key = part.key(p.key);
                         let np = if !part.flip {
-                            super::net::Push { piece: target, key, s: [part.off + p.s[0], part.off + p.s[1]], d: p.d, l: p.l, v: p.v }
+                            super::net::Push { piece: target, key, s: p.s.map(|s| part.at(s)), d: p.d, l: p.l, v: p.v }
                         } else {
                             super::net::Push {
                                 piece: target,
                                 key,
-                                s: [part.off + (part.len - p.s[1]), part.off + (part.len - p.s[0])],
+                                s: [part.at(p.s[1]), part.at(p.s[0])],
                                 d: p.d.on_copy(false),
                                 l: [p.l[1], p.l[0]],
                                 v: [p.v[1], p.v[0]],

@@ -289,7 +289,7 @@ impl Network {
                 // so each end keeps its value; a piece with none is laid again
                 let laid = ed.tracks.eases().is_empty();
                 if !laid {
-                    let mut v = self.line_points([ed.a, ed.b], pis, |n| plan.nodes.get(&n).copied());
+                    let mut v = self.line_points([ed.a, ed.b], ed.shift, pis, |n| plan.nodes.get(&n).copied());
                     for k in 1..v.len() {
                         v[k].x = crate::track::frame::near_x(v[k].x, v[k - 1].x);
                     }

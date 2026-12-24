@@ -181,7 +181,7 @@ fn replace_end(recs: &mut Vec<TrackEase>, key: u8, len: f64, w: usize, cover: f6
     let s = [0.0, len][w];
     let pos = if w == 0 { cover } else { len - cover };
     let target = by + ease_sum(recs, key, s);
-    let mut flat = TrackEase::from_m(key, [target; 2], [0.0, len], [len; 2], Shape::Smooth);
+    let mut flat = TrackEase::slide_to_end(key, [target; 2], [0.0, len], [len; 2], Shape::Smooth);
     let mut old_cut = None;
     let other = [len, 0.0][w];
     for r in recs.iter_mut().filter(|r| r.key == key && r.holds(s)) {
@@ -648,7 +648,7 @@ impl Network {
             for (key, d) in keys {
                 let (shape, rlen) = if push_free { (Shape::Smooth, shared) } else { old_ramp(n, d, len) };
                 if d.iter().any(|v| v.out() > 1e-4) && rlen.iter().any(|&r| r > 1e-6) {
-                    recs.push(TrackEase::from_m(key, d, pos, rlen, shape));
+                    recs.push(TrackEase::slide_to_end(key, d, pos, rlen, shape));
                 }
             }
             recs.retain(TrackEase::has_ramp);

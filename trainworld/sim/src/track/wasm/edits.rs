@@ -5,6 +5,7 @@ use super::*;
 /// Numbers per PI in `edge_pis`.
 pub const EDGE_PI_N: usize = 10;
 
+use super::super::net::StraightJoint;
 use super::super::world::HistoryMode;
 
 /// How `TrackApi::commit` records an edit in undo/redo history.
@@ -535,8 +536,9 @@ impl TrackApi {
                 if (near_old.x, near_old.y) == (near_new.x, near_new.y) || moved.iter().any(|m| m.0 == node) {
                     continue;
                 }
-                let Some((o, which, od, far, t)) = self.free_joint(node, id, near_old, built_ok) else { continue };
-                moved.push((node, quant(near_new.x + t * (far.x - near_new.x)), quant(near_new.y + t * (far.y - near_new.y))));
+                let Some((o, which, od, far, joint)) = self.free_joint(node, id, near_old, built_ok) else { continue };
+                let Some((x, y)) = joint.node_at((near_new.x, near_new.y), (far.x, far.y)) else { continue };
+                moved.push((node, quant(x), quant(y)));
                 others.push((o, which, od));
             }
         }
@@ -590,8 +592,8 @@ impl TrackApi {
     /// (neither constructed unless `built_ok`), on the straight between `near` and the other
     /// piece's corner next to it. Returns
     /// that edge, which of its ends is at the joint, its data, that corner (or its far node, if it
-    /// has none) and how far along from `near` to it the joint lies (0..1).
-    pub(super) fn free_joint(&self, node: u32, e: u32, near: Pi, built_ok: bool) -> Option<(u32, u32, EdgeData, Pi, f64)> {
+    /// has none) and how the joint lies on the straight from `near` to it.
+    pub(super) fn free_joint(&self, node: u32, e: u32, near: Pi, built_ok: bool) -> Option<(u32, u32, EdgeData, Pi, StraightJoint)> {
         let net = &self.w.net;
         let i = node as usize;
         let p = &net.node_ports[i];
@@ -605,20 +607,14 @@ impl TrackApi {
         let od = net.edge_data(o)?;
         let far = match od.pis.len() {
             0 => {
-                let f = net.end_node(o, 1 - which) as usize;
-                Pi::new(net.node_x[f], net.node_y[f], 0.0, net.node_level[f])
+                let (x, y) = net.line_end(o, 1 - which as usize);
+                Pi::new(x, y, 0.0, net.node_level[net.end_node(o, 1 - which) as usize])
             }
             n => od.pis[if which == 0 { 0 } else { n - 1 }],
         };
-        let (dx, dy) = (far.x - near.x, far.y - near.y);
-        let l = dx.hypot(dy);
-        if l < 1.0 {
-            return None;
-        }
-        let (jx, jy) = (net.node_x[i] - near.x, net.node_y[i] - near.y);
-        let t = (jx * dx + jy * dy) / (l * l);
-        let off = (jx * dy - jy * dx).abs() / l;
-        (t > 0.0 && t < 1.0 && off < 0.05).then_some((o, which, od, far, t))
+        let c = p.ends().iter().copied().find(|&c| c >> 1 == e)?;
+        let joint = net.straight_joint(node, c, o << 1 | which, (near.x, near.y), (far.x, far.y))?;
+        Some((o, which, od, far, joint))
     }
 
     /// An edge's PIs for editing (T-064): per PI (`EDGE_PI_N` numbers) x, y, set radius (0 = auto),
@@ -631,17 +627,7 @@ impl TrackApi {
             d.pis = pis.clone();
             d.kind = *kind;
         }
-        let mut verts = vertices_of(net, &d, &[]);
-        if let Some(&(x, y, lv)) = net.move_plan.nodes.get(&d.a) {
-            if let Some(v) = verts.first_mut() {
-                (v.x, v.y, v.level) = (x, y, lv);
-            }
-        }
-        if let Some(&(x, y, lv)) = net.move_plan.nodes.get(&d.b) {
-            if let Some(v) = verts.last_mut() {
-                (v.x, v.y, v.level) = (x, y, lv);
-            }
-        }
+        let verts = net.line_points([d.a, d.b], d.shift, &d.pis, |n| net.move_plan.nodes.get(&n).copied());
         let f = net.fit_edge(id, &verts);
         let ramps: Vec<(f64, f64, f64)> = geom::ramp_limits(&f.vert, net.edge_ramps(id).old).collect();
         let mut out = Vec::with_capacity(d.pis.len() * EDGE_PI_N);
@@ -1051,9 +1037,12 @@ impl TrackApi {
                     let fp = &net.node_ports[fi];
                     let side = fp.find(e, 1 - which).map_or(1, |q| fp.side[q]);
                     let fdir = if side == 1 { net.node_heading[fi] } else { net.node_heading[fi] + PI };
-                    let far_lead = |t| if v.is_empty() && far_keep { lead_in_capped(fx, fy, net.node_level[fi], fdir, t, scaled, cap) } else { None };
-                    let near_lead = |t| if keep { lead_in_capped(x, y, net.node_level[i], leave, t, scaled, cap) } else { None };
-                    let (near, far) = end_leads(near_lead, far_lead, (x, y), (fx, fy), &v);
+                    let ends = [((x, y), net.node_level[i], leave, which), ((fx, fy), net.node_level[fi], fdir, 1 - which)]
+                        .map(|(at, level, dir, w)| RailEnd::of_end(at, level, dir, d.shift[w as usize], w, scaled));
+                    let lead = |r: &RailEnd, t| lead_in_capped(r.x, r.y, r.level, r.dirs[0], t, scaled, cap);
+                    let far_lead = |t| lead(&ends[1], t).filter(|_| v.is_empty() && far_keep);
+                    let near_lead = |t| lead(&ends[0], t).filter(|_| keep);
+                    let (near, far) = end_leads(near_lead, far_lead, (ends[0].x, ends[0].y), (ends[1].x, ends[1].y), &v);
                     if let Some(p) = far {
                         v.push(p);
                         made.push(Some(0.0));
