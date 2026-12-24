@@ -472,5 +472,12 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   level, and "by reach" (budget x R/(R+K), shared among the country's own places), against real 100-300 km in 25
   countries and with the small places listed (s2/short/reach.json, reach.txt; up to 40 minutes). When back: show her
   the shorter kind's side of the design the way the far kind's was shown, with Singapore and the Netherlands.
+- **18:00: she asked to step back** (calls table 17:50, 17:55): the system is too tangled for her to follow, are
+  there simpler models, and a picture starting from one person. Done: the simplest model tested (T-7600.md "One
+  kind of long trip": fewer parts does not fit; the tangles are three); a first picture of the game as it is today
+  shown in chat. **Do not push a direction now.** Next is hers: what she makes of the picture and the three tangles.
+  Then likely: the same picture for an untangled version (each kind stated on its own, own country only, added up),
+  and a kept copy of the picture (a file under s2/ until an orchestrator gives it a home; a player version is an
+  orchestrator's task with her text review).
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
