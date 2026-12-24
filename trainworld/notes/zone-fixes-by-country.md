@@ -96,5 +96,6 @@ Centre in no zone: PRK sms Samsu, IRN bcs Barkhar (T-3843's strip).
 - 12-12, data bugs (artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md 11-13): Shanghai's and Nanjing's real
   networks differ (1796716289, 1796717491); Macau's land mostly in Zhuhai's zone (1796956127); North Korea's Chagang shows as
   Jeogang-do (Discord 1581283195847049350).
+- 12-24, Russia at 10 km (T-7634): four towns with no neighbour (vot, xac, xad, yak) are in no joint solve, so they keep 8 km until they are built again. Small effect.
 - Any country: 115 zones have a hairline spike in their outline (T-4722, 11-29). A zone built again gets it fixed (boundary_spikes.py); the two queue
   jobs that would have recut them all were dropped 12-22, as their task is closed.
