@@ -815,6 +815,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
+- T-7606 [P2] {L:code-health} Trips never go missing when figures are kept through edits
+  - Context: Her 12-23: "i feel like we've run into a lot of these 'profit going to 0' bugs. is our code in this area messy / tangled? does it need to be reorganized?" Yes in one part: which trips are kept and which are calculated again is noted in several places that can disagree.
+  - Goal: One place decides what is kept, and figures with a hole in them never reach the page or the money
+  - Other: T-7598, T-7407, T-7472, T-7173, T-7127 are the same kind; plan first
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
