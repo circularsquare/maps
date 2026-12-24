@@ -132,15 +132,27 @@ export class DemandClientSolve {
     // a city opened since the newest solve (also one that finished loading after the view moved
     // away again: it is open, so solve it rather than leave its load unfinished)
     // (T-1223: or opened again at another level since)
-    if (!this.covers(s, need)) this.dispatch(s.svc, performance.now());
+    // (T-7621: a refresh that waited for these also when nothing changed, a zone looked at again: it ends there)
+    if (this.h.pub.refreshFor === s.version && this.onlyCoarser(s, need)) this.h.pub.refreshNow();
+    else if (!this.covers(s, need)) this.dispatch(s.svc, performance.now());
   }
 
   /** T-4055: `s` covers every pack a solve of its network would now (`need`, the markets open and wanted), each at
    * the level it is open at, and none of them is opening (reached, wanted, or opening again at another level since
    * `s` was sent). Else a solve follows once they are open (`flush`), and `s`'s final is not its network's. */
   covers(s: Solve, need: Set<CityId>): boolean {
+    return this.fits(s, need, (was, is) => was === is);
+  }
+
+  /** T-7621: `s` covers what a solve now would, but for zones gone from fine to coarse since. */
+  private onlyCoarser(s: Solve, need: Set<CityId>): boolean {
+    return this.fits(s, need, (was, is) => is || !was);
+  }
+
+  /** `level`: whether a zone coarse or not in `s` (`was`) may be open coarse or not now (`is`) */
+  private fits(s: Solve, need: Set<CityId>, level: (was: boolean, is: boolean) => boolean): boolean {
     const coarse = new Set(s.coarse ?? []);
-    return [...need].every((id) => this.h.packs.opened.has(id) && s.cities.includes(id) && coarse.has(id) === (this.h.levels.levelPosted.get(id) === LOD_COARSE))
+    return [...need].every((id) => this.h.packs.opened.has(id) && s.cities.includes(id) && level(coarse.has(id), this.h.levels.levelPosted.get(id) === LOD_COARSE))
       && this.h.packs.marketWanted.every((id) => this.h.packs.opened.has(marketItem(id)) || !this.h.packs.fetching.has(marketItem(id)))
       && [...this.h.packs.opened].every((item) => !isMarket(item) || s.markets.includes(marketZone(item)));
   }

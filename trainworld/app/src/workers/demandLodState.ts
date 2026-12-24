@@ -65,6 +65,19 @@ export class DemandLod {
     if (this.lod !== "auto") return this.lod === "fine" ? LOD_FINE : LOD_COARSE;
     return !this.lodZones?.has(id) || this.fine.has(id) ? LOD_FINE : LOD_COARSE;
   }
+  /** T-7621: zone `id` is open fine and no longer wanted so. It stays as it is until the next quiet refresh (`leave`), or
+   * the budget (`lodApply`): on its own the change would solve again, and move figures, with nothing edited. */
+  private waits(id: CityId): boolean {
+    return this.lod === "auto" && this.levelPosted.get(id) === LOD_FINE && !this.releveling.has(id) && this.levelFor(id) === LOD_COARSE;
+  }
+  /** The level a pack of zone `id` sent to the workers now opens at: a waiting zone sent again (a re-deal) stays fine. */
+  openLevel(id: CityId): number {
+    return this.waits(id) ? LOD_FINE : this.levelFor(id);
+  }
+  /** The zones waiting to go coarse. */
+  leaving(): CityId[] {
+    return [...this.levelPosted.keys()].filter((id) => this.h.relevelable(id) && this.waits(id));
+  }
   coarseOf(cities: CityId[]): CityId[] {
     return cities.filter((id) => this.levelPosted.get(id) === LOD_COARSE);
   }
@@ -217,10 +230,24 @@ export class DemandLod {
     this.lodSoon();
   }
 
-  /** Open again, in every worker, each zone open at a level it should no longer have: zones that
-   * change together in one check do so together, so one solve covers them (`flush`). */
+  /** Open again each zone open at a level it should no longer have; those waiting to go coarse only when the zones,
+   * with what goes fine now, are over the budget. */
   private lodApply() {
-    const change = [...this.levelPosted].filter(([id, level]) => this.h.relevelable(id) && !this.releveling.has(id) && level !== this.levelFor(id)).map(([id]) => id);
+    const open = [...this.levelPosted.keys()];
+    const over = zonesGB(open, new Set(open.filter((id) => this.levelPosted.get(id) === LOD_FINE || this.levelFor(id) === LOD_FINE))) > lodBudgetGB();
+    this.relevel(open.filter((id) => this.h.relevelable(id) && !this.releveling.has(id) && this.levelPosted.get(id) !== this.levelFor(id) && (over || !this.waits(id))));
+  }
+
+  /** The waiting zones go coarse now, for the refresh: whether there were any. */
+  leave(): boolean {
+    const ids = this.leaving();
+    this.relevel(ids);
+    return ids.length > 0;
+  }
+
+  /** Open zones again, in every worker, at their level now: those that change together do so together, so one solve
+   * covers them (`flush`). */
+  private relevel(change: CityId[]) {
     if (DEBUG_LOD && change.length) console.info(`T1223 levels change: ${change.map((id) => `${id}:${this.levelFor(id)}`).join(",")}`);
     for (const id of change) {
       this.releveling.add(id);

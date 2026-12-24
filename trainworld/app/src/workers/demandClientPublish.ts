@@ -67,6 +67,8 @@ export class DemandClientPublish {
   /** T-2188: city edits ended at their local result since the last solve that left no local result anywhere; the refresh's timer */
   private localEdits = 0;
   private refreshTimer = 0;
+  /** T-7621: the solve whose refresh waits for zones to open again (its version): `flush` sends it once they have */
+  refreshFor = -1;
 
   /** every worker's bubble sums for a round of the newest solve, sent unasked (T-119): `version:round:city:day`; gone
    * as the next is sent, whose workers answer from the final they keep (T-7552) */
@@ -84,7 +86,7 @@ export class DemandClientPublish {
   netWorld = new WeakMap<Service, number>();
   /** T-2188: when the player's last edit reached the pool (`submitNetwork`), performance.now() */
   editAt = 0;
-  /** A refine or a cached local result starts a new quiet period without counting as a player edit. */
+  /** The end of a solve that leaves a refresh to come, or a cached local result: a new quiet period starts, no player edit. */
   private localAt = 0;
   /** T-4220 (notes/T-4220.md, "Stage 7"): the figures every publish merges into and writes, the main pool's (with T-2045's
    * and T-2605's put in). What is shown is these with a side job's over them (`sideOver`), so a side job's figures never
@@ -477,10 +479,11 @@ export class DemandClientPublish {
     if (!local) this.localEdits = 0;
     else {
       if (s.endLocal || !this.localEdits) this.localEdits++;
-      if (s.local?.length) this.localAt = performance.now();
       // (T-4260: the final result may have been kept before this `done` said it holds local figures)
       if (!this.h.cache.cachedLocal && !this.h.waiting) void this.h.cache.writeCache(s);
     }
+    // (from here, not the edit: a refresh sent before a long solve's figures are out would keep its notice up)
+    if (this.refreshOwed()) this.localAt = performance.now();
     this.refreshSoon();
     // T-3373 B stage 8: record measured per-population costs into the save header, and re-deal between solves if >25% imbalanced
     if (this.h.holding && !s.rough && s.unitMs?.size && !this.h.packs.netOnItsWay() && s.svc === this.h.latest()) {
@@ -506,22 +509,33 @@ export class DemandClientPublish {
     }
   }
 
-  /** Any solve sent clears the timer. A refine or cached local result can be newer than the last edit. */
+  /** Local results are shown, or zones wait to go coarse (T-7621). */
+  private refreshOwed(): boolean {
+    return this.localEdits > 0 || this.h.levels.leaving().length > 0;
+  }
+
+  /** Any solve sent clears the timer. A solve's end or a cached local result can be newer than the last edit. */
   private refreshSoon() {
     clearTimeout(this.refreshTimer);
-    if (!this.localEdits) return;
+    if (!this.refreshOwed()) return;
     const idleFrom = Math.max(this.editAt, this.localAt);
     this.refreshTimer = setTimeout(() => this.refreshNow(), Math.max(0, idleFrom + REFRESH_IDLE_MS - performance.now()));
   }
 
   /** T-2188: the network shown solved whole again, quietly, while nothing else waits; a game paused with "Recalculate
-   * trips while paused" off waits for it to run, as an edit does (T-3427) */
-  private refreshNow() {
-    const s = this.h.cur;
-    if (!this.localEdits || this.h.failed) return; // (T-4260: a failed pool does not recover, so there is nothing to wait for)
+   * trips while paused" off waits for it to run, as an edit does (T-3427). T-7621: the zones waiting to go coarse open
+   * again first, and `flush` comes back here once they have: a solve sent before would leave them out. */
+  refreshNow() {
+    const s = this.h.cur, again = () => { this.refreshTimer = setTimeout(() => this.refreshNow(), REFRESH_IDLE_MS); };
+    clearTimeout(this.refreshTimer);
+    if (this.h.failed || (!this.refreshOwed() && this.refreshFor !== s?.version)) return; // (T-4260: a failed pool does not recover, so there is nothing to wait for)
     // (a network held or the clock held passes: try again, as a pause below does)
-    if (!s || s.published < ROUNDS || s.rough || this.h.waiting || this.h.hold || gameLoadArmed() || (!display.peek().recalcWhilePaused && !clock.running.peek())) { this.refreshTimer = setTimeout(() => this.refreshNow(), REFRESH_IDLE_MS); return; }
-    this.h.solver.dispatch(s.svc, performance.now(), true);
+    if (!s || s.published < ROUNDS || s.rough || this.h.waiting || this.h.hold || gameLoadArmed() || (!display.peek().recalcWhilePaused && !clock.running.peek())) return again();
+    const need = this.h.packs.solveNeed(s.svc);
+    const opening = this.h.levels.leave() || !need || !this.h.packs.allOpen(need);
+    this.refreshFor = opening ? s.version : -1;
+    if (opening) return again();
+    if (this.localEdits || !this.h.solver.covers(s, need)) this.h.solver.dispatch(s.svc, performance.now(), true);
   }
 
   /** T-2188: an edit waits for the refresh (T-3925: past 40% of it), which then shows as an edit's whole solve does */

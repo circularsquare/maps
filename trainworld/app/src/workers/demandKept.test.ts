@@ -1,5 +1,5 @@
-// docs/demand-runtime.md "Solving clusters" (T-7598, T-7606): which figures an edit keeps, and that figures with a hole
-// in them never reach the page.
+// docs/demand-runtime.md "Solving clusters" (T-7598, T-7606): which figures an edit keeps, that figures with a hole
+// in them never reach the page, and that a city left alone solves nothing by itself (T-7621).
 // Run with: npm run test:ts --prefix trainworld/app src/workers/demandKept.test.ts
 
 import type { PopView } from "./demandClusters";
@@ -126,7 +126,7 @@ function page(finalShown: boolean) {
     hold: null, failed: "", holding: null, cacheSolve: null, idle: no, checkHold: none, latest: () => h.waiting?.svc ?? h.cur?.svc,
     fail(why: string) { h.failed = why; },
     packs: lax({ opened: new Set<string>(), solveNeed: () => new Set(), allOpen: () => true, firstZones: () => [], marketWanted: [], fetching: new Set(), fetchingUndecided: new Set(), fetchingBare: new Set(), bareOpen: new Set(), auxFetching: new Set(), auxOpen: new Set(), bareKept: new Map() }),
-    levels: lax({ coarseOf: () => [], levelPosted: new Map() }), bars: lax({ job: null }), shownSnap: lax({}),
+    levels: lax({ coarseOf: () => [], levelPosted: new Map(), leaving: () => [] }), bars: lax({ job: null }), shownSnap: lax({}),
     asides: lax({ withFocus: <T,>(d: T) => d, sideOver: <T,>(d: T) => d }),
     queries: lax({ pendingQueries: new Map(), aheadP: new Map(), modesP: null, inSums: <T,>(_m: unknown, _t: unknown, inline: () => T) => Promise.resolve(inline()), staleDone: () => { did.staleDone++; } }),
     solver: null as unknown as InstanceType<typeof DemandClientSolve>,
@@ -272,6 +272,127 @@ const settled = () => new Promise((r) => setTimeout(r, 50));
   assert(h.cur!.cities.length === 1, "the solve covers the zone");
   for (const q of DAY) result(q, q === 3 ? {} : { citySummary: { [zone]: [0, 1, 1, 0] } });
   assert(asked() === 2 && solves[1].fresh, "a zone one period lacks is a hole");
+}
+
+// a city left alone (docs/demand-runtime.md "Levels of detail"): it goes coarse with the quiet refresh, never by itself
+const { DemandLod } = await import("./demandLodState");
+const { LOD_COARSE, LOD_FINE } = await import("./demandLod");
+const { setDisplay } = await import("../game/ui");
+const clockAt = await import("../game/clock");
+(await import("../game/loading")).takeGameLoadHold(); // (the page's first load is over)
+{
+  const [near, left, other] = CITIES.map((c) => c.id);
+  /** a page whose first whole solve is over, `near` and `left` open fine and `other` coarse, `left` no longer wanted fine */
+  const waiting = async () => {
+    const p = page(true), { h, result } = p, reopened: string[] = [], all = [near, left, other];
+    const levels = new DemandLod({
+      knownReach: () => new Set(all), withoutBroken: (ids) => ids, viewedSet: () => new Set(), waiting: no, refineAside: none,
+      isOpen: (id) => h.packs.opened.has(id), relevelable: (id) => h.packs.opened.has(id),
+      reopen: (id) => { h.packs.opened.delete(id); reopened.push(id); levels.levelPosted.set(id, levels.openLevel(id)); },
+    });
+    (h as { levels: unknown }).levels = levels;
+    for (const id of all) { h.packs.opened.add(id); levels.levelPosted.set(id, id === other ? LOD_COARSE : LOD_FINE); }
+    levels.lodZones = new Set(all);
+    levels.fine = new Set([near, left]);
+    Object.assign(h.packs, { solveNeed: () => new Set(all), allOpen: (need: Set<string>) => [...need].every((id) => h.packs.opened.has(id)) });
+    const solved = async (localHeld: boolean) => {
+      const row = (r: number) => [r, 10, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      for (let r = 0; r <= ROUNDS; r++) for (const q of DAY) result(q, { summary: row(r), citySummary: Object.fromEntries(all.map((id) => [id, row(r)])) });
+      h.solver.receive(0, { kind: "done", version: h.version, memBytes: 5, localHeld } as unknown as FromDemand);
+      await settled();
+    };
+    h.solver.dispatch(network(), 0);
+    await solved(false);
+    const pub = h.pub as unknown as { localAt: number; refreshTimer: unknown; refreshNow(): void };
+    assert(p.asked() === 1 && !demandUpdating.peek(), "the first solve is over");
+    levels.fine = new Set([near]);
+    const check = () => { (levels as unknown as { lodApply(): void }).lodApply(); h.solver.flush(); };
+    /** the zones opened again are open in every worker */
+    const open = () => { for (const id of reopened) { h.packs.opened.add(id); levels.releveling.delete(id as typeof near); } h.solver.flush(); };
+    return { ...p, levels, reopened, solved, pub, check, open };
+  };
+  {
+    const { h, levels, reopened, check, open, asked, solves } = await waiting();
+    check();
+    assert(!reopened.length && asked() === 1 && levels.leaving().join() === left, "a city left alone waits and sends nothing by itself");
+    assert(levels.openLevel(left) === LOD_FINE, "sent to the workers again meanwhile, it stays fine");
+    Object.defineProperty(navigator, "deviceMemory", { value: 1e-9, configurable: true });
+    check();
+    delete (navigator as { deviceMemory?: number }).deviceMemory;
+    assert(reopened.join() === left && !h.packs.opened.has(left), "over the budget it goes at once");
+    open();
+    assert(asked() === 2 && !solves[1].refresh && demandUpdating.peek(), "with an ordinary solve");
+  }
+  {
+    const { h, pub, levels, reopened, check, open, solved, asked, solves } = await waiting();
+    check();
+    h.solver.dispatch(network(2), 0);
+    pub.localAt = 0;
+    await solved(false);
+    assert(pub.refreshTimer && pub.localAt > 0, "a whole solve with a city waiting owes a refresh, 2 minutes from its end");
+    pub.refreshNow();
+    assert(asked() === 2 && reopened.join() === left, "the city opens again first: a solve now would leave it out");
+    h.solver.flush();
+    assert(asked() === 2, "nothing goes until it is open");
+    open();
+    assert(asked() === 3 && !!solves[2].refresh && !demandUpdating.peek(), "then one solve goes, quietly");
+    assert(h.cur!.cities.includes(left) && h.cur!.coarse!.includes(left), "with the city in it, coarse");
+    pub.refreshTimer = 0;
+    await solved(false);
+    h.solver.flush();
+    assert(asked() === 3 && !levels.leaving().length && !pub.refreshTimer, "and none after it");
+  }
+  {
+    const { pub, open, asked, solves, h, solved } = await waiting();
+    h.solver.dispatch(network(2), 0);
+    await solved(false);
+    pub.refreshNow();
+    clockAt.startClock(0);
+    clockAt.clock.setRunning(false);
+    setDisplay("recalcWhilePaused", false);
+    open();
+    pub.refreshNow();
+    assert(asked() === 2, "paused while it opens, nothing goes");
+    clockAt.clock.setRunning(true);
+    pub.refreshNow();
+    assert(asked() === 3 && !!solves[2].refresh, "until the game runs");
+    setDisplay("recalcWhilePaused", true);
+  }
+  {
+    const { pub, levels, check, open, asked, solves, h, solved } = await waiting();
+    h.solver.dispatch(network(2), 0);
+    await solved(false);
+    pub.refreshNow();
+    levels.fine.add(other);
+    check();
+    open();
+    assert(asked() === 3 && !solves[2].refresh && demandUpdating.peek(), "with another city gone fine meanwhile, an ordinary solve goes");
+  }
+  {
+    const { pub, levels, check, open, asked, solves, h, solved } = await waiting();
+    h.solver.dispatch(network(2), 0);
+    await solved(false);
+    pub.refreshNow();
+    levels.fine.add(left);
+    levels.levelPosted.set(left, LOD_FINE); // (looked at again before its pack was sent)
+    open();
+    assert(asked() === 2, "looked at again while it opens, it needs no solve");
+    setDisplay("coarseDemand", true);
+    check();
+    open();
+    assert(asked() === 3 && !solves[2].refresh && demandUpdating.peek(), "and that refresh is over: the player's less detail is an ordinary solve");
+    setDisplay("coarseDemand", false);
+  }
+  {
+    const { pub, levels, asked, solves, h, solved } = await waiting();
+    levels.fine.add(left);
+    h.solver.dispatch(network(2), 0);
+    pub.localAt = 0;
+    await solved(true);
+    assert(pub.localAt > 0 && pub.refreshTimer, "an edit ending at its local result starts the 2 minutes at its end");
+    pub.refreshNow();
+    assert(asked() === 3 && !!solves[2].refresh, "and its refresh goes with no city waiting");
+  }
 }
 
 console.log("demandKept.test.ts: ok");

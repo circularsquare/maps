@@ -186,7 +186,7 @@ export class DemandClientPacks {
   estUnitMem(unit: string): number {
     if (unit === MARKET_UNIT) return 0.29 * 2 ** 30;
     const trips = cityById(unit as CityId)?.localTrips ?? 1;
-    const scale = this.h.levels.levelFor(unit as CityId) === LOD_COARSE ? COARSE_SHARE : 1;
+    const scale = this.h.levels.openLevel(unit as CityId) === LOD_COARSE ? COARSE_SHARE : 1;
     return GB_PER_MTRIPS * (trips / 1e6) * scale * 2 ** 30;
   }
   /** a zone's cost for `holding` before its passes are measured: its local trips that `svc`'s stations can serve
@@ -933,7 +933,7 @@ export class DemandClientPacks {
           this.postAux(id, { ...pack, bin: own.slice(0) });
         }
         // T-1223: at the level the fine set gives it now
-        const level = this.h.levels.levelFor(id);
+        const level = this.h.levels.openLevel(id);
         this.h.levels.levelPosted.set(id, level);
         this.post({ pack: { ...pack, level } });
         return this.postMarkets();

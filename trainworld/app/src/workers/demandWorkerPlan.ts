@@ -250,18 +250,16 @@ async function agreeSplit(
     const rf = c.pops.filter((p) => held.get(p) !== c.sig);
     const frozen = c.pops.every((p) => rf.includes(p) || (holdsMine(p) && state.mine.every((q) => { if (!solvesQ(p, q)) return true; const h = heldQ.get(p)?.[q]; return h === c.psig[q] || h === c.psig[q] + LOCAL; })));
     f.refine = { zones: citiesOf(c, rf), n: rf.length, kept: keptIn(c, state.mine, rf, solvesQ), market: rf.some((p) => p instanceof IntercityApi), frozen, trail: trailMask(c, c.pops.filter((p) => !rf.includes(p))) };
-    if (!job.refresh) {
-      const fresh = c.pops.filter((p) => !(p instanceof IntercityApi) && !intact(c, p));
-      const prev = prevOf.get(c), mPart = prev ?? c.part;
-      const mNeed = c.part ? maskOfPop(c.part) : 0, ok = !mPart || (marketOn.has(mPart) && (mPart.solved_mask() & mNeed) === mNeed);
-      const kept = mPart ?? c.pops.find((p) => !fresh.includes(p));
-      const base = kept && lastNet ? marketNet.get(kept) : undefined;
-      const ed = base ? editedStations(base, lastNet!, nodeMap(base, lastNet!)) : null;
-      const fares = kept ? (!marketFare.has(kept) || faresMoved(marketFare.get(kept)!, getFareNow())) : undefined;
-      const intercity = kept ? (!!prev || fares || (!!ed && (ed.switched || ed.stopMinutes >= WINDOW_EDIT_MIN || ed.shift >= RUN_SHIFT_MIN))) : undefined;
-      const zones = citiesOf(c, fresh);
-      f.edit = { zones, n: fresh.length, kept: keptIn(c, state.mine, fresh, solvesQ), ok, ms: zones.map((id) => msOf(fresh.filter((p) => p === cities.get(id) || p === everyday.get(id)))), all: msOf(c.pops), trail: trailMask(c, c.pops.filter((p) => !fresh.includes(p))), window: !!mPart && ok && !!ed && (!!prev || ed.minutes >= WINDOW_EDIT_MIN || ed.switched), ...(intercity !== undefined ? { intercity } : {}) };
-    }
+    const fresh = c.pops.filter((p) => !(p instanceof IntercityApi) && !intact(c, p));
+    const prev = prevOf.get(c), mPart = prev ?? c.part;
+    const mNeed = c.part ? maskOfPop(c.part) : 0, ok = !mPart || (marketOn.has(mPart) && (mPart.solved_mask() & mNeed) === mNeed);
+    const kept = mPart ?? c.pops.find((p) => !fresh.includes(p));
+    const base = kept && lastNet ? marketNet.get(kept) : undefined;
+    const ed = base ? editedStations(base, lastNet!, nodeMap(base, lastNet!)) : null;
+    const fares = kept ? (!marketFare.has(kept) || faresMoved(marketFare.get(kept)!, getFareNow())) : undefined;
+    const intercity = kept ? (!!prev || fares || (!!ed && (ed.switched || ed.stopMinutes >= WINDOW_EDIT_MIN || ed.shift >= RUN_SHIFT_MIN))) : undefined;
+    const zones = citiesOf(c, fresh);
+    f.edit = { zones, n: fresh.length, kept: keptIn(c, state.mine, fresh, solvesQ), ok, ms: zones.map((id) => msOf(fresh.filter((p) => p === cities.get(id) || p === everyday.get(id)))), all: msOf(c.pops), trail: trailMask(c, c.pops.filter((p) => !fresh.includes(p))), window: !!mPart && ok && !!ed && (!!prev || ed.minutes >= WINDOW_EDIT_MIN || ed.switched), ...(intercity !== undefined ? { intercity } : {}) };
     return f;
   };
   const shareMax = job.localShare?.[0] ?? LOCAL_SHARE_MAX;
@@ -359,7 +357,8 @@ export async function planJob(r: Prep) {
   const citiesOf = (c: JobCluster, f: Population[]) => c.cities.filter((id) => f.includes(cities.get(id)!) || (everyday.has(id) && f.includes(everyday.get(id)!)));
   // T-1733: a city population holding every period solved on the view it has now
   const intact = (c: JobCluster, p: Population) => cityOn.has(p) && holdsMine(p) && sameView(cityOn.get(p)!, viewOf(c, p));
-  const localable = !job.barrier && !job.fresh && !only && state.mine.length > 0;
+  // (T-7621: never the idle refresh, whose zones gone coarse would be refined alone and leave local results: a refresh again)
+  const localable = !job.barrier && !job.fresh && !job.refresh && !only && state.mine.length > 0;
   let agreedEnds = false;
   if (sp && !only) {
     const res = await agreeSplit(r, noisy, noiseOk, citiesOf, intact, localable);
@@ -476,7 +475,7 @@ export async function planJob(r: Prep) {
       const win = ae.window && mPart && ed && (!!prev || reach > 0 || ed.switched) ? { part: mPart, ed, reach } : null;
       editOf.set(c, { fresh, sig: held.get(kept), ed, window: win, intercity: ae.intercity, fares: false, whole: ae.whole, ...(prev ? { prev } : {}) });
     }
-  } else if (localable && !job.refresh) {
+  } else if (localable) {
     for (const c of dirty) {
       if (localOf.has(c)) continue;
       const prev = prevOf.get(c), mPart = prev ?? c.part;

@@ -145,9 +145,12 @@ on a click, on an edit, when a load's card goes and every 30 s:
 4. other zones with bubbles on screen (`nearbyZones`);
 5. every other zone reached.
 
-Zones in 1-3 are always fine. A fine zone in none of 1-3 for 10 minutes goes coarse, whatever the
-memory; past the budget the lowest fine zone goes at once (5 before 4, the least recently in 1-3
-first); never one made fine within 5 minutes. The zones of the last two builds (a station placed or
+Zones in 1-3 are always fine. A fine zone in none of 1-3 for 10 minutes is no longer wanted fine, whatever the
+memory; past the budget the lowest fine zone goes first (5 before 4, the least recently in 1-3
+first); never one made fine within 5 minutes. **Nothing is solved again only because time passed** (T-7621): a zone
+open fine and no longer wanted so waits (`leaving`) and goes coarse in the next idle refresh (below), or at once, with an
+ordinary solve, when the zones really open fine are over the budget. Looked at again before that, it needs no solve.
+The save's list is the wanted set, waiting zones left out. The zones of the last two builds (a station placed or
 a stop added; one edit's zones are one build; `builtKeep`, T-2005, T-2153) are spared both, however
 long ago: they stay fine however long left alone, and go only when nothing else droppable is left
 over the budget, the latest build's last of all. The save keeps them (`demandBuilt`), so a reload
@@ -168,7 +171,7 @@ close and reopen: the pack downloads again (the browser's cache) and each solvin
 its new level (the aux worker keeps its copy, so the zone's cells are kept and asked of it meanwhile, T-4265), one whose solve in hand covers the zone once that solve ends; the shown figures stay
 until a solve covers it at its new level (`flush` sends one as for a zone newly opened), the zone
 counting as open for the loading bar meanwhile. Zones changed in one check reopen together, so one
-solve covers them. That solve is a **local refine** (T-1609, notes/T-1609.md):
+solve covers them. Except in the idle refresh, that solve is a **local refine** (T-1609, notes/T-1609.md):
 in a solve without the barrier, a cluster whose network its other populations hold solved and
 whose only new populations are zones opened at another level (at most half its populations, never
 a market part) solves those alone, each period through its rounds and the capacity fit, crowding on
@@ -544,11 +547,12 @@ solves nothing locally makes it `whole` as before. So a city edit's "calculating
 the edit did not touch and the market keep the loads they last solved, so they do not react to the edit's crowding,
 and the market keeps its routes. A later local solve takes a period held from a local solve as it is when its inputs
 are unchanged (`keptOf`); the whole solve's period keeping (T-124) never does.
-**The idle refresh** (T-2188) waits 2 minutes (`REFRESH_IDLE_MS`) after the last edit or completed level change,
-whichever came later. Showing a cached local result at load also starts that wait. With a local result still shown
-(a city edit's or a T-1609 refine's), nothing waiting, and the game running (or
-"Recalculate trips while paused" on), the page solves the same network again (`refresh`): each cluster holding a
-period from a local solve (a city edit's, a T-1609 refine) is solved whole in those periods. It is quiet: no status, no
+**The idle refresh** (T-2188) is owed when a solve ends with a local result shown (a city edit's or a T-1609 refine's) or
+with zones waiting to go coarse ("Levels of detail"). It waits 2 minutes (`REFRESH_IDLE_MS`) after the last edit or
+that solve's end, whichever came later. Showing a cached local result at load also starts that wait. With nothing
+waiting to be solved and the game running (or "Recalculate trips while paused" on), the waiting zones open again coarse, and once they
+have, the page solves the same network again (`refresh`): each cluster holding a
+period from a local solve or a zone gone coarse is solved whole in those periods, never locally. It is quiet: no status, no
 clock cap, its figures replacing the shown ones when it lands. An edit during it goes as during an edit's whole solve
 (T-3925 below: under 40% done it stops it, and its own solve is then whole, with no local stage; past that it waits
 for the refresh, which then shows as a whole solve does).

@@ -488,8 +488,8 @@ export function serviceFromSnapshot(s: NetworkSnapshot): Service {
  * (stations built, then the line, a few seconds apart): until it starts, the next edit is solved locally too */
 export const EDIT_SETTLE_MS = 8000;
 /** T-2188: a city edit's solve ends at its local result, so figures drift a little edit by edit (the untouched cities
- * and the market keep their loads): this long after the last edit or level change, with a local result shown and no whole solve
- * of it since, the network is solved whole again, quietly (`refresh`). Its whole solve takes 3-5 minutes on a big
+ * and the market keep their loads): this long after the last edit or the end of its solve, with a local result shown and no whole
+ * solve of it since, or zones waiting to go coarse (T-7621), the network is solved whole again, quietly (`refresh`). Its whole solve takes 3-5 minutes on a big
  * connected save, and an edit made during it waits as for any whole solve (T-3925), so it waits for a real pause in
  * building rather than the next few seconds (notes/T-2188.md) */
 export const REFRESH_IDLE_MS = 120_000;
