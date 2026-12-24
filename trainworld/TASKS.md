@@ -259,7 +259,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading.
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
   - Other: notes/T-7661-check.md, parts b and d
-- T-7670 [P2] {L:small-fixes} Stations don't draw on one Android phone
+- T-7670 [P2] {L:small-fixes} Stations don't draw on one Android phone (taking, 2026-12-24, agent t7670)
   - Context: Report 1798120031, 0.5.1, Chrome 159 on Android with PowerVR D-Series graphics: a placed station's box is missing, and turns black with a torn white triangle when selected. Everyone on that graphics chip may see it. Its cause is not known.
   - Goal: Stations draw on phones with that graphics chip
   - Other: notes/player-bugs-2026-12-24.md
