@@ -238,6 +238,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: tengen on Discord, 12-24: at 120% UI size the save update card runs off the screen, with its buttons. Escape doesn't close that card, so the game can't be reached. The card is limited to the window's height and then scaled up.
   - Goal: Every card's buttons can be reached at every UI size
   - Other: notes/player-bugs-2026-12-24.md
+- T-7632 [P2] {L:small-fixes} The privacy page names everything the game sends
+  - Context: Found while reading for T-7628: privacy.html doesn't seem to mention that failures are counted by version and device kind, or that feedback sends the graphics card's name. Check it against everything the page sends.
+  - Goal: Each thing the game sends to our server is named on the privacy page, in Anita's wording
+  - Other: notes/T-7628.md; the text goes to Anita before it ships
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
