@@ -231,7 +231,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7644 [P3] {L:small-fixes} Editing mid-crossover track updates its level crossings
   - Context: Narrowing or deleting only a middle piece under a crossover over three or more pieces leaves its level crossings as they were until something nearby is edited or the save is reloaded. Found by reading, not seen in a game.
   - Goal: The live game and a reloaded one have the same level crossings after such an edit
-  - Other: notes/T-7641.md
+  - Other: notes/T-7641.md. Seen 12-24 on Asahikawa before any edit: junctions 2968 and 3978 keep crossings a fresh read has none for (notes/T-7575.md)
 - T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked
   - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
   - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for
@@ -413,7 +413,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-6597 [P3] {L:other-modes} Bring back the Choose modes gear
   - Context: Her 12-02: 'Hide Choose modes for v0.5 ... polish post-0.5'. 0.5 is out as a beta and the gear is still hidden (SHOW_MODES_GEAR is false). Only a Left line in notes/T-5257.md names it.
   - Goal: Choose modes is shown again and polished, as she asked for after 0.5
-- T-7544 [P3] {L:other-modes} {goal:T6} A bus route's end stops stay at their stations
+- T-7544 [P3] {L:other-modes} {goal:T6} A bus route's end stops stay at their stations (taking, 2026-12-24, agent t7544)
   - Context: Found planning T-6490. A bus route's first and last stop are worked out again on every edit, so a tram stop built nearer to the route's end can take the stop from the station it was drawn to. T-6490 stores the station for stops in between only.
   - Goal: A bus route drawn to a station keeps ending there when another station is built closer
   - Other: notes/T-6490-plan.md, Left out. After T-6490
