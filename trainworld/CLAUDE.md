@@ -20,7 +20,7 @@ orchestrator also reads `docs/orchestrator.md`. Where rules came from: `notes/ru
 - **Asks and summaries to Anita assume zero prior context** (her 12-06): write in plain English so each item stands on its own — no section numbers (`§3`), code attributes (`#[ignore]`), or raw folder globs (`pipeline/test_*.py`) without explaining in plain words what they are and why they matter.
 - **Estimates to her in real minutes of one agent**, read from the minutes of similar finished agents
   (`tools/agent_tokens.py stats`, notes/agent-tokens.jsonl); never "agent-days". Claude's guesses run
-  pessimistic (Gemini's do not — budget realistically for rebases, WASM queues, and continuations): don't call something impossible by a time. No deadlines unless she gives one; aim for the next release.
+  pessimistic (Gemini's do not — budget realistically for rebases, WASM queues, and continuations): don't call something impossible by a time. No deadlines unless she gives one, and never a time for a release unless she asks; aim for the next release.
 - **A time saving as a percent** of the whole wait it belongs to, seconds after ("about 10% off an edit's wait, 11 of
   105 s"); seconds alone don't say much (her 11-23).
 
