@@ -55,8 +55,8 @@ No new player text.
 
 ### Proof (budget row: App logic)
 
-- Master's result of `node trainworld/checks/t1007-panic.mjs` first, written here.
+- Master's result of `node trainworld/checks/t1007-panic.mjs` first (the builder runs it once in its tree before any change and writes the result here).
 - `clockPanic.test.ts`: with `failed_alloc` above 0 the text matches `isMemoryFailure`, twice in a row; after 0 a real panic gives its own text.
 - `t1007-panic.mjs` gains a debug call that asks for more than can be given: the notice comes up once, nothing is rebuilt, Reload opens the game. An ordinary panic is still repaired in place. This is the one game run.
-- Done when that check, `agent_cargo.py test`, the typecheck and `node trainworld/checks/gates.mjs --change fix` pass.
+- Done when that check, `agent_cargo.py test`, `agent_cargo.py wasm`, `npm run test:ts --prefix trainworld/app src/workers/clockPanic.test.ts`, the typecheck and `node trainworld/checks/gates.mjs --change fix` pass.
 
