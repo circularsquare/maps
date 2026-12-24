@@ -57,9 +57,6 @@ unfinished features players don't get (12-22: a false alarm on 0.5.0.6). The smo
    players never see its changelogs (T-7548).
    She reads the unpublished changelog on the board, its one place: never put it in a file or message for her as text to read (her 12-23). A file
    of new text holds only what the board doesn't show: in-game strings, and lines for changelogs already published.
-0. **Player reports come first**: run the scan (player-reports.md) and read bug-reports on Discord before the first build of a release, and again
-   before asking for her yes. A bug in the last beta that loses trips, money or saves is looked into before anything is timed (12-23: the report that held 0.5.1
-   was posted at 17:19 and first read at 21:00, after four builds).
 4. The start-menu line is hers, written on the board: publish what is there, and never ask her for it (her 12-20: "i update it on the board every time").
 5. **Never say when an update will go out** (not "tomorrow noon", not "tonight") unless she asks in that message (her 12-23: "i've said many times that you shoudl not
    give time estimates of when update should be deployed unless i ask"). Say what is left. When she asks, read `notes/release-timings.md`; add a row after each publish.
