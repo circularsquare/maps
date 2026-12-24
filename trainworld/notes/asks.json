@@ -61,5 +61,13 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-12",
+    "title": "Open without trips after the graphics die twice?",
+    "text": "A player on an Android phone can't play 0.5.1 at all: the map's graphics die during the first trip calculation, and every reload starts the same calculation again (T-7628). We plan lighter settings after the first loss. If the graphics die a second time while trips are being calculated, is it OK that the game then opens without calculating trips? The player could look around and build, but nobody rides and money stands still until they press \"Calculate trips\", which is an existing mode and button. The other choice is that the game keeps failing for them. I'd say yes: it only happens after two losses in a row on that device, and nothing in the save is lost.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
