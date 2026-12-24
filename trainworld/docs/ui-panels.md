@@ -1548,7 +1548,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   empty, with no loading rings or "Calculating" (a train's riders say "Not available"), and the map's demand
   bubble and station rows are hidden. The top bar says "Asia - kanocifer isn't saved.
   Trips aren't calculated." with Calculate trips and Save; saved from there, "Trips aren't calculated for
-  this game." with Calculate trips. Calculate trips opens the same game again with its trips, the memory check
+  this game. Money stands still." with Calculate trips. Calculate trips opens the same game again with its trips, the memory check
   first: a viewed network goes along with any edits (still viewed, its heart kept), a saved game is saved and
   reopened.
 - **The viewed game's card** (saves panel, above the others): its picture and facts as any card, "Not saved" where
@@ -2015,16 +2015,21 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   MapLibre cannot start; `webgl2State`, `map/webgl2.ts`, asked at the top of main.ts) gets its own screen
   before anything else starts: one sentence saying to turn on hardware acceleration or update the browser,
   and no button, since a retry or a way on cannot help [T-3307]. A browser that has WebGL2 but refuses the
-  page a context gets the same screen with another sentence: the map's graphics stopped working, reloading
-  won't fix it, close every browser window and open the browser again, and failing that check hardware
-  acceleration (a browser can block a page's graphics after they were lost until it restarts). The browser's
+  page a context gets the same screen with another sentence: the map's graphics stopped working, reload from
+  the browser's menu, failing that close every browser window and open the browser again, and failing that check hardware
+  acceleration. Chrome blocks a site's graphics after two losses within 2 minutes; a reload the player starts lifts that and
+  one the page starts doesn't, so the screen has no Reload button. The browser's
   creation-error message goes to the console and the failure's reason. The same screen covers a game mid-play
   when a lost context has not come back after the graphics notice's 6 s and a fresh probe context is refused
   too; the game is paused and its autosave asked for, and the screen goes if the context comes back after
   all. A probe that works keeps the graphics notice, whose Reload will then work [T-3582]. The screen covers the start menu
   too. A browser that refused the graphics gets a lighter page until the next version: no logo on the start menu, and
-  the network drawn without antialiasing (`graphicsRefusedBefore`, `map/graphicsInfo.ts`, the build kept in
-  localStorage). The failure counts say where the graphics went (start, menu or game) and whether this browser had
+  the network drawn without antialiasing (`graphicsRefusedBefore`, `map/graphicsInfo.ts`, one record a build in
+  localStorage). A phone or tablet that lost them for 6 s before a game's first final figures runs Cores on Auto until the
+  next version, whatever is picked (`coresPicked`). A game in a slot that lost them so on two pages running, on a device
+  that calculates on one worker, opens without its trips, as a light view saved to a slot does ("A light view";
+  `lightEnough`, `game/oomRetry.ts`), until its Calculate trips, which gives it one more try. Final figures on a map that still
+  draws, another slot opened and a new version each start the count again. The failure counts say where the graphics went (start, menu or game) and whether this browser had
   refused them before on this version (first or again), one line a page [T-7628]. A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`,
   `map/wasmSimd.ts`, asked right after WebGL2) gets the same screen with its own sentence: no WebAssembly
   SIMD, worded "missing a feature the game needs", update the browser (Safari 16.4 or later), Edge, Chrome or

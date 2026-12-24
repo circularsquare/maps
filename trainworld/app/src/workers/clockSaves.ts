@@ -11,6 +11,7 @@ import { loadFailText } from "../game/loadText";
 import { decodeSave, dropPending, isDamagedError, isNewerError, isUncheckedError, newPending, readStored, writePending, type NewGameSpec, type Pending, type SaveSlot } from "./saveFile";
 import { markDownloaded } from "../game/keepState";
 import { memoryRefusal, saveRefusal, zonesOf } from "../game/memoryCheck";
+import { calculateOnceMore } from "../map/graphicsInfo";
 
 export interface LeaveRequest {
   go: () => void;
@@ -55,10 +56,15 @@ export interface GameChoice {
   game?: NewGameSpec;
   /** T-1196: the game is the one the saves panel left in storage before the page reloaded, under this id (T-6180) */
   pending?: string;
-  /** T-3851: `?trips=off`: the game opens without calculating trips (no demand pool) */
+  /** T-3851: the game opens without calculating trips (no demand pool): `?trips=off`, or oomRetry.ts `lightEnough` */
   noTrips?: boolean;
   /** T-6180: the address the choice was read from, before the page stripped its game switches */
   url?: string;
+}
+
+/** The slot a choice that names none opens: the one opened last in this browser. */
+export function lastSlot(): string {
+  try { return localStorage.getItem("anitabuilder-save-slot") || "autosave"; } catch { return "autosave"; }
 }
 
 /** T-6180: the address that opens the page's game again while that game lives only in storage's pending load `id`
@@ -187,7 +193,8 @@ export async function openView(bytes: Uint8Array, name: string, trips = true, as
   return "";
 }
 /** T-3851: the game in hand, opened without calculating trips, opened again with them: a viewed network goes with its
- * edits, a saved game is saved and reopened. A reason to show when it cannot go, "" once it goes. */
+ * edits, a saved game is saved and reopened. A reason to show when it cannot go; a saved game that goes
+ * takes the page with it, so nothing comes back. */
 export async function calculateTrips(): Promise<string> {
   const v = saveSlotsState.peek().viewing;
   if (!v) {
@@ -195,8 +202,7 @@ export async function calculateTrips(): Promise<string> {
     if (!key) return t("clockWorker.noStorage");
     const why = await saveRefusal({ key });
     if (why && !why.soft) return why.text;
-    switchNow({ slot: key });
-    return "";
+    return new Promise((failed) => switchNow({ slot: key }, undefined, { saved: () => calculateOnceMore(key), failed }));
   }
   const bytes = await exportForShare();
   if (!bytes) return t("clockClient.reopenFailed");
@@ -291,9 +297,10 @@ export function pageWith(params: Record<string, string>): string {
 export function switchGame(params: Record<string, string>, pending?: Pending) {
   void leaveViewed().then((go) => { if (go) switchNow(params, pending); });
 }
-export function switchNow(params: Record<string, string>, pending?: Pending) {
+/** `saved` runs once the game in hand is saved, just before the page goes; `failed` if it could not be, and the page stays. */
+export function switchNow(params: Record<string, string>, pending?: Pending, on: { saved?: () => void; failed?: (error: string) => void } = {}) {
   const to = pageWith(pending ? { ...params, p: pending.id } : params);
-  host?.leave({ pending, go: () => endOpening(() => location.replace(to)) });
+  host?.leave({ pending, failed: on.failed, go: () => { on.saved?.(); endOpening(() => location.replace(to)); } });
 }
 /** T-3932: whether `reloadIntoGame` can reload back into this exact game (false while the slot state is still
  * arriving so a shared network's `viewing` flag is known, while viewing a shared network, or on an empty unwritten new

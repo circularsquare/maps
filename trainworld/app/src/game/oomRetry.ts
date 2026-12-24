@@ -9,7 +9,8 @@
 import type { GameChoice } from "../workers/clockClient";
 import { poolSize, rememberPoolCap } from "../workers/demandClient";
 import { lodMode } from "../workers/demandLod";
-import { pageWith, reloadIntoGame, reloadTarget } from "../workers/clockSaves";
+import { lastSlot, pageWith, reloadIntoGame, reloadTarget } from "../workers/clockSaves";
+import { lostCalculatingTwice } from "../map/graphicsInfo";
 import { diedLoad, gameLoadSeq, handleLoadFail, keepLoadForRetry, loadFailed, loadInHand, reloadForRetry, startRetry } from "./loading";
 import { coarseDemand, dropMarket, marketOff, setDisplay, startMarket } from "./ui";
 
@@ -62,6 +63,14 @@ export function retryDiedLoad(): GameChoice | null {
   }
   startRetry(plan.kind);
   return { slot: d.slot };
+}
+
+/** T-7628: `choice` as the page opens it: without trips when its game lost the map's graphics twice running while
+ * calculating them on one solving worker, since the next open would only do the same again. Only a game in a slot: a new
+ * one, a file and a viewed network have no losses of their own. */
+export function lightEnough(choice: GameChoice): GameChoice {
+  if (choice.fresh || choice.newGame || choice.pending) return choice;
+  return lostCalculatingTwice(choice.slot || lastSlot()) && poolSize() === 1 ? { ...choice, noTrips: true } : choice;
 }
 
 /** The slot whose load died in this tab, while the page has opened no game (the out of memory screen) */

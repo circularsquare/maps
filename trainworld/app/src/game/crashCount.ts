@@ -38,7 +38,7 @@ export function failureLine(raw: string): string {
 /** T-7628: where the graphics went, and whether an earlier page of this build was refused them in this browser: many
  * "again" lines are a few devices losing them over and over. */
 export const graphicsLine = (what: "lost" | "refused", place: GraphicsPlace, before: boolean) =>
-  `graphics context ${what} (${place}, ${before ? "again" : "first"})`;
+  `graphics context ${what} (${place === "calculating" ? "game" : place}, ${before ? "again" : "first"})`;
 
 let started = false;
 /** Begin counting through `send`. Idempotent; does nothing on a page that sends nothing. A failure that already
