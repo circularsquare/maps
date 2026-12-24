@@ -74,8 +74,10 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   Construct price of a line, station, port, piece or move only while showing it, 250 ms after the last
   edit (`game/quotes.ts`, T-1171). The worker quotes using the ground already loaded. While roads,
   terrain or water masks are loading, the total and Construct prices show an estimate such as
-  "~$1.2B". Panels ask again when the price changes or loading finishes. Only Construct waits
-  for the ground (T-6351).
+  "~$1.2B". Panels ask again when the price changes or loading finishes. The blueprint total and
+  each Construct button's price keep their last figure until their own next one comes, while a game loads
+  and after an edit; a click is charged the price worked out then [T-7616]. Only Construct waits for the
+  ground (T-6351).
 - **Undo**: Ctrl+Z; redo Ctrl+Y or Ctrl+Shift+Z. What undo covers: [track-and-service.md](track-and-service.md)
   6.4.
 - **Esc** undoes one thing at a time: a question waiting is answered Keep, a drag goes back, a
