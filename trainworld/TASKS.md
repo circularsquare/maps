@@ -251,7 +251,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Built and reviewed with T-7628, kept out because the privacy page doesn't name it yet: a line about the last loss goes with the player's next report, and the count tells losses while calculating apart. notes/T-7628-line.patch (not test-applied yet).
   - Goal: A report after a loss says what the game was doing, and the privacy page names it
   - Other: notes/T-7628.md
-- T-7661 [P2] {L:small-fixes} Making a line loop keeps all its stops
+- T-7661 [P2] {L:small-fixes} Making a line loop keeps all its stops (taking, 2026-12-24, agent t7661)
   - Context: Found from one player's racket-shaped tram (in-game report 1798113797). Right-clicking a stop to make a line with exact stops turn into a loop drops every stop made only on the way back, with no message: 7 of 16 in the scene. In 0.5.1 and on master.
   - Goal: A line turned into a loop keeps every stop it made in either direction
   - Other: notes/player-bugs-2026-12-24.md
@@ -469,6 +469,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
+- T-7664 [P1] {L:community} Reloading no longer leaves two copies of a game
+  - Context: Signed-in players on 0.5.1: Save and reload can reload the page before the upload's answer arrives. The page then takes its own upload for another device's change and splits the game in two. Nothing is lost. Found and fixed while building T-7505; a patch for the live version is made beside it.
+  - Goal: Saving and reloading always leaves one game
+  - Other: Hotfix candidate: artifacts/trainworld/scratch/t7505/account-r051.patch. notes/T-7505.md
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
