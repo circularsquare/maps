@@ -49,6 +49,15 @@ Every long trip, by any way of travelling, is one of four kinds.
 - Trips abroad stay exactly as they are; they are their own project (T-6730).
 - Today's resort boost stays. Better holiday places (Las Vegas, Jeju, Florida) come later.
 
+## For the holiday work
+
+- Same shape as the density boost: a place's draw x a holiday number, for nearby and faraway, domestic and (weaker or not,
+  open) abroad. It moves trips, adds none.
+- **The six countries with no resort boost (US, Japan, Britain, Korea, Russia, Turkey) are a leftover**, not a choice about
+  resorts: the switch was made for the old big-city pull (T-3240: the first four's pairs fitted without it, Russia and
+  Turkey were already over), and the resort boost kept using it when that pull was dropped (T-6732). Turn them on then.
+- `pipeline/market_resorts.json` is the list of resort towns; `market_tourism.json` is Japan's own.
+
 ## Known misses
 
 - Norway, Sweden, Finland make less than half the real faraway trips. Russia and Brazil make about twice as many.
