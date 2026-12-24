@@ -166,3 +166,17 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   the 100-300 km figures, landing with T-6730's code. Asked her whether she wants step 2 and in that order.
 - The trips abroad fit keeps its own far numbers (default: today's four); A1's pin must be in before computed far
   levels reach longhaul.json.
+
+## 12-23 20:50
+
+- She asked which way is better (20:45: "im confused again and cant really think about this super well"). My answer:
+  only the over-300 km rule now; shorter long trips left exactly as today; "by reach" kept as a written-up idea for a
+  task of its own, not planned now. Not a call of hers yet.
+- notes/T-7600-plan.md is rewritten on that (commit a30db4798): one landing L1, world data, after T-7577; a far level
+  per country computed by `pipeline/far_rule.py`; no game code. Table: scratch t7600/farlevel.txt.
+- Running: the plan check (a fresh reviewer following docs/orchestrator/plan-check.md; its report goes to scratch
+  t7600/plancheck/report.md, to be copied into notes/T-7600-check.md with the fixes applied to the plan).
+- Then: apply fixes, message the world data orchestrator (where the plan, check and calls are; L1 with owner, order,
+  minutes; what to look up before building; acks due to her; when she looks). Delete
+  scratch t7600/fetched_mlit/jp2015_pref_annual_rep.csv once she has agreed the plan.
+- Open with her: Beijing-Shanghai at about 21 thousand a day; whether she agrees to leave shorter long trips alone.
