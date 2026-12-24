@@ -246,7 +246,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7665 [P2] {L:small-fixes} Reports say what the map was showing
   - Context: Two players on 0.5.1 saw track and lines vanish with the graphics still working, and their reports can't say why. The report gets the view, selection, what is hidden, how much was drawn and graphics errors; T-7649's line gets the time since the last network change. Two small fixes for a map that comes back after a loss.
   - Goal: The next report of vanished lines shows whether they were faded, hidden, never drawn or lost by the graphics card
-  - Other: {after:T-7632} notes/T-7650-plan.md, Landing 2. Together with T-7649
+  - Other: Plan: notes/T-7650-plan.md (Landing 2). Together with T-7649
 - T-7669 [P3] {L:small-fixes} {after:T-7661} Loop stop edits respect one-sided platforms
   - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading.
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
