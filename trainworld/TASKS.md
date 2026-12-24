@@ -565,7 +565,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. Cause unread; leads in notes/triage-2026-12-11-1630.md. Needs one reproduction; about 60-75 min.
   - Goal: The ghost on a tight curve draws where the track will go
   - Other: notes/triage-2026-12-11-1630.md
-- T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied
+- T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied (taking, 2026-12-24, agent t6368)
   - Context: Her 12-12 on 8800: on phones the 160 speed button opens the advanced settings, which is confusing; make it an icon (which icon is open). The Tracks row has extra space above and below at 2 tracks, fine at 5 or more. On desktop, Advanced sits alone on its own row; put it in the panel's top right corner.
   - Goal: Advanced opens from an icon, the Tracks row fits its arrows, and Advanced takes no row of its own
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing

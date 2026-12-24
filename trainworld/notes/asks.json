@@ -8,11 +8,11 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-46",
-    "title": "you said yes to this feature on 11-27",
-    "text": "Ask Anita: you said yes to this feature on 11-27 (quick figures for an edit made during a long recalculation). It has been off by accident since 11-30, before 0.5. OK to delete it? I'd say yes, given your 12-22 \"edit speed is good enough\". (from r-c33084c3 T-7656, report)",
+    "id": "a-2026-12-24-47",
+    "title": "should the grey row also have a \"Find",
+    "text": "Ask Anita: should the grey row also have a \"Find a shorter way\" button that sets the line's stops again? It would have fixed 6 of the 26. I'd leave it out. (from r-d2f3a209 T-7681, report)",
     "since": "2026-12-24",
-    "by": "Plan T-7656: delete the idle side calcul",
+    "by": "Plan T-7681: detour notes and help",
     "role": "main"
   }
 ]
