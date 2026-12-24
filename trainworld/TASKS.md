@@ -94,12 +94,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2
-  - Context: Starting trips as soon as the track shows was built, measured and not landed 12-21: lines came 4-6 s later on two New York saves and trips no sooner over both (notes/T-6260.md). T-7252, T-7265 and T-7305 already cut the load. Next: the paired session of master against v0.4.7.4 says how far off it is.
-  - Goal: NYC's load calculates trips within 20% of late November's 70 s
-- T-6596 [P2] {L:loading} {goal:P2} Tokyo loads and edits within 20% of v0.4.7
-  - Context: Landed 12-21: the first map reads each line's drawing once (0.47 s sooner on New York, 0.28 s on Tokyo, in the worker). Left: the first map of later loads against v0.4.7 on Tokyo and New York, and station removal on all three saves, measured in one paired session of both builds (steps: notes/T-6596-plan.md).
-  - Goal: First map and station removal on NYC, Tokyo and Belgrade are each within 20% of v0.4.7
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
@@ -114,7 +108,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7519 [P2] {L:loading} {goal:P2} Time what a middle player save really waits for
   - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
   - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
-  - Other: notes/T-7518-plan.md
+  - Other: notes/T-7518-plan.md; also one comparison of the big player save's load with 0.4.7.4, which goal P2 still lacks (from T-6596)
 - T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less
   - Context: The app reads the smaller drives layout and the pipeline writes it. Left: market_drives.py build on the live data, the corridor file, then a data release (0.5.1 if it makes it). notes/T-7520.md
   - Goal: A New York game downloads about 8 MB less, with the same trips
@@ -151,29 +145,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Performance
 Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and notes/T-1200.md (slow CPUs).
-- T-3550 [P3] {L:edit-speed} Windrush train-count edits still near 1 s
-  - Context: Stage 2 (11-29): an edit's loads wait only for the hour's kind of day, so windrush count edits' trains show up after 0.59-1.23 s instead of 1.29-2.10 s. Left: the sim's own apply (86-650 ms) and 0.4-0.6 s of boarding for the 99-126 lines a small edit nudges through the shared track's pacing.
-  - Goal: London windrush train-count and headway edits show up in under 0.5 s, about half off their 0.59-1.23 s now; figures within the pacing's own noise.
-  - Other: notes/T-3388.md, notes/T-1779.md "T-1787", notes/T-1936.md, notes/review-edit-speed-2026-11-20.md
-- T-5506 [P3] {L:edit-speed} Expose mirror status WASM reader for clockPatch
-  - Context: Opus review (t4442-later-clicks.md) found clockPatch.ts movedPaths approximates mirror status via runRows.back, which can disagree on mirror-status edits.
-  - Goal: Expose single WASM reader from runrows.rs:74 so clockPatch.ts reads current mirror status directly.
-- T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
-  - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
-  - Goal: The ghost-lag figure matches what the player sees on screen
-- T-6804 [P3] {L:edit-speed} Undo is as quick as on live
-  - Context: NYC undo built after-run against live 0.4.7.4, then the worker legs the split names (buffers, queued, state; notes/T-6804-split.md)
-  - Goal: Undo on NYC built within 20% of live 0.4.7.4
-  - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6805 [P3] {L:edit-speed} Panel rows keep up with quick stop clicks
-  - Context: NYC edit_bench, two passes 12-17, master against live 0.4.7.4: burst panel rows at 0.4 s +61%/+35% (long) and +109%/+57% (short), groups name and split rows +24-70%, click-run first confirm +59-164% (35 vs 22 ms). The line path itself is 2-5x faster on master.
-  - Goal: Those panel rows on NYC within 20% of live 0.4.7.4
-  - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P3] {L:edit-speed} Dropping an end stop is as quick as on live
-  - Context: Dropping an end stop on NYC was 560-860 ms built against live's 177-250. The plan's fix (a faded line keeps its keys) is on master since 12-17, so the plan is used up. Left: measure again against v0.4.7.4 in the paired speed session, then plan what remains (crossover band geometry, speed tables, the middle drop's gap).
-  - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
-  - Plan: notes/T-6807-plan.md
-  - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
 - T-6939 [P3] {L:edit-speed} Terrain tint redraw stalls when the camera stops
   - Context: From the pan-lag profile: with a build tool and Terrain on, terrainTint.ts redraw stalls 150-300 ms each time the camera stops, growing with window size. Only if still felt after T-6936.
   - Goal: The camera stopping with Terrain on causes no stall a player can feel.
@@ -182,10 +153,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Traced 12-21 on a built game, her Asia save: 95% of 5,568 frames within 18 ms, six over 50, worst 87. Causes: panels updating as a pan ends, the first pick under the pointer, figures redrawn on a clock tick, sound starting. The planned renderer work showed in none, so it isn't built. Next: she tries it, then a plan.
   - Goal: No frame over 50 ms while panning her Asia save, apart from sound starting once
   - Other: Plan: notes/T-6946-plan2.md (its L1); notes/pan-lag-world-size-2026-12-17.md; folded in: notes/T-6891-plan.md, notes/T-6963-plan2.md, notes/pan-timings-2026-12-18.md, notes/T-7009-bench.md
-- T-6948 [P2] {L:edit-speed} No anchor move while panning over empty ground
-  - Context: Asia z10 pan timed 12-18 (notes/pan-timings-2026-12-18.md): 4 re-anchors to 0, worst frame 618 to 52 ms. The code is on master and t4170 passed on New York 12-23. Left: one look that undo on the Asia save still draws right after a pan.
-  - Goal: Panning across empty ground at city zoom no longer freezes for half a second.
-  - Other: notes/T-6946.md
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
@@ -403,10 +370,6 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
 - T-2511 [P3] {L:schematic-rivers} {after:v0.6} Diagram sea fallbacks
   - Context: Seen 2026-12-06: sea still ends in straight cuts at drawn grid edge (sheetMap rings along border). Jamaica Bay and Boso side not retried. Plan in notes/T-2511.md.
   - Other: notes/T-2497.md
-- T-2498 [P3] {L:schematic-rivers} {after:v0.6} Diagram water time
-  - Context: The ground's water takes 4.9 s for all Japan (0.7 s New York) and is redone after every rebuild that moves a station.
-  - Goal: Keep water per tile in mercator so an edit redoes only its tiles.
-  - Other: Folded in T-2518 (Diagram river drawing time). notes/T-2169.md
 Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026-11-03d.md, her shots in artifacts/trainworld/anita-2026-11-03d/):
 - T-2201 [P3] {L:other-modes} {after:v0.5.1} Maglev track kind
   - Context: Your note 2026-11-03: "we could do maglev lol. can make it super expensive". A third track kind at 500 km/h, to compete with planes.
@@ -520,10 +483,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
   - Context: Her 12-11: the color-by-speed map mode should look at which trains run on each individual track. With a local and an express on one track bundle, the express's track should look fast and the local's slow. For later.
   - Goal: In speed mode, each track of a bundle shows the speed of the trains that run on it
-- T-6538 [P3] {L:map-look} Trains move smoothly on trips that run for days
-  - Context: Found by T-6201's check on her Tallinn save: the map keeps a trip's elapsed seconds as a float32, so after about 3 days they move in steps of 1/32 s. Trains then sit up to 0.4 m along the track from where they should be, about 1.4 px at zoom 17. About 40 min, Astra.
-  - Goal: Drawn and worked out positions agree within 0.05 m however long a trip has run
-  - Other: artifacts/trainworld/claude-reviews/t6201-diag.md; report r-e490ac9f
 - T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
@@ -647,9 +606,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
   - Other: notes/T-6609-plan.md
-- T-6626 [P3] {L:track-rework} Korea day 1737 loads with a 3 mm track gap
-  - Context: Found by T-6518's held-save test: in the Korea day 1737 held save (level 41, before level 73), pieces 1795 and 1821 meet 3.05-3.12 mm apart at four keys on master too, with no station push carried. Joint geometry from the old save, not a push (review/T-6518-diagnosis.md).
-  - Goal: Korea day 1737 loads with every joint meeting within 1 mm, and the cause is fixed for other old saves
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
@@ -664,9 +620,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6898 [P3] {L:track-rework} A refused automatic turnback shows its real issue
   - Context: Found 12-17 in T-6889's second diagnosis: when run_line_turnbacks_core's batch commit is refused (a NodeHeading, say), the unrouted line is committed instead and the player sees LinePath, which hides the real cause. About 30 min, Neon.
   - Goal: A turnback the game can't lay names the real reason, not a line path fault.
-- T-6899 [P2] {L:track-rework} Converting a 0.4 save lists stations that lost passing tracks
-  - Context: Screenshot the update card's passing-tracks line on a v0.4 save that loses passing tracks (United Korea never reached ready; four small saves lose none)
-  - Goal: The Converting save from v0.4 card names each station whose passing tracks couldn't be kept, so the player can lay them again.
 - T-6903 [P3] {L:track-rework} Say when a terminal's crossover doesn't fit
   - Context: Her 12-17: the terminal's auto single crossover was not laid because of passing tracks in the way, with no word. She suggests 'maybe' an error like 'no room to fit crossover'. Needs a plan and new text.
   - Goal: Building a terminal whose crossover can't be laid says so in a short message.
@@ -850,9 +803,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
   - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
   - Other: notes/demand-simplification.md
-- T-6257 [P3] {L:code-health} Fortnightly code health review
-  - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
-  - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
   - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
@@ -1176,14 +1126,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Goal: Big yearly pilgrimages and festivals bring their real crowds to the places they happen.
 
 ### Performance
-- T-344 [P4] {L:loading} Zone loading bar sticks near 99%
-  - Context: Rare, and not reproduced on a Tokyo save 2026-11-16. Likely cause: a zone opened but never solved when the view jumps to dead space first.
-  - Goal: The bar finishes when loading does.
-  - Other: notes/T-344.md
-- T-346 [P4] {L:loading} Cached reload hides fresh estimates
-  - Context: A cached reload shows no fresh estimates by design (T-328). Showing them needs the cache to say which views it holds, and touches the core of solve publishing.
-  - Goal: A reload shows the fresh solve's estimates.
-  - Other: notes/someday.md
 
 ### Interface
 - T-750 [P4] {L:real-networks} Add a real network to a running sandbox
@@ -1205,10 +1147,3 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Goal: At an island platform each track's trains run under their line's stroke while the line keeps one width
 
 ### Track and trains
-- T-1937 [P4] {L:passing-tracks} Departure spacing ignores flat crossings
-  - Context: Other-route users at a flat crossing carry no place on their run, so lines meeting only there are not spread.
-  - Goal: They get their crossing offset and count in spacing::place.
-- T-755 [P4] {L:track-drawing} No ramp room at Lake Hamana
-  - Context: The traced Tokaido Shinkansen has no room for ramps there. Takes in T-666 and T-914, two more bridge refusals near tight turns; check all three again with the shorter ramps.
-  - Goal: The trace builds at Lake Hamana.
-  - Other: notes/someday.md
