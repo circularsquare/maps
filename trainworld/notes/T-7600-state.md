@@ -315,3 +315,25 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   settled, with: the rule as the core (her words), fitted to country totals only, cap 3, floor 0.5 if she confirms,
   countries barely past 300 km left as today by the cap, shorter long trips a separate piece, a research pass on the
   weak totals first.
+
+## 12-23 21:55: fit the two kinds together (her lean; I agree)
+
+- Her words: "i feel like we kinda have to fit short trips and long trips together. im not really sure it makes
+  sense to fit just long trips holding short constant."
+- Why she is right: a country's trips over 300 km = the shorter kind's part + the far kind's part. Turning only the
+  far knob puts every error in the shorter kind's part onto the far kind: Greece, Spain, Britain, Turkey, Germany
+  (shorter kind alone at or over the total) drive it to 0; Canada, Australia, Italy drive it to 5-9; and a 25% error
+  in a total swings the knob from 0 to 1. Items 2 and 3 of "what the rule does not cover" are this.
+- What fitting together means: two knobs per country (shorter kind, far kind), two targets (trips of 100-300 km and
+  trips over 300 km), solved together; the cap of 3 and a floor then bite far less often.
+- What exists for the second target: real trips of 100-300 km for about twelve countries (T-7600.md "Small countries,
+  real figures": US 26-32, Japan 17-19, Britain 22-29, Germany 27-29, France 21-31, Netherlands 23.5-27, Switzerland
+  19-21.5, Austria 14-19, Denmark 29-34, Ireland 14-15, Israel 2-5), and the game's own (lev.txt). No rule for it yet;
+  her property ("follows from how much of the country lies in that range") is the guide.
+- Standing calls: the rule for trips over 300 km is the core; fit to country totals, not pairs; a good fit, over and
+  under alike; her end factor is never part of the design talk; far level capped at about 3 and not 0; shorter long
+  trips not forced wholly inside the country; a country's domestic total does not depend on trips abroad.
+- **For a fresh planning session** (this one is past 500k of context and has about 7 web searches left): (1) a
+  research pass on the weak totals over 300 km and on 100-300 km totals for more countries; (2) the two-knob fit with
+  a rule for each band; (3) then the plan. Tell no orchestrator to build until she says the design is settled.
+  fit.py is queued here for 22:00; its output matters little now.
