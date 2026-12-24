@@ -280,6 +280,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-7575, by reading: three minutes of unbroken quick clicks keep the first click's questions unanswered, so the notice that figures stopped shows although every click is answered. No player report. Counting from the worker's last answer of any kind fixes it in a few lines.
   - Goal: The notice shows only when the game's worker really stopped answering
   - Other: clockClient.ts unansweredSince, figuresStopped.ts; notes/T-7575.md
+- T-7713 [P3] {L:small-fixes} Startup notes on a phone stay off the bottom toolbar
+  - Context: On a phone, notes shown at the start (saving basemap pictures, a slow device, retry, install) sit over the bottom tool bar and hide part of it until they are closed. Seen 12-24 while testing the track bar.
+  - Goal: Every tool can be tapped while a startup note is open
+  - Other: The no-market-note style; found by T-6368
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
