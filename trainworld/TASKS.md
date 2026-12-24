@@ -473,10 +473,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
-- T-7664 [P1] {L:community} Reloading no longer leaves two copies of a game
-  - Context: Signed-in players on 0.5.1: Save and reload can reload the page before the upload's answer arrives. The page then takes its own upload for another device's change and splits the game in two. Nothing is lost. Found and fixed while building T-7505; a patch for the live version is made beside it.
-  - Goal: Saving and reloading always leaves one game
-  - Other: Hotfix candidate: artifacts/trainworld/scratch/t7505/account-r051.patch. notes/T-7505.md
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -504,7 +500,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The fixes are in and wait for a release. Left: count the losses again after it, per version, with scratch/orchestrator/crash7628/rate.py on the server's crashes.json (0.5.1 had 8.4 per 1,000 plays on computers, 0.5.0.6 3.0). A 4-line game that lost its graphics stays unexplained.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
-- T-7650 [P1] {L:map-look} Lines vanish from the map while clicking around
+- T-7650 [P1] {L:map-look} Lines vanish from the map while clicking around (taking, 2026-12-24, agent t7650)
   - Context: One player on 0.5.1. Not proven: most likely they clicked a line, which makes all others thin and half faded, on purpose; zoomed out they nearly disappear. An Intel driver fault isn't ruled out. Asked Anita: a minimum width for faded lines. Also left: a map line in the feedback report, after T-7632.
   - Goal: Lines stay visible while a player clicks around, and a report says what the map was showing
   - Other: notes/player-bugs-2026-12-24.md
@@ -556,10 +552,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7505 [P2] {L:memory} Make cities inactive or active from the Cities panel (taking, 2026-12-24, agent t7505)
-  - Context: An inactive city's lines stop, its trips aren't calculated and its upkeep is free, but nothing in the game sets it yet. Her design: a button in the Cities panel, map bubbles to pick cities in bulk, then confirm and reload. Also left: memory text, wiki upkeep page, changelog, and a passing line's upkeep share (notes/T-7505.md).
-  - Goal: Players can switch off cities they aren't working on, so a big game uses less memory and calculates trips faster, and switch them back on as they were.
-  - Other: Her yes 12-22, with her own way in: a button in the Cities panel, bubbles on the map to deactivate or activate in bulk, then confirm and reload. After 0.5.1. Plan: notes/T-7505-plan.md, being redone. notes/T-7459.md
 - T-7662 [P3] {L:memory} Lines passing through an inactive city show too much upkeep
   - Context: Found building T-7505: a running line that only passes through a switched-off city still counts the track there in its own upkeep and profit, though the player isn't charged for it. The city's own figures are right.
   - Goal: A line's upkeep and profit match what the player pays
