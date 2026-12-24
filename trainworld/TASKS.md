@@ -230,7 +230,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: In-game report 1798071765, 0.4.7.4, about 7,000 stations: the track model crashes when stops are set, and the change is lost. Cause unknown: find it from the code and our own biggest saves.
   - Goal: Stop edits on that save apply
   - Other: orch15/reports/findings.md 1.2
-- T-7622 [P3] {L:small-fixes} Long ferry routes don't cross thin land
+- T-7622 [P3] {L:small-fixes} Long ferry routes don't cross thin land (taking, 2026-12-24, agent t7622)
   - Context: On routes of a few hundred km the search misses land a few hundred meters wide. Marseille to Genoa crosses 710 m of land, Marseille to Venice 1.2 km. Found building T-7603.
   - Goal: Both routes cross no land
   - Other: Untested idea: check the found route against the detailed tiles, and search finely again only where it touches land. The Italy case is left out of T-7603's standing check
