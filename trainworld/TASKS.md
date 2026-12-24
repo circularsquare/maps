@@ -292,7 +292,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5692 [P3] {L:money} Rebuild after a crash skips that stretch's money
   - Context: Found in T-5630's reviews (artifacts/trainworld/gemini/t5630/, notes/T-5630.md Left): a panic rebuild resets the money position to the rebuilt clock, skipping fares and costs for that stretch (predates T-5630); since T-5630 a driving-side flip also skips up to 250 ms (about 25 game minutes at 100x). A fix keeps fares and costs together.
   - Goal: Money for a rebuild's stretch is paid once, fares and costs alike.
-- T-7598 [P1] {L:money} One train change no longer wipes out network trips
+- T-7598 [P1] {L:money} One train change no longer wipes out network trips (taking, 2026-12-23, agent t7598)
   - Context: pugl, beta 12-23 (video): taking one afternoon train off a small line cut 293k trips and 697M of profit a day, on lines far away too. Putting it back was reversing it. They say it comes at random. Cause found by reading: a period is kept that was just dropped, so it is sent empty.
   - Goal: A one-train change moves only the trips it affects
   - Other: notes/T-7598.md; holds 0.5.1
@@ -816,9 +816,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
 - T-7606 [P2] {L:code-health} Trips never go missing when figures are kept through edits
-  - Context: Her 12-23: "i feel like we've run into a lot of these 'profit going to 0' bugs. is our code in this area messy / tangled? does it need to be reorganized?" Yes in one part: which trips are kept and which are calculated again is noted in several places that can disagree.
+  - Context: Her 12-23: "i feel like we've run into a lot of these 'profit going to 0' bugs. is our code in this area messy / tangled? does it need to be reorganized?" The plan says no: one false note and no final check, one landing.
   - Goal: One place decides what is kept, and figures with a hole in them never reach the page or the money
-  - Other: T-7598, T-7407, T-7472, T-7173, T-7127 are the same kind; plan first
+  - Other: notes/T-7606-plan.md with the check's two fixes; after T-7598, for the update after 0.5.1
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
