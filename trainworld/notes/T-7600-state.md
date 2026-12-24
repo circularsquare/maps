@@ -89,3 +89,27 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
 - Back to the design. Next: the near kind's home-only test at zone level and with the 25-100 km band; the far share's
   misses (Canada, Russia, Korea); candidate size-free levels per country for the trips abroad session; then the plan.
 - Her "idrc about smoothness" (12-23) means the plan need not keep T-6732's 0.25 turn limit as a gate.
+
+## 12-23 ~19:55
+
+- **The session sat idle from 18:25 to 19:36**: it ended a turn after saying it would go back to the design. Ending a
+  turn stops the work. Before any reply to her, start the next piece in the background (a script or a helper), so a
+  notification brings the session back.
+- The dampening landed without this session: commit 506280699 (18:34), freeze 20261223-183010, CN IN ID PK BD EG PH
+  [0.856, 1.3], JP [0.802, 1.2]. Scripts that read master's rows or longhaul.json now see those; cnlong/rates.json is
+  from before.
+- Done since (T-7600.md, the last three sections): a distance falloff in the far share does not help (far.py); the rule
+  by country for 143 countries, and that level numbers alone cannot build it, so the far kind is shared at home too
+  (lev.py); how the origin's budget is shared matters little, "one number per country x both ends' weights" is simplest
+  (dist.py); at the rule's total China's trunk pairs are 30-80% of real; income is one number per country.
+- Running: a helper on world-wide income by region (income/report.md; 15 searches, so about 193 of 200 used: no more
+  web helpers this session). Asked of the trips abroad session 19:50: its fit rerun at [0.899, 1.1] for every origin.
+- Design, updated: (2) far kind = rule total minus the near kind's trips over 300 km, shared among the country's own
+  pairs; where the near kind alone is over the rule (Greece, Belarus, Paraguay, Honduras) the far kind is 0.
+  (3) near kind: spent at home, one world level about 0.899, no stay-home constant unless the zone-level test asks for
+  one. (5) trunk pairs: income by region is the lead; holiday places are a later piece (her call).
+- Next: the helper's and the trips abroad session's answers; then her view on income by region; the zone-level test of
+  the near kind needs a market pass (after 21:00, ask the world data orchestrator, or ride T-6730's landing C pass:
+  name the sums wanted: home-only sum per zone and kind, and the near kind's home trips by band 25-100, 100-300, 300+).
+  Then the plan.
+- Clock: this session's guesses of the time run late; run `date` before writing a time.
