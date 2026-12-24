@@ -292,6 +292,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5692 [P3] {L:money} Rebuild after a crash skips that stretch's money
   - Context: Found in T-5630's reviews (artifacts/trainworld/gemini/t5630/, notes/T-5630.md Left): a panic rebuild resets the money position to the rebuilt clock, skipping fares and costs for that stretch (predates T-5630); since T-5630 a driving-side flip also skips up to 250 ms (about 25 game minutes at 100x). A fix keeps fares and costs together.
   - Goal: Money for a rebuild's stretch is paid once, fares and costs alike.
+- T-7598 [P1] {L:money} One train change no longer wipes out network trips
+  - Context: pugl, beta 12-23 (video): taking one afternoon train off a small line cut 293k trips and 697M of profit a day, on lines far away too. Putting it back was reversing it. They say it comes at random. Cause not found yet.
+  - Goal: A one-train change moves only the trips it affects
+  - Other: orch15/reports/findings.md 1.1; near T-7173, T-6287
 - T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
   - Goal: Every start loads settled; rides within 2%.
