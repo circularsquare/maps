@@ -19,12 +19,12 @@ const closed = signal<readonly Note[]>(offClosedBefore() ? ["off"] : []);
 const close = (note: Note) => { closed.value = [...closed.peek(), note]; };
 
 const note = computed<Note | null>(() => {
-  if (loadFailure.value) return null;
+  if (loadFailure.value || tripsOff.value) return null;
   const run = marketRun.value, playing = gameReady.value && !choosing.value;
   const due: (Note | null | false | undefined)[] = [
     loadRetried.value,
-    run?.mark?.ranOut && !tripsOff.value && "intercity",
-    run?.off && !run.mark && !display.value.intercityTrips && playing && !tripsOff.value && !mobileDevice() && "off",
+    run?.mark?.ranOut && "intercity",
+    run?.off && !run.mark && !display.value.intercityTrips && playing && !mobileDevice() && "off",
   ];
   return due.find((n): n is Note => !!n && !closed.value.includes(n)) ?? null;
 });
