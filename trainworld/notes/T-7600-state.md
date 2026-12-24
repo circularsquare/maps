@@ -499,5 +499,7 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
 - 12-24, evening: **she chose the model** ("so we go with this model"). Running: the exact square-to-square run of the
   whole model by the helper (s2/short/model.json, model.txt); asked the trips abroad session how its pot is sized.
   Then: the plan, the plan check, her go. No orchestrator told yet. Pictures now per person per year (x 0.365).
+- 12-24, evening: the abroad pot is answered (T-7600.md "Trips abroad under the chosen model"): unchanged from today.
+  Left before the plan: the helper's exact run (s2/short/model.txt).
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
