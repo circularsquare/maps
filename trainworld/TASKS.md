@@ -490,7 +490,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
-- T-7630 [P1] {L:fares} Lines from 0.4 saves keep earning in 0.5
+- T-7630 [P1] {L:fares} Lines from 0.4 saves keep earning in 0.5 (taking, 2026-12-24, agent t7630)
   - Context: Two players on Discord, 12-24, after moving a 0.4 save to 0.5: J's intercity income falls to about a tenth on one day with the same riders, and all ten of Demi's commuter lines now lose money. Cause unknown.
   - Goal: A 0.4 save's lines earn about what they did, or the update card says why not
   - Other: notes/player-bugs-2026-12-24.md
