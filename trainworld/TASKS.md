@@ -433,8 +433,8 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md, the gap under Cases
-- T-7653 [P2] {L:passing-tracks} Trains wait at a line's end only while it's useful (taking, 2026-12-24, agent t7653)
-  - Context: Found planning T-7200: in one New York save the A stands 60 minutes at Marble Hill in the rush, and an LIRR line 40, so faster trains can pass on the way. Maybe right, maybe far too long; it takes extra trains. No line set by train count gets such a wait. Being looked at.
+- T-7653 [P2] {L:passing-tracks} Trains wait at a line's end only while it's useful
+  - Context: The table now holds each line's own timetables (landing 1). Left: a line may have more than 16 timetables a period, and the pass that weighs waits ignores the stored one. In one New York save the A stands 60 minutes at Marble Hill in the rush because of the limit.
   - Goal: No line stands longer at its end than the time it saves is worth
   - Other: notes/T-7653.md, notes/T-7200-plan.md
 - T-7655 [P3] {L:passing-tracks} Lines set by train count also wait at their ends
@@ -912,7 +912,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Each release candidate keeps a full 7.2 GB copy of the map data, and the daily cleanup skips artifacts/trainworld/publish. Nine since 12-20 take 72 GB.
   - Goal: A release build shares its map data with the others on disk, or the daily cleanup keeps only the live build and the one before it.
   - Other: notes/T-4088.md
-- T-7668 [P2] {L:checks} Tree builds count their own save level
+- T-7668 [P2] {L:checks} Tree builds count their own save level (taking, 2026-12-24, agent t7668)
   - Context: A tree's test build starts from a shared copy of older compiled files and can keep that copy's save version number: the hotfix tree tested as 112 with code that says 110. Release builds count it afresh, so players aren't affected.
   - Goal: Every tree's tests and builds use that tree's own save level and code
   - Other: notes/T-7668.md
