@@ -5,7 +5,7 @@
 //    its periods split as if alone, so the busiest worker stays near the even share however far the guess is off.
 //    Loads are judged by each save's true costs, which the guesses miss on purpose (as Belgrade's and Tokyo's did).
 // 2. The early lookup's pack hold (openHold.ts, demandCache.ts `holdsAhead`, `saveNetKey`).
-import { Holding, MARKET_UNIT, measure, planHolding } from '../app/src/workers/demandPlan.ts';
+import { evenOut, Holding, MARKET_UNIT, measure, planHolding } from '../app/src/workers/demandPlan.ts';
 import { OpenHold } from '../app/src/workers/openHold.ts';
 import { demandCache } from './lib/demand-cache.mjs';
 
@@ -162,6 +162,26 @@ for (const [name, make] of saves) {
   ok(sized.placedHolders('nyc').length > 1, 'Auto shares NYC before packs open with saved MB');
   const peak = (h) => Math.max(...h.loads());
   ok(peak(sized) < peak(unsized), `Auto sharing reduces the busiest worker from ${peak(unsized)} to ${peak(sized)} ms`);
+
+  // A city edit solves New York alone: the periods the plan gave one worker to make up for the market are dealt evenly.
+  const two = new Holding(2);
+  two.seed({ nyc, [MARKET_UNIT]: market });
+  two.planAll([{ id: 'nyc' }, { id: MARKET_UNIT }], 2, ROOM, Infinity, byIndex(2));
+  const ms = nyc.slice(0, 5), all = 31, deal = [...two.solver('nyc')], loads = two.loads().join();
+  const share = (at) => { const l = [0, 0]; at.forEach((w, q) => { l[w] += ms[q]; }); return Math.max(...l) / sum(ms); };
+  const [even] = evenOut([{ at: deal, ms, todo: all }]);
+  ok(share(deal) > 0.75 && share(even) <= 0.52, `a New York edit on 2 workers: the busiest has ${(100 * share(deal)).toFixed(0)}% as planned, ${(100 * share(even)).toFixed(0)}% dealt evenly (at most 52)`);
+  two.noteNow(['nyc'], { nyc: even });
+  ok(two.solver('nyc').join() === deal.join() && two.loads().join() === loads && two.now('nyc').join() === even.join(), 'the planner\'s own deal is unchanged by an edit');
+  two.noteNow(['nyc'], { nyc: [0, 1, 2, 0, 1] });
+  ok(two.now('nyc') === undefined, 'a map naming a worker that does not hold the city is dropped');
+  const real = [28213, 19075, 25441, 19543, 11589], halves = [0, 0];
+  evenOut([{ at: [1, 0, 0, 1, 0], ms: real, todo: all }])[0].forEach((w, q) => { halves[w] += real[q]; });
+  ok(Math.max(...halves) / Math.min(...halves) <= 1.1, `the real New York save, where no single move helps: ${halves.join(' / ')} ms, within 10%`);
+  const same = (z) => evenOut([z])[0].join() === z.at.join();
+  ok([0, 1, 2, 3, 4].every((q) => same({ at: deal, ms, todo: 1 << q })), 'one period to do: nothing moves');
+  ok(same({ at: deal, ms: ms.map((x, q) => (q === 1 ? -1 : x)), todo: all }), 'an unknown time: nothing moves');
+  ok(new Set(evenOut([{ at: [0, 0, 0, 0, 1], ms: [1, 1, 1, 1, 100], todo: all }, { at: [1, 1, 1, 1, 1], ms, todo: all }])[0]).size === 2, 'no holder is emptied');
 }
 
 {

@@ -358,8 +358,8 @@ export class DemandClientSolve {
     if (!s || !this.h.holding) return null;
     const cities = s.cities.map((id) => {
       const hs = this.h.solvingHolders(id);
-      const sv = this.h.holding!.solver(id);
-      return { id, box: this.boxes.get(id) ?? null, by: hs[0], ...(sv && hs.length > 1 ? { solver: [...sv] } : {}), kinds: this.kinds.get(id) ?? 0 };
+      const sv = this.h.holding!.solver(id), now = this.h.holding!.now(id);
+      return { id, box: this.boxes.get(id) ?? null, by: hs[0], ...(sv && hs.length > 1 ? { solver: [...sv] } : {}), ...(now ? { now: [...now] } : {}), kinds: this.kinds.get(id) ?? 0 };
     });
     const mhs = s.markets.length ? this.h.solvingHolders(MARKET) : [];
     const msv = s.markets.length ? this.h.holding.solver(MARKET_UNIT) : undefined;
@@ -612,6 +612,7 @@ export class DemandClientSolve {
     }
     if (msg.kind === "plan") {
       if (i === (s.lead ?? 0)) {
+        if (msg.now) this.h.holding?.noteNow(s.cities, msg.now);
         if (s.refresh) s.refresh.solving = msg.solving.flat();
         if (!s.refresh || s.refresh.shown) demandSolving.value = new Set(msg.solving.flat());
         if (msg.ahead) s.ahead = { cities: msg.ahead, key: msg.ahead.join(",") };

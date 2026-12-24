@@ -246,9 +246,9 @@ export function keepTrails(saved: Map<Population, (Float32Array | undefined)[][]
     trail.set(p, t);
   }
 }
-/** T-3512: a population's ms over every round of each period's last whole solve here, its passes alone */
+/** T-3512: a population's ms over every round of each period's last solve here, whole or local, its passes alone */
 export const passMs = new WeakMap<Population, number[]>();
-/** T-3599: a population's ms of each period's pass in each round, as last solved whole here (a round
+/** T-3599: a population's ms of each period's pass in each round, as last solved here (a round
  * overwritten only by the same round, so a solve cut short leaves the others as they were) */
 export const passByRound = new WeakMap<Reader, number[][]>();
 export function addPass(p: Population, q: number, round: number, ms: number) {

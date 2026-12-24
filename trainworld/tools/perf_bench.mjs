@@ -675,7 +675,11 @@ async function runOnce(save, base, srv, label, { workers, query, editTrips, inte
       const e1 = await procs.cpu(), te1 = threadCpu(tabPid);
       rec.threadsEdit = threadDelta(te0, te1);
       rec.editMarks = await page.evaluate(() => window.__b.marks);
-      rec.editCounts = await page.evaluate(() => { const d = window.twDemand, s = d.log.filter((x) => x.arrivedAt >= window.__e0); const sum = (a) => (a ?? []).reduce((x, y) => x + (y ?? 0), 0); const last = s.findLast((x) => !d.client.fversions?.has(x.version)); return { solves: s.length, periodsSolved: last?.periods ? sum(last.periods.map((p) => p[1])) : null, units: last?.work ? sum(last.work.map((w) => w ? w.done[0] + w.done[1] : 0)) : null }; });
+      rec.editCounts = await page.evaluate(() => { const d = window.twDemand, s = d.log.filter((x) => x.arrivedAt >= window.__e0); const sum = (a) => (a ?? []).reduce((x, y) => x + (y ?? 0), 0); const last = s.findLast((x) => !d.client.fversions?.has(x.version));
+        // the busiest worker's share of the costliest city's period times, by where each period sits after the edit
+        const busiest = () => { const h = d.client.holding, top = Object.entries(h?.savedCosts() ?? {}).filter(([id]) => id !== 'market' && h.solver(id)).map(([id, r]) => [id, r.slice(0, 5)]).sort((a, b) => sum(b[1]) - sum(a[1]))[0]; if (!top) return null;
+          const at = h.now?.(top[0]) ?? h.solver(top[0]), load = []; top[1].forEach((ms, q) => { load[at[q]] = (load[at[q]] ?? 0) + ms; }); return Math.round(100 * Math.max(...load.filter(Boolean)) / sum(top[1])) / 100; };
+        return { solves: s.length, periodsSolved: last?.periods ? sum(last.periods.map((p) => p[1])) : null, units: last?.work ? sum(last.work.map((w) => w ? w.done[0] + w.done[1] : 0)) : null, busiestShare: busiest() }; });
       rec.cpuEdit = (e1.renderer ?? 0) - (e0.renderer ?? 0);
     }
     if (PAN) {

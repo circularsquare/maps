@@ -473,7 +473,8 @@ export class DemandClientPublish {
    * towards the refresh, a solve leaving no local result anywhere (a whole one, the refresh) clears it */
   solveDone(s: Solve) {
     if (s !== this.h.cur) return;
-    if (!s.localHeld?.slice(0, this.h.computeN).some(Boolean)) this.localEdits = 0;
+    const local = !!s.localHeld?.slice(0, this.h.computeN).some(Boolean);
+    if (!local) this.localEdits = 0;
     else {
       if (s.endLocal || !this.localEdits) this.localEdits++;
       if (s.local?.length) this.localAt = performance.now();
@@ -483,7 +484,8 @@ export class DemandClientPublish {
     this.refreshSoon();
     // T-3373 B stage 8: record measured per-population costs into the save header, and re-deal between solves if >25% imbalanced
     if (this.h.holding && !s.rough && s.unitMs?.size && !this.h.packs.netOnItsWay() && s.svc === this.h.latest()) {
-      for (const [unit, row] of s.unitMs) this.h.holding.noteMeasured(unit, { cost: row });
+      // (the plan balances whole solves, so a local solve's times are not its costs)
+      if (!local) for (const [unit, row] of s.unitMs) this.h.holding.noteMeasured(unit, { cost: row });
       this.h.holding.noteWork(this.h.memCtrl.solveWork());
       const saved = this.h.holding.savedCosts();
       if (Object.keys(saved).length) reportDemandCosts(saved);

@@ -161,11 +161,11 @@ export interface ClusterFacts {
   /** every one holds the cluster's `sig` (T-326) and (under `refresh`) no local period (T-2188); every one is kept within noise of it (T-1862) */
   same: boolean; noise: boolean;
   /** T-1733: its zones the edit touched, their populations, the periods every one of its populations keeps once those
-   * are set up (T-3512, `keptIn`), whether the rest may stay frozen, the touched and all
-   * populations' pass ms per period in the last whole solve (-1 where one has none), the periods its frozen
+   * are set up (T-3512, `keptIn`), whether the rest may stay frozen, each touched zone's and all
+   * populations' pass ms per period in their last solve (-1 where one has none), the periods its frozen
    * populations hold a full trail of, (the market's holder) whether the market's window opens, and (a holder with
    * the market or a frozen city) whether this is an intercity edit (T-2188) */
-  edit?: { zones: CityId[]; n: number; kept: number; ok: boolean; ms: number[]; all: number[]; trail: number; window: boolean; intercity?: boolean };
+  edit?: { zones: CityId[]; n: number; kept: number; ok: boolean; ms: number[][]; all: number[]; trail: number; window: boolean; intercity?: boolean };
   /** T-1609: its zones opened again at another level, their populations, the periods kept as `edit`'s, whether one is
    * the market, whether the others hold their periods frozen, and the periods those hold a full trail of */
   refine?: { zones: CityId[]; n: number; kept: number; market: boolean; frozen: boolean; trail: number };
@@ -175,9 +175,10 @@ export interface ClusterFacts {
 export type Zones = { kind: "zones"; version: number; zones: Float64Array };
 /** T-3373 B stage 3/8: a solve's holding plan (`?split=1`). Every zone the solve covers in the registry's order with
  * its cells' box, its primary solving holder (`by`) and optional per-period solver array (`solver`, length 5, when copied),
+ * where an edit left its periods off that (`now`, `evenOut`),
  * the market's primary holder (`market`, null: no market open) and optional `marketSolver`, the workers that
  * hold anything (a part's index is a worker's place among them) and this worker's index */
-export interface SplitPlan { cities: { id: CityId; box: [number, number, number, number] | null; by: number; solver?: number[]; kinds: number }[]; market: number | null; marketSolver?: number[]; active: number[]; me: number }
+export interface SplitPlan { cities: { id: CityId; box: [number, number, number, number] | null; by: number; solver?: number[]; now?: number[]; kinds: number }[]; market: number | null; marketSolver?: number[]; active: number[]; me: number }
 /** T-3373 B stage 2: a part's sums before rounding to f32, whole steps (`exactSum.ts`), so the page adds parts
  * exactly: the result's arrays of the same names */
 export interface ExactParts {
@@ -597,7 +598,9 @@ export type FromDemand =
       /** T-1733: how many clusters this worker solves locally first, after an edit */
       local?: number;
       /** T-2188: none of those opens a market window (T-1735: a city edit), so its local result may be final */
-      final?: boolean }
+      final?: boolean;
+      /** T-3373 B: the solve's zones whose periods it leaves off `SplitPlan.cities[].solver`, each with the worker of each */
+      now?: Record<CityId, number[]> }
   /** `clusters` (T-326): how many kept their result, and how many were solved; `periods` (T-124):
    * of this worker's periods in the clusters solved, how many were kept and how many solved */
   /** T-2729: an edit's solve's units on this worker, done and planned by stage (0 its local solve, 1

@@ -238,6 +238,8 @@ exchanges per-round loads (`loads`) and local-edit facts (`facts`) through the p
 period (`addParts`). Questions go by the shown solve's plan (`demandQueries.ts` `splitRoute`): a zone's own questions
 to its holder(s), the market's to its holder(s), transfers to every solving worker, and `covered` accepts a set of
 answers only when they cover every requested population and period once.
+The periods an edit calculates locally are dealt evenly over the workers that already hold the zone (`evenOut`), since
+the plan's deal balances them against a market the edit leaves frozen. A whole calculation uses the planner's deal.
 
 **Exact sums** (T-3373 B, `workers/exactSum.ts`, on by default with the split pool; `?split=0` returns to f32
 sums unless `?exactSum=1` is set). Every cross-population sum (round loads, capacity-fit inputs, riders coming,
