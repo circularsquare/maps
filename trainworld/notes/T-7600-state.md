@@ -395,3 +395,18 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
 - Not yet done: asking the trips abroad session (local_b36dd195-1aad-4e10-be88-3d83bdd9cd66) what a per-country
   shorter knob does to its fit; only once she leans to this shape.
 - Asked of her: drop the cap on the far knob? OK to download two small tables (Finland 2016 long trips, Poland 2024)?
+
+## 12-24 15:20
+
+- Her answers (calls table): downloads fine; on the cap a question back, "what cases would start looking weird?";
+  and a new idea: "normalized trips per person per distance normalized for how much of the country is actually
+  that far away". No call on the cap yet: about 3 still stands.
+- Done: the two downloads (Finland over 300 km now 7.1); weird.py (T-7600.md "What looks odd without the cap");
+  norm.py (T-7600.md "Trips with income taken out").
+- Running: bands3.py (fine distance steps, about 5 minutes; output s2/bands3.json), for a curve of trips per share by
+  distance; the helper on trips of 25-100 km (s2/short/report.md).
+- Next: the curve by fine distance steps for Japan (exact table, jpnat.txt), the US (survey rows in
+  pipeline/survey_targets.json), Finland (50 km classes) against the game's; then say whether one curve of distance
+  could replace two kinds with two knobs. Refit fit1/fit2 with Finland 7.1.
+- Asked of her: instead of a cap on the knob, a guard for countries only just over 300 km long (far share under about
+  0.15: leave the far kind as today)?
