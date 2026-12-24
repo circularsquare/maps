@@ -31,7 +31,7 @@ All removals already meet in one place: `remove_station`, `delete_pieces`, `dele
 | Same stop twice in a row afterwards (A B A, B goes) | merged (`without_stops`) | merged; the points between the two go, so no boat sails out and back for nothing |
 | Loop loses its first stop | closes on its new first stop (T-3050) | same: the points are turned round to start there |
 | Loop of three loses one | - | a line of two, as the panel already does (`FerryPorts`); of the two ways round it keeps the shorter |
-| Undo | undoable if all of it was blueprint, else final | same code |
+| Undo | undoable, constructed or blueprint: one undo brings all of it back, free (R102, docs/ui-building.md) | same code |
 | Money | no refund, no charge | same: the port's US$10M is not refunded. Boats no longer needed become spares |
 | Several at once (box select, Delete) | one edit, one undo | same: every removed port is taken out of a line in one pass, so the order doesn't matter |
 | Preview and question | `removal_rows` | already lists ferry lines (`others`); it was empty only because the trial was refused |
@@ -150,7 +150,7 @@ One new test in `ferry_tests.rs` (exempt from the rule-row check), its comment c
 3. Two lines at one port, and two ports removed in one `delete_pieces`: both lines lose them in one edit, and `removal_report` named the same lines and ports before it.
 4. A B A C without B gives A C, with no trip out to B. A loop that loses its first port is still a loop with the same length. A loop of three becomes a line of two on the shorter way.
 5. Down to one port, then none: accepted, the line is there, not running and not broken, with its boat size. It saves and loads to the bit. `set_ferry_route` with two ports makes it run again.
-6. A constructed port: cash unchanged and undo doesn't bring it back. A blueprint port on a planned line: one undo restores port, stops and route exactly.
+6. A constructed port: cash unchanged, and one undo brings back the port, its lines' stops and routes, cash still unchanged. A blueprint port on a planned line: one undo restores port, stops and route exactly.
 
 Expected results that change:
 - `a_port_is_a_station_off_the_track`: `remove_station(p)` refused with `StationInUse` -> accepted, and the line has one stop. Move this to the end of the test or undo it, since the lines after it use the port.
@@ -169,3 +169,5 @@ Commands: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test ferry_te
 About 60 to 75 minutes, one landing: a guess from t6094 (30 minutes from launch to landing) and t7210 (60), both stop removals. About 80 lines of Rust, a few in the app, plus the test. Builder: Gemini Neon.
 
 VERDICT: simplest
+
+Settled in the review (12-24): Construct all and construct_line leave a ferry line with fewer than two ports planned, so building other track never marks it built. The one condition sits in construct_ops_with_plan.
