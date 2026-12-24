@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1101",
+      "text": "fixed riders staying on board at the last stop where trains turn around on the track past the station before stopping there",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7671",
+      "by": "t7671",
+      "at": "2026-12-24T20:26:54Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1100",
       "text": "Lines set by number of trains keep their own headway at a junction. Give two lines the same headway to keep them taking even turns.",
       "edited": null,

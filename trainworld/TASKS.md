@@ -77,7 +77,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
 - T-7721 [P3] {L:new-countries} Nepal and Bhutan are in the game
-  - Context: Hers 12-24, after West Africa; they go first because their map data is on disk. The plan is in notes/T-3764-himalaya.md: 18 zones in Nepal (28.9M people), one in Bhutan (0.8M), both on census totals.
+  - Context: The rules and census code are on master. What is left is the plan rows, the build and the solve; the plan is in notes/T-3764-himalaya.md: 18 zones in Nepal (28.9M people), one in Bhutan (0.8M).
   - Goal: You can start in Kathmandu, Pokhara or Thimphu, with trips to the Indian cities beside them
   - Other: notes/T-3764-himalaya.md
 - T-3659 [P3] {L:solve-speed} Contributors' speed-up pull requests
@@ -253,10 +253,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading.
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
   - Other: notes/T-7661-check.md, parts b and d
-- T-7671 [P2] {L:small-fixes} Riders said to stay aboard after a new turnback (taking, 2026-12-24, agent t7671)
-  - Context: Dale X on Discord, 12-24: after building a turnback track past the terminal the alert still says to build one, and since then riders 'won't get off after arriving'. Not checked in the code or on a save; version not said.
-  - Goal: Known whether the alert or the riders are wrong, and fixed if so
-  - Other: notes/player-bugs-2026-12-24.md
 - T-7672 [P3] {L:small-fixes} Gaps between drawn track pieces on a big network
   - Context: The game's own check names 15 places on the big player save where a line's drawn pieces end apart, at worst 19 pixels on line 24 (T3B Mashtul El-Suq); lines 42 and 89 too. Nobody has looked at the spots yet.
   - Goal: No visible breaks in lines at those places, or the check corrected if they aren't real
@@ -820,7 +816,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The reviews of 12-24 think about 30% of the text can go without losing a rule: history, repeats, quoted game texts. The track doc splits into seven files, and the interface principles get a short page of their own.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-7700 [P3] {L:cleanup} The plain-words demand page moves into the wiki
+- T-7700 [P3] {L:cleanup} The plain-words demand page moves into the wiki (taking, 2026-12-24, agent t7700)
   - Context: Anita 12-24: drop docs/demand-plain.md; nine of its statements are out of date, and the wiki fills its figures in from the code. Her two ceiling tests and the worked examples move to the wiki first.
   - Goal: One place explains demand in plain words, with figures that update themselves
   - Other: notes/docs-review/demand.md
@@ -934,6 +930,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Each release candidate keeps a full 7.2 GB copy of the map data, and the daily cleanup skips artifacts/trainworld/publish. Nine since 12-20 take 72 GB.
   - Goal: A release build shares its map data with the others on disk, or the daily cleanup keeps only the live build and the one before it.
   - Other: notes/T-4088.md
+- T-7715 [P3] {L:checks} A docs-only builder can start while track code is held
+  - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that.
+  - Goal: A job that says it touches no code starts at once
+  - Other: checks/overlap.mjs, the hotspots rule
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
