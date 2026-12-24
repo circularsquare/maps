@@ -439,7 +439,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md, the gap under Cases
-- T-7631 [P2] {L:passing-tracks} A new passing track joins at both ends
+- T-7631 [P2] {L:passing-tracks} A new passing track joins at both ends (taking, 2026-12-24, agent t7631)
   - Context: In-game report 1798091740, 0.5.1 on an iPad: a passing track is joined at one end only, and joining the other makes the station count as four tracks. T-7434 and T-6195 are near it. Cause unknown.
   - Goal: A passing track built at a station is joined at both ends and counts as a passing track
   - Other: notes/player-bugs-2026-12-24.md
