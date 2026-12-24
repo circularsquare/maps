@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5e75257c-1431-44de-ba8b-6a355215e76e, name world data orch 22, account 1, since 2026-12-23 22:58
-Updated: 2026-12-23 23:11
+Updated: 2026-12-24 00:35
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator since 12-23 23:00:
 trainworld orchestrator 23, local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7 (it sends a line when r051 is merged back; T-5548's solves then go first, and T-7505's memory run after them: tell it when they finish or stop).
@@ -13,7 +13,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
 
 0. **0.5.1 is live since 12-23 22:50** on freeze 20261223-183010 (kept). Tomorrow is mostly her bug reports and likely a hotfix from that
    freeze, so keep it. 142834 (kept) can lose its mark once the hotfix is out.
-1. **T-5548, no commuter cut: 14 countries left**, queue jobs t5548-casia (TJ KG TM), -camerica (NI SV CR PA JM), -rest (PY UY GE AM LS TL),
+1. **T-5548, no commuter cut: 11 countries left** (TJ KG TM accepted 12-24 00:32), in one queue job, t5548-rest (NI SV CR PA JM PY UY GE AM LS TL), with t3838-lands just before it,
    2-3 h in all, **running since 12-23 23:10** one after the other (merge 64fb6095b is in; runner on through start_hidden.ps1). Each run ends in a freeze and a sync of registry.json and
    market-rows.json to master, so tell the main orchestrator when they end or stop (T-7505's
    memory run waits for that). A stopped runner starts again through start_hidden.ps1 (scratch/orchestrator/rebuildq-run.cmd).
