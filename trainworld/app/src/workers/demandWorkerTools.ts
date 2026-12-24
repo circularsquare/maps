@@ -19,7 +19,7 @@ import { addSummary, purposeRows } from "./demandWorkerPacks";
 import { marketFigures, purposeParts, zonePops } from "./demandWorkerMarket";
 import { layoutAt } from "./demandLayoutSpan";
 import { capOr, crowdOr, isBadLoad, solveCrowdedOr, type RefusalInfo } from "./crowdRefusal";
-import { asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, noteRecovered, onSide, ready, sendMessage, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, noteRecovered, onSide, ready, sendMessage, setOn, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
 let dayTable: ReturnType<typeof day_factors> | null = null;
 
@@ -73,6 +73,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
     if (sig !== undefined) p.keep_shown(sig);
     held.delete(p);
     disturbed(p);
+    setOn.set(p, c.psig);
     p.set_complexes(m.complex);
     p.set_upgrades(m.ups ?? new Uint8Array(0));
     // T-2926, before set_network. Unguarded so a population type without the setter fails the typecheck (T-3909, T-3919)
