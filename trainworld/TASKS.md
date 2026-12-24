@@ -902,10 +902,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-23: a WASM build for master (snap_wasm.py prebuild, from 20:36) ran on after its claim had left the core list, so the 0.5.1 timing got the same four cores and one side loaded about 2.5 minutes slower.
   - Goal: A timing never shares its cores with a build the core list doesn't show
   - Other: tools/snap_wasm.py, cores.py: why the claim ended at about 20:38 while wasm-pack ran on
-- T-7624 [P3] {L:checks} Every builder report reaches the board (taking, 2026-12-24, agent t7624)
-  - Context: 12-24: six reports of this session's agents never reached the reports list, among them three builders', so the review of T-7617 refused to start. Likely the hook reads the agent's transcript before the last message's result is written; not confirmed. reports.py sweep finds them afterwards.
-  - Goal: A builder's report is on the list as soon as it stops, without a sweep
-  - Other: tools/reports.py from_stop and deliveries
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

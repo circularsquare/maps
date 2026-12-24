@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7624 [P3] {L:checks} Every builder report reaches the board (2026-12-24): The hook ran before the report's own answer was written, and skipped it. It now counts such a report, once; a refused one still isn't counted. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7568 [P3] {L:track-rework} A copied line gets its headway back once trains fit (2026-12-24): closed without code: Traced in the code, never seen in play: it needs room to be freed within the second a copied line is worked out, and the same clicks a second later end the same way by T-7517's rule (a new line on full track can get no trains). A small fix is written down in the notes. trainworld/notes/T-7568-plan.md.
 - T-7481 [P2] {L:fares} The sim's old running cost sums are deleted (2026-12-23): One owner for a line's running cost and trains; figures identical to before on every line of the test save. Close check (Neon): done.
 - T-7603 [P3] {L:small-fixes} Ferries over 400 km find a way around land (2026-12-23): Ferry routes over 400 km go around land without waypoints. The first one in a new area can take about 15 s, mostly map tiles downloading. Close check (Neon): done.
