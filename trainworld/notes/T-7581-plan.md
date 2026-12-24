@@ -195,8 +195,11 @@ new part hidden; she balances on 8800.
   crowded trams leave more riders behind), 7 (train and high-speed numbers, the $4M tram stop), 8 (the 6 m level, ramp
   floors, the tram curve), 14 (upkeep by use and by country), 16 (real starts).
 
-**One switch: the rules set**, chosen once at start, `today` or `next`; `next` on 8800 and in dev builds, `today` in
-published ones. It is a value the app passes to the sim at start, so the published binary is the one she plays.
+**One switch: the rules set**, chosen once at start, `today` or `next`. Published builds run `today`, and so does
+the ordinary 8800 build, so she tests every 0.5.x update under the rules players have and her ordinary saves keep
+opening in published builds (the orchestrator's change, 12-24). The `next` rules have their own address on 8800, or
+a query the build reads at start. A `next` game is a new game or a copy of a save, never her save converted in
+place. The set is a value the app passes to the sim at start, so it is one binary.
 - The type table, the kind table (ramp floors, tram curve, prices) and the upkeep numbers hold two sets of values.
   One code path reads the chosen set. In `today` the new types take the train's row, the tram keeps its two room
   numbers, and upkeep's cut, its rider and train parts and its country scaling are zero or one, so the new upkeep rule
@@ -216,7 +219,9 @@ published ones. It is a value the app passes to the sim at start, so the publish
 - A save from a published build before 0.6 is a `today` save: every line a Train, High speed or Tram, no new kinds.
   It loads in 0.6 with nothing lost and takes the new numbers then, as "Old games" describes. A dev build loads it
   the same way, which is how old games are tried on 8800.
-- Saves made on 8800 load in 0.6.
+- Saves made under `next` on 8800 load in 0.6.
+- A build on `today` never offers a `next` save for the account, a board or a shared network: one check where a save
+  leaves the browser, part of landing S (the orchestrator's, 12-24).
 
 **Order**: 1, then the switch (a new landing, S: the second set, the start value, the save's set and the refusal),
 3 and 4 at any time; after S, in any order and each visible on 8800 only: 2, 5, 8's table half, 9 to 13, 14, 15, with
