@@ -12,12 +12,13 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { clock, lineSeconds } from "../../game/clock";
 import { lineCountry, rowIn } from "../../game/holidays";
+import { runCarry, runStops } from "../../game/lineRuns";
 import { drawnReversed } from "../../game/northUp";
 import { inkOn, legibleOn } from "../../game/palette";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import { display, shade as uiShade } from "../../game/ui";
 import { onlyFor, type LineInput, type LineStats } from "../../game/types";
-import { linesByNum, stationNames, stopsById, world } from "../../game/world";
+import { linesByNum, stationNames, stopLabel, stopsById, world } from "../../game/world";
 import { t } from "../../i18n";
 import { metaAt, phaseCount, phaseFirst, profileRun, tripSeconds } from "../../map/profiles";
 import { live } from "../../map/live";
@@ -804,6 +805,8 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   // a rule between bands (b) or stations (c, fainter); a merged table's every 5 rows (its background)
   const rules = lanes ? rowsNow.flatMap((r, j) => (j && r.first ? [{ y: j * ROW - 1, faint: r.station !== null }] : [])) : [];
   const label = (d: number) => depDirection(w, axis, st, d, 0);
+  // a loop's trains carry on into the same direction, and a group's lines can differ
+  const goesOn = !others.length && !st.loop && runCarry(st, n, dir).ridesOn;
   // time marks from the day's start, as far apart as a label needs
   const h0 = (((Math.round((day0 + shift) / HOUR)) % 24) + 24) % 24;
   const step = (MARK_MIN.find((m) => m * 60 * scale >= 52) ?? 240) * 60;
@@ -870,6 +873,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
           </div>
         </div>
       </div>
+      {goesOn && <p class="note muted">{t("schedulePanel.continues", { station: stopLabel(w, runStops(axis.stops, st.backRun, 1 - dir).at(-1)!) })}</p>}
       <div class="tt-chart" {...grab}>
         {vw > 0 && scale > 0 && (
           <Chart hot={hot} key={axis.num} l={axis} st={st} links={links} width={vw + PAD_R} plotH={plotH} group={group} dir={dir}

@@ -2142,6 +2142,7 @@
   "schedulePanel.waitEven": "Hover on the average wait line of the departures board: what that wait would be if the same trains ran evenly spaced. wait: \"2.5 min\".",
   "schedulePanel.to": "Heading of one direction's column on the departures board: where its trains go. station: the line's end station, \"Gum\". Lowercase.",
   "schedulePanel.via": "Heading of one direction's column on a loop line's departures board, where both directions end where they start: the next stop that way. station: \"Birch\". Lowercase.",
+  "schedulePanel.continues": "Grey line under a line's timetable when its trains don't turn back at the end of the direction shown and carry on as the other direction. station: where they go, \"Gum\".",
   "crowdingPanel.open": "Hover and screen-reader label of the button that opens the Line crowding and upgrades panel: beside a line panel's Schedule heading and in the Schedule panel header.",
   "crowdingPanel.word": "Grey words after the line's name in the Line crowding and upgrades panel header: \"(bullet) Riverside crowding and upgrades\". Lowercase.",
   "crowdingPanel.label": "Screen-reader label of the Line crowding and upgrades panel. line: the line's name, \"Riverside\".",

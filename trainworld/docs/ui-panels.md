@@ -1658,6 +1658,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   departure at each stop and the arrival at the last, "|" where a group's train runs through a station; a rule every
   5 rows, time marks along the top, a past train faded, the time now an accent line. It covers the hour before this
   one and the day after, opening with now a quarter of the way in. Each column stands at its train's first time.
+  Where the trains of the direction shown carry on into the other direction without turning back, a muted line under the
+  table says where they go ("Continues to Gum"); a loop, whose trains carry on into the same direction, and a group have none.
 - **Zoom** (T-3817): the wheel over the table or chart zooms both about the pointer (1.25 times a notch, coalesced to
   one step a frame), from the whole day across to a quarter hour; over the station names it scrolls the rows. A
   sideways wheel or Shift-wheel, a drag (mouse) or a swipe (touch) moves the view. It opens at the coarsest zoom
