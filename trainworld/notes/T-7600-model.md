@@ -58,6 +58,14 @@ Every long trip, by any way of travelling, is one of four kinds.
   Turkey were already over), and the resort boost kept using it when that pull was dropped (T-6732). Turn them on then.
 - `pipeline/market_resorts.json` is the list of resort towns; `market_tourism.json` is Japan's own.
 
+- **Today's sizes rest on no visitor counts.** A list of 1,506 towns that Wikidata or Wikipedia calls a resort; a place gets
+  the full boost (about 2.5x domestic, 1.45x abroad) when 10% of its people live in one, less below. 73 of 319 places are
+  at the full boost, all alike. The 1.5 and 10% were picked by hand (T-3240 6.7). Las Vegas, Orlando and Jeju get none: not
+  on the list (the list's Las Vegas is in Uruguay). Japan alone has real visitor counts (from its prefectures and towns).
+- Sizes should come from visitors against residents. Leads, unchecked: airport passengers per resident (the game holds each
+  airport's), hotel rooms or nights (Eurostat by region), attraction visits (attractions.json). The trips abroad session was
+  asked 12-24 how it would do holidays abroad.
+
 ## Known misses
 
 - Norway, Sweden, Finland make less than half the real faraway trips. Russia and Brazil make about twice as many.
