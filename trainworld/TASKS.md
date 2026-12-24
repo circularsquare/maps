@@ -535,9 +535,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7617 draws new track as one curve. Widening a station still slides the track that joins it sideways, which can bend it. This lays that track again as one curve. About 90 minutes for one agent (a guess).
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-7648 [P2] {L:track-drawing} Count the station edits T-7619 would refuse (taking, 2026-12-24, agent t7648)
-  - Context: T-7617 left one count for lack of time: how many stations in our held saves have a joining track without room for its curve. The script exists (scratch/t7617/t7617_count_tmp.rs).
-  - Goal: Anita can answer T-7619's question with a real count
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
