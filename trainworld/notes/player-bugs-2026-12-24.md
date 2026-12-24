@@ -19,6 +19,8 @@ Continues `player-bugs-2026-12-23.md`. Times are local. Verdicts mean the same a
 | myworld3 | One line can't turn back; another on the same track can | 1585549068057182219, 1585549104996425850 | Not settled. Nearest is T-7497 |
 | tengen | Can trains use crossovers past their terminal? | 1585549663086313575 | A question, asked by three players now with thedanxx1 and Dale X |
 | mnemosynova, Amberley | What redrawing legacy stations does | 1585554112454332518, 1585568685270114337 | Not a bug: four players now unsure about the card's wording. natteru explained it |
+| kabayanagi/S. | Riders and profit don't change any more, after deleting and rebuilding track and stations and changing routes (video, phone, Tokyo, 4 lines). In the video the game is paused, a train is added, trips calculate in about 2 seconds, then riders are 146 as before and profit is back to the same figure | 1585593208639856690 | Not settled: version not said. Riders today can't move while paused, so the video doesn't show the fault by itself. T-7606 is the nearest |
+| Rai, Dale X | One line using two platforms at a station: expected in this update, not found | 1585585479615783064, 1585587572443451560 | A question. With 1798104458, two players want to pick several platforms |
 
 ## In the game
 
@@ -39,6 +41,12 @@ Continues `player-bugs-2026-12-23.md`. Times are local. Verdicts mean the same a
 | 1798094486 | On an upright phone, drawing track shows no advanced settings; sideways it does (picture) | T-6368: by reading, on a narrow screen they open from the speed button ("160") |
 | 1798095414 | Re-laying track and doubling a single are harder than before | A complaint about 0.5, no detail. T-7434 is near |
 | 1798097103 | Trains that add or drop cars at a stop partway | Design wish |
+| 1798108502 | Lines on the map stop being visible soon after just clicking around (0.5.1, Edge 159, Intel UHD, 16 GB, 79 lines, open 4 min; graphics not lost) | New in 0.5.1, cause unknown. Guess: the new line drawing (T-7362); a short read of its texture code found no fault. Hidden by a setting or key isn't ruled out |
+| 1798103564 | Stutters with many lines, and often errors on a phone | T-7628: graphics refused at the start (Chrome 159, 4 GB, 11 saves) |
+| 1798104419 (twdiscordjp) | Let trains wait to be passed on the shared middle track of a 3-track station | Design wish. Passing tracks, near T-7193 |
+| 1798104458 (twdiscordjp) | Pick several platforms manually at a terminal with a turnback track | Design wish, as Rai's |
+| 1798103248 (Pau) | Place new homes or a hospital to see how many riders a station would get | Design wish |
+| 1798108824 (natsuii) | How to make a branch line (0.4.7.4) | A question |
 
 ## The graphics loss
 
@@ -61,18 +69,20 @@ Four more by 03:47, all 0.5.1 (T-7628). All are refused graphics after a loss.
   Memory running short is a guess that fits those two. It doesn't fit 1798095069, with 4 lines.
 - 7 of the 13 in-game reports from 0.5.1 are graphics losses.
 
+One more by 06:23: 1798103564, on a phone by its text. In all, 8 of the 18 in-game reports from 0.5.1.
+
 ## Wishes
 
 Dale X: crossover past the terminal, and a named depot between or after stations (1585527249875112029). riley: merge two saves (1585512912213254237). Rai: another way to set which platform is which at big stations (1585575505938227362, picture of Manggarai).
 
 ## Where the last look stopped
 
-Looked at 03:47 on 12-24.
+Looked at 06:23 on 12-24.
 
 | Source | Last id | Time |
 |---|---|---|
-| bug-reports | 1585578643503980645 | 12-24 03:43 |
-| general | 1585578762249048086 | 12-24 03:43 |
-| screenshots | 1585578165735133306 | 12-24 03:41 |
+| bug-reports | 1585593208639856690 | 12-24 04:41 |
+| general | 1585610046631444644 | 12-24 05:48 |
+| screenshots | 1585611606669140040 | 12-24 05:54 |
 | suggestions | 1585527249875112029 | 12-24 00:19 |
-| In the game | 1798101613 | 12-24 03:40 |
+| In the game | 1798108824 | 12-24 05:40 |

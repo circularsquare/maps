@@ -489,6 +489,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The fixes are in and wait for a release. Left: count the losses again after it, per version, with scratch/orchestrator/crash7628/rate.py on the server's crashes.json (0.5.1 had 8.4 per 1,000 plays on computers, 0.5.0.6 3.0). A 4-line game that lost its graphics stays unexplained.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
+- T-7650 [P1] {L:map-look} Lines vanish from the map while clicking around
+  - Context: New in 0.5.1, one player so far (in-game report 1798108502, Japanese): their lines soon stop showing on the map after just clicking around. Edge, Intel UHD graphics, 79 lines, open 4 minutes; the graphics were not lost, so it isn't T-7628. Suspected: the new line drawing (T-7362). Cause unknown.
+  - Goal: Lines stay on the map while a player clicks around
+  - Other: notes/player-bugs-2026-12-24.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
