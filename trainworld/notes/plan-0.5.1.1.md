@@ -64,3 +64,5 @@ r051 at d8cc91819 has everything. Full suite 1,365 passed, level 110, held saves
 (artifacts/trainworld/publish/20261223-183010-v0.5.1.1-t1) with smoke, perf_bench, the phone game and an address on 8800 for Anita. The final build comes after her changelog edits, their translation and `changelog.py publish`.
 
 Anita playtested the test build t1 on 12-24 about 11:45: "playtested. everything esems fine far as i can tell". Not a yes to publish. Left: her changelog edits and start-menu line, their translation, `changelog.py publish`, the final build with its checks, her yes.
+
+State, 12-24 12:35: the final build has passed everything: publish/20261223-183010-v0.5.1.1-r1 (r051 at d85d89fc7, build 11674), on 8800 as trainworld0511. Save level 110, held saves 41 of 41 (1,849 lines), smoke 32, leak check exit 0, changelog in English and Turkish, a loop line earning, the same as 0.5.1 in the comparison (one count, 23 periods solved at load against 22, not looked into). Full Rust suite ran on the same sim code. Logs scratch/r0511/build2. Waiting for Anita's yes to publish.
