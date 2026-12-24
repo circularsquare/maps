@@ -1,6 +1,6 @@
 # T-7607 plan: an edit recalculates the cities it touches, and no others
 
-Written 2026-12-23 from the code. Nothing was run. Code paths are under `trainworld/app/src/workers/` unless they start with `trainworld/`.
+Written 2026-12-23 from the code, and revised after notes/T-7607-check.md (PASS WITH FIXES; both fixes are in). Nothing was run. Code paths are under `trainworld/app/src/workers/` unless they start with `trainworld/`.
 
 No goal is made less true. Both parts serve Performance goal 2 (calculating trips). This is a different fault from T-7621, in different functions, so one change doesn't fix both.
 
@@ -44,9 +44,13 @@ A line's wait factor for uneven gaps (`gaps`, T-4514) was added later in the sam
 3. `demandWorkerState.ts` `setOn`, `keptIn`: as above.
    - The `heldQ` test against the cluster's signature stays. It covers fares and everything outside the view.
    - A market population about to be set up is never kept by this test. Edits and refines never set one up here.
-   - Signatures are worked out only when asked, for populations about to be set up.
+   - Signatures are worked out only when asked, for populations about to be set up, and once per view within a call (a local map). A city's commute and outings share a view, and the test runs once per period, so without it a view would be hashed up to 10 times.
 4. `demandWorkerTools.ts` `setUpPops`: stores the view.
-5. `demandWorkerPlan.ts` `planJob` (`keptOf`) and `demandWorkerSolve.ts` `runEditLocal`: on the path with one worker and no split, the periods kept are read before set-up without saying which cities will be set up. Passing them closes T-7598's leftover, where a dropped period sent its first result from old figures and was solved again at the next edit.
+5. `keptOf` (in `demandWorkerPlan.ts` `planJob`) also takes the cities about to be set up. On the path with one worker and no split, every caller that runs before set-up passes the cities it is about to solve:
+   - `freshShare` and the dev log in `planJob`, so the share that decides between a local and a whole calculation is right;
+   - both places in `setupWork`, so the progress bar counts the periods really solved;
+   - `runEditLocal` in `demandWorkerSolve.ts`. This closes T-7598's leftover, where a dropped period sent its first result from old figures and was solved again at the next edit.
+   - Under the split nothing changes: the workers' agreement already asked with the cities.
 
 **The one thing to get right**: the signature hashes the arrays exactly as they are sent to the sim. Never sort, round or renumber them first. A signature that is equal where the sim sees a difference loses trips again.
 
@@ -55,7 +59,7 @@ A line's wait factor for uneven gaps (`gaps`, T-4514) was added later in the sam
 - `viewDiff`, `sameView`: demandShown.ts:9, 126, 146, 156, 161, 318; demandWorkerAside.ts:7, 111, 131, 155; demandWorkerPlan.ts:7, 347, 441, 473. All want the corrected answer. Owner demandView.ts.
 - `setOn`: demandWorkerState.ts:316, 326; demandWorkerTools.ts:76; demandKept.test.ts:21, 33, 34, 37. Written only in `setUpPops`.
 - `keptIn`: demandWorkerPlan.ts:248, 258, 344; demandWorkerAside.ts:191 (nothing to set up, so no change); demandKept.test.ts.
-- `keptOf`: demandWorkerPlan.ts:393, 486, 594, 604; demandWorkerSolve.ts:329, 407, 488; demandWorkerTools.ts:381 (after set-up, right as it is). Only 488 passes the cities.
+- `keptOf`: demandWorkerPlan.ts:393, 486, 594, 604; demandWorkerSolve.ts:329, 407, 488; demandWorkerTools.ts:381 (after set-up, right as it is). 393, 486, 488, 594 and 604 run before set-up and pass the cities. 407 has none to pass, and 329 runs only under the split.
 - `psig`: still the cluster's everywhere else (`heldQ`, `heldOn`, `noiseOk`).
 
 ## Deletes
@@ -75,7 +79,7 @@ Nothing.
 ## Edit time
 
 - Part 1 adds nothing.
-- Part 2 hashes two views for each touched city and changed period, over arrays `sameView` already walks for the same cities. No whole-world scan and no work per line of the save.
+- Part 2 hashes two views for each touched city, once each, over arrays `sameView` already walks for the same cities. No whole-world scan and no work per line of the save.
 
 ## Derived state
 
@@ -87,7 +91,7 @@ Nothing.
 - trainworld/app/src/workers/demandClusters.ts#subNetwork#periodSigs (periodSigs is new)
 - trainworld/app/src/workers/demandWorkerState.ts#setOn#keptIn
 - trainworld/app/src/workers/demandWorkerTools.ts#setUpPops
-- trainworld/app/src/workers/demandWorkerPlan.ts#planJob
+- trainworld/app/src/workers/demandWorkerPlan.ts#planJob#setupWork
 - trainworld/app/src/workers/demandWorkerSolve.ts#runEditLocal
 - trainworld/app/src/workers/demandKept.test.ts
 - trainworld/docs/demand-runtime.md (the paragraph that names `setOn`)
@@ -95,8 +99,8 @@ Nothing.
 ## Overlap
 
 - t7481, t7460, t7596, t7558: none of these files. t7603 has landed and its tree is gone.
-- **t7561** changes demandWorkerPlan.ts, demandWorkerSolve.ts (`runEditLocal`), demandWorkerState.ts, demandWorkerTools.ts and demand-runtime.md. It doesn't change `keptIn`, `setOn` or `setUpPops`. Start after it lands or is dropped.
-- T-7621 also edits `planJob` and demandKept.test.ts. Build one after the other.
+- **t7561** changes demandWorkerPlan.ts, demandWorkerSolve.ts (`runEditLocal`), demandWorkerState.ts, demandWorkerTools.ts and demand-runtime.md. It doesn't change `keptIn`, `setOn` or `setUpPops`. 
+- **Order**: T-7552, T-7561, this, then T-7621, which also edits `planJob`, demandKept.test.ts and demand-runtime.md.
 
 ## Checks
 
@@ -117,12 +121,14 @@ App logic row, plus the figure diff the orchestrator runs at landing for changes
 
 At landing the orchestrator runs one figure diff on the real NYC save. Finished figures should match master's. Local ones may differ where a city is now counted or skipped.
 
+**Results on master**: the game run's are in notes/T-7598.md for its own three edits (2 periods, 7,292,285 trips a day). Still to record: 1, 2 before the new cases, and 4.
+
 **Done** when 1 to 4 pass. Stop and report if any period comes out empty after an edit.
 
-Changelog: one item, trips calculated faster after a train change, only if the game run shows fewer cities or periods than master would solve.
+Changelog: one item, area `performance`, trips calculated faster after a train change, only if the game run shows fewer cities or periods than master would solve.
 
 ## Size and builder
 
-About 35 lines of code plus the tests. About 45 minutes for Claude Opus (T-7598 took 35 in the same functions, T-7606 73). Opus because a wrong answer here is a quiet loss of trips.
+About 40 lines of code plus the tests. About 45 minutes for Claude Opus (T-7598 took 35 in the same functions, T-7606 73). Opus because a wrong answer here is a quiet loss of trips.
 
 VERDICT: simplest
