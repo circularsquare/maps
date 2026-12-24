@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-23 21:05
+Updated: 2026-12-23 21:55
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -12,7 +12,7 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
 ## Next
 
 0. **0.5.1 is held (main orchestrator, 12-23 19:05)**: a trips bug in the page code, T-7598 (its word later that evening; 183010 stays the release's freeze). Until it says 0.5.1 is out: keep freezes 183010 and 142834, commit nothing that changes registry.json, market-rows.json or demand code, and **don't start the solve queue**, though it offered 4 cores: every run ends by syncing those two files to master.
-0b. **T-7577 (trips abroad A1) is being built** since 12-23 21:04: builder run t7577-20261223-210353, tree t7577, Opus. **Code written, nothing run** (report 12-23, notes/T-7577.md in the tree). Resumed 12-23 about 21:30 (agent af88a6381805b51af, 3 cores until 22:30) for tests, `border_fit.py --dry`, ruff and gates. Its own call, to weigh with the dry figures: a coarse cell shared by several countries is read at its finer cells, so "no border" moves for pairs like China to Hong Kong; if 15.89M moves, tell the T-6730 session. Don't run gtmdview_plan.py between A1 and the next border_fit.py write. Its landing waits until 0.5.1 is out. **T-7600 is not settled** (Anita 12-23: "this plan does not feel settled to me ta all. please stop sending it"): notes/T-7600-plan.md is a draft, T-7601 is un-filed, nothing of it is scheduled. Wait until she says in her own words that the design is settled; don't raise it with her. If it comes: far_rule.py, rows, corridors and freeze are mine to run, and the main orchestrator allows changes to sim intercity/tests.rs and t1148. Say "domestic", not "at home", to her.
+0b. **T-7577 (trips abroad A1) is being built** since 12-23 21:04: builder run t7577-20261223-210353, tree t7577, Opus. **Built and checked** 12-23 21:50, uncommitted in tree t7577 (report done; notes/T-7577.md there). Review started 21:55 (close_check --review --hold; log scratch/t7577/review-run.log). Then land it once 0.5.1 is out. The T-6730 session has its two findings: Macau is too small in the field (add to C), and the finer-cell reading (total -0.1%, kept). Don't run gtmdview_plan.py between A1 and the next border_fit.py write. Its landing waits until 0.5.1 is out. **T-7600 is not settled** (Anita 12-23: "this plan does not feel settled to me ta all. please stop sending it"): notes/T-7600-plan.md is a draft, T-7601 is un-filed, nothing of it is scheduled. Wait until she says in her own words that the design is settled; don't raise it with her. If it comes: far_rule.py, rows, corridors and freeze are mine to run, and the main orchestrator allows changes to sim intercity/tests.rs and t1148. Say "domestic", not "at home", to her.
 
 1. **T-5548 (no cut, solve-only on today's zones)**: Egypt, Vietnam, Venezuela, Canada and the 18 of 12-21/22 are all accepted (Nigeria by Anita, 12-22 14:55);
    newest publishable freeze: the last in data/frozen. Running again since 12-22 16:59: a fit measure, then 8 countries in 5 jobs (`rebuildq.py status`), reach 5 km.
