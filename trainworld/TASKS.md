@@ -226,7 +226,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
-- T-7563 [P3] {L:small-fixes} A port's hover doesn't talk about platforms
+- T-7563 [P3] {L:small-fixes} A port's hover doesn't talk about platforms (taking, 2026-12-24, agent t7563)
   - Context: Hovering a ferry port says 'Nobody waiting on the platforms': that message only tells trams from everything else. Seen while building T-7485, whose lineVehicle in game/world.ts gives the vehicle.
   - Goal: A port's hover says port, a bus stop's says stop
 - T-7599 [P2] {L:small-fixes} A full memory says so and reloads clean

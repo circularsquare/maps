@@ -77,5 +77,13 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-15",
+    "title": "Ask two players a question each on Discord?",
+    "text": "May I have these two questions asked on Discord, or would you rather ask them yourself? Both settle a report we can't settle from the code.\n(1) To the player whose bus lines \"have suddenly gone deep red\": \"After you reload the page and trips finish calculating, are the bus lines still red?\" If they turn green again, it was the lost fares bug that 0.5.1 fixed.\n(2) To the player with the new level crossing at Chatelet in their Paris game: \"Did this Paris game start from the real Paris network?\" If yes, we have the cause and a small fix is being planned.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
