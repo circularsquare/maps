@@ -361,9 +361,18 @@ export class ClockClient {
       trouble ? `last error ${trouble.message.slice(0, 200)}` : "", // i18n-ignore
     ].filter(Boolean).join("; ");
   }
-  /** T-3314: performance.now() when the oldest unanswered edit or read went, or null (game/figuresStopped.ts) */
+  /** when the worker last answered an edit or read, or finished a slice of an edit's work ("working"). Not its last message
+   * of any kind: cash and clock messages come from a timer, also while its queue is stuck */
+  private steppedAt = -Infinity;
+  private answered(seq: number) {
+    this.sent.delete(seq);
+    this.steppedAt = performance.now();
+  }
+  /** T-3314: while an edit or read waits, when the worker last took a step (that one went, or `steppedAt`),
+   * performance.now(); else null (game/figuresStopped.ts). A read can wait through a whole run of clicks, each answered. */
   unansweredSince(): number | null {
-    return this.sent.values().next().value?.at ?? null;
+    const first = this.sent.values().next().value;
+    return first ? Math.max(first.at, this.steppedAt) : null;
   }
   /** T-7172: fixed-word English description of the oldest unanswered clock message (game/figuresStopped.ts) */
   unansweredWhat(): string {
@@ -905,6 +914,7 @@ export class ClockClient {
    * draw anchor) waits a frame with the busy tag up; every message after it waits behind it. */
   private arrive(msg: ClockDelivery) {
     if (msg.kind === "clockAsk") return this.sendClock();
+    if (msg.kind === "working") { this.steppedAt = performance.now(); return; }
     if (msg.kind === "state" && !msg.state.rows && !stateOut) {
       stateOut = true;
       for (const f of stateOutListeners.splice(0)) f();
@@ -1308,7 +1318,7 @@ export class ClockClient {
       case "answer": {
         const f = this.queries.get(msg.seq);
         this.queries.delete(msg.seq);
-        this.sent.delete(msg.seq);
+        this.answered(msg.seq);
         f?.(msg.skipped ? SKIPPED_QUERY : msg.data);
         this.pollAnswered(msg.seq, msg.ms);
         break;
@@ -1341,7 +1351,7 @@ export class ClockClient {
         pendingAnswer(msg.seq, msg.ok, msg.upTo);
         const f = this.pending.get(msg.seq);
         this.pending.delete(msg.seq);
-        this.sent.delete(msg.seq);
+        this.answered(msg.seq);
         this.editLog.push({ worker: msg.ms, stateMs: this.lastStateMs });
         if (this.editLog.length > 40) this.editLog.shift();
         // the world before and after this edit (patched click world or full state) say where its money went

@@ -59,6 +59,18 @@ function schedulePiece(f: FollowUp, next: (f: FollowUp) => void, delay = 0) {
     next(f);
   }, delay) as unknown as number;
 }
+const WORKING_MS = 1000;
+let workingAt = -Infinity;
+/** after a slice of `f`'s work that left more: the next one, and the page told the worker is not stuck, as the questions
+ * kept until the state are answered only after the last slice */
+function sliceDone(f: FollowUp, next: (f: FollowUp) => void) {
+  const now = performance.now();
+  if (now - workingAt >= WORKING_MS) {
+    workingAt = now;
+    send({ kind: "working" });
+  }
+  schedulePiece(f, next);
+}
 export function later(ask: StateAsk, after: () => void, fail: () => void, waiting: Waiting | null, waitMs: number, step?: () => boolean) {
   const prev = followUp;
   // T-3803: an edit was just applied, so nothing built before it may go out: a state begun is begun again
@@ -159,7 +171,7 @@ function followPanic(err: unknown) {
 export function stepThenRun(f: FollowUp) {
   if (followUp !== f) return;
   try {
-    if (lapped("board", () => f.step?.())) return schedulePiece(f, stepThenRun);
+    if (lapped("board", () => f.step?.())) return sliceDone(f, stepThenRun);
   } catch (err) {
     if (followPanic(err)) return;
     send({ kind: "error", message: String(err) });
@@ -195,7 +207,7 @@ function pump(f: FollowUp) {
   if (done) return stateWent();
   if (followUp) return;
   followUp = f;
-  schedulePiece(f, pump);
+  sliceDone(f, pump);
 }
 /** T-3803: whether edit `m` goes ahead of follow-up `f`'s state, not after it: an edit of the main path that changes no
  * service (a train count's lead is sized to a train count's state, T-1071) when `f` builds the network and its rows can

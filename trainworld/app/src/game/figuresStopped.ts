@@ -1,14 +1,14 @@
-// T-3314: the page can tell that its figures have stopped updating: the clock worker has an edit or read the
-// page sent that it has not answered, or the demand pool has a network it has been waiting to solve, with
-// nothing arriving. Either shows the notice at the top centre (ui/FiguresStopped.tsx) with a Reload button.
+// T-3314: the page can tell that its figures have stopped updating: an edit or read waits on the clock worker, or a
+// network on the demand pool, and that side takes no step. Either shows the notice at the top centre
+// (ui/FiguresStopped.tsx) with a Reload button.
 // Thresholds are in notes/T-3314.md with the measurements behind them.
 
 import { computed, signal } from "@preact/signals";
 import { demandStopped, graphicsLost, startup } from "./loading";
 import { staleBuild } from "./staleBuild";
 
-/** An edit or read unanswered this long, ms. The longest seen in normal play was 17 s (importing the real save on
- * one core, notes/T-3314.md); 3 minutes is about ten times that. */
+/** An edit or read waiting with none answered and no edit's work moving for this long, ms. The longest seen in normal
+ * play was 17 s (importing the real save on one core, notes/T-3314.md); 3 minutes is about ten times that. */
 export const CLOCK_QUIET_MS = 180_000;
 /** A network waiting to be solved with no download or worker step for this long, ms. The longest seen in
  * normal play was 8 s; every pack's bytes count as a step, so a slow download does not reach it. */
@@ -23,7 +23,7 @@ export const figuresStopped = computed(() => !!figuresWhy.value);
 /** The longest each quiet has been, ms, while the page was visible (`?debug=1` checks read it) */
 export const figuresPeaks = { clock: 0, demand: 0 };
 
-/** `clockSince` and `demandSince`: performance.now() of the oldest thing waiting without an answer, or null.
+/** `clockSince` and `demandSince`: performance.now() since when something has waited on that side with no step taken, or null.
  * `clockWhat` and `demandWhat`: fixed-word English description of what that side is waiting on (called only once over its limit).
  * Time while the page was hidden does not count: a browser may hold a hidden page's messages and timers. */
 export function watchFigures(

@@ -2082,9 +2082,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   answers) [T-3314], the same kind of notice sits there once the game is up: "The game's figures stopped
   updating. Reload the page to start them again. Your last autosave from 24s ago is kept." (the age counts up
   while it shows; with nothing saved yet the last sentence is dropped) with a Reload button (it asks
-  for the autosave, at most 10 s, then reloads). It shows when an edit or read the page sent to the clock
-  worker has gone unanswered, or a network has waited for the demand pool with no download or worker step,
-  for 3 minutes of visible time (`game/figuresStopped.ts`; time in a hidden tab does not count); it goes
+  for the autosave, at most 10 s, then reloads). It shows when an edit or read has waited for the clock
+  worker with none answered and no edit's work moving, or a network for the demand pool with no download or
+  worker step, for 3 minutes of visible time (`game/figuresStopped.ts`; time in a hidden tab does not count); it goes
   when the wait ends. Not shown while the demand-stopped or new-version notice is. `?figuresMs=N` sets the
   3 minutes for checks; `window.tw.figures` (`?debug=1`) has the longest quiets seen.
 - A game whose view is over dead space and whose stations reach no zone loads nothing: no card, no

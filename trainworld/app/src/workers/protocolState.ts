@@ -906,6 +906,8 @@ export type FromClock =
   | { kind: "cash"; cash: number; today: MoneyState["ledger"][number]; hour: HourLedger; regions: RegionNow }
   /** T-5630: answered with a "clock" message, up to which the money is then settled */
   | { kind: "clockAsk" }
+  /** a slice of an edit's follow-up done with more to do, at most once a second (`ClockClient.unansweredSince`) */
+  | { kind: "working" }
   /** T-4272: trains bought for a click's services once they were worked out, after its answer: what they cost, US$M, and
    * what they were ("train" when of several kinds), for the page's notice */
   | { kind: "trainsBought"; cost: number; vehicle: Vehicle }
