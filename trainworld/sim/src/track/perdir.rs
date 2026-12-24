@@ -553,11 +553,7 @@ impl Network {
         let back: Option<Vec<PathEntry>> = path.iter().rev().map(|&p| self.partner_entry(p)).collect::<Option<Vec<PathEntry>>>().filter(|b| {
             b.windows(2).all(|w| path_edge(w[0]) == path_edge(w[1]) || !(loose(w[0]) || loose(w[1])) || self.move_ok(w[0], w[1]) || self.turn_ok(w[0], w[1]))
         });
-        // T-3651: a one-way station off the forward path is the way back's to stop at, so the forward
-        // path run backward (the same track) will not do
-        let legs = self.legs(stops, rules.ones);
-        let legs_on = stops.iter().zip(&legs).all(|(&s, &l)| !l || self.path_serves(path, s, rules.ones));
-        if let Some(back) = back.filter(|_| legs_on) {
+        if let Some(back) = back.filter(|_| self.serves_legs(stops, path, rules.ones)) {
             let fits = (own.len() == fwd_nodes.len() && own.iter().zip(fwd_nodes.iter().rev()).all(|(a, b)| a == b)) || {
                 let sn = self.stop_nodes_for(&back, own);
                 self.match_run(&sn.nodes, own, &self.stop_turns(&sn, &back), rules, &sn.arr).is_some()
@@ -575,6 +571,22 @@ impl Network {
             }
         }
         Err(own.to_vec())
+    }
+
+    /// T-3651: whether the forward `path` makes every stop served once (`legs`). One off it is the way back's to stop at,
+    /// so the forward path run backward (the same track) will not do.
+    fn serves_legs(&self, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8)]) -> bool {
+        stops.iter().zip(self.legs(stops, ones)).all(|(&s, leg)| !leg || self.path_serves(path, s, ones))
+    }
+
+    /// Whether 0.4 ran line `l` back along its way out: a 0.4 save holds no return, and 0.4 searched for another only
+    /// where the way out can't be run backward. `partner_back` is stricter: a piece's odd track has no partner. Read
+    /// before `migrate_runs`; false for a line saved with runs. A way out against its track was routed again by 0.4.
+    pub(crate) fn retraced(&self, l: u32) -> bool {
+        let (stops, path) = (self.line_stops(l), self.line_path(l));
+        let ones = self.load_table.lines.get(l as usize).map_or(&[][..], |saved| &saved.ones);
+        !path.is_empty() && self.line_runs(l)[0].is_empty() && !self.runs_once(l, stops, path) && self.serves_legs(stops, path, ones)
+            && path.iter().all(|&p| self.track_of(p).is_some() && self.track_of(self.reverse_entry(p)).is_some())
     }
 
     /// Partner return candidate for line `l` before run-1 comparison and route checks: none when `l` is set to run once,
