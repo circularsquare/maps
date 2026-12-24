@@ -908,6 +908,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7637 [P3] {L:checks} Repair standing check t7482-beta-merge.mjs
   - Context: t7482-beta-merge.mjs failed on 93fede4098aed198ac2ef58da0cdcbd6b64898c9, last passed ccb9f7c8ecb8f4fbe7176bb2e47f0bd0f0029f7d. Log artifacts/trainworld/standing/2026-12-24T06-34-25-624Z/t7482-beta-merge.mjs.retry.log PASS once {"cards":["No picture yet Beta one Saved Dec 23 at 02:38 AM Day 4 1 other version","No picture yet Main one Saved Dec 23 at 02:38 AM Day 3","No picture yet Beta two Saved Dec 23 at 02:38 AM Day 4"],"left":[],"main":["autosave","backup:slot-a5b619a8-851e-4a65-97e4-892ae9d0f0de:t0","backup:slot-b:t0","cloud-deletes","from-beta:autosave","from-beta:slot-b","slot-a5b619a8-851e-4a65-97e4-892ae9d0f0de","slot-b","sync:slot-a5b619a8-851e-4a65-97e4-892ae9d0f0de"],"beta":["backup:slot-b:t0","slot-b"]} PASS no page errors chrome at close: 9 processes,
   - Goal: The check passes on master or is deleted if nothing needs it.
+- T-7638 [P3] {L:checks} A landing's light WASM rebuild claims its cores
+  - Context: After a landing that changes sim/, rebuildWasm in agent-tree.mjs compiles with 3 cores for a few minutes and the core list doesn't show it, so a timing can be given the same cores. Until this is done, hold such landings during a timing.
+  - Goal: A timing never shares its cores with a landing's WASM rebuild
+  - Other: notes/T-7597.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
