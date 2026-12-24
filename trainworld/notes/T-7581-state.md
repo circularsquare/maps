@@ -75,6 +75,9 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
   of picking a mode (artifacts/trainworld/scratch/t7581/mockup-modes.png; leaning B with C's table behind it); one
   pool of cars for metro, train and intercity so switching is free. Six questions are with her (Open item 1).
   WebSearch: 15 of 200 used.
+- Started 12-23 about 20:20: a read-only helper reads what the new modes touch in the code (per-train numbers, saves,
+  real networks, demand, drawing, pickers, translations) and writes
+  artifacts/trainworld/scratch/t7581/survey/findings.md. Not yet read or checked; it goes into T-7581.md when it is.
 
 ## When a turn ends (her 12-23)
 Never end on "next from me is X": do X. After answering her, go on in the same turn to the first item under "Open, in
