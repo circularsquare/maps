@@ -11,6 +11,12 @@ finalized, we aren't looking at that yet. just go ahead with resolving with no c
 - Everything under "Settled" below is what she agreed in the 12-23 design talk; treat it as the standing draft she may
   reopen, not as a closed design. The plan's own text is unchanged.
 - Owed to her when she comes back, not before: A2's real world total, expected about 1% above 15.89M (an estimate).
+- Also for then (12-24, relayed by the T-7600 session; her words and the list are at the top of T-6730.md): three ways
+  domestic and abroad would differ under T-7600's model, which she agreed should all be addressed. The one that moves
+  this plan's figures is the density term at half strength abroad too: the fit is run again on it. T-7600 accepted my
+  answers (abroad stays as today, the near level pinned, the open-area list kept). Open there: one nearby pot shared by
+  domestic and abroad; if she takes it, nearby trips abroad stay on today's shared sum and landings B, C and F need a
+  second look for the ground part.
 
 ## Agreed with her in the 12-23 design talk (see "On hold" above)
 - How a pair's target is set: the ladder in the plan's "How a pair's target is set" (counts first, GTMD held to no border on
