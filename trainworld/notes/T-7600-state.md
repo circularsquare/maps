@@ -410,3 +410,14 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   could replace two kinds with two knobs. Refit fit1/fit2 with Finland 7.1.
 - Asked of her: instead of a cap on the knob, a guard for countries only just over 300 km long (far share under about
   0.15: leave the far kind as today)?
+
+## 12-24 15:35
+
+- The fine-step curve is done (T-7600.md "The same in fine distance steps"): one curve per share cannot replace the
+  two kinds; the far kind per share and the shorter kind per people in range is what the data asks for. In Japan and
+  the US the game is over between 150 and 500 km and about right at 100-150 km: a lead that the shorter kind falls
+  too slowly with distance, which a per-country knob cannot fix. Told her 15:35.
+- Still running: the helper on trips of 25-100 km (s2/short/report.md). When it reports: decide between "lower the
+  shorter knob" and "steepen the shorter kind's fall with distance" (the 2.37, a world number that already exists),
+  test the second on the countries with real figures in both bands, then tell her.
+- Still to do: refit fit1/fit2 with Finland 7.1; ask the trips abroad session once the shape is clearer.
